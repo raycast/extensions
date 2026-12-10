@@ -47,6 +47,9 @@ src/
     use-profile-context      access ProfileContext
     use-stripe-scope         {profileId, environment, keyFingerprint}: key every cache with it
     use-scoped-push          push that keeps the caller's profile context (see below)
+  widgets/                   one file per package.json "widgets" entry; read-only, no ProfileProvider
+  components/widgets/        widget target resolution (profile + env from storage and widget prefs), scoped data
+  lib/widgets/               pure widget logic: metrics, caps, day boundaries, currency ordering, stale marking
   lib/                       pure logic, no Raycast imports, tested: money, pagination, refunds, customers,
                              subscriptions, profiles, checkout, redact-secrets, mappers/, fixtures/
   utils/
@@ -79,6 +82,10 @@ Imports use the `@src/*` path alias. Raycast maps entry points by convention: co
 - Every command's default export is wrapped in `withProfileContext` (pass `{ skipGuide: true }` for no-view commands). Use `useProfileContext`, `useStripeClient` and `useStripeDashboard`; do not read `getPreferenceValues()` for keys or create `Stripe` clients at module scope.
 - Profile and environment are global and persisted: switching in one command switches all commands. Any surface that shows or changes Stripe data must show which profile and environment it is using.
 - Cached data must be keyed by `useStripeScope()` (profile id, environment and key fingerprint) so one account's data never appears under another, and responses that arrive after a scope change are dropped.
+- Read-only accounts (`profile.readOnly`, `isReadOnly` in context): hide mutating actions and pass `readOnly` to `runMutation`; `useConfirmMutation` refuses writes as a backstop. Validate keys with `src/lib/key-validation`.
+- List views get `<ProfileSwitcherActions />` in every item and empty-view action panel: when a view passes a `filter` to `ListContainer`, these actions are the only way to switch account. `ListContainer` builds the navigation title; `COMMAND_TITLES` in `src/lib/account-switch` must match package.json (a test enforces it).
+- Never make a destructive action the first or second action of a panel: Raycast binds them to ↵ and ⌘↵.
+- Widgets never write to Stripe, never show raw error text, cap pages per refresh (`src/lib/widgets/constants`), and drop cached data whose scope differs from the current one.
 - Raycast mounts pushed views at the navigation root, outside the command's providers. Push with `useScopedPush()` (never bare `useNavigation().push`), which re-provides the caller's profile context and pins the pushed view to its account and environment.
 
 ### Stripe API

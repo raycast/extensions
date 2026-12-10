@@ -1,0 +1,132 @@
+import { ActionPanel, Icon, Widget, getPreferenceValues } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
+import {
+  ManageAccountsAction,
+  OpenCommandAction,
+  OpenInDashboardAction,
+  ReloadAction,
+} from "@src/components/widgets/widget-actions";
+import { useScopedData } from "@src/components/widgets/use-widget-data";
+import { createStripeClient } from "@src/lib/stripe-client";
+import { getActiveProfileConfig } from "@src/utils/profile-storage";
+import {
+  loadAccountSummary,
+  loadAllAccounts,
+  splitAccountTargets,
+  type AccountEntry,
+} from "@src/lib/widgets/all-accounts";
+import { ALL_ACCOUNTS_MAX_PROFILES } from "@src/lib/widgets/constants";
+import { dashboardUrl } from "@src/lib/widgets/dashboard";
+import { classifyWidgetError, describeErrorForLog, describeLoadError } from "@src/lib/widgets/errors";
+import { getStaleProps } from "@src/lib/widgets/stale";
+import { ENVIRONMENT_LABELS, loadAllAccountTargets, type WidgetPreferences } from "@src/lib/widgets/target";
+import { allAccountsStats } from "@src/lib/widgets/view";
+
+const logError = (error: unknown) => console.error(describeErrorForLog(error));
+
+/**
+ * Today's gross volume and available balance for every account with a key for the environment (the widget's
+ * preference, or the active environment for every account). Accounts load independently: one failing shows "Error"
+ * without hiding the others. Read-only.
+ */
+export default function AllAccountsWidget() {
+  const preferences = getPreferenceValues<WidgetPreferences>();
+  const config = usePromise(
+    (environment: string) => loadAllAccountTargets(getActiveProfileConfig, { environment }),
+    [preferences.environment ?? "follow"],
+    { onError: logError },
+  );
+  const resolved = config.data?.kind === "ok" ? config.data : undefined;
+  const split = resolved ? splitAccountTargets(resolved.targets, ALL_ACCOUNTS_MAX_PROFILES) : undefined;
+
+  const { data, updatedAt, error, isLoading, revalidate } = useScopedData<AccountEntry[]>(
+    resolved && resolved.targets.length > 0 ? resolved.scope : undefined,
+    (previous) => {
+      const now = new Date();
+      return loadAllAccounts(
+        split?.load ?? [],
+        (target) => loadAccountSummary(createStripeClient(target.apiKey), now),
+        { now: now.getTime(), previous },
+      );
+    },
+  );
+  const reload = () => {
+    config.revalidate();
+    revalidate();
+  };
+
+  const env = resolved ? ENVIRONMENT_LABELS[resolved.environment] : "";
+  const emptyState = (() => {
+    if (config.error) return { title: "Couldn't Read Your Accounts", subtitle: "Try again later" };
+    if (config.data?.kind === "corrupt") {
+      return { title: "Saved Accounts Unreadable", subtitle: "Open Manage Stripe Accounts to repair them" };
+    }
+    if (resolved && resolved.targets.length === 0) {
+      return { title: `No ${env} Keys`, subtitle: `Add a ${env} key in Manage Stripe Accounts` };
+    }
+    if (error && !data) return describeLoadError(classifyWidgetError(error), `${env} accounts`);
+    return { title: "All Accounts", subtitle: "Loading…" };
+  })();
+
+  const stats =
+    resolved && data
+      ? allAccountsStats(data, resolved.environment, {
+          maxItems: ALL_ACCOUNTS_MAX_PROFILES,
+          notLoaded: split?.notLoaded ?? 0,
+        })
+      : [];
+
+  return (
+    <Widget.Stats
+      isLoading={config.isLoading || isLoading || (!!resolved && resolved.targets.length > 0 && !data && !error)}
+      actions={
+        <ActionPanel>
+          {resolved && resolved.targets.length > 0 ? (
+            <>
+              <OpenCommandAction title="Switch Stripe Account" command="switch-account" icon={Icon.Switch} />
+              <ReloadAction onReload={reload} />
+              <ManageAccountsAction />
+            </>
+          ) : (
+            <>
+              <ManageAccountsAction />
+              <ReloadAction onReload={reload} />
+            </>
+          )}
+        </ActionPanel>
+      }
+    >
+      <Widget.EmptyState {...emptyState} />
+      {resolved &&
+        stats.map((stat) => {
+          const target = resolved.targets.find((t) => t.profileId === stat.id);
+          const label = target?.label ?? `${env} accounts`;
+          const staleProps = getStaleProps({
+            updatedAt: stat.updatedAt ?? updatedAt,
+            widget: "all-accounts",
+            label,
+            refreshFailed: !!error || !!stat.stale,
+            detail: stat.detail,
+          });
+          const link = stat.link;
+          return (
+            <Widget.Stats.Item
+              key={stat.id}
+              id={stat.id}
+              title={stat.title}
+              value={stat.value}
+              {...staleProps}
+              actions={
+                <ActionPanel>
+                  {target && link && "dashboardPath" in link && (
+                    <OpenInDashboardAction title={link.title} url={dashboardUrl(target, link.dashboardPath)} />
+                  )}
+                  {link && "command" in link && <ManageAccountsAction />}
+                </ActionPanel>
+              }
+            />
+          );
+        })}
+    </Widget.Stats>
+  );
+}

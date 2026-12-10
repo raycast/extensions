@@ -1,6 +1,16 @@
 # Stripe Changelog
 
-## [Safer Mutations, Pagination and Account Fixes] - {PR_MERGE_DATE}
+## [Widgets, Search and Account Switching] - {PR_MERGE_DATE}
+
+### Added
+
+- Widgets: Today (volume, payments, refunds, failures), Balance (available, pending, next payout), Needs Attention (disputes with deadlines, failed payouts, past-due subscriptions, failed payments) and All Accounts. Read-only; each shows its account and environment.
+- Search Stripe command: paste an ID, a Dashboard link, an email or a name. Includes a customer detail view.
+- Switch Stripe Account command, and a combined Account and Environment dropdown in every list.
+- Status filters and Stripe search on Charges and Payment Intents; category filter on Events.
+- API keys are checked when saved, and the account ID is filled in.
+- Read-only accounts hide refunds, cancellations and creation actions.
+- Each account can have a default environment, and a Remove All Keys action.
 
 ### Changed
 
