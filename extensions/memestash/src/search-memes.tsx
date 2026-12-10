@@ -190,7 +190,7 @@ export default function Command() {
         <Grid.EmptyView
           icon={Icon.Image}
           title="No memes yet"
-          description="Copy an image, a GIF, or an X post link, then run Save Meme. Or press ⌘N to save from your clipboard history."
+          description="Copy an image, a GIF, or an image URL, then run Save Meme. Or press ⌘N to save from your clipboard history."
           actions={<ActionPanel>{libraryActions}</ActionPanel>}
         />
       ) : (

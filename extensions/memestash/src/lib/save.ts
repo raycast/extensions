@@ -10,7 +10,6 @@ import { basename, join } from "path";
 import { ensureLibraryDir, getThumbnailDir } from "./library";
 import {
   download,
-  findPostVideo,
   fullGiphyUrl,
   isPostUrl,
   pickSource,
@@ -90,10 +89,12 @@ export async function saveSource(source: Source): Promise<SaveResult> {
   switch (source.kind) {
     case "url": {
       try {
-        const url = isPostUrl(source.url)
-          ? await findPostVideo(source.url)
-          : fullGiphyUrl(source.url);
-        const { data, name } = await download(url);
+        if (isPostUrl(source.url)) {
+          throw new Error(
+            "Copy the GIF, not the post link: right-click it, then Copy Image or Copy Video Address",
+          );
+        }
+        const { data, name } = await download(fullGiphyUrl(source.url));
         return await save(data, name);
       } catch (error) {
         // Some images need browser cookies or are copied offline. Their pixels

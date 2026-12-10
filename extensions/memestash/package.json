@@ -35,7 +35,7 @@
       "mode": "no-view",
       "name": "save-meme",
       "title": "Save Meme",
-      "description": "Save the copied image, GIF, image URL, X post link, or selected Finder images to MemeStash, with no form."
+      "description": "Save the copied image, GIF, image or video URL, or selected Finder images to MemeStash, with no form."
     },
     {
       "mode": "view",

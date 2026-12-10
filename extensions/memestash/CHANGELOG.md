@@ -2,7 +2,7 @@
 
 ## [Save Meme, Add Text, and Faster Grid] - {PR_MERGE_DATE}
 
-- New **Save Meme** command: saves what you copied with one key and no form. It accepts X post links (the MP4 becomes a looping GIF), Threads and Giphy GIFs, a browser "Copy Image" (the animated original, not the static bitmap), image URLs, screenshots and other bitmaps, and selected Finder files
+- New **Save Meme** command: saves what you copied with one key and no form. It accepts X GIFs (a copied video address becomes a looping GIF), Threads and Giphy GIFs, a browser "Copy Image" (the animated original, not the static bitmap), image URLs, screenshots and other bitmaps, and selected Finder files
 - New **Add Text** action (⌘T): a native caption editor. Drag the text into place, pick a font and colors, and press ⌘↩. GIFs keep every frame. The edited copy goes on the clipboard and the original does not change
 - New **Save from Clipboard History** action (⌘N) to save one of your last 6 clipboard entries
 - The grid shows small static thumbnails and plays the selected GIF, so large libraries open quickly

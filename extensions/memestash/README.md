@@ -14,8 +14,8 @@ Tip: give Save Meme and Search MemeStash hotkeys in Raycast Settings → Extensi
 
 | Where                       | What to copy                                                                                                                    |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| X                           | On the post, **Share → Copy link**. Save Meme downloads the MP4 and converts it to a looping GIF.                               |
-| Threads                     | Click the GIF to open it, then right-click → **Copy Image**. A post link alone does not work, because Threads needs a login.    |
+| X                           | Right-click the GIF → **Copy Video Address**, or **Copy Image** on a picture. Save Meme converts the MP4 to a looping GIF.      |
+| Threads                     | Click the GIF to open it, then right-click → **Copy Image**.                                                                    |
 | Any web page                | Right-click the image → **Copy Image** or **Copy Image Address**. Save Meme downloads the original file, so GIFs stay animated. |
 | Giphy                       | Copy the page link or the image. Save Meme gets the full-size GIF, not the small preview.                                       |
 | Finder                      | Select image files and run Save Meme while Finder is in front.                                                                  |
@@ -24,7 +24,7 @@ Tip: give Save Meme and Search MemeStash hotkeys in Raycast Settings → Extensi
 
 Optional tools (install with Homebrew):
 
-- [ffmpeg](https://ffmpeg.org) converts X videos and animated WebP files to GIFs: `brew install ffmpeg`.
+- [ffmpeg](https://ffmpeg.org) converts X GIFs (MP4 videos) and animated WebP files to GIFs: `brew install ffmpeg`.
 - [gifsicle](https://www.lcdf.org/gifsicle/) makes GIFs over 1 MB smaller when you save them: `brew install gifsicle`. Without it, GIFs keep their original size.
 
 ## Coming from Meme Library?
@@ -44,16 +44,3 @@ Each image is identified by a content hash (sha256 of the file), so re-adding th
 ### A note on pasting
 
 Pasting inserts the image **inline** in apps that support inline images (e.g. Messages, Notes). **Slack** has no concept of an inline image inside a message, so the image is added as an upload/attachment instead — that's expected. Pasting the file (rather than raw image data) also keeps animated GIFs animated.
-
-## Development
-
-This extension uses **npm** (not pnpm or yarn).
-
-```sh
-npm install
-npm run dev                 # develop with live reload in Raycast
-npx ray build -e dist       # build / typecheck
-npx ray lint                # lint (add --fix to autofix)
-```
-
-Requires macOS (uses the built-in `sips` tool to read image dimensions and make thumbnails) and Xcode to compile the Add Text editor in `swift/`.

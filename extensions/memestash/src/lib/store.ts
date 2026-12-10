@@ -371,8 +371,8 @@ export async function download(
   }
 }
 
-// X and Threads show "GIFs" as MP4 videos. These helpers find the MP4 behind a
-// post link and convert it to a real GIF, so the meme still loops when pasted.
+// X shows "GIFs" as MP4 videos. A copied video address is converted to a real
+// GIF, so the meme still loops when pasted.
 
 export function isVideo(data: Buffer): boolean {
   const ascii = data.subarray(4, 12).toString("latin1");
@@ -388,54 +388,14 @@ export function isAnimatedWebp(data: Buffer): boolean {
 }
 
 const X_POST =
-  /^https?:\/\/(?:www\.|mobile\.)?(?:x|twitter)\.com\/[^/]+\/status\/(\d+)/i;
+  /^https?:\/\/(?:www\.|mobile\.)?(?:x|twitter)\.com\/[^/]+\/status\/\d+/i;
 const THREADS_POST =
   /^https?:\/\/(?:www\.)?threads\.(?:net|com)\/@[^/]+\/post\//i;
 
+// A post link is an HTML page. Save Meme does not read X or Threads pages, so
+// the user copies the GIF itself.
 export function isPostUrl(url: string): boolean {
   return X_POST.test(url) || THREADS_POST.test(url);
-}
-
-type XMedia = {
-  type?: string;
-  video_info?: {
-    variants?: { content_type?: string; url?: string; bitrate?: number }[];
-  };
-};
-
-/** Returns the MP4 URL of the first GIF or video in the post. */
-export async function findPostVideo(
-  url: string,
-  timeoutMs = DOWNLOAD_TIMEOUT_MS,
-): Promise<string> {
-  const signal = AbortSignal.timeout(timeoutMs);
-  const id = url.match(X_POST)?.[1];
-  if (id) {
-    // The public endpoint that X uses for embedded posts. It needs no login.
-    const token = ((Number(id) / 1e15) * Math.PI)
-      .toString(36)
-      .replace(/(0+|\.)/g, "");
-    const response = await fetch(
-      `https://cdn.syndication.twimg.com/tweet-result?id=${id}&token=${token}`,
-      { signal },
-    );
-    if (!response.ok) {
-      throw new Error(`Could not read the X post (${response.status})`);
-    }
-    const post = (await response.json()) as { mediaDetails?: XMedia[] };
-    const media =
-      post.mediaDetails?.find((item) => item.type === "animated_gif") ??
-      post.mediaDetails?.find((item) => item.type === "video");
-    const mp4 = media?.video_info?.variants
-      ?.filter((variant) => variant.content_type === "video/mp4" && variant.url)
-      .sort((a, b) => (b.bitrate ?? 0) - (a.bitrate ?? 0))[0]?.url;
-    if (!mp4) throw new Error("This X post has no GIF or video");
-    return mp4;
-  }
-  // Threads shows a login page to scripts, so a post link has no media URL.
-  throw new Error(
-    "Threads needs a login. Click the GIF to open it, then use Copy Image",
-  );
 }
 
 /**

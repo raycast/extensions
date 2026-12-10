@@ -23,7 +23,7 @@ async function selectedFinderImages(): Promise<string[]> {
 
 /**
  * One key, no form: saves the images selected in Finder, or else what is on
- * the clipboard (an X post link, a browser "Copy Image", an image URL, a file,
+ * the clipboard (a browser "Copy Image", an image or video URL, a file,
  * or a bitmap). Add names and keywords later with Edit Details (⌘E).
  */
 export default async function Command() {
