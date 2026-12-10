@@ -105,3 +105,9 @@ test("metric ranges end now and start the chosen number of days earlier", () => 
     endDate: "2026-01-31T12:00:00.000Z",
   });
 });
+
+test("opening a thread from the widget passes its inbox and the thread without the inbox", () => {
+  const { threadLaunchContext } = widgets.exports;
+  const unread = { ...thread("t1", "2026-01-01T00:00:00Z"), inbox: inbox("ib_1", "a@example.com") };
+  assert.deepEqual(threadLaunchContext(unread), { inboxId: "ib_1", thread: thread("t1", "2026-01-01T00:00:00Z") });
+});

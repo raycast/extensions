@@ -6,6 +6,7 @@ import {
   Form,
   Icon,
   Keyboard,
+  LaunchProps,
   List,
   showToast,
   Toast,
@@ -15,9 +16,19 @@ import { showFailureToast, useCachedPromise, useForm } from "@raycast/utils";
 import { useState } from "react";
 import type { Inbox, InboxMessage, InboxMessageFolder, InboxSelector, InboxThread, MoveThreadFolder } from "resend";
 import { getResend, withResend } from "./lib/oauth";
+import type { ThreadLaunchContext } from "./lib/widgets";
 import ErrorComponent from "./components/ErrorComponent";
 
-export default withResend(Inboxes);
+export default withResend(Command);
+
+function Command({ launchContext }: LaunchProps<{ launchContext?: ThreadLaunchContext }>) {
+  if (launchContext?.thread) {
+    return (
+      <ThreadDetail selector={{ inboxId: launchContext.inboxId }} thread={launchContext.thread} onChange={() => {}} />
+    );
+  }
+  return <Inboxes />;
+}
 
 const THREAD_EMAIL_LIMIT = 100;
 

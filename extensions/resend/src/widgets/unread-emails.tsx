@@ -12,9 +12,11 @@ import {
 } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { getWidgetResend, signInToResend } from "../lib/oauth";
-import { loadUnreadEmails, shortAge, type UnreadThread } from "../lib/widgets";
+import { loadUnreadEmails, shortAge, threadLaunchContext, type UnreadThread } from "../lib/widgets";
 
 const openInboxes = () => launchCommand({ name: "inboxes", type: LaunchType.UserInitiated });
+const openThread = (thread: UnreadThread) =>
+  launchCommand({ name: "inboxes", type: LaunchType.UserInitiated, context: threadLaunchContext(thread) });
 
 export default function UnreadEmails() {
   const { inboxes = "" } = getPreferenceValues<Preferences.Widgets.UnreadEmails>();
@@ -119,7 +121,7 @@ function ThreadItem({
       ]}
       actions={
         <ActionPanel>
-          <Action title="Open Inboxes" icon={Icon.Tray} onAction={openInboxes} />
+          <Action title="Open Thread" icon={Icon.Eye} onAction={() => openThread(thread)} />
           <Action
             title="Mark as Read"
             icon={Icon.CheckCircle}
@@ -136,6 +138,7 @@ function ThreadItem({
               onChange();
             }}
           />
+          <Action title="Open Inboxes" icon={Icon.Tray} onAction={openInboxes} />
           <Action.CopyToClipboard title="Copy Thread ID" content={thread.id} />
         </ActionPanel>
       }

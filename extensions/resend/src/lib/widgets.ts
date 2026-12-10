@@ -5,6 +5,12 @@ export const WIDGET_ITEM_LIMIT = 12;
 
 export type UnreadThread = InboxThread & { inbox: Inbox };
 
+export type ThreadLaunchContext = { inboxId: string; thread: InboxThread };
+
+export function threadLaunchContext({ inbox, ...thread }: UnreadThread): ThreadLaunchContext {
+  return { inboxId: inbox.id, thread };
+}
+
 export type UnreadEmails =
   | { status: "signed-out" }
   | { status: "missing-inboxes"; missing: string[] }

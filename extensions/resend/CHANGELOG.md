@@ -1,5 +1,9 @@
 # Resend Changelog
 
+## [Open Threads from the Unread Emails Widget] - {PR_MERGE_DATE}
+
+- Clicking an email in the Unread Emails widget opens its thread instead of the inbox list
+
 ## [Widgets] - 2026-12-10
 
 - Add an Unread Emails widget with unread email from every inbox or only the ones you choose, and a Mark as Read action
