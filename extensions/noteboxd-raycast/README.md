@@ -12,3 +12,11 @@ Search the Noteboxd fragrance catalog, manage your Cabinet & Wishlist, add bottl
 - **My Cabinet & Wishlist**: Filter by `Current`, `Tried`, `Finished`, or `Wishlist`, log a wear, switch status, or remove.
 - **Quick Save Fragrance**: Search and add directly to Cabinet, Wishlist, or any Collection (including creating new collections).
 - **Wearing Today (Menu Bar)**: Displays today's Scent of the Day and quick Cabinet picks right in your macOS menu bar.
+
+## Raycast AI
+Mention Noteboxd in Raycast AI Chat or Quick AI (Raycast Pro) and ask things like:
+- "@Noteboxd What am I wearing today?"
+- "@Noteboxd Find a vanilla fragrance"
+- "@Noteboxd What is in my wishlist?"
+- "@Noteboxd Log Aventus as wearing today" (asks you to confirm)
+- "@Noteboxd Save Aventus to my wishlist" (asks you to confirm)

@@ -80,5 +80,109 @@
       "mode": "menu-bar",
       "interval": "15m"
     }
-  ]
+  ],
+  "tools": [
+    {
+      "name": "search-fragrances",
+      "title": "Search Fragrances",
+      "description": "Search the Noteboxd fragrance encyclopedia by fragrance name, brand, or note."
+    },
+    {
+      "name": "get-cabinet",
+      "title": "Get Cabinet",
+      "description": "List fragrances in the user's Noteboxd Cabinet or Wishlist."
+    },
+    {
+      "name": "get-wearing-today",
+      "title": "Get Wearing Today",
+      "description": "Get what the user is wearing today and their recent wears on Noteboxd."
+    },
+    {
+      "name": "log-wearing",
+      "title": "Log Wearing Today",
+      "description": "Log a fragrance as Wearing Today on Noteboxd, after user confirmation."
+    },
+    {
+      "name": "save-fragrance",
+      "title": "Save Fragrance",
+      "description": "Save a fragrance to the user's Noteboxd Cabinet or Wishlist, after user confirmation."
+    }
+  ],
+  "ai": {
+    "instructions": "Noteboxd is a fragrance encyclopedia and community. The user's saved bottles live in their Cabinet (CURRENT, TRIED, FINISHED) and Wishlist. Use search-fragrances to find fragrances and get ids before saving or logging a wear. Scores are community scores out of 10. If a tool returns an error about sign-in, tell the user to run any Noteboxd command in Raycast to sign in.",
+    "evals": [
+      {
+        "input": "@noteboxd-raycast What am I wearing today?",
+        "mocks": {
+          "get-wearing-today": {
+            "today": [
+              {
+                "id": "1",
+                "name": "Aventus",
+                "brand": "Creed",
+                "note": null
+              }
+            ],
+            "recent": []
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-wearing-today"
+          },
+          {
+            "meetsCriteria": "Tells the user they are wearing Aventus by Creed today"
+          }
+        ]
+      },
+      {
+        "input": "@noteboxd-raycast Find vanilla fragrances",
+        "mocks": {
+          "search-fragrances": {
+            "count": 1,
+            "fragrances": [
+              {
+                "id": "2",
+                "name": "Vanilla Woods",
+                "brand": "The 7 Virtues",
+                "communityScore": 7.2
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "search-fragrances"
+          },
+          {
+            "meetsCriteria": "Lists Vanilla Woods as a search result"
+          }
+        ]
+      },
+      {
+        "input": "@noteboxd-raycast What is in my wishlist?",
+        "mocks": {
+          "get-cabinet": {
+            "status": "WISHLIST",
+            "count": 1,
+            "fragrances": [
+              {
+                "id": "3",
+                "name": "Aventus",
+                "brand": "Creed"
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-cabinet"
+          },
+          {
+            "meetsCriteria": "Lists Aventus by Creed from the wishlist"
+          }
+        ]
+      }
+    ]
+  }
 }
