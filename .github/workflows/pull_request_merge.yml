@@ -114,8 +114,27 @@ jobs:
         uses: raycast/github-actions/get-changed-extensions@v1.18.0
         with:
           pull_request_number: "${{ inputs.pr_number }}"
+      # Don't use `gh pr checkout`: it fetches refs/pull/N/head, which GitHub updates asynchronously
+      # and can lag behind the real head. A commit built on a stale ref can't fast-forward the PR branch.
       - name: Checkout PR
-        run: gh pr checkout ${{ github.event.inputs.pr_number }}
+        env:
+          PR_NUMBER: ${{ inputs.pr_number }}
+        run: |
+          set -euo pipefail
+          pr=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json headRefOid,headRefName,headRepository,headRepositoryOwner)
+          head_sha=$(jq -r .headRefOid <<< "$pr")
+          head_branch=$(jq -r .headRefName <<< "$pr")
+          head_repo="$(jq -r .headRepositoryOwner.login <<< "$pr")/$(jq -r .headRepository.name <<< "$pr")"
+
+          # refs/pull/N/head can lag behind the real head, so fetch the branch from the head repo itself.
+          git fetch --no-tags "https://${GITHUB_TOKEN}@github.com/${head_repo}.git" "$head_branch"
+          fetched=$(git rev-parse FETCH_HEAD)
+          if [[ "$fetched" != "$head_sha" ]]; then
+            echo "::error::Head branch $head_repo:$head_branch is at $fetched but GitHub reports the PR head as $head_sha. Run the merge again."
+            exit 1
+          fi
+          git checkout -B "$head_branch" "$head_sha"
+          echo "Checked out $head_sha from $head_repo:$head_branch"
       - name: Update CHANGELOG.md
         id: update_changelog
         run: |
@@ -265,7 +284,7 @@ jobs:
             git commit --message "$commit_msg"
 
             if ! git push https://${{ env.GITHUB_TOKEN }}@github.com/"$pr_repo_owner"/"$pr_repo_name".git HEAD:"$pr_branch"; then
-              echo "::error::Couldn't push to $pr_repo_owner/$pr_repo_name. Either the author pushed new commits since this run started (run the merge again), or the PR comes from an organization-owned fork, which never accepts maintainer edits (ask the author to apply these changes or to open the PR from a personal fork)."
+              echo "::error::Couldn't push to $pr_repo_owner/$pr_repo_name. This run checked out the PR's current head, so either the author pushed new commits while it was running (run the merge again), or the PR comes from an organization-owned fork, which never accepts maintainer edits (ask the author to apply these changes or to open the PR from a personal fork)."
               exit 1
             fi
             echo "Pushed changes."
@@ -275,10 +294,25 @@ jobs:
             echo "changes_pushed=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Sleep for 30 seconds
+      # The merge below passes --match-head-commit, so GitHub has to report the pushed commit as the
+      # PR head first. Poll for that instead of sleeping a fixed time.
+      - name: Wait for GitHub to register the push
         if: steps.commit_changes.outputs.changes_pushed == 'true'
-        run: sleep 30
-        shell: bash
+        env:
+          PR_NUMBER: ${{ inputs.pr_number }}
+        run: |
+          set -euo pipefail
+          want=$(git rev-parse HEAD)
+          for i in $(seq 1 45); do
+            pr=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json headRefOid,mergeable)
+            if [[ $(jq -r .headRefOid <<< "$pr") == "$want" && $(jq -r .mergeable <<< "$pr") != "UNKNOWN" ]]; then
+              echo "PR head is $want after $i checks"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::GitHub didn't register $want as the PR head within 90s. Run the merge again."
+          exit 1
 
       # --repo stops gh from switching the local checkout to main and pulling it after the merge,
       # which took up to 13 minutes on this repo while holding the merge queue.
