@@ -8,7 +8,7 @@ import { NowPlayingState } from "./components/nowPlayingAccessory";
 import { useQueue } from "./hooks/useQueue";
 import { usePlayerState } from "./hooks/usePlayerState";
 import { QueueItem } from "./api/getQueue";
-import { PlayerState } from "./api/getPlayerState";
+import { PlayerState } from "./api/playerState";
 import { getErrorMessage } from "./helpers/getError";
 import { queueEntryOf, QueueNumbering, queueRowId, renumberQueue } from "./helpers/queueEntries";
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { usePromise } from "@raycast/utils";
-import { getPlayerState, PlayerState, setPlayerPaused } from "../api/getPlayerState";
+import { getPlayerState, PlayerState, setPlayerPaused } from "../api/playerState";
 
 // Check again while the view is open, so a pause, resume or new song from another app or device shows up.
 const REFRESH_MS = 5000;

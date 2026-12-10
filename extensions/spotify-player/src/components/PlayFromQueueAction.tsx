@@ -1,6 +1,6 @@
 import { Action, Clipboard, getPreferenceValues, Icon, popToRoot, showHUD, showToast, Toast } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
-import { setPlayerPaused } from "../api/getPlayerState";
+import { setPlayerPaused } from "../api/playerState";
 import { isJumping, JumpInProgressError, jumpFinished, JumpResult, skipToQueueItem } from "../api/skipToQueueItem";
 import { getErrorMessage } from "../helpers/getError";
 
