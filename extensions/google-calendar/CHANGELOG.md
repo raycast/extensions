@@ -1,6 +1,6 @@
 # Google Calendar Changelog
 
-## [All Calendars in List Events] - {PR_MERGE_DATE}
+## [All Calendars in List Events] - 2026-12-10
 
 - Add an **All Calendars** option to the List Events calendar dropdown that shows upcoming events from every visible calendar in one list, sorted by start time. Each event shows a dot in its calendar's color, and its actions (response, delete) apply to that calendar.
 
