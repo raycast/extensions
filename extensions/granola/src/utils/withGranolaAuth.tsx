@@ -5,9 +5,11 @@ import getAccessToken, { SignInRequired } from "./getAccessToken";
 import { DeviceGrant, GranolaSignInError } from "./granolaAuthProtocol";
 import { PendingSignIn, clearPendingSignIn, readPendingSignIn, runDeviceSignIn } from "./deviceSignIn";
 import { diagnostic } from "./diagnostics";
+import { clearWidgetCache } from "./meetingData";
 
-export function withGranolaAuth(Command: ComponentType) {
-  return function GranolaAuth() {
+export function withGranolaAuth<P extends object>(Command: ComponentType<P>) {
+  // Props pass through, so a command launched with a launchContext (such as from a widget) gets it.
+  return function GranolaAuth(props: P) {
     const [ready, setReady] = useState(false);
     const [checking, setChecking] = useState(true);
     const [busy, setBusy] = useState(false);
@@ -61,6 +63,9 @@ export function withGranolaAuth(Command: ComponentType) {
         });
         await progressToast?.hide();
         progressToast = undefined;
+        // Widgets keep meetings on disk; don't show one account's meetings to another. Clear before
+        // the command renders, so it can't load fresh data that this then deletes.
+        if (outcome === "saved") await clearWidgetCache().catch(() => undefined);
         setReady(true);
         // When another command finished sign-in, it already showed success.
         if (outcome === "saved") await showToast({ style: Toast.Style.Success, title: "Signed In to Granola" });
@@ -79,7 +84,7 @@ export function withGranolaAuth(Command: ComponentType) {
       }
     }
 
-    if (ready) return <Command />;
+    if (ready) return <Command {...props} />;
     return (
       <GranolaSignInView
         checking={checking}
