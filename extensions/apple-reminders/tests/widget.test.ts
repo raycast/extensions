@@ -1,9 +1,11 @@
 import assert from "node:assert";
-import { describe, it } from "node:test";
+import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import { Color } from "@raycast/api";
 
 import { filterAndSortWidgetReminders, formatWidgetSubtitle } from "../src/helpers/widget";
 import type { Reminder } from "../src/hooks/useData";
+
+const FIXED_MIDDAY = new Date(2026, 11, 5, 12, 0, 0);
 
 function makeReminder(id: string, overrides: Partial<Reminder> = {}): Reminder {
   return {
@@ -25,6 +27,14 @@ function makeReminder(id: string, overrides: Partial<Reminder> = {}): Reminder {
 function isoOffsetMinutes(minutes: number): string {
   return new Date(Date.now() + minutes * 60_000).toISOString();
 }
+
+beforeEach(() => {
+  mock.timers.enable({ apis: ["Date"], now: FIXED_MIDDAY });
+});
+
+afterEach(() => {
+  mock.timers.reset();
+});
 
 describe("filterAndSortWidgetReminders", () => {
   it("excludes completed reminders and sorts overdue before upcoming", () => {

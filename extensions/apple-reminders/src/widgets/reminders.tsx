@@ -12,18 +12,35 @@ import {
 } from "@raycast/api";
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useMemo } from "react";
-import { getData, toggleCompletionStatus } from "swift:../../swift/AppleReminders";
+import { getData, getLists, updateReminder } from "swift:../../swift/AppleReminders";
 
 import { getPriorityIcon, isOverdue } from "../helpers";
 import { WidgetFilter, filterAndSortWidgetReminders, formatWidgetSubtitle } from "../helpers/widget";
 import type { Data, Reminder } from "../hooks/useData";
 
+async function fetchWidgetData(filter: WidgetFilter, listName?: string): Promise<Data> {
+  const normalizedList = listName?.trim().toLowerCase();
+  const searchText = filter === "high-priority" ? "high" : undefined;
+
+  if (normalizedList) {
+    const lists = await getLists();
+    const matchedList = lists.find((list) => list.title.toLowerCase() === normalizedList);
+    if (!matchedList) {
+      return { reminders: [], lists };
+    }
+    return (await getData(matchedList.id, searchText)) as Data;
+  }
+
+  const nativeListId = filter === "today" ? "today" : filter === "scheduled" ? "scheduled" : "all";
+  return (await getData(nativeListId, searchText)) as Data;
+}
+
 export default function RemindersWidget() {
   const { filter = "today", listName, showListTitle = false } = getPreferenceValues<Preferences.Widgets.Reminders>();
 
   const { data, isLoading, error, mutate, revalidate } = useCachedPromise(
-    () => getData(undefined, undefined) as Promise<Data>,
-    [],
+    (selectedFilter: WidgetFilter, selectedList?: string) => fetchWidgetData(selectedFilter, selectedList),
+    [filter as WidgetFilter, listName],
     {
       // Widgets cannot trigger showToast during automatic load/refresh.
       onError: () => {},
@@ -40,7 +57,7 @@ export default function RemindersWidget() {
 
   async function completeReminder(reminder: Reminder) {
     try {
-      await mutate(toggleCompletionStatus(reminder.id), {
+      await mutate(updateReminder({ reminderId: reminder.id, isCompleted: true }), {
         optimisticUpdate(current) {
           if (!current) return current;
           return {
