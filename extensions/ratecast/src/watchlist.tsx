@@ -1,11 +1,13 @@
 import {
   Action,
   ActionPanel,
+  Alert,
   Color,
   Icon,
   Keyboard,
   List,
   Toast,
+  confirmAlert,
   getPreferenceValues,
   openExtensionPreferences,
   showToast,
@@ -22,8 +24,8 @@ import {
   movementIcon,
   searchFiatPairs,
 } from "./currencies";
-import { clearRateApiCache, fetchWatchlistQuotes, searchCryptos } from "./rates";
 import { CRYPTO_PROVIDERS, FIAT_PROVIDERS, resolveDestination } from "./providers";
+import { clearRateApiCache, fetchWatchlistQuotes, searchCryptos } from "./rates";
 import { ChartRange, CryptoAsset, FiatPairAsset, RateQuote, WatchlistAsset } from "./types";
 import {
   MAX_WATCHLIST_ITEMS,
@@ -90,20 +92,28 @@ export default function ManageWatchlistCommand() {
   const prefCurrency = (prefs.baseCurrency || "USD").toUpperCase();
   const chartRange: ChartRange = prefs.chartRange === "7d" ? "7d" : "24h";
 
-  const [watchlist, setWatchlist] = useState<WatchlistAsset[]>([]);
-  const [baseCurrency, setBaseCurrency] = useState<string>(prefCurrency);
-  const [watchlistLoaded, setWatchlistLoaded] = useState(false);
   const [searchText, setSearchText] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [filter, setFilter] = useState<AssetFilter>("all");
 
-  useEffect(() => {
-    void Promise.all([loadWatchlist(), loadQuoteCurrency(prefCurrency)]).then(([items, quoteCurrency]) => {
-      setWatchlist(items);
-      setBaseCurrency(quoteCurrency);
-      setWatchlistLoaded(true);
-    });
-  }, [prefCurrency]);
+  const {
+    data: storedState,
+    isLoading: storageLoading,
+    mutate: mutateStorage,
+  } = usePromise(
+    async (defaultCurrency: string) => {
+      const [assets, quoteCurrency] = await Promise.all([loadWatchlist(), loadQuoteCurrency(defaultCurrency)]);
+      return { assets, quoteCurrency };
+    },
+    [prefCurrency],
+    {
+      failureToastOptions: { title: "Could not load saved watchlist" },
+    },
+  );
+
+  const watchlist = useMemo(() => storedState?.assets ?? [], [storedState]);
+  const baseCurrency = storedState?.quoteCurrency ?? prefCurrency;
+  const watchlistLoaded = !storageLoading && storedState !== undefined;
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -141,20 +151,15 @@ export default function ManageWatchlistCommand() {
     return map;
   }, [quotes]);
 
-  const { data: remoteCryptos, isLoading: cryptoSearchLoading } = usePromise(
-    async (query: string): Promise<CryptoAsset[]> => searchCryptos(query),
-    [debouncedQuery],
-    {
-      execute: debouncedQuery.length > 0 && filter !== "fiat",
-      onError: async (error) => {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Crypto search unavailable",
-          message: error.message,
-        });
-      },
-    },
-  );
+  const {
+    data: remoteCryptos,
+    isLoading: cryptoSearchLoading,
+    error: cryptoSearchError,
+    revalidate: revalidateCryptoSearch,
+  } = usePromise(async (query: string): Promise<CryptoAsset[]> => searchCryptos(query), [debouncedQuery], {
+    execute: debouncedQuery.length > 0 && filter !== "fiat",
+    failureToastOptions: { title: "Crypto search unavailable" },
+  });
 
   const fiatResults = useMemo(
     () => (filter === "crypto" ? [] : searchFiatPairs(searchText, baseCurrency)),
@@ -177,7 +182,10 @@ export default function ManageWatchlistCommand() {
   async function persistWatchlist(next: WatchlistAsset[], toastTitle?: string) {
     const saved = await saveWatchlist(next);
     clearRateApiCache();
-    setWatchlist(saved);
+    await mutateStorage(Promise.resolve({ assets: saved, quoteCurrency: baseCurrency }), {
+      optimisticUpdate: () => ({ assets: saved, quoteCurrency: baseCurrency }),
+      shouldRevalidateAfter: false,
+    });
     if (toastTitle) {
       await showToast({ style: Toast.Style.Success, title: toastTitle });
     }
@@ -186,7 +194,10 @@ export default function ManageWatchlistCommand() {
   async function handleSelectBaseCurrency(currency: string) {
     const saved = await saveQuoteCurrency(currency, prefCurrency);
     clearRateApiCache();
-    setBaseCurrency(saved);
+    await mutateStorage(Promise.resolve({ assets: watchlist, quoteCurrency: saved }), {
+      optimisticUpdate: () => ({ assets: watchlist, quoteCurrency: saved }),
+      shouldRevalidateAfter: false,
+    });
     await showToast({ style: Toast.Style.Success, title: `Converting to ${saved}` });
   }
 
@@ -229,9 +240,22 @@ export default function ManageWatchlistCommand() {
   }
 
   async function handleReset() {
+    const confirmed = await confirmAlert({
+      title: "Reset Watchlist?",
+      message: "This replaces your current watchlist with Bitcoin (BTC) and Ethereum (ETH).",
+      primaryAction: {
+        title: "Reset Watchlist",
+        style: Alert.ActionStyle.Destructive,
+      },
+    });
+    if (!confirmed) return;
+
     const defaults = await resetWatchlist();
     clearRateApiCache();
-    setWatchlist(defaults);
+    await mutateStorage(Promise.resolve({ assets: defaults, quoteCurrency: baseCurrency }), {
+      optimisticUpdate: () => ({ assets: defaults, quoteCurrency: baseCurrency }),
+      shouldRevalidateAfter: false,
+    });
     await showToast({ style: Toast.Style.Success, title: "Reset watchlist to BTC & ETH" });
   }
 
@@ -239,7 +263,7 @@ export default function ManageWatchlistCommand() {
     <Action.Push
       title={`Switch Conversion Currency (${baseCurrency})`}
       icon={Icon.Switch}
-      shortcut={Keyboard.Shortcut.Common.Copy}
+      shortcut={Keyboard.Shortcut.Common.CopyName}
       target={
         <CurrencyPickerView
           title="Conversion Currency"
@@ -256,6 +280,9 @@ export default function ManageWatchlistCommand() {
     if (filter === "all") return watchlist;
     return watchlist.filter((asset) => asset.kind === filter);
   }, [watchlist, filter]);
+
+  const showSearchErrorEmptyView =
+    isSearching && Boolean(cryptoSearchError) && cryptoResults.length === 0 && fiatResults.length === 0;
 
   return (
     <List
@@ -390,6 +417,7 @@ export default function ManageWatchlistCommand() {
                       <Action
                         title="Reset to Defaults (BTC & ETH)"
                         icon={Icon.RotateAntiClockwise}
+                        style={Action.Style.Destructive}
                         onAction={handleReset}
                       />
                     </ActionPanel.Section>
@@ -472,13 +500,32 @@ export default function ManageWatchlistCommand() {
         </List.Section>
       )}
 
+      {showSearchErrorEmptyView && (
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Could Not Search Cryptocurrencies"
+          description={cryptoSearchError?.message ?? "Check your connection and try again."}
+          actions={
+            <ActionPanel>
+              <Action title="Retry Search" icon={Icon.ArrowClockwise} onAction={revalidateCryptoSearch} />
+              {switchConversionCurrencyAction}
+            </ActionPanel>
+          }
+        />
+      )}
+
       {watchlist.length === 0 && !isSearching && (
         <List.EmptyView
           title="Your watchlist is empty"
           description="Search for any cryptocurrency or fiat currency above, or reset to Bitcoin & Ethereum."
           actions={
             <ActionPanel>
-              <Action title="Reset to Defaults (BTC & ETH)" icon={Icon.RotateAntiClockwise} onAction={handleReset} />
+              <Action
+                title="Reset to Defaults (BTC & ETH)"
+                icon={Icon.RotateAntiClockwise}
+                style={Action.Style.Destructive}
+                onAction={handleReset}
+              />
               {switchConversionCurrencyAction}
             </ActionPanel>
           }

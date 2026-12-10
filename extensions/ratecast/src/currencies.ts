@@ -283,32 +283,36 @@ export function formatRate(value: number, currencyCode: string): string {
   if (abs >= 10_000) {
     minimumFractionDigits = 0;
     maximumFractionDigits = 0;
-  } else if (abs >= 100) {
-    minimumFractionDigits = 2;
-    maximumFractionDigits = 2;
   } else if (abs >= 1) {
     minimumFractionDigits = 2;
     maximumFractionDigits = 2;
   } else if (abs >= 0.01) {
     minimumFractionDigits = 2;
     maximumFractionDigits = 4;
-  } else if (abs > 0) {
+  } else if (abs >= 0.0001) {
     minimumFractionDigits = 4;
     maximumFractionDigits = 6;
+  } else if (abs > 0) {
+    const leadingZeros = Math.max(0, Math.floor(-Math.log10(abs)));
+    minimumFractionDigits = Math.min(leadingZeros + 2, 10);
+    maximumFractionDigits = Math.min(leadingZeros + 4, 12);
   }
 
   const code = currencyCode.toUpperCase();
   if (code === "BTC" || code === "ETH") {
-    const decimals = abs >= 100 ? 2 : abs >= 1 ? 4 : 6;
-    const formatted = new Intl.NumberFormat("en-US", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: decimals,
-    }).format(value);
+    const decimals = abs >= 100 ? 2 : abs >= 1 ? 4 : abs >= 0.0001 ? 6 : Math.min(Math.floor(-Math.log10(abs)) + 4, 10);
+    const formatted =
+      abs > 0 && abs < 1e-8
+        ? value.toExponential(3)
+        : new Intl.NumberFormat("en-US", {
+            minimumFractionDigits: Math.min(2, decimals),
+            maximumFractionDigits: decimals,
+          }).format(value);
     return `${formatted} ${code}`;
   }
   if (code === "SATS") {
     const formatted = new Intl.NumberFormat("en-US", {
-      maximumFractionDigits: 0,
+      maximumFractionDigits: abs > 0 && abs < 1 ? 4 : 0,
     }).format(value);
     return `${formatted} sats`;
   }
@@ -317,6 +321,10 @@ export function formatRate(value: number, currencyCode: string): string {
       minimumFractionDigits = 0;
       maximumFractionDigits = 0;
     }
+  }
+
+  if (abs > 0 && abs < 1e-10) {
+    return `${code} ${value.toExponential(3)}`;
   }
 
   try {

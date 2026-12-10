@@ -11,15 +11,31 @@ const FRANKFURTER_BASE = "https://api.frankfurter.dev/v1";
 const FAWAZ_CDN_BASE = "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies";
 
 const MAX_CHART_POINTS = 60;
-const REQUEST_TIMEOUT_MS = 10_000;
+const PER_REQUEST_TIMEOUT_MS = 5_000;
+const TOTAL_LOAD_BUDGET_MS = 22_000;
 const QUOTES_CACHE_TTL_MS = 45_000;
 const FX_FACTOR_CACHE_TTL_MS = 5 * 60_000;
 
-const apiCache = new Cache({ namespace: "ratecast-api-v1" });
+/** Verified CoinGecko ID -> Binance/Yahoo symbol mappings to prevent ticker collisions. */
+const VERIFIED_SYMBOL_BY_COIN_ID: Record<string, string> = Object.fromEntries(
+  POPULAR_CRYPTOS.map((coin) => [coin.coinId, coin.symbol.toUpperCase()]),
+);
+
+const apiCache = new Cache({ namespace: "ratecast-api-v2" });
 
 interface CacheEnvelope<T> {
   value: T;
   expiresAt: number;
+}
+
+interface TimedPoint {
+  time: number;
+  value: number;
+}
+
+interface ConversionSeries {
+  spot: number;
+  points: TimedPoint[];
 }
 
 interface CoinGeckoMarketRow {
@@ -48,6 +64,7 @@ interface YahooChartResponse {
         regularMarketPrice?: number;
         chartPreviousClose?: number;
       };
+      timestamp?: number[];
       indicators?: {
         quote?: Array<{
           close?: Array<number | null>;
@@ -101,8 +118,8 @@ export function clearRateApiCache() {
   apiCache.clear();
 }
 
-function withTimeout(signal?: AbortSignal): AbortSignal {
-  const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+function withTimeout(signal?: AbortSignal, timeoutMs = PER_REQUEST_TIMEOUT_MS): AbortSignal {
+  const timeout = AbortSignal.timeout(timeoutMs);
   return signal ? AbortSignal.any([signal, timeout]) : timeout;
 }
 
@@ -122,6 +139,23 @@ function computeSeriesChangePercent(points: number[]): number | null {
   const last = points[points.length - 1];
   if (!Number.isFinite(first) || !Number.isFinite(last) || first === 0) return null;
   return ((last - first) / first) * 100;
+}
+
+/** Looks up the conversion rate nearest to timestamp `time` in a sorted series. */
+function rateAtTime(series: ConversionSeries, time: number): number {
+  const pts = series.points;
+  if (pts.length === 0) return series.spot;
+  if (time <= pts[0].time) return pts[0].value;
+  if (time >= pts[pts.length - 1].time) return pts[pts.length - 1].value;
+
+  let lo = 0;
+  let hi = pts.length - 1;
+  while (lo + 1 < hi) {
+    const mid = (lo + hi) >> 1;
+    if (pts[mid].time <= time) lo = mid;
+    else hi = mid;
+  }
+  return Math.abs(time - pts[lo].time) <= Math.abs(pts[hi].time - time) ? pts[lo].value : pts[hi].value;
 }
 
 function buildQuote(params: {
@@ -161,16 +195,63 @@ function buildQuote(params: {
   };
 }
 
-async function fetchBinanceSpotUsd(symbol: string, signal?: AbortSignal): Promise<number | null> {
+function extractYahooTimedPoints(
+  payload: YahooChartResponse,
+  windowMs: number,
+): { spot: number | null; points: TimedPoint[] } {
+  const result = payload.chart?.result?.[0];
+  const timestamps = result?.timestamp ?? [];
+  const closes = result?.indicators?.quote?.[0]?.close ?? [];
+  const allPoints: TimedPoint[] = [];
+
+  for (let i = 0; i < Math.min(timestamps.length, closes.length); i++) {
+    const ts = timestamps[i];
+    const close = closes[i];
+    if (typeof ts === "number" && typeof close === "number" && Number.isFinite(close) && close > 0) {
+      allPoints.push({ time: ts * 1000, value: close });
+    }
+  }
+
+  const latestTime = allPoints.length > 0 ? allPoints[allPoints.length - 1].time : Date.now();
+  const cutoff = latestTime - windowMs;
+  const trimmed = allPoints.filter((point) => point.time >= cutoff);
+  const points = trimmed.length >= 2 ? trimmed : allPoints;
+  const metaSpot = result?.meta?.regularMarketPrice;
+  const spot =
+    typeof metaSpot === "number" && Number.isFinite(metaSpot) && metaSpot > 0
+      ? metaSpot
+      : (points[points.length - 1]?.value ?? null);
+
+  return { spot, points };
+}
+
+async function fetchBinanceTimedUsd(
+  symbol: string,
+  chartRange: ChartRange,
+  signal?: AbortSignal,
+): Promise<TimedPoint[] | null> {
   try {
-    const response = await fetch(`${BINANCE_BASE}/ticker/price?symbol=${encodeURIComponent(`${symbol}USDT`)}`, {
+    const interval = chartRange === "7d" ? "4h" : "30m";
+    const limit = chartRange === "7d" ? 43 : 49;
+    const url = `${BINANCE_BASE}/klines?symbol=${encodeURIComponent(`${symbol}USDT`)}&interval=${interval}&limit=${limit}`;
+    const response = await fetch(url, {
       signal: withTimeout(signal),
       headers: { Accept: "application/json" },
     });
     if (!response.ok) return null;
-    const payload = (await response.json()) as { price?: string };
-    const price = Number(payload.price);
-    return Number.isFinite(price) && price > 0 ? price : null;
+
+    const klines = (await response.json()) as Array<Array<string | number>>;
+    if (!Array.isArray(klines) || klines.length === 0) return null;
+
+    const points: TimedPoint[] = [];
+    for (const row of klines) {
+      const time = Number(row[0]);
+      const close = Number(row[4]);
+      if (Number.isFinite(time) && Number.isFinite(close) && close > 0) {
+        points.push({ time, value: close });
+      }
+    }
+    return points.length > 0 ? points : null;
   } catch {
     return null;
   }
@@ -193,197 +274,222 @@ async function fetchFawazSpot(from: string, to: string, signal?: AbortSignal): P
   }
 }
 
-async function fetchYahooSpot(ticker: string, signal?: AbortSignal): Promise<number | null> {
+async function fetchYahooSeries(
+  ticker: string,
+  chartRange: ChartRange,
+  signal?: AbortSignal,
+): Promise<ConversionSeries | null> {
   try {
-    const response = await fetch(`${YAHOO_CHART_BASE}/${encodeURIComponent(ticker)}?range=1d&interval=1h`, {
+    const rangeParam = chartRange === "7d" ? "7d" : "2d";
+    const intervalParam = chartRange === "7d" ? "1h" : "30m";
+    const windowMs = (chartRange === "7d" ? 7 : 1) * 24 * 60 * 60_000;
+    const url = `${YAHOO_CHART_BASE}/${encodeURIComponent(ticker)}?range=${rangeParam}&interval=${intervalParam}`;
+    const response = await fetch(url, {
       signal: withTimeout(signal),
       headers: { Accept: "application/json", "User-Agent": "Mozilla/5.0" },
     });
     if (!response.ok) return null;
+
     const payload = (await response.json()) as YahooChartResponse;
-    const price = payload.chart?.result?.[0]?.meta?.regularMarketPrice;
-    return typeof price === "number" && Number.isFinite(price) && price > 0 ? price : null;
+    const { spot, points } = extractYahooTimedPoints(payload, windowMs);
+    if (spot === null) return null;
+    return { spot, points };
   } catch {
     return null;
   }
 }
 
-async function fetchFrankfurterSpot(from: string, to: string, signal?: AbortSignal): Promise<number | null> {
-  try {
-    const response = await fetch(
-      `${FRANKFURTER_BASE}/latest?base=${encodeURIComponent(from)}&symbols=${encodeURIComponent(to)}`,
-      {
-        signal: withTimeout(signal),
-        headers: { Accept: "application/json" },
-      },
-    );
-    if (!response.ok) return null;
-    const payload = (await response.json()) as { rates?: Record<string, number> };
-    const rate = payload.rates?.[to];
-    return typeof rate === "number" && Number.isFinite(rate) && rate > 0 ? rate : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Returns how many units of `targetCurrency` equal 1 USD. Cached for 5 minutes. */
-async function getUsdToCurrencyFactor(targetCurrency: string, signal?: AbortSignal): Promise<number> {
-  const target = targetCurrency.toUpperCase();
-  if (target === "USD") return 1;
-
-  const cacheKey = `fx-factor:${target}`;
-  const cached = readCache<number>(cacheKey);
-  if (cached !== undefined) return cached;
-
-  let factor: number | null = null;
-  if (target === "BTC" || target === "SATS") {
-    const btcUsd =
-      (await fetchBinanceSpotUsd("BTC", signal)) ??
-      (await fetchYahooSpot("BTC-USD", signal)) ??
-      (await fetchFawazSpot("BTC", "USD", signal));
-    if (btcUsd && btcUsd > 0) {
-      factor = target === "SATS" ? 100_000_000 / btcUsd : 1 / btcUsd;
-    }
-  } else if (target === "ETH") {
-    const ethUsd =
-      (await fetchBinanceSpotUsd("ETH", signal)) ??
-      (await fetchYahooSpot("ETH-USD", signal)) ??
-      (await fetchFawazSpot("ETH", "USD", signal));
-    if (ethUsd && ethUsd > 0) {
-      factor = 1 / ethUsd;
-    }
-  } else {
-    factor =
-      (await fetchYahooSpot(`USD${target}=X`, signal)) ??
-      (await fetchFrankfurterSpot("USD", target, signal)) ??
-      (await fetchFawazSpot("USD", target, signal));
-  }
-
-  if (!factor || !Number.isFinite(factor) || factor <= 0) {
-    throw new Error(`Could not load USD/${target} conversion rate.`);
-  }
-
-  writeCache(cacheKey, factor, FX_FACTOR_CACHE_TTL_MS);
-  return factor;
-}
-
-async function fetchCryptoFromBinance(
-  asset: CryptoAsset,
-  targetCurrency: string,
-  usdFactor: number,
+async function fetchFrankfurterSeries(
+  from: string,
+  to: string,
   chartRange: ChartRange,
   signal?: AbortSignal,
-): Promise<RateQuote | null> {
-  const symbol = asset.symbol.toUpperCase();
-  if (symbol === "USDT") {
-    return buildQuote({
-      id: asset.id,
-      kind: "crypto",
-      label: symbol,
-      name: asset.name,
-      coinId: asset.coinId,
-      price: usdFactor,
-      change24h: 0,
-      chartChange: 0,
-      quoteCurrency: targetCurrency,
-      points: [usdFactor, usdFactor],
-    });
-  }
-
+): Promise<ConversionSeries | null> {
   try {
-    const interval = chartRange === "7d" ? "4h" : "30m";
-    const limit = chartRange === "7d" ? 42 : 49;
-    const url = `${BINANCE_BASE}/klines?symbol=${encodeURIComponent(`${symbol}USDT`)}&interval=${interval}&limit=${limit}`;
+    const end = new Date();
+    const lookbackDays = chartRange === "7d" ? 11 : 5;
+    const start = new Date(end.getTime() - lookbackDays * 24 * 60 * 60_000);
+    const startDate = start.toISOString().slice(0, 10);
+    const endDate = end.toISOString().slice(0, 10);
+    const url = `${FRANKFURTER_BASE}/${startDate}..${endDate}?base=${encodeURIComponent(from)}&symbols=${encodeURIComponent(to)}`;
+
     const response = await fetch(url, {
       signal: withTimeout(signal),
       headers: { Accept: "application/json" },
     });
     if (!response.ok) return null;
 
-    const klines = (await response.json()) as Array<Array<string | number>>;
-    if (!Array.isArray(klines) || klines.length === 0) return null;
+    const payload = (await response.json()) as FrankfurterRangeResponse;
+    const allPoints: TimedPoint[] = Object.entries(payload.rates ?? {})
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([dateStr, map]) => ({ time: Date.parse(`${dateStr}T16:00:00Z`), value: map[to] }))
+      .filter(
+        (point) => Number.isFinite(point.time) && typeof point.value === "number" && Number.isFinite(point.value),
+      );
 
-    const closesUsd = klines.map((row) => Number(row[4])).filter((value) => Number.isFinite(value) && value > 0);
-    if (closesUsd.length === 0) return null;
-
-    const convertedPoints = closesUsd.map((value) => value * usdFactor);
-    const price = convertedPoints[convertedPoints.length - 1];
-    const dayPoints = chartRange === "7d" ? convertedPoints.slice(-7) : convertedPoints;
-    const change24h = computeSeriesChangePercent(dayPoints);
-    const chartChange = chartRange === "24h" ? change24h : (computeSeriesChangePercent(convertedPoints) ?? change24h);
-
-    return buildQuote({
-      id: asset.id,
-      kind: "crypto",
-      label: symbol,
-      name: asset.name,
-      coinId: asset.coinId,
-      price,
-      change24h,
-      chartChange,
-      quoteCurrency: targetCurrency,
-      points: convertedPoints,
-    });
+    if (allPoints.length === 0) return null;
+    const points = chartRange === "24h" ? allPoints.slice(-2) : allPoints.slice(-7);
+    return { spot: points[points.length - 1].value, points };
   } catch {
     return null;
   }
 }
 
-async function fetchCryptoFromYahoo(
-  asset: CryptoAsset,
+/** Returns spot and historical conversion series for `1 USD -> targetCurrency`. Cached for 5 minutes. */
+async function getUsdToCurrencySeries(
   targetCurrency: string,
-  usdFactor: number,
+  chartRange: ChartRange,
+  signal?: AbortSignal,
+): Promise<ConversionSeries> {
+  const target = targetCurrency.toUpperCase();
+  if (target === "USD") return { spot: 1, points: [] };
+
+  const cacheKey = `fx-series:${target}:${chartRange}`;
+  const cached = readCache<ConversionSeries>(cacheKey);
+  if (cached) return cached;
+
+  let series: ConversionSeries | null = null;
+  if (target === "BTC" || target === "SATS" || target === "ETH") {
+    const baseSym = target === "ETH" ? "ETH" : "BTC";
+    const scale = target === "SATS" ? 100_000_000 : 1;
+    const binancePts = await fetchBinanceTimedUsd(baseSym, chartRange, signal);
+    if (binancePts && binancePts.length > 0) {
+      const converted = binancePts.map((pt) => ({ time: pt.time, value: scale / pt.value }));
+      series = { spot: converted[converted.length - 1].value, points: converted };
+    } else {
+      const yahoo = await fetchYahooSeries(`${baseSym}-USD`, chartRange, signal);
+      if (yahoo) {
+        series = {
+          spot: scale / yahoo.spot,
+          points: yahoo.points.map((pt) => ({ time: pt.time, value: scale / pt.value })),
+        };
+      } else {
+        const spotUsd = await fetchFawazSpot(baseSym, "USD", signal);
+        if (spotUsd) series = { spot: scale / spotUsd, points: [] };
+      }
+    }
+  } else {
+    series =
+      (await fetchYahooSeries(`USD${target}=X`, chartRange, signal)) ??
+      (await fetchFrankfurterSeries("USD", target, chartRange, signal));
+    if (!series) {
+      const cdnSpot = await fetchFawazSpot("USD", target, signal);
+      if (cdnSpot) series = { spot: cdnSpot, points: [] };
+    }
+  }
+
+  if (!series || !Number.isFinite(series.spot) || series.spot <= 0) {
+    throw new Error(`Could not load USD/${target} conversion rate.`);
+  }
+
+  writeCache(cacheKey, series, FX_FACTOR_CACHE_TTL_MS);
+  return series;
+}
+
+function convertTimedPoints(usdPoints: TimedPoint[], conversion: ConversionSeries): number[] {
+  return usdPoints.map((pt) => pt.value * rateAtTime(conversion, pt.time));
+}
+
+function buildIdentityQuote(asset: CryptoAsset, targetCurrency: string, fixedValue: number): RateQuote {
+  return buildQuote({
+    id: asset.id,
+    kind: "crypto",
+    label: asset.symbol.toUpperCase(),
+    name: asset.name,
+    coinId: asset.coinId,
+    price: fixedValue,
+    change24h: 0,
+    chartChange: 0,
+    quoteCurrency: targetCurrency,
+    points: [fixedValue, fixedValue],
+  });
+}
+
+async function fetchCryptoFromBinance(
+  asset: CryptoAsset,
+  verifiedSymbol: string,
+  targetCurrency: string,
+  conversion: ConversionSeries,
   chartRange: ChartRange,
   signal?: AbortSignal,
 ): Promise<RateQuote | null> {
-  const symbol = asset.symbol.toUpperCase();
-  try {
-    const url = `${YAHOO_CHART_BASE}/${encodeURIComponent(`${symbol}-USD`)}?range=5d&interval=1h`;
-    const response = await fetch(url, {
-      signal: withTimeout(signal),
-      headers: { Accept: "application/json", "User-Agent": "Mozilla/5.0" },
-    });
-    if (!response.ok) return null;
-
-    const payload = (await response.json()) as YahooChartResponse;
-    const result = payload.chart?.result?.[0];
-    const closesUsd = (result?.indicators?.quote?.[0]?.close ?? []).filter(
-      (value): value is number => typeof value === "number" && Number.isFinite(value) && value > 0,
-    );
-    const spotUsd =
-      typeof result?.meta?.regularMarketPrice === "number" && Number.isFinite(result.meta.regularMarketPrice)
-        ? result.meta.regularMarketPrice
-        : closesUsd[closesUsd.length - 1];
-    if (typeof spotUsd !== "number" || !Number.isFinite(spotUsd) || spotUsd <= 0) return null;
-
-    const dayUsd = closesUsd.slice(-25);
-    const selectedUsd = chartRange === "24h" ? dayUsd : closesUsd;
-    const points = (selectedUsd.length > 0 ? selectedUsd : [spotUsd]).map((value) => value * usdFactor);
-    const price = spotUsd * usdFactor;
-    const change24h = computeSeriesChangePercent(dayUsd.length >= 2 ? dayUsd : closesUsd);
-    const chartChange = chartRange === "24h" ? change24h : (computeSeriesChangePercent(points) ?? change24h);
-
+  if (verifiedSymbol === "USDT") {
+    const converted =
+      conversion.points.length >= 2 ? conversion.points.map((pt) => pt.value) : [conversion.spot, conversion.spot];
+    const change = computeSeriesChangePercent(converted);
     return buildQuote({
       id: asset.id,
       kind: "crypto",
-      label: symbol,
+      label: verifiedSymbol,
       name: asset.name,
       coinId: asset.coinId,
-      price,
-      change24h,
-      chartChange,
+      price: conversion.spot,
+      change24h: change,
+      chartChange: change,
       quoteCurrency: targetCurrency,
-      points,
+      points: converted,
     });
-  } catch {
-    return null;
   }
+
+  const usdPoints = await fetchBinanceTimedUsd(verifiedSymbol, chartRange, signal);
+  if (!usdPoints || usdPoints.length === 0) return null;
+
+  const convertedPoints = convertTimedPoints(usdPoints, conversion);
+  const price = usdPoints[usdPoints.length - 1].value * conversion.spot;
+  const dayPoints = chartRange === "7d" ? convertedPoints.slice(-7) : convertedPoints;
+  const change24h = computeSeriesChangePercent(dayPoints);
+  const chartChange = chartRange === "24h" ? change24h : (computeSeriesChangePercent(convertedPoints) ?? change24h);
+
+  return buildQuote({
+    id: asset.id,
+    kind: "crypto",
+    label: verifiedSymbol,
+    name: asset.name,
+    coinId: asset.coinId,
+    price,
+    change24h,
+    chartChange,
+    quoteCurrency: targetCurrency,
+    points: convertedPoints,
+  });
+}
+
+async function fetchCryptoFromYahoo(
+  asset: CryptoAsset,
+  verifiedSymbol: string,
+  targetCurrency: string,
+  conversion: ConversionSeries,
+  chartRange: ChartRange,
+  signal?: AbortSignal,
+): Promise<RateQuote | null> {
+  const yahoo = await fetchYahooSeries(`${verifiedSymbol}-USD`, chartRange, signal);
+  if (!yahoo) return null;
+
+  const convertedPoints =
+    yahoo.points.length > 0 ? convertTimedPoints(yahoo.points, conversion) : [yahoo.spot * conversion.spot];
+  const price = yahoo.spot * conversion.spot;
+  const dayPoints = chartRange === "7d" ? convertedPoints.slice(-25) : convertedPoints;
+  const change24h = computeSeriesChangePercent(dayPoints);
+  const chartChange = chartRange === "24h" ? change24h : (computeSeriesChangePercent(convertedPoints) ?? change24h);
+
+  return buildQuote({
+    id: asset.id,
+    kind: "crypto",
+    label: verifiedSymbol,
+    name: asset.name,
+    coinId: asset.coinId,
+    price,
+    change24h,
+    chartChange,
+    quoteCurrency: targetCurrency,
+    points: convertedPoints,
+  });
 }
 
 async function fetchCryptosFromCoinGecko(
   assets: CryptoAsset[],
   targetCurrency: string,
-  usdFactor: number,
+  conversion: ConversionSeries,
   chartRange: ChartRange,
   signal?: AbortSignal,
 ): Promise<Map<string, RateQuote>> {
@@ -393,7 +499,6 @@ async function fetchCryptosFromCoinGecko(
   try {
     const directSupported = COINGECKO_VS_CURRENCIES.has(targetCurrency.toLowerCase());
     const vs = directSupported ? targetCurrency.toLowerCase() : "usd";
-    const multiplier = directSupported ? 1 : usdFactor;
     const ids = assets.map((asset) => asset.coinId).join(",");
     const url = `${COINGECKO_BASE}/coins/markets?vs_currency=${encodeURIComponent(vs)}&ids=${encodeURIComponent(ids)}&sparkline=true&price_change_percentage=24h`;
 
@@ -410,16 +515,30 @@ async function fetchCryptosFromCoinGecko(
       const row = byCoinId.get(asset.coinId);
       if (!row || typeof row.current_price !== "number" || !Number.isFinite(row.current_price)) continue;
 
-      const price = row.current_price * multiplier;
-      const sparkline = (row.sparkline_in_7d?.price ?? [])
-        .filter((value): value is number => typeof value === "number" && Number.isFinite(value))
-        .map((value) => value * multiplier);
-      const selected = chartRange === "24h" ? sparkline.slice(-24) : sparkline;
-      const points = selected.length > 0 ? [...selected, price] : [price];
+      const rawSparkline = (row.sparkline_in_7d?.price ?? []).filter(
+        (value): value is number => typeof value === "number" && Number.isFinite(value),
+      );
+      const now = Date.now();
+      const timedSparkline: TimedPoint[] = rawSparkline.map((value, idx) => ({
+        time: now - (rawSparkline.length - 1 - idx) * 60 * 60_000,
+        value,
+      }));
+      const selectedTimed = chartRange === "24h" ? timedSparkline.slice(-24) : timedSparkline;
+
+      const price = directSupported ? row.current_price : row.current_price * conversion.spot;
+      const points = directSupported
+        ? [...selectedTimed.map((pt) => pt.value), price]
+        : [...convertTimedPoints(selectedTimed, conversion), price];
+      const daySeries = directSupported
+        ? timedSparkline.slice(-24).map((pt) => pt.value)
+        : convertTimedPoints(timedSparkline.slice(-24), conversion);
+
       const change24h =
-        typeof row.price_change_percentage_24h === "number" && Number.isFinite(row.price_change_percentage_24h)
+        directSupported &&
+        typeof row.price_change_percentage_24h === "number" &&
+        Number.isFinite(row.price_change_percentage_24h)
           ? row.price_change_percentage_24h
-          : computeSeriesChangePercent(sparkline.slice(-24));
+          : computeSeriesChangePercent(daySeries);
       const chartChange = chartRange === "24h" ? change24h : (computeSeriesChangePercent(points) ?? change24h);
 
       quotes.set(
@@ -447,14 +566,13 @@ async function fetchCryptosFromCoinGecko(
 
 async function fetchCryptoFromCoinbaseOrCdn(
   asset: CryptoAsset,
+  verifiedSymbol: string,
   targetCurrency: string,
-  usdFactor: number,
+  conversion: ConversionSeries,
   signal?: AbortSignal,
 ): Promise<RateQuote | null> {
-  const symbol = asset.symbol.toUpperCase();
-
   try {
-    const response = await fetch(`${COINBASE_BASE}/exchange-rates?currency=${encodeURIComponent(symbol)}`, {
+    const response = await fetch(`${COINBASE_BASE}/exchange-rates?currency=${encodeURIComponent(verifiedSymbol)}`, {
       signal: withTimeout(signal),
       headers: { Accept: "application/json" },
     });
@@ -463,12 +581,16 @@ async function fetchCryptoFromCoinbaseOrCdn(
       const direct = Number(payload.data?.rates?.[targetCurrency]);
       const usd = Number(payload.data?.rates?.USD);
       const price =
-        Number.isFinite(direct) && direct > 0 ? direct : Number.isFinite(usd) && usd > 0 ? usd * usdFactor : undefined;
+        Number.isFinite(direct) && direct > 0
+          ? direct
+          : Number.isFinite(usd) && usd > 0
+            ? usd * conversion.spot
+            : undefined;
       if (price !== undefined) {
         return buildQuote({
           id: asset.id,
           kind: "crypto",
-          label: symbol,
+          label: verifiedSymbol,
           name: asset.name,
           coinId: asset.coinId,
           price,
@@ -483,15 +605,15 @@ async function fetchCryptoFromCoinbaseOrCdn(
     // Fall through to CDN spot fallback.
   }
 
-  const cdnDirect = await fetchFawazSpot(symbol, targetCurrency, signal);
-  const cdnUsd = cdnDirect === null ? await fetchFawazSpot(symbol, "USD", signal) : null;
-  const price = cdnDirect ?? (cdnUsd !== null ? cdnUsd * usdFactor : null);
+  const cdnDirect = await fetchFawazSpot(verifiedSymbol, targetCurrency, signal);
+  const cdnUsd = cdnDirect === null ? await fetchFawazSpot(verifiedSymbol, "USD", signal) : null;
+  const price = cdnDirect ?? (cdnUsd !== null ? cdnUsd * conversion.spot : null);
   if (price === null) return null;
 
   return buildQuote({
     id: asset.id,
     kind: "crypto",
-    label: symbol,
+    label: verifiedSymbol,
     name: asset.name,
     coinId: asset.coinId,
     price,
@@ -506,96 +628,116 @@ async function fetchCryptoQuotes(
   assets: CryptoAsset[],
   baseCurrency: string,
   chartRange: ChartRange,
-  signal?: AbortSignal,
+  signal: AbortSignal,
 ): Promise<Map<string, RateQuote>> {
   const quotes = new Map<string, RateQuote>();
   if (assets.length === 0) return quotes;
 
   const targetCurrency = baseCurrency.toUpperCase();
-  const usdFactor = await getUsdToCurrencyFactor(targetCurrency, signal);
 
-  // 1. Primary: Binance Vision (high limit, 1h klines) -> Fallback 1: Yahoo Finance (1h chart)
-  const unresolved: CryptoAsset[] = [];
-  for (let i = 0; i < assets.length; i += 4) {
-    signal?.throwIfAborted();
-    const batch = assets.slice(i, i + 4);
-    const settled = await Promise.all(
-      batch.map(async (asset) => {
-        const binance = await fetchCryptoFromBinance(asset, targetCurrency, usdFactor, chartRange, signal);
-        if (binance) return { asset, quote: binance };
-
-        const yahoo = await fetchCryptoFromYahoo(asset, targetCurrency, usdFactor, chartRange, signal);
-        if (yahoo) return { asset, quote: yahoo };
-
-        return { asset, quote: null };
-      }),
-    );
-    for (const item of settled) {
-      if (item.quote) {
-        quotes.set(item.asset.id, item.quote);
-      } else {
-        unresolved.push(item.asset);
-      }
-    }
-  }
-
-  if (unresolved.length === 0) return quotes;
-
-  // 2. Fallback 2: CoinGecko (batched single request for long-tail tokens)
-  const cgQuotes = await fetchCryptosFromCoinGecko(unresolved, targetCurrency, usdFactor, chartRange, signal);
-  const stillUnresolved: CryptoAsset[] = [];
-  for (const asset of unresolved) {
-    const quote = cgQuotes.get(asset.id);
-    if (quote) {
-      quotes.set(asset.id, quote);
+  // Resolve exact identity pairs (BTC/BTC, BTC/SATS, ETH/ETH) immediately without network calls.
+  const remaining: CryptoAsset[] = [];
+  for (const asset of assets) {
+    if (asset.coinId === "bitcoin" && targetCurrency === "BTC") {
+      quotes.set(asset.id, buildIdentityQuote(asset, targetCurrency, 1));
+    } else if (asset.coinId === "bitcoin" && targetCurrency === "SATS") {
+      quotes.set(asset.id, buildIdentityQuote(asset, targetCurrency, 100_000_000));
+    } else if (asset.coinId === "ethereum" && targetCurrency === "ETH") {
+      quotes.set(asset.id, buildIdentityQuote(asset, targetCurrency, 1));
     } else {
-      stillUnresolved.push(asset);
+      remaining.push(asset);
     }
   }
+  if (remaining.length === 0) return quotes;
 
-  if (stillUnresolved.length === 0) return quotes;
+  const conversion = await getUsdToCurrencySeries(targetCurrency, chartRange, signal);
 
-  // 3. Fallback 3: Coinbase & jsDelivr Currency CDN (spot rate fallback)
-  const finalSettled = await Promise.all(
-    stillUnresolved.map((asset) => fetchCryptoFromCoinbaseOrCdn(asset, targetCurrency, usdFactor, signal)),
+  // Split verified symbols (safe for Binance/Yahoo) vs custom CoinGecko coinIds (must match by coinId first).
+  const verifiedAssets: Array<{ asset: CryptoAsset; symbol: string }> = [];
+  const coinIdOnlyAssets: CryptoAsset[] = [];
+  for (const asset of remaining) {
+    const verified = VERIFIED_SYMBOL_BY_COIN_ID[asset.coinId];
+    if (verified) verifiedAssets.push({ asset, symbol: verified });
+    else coinIdOnlyAssets.push(asset);
+  }
+
+  // Fetch verified symbols (Binance -> Yahoo) and custom coinIds (CoinGecko by exact coinId) in parallel.
+  const unresolvedVerified: Array<{ asset: CryptoAsset; symbol: string }> = [];
+
+  await Promise.all([
+    (async () => {
+      const settled = await Promise.all(
+        verifiedAssets.map(async ({ asset, symbol }) => {
+          if (signal.aborted) return { asset, symbol, quote: null };
+          const binance = await fetchCryptoFromBinance(asset, symbol, targetCurrency, conversion, chartRange, signal);
+          if (binance) return { asset, symbol, quote: binance };
+          if (signal.aborted) return { asset, symbol, quote: null };
+          const yahoo = await fetchCryptoFromYahoo(asset, symbol, targetCurrency, conversion, chartRange, signal);
+          return { asset, symbol, quote: yahoo };
+        }),
+      );
+      for (const item of settled) {
+        if (item.quote) quotes.set(item.asset.id, item.quote);
+        else unresolvedVerified.push({ asset: item.asset, symbol: item.symbol });
+      }
+    })(),
+    (async () => {
+      if (coinIdOnlyAssets.length === 0 || signal.aborted) return;
+      const cgQuotes = await fetchCryptosFromCoinGecko(
+        coinIdOnlyAssets,
+        targetCurrency,
+        conversion,
+        chartRange,
+        signal,
+      );
+      for (const [id, quote] of cgQuotes) quotes.set(id, quote);
+    })(),
+  ]);
+
+  if (unresolvedVerified.length === 0 || signal.aborted) return quotes;
+
+  // Fallback for unresolved verified assets: CoinGecko batch -> Coinbase/CDN spot.
+  const cgFallback = await fetchCryptosFromCoinGecko(
+    unresolvedVerified.map((item) => item.asset),
+    targetCurrency,
+    conversion,
+    chartRange,
+    signal,
   );
-  for (const quote of finalSettled) {
+  const finalUnresolved: Array<{ asset: CryptoAsset; symbol: string }> = [];
+  for (const item of unresolvedVerified) {
+    const quote = cgFallback.get(item.asset.id);
+    if (quote) quotes.set(item.asset.id, quote);
+    else finalUnresolved.push(item);
+  }
+
+  if (finalUnresolved.length === 0 || signal.aborted) return quotes;
+
+  const spotSettled = await Promise.all(
+    finalUnresolved.map(({ asset, symbol }) =>
+      fetchCryptoFromCoinbaseOrCdn(asset, symbol, targetCurrency, conversion, signal),
+    ),
+  );
+  for (const quote of spotSettled) {
     if (quote) quotes.set(quote.id, quote);
   }
 
   return quotes;
 }
 
-async function fetchFiatFromYahoo(
+async function fetchFiatQuote(
   asset: FiatPairAsset,
   chartRange: ChartRange,
-  signal?: AbortSignal,
+  signal: AbortSignal,
 ): Promise<RateQuote | null> {
-  const ticker = `${asset.from}${asset.to}=X`;
-  try {
-    const url = `${YAHOO_CHART_BASE}/${encodeURIComponent(ticker)}?range=5d&interval=1h`;
-    const response = await fetch(url, {
-      signal: withTimeout(signal),
-      headers: { Accept: "application/json", "User-Agent": "Mozilla/5.0" },
-    });
-    if (!response.ok) return null;
+  if (signal.aborted) return null;
 
-    const payload = (await response.json()) as YahooChartResponse;
-    const result = payload.chart?.result?.[0];
-    const closes = (result?.indicators?.quote?.[0]?.close ?? []).filter(
-      (value): value is number => typeof value === "number" && Number.isFinite(value),
-    );
-    const price =
-      typeof result?.meta?.regularMarketPrice === "number" && Number.isFinite(result.meta.regularMarketPrice)
-        ? result.meta.regularMarketPrice
-        : closes[closes.length - 1];
-    if (typeof price !== "number" || !Number.isFinite(price)) return null;
-
-    const dayPoints = closes.slice(-24);
-    const selectedPoints = chartRange === "24h" ? dayPoints : closes;
-    const change24h = computeSeriesChangePercent(dayPoints.length >= 2 ? dayPoints : closes);
-    const chartChange = chartRange === "24h" ? change24h : (computeSeriesChangePercent(selectedPoints) ?? change24h);
-
+  const yahoo = await fetchYahooSeries(`${asset.from}${asset.to}=X`, chartRange, signal);
+  if (yahoo) {
+    const values = yahoo.points.map((pt) => pt.value);
+    const dayPoints = chartRange === "7d" ? values.slice(-25) : values;
+    const change24h = computeSeriesChangePercent(dayPoints);
+    const chartChange = chartRange === "24h" ? change24h : (computeSeriesChangePercent(values) ?? change24h);
     return buildQuote({
       id: asset.id,
       kind: "fiat",
@@ -603,42 +745,21 @@ async function fetchFiatFromYahoo(
       name: asset.name,
       from: asset.from,
       to: asset.to,
-      price,
+      price: yahoo.spot,
       change24h,
       chartChange,
       quoteCurrency: asset.to,
-      points: selectedPoints.length > 0 ? selectedPoints : [price],
+      points: values.length > 0 ? values : [yahoo.spot],
     });
-  } catch {
-    return null;
   }
-}
 
-async function fetchFiatFromFrankfurter(asset: FiatPairAsset, signal?: AbortSignal): Promise<RateQuote | null> {
-  try {
-    const end = new Date();
-    const start = new Date(end.getTime() - 14 * 24 * 60 * 60_000);
-    const startDate = start.toISOString().slice(0, 10);
-    const endDate = end.toISOString().slice(0, 10);
-    const url = `${FRANKFURTER_BASE}/${startDate}..${endDate}?base=${encodeURIComponent(asset.from)}&symbols=${encodeURIComponent(asset.to)}`;
+  if (signal.aborted) return null;
 
-    const response = await fetch(url, {
-      signal: withTimeout(signal),
-      headers: { Accept: "application/json" },
-    });
-    if (!response.ok) return null;
-
-    const payload = (await response.json()) as FrankfurterRangeResponse;
-    const entries = Object.entries(payload.rates ?? {})
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([, map]) => map[asset.to])
-      .filter((value): value is number => typeof value === "number" && Number.isFinite(value));
-    if (entries.length === 0) return null;
-
-    const price = entries[entries.length - 1];
-    const change24h = entries.length >= 2 ? computeSeriesChangePercent(entries.slice(-2)) : null;
-    const chartChange = computeSeriesChangePercent(entries) ?? change24h;
-
+  const frankfurter = await fetchFrankfurterSeries(asset.from, asset.to, chartRange, signal);
+  if (frankfurter) {
+    const values = frankfurter.points.map((pt) => pt.value);
+    const change24h = values.length >= 2 ? computeSeriesChangePercent(values.slice(-2)) : null;
+    const chartChange = chartRange === "24h" ? change24h : (computeSeriesChangePercent(values) ?? change24h);
     return buildQuote({
       id: asset.id,
       kind: "fiat",
@@ -646,20 +767,18 @@ async function fetchFiatFromFrankfurter(asset: FiatPairAsset, signal?: AbortSign
       name: asset.name,
       from: asset.from,
       to: asset.to,
-      price,
+      price: frankfurter.spot,
       change24h,
       chartChange,
       quoteCurrency: asset.to,
-      points: entries,
+      points: values,
     });
-  } catch {
-    return null;
   }
-}
 
-async function fetchFiatFromCdn(asset: FiatPairAsset, signal?: AbortSignal): Promise<RateQuote | null> {
-  const price = await fetchFawazSpot(asset.from, asset.to, signal);
-  if (price === null) return null;
+  if (signal.aborted) return null;
+
+  const cdnSpot = await fetchFawazSpot(asset.from, asset.to, signal);
+  if (cdnSpot === null) return null;
 
   return buildQuote({
     id: asset.id,
@@ -668,7 +787,7 @@ async function fetchFiatFromCdn(asset: FiatPairAsset, signal?: AbortSignal): Pro
     name: asset.name,
     from: asset.from,
     to: asset.to,
-    price,
+    price: cdnSpot,
     change24h: null,
     chartChange: null,
     quoteCurrency: asset.to,
@@ -679,30 +798,15 @@ async function fetchFiatFromCdn(asset: FiatPairAsset, signal?: AbortSignal): Pro
 async function fetchFiatQuotes(
   assets: FiatPairAsset[],
   chartRange: ChartRange,
-  signal?: AbortSignal,
+  signal: AbortSignal,
 ): Promise<Map<string, RateQuote>> {
   const quotes = new Map<string, RateQuote>();
   if (assets.length === 0) return quotes;
 
-  for (let i = 0; i < assets.length; i += 4) {
-    signal?.throwIfAborted();
-    const batch = assets.slice(i, i + 4);
-    const settled = await Promise.all(
-      batch.map(async (asset) => {
-        const yahoo = await fetchFiatFromYahoo(asset, chartRange, signal);
-        if (yahoo) return yahoo;
-
-        const frankfurter = await fetchFiatFromFrankfurter(asset, signal);
-        if (frankfurter) return frankfurter;
-
-        return fetchFiatFromCdn(asset, signal);
-      }),
-    );
-    for (const quote of settled) {
-      if (quote) quotes.set(quote.id, quote);
-    }
+  const settled = await Promise.all(assets.map((asset) => fetchFiatQuote(asset, chartRange, signal)));
+  for (const quote of settled) {
+    if (quote) quotes.set(quote.id, quote);
   }
-
   return quotes;
 }
 
@@ -723,12 +827,14 @@ export async function fetchWatchlistQuotes(
     if (cached && cached.length > 0) return cached;
   }
 
+  // Bound the entire load below Raycast's 30-second widget timeout.
+  const loadSignal = withTimeout(signal, TOTAL_LOAD_BUDGET_MS);
   const cryptos = assets.filter((asset): asset is CryptoAsset => asset.kind === "crypto");
   const fiats = assets.filter((asset): asset is FiatPairAsset => asset.kind === "fiat");
 
   const [cryptoResult, fiatResult] = await Promise.allSettled([
-    fetchCryptoQuotes(cryptos, targetCurrency, chartRange, signal),
-    fetchFiatQuotes(fiats, chartRange, signal),
+    fetchCryptoQuotes(cryptos, targetCurrency, chartRange, loadSignal),
+    fetchFiatQuotes(fiats, chartRange, loadSignal),
   ]);
 
   const quoteMap = new Map<string, RateQuote>();
@@ -761,7 +867,9 @@ async function searchCryptosFromYahoo(query: string, signal?: AbortSignal): Prom
     signal: withTimeout(signal),
     headers: { Accept: "application/json", "User-Agent": "Mozilla/5.0" },
   });
-  if (!response.ok) return [];
+  if (!response.ok) {
+    throw new Error(`Search failed (HTTP ${response.status}).`);
+  }
 
   const payload = (await response.json()) as YahooSearchResponse;
   const results: CryptoAsset[] = [];
@@ -797,6 +905,8 @@ export async function searchCryptos(query: string, signal?: AbortSignal): Promis
   );
 
   let remoteMatches: CryptoAsset[] = [];
+  let remoteError: Error | undefined;
+
   try {
     const response = await fetch(`${COINGECKO_BASE}/search?query=${encodeURIComponent(trimmed)}`, {
       signal: withTimeout(signal),
@@ -814,8 +924,21 @@ export async function searchCryptos(query: string, signal?: AbortSignal): Promis
     } else {
       remoteMatches = await searchCryptosFromYahoo(trimmed, signal);
     }
-  } catch {
-    remoteMatches = await searchCryptosFromYahoo(trimmed, signal).catch(() => []);
+  } catch (cause) {
+    try {
+      remoteMatches = await searchCryptosFromYahoo(trimmed, signal);
+    } catch (fallbackCause) {
+      remoteError =
+        fallbackCause instanceof Error
+          ? fallbackCause
+          : cause instanceof Error
+            ? cause
+            : new Error("Could not reach search providers.");
+    }
+  }
+
+  if (remoteError && localMatches.length === 0) {
+    throw remoteError;
   }
 
   const merged: CryptoAsset[] = [];

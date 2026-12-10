@@ -3,7 +3,7 @@
   "name": "ratecast",
   "title": "Ratecast",
   "description": "Track live crypto and fiat currency rates in Root Search widgets and manage your watchlist.",
-  "icon": "ratecast-icon.png",
+  "icon": "icon.png",
   "author": "andredezzy",
   "categories": [
     "Finance"

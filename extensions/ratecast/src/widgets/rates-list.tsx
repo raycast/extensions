@@ -31,7 +31,9 @@ export default function RatesListWidget() {
     LIVE_REFRESH_INTERVAL_MS,
   );
 
-  const activeCurrency = currencyOverride ?? data?.quoteCurrency ?? prefCurrency;
+  const activeCurrency = isLoading
+    ? (currencyOverride ?? data?.quoteCurrency ?? prefCurrency)
+    : (data?.quoteCurrency ?? currencyOverride ?? prefCurrency);
 
   const handleSelectCurrency = useCallback(
     async (currency: string) => {
