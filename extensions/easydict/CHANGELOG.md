@@ -1,5 +1,70 @@
 # `Easydict` Changelog
 
+## [v3.7.0] - 2026-11-30
+
+### ✨ New Features
+
+- Added **Search Selected Text**, which reads the selection before Raycast opens and then starts a fresh search. Pressing its hotkey on a new selection replaces a search that is still open, where re-invoking **Search Word** only brings the previous search back. With nothing selected, it reopens the last search and restores any manually chosen target language (kept for 30 minutes; cleared when you clear the search bar, or with **Clear Query Cache** when caching is enabled).
+  - Thanks to [@d3faulter](https://github.com/d3faulter)!
+- In **Manage Providers**, built-in dictionary and translation providers can be enabled or disabled. Changes made there override the Extension Settings checkbox for queries (marked with `*`); toggling back to match Extension Settings or choosing **Follow Extension Settings** clears the override, while API keys and other options stay in Extension Settings.
+  - Thanks to [@RUSRUSHB](https://github.com/RUSRUSHB)!
+
+### 🐞 Bug Fixes
+
+- Updated `@deeplx/core` to fix DeepLX Translate failures.
+- Fixed Baidu Translate language codes for Slovak, Malay, Slovenian, Hindi, Khmer, and Lao, and stopped sending unsupported Mongolian queries to Baidu.
+
+## [v3.6.0] - 2026-11-24
+
+### ⚠️ Behavioral Changes
+
+- Removed Tencent Cloud TMT translation and language detection. To translate with Tencent, add the **Tencent TokenHub** preset in **Manage Providers** and enter a separate TokenHub API key. The preset defaults to `hy-mt2-lite`. Previously saved Tencent translations remain available in **Favorite Words**.
+
+### ✨ New Features
+
+- Added **Wiktionary Dictionary**, a free dictionary that fills gaps such as English ↔ Danish. It shows available target-language translations for English words and labels English definitions when they serve as a fallback. Results can include IPA pronunciation, recorded audio, word forms, and usage examples. The setup screen now shows all three built-in dictionary switches. Wiktionary is off by default and can be enabled in the extension settings.
+  - Thanks to [@d3faulter](https://github.com/d3faulter)!
+
+## [v3.5.0] - 2026-10-02
+
+### ✨ New Features
+
+#### Windows OCR Screenshot Translation
+
+- **OCR Translate** now works on Windows: drag-select a screen area, recognize the text locally with the built-in Windows OCR engine, and query it in Easydict. Install an OCR language pack in Windows Settings to recognize languages other than your Windows display language.
+- Added the **Select OCR Language** command to pin an installed Windows OCR language; the default **Automatic (Windows profile)** uses the OCR languages from your Windows language settings.
+
+Thanks to [@duckieeeduck](https://github.com/duckieeeduck) for the original Windows implementation ([raycast/extensions#30884](https://github.com/raycast/extensions/pull/30884))!
+
+### 🐞 Bug Fixes
+
+- Query Cache, AI Query Cache, AnkiConnect URL, and Anki Deck no longer appear in the first-run preferences form. These are optional settings, and leaving them empty falls back to their defaults.
+
+## [v3.4.0] - 2026-10-01
+
+### ✨ New Features
+
+#### Add Favorite Words to Anki
+
+- Added **Add to Anki** and **Add All to Anki** actions to Favorite Words, sending cards to Anki through the AnkiConnect add-on. Cards include the word, phonetic, pronunciation audio, translations, and dictionary explanations.
+- Added the **Add Favorites to Anki Automatically** preference (off by default). Removing a favorite does not delete its Anki card.
+
+Thanks to [@cassieliang6709](https://github.com/cassieliang6709) for contributing this feature!
+
+### 💎 Improvements
+
+- Improved content page rendering: headwords and pronunciations use a text layout that wraps naturally instead of a fixed-size image; saved favorites no longer repeat the language direction.
+- **Clear Query Cache** is hidden while both Query Cache and AI Query Cache are Off, since there is nothing to clear.
+- Favorites with unreadable saved data can be recovered or exported instead of being discarded.
+
+### 🐞 Bug Fixes
+
+- Fixed the Requery All Services shortcut conflict: read actions keep `Cmd+R` / `Cmd+Shift+R`, and Requery All Services uses `Cmd+Option+R` (`Ctrl+Alt+R` on Windows).
+  - Thanks to [@qizidog](https://github.com/qizidog)
+- Resolve the Serbian preference alias (`sr` → `sr-Latn`) when reading language preferences.
+- Keep the active query running when an AI provider falls back from unsupported JSON output.
+- Preserve AI model loading when a provider's catalog refreshes.
+
 ## [v3.3.0] - 2026-09-19
 
 ### ✨ New Features

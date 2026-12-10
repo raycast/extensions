@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "pomodoro",
   "title": "Pomodoro",
-  "description": "Pomodoro extension with menu-bar timer",
+  "description": "Pomodoro timer for your Mac with a menu bar countdown, focus and break intervals, stats and optional Slack status updates.",
   "icon": "icon.png",
   "crossExtensions": [
     "yakitrak/do-not-disturb"
@@ -17,13 +17,15 @@
     "nathanjms",
     "cchalop1",
     "hayden_barnes",
-    "j3lte",
     "litomore",
     "ridemountainpig",
     "meganpearson",
     "alastairsounds",
     "dangkhoipro",
     "cblokkeel"
+  ],
+  "pastContributors": [
+    "j3lte"
   ],
   "keywords": [
     "pomodoro",
@@ -343,6 +345,10 @@
           "title": "50:00"
         },
         {
+          "value": "52",
+          "title": "52:00"
+        },
+        {
           "value": "55",
           "title": "55:00"
         },
@@ -383,6 +389,10 @@
         {
           "value": "15",
           "title": "15:00"
+        },
+        {
+          "value": "17",
+          "title": "17:00"
         },
         {
           "value": "20",
@@ -449,6 +459,10 @@
         {
           "value": "15",
           "title": "15:00"
+        },
+        {
+          "value": "17",
+          "title": "17:00"
         },
         {
           "value": "20",

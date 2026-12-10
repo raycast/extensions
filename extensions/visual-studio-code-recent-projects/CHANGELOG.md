@@ -1,5 +1,35 @@
 # Visual Studio Code Changelog
 
+## [Add Ask AI Support] - 2026-12-08
+
+- Find recent and pinned projects, open recent projects, and check Git branches for local projects.
+- List installed extensions and their versions, search the marketplace, and open extension pages in the browser.
+- Install and uninstall extensions after confirming the exact extension ID.
+- Search Command Palette entries with the Raycast for VS Code companion extension.
+
+## [Add Grok Build] - 2026-12-07
+
+- Add `Grok Build` as a build option (macOS). It shares Cursor's bundle ID and data folder, so both are handled.
+
+## [Fix: Git error toasts for unavailable projects] - 2026-11-06
+
+- Stop showing a "Git Error" toast when the Git branch of a recent project can't be resolved, e.g. when the folder was deleted, is on an unreachable SSH mount, or is a worktree whose main repository was removed. The branch is now hidden instead.
+
+## [Fix Open Agents Window on macOS] - 2026-10-15
+
+- Fix `Open Agents Window` failing on macOS with `spawnSync ENOENT` by not quoting the CLI executable path when spawning without a shell. Fixes [#32324](https://github.com/raycast/extensions/issues/32324).
+
+## [Added new screenshots] - 2026-10-13
+
+## [Open Agents Window command and enhancements] - 2026-09-28
+
+- Add `Open Agents Window` command: opens Agents Window for VSCode, opens Antigravity 2.0 for Antigravity IDE
+- Add support for `Antigravity IDE` (replaces Antigravity)
+- Add `Open in new tab` preference: opens the folder in a new terminal tab
+- Use `wt.exe` (for Windows Terminal) so the default profile is used instead of CMD every time
+- Optimize Git branch fetching with caching
+- Bump all dependencies to the latest
+
 ## [Fix: Crash with remote SSH entries] - 2026-09-16
 
 - Fixed "Maximum update depth exceeded" crash when the recent projects list contains remote SSH entries. Items now use their full URI as a stable identifier, preventing Raycast from re-creating items during navigation. Fixes [#31120](https://github.com/raycast/extensions/issues/31120).

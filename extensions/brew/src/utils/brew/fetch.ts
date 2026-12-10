@@ -33,11 +33,14 @@ import {
   CHUNKED_CACHE_VERSION,
 } from "../cache";
 import { brewPath, brewCachePrefix } from "./paths";
+import { brewTrustFile } from "./trustFile";
 import { isCask, normalizeOutdatedResults } from "./helpers";
 import { execBrew, execBrewJson } from "./commands";
 import { parseBrewVulns, VulnResults } from "./vulns";
 import { invalidateBrewMajorVersion } from "./brew-version";
 import { compactCaskArtifacts } from "./link";
+import { ADOPT_INDEX_FILE, adoptIndexEntry, caskAppdir, caskOptsAppdir, type AdoptIndex } from "./adopt";
+import { AdoptIndexUnavailableError, isAbortError } from "../errors";
 import { brewLogger, cacheLogger } from "../logger";
 
 /// Cache Paths
@@ -61,7 +64,20 @@ const caskRemote: ChunkedRemote<Cask> = {
   url: caskURL,
   cachePath: caskCachePath,
   chunkedConfig: getChunkedCacheConfig("cask"),
-  compact: compactCaskArtifacts,
+  buildHooks: () => {
+    // Accumulated per build, never shared: a module-level map would keep a
+    // previous catalog's tokens after one is removed upstream.
+    const adopt: AdoptIndex = {};
+    return {
+      // Runs on the whole record, before `compact` deletes `artifacts`.
+      onRecord: (cask) => {
+        const entry = adoptIndexEntry(cask);
+        if (entry) adopt[cask.token] = entry;
+      },
+      compact: compactCaskArtifacts,
+      writeSidecar: (partialDir) => fs.writeFile(path.join(partialDir, ADOPT_INDEX_FILE), JSON.stringify(adopt)),
+    };
+  },
 };
 
 /** Extract index entry from a Formula */
@@ -106,10 +122,10 @@ export async function hasSearchCache(): Promise<boolean> {
  * Fetch all installed packages with full metadata.
  */
 export async function brewFetchInstalled(useCache: boolean, cancel?: AbortSignal): Promise<InstalledMap | undefined> {
-  const startTime = Date.now();
+  const startTime = performance.now();
   const results = await brewFetchInstallableResults(useCache, cancel);
   const mapped = brewMapInstalled(results);
-  const duration = Date.now() - startTime;
+  const duration = Math.round(performance.now() - startTime);
 
   if (mapped) {
     brewLogger.log("Installed packages fetched", {
@@ -125,7 +141,7 @@ export async function brewFetchInstalled(useCache: boolean, cancel?: AbortSignal
 }
 
 /**
- * Fetch all installed packages with full metadata, in their serialisable form.
+ * Fetch all installed packages with full metadata, in their serializable form.
  *
  * Prefer this over {@link brewFetchInstalled} when the result is persisted:
  * `InstalledMap` holds `Map`s, and `JSON.stringify(new Map())` is `{}`, so a
@@ -145,10 +161,10 @@ export async function brewFetchInstallableResults(
   }
 
   async function updateCache(): Promise<InstallableResults> {
-    const startTime = Date.now();
+    const startTime = performance.now();
     const info = await installed();
     const parsed = JSON.parse(info) as InstallableResults;
-    const duration = Date.now() - startTime;
+    const duration = Math.round(performance.now() - startTime);
 
     try {
       await fs.writeFile(installedCachePath, info);
@@ -212,6 +228,14 @@ export async function brewFetchInstallableResults(
     // covers a git-based install. Either may be absent, hence OrZero.
     const apiIndexTime = await mtimeMsOrZero(path.join(brewCachePrefix, "api"));
     const fetchHeadTime = await mtimeMsOrZero(brewPath(".git/FETCH_HEAD"));
+    // Homebrew 7.0.14 skips installed formulae from an untrusted tap, so a
+    // trust change (here or from the CLI) changes what `--installed` returns.
+    // The directory as well as the file: brew deletes trust.json when the last
+    // entry goes (trust/store.rb), which a missing file's 0 can't show, while
+    // the unlink, like the rename behind every atomic write, moves the
+    // directory's mtime.
+    const trustFile = brewTrustFile(process.env);
+    const trustTime = Math.max(await mtimeMsOrZero(trustFile), await mtimeMsOrZero(path.dirname(trustFile)));
 
     if (
       homebrewTime < cacheTime &&
@@ -220,7 +244,8 @@ export async function brewFetchInstallableResults(
       pinnedTime < cacheTime &&
       pinnedCasksTime < cacheTime &&
       apiIndexTime < cacheTime &&
-      fetchHeadTime < cacheTime
+      fetchHeadTime < cacheTime &&
+      trustTime < cacheTime
     ) {
       const cacheBuffer = await fs.readFile(installedCachePath);
       const cached = JSON.parse(cacheBuffer.toString()) as InstallableResults;
@@ -240,6 +265,7 @@ export async function brewFetchInstallableResults(
         locksTime,
         pinnedTime,
         pinnedCasksTime,
+        trustTime,
         cacheTime,
       });
       return await updateCache();
@@ -258,7 +284,7 @@ export async function brewFetchInstallableResults(
  *
  * Values read back out of a cache are not guaranteed to be what was written:
  * an entry persisted by an earlier version of the extension holds the mapped
- * form, whose `Map`s serialised to `{}`. Such an entry must be rejected rather
+ * form, whose `Map`s serialized to `{}`. Such an entry must be rejected rather
  * than rendered as an empty package list.
  */
 export function asInstallableResults(value: unknown): InstallableResults | undefined {
@@ -332,7 +358,7 @@ export async function brewFetchOutdated(
  * JSON on stdout is a success. Only an exit with nothing on stdout (an unknown
  * formula, a broken brew) is a real failure, and then brew's own `ExecError`
  * is rethrown so its stderr reaches the failure toast. Warnings brew emits
- * alongside a good scan (untrusted tap, missing SBOM) are logged, not surfaced.
+ * alongside a good scan (untrusted tap, missing SBOM) are logged.
  */
 export async function brewFetchVulns(cancel?: AbortSignal): Promise<VulnResults> {
   brewLogger.log("Scanning for vulnerabilities");
@@ -345,6 +371,8 @@ export async function brewFetchVulns(cancel?: AbortSignal): Promise<VulnResults>
     brewLogger.log("Vulnerability scan complete", {
       findingsCount: results.findings.length,
       skippedCount: results.skipped.length,
+      unscannedCount: results.unscanned.length,
+      outdatedWithoutSbomCount: results.outdatedWithoutSbom.length,
     });
     return results;
   };
@@ -379,7 +407,7 @@ export async function brewUpdate(cancel?: AbortSignal): Promise<void> {
  * waiting shows no update badge until something runs `brew update`.
  *
  * The refresh is unavoidably global: Homebrew has no per-tap, let alone
- * per-formula, update. What is scoped is the re-read afterwards — one
+ * per-formula, update. What is scoped is the re-read afterward — one
  * `brew info` for the package the user asked about, rather than the full
  * `brew outdated` sweep the Check for Updates command runs.
  *
@@ -391,7 +419,7 @@ export async function brewUpdate(cancel?: AbortSignal): Promise<void> {
  * unparseable JSON — a caller that names deletion would be guessing.
  *
  * Cancellation IS separated out and re-thrown, because that one is knowable:
- * without it, a user who cancelled mid-`brew info` got the same undefined and
+ * without it, a user who canceled mid-`brew info` got the same undefined and
  * an error toast for an operation they themselves stopped.
  */
 export async function brewCheckForUpdate(
@@ -482,6 +510,134 @@ export function invalidateChunkedCacheMemory(): void {
   formulaRemote.indexFetch = undefined;
   caskRemote.index = undefined;
   caskRemote.indexFetch = undefined;
+}
+
+/**
+ * Force the cask chunked cache to be rebuilt, sidecar included.
+ *
+ * The recovery path for a missing or damaged `adopt-index.json`. A plain
+ * revalidate cannot fix it: the chunk cache is still valid and current by its
+ * own test, so nothing would rebuild, and the sidecar would stay missing until
+ * the catalog next changed upstream.
+ *
+ * It deliberately deletes NOTHING. The build writes into `cask.partial` and only
+ * swaps on success, so leaving the live directory in place keeps it as the
+ * stale fallback if this rebuild fails — offline, say. Removing it first
+ * would mean a failed recovery for an Adopt-only file left Search with no
+ * casks at all.
+ *
+ * It also goes through `buildInProgress`, the same mutex every other cask
+ * build takes, so it cannot race a background refresh over the shared
+ * `cask.partial` directory. If a build is already running, that build writes
+ * the sidecar too, so waiting for it is the whole job.
+ */
+export async function rebuildCaskIndex(onProgress?: DownloadProgressCallback, signal?: AbortSignal): Promise<void> {
+  const state = caskIndexState;
+  if (state.buildInProgress) {
+    await state.buildInProgress;
+    return;
+  }
+  state.buildInProgress = ensureChunkedCache(state.remote, state.extractIndex, onProgress, signal, { force: true });
+  try {
+    await state.buildInProgress;
+  } finally {
+    state.buildInProgress = null;
+  }
+  // Only after success: Search re-reads the fresh index on its next query.
+  state.remote.index = undefined;
+  state.remote.indexFetch = undefined;
+}
+
+/**
+ * Full cask records for a handful of tokens, out of the chunked cache.
+ *
+ * Only ever called with the tokens that already matched an installed app's
+ * bundle name — 16 or so — so this loads a couple of chunk files, not the
+ * catalog. A token with no entry is simply absent from the result: the caller
+ * treats that as "the index and the chunks are out of step" and skips it.
+ */
+export async function loadCasksByToken(tokens: readonly string[]): Promise<Cask[]> {
+  if (tokens.length === 0) return [];
+  const wanted = new Set(tokens);
+  const index = await loadIndex(caskRemote.chunkedConfig);
+  const entries = index.entries.filter((entry) => wanted.has(entry.id));
+  return loadItemsFromChunks<Cask>(caskRemote.chunkedConfig, entries);
+}
+
+/**
+ * The folder brew installs casks into when this extension runs it.
+ *
+ * `brew config` prints `HOMEBREW_CASK_OPTS` after brew loads its `brew.env`
+ * files, which the extension's environment doesn't have. It prints the words as
+ * a Ruby array, or no line when the variable is unset. If brew fails or the
+ * line won't parse, this falls back to `caskAppdir`.
+ *
+ * Don't use `brew ruby` here. It's a developer command, and the first one a
+ * user runs turns on Homebrew's developer mode for good.
+ */
+export async function brewFetchCaskAppdir(cancel?: AbortSignal): Promise<string> {
+  const prefix = "HOMEBREW_CASK_OPTS: ";
+  try {
+    const { stdout } = await execBrew("config", { signal: cancel });
+    const line = stdout.split("\n").find((l) => l.startsWith(prefix));
+    if (!line) return caskOptsAppdir([]);
+    // Ruby's `inspect` matches JSON here, except that it escapes `#` before
+    // `{`, `$` and `@`.
+    const json = line.slice(prefix.length).replace(/\\[\\#]/g, (esc) => (esc === "\\#" ? "#" : esc));
+    const words: unknown = JSON.parse(json);
+    if (Array.isArray(words) && words.every((w) => typeof w === "string")) return caskOptsAppdir(words);
+    brewLogger.warn("Unexpected HOMEBREW_CASK_OPTS in brew config", { line });
+  } catch (err) {
+    if (isAbortError(err)) throw err;
+    brewLogger.warn("Could not read HOMEBREW_CASK_OPTS from brew config", {
+      error: err instanceof Error ? err.message : err,
+    });
+  }
+  return caskAppdir();
+}
+
+/**
+ * The derived index the Adopt scan matches against, or a reason it cannot.
+ *
+ * Every failure here reads the same way to a user — an empty list — and an
+ * empty list is a *claim*: "nothing on this Mac is adoptable". That claim is
+ * false whenever the file is merely missing or damaged, so this never returns
+ * an empty index. It throws, and the command renders "the cask index needs
+ * rebuilding" with a Rebuild action.
+ *
+ * A damaged file is deleted on the way out so the next build replaces it,
+ * rather than failing identically forever.
+ */
+export async function loadAdoptIndex(): Promise<AdoptIndex> {
+  const indexPath = path.join(caskRemote.chunkedConfig.baseDir, ADOPT_INDEX_FILE);
+  let raw: string;
+  try {
+    raw = await fs.readFile(indexPath, "utf-8");
+  } catch {
+    throw new AdoptIndexUnavailableError("The cask index has not been built yet.");
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    await fs.unlink(indexPath).catch(() => {});
+    throw new AdoptIndexUnavailableError("The cask index is damaged.");
+  }
+
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    await fs.unlink(indexPath).catch(() => {});
+    throw new AdoptIndexUnavailableError("The cask index is damaged.");
+  }
+
+  const index = parsed as AdoptIndex;
+  // No catalog has zero app-bearing casks — there are ~4,100 — so an empty
+  // object is damage rather than a result, and must not read as one.
+  if (Object.keys(index).length === 0) {
+    await fs.unlink(indexPath).catch(() => {});
+    throw new AdoptIndexUnavailableError("The cask index is empty.");
+  }
+  return index;
 }
 
 /**
@@ -645,9 +801,10 @@ async function ensureChunkedCache<T>(
   extractIndex: IndexExtractor<T>,
   onProgress?: DownloadProgressCallback,
   signal?: AbortSignal,
+  /** Rebuild even when the cache is current — the sidecar recovery path. */
+  options: { force?: boolean } = {},
 ): Promise<void> {
-  const isValid = await isChunkedCacheValid(remote.chunkedConfig, remote.url, signal);
-  if (isValid) {
+  if (!options.force && (await isChunkedCacheValid(remote.chunkedConfig, remote.url, signal))) {
     return;
   }
 
@@ -672,7 +829,7 @@ async function ensureChunkedCache<T>(
       extractIndex,
       onProgress,
       signal,
-      remote.compact,
+      remote.buildHooks?.(),
     );
     return;
   } catch (err) {
@@ -777,13 +934,13 @@ export async function fetchCaskItems(entries: IndexEntry[]): Promise<Cask[]> {
  * Much faster than fetching all installed packages.
  */
 export async function brewFetchFormulaInfo(name: string, cancel?: AbortSignal): Promise<Formula | undefined> {
-  const startTime = Date.now();
+  const startTime = performance.now();
   brewLogger.log("Fetching formula info", { name });
 
   try {
     const output = await execBrew(`info --json=v2 ${name}`, { signal: cancel });
     const results = JSON.parse(output.stdout) as InstallableResults;
-    const duration = Date.now() - startTime;
+    const duration = Math.round(performance.now() - startTime);
 
     if (results.formulae.length > 0) {
       brewLogger.log("Formula info fetched", { name, durationMs: duration });
@@ -803,7 +960,7 @@ export async function brewFetchFormulaInfo(name: string, cancel?: AbortSignal): 
  * Much faster than fetching all installed packages.
  */
 export async function brewFetchCaskInfo(token: string, cancel?: AbortSignal): Promise<Cask | undefined> {
-  const startTime = Date.now();
+  const startTime = performance.now();
   brewLogger.log("Fetching cask info", { token });
 
   try {
@@ -811,7 +968,7 @@ export async function brewFetchCaskInfo(token: string, cancel?: AbortSignal): Pr
     // same-named FORMULA (cli/named_args.rb), returning an empty `casks` array.
     const output = await execBrew(`info --json=v2 --cask ${token}`, { signal: cancel });
     const results = JSON.parse(output.stdout) as InstallableResults;
-    const duration = Date.now() - startTime;
+    const duration = Math.round(performance.now() - startTime);
 
     if (results.casks.length > 0) {
       brewLogger.log("Cask info fetched", { token, durationMs: duration });

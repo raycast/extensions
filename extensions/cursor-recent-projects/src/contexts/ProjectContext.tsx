@@ -1,9 +1,12 @@
 import { createContext, useContext, ReactNode } from "react";
 import { open, showHUD } from "@raycast/api";
+import { fileURLToPath } from "url";
 import { run } from "../integrations/cursor-directory";
 import { runAppleScriptSync } from "run-applescript";
 import { LaunchContext } from "../integrations/types";
 import { callbackLaunchCommand } from "raycast-cross-extension";
+import { closeCursorWindows, isWindows, openInCursor } from "../utils/windows";
+import { resolveCursorAppName } from "../utils";
 
 interface ProjectContextType {
   openProject: (uri: string, closeOtherWindows: boolean) => Promise<void>;
@@ -14,18 +17,27 @@ const ProjectContext = createContext<ProjectContextType | undefined>(undefined);
 export function ProjectProvider({ children, launchContext }: { children: ReactNode; launchContext?: LaunchContext }) {
   const openProject = async (uri: string, closeOtherWindows: boolean) => {
     try {
+      const appName = isWindows ? "" : resolveCursorAppName();
       if (closeOtherWindows) {
-        runAppleScriptSync(`
+        if (isWindows) {
+          await closeCursorWindows();
+        } else {
+          runAppleScriptSync(`
             tell application "System Events"
-              tell process "Cursor"
+              tell process "${appName}"
                 repeat while window 1 exists
                   click button 1 of window 1
                 end repeat
               end tell
             end tell
             `);
+        }
       }
-      await open(uri, "Cursor");
+      if (isWindows) {
+        await openInCursor(fileURLToPath(uri));
+      } else {
+        await open(uri, appName);
+      }
 
       const { cursorDirectory, callbackLaunchOptions } = launchContext || {};
 
@@ -38,7 +50,7 @@ export function ProjectProvider({ children, launchContext }: { children: ReactNo
       if (callbackLaunchOptions) {
         callbackLaunchCommand(callbackLaunchOptions, {
           // TODO should be determined what we want to expose
-          projectPath: uri.split("file://").slice(1).join("/"),
+          projectPath: fileURLToPath(uri),
         });
       }
     } catch (error) {

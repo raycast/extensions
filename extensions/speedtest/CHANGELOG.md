@@ -1,5 +1,14 @@
 # Speedtest Changelog
 
+## [Fix Windows CLI Extract] - 2026-12-07
+
+- Fixed Windows CLI install hanging / leaving an incomplete `speedtest.exe` by replacing `extract-zip` (yauzl 2.x) with PowerShell `Expand-Archive` and extracting into a temp folder before moving the binary into place.
+
+## [Add Ask AI Raycast Command] - 2026-09-27
+
+- Added Ask Speedtest in Raycast AI to run a speed test and answer questions about the current connection.
+- Added YAML evals for speed and latency questions.
+
 ## [Live Speed Meter] - 2026-09-09
 
 - The command now opens on a live speed meter: download and upload speedometers side by side (the running one animates, the other waits), bandwidth-over-time charts and a ping → download → upload phase strip, all rebuilt from generated SVG on every progress event.

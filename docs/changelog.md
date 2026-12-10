@@ -1,5 +1,36 @@
 # Changelog
 
+## 2.16.0 - 2026-12-10
+
+### ✨ New
+
+- **Widgets**: Extensions can now show widgets at the top of Root Search, such as the pull requests waiting for review, the song that's playing or the numbers someone checks every morning. Declare them in the new `widgets` array in your manifest and render one of seven templates from `src/widgets/<name>.tsx`: `Widget.Charts`, `Widget.Gauges`, `Widget.List`, `Widget.Media`, `Widget.Stats`, `Widget.Status` or `Widget.Timer`. Users add them with **Manage Widgets** and choose their size. Widgets can refresh in the background with an `interval`, and cards and their items can have their own actions. See [Widgets](./widgets/getting-started.md) and the [Widget API reference](./api-reference/widget.md).
+- **Environment**: `environment.entryPointType` is now `"widget"` when your code runs as a widget.
+- **Preferences**: Widgets can declare their own preferences, typed as `Preferences.Widgets.<WidgetName>`. Called from a widget, `openCommandPreferences()` opens the widget's preferences.
+
+## 2.10.0 - 2026-10-21
+
+### ✨ New
+
+- **Clipboard**: Added a `closeMainWindow` option to `Clipboard.paste`. Set it to `false` to keep the main window open while pasting into the frontmost application.
+- **AI Mentions**: Extensions can now offer items such as issues, notes, and documents in the AI Chat composer's `@` menu. Declare tools with the `AI mention search` functionality to provide searches or fixed lists of items. Return item content directly, or declare a `resourceProvider` entry point in your manifest to read items by URI. See [Composer Mentions](./api-reference/tool.md#composer-mentions).
+
+### 💎 Improvements
+
+- **Runtime**: Updated the extension runtime to Node.js 26.12.1. The CLI now targets Node.js 26.12.1 when the minimum version allowed by the extension's `@raycast/api` dependency is 2.10 or later.
+- **React**: Updated the extension runtime to React 19.3.1 and [React Developer Tools](./basics/debug-an-extension.md#react-developer-tools) to 8.0.0.
+- **TypeScript Definitions**: Updated `@types/node` to 26.6.5 and `@types/react` to 19.3.0 in the API and extension template.
+
+### 🐞 Fixes
+
+- **Pagination**: The `List` and `Grid` memory safeguard now estimates page costs per view, expires stale estimates, and rechecks blocked pagination so it can resume when memory is available. It checks again before loading a page and attempts garbage collection before refusing.
+
+## 2.9.0 - 2026-10-21
+
+### ✨ New
+
+- **OAuth**: Added an optional `revocationEndpoint` to `OAuth.PKCEClient` to request token revocation when users log out in Raycast Settings or extensions call `removeTokens()`. See [Token Revocation](./api-reference/oauth.md#token-revocation).
+
 ## 2.5.0 - 2026-09-24
 
 ### ✨ New

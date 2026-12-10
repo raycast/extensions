@@ -18,8 +18,10 @@ export const DEFAULT_AGENT_ORDER = [
   "kimi",
   "minimax",
   "minimaxcn",
+  "mistral",
   "opencode-go",
   "openrouter",
+  "raycast",
   "synthetic",
   "zai",
 ] as const satisfies readonly AgentId[];

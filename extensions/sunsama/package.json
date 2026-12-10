@@ -1,7 +1,7 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "sunsama",
-  "description": "Create, Edit, View, and Delete Tasks in Sunsama",
+  "description": "Create, view, edit and delete Sunsama tasks and subtasks, set a default channel, and manage tasks and timers with AI.",
   "license": "MIT",
   "scripts": {
     "dev": "ray develop",
@@ -313,7 +313,16 @@
       "required": false,
       "title": "Workspace URL",
       "placeholder": "https://app.sunsama.com/group/your-workspace",
-      "description": "Lets Open in Sunsama jump straight to a task. Copy it from the address bar while Sunsama is open. Without it, Open in Sunsama opens the app's home page."
+      "description": "Lets Open in Sunsama jump straight to a task on the web. Copy it from the address bar while Sunsama is open. Not needed with deep links on."
+    },
+    {
+      "name": "useDeepLinks",
+      "type": "checkbox",
+      "required": false,
+      "default": false,
+      "title": "Open Tasks",
+      "label": "Use Deep Links",
+      "description": "Open tasks in the Sunsama desktop app (sunsama://) instead of the website. Needs the app installed."
     }
   ],
   "title": "Sunsama",

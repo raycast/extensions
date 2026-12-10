@@ -132,21 +132,30 @@ export default function RepositoryActions<T = ExtendedRepositoryFieldsFragment[]
               onVisit(repository);
               cloneAndOpen(repository);
             }}
-            shortcut={Keyboard.Shortcut.Common.CopyName}
+            shortcut={{
+              macOS: { modifiers: ["cmd", "opt"], key: "o" },
+              Windows: { modifiers: ["ctrl", "alt"], key: "o" },
+            }}
           />
         )}
         <Action.Push
           icon={Icon.Terminal}
           title="Clone with Options (Choose Path)"
           target={<CloneRepositoryForm repository={repository} />}
-          shortcut={{ modifiers: ["cmd", "opt", "shift"], key: "c" }}
+          shortcut={{
+            macOS: { modifiers: ["cmd", "opt", "shift"], key: "c" },
+            Windows: { modifiers: ["ctrl", "alt", "shift"], key: "c" },
+          }}
           onPush={() => onVisit(repository)}
         />
         <Action.Push
           icon={Icon.Download}
           title="Download as ZIP"
           target={<DownloadRepositoryForm repository={repository} />}
-          shortcut={{ modifiers: ["cmd", "shift"], key: "d" }}
+          shortcut={{
+            macOS: { modifiers: ["cmd", "shift"], key: "d" },
+            Windows: { modifiers: ["ctrl", "shift"], key: "d" },
+          }}
           onPush={() => onVisit(repository)}
         />
         <Action.OpenInBrowser
@@ -173,35 +182,50 @@ export default function RepositoryActions<T = ExtendedRepositoryFieldsFragment[]
         <Action.Push
           title="Show Readme"
           icon={Icon.Book}
-          shortcut={{ modifiers: ["cmd", "opt"], key: "r" }}
+          shortcut={{
+            macOS: { modifiers: ["cmd", "opt"], key: "r" },
+            Windows: { modifiers: ["ctrl", "alt"], key: "r" },
+          }}
           target={<RepositoryReadme repository={repository} />}
           onPush={() => onVisit(repository)}
         />
         <Action.Push
           title="Show Issues"
           icon={{ source: "issue-open.svg", tintColor: Color.PrimaryText }}
-          shortcut={{ modifiers: ["cmd"], key: "i" }}
+          shortcut={{
+            macOS: { modifiers: ["cmd"], key: "i" },
+            Windows: { modifiers: ["ctrl"], key: "i" },
+          }}
           target={<RepositoryIssueList repo={repository.nameWithOwner} />}
           onPush={() => onVisit(repository)}
         />
         <Action.Push
           title="Show Pull Requests"
           icon={{ source: "pull-request-open.svg", tintColor: Color.PrimaryText }}
-          shortcut={{ modifiers: ["cmd"], key: "m" }}
+          shortcut={{
+            macOS: { modifiers: ["cmd"], key: "m" },
+            Windows: { modifiers: ["ctrl"], key: "m" },
+          }}
           target={<RepositoryPullRequestList repo={repository.nameWithOwner} />}
           onPush={() => onVisit(repository)}
         />
         <Action.Push
           icon={Icon.List}
           title="Show Releases"
-          shortcut={{ modifiers: ["cmd", "shift"], key: "r" }}
+          shortcut={{
+            macOS: { modifiers: ["cmd", "shift"], key: "r" },
+            Windows: { modifiers: ["ctrl", "shift"], key: "r" },
+          }}
           target={<RepositoryReleases repository={repository} />}
           onPush={() => onVisit(repository)}
         />
         <Action.Push
           icon={Icon.SpeechBubble}
           title="Show Discussions"
-          shortcut={{ modifiers: ["cmd", "ctrl", "opt"], key: "d" }}
+          shortcut={{
+            macOS: { modifiers: ["cmd", "ctrl", "opt"], key: "d" },
+            Windows: { modifiers: ["ctrl", "alt"], key: "d" },
+          }}
           target={<RepositoryDiscussionList repository={repository.nameWithOwner} />}
           onPush={() => onVisit(repository)}
         />
@@ -212,7 +236,10 @@ export default function RepositoryActions<T = ExtendedRepositoryFieldsFragment[]
           icon={{ source: "pull-request-open.svg", tintColor: Color.PrimaryText }}
           title="Open Pull Requests"
           url={`${repository.url}/pulls`}
-          shortcut={{ modifiers: ["cmd", "shift"], key: "m" }}
+          shortcut={{
+            macOS: { modifiers: ["cmd", "shift"], key: "m" },
+            Windows: { modifiers: ["ctrl", "shift"], key: "m" },
+          }}
           onOpen={() => onVisit(repository)}
         />
 
@@ -220,7 +247,10 @@ export default function RepositoryActions<T = ExtendedRepositoryFieldsFragment[]
           icon={{ source: "issue-open.svg", tintColor: Color.PrimaryText }}
           title="Open Issues"
           url={`${repository.url}/issues`}
-          shortcut={{ modifiers: ["cmd", "shift"], key: "i" }}
+          shortcut={{
+            macOS: { modifiers: ["cmd", "shift"], key: "i" },
+            Windows: { modifiers: ["ctrl", "shift"], key: "i" },
+          }}
           onOpen={() => onVisit(repository)}
         />
 
@@ -228,7 +258,10 @@ export default function RepositoryActions<T = ExtendedRepositoryFieldsFragment[]
           icon={{ source: "book.svg", tintColor: Color.PrimaryText }}
           title="Open Wiki"
           url={`${repository.url}/wiki`}
-          shortcut={{ modifiers: ["cmd", "shift"], key: "w" }}
+          shortcut={{
+            macOS: { modifiers: ["cmd", "shift"], key: "w" },
+            Windows: { modifiers: ["ctrl", "shift"], key: "w" },
+          }}
           onOpen={() => onVisit(repository)}
         />
 
@@ -236,7 +269,10 @@ export default function RepositoryActions<T = ExtendedRepositoryFieldsFragment[]
           icon={{ source: "project.svg", tintColor: Color.PrimaryText }}
           title="Open Projects"
           url={`${repository.url}/projects`}
-          shortcut={{ modifiers: ["cmd", "shift", "opt"], key: "p" }}
+          shortcut={{
+            macOS: { modifiers: ["cmd", "shift", "opt"], key: "p" },
+            Windows: { modifiers: ["ctrl", "shift", "alt"], key: "p" },
+          }}
           onOpen={() => onVisit(repository)}
         />
         <Action.OpenInBrowser
@@ -257,7 +293,10 @@ export default function RepositoryActions<T = ExtendedRepositoryFieldsFragment[]
         <Action.CopyToClipboard
           content={buildCloneCommand(repository.nameWithOwner, repositoryCloneProtocol)}
           title="Copy Clone Command"
-          shortcut={{ modifiers: ["cmd", "shift"], key: "." }}
+          shortcut={{
+            macOS: { modifiers: ["cmd", "shift"], key: "." },
+            Windows: { modifiers: ["ctrl", "shift"], key: "." },
+          }}
         />
 
         <Action.CopyToClipboard

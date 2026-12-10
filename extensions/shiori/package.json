@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "shiori",
   "title": "Shiori",
-  "description": "Interact with Shiori the bookmark manager",
+  "description": "Add bookmarks to Shiori, the self-hosted bookmark manager.",
   "version": "0.1.0",
   "icon": "shiori-icon-512.png",
   "author": "namiwang",
@@ -66,7 +66,7 @@
     }
   ],
   "overrides": {
-    "js-yaml@4": "4.3.1",
+    "js-yaml@4": "4.3.2",
     "brace-expansion@1": "1.1.16",
     "brace-expansion@2": "2.1.2",
     "brace-expansion@5": "5.0.9"

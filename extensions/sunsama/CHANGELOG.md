@@ -1,5 +1,20 @@
 # Sunsama Changelog
 
+## [Fix Sign-In Crash] - 2026-10-29
+
+- Fixed every command failing with "crypto is not defined" on some Macs when
+  signing in to Sunsama.
+
+## [Fix Store Publish] - 2026-09-25
+
+- Fixed the store build failing on the AI tools' subtask lists. The AI now
+  sends subtasks one per line instead of as a list. Nothing changes for you.
+
+## [Deep Links] - 2026-09-25
+
+- Turn on "Use Deep Links" in the extension preferences to open tasks in the
+  Sunsama desktop app instead of the website. No workspace URL needed.
+
 ## [Task Details Pane] - 2026-09-21
 
 - Turn on "Show task details" in View Today's Tasks preferences to open a side

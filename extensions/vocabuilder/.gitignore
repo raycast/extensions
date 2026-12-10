@@ -27,16 +27,28 @@ dist/
 # Editor
 .vscode/
 .idea/
+.cursor/
 *.swp
 *.swo
 
 # Environment
+# Load-bearing: `ray publish` copies the whole working tree — .gitignore included —
+# and these patterns keep copied local environment files out of the public Store PR.
 .env
+.env.*
+!.env.example
 
 # Raycast
 .raycast/
 
+# Agent tooling
+.agents/
 .claude/
+
+# Keep tracked source-only files out of new Raycast Store submissions. A new
+# file under docs/ needs `git add -f` here.
+/.coderabbit.yaml
+/docs/
 
 # Promptfoo local artifacts
 .promptfoo/

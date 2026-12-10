@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Color, getPreferenceValues, Icon, List, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, Color, getPreferenceValues, Icon, List, showToast, Toast, Keyboard } from "@raycast/api";
 import {
   appleScriptTerminalCommand,
   capitalize,
@@ -22,7 +22,7 @@ async function open(name: string, namespace: string) {
     await runAppleScript(appleScriptTerminalCommand(prefs.terminal.name, kubernetesPodCommand(name, namespace)));
     toast.style = Toast.Style.Success;
     toast.title = "Success !";
-  } catch (err) {
+  } catch {
     toast.style = Toast.Style.Failure;
     toast.title = "Failure !";
   }
@@ -47,16 +47,16 @@ function ListPods(props: { name: string }) {
       }
 
       if (list.has(item.metadata.name)) {
-        acc["favorites"] ? acc["favorites"].push(item) : (acc["favorites"] = [item]);
+        (acc["favorites"] ??= []).push(item);
         return acc;
       }
 
       const namespace = item.metadata.namespace;
-      acc[namespace] ? acc[namespace].push(item) : (acc[namespace] = [item]);
+      (acc[namespace] ??= []).push(item);
 
       return acc;
     },
-    {}
+    {},
   );
 
   return (
@@ -107,7 +107,7 @@ function ListPods(props: { name: string }) {
                             icon={Icon.Star}
                             onAction={() => toggleFavorite(name)}
                           />
-                          <Action.CopyToClipboard content={name} shortcut={{ modifiers: ["cmd", "shift"], key: "c" }} />
+                          <Action.CopyToClipboard content={name} shortcut={Keyboard.Shortcut.Common.Copy} />
                         </ActionPanel>
                       }
                     />
@@ -128,7 +128,7 @@ export default function Command() {
 
   if (searchText.length > 0) {
     results = results.filter((item: Cluster) =>
-      item.kube_cluster_name.toLowerCase().includes(searchText.toLowerCase())
+      item.kube_cluster_name.toLowerCase().includes(searchText.toLowerCase()),
     );
   }
 
@@ -177,7 +177,7 @@ export default function Command() {
                     icon={Icon.Star}
                     onAction={() => toggleFavorite(name)}
                   />
-                  <Action.CopyToClipboard content={name} shortcut={{ modifiers: ["cmd", "shift"], key: "c" }} />
+                  <Action.CopyToClipboard content={name} shortcut={Keyboard.Shortcut.Common.Copy} />
                 </ActionPanel>
               }
             />

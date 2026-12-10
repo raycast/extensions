@@ -1,5 +1,21 @@
 # Tesseract OCR Changelog
 
+## [Multiple Tesseract Languages] - 2026-12-06
+
+- Tesseract language now accepts several languages joined with `+`, e.g. `jpn+eng`. Such a value used to be replaced with `eng`
+- With autodetect on, the image is read again only when the detected language isn't one of the configured languages. With several configured languages, that second read uses all of them plus the detected one
+- The success toast names the languages used, e.g. `Language: Japanese, English`
+
+## [Bug Fixes] - 2026-10-17
+
+- Fixed screenshot capture failing when the path contains spaces
+
+## [Apple Vision Engine] - 2026-10-14
+
+- Added Apple Vision (the engine behind macOS Live Text) as an optional OCR engine that needs no Tesseract install
+- Added an "Apple Vision Languages" preference, e.g. `ar-SA,en-US` for Arabic with English
+- Apple Vision reads small Arabic captures that Tesseract returns empty for
+
 ## [Bug Fixes] - 2026-06-23
 
 - Kept the first OCR result when autodetected languages are not installed in Tesseract

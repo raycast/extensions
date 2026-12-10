@@ -2,14 +2,15 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "terminalfinder",
   "title": "Terminal Finder",
-  "description": "Open currently selected Finder (or Path Finder) window in Terminal (or iTerm2, Warp, WezTerm, cmux) and vice versa",
+  "description": "Open the current Finder folder in Terminal, iTerm, Warp, Ghostty, kitty, WezTerm and more, or open a terminal's directory in Finder.",
   "icon": "command-icon.png",
   "author": "yedongze",
   "contributors": [
     "Ianvs",
     "anirudh_gupta",
     "xmok",
-    "vatsalsanjay"
+    "vatsalsanjay",
+    "Hadi04"
   ],
   "license": "MIT",
   "commands": [
@@ -63,6 +64,20 @@
       "mode": "no-view"
     },
     {
+      "name": "clipboardToTern",
+      "title": "Clipboard → Tern",
+      "subtitle": "Open Path",
+      "description": "Open current Clipboard directory in Tern",
+      "mode": "no-view"
+    },
+    {
+      "name": "clipboardToRex",
+      "title": "Clipboard → Rex",
+      "subtitle": "Open Path",
+      "description": "Open current Clipboard directory in Rex",
+      "mode": "no-view"
+    },
+    {
       "name": "finderToITerm",
       "title": "Finder → iTerm",
       "subtitle": "Open Path",
@@ -109,6 +124,20 @@
       "title": "Finder → Cmux",
       "subtitle": "Open Path",
       "description": "Open current Finder directory in cmux",
+      "mode": "no-view"
+    },
+    {
+      "name": "finderToTern",
+      "title": "Finder → Tern",
+      "subtitle": "Open Path",
+      "description": "Open current Finder directory in Tern",
+      "mode": "no-view"
+    },
+    {
+      "name": "finderToRex",
+      "title": "Finder → Rex",
+      "subtitle": "Open Path",
+      "description": "Open current Finder directory in Rex",
       "mode": "no-view"
     },
     {
@@ -161,6 +190,20 @@
       "mode": "no-view"
     },
     {
+      "name": "ternToFinder",
+      "title": "Tern → Finder",
+      "subtitle": "Open Path",
+      "description": "Open current Tern directory in Finder",
+      "mode": "no-view"
+    },
+    {
+      "name": "rexToFinder",
+      "title": "Rex → Finder",
+      "subtitle": "Open Path",
+      "description": "Open current Rex directory in Finder",
+      "mode": "no-view"
+    },
+    {
       "name": "index",
       "title": "X → Y",
       "subtitle": "Open Path",
@@ -198,8 +241,16 @@
               "value": "kitty"
             },
             {
+              "title": "Rex",
+              "value": "Rex"
+            },
+            {
               "title": "Terminal",
               "value": "Terminal"
+            },
+            {
+              "title": "Tern",
+              "value": "Tern"
             },
             {
               "title": "Warp",
@@ -238,8 +289,16 @@
               "value": "kitty"
             },
             {
+              "title": "Rex",
+              "value": "Rex"
+            },
+            {
               "title": "Terminal",
               "value": "Terminal"
+            },
+            {
+              "title": "Tern",
+              "value": "Tern"
             },
             {
               "title": "Warp",

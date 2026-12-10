@@ -75,7 +75,11 @@ const jumpToChromeTab = async (browser: string, tab: Tab) => {
 
 export const jumpToBrowserTab = async (browser: Application, tab: Tab) => {
   if (browser.bundleId === ARC_BUNDLE_ID || browser.bundleId === DIA_BUNDLE_ID) {
-    return await runAppleScriptOnArcAndDiaTab(browser, tab, "select", true);
+    const ret = await runAppleScriptOnArcAndDiaTab(browser, tab, "select", true);
+    if (isEmpty(ret)) {
+      return ret;
+    }
+    return await open(tab.url, browser);
   } else {
     const webKitRet = await jumpToWebkitTab(browser.name, tab);
     if (isEmpty(webKitRet)) {
@@ -92,33 +96,38 @@ export const jumpToBrowserTab = async (browser: Application, tab: Tab) => {
 };
 
 function scriptOnArcAndDia(browser: Application, tab: Tab, action: string, activate = false) {
+  const windowTarget = tab.windowId ? `first window where id is ${tab.windowId}` : "front window";
   return `
-tell application "${browser.name}"
-    if (count of windows) is 0 then
-        make new window
-    end if
-    set foundTab to false
-    repeat with aTab in every tab of first window
-        set currentURL to URL of aTab
-        if currentURL is equal to "${tab.url}" then
-            set foundTab to true
-            tell aTab to ${action}
-            exit repeat 
+on run argv
+    set targetURL to item 1 of argv
+    tell application "${browser.name}"
+        if (count of windows) is 0 then
+            make new window
         end if
-    end repeat
-    if foundTab is false then
-        error "Tab not found"
-    end if
-    if ${activate} then
-        activate
-    end if
-end tell
+        set foundTab to false
+        set targetWindow to ${windowTarget}
+        repeat with aTab in every tab of targetWindow
+            set currentURL to URL of aTab
+            if currentURL is equal to targetURL then
+                set foundTab to true
+                tell aTab to ${action}
+                exit repeat
+            end if
+        end repeat
+        if foundTab is false then
+            error "Tab not found"
+        end if
+        if ${activate} then
+            activate
+        end if
+    end tell
+end run
     `;
 }
 
 const runAppleScriptOnArcAndDiaTab = async (browser: Application, tab: Tab, action: string, activate = false) => {
   try {
-    return await runAppleScript(scriptOnArcAndDia(browser, tab, action, activate));
+    return await runAppleScript(scriptOnArcAndDia(browser, tab, action, activate), [tab.url]);
   } catch (e) {
     console.error(`Error runAppleScriptOnArcAndDiaTab for ${browser.name}`);
     return String(e);
@@ -157,28 +166,47 @@ tell application "${browser}"
 	if running then
 		set output to ""
 		repeat with aWindow in every window
-      set chromiumTabIndex to 0 
-			repeat with aTab in every tab of aWindow
-        set chromiumTabIndex to chromiumTabIndex + 1
-				try
-					-- WebKit
-					set tabName to name of aTab
-				on error
-					-- Chromium
-					set tabName to title of aTab
-				end try
-				set tabUrl to URL of aTab
-        set windowId to id of aWindow
-				try
-          -- WebKit
-          set tabIndex to index of aTab
-        on error
-          -- Chromium
-          set tabIndex to chromiumTabIndex
-        end try
-				set tabInfo to tabName & "\n" & tabUrl & "\n" & windowId & "\n" & tabIndex & "\n\n"
-				set output to output & tabInfo
-			end repeat
+			try
+				set windowId to id of aWindow
+				if windowId is missing value then
+					set windowId to ""
+				end if
+				set chromiumTabIndex to 0
+				repeat with aTab in every tab of aWindow
+					set chromiumTabIndex to chromiumTabIndex + 1
+					set tabName to ""
+					try
+						-- WebKit
+						set tabName to name of aTab
+					on error
+						-- Chromium
+						set tabName to title of aTab
+					end try
+					if tabName is missing value then
+						set tabName to ""
+					end if
+
+					set tabUrl to ""
+					try
+						set tabUrl to URL of aTab
+					end try
+					if tabUrl is missing value then
+						set tabUrl to ""
+					end if
+
+					set tabIndex to chromiumTabIndex
+					try
+						-- WebKit
+						set tabIndex to index of aTab
+					end try
+					if tabIndex is missing value then
+						set tabIndex to chromiumTabIndex
+					end if
+
+					set tabInfo to tabName & "\n" & tabUrl & "\n" & windowId & "\n" & tabIndex & "\n---tab---\n"
+					set output to output & tabInfo
+				end repeat
+			end try
 		end repeat
 		return output
 	else
@@ -199,11 +227,20 @@ export const getTabsString = async (browser: string) => {
 
 const parseTabs = (browser: Application, tabs: string): Tab[] => {
   try {
-    const tabStrList = tabs.split("\n\n").filter((tab) => tab.length > 0);
+    const tabStrList = tabs.split("\n---tab---\n").filter((tab) => tab.trim().length > 0);
     const tabList = tabStrList.map((tabStr) => {
-      const [title, url, windowId, tabId] = tabStr.split("\n");
-      const domain = new URL(url).hostname;
-      return { browser: browser.name, title, url, domain, windowId, tabId };
+      const parts = tabStr.split("\n");
+      const tabId = parts.pop() ?? "";
+      const windowId = parts.pop() ?? "";
+      const url = parts.pop() ?? "";
+      const title = parts.join("\n");
+      let domain = "";
+      try {
+        domain = new URL(url).hostname;
+      } catch {
+        // tabs without a valid URL have no domain
+      }
+      return { browser: browser.name, title: title || "Untitled", url, domain, windowId, tabId };
     });
     return recentOnTop ? tabList.reverse() : tabList;
   } catch (e) {

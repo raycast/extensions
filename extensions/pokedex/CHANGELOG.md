@@ -1,5 +1,20 @@
 # Pokédex Changelog
 
+## [Mega Polyglot] - 2026-12-08
+
+- Fixed the search argument (quick search from the root) matching only English names: it now also matches names in the selected language, ignoring accents and hyphens (e.g. `Salamèche` or `salameche`).
+- Added descriptions for newer moves and abilities (Gen 8+) by falling back to their in-game flavor text when no effect text is available.
+- Showed the new Mega Evolutions from Pokémon Legends: Z-A and Pokémon Champions in Pokémon forms, including Mega Garchomp Z and Original Color Mega Magearna, and fixed the official artwork of Mega Magearna and Floette's forms.
+- Sorted the **Move reminder** and **Train** learnset sections by move name.
+
+## [PokéMart & GO] - 2026-10-06
+
+- Added **Prices** to the Items command, showing buy/sell values for each item.
+- Added **Base Stats** to Pokémon form details, so alternate forms now display their own stat spreads.
+- Added support for Pokémon GO sprite artwork variants.
+- Reworked the **Evolution Chain** display to render each evolution stage as its own table, with name/dex-number headers.
+- Refactored the **Type Chart** command and effectiveness calculations for improved performance and layout clarity.
+
 ## [Fix Missing Base Stats] - 2026-07-22
 
 - Fixed missing **Type**, **Weaknesses**, and **Base Stats** on some Pokémon profiles by no longer caching incomplete API responses.

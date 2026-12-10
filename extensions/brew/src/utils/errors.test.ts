@@ -8,10 +8,10 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { isAbortError } from "./errors";
+import { getErrorMessage, isAbortError, isNotInstalledRefusal } from "./errors";
 
 describe("isAbortError", () => {
-  it("recognises the abort a DOM AbortController raises", () => {
+  it("recognizes the abort a DOM AbortController raises", () => {
     // What `AbortController.abort()` produces, and what `execBrew` re-throws.
     const aborted = new Error("The operation was aborted");
     aborted.name = "AbortError";
@@ -30,5 +30,44 @@ describe("isAbortError", () => {
     expect(isAbortError("AbortError")).toBe(false);
     expect(isAbortError(undefined)).toBe(false);
     expect(isAbortError(null)).toBe(false);
+  });
+});
+
+describe("getErrorMessage", () => {
+  it("names the missing repository instead of git's command line", () => {
+    // Real stderr from `brew tap jundot/omlx` without its URL.
+    const error = Object.assign(new Error("Command failed: brew tap jundot/omlx"), {
+      stderr: [
+        "==> Tapping jundot/omlx",
+        "Cloning into '/opt/homebrew/Library/Taps/jundot/homebrew-omlx'...",
+        "remote: Repository not found.",
+        "fatal: repository 'https://github.com/jundot/homebrew-omlx/' not found",
+        "Error: Failure while executing; `/usr/bin/env GIT_TERMINAL_PROMPT=0 git -c core.hooksPath=/dev/null clone https://github.com/jundot/homebrew-omlx` exited with 128.",
+      ].join("\n"),
+    });
+    expect(getErrorMessage(error)).toBe("No repo found at github.com/jundot/homebrew-omlx");
+  });
+});
+
+// `brew uninstall` on a package that is already gone, as brew words it on 7.x.
+describe("isNotInstalledRefusal", () => {
+  it.each([
+    // FormulaOrCaskUnavailableError: named-args resolution folds a missing keg into this.
+    'Error: No available formula or cask with the name "kitlangton/tap/tailcode". Did you mean kitlangton/tap/scala-update?',
+    // NoSuchKegError, with and without its tap.
+    "Error: No such keg: /opt/homebrew/Cellar/tailcode",
+    "Error: No such keg: /opt/homebrew/Cellar/tailcode from tap kitlangton/tap",
+    // CaskNotInstalledError.
+    "Error: Cask 'scrawl' is not installed.",
+  ])("reads %j as not installed", (stderr) => {
+    expect(isNotInstalledRefusal(Object.assign(new Error("Command failed"), { stderr }))).toBe(true);
+  });
+
+  it.each([
+    "Error: Another active Homebrew process is already in progress.",
+    "Error: Refusing to uninstall /opt/homebrew/Cellar/llvm because it is required by rust, which is currently installed.",
+    "Error: Homebrew-installed `curl` is not installed for: https://example.com",
+  ])("does not read %j as not installed", (stderr) => {
+    expect(isNotInstalledRefusal(Object.assign(new Error("Command failed"), { stderr }))).toBe(false);
   });
 });

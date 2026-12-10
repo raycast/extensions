@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, mock, test } from "bun:test";
+import { describe, expect, mock, test } from "bun:test";
 import { createRaycastApiMock } from "./raycastApiMock";
 
 mock.module("@raycast/api", () => createRaycastApiMock(true));
@@ -8,16 +8,14 @@ const loadLocalConstants = () =>
 
 describe("raycast local constants", () => {
   test("uses the canonical local app URL in development", async () => {
-    const { TEAK_DEV_APP_URL, TEAK_SETTINGS_URL } = await loadLocalConstants();
+    const { TEAK_DEV_APP_URL, TEAK_HOME_URL } = await loadLocalConstants();
     expect(TEAK_DEV_APP_URL).toBe("http://localhost:3000");
-    expect(TEAK_SETTINGS_URL).toBe("http://localhost:3000/settings");
+    expect(TEAK_HOME_URL).toBe("http://localhost:3000");
   });
 
-  test("uses the canonical Convex API URL in development", async () => {
+  test("uses the main checkout's local API in development", async () => {
     const { getApiBaseUrl } = await loadLocalConstants();
-    expect(getApiBaseUrl()).toBe(
-      "https://reminiscent-kangaroo-59.convex.site/v1",
-    );
+    expect(getApiBaseUrl()).toBe("http://127.0.0.1:4102/api");
   });
 
   test("builds local card URLs from the local app origin", async () => {
@@ -25,63 +23,5 @@ describe("raycast local constants", () => {
     expect(getTeakCardUrl("card_123")).toBe(
       "http://localhost:3000/?card=card_123",
     );
-  });
-});
-
-describe("raycast OAuth token base URL", () => {
-  const originalTokenEnv = process.env.TEAK_DEV_CONVEX_SITE_URL;
-  const originalSiteEnv = process.env.NEXT_PUBLIC_CONVEX_SITE_URL;
-
-  const restoreEnv = (key: string, value: string | undefined) => {
-    if (value === undefined) {
-      delete process.env[key];
-    } else {
-      process.env[key] = value;
-    }
-  };
-
-  afterEach(() => {
-    restoreEnv("TEAK_DEV_CONVEX_SITE_URL", originalTokenEnv);
-    restoreEnv("NEXT_PUBLIC_CONVEX_SITE_URL", originalSiteEnv);
-    // Restore the file-level development mock for any following tests.
-    mock.module("@raycast/api", () => createRaycastApiMock(true));
-  });
-
-  test("ignores NEXT_PUBLIC_CONVEX_SITE_URL and uses the default deployment", async () => {
-    delete process.env.TEAK_DEV_CONVEX_SITE_URL;
-    // A Vercel-pulled .env.local may point this at a stale deployment; the
-    // token URL must not follow it.
-    process.env.NEXT_PUBLIC_CONVEX_SITE_URL =
-      "https://reminiscent-kangaroo-59.convex.site";
-
-    const { getOAuthTokenBaseUrl } = await loadLocalConstants();
-    expect(getOAuthTokenBaseUrl()).toBe(
-      "https://reminiscent-kangaroo-59.convex.site",
-    );
-  });
-
-  test("prefers TEAK_DEV_CONVEX_SITE_URL and normalizes it", async () => {
-    process.env.TEAK_DEV_CONVEX_SITE_URL =
-      "https://override.convex.site/path?tab=1#frag";
-
-    const { getOAuthTokenBaseUrl } = await loadLocalConstants();
-    expect(getOAuthTokenBaseUrl()).toBe("https://override.convex.site");
-  });
-
-  test("uses the default dev Convex site when no env override is set", async () => {
-    delete process.env.TEAK_DEV_CONVEX_SITE_URL;
-    delete process.env.NEXT_PUBLIC_CONVEX_SITE_URL;
-
-    const { getOAuthTokenBaseUrl } = await loadLocalConstants();
-    expect(getOAuthTokenBaseUrl()).toBe(
-      "https://reminiscent-kangaroo-59.convex.site",
-    );
-  });
-
-  test("uses the production app origin outside development", async () => {
-    mock.module("@raycast/api", () => createRaycastApiMock(false));
-
-    const { getOAuthTokenBaseUrl } = await loadLocalConstants();
-    expect(getOAuthTokenBaseUrl()).toBe("https://app.teakvault.com");
   });
 });

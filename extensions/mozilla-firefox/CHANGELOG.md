@@ -1,5 +1,15 @@
 # Mozilla Firefox Changelog
 
+## [Missing Profile Database Fix] - 2026-11-22
+
+- New Tab, Search History and Search Bookmarks no longer crash with "The database does not exist" when no Firefox `places.sqlite` is found. They show the Firefox not installed screen again (`@raycast/utils` 2.3.3 no longer throws while rendering)
+
+## [Edit URL in Search Bar] - 2026-09-28
+
+- Shift+Enter copies a result URL into the search bar (New Tab, Search History, and Search Bookmarks) so it can be edited before opening
+- Pasting or typing a URL labels the first item Open URL (Enter opens it). In Search History and Search Bookmarks that row only appears when the text looks like a URL, so a normal query still opens the top match
+- Bare localhost and IPv4 targets open over HTTP
+
 ## [Windows Launch Fixes] - 2026-09-21
 
 - Added an Open in New Window action on Windows (New Tab, Search History, and Search Bookmarks) with Ctrl+Enter

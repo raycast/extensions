@@ -1,5 +1,15 @@
 # Bitbucket Changelog
 
+## [Add Notifications] - 2026-11-03
+
+- Add "Notifications" menu bar command: review requests, approvals / requested changes, comments and mentions on pull requests, merged or declined pull requests and failed pipelines, with mark-as-read support. Bitbucket Cloud has no notifications API, so these are derived from repository activity of the last 7 days
+
+## [Update] - 2026-09-28
+
+- Cache the repository list and start fetching pull requests as repo pages arrive instead of waiting for the full workspace scan to finish
+- Fix "Search My Open Pull Requests": Bitbucket removed the workspace-wide "PRs for a user" endpoint it relied on, causing a 404; it now reuses the same per-repo scan as Search All Open Pull Requests, filtered to PRs you authored or are a requested reviewer on
+- Add an optional "Max Repository Age (Days)" preference (per command, 0 = no limit) to skip long-dormant repositories for large workspaces
+
 ## [Update] - 2026-09-19
 
 - Add Approve / Decline / Request Changes actions for pull requests

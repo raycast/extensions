@@ -13,7 +13,7 @@ export const userAgent =
 
 export const networkTimeout = 15000;
 
-export const EASYDICT_VERSION = "3.3.0";
+export const EASYDICT_VERSION = "3.7.0";
 
 const GITHUB_REPO = "https://github.com/tisfeng/Raycast-Easydict";
 
@@ -28,47 +28,29 @@ export const RELEASE_MARKDOWN = `
 
 ### ✨ New Features
 
-#### Optional Query Caching
-
-- Added local caching for completed dictionary lookups and translations, with separate **Query Cache** and **AI Query Cache** settings. Both default to **Off** and offer **Words Only** and **All Text** modes.
-- Language detection can reuse confirmed results for inputs covered by either cache setting.
-- Cached results show a clock indicator. Use **Requery All Services** to fetch fresh results, **Regenerate AI Result** to refresh one AI provider, or **Clear Query Cache** to remove cached results.
-
-### 💎 Improvements
-
-- Improved result previews, detailed views, and saved favorites with clearer headings, pronunciation and language direction, and compact tables for short word translations, word forms, and phrases.
-- Google Translate now supports full translations of text longer than 1,830 characters, with paragraph breaks preserved.
+- Added **Search Selected Text**, which reads the selection before Raycast opens and then starts a fresh search. Pressing its hotkey on a new selection replaces a search that is still open, where re-invoking **Search Word** only brings the previous search back. With nothing selected, it reopens the last search and restores any manually chosen target language (kept for 30 minutes; cleared when you clear the search bar, or with **Clear Query Cache** when caching is enabled).
+  - Thanks to [@d3faulter](https://github.com/d3faulter)!
+- In **Manage Providers**, built-in dictionary and translation providers can be enabled or disabled. Changes made there override the Extension Settings checkbox for queries (marked with \`*\`); toggling back to match Extension Settings or choosing **Follow Extension Settings** clears the override, while API keys and other options stay in Extension Settings.
+  - Thanks to [@RUSRUSHB](https://github.com/RUSRUSHB)!
 
 ### 🐞 Bug Fixes
 
-- Fixed Google Translate failures caused by the previous web translation endpoint.
-- Favorites now show language codes when **Flags are not languages** is enabled, keeping the source and target languages distinguishable.
+- Updated \`@deeplx/core\` to fix DeepLX Translate failures.
+- Fixed Baidu Translate language codes for Slovak, Malay, Slovenian, Hindi, Khmer, and Lao, and stopped sending unsupported Mongolian queries to Baidu.
 
 ---
 
 <details>
-<summary>Recent Updates [v3.2.0]</summary>
+<summary>Recent Updates [v3.6.0]</summary>
 
 ### ⚠️ Behavioral Changes
 
-#### Custom AI Providers
-
-- Connect LLMs through Raycast AI or any OpenAI-compatible endpoint for translation and word lookup.
-- **Existing settings migrate automatically.** Open Search Word or Manage Providers to convert configured OpenAI and Gemini settings into ordinary AI providers, preserving connection settings, enablement, and ordering. Previously imported providers keep their edits; previously retired providers stay removed.
-- **Manage AI providers in Manage Providers.** Old Extension Settings remain available as import sources, but no longer run separate providers. Editing, disabling, or deleting an AI provider does not restore an old service. Use **Add from Legacy OpenAI/Gemini Settings…** to create another copy, initially disabled.
-- **Provider ordering is now managed in Manage Providers.** Built-in and AI providers share one order and can be moved together with the **Move Up**/**Move Down** actions or Cmd+Shift+Up/Down on macOS and Ctrl+Shift+Up/Down on Windows. The **Legacy Service List Order** preference only initializes this order until it is saved.
+- Removed Tencent Cloud TMT translation and language detection. To translate with Tencent, add the **Tencent TokenHub** preset in **Manage Providers** and enter a separate TokenHub API key. The preset defaults to \`hy-mt2-lite\`. Previously saved Tencent translations remain available in **Favorite Words**.
 
 ### ✨ New Features
 
-#### AI-Generated Dictionary Entries
-
-- For each provider, choose Plain Translation or AI-Generated Dictionary Entry in Word & Term Results.
-- Dictionary mode applies to words and terms; other input remains plain translation. New or connection-related provider changes offer Test & Save by default, with Save Without Testing still available. JSON output defaults follow provider presets. Some models may fail to return valid structured dictionary output and require a retry, and dictionary generation may take longer.
-
-#### Chinese Stroke Order
-
-- Use **Show Stroke Order** from live or saved translation results to view stroke-order diagrams for Chinese characters.
-  - Thanks to [@MagEk1511](https://github.com/MagEk1511)
+- Added **Wiktionary Dictionary**, a free dictionary that fills gaps such as English ↔ Danish. It shows available target-language translations for English words and labels English definitions when they serve as a fallback. Results can include IPA pronunciation, recorded audio, word forms, and usage examples. The setup screen now shows all three built-in dictionary switches. Wiktionary is off by default and can be enabled in the extension settings.
+  - Thanks to [@d3faulter](https://github.com/d3faulter)!
 
 </details>
 
@@ -78,47 +60,29 @@ export const RELEASE_MARKDOWN = `
 
 ### ✨ 新特性
 
-#### 可选查询缓存
-
-- 新增已完成的词典查询和翻译结果的本地缓存，可分别通过 **Query Cache** 和 **AI Query Cache** 设置。两项默认均为 **Off**，可选择 **Words Only** 或 **All Text** 模式。
-- 当任一缓存设置允许缓存当前输入时，语言检测也可复用已确认的检测结果。
-- 缓存结果会显示时钟标识。可使用 **Requery All Services** 重新查询所有服务、**Regenerate AI Result** 重新生成单个 AI Provider 的结果，或使用 **Clear Query Cache** 清除查询缓存。
-
-### 💎 改进
-
-- 优化结果预览、详情页和收藏内容的排版，让标题、音标和翻译方向更清晰，并用紧凑表格展示简短的单词译文、词形和短语。
-- Google 翻译现在支持完整翻译超过 1,830 字符的长文本，并保留段落换行。
+- 新增 **Search Selected Text** 命令，会在 Raycast 获取焦点前读取选中文本并发起全新查询。在窗口未关闭时通过快捷键查询新选区，可直接替换当前结果（直接再次唤起 **Search Word** 通常只会回到上一次界面）。若当前未选中任何文本，则会重新打开上一次查询并恢复当时手动选择的目标语言（保留 30 分钟，清空搜索框时立即清除；开启查询缓存时也会随 **Clear Query Cache** 一并清除）。
+  - 感谢 [@d3faulter](https://github.com/d3faulter)！
+- 支持在 **Manage Providers** 中直接启用或停用内置词典与翻译服务。在此修改的状态会覆盖扩展设置中的对应开关（标签旁显示 \`*\`）；切换回与扩展设置一致或选择 **Follow Extension Settings** 即可清除覆盖，API Key 及其他选项仍保留在扩展设置中。
+  - 感谢 [@RUSRUSHB](https://github.com/RUSRUSHB)！
 
 ### 🐞 修复
 
-- 修复旧网页翻译接口导致的 Google 翻译失败。
-- 启用 **Flags are not languages** 后，收藏列表会显示语言代码，便于区分源语言和目标语言。
+- 更新 \`@deeplx/core\`，修复 DeepLX 翻译失效的问题。
+- 修正百度翻译对斯洛伐克语、马来语、斯洛文尼亚语、印地语、高棉语和老挝语的语种代码，并停止向百度发送不支持的蒙古语查询。
 
 ---
 
 <details>
-<summary>最近更新 [v3.2.0]</summary>
+<summary>最近更新 [v3.6.0]</summary>
 
 ### ⚠️ 行为变更
 
-#### 🆕 自定义 AI Provider
-
-- 现在可通过 Raycast AI 或任意 OpenAI 兼容端点接入 LLM，用于翻译和查词。
-- **旧设置自动迁移。** 打开 Search Word 或 Manage Providers 时，已配置的 OpenAI/Gemini 设置会转换为普通 AI Provider，保留连接配置、启用状态和排序。已导入 Provider 的修改会保留；此前已退出的 Provider 不会重新创建。
-- **AI Provider 统一在 Manage Providers 管理。** 旧 Extension Settings 仅保留为导入来源，不再运行独立服务。编辑、禁用或删除 AI Provider 不会恢复旧服务；如需重新复制旧配置，可使用 **Add from Legacy OpenAI/Gemini Settings…**，新副本初始为禁用状态。
-- **Provider 排序现在统一由 Manage Providers 管理。** 内置和 AI Provider 共用同一顺序，可通过 **Move Up**/**Move Down** 或 macOS 的 Cmd+Shift+Up/Down、Windows 的 Ctrl+Shift+Up/Down 调整。**Legacy Service List Order** 仅在新顺序保存前负责初始化。
+- 移除了腾讯云机器翻译（TMT）的文本翻译和语种识别。若要使用腾讯翻译，请在 **Manage Providers** 添加 **Tencent TokenHub** 预设，并填写独立的 TokenHub API Key。默认模型为 \`hy-mt2-lite\`。此前保存的腾讯翻译仍可在 **Favorite Words** 中查看。
 
 ### ✨ 新特性
 
-#### AI 词典结果
-
-- 每个配置都可在 Word & Term Results 中选择 Plain Translation 或 AI-Generated Dictionary Entry。
-- 词典模式仅用于单词和术语，其他输入仍使用普通翻译。新建 Provider 或修改连接相关配置后会默认提供 Test & Save，同时仍可选择 Save Without Testing。JSON 输出模式会根据预设选择默认值。部分模型可能无法返回有效的结构化词典结果而需要重试，生成词典结果也可能耗时更长。
-
-#### 汉字笔顺
-
-- 可在实时查询或已收藏的翻译结果中选择 **Show Stroke Order**，查看汉字笔顺图。
-  - 感谢 [@MagEk1511](https://github.com/MagEk1511)
+- 新增 **Wiktionary Dictionary**，无需 API 密钥，可补充英语与丹麦语等语言对的词典查询。查英语单词时会显示可用的目标语言译文，并为作为回退的英文释义加上标注。词条可包含国际音标、发音录音、词形变化和用法示例。设置界面现在会显示三个内置词典的开关。Wiktionary 默认关闭，可在扩展设置中启用。
+  - 感谢 [@d3faulter](https://github.com/d3faulter)！
 
 </details>
 

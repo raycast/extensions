@@ -1,5 +1,13 @@
 # Google Workspace Changelog
 
+## [Fix Missing Drive Access] - 2026-12-08
+
+- Ask to sign in again when Google Drive access wasn't granted, instead of failing with "Request had insufficient authentication scopes" ([#31134](https://github.com/raycast/extensions/issues/31134), [#30135](https://github.com/raycast/extensions/issues/30135)).
+
+## [Improve README] - 2026-11-17
+
+- Rewrite the README to explain what each command does.
+
 ## [Drive Links & Downloads] - 2026-09-23
 
 - Paste a Google Drive, Docs, Sheets or Slides link in `Search Google Drive` to find the file or folder it points to.

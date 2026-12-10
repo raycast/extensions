@@ -42,8 +42,10 @@ import {
   useKimiAccounts,
   useMiniMaxUsage,
   useMinimaxCNUsage,
+  useMistralUsage,
   useOpencodegoUsage,
   useOpenRouterUsage,
+  useRaycastUsage,
   useSyntheticAccounts,
   useZaiAccounts,
 } from "./agents/provider-hooks.ts";
@@ -84,10 +86,14 @@ import { formatMiniMaxUsageText, getMiniMaxAccessory, renderMiniMaxDetail } from
 import type { MiniMaxError, MiniMaxUsage } from "./minimax/types.ts";
 import { formatMinimaxCNUsageText, getMinimaxCNAccessory, renderMinimaxCNDetail } from "./minimaxcn/renderer.tsx";
 import type { MinimaxCNError, MinimaxCNUsage } from "./minimaxcn/types.ts";
+import { formatMistralUsageText, getMistralAccessory, renderMistralDetail } from "./mistral/renderer.tsx";
+import type { MistralError, MistralUsage } from "./mistral/types.ts";
 import { formatOpencodegoUsageText, getOpencodegoAccessory, renderOpencodegoDetail } from "./opencode-go/renderer.tsx";
 import type { OpencodegoError, OpencodegoUsage } from "./opencode-go/types.ts";
 import { formatOpenRouterUsageText, getOpenRouterAccessory, renderOpenRouterDetail } from "./openrouter/renderer.tsx";
 import type { OpenRouterError, OpenRouterUsage } from "./openrouter/types.ts";
+import { formatRaycastUsageText, getRaycastAccessory, renderRaycastDetail } from "./raycast/renderer.tsx";
+import type { RaycastError, RaycastUsage } from "./raycast/types.ts";
 import { formatSyntheticUsageText, getSyntheticAccessory, renderSyntheticDetail } from "./synthetic/renderer.tsx";
 import type { SyntheticError, SyntheticUsage } from "./synthetic/types.ts";
 import { formatZaiUsageText, getZaiAccessory, renderZaiDetail } from "./zai/renderer.tsx";
@@ -124,8 +130,10 @@ interface AgentUsageById {
   zai: ZaiUsage;
   minimax: MiniMaxUsage;
   minimaxcn: MinimaxCNUsage;
+  mistral: MistralUsage;
   "opencode-go": OpencodegoUsage;
   openrouter: OpenRouterUsage;
+  raycast: RaycastUsage;
 }
 
 interface AgentErrorById {
@@ -146,8 +154,10 @@ interface AgentErrorById {
   zai: ZaiError;
   minimax: MiniMaxError;
   minimaxcn: MinimaxCNError;
+  mistral: MistralError;
   "opencode-go": OpencodegoError;
   openrouter: OpenRouterError;
+  raycast: RaycastError;
 }
 
 type AgentRegistry = {
@@ -394,6 +404,18 @@ const AGENT_REGISTRY: AgentRegistry = {
     getAccessory: getMinimaxCNAccessory,
     formatUsageText: formatMinimaxCNUsageText,
   },
+  mistral: {
+    id: "mistral",
+    name: "Mistral",
+    icon: "mistral-icon.png",
+    description: "Mistral Subscription Usage",
+    isSupported: true,
+    settingsUrl: "https://admin.mistral.ai/subscription",
+    useUsage: useMistralUsage,
+    renderDetail: renderMistralDetail,
+    getAccessory: getMistralAccessory,
+    formatUsageText: formatMistralUsageText,
+  },
   "opencode-go": {
     id: "opencode-go",
     name: "OpenCode Go",
@@ -417,6 +439,18 @@ const AGENT_REGISTRY: AgentRegistry = {
     renderDetail: renderOpenRouterDetail,
     getAccessory: getOpenRouterAccessory,
     formatUsageText: formatOpenRouterUsageText,
+  },
+  raycast: {
+    id: "raycast",
+    name: "Raycast",
+    icon: "raycast-icon.svg",
+    description: "Raycast AI Credits",
+    isSupported: true,
+    settingsUrl: "https://www.raycast.com/settings",
+    useUsage: useRaycastUsage,
+    renderDetail: renderRaycastDetail,
+    getAccessory: getRaycastAccessory,
+    formatUsageText: formatRaycastUsageText,
   },
 };
 
@@ -518,8 +552,10 @@ export default function Command(props: LaunchProps<{ launchContext: CommandLaunc
   const antigravityState = AGENT_REGISTRY.antigravity.useUsage(Boolean(prefs.showAntigravity));
   const minimaxState = AGENT_REGISTRY.minimax.useUsage(Boolean(prefs.showMinimax));
   const minimaxcnState = AGENT_REGISTRY.minimaxcn.useUsage(Boolean(prefs.showMinimaxCN));
+  const mistralState = AGENT_REGISTRY.mistral.useUsage(Boolean(prefs.showMistral));
   const opencodegoState = AGENT_REGISTRY["opencode-go"].useUsage(Boolean(prefs.showOpencodeGo));
   const openrouterState = AGENT_REGISTRY.openrouter.useUsage(Boolean(prefs.showOpenRouter));
+  const raycastState = AGENT_REGISTRY.raycast.useUsage(Boolean(prefs.showRaycast));
 
   // Multi-account providers
   const claudeState = useClaudeAccounts(Boolean(prefs.showClaude));
@@ -541,8 +577,10 @@ export default function Command(props: LaunchProps<{ launchContext: CommandLaunc
     antigravity: createAgentView(AGENT_REGISTRY.antigravity, antigravityState, Boolean(prefs.showAntigravity)),
     minimax: createAgentView(AGENT_REGISTRY.minimax, minimaxState, Boolean(prefs.showMinimax)),
     minimaxcn: createAgentView(AGENT_REGISTRY.minimaxcn, minimaxcnState, Boolean(prefs.showMinimaxCN)),
+    mistral: createAgentView(AGENT_REGISTRY.mistral, mistralState, Boolean(prefs.showMistral)),
     "opencode-go": createAgentView(AGENT_REGISTRY["opencode-go"], opencodegoState, Boolean(prefs.showOpencodeGo)),
     openrouter: createAgentView(AGENT_REGISTRY.openrouter, openrouterState, Boolean(prefs.showOpenRouter)),
+    raycast: createAgentView(AGENT_REGISTRY.raycast, raycastState, Boolean(prefs.showRaycast)),
   };
 
   const clinePassAccountedViews = createAccountedViews(

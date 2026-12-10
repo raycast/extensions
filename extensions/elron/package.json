@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "elron",
   "title": "Elron Train Times",
-  "description": "Fetch train times for Elron train times",
+  "description": "Show Elron train times between Tallinn and Tartu in Estonia.",
   "icon": "elron-icon.png",
   "author": "raimond",
   "contributors": [
@@ -44,6 +44,6 @@
   },
   "overrides": {
     "brace-expansion": "5.0.9",
-    "fast-uri": "3.1.5"
+    "fast-uri": "3.1.8"
   }
 }

@@ -1,5 +1,20 @@
 # raycast-ollama Changelog
 
+## [Fix] - 2026-12-03
+
+- Fixed thinking staying on when "Thinking Effort" is None in "Global Model Settings": the form saved the value as `"false"`, which commands on global defaults sent to Ollama as `think: "false"` instead of `false`. Settings saved that way now read as None without re-saving.
+- Fixed "Wrong value" on Thinking Effort None in the per-command model form, which blocked saving it.
+
+## [Improvement] - 2026-09-28
+
+- Added per-command model settings with global defaults fallback
+- Added "Change Model" and "Change Reasoning" actions to 15 commands (accessible from root search)
+- Added "Configure Command Models" command to manage all command settings at once
+- Added "Set as Default Model" action in Manage Models
+- Added "Global Model Settings" command with model dropdown
+- Replaced generic "💾 Loading..." toast with descriptive "🔌 Connecting to Ollama..." toast at inference start
+- Kept "🤔 Thinking...", "✍️ Typing...", "🧰 Tool Calling...", "👍 Done." toasts for stream phases
+
 ## [Raycast Model Provider] - 2026-09-24
 
 - Use models from your local and remote Ollama servers directly in Raycast AI, with streamed responses, conversation history, vision, and tool calling when supported.

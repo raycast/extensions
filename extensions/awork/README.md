@@ -39,6 +39,8 @@ The following actions are available:
 
 Browse/search your tasks and optionally filter them by project.
 
+Use the dropdown next to the search field to narrow your search. **All** includes project and private tasks. Select **Private Tasks** to search only your private tasks, or select a project to search its tasks.
+
 The following actions are available:
 
 - Open in Browser `⏎`
@@ -67,6 +69,17 @@ Press `⌘⏎` to save the task or `⌘⇧⏎` to save it and open it in the bro
 <img width="800" alt="Log Time Command" src="metadata/awork-2.png" />
 
 Log time for a task or project right in Raycast. Press `⌘⏎` to submit.
+
+Time can also be logged on private tasks. If **Prevent tracking time without a project selected** is enabled in your
+workspace's workday settings, only admins can do so.
+
+### New AI Thread
+
+Open your workspace's awork AI page in the browser directly from Raycast. Select **New AI Thread** and press `⏎`
+to open it, or fill in the optional **Prompt** argument first — for example, `Plan my week`.
+
+The prompt is prefilled in awork's AI chat so you can review and send it there. Leave the argument empty to open
+the AI page without a prompt.
 
 ### Raycast AI
 

@@ -27,6 +27,16 @@ export function isFullDay(date: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(date);
 }
 
+export function parseReminderDueDate(dueDate?: string | null): Date | null {
+  if (!dueDate) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) {
+    const [year, month, day] = dueDate.split("-").map(Number);
+    return new Date(year, month - 1, day);
+  }
+  const date = new Date(dueDate);
+  return isNaN(date.getTime()) ? null : date;
+}
+
 export function formatReminderTime(reminder?: { dueDate?: string | null } | null): string {
   if (!reminder?.dueDate || isFullDay(reminder.dueDate)) {
     return "";
@@ -49,6 +59,12 @@ export function getDateString(date: string) {
 
 export function getTodayInLocalTime() {
   return formatISO(new Date(), { representation: "date" });
+}
+
+// Compare local calendar days. Passing a "yyyy-MM-dd" string to isBefore parses it as UTC midnight,
+// which puts timed reminders from late yesterday or early today on the wrong side of the line.
+export function isBeforeToday(date: string) {
+  return getDateString(date) < getTodayInLocalTime();
 }
 
 export function isOverdue(date: string) {

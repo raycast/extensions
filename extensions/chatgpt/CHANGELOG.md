@@ -1,5 +1,33 @@
 # Changelog
 
+## [Fix] - 2026-11-30
+
+- Fix: on Raycast 2, `Ask Question` forgot the last used model and switched back to the first model in the list each time the command or a saved conversation was opened. The model dropdown is now shown while models are loading, which stops Raycast from selecting the first model on its own.
+
+## [Feature] - 2026-11-24
+
+- Add ChatGPT sign-in via the Codex app-server alongside API-key authentication.
+- Discover available models from the active connection and default new configurations to GPT-6 Luna.
+- Route API-key requests through the Responses API and ChatGPT image paths through Codex app-server.
+- Download pinned, checksum-verified Codex runtimes for supported macOS and Windows targets when needed.
+- Keep Chat Completions support for custom API endpoints and reduce memory use in chat and image commands.
+
+## [Fix Crash on Launch] - 2026-10-16
+
+- Fix every command crashing on launch with `Package subpath './_shims/auto/runtime' is not defined by "exports"` by upgrading the OpenAI SDK from v4 to v7: [#32288](https://github.com/raycast/extensions/issues/32288)
+- The proxy setting now also applies to the image commands.
+
+## [Fix] - 2026-10-14
+
+- Fix: `Fix Spelling and Grammar` and `Improve Writing` shipped with a `temperature` of `0.7` on `gpt-5-nano`, a reasoning model that only supports the default temperature, causing every run to fail with a 400 error. Default temperature for these commands is now `1`.
+- Automatically retry without the `temperature` parameter when the API rejects it as unsupported for the selected model, mirroring the existing fallback for an unsupported `reasoning_effort`, so commands with a stale or incompatible saved temperature still complete instead of failing outright.
+
+## [Added new screenshots] - 2026-10-13
+
+## [Keep Recent Turns in Long Conversations] - 2026-10-13
+
+- When a conversation is longer than the context budget, send the most recent turns instead of the oldest ones, so follow-up questions keep their context: [#32123](https://github.com/raycast/extensions/issues/32123)
+
 ## [Separate Chat Models and AI Commands] - 2026-09-17
 
 - Show base models in Ask Question, Full Text Input and Summarize Website. Add Ask with This Command in Models to start a command conversation.

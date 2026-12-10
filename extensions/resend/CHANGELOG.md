@@ -1,5 +1,29 @@
 # Resend Changelog
 
+## [Widgets] - 2026-12-10
+
+- Add an Unread Emails widget with unread email from every inbox or only the ones you choose, and a Mark as Read action
+- Add an Email Metrics widget with emails sent and delivery, open, click, bounce, and complaint rates
+- Upgrade Raycast API to 2.16.0
+
+## [Inboxes, Usage, Suppressions, and Automations] - 2026-12-02
+
+- Add an Inboxes command to browse inboxes, filter threads by folder, search, mark threads read or unread, archive or trash them, and reply or reply all
+- Add AI tools for inboxes: list-inboxes, list-inbox-threads, search-inbox-threads, retrieve-inbox-thread, and reply-to-inbox-email
+- Add get-usage to report plan limits and how much of them the account has used
+- Add list-suppressions, add-suppression, and remove-suppression
+- Add list-automations, list-automation-runs, and cancel-automation-run
+- Filter list-received-emails by recipient and date range
+- Upgrade the Resend SDK to 6.41.0 and Raycast API to 2.14.1
+
+## [Add Careers View] - 2026-10-30
+
+- Upgrade Raycast API to 2.8.0 and refresh vulnerable dependencies
+- Display full application questions above short answer labels to avoid widening the form's label column
+- Make sender preferences optional so browsing positions does not require email setup; require applicant details when applying
+- Add Careers with open positions, application forms, local resume uploads, and review before submission
+- Add list-positions, retrieve-position, and apply-to-position AI tools
+
 ## [Received Email and Expanded AI Tools] - 2026-08-31
 
 - Add a Received Emails command with inbound message details and attachment downloads

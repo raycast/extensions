@@ -1,6 +1,7 @@
 import React from "react";
-import { Action, ActionPanel, Detail, Icon, Keyboard } from "@raycast/api";
+import { Action, ActionPanel, Detail, Icon, Keyboard, useNavigation } from "@raycast/api";
 import {
+  codeBlock,
   brewAdoptCommand,
   brewInstallCommand,
   brewInstallPath,
@@ -11,6 +12,7 @@ import {
   brewUpgradeCommand,
   caskHasSymlinkArtifacts,
   HOMEBREW_7,
+  preferences,
   type Cask,
   type Formula,
   type OutdatedCask,
@@ -18,6 +20,7 @@ import {
   type UpgradePackageStatus,
 } from "../utils";
 import { uninstallableReason } from "../utils/brew/installability";
+import { slotRunsInTerminal, type ActionSlot } from "../utils/default-action";
 import { hasNextPage } from "../utils/paging";
 import { useTerminalApp } from "../utils/terminal";
 import { useBrewMajorVersion } from "../hooks/useBrewMajorVersion";
@@ -26,6 +29,8 @@ import * as Actions from "./actions";
 import { CaskInfo } from "./caskInfo";
 import { FormulaInfo } from "./formulaInfo";
 import { InstallPreview, UpgradePreview } from "./installPreview";
+import { ensureTrusted } from "./trust";
+import { BusyAction, usePackageBusy } from "./busy";
 
 /**
  * Outdated only — the caller gates on it: an up-to-date package has no plan to
@@ -35,27 +40,115 @@ import { InstallPreview, UpgradePreview } from "./installPreview";
  * to the whole-machine Preview Upgrades, and one action cannot mean two scopes
  * — so the single-package preview takes one binding that is free in both panels.
  */
-const PreviewUpgradeAction = (props: { item: Cask | Formula; onAction: (result: boolean) => void }) => (
-  <Action.Push
-    title="Preview Upgrade"
-    icon={Icon.Eye}
-    shortcut={{ modifiers: ["cmd", "opt"], key: "i" }}
-    target={<UpgradePreview target={props.item} onAction={props.onAction} />}
-  />
-);
+// Not an Action.Push, for the same reason as Preview Install below: a
+// fully-qualified `brew upgrade --dry-run` trusts the package by itself.
+const PreviewUpgradeAction = (props: { item: Cask | Formula; onAction: (result: boolean) => void }) => {
+  const { push } = useNavigation();
+  return (
+    <Action
+      title="Preview Upgrade"
+      icon={Icon.Eye}
+      shortcut={{ modifiers: ["cmd", "opt"], key: "i" }}
+      onAction={async () => {
+        if (await ensureTrusted(props.item)) push(<UpgradePreview target={props.item} onAction={props.onAction} />);
+      }}
+    />
+  );
+};
 
-const PreviewInstallAction = (props: { item: Cask | Formula; onAction: (result: boolean) => void }) => (
-  <Action.Push
-    title="Preview Install"
-    icon={Icon.Eye}
-    shortcut={{ modifiers: ["cmd", "shift"], key: "i" }}
-    target={<InstallPreview item={props.item} onAction={props.onAction} />}
-  />
-);
+// Not an Action.Push: the preview's dry run starts on mount and trusts a
+// third-party package by itself, so the trust question comes first.
+const PreviewInstallAction = (props: { item: Cask | Formula; onAction: (result: boolean) => void }) => {
+  const { push } = useNavigation();
+  return (
+    <Action
+      title="Preview Install"
+      icon={Icon.Eye}
+      shortcut={{ modifiers: ["cmd", "shift"], key: "i" }}
+      onAction={async () => {
+        if (await ensureTrusted(props.item)) push(<InstallPreview item={props.item} onAction={props.onAction} />);
+      }}
+    />
+  );
+};
 
-export const ToggleSidebarAction = (props: { onToggleSidebar: () => void }) => (
+/**
+ * Install or Run Install in Terminal, whichever `slot` holds; see
+ * `slotRunsInTerminal`. Install keeps ⌘I in either slot. Run Install in
+ * Terminal has ⌘↩ only beside the copy actions. In the first slot ↩ runs it,
+ * and Raycast gives ⌘↩ to the second action.
+ */
+const InstallSlotAction = (props: { item: Cask | Formula; slot: ActionSlot; onAction: (result: boolean) => void }) => {
+  const { terminalName, terminalIcon, runCommandInTerminal } = useTerminalApp();
+  const busy = usePackageBusy(props.item);
+  if (!slotRunsInTerminal(props.slot, preferences.runInTerminalByDefault)) {
+    return <Actions.FormulaInstallAction formula={props.item} onAction={props.onAction} />;
+  }
+  // A Terminal install beside a claimed operation is a second brew that loses
+  // the lock, as with Uninstall's slots below. The first slot keeps ↵ harmless.
+  if (busy) return props.slot === "first" ? <BusyAction label={busy} /> : null;
+  return (
+    <Action
+      title={`Run Install in ${terminalName}`}
+      icon={terminalIcon}
+      shortcut={props.slot === "terminal" ? { modifiers: ["cmd"], key: "return" } : undefined}
+      onAction={async () => {
+        // brew trusts a package named on its command line by itself.
+        if (await ensureTrusted(props.item)) await runCommandInTerminal(brewInstallCommand(props.item));
+      }}
+    />
+  );
+};
+
+/** Uninstall or Run Uninstall in Terminal, whichever `slot` holds; see `slotRunsInTerminal`. */
+const UninstallSlotAction = (props: {
+  item: Cask | Formula | OutdatedCask | OutdatedFormula;
+  /** Effective pin state, forwarded to Uninstall; see `FormulaUninstallAction`. */
+  pinned?: boolean;
+  slot: ActionSlot;
+  onAction: (result: boolean) => void;
+}) => {
+  const { terminalName, terminalIcon, runCommandInTerminal } = useTerminalApp();
+  // Hidden while Install, Upgrade or Uninstall runs on this package: either
+  // slot would start a second brew that loses the lock. The row's ring and the
+  // toast already say what is running.
+  const busy = usePackageBusy(props.item);
+  const pinned = props.pinned ?? props.item.pinned === true;
+  const first = props.slot === "first";
+  const shortcut: Keyboard.Shortcut = first
+    ? Keyboard.Shortcut.Common.Remove
+    : { modifiers: ["cmd", "shift"], key: "return" };
+  if (busy) return null;
+  if (!slotRunsInTerminal(props.slot, preferences.runInTerminalByDefault, pinned)) {
+    return (
+      <Actions.FormulaUninstallAction
+        formula={props.item}
+        pinned={props.pinned}
+        shortcut={shortcut}
+        onAction={props.onAction}
+      />
+    );
+  }
+  return (
+    <Action
+      title={`Run Uninstall in ${terminalName}`}
+      icon={terminalIcon}
+      style={Action.Style.Destructive}
+      shortcut={shortcut}
+      onAction={() =>
+        // On ⌃X, check brew's pins first. ⌘⇧↩ runs the command directly, as before.
+        first
+          ? Actions.uninstallInTerminal(props.item, props.pinned, runCommandInTerminal, props.onAction)
+          : runCommandInTerminal(brewUninstallCommand(props.item))
+      }
+    />
+  );
+};
+
+/** Titled for what it will do: "Hide Sidebar" while the sidebar shows. */
+export const ToggleSidebarAction = (props: { showing: boolean; onToggleSidebar: () => void }) => (
   <Action
-    title="Toggle Sidebar"
+    title={props.showing ? "Hide Sidebar" : "Show Sidebar"}
     icon={Icon.AppWindowSidebarRight}
     shortcut={{ modifiers: ["cmd", "shift"], key: "d" }}
     onAction={props.onToggleSidebar}
@@ -175,33 +268,28 @@ const ViewSection = (props: {
   onToggleDescription?: () => void;
   sortByPopularity?: boolean;
   onToggleSort?: () => void;
-  /**
-   * Panel-specific display toggles, e.g. Hide Dependencies on installed formulae.
-   * Typed off ActionPanel.Section: @raycast/api bundles its own @types/react
-   * copy, and a bare React.ReactNode is not assignable across the two.
-   */
-  children?: React.ComponentProps<typeof ActionPanel.Section>["children"];
 }) => {
   // The description only exists inside the detail sidebar, so with the sidebar
-  // hidden the toggle has nothing to act on. "Toggle Sidebar", not "Toggle
-  // Details" — the latter read as a variant of the "Show Details" push action.
+  // hidden the toggle has nothing to act on. "Sidebar", not "Details": the
+  // latter read as a variant of the "Show Details" push action.
   const canToggleDescription = props.onToggleDescription != undefined && props.metadataPanelVisible === true;
 
-  if (!props.onToggleSidebar && !canToggleDescription && !props.onToggleSort && !props.children && !props.paging) {
+  if (!props.onToggleSidebar && !canToggleDescription && !props.onToggleSort && !props.paging) {
     return null;
   }
   return (
     <>
       {props.paging && <PagingSection paging={props.paging} />}
       <ActionPanel.Section title="View">
-        {props.onToggleSidebar && <ToggleSidebarAction onToggleSidebar={props.onToggleSidebar} />}
+        {props.onToggleSidebar && (
+          <ToggleSidebarAction showing={props.metadataPanelVisible === true} onToggleSidebar={props.onToggleSidebar} />
+        )}
         {canToggleDescription && props.onToggleDescription && (
           <ToggleDescriptionAction
             showDescription={props.showDescription ?? true}
             onToggleDescription={props.onToggleDescription}
           />
         )}
-        {props.children}
         {props.onToggleSort && (
           <SortByPopularityAction
             sortByPopularity={props.sortByPopularity ?? false}
@@ -219,7 +307,7 @@ const DebugSection = (props: { obj: Cask | Formula }) => (
       target={
         <Detail
           navigationTitle="Debug Info"
-          markdown={"```json\n" + JSON.stringify(props.obj, null, 2) + "\n```"}
+          markdown={codeBlock(JSON.stringify(props.obj, null, 2), "json")}
           actions={
             <ActionPanel>
               <Action.CopyToClipboard
@@ -231,13 +319,18 @@ const DebugSection = (props: { obj: Cask | Formula }) => (
           }
         />
       }
-      title="Debug"
-      icon={Icon.MagnifyingGlass}
+      title="Show Debug Info"
+      icon={Icon.Bug}
     />
   </ActionPanel.Section>
 );
 
 export function CaskActionPanel(props: {
+  /**
+   * Actions on what contains this package (Manage Taps' tap section), after
+   * every action on the package itself and before View: nearest object first.
+   */
+  extraActions?: ActionPanel.Children;
   /** Page navigation, rendered in every row so paging works from anywhere. */
   paging?: PagingProps;
   cask: Cask;
@@ -262,15 +355,11 @@ export function CaskActionPanel(props: {
   showDescription?: boolean;
   onToggleDescription?: () => void;
   metadataPanelVisible?: boolean;
-  /**
-   * Offer the Hide Dependencies filter. Installed-list only: nothing in the
-   * search results is filtered by `excludeDependencies`, so there the action
-   * would toggle a setting with no visible effect.
-   */
-  showDependenciesFilter?: boolean;
 }) {
   const { cask } = props;
   const { terminalName, terminalIcon, runCommandInTerminal } = useTerminalApp();
+  // Run Adopt in Terminal is `brew install --adopt`: hidden while the package is busy.
+  const busy = usePackageBusy(cask);
   const { major } = useBrewMajorVersion();
   // brew takes no cask lock on link/unlink, so nothing but this stops two
   // overlapping runs. `Action` has no disabled prop: drop the section instead.
@@ -328,7 +417,7 @@ export function CaskActionPanel(props: {
           </ActionPanel.Section>
         )}
         <ActionPanel.Section>
-          <Actions.FormulaUninstallAction formula={cask} onAction={props.onAction} />
+          <UninstallSlotAction item={cask} slot="first" onAction={props.onAction} />
           {/* A pinned package cannot be uninstalled without --force, which the
               command builder does not add — so no command is offered to paste. */}
           {!cask.pinned && (
@@ -341,13 +430,7 @@ export function CaskActionPanel(props: {
                 // in this same panel.
                 shortcut={{ modifiers: ["cmd", "shift", "opt"], key: "c" }}
               />
-              <Action
-                title={`Run Uninstall in ${terminalName}`}
-                icon={terminalIcon}
-                style={Action.Style.Destructive}
-                shortcut={{ modifiers: ["cmd", "shift"], key: "return" }}
-                onAction={() => runCommandInTerminal(brewUninstallCommand(cask))}
-              />
+              <UninstallSlotAction item={cask} slot="terminal" onAction={props.onAction} />
             </>
           )}
         </ActionPanel.Section>
@@ -357,6 +440,7 @@ export function CaskActionPanel(props: {
           {cask.tap && <Action.CopyToClipboard title="Copy Tap Name" content={cask.tap} />}
         </ActionPanel.Section>
 
+        {props.extraActions}
         <ViewSection
           paging={props.paging}
           onToggleSidebar={props.onToggleSidebar}
@@ -380,7 +464,7 @@ export function CaskActionPanel(props: {
     return (
       <ActionPanel>
         <ActionPanel.Section>
-          {!blocked && <Actions.FormulaInstallAction formula={cask} onAction={props.onAction} />}
+          {!blocked && <InstallSlotAction item={cask} slot="first" onAction={props.onAction} />}
           {(props.showDetailsAction ?? true) && (
             <Action.Push
               title="Show Details"
@@ -401,25 +485,26 @@ export function CaskActionPanel(props: {
             // Command; Preview Upgrade's ⌘⌥I is installed-only, so this panel is free.
             shortcut={{ modifiers: ["cmd", "opt"], key: "i" }}
           />
+          {!blocked && <InstallSlotAction item={cask} slot="terminal" onAction={props.onAction} />}
+          {/* Adopting claims an app already on THIS Mac, so it is meaningless for a
+              package this Mac cannot install. Copy Install stays: it is for
+              another machine, where the package may install fine. */}
           {!blocked && (
-            <Action
-              title={`Run Install in ${terminalName}`}
-              icon={terminalIcon}
-              shortcut={{ modifiers: ["cmd"], key: "return" }}
-              onAction={() => runCommandInTerminal(brewInstallCommand(cask))}
+            <Action.CopyToClipboard
+              title="Copy Adopt Command"
+              content={brewAdoptCommand(cask)}
+              shortcut={{ modifiers: ["cmd", "shift", "opt"], key: "c" }}
             />
           )}
-          <Action.CopyToClipboard
-            title="Copy Adopt Command"
-            content={brewAdoptCommand(cask)}
-            shortcut={{ modifiers: ["cmd", "shift", "opt"], key: "c" }}
-          />
-          {!blocked && (
+          {!blocked && !busy && (
             <Action
               title={`Run Adopt in ${terminalName}`}
               icon={terminalIcon}
               shortcut={{ modifiers: ["cmd", "shift"], key: "return" }}
-              onAction={() => runCommandInTerminal(brewAdoptCommand(cask))}
+              onAction={async () => {
+                // A named `brew install --adopt` trusts the package by itself too.
+                if (await ensureTrusted(cask)) await runCommandInTerminal(brewAdoptCommand(cask));
+              }}
             />
           )}
         </ActionPanel.Section>
@@ -447,6 +532,7 @@ export function CaskActionPanel(props: {
             shortcut={Keyboard.Shortcut.Common.CopyPath}
           />
         </ActionPanel.Section>
+        {props.extraActions}
         <ViewSection
           paging={props.paging}
           onToggleSidebar={props.onToggleSidebar}
@@ -468,6 +554,11 @@ export function CaskActionPanel(props: {
 }
 
 export function FormulaActionPanel(props: {
+  /**
+   * Actions on what contains this package (Manage Taps' tap section), after
+   * every action on the package itself and before View: nearest object first.
+   */
+  extraActions?: ActionPanel.Children;
   /** Page navigation, rendered in every row so paging works from anywhere. */
   paging?: PagingProps;
   formula: Formula;
@@ -492,15 +583,11 @@ export function FormulaActionPanel(props: {
   showDescription?: boolean;
   onToggleDescription?: () => void;
   metadataPanelVisible?: boolean;
-  /**
-   * Offer the Hide Dependencies filter. Installed-list only: nothing in the
-   * search results is filtered by `excludeDependencies`, so there the action
-   * would toggle a setting with no visible effect.
-   */
-  showDependenciesFilter?: boolean;
 }) {
   const { formula } = props;
   const { terminalName, terminalIcon, runCommandInTerminal } = useTerminalApp();
+  // Run Adopt in Terminal is `brew install --adopt`: hidden while the package is busy.
+  const busy = usePackageBusy(formula);
 
   function installedActionPanel() {
     return (
@@ -548,7 +635,7 @@ export function FormulaActionPanel(props: {
           />
         </ActionPanel.Section>
         <ActionPanel.Section>
-          <Actions.FormulaUninstallAction formula={formula} onAction={props.onAction} />
+          <UninstallSlotAction item={formula} slot="first" onAction={props.onAction} />
           {/* A pinned package cannot be uninstalled without --force, which the
               command builder does not add — so no command is offered to paste. */}
           {!formula.pinned && (
@@ -561,17 +648,12 @@ export function FormulaActionPanel(props: {
                 // in this same panel.
                 shortcut={{ modifiers: ["cmd", "shift", "opt"], key: "c" }}
               />
-              <Action
-                title={`Run Uninstall in ${terminalName}`}
-                style={Action.Style.Destructive}
-                icon={terminalIcon}
-                shortcut={{ modifiers: ["cmd", "shift"], key: "return" }}
-                onAction={() => runCommandInTerminal(brewUninstallCommand(formula))}
-              />
+              <UninstallSlotAction item={formula} slot="terminal" onAction={props.onAction} />
             </>
           )}
         </ActionPanel.Section>
 
+        {props.extraActions}
         <ViewSection
           paging={props.paging}
           onToggleSidebar={props.onToggleSidebar}
@@ -580,9 +662,7 @@ export function FormulaActionPanel(props: {
           onToggleDescription={props.onToggleDescription}
           sortByPopularity={props.sortByPopularity}
           onToggleSort={props.onToggleSort}
-        >
-          {props.showDependenciesFilter ? <Actions.FormulaShowAllInstalled onAction={props.onAction} /> : null}
-        </ViewSection>
+        />
         <DebugSection obj={formula} />
       </ActionPanel>
     );
@@ -597,7 +677,7 @@ export function FormulaActionPanel(props: {
     return (
       <ActionPanel>
         <ActionPanel.Section>
-          {!blocked && <Actions.FormulaInstallAction formula={formula} onAction={props.onAction} />}
+          {!blocked && <InstallSlotAction item={formula} slot="first" onAction={props.onAction} />}
           {(props.showDetailsAction ?? true) && (
             <Action.Push
               title="Show Details"
@@ -622,25 +702,26 @@ export function FormulaActionPanel(props: {
             // Command; Preview Upgrade's ⌘⌥I is installed-only, so this panel is free.
             shortcut={{ modifiers: ["cmd", "opt"], key: "i" }}
           />
+          {!blocked && <InstallSlotAction item={formula} slot="terminal" onAction={props.onAction} />}
+          {/* Adopting claims an app already on THIS Mac, so it is meaningless for a
+              package this Mac cannot install. Copy Install stays: it is for
+              another machine, where the package may install fine. */}
           {!blocked && (
-            <Action
-              title={`Run Install in ${terminalName}`}
-              icon={terminalIcon}
-              shortcut={{ modifiers: ["cmd"], key: "return" }}
-              onAction={() => runCommandInTerminal(brewInstallCommand(formula))}
+            <Action.CopyToClipboard
+              title="Copy Adopt Command"
+              content={brewAdoptCommand(formula)}
+              shortcut={{ modifiers: ["cmd", "shift", "opt"], key: "c" }}
             />
           )}
-          <Action.CopyToClipboard
-            title="Copy Adopt Command"
-            content={brewAdoptCommand(formula)}
-            shortcut={{ modifiers: ["cmd", "shift", "opt"], key: "c" }}
-          />
-          {!blocked && (
+          {!blocked && !busy && (
             <Action
               title={`Run Adopt in ${terminalName}`}
               icon={terminalIcon}
               shortcut={{ modifiers: ["cmd", "shift"], key: "return" }}
-              onAction={() => runCommandInTerminal(brewAdoptCommand(formula))}
+              onAction={async () => {
+                // A named `brew install --adopt` trusts the package by itself too.
+                if (await ensureTrusted(formula)) await runCommandInTerminal(brewAdoptCommand(formula));
+              }}
             />
           )}
         </ActionPanel.Section>
@@ -669,6 +750,7 @@ export function FormulaActionPanel(props: {
           />
         </ActionPanel.Section>
 
+        {props.extraActions}
         <ViewSection
           paging={props.paging}
           onToggleSidebar={props.onToggleSidebar}
@@ -747,7 +829,7 @@ export function OutdatedActionSections(
   props: OutdatedActionProps & {
     /**
      * Omit the pin action. For rows that hoist a selection-aware pin action
-     * of their own — two Pin entries with different selection behaviour would
+     * of their own — two Pin entries with different selection behavior would
      * otherwise share the panel.
      */
     omitPin?: boolean;
@@ -770,6 +852,8 @@ export function OutdatedActionSections(
   const { outdated } = props;
   const { terminalName, terminalIcon, runCommandInTerminal } = useTerminalApp();
   const pinned = props.pinned ?? outdated.pinned === true;
+  // Run Upgrade in Terminal beside a claimed operation would be a second brew.
+  const busy = usePackageBusy(outdated);
 
   return (
     <>
@@ -788,12 +872,16 @@ export function OutdatedActionSections(
             content={brewUpgradeCommand(outdated)}
             shortcut={{ modifiers: ["cmd", "opt"], key: "c" }}
           />
-          <Action
-            title={`Run Upgrade in ${terminalName}`}
-            icon={terminalIcon}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "t" }}
-            onAction={() => runCommandInTerminal(brewUpgradeCommand(outdated))}
-          />
+          {!busy && (
+            <Action
+              title={`Run Upgrade in ${terminalName}`}
+              icon={terminalIcon}
+              shortcut={{ modifiers: ["cmd", "shift"], key: "t" }}
+              onAction={async () => {
+                if (await ensureTrusted(outdated)) await runCommandInTerminal(brewUpgradeCommand(outdated));
+              }}
+            />
+          )}
         </ActionPanel.Section>
       )}
       <ActionPanel.Section>
@@ -805,7 +893,7 @@ export function OutdatedActionSections(
         />
       </ActionPanel.Section>
       <ActionPanel.Section>
-        <Actions.FormulaUninstallAction formula={outdated} pinned={pinned} onAction={props.onAction} />
+        <UninstallSlotAction item={outdated} pinned={pinned} slot="first" onAction={props.onAction} />
         {/* brew refuses to uninstall a pinned package without --force, and the
             command builder does not add it — so a pinned row is offered no
             uninstall command it could paste. The action above handles it, with
@@ -817,13 +905,7 @@ export function OutdatedActionSections(
               content={brewUninstallCommand(outdated)}
               shortcut={{ modifiers: ["cmd", "shift", "opt"], key: "c" }}
             />
-            <Action
-              title={`Run Uninstall in ${terminalName}`}
-              icon={terminalIcon}
-              style={Action.Style.Destructive}
-              shortcut={{ modifiers: ["cmd", "shift"], key: "return" }}
-              onAction={() => runCommandInTerminal(brewUninstallCommand(outdated))}
-            />
+            <UninstallSlotAction item={outdated} pinned={pinned} slot="terminal" onAction={props.onAction} />
           </>
         )}
       </ActionPanel.Section>

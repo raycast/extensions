@@ -1,5 +1,13 @@
 # Single Disk Eject Changelog
 
+## [Fix empty Ignored Volumes entries on Windows] - 2026-12-06
+
+- Skip blank entries in Ignored Volumes (e.g. a trailing comma) so they no longer hide every removable drive on Windows
+
+## [Trim Ignored Volumes] - 2026-12-01
+
+- Trim each Ignored Volumes entry so "Macintosh HD, Recovery" hides every listed volume on macOS
+
 ## [Windows Ejection Rework] - 2026-04-20
 
 - Replaced deprecated `wmic` command with PowerShell/CIM cmdlets that should work on all modern Windows versions

@@ -2,13 +2,15 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "ffmpeg",
   "title": "FFmpeg - View, Analyze and Manipulate",
-  "description": "Use FFmpeg to view media file info",
+  "description": "View media file info and metadata with FFmpeg and FFprobe, rotate videos, convert clips to silent video loops, and ask AI about FFmpeg.",
   "icon": "command-icon.png",
   "author": "RenderCoder",
   "contributors": [
     "blekmus",
     "truls_aagedal",
-    "EvanZhouDev",
+    "EvanZhouDev"
+  ],
+  "pastContributors": [
     "j3lte"
   ],
   "version": "1.1.0",
@@ -234,6 +236,6 @@
   },
   "overrides": {
     "brace-expansion": "5.0.9",
-    "js-yaml@4": "4.3.1"
+    "js-yaml@4": "4.3.2"
   }
 }

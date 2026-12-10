@@ -47,11 +47,15 @@ import type { MiniMaxError, MiniMaxUsage } from "../minimax/types.ts";
 import { resolveMinimaxCNAuthTokens } from "../minimaxcn/auth.ts";
 import { fetchMinimaxCNUsage } from "../minimaxcn/fetcher.ts";
 import type { MinimaxCNError, MinimaxCNUsage } from "../minimaxcn/types.ts";
+import { fetchMistralUsage } from "../mistral/fetcher.ts";
+import type { MistralError, MistralUsage } from "../mistral/types.ts";
 import { fetchOpencodegoUsage, OPENCODEGO_OPENCODE_KEY } from "../opencode-go/fetcher.ts";
 import type { OpencodegoError, OpencodegoUsage } from "../opencode-go/types.ts";
 import { resolveOpenRouterApiKey } from "../openrouter/auth.ts";
 import { fetchOpenRouterUsage } from "../openrouter/fetcher.ts";
 import type { OpenRouterError, OpenRouterUsage } from "../openrouter/types.ts";
+import { fetchRaycastUsage, normalizeRaycastCookieHeader } from "../raycast/fetcher.ts";
+import type { RaycastError, RaycastUsage } from "../raycast/types.ts";
 import { fetchSyntheticUsage, SYNTHETIC_OPENCODE_KEY } from "../synthetic/fetcher.ts";
 import type { SyntheticError, SyntheticUsage } from "../synthetic/types.ts";
 import { resolveZaiAuthTokens } from "../zai/auth.ts";
@@ -81,8 +85,10 @@ type SharedPrefs = {
   zaiApiToken?: string;
   minimaxApiToken?: string;
   minimaxcnApiToken?: string;
+  mistralVibeApiKey?: string;
   opencodegoApiKey?: string;
   openrouterApiKey?: string;
+  raycastCookieHeader?: string;
 };
 
 function prefValue(key: keyof SharedPrefs): string {
@@ -282,6 +288,23 @@ export const useMinimaxCNUsage = createUsageHook<MinimaxCNUsage, MinimaxCNError>
   },
 });
 
+export const useMistralUsage = createUsageHook<MistralUsage, MistralError>({
+  agentId: "mistral",
+  resolveAuthKey: async () => prefValue("mistralVibeApiKey"),
+  fetcher: async (apiKey) => {
+    if (!apiKey) {
+      return {
+        usage: null,
+        error: {
+          type: "not_configured",
+          message: "Add a Vibe CLI key under Mistral Vibe API Key in extension settings (Cmd+,).",
+        },
+      };
+    }
+    return fetchMistralUsage(apiKey);
+  },
+});
+
 export const useOpencodegoUsage = createUsageHook<OpencodegoUsage, OpencodegoError>({
   agentId: "opencode-go",
   resolveAuthKey: async () => prefValue("opencodegoApiKey") || readOpencodeAuthToken(OPENCODEGO_OPENCODE_KEY) || "",
@@ -316,6 +339,24 @@ export const useOpenRouterUsage = createUsageHook<OpenRouterUsage, OpenRouterErr
       };
     }
     return fetchOpenRouterUsage(apiKey);
+  },
+});
+
+export const useRaycastUsage = createUsageHook<RaycastUsage, RaycastError>({
+  agentId: "raycast",
+  resolveAuthKey: async () => normalizeRaycastCookieHeader(prefValue("raycastCookieHeader")) ?? "",
+  fetcher: async (cookieHeader) => {
+    if (!cookieHeader) {
+      return {
+        usage: null,
+        error: {
+          type: "not_configured",
+          message:
+            "Raycast session not configured. Sign in at raycast.com/settings, then paste the __raycast_session cookie in extension settings (Cmd+,).",
+        },
+      };
+    }
+    return fetchRaycastUsage(cookieHeader);
   },
 });
 

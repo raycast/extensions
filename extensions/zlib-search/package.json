@@ -2,9 +2,12 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "zlib-search",
   "title": "Z-Library",
-  "description": "Search Z-Library and download books, powered by the zlib CLI.",
+  "description": "Search Z-Library books by title, author or keyword and download them, with a download queue for bulk downloads, using the zlib CLI.",
   "icon": "icon.png",
   "author": "materialcritic",
+  "contributors": [
+    "joshith99"
+  ],
   "categories": [
     "Productivity"
   ],
@@ -29,7 +32,7 @@
     {
       "name": "zlibPath",
       "title": "zlib Binary Path",
-      "description": "Path to the zlib executable. Leave blank to auto-detect (Apple Silicon or Intel Homebrew).",
+      "description": "Path to the zlib executable. Leave blank to auto-detect (Homebrew on macOS, zlib.exe on PATH on Windows).",
       "type": "textfield",
       "default": "",
       "required": false
@@ -40,6 +43,15 @@
       "description": "Where downloaded books are saved",
       "type": "textfield",
       "default": "~/Downloads",
+      "required": false
+    },
+    {
+      "name": "fileFormats",
+      "title": "File Formats",
+      "description": "Only show books in these formats, separated by commas (for example: epub or epub, pdf). Leave blank to show all formats.",
+      "type": "textfield",
+      "placeholder": "epub, pdf",
+      "default": "",
       "required": false
     },
     {
@@ -71,6 +83,7 @@
     "publish": "npx @raycast/api@latest publish"
   },
   "platforms": [
-    "macOS"
+    "macOS",
+    "Windows"
   ]
 }

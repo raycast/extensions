@@ -6,6 +6,7 @@ import {
   Form,
   Icon,
   List,
+  closeMainWindow,
   confirmAlert,
   environment,
   getPreferenceValues,
@@ -13,6 +14,7 @@ import {
   Toast,
   useNavigation,
   getApplications,
+  getFrontmostApplication,
   Application,
 } from "@raycast/api";
 import { spawnSync } from "child_process";
@@ -253,6 +255,29 @@ function openUrl(url: string, app?: SavedApp, background = false): void {
     runOpenCommand("rundll32.exe", ["url.dll,FileProtocolHandler", url]);
   } else {
     runOpenCommand("xdg-open", [url]);
+  }
+}
+
+const BROWSER_BUNDLE_IDS = [
+  "com.apple.Safari",
+  "com.google.Chrome",
+  "company.thebrowser.Browser",
+  "org.mozilla.firefox",
+  "com.microsoft.edgemac",
+  "com.brave.Browser",
+  "com.operasoftware.Opera",
+  "com.vivaldi.Vivaldi",
+];
+
+// Opens the link in the browser that was active behind Raycast, else the default browser
+async function openInActiveBrowser(url: string): Promise<void> {
+  try {
+    const front = await getFrontmostApplication();
+    const isBrowser = front.bundleId && BROWSER_BUNDLE_IDS.includes(front.bundleId);
+    openUrl(url, isBrowser ? { name: front.name, path: front.path, bundleId: front.bundleId } : undefined);
+    await closeMainWindow();
+  } catch {
+    await showToast(Toast.Style.Failure, "Failed to open link");
   }
 }
 
@@ -738,6 +763,24 @@ function FolderList({ folderId, breadcrumbs = ["Links Folder"] }: { folderId: st
     await showToast(Toast.Style.Success, "Deleted successfully");
   }
 
+  // Replace the folder with its contents, in the same position
+  async function deleteFolderKeepContents(folder: FolderItem) {
+    const ok = await confirmAlert({
+      title: "Delete folder and keep its contents?",
+      message: `The folder is removed and its ${folder.items.length} item(s) move up to this level.`,
+      primaryAction: { title: "Delete Folder", style: Alert.ActionStyle.Destructive },
+    });
+    if (!ok) return;
+
+    const d = loadLinks();
+    updateFolder(d, folderId, (items) =>
+      items.flatMap((i) => (i.id === folder.id && i.type === "folder" ? i.items : [i])),
+    );
+    saveLinks(d);
+    triggerRefresh();
+    await showToast(Toast.Style.Success, "Folder deleted, contents kept");
+  }
+
   const ListAddActions = () => (
     <ActionPanel.Section title="Add & Create">
       <Action.Push
@@ -797,6 +840,12 @@ function FolderList({ folderId, breadcrumbs = ["Links Folder"] }: { folderId: st
                     ) : (
                       <Action.OpenInBrowser title="Open Link" url={item.url} />
                     )}
+                    <Action
+                      title="Open in Active Browser"
+                      icon={Icon.Window}
+                      shortcut={{ modifiers: ["cmd"], key: "enter" }}
+                      onAction={() => openInActiveBrowser(item.url)}
+                    />
                     <Action.OpenWith path={item.url} shortcut={{ modifiers: ["cmd"], key: "o" }} />
                     <Action
                       title="Open Link (Keep Window Open)"
@@ -809,6 +858,16 @@ function FolderList({ folderId, breadcrumbs = ["Links Folder"] }: { folderId: st
                           await showToast(Toast.Style.Failure, "Failed to open link");
                         }
                       }}
+                    />
+                    <Action.OpenInBrowser
+                      title="Open in Browser"
+                      url={item.url}
+                      shortcut={{ modifiers: ["cmd", "opt"], key: "enter" }}
+                    />
+                    <Action.CopyToClipboard
+                      title="Copy URL"
+                      content={item.url}
+                      shortcut={{ modifiers: ["cmd"], key: "c" }}
                     />
                   </>
                 ) : (
@@ -878,6 +937,15 @@ function FolderList({ folderId, breadcrumbs = ["Links Folder"] }: { folderId: st
                   shortcut={{ modifiers: ["cmd", "shift"], key: "d" }}
                   onAction={() => deleteItem(item.id)}
                 />
+                {item.type === "folder" && (
+                  <Action
+                    title="Delete Folder, Keep Contents"
+                    icon={Icon.Trash}
+                    style={Action.Style.Destructive}
+                    shortcut={{ modifiers: ["ctrl", "shift"], key: "d" }}
+                    onAction={() => deleteFolderKeepContents(item)}
+                  />
+                )}
               </ActionPanel.Section>
 
               <ListAddActions />

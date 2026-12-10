@@ -127,6 +127,8 @@ export interface Formula extends Installable, Nameable {
   oldnames?: string[];
   dependencies: string[];
   build_dependencies: string[];
+  /** HEAD's dependencies, present only when they differ from stable's (`formula.rb` `to_hash`). */
+  head_dependencies?: { build_dependencies?: string[] } | null;
   installed: InstalledVersion[];
   keg_only: boolean;
   linked_keg: string | null;
@@ -153,6 +155,8 @@ export interface InstalledVersion {
   time?: number;
   /** Tab runtime deps for this keg. Present in `brew info --json=v2 --installed` output only. */
   runtime_dependencies?: { full_name: string; version: string; declared_directly?: boolean }[];
+  /** False when this keg was built from source. Present in `--installed` output only. */
+  poured_from_bottle?: boolean;
 }
 
 export interface Versions {
@@ -337,9 +341,29 @@ export interface ChunkedRemote<T> extends Remote<T> {
   /** In-flight index fetch for deduplication */
   indexFetch?: Promise<CacheIndex>;
   /**
-   * Shrink a record before it is written to a chunk — the hook for a field
-   * worth reading but not worth storing whole (see `compactCaskArtifacts`).
-   * Runs on a freshly parsed object, so it may mutate in place.
+   * Per-type build extras, created FRESH for each build — a hook that
+   * accumulates (the adopt index) must not carry a previous build's records.
+   */
+  buildHooks?: () => ChunkedBuildHooks<T>;
+}
+
+/** Per-type extras for a chunked build. Formulae pass none. */
+export interface ChunkedBuildHooks<T> {
+  /**
+   * Observe each record while it is still WHOLE, before `compact` strips it.
+   * The only chance to derive anything from a field the cache does not store.
+   */
+  onRecord?: (item: T) => void;
+  /**
+   * Shrink each record before it is written to a chunk. Runs on the freshly
+   * parsed object, which nothing else holds, so it may mutate in place; see
+   * `compactCaskArtifacts`. Omitted for formulae, which store what they parse.
    */
   compact?: (item: T) => T;
+  /**
+   * Write derived data into the partial directory, just before the swap, so it
+   * lands with the chunks it was derived from. **Best-effort**: a failure is
+   * logged and the build still publishes.
+   */
+  writeSidecar?: (partialDir: string) => Promise<void>;
 }

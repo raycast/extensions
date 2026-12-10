@@ -1,5 +1,26 @@
 # GIF Search Changelog
 
+## [Find GIFs by description] - 2026-11-28
+
+- GIPHY and Klipy GIF searches now understand descriptions like "when the build finally passes" or "monday morning no coffee", not only literal words. Short searches work as before.
+
+## [Add stickers, clips, memes and All Sources] - 2026-10-31
+
+- Add GIPHY Stickers as a provider, with favorites, recents, and the Ask AI tool support.
+- Add Klipy Stickers, Klipy Clips and Klipy Memes. All Klipy content works out of the box.
+- Add an All Sources option that mixes GIPHY GIFs with Klipy GIFs, Stickers, Clips and Memes into one grid that keeps loading as you scroll.
+- Remove the outdated note that Klipy needs a personal API key.
+- Fix Copy GIF Square and Paste GIF Square on GIPHY Clips, which failed because they read the MP4 instead of the GIF.
+
+## [Fix search pagination with invalid preferences] - 2026-09-30
+
+- Fall back to 20 results per page when Max Results is empty or invalid, so scrolling can continue loading GIFs.
+
+## [Add Ask AI Raycast Command] - 2026-09-27
+
+- Add Ask AI search for GIFs and GIPHY Clips with direct media links.
+- Add YAML evals for GIF and clip requests.
+
 ## [Separate GIF copy and paste] - 2026-09-18
 
 - Paste GIF and Paste GIF Square now resolve the file and call paste directly, without copying first or closing the window before paste.

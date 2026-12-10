@@ -2,14 +2,15 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "f1-standings",
   "title": "Formula 1",
-  "description": "List the current standings in Formula 1",
+  "description": "See Formula 1 driver and constructor standings, the F1 race schedule and race and qualifying results, including past seasons.",
   "icon": "command-icon.png",
   "author": "csigritz",
   "contributors": [
     "sxn",
     "qeude",
     "chetan_goti",
-    "drillprop"
+    "drillprop",
+    "swist666"
   ],
   "categories": [
     "Fun"
@@ -3306,7 +3307,7 @@
   "devDependencies": {
     "@raycast/eslint-config": "^1.0.11",
     "@types/node": "22.13.10",
-    "@types/react": "18.2.79",
+    "@types/react": "19.0.10",
     "eslint": "^8.57.0",
     "eslint-plugin-react-hooks": "^5.2.0",
     "prettier": "^3.5.3",

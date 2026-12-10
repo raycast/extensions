@@ -29,7 +29,7 @@ export function isCask(maybeCask: Cask | Nameable): maybeCask is Cask {
  * local installed state.
  */
 export function brewInstalledDate(item: Cask | Formula): Date | undefined {
-  const seconds = isCask(item) ? item.installed_time : item.installed?.first()?.time;
+  const seconds = isCask(item) ? item.installed_time : effectiveKeg(item)?.time;
   return seconds == undefined ? undefined : new Date(seconds * 1000);
 }
 
@@ -142,7 +142,7 @@ export function brewAvailableVersion(item: Cask | Formula): string | undefined {
  * The version line: what is INSTALLED, plus what is available when they differ.
  *
  * Never leads with `versions.stable` on an installed package — that is the
- * version on offer, not the one present, and labelling it "installed" claimed a
+ * version on offer, not the one present, and labeling it "installed" claimed a
  * version the user did not have.
  *
  * Lives here rather than in the component that renders it: it is pure string
@@ -183,7 +183,30 @@ export function formatPackageVersion(item: Cask | Formula): string {
  * Get the identifier for a package (token for casks, name for formulae).
  */
 export function brewIdentifier(item: Cask | Nameable): string {
-  return isCask(item) ? item.token : item.name;
+  const short = isCask(item) ? item.token : item.name;
+  // Qualified outside core and cask: unqualified, brew resolves homebrew/core
+  // first, so a tapped package sharing a core name installs the wrong software.
+  const tap = (item as { tap?: string | null }).tap;
+  return tap && isThirdPartyTap(tap) && !short.includes("/") ? `${tap}/${short}` : short;
+}
+
+/**
+ * The third-party tap a package comes from, or undefined for core, cask and
+ * tapless ones. Read from the `tap` field, or from a qualified name when there
+ * is none: `brew outdated --json=v2` reports a tapped formula as
+ * `steipete/tap/birdclaw` with no `tap`. An outdated CASK carries neither — its
+ * token is unqualified — so its tap cannot be known here.
+ */
+export function thirdPartyTapOf(item: Cask | Nameable): string | undefined {
+  const tap = (item as { tap?: string | null }).tap;
+  if (tap) return isThirdPartyTap(tap) ? tap : undefined;
+  const parts = (isCask(item) ? item.token : item.name).split("/");
+  return parts.length === 3 ? `${parts[0]}/${parts[1]}` : undefined;
+}
+
+/** Outside homebrew/core and homebrew/cask: qualified on the command line, and gated by `brew trust`. */
+export function isThirdPartyTap(tap: string): boolean {
+  return tap !== "homebrew/core" && tap !== "homebrew/cask";
 }
 
 /**
@@ -270,9 +293,43 @@ export function isPinnedPackage(
   pins: { formulae: Set<string>; casks: Set<string> },
   identifier: string,
   isCask: boolean,
+  otherNames: readonly string[] = [],
 ): boolean {
-  const key = pinLookupKey(identifier);
-  return isCask ? pins.casks.has(key) : pins.formulae.has(key);
+  const dir = isCask ? pins.casks : pins.formulae;
+  return [identifier, ...otherNames].some((name) => dir.has(pinLookupKey(name)));
+}
+
+/**
+ * The other names a formula's pin can be stored under: its old names, then its
+ * aliases (`Formula#possible_names`). From Homebrew 7.0.15 `FormulaPin#path`
+ * checks them all, because a keg left in the folder of an alias or old name
+ * (`Cellar/postgresql` after `postgresql` became an alias) is pinned under
+ * that folder's name. Pass to `isPinnedPackage`. Empty for a cask, and for a
+ * record that carries neither field (`oldnames` only comes from `brew info`).
+ */
+export function pinAliases(item: Cask | Nameable): string[] {
+  if (isCask(item)) return [];
+  const formula = item as Partial<Formula>;
+  return [...(formula.oldnames ?? []), ...(formula.aliases ?? [])];
+}
+
+/**
+ * Whether a named upgrade of `item` would hit a pin. The pin directory decides,
+ * under every name `pinAliases` knows. A `brew outdated` record carries no
+ * aliases, so a formula pinned under one is invisible there; brew's own
+ * `pinned` on that record already accounts for it. Only a view that never
+ * unpins (`allowUnpin: false`) trusts that flag: if the pin was lifted since,
+ * the cost is a row reported skipped until refresh, not an unpin of a
+ * package that was never pinned.
+ */
+export function pinnedBeforeUpgrade(
+  pins: { formulae: Set<string>; casks: Set<string> },
+  item: Cask | Nameable,
+  opts: { allowUnpin: boolean },
+): boolean {
+  const cask = isCask(item);
+  if (isPinnedPackage(pins, brewIdentifier(item), cask, pinAliases(item))) return true;
+  return !cask && !opts.allowUnpin && (item as Partial<Formula>).pinned === true;
 }
 
 export async function brewPinnedIdentifiers(): Promise<{ formulae: Set<string>; casks: Set<string> }> {
@@ -366,68 +423,15 @@ function caskInstallPath(cask: Cask): string {
 
 function formulaInstallPath(formula: Formula): string {
   const basePath = brewPath(path_join("Cellar", formula.name));
-  const firstInstalled = formula.installed[0];
-  if (firstInstalled) {
-    return path_join(basePath, firstInstalled.version);
+  const keg = effectiveKeg(formula);
+  if (keg) {
+    return path_join(basePath, keg.version);
   } else {
     return basePath;
   }
 }
 
 /// Version Formatting
-
-/**
- * Format the version string for display.
- */
-export function brewFormatVersion(installable: Cask | Formula): string {
-  if (isCask(installable)) {
-    return caskFormatVersion(installable);
-  } else {
-    return formulaFormatVersion(installable);
-  }
-}
-
-function caskFormatVersion(cask: Cask): string {
-  if (!cask.installed) {
-    return "";
-  }
-
-  let version = cask.installed;
-  let status = "";
-  if (cask.pinned) {
-    status += "P";
-  }
-  if (cask.outdated) {
-    status += "O";
-  }
-  if (status) {
-    version += ` (${status})`;
-  }
-  return version;
-}
-
-function formulaFormatVersion(formula: Formula): string {
-  const installed_version = formula.installed[0];
-  if (!installed_version) {
-    return "";
-  }
-
-  let version = installed_version.version;
-  let status = "";
-  if (!installed_version.installed_on_request) {
-    status += "D";
-  }
-  if (formula.pinned) {
-    status += "P";
-  }
-  if (formula.outdated) {
-    status += "O";
-  }
-  if (status) {
-    version += ` (${status})`;
-  }
-  return version;
-}
 
 /// Sorting
 
@@ -447,6 +451,23 @@ export function brewCompare(lhs: string, rhs: string, target: string): number {
   }
 }
 
+/**
+ * How well an index entry matches a query; lower is better.
+ * 0 exact name or alias, 1 name prefix, 2 a name word starts with it,
+ * 3 name contains it, 4 alias or description only.
+ *
+ * Case is folded here. Callers can pass the query and index strings as stored.
+ */
+export function searchRank(entry: { n: string; d?: string; a?: string[] }, target: string): number {
+  const query = target.toLowerCase();
+  const name = entry.n.toLowerCase();
+  if (name === query || entry.a?.some((alias) => alias.toLowerCase() === query)) return 0;
+  if (name.startsWith(query)) return 1;
+  if (name.split(/[-_.@+\s]/).some((word) => word.startsWith(query))) return 2;
+  if (name.includes(query)) return 3;
+  return 4;
+}
+
 /// Command Strings
 
 /**
@@ -455,6 +476,39 @@ export function brewCompare(lhs: string, rhs: string, target: string): number {
 export function brewInstallCommand(installable: Cask | Formula | Nameable): string {
   const identifier = brewIdentifier(installable);
   return `${brewExecutable()} install ${brewCaskOption(installable)} ${identifier}`.replace(/ +/g, " ");
+}
+
+/**
+ * `brew install --adopt --cask <token>` for a cask known only by its token.
+ *
+ * The Adopt scan carries tokens, not whole `Cask` records — it loads a record
+ * to compare versions and lets it go — and casting a bare `{ token }` to `Cask`
+ * to reach `brewAdoptCommand` would be a lie the type system happens to allow.
+ * Adoption is cask-only (`--adopt` does nothing for a formula), so the `--cask`
+ * flag is unconditional here.
+ *
+ * `appdir` is the folder the scan found the app in, passed explicitly because
+ * brew may read a different `HOMEBREW_CASK_OPTS` from the environment or a
+ * `brew.env` file. An explicit `--appdir` beats every source of that
+ * (`cask/config.rb`: explicit, then env, then default), so brew adopts in the
+ * folder that was checked rather than one configured elsewhere.
+ */
+export function brewAdoptCaskCommand(token: string, appdir: string): string {
+  return [brewExecutable(), ...brewAdoptCaskArgs(token, appdir)].map(shellQuote).join(" ");
+}
+
+/**
+ * The same command as arguments to `brew`, for the streaming runner, which
+ * spawns the executable itself. One source for both, so the confirmation lists
+ * exactly what runs. An array, so a folder with a space stays one argument.
+ */
+export function brewAdoptCaskArgs(token: string, appdir: string): string[] {
+  return ["install", "--adopt", "--cask", `--appdir=${appdir}`, token];
+}
+
+/** Single-quote a word for a POSIX shell, unless it needs none. */
+export function shellQuote(word: string): string {
+  return /^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replace(/'/g, "'\\''")}'`;
 }
 
 /**

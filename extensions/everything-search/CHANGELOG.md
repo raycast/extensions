@@ -1,5 +1,17 @@
 # Everything Search Changelog
 
+## [Fix] - 2026-12-07
+- Fixed first search returning no results after Raycast has been idle overnight (stale Everything IPC) ([#33637](https://github.com/raycast/extensions/issues/33637))
+
+## [Fix] - 2026-11-03
+- Fixed searches failing with "Error Searching Files" after Raycast has been running for a few hours
+
+## [Fix] - 2026-10-26
+- Fixed searches that contain `&`, `|`, `<`, `>`, `^` or `%`, or start with `-`, failing with "Error Searching Files" or returning wrong results
+
+## [Fix] - 2026-10-15
+- Fixed long and cut-off error message when Everything app is not running ([#32381](https://github.com/raycast/extensions/issues/32381))
+
 ## [Fix] - 2026-09-23
 - Fixed `Show in Explorer` opening the Documents folder when the file name contains a comma
 

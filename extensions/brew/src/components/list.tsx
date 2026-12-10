@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { ActionPanel, Icon, List } from "@raycast/api";
 import { getProgressIcon } from "@raycast/utils";
 import {
-  brewFormatVersion,
+  brewInstalledVersion,
   brewInstalledDate,
   brewIsInstalled,
   brewIsOutdated,
@@ -13,8 +13,10 @@ import {
   preferences,
 } from "../utils";
 import { CaskActionPanel, FormulaActionPanel, PagingSection } from "./actionPanels";
+import { usePackageBusyIcon } from "./busy";
 import { installStateIcon, STATUS_COLOR, UNINSTALLABLE_COLOR, UPDATE_AVAILABLE_COLOR } from "./palette";
 import { FormulaListItemDetail, CaskListItemDetail } from "./listItemDetail";
+import type { MetadataOptions } from "./packageMetadata";
 import { hasNextPage, pageRangeCompact, pageRangeSummary } from "../utils/paging";
 import { isUnusedDependency } from "../utils/installed";
 import { uninstallableReason } from "../utils/brew/installability";
@@ -48,8 +50,6 @@ export interface FormulaListProps {
    * fact about this machine, not a property of the package being searched for.
    */
   showInstalledDate?: boolean;
-  /** Offer Hide Dependencies. Installed-list only — see FormulaActionPanel. */
-  showDependenciesFilter?: boolean;
   /**
    * How many matched in total, before the caller's window narrowed the arrays
    * above. Only Search passes it: Show Installed renders every installed
@@ -59,6 +59,10 @@ export interface FormulaListProps {
   totals?: { formulae: number; casks: number };
   /** Page navigation, when the matches span more than one page. */
   paging?: PagingProps;
+  /** Actions on what contains each row, appended to its panel: Manage Taps' tap section. */
+  extraActions?: ActionPanel.Children;
+  /** A section above the results: Search's install-from-a-tap row for a pasted qualified name. */
+  leadingSection?: React.ComponentProps<typeof List>["children"];
   /**
    * Every name something installed depends on (`brew leaves`). Only the
    * Dependencies section passes it on, so no other row evaluates "Unused".
@@ -90,6 +94,7 @@ export function FormulaList(props: FormulaListProps) {
   const pinnedCasks = props.pinnedCasks ?? [];
   const dependencies = props.dependencies ?? [];
   const hasResults =
+    props.leadingSection != undefined ||
     formulae.length > 0 ||
     dependencies.length > 0 ||
     casks.length > 0 ||
@@ -118,12 +123,11 @@ export function FormulaList(props: FormulaListProps) {
     onToggleDescription: props.onToggleDescription,
     showInstalledDate: props.showInstalledDate,
     paging: props.paging,
+    extraActions: props.extraActions,
   };
-  // `CaskListItem` takes no dependency filter, so formula rows get their own object.
-  const formulaRowProps = { ...rowProps, showDependenciesFilter: props.showDependenciesFilter };
   // Pinned Formulae is the one section that has never offered the popularity
   // sort. Kept that way rather than changed silently by the shared spread.
-  const pinnedFormulaRowProps = { ...formulaRowProps, sortByPopularity: undefined, onToggleSort: undefined };
+  const pinnedFormulaRowProps = { ...rowProps, sortByPopularity: undefined, onToggleSort: undefined };
 
   const pageFooter = (kind: "formula" | "cask", shown: number, total: number) =>
     props.paging && hasNextPage(props.paging.page, props.paging.totalPages) && total > shown ? (
@@ -137,13 +141,13 @@ export function FormulaList(props: FormulaListProps) {
     ) : null;
 
   const formulaeSection = formulae.length > 0 && (
-    <List.Section title="Formulae">
+    <List.Section title="Formulae" subtitle={sectionCount(props.totals?.formulae ?? formulae.length)}>
       {formulae.map((formula) => (
         <FormulaListItem
           key={`formula-${formula.name}`}
           id={`formula-${formula.name}`}
           formula={formula}
-          {...formulaRowProps}
+          {...rowProps}
         />
       ))}
       {pageFooter("formula", formulae.length, props.totals?.formulae ?? 0)}
@@ -157,13 +161,13 @@ export function FormulaList(props: FormulaListProps) {
           id={`dependency-${formula.name}`}
           formula={formula}
           dependedOn={props.dependedOn}
-          {...formulaRowProps}
+          {...rowProps}
         />
       ))}
     </List.Section>
   );
   const casksSection = casks.length > 0 && (
-    <List.Section title="Casks">
+    <List.Section title="Casks" subtitle={sectionCount(props.totals?.casks ?? casks.length)}>
       {casks.map((cask) => (
         <CaskListItem key={`cask-${cask.token}`} id={`cask-${cask.token}`} cask={cask} {...rowProps} />
       ))}
@@ -212,6 +216,7 @@ export function FormulaList(props: FormulaListProps) {
       {!hasResults && !props.isLoading && props.dataFetched && (
         <List.EmptyView icon={Icon.MagnifyingGlass} title="No Results" description="No packages found" />
       )}
+      {props.leadingSection}
       {pinnedFirst ? (
         <>
           {pinnedFormulaeSection}
@@ -233,9 +238,22 @@ export function FormulaList(props: FormulaListProps) {
   );
 }
 
+/**
+ * How many a section holds — the full match count when Search windowed it, not
+ * the page — like the counted Dependencies and Pinned sections beside it.
+ */
+function sectionCount(n: number): string {
+  return n.toLocaleString();
+}
+
 export function FormulaListItem(props: {
   /** Page navigation, forwarded into the row's action panel. */
   paging?: PagingProps;
+  extraActions?: ActionPanel.Children;
+  /** A trailing accessory a view adds of its own: Manage Taps' trust exception. */
+  extraAccessory?: List.Item.Accessory;
+  /** The sidebar's Trust row, for a view that knows it. */
+  trust?: MetadataOptions["trust"];
   id?: string;
   selectedId?: string | null;
   formula: Formula;
@@ -248,7 +266,6 @@ export function FormulaListItem(props: {
   showDescription?: boolean;
   onToggleDescription?: () => void;
   showInstalledDate?: boolean;
-  showDependenciesFilter?: boolean;
   /** Passed only by the Dependencies section; drives the "Unused" tag. */
   dependedOn?: ReadonlySet<string>;
 }) {
@@ -259,12 +276,13 @@ export function FormulaListItem(props: {
   const formulaOutdated = brewIsOutdated(formula);
   const installed = brewIsInstalled(formula);
   if (installed) {
-    version = brewFormatVersion(formula);
+    version = brewInstalledVersion(formula) ?? version;
   }
 
   const uninstallable = installed ? undefined : uninstallableReason(formula, brewHost);
 
-  const icon = installStateIcon(installed, formulaOutdated, uninstallable);
+  const busyIcon = usePackageBusyIcon(formula);
+  const icon = busyIcon ?? installStateIcon(installed, formulaOutdated, uninstallable);
   const accessories: List.Item.Accessory[] = [];
   if (installed && formulaOutdated) {
     accessories.push({ tag: { value: "Outdated", color: UPDATE_AVAILABLE_COLOR } });
@@ -288,12 +306,13 @@ export function FormulaListItem(props: {
     formula.installs,
     formula.pinned,
   );
+  if (props.extraAccessory) accessories.push(props.extraAccessory);
 
   return (
     <List.Item
       id={props.id}
       title={formula.name}
-      subtitle={showMetadataPanel ? undefined : formula.desc}
+      subtitle={showMetadataPanel ? undefined : (formula.desc ?? undefined)}
       accessories={showMetadataPanel ? undefined : accessories}
       icon={icon}
       detail={
@@ -303,6 +322,7 @@ export function FormulaListItem(props: {
             isInstalled={props.isInstalled}
             isSelected={props.id != undefined && props.id === props.selectedId}
             showDescription={props.showDescription}
+            trust={props.trust}
           />
         ) : undefined
       }
@@ -317,8 +337,8 @@ export function FormulaListItem(props: {
           showDescription={props.showDescription}
           onToggleDescription={props.onToggleDescription}
           metadataPanelVisible={showMetadataPanel}
-          showDependenciesFilter={props.showDependenciesFilter}
           paging={props.paging}
+          extraActions={props.extraActions}
         />
       }
     />
@@ -328,6 +348,9 @@ export function FormulaListItem(props: {
 export function CaskListItem(props: {
   /** Page navigation, forwarded into the row's action panel. */
   paging?: PagingProps;
+  extraActions?: ActionPanel.Children;
+  extraAccessory?: List.Item.Accessory;
+  trust?: MetadataOptions["trust"];
   id?: string;
   selectedId?: string | null;
   cask: Cask;
@@ -348,12 +371,13 @@ export function CaskListItem(props: {
   const caskOutdated = brewIsOutdated(cask);
   const installed = brewIsInstalled(cask);
   if (installed) {
-    version = brewFormatVersion(cask);
+    version = brewInstalledVersion(cask) ?? version;
   }
 
   const uninstallable = installed ? undefined : uninstallableReason(cask, brewHost);
 
-  const icon = installStateIcon(installed, caskOutdated, uninstallable);
+  const busyIcon = usePackageBusyIcon(cask);
+  const icon = busyIcon ?? installStateIcon(installed, caskOutdated, uninstallable);
   const accessories: List.Item.Accessory[] = [];
   if (installed && caskOutdated) {
     accessories.push({ tag: { value: "Outdated", color: UPDATE_AVAILABLE_COLOR } });
@@ -368,12 +392,13 @@ export function CaskListItem(props: {
     cask.installs,
     cask.pinned,
   );
+  if (props.extraAccessory) accessories.push(props.extraAccessory);
 
   return (
     <List.Item
       id={props.id}
       title={brewName(cask)}
-      subtitle={showMetadataPanel ? undefined : cask.desc}
+      subtitle={showMetadataPanel ? undefined : (cask.desc ?? undefined)}
       accessories={showMetadataPanel ? undefined : accessories}
       icon={icon}
       detail={
@@ -383,6 +408,7 @@ export function CaskListItem(props: {
             isInstalled={props.isInstalled}
             isSelected={props.id != undefined && props.id === props.selectedId}
             showDescription={props.showDescription}
+            trust={props.trust}
           />
         ) : undefined
       }
@@ -398,6 +424,7 @@ export function CaskListItem(props: {
           onToggleDescription={props.onToggleDescription}
           metadataPanelVisible={showMetadataPanel}
           paging={props.paging}
+          extraActions={props.extraActions}
         />
       }
     />

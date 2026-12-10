@@ -1,7 +1,15 @@
 import React, { useEffect, useState } from "react";
 import { Detail, showToast, Toast, useNavigation } from "@raycast/api";
 import { FormulaActionPanel } from "./actionPanels";
-import { Formula, brewPrefix, brewFetchFormulaInfo, uiLogger, ensureError, copyLogsAction } from "../utils";
+import {
+  Formula,
+  brewPrefix,
+  brewFetchFormulaInfo,
+  uiLogger,
+  ensureError,
+  copyLogsAction,
+  packageStatus,
+} from "../utils";
 import { DetailMetadata, formulaMetadataRows } from "./packageMetadata";
 import { usePackageDetail } from "../hooks/usePackageDetail";
 
@@ -19,7 +27,7 @@ export function FormulaInfo(props: {
   const { pop } = useNavigation();
   // Fetched once here and shared by both metadata blocks below. Always executed:
   // unlike a list row, this view exists only because the user opened it.
-  const packageDetail = usePackageDetail(props.formula.name, false, true);
+  const packageDetail = usePackageDetail(props.formula, true);
   const [formula, setFormula] = useState<Formula>(props.formula);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -106,7 +114,7 @@ export function FormulaInfo(props: {
   return (
     <Detail
       isLoading={isLoading}
-      markdown={formatInfo(formula)}
+      markdown={formatInfo(formula, packageStatus(packageDetail.data)?.detail)}
       metadata={
         <DetailMetadata
           rows={formulaMetadataRows(formula, {
@@ -125,7 +133,7 @@ export function FormulaInfo(props: {
           isInstalled={props.isInstalled}
           onAction={(result) => {
             pop();
-            props.onAction(result);
+            return props.onAction(result);
           }}
         />
       }
@@ -135,10 +143,12 @@ export function FormulaInfo(props: {
 
 /// Private
 
-function formatInfo(formula: Formula): string {
+function formatInfo(formula: Formula, status: string | undefined): string {
   return `
 # ${formula.name}
 ${formula.desc}
+
+${status ? `> ${status}` : ""}
 
 ${formatCaveats(formula)}
   `;

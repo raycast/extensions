@@ -1,5 +1,18 @@
 # Capacities Changelog
 
+## [Revert Open Space switcher] - 2026-12-08
+
+- Revert the native space switcher for Open Space. It did not confirm the selected space and fell back to the deep link after a delay, so Open Space again opens the space directly.
+- The proper fix should be on the Capacities resolver side, so a space link honors Settings → Editor → "When this space opens".
+
+## [Open Space respects "Where I left off"] - 2026-12-08
+
+- Open Space on macOS uses Capacities' native switcher when it can confirm the selected space, so Settings → Editor → "When this space opens" can be honored. If the switcher cannot confirm the match, Open Space uses the existing space deep link.
+
+## [Fix README links] - 2026-11-27
+
+- Fix the task-management and FAQ links and the tip block, and link the Capacities docs guide.
+
 ## [Return to root search after capturing] - 2026-09-03
 
 - Fixed the Create Task, Save Weblink and Save to Daily Note commands leaving the form on the navigation stack after a successful save, so reopening Raycast returned to the filled-in form instead of the root search.

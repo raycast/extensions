@@ -1,4 +1,15 @@
-import { Action, ActionPanel, Color, Icon, List, Toast, openCommandPreferences, showToast } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Color,
+  Icon,
+  List,
+  Toast,
+  openCommandPreferences,
+  showToast,
+  Keyboard,
+} from "@raycast/api";
+import { useEffect, useRef, useState } from "react";
 import { useHistoryRecords } from "./hooks";
 import { getHistoryDirectoryPath, modelIconForModelID } from "./utils";
 
@@ -22,6 +33,40 @@ function truncate(value: string, max = 120) {
 export default function Command() {
   const historyDirectory = getHistoryDirectoryPath();
   const { records, isLoading, error, revalidate } = useHistoryRecords();
+  const [searchText, setSearchText] = useState("");
+  const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
+  const userMovedSelection = useRef(false);
+  const initialIdApplied = useRef(false);
+
+  const latestId = records[0]?.entry.id;
+
+  useEffect(() => {
+    if (!latestId || initialIdApplied.current || userMovedSelection.current) return;
+    initialIdApplied.current = true;
+    setSelectedId(latestId);
+  }, [latestId]);
+
+  const hasSelectedRecord = selectedId ? records.some((record) => record.entry.id === selectedId) : false;
+  const effectiveSelectedId = searchText
+    ? undefined
+    : initialIdApplied.current && hasSelectedRecord
+      ? selectedId
+      : latestId;
+
+  function handleSelectionChange(id: string | null) {
+    if (!id) return;
+    if (!initialIdApplied.current) {
+      if (id === latestId) {
+        initialIdApplied.current = true;
+        setSelectedId(id);
+      }
+      return;
+    }
+    if (id !== latestId) {
+      userMovedSelection.current = true;
+    }
+    setSelectedId(id);
+  }
 
   if (error) {
     return (
@@ -42,7 +87,15 @@ export default function Command() {
   }
 
   return (
-    <List isLoading={isLoading} isShowingDetail searchBarPlaceholder="Search transcriptions">
+    <List
+      isLoading={isLoading}
+      isShowingDetail
+      searchBarPlaceholder="Search transcriptions"
+      filtering
+      onSearchTextChange={setSearchText}
+      selectedItemId={effectiveSelectedId}
+      onSelectionChange={handleSelectionChange}
+    >
       {!isLoading && records.length === 0 && (
         <List.EmptyView
           title="No history entries"
@@ -71,6 +124,7 @@ export default function Command() {
         return (
           <List.Item
             key={record.entry.id}
+            id={record.entry.id}
             icon={modelIconForModelID(record.entry.modelID)}
             title={title}
             accessories={[{ text: `${chars} chars` }, { date: record.date }]}
@@ -118,7 +172,7 @@ export default function Command() {
                       await revalidate();
                       await showToast({ style: Toast.Style.Success, title: "History refreshed" });
                     }}
-                    shortcut={{ modifiers: ["cmd"], key: "r" }}
+                    shortcut={Keyboard.Shortcut.Common.Refresh}
                   />
                 </ActionPanel.Section>
               </ActionPanel>
