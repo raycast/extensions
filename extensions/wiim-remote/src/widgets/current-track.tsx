@@ -43,7 +43,7 @@ export default function CurrentTrack() {
 
         const nextMedia = toWidgetMedia(meta, status, Date.now());
         setMedia(nextMedia);
-        if (!nextMedia) setEmptyState(NOTHING_PLAYING);
+        setEmptyState(NOTHING_PLAYING);
       } catch {
         if (cancelled) return;
         setMedia(undefined);
