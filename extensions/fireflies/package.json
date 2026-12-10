@@ -115,7 +115,7 @@
     }
   ],
   "ai": {
-    "instructions": "Use search-meetings to find past Fireflies meetings by keyword, participant, or date range, then call get-meeting-summary with a meeting's ID when the user asks for detailed summaries, action items, or keywords. Use get-upcoming-meetings for upcoming calendar events and include their Meeting Prep links when helpful. Only call add-to-live-meeting when the user explicitly asks to invite Fred to a live meeting URL.",
+    "instructions": "Use search-meetings to find past Fireflies meetings by keyword, participant email, or ISO-8601 date range, then call get-meeting-summary with a meeting's ID when the user asks for detailed summaries, action items, or keywords. Use get-upcoming-meetings for upcoming calendar events and include their Meeting Prep links when helpful. Only call add-to-live-meeting when the user explicitly asks to invite Fred to a live meeting URL.",
     "evals": [
       {
         "input": "@fireflies find my recent product sync meetings",
@@ -126,11 +126,8 @@
               "title": "Weekly Product Sync",
               "date": "2026-12-08T15:00:00.000Z",
               "durationMinutes": 32,
-              "participants": [
-                "alex@acme.com",
-                "sam@acme.com"
-              ],
-              "overview": "Reviewed Q1 roadmap priorities and mobile launch milestones.",
+              "organizerEmail": "alex@acme.com",
+              "shortSummary": "Reviewed Q1 roadmap priorities and mobile launch milestones.",
               "url": "https://app.fireflies.ai/view/01K8PRODUCTSYNC"
             }
           ]
@@ -160,23 +157,17 @@
               "title": "Q1 Roadmap Review",
               "date": "2026-12-07T18:00:00.000Z",
               "durationMinutes": 45,
-              "participants": [
-                "alex@acme.com",
-                "taylor@acme.com"
-              ],
-              "overview": "Aligned on Q1 engineering deliverables and launch dates.",
+              "organizerEmail": "alex@acme.com",
+              "shortSummary": "Aligned on Q1 engineering deliverables and launch dates.",
               "url": "https://app.fireflies.ai/view/01K8ROADMAP"
             }
           ],
           "get-meeting-summary": {
+            "found": true,
             "id": "01K8ROADMAP",
             "title": "Q1 Roadmap Review",
             "date": "2026-12-07T18:00:00.000Z",
-            "durationMinutes": 45,
-            "participants": [
-              "alex@acme.com",
-              "taylor@acme.com"
-            ],
+            "organizerEmail": "alex@acme.com",
             "overview": "Aligned on Q1 engineering deliverables and launch dates.",
             "actionItems": "- Alex to finalize API spec by Friday\n- Taylor to share launch checklist",
             "keywords": [
@@ -213,10 +204,8 @@
               "title": "Design Critique",
               "startTime": "2026-12-10T20:00:00.000Z",
               "endTime": "2026-12-10T20:45:00.000Z",
-              "attendees": [
-                "alex@acme.com",
-                "jordan@acme.com"
-              ],
+              "organizerEmail": "alex@acme.com",
+              "meetingLink": "https://meet.google.com/abc-defg-hij",
               "meetingPrepUrl": "https://app.fireflies.ai/welcome/meeting-prep?pid=evt_01k8design"
             }
           ]

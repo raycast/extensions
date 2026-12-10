@@ -1,36 +1,29 @@
-# Fireflies.ai for Raycast
+# Fireflies.ai
 
-Search meetings, open **Meeting Prep** for upcoming calls in one click, send Fred to live meetings, monitor active calls in your menu bar, and query Fireflies with Raycast AI (`@fireflies`).
+Search your Fireflies.ai meeting transcripts and summaries, open Meeting Prep for upcoming calendar calls, send Fred to live meetings, and monitor active calls directly from Raycast.
 
-## Features
+## Setup
 
-- **Search Meetings** — Instant cached search across Fireflies transcripts, summaries, keywords, and action items. Copy summary, action items, or full transcript in one shortcut.
-- **Upcoming Meetings** — Lists ongoing and upcoming calendar meetings. Pressing Enter opens **Meeting Prep** directly in Fireflies Desktop (`fireflies://meeting-prep?meetingId=...`) when installed, or in the web app (`https://app.fireflies.ai/welcome/meeting-prep?pid=...`).
-- **Send Fred to Live Meeting** — Auto-detects Zoom, Google Meet, Microsoft Teams, or Webex URLs from your clipboard and invites Fred.
-- **Active Meetings (Menu Bar)** — Shows live Fireflies recordings in your macOS menu bar with one-click access to the Live window (`fireflies://live/...`).
-- **Raycast AI Tools (`@fireflies`)** — `search-meetings`, `get-meeting-summary`, `get-upcoming-meetings`, and `add-to-live-meeting`.
+1. Run any Fireflies command in Raycast (for example, **Search Meetings**).
+2. Click **Sign in with Fireflies.ai** and authorize Raycast in your browser using your Fireflies account.
+3. To use **Upcoming Meetings**, make sure your Google or Outlook calendar is connected in your [Fireflies settings](https://app.fireflies.ai/settings).
 
-## Local Development
+## Commands
 
-Requires Node `26.15.0` (`nvm use` reads `.nvmrc`).
+- **Search Meetings** — Search transcripts, summaries, action items, keywords, and attendees across your accessible Fireflies meetings, and copy summaries, action items, or full transcripts.
+- **Upcoming Meetings** — Browse upcoming calendar calls grouped by day and open **Meeting Prep** in one click (opens the Fireflies Desktop app when installed, or falls back to the web app).
+- **Send Fred to Live Meeting** — Invite Fred to join and record a live Zoom, Google Meet, Microsoft Teams, Webex, Chime, or Whereby call. Auto-detects meeting links from your clipboard.
+- **Active Meetings** — Monitor live Fireflies meetings from your macOS menu bar and jump into active calls.
 
-```bash
-npm install
-npm run dev
-```
+## Raycast AI (`@fireflies`)
 
-For staging or local testing, `npm run dev` automatically selects staging (`environment.isDevelopment` → `https://api.fireflies.dev/graphql` and `https://user-service-rest.fireflies.dev`), while Store builds target production (`https://api.fireflies.ai/graphql` and `https://user-service-rest.fireflies.ai`).
+Mention `@fireflies` in Raycast AI to:
 
-## Backend Requirements for OAuth & Upcoming Meetings
+- Search past meetings by keyword, participant email, or date range
+- Read meeting summaries, keywords, and action items
+- Check upcoming calendar meetings with Meeting Prep links
+- Invite Fred to a live meeting URL (with confirmation)
 
-1. **OAuth 2.0 + PKCE (`user-service-go` OIDC):** Register a public PKCE client (default client ID: `fireflies-raycast`) with redirect URI `https://raycast.com/redirect?packageName=Extension` and refresh tokens enabled.
-2. **Upcoming Meetings (`public-api-ff`):** Expose `upcoming_meetings` on the Public GraphQL API (returning `meeting_id`, `title`, `start_time`, `end_time`, `meeting_url`, `is_ongoing`, `fred_added`, `has_prep`, `attendees`).
+## Preferences
 
-## Scripts
-
-```bash
-npm run typecheck
-npm run lint
-npm test
-npm run build
-```
+- **Open in Fireflies Desktop** (`Prefer Fireflies Desktop app when installed`) — Enabled by default. Opens Meeting Prep and Live Meetings in the Fireflies Desktop app via `fireflies://` deep links when installed, falling back to the Fireflies web app.

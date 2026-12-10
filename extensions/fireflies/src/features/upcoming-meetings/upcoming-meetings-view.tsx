@@ -3,10 +3,12 @@ import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { fetchUpcomingMeetings, isCalendarNotConnectedError } from "@/entities/calendar-event/api";
 import type { UpcomingMeeting } from "@/entities/calendar-event/types";
 import { addFredToLiveMeeting } from "@/entities/meeting/api";
+import { getFirefliesConfig } from "@/shared/config/env";
 import { formatRelativeDay, formatTimeRange } from "@/shared/lib/format";
 import { buildMeetingPrepWebUrl, openMeetingPrep } from "@/shared/lib/links";
 
 export function UpcomingMeetingsView() {
+  const { webAppUrl } = getFirefliesConfig();
   const {
     data: meetings,
     isLoading,
@@ -129,7 +131,18 @@ export function UpcomingMeetingsView() {
             description="Connect your Google or Outlook calendar in Fireflies to see upcoming meetings and open Meeting Prep."
             actions={
               <ActionPanel>
-                <Action.OpenInBrowser title="Connect Calendar in Fireflies" url="https://app.fireflies.ai/settings" />
+                <Action.OpenInBrowser title="Connect Calendar in Fireflies" url={`${webAppUrl}/settings`} />
+                <Action title="Retry" icon={Icon.ArrowClockwise} onAction={() => void revalidate()} />
+              </ActionPanel>
+            }
+          />
+        ) : error && (meetings ?? []).length === 0 ? (
+          <List.EmptyView
+            icon={Icon.ExclamationMark}
+            title="Failed to load upcoming meetings"
+            description={error.message || "An unexpected error occurred while fetching upcoming meetings."}
+            actions={
+              <ActionPanel>
                 <Action title="Retry" icon={Icon.ArrowClockwise} onAction={() => void revalidate()} />
               </ActionPanel>
             }
@@ -141,7 +154,7 @@ export function UpcomingMeetingsView() {
             description="Your upcoming calendar meetings will appear here."
             actions={
               <ActionPanel>
-                <Action.OpenInBrowser title="Open Fireflies Dashboard" url="https://app.fireflies.ai" />
+                <Action.OpenInBrowser title="Open Fireflies Dashboard" url={webAppUrl} />
                 <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={() => void revalidate()} />
               </ActionPanel>
             }

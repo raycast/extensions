@@ -1,9 +1,5 @@
 import { environment, getPreferenceValues } from "@raycast/api";
 
-export interface FirefliesPreferences {
-  preferDesktopApp?: boolean;
-}
-
 export interface FirefliesConfig {
   preferDesktopApp: boolean;
   oauthProviderId: string;
@@ -33,7 +29,7 @@ const STAGING_CONFIG = {
 } as const;
 
 export function getFirefliesConfig(): FirefliesConfig {
-  const prefs = getPreferenceValues<FirefliesPreferences>();
+  const prefs = getPreferenceValues<Preferences>();
   const envConfig = environment.isDevelopment ? STAGING_CONFIG : PRODUCTION_CONFIG;
 
   return {

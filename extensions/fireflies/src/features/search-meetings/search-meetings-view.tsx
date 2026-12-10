@@ -17,6 +17,7 @@ export function SearchMeetingsView() {
   const {
     data: meetings,
     isLoading,
+    error,
     revalidate,
   } = useCachedPromise(
     async (keyword: string, currentScope: ScopeFilter) =>
@@ -28,9 +29,7 @@ export function SearchMeetingsView() {
     [searchText, scope],
     {
       keepPreviousData: true,
-      onError: (error) => {
-        void showFailureToast(error, { title: "Failed to load meetings" });
-      },
+      failureToastOptions: { title: "Failed to load meetings" },
     },
   );
 
@@ -56,8 +55,8 @@ export function SearchMeetingsView() {
       await Clipboard.copy(formatted);
       toast.hide();
       await showHUD("Copied full transcript");
-    } catch (error) {
-      await showFailureToast(error, { title: "Failed to copy transcript" });
+    } catch (err) {
+      await showFailureToast(err, { title: "Failed to copy transcript" });
     }
   }
 
@@ -76,7 +75,18 @@ export function SearchMeetingsView() {
         </List.Dropdown>
       }
     >
-      {!isLoading ? (
+      {!isLoading && error && (meetings ?? []).length === 0 ? (
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Failed to load meetings"
+          description={error.message || "An unexpected error occurred while fetching meetings."}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={() => void revalidate()} />
+            </ActionPanel>
+          }
+        />
+      ) : !isLoading ? (
         <List.EmptyView
           icon={Icon.MagnifyingGlass}
           title={searchText ? "No matching meetings" : "No meetings found"}

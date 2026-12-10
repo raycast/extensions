@@ -4,18 +4,25 @@ import {
   buildLiveMeetingDesktopUrl,
   buildLiveMeetingWebUrl,
   buildMeetingPrepDesktopUrl,
-  buildMeetingPrepWebUrl,
+  buildMeetingPrepWebUrl as buildMeetingPrepWebUrlWithBase,
+  buildMeetingWebUrl as buildMeetingWebUrlWithBase,
 } from "./urls";
 
 export {
   buildLiveMeetingDesktopUrl,
   buildLiveMeetingWebUrl,
   buildMeetingPrepDesktopUrl,
-  buildMeetingPrepWebUrl,
-  buildMeetingWebUrl,
   extractMeetingUrlFromText,
   isValidMeetingUrl,
 } from "./urls";
+
+export function buildMeetingWebUrl(meetingId: string, webAppUrl = getFirefliesConfig().webAppUrl): string {
+  return buildMeetingWebUrlWithBase(meetingId, webAppUrl);
+}
+
+export function buildMeetingPrepWebUrl(meetingId: string, webAppUrl = getFirefliesConfig().webAppUrl): string {
+  return buildMeetingPrepWebUrlWithBase(meetingId, webAppUrl);
+}
 
 const FIREFLIES_DESKTOP_BUNDLE_IDS = new Set(["ai.fireflies.desktop", "com.fireflies.desktop", "ai.fireflies.app"]);
 
@@ -37,7 +44,7 @@ export async function openMeetingPrep(meetingId: string, options?: { forceWeb?: 
   const useDesktop = !options?.forceWeb && config.preferDesktopApp && (await isFirefliesDesktopInstalled());
   const target = useDesktop
     ? buildMeetingPrepDesktopUrl(meetingId, config.desktopScheme)
-    : buildMeetingPrepWebUrl(meetingId, config.webAppUrl);
+    : buildMeetingPrepWebUrlWithBase(meetingId, config.webAppUrl);
   await open(target);
 }
 

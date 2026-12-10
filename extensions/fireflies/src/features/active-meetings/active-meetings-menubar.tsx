@@ -1,7 +1,15 @@
 import { Icon, launchCommand, LaunchType, MenuBarExtra } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { fetchActiveMeetings } from "@/entities/meeting/api";
 import { openLiveMeeting } from "@/shared/lib/links";
+
+async function openExtensionCommand(name: string) {
+  try {
+    await launchCommand({ name, type: LaunchType.UserInitiated });
+  } catch (error) {
+    await showFailureToast(error, { title: `Could not open ${name}` });
+  }
+}
 
 export function ActiveMeetingsMenuBar() {
   const {
@@ -38,17 +46,17 @@ export function ActiveMeetingsMenuBar() {
         <MenuBarExtra.Item
           icon={Icon.Calendar}
           title="Upcoming Meetings & Prep"
-          onAction={() => void launchCommand({ name: "upcoming-meetings", type: LaunchType.UserInitiated })}
+          onAction={() => void openExtensionCommand("upcoming-meetings")}
         />
         <MenuBarExtra.Item
           icon={Icon.AddPerson}
           title="Send Fred to Live Meeting"
-          onAction={() => void launchCommand({ name: "add-to-meeting", type: LaunchType.UserInitiated })}
+          onAction={() => void openExtensionCommand("add-to-meeting")}
         />
         <MenuBarExtra.Item
           icon={Icon.MagnifyingGlass}
           title="Search Meetings"
-          onAction={() => void launchCommand({ name: "search-meetings", type: LaunchType.UserInitiated })}
+          onAction={() => void openExtensionCommand("search-meetings")}
         />
         <MenuBarExtra.Item icon={Icon.ArrowClockwise} title="Refresh" onAction={() => void revalidate()} />
       </MenuBarExtra.Section>

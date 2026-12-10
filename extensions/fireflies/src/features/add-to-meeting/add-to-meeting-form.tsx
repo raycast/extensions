@@ -1,16 +1,66 @@
 import { Action, ActionPanel, Clipboard, Form, Icon, popToRoot, showToast, Toast } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
+import { showFailureToast, useForm } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import { addFredToLiveMeeting } from "@/entities/meeting/api";
 import { extractMeetingUrlFromText, isValidMeetingUrl } from "@/shared/lib/links";
 
+interface AddToMeetingValues {
+  meetingLink: string;
+  title: string;
+  meetingPassword: string;
+  duration: string;
+}
+
 export function AddToMeetingForm() {
-  const [meetingLink, setMeetingLink] = useState("");
-  const [meetingLinkError, setMeetingLinkError] = useState<string | undefined>();
-  const [title, setTitle] = useState("");
-  const [meetingPassword, setMeetingPassword] = useState("");
-  const [duration, setDuration] = useState("60");
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const { handleSubmit, itemProps, setValue } = useForm<AddToMeetingValues>({
+    initialValues: {
+      meetingLink: "",
+      title: "",
+      meetingPassword: "",
+      duration: "60",
+    },
+    validation: {
+      meetingLink: (value) => {
+        if (!value?.trim()) {
+          return "Meeting URL is required";
+        }
+        if (!isValidMeetingUrl(value)) {
+          return "Must be a valid https:// meeting URL";
+        }
+      },
+    },
+    async onSubmit(values) {
+      const parsedDuration = Number.parseInt(values.duration, 10);
+      const validDuration =
+        !Number.isNaN(parsedDuration) && parsedDuration >= 15 && parsedDuration <= 120 ? parsedDuration : undefined;
+
+      setIsSubmitting(true);
+      const toast = await showToast({ style: Toast.Style.Animated, title: "Inviting Fred to meeting..." });
+      try {
+        const result = await addFredToLiveMeeting({
+          meetingLink: values.meetingLink,
+          title: values.title || undefined,
+          meetingPassword: values.meetingPassword || undefined,
+          duration: validDuration,
+        });
+
+        if (result.success) {
+          toast.style = Toast.Style.Success;
+          toast.title = "Fred is joining the meeting";
+          await popToRoot();
+        } else {
+          toast.style = Toast.Style.Failure;
+          toast.title = "Fireflies could not join this meeting";
+        }
+      } catch (error) {
+        await showFailureToast(error, { title: "Failed to invite Fred" });
+      } finally {
+        setIsSubmitting(false);
+      }
+    },
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -19,96 +69,32 @@ export function AddToMeetingForm() {
       if (!text || cancelled) return;
       const detected = extractMeetingUrlFromText(text);
       if (detected) {
-        setMeetingLink(detected);
+        setValue("meetingLink", detected);
       }
     }
     void readClipboardUrl();
     return () => {
       cancelled = true;
     };
-  }, []);
-
-  function validateUrl(value: string): boolean {
-    if (!value.trim()) {
-      setMeetingLinkError("Meeting URL is required");
-      return false;
-    }
-    if (!isValidMeetingUrl(value)) {
-      setMeetingLinkError("Must be a valid https:// meeting URL");
-      return false;
-    }
-    setMeetingLinkError(undefined);
-    return true;
-  }
-
-  async function handleSubmit() {
-    if (!validateUrl(meetingLink)) return;
-
-    const parsedDuration = Number.parseInt(duration, 10);
-    const validDuration =
-      !Number.isNaN(parsedDuration) && parsedDuration >= 15 && parsedDuration <= 120 ? parsedDuration : undefined;
-
-    setIsSubmitting(true);
-    const toast = await showToast({ style: Toast.Style.Animated, title: "Inviting Fred to meeting..." });
-    try {
-      const result = await addFredToLiveMeeting({
-        meetingLink,
-        title: title || undefined,
-        meetingPassword: meetingPassword || undefined,
-        duration: validDuration,
-      });
-
-      if (result.success) {
-        toast.style = Toast.Style.Success;
-        toast.title = "Fred is joining the meeting";
-        await popToRoot();
-      } else {
-        toast.style = Toast.Style.Failure;
-        toast.title = "Fireflies could not join this meeting";
-      }
-    } catch (error) {
-      await showFailureToast(error, { title: "Failed to invite Fred" });
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
+  }, [setValue]);
 
   return (
     <Form
       isLoading={isSubmitting}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Send Fred to Meeting" icon={Icon.AddPerson} onSubmit={() => void handleSubmit()} />
+          <Action.SubmitForm title="Send Fred to Meeting" icon={Icon.AddPerson} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
       <Form.TextField
-        id="meetingLink"
         title="Meeting URL"
         placeholder="https://meet.google.com/abc-defg-hij"
-        value={meetingLink}
-        error={meetingLinkError}
-        onChange={(value) => {
-          setMeetingLink(value);
-          if (meetingLinkError) validateUrl(value);
-        }}
-        onBlur={(event) => validateUrl(event.target.value ?? "")}
+        {...itemProps.meetingLink}
       />
-      <Form.TextField
-        id="title"
-        title="Meeting Title"
-        placeholder="Optional custom title"
-        value={title}
-        onChange={setTitle}
-      />
-      <Form.PasswordField
-        id="meetingPassword"
-        title="Meeting Password"
-        placeholder="Optional passcode"
-        value={meetingPassword}
-        onChange={setMeetingPassword}
-      />
-      <Form.Dropdown id="duration" title="Max Duration" value={duration} onChange={setDuration}>
+      <Form.TextField title="Meeting Title" placeholder="Optional custom title" {...itemProps.title} />
+      <Form.PasswordField title="Meeting Password" placeholder="Optional passcode" {...itemProps.meetingPassword} />
+      <Form.Dropdown title="Max Duration" {...itemProps.duration}>
         <Form.Dropdown.Item value="30" title="30 minutes" />
         <Form.Dropdown.Item value="60" title="60 minutes" />
         <Form.Dropdown.Item value="90" title="90 minutes" />
