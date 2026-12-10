@@ -1,6 +1,6 @@
 # SncfTrainTimes Changelog
 
-## [Followed trains widget] - {PR_MERGE_DATE}
+## [Followed trains widget] - 2026-12-10
 
 - A "Followed Trains" widget in Root Search with your followed trains and their status
 
