@@ -67,7 +67,7 @@ function daysUntil(date: Date) {
 function formatDate(date: Date) {
   const days = daysUntil(date);
   if (days === 0) {
-    // Dates at the end or start of the day, such as OmniFocus's usual default due time, just say "Today".
+    // Dates at the very end or start of the day mean "sometime today", not a set time, so they just say "Today".
     const allDay =
       (date.getHours() === 23 && date.getMinutes() === 59) || (date.getHours() === 0 && date.getMinutes() === 0);
     return allDay ? "Today" : date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
@@ -78,7 +78,8 @@ function formatDate(date: Date) {
   if (days === -1) {
     return "Yesterday";
   }
-  if (Math.abs(days) < 7) {
+  // Only upcoming days get a weekday: a past "Tue" would read like next Tuesday.
+  if (days > 1 && days < 7) {
     return date.toLocaleDateString(undefined, { weekday: "short" });
   }
   return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
@@ -159,7 +160,10 @@ export default function Today() {
     );
   }
 
-  const tasks = error ? [] : (data?.tasks ?? []);
+  // A failed refresh (a timeout while OmniFocus syncs, say) keeps showing the last list it loaded. The error card is
+  // only for when there's nothing to show.
+  const tasks = data?.tasks ?? [];
+  const failed = error !== undefined && data === undefined;
   const perspective = perspectives[filter];
 
   return (
@@ -178,7 +182,7 @@ export default function Today() {
         </ActionPanel>
       }
     >
-      {error ? (
+      {failed ? (
         // Any failure lands here: no Pro, Raycast not allowed to control OmniFocus, or a timeout. Refresh retries.
         <Widget.EmptyState title="Couldn't load tasks" subtitle="Needs OmniFocus Pro and automation access" />
       ) : (

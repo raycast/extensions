@@ -68,8 +68,9 @@ function readTodayTasks(options) {
 
   const isRemaining = (task) =>
     task.taskStatus !== Task.Status.Completed && task.taskStatus !== Task.Status.Dropped;
+  // effectiveFlagged also covers tasks inside a flagged project or action group, which OmniFocus treats as flagged.
   // Deferred (blocked) flagged tasks aren't actionable yet, so they're left out, as in OmniFocus's Flagged perspective.
-  const isFlagged = (task) => task.flagged && task.taskStatus !== Task.Status.Blocked;
+  const isFlagged = (task) => task.effectiveFlagged && task.taskStatus !== Task.Status.Blocked;
   // The tag whose tasks Forecast shows as today, set in Forecast's view options. Null when none is set.
   const forecastTag = Tag.forecastTag;
   // Planned dates need OmniFocus 4.7+ and a migrated database; without them, reading one throws.
@@ -122,7 +123,7 @@ function readTodayTasks(options) {
     if (forecastTag !== null && task.tags.includes(forecastTag)) {
       return "tagged";
     }
-    return task.flagged ? "flagged" : "inbox";
+    return task.effectiveFlagged ? "flagged" : "inbox";
   };
 
   const toResult = (task) => {
@@ -132,7 +133,7 @@ function readTodayTasks(options) {
       id: task.id.primaryKey,
       name: task.name,
       status: statusOf(task, planned),
-      flagged: task.flagged,
+      flagged: task.effectiveFlagged,
       dueDate: iso(task.dueDate),
       plannedDate: iso(planned),
       projectName: project ? project.name : null,
