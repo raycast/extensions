@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "emisar",
+    title: "Emisar",
+    description:
+      "Connect AI assistants to infrastructure through self-hosted runners. Teams control which tools are available, require approvals for sensitive operations, and audit the results. Uses the official hosted Streamable HTTP MCP server with OAuth 2.1 sign-in. An Emisar account and configured runner are required for infrastructure operations. A free plan is available.",
+    icon: "https://emisar.dev/apple-touch-icon-ae4b9545ae7dbed04520970d131c8758.png",
+    homepage: "https://emisar.dev/docs/mcp-reference",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://emisar.dev/api/mcp/rpc"],
+    },
+    remoteUrl: "https://emisar.dev/api/mcp/rpc",
+  },
+  {
     name: "mcp-ads",
     title: "MCP Ads",
     description:

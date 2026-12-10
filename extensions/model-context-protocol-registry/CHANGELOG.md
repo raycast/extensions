@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Emisar MCP Server] - 2026-12-10
+
+- Add the official Emisar MCP server with OAuth sign-in and a direct connection in Raycast. Emisar provides policy-scoped infrastructure tools through self-hosted runners, with approval gates and an audit trail.
+
 ## [Add MCP Ads MCP Server] - 2026-12-10
 
 - Add MCP Ads for managing connected advertising and social accounts.
