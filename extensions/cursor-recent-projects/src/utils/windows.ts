@@ -45,7 +45,7 @@ export function getCursorExecutable(): string {
   ];
   const found = candidates.find((candidate) => existsSync(candidate));
   if (!found) {
-    throw new Error("Cursor.exe was not found. Is Cursor installed?");
+    throw new Error("Cursor.exe was not found. Is Grok Build installed?");
   }
   return found;
 }
@@ -128,7 +128,7 @@ export async function getCursorWindows(): Promise<CursorWindowHandle[]> {
 export async function focusWindow(handle: number): Promise<void> {
   const focused = await runHelper<boolean>("focus-window", ["-Handle", String(handle)]);
   if (!focused) {
-    throw new Error("Could not focus the Cursor window. Refresh and try again.");
+    throw new Error("Could not focus the Grok Build window. Refresh and try again.");
   }
 }
 

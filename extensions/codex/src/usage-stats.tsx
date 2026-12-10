@@ -58,17 +58,30 @@ function RateLimitsSection({
   onRefresh: () => Promise<CodexUsage | undefined>;
 }) {
   const rows = buildRateLimitRows(data);
+  // Codex says this permission overrides the percentages, so a blocked
+  // account must not look like it has healthy quota left.
+  const isUsageBlocked = data.rateLimits.ordinaryUsageAllowed === false;
 
   return (
     <List.Section title="Rate Limits" subtitle={getPlanName(data)}>
+      {isUsageBlocked ? (
+        <List.Item
+          id="included-usage-blocked"
+          title="Included Usage Blocked"
+          subtitle="Codex reports this account cannot use included usage"
+          icon={{ source: Icon.Warning, tintColor: Color.Red }}
+          actions={<UsageActions onRefresh={onRefresh} />}
+        />
+      ) : null}
       {rows.map((row) => {
         const remaining = Math.max(
           0,
           Math.min(100, Math.round(100 - row.window.usedPercent)),
         );
-        const color = row.isSpark
-          ? Color.SecondaryText
-          : getRemainingColor(remaining);
+        const color =
+          row.isSpark || isUsageBlocked
+            ? Color.SecondaryText
+            : getRemainingColor(remaining);
 
         return (
           <List.Item
@@ -101,38 +114,60 @@ function ResetsSection({
   const resetCredits = data.rateLimits.rateLimitResetCredits;
   if (!resetCredits) return null;
 
-  const availableCredit = resetCredits.credits?.find(
-    (credit) => credit.status === "available",
-  );
   const count = resetCredits.availableCount;
+  const availableCredits = (resetCredits.credits ?? [])
+    .filter((credit) => credit.status === "available")
+    .sort(
+      (a, b) =>
+        (a.expiresAt ?? Number.POSITIVE_INFINITY) -
+        (b.expiresAt ?? Number.POSITIVE_INFINITY),
+    );
 
   return (
-    <List.Section title="Resets">
-      <List.Item
-        id="reset-credits"
-        title={availableCredit?.title ?? "Full Resets"}
-        subtitle="Rate limit reset credit"
-        icon={{
-          source: Icon.ArrowCounterClockwise,
-          tintColor: count > 0 ? Color.Green : Color.SecondaryText,
-        }}
-        accessories={[
-          ...(availableCredit?.expiresAt
-            ? [
-                {
-                  text: `Expires ${formatExpirationDate(availableCredit.expiresAt)}`,
-                },
-              ]
-            : []),
-          {
-            tag: {
-              value: `${count} available`,
-              color: count > 0 ? Color.Green : Color.SecondaryText,
+    <List.Section title="Resets" subtitle={`${count} available`}>
+      {availableCredits.length > 0 ? (
+        availableCredits.map((credit, index) => (
+          <List.Item
+            key={`reset-credit-${index}`}
+            id={`reset-credit-${index}`}
+            title={credit.title ?? "Full Reset"}
+            subtitle="Rate limit reset credit"
+            icon={{
+              source: Icon.ArrowCounterClockwise,
+              tintColor: Color.Green,
+            }}
+            accessories={
+              credit.expiresAt
+                ? [
+                    {
+                      text: `Expires ${formatExpirationDate(credit.expiresAt)}`,
+                    },
+                  ]
+                : []
+            }
+            actions={<UsageActions onRefresh={onRefresh} />}
+          />
+        ))
+      ) : (
+        <List.Item
+          id="reset-credits"
+          title="Full Resets"
+          subtitle="Rate limit reset credit"
+          icon={{
+            source: Icon.ArrowCounterClockwise,
+            tintColor: count > 0 ? Color.Green : Color.SecondaryText,
+          }}
+          accessories={[
+            {
+              tag: {
+                value: `${count} available`,
+                color: count > 0 ? Color.Green : Color.SecondaryText,
+              },
             },
-          },
-        ]}
-        actions={<UsageActions onRefresh={onRefresh} />}
-      />
+          ]}
+          actions={<UsageActions onRefresh={onRefresh} />}
+        />
+      )}
     </List.Section>
   );
 }
@@ -144,21 +179,21 @@ function UsageSection({
   data: CodexUsage;
   onRefresh: () => Promise<CodexUsage | undefined>;
 }) {
-  const buckets = data.tokenUsage.dailyUsageBuckets ?? [];
+  // Null means Codex returned no daily data, which is not the same as zero.
+  const buckets = data.tokenUsage.dailyUsageBuckets;
   const summary = data.tokenUsage.summary;
-  const { todayTokens, lastSevenDaysTokens } =
-    calculateRecentTokenUsage(buckets);
+  const recentUsage = buckets ? calculateRecentTokenUsage(buckets) : null;
 
   const rows = [
     {
       id: "usage-today",
       title: "Today",
-      value: formatTokens(todayTokens),
+      value: formatTokens(recentUsage?.todayTokens ?? null),
     },
     {
       id: "usage-week",
       title: "Last 7 Days",
-      value: formatTokens(lastSevenDaysTokens),
+      value: formatTokens(recentUsage?.lastSevenDaysTokens ?? null),
     },
     {
       id: "usage-lifetime",

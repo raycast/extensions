@@ -30,6 +30,8 @@ This uses web login: `pass-cli` prints a URL, you complete authentication in you
 
 You can also log in from Raycast, with the Login command or Login with Browser on the Not Logged In screen. The login keeps going if Raycast closes while you're in the browser, and the extension picks it up when you come back. After a login done elsewhere, such as in the terminal, Check Again (⌘R) picks up the new session. To log out, use Logout in the Login command.
 
+pass-cli can lock its session after a while unused, until you enter a lock code. The Login command manages that lock. Create Lock adds one to a session without one. Change Lock Delay sets how long the session may stay unused, from 30 seconds to 15 minutes, the most pass-cli allows. Change Lock Code replaces the code, and Remove Lock removes the lock. If you forgot the code, log out, then log in again. On Windows, these actions give the commands to run in PowerShell.
+
 ### 3. Verify
 
 Test that the CLI is working:
