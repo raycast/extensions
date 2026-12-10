@@ -29,6 +29,42 @@
       "interval": "1h"
     }
   ],
+  "widgets": [
+    {
+      "name": "unreviewed-changes",
+      "title": "unreviewed changes",
+      "description": "Shows Unreviewed Extension Changes",
+      "mode": "view",
+      "subtitle": "Chromium Extensions Audit",
+      "keywords": [
+        "audit"
+      ],
+      "interval": "5s"
+    },
+    {
+      "name": "risk-overview",
+      "title": "Risk Overview",
+      "interval": "30s"
+    },
+    {
+      "name": "scan-history",
+      "title": "Scan History",
+      "description": "Findings from each scan over time",
+      "disabledByDefault": true,
+      "arguments": []
+    },
+    {
+      "name": "next-scan",
+      "title": "Next Scan",
+      "description": "Time until the next background scan"
+    },
+    {
+      "name": "blocklist-status",
+      "title": "Blocklist Status",
+      "description": "Whether any installed extension is on a blocklist",
+      "interval": "15m"
+    }
+  ],
   "preferences": [
     {
       "name": "analyzeCode",
