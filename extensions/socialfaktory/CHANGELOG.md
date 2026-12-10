@@ -1,6 +1,6 @@
 # SocialFaktory Changelog
 
-## [Update] - {PR_MERGE_DATE}
+## [Update] - 2026-12-10
 
 - Update the README to list Threads among the channels SocialFaktory publishes to
 
