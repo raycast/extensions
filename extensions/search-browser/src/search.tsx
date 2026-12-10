@@ -3,10 +3,19 @@ import { Action, ActionPanel, Color, Icon, List, getPreferenceValues } from "@ra
 import { BrowserItemActions } from "./components/BrowserItemActions";
 import { FallbackSearchItem } from "./components/FallbackSearchItem";
 import { NotInstalledView } from "./components/NotInstalledView";
+import { PrivateTabQuickItem } from "./components/PrivateTabQuickItem";
 import { usePinnedSpaceLookup, useSearchInstalled, useUnifiedSearchData } from "./hooks/useSearchBrowser";
 import { PRIVACY_AUTOMATION_URL, SearchEngineId } from "./lib/constants";
 import { getSiteIcon, getSpaceColor } from "./lib/data";
-import { buildNavigableUrl, formatVisitTime, getDomain, matchesQuery, normalizeUrlKey } from "./lib/utils";
+import { startNewPrivateTabWithFeedback } from "./lib/private-tab-action";
+import {
+  buildNavigableUrl,
+  formatVisitTime,
+  getDomain,
+  matchesPrivateTabIntent,
+  matchesQuery,
+  normalizeUrlKey,
+} from "./lib/utils";
 
 type FilterKind = "all" | "tabs" | "pins" | "bookmarks" | "history";
 
@@ -55,6 +64,7 @@ export default function SearchAllCommand() {
   }
 
   const trimmedQuery = searchText.trim();
+  const showPrivateQuickAction = matchesPrivateTabIntent(trimmedQuery);
   const fallback = trimmedQuery
     ? buildNavigableUrl(trimmedQuery, preferences.searchEngine as SearchEngineId | undefined, data?.settings)
     : null;
@@ -127,6 +137,12 @@ export default function SearchAllCommand() {
               </ActionPanel>
             }
           />
+        </List.Section>
+      )}
+
+      {showPrivateQuickAction && !hasAnyResults && (
+        <List.Section title="Quick Action">
+          <PrivateTabQuickItem />
         </List.Section>
       )}
 
@@ -283,6 +299,12 @@ export default function SearchAllCommand() {
         </List.Section>
       )}
 
+      {showPrivateQuickAction && hasAnyResults && (
+        <List.Section title="Quick Action">
+          <PrivateTabQuickItem />
+        </List.Section>
+      )}
+
       {trimmedQuery && (
         <List.Section title={hasAnyResults ? "Web" : "Search Web"}>
           <FallbackSearchItem query={trimmedQuery} browserSettings={data?.settings} />
@@ -293,7 +315,18 @@ export default function SearchAllCommand() {
         <List.EmptyView
           icon={Icon.Globe}
           title="No Results Yet"
-          description="Open tabs, bookmark pages, or start browsing in Search Browser."
+          description="Open tabs, bookmark pages, or press ⌘⇧N to start a Private Tab in Search Browser."
+          actions={
+            <ActionPanel>
+              <Action
+                title="New Private Tab"
+                icon={{ source: Icon.EyeDisabled, tintColor: Color.Purple }}
+                shortcut={{ modifiers: ["cmd", "shift"], key: "n" }}
+                onAction={startNewPrivateTabWithFeedback}
+              />
+              <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
         />
       )}
     </List>
