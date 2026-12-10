@@ -1,4 +1,5 @@
-import { MenuBarExtra, open } from "@raycast/api";
+import { getPreferenceValues, MenuBarExtra, open, showHUD } from "@raycast/api";
+import { openGridCamera } from "./helper";
 
 export default function Command() {
   return (
@@ -16,6 +17,17 @@ export default function Command() {
 }
 
 function OpenCamera() {
-  open(`${process.env.RAYCAST_SCHEME ?? "raycast"}://extensions/raycast/system/open-camera`);
+  const { verticalGrid, horizontalGrid, mirror } = getPreferenceValues<Preferences>();
+
+  if (verticalGrid || horizontalGrid) {
+    try {
+      openGridCamera({ vertical: verticalGrid, horizontal: horizontalGrid, mirror });
+    } catch (error) {
+      showHUD(error instanceof Error ? error.message : "Couldn't open the camera");
+    }
+  } else {
+    open(`${process.env.RAYCAST_SCHEME ?? "raycast"}://extensions/raycast/system/open-camera`);
+  }
+
   return null;
 }
