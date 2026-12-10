@@ -3,7 +3,7 @@
   "name": "codex-usage",
   "private": true,
   "title": "Codex Usage & Limits",
-  "description": "Check ChatGPT credits and reset times, and reopen recent Codex chats. Requires the Codex CLI or ChatGPT desktop app.",
+  "description": "Check ChatGPT credits and reset times and reopen recent chats using the Codex CLI or ChatGPT desktop app.",
   "icon": "codex-usage.png",
   "author": "Exist",
   "categories": [
