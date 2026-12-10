@@ -148,25 +148,25 @@
       "name": "today-workouts",
       "title": "Today & Next",
       "description": "Today’s workouts and your next planned session",
-      "interval": "1m"
+      "interval": "5m"
     },
     {
       "name": "readiness",
       "title": "Readiness",
       "description": "Today’s readiness score in a gauge",
-      "interval": "1m"
+      "interval": "5m"
     },
     {
       "name": "recovery-snapshot",
       "title": "Recovery Snapshot",
       "description": "Today’s sleep, HRV, and resting heart rate",
-      "interval": "1m"
+      "interval": "5m"
     },
     {
       "name": "training-load",
       "title": "Training Load",
       "description": "Your fitness, fatigue, and form",
-      "interval": "1m"
+      "interval": "5m"
     }
   ]
 }

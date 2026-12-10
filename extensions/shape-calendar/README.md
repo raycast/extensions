@@ -22,7 +22,7 @@ Add Shape widgets from **Manage Widgets** in Raycast. Sign in through any Shape 
 - **Recovery Snapshot** — Today's sleep duration, HRV, and resting heart rate. Missing readings are shown as a dash.
 - **Training Load** — Fitness, fatigue, and form, with the current load ratio on hover.
 
-Resize and reorder widgets in Manage Widgets. Narrow cards page between items; a wider Today & Next card can show today's workout and the next session side by side. Widgets refresh while visible and in the background. Use **Refresh** in their actions for an immediate update. Cached readings remain visible if a refresh fails; sign-in, missing-data, and rest-day states are shown in the card.
+Resize and reorder widgets in Manage Widgets. Narrow cards page between items; a wider Today & Next card can show today's workout and the next session side by side. Widgets refresh every 30 seconds while visible and every five minutes in the background. Use **Refresh** in their actions for an immediate update. Cached readings remain visible if a refresh fails; sign-in, missing-data, and rest-day states are shown in the card.
 
 ## Shape MCP
 
