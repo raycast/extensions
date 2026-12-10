@@ -24,14 +24,19 @@ export type EventCategory =
   | "source"
   | "other";
 
+/**
+ * Event type prefixes per category, as dot-separated segments of real Stripe event types. More specific
+ * prefixes win, e.g. "charge.dispute.created" is a dispute, not a payment, and "customer.subscription.updated"
+ * is a subscription, not a customer.
+ */
 const CATEGORY_PREFIXES: Array<[EventCategory, string[]]> = [
   ["payment", ["charge", "payment_intent", "payment_method", "checkout", "payment_link"]],
   ["customer", ["customer"]],
-  ["subscription", ["subscription", "subscription_schedule", "invoice", "invoiceitem"]],
+  ["subscription", ["customer.subscription", "subscription_schedule", "invoice", "invoiceitem"]],
   ["payout", ["payout", "transfer", "topup"]],
-  ["dispute", ["dispute", "charge_dispute"]],
-  ["refund", ["refund"]],
-  ["account", ["account", "account_external_account"]],
+  ["dispute", ["charge.dispute"]],
+  ["refund", ["refund", "charge.refund"]],
+  ["account", ["account"]],
   ["balance", ["balance"]],
   ["product", ["product", "price", "coupon", "promotion_code"]],
   ["mandate", ["mandate"]],
@@ -39,10 +44,22 @@ const CATEGORY_PREFIXES: Array<[EventCategory, string[]]> = [
   ["source", ["source"]],
 ];
 
-/** Category of an event, from the object type before the first dot, e.g. "invoice.paid" -> "subscription". */
+const matchesPrefix = (eventType: string, prefix: string) => eventType === prefix || eventType.startsWith(`${prefix}.`);
+
+/**
+ * Category of an event from the longest matching type prefix, e.g. "invoice.paid" -> "subscription",
+ * "charge.dispute.created" -> "dispute".
+ */
 export const getEventCategory = (eventType: string): EventCategory => {
-  const baseType = eventType.split(".")[0];
-  return CATEGORY_PREFIXES.find(([, prefixes]) => prefixes.includes(baseType))?.[0] ?? "other";
+  let best: { category: EventCategory; length: number } | undefined;
+  for (const [category, prefixes] of CATEGORY_PREFIXES) {
+    for (const prefix of prefixes) {
+      if (matchesPrefix(eventType, prefix) && (!best || prefix.length > best.length)) {
+        best = { category, length: prefix.length };
+      }
+    }
+  }
+  return best?.category ?? "other";
 };
 
 const EVENT_TITLES: Record<string, string> = {
@@ -62,15 +79,14 @@ const EVENT_TITLES: Record<string, string> = {
   "customer.subscription.created": "Subscription Started",
   "customer.subscription.updated": "Subscription Changed",
   "customer.subscription.deleted": "Subscription Ended",
+  "customer.subscription.trial_will_end": "Trial Ending Soon",
+  "customer.subscription.paused": "Subscription Paused",
+  "customer.subscription.resumed": "Subscription Resumed",
   "invoice.created": "Invoice Created",
   "invoice.finalized": "Invoice Finalized",
   "invoice.paid": "Invoice Paid",
   "invoice.payment_failed": "Invoice Payment Failed",
   "invoice.upcoming": "Upcoming Invoice",
-  "subscription.created": "Subscription Started",
-  "subscription.updated": "Subscription Changed",
-  "subscription.deleted": "Subscription Ended",
-  "subscription.trial_will_end": "Trial Ending Soon",
   "payout.created": "Payout Scheduled",
   "payout.paid": "Payout Sent",
   "payout.failed": "Payout Failed",
@@ -103,7 +119,7 @@ const ACTION_REASONS: Record<string, string> = {
   "charge.dispute.created": "Respond to dispute by deadline",
   "charge.dispute.funds_withdrawn": "Funds held - respond urgently",
   "customer.subscription.deleted": "Customer churned - reach out",
-  "subscription.trial_will_end": "Trial ending - convert customer",
+  "customer.subscription.trial_will_end": "Trial ending - convert customer",
   "payout.failed": "Payout failed - update banking info",
   "payout.canceled": "Payout canceled - verify details",
   "account.updated": "Review account changes",

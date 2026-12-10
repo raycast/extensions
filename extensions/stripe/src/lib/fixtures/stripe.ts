@@ -35,6 +35,7 @@ export const chargeFixture = (overrides: Partial<ChargeSource> = {}): ChargeSour
   amount: 2000,
   amount_captured: 2000,
   amount_refunded: 0,
+  captured: true,
   currency: "usd",
   status: "succeeded",
   refunded: false,

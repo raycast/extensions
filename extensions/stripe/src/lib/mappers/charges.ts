@@ -13,6 +13,7 @@ export type ChargeSource = Pick<
   | "id"
   | "amount"
   | "amount_captured"
+  | "captured"
   | "amount_refunded"
   | "currency"
   | "status"
@@ -47,7 +48,7 @@ export type ChargeViewModel = {
   amount: string;
   /** Set when anything was refunded. */
   refundedAmount?: string;
-  /** Set when less than the full amount was captured. */
+  /** Set for succeeded charges that are uncaptured or captured for a different amount. */
   capturedAmount?: string;
   card?: { label: string; expires?: string; country?: string };
   billing: { name?: string; email?: string; address?: string };
@@ -82,6 +83,15 @@ const REFUND_SUFFIX: Record<RefundState, string> = {
   full: " • Fully Refunded",
 };
 
+/**
+ * Captured amount, only when it tells something: a succeeded charge that is not captured yet or was captured
+ * for a different amount. Failed charges always report `amount_captured: 0`, which is not worth showing.
+ */
+const getCapturedAmount = (charge: ChargeSource): string | undefined =>
+  charge.status === "succeeded" && (charge.captured === false || charge.amount_captured !== charge.amount)
+    ? formatAmount(charge.amount_captured, charge.currency)
+    : undefined;
+
 export const toChargeViewModel = (charge: ChargeSource): ChargeViewModel => {
   const amount = formatAmount(charge.amount, charge.currency);
   const refundState = getRefundState(charge);
@@ -104,8 +114,7 @@ export const toChargeViewModel = (charge: ChargeSource): ChargeViewModel => {
     created: charge.created,
     amount,
     refundedAmount: charge.amount_refunded > 0 ? formatAmount(charge.amount_refunded, charge.currency) : undefined,
-    capturedAmount:
-      charge.amount_captured < charge.amount ? formatAmount(charge.amount_captured, charge.currency) : undefined,
+    capturedAmount: getCapturedAmount(charge),
     card: card
       ? {
           label: `${humanize(card.brand ?? "")} •••• ${card.last4 ?? ""}`.trim(),

@@ -1,7 +1,11 @@
 /**
- * Removes anything that looks like a Stripe secret, restricted or publishable key (masked or not) from text
- * before it reaches a toast, the clipboard or a log. No Raycast imports here, so this module is unit tested.
+ * Removes anything that looks like a Stripe secret, restricted or publishable key (masked or not) or a webhook
+ * signing secret from text before it reaches a toast, the clipboard or a log. No Raycast imports here, so this
+ * module is unit tested.
+ *
+ * The lookbehind (instead of `\b`) also catches keys glued to a word with an underscore, e.g. "api_key_sk_live_1".
+ * Object ids such as `ch_`, `pi_` or `cus_` are left alone.
  */
-const STRIPE_KEY_PATTERN = /\b(?:sk|rk|pk)_(?:test|live)_[A-Za-z0-9*]+/g;
+const STRIPE_SECRET_PATTERN = /(?<![A-Za-z0-9])(?:(?:sk|rk|pk)_(?:test|live)_|whsec_)[A-Za-z0-9*]+/g;
 
-export const redactSecrets = (text: string): string => text.replace(STRIPE_KEY_PATTERN, "[redacted key]");
+export const redactSecrets = (text: string): string => text.replace(STRIPE_SECRET_PATTERN, "[redacted key]");

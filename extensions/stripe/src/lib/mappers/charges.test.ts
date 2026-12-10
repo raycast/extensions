@@ -57,12 +57,24 @@ describe("toChargeViewModel", () => {
     expect(vm.subtitle).toBe(`DISPUTED - ${formatAmount(2000, "usd")}`);
   });
 
-  it("shows the captured amount of failed and uncaptured charges", () => {
-    const vm = toChargeViewModel(chargeFixture({ status: "failed", amount_captured: 0, description: "Order 42" }));
+  it("does not show a captured amount for failed charges", () => {
+    const vm = toChargeViewModel(
+      chargeFixture({ status: "failed", amount_captured: 0, captured: false, description: "Order 42" }),
+    );
     expect(vm.kind).toBe("failed");
     expect(vm.group).toBe("failed");
     expect(vm.title).toBe("Order 42");
-    expect(vm.capturedAmount).toBe(formatAmount(0, "usd"));
+    expect(vm.capturedAmount).toBeUndefined();
+  });
+
+  it("shows the captured amount of uncaptured and partially captured succeeded charges", () => {
+    expect(toChargeViewModel(chargeFixture({ amount_captured: 0, captured: false })).capturedAmount).toBe(
+      formatAmount(0, "usd"),
+    );
+    expect(toChargeViewModel(chargeFixture({ amount_captured: 1500, captured: true })).capturedAmount).toBe(
+      formatAmount(1500, "usd"),
+    );
+    expect(toChargeViewModel(chargeFixture({ status: "pending", amount_captured: 0 })).capturedAmount).toBeUndefined();
   });
 
   it("handles expanded and missing relations and payment details", () => {
