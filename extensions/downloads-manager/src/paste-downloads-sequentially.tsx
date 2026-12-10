@@ -1,28 +1,38 @@
 import { Clipboard, closeMainWindow, getPreferenceValues, LocalStorage, popToRoot, showHUD } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { basename } from "path";
-import { getDownloadsByLatestOrderAsync, hasAccessToDownloadsFolder } from "./utils";
+import { Download, getDownloadsByLatestOrderAsync, hasAccessToDownloadsFolder } from "./utils";
 
 const STATE_KEY = "pasteSequentiallyState";
 
 type SequenceState = {
-  pastedPaths: string[];
+  // Path plus modified time, so a new download that replaces a pasted file under the same name counts as new
+  pastedKeys: string[];
   lastPastedAt: number;
 };
 
+const EMPTY_STATE: SequenceState = { pastedKeys: [], lastPastedAt: 0 };
+
+function sequenceKey(download: Download) {
+  return `${download.path}:${download.lastModifiedAt.getTime()}`;
+}
+
 async function loadState(resetAfterMs: number): Promise<SequenceState> {
   const raw = await LocalStorage.getItem<string>(STATE_KEY);
-  if (!raw) return { pastedPaths: [], lastPastedAt: 0 };
+  if (!raw) return EMPTY_STATE;
 
   try {
-    const state = JSON.parse(raw) as SequenceState;
+    const state = JSON.parse(raw) as Partial<SequenceState>;
+    if (!Array.isArray(state.pastedKeys) || typeof state.lastPastedAt !== "number") {
+      return EMPTY_STATE;
+    }
     // Start a fresh sequence once the user has been idle long enough
     if (resetAfterMs > 0 && Date.now() - state.lastPastedAt > resetAfterMs) {
-      return { pastedPaths: [], lastPastedAt: 0 };
+      return EMPTY_STATE;
     }
-    return state;
+    return { pastedKeys: state.pastedKeys, lastPastedAt: state.lastPastedAt };
   } catch {
-    return { pastedPaths: [], lastPastedAt: 0 };
+    return EMPTY_STATE;
   }
 }
 
@@ -57,15 +67,15 @@ export default async function main() {
     return;
   }
 
-  const pasted = new Set(state.pastedPaths);
+  const pasted = new Set(state.pastedKeys);
   // The newest download not yet pasted in this sequence. A file downloaded mid-sequence is picked up next.
-  let nextIndex = downloads.findIndex((download) => !pasted.has(download.path));
-  let previousPaths = state.pastedPaths;
+  let nextIndex = downloads.findIndex((download) => !pasted.has(sequenceKey(download)));
+  let previousKeys = state.pastedKeys;
 
   // Every file has been pasted: start over from the latest one in this same run
   if (nextIndex === -1) {
     nextIndex = 0;
-    previousPaths = [];
+    previousKeys = [];
   }
 
   const download = downloads[nextIndex];
@@ -77,12 +87,12 @@ export default async function main() {
     return;
   }
 
-  // Drop paths that no longer exist so the stored list does not grow without bound
-  const existing = new Set(downloads.map((d) => d.path));
-  const pastedPaths = [...previousPaths.filter((p) => existing.has(p)), download.path];
+  // Drop files that no longer exist or have changed so the stored list does not grow without bound
+  const existing = new Set(downloads.map(sequenceKey));
+  const pastedKeys = [...previousKeys.filter((key) => existing.has(key)), sequenceKey(download)];
 
   try {
-    await LocalStorage.setItem(STATE_KEY, JSON.stringify({ pastedPaths, lastPastedAt: Date.now() }));
+    await LocalStorage.setItem(STATE_KEY, JSON.stringify({ pastedKeys, lastPastedAt: Date.now() }));
   } catch (error) {
     // The paste itself worked, but the next run would repeat this file
     await showFailureToast(error, { title: `Pasted ${basename(download.path)}, but could not save progress` });
@@ -90,6 +100,6 @@ export default async function main() {
   }
 
   await closeMainWindow();
-  await showHUD(`Pasted ${pastedPaths.length} of ${downloads.length}: ${basename(download.path)}`);
+  await showHUD(`Pasted ${pastedKeys.length} of ${downloads.length}: ${basename(download.path)}`);
   await popToRoot();
 }
