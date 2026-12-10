@@ -322,12 +322,16 @@
               "value": "zai"
             },
             {
-              "title": "z.ai · 5-Hour Window",
-              "value": "zai:5h"
+              "title": "z.ai · Short Window (5-Hour/Daily)",
+              "value": "zai:short"
             },
             {
               "title": "z.ai · Weekly Window",
               "value": "zai:week"
+            },
+            {
+              "title": "z.ai · Monthly Window",
+              "value": "zai:month"
             }
           ]
         },
@@ -572,12 +576,16 @@
               "value": "zai"
             },
             {
-              "title": "z.ai · 5-Hour Window",
-              "value": "zai:5h"
+              "title": "z.ai · Short Window (5-Hour/Daily)",
+              "value": "zai:short"
             },
             {
               "title": "z.ai · Weekly Window",
               "value": "zai:week"
+            },
+            {
+              "title": "z.ai · Monthly Window",
+              "value": "zai:month"
             }
           ]
         },
@@ -822,12 +830,16 @@
               "value": "zai"
             },
             {
-              "title": "z.ai · 5-Hour Window",
-              "value": "zai:5h"
+              "title": "z.ai · Short Window (5-Hour/Daily)",
+              "value": "zai:short"
             },
             {
               "title": "z.ai · Weekly Window",
               "value": "zai:week"
+            },
+            {
+              "title": "z.ai · Monthly Window",
+              "value": "zai:month"
             }
           ]
         },

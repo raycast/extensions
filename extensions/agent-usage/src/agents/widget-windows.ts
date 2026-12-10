@@ -187,23 +187,34 @@ export function getMinimaxCNWindows(usage: MinimaxCNUsage): WidgetWindow[] {
   );
 }
 
-/** z.ai reports percentage USED; only the token windows are time-based quotas. */
+const ZAI_UNIT_MINUTES: Record<string, number> = { days: 1440, hours: 60, minutes: 1 };
+
+/** Window length from the parser's "<number> <unit>" description, or null when the unit is unknown. */
+function zaiWindowMinutes(entry: ZaiLimitEntry): number | null {
+  const match = /^(\d+)\s+(days|hours|minutes)$/.exec(entry.windowDescription.trim());
+  return match ? Number(match[1]) * ZAI_UNIT_MINUTES[match[2]] : null;
+}
+
+/**
+ * z.ai reports percentage USED; only the token windows are time-based quotas.
+ * The parser fills `tokenLimit` first, so a weekly-only plan lands there; classify
+ * each window by its reported duration instead of by which field it's in.
+ */
 export function getZaiWindows(usage: ZaiUsage): WidgetWindow[] {
-  const remaining = (entry: ZaiLimitEntry | null) => (entry?.percentage == null ? undefined : 100 - entry.percentage);
-  return windows(
-    {
-      key: "5h",
-      label: "5h",
-      remaining: remaining(usage.tokenLimit),
-      resetsIn: resetFromDate(usage.tokenLimit?.resetTime),
-    },
-    {
-      key: "week",
-      label: "Week",
-      remaining: remaining(usage.weeklyTokenLimit),
-      resetsIn: resetFromDate(usage.weeklyTokenLimit?.resetTime),
-    },
-  );
+  const candidates = [
+    { entry: usage.tokenLimit, fallbackKey: "short" },
+    { entry: usage.weeklyTokenLimit, fallbackKey: "week" },
+  ].flatMap(({ entry, fallbackKey }): Candidate[] => {
+    if (!entry || entry.percentage == null) return [];
+    const minutes = zaiWindowMinutes(entry);
+    const key =
+      minutes === null ? fallbackKey : minutes >= 28 * 1440 ? "month" : minutes >= 7 * 1440 ? "week" : "short";
+    const label =
+      key === "week" ? "Week" : key === "month" ? "Month" : minutes === null ? "Short" : formatMinutes(minutes);
+    return [{ key, label, remaining: 100 - entry.percentage, resetsIn: resetFromDate(entry.resetTime) }];
+  });
+  // Keep one window per metric if two entries classify alike.
+  return windows(...candidates.filter((c, i) => candidates.findIndex((o) => o.key === c.key) === i));
 }
 
 export function getKimiWindows(usage: KimiUsage): WidgetWindow[] {

@@ -41,13 +41,13 @@ test("OpenCode Go and z.ai flip their used percentages to remaining", () => {
   ]);
 
   const zai = {
-    tokenLimit: { percentage: 30 },
+    tokenLimit: { percentage: 30, windowDescription: "5 hours", resetTime: null },
     weeklyTokenLimit: null,
-    timeLimit: { percentage: 99 },
+    timeLimit: { percentage: 99, windowDescription: "1 days", resetTime: null },
     weeklyTimeLimit: null,
     planName: null,
   } as unknown as ZaiUsage;
-  assert.deepEqual(getZaiWindows(zai), [{ key: "5h", label: "5h", remaining: 70 }]);
+  assert.deepEqual(getZaiWindows(zai), [{ key: "short", label: "5h", remaining: 70 }]);
 });
 
 test("Kimi labels its rate window by duration", () => {
@@ -132,4 +132,29 @@ test("Codex includes Code Review so Tightest Limit matches the list accessory", 
     ],
   );
   assert.equal(Math.min(...windows.map((w) => w.remaining)), effectiveRemainingPercent(usage));
+});
+
+test("z.ai classifies windows by their reported duration, not by field", () => {
+  const entry = (windowDescription: string, percentage: number) => ({
+    type: "TOKENS_LIMIT",
+    windowDescription,
+    usage: null,
+    currentValue: null,
+    remaining: null,
+    percentage,
+    usageDetails: [],
+    resetTime: null,
+  });
+  const usage = (tokenLimit: unknown, weeklyTokenLimit: unknown) =>
+    ({ tokenLimit, weeklyTokenLimit, timeLimit: null, weeklyTimeLimit: null, planName: null }) as unknown as ZaiUsage;
+
+  // The parser puts a lone seven-day quota in tokenLimit.
+  assert.deepEqual(getZaiWindows(usage(entry("7 days", 25), null)), [{ key: "week", label: "Week", remaining: 75 }]);
+  assert.deepEqual(
+    getZaiWindows(usage(entry("1 days", 10), entry("30 days", 22))).map((w) => [w.key, w.label]),
+    [
+      ["short", "1d"],
+      ["month", "Month"],
+    ],
+  );
 });

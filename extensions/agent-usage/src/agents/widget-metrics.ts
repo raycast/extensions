@@ -86,8 +86,9 @@ export const WIDGET_METRICS: Record<AgentId, readonly WidgetMetricDefinition[]> 
     { key: "tools", title: "Free Tool Calls", label: "Tools" },
   ],
   zai: [
-    { key: "5h", title: "5-Hour Window", label: "5h" },
+    { key: "short", title: "Short Window (5-Hour/Daily)", label: "Short" },
     { key: "week", title: "Weekly Window", label: "Week" },
+    { key: "month", title: "Monthly Window", label: "Month" },
   ],
 };
 
