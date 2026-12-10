@@ -109,7 +109,7 @@ import {
   siZsh,
   type SimpleIcon,
 } from "simple-icons";
-import { Tab } from "./model";
+import { State, Tab } from "./model";
 
 const ICONS: Record<string, SimpleIcon> = {
   // Coding agents, by program or by the app they report to Rex
@@ -286,3 +286,10 @@ export function programIcon(tab: Tab, local: boolean): Image.ImageLike {
   if (!cache.has(icon.slug)) cache.set(icon.slug, brandIcon(icon));
   return cache.get(icon.slug)!;
 }
+
+export const LOOKS: Record<State, { icon: Icon; color: Color }> = {
+  blocked: { icon: Icon.ExclamationMark, color: Color.Orange },
+  error: { icon: Icon.XMarkCircle, color: Color.Red },
+  working: { icon: Icon.CircleProgress50, color: Color.Blue },
+  done: { icon: Icon.CheckCircle, color: Color.Green },
+};

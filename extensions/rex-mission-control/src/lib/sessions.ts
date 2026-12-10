@@ -1,8 +1,9 @@
-import { getPreferenceValues } from "@raycast/api";
+import { environment, getPreferenceValues } from "@raycast/api";
 import { useCachedState } from "@raycast/utils";
+import { join } from "node:path";
 import { useEffect, useState } from "react";
-import { parseSnapshot } from "./model";
-import { follow } from "./rex";
+import { parseSnapshot, Session } from "./model";
+import { follow, rex } from "./rex";
 import { Hosts, watchHosts } from "./watcher";
 
 /** Every host's sessions, this Mac's first, kept up to date while the command is open */
@@ -41,4 +42,18 @@ export function useSessions() {
     .sort((a, b) => Number(a !== "") - Number(b !== ""))
     .map((host) => ({ host, ...hosts[host], live: live.includes(host) }));
   return { hosts: all, isLoading, retry: () => setAttempt((n) => n + 1) };
+}
+
+// watch.lua prints the current sessions as it starts, so it can stop listening right after
+async function snapshot(host: string) {
+  const out = await rex(host, ["do", join(environment.assetsPath, "watch.lua"), "--all", "--for", "1ms"]);
+  return parseSnapshot(host, out.split("\n")[0]) ?? { sessions: [], hosts: [] };
+}
+
+/** Every host's sessions as they are now, this Mac's first. Hosts that can't be reached are left out. */
+export async function currentSessions(): Promise<Session[]> {
+  const local = await snapshot("");
+  const others = getPreferenceValues<Preferences>().otherHosts ? local.hosts : [];
+  const remote = await Promise.all(others.map((host) => snapshot(host).catch(() => undefined)));
+  return [local, ...remote].flatMap((s) => s?.sessions ?? []);
 }

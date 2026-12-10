@@ -12,7 +12,7 @@ import {
 } from "@raycast/api";
 import { showFailureToast, useCachedState } from "@raycast/utils";
 import { useState } from "react";
-import { programIcon } from "./lib/icons";
+import { LOOKS, programIcon } from "./lib/icons";
 import { Session, State, STATES, Status, statusTitle, Tab, tilde } from "./lib/model";
 import { reveal } from "./lib/open";
 import { call, openRexApp } from "./lib/rex";
@@ -20,13 +20,6 @@ import { useSessions } from "./lib/sessions";
 import { SessionForm } from "./session-form";
 
 const order = Object.keys(STATES);
-
-const LOOKS: Record<State, { icon: Icon; color: Color }> = {
-  blocked: { icon: Icon.ExclamationMark, color: Color.Orange },
-  error: { icon: Icon.XMarkCircle, color: Color.Red },
-  working: { icon: Icon.CircleProgress50, color: Color.Blue },
-  done: { icon: Icon.CheckCircle, color: Color.Green },
-};
 
 // A program that was active and has gone quiet; a tab that never reported shows nothing
 const IDLE = "state:idle";

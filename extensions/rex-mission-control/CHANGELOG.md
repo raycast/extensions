@@ -1,5 +1,9 @@
 # Rex Mission Control Changelog
 
+## [Rex Needs You Widget] - {PR_MERGE_DATE}
+
+- Add the Rex Needs You widget for Root Search: the tabs on every host that need you, failed or are done, with a click to go to each.
+
 ## [One Live View of Sessions and Tabs] - 2026-12-16
 
 - Rex Sessions now displays tabs within sessions by default (toggle still available in Filter menu and Raycast settings defaults). Rex status now included in right accessories and filter options, replacing the previously separate Rex Activity command.
