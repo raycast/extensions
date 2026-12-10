@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add BeliefState] - {PR_MERGE_DATE}
+
+- Added BeliefState for stock research by ticker or company name, including SEC filings and dated investor theses.
+
 ## [Add Mimetic MCP Server] - 2026-12-10
 
 - Add Mimetic to the official registry: growth data for websites and Shopify stores, with site audits and prioritized findings, GA4, Search Console and Google Ads queries, visitor-friction insights and A/B test results. Hosted Streamable HTTP server at https://mcp.trymimetic.com/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
