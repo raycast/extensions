@@ -2,8 +2,6 @@ import { getPreferenceValues } from "@raycast/api";
 import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
 
-type Preferences = { apiKey: string; siteUrl?: string };
-
 export type Item = {
   id: number;
   title: string | null;
@@ -22,7 +20,16 @@ export type SaveResult = { message: string; url: string | null };
 
 function site(): { base: string; key: string } {
   const { apiKey, siteUrl } = getPreferenceValues<Preferences>();
-  return { base: (siteUrl || "https://cuelore.com").replace(/\/+$/, ""), key: apiKey.trim() };
+  return { base: siteBase(siteUrl), key: apiKey.trim() };
+}
+
+function siteBase(siteUrl?: string): string {
+  return (siteUrl?.trim() || "https://cuelore.com").replace(/\/+$/, "");
+}
+
+/** Where the API key is made, on the instance the preferences point to. */
+export function keySettingsUrl(): string {
+  return `${siteBase(getPreferenceValues<Preferences>().siteUrl)}/settings/developer`;
 }
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {

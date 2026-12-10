@@ -16,8 +16,8 @@ export default function Command() {
   const { data: names = [] } = useCachedPromise(boards, [], { keepPreviousData: true });
 
   async function submit(values: Values) {
-    await saving(() => save({ url: values.url.trim(), note: values.note, board: values.board }));
-    await popToRoot();
+    const saved = await saving(() => save({ url: values.url.trim(), note: values.note, board: values.board }));
+    if (saved) await popToRoot();
   }
 
   return (

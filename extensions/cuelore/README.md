@@ -15,16 +15,3 @@ Save links, images and the open browser tab to your [Cuelore](https://cuelore.co
 2. Paste it when Raycast asks for the API key.
 
 Everything goes through Cuelore's `/api/save`, `/api/search` and `/api/boards` with that key. Searching never changes anything.
-
-## Development
-
-```bash
-cd integrations/raycast
-npm install
-npm run dev        # loads it into Raycast
-npm run lint && npm run build
-```
-
-## Publishing to the Raycast Store
-
-Set `author` in `package.json` to the Raycast username that owns it, then `npm run publish` (opens a pull request to raycast/extensions). Store screenshots go in `metadata/` (2000×1250 PNG).
