@@ -1,0 +1,140 @@
+import { Action, ActionPanel, Detail, Icon, open, openExtensionPreferences } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
+import { useEffect, useRef, useState } from "react";
+import { checkPairing, MAC_DOWNLOAD, saveKey, startPairing, typedKey, type Pairing } from "./api";
+
+type Step =
+  | { name: "start" }
+  | { name: "starting" }
+  | { name: "waiting"; pairing: Pairing }
+  | { name: "ended" }
+  | { name: "failed"; message: string };
+
+const ABOUT =
+  "Slashtype keeps your snippets in one library in the cloud and types them on every Mac you use. Connect this extension to your library to search, paste and add snippets from Raycast.";
+
+function markdown(step: Step): string {
+  switch (step.name) {
+    case "start":
+    case "starting":
+      return [
+        "# Connect Raycast to Slashtype",
+        "",
+        ABOUT,
+        "",
+        typedKey()
+          ? "The key in this extension's preferences does not open a library (it was mistyped or turned off). Remove it in the preferences, then connect here."
+          : "Press **Return** to open slashtype.co, where you make a free library (or sign in) and connect Raycast. There is no key to copy.",
+      ].join("\n");
+    case "waiting":
+      return [
+        "# Connect in your browser",
+        "",
+        "Your browser opened slashtype.co. Make a free library there or sign in, check that the page shows this code, and choose **Connect Raycast**:",
+        "",
+        `## ${step.pairing.code}`,
+        "",
+        "This view goes on by itself once you have connected. The code works for 20 minutes.",
+      ].join("\n");
+    case "ended":
+      return ["# The code ran out", "", "Raycast was not connected in time. Press **Return** for a fresh code."].join(
+        "\n",
+      );
+    case "failed":
+      return ["# Not connected yet", "", step.message, "", "Press **Return** to try again."].join("\n");
+  }
+}
+
+/** Shown by every command while this Raycast has no key: connects it in the browser, then hands back to the command. */
+export function Connect(props: { onConnected: () => void }) {
+  const [step, setStep] = useState<Step>({ name: "start" });
+  const activeSecretRef = useRef<string | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const waitingSecret = step.name === "waiting" ? step.pairing.secret : null;
+
+  function clearPollTimer() {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = undefined;
+    }
+  }
+
+  useEffect(() => {
+    activeSecretRef.current = waitingSecret;
+    return () => {
+      activeSecretRef.current = null;
+      clearPollTimer();
+    };
+  }, [waitingSecret]);
+
+  async function begin() {
+    activeSecretRef.current = null;
+    clearPollTimer();
+    setStep({ name: "starting" });
+    try {
+      const pairing = await startPairing();
+      activeSecretRef.current = pairing.secret;
+      setStep({ name: "waiting", pairing });
+      await open(pairing.url);
+    } catch (error) {
+      setStep({ name: "failed", message: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  const { revalidate } = usePromise(
+    async (secret: string) => {
+      const result = await checkPairing(secret);
+      return { secret, result };
+    },
+    [waitingSecret ?? ""],
+    {
+      execute: Boolean(waitingSecret),
+      onData: async ({ secret, result }) => {
+        if (activeSecretRef.current !== secret) return;
+        if (result.state === "ready") {
+          clearPollTimer();
+          await saveKey(result.key);
+          if (activeSecretRef.current !== secret) return;
+          props.onConnected();
+        } else if (result.state === "ended") {
+          clearPollTimer();
+          setStep({ name: "ended" });
+        } else {
+          clearPollTimer();
+          timerRef.current = setTimeout(() => {
+            if (activeSecretRef.current === secret) revalidate();
+          }, 3000);
+        }
+      },
+      onError: () => {
+        // Offline for a moment: try again on the next interval if this pairing is still current.
+        const secret = activeSecretRef.current;
+        if (!secret) return;
+        clearPollTimer();
+        timerRef.current = setTimeout(() => {
+          if (activeSecretRef.current === secret) revalidate();
+        }, 3000);
+      },
+    },
+  );
+
+  const waiting = step.name === "waiting";
+  return (
+    <Detail
+      isLoading={step.name === "starting"}
+      markdown={markdown(step)}
+      actions={
+        <ActionPanel>
+          {waiting ? (
+            <Action title="Open the Page Again" icon={Icon.Globe} onAction={() => open(step.pairing.url)} />
+          ) : (
+            <Action title="Connect in Browser" icon={Icon.Link} onAction={begin} />
+          )}
+          {waiting && <Action title="Get a Fresh Code" icon={Icon.ArrowClockwise} onAction={begin} />}
+          <Action.OpenInBrowser title="Download Slashtype for Mac" icon={Icon.Download} url={MAC_DOWNLOAD} />
+          <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+        </ActionPanel>
+      }
+    />
+  );
+}

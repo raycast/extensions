@@ -116,41 +116,54 @@ export default function useChromiumBookmarks(
         return;
       }
 
-      return readChromiumBookmarks(currentPath, profile);
+      // Only the flattened lists are cached: the raw file also holds sync metadata and can be several megabytes.
+      const root = await readChromiumBookmarks(currentPath, profile);
+      if (!root) {
+        return;
+      }
+
+      const toolbarRoot = root.roots.bookmark_bar;
+      const otherRoot = root.roots.other;
+
+      return {
+        bookmarks: [...getBookmarksWithSearchFolder(toolbarRoot), ...getBookmarksWithSearchFolder(otherRoot)],
+        folders: [...(toolbarRoot ? getFolders(toolbarRoot) : []), ...(otherRoot ? getFolders(otherRoot) : [])],
+      };
     },
     [currentProfile, enabled, path],
   );
 
-  const toolbarRoot = data?.roots.bookmark_bar;
-  const otherRoot = data?.roots.other;
-
   const rawBookmarks = useMemo(() => {
-    const toolbarBookmarks = getBookmarksWithSearchFolder(toolbarRoot);
-    const otherBookmarks = getBookmarksWithSearchFolder(otherRoot);
-
-    return [...toolbarBookmarks, ...otherBookmarks].map((bookmark) => {
+    return (data?.bookmarks ?? []).map((bookmark) => {
       return {
         ...bookmark,
         id: `${bookmark.id}-${browserBundleId}`,
         browser: browserBundleId,
       };
     });
-  }, [toolbarRoot, otherRoot, browserBundleId]);
+  }, [data, browserBundleId]);
+
+  // The URLs are passed as one string: useCachedPromise hashes its arguments on every render, and hashing
+  // thousands of bookmark objects made each keystroke slow.
+  const bookmarkUrls = useMemo(
+    () => [...new Set(rawBookmarks.map((bookmark) => bookmark.url))].join("\n"),
+    [rawBookmarks],
+  );
 
   const { data: favicons = {}, mutate: mutateFavicons } = useCachedPromise(
-    async (profile, isEnabled, currentPath, currentBrowserBundleId, currentBookmarks) => {
-      if (!profile || !isEnabled) {
+    async (profile, isEnabled, currentPath, currentBrowserBundleId, currentUrls) => {
+      if (!profile || !isEnabled || !currentUrls) {
         return {};
       }
 
       try {
-        return await loadChromiumFavicons(currentPath, profile, currentBrowserBundleId, currentBookmarks);
+        return await loadChromiumFavicons(currentPath, profile, currentBrowserBundleId, currentUrls.split("\n"));
       } catch (error) {
         console.error(`Could not load local favicons for ${currentBrowserBundleId}`, error);
         return {};
       }
     },
-    [currentProfile, enabled, path, browserBundleId, rawBookmarks],
+    [currentProfile, enabled, path, browserBundleId, bookmarkUrls],
   );
 
   const bookmarks = useMemo(
@@ -248,10 +261,7 @@ export default function useChromiumBookmarks(
   }, [currentProfile, enabled, isLoading, mutate, mutateFavicons, path]);
 
   const folders = useMemo(() => {
-    const toolbarFolders = toolbarRoot ? getFolders(toolbarRoot) : [];
-    const otherFolders = otherRoot ? getFolders(otherRoot) : [];
-
-    return [...toolbarFolders, ...otherFolders].map((folder) => {
+    return (data?.folders ?? []).map((folder) => {
       return {
         ...folder,
         id: `${folder.id}-${browserBundleId}`,
@@ -259,7 +269,7 @@ export default function useChromiumBookmarks(
         browser: browserBundleId,
       };
     });
-  }, [toolbarRoot, otherRoot, browserBundleId, browserIcon]);
+  }, [data, browserBundleId, browserIcon]);
 
   return {
     bookmarks,

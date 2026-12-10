@@ -6,13 +6,17 @@ import { formatDefinitionMarkdown } from "./DefinitionsList";
 import type { ItemDefinition, SupportedLanguage } from "../types";
 import { MAX_DEFINITIONS } from "../constants";
 import { formatRaycastError } from "../utils";
+import { useUserProfile } from "../hooks";
+import { invalidateUserProfileCache } from "../features/shared/query-keys";
+import { formatAiQuota, isAiLimitError, isAiQuotaSpent, showAiLimitToast } from "../services/ai-quota";
 
 interface DefinitionsManagerProps {
   definitions: ItemDefinition[];
   onChange: (definitions: ItemDefinition[]) => void;
   text: string;
   currentLanguage: SupportedLanguage;
-  hasAIAccess: boolean;
+  nativeLanguageCode?: string;
+  authIdentity: string;
 }
 
 export function DefinitionsManager({
@@ -20,9 +24,12 @@ export function DefinitionsManager({
   onChange,
   text,
   currentLanguage,
-  hasAIAccess,
+  nativeLanguageCode,
+  authIdentity,
 }: DefinitionsManagerProps) {
   const { pop, push } = useNavigation();
+  const { hasServerAI, aiQuota } = useUserProfile(authIdentity);
+  const aiQuotaText = aiQuota ? formatAiQuota(aiQuota) : undefined;
   const [showingDetail, setShowingDetail] = useState(false);
   const [isSuggestingDefinition, setIsSuggestingDefinition] = useState(false);
 
@@ -37,7 +44,8 @@ export function DefinitionsManager({
         }}
         text={text}
         currentLanguage={currentLanguage}
-        hasAIAccess={hasAIAccess}
+        nativeLanguageCode={nativeLanguageCode}
+        authIdentity={authIdentity}
       />,
     );
   }
@@ -50,7 +58,8 @@ export function DefinitionsManager({
         }}
         text={text}
         currentLanguage={currentLanguage}
-        hasAIAccess={hasAIAccess}
+        nativeLanguageCode={nativeLanguageCode}
+        authIdentity={authIdentity}
       />,
     );
   }
@@ -73,6 +82,10 @@ export function DefinitionsManager({
 
   async function handleSuggestDefinition() {
     if (definitions.length >= MAX_DEFINITIONS || isSuggestingDefinition) return;
+    if (isAiQuotaSpent(aiQuota)) {
+      await showAiLimitToast();
+      return;
+    }
     setIsSuggestingDefinition(true);
     const toast = await showToast({
       style: Toast.Style.Animated,
@@ -98,24 +111,35 @@ export function DefinitionsManager({
       toast.style = Toast.Style.Success;
       toast.title = "Definition added";
     } catch (error) {
+      if (isAiLimitError(error)) {
+        await showAiLimitToast(toast);
+        return;
+      }
       const userError = formatRaycastError(error);
       toast.style = Toast.Style.Failure;
       toast.title = userError.title;
       toast.message = userError.description;
     } finally {
       setIsSuggestingDefinition(false);
+      if (aiQuota) invalidateUserProfileCache(authIdentity);
     }
   }
 
   return (
-    <List navigationTitle="Manage Definitions" isShowingDetail={showingDetail} isLoading={isSuggestingDefinition}>
+    <List
+      navigationTitle={aiQuotaText ? `Manage Definitions · ${aiQuotaText}` : "Manage Definitions"}
+      isShowingDetail={showingDetail}
+      isLoading={isSuggestingDefinition}
+    >
       <List.EmptyView
         title="No Definitions"
-        description="Add a definition to get started"
+        description={
+          aiQuotaText ? `Add a definition to get started. ${aiQuotaText}.` : "Add a definition to get started"
+        }
         actions={
           <ActionPanel>
             <Action title="Add Definition" icon={Icon.Plus} onAction={handleAddDefinition} />
-            {hasAIAccess && text.length >= 2 && (
+            {hasServerAI && text.length >= 2 && (
               <Action
                 title="Suggest Definition"
                 icon={Icon.Wand}
@@ -151,7 +175,7 @@ export function DefinitionsManager({
                 shortcut={{ modifiers: ["cmd"], key: "n" }}
                 onAction={handleAddDefinition}
               />
-              {hasAIAccess && text.length >= 2 && definitions.length < MAX_DEFINITIONS && (
+              {hasServerAI && text.length >= 2 && definitions.length < MAX_DEFINITIONS && (
                 <Action
                   title="Suggest Definition"
                   icon={Icon.Wand}
