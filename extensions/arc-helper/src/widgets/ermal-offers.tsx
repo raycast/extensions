@@ -4,10 +4,10 @@ import { API, MetaForgeUrl, TradersResponse } from "../api";
 import { formatNumber } from "../format";
 import { OFFER_STATUS, offerStatus, offerTiming } from "../offers";
 import { itemIcon, useNow } from "../ui";
-import { OpenCommandAction } from "../widget-actions";
+import { CardActions, OpenCommandAction, RETRY_HINT } from "../widget-actions";
 
 export default function ErmalOffers() {
-  const { isLoading, data, error } = useFetch<TradersResponse>(API.traders, { keepPreviousData: true });
+  const { isLoading, data, error, revalidate } = useFetch<TradersResponse>(API.traders, { keepPreviousData: true });
   const now = useNow();
 
   // Running offers first, ending soonest first, then upcoming ones by start; expired offers are left out.
@@ -21,11 +21,16 @@ export default function ErmalOffers() {
           Date.parse(b.status === "active" ? b.offer.offer_end : b.offer.offer_start),
     )
     .slice(0, 12);
+  const failed = !!error && !data;
 
   const openTraders = <OpenCommandAction title="Open Traders" command="traders" icon={Icon.Person} />;
 
   return (
-    <Widget.List isLoading={isLoading} layout="rows" actions={<ActionPanel>{openTraders}</ActionPanel>}>
+    <Widget.List
+      isLoading={isLoading}
+      layout="rows"
+      actions={<CardActions open={openTraders} onRetry={revalidate} failed={failed} />}
+    >
       {offers.map(({ offer, status }) => (
         <Widget.List.Item
           key={offer.id}
@@ -43,8 +48,8 @@ export default function ErmalOffers() {
         />
       ))}
       <Widget.EmptyState
-        title={error && !data ? "Couldn't load Ermal's offers" : "No offers right now"}
-        subtitle={error && !data ? "MetaForge may be unavailable. It will retry on the next refresh." : undefined}
+        title={failed ? "Couldn't load Ermal's offers" : "No offers right now"}
+        subtitle={failed ? `MetaForge may be unavailable. ${RETRY_HINT}` : undefined}
       />
     </Widget.List>
   );

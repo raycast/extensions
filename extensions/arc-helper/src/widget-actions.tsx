@@ -1,4 +1,5 @@
-import { Action, Icon, Image, LaunchType, launchCommand } from "@raycast/api";
+import { Action, ActionPanel, Icon, Image, LaunchType, launchCommand } from "@raycast/api";
+import { ReactNode } from "react";
 import { MetaForgeUrl } from "./api";
 import { findMap } from "./maps";
 
@@ -20,6 +21,23 @@ export function OpenCommandAction({
     />
   );
 }
+
+/**
+ * A card's own actions: opening its command, and reloading its data. Background refreshes don't run while the card is
+ * shown, so after a failed load Retry comes first, making it the action a click on the card runs.
+ */
+export function CardActions({ open, onRetry, failed }: { open: ReactNode; onRetry: () => void; failed: boolean }) {
+  const retry = <Action title={failed ? "Retry" : "Refresh"} icon={Icon.ArrowClockwise} onAction={onRetry} />;
+  return (
+    <ActionPanel>
+      {failed && retry}
+      {open}
+      {!failed && retry}
+    </ActionPanel>
+  );
+}
+
+export const RETRY_HINT = "Click to retry.";
 
 export function OpenEventMapAction({ map }: { map: string }) {
   const found = findMap(map);

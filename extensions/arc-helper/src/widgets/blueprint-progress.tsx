@@ -1,8 +1,8 @@
-import { ActionPanel, Color, Icon, Widget } from "@raycast/api";
+import { Color, Icon, Widget } from "@raycast/api";
 import { useCachedPromise, usePromise } from "@raycast/utils";
 import { API, Item, RARITIES, fetchAllPages, getRarityColor } from "../api";
 import { getBlueprintStore } from "../storage";
-import { OpenCommandAction } from "../widget-actions";
+import { CardActions, OpenCommandAction, RETRY_HINT } from "../widget-actions";
 
 interface Progress {
   id: string;
@@ -38,9 +38,17 @@ export default function BlueprintProgress() {
 
   const blueprints = items.data;
   const isObtained = (id: string) => store.data?.[id]?.obtained === true;
+  // Without saved progress every gauge would read 0, which looks like real data, so show the error instead.
+  const progressFailed = !!store.error;
+  const itemsFailed = !!items.error && blueprints.length === 0;
+  const failed = progressFailed || itemsFailed;
+  const reload = () => {
+    items.revalidate();
+    store.revalidate();
+  };
 
   const gauges: Progress[] =
-    blueprints.length === 0
+    failed || blueprints.length === 0
       ? []
       : [
           progress("all", "All Blueprints", blueprints, isObtained, Color.Green),
@@ -58,7 +66,10 @@ export default function BlueprintProgress() {
   const openBlueprints = <OpenCommandAction title="Open My Blueprints" command="blueprints" icon={Icon.Document} />;
 
   return (
-    <Widget.Gauges isLoading={items.isLoading || store.isLoading} actions={<ActionPanel>{openBlueprints}</ActionPanel>}>
+    <Widget.Gauges
+      isLoading={items.isLoading || store.isLoading}
+      actions={<CardActions open={openBlueprints} onRetry={reload} failed={failed} />}
+    >
       {gauges.map((gauge) => (
         <Widget.Gauges.Item
           key={gauge.id}
@@ -70,8 +81,20 @@ export default function BlueprintProgress() {
         />
       ))}
       <Widget.EmptyState
-        title={items.error ? "Couldn't load blueprints" : "No blueprints yet"}
-        subtitle={items.error ? "MetaForge may be unavailable. It will retry on the next refresh." : undefined}
+        title={
+          progressFailed
+            ? "Couldn't read your progress"
+            : itemsFailed
+              ? "Couldn't load blueprints"
+              : "No blueprints yet"
+        }
+        subtitle={
+          progressFailed
+            ? `Your saved blueprint progress couldn't be read. ${RETRY_HINT}`
+            : itemsFailed
+              ? `MetaForge may be unavailable. ${RETRY_HINT}`
+              : undefined
+        }
       />
     </Widget.Gauges>
   );

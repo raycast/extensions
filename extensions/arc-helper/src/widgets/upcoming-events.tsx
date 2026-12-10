@@ -11,7 +11,7 @@ import {
   timeUntil,
 } from "../events";
 import { useNow } from "../ui";
-import { OpenCommandAction, OpenEventMapAction } from "../widget-actions";
+import { CardActions, OpenCommandAction, OpenEventMapAction, RETRY_HINT } from "../widget-actions";
 
 function accessoriesFor(event: EventWithStatus): Widget.Accessory[] {
   const color = EVENT_STATUS[event.status].color;
@@ -26,17 +26,24 @@ function accessoriesFor(event: EventWithStatus): Widget.Accessory[] {
 
 export default function UpcomingEvents() {
   const { map } = getPreferenceValues<Preferences.Widgets.UpcomingEvents>();
-  const { isLoading, data, error } = useFetch<EventsScheduleResponse>(API.eventsSchedule, { keepPreviousData: true });
+  const { isLoading, data, error, revalidate } = useFetch<EventsScheduleResponse>(API.eventsSchedule, {
+    keepPreviousData: true,
+  });
 
   const schedule = data?.data ?? [];
   const now = useNow(nextEventChange(schedule, Date.now()));
   // Widgets show at most 12 items; active events come first so narrow cards keep them.
   const events = currentEvents(schedule, now, map).slice(0, 12);
+  const failed = !!error && !data;
 
   const openTimers = <OpenCommandAction title="Open Event Timers" command="event-timers" icon={Icon.Clock} />;
 
   return (
-    <Widget.List isLoading={isLoading} layout="rows" actions={<ActionPanel>{openTimers}</ActionPanel>}>
+    <Widget.List
+      isLoading={isLoading}
+      layout="rows"
+      actions={<CardActions open={openTimers} onRetry={revalidate} failed={failed} />}
+    >
       {events.map((event) => (
         <Widget.List.Item
           key={eventKey(event)}
@@ -54,8 +61,8 @@ export default function UpcomingEvents() {
         />
       ))}
       <Widget.EmptyState
-        title={error && !data ? "Couldn't load events" : "No upcoming events"}
-        subtitle={error && !data ? "MetaForge may be unavailable. It will retry on the next refresh." : undefined}
+        title={failed ? "Couldn't load events" : "No upcoming events"}
+        subtitle={failed ? `MetaForge may be unavailable. ${RETRY_HINT}` : undefined}
       />
     </Widget.List>
   );
