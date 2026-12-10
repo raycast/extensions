@@ -27,8 +27,6 @@ export default function AssignedTicketQueue() {
   const { showTicketTitles } = getPreferenceValues<Preferences.Widgets.AssignedTicketQueue>();
   const { data, isLoading, error, needsSignIn, accessDenied, revalidate } = useWidgetData(loadQueue, 15);
   const queue = error ? undefined : data;
-  const tickets = queue?.data.items.slice(0, PAGE_SIZE) ?? [];
-  const shortcutIndex = Math.floor(tickets.length / 2);
   const empty = needsSignIn
     ? { title: "Connect to iPF OS", subtitle: "Sign in to see your assignments" }
     : accessDenied
@@ -36,60 +34,45 @@ export default function AssignedTicketQueue() {
       : error
         ? { title: "Couldn’t load tickets", subtitle: "Refresh to try again" }
         : { title: "No active assignments" };
-  const queueAction = (
-    <Action
-      title={needsSignIn ? "Connect Account" : "Open Assigned Tickets"}
-      icon={needsSignIn ? Icon.Key : Icon.Tray}
-      onAction={() => openWidgetCommand("search-tickets", { scope: "assigned" })}
-    />
-  );
-  const queueIcon = {
-    value: { source: { light: "extension-icon.png", dark: "extension-icon@dark.png" } },
-    tooltip: needsSignIn ? "Connect to iPF OS" : "Open Assigned Tickets",
-  };
-  const actions = (
-    <ActionPanel>
-      {queueAction}
-      <Action title="Refresh Tickets" icon={Icon.ArrowClockwise} onAction={revalidate} />
-    </ActionPanel>
-  );
 
   return (
-    <Widget.List isLoading={isLoading} layout={Widget.List.Layout.Rows} actions={actions}>
-      {(!queue || !tickets.length) && (
-        <Widget.List.Item
-          id="assigned-to-me"
-          {...(isLoading ? { title: "Assigned to Me" } : empty)}
-          icon={queueIcon}
-          accessories={[{ icon: Icon.ArrowNe }]}
-          actions={actions}
-        />
-      )}
-      {queue &&
-        tickets.map((ticket, index) => {
-          const overdue = isOverdue(ticket);
-          const opensQueue = index === shortcutIndex;
-          return (
-            <Widget.List.Item
-              key={ticket.id}
-              id={ticket.id}
-              icon={opensQueue ? queueIcon : statusIcon(ticket.status)}
-              title={showTicketTitles ? ticket.title : ticket.ticketNumber}
-              subtitle={showTicketTitles ? ticket.ticketNumber : statusLabel(ticket.status)}
-              accessories={overdue ? [{ text: { value: "Overdue", color: Color.Red } }] : undefined}
-              actions={
-                <ActionPanel>
-                  {opensQueue && queueAction}
-                  <Action
-                    title="Open Ticket in Browser"
-                    icon={Icon.ArrowNe}
-                    onAction={() => openTicket(ticket.id, queue.subject)}
-                  />
-                </ActionPanel>
-              }
-            />
-          );
-        })}
+    <Widget.List
+      isLoading={isLoading}
+      layout={Widget.List.Layout.Rows}
+      actions={
+        <ActionPanel>
+          <Action
+            title={needsSignIn ? "Connect Account" : "Open Assigned Tickets"}
+            icon={needsSignIn ? Icon.Key : Icon.Tray}
+            onAction={() => openWidgetCommand("search-tickets", { scope: "assigned" })}
+          />
+          <Action title="Refresh Tickets" icon={Icon.ArrowClockwise} onAction={revalidate} />
+        </ActionPanel>
+      }
+    >
+      <Widget.EmptyState {...empty} />
+      {queue?.data.items.slice(0, PAGE_SIZE).map((ticket) => {
+        const overdue = isOverdue(ticket);
+        return (
+          <Widget.List.Item
+            key={ticket.id}
+            id={ticket.id}
+            icon={statusIcon(ticket.status)}
+            title={showTicketTitles ? ticket.title : ticket.ticketNumber}
+            subtitle={showTicketTitles ? ticket.ticketNumber : statusLabel(ticket.status)}
+            accessories={overdue ? [{ text: { value: "Overdue", color: Color.Red } }] : undefined}
+            actions={
+              <ActionPanel>
+                <Action
+                  title="Open Ticket in Browser"
+                  icon={Icon.ArrowNe}
+                  onAction={() => openTicket(ticket.id, queue.subject)}
+                />
+              </ActionPanel>
+            }
+          />
+        );
+      })}
     </Widget.List>
   );
 }

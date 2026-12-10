@@ -2,8 +2,8 @@
 
 ## [Lunch and assigned ticket widgets] - {PR_MERGE_DATE}
 
-- Add a Lunch & Meal Plan widget with a My Meals shortcut and a link to the weekly planner.
-- Add an Assigned Tickets widget with an Assigned to Me shortcut, overdue indicators, and optional ticket titles.
+- Add a Lunch & Meal Plan widget that opens My Meals or the weekly planner.
+- Add an Assigned Tickets widget with direct ticket links, overdue indicators, and optional ticket titles.
 
 ## [Appearance and ticket feedback] - 2026-12-09
 

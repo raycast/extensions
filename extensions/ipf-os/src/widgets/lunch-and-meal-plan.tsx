@@ -54,6 +54,7 @@ async function loadLunchAndPlan(subject: string) {
   return {
     title,
     subtitle: state ? planningSummary(dashboard, state) : "Plan status unavailable",
+    needsPlan: (state === "ready" || state === "draft") && dashboard.windowStatus.canSubmit,
     hasDraft: state === "draft",
   };
 }
@@ -61,16 +62,20 @@ async function loadLunchAndPlan(subject: string) {
 export default function LunchAndMealPlan() {
   const { data, isLoading, error, needsSignIn, accessDenied, revalidate } = useWidgetData(loadLunchAndPlan, 30);
   const meal = error ? undefined : data?.data;
-  const title = needsSignIn
-    ? "Connect to iPF OS"
-    : accessDenied
-      ? "Meals access required"
-      : (meal?.title ?? "Couldn’t load meals");
-  const subtitle = needsSignIn
-    ? "Sign in to see your meals"
-    : accessDenied
-      ? "Open My Meals for details"
-      : "Refresh to try again";
+  const title = isLoading
+    ? "Lunch & Meal Plan"
+    : needsSignIn
+      ? "Connect to iPF OS"
+      : accessDenied
+        ? "Meals access required"
+        : (meal?.title ?? "Couldn’t load meals");
+  const subtitle = isLoading
+    ? "Checking your meals"
+    : needsSignIn
+      ? "Sign in to see your meals"
+      : accessDenied
+        ? "Open My Meals for details"
+        : (meal?.subtitle ?? "Refresh to try again");
   const mealsAction = (
     <Action
       title={needsSignIn ? "Connect Account" : "Open My Meals"}
@@ -85,36 +90,20 @@ export default function LunchAndMealPlan() {
       onAction={() => openWidgetCommand("plan-my-meals", { review: meal?.hasDraft === true })}
     />
   );
-  const actions = (
-    <ActionPanel>
-      {mealsAction}
-      {meal && plannerAction}
-      <Action title="Refresh Meals" icon={Icon.ArrowClockwise} onAction={revalidate} />
-    </ActionPanel>
-  );
 
   return (
-    <Widget.List isLoading={isLoading} layout={Widget.List.Layout.Rows} actions={actions}>
-      {meal && !isLoading && <Widget.List.Item title={title} icon={Icon.Mug} />}
-      <Widget.List.Item
-        id="my-meals"
-        title={!meal && !isLoading ? title : "My Meals"}
-        subtitle={!meal && !isLoading ? subtitle : undefined}
-        icon={{
-          value: { source: { light: "extension-icon.png", dark: "extension-icon@dark.png" } },
-          tooltip: needsSignIn ? "Connect to iPF OS" : "Open My Meals",
-        }}
-        accessories={[{ icon: Icon.ArrowNe }]}
-        actions={actions}
-      />
-      {meal && !isLoading && (
-        <Widget.List.Item
-          id="meal-plan"
-          title={meal.subtitle}
-          icon={Icon.Calendar}
-          actions={<ActionPanel>{plannerAction}</ActionPanel>}
-        />
-      )}
-    </Widget.List>
+    <Widget.Status
+      isLoading={isLoading}
+      title={title}
+      subtitle={subtitle}
+      actions={
+        <ActionPanel>
+          {meal?.needsPlan && plannerAction}
+          {mealsAction}
+          {!meal?.needsPlan && !needsSignIn && plannerAction}
+          <Action title="Refresh Meals" icon={Icon.ArrowClockwise} onAction={revalidate} />
+        </ActionPanel>
+      }
+    />
   );
 }
