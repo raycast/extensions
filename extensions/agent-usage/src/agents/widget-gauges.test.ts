@@ -1,0 +1,110 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import test from "node:test";
+
+import type { AgentId } from "./types.ts";
+import { buildWidgetGauges } from "./widget-gauges.ts";
+import type { WidgetAgentReading, WidgetDisplayOptions } from "./widget-gauges.ts";
+import { WIDGET_GREEN, WIDGET_OUTLINE_COLOR, WIDGET_RED, WIDGET_YELLOW } from "./widget-icon.ts";
+import { buildWidgetAgentDropdownData } from "./widget-metrics.ts";
+
+const claude: WidgetAgentReading = {
+  id: "claude",
+  name: "Claude",
+  remaining: 15,
+  text: "15%",
+  windows: [
+    { key: "5h", label: "5h", remaining: 80, resetsIn: "2h 10m" },
+    { key: "week", label: "Week", remaining: 15, resetsIn: "3d 4h" },
+  ],
+};
+
+const cursor: WidgetAgentReading = {
+  id: "cursor",
+  name: "Cursor",
+  remaining: null,
+  text: "Auto 40%  API 60%",
+  windows: [
+    { key: "auto", label: "Auto", remaining: 40 },
+    { key: "api", label: "API", remaining: 60 },
+  ],
+};
+
+const openrouter: WidgetAgentReading = {
+  id: "openrouter",
+  name: "OpenRouter",
+  remaining: null,
+  text: "$4.20",
+  windows: [],
+  detail: "Credits: $4.20",
+};
+
+const readings = new Map<AgentId, WidgetAgentReading>([
+  ["claude", claude],
+  ["cursor", cursor],
+  ["openrouter", openrouter],
+]);
+
+const base: WidgetDisplayOptions = { mode: "used", showName: true, showReset: false };
+
+test("a headline slot shows the tightest limit with the name as grey subtitle", () => {
+  const [gauge] = buildWidgetGauges([{ agentId: "claude", metric: "headline" }], readings, base);
+  assert.equal(gauge.id, "claude");
+  assert.equal(gauge.value, "85%");
+  assert.equal(gauge.fraction, 0.85);
+  assert.equal(gauge.color, WIDGET_RED);
+  assert.equal(gauge.subtitle, "Claude");
+  assert.match(gauge.tooltip, /Resets in 3d 4h/);
+  assert.match(gauge.tooltip, /5h: 20% used/);
+});
+
+test("each slot can track a different metric of the same agent", () => {
+  const gauges = buildWidgetGauges(
+    [
+      { agentId: "claude", metric: "5h" },
+      { agentId: "claude", metric: "week" },
+    ],
+    readings,
+    { ...base, mode: "remaining", showReset: true },
+  );
+  assert.deepEqual(
+    gauges.map((g) => [g.id, g.value, g.subtitle, g.color]),
+    [
+      ["claude-5h", "80%", "Claude 5h · ↻ 2h 10m", WIDGET_GREEN],
+      ["claude-week", "15%", "Claude Week · ↻ 3d 4h", WIDGET_RED],
+    ],
+  );
+});
+
+test("a missing metric falls back to the headline, which falls back to the tightest window", () => {
+  const [gauge] = buildWidgetGauges([{ agentId: "cursor", metric: "total" }], readings, base);
+  assert.equal(gauge.id, "cursor-total");
+  assert.equal(gauge.value, "60%");
+  assert.equal(gauge.color, WIDGET_YELLOW);
+  assert.equal(gauge.subtitle, "Cursor");
+});
+
+test("agents without a percentage show their text without a fraction", () => {
+  const [gauge] = buildWidgetGauges([{ agentId: "openrouter", metric: "headline" }], readings, {
+    ...base,
+    showName: false,
+  });
+  assert.equal(gauge.value, "$4.20");
+  assert.equal(gauge.fraction, undefined);
+  assert.equal(gauge.subtitle, undefined);
+  assert.equal(gauge.color, WIDGET_OUTLINE_COLOR);
+  assert.match(gauge.tooltip, /Credits: \$4\.20/);
+});
+
+test("package.json widget agent dropdowns match the metric catalog", () => {
+  const pkg = JSON.parse(fs.readFileSync(new URL("../../package.json", import.meta.url), "utf8"));
+  const expected = buildWidgetAgentDropdownData();
+  const agentPrefs = pkg.widgets.flatMap((w: { preferences: { name: string; data?: unknown }[] }) =>
+    w.preferences.filter((p) => /^widgetAgent\d$/.test(p.name)),
+  );
+  assert.equal(agentPrefs.length, 3);
+  for (const pref of agentPrefs) {
+    assert.deepEqual(pref.data, expected, "Run: node --experimental-strip-types scripts/sync-widget-preferences.ts");
+  }
+  assert.ok(expected.some((option) => option.value === "mistral:studio"));
+});

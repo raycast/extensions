@@ -1,5 +1,10 @@
 # Agent Usage Changelog
 
+## [Add Agent Usage widget] - {PR_MERGE_DATE}
+
+- Add an **Agent Usage** widget for Root Search: each agent's symbol fills with quota inside a progress ring that turns yellow and red as usage grows, with the percentage and agent name beside it
+- Configure it from the widget's own settings: up to three slots, each an agent and the quota to track (tightest limit, 5-hour, weekly or monthly window, or provider-specific quotas such as Mistral API vs Vibe & Studio, Gemini Pro vs Flash, or Cursor Auto vs API), fill by usage or remaining quota, and optional reset times
+
 ## [Show Mistral API quota in the accessory] - 2026-12-07
 
 - Summarize the Mistral **API** allowance in the list accessory and menu bar instead of the Vibe & Studio block, which Raycast and CLI usage does not drain

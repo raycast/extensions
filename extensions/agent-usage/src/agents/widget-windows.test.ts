@@ -1,0 +1,106 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import type { ClaudeUsage } from "../claude/types.ts";
+import type { CodexUsage } from "../codex/types.ts";
+import type { DroidUsage } from "../droid/types.ts";
+import type { KimiUsage } from "../kimi/types.ts";
+import type { MistralUsage } from "../mistral/types.ts";
+import type { OpencodegoUsage } from "../opencode-go/types.ts";
+import type { ZaiUsage } from "../zai/types.ts";
+import { WIDGET_METRICS } from "./widget-metrics.ts";
+import {
+  getClaudeWindows,
+  getCodexWindows,
+  getDroidWindows,
+  getKimiWindows,
+  getMistralWindows,
+  getOpencodegoWindows,
+  getZaiWindows,
+} from "./widget-windows.ts";
+
+test("Claude exposes its 5h and weekly windows and skips missing ones", () => {
+  const usage = {
+    fiveHour: { percentageRemaining: 91, resetsIn: null },
+    sevenDay: null,
+  } as unknown as ClaudeUsage;
+  assert.deepEqual(getClaudeWindows(usage), [{ key: "5h", label: "5h", remaining: 91 }]);
+});
+
+test("OpenCode Go and z.ai flip their used percentages to remaining", () => {
+  const go = {
+    rolling: { status: "ok", percent: 10, resetsAt: null },
+    weekly: { status: "ok", percent: 40, resetsAt: null },
+    monthly: { status: "ok", percent: 75, resetsAt: null },
+  } as OpencodegoUsage;
+  assert.deepEqual(getOpencodegoWindows(go), [
+    { key: "5h", label: "5h", remaining: 90 },
+    { key: "week", label: "Week", remaining: 60 },
+    { key: "month", label: "Month", remaining: 25 },
+  ]);
+
+  const zai = {
+    tokenLimit: { percentage: 30 },
+    weeklyTokenLimit: null,
+    timeLimit: { percentage: 99 },
+    weeklyTimeLimit: null,
+    planName: null,
+  } as unknown as ZaiUsage;
+  assert.deepEqual(getZaiWindows(zai), [{ key: "5h", label: "5h", remaining: 70 }]);
+});
+
+test("Kimi labels its rate window by duration", () => {
+  const usage = {
+    limit: 200,
+    used: 50,
+    remaining: 150,
+    resetTime: "",
+    rateLimit: { windowMinutes: 300, limit: 100, used: 80, remaining: 20, resetTime: "" },
+  } as KimiUsage;
+  assert.deepEqual(getKimiWindows(usage), [
+    { key: "rate", label: "5h", remaining: 20 },
+    { key: "quota", label: "Quota", remaining: 75 },
+  ]);
+});
+
+test("Codex turns reset seconds into a countdown", () => {
+  const usage = {
+    account: "a",
+    fiveHourLimit: { percentageRemaining: 40, resetsInSeconds: 7800, limitWindowSeconds: 18000 },
+    credits: { hasCredits: false, unlimited: false, balance: "0" },
+  } as CodexUsage;
+  assert.deepEqual(getCodexWindows(usage), [{ key: "5h", label: "5h", remaining: 40, resetsIn: "2h 10m" }]);
+});
+
+test("Mistral exposes API and Vibe & Studio separately", () => {
+  const usage = [
+    { name: "Vibe & Studio", percentageRemaining: 10, resetAt: null },
+    { name: "API", percentageRemaining: 64, resetAt: null },
+  ] as MistralUsage;
+  assert.deepEqual(getMistralWindows(usage), [
+    { key: "api", label: "API", remaining: 64 },
+    { key: "studio", label: "Studio", remaining: 10 },
+  ]);
+});
+
+test("Droid only offers Premium when the plan has a premium allowance", () => {
+  const tier = (usedRatio: number, totalAllowance: number) => ({
+    userTokens: 0,
+    orgTotalTokensUsed: 0,
+    orgOverageUsed: 0,
+    basicAllowance: 0,
+    totalAllowance,
+    orgOverageLimit: 0,
+    usedRatio,
+  });
+  const usage = { startDate: 0, endDate: 0, standard: tier(0.25, 100), premium: tier(0, 0) } as DroidUsage;
+  assert.deepEqual(getDroidWindows(usage), [{ key: "standard", label: "Standard", remaining: 75 }]);
+});
+
+test("every extractor key is declared in the metric catalog", () => {
+  const declared = (id: keyof typeof WIDGET_METRICS) => new Set(WIDGET_METRICS[id].map((m) => m.key));
+  for (const key of ["5h", "week", "month"]) assert.ok(declared("opencode-go").has(key));
+  for (const key of ["api", "studio"]) assert.ok(declared("mistral").has(key));
+  for (const key of ["standard", "premium"]) assert.ok(declared("droid").has(key));
+  for (const key of ["rate", "quota"]) assert.ok(declared("kimi").has(key));
+});
