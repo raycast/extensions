@@ -1,0 +1,75 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "wyrmrss",
+  "title": "WyrmRSS",
+  "description": "Browse feeds and manage unread and saved articles from your self-hosted WyrmRSS instance.",
+  "icon": "wyrmrss-icon.png",
+  "author": "pedro.correia",
+  "categories": [
+    "News"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "index",
+      "title": "Browse Articles",
+      "subtitle": "WyrmRSS",
+      "description": "Browse unread and saved WyrmRSS articles",
+      "mode": "view",
+      "icon": "wyrmrss-icon.png"
+    },
+    {
+      "name": "feeds",
+      "title": "Browse Feeds",
+      "subtitle": "WyrmRSS",
+      "description": "Browse your WyrmRSS subscriptions",
+      "mode": "view",
+      "icon": "wyrmrss-icon.png"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "baseUrl",
+      "title": "WyrmRSS URL",
+      "description": "The base URL of your WyrmRSS instance",
+      "type": "textfield",
+      "required": true,
+      "placeholder": "https://rss.example.com"
+    },
+    {
+      "name": "username",
+      "title": "Username",
+      "description": "Your WyrmRSS username",
+      "type": "textfield",
+      "required": true
+    },
+    {
+      "name": "feverPassword",
+      "title": "Fever Password",
+      "description": "The Fever password configured for your WyrmRSS account",
+      "type": "password",
+      "required": true
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.16.0",
+    "node-html-markdown": "^2.0.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.1.1",
+    "@types/node": "25.6.0",
+    "@types/react": "^19.2.14",
+    "eslint": "^10.2.0",
+    "prettier": "^3.8.3",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "publish": "ray publish"
+  }
+}
