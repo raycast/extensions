@@ -1,6 +1,6 @@
 # Caschys Blog Changelog
 
-## [Latest Headlines widget] - {PR_MERGE_DATE}
+## [Latest Headlines widget] - 2026-12-10
 
 - Read recent headlines in Root Search as rows or tiles and filter them by category.
 - Hover for the full headline. Choose whether to include the publication time and categories.
