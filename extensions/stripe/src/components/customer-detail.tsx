@@ -3,7 +3,14 @@ import type Stripe from "stripe";
 import { Action, ActionPanel, Color, Detail, Icon } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { CustomerPaymentsList } from "@src/customer-payments";
-import { isSameScope, useScopedPush, useStripeClient, useStripeDashboard, useStripeScope } from "@src/hooks";
+import {
+  isSameScope,
+  useProfileContext,
+  useScopedPush,
+  useStripeClient,
+  useStripeDashboard,
+  useStripeScope,
+} from "@src/hooks";
 import type { StripeScope } from "@src/hooks/use-stripe-scope";
 import { SHORTCUTS } from "@src/constants/keyboard-shortcuts";
 import { isDeletedCustomer } from "@src/lib/customers";
@@ -13,6 +20,7 @@ import { redactSecrets } from "@src/lib/redact-secrets";
 import { assertScopeUnchanged } from "@src/lib/scope-guard";
 import { formatRecurringTotal, getRecurringTotal } from "@src/lib/subscriptions";
 import { convertTimestampToDate } from "@src/utils";
+import { getEnvironmentLabel } from "@src/utils/environment-helpers";
 import { parseStripeError } from "@src/utils/error-handling";
 
 const RECENT_CHARGES = 5;
@@ -30,6 +38,9 @@ type CustomerOverview = {
 export type CustomerDetailProps = {
   customerId: string;
 };
+
+const shortDate = (timestamp: number) =>
+  new Date(timestamp * 1000).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 
 /** Markdown table cells cannot contain pipes or line breaks. */
 const cell = (value: string) => value.replace(/\|/g, "\\|").replace(/\s+/g, " ").trim() || "—";
@@ -72,7 +83,7 @@ const buildMarkdown = ({ customer, charges, subscriptions, invoices }: CustomerO
       "| --- | --- | --- | --- |",
       ...items.map(
         (charge) =>
-          `| ${convertTimestampToDate(charge.created)} | ${formatAmount(charge.amount, charge.currency)} | ${chargeStatus(
+          `| ${shortDate(charge.created)} | ${formatAmount(charge.amount, charge.currency)} | ${chargeStatus(
             charge,
           )} | ${cell(charge.description ?? "")} |`,
       ),
@@ -92,7 +103,7 @@ const buildMarkdown = ({ customer, charges, subscriptions, invoices }: CustomerO
       ...items.map(
         (invoice) =>
           `| ${cell(invoice.number ?? invoice.id ?? "")} | ${formatAmount(invoice.amount_due, invoice.currency)} | ${
-            invoice.due_date ? convertTimestampToDate(invoice.due_date) : "—"
+            invoice.due_date ? shortDate(invoice.due_date) : "—"
           } |`,
       ),
     ]),
@@ -112,6 +123,7 @@ export function CustomerDetail({ customerId }: CustomerDetailProps) {
   scopeRef.current = scope;
   const { dashboardUrl } = useStripeDashboard();
   const { push } = useScopedPush();
+  const { activeProfile, activeEnvironment } = useProfileContext();
 
   const { data, isLoading, error } = useCachedPromise(
     async (id: string, requested: StripeScope): Promise<CustomerOverview | undefined> => {
@@ -148,7 +160,7 @@ export function CustomerDetail({ customerId }: CustomerDetailProps) {
   return (
     <Detail
       isLoading={isLoading}
-      navigationTitle={`Customer · ${label}`}
+      navigationTitle={`${label} · ${activeProfile?.name ?? "Stripe"} · ${getEnvironmentLabel(activeEnvironment)}`}
       markdown={markdown}
       metadata={
         active ? (
