@@ -1,6 +1,6 @@
 # Hugeicons UI Changelog
 
-## [Bookmarked Icons Widget] - {PR_MERGE_DATE}
+## [Bookmarked Icons Widget] - 2026-12-10
 
 ### Added
 
