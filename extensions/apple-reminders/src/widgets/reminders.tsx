@@ -24,11 +24,15 @@ async function fetchWidgetData(filter: WidgetFilter, listName?: string): Promise
 
   if (normalizedList) {
     const lists = await getLists();
-    const matchedList = lists.find((list) => list.title.toLowerCase() === normalizedList);
-    if (!matchedList) {
+    const matchedLists = lists.filter((list) => list.title.toLowerCase() === normalizedList);
+    if (matchedLists.length === 0) {
       return { reminders: [], lists };
     }
-    return (await getData(matchedList.id, searchText)) as Data;
+    const results = await Promise.all(matchedLists.map((list) => getData(list.id, searchText) as Promise<Data>));
+    return {
+      reminders: results.flatMap((result) => result.reminders),
+      lists,
+    };
   }
 
   const nativeListId = filter === "today" ? "today" : filter === "scheduled" ? "scheduled" : "all";
