@@ -12,7 +12,8 @@
   ],
   "license": "MIT",
   "platforms": [
-    "macOS"
+    "macOS",
+    "Windows"
   ],
   "keywords": [
     "image",
@@ -105,7 +106,7 @@
       "name": "plan-upscale",
       "title": "Plan 4K / 8K Resolution",
       "subtitle": "Bulk Image Upscaler",
-      "description": "Inspect Finder images offline to calculate 4K, 8K, or 300 DPI scale factors without an API key.",
+      "description": "Inspect selected images offline to calculate 4K, 8K, or 300 DPI scale factors without an API key.",
       "mode": "view"
     },
     {

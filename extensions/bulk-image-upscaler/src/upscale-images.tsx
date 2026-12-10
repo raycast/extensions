@@ -401,7 +401,10 @@ export function UpscaleImagesView({
           <Action
             title="Preview Credit Quote"
             icon={Icon.Coins}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "q" }}
+            shortcut={{
+              macOS: { modifiers: ["cmd", "shift"], key: "q" },
+              Windows: { modifiers: ["ctrl", "shift"], key: "q" },
+            }}
             onAction={() => void handlePreviewQuote()}
           />
           <Action

@@ -289,7 +289,7 @@ export default function PlanUpscaleCommand() {
     <List
       isLoading={isLoading}
       isShowingDetail={rows.length > 0}
-      searchBarPlaceholder="Filter selected Finder images..."
+      searchBarPlaceholder="Filter selected images..."
       searchBarAccessory={
         <List.Dropdown
           tooltip="Target Resolution"
@@ -321,7 +321,7 @@ export default function PlanUpscaleCommand() {
                 }
               />
               <Action
-                title="Refresh Finder Selection"
+                title="Refresh File Selection"
                 icon={Icon.ArrowClockwise}
                 onAction={() => void refreshSelection()}
               />
@@ -552,7 +552,7 @@ export default function PlanUpscaleCommand() {
                     )}
                     <Action.ShowInFinder path={entry.filePath} />
                     <Action
-                      title="Refresh Finder Selection"
+                      title="Refresh File Selection"
                       icon={Icon.ArrowClockwise}
                       onAction={() => void refreshSelection()}
                     />

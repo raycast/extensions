@@ -1,20 +1,20 @@
 # Bulk Image Upscaler for Raycast
 
-Inspect Finder images offline for **4K**, **8K**, or **300 DPI print** scale factors — and batch upscale JPG, PNG, and WebP files with AI right from Raycast using [Bulk Image Upscaler](https://www.bulkimageupscaler.com/).
+Inspect images from Finder on macOS or File Explorer on Windows for **4K**, **8K**, or **300 DPI print** scale factors — and batch upscale JPG, PNG, and WebP files with AI right from Raycast using [Bulk Image Upscaler](https://www.bulkimageupscaler.com/).
 
 ## Commands
 
 ### 1. Plan 4K / 8K Resolution (Offline — No API Key Required)
-Select one or more JPG, PNG, or WebP images (or a folder) in Finder and run **Plan 4K / 8K Resolution**:
+Select one or more JPG, PNG, or WebP images (or a folder) in Finder or File Explorer and run **Plan 4K / 8K Resolution**:
 - Reads real image headers locally without uploading files or requiring an API key.
 - Switch targets between **4K (3840 px)**, **8K (7680 px)**, and **Print 16×20 @ 300 DPI (6000 px)**.
 - Recommends the smallest clean scale factor that respects each mode's output megapixel cap.
 - Jump directly to **Batch Upscale Images** with your selected files, mode, and recommended scale prefilled, or open the [online resolution scaler](https://www.bulkimageupscaler.com/resolution-scaler) / [4K image upscaler](https://www.bulkimageupscaler.com/4k-image-upscaler) in your browser.
 
 ### 2. Batch Upscale Images (Account & Personal API Key)
-- Pre-populates files from Finder or lets you pick multiple images in the form.
+- Pre-populates files from Finder or File Explorer, or lets you pick multiple images in the form.
 - **Preview Credit Quote** checks exact credit cost and estimated output dimensions before charging.
-- **Run Batch Upscale** uploads the batch, saves results to a local subfolder (default: `upscaled/`), and shows per-image status with one-click **Show in Finder** and **Open Output Folder** actions.
+- **Run Batch Upscale** uploads the batch, saves results to a local subfolder (default: `upscaled/`), and shows per-image status with one-click file manager and folder actions.
 
 ### 3. View AI Upscaling Modes (Offline — No API Key Required)
 Browse all active modes, scale selection policies, output megapixel caps, and credit hints directly in Raycast, and launch **Batch Upscale Images** pre-configured with any mode.
