@@ -26,11 +26,26 @@ export default function TabsWidget() {
   const { data, error, isLoading, revalidate } = useLive(load);
   const shown = error || typeof data === "string" || !data ? undefined : data;
   return (
-    <Widget.List isLoading={isLoading} layout="rows">
-      {shown ? null : (
-        <Widget.EmptyState title={error ? "Could not reach Orb" : typeof data === "string" ? data : "Orb"} />
-      )}
-      {shown && shown.space.tabs.length === 0 ? <Widget.EmptyState title={`No tabs in ${shown.space.name}`} /> : null}
+    <Widget.List
+      isLoading={isLoading}
+      layout="rows"
+      actions={
+        <ActionPanel>
+          <Action title="Reload" icon={Icon.ArrowClockwise} onAction={revalidate} />
+        </ActionPanel>
+      }
+    >
+      <Widget.EmptyState
+        title={
+          error
+            ? "Could not reach Orb"
+            : typeof data === "string"
+              ? data
+              : shown
+                ? `No tabs in ${shown.space.name}`
+                : "Asking Orb"
+        }
+      />
       {(shown?.space.tabs ?? []).slice(0, 12).map((tab) => (
         <Widget.List.Item
           key={tab.id}

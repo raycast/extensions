@@ -10,5 +10,5 @@ export function useLive<T>(load: () => Promise<T>) {
     const timer = setTimeout(revalidate, 2000);
     return () => clearTimeout(timer);
   }, [isLoading, revalidate]);
-  return { ...result, isLoading: isLoading && result.data === undefined && !result.error };
+  return result;
 }

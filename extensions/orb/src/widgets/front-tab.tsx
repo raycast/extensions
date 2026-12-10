@@ -26,6 +26,11 @@ export default function FrontTabWidget() {
         isLoading={isLoading}
         title={error ? "Could not reach Orb" : typeof data === "string" ? data : "Orb"}
         subtitle={error ? error.message : undefined}
+        actions={
+          <ActionPanel>
+            <Action title="Reload" icon={Icon.ArrowClockwise} onAction={revalidate} />
+          </ActionPanel>
+        }
       />
     );
   }
