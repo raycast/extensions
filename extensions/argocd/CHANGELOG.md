@@ -1,4 +1,4 @@
-## [Sign-in after expiry] - {PR_MERGE_DATE}
+## [Sign-in after expiry] - 2026-12-10
 
 - When a single sign-on or argocd CLI session expires or is revoked, Search Applications now
   starts the browser sign-in again by itself, then refreshes the instance. Instances that never
