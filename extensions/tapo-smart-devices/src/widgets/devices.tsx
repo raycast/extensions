@@ -16,6 +16,8 @@ import { clearSavedDevices, isAvailableDevice, loadDevices, turnDeviceOff, turnD
 import { AvailableDevice, Device, DeviceStatusEnum, DeviceTypeEnum } from "../lib/types";
 import { split } from "../lib/utils";
 
+const MAX_ITEMS = 12;
+
 const getStateIcon = (device: Device) => ({
   source: device.type === DeviceTypeEnum.Bulb ? Icon.LightBulb : Icon.Plug,
   tintColor: device.isTurnedOn ? Color.Yellow : Color.SecondaryText,
@@ -41,11 +43,24 @@ export default function DevicesWidget() {
     mutate,
   } = useCachedPromise(loadDevices, [], {
     keepPreviousData: true,
-    // Widgets can't show a toast on their own, so the empty state shows the error instead.
+    // Widgets can't show a toast on their own, so the card shows the error instead.
     onError: () => {},
   });
 
-  const [availableDevices, unavailableDevices] = split(devices || [], isAvailableDevice);
+  // A card shows at most 12 items; available devices come first so they're kept.
+  const visibleDevices = split(devices || [], isAvailableDevice)
+    .flat()
+    .slice(0, MAX_ITEMS);
+
+  // Kept devices may show outdated states when the latest refresh failed.
+  const staleAccessories: Widget.Accessory[] = error
+    ? [
+        {
+          icon: { source: Icon.Warning, tintColor: Color.SecondaryText },
+          tooltip: `Couldn't refresh: ${error.message}`,
+        },
+      ]
+    : [];
 
   // Fetches the device list from the cloud again and rescans the network.
   const refresh = () => {
@@ -85,34 +100,25 @@ export default function DevicesWidget() {
         title={error ? "Couldn't load devices" : "No devices found"}
         subtitle={error?.message ?? "Check your devices are plugged in and connected to Wi-Fi"}
       />
-      {availableDevices.map((device) => (
+      {visibleDevices.map((device) => (
         <Widget.List.Item
           key={device.deviceId}
           id={device.deviceId}
           title={device.alias}
           subtitle={getStateText(device)}
           icon={getStateIcon(device)}
+          accessories={staleAccessories}
           actions={
-            <ActionPanel>
-              <Action
-                title={device.isTurnedOn ? "Turn off" : "Turn on"}
-                icon={Icon.Power}
-                onAction={() => toggleDevice(device)}
-              />
-              {refreshAction}
-            </ActionPanel>
-          }
-        />
-      ))}
-      {unavailableDevices.map((device) => (
-        <Widget.List.Item
-          key={device.deviceId}
-          id={device.deviceId}
-          title={device.alias}
-          subtitle={getStateText(device)}
-          icon={getStateIcon(device)}
-          actions={
-            device.availabilityStatus === DeviceStatusEnum.SignInFailed ? (
+            isAvailableDevice(device) ? (
+              <ActionPanel>
+                <Action
+                  title={device.isTurnedOn ? "Turn off" : "Turn on"}
+                  icon={Icon.Power}
+                  onAction={() => toggleDevice(device)}
+                />
+                {refreshAction}
+              </ActionPanel>
+            ) : device.availabilityStatus === DeviceStatusEnum.SignInFailed ? (
               <ActionPanel>
                 <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
               </ActionPanel>
