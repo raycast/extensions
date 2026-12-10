@@ -1,8 +1,8 @@
 # Subscription Manager Changelog
 
-## [Exchange Rate Fallback] - {PR_MERGE_DATE}
+## [Maintenance] - {PR_MERGE_DATE}
 
-- Exchange rates are read from a second host when Frankfurter fails, so totals keep converting foreign-currency subscriptions.
+- Moved the exchange-rate request used by three commands into one shared hook.
 
 ## [Customization Improvements] - 2026-12-02
 
