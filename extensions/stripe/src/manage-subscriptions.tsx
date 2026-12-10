@@ -11,6 +11,7 @@ import {
   handleStripeError,
 } from "@src/utils";
 import type Stripe from "stripe";
+import { getCurrentPeriodEnd, getInvoiceRefundTarget } from "@src/lib/subscriptions";
 
 // Constants
 const RESULTS_LIMIT = 10;
@@ -26,7 +27,7 @@ const SubscriptionDetailBase = ({ subscription }: { subscription: Stripe.Subscri
   const currency = subscription.currency?.toUpperCase() || "USD";
   const interval = price?.recurring?.interval || "month";
   const createdDate = convertTimestampToDate(subscription.created);
-  const nextBillingDate = convertTimestampToDate(subscription.current_period_end);
+  const nextBillingDate = convertTimestampToDate(getCurrentPeriodEnd(subscription));
 
   const markdown = `
 # Subscription Details
@@ -200,14 +201,16 @@ function SubscriptionList({ customerId }: SubscriptionListProps = {}) {
             }
 
             const invoiceId = typeof latestInvoice === "string" ? latestInvoice : latestInvoice.id;
-            const invoice = await stripe.invoices.retrieve(invoiceId);
+            const invoice = await stripe.invoices.retrieve(invoiceId, { expand: ["payments"] });
+            const target = getInvoiceRefundTarget(invoice);
 
-            if (!invoice.charge) {
-              throw new Error("No charge found for the latest invoice");
+            if (!target) {
+              throw new Error("No paid payment found for the latest invoice");
             }
 
-            const chargeId = typeof invoice.charge === "string" ? invoice.charge : invoice.charge.id;
-            return await stripe.refunds.create({ charge: chargeId });
+            return await stripe.refunds.create(
+              target.paymentIntentId ? { payment_intent: target.paymentIntentId } : { charge: target.chargeId },
+            );
           },
           `Refund processed successfully - ${currency} ${convertAmount(amount)} refunded`,
         );
