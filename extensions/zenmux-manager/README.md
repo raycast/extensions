@@ -35,6 +35,10 @@ The Model API Key and the Platform API Key are not interchangeable. Model calls 
 - **ZenMux Status**: Inline quota and PAYG balance in Raycast, refreshed every 2 minutes.
 - **Show ZenMux Usage**: Full account dashboard.
 
+## Widget
+
+On Raycast 2.16 or later, open **Manage Widgets** and add **ZenMux Usage**. It shows your 5-hour and 7-day remaining quota and PAYG balance. Press Enter on the widget to open the full usage dashboard.
+
 ## Raycast AI
 
 This extension includes AI tools that let Raycast AI answer questions about your current ZenMux account data and search curated ZenMux documentation. In Raycast AI, mention this extension and ask questions such as:
@@ -48,7 +52,7 @@ This extension includes AI tools that let Raycast AI answer questions about your
 
 Raycast AI features may require Raycast Pro access and are currently unavailable on Raycast for Windows. On Windows, use the account commands and links; AI chat tools and extension-provided models are available on macOS only.
 
-ZenMux models stream text, reasoning, images, and tool calls when the selected model supports them. Models with reasoning enabled in the ZenMux catalog offer Minimal, Low, Medium, and High effort in Raycast. Medium is the default. Raycast does not pass a provider's reasoning signature back to the extension, so a later tool-calling turn can fail on a model that requires that signature.
+ZenMux models stream text and reasoning, and accept image attachments when the catalog declares image input. Image generation is not supported. Tool calling is enabled for chat models unless the catalog explicitly marks it unsupported. ZenMux currently omits tool-capability metadata, so this is a compatibility default, not a guarantee for every model. Models with reasoning enabled in the ZenMux catalog offer Minimal, Low, Medium, and High effort in Raycast. Medium is the default. Accepted effort levels vary by model and are not listed in the catalog; a model may reject a selected level. Raycast does not pass a provider's reasoning signature back to the extension, so a later tool-calling turn can fail on a model that requires that signature.
 
 ## Links
 

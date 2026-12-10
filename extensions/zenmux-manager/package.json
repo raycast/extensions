@@ -1,11 +1,11 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "zenmux-manager",
-  "description": "Monitor ZenMux usage, manage account links, and use ZenMux models in Raycast AI.",
+  "description": "Check your ZenMux subscription quota and pay-as-you-go balance, and ask Raycast AI about ZenMux account and docs.",
   "license": "MIT",
   "scripts": {
     "dev": "ray develop",
-    "test": "node scripts/verify-llm-knowledge.mjs && tsc -p scripts/tsconfig.model-provider.json && node --test /tmp/zenmux-model-provider-test/scripts/zenmux-chat.test.js",
+    "test": "node scripts/verify-llm-knowledge.mjs && node scripts/test-model-provider.mjs",
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
     "build": "ray build",
@@ -13,13 +13,13 @@
     "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1"
   },
   "dependencies": {
-    "@raycast/api": "^2.5.1",
+    "@raycast/api": "2.16.0",
     "@raycast/utils": "^2.2.1"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.0.4",
     "@types/node": "22.19.17",
-    "@types/react": "19.0.10",
+    "@types/react": "19.3.0",
     "eslint": "^9.22.0",
     "prettier": "^3.5.3",
     "typescript": "^5.8.2"
@@ -96,6 +96,13 @@
       "title": "Show ZenMux Usage",
       "description": "Monitor ZenMux subscription quota and PAYG credit balance.",
       "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "zenmux-usage",
+      "title": "ZenMux Usage",
+      "description": "See your remaining subscription quota and PAYG balance in Root Search."
     }
   ],
   "tools": [
