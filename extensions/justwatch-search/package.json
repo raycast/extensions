@@ -77,5 +77,8 @@
       "type": "checkbox",
       "label": "Rent"
     }
+  ],
+  "platforms": [
+    "macOS"
   ]
 }

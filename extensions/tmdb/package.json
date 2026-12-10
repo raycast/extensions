@@ -106,5 +106,8 @@
   "overrides": {
     "axios": "^1.18.0",
     "brace-expansion": "5.0.9"
-  }
+  },
+  "platforms": [
+    "macOS"
+  ]
 }
