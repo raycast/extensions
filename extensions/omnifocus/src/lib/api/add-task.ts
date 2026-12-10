@@ -31,6 +31,23 @@ export async function addTask(options: CreateOmniFocusTaskOptions): Promise<AddT
   const omnifocus = Application('OmniFocus');
   const doc = omnifocus.defaultDocument();
 
+  // The form picks a day, which arrives as midnight. Use the time of day set in OmniFocus
+  // (Settings > Dates & Times), as OmniFocus does when you enter a date without a time.
+  // If the setting can't be read, the date stays at midnight.
+  function atDefaultTime(isoDate, settingKey) {
+    const date = new Date(isoDate);
+    try {
+      const time = omnifocus.evaluateJavascript("settings.objectForKey(" + JSON.stringify(settingKey) + ")");
+      const match = /^(\\d{1,2}):(\\d{2})/.exec(String(time));
+      if (match) {
+        date.setHours(Number(match[1]), Number(match[2]), 0, 0);
+      }
+    } catch (e) {
+      // Keep midnight.
+    }
+    return date;
+  }
+
   const task = omnifocus.Task({ name: args.name });
 
   if (args.flagged) {
@@ -40,7 +57,7 @@ export async function addTask(options: CreateOmniFocusTaskOptions): Promise<AddT
     task.note = args.note;
   }
   if (args.deferDate) {
-    task.deferDate = new Date(args.deferDate);
+    task.deferDate = atDefaultTime(args.deferDate, "DefaultStartTime");
   }
 
   // Planned dates require OmniFocus 4.7+ AND a migrated database. On older versions or an
@@ -48,11 +65,11 @@ export async function addTask(options: CreateOmniFocusTaskOptions): Promise<AddT
   // the whole task creation.
   let plannedDateUnsupported = false;
   if (args.plannedDate) {
-    try { task.plannedDate = new Date(args.plannedDate); } catch (e) { plannedDateUnsupported = true; }
+    try { task.plannedDate = atDefaultTime(args.plannedDate, "DefaultPlannedTime"); } catch (e) { plannedDateUnsupported = true; }
   }
 
   if (args.dueDate) {
-    task.dueDate = new Date(args.dueDate);
+    task.dueDate = atDefaultTime(args.dueDate, "DefaultDueTime");
   }
 
   doc.inboxTasks.push(task);
