@@ -1,6 +1,6 @@
 # WIP Changelog
 
-## [Streak widget] - {PR_MERGE_DATE}
+## [Streak widget] - 2026-12-10
 
 - Add a Streak widget that shows your streak, whether you completed a todo today, and today's todo count
 - Update to Raycast API 2.16
