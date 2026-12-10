@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "extension-dev",
+    title: "extension.dev MCP",
+    description:
+      "Build, run, debug, test and ship Chrome, Firefox, Edge and Safari extensions from your AI agent. Official server run by extension.dev. Hosted Streamable HTTP server at https://mcp.extension.dev/mcp with a direct HTTP connection in Raycast; OAuth sign-in with an extension.dev account (dynamic client registration and PKCE), no API key to paste. Other clients run the local server with `npx -y @extension.dev/mcp`, which requires Node.js.",
+    icon: "https://media.extension.land/brand/extension-dev/favicon/icon-512.png",
+    homepage: "https://docs.extension.dev/tools/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@extension.dev/mcp"],
+    },
+    remoteUrl: "https://mcp.extension.dev/mcp",
+  },
+  {
     name: "mint",
     title: "Mint",
     description:
