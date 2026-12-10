@@ -64,6 +64,9 @@ export const WIDGET_INTERVALS = {
   volume: 15 * MINUTE,
   balance: 30 * MINUTE,
   "all-accounts": 15 * MINUTE,
+  "volume-trend": 30 * MINUTE,
+  "recent-payments": 5 * MINUTE,
+  subscriptions: 15 * MINUTE,
 } as const;
 
 export type WidgetName = keyof typeof WIDGET_INTERVALS;

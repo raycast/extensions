@@ -69,3 +69,27 @@ export const listEndpoint = <T extends { id: string; created?: number }>(items: 
   };
   return { list, calls };
 };
+
+// --------------------------------------------------------------------------------------------- subscriptions widget
+
+/** A subscription as the Subscriptions widget reads it; active and created an hour ago by default. */
+export const subscriptionRow = (
+  overrides: Partial<import("@src/lib/widgets/subscriptions").SubscriptionRow> = {},
+): import("@src/lib/widgets/subscriptions").SubscriptionRow => ({
+  id: id("sub"),
+  status: "active",
+  created: NOW_S - HOUR,
+  ...overrides,
+});
+
+/** A `customer.subscription.*` event for subscription `subscription` (an object with at least an id). */
+export const subscriptionEvent = (
+  type: "customer.subscription.deleted" | "customer.subscription.updated",
+  subscription: Record<string, unknown> & { id: string },
+  options: { created?: number; previous?: Record<string, unknown> } = {},
+): import("@src/lib/widgets/subscriptions").SubscriptionEvent => ({
+  id: id("evt"),
+  type,
+  created: options.created ?? NOW_S - HOUR,
+  data: { object: subscription, ...(options.previous ? { previous_attributes: options.previous } : {}) },
+});

@@ -357,6 +357,164 @@
           ]
         }
       ]
+    },
+    {
+      "name": "volume-trend",
+      "title": "Volume Trend",
+      "description": "Gross volume per day for one Stripe account, compared with the period before.",
+      "interval": "30m",
+      "preferences": [
+        {
+          "name": "account",
+          "title": "Account",
+          "description": "Account name as in Manage Stripe Accounts. Empty: the active account.",
+          "type": "textfield",
+          "required": false,
+          "default": ""
+        },
+        {
+          "name": "environment",
+          "title": "Environment",
+          "description": "Live or Test keys. Follow Active: the extension's current choice.",
+          "type": "dropdown",
+          "required": false,
+          "default": "follow",
+          "data": [
+            {
+              "title": "Follow Active",
+              "value": "follow"
+            },
+            {
+              "title": "Live",
+              "value": "live"
+            },
+            {
+              "title": "Test",
+              "value": "test"
+            }
+          ]
+        },
+        {
+          "name": "days",
+          "title": "Days",
+          "description": "How many days the chart covers, ending today.",
+          "type": "dropdown",
+          "required": false,
+          "default": "14",
+          "data": [
+            {
+              "title": "7 Days",
+              "value": "7"
+            },
+            {
+              "title": "14 Days",
+              "value": "14"
+            },
+            {
+              "title": "30 Days",
+              "value": "30"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "recent-payments",
+      "title": "Recent Payments",
+      "description": "The latest payments of one Stripe account with amount, customer and status.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "account",
+          "title": "Account",
+          "description": "Account name as in Manage Stripe Accounts. Empty: the active account.",
+          "type": "textfield",
+          "required": false,
+          "default": ""
+        },
+        {
+          "name": "environment",
+          "title": "Environment",
+          "description": "Live or Test keys. Follow Active: the extension's current choice.",
+          "type": "dropdown",
+          "required": false,
+          "default": "follow",
+          "data": [
+            {
+              "title": "Follow Active",
+              "value": "follow"
+            },
+            {
+              "title": "Live",
+              "value": "live"
+            },
+            {
+              "title": "Test",
+              "value": "test"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "subscriptions",
+      "title": "Subscriptions",
+      "description": "New and cancelled subscriptions of one Stripe account: today, this week or this month.",
+      "interval": "15m",
+      "preferences": [
+        {
+          "name": "account",
+          "title": "Account",
+          "description": "Account name as in Manage Stripe Accounts. Empty: the active account.",
+          "type": "textfield",
+          "required": false,
+          "default": ""
+        },
+        {
+          "name": "environment",
+          "title": "Environment",
+          "description": "Live or Test keys. Follow Active: the extension's current choice.",
+          "type": "dropdown",
+          "required": false,
+          "default": "follow",
+          "data": [
+            {
+              "title": "Follow Active",
+              "value": "follow"
+            },
+            {
+              "title": "Live",
+              "value": "live"
+            },
+            {
+              "title": "Test",
+              "value": "test"
+            }
+          ]
+        },
+        {
+          "name": "period",
+          "title": "Period",
+          "description": "Calendar period to date, local time: from midnight, Monday or the 1st.",
+          "type": "dropdown",
+          "required": false,
+          "default": "today",
+          "data": [
+            {
+              "title": "Today",
+              "value": "today"
+            },
+            {
+              "title": "This Week",
+              "value": "week"
+            },
+            {
+              "title": "This Month",
+              "value": "month"
+            }
+          ]
+        }
+      ]
     }
   ]
 }
