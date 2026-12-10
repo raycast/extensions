@@ -1,6 +1,6 @@
 # Fabric Patterns Changelog
 
-## [Current tab, menu bar, Quicklinks and Raycast AI] - {PR_MERGE_DATE}
+## [Current tab, menu bar, Quicklinks and Raycast AI] - 2026-12-10
 
 - Run on Current Tab (⌘T): run a pattern on the page in your browser's front tab. The page opens in the run form first, so you see what will be sent.
 - Fabric History (was Show Background Runs): every run from the last 7 days, including the ones you run in Raycast, with a filter for where each one ran. Each run is named by the start of its answer, so runs of one pattern are easy to tell apart. Answers of runs in Raycast are now kept for 7 days too; Delete Run and Clear History remove them sooner.
