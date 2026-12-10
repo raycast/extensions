@@ -7,12 +7,14 @@
   "author": "Kang",
   "contributors": [
     "iwyvi",
-    "j3lte",
     "hsuq",
     "pernielsentikaer",
     "ViGeng",
     "sebdanielsson",
     "greiner-petter"
+  ],
+  "pastContributors": [
+    "j3lte"
   ],
   "categories": [
     "System",

@@ -609,7 +609,7 @@
   ],
   "dependencies": {
     "@linear/sdk": "^91.0.0",
-    "@raycast/api": "^2.11.1",
+    "@raycast/api": "^2.16.0",
     "@raycast/utils": "^2.2.3",
     "date-fns": "^4.1.0",
     "lodash": "^4.17.23",
@@ -652,5 +652,77 @@
         "title": "Plan and Review Work"
       }
     ]
-  }
+  },
+  "widgets": [
+    {
+      "name": "my-issues-widget",
+      "title": "My Issues",
+      "description": "Your assigned or created Linear issues, filtered by status and sorted by priority or recent activity.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "widgetIssueView",
+          "title": "Show Issues",
+          "type": "dropdown",
+          "required": false,
+          "default": "assigned",
+          "data": [
+            {
+              "title": "Assigned to Me",
+              "value": "assigned"
+            },
+            {
+              "title": "Created by Me",
+              "value": "created"
+            }
+          ],
+          "description": "Choose issues assigned to you or created by you."
+        },
+        {
+          "name": "widgetIssueStatus",
+          "title": "Status",
+          "type": "dropdown",
+          "required": false,
+          "default": "all",
+          "data": [
+            {
+              "title": "All Available Issues",
+              "value": "all"
+            },
+            {
+              "title": "In Progress",
+              "value": "started"
+            },
+            {
+              "title": "Todo",
+              "value": "unstarted"
+            },
+            {
+              "title": "Backlog",
+              "value": "backlog"
+            }
+          ],
+          "description": "Filter the widget by issue status."
+        },
+        {
+          "name": "widgetIssueSort",
+          "title": "Sort By",
+          "type": "dropdown",
+          "required": false,
+          "default": "updated",
+          "data": [
+            {
+              "title": "Recently Updated",
+              "value": "updated"
+            },
+            {
+              "title": "Priority",
+              "value": "priority"
+            }
+          ],
+          "description": "Sort issues by recent activity or priority."
+        }
+      ]
+    }
+  ]
 }

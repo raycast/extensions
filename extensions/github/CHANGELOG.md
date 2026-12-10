@@ -1,5 +1,10 @@
 # GitHub Changelog
 
+## [My Pull Requests Widget] - {PR_MERGE_DATE}
+
+- Add a **My Pull Requests** widget that lists the pull requests you created, are assigned to, or need to review. You can choose whether it includes drafts.
+- Select a pull request in the widget to open it in Raycast. If you're signed out, you can sign in from the widget.
+
 ## [Pull Request Checkout from Forks, Safer Commands and Updated Dependencies] - 2026-12-09
 
 - Check Out Pull Request now works for pull requests from forks, and lets you pick the tool: Git (the default, using your existing git credentials) checks out the pull request's current commit on a detached HEAD; the GitHub CLI creates a local branch.

@@ -7,7 +7,6 @@
   "author": "thomas",
   "version": "1.4.4",
   "contributors": [
-    "j3lte",
     "markusjura",
     "fabitosh",
     "geekyed",
@@ -17,6 +16,9 @@
     "oguma0923",
     "alerix",
     "muhammadrizo"
+  ],
+  "pastContributors": [
+    "j3lte"
   ],
   "categories": [
     "Productivity",
