@@ -1,6 +1,6 @@
 # Tinkerer Club Changelog
 
-## [Club Discussions and Saved Prompts widgets] - {PR_MERGE_DATE}
+## [Club Discussions and Saved Prompts widgets] - 2026-12-10
 
 - Browse discussions as rows or tiles. Filter for threads with replies and choose whether to show authors and reply counts.
 - Open your saved prompts from Root Search or copy the full text of a selected prompt.
