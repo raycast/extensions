@@ -1,6 +1,6 @@
 # proton-pass Changelog
 
-## [Session Lock Settings] - {PR_MERGE_DATE}
+## [Session Lock Settings] - 2026-12-10
 
 - The Login command manages the lock of your pass-cli session, the code it asks for after a while unused. On "You're Logged In", its actions are Change Lock Delay, Change Lock Code and Remove Lock, or Create Lock for a session without a lock
 - Change Lock Delay sets how long the session may stay unused before it locks, from 30 seconds to 15 minutes, the most pass-cli allows. Your lock code stays the same
