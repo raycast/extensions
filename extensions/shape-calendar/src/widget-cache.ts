@@ -90,14 +90,16 @@ export class WidgetDiskStore implements Store {
 export class WidgetCache {
   private store: Store;
   private now: () => number;
+  private connection: string;
 
-  constructor(store: Store, now = Date.now) {
+  constructor(store: Store, connection: string, now = Date.now) {
     this.store = store;
     this.now = now;
+    this.connection = connection;
   }
 
   peek<T>(key: string, date: string): WidgetSnapshot<T> | undefined {
-    const raw = this.store.get(`data:${key}`);
+    const raw = this.store.get(`connection:${this.connection}:data:${key}`);
     if (!raw) return undefined;
     try {
       const saved = JSON.parse(raw) as WidgetSnapshot<T>;
@@ -114,7 +116,7 @@ export class WidgetCache {
 
   private write<T>(key: string, date: string, value: T, ttlMs: number) {
     this.store.set(
-      `data:${key}`,
+      `connection:${this.connection}:data:${key}`,
       JSON.stringify({
         date,
         value,
@@ -145,7 +147,7 @@ export class WidgetCache {
         return { cached: false as const, join: true, id: saved.pending.id };
       const id = randomUUID();
       this.store.set(
-        `data:${key}`,
+        `connection:${this.connection}:data:${key}`,
         JSON.stringify({
           ...saved,
           date,
@@ -184,7 +186,7 @@ export class WidgetCache {
         const saved = this.peek<T>(key, date);
         if (saved?.pending?.id !== reservation.id) return saved;
         this.store.set(
-          `data:${key}`,
+          `connection:${this.connection}:data:${key}`,
           JSON.stringify({
             ...saved,
             date,

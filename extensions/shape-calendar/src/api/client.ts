@@ -11,10 +11,24 @@ import {
   TrainingStatus,
   UnpairResponse,
 } from "./types";
-import { authorize, resetAuthorization } from "./oauth";
+import {
+  authorize,
+  connectionIdForToken,
+  getConnectionId,
+  resetAuthorization,
+} from "./oauth";
 
 const BASE_URL = "https://shapecalendar.com/api/v1";
 const REQUEST_TIMEOUT_MS = 30_000;
+
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
 
 async function request<T>(
   path: string,
@@ -47,11 +61,15 @@ async function request<T>(
     const body = (await response.json().catch(() => ({}))) as {
       error?: string;
     };
-    throw new Error(
+    throw new ApiError(
       body.error || `Request failed with status ${response.status}`,
+      response.status,
     );
   }
 
+  if ((await getConnectionId()) !== connectionIdForToken(token)) {
+    throw new Error("Shape connection changed. Refresh to continue.");
+  }
   return response.json() as Promise<T>;
 }
 

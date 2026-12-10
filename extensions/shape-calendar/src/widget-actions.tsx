@@ -2,6 +2,7 @@ import {
   Action,
   ActionPanel,
   Icon,
+  Keyboard,
   LaunchType,
   launchCommand,
 } from "@raycast/api";
@@ -35,7 +36,7 @@ export function WidgetActions({
       <Action
         title="Refresh"
         icon={Icon.ArrowClockwise}
-        shortcut={{ modifiers: ["cmd"], key: "r" }}
+        shortcut={Keyboard.Shortcut.Common.Refresh}
         onAction={async () => {
           await revalidate();
         }}

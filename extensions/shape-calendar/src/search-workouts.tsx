@@ -13,6 +13,7 @@ import {
 import { useCachedPromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import {
+  ApiError,
   getActivities,
   getActivity,
   deleteActivity,
@@ -75,10 +76,16 @@ export default function Command({
         activityId &&
         !res.activities.some((activity) => activity.id === activityId)
       ) {
-        const activity = await getActivity(activityId);
-        return [...res.activities, activity].sort((a, b) =>
-          b.date.localeCompare(a.date),
-        );
+        try {
+          const activity = await getActivity(activityId);
+          return [...res.activities, activity].sort((a, b) =>
+            b.date.localeCompare(a.date),
+          );
+        } catch (error) {
+          // A widget snapshot may outlive its workout, including after deletion
+          // in this command. A missing launch target must not hide the list.
+          if (!(error instanceof ApiError) || error.status !== 404) throw error;
+        }
       }
       return res.activities;
     },
@@ -174,7 +181,8 @@ export default function Command({
       searchBarAccessory={
         <List.Dropdown
           tooltip="Filter by sport"
-          storeValue
+          storeValue={!launchContext?.activityId}
+          value={sportFilter}
           onChange={setSportFilter}
         >
           <List.Dropdown.Item title="All Sports" value="all" />

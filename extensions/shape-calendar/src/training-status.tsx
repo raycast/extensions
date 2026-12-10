@@ -11,6 +11,7 @@ import {
 import { useCachedPromise } from "@raycast/utils";
 import { useEffect } from "react";
 import { getHealthMetrics, getTrainingStatus } from "./api/client";
+import { authorize, connectionIdForToken, getConnectionId } from "./api/oauth";
 import {
   HealthMetricsResponse,
   LoadBand,
@@ -19,7 +20,8 @@ import {
 } from "./api/types";
 import { READINESS_BANDS, READINESS_UNAVAILABLE } from "./readiness";
 import {
-  widgetCache,
+  getWidgetCache,
+  loadForConnection,
   WIDGET_REFRESH_MS,
   TRAINING_SNAPSHOT_KEY,
   RECOVERY_SNAPSHOT_KEY,
@@ -185,9 +187,14 @@ export default function Command() {
     error,
     revalidate: revalidateStatus,
   } = useCachedPromise(async () => {
-    const result = await getTrainingStatus();
+    const connection = connectionIdForToken(await authorize());
+    const result = await loadForConnection(
+      connection,
+      getConnectionId,
+      getTrainingStatus,
+    );
     // Publish only the fresh network response, never the hook's cached render.
-    await widgetCache.publish(
+    await getWidgetCache(connection).publish(
       TRAINING_SNAPSHOT_KEY,
       result.date,
       result,
@@ -206,12 +213,15 @@ export default function Command() {
     const day = toLocalDateString(new Date());
     const weekAgo = new Date();
     weekAgo.setDate(weekAgo.getDate() - 7);
-    const result = await getHealthMetrics({
-      from: toLocalDateString(weekAgo),
-      metrics: HEALTH_TILES.map((tile) => tile.key),
-    });
+    const connection = connectionIdForToken(await authorize());
+    const result = await loadForConnection(connection, getConnectionId, () =>
+      getHealthMetrics({
+        from: toLocalDateString(weekAgo),
+        metrics: HEALTH_TILES.map((tile) => tile.key),
+      }),
+    );
     const days = result.days.filter((entry) => entry.date === day);
-    await widgetCache.publish(
+    await getWidgetCache(connection).publish(
       RECOVERY_SNAPSHOT_KEY,
       day,
       { days, total: days.length },
