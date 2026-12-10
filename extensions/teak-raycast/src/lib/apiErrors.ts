@@ -1,15 +1,13 @@
 import { ERROR_CODES } from "teak-sdk";
 
 /**
- * The SDK's codes, and the extension's own: no API key set, no local API
- * running, a folder name that is taken (the API's CONFLICT on create), and
+ * The SDK's codes, and the extension's own: no local API running, a folder name that is taken (the API's CONFLICT on create), and
  * a browser sign-in that has expired or was disconnected.
  */
 const KNOWN_ERROR_CODES = [
   ...ERROR_CODES,
   "DEV_API_UNAVAILABLE",
   "FOLDER_EXISTS",
-  "MISSING_API_KEY",
   "SIGN_IN_REQUIRED",
 ] as const;
 
@@ -22,11 +20,8 @@ const isKnownErrorCode = (
 
 const getErrorMessage = (code: RaycastApiErrorCode): string => {
   switch (code) {
-    case "MISSING_API_KEY":
-      return "Set your Teak API key in extension preferences to continue.";
     case "INVALID_API_KEY":
     case "UNAUTHORIZED":
-      return "Your Teak API key is invalid or revoked. Generate a new key in Teak Settings > Manage API Keys.";
     case "SIGN_IN_REQUIRED":
       return "Your Teak sign-in has expired or was disconnected. Sign in again to continue.";
     case "RATE_LIMITED":
@@ -100,8 +95,6 @@ export const getRecoveryHint = (error: unknown): string | null => {
   switch (error.code) {
     case "INVALID_API_KEY":
     case "UNAUTHORIZED":
-    case "MISSING_API_KEY":
-      return "Open extension preferences and set a valid API key.";
     case "SIGN_IN_REQUIRED":
       return "Open a Teak command and sign in with your browser.";
     case "RATE_LIMITED":
@@ -109,11 +102,11 @@ export const getRecoveryHint = (error: unknown): string | null => {
     case "NETWORK_ERROR":
       return "Check network connectivity, then retry.";
     case "CONFIG_ERROR":
-      return "For local development, run bun run dev convex or set TEAK_DEV_API_URL to your Convex .site URL.";
+      return "For local development, run bun run dev raycast or set TEAK_DEV_API_URL to a running local API.";
     case "DEV_API_UNAVAILABLE":
-      return "Run bun run dev convex from the Teak repo, or set TEAK_DEV_API_URL to a running Convex .site URL.";
+      return "Run bun run dev raycast from the Teak repo, or set TEAK_DEV_API_URL to a running local API.";
     case "NOT_FOUND":
-      return "Check your API key, API URL, and network connection, then retry.";
+      return "Check your sign-in, API URL, and network connection, then retry.";
     default:
       return null;
   }

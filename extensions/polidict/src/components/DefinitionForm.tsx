@@ -4,33 +4,52 @@ import { createApiClient } from "../api";
 import { FIELD_LIMITS, MAX_EXAMPLES_PER_DEFINITION } from "../constants";
 import type { ItemDefinition, SupportedLanguage } from "../types";
 import { formatRaycastError } from "../utils";
+import { useUserProfile } from "../hooks";
+import { invalidateUserProfileCache } from "../features/shared/query-keys";
+import { formatAiQuota, isAiLimitError, isAiQuotaSpent, showAiLimitToast } from "../services/ai-quota";
 
 interface DefinitionFormProps {
   definition?: ItemDefinition;
   onSave: (definition: ItemDefinition) => void;
   text?: string;
   currentLanguage?: SupportedLanguage;
-  hasAIAccess?: boolean;
+  nativeLanguageCode?: string;
+  authIdentity: string;
 }
 
-export function DefinitionForm({ definition, onSave, text, currentLanguage, hasAIAccess }: DefinitionFormProps) {
+export function DefinitionForm({
+  definition,
+  onSave,
+  text,
+  currentLanguage,
+  nativeLanguageCode,
+  authIdentity,
+}: DefinitionFormProps) {
   const { pop } = useNavigation();
+  const { hasServerAI, aiQuota } = useUserProfile(authIdentity);
 
   const [definitionText, setDefinitionText] = useState(definition?.definition ?? "");
   const [translation, setTranslation] = useState(definition?.translation ?? "");
   const [comment, setComment] = useState(definition?.comment ?? "");
   const [examplesText, setExamplesText] = useState(definition?.examples?.join("\n") ?? "");
-  const [isSuggestingExample, setIsSuggestingExample] = useState(false);
+  const [suggestingTarget, setSuggestingTarget] = useState<"EXAMPLE" | "TRANSLATION" | null>(null);
 
-  const canSuggestExample = hasAIAccess && text && text.length >= 2 && currentLanguage && definitionText.length > 0;
+  const showEmptyTranslation = nativeLanguageCode !== currentLanguage?.languageCode;
+  const canSuggestExample = hasServerAI && text && text.length >= 2 && currentLanguage && definitionText.length > 0;
+  const canSuggestTranslation =
+    canSuggestExample && Boolean(nativeLanguageCode) && showEmptyTranslation && !translation.trim();
 
-  async function handleSuggestExample() {
-    if (!text || !currentLanguage || isSuggestingExample) return;
+  async function handleSuggest(target: "EXAMPLE" | "TRANSLATION") {
+    if (!text || !currentLanguage || suggestingTarget) return;
+    if (isAiQuotaSpent(aiQuota)) {
+      await showAiLimitToast();
+      return;
+    }
 
-    setIsSuggestingExample(true);
+    setSuggestingTarget(target);
     const toast = await showToast({
       style: Toast.Style.Animated,
-      title: "Generating example...",
+      title: target === "EXAMPLE" ? "Generating example..." : "Generating translation...",
     });
 
     try {
@@ -47,27 +66,38 @@ export function DefinitionForm({ definition, onSave, text, currentLanguage, hasA
       const response = await client.suggestions.getSuggestion(currentLanguage, {
         text,
         definitions: [currentDef],
-        suggestionTarget: { type: "EXAMPLE", definitionIndex: 0 },
+        suggestionTarget: { type: target, definitionIndex: 0 },
       });
 
-      const example = response?.definitions?.[0]?.examples?.[0];
-      if (!example) {
+      const suggested =
+        target === "EXAMPLE" ? response?.definitions?.[0]?.examples?.[0] : response?.definitions?.[0]?.translation;
+      if (!suggested) {
         toast.style = Toast.Style.Failure;
         toast.title = "Suggestion failed, try again";
         return;
       }
 
-      const current = examplesText.trim();
-      setExamplesText(current ? `${current}\n${example}` : example);
+      if (target === "EXAMPLE") {
+        const current = examplesText.trim();
+        setExamplesText(current ? `${current}\n${suggested}` : suggested);
+        toast.title = "Example added";
+      } else {
+        setTranslation(suggested);
+        toast.title = "Translation added";
+      }
       toast.style = Toast.Style.Success;
-      toast.title = "Example added";
     } catch (error) {
+      if (isAiLimitError(error)) {
+        await showAiLimitToast(toast);
+        return;
+      }
       const userError = formatRaycastError(error);
       toast.style = Toast.Style.Failure;
       toast.title = userError.title;
       toast.message = userError.description;
     } finally {
-      setIsSuggestingExample(false);
+      setSuggestingTarget(null);
+      if (aiQuota) invalidateUserProfileCache(authIdentity);
     }
   }
 
@@ -108,7 +138,7 @@ export function DefinitionForm({ definition, onSave, text, currentLanguage, hasA
   return (
     <Form
       navigationTitle={definition ? "Edit Definition" : "Add Definition"}
-      isLoading={isSuggestingExample}
+      isLoading={suggestingTarget !== null}
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Save Definition" onSubmit={handleSubmit} />
@@ -117,7 +147,15 @@ export function DefinitionForm({ definition, onSave, text, currentLanguage, hasA
               title="Suggest Example"
               icon={Icon.Wand}
               shortcut={{ modifiers: ["cmd"], key: "e" }}
-              onAction={handleSuggestExample}
+              onAction={() => handleSuggest("EXAMPLE")}
+            />
+          )}
+          {canSuggestTranslation && (
+            <Action
+              title="Suggest Translation"
+              icon={Icon.Wand}
+              shortcut={{ modifiers: ["cmd"], key: "t" }}
+              onAction={() => handleSuggest("TRANSLATION")}
             />
           )}
         </ActionPanel>
@@ -133,14 +171,16 @@ export function DefinitionForm({ definition, onSave, text, currentLanguage, hasA
         autoFocus
       />
 
-      <Form.TextField
-        id="translation"
-        title="Translation"
-        placeholder="Enter translation"
-        value={translation}
-        onChange={setTranslation}
-        error={translationError}
-      />
+      {(showEmptyTranslation || definition?.translation) && (
+        <Form.TextField
+          id="translation"
+          title="Translation"
+          placeholder="Enter translation"
+          value={translation}
+          onChange={setTranslation}
+          error={translationError}
+        />
+      )}
 
       <Form.TextArea
         id="comment"
@@ -159,6 +199,19 @@ export function DefinitionForm({ definition, onSave, text, currentLanguage, hasA
         onChange={setExamplesText}
         error={examplesError}
       />
+
+      {canSuggestExample && aiQuota && (
+        <Form.Description
+          title="AI"
+          text={
+            isAiQuotaSpent(aiQuota)
+              ? `${formatAiQuota(aiQuota)} — Get Polidict Plus for unlimited AI`
+              : canSuggestTranslation
+                ? `${formatAiQuota(aiQuota)} — Press ⌘E to suggest an example, ⌘T a translation`
+                : `${formatAiQuota(aiQuota)} — Press ⌘E to suggest an example`
+          }
+        />
+      )}
     </Form>
   );
 }

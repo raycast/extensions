@@ -16,13 +16,9 @@ export function useBibleVersion(initialVersion?: string) {
     }
   }, [initialVersion]);
 
-  // If we are done loading and there's still no value, set it to
-  // the default
-  useEffect(() => {
-    if (!isLoading && !value) {
-      setValue(DEFAULT_BIBLE_VERSION);
-    }
-  }, [isLoading, value]);
+  // Fall back to the default once loaded. While loading, stay undefined so we
+  // don't search with the default before the stored version is known.
+  const version = value ?? (isLoading ? undefined : DEFAULT_BIBLE_VERSION);
 
-  return [value, setValue] as const;
+  return [version, setValue] as const;
 }

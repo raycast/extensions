@@ -1,0 +1,30 @@
+import type { AssetKind } from "@nohead/sdk"
+import { nohead } from "../lib/nohead"
+import { assetSummary, signIn } from "../lib/tools"
+
+type Input = {
+  /** The project's ID, from get-projects. */
+  projectId: string
+  /** Words in the filename or alt text. Leave out for the newest assets. */
+  query?: string
+  /** Only one kind: "image", "video", "audio", "document" or "other". */
+  kind?: string
+}
+
+const KINDS: AssetKind[] = ["image", "video", "audio", "document", "other"]
+
+/**
+ * Searches a project's images and files, newest first, up to 20: `more`
+ * says there are others. An asset field takes an asset's `id`; rich text
+ * shows an image by its `url`.
+ */
+export default async function tool(input: Input) {
+  await signIn()
+  const kind = KINDS.find((k) => k === input.kind)
+  const page = await nohead(input.projectId).assets.list({
+    q: input.query?.trim() || undefined,
+    kind,
+    limit: 20,
+  })
+  return { assets: page.data.map(assetSummary), more: page.meta.has_more }
+}

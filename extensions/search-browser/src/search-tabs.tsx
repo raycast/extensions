@@ -1,9 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Action, ActionPanel, Color, Icon, List, getPreferenceValues } from "@raycast/api";
 import { BrowserItemActions } from "./components/BrowserItemActions";
 import { FallbackSearchItem } from "./components/FallbackSearchItem";
 import { NotInstalledView } from "./components/NotInstalledView";
-import { useOpenTabs, useSearchInstalled } from "./hooks/useSearchBrowser";
+import { useOpenTabs, usePinnedSpaceLookup, useSearchInstalled } from "./hooks/useSearchBrowser";
 import { PRIVACY_AUTOMATION_URL } from "./lib/constants";
 import { getSiteIcon, getSpaceColor } from "./lib/data";
 import { getDomain, matchesQuery } from "./lib/utils";
@@ -14,7 +14,9 @@ export default function SearchTabsCommand() {
   const preferences = getPreferenceValues<Preferences>();
 
   const { data: installed, isLoading: checkingInstall } = useSearchInstalled();
-  const { data, error, isLoading, revalidate } = useOpenTabs();
+  const { data, error, isLoading, revalidate, revalidateLiveTabs, markTabClosed, confirmTabClosed, restoreTab } =
+    useOpenTabs();
+  const hasPinnedTabsForSpace = usePinnedSpaceLookup(data?.pins);
 
   const includeRemote = preferences.includeRemoteTabs !== false;
   const includePins = preferences.includePinnedTabs !== false;
@@ -31,23 +33,33 @@ export default function SearchTabsCommand() {
     return Array.from(names);
   }, [data]);
 
+  const effectiveSelectedSpace =
+    selectedSpace !== "all" && spaceOptions.includes(selectedSpace) ? selectedSpace : "all";
+
+  useEffect(() => {
+    if (selectedSpace !== "all" && !spaceOptions.includes(selectedSpace)) {
+      setSelectedSpace("all");
+    }
+  }, [selectedSpace, spaceOptions]);
+
   const filteredTabs = useMemo(() => {
     return (data?.tabs ?? []).filter((tab) => {
-      if (selectedSpace !== "all" && tab.space !== selectedSpace) return false;
+      if (effectiveSelectedSpace !== "all" && tab.space !== effectiveSelectedSpace) return false;
       return matchesQuery(searchText, tab.title, tab.url, tab.space, tab.profile);
     });
-  }, [data, searchText, selectedSpace]);
+  }, [data, searchText, effectiveSelectedSpace]);
 
   const filteredPins = useMemo(() => {
     if (!includePins) return [];
     return (data?.pins ?? []).filter((pin) => {
-      if (selectedSpace !== "all" && pin.spaceName !== selectedSpace && pin.spaceName !== "Shared") return false;
+      if (effectiveSelectedSpace !== "all" && pin.spaceName !== effectiveSelectedSpace && pin.spaceName !== "Shared")
+        return false;
       return matchesQuery(searchText, pin.title, pin.url, pin.spaceName, pin.folderName);
     });
-  }, [data, searchText, selectedSpace, includePins]);
+  }, [data, searchText, effectiveSelectedSpace, includePins]);
 
   const filteredRemoteDevices = useMemo(() => {
-    if (!includeRemote || selectedSpace !== "all") return [];
+    if (!includeRemote || effectiveSelectedSpace !== "all") return [];
     return (data?.remoteDevices ?? [])
       .map((device) => ({
         ...device,
@@ -96,7 +108,7 @@ export default function SearchTabsCommand() {
       filtering={false}
       searchBarAccessory={
         spaceOptions.length > 1 ? (
-          <List.Dropdown tooltip="Filter by Space" value={selectedSpace} onChange={setSelectedSpace}>
+          <List.Dropdown tooltip="Filter by Space" value={effectiveSelectedSpace} onChange={setSelectedSpace}>
             <List.Dropdown.Item title="All Spaces" value="all" icon={Icon.Layers} />
             {spaceOptions.map((name) => (
               <List.Dropdown.Item
@@ -151,7 +163,7 @@ export default function SearchTabsCommand() {
             if (tab.profile && tab.profile !== "Personal" && tab.profile !== tab.space) {
               accessories.push({ tag: tab.profile, icon: Icon.Person });
             }
-            const spaceHasPins = (data?.pins ?? []).some((p) => p.spaceName === tab.space || p.spaceName === "Shared");
+            const spaceHasPins = hasPinnedTabsForSpace(tab.space);
 
             return (
               <List.Item
@@ -168,6 +180,10 @@ export default function SearchTabsCommand() {
                     hasPinnedTabs={spaceHasPins}
                     isLoading={isLoading}
                     onRefresh={revalidate}
+                    onTabCloseRefresh={revalidateLiveTabs}
+                    onTabClosed={markTabClosed}
+                    onTabCloseConfirmed={confirmTabClosed}
+                    onTabCloseRollback={restoreTab}
                   />
                 }
               />

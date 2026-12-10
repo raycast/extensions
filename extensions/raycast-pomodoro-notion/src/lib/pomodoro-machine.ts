@@ -1,4 +1,5 @@
 import type { PomodoroConfig } from "./preferences";
+import { clampedSnoozeMinutes, SNOOZE_HARD_STOP_MINUTES } from "./snooze-config";
 
 export type SessionKind = "work" | "shortBreak" | "longBreak";
 export type SessionStatus = "running" | "paused" | "awaiting_confirmation";
@@ -251,6 +252,65 @@ export function shouldScheduleTimerElapsed(session: PomodoroSession, currentTime
   }
 
   return currentTime < new Date(session.plannedEndAt).getTime();
+}
+
+export function snoozeIntervalMs(config: PomodoroConfig): number {
+  return clampedSnoozeMinutes(config.snoozeMinutes) * 60_000;
+}
+
+export function snoozeHardStopMs(): number {
+  return SNOOZE_HARD_STOP_MINUTES * 60_000;
+}
+
+/** How many snooze intervals have elapsed since planned end (0 right after end, 1 after one interval). */
+export function snoozeRepeatIndex(overtimeMs: number, config: PomodoroConfig): number {
+  const interval = snoozeIntervalMs(config);
+  if (interval <= 0 || overtimeMs <= 0) {
+    return 0;
+  }
+
+  return Math.floor(overtimeMs / interval);
+}
+
+/** Overtime has reached the hard-stop cap (paused sessions never count as reached). */
+export function isSnoozeHardStopReached(session: PomodoroSession, currentTime = Date.now()): boolean {
+  const snap = getSessionSnapshot(session, currentTime);
+  if (snap.displayStatus !== "awaiting_confirmation") {
+    return false;
+  }
+
+  if (session.status === "paused") {
+    return false;
+  }
+
+  return snap.overtimeMs >= snoozeHardStopMs();
+}
+
+export function snoozeHardStopDeadline(session: PomodoroSession): Date {
+  return new Date(new Date(session.plannedEndAt).getTime() + SNOOZE_HARD_STOP_MINUTES * 60_000);
+}
+
+/** Next snooze or hard-stop fire time while awaiting confirmation. */
+export function nextSnoozeFireDate(
+  session: PomodoroSession,
+  config: PomodoroConfig,
+  currentTime = Date.now(),
+): Date | null {
+  const snap = getSessionSnapshot(session, currentTime);
+  if (snap.displayStatus !== "awaiting_confirmation") {
+    return null;
+  }
+
+  const hardStop = snoozeHardStopDeadline(session);
+  const intervalMs = clampedSnoozeMinutes(config.snoozeMinutes) * 60_000;
+  const nextIndex = snoozeRepeatIndex(snap.overtimeMs, config) + 1;
+  const next = new Date(new Date(session.plannedEndAt).getTime() + intervalMs * nextIndex);
+
+  if (next.getTime() >= hardStop.getTime()) {
+    return hardStop.getTime() > currentTime ? hardStop : null;
+  }
+
+  return next;
 }
 
 // Expired running sessions intentionally stay persisted as running so overtime keeps accruing.

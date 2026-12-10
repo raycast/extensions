@@ -1,5 +1,11 @@
 # Changelog
 
+## [Fix Last Visited Repository] - 2026-12-03
+
+### Fixed
+- **Open Last Visited Git Repository**: Open the repository that was actually visited last instead of the one from the cached list, and stop recording a visit for the cached repository before the stored list is read
+- **Manage Repositories**: Record the visit time before scanning repository languages, so a slow or failed scan no longer keeps a repository in its old position
+
 ## [Fix Reword Message Handling] - 2026-09-14
 
 ### Fixed

@@ -8,8 +8,8 @@ A Raycast extension for [Arc Raiders](https://www.arcraiders.com/) that lets you
 |---------|-------------|
 | **Search Items** | Search 1,000+ items by name, type or rarity, with crafting recipes, recycling, mods, drops and trader prices |
 | **Search ARCs** | View ARC enemies, their descriptions and loot drops |
-| **Search Quests** | Browse quests by trader with objectives, required items and rewards |
-| **Event Timers** | View active/upcoming events sorted by time, filterable by map |
+| **Search Quests** | Browse quests by trader with objectives, required items, rewards and quest chains |
+| **Event Timers** | View active/upcoming events sorted by time, filterable by map or event |
 | **Traders** | Browse trader inventories and Ermal's barter offers and services |
 | **Open Map** | Quick access to interactive maps (Dam, Spaceport, Buried City, Blue Gate, Stella Montis, Riven Tides, Pendola Pass) |
 | **My Blueprints** | Track your blueprint collection progress (mark obtained/needed, track duplicates) |
