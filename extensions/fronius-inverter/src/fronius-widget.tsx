@@ -4,20 +4,23 @@ import {
   Icon,
   LaunchType,
   Widget,
+  environment,
   getPreferenceValues,
   launchCommand,
   openExtensionPreferences,
 } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useEffect } from "react";
-import { fetchPowerFlowRealtimeData, normalizeBaseUrlOrUndefined } from "./api";
+import { normalizeBaseUrlOrUndefined } from "./api";
 import { hotWaterStats, powerFlowStats, type ReadingGroup } from "./power-flow-stats";
 import { SAMPLE_INTERVAL, updateTrends } from "./widget-trends";
+
+import { readWidgetPowerFlow } from "./widget-power-flow";
 
 type Card = "power-flow" | "hot-water";
 
 async function readMeasurements(baseUrl: string, card: Card, chart: boolean) {
-  const { Body, Head } = await fetchPowerFlowRealtimeData(baseUrl);
+  const { Body, Head } = await readWidgetPowerFlow(baseUrl, environment.supportPath);
   const readings =
     card === "hot-water" ? hotWaterStats(Body.Data) : powerFlowStats(Body.Data.Site, Body.Data.Inverters);
   const time = Date.parse(Head.Timestamp);
@@ -44,12 +47,12 @@ export function FroniusWidget({ card }: { card: Card }) {
     onError: () => {},
   });
   useEffect(() => {
-    if (!chart || !baseUrl) return;
+    if (!baseUrl) return;
     const timer = setInterval(() => {
       void revalidate();
     }, SAMPLE_INTERVAL);
     return () => clearInterval(timer);
-  }, [chart, baseUrl, revalidate]);
+  }, [baseUrl, revalidate]);
   const readings = baseUrl ? (data?.readings?.filter((r) => show[r.group]).slice(0, 12) ?? []) : [];
   const time = data?.time;
   const timed = typeof time === "number" && Number.isFinite(time);
@@ -76,7 +79,13 @@ export function FroniusWidget({ card }: { card: Card }) {
         <Action
           title="Open Fronius Dashboard"
           icon={Icon.AppWindow}
-          onAction={() => launchCommand({ name: "dashboard", type: LaunchType.UserInitiated })}
+          onAction={async () => {
+            try {
+              await launchCommand({ name: "dashboard", type: LaunchType.UserInitiated });
+            } catch (error) {
+              await showFailureToast(error, { title: "Could not open Fronius Dashboard" });
+            }
+          }}
         />
       )}
       {baseUrl && <Action title="Refresh Readings" icon={Icon.ArrowClockwise} onAction={revalidate} />}
