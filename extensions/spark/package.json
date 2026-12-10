@@ -7,7 +7,8 @@
   "author": "sparkmailapp",
   "contributors": [
     "andriy_druk",
-    "keito4"
+    "keito4",
+    "twio142"
   ],
   "categories": [
     "Communication",
@@ -46,6 +47,20 @@
           "required": false
         }
       ]
+    },
+    {
+      "name": "find-verification-code",
+      "title": "Find Verification Code",
+      "subtitle": "Spark",
+      "description": "Paste or copy the code from an email received in the last 10 minutes. Opens a list only when there are several.",
+      "mode": "no-view"
+    },
+    {
+      "name": "pick-verification-code",
+      "title": "Pick Verification Code",
+      "subtitle": "Spark",
+      "description": "List codes from emails received in the last 10 minutes to paste or copy one.",
+      "mode": "view"
     },
     {
       "name": "show-folders",
@@ -256,6 +271,24 @@
       "type": "textfield",
       "required": false,
       "placeholder": "Auto-detect"
+    },
+    {
+      "name": "codeAction",
+      "title": "Verification Code Action",
+      "description": "What Find Verification Code does with a single code, and what Enter does in Pick Verification Code.",
+      "type": "dropdown",
+      "required": false,
+      "default": "paste",
+      "data": [
+        {
+          "title": "Paste to Frontmost App",
+          "value": "paste"
+        },
+        {
+          "title": "Copy to Clipboard",
+          "value": "copy"
+        }
+      ]
     }
   ],
   "dependencies": {

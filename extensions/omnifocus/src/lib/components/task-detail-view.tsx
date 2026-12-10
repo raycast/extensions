@@ -41,7 +41,6 @@ ${task.note ? `\n## Notes\n\n${task.note}` : ""}
       actions={
         <ActionPanel>
           <ActionPanel.Section>
-            {/* eslint-disable-next-line @raycast/prefer-title-case -- "OmniFocus" is the product's name */}
             <Action title="Open in OmniFocus" onAction={() => open(`omnifocus:///task/${task.id}`)} icon={Icon.Eye} />
             <Action
               title="Complete"
@@ -54,7 +53,7 @@ ${task.note ? `\n## Notes\n\n${task.note}` : ""}
               icon={Icon.CheckCircle}
             />
             <Action
-              title="Clean Up"
+              title="Clean up"
               onAction={onCleanup}
               icon={Icon.Checkmark}
               shortcut={{ modifiers: ["cmd", "shift"], key: "k" }}

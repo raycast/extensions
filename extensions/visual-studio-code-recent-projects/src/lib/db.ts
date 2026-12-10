@@ -8,7 +8,7 @@ import { build } from "./preferences";
 import { EntryLike, RecentEntries } from "./types";
 import { isSameEntry, isWin } from "./utils";
 import { execFilePromise } from "../utils/exec";
-import { getBuildNamePreference, getProductJSONPath } from "./vscode";
+import { getDataFolderName, getProductJSONPath } from "./vscode";
 
 // VS Code currently persists recent workspaces under `recently.opened`, while
 // older Electron-main builds used `history.recentlyOpenedPathsList`.
@@ -309,6 +309,23 @@ export function useRecentEntries() {
   return { data: combinedEntries, isLoading, removeEntry, removeAllEntries };
 }
 
+export async function getRecentEntries(): Promise<EntryLike[]> {
+  const databasePath = getStateDatabasePath();
+  const fallbackEntries = getFallbackEntries();
+  if (!fs.existsSync(databasePath)) {
+    return fallbackEntries;
+  }
+
+  const { DatabaseSync } = await import("node:sqlite");
+  const database = new DatabaseSync(databasePath, { readOnly: true });
+  try {
+    const row = database.prepare(recentEntriesQuery).get() as RecentEntriesRow | undefined;
+    return mergeEntries(parseEntryList(row?.entries), fallbackEntries) ?? [];
+  } finally {
+    database.close();
+  }
+}
+
 function getStateDatabasePath() {
   const sharedStateDatabasePath = getSharedStateDatabasePath();
 
@@ -324,7 +341,7 @@ function getStorageJsonPath() {
 }
 
 function getGlobalStorageDirectory() {
-  const build = getBuildNamePreference();
+  const build = getDataFolderName();
 
   if (isWin) {
     const appDataPath = process.env.APPDATA ?? path.join(homedir(), "AppData", "Roaming");

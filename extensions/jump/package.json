@@ -5,7 +5,8 @@
   "description": "Jump to websites, folders, files or apps using short abbreviations that adapt to how often you visit them.",
   "icon": "command-icon.png",
   "author": "HelloImSteven",
-  "contributors": [
+  "contributors": [],
+  "pastContributors": [
     "j3lte"
   ],
   "categories": [

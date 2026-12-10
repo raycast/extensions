@@ -1,34 +1,57 @@
-import { readdirSync, readFileSync, statSync, existsSync } from "fs";
-import { join } from "path";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import { HISTORY_DIR } from "./constants";
+
+interface Transcription {
+  modelId?: string;
+  segments?: Array<{ text?: string }>;
+}
+
+interface DictationResult {
+  transcriptionData?: Transcription;
+  audioFile?: { duration?: number };
+}
+
+interface Dictation {
+  result?: DictationResult;
+  aiPrompt?: { name?: string };
+  stages?: Array<{ kind: string; text: string }>;
+}
+
+interface DictationEnvelope {
+  _0?: { success?: { _0?: Dictation }; failure?: unknown };
+}
+
+interface HistoryDocument {
+  id?: string;
+  creationDate?: number;
+  content?: {
+    dictation?: DictationEnvelope;
+    transcription?: DictationEnvelope;
+    fileTranscription?: {
+      _0?: {
+        audioFile?: { duration?: number };
+        title?: string;
+        fileName?: string;
+        state?: { completed?: { _0?: Transcription }; failed?: unknown };
+      };
+    };
+  };
+}
 
 export interface HistoryEntry {
   id: string;
   date: Date;
   text: string;
+  rawText: string;
   modelId: string | null;
+  modeName: string | null;
+  hadAIEdit: boolean;
   duration: number | null;
+  title: string | null;
   audioPath: string;
   jsonPath: string;
   isError: boolean;
-}
-
-/** JSON-serializable form for useCachedPromise. */
-export type CachedHistoryEntry = Omit<HistoryEntry, "date"> & { date: string };
-
-export function toCachedHistoryEntry(entry: HistoryEntry): CachedHistoryEntry {
-  return { ...entry, date: entry.date.toISOString() };
-}
-
-export function fromCachedHistoryEntry(
-  entry: CachedHistoryEntry,
-): HistoryEntry {
-  return { ...entry, date: new Date(entry.date) };
-}
-
-export interface HistoryPath {
-  jsonPath: string;
-  mtimeMs: number;
 }
 
 const COCOA_EPOCH_OFFSET = 978_307_200;
@@ -37,140 +60,100 @@ export function cocoaToDate(seconds: number): Date {
   return new Date((seconds + COCOA_EPOCH_OFFSET) * 1000);
 }
 
-export function listHistoryPaths(
-  historyDir: string = HISTORY_DIR,
-): HistoryPath[] {
+export function listHistoryPaths(historyDir: string = HISTORY_DIR): string[] {
   if (!existsSync(historyDir)) return [];
-  const out: HistoryPath[] = [];
-  for (const dateDir of readdirSync(historyDir)) {
-    const fullDateDir = join(historyDir, dateDir);
-    let entries: string[];
+  const paths: string[] = [];
+  for (const folder of readdirSync(historyDir, { withFileTypes: true })) {
+    if (!folder.isDirectory()) continue;
+    const directory = join(historyDir, folder.name);
     try {
-      entries = readdirSync(fullDateDir);
-    } catch {
-      continue;
-    }
-    for (const file of entries) {
-      if (!file.endsWith(".json")) continue;
-      const jsonPath = join(fullDateDir, file);
-      try {
-        const st = statSync(jsonPath);
-        out.push({ jsonPath, mtimeMs: st.mtimeMs });
-      } catch {
-        // ignore unreadable files
+      for (const file of readdirSync(directory, { withFileTypes: true })) {
+        if (!file.isFile() || !file.name.endsWith(".json")) continue;
+        paths.push(join(directory, file.name));
       }
+    } catch {
+      // A day can disappear when Spokenly applies its retention policy.
     }
   }
-  return out;
+  return paths;
 }
 
-/**
- * Navigate Spokenly's Swift `Result<>` envelope. Real shape (success case):
- *   content.dictation._0.success._0.result
- *
- * We also support a future `transcription` content type, and gracefully flag
- * the failure case.
- */
-function extractResult(raw: unknown): { result: unknown; isError: boolean } {
-  const root = raw as Record<string, unknown> | null;
-  const content = root?.content as Record<string, unknown> | undefined;
-  if (!content) return { result: null, isError: false };
-  const contentKey = Object.keys(content)[0];
-  if (!contentKey) return { result: null, isError: false };
-  const inner = content[contentKey] as Record<string, unknown> | undefined;
-  const positional = inner?._0 as Record<string, unknown> | undefined;
-  if (!positional) return { result: null, isError: false };
-  if ("failure" in positional) return { result: null, isError: true };
-  const success = positional.success as Record<string, unknown> | undefined;
-  const successInner = success?._0 as Record<string, unknown> | undefined;
-  return { result: successInner?.result ?? null, isError: false };
+function segmentText(transcription?: Transcription): string {
+  return Array.isArray(transcription?.segments)
+    ? transcription.segments
+        .map((segment) => segment?.text)
+        .filter((text) => typeof text === "string")
+        .join("\n")
+        .trim()
+    : "";
 }
 
 export function parseEntry(jsonPath: string): HistoryEntry | null {
-  let raw: unknown;
   try {
-    raw = JSON.parse(readFileSync(jsonPath, "utf-8"));
+    const entry = JSON.parse(
+      readFileSync(jsonPath, "utf-8"),
+    ) as HistoryDocument;
+    const date = cocoaToDate(entry.creationDate ?? 0);
+    if (!Number.isFinite(date.getTime())) return null;
+
+    const file = entry.content?.fileTranscription?._0;
+    const envelope = (entry.content?.dictation ?? entry.content?.transcription)
+      ?._0;
+    if (!file && !envelope) return null;
+
+    const dictation = envelope?.success?._0;
+    const transcription =
+      file?.state?.completed?._0 ?? dictation?.result?.transcriptionData;
+    const stages = (
+      Array.isArray(dictation?.stages) ? dictation.stages : []
+    ).filter((stage) => stage && typeof stage.text === "string");
+    const rawText =
+      stages.find((stage) => stage.kind === "original")?.text ??
+      segmentText(transcription);
+    // Stages are stored in processing order. This preserves the exact pasted
+    // text, including leading space, and respects edits that remove all text.
+    const text = stages.at(-1)?.text ?? rawText;
+    const duration = (file?.audioFile ?? dictation?.result?.audioFile)
+      ?.duration;
+
+    return {
+      id: typeof entry.id === "string" ? entry.id : jsonPath,
+      date,
+      text,
+      rawText,
+      modelId: transcription?.modelId ?? null,
+      modeName: dictation?.aiPrompt?.name ?? null,
+      hadAIEdit: stages.some((stage) => stage.kind === "ai"),
+      duration:
+        typeof duration === "number" && Number.isFinite(duration)
+          ? duration
+          : null,
+      title: file?.title || file?.fileName || null,
+      audioPath: jsonPath.replace(/\.json$/, ".wav"),
+      jsonPath,
+      isError: envelope ? !dictation?.result : Boolean(file?.state?.failed),
+    };
   } catch {
     return null;
   }
-  const top = raw as Record<string, unknown>;
-  const id = (top.id as string) ?? "";
-  const creationDate = (top.creationDate as number) ?? 0;
-  const date = cocoaToDate(creationDate);
-
-  const { result, isError } = extractResult(raw);
-  const audioPath = jsonPath.replace(/\.json$/, ".wav");
-
-  if (!result || isError) {
-    return {
-      id,
-      date,
-      text: "",
-      modelId: null,
-      duration: null,
-      audioPath,
-      jsonPath,
-      isError: true,
-    };
-  }
-
-  const r = result as Record<string, unknown>;
-  const transcription = r.transcriptionData as
-    | Record<string, unknown>
-    | undefined;
-  const segments =
-    (transcription?.segments as Array<Record<string, unknown>> | undefined) ??
-    [];
-  const text = segments
-    .map((s) => (s.text as string) ?? "")
-    .filter(Boolean)
-    .join("\n")
-    .trim();
-  const modelId = (transcription?.modelId as string) ?? null;
-  const audioFile = r.audioFile as Record<string, unknown> | undefined;
-  const duration = (audioFile?.duration as number) ?? null;
-
-  return {
-    id,
-    date,
-    text,
-    modelId,
-    duration,
-    audioPath,
-    jsonPath,
-    isError: false,
-  };
 }
 
 export function listHistory(historyDir: string = HISTORY_DIR): HistoryEntry[] {
-  const paths = listHistoryPaths(historyDir);
-  const entries: HistoryEntry[] = [];
-  for (const p of paths) {
-    const entry = parseEntry(p.jsonPath);
-    if (entry) entries.push(entry);
-  }
-  return entries.sort((a, b) => b.date.getTime() - a.date.getTime());
-}
-
-export async function listCachedHistory(
-  historyDir: string = HISTORY_DIR,
-): Promise<CachedHistoryEntry[]> {
-  return listHistory(historyDir).map(toCachedHistoryEntry);
+  return listHistoryPaths(historyDir)
+    .map(parseEntry)
+    .filter((entry): entry is HistoryEntry => entry !== null)
+    .sort((a, b) => b.date.getTime() - a.date.getTime());
 }
 
 export function getLatestEntry(
   historyDir: string = HISTORY_DIR,
+  include: (entry: HistoryEntry) => boolean = () => true,
 ): HistoryEntry | null {
-  const paths = listHistoryPaths(historyDir);
-  if (paths.length === 0) return null;
-  // We need creationDate from inside the JSON to be authoritative; parse all
-  // and take the max. History files are small (~4 KB minus the bookmark blob),
-  // and a single user is unlikely to have hundreds of thousands of them.
-  let best: HistoryEntry | null = null;
-  for (const p of paths) {
-    const entry = parseEntry(p.jsonPath);
-    if (!entry) continue;
-    if (!best || entry.date.getTime() > best.date.getTime()) best = entry;
+  let latest: HistoryEntry | null = null;
+  for (const jsonPath of listHistoryPaths(historyDir)) {
+    const entry = parseEntry(jsonPath);
+    if (entry && include(entry) && (!latest || entry.date > latest.date))
+      latest = entry;
   }
-  return best;
+  return latest;
 }
