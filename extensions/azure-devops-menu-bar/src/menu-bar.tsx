@@ -9,17 +9,25 @@ import {
   openExtensionPreferences,
 } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
-import { actionStates } from "./azure/pipelines.ts";
+import { actionStates, pipelineMenuRows } from "./azure/pipelines.ts";
 import { groupReviewsByRepository, matchesReviewVisibility } from "./azure/reviews.ts";
 import { newReviewBadge, reviewBadges } from "./review-votes.ts";
-import { statusIcon, useReviewVisibility, useMonitor } from "./ui.tsx";
+import { statusIcon, useFavoriteRepositories, usePipelineVisibility, useReviewVisibility, useMonitor } from "./ui.tsx";
 
 export default function MenuBar() {
   const background = environment.launchType === LaunchType.Background;
   const { snapshot, loading, problem, openReview } = useMonitor(background ? "background" : "menu");
   const { visibility, toggles } = useReviewVisibility();
+  const { includeApproved, toggle: pipelineToggle } = usePipelineVisibility();
+  const { favorites, loading: favoritesLoading, problem: favoritesProblem } = useFavoriteRepositories();
   const requests = snapshot?.rows.filter((row) => actionStates.has(row.state) && row.kind !== "Pipeline") ?? [];
+  const pipelines = pipelineMenuRows(snapshot?.rows ?? [], includeApproved);
   const reviews = snapshot?.reviews.filter((pr) => matchesReviewVisibility(pr, visibility)) ?? [];
+  const repositories = groupReviewsByRepository(reviews, favorites);
+  const [first = [], second = []] = [
+    repositories.filter((repo) => favorites.includes(repo.id)),
+    repositories.filter((repo) => !favorites.includes(repo.id)),
+  ].filter((group) => group.length > 0);
   const newReviews = new Set(snapshot?.newReviewKeys);
   const reviewCount = reviews.length;
   const badge = snapshot ? `${reviewCount}·${requests.length}` : "-·-";
@@ -28,21 +36,42 @@ export default function MenuBar() {
     : snapshot
       ? `Synced ${new Date(snapshot.updated).toLocaleString()}`
       : "Azure DevOps";
-  async function browse(name: "pull-requests" | "pipelines", title: string) {
+  async function browse(name: "pull-requests" | "pipelines", title: string, view?: "favorites") {
     try {
-      await launchCommand({ name, type: LaunchType.UserInitiated });
+      await launchCommand({ name, type: LaunchType.UserInitiated, ...(view && { context: { view } }) });
     } catch (error) {
       await showFailureToast(error, { title: `Could Not Open ${title}` });
     }
   }
+  function repositoryItem(repository: (typeof repositories)[number]) {
+    return (
+      <MenuBarExtra.Submenu
+        key={repository.id}
+        title={`${favorites.includes(repository.id) ? "⭐ " : ""}${repository.name} (${repository.reviews.length})${repository.reviews.some((pr) => newReviews.has(pr.key)) ? ` ${newReviewBadge.icon}` : ""}`}
+      >
+        {repository.reviews.map((pr) => {
+          const badges = reviewBadges(pr, newReviews.has(pr.key));
+          return (
+            <MenuBarExtra.Item
+              key={pr.key}
+              title={[pr.title, ...badges.map(({ icon }) => icon)].join(" ")}
+              tooltip={badges.map(({ label }) => label).join(", ")}
+              onAction={() => openReview(pr)}
+            />
+          );
+        })}
+      </MenuBarExtra.Submenu>
+    );
+  }
   return (
     <MenuBarExtra
       title={badge}
-      isLoading={loading}
+      isLoading={loading || favoritesLoading}
       tooltip="Azure DevOps: visible pull requests · pipeline approvals and requests"
     >
       <MenuBarExtra.Section title={syncTitle}>
         {problem && <MenuBarExtra.Item icon={Icon.ExclamationMark} title={problem} />}
+        {favoritesProblem && <MenuBarExtra.Item icon={Icon.ExclamationMark} title={favoritesProblem} />}
         {problem && (
           <MenuBarExtra.Item
             icon={Icon.Clipboard}
@@ -61,46 +90,37 @@ export default function MenuBar() {
           onAction={() => browse("pipelines", "Pipelines")}
         />
         <MenuBarExtra.Submenu title="Filters" icon={Icon.Filter}>
-          {toggles.map(({ key, title, onAction }) => (
+          {[...toggles, pipelineToggle].map(({ key, title, onAction }) => (
             <MenuBarExtra.Item key={key} title={title} onAction={onAction} />
           ))}
         </MenuBarExtra.Submenu>
       </MenuBarExtra.Section>
       {snapshot && (
-        <>
-          <MenuBarExtra.Section title={`Pipeline Approvals & Requests (${requests.length})`}>
-            {requests.map((row) => (
-              <MenuBarExtra.Item
-                key={row.key}
-                title={`${row.title} — ${row.state}`}
-                subtitle={row.check}
-                icon={statusIcon(row)}
-                onAction={() => open(row.url)}
-              />
-            ))}
-          </MenuBarExtra.Section>
-          <MenuBarExtra.Section title={`Pull Requests (${reviewCount})`}>
-            {groupReviewsByRepository(reviews).map((repository) => (
-              <MenuBarExtra.Submenu
-                key={repository.id}
-                title={`${repository.name} (${repository.reviews.length})${repository.reviews.some((pr) => newReviews.has(pr.key)) ? ` ${newReviewBadge.icon}` : ""}`}
-              >
-                {repository.reviews.map((pr) => {
-                  const badges = reviewBadges(pr, newReviews.has(pr.key));
-                  return (
-                    <MenuBarExtra.Item
-                      key={pr.key}
-                      title={[pr.title, ...badges.map(({ icon }) => icon)].join(" ")}
-                      tooltip={badges.map(({ label }) => label).join(", ")}
-                      onAction={() => openReview(pr)}
-                    />
-                  );
-                })}
-              </MenuBarExtra.Submenu>
-            ))}
-          </MenuBarExtra.Section>
-        </>
+        <MenuBarExtra.Section title={`Pipeline Runs, Approvals & Requests (${pipelines.length})`}>
+          {pipelines.map((row) => (
+            <MenuBarExtra.Item
+              key={row.key}
+              title={`${row.title} — ${row.state}`}
+              subtitle={[
+                row.check,
+                row.approvedByMe ? `${actionStates.has(row.state) ? "✅ " : ""}Approved by you` : undefined,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+              icon={statusIcon(row)}
+              onAction={() => open(row.url)}
+            />
+          ))}
+        </MenuBarExtra.Section>
       )}
+      <MenuBarExtra.Section title={`Pull Requests (${reviewCount})`}>
+        <MenuBarExtra.Item
+          title="Manage Favorites…"
+          onAction={() => browse("pull-requests", "Favorite Repositories", "favorites")}
+        />
+        {first.map(repositoryItem)}
+      </MenuBarExtra.Section>
+      {second.length > 0 && <MenuBarExtra.Section>{second.map(repositoryItem)}</MenuBarExtra.Section>}
       <MenuBarExtra.Section title="Settings and Capabilities">
         {snapshot?.notes.map((note) => (
           <MenuBarExtra.Item key={note} title={note} />
