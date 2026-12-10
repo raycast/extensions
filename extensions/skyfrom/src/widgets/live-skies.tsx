@@ -25,6 +25,7 @@ async function getSkies() {
             isDefault: cities[index].slug === selection?.city.slug,
             time: result.value.value.local.slice(11),
             color: result.value.value.colors[Math.floor(result.value.value.colors.length / 2)],
+            colors: result.value.value.colors,
             stale: result.value.stale,
           },
         ]
@@ -35,6 +36,12 @@ async function getSkies() {
   return skies;
 }
 
+/** Up to `count` colors spread evenly across the gradient, ends included. */
+function sample(colors: string[], count: number) {
+  if (colors.length <= count) return colors;
+  return Array.from({ length: count }, (_, index) => colors[Math.round((index * (colors.length - 1)) / (count - 1))]);
+}
+
 function open(name: "current-sky" | "explore-sky" | "favorite-skies") {
   return launchCommand({ name, type: LaunchType.UserInitiated });
 }
@@ -42,6 +49,9 @@ function open(name: "current-sky" | "explore-sky" | "favorite-skies") {
 export default function LiveSkies() {
   const { data, error, isLoading, revalidate } = useCachedPromise(getSkies, [], { onError: () => undefined });
   const warning = error && !data?.length ? messageFor(error) : undefined;
+  // A lone city would leave most of the card empty, so its gradient fills the remaining tiles.
+  const only = data?.length === 1 ? data[0] : undefined;
+  const gradient = only ? sample(only.colors, 3) : [];
   return (
     <Widget.List
       isLoading={isLoading}
@@ -72,6 +82,21 @@ export default function LiveSkies() {
               <CopyAction sky={{ city }} />
               <WallpaperAction sky={{ city }} />
               <Action.OpenInBrowser title="Open in SkyFrom" url={skyPage({ city })} />
+            </ActionPanel>
+          }
+        />
+      ))}
+      {gradient.map((hex, index) => (
+        <Widget.List.Item
+          key={index}
+          id={`${only?.city.slug}-color-${index}`}
+          title={hex.toUpperCase()}
+          subtitle={`Sky Color ${index + 1}`}
+          icon={{ source: Icon.CircleFilled, tintColor: hex }}
+          actions={
+            <ActionPanel>
+              <Action.CopyToClipboard title="Copy Color" content={hex.toUpperCase()} />
+              {only && <CopyAction sky={{ city: only.city }} />}
             </ActionPanel>
           }
         />
