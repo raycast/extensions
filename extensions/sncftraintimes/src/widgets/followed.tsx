@@ -5,10 +5,12 @@ import { loadOccurrences, occurrenceLabel, openJourneys } from "../followed-trai
 import { isInvalidKey } from "../lib/errors";
 import { FollowedOccurrence, sameDay, trainStatus } from "../lib/trains";
 
-// Raycast keeps the card as rendered until its next run, so it shows clock times, never "in 24 min"
+// Raycast keeps the card as rendered until its next run, so it shows clock times, never "in 24 min".
+// A next-day train always says so, whatever its status
 function label(occurrence: FollowedOccurrence, now: Date): string {
   const text = occurrenceLabel(occurrence);
-  return text === "Scheduled" && !sameDay(new Date(occurrence.day), now) ? "Tomorrow" : text;
+  if (sameDay(new Date(occurrence.day), now)) return text;
+  return text === "Scheduled" ? "Tomorrow" : `Tomorrow · ${text}`;
 }
 
 // "Nice-Ville (Nice)" → "Nice-Ville": the city only repeats the station name in a small card
@@ -50,6 +52,8 @@ export default function FollowedTrainsWidget() {
       )}
       {occurrences.map((occurrence) => {
         const { followed, train } = occurrence;
+        // One journey failing sets only its own error, not the hook's
+        const failure = error ?? occurrence.error;
         return (
           <Widget.Stats.Item
             key={`${followed.departure.code}>${followed.arrival.code}@${followed.departureTime}`}
@@ -58,9 +62,9 @@ export default function FollowedTrainsWidget() {
             // A full ring in the status color, as a status light
             fraction={1}
             color={train ? STATUS_COLOR[trainStatus(train).kind] : Color.SecondaryText}
-            // Like the menu bar, a failed refresh keeps the cached trains: Raycast marks them with a clock
-            isStale={Boolean(error)}
-            tooltip={error?.message}
+            // Raycast marks a failed train with a clock; the error shows on hover
+            isStale={Boolean(failure)}
+            tooltip={failure?.message}
           />
         );
       })}
