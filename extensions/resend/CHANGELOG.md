@@ -1,6 +1,6 @@
 # Resend Changelog
 
-## [Widgets] - {PR_MERGE_DATE}
+## [Widgets] - 2026-12-10
 
 - Add an Unread Emails widget with unread email from every inbox or only the ones you choose, and a Mark as Read action
 - Add an Email Metrics widget with emails sent and delivery, open, click, bounce, and complaint rates
