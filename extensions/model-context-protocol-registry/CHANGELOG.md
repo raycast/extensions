@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add MCP Ads MCP Server] - {PR_MERGE_DATE}
+## [Add MCP Ads MCP Server] - 2026-12-10
 
 - Add MCP Ads for managing connected advertising and social accounts.
 
