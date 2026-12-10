@@ -53,9 +53,17 @@
   ],
   "preferences": [
     {
+      "name": "destinationName",
+      "title": "Destination Name",
+      "description": "Optional uPic destination name (used directly when upic CLI or Local Service is enabled).",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "Use uPic default destination"
+    },
+    {
       "name": "shortcutName",
-      "title": "Apple Shortcut Name",
-      "description": "Leave empty to auto-detect “Upload with uPic” or “通过 uPic 上传”.",
+      "title": "Apple Shortcut Name (Optional Fallback)",
+      "description": "Optional fallback when uPic Local Service is disabled. Leave empty to auto-detect.",
       "type": "textfield",
       "required": false,
       "placeholder": "Auto-detect"
