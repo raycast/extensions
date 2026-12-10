@@ -5,7 +5,7 @@ import path from "path";
 import { getApiConfig } from "./config";
 import { describeConnectionError, getConnectionErrorCode, isConnectionError } from "./connection";
 import { mergeHeaders } from "./headers";
-import { buildFetchTarget } from "./url";
+import { buildFetchTarget, fetchWithSafeRedirects } from "./url";
 
 const log = logger.child("[Screenshot]");
 
@@ -73,7 +73,7 @@ export async function getScreenshot(id: string) {
 
   let response: Response;
   try {
-    response = await fetch(imageUrl, {
+    response = await fetchWithSafeRedirects(imageUrl, {
       headers: mergeHeaders({ Accept: "image/png,image/jpeg;q=0.9,*/*;q=0.1" }, customHeaders, {
         Authorization: `Bearer ${apiKey}`,
       }),

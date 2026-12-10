@@ -1,5 +1,6 @@
 import { Clipboard, getPreferenceValues, openExtensionPreferences, showToast, Toast } from "@raycast/api";
 import { logger } from "@chrismessina/raycast-logger";
+import { getCustomHeadersError } from "./config";
 import { getPortFromUrl, isLocalHost, probeApi } from "./connection";
 import { sanitizeUrlForDisplay } from "./url";
 import { findContainerByPort, findDockerPath, isDockerRunning, startContainer, waitForApi } from "./docker";
@@ -7,7 +8,7 @@ import { getTranslator } from "../i18n/standalone";
 
 const log = logger.child("[SubmitGuard]");
 
-export type ReachabilityResult = "ok" | "unauthorized" | "unreachable";
+export type ReachabilityResult = "ok" | "unauthorized" | "unreachable" | "invalid-headers";
 
 /**
  * Whether a stopped local container exists that starting could actually fix.
@@ -74,6 +75,26 @@ export async function ensureReachable(
   // better by attempting it, and stopping first is what keeps a multi-step save
   // from committing half of itself. Docker recovery is skipped entirely; there
   // is nothing to start.
+  if (probe === "invalid-headers") {
+    const detail = getCustomHeadersError() ?? t("connection.invalidHeadersFallback");
+    log.info("Invalid custom headers before submit", { detail });
+    const toast = await presentToast(existingToast, {
+      style: Toast.Style.Failure,
+      title: t("connection.invalidHeaders"),
+      message: detail,
+    });
+    const openSettings = { title: t("connection.openSettings"), onAction: openExtensionPreferences };
+    if (recoverableInput) {
+      await Clipboard.copy(recoverableInput);
+      toast.primaryAction = { title: t("connection.copyAgain"), onAction: () => Clipboard.copy(recoverableInput) };
+      toast.secondaryAction = openSettings;
+    } else {
+      toast.primaryAction = openSettings;
+      toast.secondaryAction = { title: t("connection.copyError"), onAction: () => Clipboard.copy(detail) };
+    }
+    return "invalid-headers";
+  }
+
   if (probe === "unauthorized") {
     log.info("API key rejected before submit", { apiUrl: sanitizeUrlForDisplay(apiUrl) });
     const detail = `${sanitizeUrlForDisplay(apiUrl)} rejected the configured API key (HTTP 401).`;

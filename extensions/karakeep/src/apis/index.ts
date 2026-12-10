@@ -3,9 +3,9 @@ import { ApiResponse, Backup, Bookmark, GetBookmarksParams, Highlight, List, Tag
 import { ApiError, clearRejectedKey, describeApiError, isRejectedKey, markKeyRejected } from "../utils/apiError";
 import { getApiConfig } from "../utils/config";
 import { describeConnectionError, getConnectionErrorCode, isConnectionError } from "../utils/connection";
-import { mergeHeaders } from "../utils/headers";
+import { isCustomHeadersError, mergeHeaders } from "../utils/headers";
 import { toErrorMessage } from "../utils/toast";
-import { buildFetchTarget } from "../utils/url";
+import { buildFetchTarget, fetchWithSafeRedirects } from "../utils/url";
 
 const log = logger.child("[API]");
 
@@ -42,6 +42,9 @@ async function fetchWithAuthResult<T>(path: string, options: FetchOptions = {}):
   try {
     ({ apiUrl, apiKey, customHeaders } = await getApiConfig());
   } catch (error) {
+    if (isCustomHeadersError(error)) {
+      throw error;
+    }
     throw new ApiError(error instanceof Error ? error.message : "API configuration is not initialized", 401);
   }
   const method = options.method || "GET";
@@ -60,7 +63,7 @@ async function fetchWithAuthResult<T>(path: string, options: FetchOptions = {}):
 
   let response: Response;
   try {
-    response = await fetch(url, {
+    response = await fetchWithSafeRedirects(url, {
       method,
       headers: mergeHeaders(
         {

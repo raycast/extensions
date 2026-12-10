@@ -9,8 +9,8 @@
  */
 import { clearRejectedKey, markKeyRejected } from "./apiError";
 import { getApiConfig, getCustomHeadersSafe } from "./config";
-import { mergeHeaders } from "./headers";
-import { buildFetchTarget, sanitizeUrlForDisplay } from "./url";
+import { isCustomHeadersError, mergeHeaders } from "./headers";
+import { buildFetchTarget, fetchWithSafeRedirects, sanitizeUrlForDisplay } from "./url";
 
 /** Node/undici cause codes that mean the request never reached a server. */
 const CONNECTION_ERROR_CODES = new Set([
@@ -126,6 +126,7 @@ export async function isApiReachable(apiUrl: string, timeoutMs = 3_000): Promise
     const headers = mergeHeaders(basicAuthHeader ? { Authorization: basicAuthHeader } : undefined, customHeaders);
     await fetch(url, {
       headers: Object.keys(headers).length > 0 ? headers : undefined,
+      redirect: "manual",
       signal: controller.signal,
     });
     return true;
@@ -137,7 +138,7 @@ export async function isApiReachable(apiUrl: string, timeoutMs = 3_000): Promise
 }
 
 /** What one probe request can tell us about the configured instance. */
-type ApiProbeResult = "ok" | "unauthorized" | "unreachable";
+type ApiProbeResult = "ok" | "unauthorized" | "unreachable" | "invalid-headers";
 
 /**
  * Is the server there, AND is our key good — in a single request.
@@ -166,7 +167,10 @@ export async function probeApi(apiUrl: string, timeoutMs = 3_000): Promise<ApiPr
   let customHeaders: Record<string, string>;
   try {
     ({ apiKey, customHeaders } = await getApiConfig());
-  } catch {
+  } catch (error) {
+    if (isCustomHeadersError(error)) {
+      return "invalid-headers";
+    }
     return "unauthorized";
   }
 
@@ -174,7 +178,7 @@ export async function probeApi(apiUrl: string, timeoutMs = 3_000): Promise<ApiPr
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const { url } = buildFetchTarget(apiUrl, "/api/v1/users/me");
-    const response = await fetch(url, {
+    const response = await fetchWithSafeRedirects(url, {
       headers: mergeHeaders({ Accept: "application/json" }, customHeaders, { Authorization: `Bearer ${apiKey}` }),
       signal: controller.signal,
     });
@@ -232,7 +236,7 @@ export async function respondsAsKarakeep(timeoutMs = 5_000): Promise<boolean> {
   try {
     const { apiUrl, apiKey, customHeaders } = await getApiConfig();
     const { url } = buildFetchTarget(apiUrl, "/api/v1/lists");
-    const response = await fetch(url, {
+    const response = await fetchWithSafeRedirects(url, {
       headers: mergeHeaders({ Accept: "application/json" }, customHeaders, { Authorization: `Bearer ${apiKey}` }),
       signal: AbortSignal.timeout(timeoutMs),
     });

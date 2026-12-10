@@ -28,6 +28,8 @@ export const translations = {
         "Karakeep rejected the API key. Press ↵ to fix it in Extension Settings, then run this command again.",
       unauthorizedFormHint: "Karakeep rejected your API key. Fix it in Extension Settings, then reopen this command.",
       unauthorizedToast: "Karakeep rejected the API key. Update it in Extension Settings.",
+      invalidHeaders: "Invalid custom headers",
+      invalidHeadersFallback: "Check Custom Headers in Extension Settings.",
       // {{apiUrl}} is interpolated by translate(); a function value would only
       // receive searchText/count, not an arbitrary parameter.
       unreachableDescription: "Nothing is responding at {{apiUrl}}. Check that Karakeep is running.",
@@ -689,6 +691,8 @@ export const translations = {
       unauthorizedDescription: "Karakeep 拒绝了该 API 密钥。按 ↵ 在扩展设置中修复，然后重新运行此命令。",
       unauthorizedFormHint: "Karakeep 拒绝了你的 API 密钥。请在扩展设置中修复，然后重新打开此命令。",
       unauthorizedToast: "Karakeep 拒绝了该 API 密钥。请在扩展设置中更新。",
+      invalidHeaders: "自定义请求头无效",
+      invalidHeadersFallback: "请在扩展设置中检查自定义请求头。",
       unreachableDescription: "{{apiUrl}} 无响应。请检查 Karakeep 是否正在运行。",
 
       // 恢复操作

@@ -1,12 +1,29 @@
 const HEADER_NAME_PATTERN = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
 
+export class CustomHeadersError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "CustomHeadersError";
+  }
+}
+
+export function isCustomHeadersError(error: unknown): error is CustomHeadersError {
+  return (
+    error instanceof CustomHeadersError ||
+    (typeof error === "object" &&
+      error !== null &&
+      (error as { name?: unknown }).name === "CustomHeadersError" &&
+      typeof (error as { message?: unknown }).message === "string")
+  );
+}
+
 function assertValidHeader(name: string, value: string): [string, string] {
   const trimmedName = name.trim();
   if (!trimmedName || !HEADER_NAME_PATTERN.test(trimmedName)) {
-    throw new Error(`Invalid custom header name "${trimmedName || name}"`);
+    throw new CustomHeadersError(`Invalid custom header name "${trimmedName || name}"`);
   }
   if (/[\r\n]/.test(value)) {
-    throw new Error(`Custom header "${trimmedName}" must not contain line breaks`);
+    throw new CustomHeadersError(`Custom header "${trimmedName}" must not contain line breaks`);
   }
   return [trimmedName, value.trim()];
 }
@@ -60,16 +77,16 @@ export function parseCustomHeaders(raw?: string): Record<string, string> {
     try {
       parsed = JSON.parse(trimmed);
     } catch {
-      throw new Error("Custom headers JSON is invalid");
+      throw new CustomHeadersError("Custom headers JSON is invalid");
     }
 
     if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
-      throw new Error('Custom headers must be a JSON object or "Name: Value" lines');
+      throw new CustomHeadersError('Custom headers must be a JSON object or "Name: Value" lines');
     }
 
     for (const [key, val] of Object.entries(parsed)) {
       if (typeof val !== "string" && typeof val !== "number" && typeof val !== "boolean") {
-        throw new Error(`Custom header "${key.trim()}" must have a string, number, or boolean value`);
+        throw new CustomHeadersError(`Custom header "${key.trim()}" must have a string, number, or boolean value`);
       }
       entries.push(assertValidHeader(key, String(val)));
     }
@@ -80,7 +97,7 @@ export function parseCustomHeaders(raw?: string): Record<string, string> {
 
       const colonIndex = line.indexOf(":");
       if (colonIndex <= 0) {
-        throw new Error('Each custom header line must be in "Name: Value" format');
+        throw new CustomHeadersError('Each custom header line must be in "Name: Value" format');
       }
 
       const name = line.slice(0, colonIndex);
