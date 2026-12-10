@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Telo Health MCP Server] - {PR_MERGE_DATE}
+## [Add Telo Health MCP Server] - 2026-12-10
 
 - Add the Telo Health hosted MCP server to the official registry with OAuth pairing and a link to the official setup guide.
 
