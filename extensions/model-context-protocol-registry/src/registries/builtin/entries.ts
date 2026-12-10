@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "blaze-ai",
+    title: "Blaze AI",
+    description:
+      "Marketing for small businesses: your assistant reads your business and Brand Kit, writes posts in your voice, adds your photos or makes a graphic or short video from one, and schedules posts to Instagram, Facebook, LinkedIn, X, Threads, Bluesky and your Google Business Profile once you approve them. It can also read results and suggest what to post next. Official server run by Blaze. Hosted Streamable HTTP server at https://dfy.blaze.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration). A Blaze account is required; the Free plan is free forever.",
+    icon: "https://dfy.blaze.ai/mcp-icon.png",
+    homepage: "https://www.blaze.ai/mcp?utm_source=raycast&utm_medium=directory&utm_campaign=raycast-mcp-registry",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://dfy.blaze.ai/mcp"],
+    },
+    remoteUrl: "https://dfy.blaze.ai/mcp",
+  },
+  {
     name: "node4",
     title: "Node4",
     description:
