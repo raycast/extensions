@@ -374,3 +374,84 @@ test("Public Activity Charts render self-contained SVG charts without third-part
   const unavailableMd = formatActivityCharts({ username: "fixture-user", weeks: [], repositories: [] });
   assert.match(unavailableMd, /Contribution calendar data is not available yet/);
 });
+
+test("Monthly chart total only sums the 12 displayed months when a rolling year spans 13 months.", () => {
+  const weeks = [
+    {
+      contributionDays: [
+        day("2025-11-20", 9),
+        day("2025-12-01", 4),
+        day("2026-01-01", 0),
+        day("2026-02-01", 0),
+        day("2026-03-01", 0),
+        day("2026-04-01", 0),
+        day("2026-05-01", 0),
+        day("2026-06-01", 0),
+        day("2026-07-01", 0),
+        day("2026-08-01", 0),
+        day("2026-09-01", 0),
+        day("2026-10-01", 0),
+        day("2026-11-12", 11),
+      ],
+    },
+  ];
+  const svgUrl = generateActivityChartsSVG(weeks, "light", new Date("2026-11-13T12:00:00Z"));
+  const svg = decodeURIComponent(svgUrl.split(",")[1]);
+  assert.match(svg, />15 total<\/text>/);
+  assert.doesNotMatch(svg, />24 total<\/text>/);
+});
+
+test("ActivityChartsDetail reads cached requests and updates once contributions and repositories load.", () => {
+  const view = render({
+    fetchUserProfile: ready(profile),
+    fetchUserRepositories: pending,
+    fetchContributionData: pending,
+  });
+  const pushAction = view.props.actions.props.children.find(
+    (child) => child?.props?.title === "Show Public Activity Charts",
+  );
+  assert.ok(pushAction);
+  const ActivityChartsDetail = pushAction.props.target.type;
+  assert.equal(typeof ActivityChartsDetail, "function");
+
+  const statesByRender = [
+    { fetchUserRepositories: pending, fetchContributionData: pending },
+    {
+      fetchUserRepositories: ready([{ ...repositories[0], language: "TypeScript", stargazers_count: 5, forks_count: 1 }]),
+      fetchContributionData: ready({
+        contributionCalendar: {
+          totalContributions: 3,
+          weeks: [{ contributionDays: [day("2026-11-12", 3)] }],
+        },
+      }),
+    },
+  ];
+
+  const element = (type, props) => ({ type, props });
+  const Action = Object.assign(() => {}, { OpenInBrowser: "open", CopyToClipboard: "copy", Push: "push" });
+  let currentStates = statesByRender[0];
+  const { ActivityChartsDetail: LoadedDetail } = loadSource("src/components/ActivityChartsDetail.tsx", {
+    "react/jsx-runtime": { jsx: element, jsxs: element },
+    "@raycast/api": {
+      Action,
+      ActionPanel: "actions",
+      Detail: "detail",
+      Icon: {},
+      environment: { appearance: "light" },
+    },
+    "@raycast/utils": {
+      useCachedPromise: (fn) => ({ ...currentStates[fn.name], revalidate: async () => {} }),
+    },
+  });
+
+  const loadingView = LoadedDetail(pushAction.props.target.props);
+  assert.equal(loadingView.props.isLoading, true);
+  assert.match(loadingView.props.markdown, /Loading contribution calendar/);
+  assert.match(loadingView.props.markdown, /Loading repositories/);
+
+  currentStates = statesByRender[1];
+  const loadedView = LoadedDetail(pushAction.props.target.props);
+  assert.equal(loadedView.props.isLoading, false);
+  assert.match(loadedView.props.markdown, /data:image\/svg\+xml;charset=utf-8,/);
+  assert.match(loadedView.props.markdown, /loaded-repository/);
+});

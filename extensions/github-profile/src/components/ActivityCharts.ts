@@ -76,6 +76,7 @@ export function generateActivityChartsSVG(
   const height = 340;
   const breakdown = summarizeActivityBreakdown(weeks, today);
   const months = breakdown.months.slice(-12);
+  const monthlyTotal = months.reduce((sum, month) => sum + month.count, 0);
   const maxMonth = Math.max(1, ...months.map((m) => m.count));
   const maxWeekday = Math.max(1, ...breakdown.weekdays.map((d) => d.count));
 
@@ -87,7 +88,7 @@ export function generateActivityChartsSVG(
   // Top card: Monthly contributions
   svg += `<rect x="20" y="20" width="${width - 40}" height="172" rx="12" fill="${surface}"/>
     <text x="36" y="44" font-size="14" font-weight="600" fill="${text}">Monthly contributions</text>
-    <text x="${width - 36}" y="44" text-anchor="end" font-size="11" fill="${muted}">${breakdown.total.toLocaleString("en-US")} total</text>`;
+    <text x="${width - 36}" y="44" text-anchor="end" font-size="11" fill="${muted}">${monthlyTotal.toLocaleString("en-US")} total</text>`;
 
   const chartLeft = 36;
   const chartWidth = width - 72;
@@ -136,6 +137,10 @@ export interface FormatActivityChartsOptions {
   weeks?: Array<{ contributionDays: ContributionDay[] }>;
   repositories?: GitHubRepository[];
   appearance?: string;
+  isContributionsLoading?: boolean;
+  contributionsError?: Error;
+  isReposLoading?: boolean;
+  reposError?: Error;
 }
 
 export function formatActivityCharts({
@@ -143,6 +148,10 @@ export function formatActivityCharts({
   weeks,
   repositories,
   appearance = "light",
+  isContributionsLoading = false,
+  contributionsError,
+  isReposLoading = false,
+  reposError,
 }: FormatActivityChartsOptions): string {
   const sections: string[] = [
     `## Public Activity for ${escapeMarkdown(username)}`,
@@ -152,9 +161,16 @@ export function formatActivityCharts({
   if (weeks && weeks.length > 0) {
     const svgUrl = generateActivityChartsSVG(weeks, appearance);
     sections.push(`<img alt="Public Activity Charts" src="${svgUrl}" width="650" />`);
-  } else {
+  } else if (!contributionsError) {
     sections.push(
-      "### Contribution Breakdown\n\nContribution calendar data is not available yet. Return to the main profile and press **⌘R** to refresh.",
+      isContributionsLoading
+        ? "### Contribution Breakdown\n\nLoading contribution calendar…"
+        : "### Contribution Breakdown\n\nContribution calendar data is not available yet. Return to the main profile and press **⌘R** to refresh.",
+    );
+  }
+  if (contributionsError) {
+    sections.push(
+      `### Contribution Breakdown\n\nThe contribution calendar could not be refreshed. ${contributionsError.message}`,
     );
   }
 
@@ -188,6 +204,11 @@ export function formatActivityCharts({
     }
     repoSection.push(repoLines.join("\n"));
     sections.push(repoSection.join("\n\n"));
+  } else if (!reposError && isReposLoading) {
+    sections.push("### Recent Public Repositories\n\nLoading repositories…");
+  }
+  if (reposError) {
+    sections.push(`### Recent Public Repositories\n\nThe repositories could not be refreshed. ${reposError.message}`);
   }
 
   return sections.join("\n\n");
