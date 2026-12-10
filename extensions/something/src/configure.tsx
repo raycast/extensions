@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Color, Form, Icon, List, Toast, showToast, useNavigation, Keyboard } from "@raycast/api";
 import { showFailureToast, useForm, usePromise } from "@raycast/utils";
 import { basename, dirname } from "node:path";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   DaemonConfig,
   configPath,
@@ -62,12 +62,23 @@ export default function Command() {
     };
   }, [reindexing]);
 
-  /** Sends `change` to the daemon. Resolves to whether it was accepted. */
-  async function apply(change: Partial<DaemonConfig>, done: string): Promise<boolean> {
+  // Saves run one at a time, each built from the config as last saved, so a quick second edit
+  // can't send a list that still lacks the first one
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+
+  /** Queues `change`, given the saved config, for the daemon. Resolves to whether it was accepted. */
+  function apply(change: (saved: DaemonConfig) => Partial<DaemonConfig>, done: string): Promise<boolean> {
+    const run = queue.current.then(() => save(change, done));
+    queue.current = run;
+    return run;
+  }
+
+  async function save(change: (saved: DaemonConfig) => Partial<DaemonConfig>, done: string): Promise<boolean> {
     const toast = await showToast({ style: Toast.Style.Animated, title: "Saving…" });
     try {
-      const before = config;
-      const saved = await setConfig(change);
+      // The daemon writes the file before it answers, so this includes every earlier save
+      const before = readConfig();
+      const saved = await setConfig(change(before ?? { include: [], exclude: [] }));
       reload();
       const scopeChanged =
         before === undefined ||
@@ -102,14 +113,13 @@ export default function Command() {
     }
   }
 
-  const addInclude = (paths: string[]) =>
-    apply({ include: unique([...(config?.include ?? []), ...paths]) }, "Folder added");
+  const addInclude = (paths: string[]) => apply((c) => ({ include: unique([...c.include, ...paths]) }), "Folder added");
   const addExclude = (entries: string[]) =>
-    apply({ exclude: unique([...(config?.exclude ?? []), ...entries]) }, "Exclusion added");
+    apply((c) => ({ exclude: unique([...c.exclude, ...entries]) }), "Exclusion added");
   const removeInclude = (path: string) =>
-    apply({ include: (config?.include ?? []).filter((p) => p !== path) }, "Folder removed");
+    apply((c) => ({ include: c.include.filter((p) => p !== path) }), "Folder removed");
   const removeExclude = (entry: string) =>
-    apply({ exclude: (config?.exclude ?? []).filter((p) => p !== entry) }, "Exclusion removed");
+    apply((c) => ({ exclude: c.exclude.filter((p) => p !== entry) }), "Exclusion removed");
 
   // The first action is what Enter does, so each section leads with its own add action
   const sharedActions = (first: "include" | "exclude") => {
