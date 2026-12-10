@@ -7151,6 +7151,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://visdenda.com/v1/mcp/free",
   },
+  {
+    name: "weeny-cloud",
+    title: "Weeny Cloud",
+    description:
+      "Deploy and manage apps on your own persistent Linux server from your AI assistant. Publish apps to HTTPS, check their status, and update their files. The shell tool runs commands as root on your Weeny Cloud server. Hosted Streamable HTTP with browser OAuth sign-in. Raycast connects directly, and other clients can use the mcp-remote proxy. A Weeny Cloud account is required.",
+    icon: "https://weeny.cloud/favicon.svg",
+    homepage: "https://weeny.cloud/connect",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://weeny.cloud/mcp"],
+    },
+    remoteUrl: "https://weeny.cloud/mcp",
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
