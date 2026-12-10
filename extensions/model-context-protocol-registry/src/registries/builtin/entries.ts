@@ -138,6 +138,22 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.trymimetic.com/mcp",
   },
   {
+    name: "beliefstate",
+    title: "BeliefState",
+    description:
+      "Research stocks by ticker or company name. Check earnings and SEC filings, compare dated investor theses, and examine risks and changes in an investment case. Company snapshots and filing links are free with a BeliefState account. Other research tools can use account allowance or prepaid credits. Replace YOUR_BELIEFSTATE_API_KEY with your account API key.",
+    icon: "https://raw.githubusercontent.com/Antcolombo/beliefstate-agent-integrations/9b116eab3efcc27fe25c2147aa02d8754d20a557/skills/assets/icon.png",
+    homepage: "https://docs.beliefstate.ai/guides/mcp-server",
+    apiKeyUrl: "https://beliefstate.ai/account?view=overview#api-keys",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://beliefstate.ai/mcp", "--header", "Authorization:${BELIEFSTATE_AUTH_HEADER}"],
+      env: { BELIEFSTATE_AUTH_HEADER: "Bearer YOUR_BELIEFSTATE_API_KEY" },
+    },
+    remoteUrl: "https://beliefstate.ai/mcp",
+    headers: { Authorization: "Bearer YOUR_BELIEFSTATE_API_KEY" },
+  },
+  {
     name: "node4",
     title: "Node4",
     description:
