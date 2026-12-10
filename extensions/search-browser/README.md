@@ -33,7 +33,7 @@ Use `@search-browser` in Raycast AI to query open tabs, active tab, history, and
 
 ## Setup & Permissions
 
-- **Automation Permission**: Reading live open tabs and the active tab uses Search Browser's built-in read-only AppleScript dictionary (`Search.sdef`). Closing tabs and menu-driven actions also automate **System Events**. macOS will prompt once per app to allow Raycast (_System Settings → Privacy & Security → Automation_). Private tabs are never exposed by Search Browser.
+- **Automation Permission**: Reading live open tabs and the active tab uses Search Browser's built-in read-only AppleScript dictionary (`Search.sdef`), and opening URLs directly in a Private Tab uses it to confirm private mode before entering the address. Closing tabs and menu-driven actions also automate **System Events**. macOS will prompt once per app to allow Raycast (_System Settings → Privacy & Security → Automation_). Private tabs are never exposed by Search Browser.
 - **Recommended Search Browser Settings (Fastest Tab Switching)**:
   In **Search → Settings → Browsing**:
   1. Turn off **Open links from other apps in a small window** (so URLs from Raycast open directly as a tab in your existing Search window).

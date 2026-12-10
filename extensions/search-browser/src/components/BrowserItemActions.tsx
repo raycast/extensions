@@ -83,13 +83,13 @@ export function BrowserItemActions({
         ) : (
           <Action title={primaryTitle} icon={Icon.Globe} onAction={() => handleOpenInSearch(url)} />
         )}
+        <Action.OpenInBrowser title="Open in Default Browser" url={url} shortcut={Keyboard.Shortcut.Common.OpenWith} />
         <Action
           title="Open in Private Tab"
           icon={{ source: Icon.EyeDisabled, tintColor: Color.Purple }}
           shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
           onAction={() => openUrlInPrivateTabWithFeedback(url)}
         />
-        <Action.OpenInBrowser title="Open in Default Browser" url={url} shortcut={Keyboard.Shortcut.Common.OpenWith} />
         {searchFallbackUrl && searchFallbackTitle && (
           <Action
             title={searchFallbackTitle}

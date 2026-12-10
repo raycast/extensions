@@ -2,12 +2,13 @@ import { Clipboard, LaunchProps, Toast, getPreferenceValues, open, showHUD, show
 import { showFailureToast } from "@raycast/utils";
 import {
   isAccessibilityPermissionError,
+  isAutomationPermissionError,
   isSearchBrowserInstalled,
   openUrlInPrivateTab,
   openUrlInSearch,
   showNotInstalledToast,
 } from "./lib/browser";
-import { PRIVACY_ACCESSIBILITY_URL, SearchEngineId } from "./lib/constants";
+import { PRIVACY_ACCESSIBILITY_URL, PRIVACY_AUTOMATION_URL, SearchEngineId } from "./lib/constants";
 import { readBrowserSettings } from "./lib/data";
 import { buildNavigableUrl, getDomain, looksLikeUrl } from "./lib/utils";
 
@@ -62,7 +63,12 @@ export default async function OpenUrlCommand(props: LaunchProps<{ arguments: Arg
               title: "Open Accessibility Settings",
               onAction: () => open(PRIVACY_ACCESSIBILITY_URL),
             }
-          : undefined,
+          : isPrivate && isAutomationPermissionError(error)
+            ? {
+                title: "Open Automation Settings",
+                onAction: () => open(PRIVACY_AUTOMATION_URL),
+              }
+            : undefined,
     });
   }
 }

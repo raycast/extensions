@@ -1383,11 +1383,6 @@ on run argv
         error "MENU_ITEM_DISABLED"
       end if
 
-      set preWinCount to 0
-      try
-        set preWinCount to count of windows
-      end try
-
       click privateItem
 
       -- Brief beat so focus transitions to the newly opened private tab's empty Address field
@@ -1420,64 +1415,60 @@ on run argv
 
       -- Confirm we are in a private tab before ever triggering Open Address… or typing a URL.
       -- Search Browser's AppleScript dictionary returns missing value for current tab when private.
-      set privateState to my frontTabPrivacyState()
-      if privateState is "normal" then
+      set privateState to "unknown"
+      set privDeadline to (current date) + 1
+      repeat while (current date) <= privDeadline
+        set privateState to my frontTabPrivacyState()
+        if privateState is "private" then exit repeat
+        delay 0.04
+      end repeat
+      if privateState is not "private" then
         error "NOT_PRIVATE_TAB"
       end if
 
       -- Fallback if the address bar wasn't auto-focused immediately (e.g. cold launch),
-      -- only when the front tab is confirmed private or a new blank private window appeared.
+      -- only after the front tab is confirmed private.
       if addrField is missing value then
-        set postWinCount to 0
-        set frontWinTitle to ""
         try
-          set postWinCount to count of windows
+          set openAddrItem to menu item "Open Address…" of menu "File" of menu bar 1
+          if enabled of openAddrItem then
+            click openAddrItem
+            delay 0.08
+          end if
+        on error errMsg number errNum
+          if errNum is in {-1719, -25211, -1002, -1743} then error errMsg number errNum
         end try
-        try
-          if postWinCount > 0 then set frontWinTitle to name of window 1 as text
-        end try
-        if privateState is "private" or (frontWinTitle is "" and postWinCount >= preWinCount) then
+        set fbDeadline to (current date) + 1
+        repeat while (current date) <= fbDeadline
           try
-            set openAddrItem to menu item "Open Address…" of menu "File" of menu bar 1
-            if enabled of openAddrItem then
-              click openAddrItem
-              delay 0.08
+            set fe to value of attribute "AXFocusedUIElement"
+            if (role of fe as text) is "AXTextField" then
+              set fDesc to ""
+              set fVal to ""
+              try
+                set fDesc to description of fe as text
+              end try
+              try
+                set fVal to value of attribute "AXValue" of fe as text
+              end try
+              if fDesc is "Address" and fVal is "" then
+                set addrField to fe
+                exit repeat
+              end if
             end if
           on error errMsg number errNum
             if errNum is in {-1719, -25211, -1002, -1743} then error errMsg number errNum
           end try
-          set fbDeadline to (current date) + 1
-          repeat while (current date) <= fbDeadline
-            try
-              set fe to value of attribute "AXFocusedUIElement"
-              if (role of fe as text) is "AXTextField" then
-                set fDesc to ""
-                set fVal to ""
-                try
-                  set fDesc to description of fe as text
-                end try
-                try
-                  set fVal to value of attribute "AXValue" of fe as text
-                end try
-                if fDesc is "Address" and fVal is "" then
-                  set addrField to fe
-                  exit repeat
-                end if
-              end if
-            on error errMsg number errNum
-              if errNum is in {-1719, -25211, -1002, -1743} then error errMsg number errNum
-            end try
-            delay 0.02
-          end repeat
-        end if
+          delay 0.02
+        end repeat
       end if
 
       if addrField is missing value then
         error "ADDRESS_BAR_NOT_FOUND"
       end if
 
-      -- Re-verify front tab is not a normal tab immediately before setting the URL
-      if (my frontTabPrivacyState()) is "normal" then
+      -- Fail closed: require a confirmed private tab immediately before setting the URL
+      if (my frontTabPrivacyState()) is not "private" then
         error "NOT_PRIVATE_TAB"
       end if
 
@@ -1539,9 +1530,9 @@ on run argv
               exit repeat
             end if
           end considering
-        on error
-          set navConfirmed to true
-          exit repeat
+        on error errMsg number errNum
+          if errNum is in {-1719, -25211, -1002, -1743} then error errMsg number errNum
+          -- Retry on transient Accessibility read errors while focus transitions; do not assume navigation succeeded.
         end try
         delay 0.04
       end repeat
@@ -1564,8 +1555,8 @@ on frontTabPrivacyState()
         return "normal"
       end if
     end tell
-  on error
-    -- Automation permission may not be granted; fall back to AX-only checks
+  on error errMsg number errNum
+    if errNum is -1743 then error errMsg number errNum
     return "unknown"
   end try
 end frontTabPrivacyState
@@ -1647,6 +1638,11 @@ export async function openUrlInPrivateTab(url: string): Promise<void> {
       if (isAccessibilityPermissionError(err)) {
         throw new Error(
           "Grant Raycast Accessibility permission in System Settings → Privacy & Security → Accessibility to open private tabs."
+        );
+      }
+      if (isAutomationPermissionError(err)) {
+        throw new Error(
+          "Grant Raycast Automation permission for Search Browser in System Settings → Privacy & Security → Automation to verify private tabs before opening URLs."
         );
       }
       if (message.includes("MENU_ITEM_DISABLED")) {

@@ -61,6 +61,7 @@ export function FallbackSearchItem({ query, browserSettings }: FallbackSearchIte
                 icon={isSearch ? Icon.MagnifyingGlass : Icon.Globe}
                 onAction={handleOpen}
               />
+              <Action.CopyToClipboard title="Copy URL" content={url} shortcut={Keyboard.Shortcut.Common.Copy} />
               <Action
                 title={isSearch ? `Search ${engineName} in Private Tab` : "Open URL in Private Tab"}
                 icon={{ source: Icon.EyeDisabled, tintColor: Color.Purple }}
@@ -75,7 +76,6 @@ export function FallbackSearchItem({ query, browserSettings }: FallbackSearchIte
                 shortcut={{ modifiers: ["cmd", "shift"], key: "n" }}
                 onAction={startNewPrivateTabWithFeedback}
               />
-              <Action.CopyToClipboard title="Copy URL" content={url} shortcut={Keyboard.Shortcut.Common.Copy} />
             </ActionPanel.Section>
           </ActionPanel>
         }

@@ -3,11 +3,12 @@ import { showFailureToast } from "@raycast/utils";
 import {
   createNewPrivateTab,
   isAccessibilityPermissionError,
+  isAutomationPermissionError,
   isSearchBrowserInstalled,
   openUrlInPrivateTab,
   showNotInstalledToast,
 } from "./lib/browser";
-import { PRIVACY_ACCESSIBILITY_URL, SearchEngineId } from "./lib/constants";
+import { PRIVACY_ACCESSIBILITY_URL, PRIVACY_AUTOMATION_URL, SearchEngineId } from "./lib/constants";
 import { readBrowserSettings } from "./lib/data";
 import { buildNavigableUrl, getDomain, looksLikeUrl } from "./lib/utils";
 
@@ -43,7 +44,12 @@ export default async function NewPrivateTabCommand(props: LaunchProps<{ argument
             title: "Open Accessibility Settings",
             onAction: () => open(PRIVACY_ACCESSIBILITY_URL),
           }
-        : undefined,
+        : isAutomationPermissionError(error)
+          ? {
+              title: "Open Automation Settings",
+              onAction: () => open(PRIVACY_AUTOMATION_URL),
+            }
+          : undefined,
     });
   }
 }
