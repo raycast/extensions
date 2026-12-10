@@ -1,5 +1,5 @@
-import { Icon, MenuBarExtra } from "@raycast/api";
-import { showFailureToast, usePromise } from "@raycast/utils";
+import { Icon, MenuBarExtra, showHUD } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
 import { selectSpace, selectTab } from "./orb";
 import { numbered } from "./titles";
 import { perform, spaces } from "./run";
@@ -7,7 +7,7 @@ import { perform, spaces } from "./run";
 const shown = 40;
 
 const go = (script: string, goneTitle: string, ...args: string[]) =>
-  perform(script, goneTitle, ...args).catch((error) => showFailureToast(error, { title: "Orb could not do that" }));
+  perform(script, goneTitle, ...args).catch((error) => showHUD(error instanceof Error ? error.message : String(error)));
 
 export default function Command() {
   const { data, error, isLoading, revalidate } = usePromise(spaces);
