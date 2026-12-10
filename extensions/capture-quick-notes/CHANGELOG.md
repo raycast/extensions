@@ -1,5 +1,12 @@
 # Changelog
 
+## [Recent Captures Widget] - {PR_MERGE_DATE}
+
+- Add a Recent Captures widget that shows your newest captures in the Raycast widget row. Click a capture to open it in Capture.
+- Set, move, or clear a capture's reminder date with Raycast AI.
+- Show and copy phone numbers of captures that have no text.
+- Load large Capture libraries without errors.
+
 ## [Initial Release] - 2026-09-03
 
 - Add captures with an optional Capture list.
