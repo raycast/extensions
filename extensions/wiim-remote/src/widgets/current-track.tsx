@@ -68,8 +68,6 @@ export default function CurrentTrack() {
 
     try {
       await action(api);
-    } catch {
-      // The next refresh reports the device's actual state.
     } finally {
       setTick((n) => n + 1);
     }
