@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Mint MCP Server] - {PR_MERGE_DATE}
+## [Add Mint MCP Server] - 2026-12-10
 
 - Add Mint to the official registry: create, inspect, revise and retrieve Mint 3D assets, including static 3D models generated from text or reference images and downloaded as GLB. Hosted Streamable HTTP server at https://mcp.mint.gg/mcp with Mint OAuth sign-in for account operations, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
