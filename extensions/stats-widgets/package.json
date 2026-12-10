@@ -1,0 +1,142 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "stats-widgets",
+  "title": "Stats Widgets",
+  "description": "Check CPU, memory, disk and battery usage at a glance with live gauges in a widget.",
+  "icon": "extension-icon.png",
+  "author": "lacasa",
+  "categories": [
+    "System"
+  ],
+  "platforms": [
+    "macOS"
+  ],
+  "keywords": [
+    "cpu",
+    "memory",
+    "ram",
+    "disk",
+    "battery",
+    "monitor",
+    "widget"
+  ],
+  "license": "MIT",
+  "commands": [],
+  "widgets": [
+    {
+      "name": "system-stats",
+      "title": "System Stats",
+      "description": "Live CPU, memory, disk and battery gauges",
+      "preferences": [
+        {
+          "name": "showCpu",
+          "title": "CPU",
+          "description": "Show the CPU usage gauge",
+          "label": "Show CPU gauge",
+          "type": "checkbox",
+          "required": false,
+          "default": true
+        },
+        {
+          "name": "showMemory",
+          "title": "Memory",
+          "description": "Show the memory usage gauge",
+          "label": "Show memory gauge",
+          "type": "checkbox",
+          "required": false,
+          "default": true
+        },
+        {
+          "name": "showDisk",
+          "title": "Disk",
+          "description": "Show the startup disk usage gauge",
+          "label": "Show disk gauge",
+          "type": "checkbox",
+          "required": false,
+          "default": true
+        },
+        {
+          "name": "showBattery",
+          "title": "Battery",
+          "description": "Show the battery charge gauge on Macs with a battery",
+          "label": "Show battery gauge",
+          "type": "checkbox",
+          "required": false,
+          "default": true
+        },
+        {
+          "name": "clickableGauges",
+          "title": "Click",
+          "description": "Open the matching Activity Monitor tab when a gauge is clicked",
+          "label": "Click a gauge to open its Activity Monitor tab",
+          "type": "checkbox",
+          "required": false,
+          "default": true
+        },
+        {
+          "name": "gaugeStyle",
+          "title": "Gauge Style",
+          "description": "How each gauge is drawn",
+          "type": "dropdown",
+          "required": false,
+          "default": "ring",
+          "data": [
+            {
+              "title": "Ring",
+              "value": "ring"
+            },
+            {
+              "title": "Dial",
+              "value": "dial"
+            }
+          ]
+        },
+        {
+          "name": "refreshSeconds",
+          "title": "Refresh Every",
+          "description": "How often the gauges update while the widget is visible",
+          "type": "dropdown",
+          "required": false,
+          "default": "5",
+          "data": [
+            {
+              "title": "1 second",
+              "value": "1"
+            },
+            {
+              "title": "2 seconds",
+              "value": "2"
+            },
+            {
+              "title": "5 seconds",
+              "value": "5"
+            },
+            {
+              "title": "10 seconds",
+              "value": "10"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "2.16.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.4.15",
+    "@types/node": "22.19.17",
+    "@types/react": "19.3.0",
+    "typescript": "6.0.3",
+    "vitest": "4.1.7"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "format": "biome format --write .",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "publish": "npx @raycast/api@latest publish",
+    "test": "vitest run"
+  }
+}
