@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Mimetic MCP Server] - 2026-12-10
+
+- Add Mimetic to the official registry: growth data for websites and Shopify stores, with site audits and prioritized findings, GA4, Search Console and Google Ads queries, visitor-friction insights and A/B test results. Hosted Streamable HTTP server at https://mcp.trymimetic.com/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Node4 MCP Server] - 2026-12-08
 
 - Add Node4 to the official registry: ask about a Node4 proxy account (connection limits, bandwidth, proxies and logins, health checks, renewals and invoices) and get connection strings with targeting. Hosted Streamable HTTP server at https://node4.io/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

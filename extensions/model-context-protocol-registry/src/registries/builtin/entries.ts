@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "mimetic",
+    title: "Mimetic",
+    description:
+      "Growth data for websites and Shopify stores you own. Run a site audit and get prioritized findings, query GA4, Search Console and Google Ads, see where visitors get stuck from session recordings, and read A/B test results. Official server run by Mimetic. Hosted Streamable HTTP server at https://mcp.trymimetic.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. A Mimetic account is required.",
+    icon: "https://trymimetic.com/static/images/logo.png",
+    homepage: "https://trymimetic.com/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.trymimetic.com/mcp"],
+    },
+    remoteUrl: "https://mcp.trymimetic.com/mcp",
+  },
+  {
     name: "node4",
     title: "Node4",
     description:
