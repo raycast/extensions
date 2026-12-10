@@ -61,6 +61,12 @@ export function getTodayInLocalTime() {
   return formatISO(new Date(), { representation: "date" });
 }
 
+// Compare local calendar days. Passing a "yyyy-MM-dd" string to isBefore parses it as UTC midnight,
+// which puts timed reminders from late yesterday or early today on the wrong side of the line.
+export function isBeforeToday(date: string) {
+  return getDateString(date) < getTodayInLocalTime();
+}
+
 export function isOverdue(date: string) {
   return isBefore(date, isFullDay(date) ? getTodayInLocalTime() : new Date());
 }

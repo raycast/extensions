@@ -1,7 +1,9 @@
-import { Action, ActionPanel, Color, Detail, Icon, Keyboard } from "@raycast/api";
+import { Action, ActionPanel, Color, Detail, Icon, Keyboard, Toast, showToast } from "@raycast/api";
 import { getProgressIcon, useCachedPromise } from "@raycast/utils";
+import { useRef, useState } from "react";
 
-import { getTicket, listActions, listComments } from "../lib/api/tickets";
+import { describeError } from "../lib/api/errors";
+import { addComment, getTicket, listActions, listComments } from "../lib/api/tickets";
 import { ticketWebUrl } from "../lib/config";
 import { ACTION_TYPE_LABELS, PARTICIPANT_ROLE_LABELS, SYSTEM_ACTOR_USER_ID, TYPE_LABELS } from "../lib/domain/enums";
 import { permissionsForTicket } from "../lib/domain/permissions";
@@ -28,9 +30,20 @@ interface TicketDetailProps {
   onMutate?: () => void;
 }
 
+type CommentSubmission = { body: string; ticketId: string; subject: string } & (
+  { status: "posting" } | { status: "failed"; error: string }
+);
+
+function loadComments(ticketId: string, subject: string | undefined): Promise<TicketComment[]> {
+  return subject ? listComments(ticketId) : Promise.resolve([]);
+}
+
 export function TicketDetail({ ticketId, onMutate }: TicketDetailProps) {
   const { session } = useSession();
+  const subject = session?.subject;
   const { lookup } = useDirectory({ execute: Boolean(session) });
+  const [commentSubmission, setCommentSubmission] = useState<CommentSubmission>();
+  const commentInFlight = useRef(false);
 
   const {
     data: ticket,
@@ -39,8 +52,12 @@ export function TicketDetail({ ticketId, onMutate }: TicketDetailProps) {
     error,
   } = useCachedPromise(getTicket, [ticketId], { keepPreviousData: true });
 
-  const { data: comments, revalidate: revalidateComments } = useCachedPromise(listComments, [ticketId], {
-    keepPreviousData: true,
+  const {
+    data: comments,
+    mutate: mutateComments,
+    revalidate: revalidateComments,
+  } = useCachedPromise(loadComments, [ticketId, subject], {
+    execute: Boolean(subject),
   });
 
   const { data: actions, revalidate: revalidateActions } = useCachedPromise(listActions, [ticketId], {
@@ -62,17 +79,64 @@ export function TicketDetail({ ticketId, onMutate }: TicketDetailProps) {
     return <Detail isLoading={isLoading} markdown="" />;
   }
 
-  const permissions = permissionsForTicket(ticket, session?.subject, session?.role);
+  const permissions = permissionsForTicket(ticket, subject, session?.role);
+  const currentSubmission =
+    commentSubmission?.ticketId === ticketId && commentSubmission.subject === subject ? commentSubmission : undefined;
+
+  async function saveComment(submission: CommentSubmission) {
+    let comment;
+    try {
+      comment = await addComment(submission.ticketId, submission.body);
+    } catch (error) {
+      const message = describeError(error);
+      setCommentSubmission({ ...submission, status: "failed", error: message });
+      commentInFlight.current = false;
+      void showToast({ style: Toast.Style.Failure, title: "Could not confirm comment", message }).catch(
+        () => undefined,
+      );
+      revalidateComments();
+      return;
+    }
+
+    const cacheUpdate = mutateComments(undefined, {
+      optimisticUpdate: (current = []) =>
+        current.some((entry) => entry.id === comment.id) ? current : [...current, comment],
+      shouldRevalidateAfter: false,
+    });
+    setCommentSubmission(undefined);
+    await cacheUpdate.catch(() => undefined);
+    commentInFlight.current = false;
+    refreshAll();
+    void showToast({ style: Toast.Style.Success, title: "Comment added" }).catch(() => undefined);
+  }
+
+  function postComment(body: string) {
+    if (commentInFlight.current || !subject || !permissions.canComment) return false;
+
+    commentInFlight.current = true;
+    const submission = { body, ticketId, subject, status: "posting" as const };
+    setCommentSubmission(submission);
+    void saveComment(submission);
+    return true;
+  }
 
   return (
     <Detail
       isLoading={isLoading}
       navigationTitle={ticket.ticketNumber}
-      markdown={renderMarkdown(ticket, comments ?? [], actions ?? [], lookup)}
+      markdown={renderMarkdown(ticket, comments ?? [], actions ?? [], lookup, currentSubmission)}
       metadata={renderMetadata(ticket, actions ?? [], lookup)}
       actions={
         <ActionPanel>
-          <TicketActions ticket={ticket} permissions={permissions} lookup={lookup} onMutate={refreshAll} />
+          <TicketActions
+            ticket={ticket}
+            permissions={permissions}
+            lookup={lookup}
+            onMutate={refreshAll}
+            onPostComment={postComment}
+            postingComment={currentSubmission?.status === "posting"}
+            retryComment={currentSubmission?.status === "failed" ? currentSubmission.body : undefined}
+          />
           <ActionPanel.Section>
             <Action.OpenInBrowser title="Open in IPF OS" url={ticketWebUrl(ticket.id)} />
             <Action.CopyToClipboard title="Copy Ticket Number" content={ticket.ticketNumber} />
@@ -94,6 +158,7 @@ function renderMarkdown(
   comments: TicketComment[],
   actions: TicketAction[],
   lookup: DirectoryLookup,
+  submission?: CommentSubmission,
 ): string {
   const sections = [`# ${ticket.title}`, ticket.description || "_No description provided._"];
 
@@ -106,6 +171,12 @@ function renderMarkdown(
         `**${author}** · ${formatDateTime(comment.createdAt)}${marker}\n\n${stripMentionMarkup(comment.body)}`,
       );
     }
+  }
+
+  if (submission) {
+    const label = submission.status === "posting" ? "Posting…" : "Could not confirm comment";
+    const error = submission.status === "failed" ? `\n\n${submission.error}` : "";
+    sections.push(`**${label}**\n\n${stripMentionMarkup(submission.body)}${error}`);
   }
 
   if (actions.length > 0) {

@@ -5,7 +5,8 @@
   "description": "Check if GitHub is down: see the current GitHub status, incidents and scheduled maintenance.",
   "icon": "command-icon.png",
   "author": "FezVrasta",
-  "contributors": [
+  "contributors": [],
+  "pastContributors": [
     "j3lte"
   ],
   "license": "MIT",

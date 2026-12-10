@@ -26,6 +26,9 @@ right place in Spark.
   pin, or answer an invitation without opening Spark.
 - **Search Mail** — find emails by topic, or narrow down with filters like
   `from:anna`, `is:unread`, or `newer_than:7d`.
+- **Find Verification Code** — pastes the code from an email that arrived in
+  the last 10 minutes into the frontmost app, or copies it, as you choose.
+  No window opens unless there are several codes to pick from.
 - **Show Folders** — every folder, label, and shared inbox, like Spark's
   sidebar.
 - **Show Agenda** — today, tomorrow, or this week. Join a call, RSVP, or email
