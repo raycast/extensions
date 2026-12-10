@@ -1,6 +1,6 @@
 # FreeAgent Changelog
 
-## [Root Search widgets] - {PR_MERGE_DATE}
+## [Root Search widgets] - 2026-12-10
 
 - Added four widgets for Raycast's Root Search (Raycast 2.16 or later), set up in Manage Widgets:
   - **To Do**: overdue invoices, bank transactions to explain and upcoming tax deadlines, most urgent first
