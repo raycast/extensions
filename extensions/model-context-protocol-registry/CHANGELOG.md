@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add CraftCamp Web Intelligence MCP Server] - 2026-12-10
+
+- Add CraftCamp Web Intelligence to the registry: 10 hosted pure-HTTP Apify MCP servers ($0 Actor start fee, pay per result only, $5/mo free Apify credit) covering ATS jobs, domain contacts & DNS hygiene, Shopify stores & apps, llms.txt/AI SEO, App Store & Google Play, News/RSS, Polymarket/Kalshi, SEC EDGAR, Substack/Podcasts, and browser/IDE extensions. Hosted Streamable HTTP at https://mcp.apify.com/ with Apify OAuth 2.1 or Bearer token.
+
 ## [Add Neattrim MCP Server] - 2026-12-10
 
 - Add Neattrim to the official registry: video, audio and image tools (trim, compress, convert, GIFs, subtitles, transcription, translation, background removal, shorts). 31 tools that run on Neattrim's servers. Hosted Streamable HTTP server at https://api.neattrim.com/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
