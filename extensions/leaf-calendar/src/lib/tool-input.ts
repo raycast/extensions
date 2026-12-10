@@ -6,6 +6,8 @@ import type { MoveScope } from "./types";
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
+const LEADING_DATE = /^(\d{4})-(\d{2})-(\d{2})/;
+
 type Span = { start: string; end: string; allDay: boolean };
 
 /** Which events of a repeating one a change covers, as a confirmation says it. */
@@ -22,11 +24,23 @@ export const SCOPE_NAMES: Record<MoveScope, string> = {
  */
 export function parseToolTime(text: string, field: string): Date {
   const date = parseLeafTime(text.trim());
-  if (Number.isNaN(date.getTime())) {
+  if (Number.isNaN(date.getTime()) || !isCalendarDate(text.trim())) {
     throw new Error(`The ${field} "${text}" isn't a date or time. Use ISO 8601, like 2026-12-10T15:00:00.`);
   }
 
   return date;
+}
+
+// Date Rolls 2026-02-30 Over To March 2, So The Written Day Has To Exist
+function isCalendarDate(text: string): boolean {
+  const parts = LEADING_DATE.exec(text);
+  if (!parts) {
+    return true;
+  }
+
+  const [year, month, day] = parts.slice(1).map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
 /**
@@ -88,13 +102,16 @@ export function editedSpan(
     return spanToApi(start, parseToolTime(edit.end, "end"), allDay);
   }
 
+  // A Timed Event Ending At Midnight Turns All-Day Ending The Day Before, Since It Doesn't Reach Into That Day
+  const endsAtMidnight = !current.allDay && was.end > was.start && was.end.getTime() === startOfDay(was.end).getTime();
+  const lastDay = allDay && endsAtMidnight ? addDays(was.end, -1) : was.end;
   if (!edit.start) {
-    return spanToApi(start, was.end, allDay);
+    return spanToApi(start, lastDay, allDay);
   }
 
   // Moved: Same Number Of Days, Or The Same Length (whole days, so daylight saving time can't shift the last one)
   const end = allDay
-    ? addDays(start, Math.round((startOfDay(was.end).getTime() - startOfDay(was.start).getTime()) / 86_400_000))
+    ? addDays(start, Math.round((startOfDay(lastDay).getTime() - startOfDay(was.start).getTime()) / 86_400_000))
     : new Date(start.getTime() + (was.end.getTime() - was.start.getTime()));
   return spanToApi(start, end, allDay);
 }

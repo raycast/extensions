@@ -85,6 +85,10 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
       { name: "Guests", value: changes.guests && (changes.guests.join(", ") || "None") },
       { name: "Google Meet", value: changes.meet === undefined ? undefined : changes.meet ? "Added" : "Removed" },
       { name: "Repeating", value: input.scope && SCOPE_NAMES[input.scope] },
+      {
+        name: "Email to Guests",
+        value: changes.notifyGuests === undefined ? undefined : changes.notifyGuests ? "Sent" : "Not sent",
+      },
     ],
   };
 };

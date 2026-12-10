@@ -49,11 +49,13 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
   const { allDay, ...event } = params(input);
   const calendars = await withLeaf((client) => client.call("calendars.list"));
   return {
+    message: `Create ${event.title || "this event"}?`,
     info: [
       { name: "Title", value: event.title },
       { name: "When", value: formatEventTime({ ...event, allDay }) },
       { name: "Calendar", value: calendarName(calendars, event.calendarId) },
       { name: "Location", value: event.location },
+      { name: "Notes", value: event.description },
       { name: "Guests", value: event.guests?.join(", ") },
       { name: "Invitations", value: event.guests ? (event.notifyGuests ? "Sent" : "Not sent") : undefined },
       { name: "Google Meet", value: event.meet ? "Added" : undefined },
