@@ -1,12 +1,13 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import type Stripe from "stripe";
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
-import { useStripeDashboard, useProfileContext } from "@src/hooks";
-import { useStripeList } from "@src/hooks/use-stripe-api";
-import { STRIPE_ENDPOINTS } from "@src/enums";
+import { useStripeDashboard } from "@src/hooks";
 import { convertTimestampToDate } from "@src/utils";
 import { groupCharges, toChargeViewModel, type ChargeKind, type ChargeViewModel } from "@src/lib/mappers/charges";
 import { ListContainer, withProfileContext, ProfileSwitcherActions } from "@src/components";
 import { SHORTCUTS } from "@src/constants/keyboard-shortcuts";
+import { useSearchableList } from "@src/components/search/use-searchable-list";
+import { CHARGE_STATUS_FILTERS, chargeSearchFields, findStatusFilter, planSearch } from "@src/lib/search";
 
 const KIND_ICONS: Record<ChargeKind, { source: Icon; tintColor: Color }> = {
   refunded: { source: Icon.ArrowUp, tintColor: Color.Red },
@@ -132,40 +133,63 @@ const ChargeDetail = ({ charge }: { charge: ChargeViewModel }) => {
 /**
  * Charges View - Displays recent Stripe charges, loaded page by page.
  *
- * Organizes charges into sections:
- * - Disputed: Charges currently under dispute
- * - Failed: Charges that failed to process
- * - Successful: Completed charges
- * - Other: Charges in other states (pending, etc)
- *
- * Each charge shows payment details, customer info, and refund status.
+ * Organizes charges into sections (Disputed, Failed, Successful, Other). The dropdown filters by status and the
+ * search bar searches with Stripe's Search API: a charge id, a customer id or email, card last 4, an amount with a
+ * currency ("12.50 usd") or raw query syntax. Other text filters the loaded charges.
  */
 const Charges = () => {
-  const { isLoading, data, error, pagination, revalidate } = useStripeList(
-    STRIPE_ENDPOINTS.CHARGES,
-    "Charges",
-    (stripe, params) => stripe.charges.list(params),
+  const [searchText, setSearchText] = useState("");
+  const [status, setStatus] = useState<string>("all");
+  const filter = findStatusFilter(CHARGE_STATUS_FILTERS, status);
+  const plan = useMemo(
+    () => planSearch(searchText, { objectTypes: ["charge"], statusClauses: filter.clauses, supportsLast4: true }),
+    [searchText, filter],
   );
+  const { isLoading, data, error, pagination, revalidate, searchError } = useSearchableList<Stripe.Charge>({
+    resource: "charges",
+    label: "Charges",
+    plan,
+    matchesFilter: filter.matches,
+    searchFields: chargeSearchFields,
+    list: (stripe, params) => stripe.charges.list(params),
+    search: (stripe, params) => stripe.charges.search(params),
+    retrieve: (stripe, id) => stripe.charges.retrieve(id),
+  });
   const { dashboardUrl } = useStripeDashboard();
-  const { activeProfile, activeEnvironment } = useProfileContext();
   const sections = useMemo(() => groupCharges(data.map(toChargeViewModel)), [data]);
-
-  const profileLabel = activeProfile?.name ? ` - ${activeProfile.name}` : "";
-  const envLabel = activeEnvironment === "test" ? " (Test)" : " (Live)";
+  const isFiltered = searchText.trim() !== "" || status !== "all";
 
   return (
     <ListContainer
       isLoading={isLoading}
       isShowingDetail={sections.length > 0}
       pagination={pagination}
-      navigationTitle={`Charges${profileLabel}${envLabel}`}
-      searchBarPlaceholder="Search charges..."
+      navigationTitle="Charges"
+      searchBarPlaceholder='ID, customer, email, last 4, "12.50 usd" or status:"failed"'
+      onSearchTextChange={setSearchText}
+      throttle
+      filter={{
+        tooltip: "Filter by Status",
+        value: filter.value,
+        onChange: setStatus,
+        sections: [{ items: CHARGE_STATUS_FILTERS.map(({ title, value }) => ({ title, value })) }],
+      }}
     >
       {!isLoading && sections.length === 0 && (
         <List.EmptyView
-          icon={error ? Icon.Warning : Icon.CreditCard}
-          title={error ? "Could Not Load Charges" : "No Charges"}
-          description={error ? "Check your connection and API key, then try again." : "No charges in this account yet."}
+          icon={error ? Icon.Warning : isFiltered ? Icon.MagnifyingGlass : Icon.CreditCard}
+          title={error ? "Could Not Load Charges" : isFiltered ? "No Matching Charges" : "No Charges"}
+          description={
+            error
+              ? "Check your connection and API key, then try again."
+              : plan.kind === "secret"
+                ? "That looks like an API key. It was not sent anywhere."
+                : searchError
+                  ? `Search failed, so only loaded charges were filtered: ${searchError}`
+                  : isFiltered
+                    ? "New charges can take up to a minute to appear in search."
+                    : "No charges in this account yet."
+          }
           actions={
             <ActionPanel>
               <Action title="Reload" icon={Icon.ArrowClockwise} onAction={revalidate} />

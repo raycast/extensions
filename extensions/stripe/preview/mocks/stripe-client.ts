@@ -162,7 +162,7 @@ const paginate = (items: Obj[], params: Params) => {
 
 /** A tiny subset of Stripe's search query language: `field:"value"`, `field~"substring"`, joined by AND/OR. */
 const searchMatches = (item: Obj, query: string) => {
-  const clauses = [...query.matchAll(/([a-z_.[\]']+)\s*(:|~)\s*["']?([^"'\s]+)["']?/gi)];
+  const clauses = [...query.matchAll(/([a-z_][a-z0-9_.[\]'"]*)\s*(:|~)\s*["']?([^"'\s]+)["']?/gi)];
   if (clauses.length === 0) return true;
   const or = /\bOR\b/.test(query);
   const results = clauses.map(([, field, op, value]) => {
@@ -256,6 +256,8 @@ const makeResource = (apiKey: string, name: string) => {
         object: "account",
         business_profile: { name: "Preview Platform GmbH" },
         settings: { dashboard: { display_name: "Preview Platform" } },
+        // Widgets lead multi-currency totals with it (the fixtures are a Swiss account).
+        default_currency: "chf",
       };
     },
     retrieve: async (id: string | Params, params: Params = {}) => {

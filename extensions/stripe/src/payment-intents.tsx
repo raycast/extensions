@@ -1,17 +1,23 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import type Stripe from "stripe";
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
 import { useStripeDashboard } from "@src/hooks";
-import { useStripeList } from "@src/hooks/use-stripe-api";
 import { convertTimestampToDate } from "@src/utils";
-import { STRIPE_ENDPOINTS } from "@src/enums";
 import {
   groupPaymentIntents,
   toPaymentIntentViewModel,
   type PaymentIntentViewModel,
 } from "@src/lib/mappers/payment-intents";
 import { humanize } from "@src/lib/mappers/shared";
-import { ListContainer, withProfileContext } from "@src/components";
+import { ListContainer, ProfileSwitcherActions, withProfileContext } from "@src/components";
 import { SHORTCUTS } from "@src/constants/keyboard-shortcuts";
+import { useSearchableList } from "@src/components/search/use-searchable-list";
+import {
+  findStatusFilter,
+  PAYMENT_INTENT_STATUS_FILTERS,
+  paymentIntentSearchFields,
+  planSearch,
+} from "@src/lib/search";
 
 const STATUS_ICONS: Record<string, { source: Icon; tintColor: Color }> = {
   succeeded: { source: Icon.CheckCircle, tintColor: Color.Green },
@@ -63,6 +69,7 @@ const PaymentIntentActions = ({
         shortcut={SHORTCUTS.COPY_CUSTOMER_ID}
       />
     )}
+    <ProfileSwitcherActions />
   </ActionPanel>
 );
 
@@ -152,26 +159,65 @@ const PaymentIntentDetail = ({ paymentIntent }: { paymentIntent: PaymentIntentVi
  * Useful for tracking payment lifecycle and identifying stuck payments.
  */
 const PaymentIntents = () => {
-  const { isLoading, data, error, pagination, revalidate } = useStripeList(
-    STRIPE_ENDPOINTS.PAYMENT_INTENTS,
-    "Payment Intents",
-    (stripe, params) => stripe.paymentIntents.list(params),
+  const [searchText, setSearchText] = useState("");
+  const [status, setStatus] = useState<string>("all");
+  const filter = findStatusFilter(PAYMENT_INTENT_STATUS_FILTERS, status);
+  const plan = useMemo(
+    () =>
+      planSearch(searchText, { objectTypes: ["payment_intent"], statusClauses: filter.clauses, supportsLast4: false }),
+    [searchText, filter],
   );
+  const { isLoading, data, error, pagination, revalidate, searchError } = useSearchableList<Stripe.PaymentIntent>({
+    resource: "payment_intents",
+    label: "Payment Intents",
+    plan,
+    matchesFilter: filter.matches,
+    searchFields: paymentIntentSearchFields,
+    list: (stripe, params) => stripe.paymentIntents.list(params),
+    search: (stripe, params) => stripe.paymentIntents.search(params),
+    retrieve: (stripe, id) => stripe.paymentIntents.retrieve(id),
+  });
   const { dashboardUrl } = useStripeDashboard();
   const sections = useMemo(() => groupPaymentIntents(data.map(toPaymentIntentViewModel)), [data]);
+  const isFiltered = searchText.trim() !== "" || status !== "all";
 
   return (
-    <ListContainer isLoading={isLoading} isShowingDetail={sections.length > 0} pagination={pagination}>
+    <ListContainer
+      isLoading={isLoading}
+      isShowingDetail={sections.length > 0}
+      pagination={pagination}
+      navigationTitle="Payment Intents"
+      searchBarPlaceholder='ID, customer, email, "12.50 usd" or metadata["key"]:"value"'
+      onSearchTextChange={setSearchText}
+      throttle
+      filter={{
+        tooltip: "Filter by Status",
+        value: filter.value,
+        onChange: setStatus,
+        sections: [{ items: PAYMENT_INTENT_STATUS_FILTERS.map(({ title, value }) => ({ title, value })) }],
+      }}
+    >
       {!isLoading && sections.length === 0 && (
         <List.EmptyView
-          icon={error ? Icon.Warning : Icon.Coins}
-          title={error ? "Could Not Load Payment Intents" : "No Payment Intents"}
+          icon={error ? Icon.Warning : isFiltered ? Icon.MagnifyingGlass : Icon.Coins}
+          title={
+            error ? "Could Not Load Payment Intents" : isFiltered ? "No Matching Payment Intents" : "No Payment Intents"
+          }
           description={
-            error ? "Check your connection and API key, then try again." : "No payment intents in this account yet."
+            error
+              ? "Check your connection and API key, then try again."
+              : plan.kind === "secret"
+                ? "That looks like an API key. It was not sent anywhere."
+                : searchError
+                  ? `Search failed, so only loaded payment intents were filtered: ${searchError}`
+                  : isFiltered
+                    ? "New payment intents can take up to a minute to appear in search."
+                    : "No payment intents in this account yet."
           }
           actions={
             <ActionPanel>
               <Action title="Reload" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              <ProfileSwitcherActions />
             </ActionPanel>
           }
         />

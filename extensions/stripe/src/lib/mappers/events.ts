@@ -29,7 +29,7 @@ export type EventCategory =
  * prefixes win, e.g. "charge.dispute.created" is a dispute, not a payment, and "customer.subscription.updated"
  * is a subscription, not a customer.
  */
-const CATEGORY_PREFIXES: Array<[EventCategory, string[]]> = [
+export const CATEGORY_PREFIXES: ReadonlyArray<readonly [EventCategory, readonly string[]]> = [
   ["payment", ["charge", "payment_intent", "payment_method", "checkout", "payment_link"]],
   ["customer", ["customer"]],
   ["subscription", ["customer.subscription", "subscription_schedule", "invoice", "invoiceitem"]],
