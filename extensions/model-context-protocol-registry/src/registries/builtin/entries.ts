@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "propheus-digital-atlas",
+    title: "Propheus Digital Atlas",
+    description:
+      "Real-world US location intelligence for AI agents across all 50 states: demographics, household spending, livability scores, H3-9 spatial economics, places, drive/walk trade areas, lookalike area similarity, and site scorecards across 20 tools. Hosted remote Streamable HTTP server with OAuth 2.1 sign-in (or optional Bearer API key); new accounts include 1,000 free trial credits.",
+    icon: "https://propheus.com/icon-512.png",
+    homepage: "https://propheus.com/digital-atlas/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.propheus.com/mcp"],
+    },
+    remoteUrl: "https://mcp.propheus.com/mcp",
+  },
+  {
     name: "telo-health",
     title: "Telo Health by BlynkAI",
     description:
@@ -7150,6 +7163,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "@visdenda/mcp-free-bridge"],
     },
     remoteUrl: "https://visdenda.com/v1/mcp/free",
+  },
+  {
+    name: "weeny-cloud",
+    title: "Weeny Cloud",
+    description:
+      "Deploy and manage apps on your own persistent Linux server from your AI assistant. Publish apps to HTTPS, check their status, and update their files. The shell tool runs commands as root on your Weeny Cloud server. Hosted Streamable HTTP with browser OAuth sign-in. Raycast connects directly, and other clients can use the mcp-remote proxy. A Weeny Cloud account is required.",
+    icon: "https://weeny.cloud/favicon.svg",
+    homepage: "https://weeny.cloud/connect",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://weeny.cloud/mcp"],
+    },
+    remoteUrl: "https://weeny.cloud/mcp",
   },
 ];
 
