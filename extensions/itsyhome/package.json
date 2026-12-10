@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "itsyhome",
   "title": "Itsyhome",
-  "description": "Control Apple HomeKit and Home Assistant devices, scenes, and groups from Raycast via Itsyhome",
+  "description": "Control Apple HomeKit and Home Assistant devices, scenes, and groups with Itsyhome Pro.",
   "icon": "command-icon.png",
   "author": "nickustinov",
   "categories": [
@@ -18,18 +18,21 @@
     {
       "name": "control-devices",
       "title": "Control Devices",
+      "subtitle": "Itsyhome",
       "description": "Search and control HomeKit and Home Assistant devices via Itsyhome",
       "mode": "view"
     },
     {
       "name": "run-scene",
       "title": "Run Scene",
+      "subtitle": "Itsyhome",
       "description": "Execute a HomeKit or Home Assistant scene via Itsyhome",
       "mode": "view"
     },
     {
       "name": "toggle-group",
       "title": "Toggle Group",
+      "subtitle": "Itsyhome",
       "description": "Toggle Itsyhome device groups on or off",
       "mode": "view"
     }
@@ -41,6 +44,7 @@
       "required": false,
       "title": "Webhook Host",
       "description": "Host of the Itsyhome local webhook server",
+      "placeholder": "127.0.0.1",
       "default": "127.0.0.1"
     },
     {
@@ -49,6 +53,7 @@
       "required": false,
       "title": "Webhook Port",
       "description": "Port of the Itsyhome local webhook server",
+      "placeholder": "8423",
       "default": "8423"
     }
   ],

@@ -8,7 +8,7 @@ import {
   Toast,
   Keyboard,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import {
   APP_STORE_URL,
   deactivateScene,
@@ -36,14 +36,19 @@ export default function RunSceneCommand() {
         });
         return;
       }
+      if (res.status === "partial") {
+        await showToast({
+          style: Toast.Style.Failure,
+          title: `${label} (partially completed)`,
+          message: res.message || "Some devices could not be updated",
+        });
+        revalidate();
+        return;
+      }
       await showToast({ style: Toast.Style.Success, title: label });
       revalidate();
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could not reach Itsyhome",
-        message: err instanceof Error ? err.message : String(err),
-      });
+      await showFailureToast(err, { title: "Could not reach Itsyhome" });
     }
   }
 

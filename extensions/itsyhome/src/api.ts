@@ -4,11 +4,6 @@ export const APP_STORE_URL =
   "https://apps.apple.com/app/itsyhome/id6758070650?pt=128408623&ct=raycast-itsyhome";
 export const WEBSITE_URL = "https://itsyhome.app/?utm_source=raycast-itsyhome";
 
-type Preferences = {
-  host?: string;
-  port?: string;
-};
-
 export type ListDevice = {
   name: string;
   type: string;

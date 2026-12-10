@@ -8,7 +8,7 @@ import {
   Toast,
   Keyboard,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { useState } from "react";
 import {
   APP_STORE_URL,
@@ -77,13 +77,17 @@ async function runAction(label: string, fn: () => Promise<ActionResponse>) {
       });
       return;
     }
+    if (res.status === "partial") {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: `${label} (partially completed)`,
+        message: res.message || "Some devices could not be updated",
+      });
+      return;
+    }
     await showToast({ style: Toast.Style.Success, title: label });
   } catch (err) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Could not reach Itsyhome",
-      message: err instanceof Error ? err.message : String(err),
-    });
+    await showFailureToast(err, { title: "Could not reach Itsyhome" });
   }
 }
 
