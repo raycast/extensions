@@ -44,7 +44,7 @@ If no text is selected, enter text manually. Keep the original application and s
 | Cmd+N | Start a new conversation |
 | Cmd+Down | Scroll to the latest message |
 | Cmd+Shift+L | View the latest response separately |
-| Cmd+K | Open actions, including message details, reasoning, and session usage |
+| Cmd+K | Open actions, including message details and session usage |
 
 ## Usage and billing
 
@@ -54,6 +54,6 @@ Configure USD prices per million tokens for your preferred models. Supported off
 
 ## Privacy
 
-Conversations, reasoning, selected text, and usage statistics are kept in memory, not persisted as chat history. Model profiles and prompt templates use Raycast's encrypted local storage, and the default API key uses a password preference. Chat content is sent only to the configured model endpoint. For official DeepSeek configurations, the extension also calls the provider's balance API without sending messages. Switching to a different endpoint after a request requires confirmation before saved questions or conversation context can be sent to that service, even if the first request failed or was stopped. HTTP redirects are not followed. There is no analytics or telemetry in the extension.
+Conversations, selected text, and usage statistics are kept in memory, not persisted as chat history. Provider-separated reasoning text is discarded as it arrives; the UI only shows a Thinking… status until answer text starts streaming. Model profiles and prompt templates use Raycast's encrypted local storage, and the default API key uses a password preference. Chat content is sent only to the configured model endpoint. For official DeepSeek configurations, the extension also calls the provider's balance API without sending messages. Switching to a different endpoint after a request requires confirmation before saved questions or conversation context can be sent to that service, even if the first request failed or was stopped. HTTP redirects are not followed. There is no analytics or telemetry in the extension.
 
 Raycast's native Detail view does not support an embedded text editor or automatic scrolling to the latest message. Return opens a native follow-up input view; use Cmd+Down to scroll or Cmd+Shift+L to read the latest response separately.

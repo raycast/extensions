@@ -94,7 +94,7 @@ export class ChatSession {
       context,
       instructions,
       answer: "",
-      reasoning: "",
+      hasReasoning: false,
       model: profile.model.trim(),
       status: "streaming",
     };
@@ -137,10 +137,13 @@ export class ChatSession {
       )) {
         controller.signal.throwIfAborted();
         if (event.type === "delta") {
+          // Retain only the thinking status, never the provider's reasoning text.
+          const hasReasoning = turn.hasReasoning || Boolean(event.reasoning);
+          if (!event.content && hasReasoning === turn.hasReasoning) continue;
           turn = {
             ...turn,
             answer: turn.answer + event.content,
-            reasoning: turn.reasoning + event.reasoning,
+            hasReasoning,
           };
           publish();
         } else {

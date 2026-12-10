@@ -121,13 +121,6 @@ function InspectTurnActions({
           <TextDetail title="Original Message" text={messageText(turn)} />
         }
       />
-      {turn.reasoning && (
-        <Action.Push
-          title="View Reasoning"
-          icon={Icon.LightBulb}
-          target={<TextDetail title="Reasoning" text={turn.reasoning} />}
-        />
-      )}
       <Action.Push
         title="View Request Details"
         icon={Icon.Info}

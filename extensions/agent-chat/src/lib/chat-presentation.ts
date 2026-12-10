@@ -38,14 +38,9 @@ export function answerMarkdown(
   replacement?: ReplacementOutcome,
 ): string {
   const outcome = replacement?.turnId === turn.id ? replacement : undefined;
-  const thinkingPreview =
-    turn.status === "streaming" && !turn.answer && turn.reasoning
-      ? escapeMarkdown(previewText(turn.reasoning.slice(-240), 180))
-      : "";
   return [
     turn.status === "streaming" ? turn.answer : closeCodeFence(turn.answer),
     turn.status === "streaming" && turn.answer ? "" : responseStatus(turn),
-    thinkingPreview,
     turn.regenerationNotice
       ? `_${escapeMarkdown(turn.regenerationNotice)}_`
       : "",
@@ -111,7 +106,7 @@ export function rowStatus(
   replacement?: ReplacementOutcome,
 ): string | undefined {
   if (turn.status === "streaming")
-    return !turn.answer && turn.reasoning ? "Thinking…" : "Generating…";
+    return !turn.answer && turn.hasReasoning ? "Thinking…" : "Generating…";
   if (turn.status === "error") return "Failed";
   if (turn.status === "stopped") return "Stopped";
   if (replacement?.turnId === turn.id)

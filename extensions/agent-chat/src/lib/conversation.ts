@@ -7,7 +7,7 @@ export type Turn = Readonly<{
   question: string;
   context?: string;
   answer: string;
-  reasoning: string;
+  hasReasoning: boolean;
   status: "streaming" | "complete" | "stopped" | "error";
   model: string;
   endpointHost?: string;
@@ -132,7 +132,7 @@ export function responseStatus(turn: Turn): string {
   switch (turn.status) {
     case "streaming":
       if (turn.answer) return "_Generating…_";
-      return turn.reasoning ? "_Thinking…_" : "_Waiting for response…_";
+      return turn.hasReasoning ? "_Thinking…_" : "_Waiting for response…_";
     case "stopped":
       return "_Stopped. Partial output is not included in subsequent context._";
     case "error":
