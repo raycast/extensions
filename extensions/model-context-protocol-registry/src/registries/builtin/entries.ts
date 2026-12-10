@@ -8,6 +8,16 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "capgo",
+    title: "Capgo",
+    description:
+      "Capgo: push fixes to your Capacitor users in minutes, build signed iOS and Android apps without a Mac, and roll back in one click. Hosted Streamable HTTP server at `https://api.capgo.app/mcp` with OAuth sign-in, plus a local stdio server via `npx @capgo/cli mcp`.",
+    icon: "https://capgo.app/apple-touch-icon.png",
+    homepage: "https://capgo.app/docs/ai/mcp/",
+    configuration: { command: "npx", args: ["@capgo/cli@latest", "mcp"] },
+    remoteUrl: "https://api.capgo.app/mcp",
+  },
+  {
     name: "node4",
     title: "Node4",
     description:
