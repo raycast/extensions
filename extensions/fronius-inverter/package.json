@@ -86,6 +86,100 @@
       "type": "textfield",
       "placeholder": "http://192.168.1.100",
       "required": true
+    },
+    {
+      "name": "powerFlowDisplay",
+      "title": "Power Flow Display",
+      "description": "Trend lines keep up to one hour of measured readings on this Mac.",
+      "type": "dropdown",
+      "required": false,
+      "default": "numbers",
+      "data": [
+        {
+          "value": "numbers",
+          "title": "Numbers"
+        },
+        {
+          "value": "trend",
+          "title": "Trend lines"
+        }
+      ]
+    },
+    {
+      "name": "showSolar",
+      "title": "Power Flow Readings",
+      "description": "Include this reading in the Power Flow widget.",
+      "type": "checkbox",
+      "label": "Solar production",
+      "required": false,
+      "default": true
+    },
+    {
+      "name": "showGrid",
+      "title": "Power Flow Readings",
+      "description": "Include this reading in the Power Flow widget.",
+      "type": "checkbox",
+      "label": "Grid import or export",
+      "required": false,
+      "default": true
+    },
+    {
+      "name": "showHome",
+      "title": "Power Flow Readings",
+      "description": "Include this reading in the Power Flow widget.",
+      "type": "checkbox",
+      "label": "Home consumption",
+      "required": false,
+      "default": true
+    },
+    {
+      "name": "showBattery",
+      "title": "Power Flow Readings",
+      "description": "Include this reading in the Power Flow widget.",
+      "type": "checkbox",
+      "label": "Battery charge",
+      "required": false,
+      "default": true
+    },
+    {
+      "name": "hotWaterDisplay",
+      "title": "Hot Water Display",
+      "description": "Choose numbers or trends for the Ohmpilot widget.",
+      "type": "dropdown",
+      "required": false,
+      "default": "numbers",
+      "data": [
+        {
+          "value": "numbers",
+          "title": "Numbers"
+        },
+        {
+          "value": "trend",
+          "title": "Trend lines"
+        }
+      ]
+    },
+    {
+      "name": "hotWaterReadings",
+      "title": "Hot Water Readings",
+      "description": "Choose which reported Ohmpilot measurements to show.",
+      "type": "dropdown",
+      "required": false,
+      "default": "both",
+      "data": [
+        {
+          "value": "both",
+          "title": "Temperature and heater draw"
+        },
+        {
+          "value": "temperature",
+          "title": "Temperature only"
+        },
+        {
+          "value": "heater",
+          "title": "Heater draw only"
+        }
+      ]
     }
   ],
   "scripts": {
@@ -99,12 +193,15 @@
     "publish": "npx @raycast/api@latest publish"
   },
   "dependencies": {
-    "@raycast/api": "2.3.1",
+    "@raycast/api": "2.16.0",
+    "@raycast/utils": "2.3.1",
+    "proper-lockfile": "4.1.2",
     "react": "19.3.0"
   },
   "devDependencies": {
     "@raycast/eslint-config": "2.2.0",
     "@types/node": "22.20.2",
+    "@types/proper-lockfile": "4.1.4",
     "@types/react": "19.3.0",
     "eslint": "10.10.0",
     "prettier": "3.9.6",
@@ -113,5 +210,19 @@
   },
   "platforms": [
     "macOS"
+  ],
+  "widgets": [
+    {
+      "name": "power-flow",
+      "title": "Power Flow",
+      "description": "See solar production, grid power, household load, and battery charge.",
+      "interval": "5m"
+    },
+    {
+      "name": "hot-water",
+      "title": "Hot Water",
+      "description": "See Ohmpilot tank temperature and heater draw as numbers or trends.",
+      "interval": "5m"
+    }
   ]
 }

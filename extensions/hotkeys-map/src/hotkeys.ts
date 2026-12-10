@@ -113,17 +113,38 @@ function parseSnapshot(raw: unknown, isBundled: boolean) {
 }
 
 export async function loadHotkeys(folder = directory) {
+  const unreadable: string[] = [];
   for (const name of ["user-state.json", "hotkeys.json"]) {
+    let json: string;
     try {
-      return parseSnapshot(
-        JSON.parse(await readFile(join(folder, name), "utf8")),
-        false,
-      );
+      json = await readFile(join(folder, name), "utf8");
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
+      throw error;
+    }
+    try {
+      const snapshot = parseSnapshot(JSON.parse(json), false);
+      const source = snapshot.starter ? "the starter map" : "the backup map";
+      return {
+        ...snapshot,
+        fallbackWarning: fallbackWarning(unreadable, source),
+      };
+    } catch {
+      unreadable.push(name);
     }
   }
-  return parseSnapshot(starter, true);
+  return {
+    ...parseSnapshot(starter, true),
+    fallbackWarning: fallbackWarning(unreadable, "the starter map"),
+  };
+}
+
+function fallbackWarning(
+  unreadable: string[],
+  source: string,
+): string | undefined {
+  if (unreadable.length === 0) return;
+  return `Could not load ${unreadable.join(" or ")}. Showing ${source}.`;
 }
 
 export type Snapshot = Awaited<ReturnType<typeof loadHotkeys>>;

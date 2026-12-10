@@ -7,14 +7,19 @@ const IMAGE_HOSTS = new Set([
   "isthara-prod-mig.s3.ap-south-1.amazonaws.com",
   "istharaprod.blob.core.windows.net",
 ]);
-const INR = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 });
+const INR = new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency: "INR",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
 const COUNT = new Intl.NumberFormat("en-IN");
 const DAYS = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
 
 export function rupees(n: number | null | undefined): string {
   const v = typeof n === "number" && Number.isFinite(n) ? n : 0;
-  // "₹1,250" and "₹82.95": Indian digit grouping, paise only when there are some.
-  return INR.format(v).replace(/\.00$/, "");
+  // "₹1,250.00" and "₹82.95": Indian digit grouping, always two decimals so prices line up.
+  return INR.format(v);
 }
 
 /** What the customer pays for one unit, including tax. */
@@ -59,9 +64,10 @@ export function rankScore(i: { rating?: number | null; reviewCount?: number | nu
   return (r * n + 3.5 * 10) / (n + 10);
 }
 
+/** "4.2 · 195 reviews", or nothing when the dish has no reviews. */
 export function ratingText(rating?: number | null, count?: number | null): string | undefined {
   if (!count || !rating) return undefined;
-  return `${rating.toFixed(1)} (${COUNT.format(count)})`;
+  return `${rating.toFixed(1)} · ${COUNT.format(count)} ${count === 1 ? "review" : "reviews"}`;
 }
 
 /** Only HTTPS images from Isthara's own storage, and only if the preference allows them. */

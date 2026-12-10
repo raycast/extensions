@@ -168,14 +168,14 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "~2.9.0",
+    "@raycast/api": "~2.15.1",
     "@raycast/utils": "^2.3.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
-    "@types/node": "22.19.17",
-    "@types/react": "19.0.10",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
     "eslint": "^10.5.0",
     "prettier": "^3.8.5",
     "typescript": "^6.0.3"

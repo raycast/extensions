@@ -124,10 +124,83 @@
       "type": "checkbox",
       "required": false,
       "default": false
+    },
+    {
+      "name": "discussionLayout",
+      "title": "Discussions Layout",
+      "description": "Choose how club discussions appear in Root Search.",
+      "type": "dropdown",
+      "required": false,
+      "default": "tiles",
+      "data": [
+        {
+          "value": "rows",
+          "title": "Rows"
+        },
+        {
+          "value": "tiles",
+          "title": "Tiles"
+        }
+      ]
+    },
+    {
+      "name": "discussionFilter",
+      "title": "Discussions to Show",
+      "description": "Filter recent discussions by their reported reply count.",
+      "type": "dropdown",
+      "required": false,
+      "default": "all",
+      "data": [
+        {
+          "value": "all",
+          "title": "All recent discussions"
+        },
+        {
+          "value": "replies",
+          "title": "With replies"
+        }
+      ]
+    },
+    {
+      "name": "discussionShowAuthor",
+      "title": "Discussion Details",
+      "description": "Show the author in an icon tooltip.",
+      "type": "checkbox",
+      "label": "Show author",
+      "required": false,
+      "default": true
+    },
+    {
+      "name": "discussionShowReplies",
+      "title": "Discussion Details",
+      "description": "Show a reply accessory for discussions with at least one reported reply.",
+      "type": "checkbox",
+      "label": "Show reply count",
+      "required": false,
+      "default": true
+    },
+    {
+      "name": "promptLayout",
+      "title": "Saved Prompts Layout",
+      "description": "Choose how your saved prompt titles appear.",
+      "type": "dropdown",
+      "required": false,
+      "default": "tiles",
+      "data": [
+        {
+          "value": "tiles",
+          "title": "Tiles"
+        },
+        {
+          "value": "rows",
+          "title": "Rows"
+        }
+      ]
     }
   ],
   "dependencies": {
-    "@raycast/api": "2.3.0",
+    "@raycast/api": "2.16.0",
+    "@raycast/utils": "2.3.1",
     "react": "19.3.0"
   },
   "devDependencies": {
@@ -149,5 +222,19 @@
     "test": "vitest run --dir tests",
     "check": "npm run build && npm run typecheck && npm test && npm run lint",
     "publish": "npx @raycast/api@latest publish"
-  }
+  },
+  "widgets": [
+    {
+      "name": "discussions",
+      "title": "Club Discussions",
+      "description": "See recent Tinkerer Club discussions, authors, and replies.",
+      "interval": "15m"
+    },
+    {
+      "name": "saved-prompts",
+      "title": "Saved Prompts",
+      "description": "Browse saved prompt titles and copy a full prompt on demand.",
+      "interval": "15m"
+    }
+  ]
 }

@@ -1,9 +1,9 @@
-import { Color, Icon, Keyboard, MenuBarExtra } from "@raycast/api";
+import { Icon, Keyboard, MenuBarExtra } from "@raycast/api";
 import { openCommand } from "./lib/errors";
 import { useCachedPromise } from "@raycast/utils";
 import { getOrders, getPoints } from "./lib/api";
 import { rupees } from "./lib/format";
-import { ParsedOrder, STATE_LABEL, isActive, parseOrder, stateIcon } from "./lib/orders";
+import { ParsedOrder, STATE_LABEL, isActive, parseOrder } from "./lib/orders";
 import { getSession } from "./lib/session";
 
 // Only on screen while an order is being made or waiting at the counter. The rest of the time
@@ -30,10 +30,6 @@ export default function Command() {
   const lead = active.find((o) => o.state === "ready") ?? active[0];
   return (
     <MenuBarExtra
-      icon={{
-        source: lead.state === "ready" ? Icon.CheckCircle : Icon.Clock,
-        tintColor: lead.state === "ready" ? Color.Green : undefined,
-      }}
       title={`${STATE_LABEL[lead.state]} · #${lead.number}`}
       tooltip={`Isthara order #${lead.number}`}
       isLoading={isLoading}
@@ -43,7 +39,6 @@ export default function Command() {
           {o.vendors.map((v) => (
             <MenuBarExtra.Item
               key={v.name}
-              icon={stateIcon(v.state)}
               title={v.name}
               subtitle={`${STATE_LABEL[v.state]} · ${v.items.map((i) => (i.qty > 1 ? `${i.qty} × ${i.name}` : i.name)).join(", ")}`}
               tooltip={v.items.map((i) => `${i.qty} × ${i.name}`).join("\n")}
@@ -62,7 +57,7 @@ export default function Command() {
         <MenuBarExtra.Item
           title="View Cart"
           icon={Icon.Cart}
-          shortcut={{ modifiers: ["cmd"], key: "b" }}
+          shortcut={{ macOS: { modifiers: ["cmd"], key: "b" }, Windows: { modifiers: ["ctrl"], key: "b" } }}
           onAction={go("cart")}
         />
         <MenuBarExtra.Item
@@ -71,9 +66,7 @@ export default function Command() {
           shortcut={Keyboard.Shortcut.Common.New}
           onAction={go("order-food")}
         />
-        {data?.points !== undefined ? (
-          <MenuBarExtra.Item title={`${rupees(data.points)} in points`} icon={Icon.Coins} />
-        ) : null}
+        {data?.points !== undefined ? <MenuBarExtra.Item title={`${rupees(data.points)} in points`} /> : null}
       </MenuBarExtra.Section>
     </MenuBarExtra>
   );

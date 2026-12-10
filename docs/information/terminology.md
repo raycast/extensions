@@ -31,3 +31,7 @@ Manifest is the `package.json` file of an [extension](terminology.md#extension).
 ## Tool
 
 Tools are a type of entry point for an extension. As opposed to a [command](terminology.md#command), they don’t show up in the root search and the user can’t directly interact with them. Instead, they are functionalities that the AI can use to interact with an extension.
+
+## Widget
+
+Widgets are a type of entry point for an extension. They show a small amount of information, such as a list of pull requests or what's playing, in a row at the top of the root search. Raycast runs them when their card needs data, so the user doesn't have to run a [command](terminology.md#command). See [Widgets](../widgets/getting-started.md).
