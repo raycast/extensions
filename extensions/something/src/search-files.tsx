@@ -90,6 +90,9 @@ export default function Command() {
   // Raycast keeps the selected row across renders when its id is still in the list, so a row
   // picked while typing stayed selected in the results of the finished query, wherever it ranked.
   // Each new set of results selects its top match instead; the arrow keys move it from there.
+  // The selection is controlled only until the next change: echoing every move back through
+  // selectedItemId would let an older id, arriving while a held arrow key keeps moving, pull the
+  // highlight back.
   const [selectedId, setSelectedId] = useState<string>();
   const [shownResult, setShownResult] = useState(result);
   if (result !== shownResult) {
@@ -103,7 +106,9 @@ export default function Command() {
       filtering={false}
       onSearchTextChange={setText}
       selectedItemId={selectedId}
-      onSelectionChange={(id) => setSelectedId(id ?? undefined)}
+      onSelectionChange={() => {
+        if (selectedId !== undefined) setSelectedId(undefined);
+      }}
       searchBarPlaceholder="Fuzzy search files…"
     >
       {oldMessage ? (
