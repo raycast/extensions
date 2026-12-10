@@ -111,9 +111,13 @@ async function loadShelf(preferences: WidgetPreferences): Promise<Shelf> {
   }
 
   const folderName = preferences.source === "folder" ? preferences.folder?.trim() : "";
-  const folder = folderName
-    ? folders.find((candidate) => candidate.name.trim().toLowerCase() === folderName.toLowerCase())
-    : folders.find((candidate) => candidate.id === DEFAULT_FOLDER.id);
+  // In folder mode an empty name matches nothing, so the card says no folder is chosen instead of showing Favorites.
+  const folder =
+    preferences.source === "folder"
+      ? folderName
+        ? folders.find((candidate) => candidate.name.trim().toLowerCase() === folderName.toLowerCase())
+        : undefined
+      : folders.find((candidate) => candidate.id === DEFAULT_FOLDER.id);
 
   return {
     ...base,

@@ -359,6 +359,7 @@ function IconDetailView({
   onRemoveFromFolder,
   isInFolder,
   onRefreshFolders,
+  isRoot = false,
 }: {
   iconName: string;
   apiKey?: string;
@@ -369,6 +370,8 @@ function IconDetailView({
   onRemoveFromFolder: (iconName: string, folderId: string) => void;
   isInFolder: (iconName: string, folderId: string) => boolean;
   onRefreshFolders: () => void;
+  /** True when a command returns this view at its root, where Raycast shows the command title. */
+  isRoot?: boolean;
 }) {
   const [styles, setStyles] = useState<Array<{ name: HugeiconsIconStyle; svg: string | null }>>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -532,7 +535,11 @@ function IconDetailView({
       inset={Grid.Inset.Large}
       isLoading={isLoading}
       filtering={false}
-      navigationTitle={`${iconName} • ${currentColorName} • ${uniqueStyles.length} unique style${uniqueStyles.length === 1 ? "" : "s"}`}
+      navigationTitle={
+        isRoot
+          ? undefined
+          : `${iconName} • ${currentColorName} • ${uniqueStyles.length} unique style${uniqueStyles.length === 1 ? "" : "s"}`
+      }
     >
       {isLoading && (
         <Grid.EmptyView
@@ -1273,6 +1280,7 @@ export default function Command(props: LaunchProps<{ launchContext?: BrowseLaunc
         onRemoveFromFolder={removeFromFolder}
         isInFolder={isInFolder}
         onRefreshFolders={loadData}
+        isRoot
       />
     );
   }

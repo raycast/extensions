@@ -71,6 +71,7 @@
           "title": "Folder Name",
           "description": "Used when Show is set to Folder Named Below",
           "type": "textfield",
+          "placeholder": "Design Icons",
           "required": false,
           "default": ""
         },
