@@ -21,7 +21,7 @@ and today's chart.
   prices and changes in the list instead.
 - **Filter by market** from the dropdown, and find recent symbols when the
   search bar is empty.
-- **Favorites**: press `⌘⇧P` on any symbol to pin it. Favorites lead the list
+- **Favorites**: press `⌘.` on any symbol to pin it. Favorites lead the list
   when the search bar is empty; reorder them with `⌘⌥↑` and `⌘⌥↓`.
 - **Favorites in Menu Bar**: your favorites' prices and changes in the menu
   bar, refreshed every five minutes. The first favorite leads the menu bar

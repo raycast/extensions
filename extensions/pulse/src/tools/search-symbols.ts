@@ -37,7 +37,8 @@ export default async function tool(input: Input) {
   const unlisted =
     typed &&
     (markets.length === 0 || markets.includes(typed.market)) &&
-    /[./^=]/.test(query) &&
+    // Typed tickers need their punctuation; a currency pair like USDVND is one without it.
+    (/[./^=]/.test(query) || typed.kind === "fx") &&
     !hits.some((hit) => hit.symbol === typed.symbol) &&
     hits.length < limit;
   const results = [...hits, ...(unlisted && typed ? [typed] : [])].map(describeInstrument);

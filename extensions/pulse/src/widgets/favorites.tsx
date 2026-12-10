@@ -1,17 +1,8 @@
 // The Favorites widget in Root Search: each favorite's price, change and today's line.
 // Before anything is pinned it shows the major indices, so the card is never blank.
-import {
-  Action,
-  ActionPanel,
-  Icon,
-  LaunchType,
-  Widget,
-  getPreferenceValues,
-  launchCommand,
-  showToast,
-  Toast,
-} from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { Action, ActionPanel, Color, Icon, LaunchType, Widget, getPreferenceValues, launchCommand } from "@raycast/api";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
+import { useEffect } from "react";
 import { changeColor } from "../lib/colors";
 import { loadFavorites } from "../lib/favorites";
 import { formatChange, formatNumber } from "../lib/format";
@@ -21,6 +12,7 @@ import { INDICES, Instrument, forexPair, instrumentCurrency, quotePageUrl } from
 
 /** A card shows at most twelve charts. */
 const WIDGET_LIMIT = 12;
+const REFRESH_MS = 5 * 60_000;
 const STARTER_INDICES = ["^GSPC", "^IXIC", "^HSI", "000001.SS", "^N225"];
 const SYSTEM_LOCALE = Intl.DateTimeFormat().resolvedOptions().locale;
 const PULSE_FOR_MAC_URL = "https://www.pulseticker.app/?utm_source=raycast&utm_medium=extension&utm_content=widget";
@@ -60,12 +52,24 @@ async function openSearch() {
   try {
     await launchCommand({ name: "search-symbol", type: LaunchType.UserInitiated });
   } catch (error) {
-    await showToast({ style: Toast.Style.Failure, title: "Could not open Search Quotes", message: String(error) });
+    await showFailureToast(error, { title: "Could not open Search Quotes" });
   }
 }
 
 export default function Favorites() {
   const { data, isLoading, error, revalidate } = useCachedPromise(loadCard, [], { keepPreviousData: true });
+
+  // The manifest's interval refreshes the card only while it is hidden; keep a visible card current too.
+  useEffect(() => {
+    const timer = setInterval(revalidate, REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [revalidate]);
+
+  // Prices kept from an earlier run say so when the latest refresh failed.
+  const stale =
+    error && data
+      ? { icon: { source: Icon.Warning, tintColor: Color.Orange }, tooltip: `Not updated: ${error.message}` }
+      : null;
 
   const cardActions = (
     <ActionPanel>
@@ -83,7 +87,7 @@ export default function Favorites() {
     <Widget.Charts isLoading={isLoading} actions={cardActions}>
       <Widget.EmptyState
         title={error ? "Prices unavailable" : "No favorites yet"}
-        subtitle={error ? error.message : "Press ⌘⇧P on a symbol in Search Quotes to pin it"}
+        subtitle={error ? error.message : "Press ⌘. on a symbol in Search Quotes to pin it"}
       />
       {(data?.instruments ?? []).map((instrument) => {
         const line = data?.lines[instrument.symbol];
@@ -95,6 +99,7 @@ export default function Favorites() {
             id={instrument.symbol}
             title={chartTitle(instrument)}
             accessories={[
+              ...(stale ? [stale] : []),
               { text: line ? formatNumber(line.price, currency) : "—" },
               { text: { value: formatChange(line?.changePercent), color } },
             ]}
