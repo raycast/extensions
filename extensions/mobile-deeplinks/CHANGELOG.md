@@ -1,6 +1,6 @@
 # Mobile Deeplinks Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-10
 
 - Open any custom-scheme or universal link on iOS Simulator, Android Emulator or connected device, and physical iPhone.
 - Auto-detect deeplinks from the clipboard or type/paste URLs directly in the search bar.
