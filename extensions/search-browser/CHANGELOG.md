@@ -1,6 +1,6 @@
 # Search Browser Changelog
 
-## [Private / Incognito Tab Support] - {PR_MERGE_DATE}
+## [Private / Incognito Tab Support] - 2026-12-10
 
 - Enhanced **New Private Tab** with an optional URL or search query argument and discoverable keywords (`incognito`, `safe`, `safe tab`, `private`, `anonymous`).
 - Added an optional **Tab Mode** (`Normal Tab` / `Private / Incognito Tab`) argument to **Open URL**.
