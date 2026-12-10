@@ -1,6 +1,6 @@
 # DocSearch Changelog
 
-## [Fix command icons and version crash] - {PR_MERGE_DATE}
+## [Fix command icons and version crash] - 2026-12-10
 
 - 🐛 Show the documentation logo on each command
 - 🐛 Fix a crash when the stored version tag does not exist for a documentation
