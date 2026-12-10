@@ -1297,7 +1297,6 @@ export default function Command(props: LaunchProps<{ launchContext?: BrowseLaunc
       searchBarPlaceholder={
         sourceMode === "free" ? "Search free Hugeicons by name..." : "Search Hugeicons by name, tag, or category..."
       }
-      navigationTitle="Hugeicons UI"
       pagination={
         searchedText.trim()
           ? {
