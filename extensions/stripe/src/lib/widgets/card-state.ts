@@ -1,5 +1,10 @@
 import { canKeepCachedData, classifyWidgetError, describeLoadError } from "@src/lib/widgets/errors";
-import { describeTargetState, type WidgetTarget, type WidgetTargetState } from "@src/lib/widgets/target";
+import {
+  READ_ACCOUNTS_FAILED,
+  describeTargetState,
+  type WidgetTarget,
+  type WidgetTargetState,
+} from "@src/lib/widgets/target";
 
 /**
  * What a single-account widget card shows, from its target and its data hook. No Raycast imports here, so this
@@ -27,7 +32,7 @@ export const getCardState = <T>(input: {
 }): CardState<T> => {
   const { targetState, targetError, data, error } = input;
   if (targetError) {
-    return { kind: "problem", title: "Couldn't Read Your Accounts", subtitle: "Try again later", action: "reload" };
+    return { kind: "problem", ...READ_ACCOUNTS_FAILED, action: "reload" };
   }
   if (!targetState) return { kind: "loading" };
   if (targetState.kind !== "ok")
@@ -39,7 +44,7 @@ export const getCardState = <T>(input: {
     if (data !== undefined && canKeepCachedData(kind)) return { kind: "data", target, data, refreshFailed: true };
     return {
       kind: "problem",
-      ...describeLoadError(kind, target.label),
+      ...describeLoadError(kind, target.shortLabel),
       action: kind === "auth" || kind === "permission" ? "manage-accounts" : "reload",
     };
   }

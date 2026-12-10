@@ -159,6 +159,10 @@ export const formatShortDate = (unixSeconds: number, locale?: string, timeZone?:
     unixSeconds * 1000,
   );
 
+/** "Dec 11"-style date without the weekday (unix seconds), for stat titles that must stay short. */
+export const formatDayMonth = (unixSeconds: number, locale?: string, timeZone?: string): string =>
+  new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone }).format(unixSeconds * 1000);
+
 /** "Nov 2026"-style month and year (unix seconds), in the runtime's time zone. */
 export const formatMonthYear = (unixSeconds: number, locale?: string, timeZone?: string): string =>
   new Intl.DateTimeFormat(locale, { month: "short", year: "numeric", timeZone }).format(unixSeconds * 1000);

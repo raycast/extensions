@@ -22,7 +22,7 @@ describe("getCardState", () => {
   it("shows target problems with the Manage Accounts action", () => {
     expect(
       getCardState({ targetState: { kind: "account-not-found", accountName: "Nope" }, data: 1, error: undefined }),
-    ).toMatchObject({ kind: "problem", title: 'No Account Named "Nope"', action: "manage-accounts" });
+    ).toMatchObject({ kind: "problem", title: "Account Not Found", action: "manage-accounts" });
     expect(getCardState({ targetState: { kind: "corrupt" }, data: undefined, error: undefined })).toMatchObject({
       kind: "problem",
       action: "manage-accounts",
@@ -44,8 +44,8 @@ describe("getCardState", () => {
   it("drops cached data when the key is rejected", () => {
     expect(getCardState({ targetState: ok, data: 5, error: { statusCode: 401 } })).toEqual({
       kind: "problem",
-      title: "Key Rejected for Acme GmbH · Live",
-      subtitle: "Update it in Manage Stripe Accounts",
+      title: "Key Rejected",
+      subtitle: "Live · Acme GmbH: update the key",
       action: "manage-accounts",
     });
   });

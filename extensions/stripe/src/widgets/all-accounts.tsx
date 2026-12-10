@@ -20,16 +20,22 @@ import { ALL_ACCOUNTS_MAX_PROFILES, WIDGET_MAX_ITEMS } from "@src/lib/widgets/co
 import { dashboardUrl } from "@src/lib/widgets/dashboard";
 import { classifyWidgetError, describeErrorForLog, describeLoadError } from "@src/lib/widgets/errors";
 import { getStaleProps } from "@src/lib/widgets/stale";
-import { ENVIRONMENT_LABELS, loadAllAccountTargets, type WidgetPreferences } from "@src/lib/widgets/target";
+import {
+  CORRUPT_ACCOUNTS,
+  ENVIRONMENT_LABELS,
+  READ_ACCOUNTS_FAILED,
+  loadAllAccountTargets,
+  type WidgetPreferences,
+} from "@src/lib/widgets/target";
 import { parseWidgetPeriod } from "@src/lib/widgets/time";
 import { allAccountsStats } from "@src/lib/widgets/view";
 
 const logError = (error: unknown) => console.error(describeErrorForLog(error));
 
 /**
- * Gross volume for the chosen period (today, this week or this month) and available balance for every account with a
- * key for the environment (the widget's preference, or the active environment for every account). Accounts load independently: one failing shows "Error"
- * without hiding the others. Read-only.
+ * Available balance and gross volume for the chosen period (today, this week or this month) for every account with a
+ * key for the environment (the widget's preference, or the active environment for every account). Accounts load
+ * independently: one failing shows "Error" without hiding the others. Read-only.
  */
 export default function AllAccountsWidget() {
   const preferences = getPreferenceValues<WidgetPreferences>();
@@ -63,12 +69,10 @@ export default function AllAccountsWidget() {
 
   const env = resolved ? ENVIRONMENT_LABELS[resolved.environment] : "";
   const emptyState = (() => {
-    if (config.error) return { title: "Couldn't Read Your Accounts", subtitle: "Try again later" };
-    if (config.data?.kind === "corrupt") {
-      return { title: "Saved Accounts Unreadable", subtitle: "Open Manage Stripe Accounts to repair them" };
-    }
+    if (config.error) return READ_ACCOUNTS_FAILED;
+    if (config.data?.kind === "corrupt") return CORRUPT_ACCOUNTS;
     if (resolved && resolved.targets.length === 0) {
-      return { title: `No ${env} Keys`, subtitle: `Add a ${env} key in Manage Stripe Accounts` };
+      return { title: `No ${env} Keys`, subtitle: "Add one in Manage Stripe Accounts" };
     }
     if (error && !data) return describeLoadError(classifyWidgetError(error), `${env} accounts`);
     return { title: "All Accounts", subtitle: "Loading…" };
@@ -106,7 +110,7 @@ export default function AllAccountsWidget() {
       <Widget.EmptyState {...emptyState} />
       {resolved &&
         stats.map((stat) => {
-          const target = resolved.targets.find((t) => t.profileId === stat.id);
+          const target = resolved.targets.find((t) => t.profileId === stat.profileId);
           const label = target?.label ?? `${env} accounts`;
           const staleProps = getStaleProps({
             updatedAt: stat.updatedAt ?? updatedAt,

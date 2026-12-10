@@ -28,11 +28,15 @@ describe("classifyWidgetError", () => {
 
 describe("messages", () => {
   it("names the account and environment, never the raw error", () => {
-    expect(describeLoadError("auth", "Acme GmbH · Live")).toEqual({
-      title: "Key Rejected for Acme GmbH · Live",
-      subtitle: "Update it in Manage Stripe Accounts",
+    expect(describeLoadError("auth", "Live · Acme GmbH")).toEqual({
+      title: "Key Rejected",
+      subtitle: "Live · Acme GmbH: update the key",
     });
-    expect(describeLoadError("network", "Acme GmbH · Test").subtitle).toContain("Acme GmbH · Test");
+    expect(describeLoadError("network", "Test · Acme GmbH").subtitle).toMatch(/^Test · Acme GmbH: /);
+    for (const kind of ["auth", "permission", "network", "other"] as const) {
+      // A small card's EmptyState title fits about 18 characters.
+      expect(describeLoadError(kind, "Live · Acme GmbH").title.length).toBeLessThanOrEqual(18);
+    }
   });
 
   it("redacts keys from log lines", () => {

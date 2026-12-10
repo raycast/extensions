@@ -30,17 +30,20 @@ export const classifyWidgetError = (error: unknown): WidgetErrorKind => {
 /** Whether cached data may still be shown: a key problem means the cache can't be confirmed to belong to the user. */
 export const canKeepCachedData = (kind: WidgetErrorKind): boolean => kind === "network" || kind === "other";
 
-/** What a card says when it has nothing to show because loading failed. `label` is "Acme GmbH · Live". */
+/**
+ * What a card says when it has nothing to show because loading failed: a short fixed title, and `label` ("Live · Acme
+ * GmbH", or "Live accounts") first in the subtitle, so a cut subtitle loses the advice rather than the account.
+ */
 export const describeLoadError = (kind: WidgetErrorKind, label: string): { title: string; subtitle: string } => {
   switch (kind) {
     case "auth":
-      return { title: `Key Rejected for ${label}`, subtitle: "Update it in Manage Stripe Accounts" };
+      return { title: "Key Rejected", subtitle: `${label}: update the key` };
     case "permission":
-      return { title: `Key Can't Read This Data`, subtitle: `${label}: give the restricted key read access` };
+      return { title: "Key Lacks Access", subtitle: `${label}: allow read access` };
     case "network":
       return { title: "Can't Reach Stripe", subtitle: `${label}: check your connection` };
     case "other":
-      return { title: "Couldn't Load from Stripe", subtitle: `${label}: try again later` };
+      return { title: "Couldn't Load", subtitle: `${label}: try again later` };
   }
 };
 

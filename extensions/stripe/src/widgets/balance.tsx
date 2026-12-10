@@ -43,7 +43,7 @@ export default function BalanceWidget() {
       <Widget.EmptyState
         {...getEmptyStateProps(state, {
           title: state.kind === "data" ? "No Balance" : "Balance",
-          subtitle: state.kind === "data" ? state.target.label : "Loading…",
+          subtitle: state.kind === "data" ? state.target.shortLabel : "Loading…",
         })}
       />
       {state.kind === "data" &&

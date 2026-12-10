@@ -211,13 +211,13 @@
     {
       "name": "volume",
       "title": "Volume",
-      "description": "Gross volume, successful payments, refunds and failed payments for one Stripe account: today, this week or this month.",
+      "description": "Gross volume, payments and refunds of one Stripe account, for today, this week or this month.",
       "interval": "15m",
       "preferences": [
         {
           "name": "account",
           "title": "Account",
-          "description": "Name of the Stripe account to show, as in Manage Stripe Accounts. Leave empty to follow the active account.",
+          "description": "Account name as in Manage Stripe Accounts. Empty: the active account.",
           "type": "textfield",
           "required": false,
           "default": ""
@@ -225,7 +225,7 @@
         {
           "name": "environment",
           "title": "Environment",
-          "description": "Which keys to use. Follow uses the environment selected in the extension.",
+          "description": "Live or Test keys. Follow Active: the extension's current choice.",
           "type": "dropdown",
           "required": false,
           "default": "follow",
@@ -247,7 +247,7 @@
         {
           "name": "period",
           "title": "Period",
-          "description": "Calendar period to date, in your local time: today since midnight, this week since Monday, or this month since the 1st.",
+          "description": "Calendar period to date, local time: from midnight, Monday or the 1st.",
           "type": "dropdown",
           "required": false,
           "default": "today",
@@ -271,13 +271,13 @@
     {
       "name": "balance",
       "title": "Balance",
-      "description": "Available and incoming Stripe balance, with the next payout or the expected one and its date.",
+      "description": "Available and incoming balance of one Stripe account, and its next or expected payout.",
       "interval": "30m",
       "preferences": [
         {
           "name": "account",
           "title": "Account",
-          "description": "Name of the Stripe account to show, as in Manage Stripe Accounts. Leave empty to follow the active account.",
+          "description": "Account name as in Manage Stripe Accounts. Empty: the active account.",
           "type": "textfield",
           "required": false,
           "default": ""
@@ -285,7 +285,7 @@
         {
           "name": "environment",
           "title": "Environment",
-          "description": "Which keys to use. Follow uses the environment selected in the extension.",
+          "description": "Live or Test keys. Follow Active: the extension's current choice.",
           "type": "dropdown",
           "required": false,
           "default": "follow",
@@ -309,13 +309,13 @@
     {
       "name": "all-accounts",
       "title": "All Accounts",
-      "description": "Gross volume (today, this week or this month) and available balance for every Stripe account you have set up.",
+      "description": "Available balance and gross volume (today, this week or this month) of each Stripe account.",
       "interval": "15m",
       "preferences": [
         {
           "name": "environment",
           "title": "Environment",
-          "description": "Which keys to use. Follow uses the environment selected in the extension.",
+          "description": "Live or Test keys for every account. Follow Active: the extension's current choice.",
           "type": "dropdown",
           "required": false,
           "default": "follow",
@@ -337,7 +337,7 @@
         {
           "name": "period",
           "title": "Period",
-          "description": "Calendar period to date, in your local time: today since midnight, this week since Monday, or this month since the 1st.",
+          "description": "Calendar period to date, local time: from midnight, Monday or the 1st.",
           "type": "dropdown",
           "required": false,
           "default": "today",

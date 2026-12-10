@@ -11,6 +11,7 @@ describe("toBalanceSections", () => {
       key: "available-usd",
       currency: "usd",
       currencyLabel: "USD",
+      kindLabel: "Available",
       amount: formatAmount(123456, "usd"),
       sourceTypes: [
         { label: "Card", amount: formatAmount(100000, "usd") },
@@ -22,6 +23,7 @@ describe("toBalanceSections", () => {
   it("formats zero-decimal balances in whole units", () => {
     const [, incoming] = toBalanceSections(balanceFixture());
     expect(incoming.kind).toBe("pending");
+    expect(incoming.funds[0].kindLabel).toBe("Incoming");
     expect(incoming.funds[0].amount).toBe(formatAmount(5000, "jpy"));
     expect(incoming.funds[0].amount).toContain("5,000");
   });

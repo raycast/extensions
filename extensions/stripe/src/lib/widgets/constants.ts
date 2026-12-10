@@ -55,7 +55,7 @@ export const INCOMING_LOOKBACK_DAYS = 60;
 
 /**
  * Currencies with a stat of their own on Volume (gross) and Balance (available). Narrow cards show four stats, so
- * two currencies leave room for the counts; a third currency or more is summed up in one "Other Currencies" stat.
+ * two currencies leave room for the counts; a third currency or more is summed up in one "Currencies" stat ("2 More").
  */
 export const MAX_CURRENCY_STATS = 2;
 
@@ -63,8 +63,8 @@ export const MAX_CURRENCY_STATS = 2;
 export const WIDGET_MAX_ITEMS = 12;
 
 /**
- * Accounts the All Accounts widget loads per refresh, at most: one stat each, after a summary stat that counts the
- * rest.
+ * Accounts the All Accounts widget loads per refresh, at most, after a summary stat that counts the rest: two stats
+ * each (balance and gross volume) while they fit, else one each (balance, gross volume in its tooltip).
  */
 export const ALL_ACCOUNTS_MAX_PROFILES = WIDGET_MAX_ITEMS - 1;
 

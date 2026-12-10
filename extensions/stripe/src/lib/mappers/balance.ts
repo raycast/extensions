@@ -22,13 +22,15 @@ export type BalanceFundsViewModel = {
   /** Lower-case ISO code, as Stripe and dashboard URLs use it. */
   currency: string;
   currencyLabel: string;
+  /** The section it is in ("Available", "Incoming", "Connect Reserved"), for the detail panel and search. */
+  kindLabel: string;
   amount: string;
   sourceTypes: Array<{ label: string; amount: string }>;
 };
 
 export type BalanceSection = { kind: BalanceKind; title: string; funds: BalanceFundsViewModel[] };
 
-const toFundsViewModel = (kind: BalanceKind, funds: BalanceFundsSource): BalanceFundsViewModel => {
+const toFundsViewModel = (kind: BalanceKind, kindLabel: string, funds: BalanceFundsSource): BalanceFundsViewModel => {
   const currency = funds.currency.toLowerCase();
   const sourceTypes = Object.entries(funds.source_types ?? {}).flatMap(([type, amount]) =>
     typeof amount === "number" ? [{ label: humanize(type), amount: formatAmount(amount, currency) }] : [],
@@ -37,6 +39,7 @@ const toFundsViewModel = (kind: BalanceKind, funds: BalanceFundsSource): Balance
     key: `${kind}-${currency}`,
     currency,
     currencyLabel: currency.toUpperCase(),
+    kindLabel,
     amount: formatAmount(funds.amount, currency),
     sourceTypes,
   };
@@ -56,5 +59,5 @@ export const toBalanceSections = (balance: BalanceSource): BalanceSection[] =>
   SECTIONS.map(({ kind, title }) => ({
     kind,
     title,
-    funds: (balance[kind] ?? []).map((funds) => toFundsViewModel(kind, funds)),
+    funds: (balance[kind] ?? []).map((funds) => toFundsViewModel(kind, title, funds)),
   })).filter((section) => section.funds.length > 0);

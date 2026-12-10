@@ -136,7 +136,11 @@ export const resolveAllAccountTargets = (
   return { environment, targets, withoutKey: state.profiles.length - targets.length };
 };
 
-/** Text for a card that can't load, keyed by why. Only names and environments: never a key or a raw error. */
+/**
+ * Text for a card that can't load, keyed by why. Only names and environments: never a key or a raw error. Titles are
+ * short and fixed (a small card fits about 18 characters a line); names the user typed go in the subtitle, first, so
+ * a cut subtitle loses the advice rather than the name.
+ */
 export const describeTargetProblem = (
   result: Exclude<WidgetTargetResult, { kind: "ok" }>,
 ): { title: string; subtitle: string } => {
@@ -144,22 +148,25 @@ export const describeTargetProblem = (
     case "no-profiles":
       return { title: "No Stripe Account", subtitle: "Add one in Manage Stripe Accounts" };
     case "account-not-found":
-      return {
-        title: `No Account Named "${result.accountName}"`,
-        subtitle: "Check the widget's Account setting or Manage Stripe Accounts",
-      };
+      return { title: "Account Not Found", subtitle: `"${result.accountName}": check the widget's Account setting` };
     case "ambiguous-name":
       return {
-        title: `${result.count} Accounts Named "${result.accountName}"`,
-        subtitle: "Rename one in Manage Stripe Accounts",
+        title: "Duplicate Name",
+        subtitle: `${result.count} accounts named "${result.accountName}": rename one`,
       };
     case "missing-key":
       return {
-        title: `No ${ENVIRONMENT_LABELS[result.environment]} Key for ${result.profileName}`,
-        subtitle: "Add it in Manage Stripe Accounts",
+        title: `No ${ENVIRONMENT_LABELS[result.environment]} Key`,
+        subtitle: `${result.profileName}: add one in Manage Stripe Accounts`,
       };
   }
 };
+
+/** The stored profiles can't be parsed: the card asks the user to open the extension, which repairs them. */
+export const CORRUPT_ACCOUNTS = { title: "Accounts Unreadable", subtitle: "Open Manage Stripe Accounts to repair" };
+
+/** Reading the stored profiles failed for another reason. */
+export const READ_ACCOUNTS_FAILED = { title: "Can't Read Accounts", subtitle: "Try again later" };
 
 /** The stored profiles could not be read (see `CorruptProfilesError`): the card asks the user to open the extension. */
 export type WidgetTargetState = WidgetTargetResult | { kind: "corrupt" };
@@ -189,10 +196,7 @@ export const loadWidgetTarget = async (
 /** Text for any target that can't be read, including unreadable storage. */
 export const describeTargetState = (
   state: Exclude<WidgetTargetState, { kind: "ok" }>,
-): { title: string; subtitle: string } =>
-  state.kind === "corrupt"
-    ? { title: "Saved Accounts Unreadable", subtitle: "Open Manage Stripe Accounts to repair them" }
-    : describeTargetProblem(state);
+): { title: string; subtitle: string } => (state.kind === "corrupt" ? CORRUPT_ACCOUNTS : describeTargetProblem(state));
 
 export type AllAccountsTargetState =
   | { kind: "ok"; environment: Environment; targets: WidgetTarget[]; withoutKey: number; scope: string }

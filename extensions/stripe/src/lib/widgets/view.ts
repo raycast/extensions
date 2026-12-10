@@ -11,7 +11,7 @@ import {
   type CurrencyOrder,
 } from "@src/lib/widgets/currency";
 import { formatCount } from "@src/lib/widgets/list";
-import { formatShortDate } from "@src/lib/widgets/time";
+import { formatDayMonth, formatShortDate } from "@src/lib/widgets/time";
 import { describeEarlierPeriod, PERIOD_LABELS, type VolumeSummary } from "@src/lib/widgets/volume";
 import { ENVIRONMENT_LABELS } from "@src/lib/widgets/target";
 import type { Environment } from "@src/types";
@@ -20,12 +20,21 @@ import type { Environment } from "@src/types";
  * The text of each widget's stats, built from the cached summaries. No Raycast imports here, so this module is
  * unit tested.
  *
- * A widget card has no title of its own, so the first stat, the card's headline number, is titled with the environment
- * and account only ("Live · Acme GmbH", environment first: a narrow card cuts the end of a title, so it only ever loses
- * the account name, which the tooltip repeats); the stats after it say what they are ("Gross USD"). Amounts in different currencies are never added or ranked: each of the
- * first {@link MAX_CURRENCY_STATS} currencies gets a stat of its own, and the rest one "Other Currencies" stat. Narrow
- * cards show only the first four stats, so the most important come first. Values that are lower bounds (a list hit
- * its page cap) end in "+".
+ * Space: a stat's title gets one line of about 14 characters in a column of a medium card (Raycast lays out one stat
+ * per page on the narrowest cards and up to four side by side at full width), and its value about 9 characters. So:
+ *
+ * - A widget card has no title of its own, so the first stat, the card's headline number, is titled with the
+ *   environment and account ("Live · Acme GmbH"), environment first and account last: a cut title only ever loses the
+ *   end of the account name, which the tooltip repeats.
+ * - The stats after it lead with what tells them apart ("USD Gross", "EUR Available", "Payout Dec 11"), so a cut keeps
+ *   the currency or date.
+ * - Long amounts are compact ("$45.7K", see {@link formatStatAmount}); the exact amount and everything secondary
+ *   (status, weekday, how currencies are ordered) is in the tooltip.
+ *
+ * Amounts in different currencies are never added or ranked: each of the first {@link MAX_CURRENCY_STATS} currencies
+ * gets a stat of its own, and the rest one "Currencies" stat ("2 More"). Narrow cards show only the first four stats,
+ * so the most important come first. Values that are lower bounds (a list hit its page cap) end in "+"; exact counts
+ * never do.
  */
 
 export type StatView = {
@@ -68,14 +77,17 @@ export const formatHeadlineTitle = (account: StatAccount, note?: string): string
 
 const code = (currency: string) => currency.toUpperCase();
 
+/** "2 More": the value of the stat that sums up currencies without a stat of their own (an exact count, so no "+"). */
+const formatMore = (count: number) => `${count} More`;
+
 /**
  * Stats for per-currency totals: one per currency for the first {@link MAX_CURRENCY_STATS} (all of them if only one
- * more would follow), then "Other Currencies" with how many more there are; the first is titled with the account.
+ * more would follow), then "Currencies" with how many more there are ("2 More"); the first is titled with the account.
  * No totals: one stat with `empty`.
  */
 const currencyStats = (options: {
   id: string;
-  /** "Gross", "Available". */
+  /** "Gross", "Available": titles read "USD Gross", currency first so a cut title keeps it. */
   noun: string;
   /** Appended to every title but the first, e.g. "Yesterday". */
   suffix?: string;
@@ -102,7 +114,7 @@ const currencyStats = (options: {
   const others = totals.slice(own.length);
   const stats = own.map((t, index): StatView => ({
     id: `${id}-${t.currency}`,
-    title: title(`${noun} ${code(t.currency)}`, index === 0),
+    title: title(`${code(t.currency)} ${noun}`, index === 0),
     value: `${formatStatAmount(t.amount, t.currency)}${plus(truncated)}`,
     detail: [`${description}${atLeast}: ${exact(t)}`, index === 0 ? orderNote : ""].filter(Boolean).join(" · "),
     link,
@@ -110,8 +122,8 @@ const currencyStats = (options: {
   if (others.length > 0) {
     stats.push({
       id: `${id}-other`,
-      title: title("Other Currencies", false),
-      value: `+${others.length}`,
+      title: title("Currencies", false),
+      value: formatMore(others.length),
       detail: `${description}${atLeast}: ${others.map(exact).join(" · ")}`,
       link,
     });
@@ -121,14 +133,16 @@ const currencyStats = (options: {
 
 /**
  * Volume: gross volume per currency (see {@link currencyStats}), successful payments, failed payments, refunded, for the
- * summary's period. The headline names the period ("Live · Week · Acme GmbH"), so it shows on every card.
+ * summary's period. The headline names the period between environment and account ("Live · Week · Acme GmbH"), so a
+ * cut title loses only the end of the account name.
  * `earlierPeriod` ("Yesterday", "Last Week") marks numbers kept from an earlier period because no refresh has succeeded
  * since it changed: every title says which period they are for, and every stat is stale.
  */
 export const volumeStats = (summary: VolumeSummary, account: StatAccount, earlierPeriod?: string): StatView[] => {
   const labels = PERIOD_LABELS[summary.period];
   const day = earlierPeriod ?? labels.phrase;
-  const suffix = earlierPeriod;
+  // Titles name the period before ("Yesterday") or just "Earlier" ("Week of Mon 23 Nov" doesn't fit); tooltips say which.
+  const suffix = earlierPeriod && (earlierPeriod === labels.previous ? earlierPeriod : "Earlier");
   const named = (title: string) => (suffix ? `${title} ${suffix}` : title);
   const note = earlierPeriod ? `${earlierPeriod}'s numbers: ${labels.phrase}'s haven't loaded yet` : "";
   const withNote = (stat: StatView): StatView =>
@@ -143,7 +157,7 @@ export const volumeStats = (summary: VolumeSummary, account: StatAccount, earlie
       id: "gross",
       noun: "Gross",
       suffix,
-      note: earlierPeriod ?? labels.title,
+      note: suffix || labels.title,
       account,
       totals: summary.gross,
       truncated: summary.chargesTruncated,
@@ -172,7 +186,8 @@ export const volumeStats = (summary: VolumeSummary, account: StatAccount, earlie
     },
     {
       id: "refunded",
-      title: named(refunded.more ? `Refunded ${refunded.more}` : "Refunded"),
+      // The value shows the first currency; "(+2)" says there are more, listed in the tooltip.
+      title: named(refunded.more ? `Refunded (+${summary.refunded.length - 1})` : "Refunded"),
       value: firstRefund ? `${formatStatAmount(firstRefund.amount, firstRefund.currency)}${refundsPlus}` : "0",
       detail: `Refunded ${day}${summary.refundsTruncated ? " (at least)" : ""}: ${refunded.all || "none"}`,
       link: payments,
@@ -184,8 +199,8 @@ export const volumeStats = (summary: VolumeSummary, account: StatAccount, earlie
 const ESTIMATE_NOTE = "Estimated from the payout schedule and balance; Stripe may differ";
 
 /**
- * The payout stats of the Balance card: the next created payout (pending or in transit); else the expected automatic
- * payout per currency (at most {@link MAX_CURRENCY_STATS}, further currencies in the last one's tooltip), "Manual"
+ * The payout stats of the Balance card: the next created payout (pending or in transit, "Payout Dec 11"); else the
+ * expected automatic payout per currency ("Payout ~Jan 4") (at most {@link MAX_CURRENCY_STATS}, further currencies in the last one's tooltip), "Manual"
  * for manual payouts, "None" when the schedule has nothing to pay out, or "Unknown" when the schedule couldn't be read.
  */
 const payoutStats = (summary: BalanceSummary): StatView[] => {
@@ -195,7 +210,7 @@ const payoutStats = (summary: BalanceSummary): StatView[] => {
     return [
       {
         id: "next-payout",
-        title: `Payout ${formatShortDate(payout.arrivalDate)}`,
+        title: `Payout ${formatDayMonth(payout.arrivalDate)}`,
         value: formatStatAmount(payout.amount, payout.currency),
         detail: `Next payout ${formatAmount(payout.amount, payout.currency)}, ${payout.status === "in_transit" ? "in transit" : "pending"}, arrives ${formatShortDate(payout.arrivalDate)}`,
         link: { dashboardPath: `payouts/${payout.id}`, title: "Open Payout" },
@@ -229,7 +244,8 @@ const payoutStats = (summary: BalanceSummary): StatView[] => {
   const others = estimate.amounts.slice(own.length);
   return own.map((a, index) => ({
     id: index === 0 ? "next-payout" : `next-payout-${a.currency}`,
-    title: `Expected ${date}`,
+    // "~": expected, not yet created by Stripe; the tooltip says it is an estimate.
+    title: `Payout ~${date}`,
     value: `${formatStatAmount(a.amount, a.currency)}${suffix}`,
     detail: [
       `Expected payout ${date}: ${exact(a)}${atLeast}`,
@@ -245,7 +261,7 @@ const payoutStats = (summary: BalanceSummary): StatView[] => {
 /**
  * Balance: available per currency (see {@link currencyStats}), the next payout (or the expected one, see
  * {@link payoutStats}), then incoming per currency (Stripe's `pending` balance, "Incoming" in the Dashboard), then
- * available and incoming of the currencies summed up in "Other Currencies", at most `maxItems` stats in all.
+ * available and incoming of the currencies summed up in "Currencies", at most `maxItems` stats in all.
  */
 export const balanceStats = (summary: BalanceSummary, account: StatAccount, maxItems: number): StatView[] => {
   const balance = { dashboardPath: "balance/overview", title: "Open Balance" };
@@ -270,7 +286,7 @@ export const balanceStats = (summary: BalanceSummary, account: StatAccount, maxI
     const other = available.find((s) => s.id === "available-other");
     const more = formatMoreCurrencies(hiddenCount);
     if (other) {
-      other.value = `+${summary.currencyCount - (available.length - 1)}`;
+      other.value = formatMore(summary.currencyCount - (available.length - 1));
       other.detail = `${other.detail} · ${more} not shown`;
     }
   }
@@ -279,7 +295,7 @@ export const balanceStats = (summary: BalanceSummary, account: StatAccount, maxI
   const stats: StatView[] = [...available, ...payoutStats(summary)];
   const incoming = (b: BalanceSummary["currencies"][number]): StatView => ({
     id: `incoming-${b.currency}`,
-    title: `Incoming ${code(b.currency)}`,
+    title: `${code(b.currency)} Incoming`,
     value: formatStatAmount(b.pending, b.currency),
     detail: `Incoming: ${formatAmount(b.pending, b.currency)}, not yet available for payout`,
     link: balance,
@@ -291,7 +307,7 @@ export const balanceStats = (summary: BalanceSummary, account: StatAccount, maxI
     stats.push(
       {
         id: `available-${b.currency}`,
-        title: `Available ${code(b.currency)}`,
+        title: `${code(b.currency)} Available`,
         value: formatStatAmount(b.available, b.currency),
         detail: `Available: ${formatAmount(b.available, b.currency)}`,
         link: balance,
@@ -302,18 +318,23 @@ export const balanceStats = (summary: BalanceSummary, account: StatAccount, maxI
   return stats.slice(0, maxItems);
 };
 
-type AccountStat = StatView & { updatedAt?: number };
+/** A stat of the All Accounts card, with the account it belongs to (none for the summary). */
+export type AccountStat = StatView & { updatedAt?: number; profileId?: string };
 
 /** "1 Error", "2 Errors". */
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
 /**
- * All Accounts. Accounts that failed come first, then the others in their stored order, one stat each: the value is
- * the available balance in the account's leading currency; the title is environment, account, "+N cur." when the
- * account has N other currencies, and the period's gross volume (leading currency) with the period ("$1.5K this
- * week"), so a narrow card cuts the gross volume first; the tooltip has every currency of both. Failed accounts show
- * "Error". Gross volume from an earlier period ("$1.5K last week": no refresh has succeeded since the period changed)
- * says so and is stale.
+ * All Accounts. Accounts that failed come first ("Error", titled with the account; the reason is in the tooltip), then
+ * the others in their stored order. Each account gets two stats when they all fit in `maxItems`:
+ *
+ * - its available balance in its leading currency, titled with the account only ("Acme GmbH");
+ * - the period's gross volume in its leading currency, titled with the period, then the account ("Today · Acme GmbH",
+ *   "Last Week · Acme GmbH" when no refresh has succeeded since the period changed: stale).
+ *
+ * With more accounts than that, each gets one stat, its balance, and the gross volume is in its tooltip. Tooltips list
+ * every currency of both. The environment is named once, in the first stat: the summary, or else the first account
+ * ("Live · Acme GmbH"); it is the same for every account of the card.
  *
  * A summary stat comes first whenever something would otherwise go unseen on a narrow card (four stats): an error,
  * profiles without a key for this environment, accounts not loaded, or more accounts than fit.
@@ -333,53 +354,79 @@ export const allAccountsStats = (
 ): AccountStat[] => {
   const { maxItems, notLoaded, withoutKey, narrowItems = 4, now = Date.now(), timeZone } = options;
   const env = ENVIRONMENT_LABELS[environment];
+  const errors = entries.filter((e) => !e.result.ok).length;
+  const ok = entries.length - errors;
+  const total = entries.length + notLoaded;
+  const pairStats = errors + 2 * ok;
+  const needsSummary = errors > 0 || withoutKey > 0 || notLoaded > 0 || pairStats > narrowItems;
+  const slots = maxItems - (needsSummary ? 1 : 0);
+  const paired = pairStats <= slots;
+
   const ordered = [...entries.filter((e) => !e.result.ok), ...entries.filter((e) => e.result.ok)];
-  const stats = ordered.map((entry): AccountStat => {
-    const name = `${env} · ${entry.profileName}`;
+  const stats = ordered.flatMap((entry, index): AccountStat[] => {
+    // The environment heads the card: in the summary if there is one, else in the first account's title.
+    const name = index === 0 && !needsSummary ? `${env} · ${entry.profileName}` : entry.profileName;
+    const base = { profileId: entry.profileId };
     if (!entry.result.ok) {
-      return {
-        id: entry.profileId,
-        title: `${name} · ${ACCOUNT_ERROR_LABELS[entry.result.errorKind]}`,
-        value: "Error",
-        detail: ACCOUNT_ERROR_LABELS[entry.result.errorKind],
-        link: { command: "manage-profiles" },
-      };
+      const reason = ACCOUNT_ERROR_LABELS[entry.result.errorKind];
+      return [
+        {
+          ...base,
+          id: entry.profileId,
+          title: name,
+          value: "Error",
+          detail: `${reason}: open Manage Stripe Accounts`,
+          link: { command: "manage-profiles" },
+        },
+      ];
     }
     const { gross: grossTotals, available: availableTotals, grossTruncated, period } = entry.result;
     const labels = PERIOD_LABELS[period];
     const earlier = describeEarlierPeriod(entry.result, now, { timeZone });
     // "today", "this week"; "last week" for the one before, "Week of Mon 23 Nov" before that.
     const phrase = earlier ? (earlier === labels.previous ? earlier.toLowerCase() : earlier) : labels.phrase;
-    const gross = summarizeCurrencies(grossTotals, "0", { compact: true });
+    const gross = summarizeCurrencies(grossTotals, "0");
     const available = summarizeCurrencies(availableTotals, "0");
     const firstAvailable = availableTotals[0];
-    // Currencies besides the value's: a value can't carry the note (a narrow card clips it, and a trailing "+" would
-    // read as a lower bound), so the title says "+2 cur." right after the account.
+    const firstGross = grossTotals[0];
+    const grossValue = firstGross
+      ? `${formatStatAmount(firstGross.amount, firstGross.currency)}${plus(grossTruncated)}`
+      : "0";
     const currencies = new Set([...availableTotals, ...grossTotals].map((t) => t.currency));
-    const otherCount = currencies.size - (currencies.size > 0 ? 1 : 0);
-    const others = otherCount > 0 ? [`+${otherCount} cur.`] : [];
-    return {
+    const availableText = `Available: ${available.all || "none"}`;
+    const grossText = `Gross ${phrase}: ${gross.all || "none"}${grossTruncated ? " (at least)" : ""}`;
+    const notes = [
+      ...(earlier ? [`${labels.phrase[0].toUpperCase()}${labels.phrase.slice(1)}'s numbers haven't loaded yet`] : []),
+      ...(currencies.size > 1 ? [`${currencies.size} currencies, not converted`] : []),
+    ];
+    const shared = { ...base, updatedAt: entry.result.updatedAt, stale: entry.stale };
+    const payments = { dashboardPath: "payments", title: "Open Payments" };
+    const balance: AccountStat = {
+      ...shared,
       id: entry.profileId,
-      title: [name, ...others, `${gross.value}${plus(grossTruncated)} ${phrase}`].join(" · "),
+      title: name,
       value: firstAvailable ? formatStatAmount(firstAvailable.amount, firstAvailable.currency) : "0",
-      updatedAt: entry.result.updatedAt,
-      detail: [
-        `Available: ${available.all || "none"}`,
-        `Gross ${phrase}: ${gross.all || "none"}${grossTruncated ? " (at least)" : ""}`,
-        ...(earlier ? [`${labels.phrase[0].toUpperCase()}${labels.phrase.slice(1)}'s numbers haven't loaded yet`] : []),
-        ...(otherCount > 0 ? [`${currencies.size} currencies, not converted`] : []),
-      ].join(" · "),
-      stale: entry.stale || !!earlier,
-      link: { dashboardPath: "payments", title: "Open Payments" },
+      // Without a stat of its own, the gross volume is in the balance's tooltip, and so is its staleness.
+      detail: [availableText, ...(paired ? [] : [grossText]), ...notes].join(" · "),
+      stale: entry.stale || (!paired && !!earlier),
+      link: { dashboardPath: "balance/overview", title: "Open Balance" },
     };
+    if (!paired) return [balance];
+    const volume: AccountStat = {
+      ...shared,
+      id: `${entry.profileId}:gross`,
+      // Period first: a cut title loses the end of the account name, never the period.
+      title: `${earlier === labels.previous ? earlier : earlier ? "Earlier" : labels.title} · ${entry.profileName}`,
+      value: grossValue,
+      detail: [grossText, ...notes].join(" · "),
+      stale: entry.stale || !!earlier,
+      link: payments,
+    };
+    return [balance, volume];
   });
 
-  const errors = entries.filter((e) => !e.result.ok).length;
-  const total = entries.length + notLoaded;
-  const needsSummary = errors > 0 || withoutKey > 0 || notLoaded > 0 || total > narrowItems;
   if (!needsSummary) return stats.slice(0, maxItems);
 
-  const ok = entries.length - errors;
   const parts = [
     ...(errors > 0 ? [plural(errors, "Error")] : []),
     ...(notLoaded > 0 ? [`${notLoaded} Not Shown`] : []),
@@ -393,8 +440,9 @@ export const allAccountsStats = (
     detail: [
       `${ok} of ${plural(total + withoutKey, "account")} loaded`,
       ...(errors > 0 ? [`${plural(errors, "account")} couldn't load`] : []),
-      ...(notLoaded > 0 ? [`${notLoaded} not loaded (the card shows ${maxItems - 1} at most)`] : []),
+      ...(notLoaded > 0 ? [`${notLoaded} not loaded (the card loads ${maxItems - 1} at most)`] : []),
       ...(withoutKey > 0 ? [`${plural(withoutKey, "account")} without a ${env} key`] : []),
+      ...(paired ? [] : ["Gross volume is in each account's tooltip"]),
     ].join(" · "),
     link: { command: "manage-profiles" },
   };

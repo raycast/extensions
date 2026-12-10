@@ -130,8 +130,8 @@ describe("duplicate account names", () => {
     const result = resolveWidgetTarget(state({ profiles: [acme, side, twin] }), { account: "Acme GmbH" });
     expect(result).toEqual({ kind: "ambiguous-name", accountName: "Acme GmbH", count: 2 });
     expect(describeTargetState(result as Exclude<typeof result, { kind: "ok" }>)).toEqual({
-      title: '2 Accounts Named "Acme GmbH"',
-      subtitle: "Rename one in Manage Stripe Accounts",
+      title: "Duplicate Name",
+      subtitle: '2 accounts named "Acme GmbH": rename one',
     });
   });
 });
@@ -155,14 +155,15 @@ describe("loadWidgetTarget", () => {
 
 describe("describeTargetState", () => {
   it("names the account and environment, never a key", () => {
-    expect(describeTargetState({ kind: "account-not-found", accountName: "Nope" }).title).toBe(
-      'No Account Named "Nope"',
-    );
-    expect(describeTargetState({ kind: "missing-key", profileName: "Client Sandbox", environment: "live" })).toEqual({
-      title: "No Live Key for Client Sandbox",
-      subtitle: "Add it in Manage Stripe Accounts",
+    expect(describeTargetState({ kind: "account-not-found", accountName: "Nope" })).toEqual({
+      title: "Account Not Found",
+      subtitle: `"Nope": check the widget's Account setting`,
     });
-    expect(describeTargetState({ kind: "corrupt" }).title).toBe("Saved Accounts Unreadable");
+    expect(describeTargetState({ kind: "missing-key", profileName: "Client Sandbox", environment: "live" })).toEqual({
+      title: "No Live Key",
+      subtitle: "Client Sandbox: add one in Manage Stripe Accounts",
+    });
+    expect(describeTargetState({ kind: "corrupt" }).title).toBe("Accounts Unreadable");
     expect(describeTargetState({ kind: "no-profiles" }).title).toBe("No Stripe Account");
   });
 });

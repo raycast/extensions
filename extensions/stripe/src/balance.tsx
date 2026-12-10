@@ -30,17 +30,24 @@ const BalanceActions = ({ funds, dashboardUrl }: { funds: BalanceFundsViewModel;
 );
 
 /**
- * Detail view showing breakdown of balance by source types (card, bank transfer, etc).
+ * Detail panel: which balance and currency the row is (the row itself shows only the amount, as the list column is
+ * narrow next to the panel), then the breakdown by source type (card, bank account, ...) when Stripe gives one.
  */
 const BalanceDetail = ({ funds }: { funds: BalanceFundsViewModel }) => (
   <List.Item.Detail
     metadata={
       <List.Item.Detail.Metadata>
-        <List.Item.Detail.Metadata.Label title="Source Types" />
-        <List.Item.Detail.Metadata.Separator />
-        {funds.sourceTypes.map(({ label, amount }) => (
-          <List.Item.Detail.Metadata.Label key={label} title={label} text={amount} />
-        ))}
+        <List.Item.Detail.Metadata.Label title={funds.kindLabel} text={funds.amount} />
+        <List.Item.Detail.Metadata.Label title="Currency" text={funds.currencyLabel} />
+        {funds.sourceTypes.length > 0 && (
+          <>
+            <List.Item.Detail.Metadata.Separator />
+            <List.Item.Detail.Metadata.Label title="By Source" />
+            {funds.sourceTypes.map(({ label, amount }) => (
+              <List.Item.Detail.Metadata.Label key={label} title={label} text={amount} />
+            ))}
+          </>
+        )}
       </List.Item.Detail.Metadata>
     }
   />
@@ -86,9 +93,10 @@ const Balance = () => {
             <List.Item
               key={funds.key}
               title={funds.amount}
+              keywords={[funds.currencyLabel, funds.kindLabel]}
               icon={{ source: Icon.BankNote, tintColor: Color.Green }}
               actions={<BalanceActions funds={funds} dashboardUrl={dashboardUrl} />}
-              detail={funds.sourceTypes.length > 0 ? <BalanceDetail funds={funds} /> : undefined}
+              detail={<BalanceDetail funds={funds} />}
             />
           ))}
         </List.Section>
