@@ -43,7 +43,7 @@ function report(result: ImportResult): string {
     );
   if (result.placeholders)
     lines.push(
-      `- ${plural(result.placeholders, "snippet holds", "snippets hold")} a Raycast placeholder such as {clipboard}, which types as plain text.`,
+      `- ${plural(result.placeholders, "snippet holds", "snippets hold")} a Raycast placeholder Slashtype does not fill (such as {argument} or {selection}), which types as plain text. {clipboard}, {cursor}, {date}, {time}, {datetime}, {day} and {uuid} keep working.`,
     );
   lines.push(
     "",
