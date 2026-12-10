@@ -1,6 +1,6 @@
 # Preview++ Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-10
 
 - Added **Open Workspace or Group** command with unified search, type filter dropdown, and drill-down into workspace groups and saved open tabs
 - Added **Open Workspace** command to search and open saved Preview++ workspaces, reveal folders in Finder, and copy folder paths or workspace IDs
