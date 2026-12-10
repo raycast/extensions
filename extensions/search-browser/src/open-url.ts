@@ -1,7 +1,13 @@
-import { Clipboard, LaunchProps, Toast, getPreferenceValues, showHUD, showToast } from "@raycast/api";
+import { Clipboard, LaunchProps, Toast, getPreferenceValues, open, showHUD, showToast } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
-import { isSearchBrowserInstalled, openUrlInSearch, showNotInstalledToast } from "./lib/browser";
-import { SearchEngineId } from "./lib/constants";
+import {
+  isAccessibilityPermissionError,
+  isSearchBrowserInstalled,
+  openUrlInPrivateTab,
+  openUrlInSearch,
+  showNotInstalledToast,
+} from "./lib/browser";
+import { PRIVACY_ACCESSIBILITY_URL, SearchEngineId } from "./lib/constants";
 import { readBrowserSettings } from "./lib/data";
 import { buildNavigableUrl, getDomain, looksLikeUrl } from "./lib/utils";
 
@@ -11,6 +17,7 @@ export default async function OpenUrlCommand(props: LaunchProps<{ arguments: Arg
     return;
   }
 
+  const isPrivate = props.arguments.mode === "private";
   let input = props.arguments.url?.trim() || "";
   if (!input) {
     const clipboardText = (await Clipboard.readText())?.trim() || "";
@@ -37,11 +44,25 @@ export default async function OpenUrlCommand(props: LaunchProps<{ arguments: Arg
       preferences.searchEngine as SearchEngineId | undefined,
       settings
     );
+    if (isPrivate) {
+      await openUrlInPrivateTab(url);
+      await showHUD(isSearch ? `Searching ${engineName} in Private Tab` : `Opened ${getDomain(url)} in Private Tab`);
+      return;
+    }
     await openUrlInSearch(url);
     await showHUD(
       isSearch ? `Searching ${engineName} in Search Browser` : `Opened ${getDomain(url)} in Search Browser`
     );
   } catch (error) {
-    await showFailureToast(error, { title: "Failed to open URL in Search Browser" });
+    await showFailureToast(error, {
+      title: isPrivate ? "Failed to open URL in private tab" : "Failed to open URL in Search Browser",
+      primaryAction:
+        isPrivate && isAccessibilityPermissionError(error)
+          ? {
+              title: "Open Accessibility Settings",
+              onAction: () => open(PRIVACY_ACCESSIBILITY_URL),
+            }
+          : undefined,
+    });
   }
 }

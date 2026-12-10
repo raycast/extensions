@@ -1,8 +1,9 @@
-import { Action, ActionPanel, Icon, Keyboard, closeMainWindow, popToRoot } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Keyboard, closeMainWindow, popToRoot } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { openUrlInSearch } from "../lib/browser";
 import { closeTabWithFeedback, switchToOpenTab } from "../lib/close-tab-action";
 import { SEARCH_BUNDLE_ID } from "../lib/constants";
+import { openUrlInPrivateTabWithFeedback, startNewPrivateTabWithFeedback } from "../lib/private-tab-action";
 import { SearchTab } from "../lib/types";
 import { formatMarkdownLink } from "../lib/utils";
 
@@ -82,6 +83,12 @@ export function BrowserItemActions({
         ) : (
           <Action title={primaryTitle} icon={Icon.Globe} onAction={() => handleOpenInSearch(url)} />
         )}
+        <Action
+          title="Open in Private Tab"
+          icon={{ source: Icon.EyeDisabled, tintColor: Color.Purple }}
+          shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
+          onAction={() => openUrlInPrivateTabWithFeedback(url)}
+        />
         <Action.OpenInBrowser title="Open in Default Browser" url={url} shortcut={Keyboard.Shortcut.Common.OpenWith} />
         {searchFallbackUrl && searchFallbackTitle && (
           <Action
@@ -108,6 +115,12 @@ export function BrowserItemActions({
       </ActionPanel.Section>
 
       <ActionPanel.Section>
+        <Action
+          title="New Private Tab"
+          icon={{ source: Icon.EyeDisabled, tintColor: Color.Purple }}
+          shortcut={{ modifiers: ["cmd", "shift"], key: "n" }}
+          onAction={startNewPrivateTabWithFeedback}
+        />
         <Action.CreateQuicklink
           title="Create Quicklink"
           quicklink={{ name: title, link: url, application: SEARCH_BUNDLE_ID }}
