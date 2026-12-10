@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { DroppyGate } from "./components/DroppyGate";
 import { asDroppyError, callTool, openDroppy, tool } from "./lib/droppy";
 import { describeError, showDroppyFailure } from "./lib/feedback";
+import { useLiveRefresh } from "./lib/hooks";
 import { escapeMarkdown, formatDuration } from "./lib/format";
 import { cacheImage, markdownImage } from "./lib/images";
 import { DroppyBlue, DroppyIcon, Muted, tinted } from "./lib/theme";
@@ -85,33 +86,28 @@ function useNow(intervalMs: number, enabled: boolean): number {
  * returns it as an image block (`include_artwork`), or nothing when the
  * player has no cover.
  */
+async function fetchArtwork(key: string): Promise<string | null> {
+  const result = await callTool<NowPlaying>("media_now_playing", { include_artwork: true });
+  // The track changed while the cover was on its way: it belongs to another song.
+  if (trackKey(result.data) !== key) return null;
+  const image = result.images[0];
+  if (image) return cacheImage("artwork", hashKey(key), image.data, image.mimeType, 30);
+  if (typeof result.data.artwork_path === "string" && existsSync(result.data.artwork_path)) {
+    return result.data.artwork_path;
+  }
+  return null;
+}
+
 function useArtwork(info: NowPlaying | undefined): string | undefined {
   const key = trackKey(info);
-  const [artwork, setArtwork] = useState<{ key: string; path?: string }>();
-  useEffect(() => {
-    if (!key) return;
-    if (artwork?.key === key && (!artwork.path || existsSync(artwork.path))) return;
-    let cancelled = false;
-    callTool<NowPlaying>("media_now_playing", { include_artwork: true })
-      .then((result) => {
-        if (cancelled || trackKey(result.data) !== key) return;
-        const image = result.images[0];
-        if (image) {
-          setArtwork({ key, path: cacheImage("artwork", hashKey(key), image.data, image.mimeType, 30) });
-        } else if (typeof result.data.artwork_path === "string" && existsSync(result.data.artwork_path)) {
-          setArtwork({ key, path: result.data.artwork_path });
-        } else {
-          setArtwork({ key });
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setArtwork({ key });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [key]);
-  return artwork && artwork.key === key ? artwork.path : undefined;
+  const { data } = useCachedPromise(fetchArtwork, [key ?? ""], {
+    execute: key !== undefined,
+    keepPreviousData: false,
+    // No cover is not worth a toast: the view shows the track without one.
+    onError: () => undefined,
+  });
+  // A cached cover whose file the system cleaned up since is no cover.
+  return key && data && existsSync(data) ? data : undefined;
 }
 
 function NowPlayingView() {
@@ -127,16 +123,11 @@ function NowPlayingView() {
       errorShown.current = false;
     },
   });
-  const volume = useCachedPromise(fetchVolume, [], { keepPreviousData: true });
+  // Volume is extra: when it can't be read, the view leaves the Sound actions out rather than toasting every few seconds.
+  const volume = useCachedPromise(fetchVolume, [], { keepPreviousData: true, onError: () => undefined });
 
-  useEffect(() => {
-    const timer = setInterval(playback.revalidate, POLL_MS);
-    return () => clearInterval(timer);
-  }, [playback.revalidate]);
-  useEffect(() => {
-    const timer = setInterval(volume.revalidate, VOLUME_POLL_MS);
-    return () => clearInterval(timer);
-  }, [volume.revalidate]);
+  useLiveRefresh(playback.revalidate, POLL_MS, true, playback.isLoading);
+  useLiveRefresh(volume.revalidate, VOLUME_POLL_MS, true, volume.isLoading);
 
   const sample = playback.data;
   const info = sample?.info;
@@ -206,64 +197,81 @@ function NowPlayingView() {
   };
 
   const vol = volume.data;
-  const refreshAction = (
-    <Action title="Refresh" icon={Icon.ArrowClockwise} shortcut={Keyboard.Shortcut.Common.Refresh} onAction={refresh} />
+  // Raycast binds Return and Command-Return to the first two actions, so an
+  // action in those slots takes no shortcut of its own.
+  const refreshAction = (slot: number) => (
+    <Action
+      title="Refresh"
+      icon={Icon.ArrowClockwise}
+      shortcut={slot >= 2 ? Keyboard.Shortcut.Common.Refresh : undefined}
+      onAction={refresh}
+    />
   );
-  const openAction = (
+  const openAction = (slot: number) => (
     <Action
       title="Open Droppy"
       icon={DroppyIcon}
-      shortcut={Keyboard.Shortcut.Common.Open}
+      shortcut={slot >= 2 ? Keyboard.Shortcut.Common.Open : undefined}
       onAction={() => openDroppy()}
     />
   );
-  const soundSection = vol ? (
-    <ActionPanel.Section title="Sound">
-      <Action
-        title="Volume up"
-        icon={Icon.SpeakerUp}
-        shortcut={{ modifiers: ["cmd"], key: "arrowUp" }}
-        onAction={() => setVolume(Math.min(100, vol.percent + VOLUME_STEP))}
-      />
-      <Action
-        title="Volume Down"
-        icon={Icon.SpeakerDown}
-        shortcut={{ modifiers: ["cmd"], key: "arrowDown" }}
-        onAction={() => setVolume(Math.max(0, vol.percent - VOLUME_STEP))}
-      />
-      <Action
-        title={vol.muted ? "Unmute" : "Mute"}
-        icon={vol.muted ? Icon.SpeakerOn : Icon.SpeakerOff}
-        shortcut={{ modifiers: ["cmd", "shift"], key: "m" }}
-        onAction={() => setMuted(!vol.muted)}
-      />
-      {vol.devices.length > 1 && (
-        <ActionPanel.Submenu title="Switch Output" icon={Icon.Headphones} shortcut={Keyboard.Shortcut.Common.OpenWith}>
-          {vol.devices.map((device) => (
-            <Action
-              key={device.uid}
-              title={device.name}
-              icon={device.current ? tinted(Icon.Checkmark) : device.built_in ? Icon.Monitor : Icon.Headphones}
-              onAction={() => (device.current ? undefined : setOutput(device.uid))}
-            />
-          ))}
-        </ActionPanel.Submenu>
-      )}
-    </ActionPanel.Section>
-  ) : null;
+  const soundSection = (lead: number) =>
+    vol ? (
+      <ActionPanel.Section title="Sound">
+        <Action
+          title="Volume up"
+          icon={Icon.SpeakerUp}
+          shortcut={lead >= 2 ? { modifiers: ["cmd"], key: "arrowUp" } : undefined}
+          onAction={() => setVolume(Math.min(100, vol.percent + VOLUME_STEP))}
+        />
+        <Action
+          title="Volume Down"
+          icon={Icon.SpeakerDown}
+          shortcut={{ modifiers: ["cmd"], key: "arrowDown" }}
+          onAction={() => setVolume(Math.max(0, vol.percent - VOLUME_STEP))}
+        />
+        <Action
+          title={vol.muted ? "Unmute" : "Mute"}
+          icon={vol.muted ? Icon.SpeakerOn : Icon.SpeakerOff}
+          shortcut={{ modifiers: ["cmd", "shift"], key: "m" }}
+          onAction={() => setMuted(!vol.muted)}
+        />
+        {vol.devices.length > 1 && (
+          <ActionPanel.Submenu
+            title="Switch Output"
+            icon={Icon.Headphones}
+            shortcut={{ modifiers: ["cmd", "shift"], key: "d" }}
+          >
+            {vol.devices.map((device) => (
+              <Action
+                key={device.uid}
+                title={device.name}
+                icon={device.current ? tinted(Icon.Checkmark) : device.built_in ? Icon.Monitor : Icon.Headphones}
+                onAction={() => (device.current ? undefined : setOutput(device.uid))}
+              />
+            ))}
+          </ActionPanel.Submenu>
+        )}
+      </ActionPanel.Section>
+    ) : null;
 
   // Droppy refused (media is off, permission missing) and there is nothing to show yet.
-  if (!sample && playback.error && !playback.isLoading) {
+  if (!sample && playback.error) {
     const problem = describeError(asDroppyError(playback.error));
     return (
       <Detail
+        isLoading={playback.isLoading}
         markdown={`![Droppy](extension-icon.png?raycast-height=96)\n\n## ${escapeMarkdown(problem.title)}\n\n${escapeMarkdown(
           asDroppyError(playback.error).message || problem.message,
         )}`}
         actions={
           <ActionPanel>
-            {refreshAction}
-            {openAction}
+            <Action title="Retry" icon={Icon.ArrowClockwise} onAction={refresh} />
+            {problem.fix ? (
+              <Action title={problem.fix.title} icon={Icon.ArrowRight} onAction={problem.fix.onAction} />
+            ) : (
+              openAction(1)
+            )}
           </ActionPanel>
         }
       />
@@ -282,10 +290,10 @@ function NowPlayingView() {
         actions={
           <ActionPanel>
             <Action title="Play" icon={Icon.Play} onAction={() => run(() => playback.mutate(tool("media_play")))} />
-            {soundSection}
+            {soundSection(1)}
             <ActionPanel.Section>
-              {refreshAction}
-              {openAction}
+              {refreshAction(vol ? 5 : 1)}
+              {openAction(vol ? 6 : 2)}
             </ActionPanel.Section>
           </ActionPanel>
         }
@@ -350,12 +358,7 @@ function NowPlayingView() {
               icon={info.playing ? Icon.Pause : Icon.Play}
               onAction={togglePlayback}
             />
-            <Action
-              title="Next Track"
-              icon={Icon.Forward}
-              shortcut={{ modifiers: ["cmd"], key: "arrowRight" }}
-              onAction={() => transport("media_next")}
-            />
+            <Action title="Next Track" icon={Icon.Forward} onAction={() => transport("media_next")} />
             <Action
               title="Previous Track"
               icon={Icon.Rewind}
@@ -377,10 +380,10 @@ function NowPlayingView() {
               onAction={() => seek(-SKIP_SECONDS)}
             />
           </ActionPanel.Section>
-          {soundSection}
+          {soundSection(5)}
           <ActionPanel.Section>
-            {refreshAction}
-            {openAction}
+            {refreshAction(8)}
+            {openAction(9)}
           </ActionPanel.Section>
         </ActionPanel>
       }

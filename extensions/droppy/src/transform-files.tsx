@@ -11,11 +11,11 @@ import {
   showInFinder,
   useNavigation,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
-import { useMemo, useState } from "react";
+import { useForm, usePromise } from "@raycast/utils";
+import { useMemo, useRef } from "react";
 import { addPathsToDroppy, selectedFinderPaths } from "./add-to-shelf";
 import { DroppyGate } from "./components/DroppyGate";
-import { openDroppy, openDroppyLink, tool } from "./lib/droppy";
+import { asDroppyError, openDroppy, openDroppyLink, tool } from "./lib/droppy";
 import { withToast } from "./lib/feedback";
 import { formatBytes, plural } from "./lib/format";
 import { useDroppyTool } from "./lib/hooks";
@@ -363,7 +363,7 @@ export function TransformFiles({ paths, origin }: { paths: string[]; origin: "Fi
 
 function TransformList({ paths, origin }: { paths: string[]; origin: "Finder" | "Shelf" | "File Tray" }) {
   const args = useMemo(() => ({ paths }), [paths]);
-  const { data, isLoading, revalidate } = useDroppyTool<TransformOptionsResult>("transform_options", args);
+  const { data, isLoading, error, revalidate } = useDroppyTool<TransformOptionsResult>("transform_options", args);
   const held = origin !== "Finder";
   const run = useRunner(paths, held);
 
@@ -381,18 +381,23 @@ function TransformList({ paths, origin }: { paths: string[]; origin: "Finder" | 
     ? `${describeFiles(kinds, files.length || paths.length)} from ${origin}`
     : `${plural(paths.length, "File")} from ${origin}`;
 
-  const commonActions = (
+  /**
+   * Opening in Droppy and refreshing, after `lead` actions of a row's own.
+   * Raycast binds Return and Command-Return to the first two actions, so an
+   * action in those slots takes no shortcut of its own.
+   */
+  const commonActions = (lead: number) => (
     <ActionPanel.Section>
       <Action
         title="Open in Droppy Transform"
         icon={DroppyIcon}
-        shortcut={Keyboard.Shortcut.Common.Open}
+        shortcut={lead >= 2 ? Keyboard.Shortcut.Common.Open : undefined}
         onAction={() => openDroppyLink("transform", { path: paths })}
       />
       <Action
         title="Refresh"
         icon={Icon.ArrowClockwise}
-        shortcut={Keyboard.Shortcut.Common.Refresh}
+        shortcut={lead >= 1 ? Keyboard.Shortcut.Common.Refresh : undefined}
         onAction={revalidate}
       />
     </ActionPanel.Section>
@@ -400,6 +405,27 @@ function TransformList({ paths, origin }: { paths: string[]; origin: "Finder" | 
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search operations and presets">
+      {!data && error ? (
+        <List.Section title="Operations">
+          <List.Item
+            id="load-failed"
+            icon={Glyph.warning}
+            title="Couldn't Load the Operations"
+            subtitle={asDroppyError(error).message}
+            actions={
+              <ActionPanel>
+                <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+                <Action
+                  title="Open in Droppy Transform"
+                  icon={DroppyIcon}
+                  onAction={() => openDroppyLink("transform", { path: paths })}
+                />
+              </ActionPanel>
+            }
+          />
+        </List.Section>
+      ) : null}
+
       {data && operations.length === 0 && presets.length === 0 ? (
         <List.Section title="Operations">
           <List.Item
@@ -407,7 +433,7 @@ function TransformList({ paths, origin }: { paths: string[]; origin: "Finder" | 
             icon={Glyph.warning}
             title="Nothing Applies to These Files"
             subtitle="No operation works on them together, or the ones that do are off in Droppy Settings, Transform"
-            actions={<ActionPanel>{commonActions}</ActionPanel>}
+            actions={<ActionPanel>{commonActions(0)}</ActionPanel>}
           />
         </List.Section>
       ) : null}
@@ -430,7 +456,7 @@ function TransformList({ paths, origin }: { paths: string[]; origin: "Finder" | 
               actions={
                 <ActionPanel>
                   <Action title="Open Droppy" icon={DroppyIcon} onAction={() => openDroppy()} />
-                  {commonActions}
+                  {commonActions(1)}
                 </ActionPanel>
               }
             />
@@ -458,7 +484,7 @@ function TransformList({ paths, origin }: { paths: string[]; origin: "Finder" | 
                       icon={Icon.Play}
                       onAction={() => run({ preset: preset.id }, preset.name, info.working)}
                     />
-                    {commonActions}
+                    {commonActions(1)}
                   </ActionPanel>
                 }
               />
@@ -472,11 +498,11 @@ function TransformList({ paths, origin }: { paths: string[]; origin: "Finder" | 
           {operations.map((operation) => {
             const info = operationInfo(operation.operation);
             const fields = relevantOptions(operation, kinds).filter((name) => data?.options?.[name]);
+            // The first or second action, so Return or Command-Return runs it without a shortcut of its own.
             const runDefaults = (
               <Action
                 title={fields.length > 0 ? "Run with Defaults" : info.title}
                 icon={Icon.Play}
-                shortcut={fields.length > 0 ? { modifiers: ["cmd"], key: "return" } : undefined}
                 onAction={() => run({ operation: operation.operation }, info.title, info.working)}
               />
             );
@@ -514,7 +540,7 @@ function TransformList({ paths, origin }: { paths: string[]; origin: "Finder" | 
                       />
                     ) : null}
                     {runDefaults}
-                    {commonActions}
+                    {commonActions(fields.length > 0 ? 2 : 1)}
                   </ActionPanel>
                 }
               />
@@ -541,7 +567,7 @@ function TransformList({ paths, origin }: { paths: string[]; origin: "Finder" | 
                   <Action.ShowInFinder path={filePath} />
                   <Action.Open title="Open" target={filePath} />
                   <Action.ToggleQuickLook shortcut={Keyboard.Shortcut.Common.ToggleQuickLook} />
-                  {commonActions}
+                  {commonActions(3)}
                 </ActionPanel>
               }
             />
@@ -578,63 +604,74 @@ function TransformOptionsForm({
   const info = operationInfo(operation.operation);
   const run = useRunner(paths, held);
   const schemas = data.options ?? {};
-  const [values, setValues] = useState<Record<string, FormValue>>(() => {
-    const initial: Record<string, FormValue> = {};
-    for (const name of fields) {
-      const schema = schemas[name];
-      initial[name] = initialValue(schema, choicesFor(name, schema, data, kinds));
-    }
-    return initial;
-  });
-  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
-  const set = (name: string, value: FormValue) => {
-    setValues((current) => ({ ...current, [name]: value }));
-    if (errors[name]) setErrors((current) => ({ ...current, [name]: undefined }));
+  const choices = useMemo(
+    () => Object.fromEntries(fields.map((name) => [name, choicesFor(name, schemas[name], data, kinds)])),
+    [fields, schemas, data, kinds],
+  );
+  /** Numbers typed by hand, rather than picked from a list or ticked. */
+  const isTypedNumber = (name: string) => {
+    const schema = schemas[name];
+    return (schema.type === "integer" || schema.type === "number") && !choices[name]?.length;
   };
 
-  const visible = fields.filter((name) => isShown(name, values));
+  const initialValues = useMemo(
+    () => Object.fromEntries(fields.map((name) => [name, initialValue(schemas[name], choices[name])])),
+    [fields, schemas, choices],
+  );
+  // The form's current values, for rules that skip a field the form hides.
+  const shownValues = useRef<Record<string, FormValue>>(initialValues);
 
-  async function submit() {
-    const options: Record<string, unknown> = {};
-    const found: Record<string, string | undefined> = {};
-    for (const name of visible) {
-      const schema = schemas[name];
-      const value = values[name];
-      const choices = choicesFor(name, schema, data, kinds);
-      if (schema.type === "boolean") {
-        options[name] = value === true;
-      } else if (choices && choices.length > 0) {
-        options[name] = schema.type === "integer" || schema.type === "number" ? Number(value) : value;
-      } else if (schema.type === "integer" || schema.type === "number") {
-        const error = validateNumber(schema, String(value));
-        if (error) found[name] = error;
-        else options[name] = Number(String(value).trim());
-      } else {
-        const text = String(value).trim();
-        if (text) options[name] = text;
+  const { handleSubmit, itemProps, values, setValidationError } = useForm<Record<string, FormValue>>({
+    initialValues,
+    // Only the fields on screen are checked: a hidden field is not sent.
+    validation: Object.fromEntries(
+      fields
+        .filter(isTypedNumber)
+        .map((name) => [
+          name,
+          (value?: FormValue) =>
+            isShown(name, shownValues.current) ? validateNumber(schemas[name], String(value ?? "")) : undefined,
+        ]),
+    ),
+    async onSubmit(submitted) {
+      const options: Record<string, unknown> = {};
+      for (const name of fields.filter((field) => isShown(field, submitted))) {
+        const schema = schemas[name];
+        const value = submitted[name];
+        if (schema.type === "boolean") {
+          options[name] = value === true;
+        } else if (choices[name]?.length) {
+          options[name] = schema.type === "integer" || schema.type === "number" ? Number(value) : value;
+        } else if (isTypedNumber(name)) {
+          options[name] = Number(String(value).trim());
+        } else {
+          const text = String(value ?? "").trim();
+          if (text) options[name] = text;
+        }
       }
-    }
-    if (
-      typeof options.trim_end === "number" &&
-      typeof options.trim_start === "number" &&
-      options.trim_end > 0 &&
-      options.trim_end <= options.trim_start
-    ) {
-      found.trim_end = "Must be after the start, or 0 for the end";
-    }
-    if (Object.values(found).some(Boolean)) {
-      setErrors(found);
-      return;
-    }
-    await run({ operation: operation.operation, options }, info.title, info.working);
-  }
+      if (
+        typeof options.trim_end === "number" &&
+        typeof options.trim_start === "number" &&
+        options.trim_end > 0 &&
+        options.trim_end <= options.trim_start
+      ) {
+        // A rule across two fields, so it is checked here rather than in either field's own rule.
+        setValidationError("trim_end", "Must be after the start, or 0 for the end");
+        return false;
+      }
+      await run({ operation: operation.operation, options }, info.title, info.working);
+    },
+  });
+  shownValues.current = values;
+
+  const visible = fields.filter((name) => isShown(name, values));
 
   return (
     <Form
       navigationTitle={info.title}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title={info.title} icon={Icon.Play} onSubmit={submit} />
+          <Action.SubmitForm title={info.title} icon={Icon.Play} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
@@ -642,8 +679,7 @@ function TransformOptionsForm({
       {visible.map((name) => {
         const schema = schemas[name];
         const title = OPTION_TITLES[name] ?? humanize(name);
-        const choices = choicesFor(name, schema, data, kinds);
-        const value = values[name];
+        const field = itemProps[name];
         if (schema.type === "boolean") {
           return (
             <Form.Checkbox
@@ -652,22 +688,25 @@ function TransformOptionsForm({
               title={title}
               label={name === "compress_removes_metadata" ? "Remove location and camera details" : humanize(name)}
               info={schema.description}
-              value={value === true}
-              onChange={(next) => set(name, next)}
+              value={field.value === true}
+              error={field.error}
+              onChange={field.onChange}
             />
           );
         }
-        if (choices && choices.length > 0) {
+        const list = choices[name];
+        if (list && list.length > 0) {
           return (
             <Form.Dropdown
               key={name}
               id={name}
               title={title}
               info={schema.description}
-              value={String(value)}
-              onChange={(next) => set(name, next)}
+              value={String(field.value)}
+              error={field.error}
+              onChange={field.onChange}
             >
-              {choices.map((choice) => (
+              {list.map((choice) => (
                 <Form.Dropdown.Item key={String(choice)} value={String(choice)} title={valueTitle(name, choice)} />
               ))}
             </Form.Dropdown>
@@ -680,9 +719,10 @@ function TransformOptionsForm({
             title={title}
             placeholder={placeholderFor(schema)}
             info={schema.description}
-            value={String(value ?? "")}
-            error={errors[name]}
-            onChange={(next) => set(name, next)}
+            value={String(field.value ?? "")}
+            error={field.error}
+            onChange={field.onChange}
+            onBlur={field.onBlur}
           />
         );
       })}
@@ -731,12 +771,7 @@ function TransformResults({ result, title }: { result: TransformFilesResult; tit
                   <ActionPanel>
                     <ActionPanel.Section>
                       <Action title="Show in Finder" icon={Icon.Finder} onAction={() => showInFinder(output.path)} />
-                      <Action
-                        title="Open"
-                        icon={Icon.ArrowNe}
-                        shortcut={Keyboard.Shortcut.Common.Open}
-                        onAction={() => open(output.path)}
-                      />
+                      <Action title="Open" icon={Icon.ArrowNe} onAction={() => open(output.path)} />
                       <Action.ToggleQuickLook shortcut={Keyboard.Shortcut.Common.ToggleQuickLook} />
                       <Action.CopyToClipboard
                         title="Copy File"
@@ -748,7 +783,7 @@ function TransformResults({ result, title }: { result: TransformFilesResult; tit
                       <Action
                         title="Add to Shelf"
                         icon={tinted(Icon.Tray)}
-                        shortcut={Keyboard.Shortcut.Common.Duplicate}
+                        shortcut={{ modifiers: ["cmd", "shift"], key: "a" }}
                         onAction={() =>
                           withToast({ working: "Adding to Shelf", done: "Added to Shelf" }, () =>
                             addPathsToDroppy([output.path], "shelf"),

@@ -1,8 +1,9 @@
 import { Action, ActionPanel, Icon, launchCommand, LaunchType, open, showInFinder, Widget } from "@raycast/api";
-import { useEffect, useState } from "react";
-import { openDroppy, readJSONResource } from "../lib/droppy";
+import { useCachedPromise } from "@raycast/utils";
+import { openDroppy, readJSONResource, widgetDeadline } from "../lib/droppy";
 import { formatBytes } from "../lib/format";
 import { tinted } from "../lib/theme";
+import { widgetProblem } from "../lib/widgets";
 
 const MAX_ITEMS = 12;
 
@@ -27,8 +28,8 @@ const KIND_LABELS: Record<string, string> = {
 };
 
 async function loadShelf(): Promise<ShelfEntry[]> {
-  const data = await readJSONResource<{ items?: ShelfEntry[] }>("droppy://shelf");
-  return data.items ?? [];
+  const data = await readJSONResource<{ items?: ShelfEntry[] }>("droppy://shelf", widgetDeadline());
+  return (data.items ?? []).slice(0, MAX_ITEMS);
 }
 
 function entrySubtitle(entry: ShelfEntry): string {
@@ -44,30 +45,19 @@ function entrySubtitle(entry: ShelfEntry): string {
   return KIND_LABELS[entry.kind] ?? "File";
 }
 
-type State = { phase: "loading" } | { phase: "ready"; items: ShelfEntry[] } | { phase: "failed" };
-
 export default function ShelfWidget() {
-  const [state, setState] = useState<State>({ phase: "loading" });
-
-  useEffect(() => {
-    let cancelled = false;
-    loadShelf()
-      .then((data) => {
-        if (!cancelled) setState({ phase: "ready", items: data.slice(0, MAX_ITEMS) });
-      })
-      .catch(() => {
-        if (!cancelled) setState({ phase: "failed" });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const items = state.phase === "ready" ? state.items : [];
+  const { data, error, isLoading } = useCachedPromise(loadShelf, [], {
+    keepPreviousData: true,
+    // The empty state shows the failure; a widget never toasts on its own.
+    onError: () => undefined,
+  });
+  // The files last read stay up when a refresh fails; the failure shows only with nothing to show.
+  const items = data ?? [];
+  const failed = !!error && items.length === 0;
 
   return (
     <Widget.List
-      isLoading={state.phase === "loading"}
+      isLoading={isLoading}
       layout={Widget.List.Layout.Tiles}
       actions={
         <ActionPanel>
@@ -80,8 +70,8 @@ export default function ShelfWidget() {
         </ActionPanel>
       }
     >
-      {state.phase === "failed" ? (
-        <Widget.EmptyState title="Droppy isn't answering" subtitle="Open Browse Shelf to set up Droppy for Raycast" />
+      {failed ? (
+        <Widget.EmptyState title={widgetProblem(error).title} subtitle={widgetProblem(error).subtitle} />
       ) : (
         <Widget.EmptyState title="Your shelf is empty" subtitle="Drop files on the notch to keep them here" />
       )}

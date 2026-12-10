@@ -1,7 +1,8 @@
 import { Action, ActionPanel, Color, Icon, Keyboard, List } from "@raycast/api";
 import { useState } from "react";
 import { DroppyGate } from "./components/DroppyGate";
-import { openDroppyLink, tool } from "./lib/droppy";
+import { failedWithoutData, LoadFailure } from "./components/LoadFailure";
+import { asDroppyError, openDroppyLink, tool } from "./lib/droppy";
 import { withToast } from "./lib/feedback";
 import { useDroppyTool } from "./lib/hooks";
 import { formatBytes, formatFullDate, parseDate, plural } from "./lib/format";
@@ -171,6 +172,8 @@ function DropletManager() {
   const query = searchText.trim();
 
   const installed = useDroppyTool<DropletList>("droplets_list", {});
+  // A failed read with nothing cached says so, instead of "No Droplets Yet".
+  const failed = failedWithoutData(installed.error, installed.data !== undefined);
   const art = useDropletArt();
   const store = useDroppyTool<StoreSearch>(
     "droplets_store_search",
@@ -330,12 +333,7 @@ function DropletManager() {
               ) : (
                 <Action title="Turn on Droplet" icon={Icon.Power} onAction={() => setEnabled(droplet, true)} />
               )}
-              <Action
-                title="Open in Droppy"
-                icon={DroppyIcon}
-                shortcut={Keyboard.Shortcut.Common.Open}
-                onAction={() => openInDroppy(droplet.id)}
-              />
+              <Action title="Open in Droppy" icon={DroppyIcon} onAction={() => openInDroppy(droplet.id)} />
               {droplet.update_available ? (
                 <Action
                   title="Update Droplet"
@@ -357,6 +355,7 @@ function DropletManager() {
                       key={`${action.kind}-${action.id}`}
                       title={action.title}
                       icon={action.destructive ? { source: Icon.Warning, tintColor: Color.Orange } : Icon.Play}
+                      style={action.destructive ? Action.Style.Destructive : undefined}
                       onAction={() => runAction(droplet, action)}
                     />
                   ))}
@@ -411,12 +410,7 @@ function DropletManager() {
                 icon={Icon.Download}
                 onAction={() => install(item.id, item.name, false)}
               />
-              <Action
-                title="Open in Droppy"
-                icon={DroppyIcon}
-                shortcut={Keyboard.Shortcut.Common.Open}
-                onAction={() => openInDroppy(item.id)}
-              />
+              <Action title="Open in Droppy" icon={DroppyIcon} onAction={() => openInDroppy(item.id)} />
             </ActionPanel.Section>
             <ActionPanel.Section>{refreshAction}</ActionPanel.Section>
           </ActionPanel>
@@ -446,23 +440,29 @@ function DropletManager() {
           {storeItems.map(storeItem)}
         </List.Section>
       ) : null}
-      <List.EmptyView
-        icon={DroppyIcon}
-        title={query ? "No Matching Droplets" : "No Droplets Yet"}
-        description={
-          storeUnavailable
-            ? "This copy of Droppy does not download droplets from the Store."
-            : store.data?.catalog.error
-              ? `The Droplet Store could not be reached: ${store.data.catalog.error}`
-              : "Try another name, or browse the Droplet Store in Droppy."
-        }
-        actions={
-          <ActionPanel>
-            <Action title="Open Droplet Store" icon={DroppyIcon} onAction={() => openDroppyLink("store")} />
-            {refreshAction}
-          </ActionPanel>
-        }
-      />
+      {failed ? (
+        <LoadFailure error={installed.error} onRetry={refreshAll} title="Couldn't Load Your Droplets" />
+      ) : (
+        <List.EmptyView
+          icon={DroppyIcon}
+          title={query ? "No Matching Droplets" : "No Droplets Yet"}
+          description={
+            query && store.error && !store.data
+              ? `Couldn't search the Droplet Store: ${asDroppyError(store.error).message}`
+              : storeUnavailable
+                ? "This copy of Droppy does not download droplets from the Store."
+                : store.data?.catalog.error
+                  ? `The Droplet Store could not be reached: ${store.data.catalog.error}`
+                  : "Try another name, or browse the Droplet Store in Droppy."
+          }
+          actions={
+            <ActionPanel>
+              <Action title="Open Droplet Store" icon={DroppyIcon} onAction={() => openDroppyLink("store")} />
+              <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={refreshAll} />
+            </ActionPanel>
+          }
+        />
+      )}
     </List>
   );
 }

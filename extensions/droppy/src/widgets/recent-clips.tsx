@@ -1,32 +1,27 @@
 import { Action, ActionPanel, Clipboard, Icon, launchCommand, LaunchType, showHUD, Widget } from "@raycast/api";
-import { useCallback, useEffect, useState } from "react";
+import { useCachedPromise } from "@raycast/utils";
 import { ClipSummary, clipIcon, clipTitle, filePath, searchClips } from "../lib/clipboard";
-import { asDroppyError, DroppyError, tool } from "../lib/droppy";
-import { describeError, showDroppyFailure } from "../lib/feedback";
+import { tool, widgetDeadline } from "../lib/droppy";
 import { parseDate, relativeTime } from "../lib/format";
+import { useLiveRefresh } from "../lib/hooks";
+import { runWidgetAction, widgetProblem } from "../lib/widgets";
 
 const REFRESH_MS = 4000;
 
+async function loadRecentClips(): Promise<ClipSummary[]> {
+  const page = await searchClips("", "all", 12, widgetDeadline());
+  return page.items.filter((item) => !item.hidden);
+}
+
 export default function RecentClips() {
-  const [items, setItems] = useState<ClipSummary[]>();
-  const [problem, setProblem] = useState<DroppyError>();
-
-  const load = useCallback(async () => {
-    try {
-      const page = await searchClips("", "all", 12);
-      setItems(page.items.filter((item) => !item.hidden));
-      setProblem(undefined);
-    } catch (error) {
-      setProblem(asDroppyError(error));
-      setItems([]);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-    const timer = setInterval(load, REFRESH_MS);
-    return () => clearInterval(timer);
-  }, [load]);
+  const { data, error, isLoading, revalidate } = useCachedPromise(loadRecentClips, [], {
+    keepPreviousData: true,
+    // The empty state shows the failure; a widget never toasts on its own.
+    onError: () => undefined,
+  });
+  useLiveRefresh(revalidate, REFRESH_MS, true, isLoading);
+  // The clips last read stay up when a refresh fails; the failure shows only with nothing to show.
+  const items = data ?? [];
 
   const openSearch = (
     <Action
@@ -35,15 +30,15 @@ export default function RecentClips() {
       onAction={() => launchCommand({ name: "search-clipboard", type: LaunchType.UserInitiated })}
     />
   );
-  const empty = problem ? describeError(problem) : undefined;
+  const empty = error && items.length === 0 ? widgetProblem(error) : undefined;
 
   return (
     <Widget.List
-      isLoading={items === undefined}
+      isLoading={isLoading}
       layout={Widget.List.Layout.Rows}
       actions={<ActionPanel>{openSearch}</ActionPanel>}
     >
-      {(items ?? []).map((clip) => (
+      {items.map((clip) => (
         <Widget.List.Item
           key={clip.id}
           id={clip.id}
@@ -60,7 +55,7 @@ export default function RecentClips() {
       ))}
       <Widget.EmptyState
         title={empty ? empty.title : "Nothing copied yet"}
-        subtitle={empty ? "Open Search Clipboard to finish setup." : "Copy something and it shows up here."}
+        subtitle={empty ? empty.subtitle : "Copy something and it shows up here."}
       />
     </Widget.List>
   );
@@ -68,18 +63,22 @@ export default function RecentClips() {
 
 /** Text, links and colors come back as typed; images, files and app clips through Droppy, as they were copied. */
 async function copy(clip: ClipSummary) {
-  try {
-    const file = filePath(clip);
-    if (clip.type === "file" && file) {
-      await Clipboard.copy({ file });
-    } else if ((clip.type === "url" || clip.type === "color") && clip.preview) {
-      await Clipboard.copy(clip.preview);
-    } else {
-      // Text previews stop at 300 characters: Droppy copies the whole item.
-      await tool("clipboard_copy_item", { id: clip.id });
-    }
+  const file = filePath(clip);
+  if (clip.type === "file" && file) {
+    await Clipboard.copy({ file });
     await showHUD("Copied to clipboard");
-  } catch (error) {
-    await showDroppyFailure(error);
+    return;
   }
+  if ((clip.type === "url" || clip.type === "color") && clip.preview) {
+    await Clipboard.copy(clip.preview);
+    await showHUD("Copied to clipboard");
+    return;
+  }
+  // Text previews stop at 300 characters: Droppy copies the whole item.
+  let copied = false;
+  await runWidgetAction("search-clipboard", async (options) => {
+    await tool("clipboard_copy_item", { id: clip.id }, options);
+    copied = true;
+  });
+  if (copied) await showHUD("Copied to clipboard");
 }

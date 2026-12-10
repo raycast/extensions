@@ -15,6 +15,7 @@ import {
 import { useCachedPromise } from "@raycast/utils";
 import { ReactNode, useEffect, useState } from "react";
 import { DroppyGate } from "./components/DroppyGate";
+import { LoadFailure } from "./components/LoadFailure";
 import { asDroppyError, openDroppy, openDroppyLink, tool } from "./lib/droppy";
 import { showDroppyFailure, withToast } from "./lib/feedback";
 import { formatClock, formatDuration, formatMinutes } from "./lib/format";
@@ -208,28 +209,33 @@ function TimersView() {
     keepPreviousData: true,
     onError: (error) => showDroppyFailure(error),
   });
-  useLiveRefresh(revalidate, REFRESH_MS);
+  useLiveRefresh(revalidate, REFRESH_MS, true, isLoading);
   const now = useNow();
 
-  const refreshAction = (
-    <Action
-      title="Refresh"
-      icon={Icon.ArrowClockwise}
-      shortcut={Keyboard.Shortcut.Common.Refresh}
-      onAction={revalidate}
-    />
-  );
-  const commonSection = (
+  /**
+   * Refreshing and opening Droppy, after `lead` actions of a row's own.
+   * Raycast binds Return and Command-Return to the first two actions, so an
+   * action in those slots takes no shortcut of its own.
+   */
+  const commonSection = (lead: number) => (
     <ActionPanel.Section>
-      {refreshAction}
+      <Action
+        title="Refresh"
+        icon={Icon.ArrowClockwise}
+        shortcut={lead >= 2 ? Keyboard.Shortcut.Common.Refresh : undefined}
+        onAction={revalidate}
+      />
       <Action
         title="Open Droppy"
         icon={DroppyIcon}
-        shortcut={Keyboard.Shortcut.Common.Open}
+        shortcut={lead >= 1 ? Keyboard.Shortcut.Common.Open : undefined}
         onAction={() => openDroppy()}
       />
     </ActionPanel.Section>
   );
+  /** Stops a running timer or Stay Awake; Command-Period, the Mac's stop key, once it is past the first two slots. */
+  const stopShortcut = (slot: number): Keyboard.Shortcut | undefined =>
+    slot >= 2 ? { modifiers: ["cmd"], key: "." } : undefined;
 
   async function act(name: string, labels: { working: string; done: string }) {
     await withToast(labels, () => tool(name));
@@ -244,14 +250,7 @@ function TimersView() {
   if (!sample) {
     return (
       <List isLoading={isLoading} searchBarPlaceholder="Search timers and Stay Awake">
-        {error && !isLoading ? (
-          <List.EmptyView
-            icon={DroppyIcon}
-            title="Couldn't Read Droppy's Timers"
-            description={asDroppyError(error).message}
-            actions={<ActionPanel>{commonSection}</ActionPanel>}
-          />
-        ) : null}
+        {error ? <LoadFailure error={error} onRetry={revalidate} title="Couldn't Read Droppy's Timers" /> : null}
       </List>
     );
   }
@@ -325,7 +324,7 @@ function TimersView() {
               <Action
                 title={`Stop ${noun}`}
                 icon={Icon.Stop}
-                shortcut={Keyboard.Shortcut.Common.Remove}
+                shortcut={stopShortcut(1)}
                 onAction={() => act("timer_stop", { working: "Stopping…", done: `Stopped the ${noun.toLowerCase()}` })}
               />
               {!isStopwatch && (
@@ -342,7 +341,7 @@ function TimersView() {
                 />
               )}
             </ActionPanel.Section>
-            {commonSection}
+            {commonSection(2)}
           </ActionPanel>
         }
       />
@@ -369,7 +368,7 @@ function TimersView() {
         actions={
           <ActionPanel>
             <Action.Open title="Open Clock" icon={Icon.Alarm} target="/System/Applications/Clock.app" />
-            {commonSection}
+            {commonSection(1)}
           </ActionPanel>
         }
       />
@@ -418,7 +417,7 @@ function TimersView() {
               )}
               {startTimerAction}
             </ActionPanel.Section>
-            {commonSection}
+            {commonSection(2)}
           </ActionPanel>
         }
       />
@@ -436,7 +435,7 @@ function TimersView() {
         actions={
           <ActionPanel>
             <ActionPanel.Section>{startTimerAction}</ActionPanel.Section>
-            {commonSection}
+            {commonSection(1)}
           </ActionPanel>
         }
       />
@@ -458,7 +457,7 @@ function TimersView() {
                 }
               />
             </ActionPanel.Section>
-            {commonSection}
+            {commonSection(1)}
           </ActionPanel>
         }
       />
@@ -476,7 +475,7 @@ function TimersView() {
             icon={DroppyIcon}
             onAction={() => openDroppyLink("store/pomodoro")}
           />
-          {refreshAction}
+          <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />
         </ActionPanel>
       }
     />
@@ -497,11 +496,11 @@ function TimersView() {
       }
     />
   );
-  const stopStayAwake = (
+  const stopStayAwake = (slot: number) => (
     <Action
       title="Stop Stay Awake"
       icon={Icon.Stop}
-      shortcut={Keyboard.Shortcut.Common.Remove}
+      shortcut={stopShortcut(slot)}
       onAction={() => act("stay_awake_stop", { working: "Turning off Stay Awake…", done: "Stay Awake is off" })}
     />
   );
@@ -521,7 +520,7 @@ function TimersView() {
               icon={DroppyIcon}
               onAction={() => openDroppyLink("store/caffeine")}
             />
-            {refreshAction}
+            <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />
           </ActionPanel>
         }
       />
@@ -560,11 +559,11 @@ function TimersView() {
           actions={
             <ActionPanel>
               <ActionPanel.Section>
-                {stayAwake.active ? stopStayAwake : stayAwakeStart(STAY_AWAKE_OPTIONS[3])}
+                {stayAwake.active ? stopStayAwake(0) : stayAwakeStart(STAY_AWAKE_OPTIONS[3])}
                 {stayAwake.active && STAY_AWAKE_OPTIONS.map(stayAwakeStart)}
                 {!stayAwake.active && STAY_AWAKE_OPTIONS.slice(0, 3).map(stayAwakeStart)}
               </ActionPanel.Section>
-              {commonSection}
+              {commonSection(4)}
             </ActionPanel>
           }
         />
@@ -579,9 +578,9 @@ function TimersView() {
               <ActionPanel>
                 <ActionPanel.Section>
                   {stayAwakeStart(option)}
-                  {stayAwake.active && stopStayAwake}
+                  {stayAwake.active && stopStayAwake(1)}
                 </ActionPanel.Section>
-                {commonSection}
+                {commonSection(stayAwake.active ? 2 : 1)}
               </ActionPanel>
             }
           />

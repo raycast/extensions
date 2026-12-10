@@ -1,4 +1,5 @@
-import { Alert, confirmAlert, LaunchProps, showHUD, showToast, Toast } from "@raycast/api";
+import { Alert, confirmAlert, LaunchProps, showHUD } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { asDroppyError, tool } from "./lib/droppy";
 import { showDroppyFailure } from "./lib/feedback";
 import { formatMinutes } from "./lib/format";
@@ -26,11 +27,10 @@ function replaceQuestion(message: string): { title: string; message: string } {
   return { title: `Replace the Running ${name}?`, message: `${what}.` };
 }
 
-export default async function Command(props: LaunchProps<{ arguments: { minutes: string } }>) {
+export default async function Command(props: LaunchProps<{ arguments: Arguments.StartTimer }>) {
   const minutes = parseMinutes(props.arguments.minutes ?? "");
   if (minutes === undefined || minutes < MIN_MINUTES || minutes > MAX_MINUTES) {
-    await showToast({
-      style: Toast.Style.Failure,
+    await showFailureToast(`Not a length Droppy can time: “${props.arguments.minutes ?? ""}”`, {
       title: `Pick ${MIN_MINUTES} to ${MAX_MINUTES} Minutes`,
       message: "Droppy timers run whole minutes, up to 8 hours.",
     });

@@ -1,17 +1,19 @@
 import { Action, ActionPanel, Detail, Grid, Icon, List, open, Keyboard } from "@raycast/api";
-import { useCachedState } from "@raycast/utils";
-import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { useCachedState, usePromise } from "@raycast/utils";
+import { ReactNode, useEffect } from "react";
 import {
   asDroppyError,
   DROPPY_WEBSITE,
   DroppyError,
   DroppyScope,
   DroppyScopeStatus,
+  DroppyStatus,
   getStatus,
   missingScopes,
   openDroppy,
   openMCPDroplet,
 } from "../lib/droppy";
+import { useLiveRefresh } from "../lib/hooks";
 import { DroppyIcon } from "../lib/theme";
 
 type GateState =
@@ -29,49 +31,43 @@ const POLL_MS = 1500;
 export function useDroppyGate(scopes: DroppyScope[]) {
   const key = `droppy-gate:${[...scopes].sort().join(",")}`;
   const [wasReady, setWasReady] = useCachedState<boolean>(key, false);
-  const [state, setState] = useState<GateState>(wasReady ? { phase: "ready" } : { phase: "checking" });
-  const checking = useRef(false);
+  // Always a fresh status: a cached one could open a command whose permission was just turned off.
+  const { data: status, error, isLoading, revalidate } = usePromise(getStatus, [], { onError: () => undefined });
 
-  const check = useCallback(async () => {
-    if (checking.current) return;
-    checking.current = true;
-    try {
-      const status = await getStatus();
-      if (status.mcp !== "on") {
-        setState({ phase: "problem", error: new DroppyError("mcp-off", "MCP is off."), missing: [] });
-      } else if (!status.approved) {
-        setState({ phase: "problem", error: new DroppyError("asking", "Allow Raycast in Droppy."), missing: [] });
-      } else {
-        const missing = missingScopes(status, scopes);
-        if (missing.length > 0) {
-          setState({ phase: "problem", error: new DroppyError("scope-off", "Permissions are off."), missing });
-        } else {
-          setState({ phase: "ready" });
-          setWasReady(true);
-          return;
-        }
-      }
-      setWasReady(false);
-    } catch (error) {
-      setState({ phase: "problem", error: asDroppyError(error), missing: [] });
-      setWasReady(false);
-    } finally {
-      checking.current = false;
-    }
-  }, [key]);
-
+  const state = gateState(status, error, scopes, wasReady);
   useEffect(() => {
-    check();
-  }, [check]);
+    if (state.phase === "ready" && status) setWasReady(true);
+    if (state.phase === "problem") setWasReady(false);
+  }, [state.phase, status]);
 
+  // Keep checking while the user fixes the problem in Droppy, one check at a time.
   const healing = state.phase === "problem" && SELF_HEALING.has(state.error.kind);
-  useEffect(() => {
-    if (!healing) return;
-    const timer = setInterval(check, POLL_MS);
-    return () => clearInterval(timer);
-  }, [healing, check]);
+  useLiveRefresh(revalidate, POLL_MS, healing, isLoading);
 
-  return { state, recheck: check };
+  return { state, recheck: revalidate };
+}
+
+/** What the gate shows for the last status read, or the failure to read it. */
+function gateState(
+  status: DroppyStatus | undefined,
+  error: unknown,
+  scopes: DroppyScope[],
+  wasReady: boolean,
+): GateState {
+  // The last read's outcome wins: a read that failed after an earlier success means Droppy stopped answering.
+  if (error) return { phase: "problem", error: asDroppyError(error), missing: [] };
+  if (status) {
+    if (status.mcp !== "on") return { phase: "problem", error: new DroppyError("mcp-off", "MCP is off."), missing: [] };
+    if (!status.approved) {
+      return { phase: "problem", error: new DroppyError("asking", "Allow Raycast in Droppy."), missing: [] };
+    }
+    const missing = missingScopes(status, scopes);
+    if (missing.length > 0) {
+      return { phase: "problem", error: new DroppyError("scope-off", "Permissions are off."), missing };
+    }
+    return { phase: "ready" };
+  }
+  return wasReady ? { phase: "ready" } : { phase: "checking" };
 }
 
 type GateProps = {
@@ -131,11 +127,13 @@ function setupCopy(error: DroppyError, missing: DroppyScopeStatus[]) {
 }
 
 function SetupActions({ error, onRecheck }: { error: DroppyError; onRecheck: () => void }) {
-  const recheck = (
+  // Raycast binds Return and Command-Return to the first two actions, so
+  // Check Again keeps its shortcut only where it comes third.
+  const recheck = (slot: number) => (
     <Action
       title="Check Again"
       icon={Icon.ArrowClockwise}
-      shortcut={Keyboard.Shortcut.Common.Refresh}
+      shortcut={slot >= 2 ? Keyboard.Shortcut.Common.Refresh : undefined}
       onAction={onRecheck}
     />
   );
@@ -143,7 +141,7 @@ function SetupActions({ error, onRecheck }: { error: DroppyError; onRecheck: () 
     return (
       <ActionPanel>
         <Action title="Get Droppy" icon={Icon.Download} onAction={() => open(DROPPY_WEBSITE)} />
-        {recheck}
+        {recheck(1)}
       </ActionPanel>
     );
   }
@@ -152,14 +150,14 @@ function SetupActions({ error, onRecheck }: { error: DroppyError; onRecheck: () 
       <ActionPanel>
         <Action title="Show Droppy" icon={DroppyIcon} onAction={() => openDroppy()} />
         <Action title="Open MCP Droplet" icon={Icon.Plug} onAction={() => openMCPDroplet()} />
-        {recheck}
+        {recheck(2)}
       </ActionPanel>
     );
   }
-  if (error.kind === "failed" || error.kind === "locked" || error.kind === "busy") {
+  if (error.kind === "failed" || error.kind === "timeout" || error.kind === "locked" || error.kind === "busy") {
     return (
       <ActionPanel>
-        {recheck}
+        {recheck(0)}
         <Action title="Open Droppy" icon={DroppyIcon} onAction={() => openDroppy()} />
       </ActionPanel>
     );
@@ -167,7 +165,7 @@ function SetupActions({ error, onRecheck }: { error: DroppyError; onRecheck: () 
   return (
     <ActionPanel>
       <Action title="Open MCP Droplet" icon={Icon.Plug} onAction={() => openMCPDroplet()} />
-      {recheck}
+      {recheck(1)}
     </ActionPanel>
   );
 }

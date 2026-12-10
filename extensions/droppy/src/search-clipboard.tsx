@@ -12,6 +12,7 @@ import {
 import { runAppleScript, useCachedPromise, usePromise } from "@raycast/utils";
 import { useMemo, useState } from "react";
 import { DroppyGate } from "./components/DroppyGate";
+import { failedWithoutData, LoadFailure } from "./components/LoadFailure";
 import {
   ClipDetail,
   ClipFilter,
@@ -32,8 +33,6 @@ import { colorSwatch, markdownImage } from "./lib/images";
 import { daySection, escapeMarkdown, formatBytes, formatFullDate, parseDate, relativeTime } from "./lib/format";
 import { DroppyBlue, Glyph, tinted } from "./lib/theme";
 
-type Preferences = { primaryAction: "paste" | "copy" };
-
 export default function Command() {
   return (
     <DroppyGate scopes={["clipboard"]}>
@@ -49,13 +48,13 @@ function ClipboardHistory() {
   const [filter, setFilter] = useState<ClipFilter>("all");
   const [selectedID, setSelectedID] = useState<string | null>(null);
 
-  const { data, isLoading, revalidate, mutate } = useCachedPromise(
+  const { data, isLoading, error, revalidate, mutate } = useCachedPromise(
     (query: string, kind: ClipFilter) => searchClips(query, kind),
     [searchText, filter],
     { keepPreviousData: true, onError: (error) => showDroppyFailure(error) },
   );
   // New copies show up while the list is open, like Droppy's own window.
-  useLiveRefresh(revalidate, 4000);
+  useLiveRefresh(revalidate, 4000, true, isLoading);
 
   const { data: detail, isLoading: isLoadingDetail } = useCachedPromise(
     (id: string) => getClip(id),
@@ -104,6 +103,8 @@ function ClipboardHistory() {
   };
 
   const hasQuery = searchText.trim().length > 0;
+  // A failed read with nothing cached says so, instead of looking like an empty history.
+  const failed = failedWithoutData(error, data !== undefined);
 
   return (
     <List
@@ -137,24 +138,28 @@ function ClipboardHistory() {
           ))}
         </List.Section>
       ))}
-      <List.EmptyView
-        icon={hasQuery ? tinted(Icon.MagnifyingGlass) : tinted(Icon.Clipboard)}
-        title={hasQuery ? "No Matches" : "Nothing Copied Yet"}
-        description={
-          hasQuery
-            ? `Nothing in your clipboard history matches “${searchText.trim()}”.`
-            : "Copy something on your Mac and it appears here, ready to paste again."
-        }
-        actions={
-          <ActionPanel>
-            <Action
-              title="Open Clipboard in Droppy"
-              icon={Icon.AppWindow}
-              onAction={() => openDroppyLink("clipboard/open")}
-            />
-          </ActionPanel>
-        }
-      />
+      {failed ? (
+        <LoadFailure error={error} onRetry={revalidate} title="Couldn't Load Your Clipboard History" />
+      ) : (
+        <List.EmptyView
+          icon={hasQuery ? tinted(Icon.MagnifyingGlass) : tinted(Icon.Clipboard)}
+          title={hasQuery ? "No Matches" : "Nothing Copied Yet"}
+          description={
+            hasQuery
+              ? `Nothing in your clipboard history matches “${searchText.trim()}”.`
+              : "Copy something on your Mac and it appears here, ready to paste again."
+          }
+          actions={
+            <ActionPanel>
+              <Action
+                title="Open Clipboard in Droppy"
+                icon={Icon.AppWindow}
+                onAction={() => openDroppyLink("clipboard/open")}
+              />
+            </ActionPanel>
+          }
+        />
+      )}
     </List>
   );
 }
@@ -335,9 +340,15 @@ function ClipDetailView({ clip, detail, isLoading }: { clip: ClipSummary; detail
 
 // MARK: - Actions
 
-/** The full text of a text, link or color clip; fetched when the detail has not arrived yet. */
+/**
+ * The full text of a text, link or color clip; fetched when the detail has
+ * not arrived yet. Undefined when Droppy has to put the clip back itself:
+ * images, app clips, and text longer than the preview Droppy returned
+ * (`clipped`), whose ending the preview leaves out.
+ */
 async function clipText(clip: ClipSummary, detail?: ClipDetail): Promise<string | undefined> {
   const full = detail ?? (await getClip(clip.id));
+  if (full.clipped) return undefined;
   if (clip.type === "url") return full.url ?? clip.preview ?? undefined;
   if (clip.type === "color") return full.hex ?? clip.preview ?? undefined;
   if (clip.type === "text") return full.content ?? clip.preview ?? undefined;
@@ -370,7 +381,7 @@ async function pasteClip(clip: ClipSummary, detail?: ClipDetail): Promise<void> 
     await Clipboard.paste(text);
     return;
   }
-  // Images and app clips: Droppy puts the original back, then Command-V pastes it where you were.
+  // Images, app clips and long text: Droppy puts the whole original back, then Command-V pastes it where you were.
   await tool("clipboard_copy_item", { id: clip.id });
   await closeMainWindow();
   await runAppleScript('tell application "System Events" to keystroke "v" using command down');
@@ -395,7 +406,7 @@ function ClipActions({
   onClear: () => void;
   onRefresh: () => void;
 }) {
-  const { primaryAction } = getPreferenceValues<Preferences>();
+  const { primaryAction } = getPreferenceValues<Preferences.SearchClipboard>();
   const file = filePath(clip);
   const url = clip.type === "url" ? (detail?.url ?? clip.preview ?? undefined) : undefined;
 
@@ -429,7 +440,7 @@ function ClipActions({
     <ActionPanel>
       <ActionPanel.Section>
         {primary}
-        {url ? <Action.OpenInBrowser url={url} shortcut={Keyboard.Shortcut.Common.OpenWith} /> : null}
+        {url ? <Action.OpenInBrowser url={url} shortcut={{ modifiers: ["cmd", "shift"], key: "b" }} /> : null}
         {file ? <Action.ShowInFinder path={file} shortcut={{ modifiers: ["cmd", "shift"], key: "f" }} /> : null}
         {quickLook ? <Action.ToggleQuickLook shortcut={Keyboard.Shortcut.Common.ToggleQuickLook} /> : null}
       </ActionPanel.Section>

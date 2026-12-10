@@ -204,26 +204,25 @@ function CaptureList() {
     status.revalidate();
   }
 
-  const refreshAction = (
-    <Action
-      title="Refresh"
-      icon={Icon.ArrowClockwise}
-      shortcut={Keyboard.Shortcut.Common.Refresh}
-      onAction={() => status.revalidate()}
-    />
-  );
-  const settingsAction = (
-    <Action
-      title="Open Element Capture"
-      icon={DroppyIcon}
-      shortcut={Keyboard.Shortcut.Common.Open}
-      onAction={() => openDroppyLink("store/elementCapture")}
-    />
-  );
-  const sharedActions = (
+  /**
+   * Refreshing and opening Element Capture, after `lead` actions of a row's own.
+   * Raycast binds Return and Command-Return to the first two actions, so an
+   * action in those slots takes no shortcut of its own.
+   */
+  const sharedActions = (lead: number) => (
     <ActionPanel.Section>
-      {refreshAction}
-      {settingsAction}
+      <Action
+        title="Refresh"
+        icon={Icon.ArrowClockwise}
+        shortcut={lead >= 2 ? Keyboard.Shortcut.Common.Refresh : undefined}
+        onAction={() => status.revalidate()}
+      />
+      <Action
+        title="Open Element Capture"
+        icon={DroppyIcon}
+        shortcut={lead >= 1 ? Keyboard.Shortcut.Common.Open : undefined}
+        onAction={() => openDroppyLink("store/elementCapture")}
+      />
     </ActionPanel.Section>
   );
 
@@ -254,7 +253,7 @@ function CaptureList() {
                 {state === "recording" || state === "paused" ? (
                   <Action title="Stop Recording" icon={Icon.Stop} onAction={stopRecording} />
                 ) : null}
-                {sharedActions}
+                {sharedActions(state === "recording" || state === "paused" ? 1 : 0)}
               </ActionPanel>
             }
           />
@@ -272,7 +271,7 @@ function CaptureList() {
             actions={
               <ActionPanel>
                 <Action title={capture.title} icon={capture.icon} onAction={() => startCapture(capture.mode)} />
-                {sharedActions}
+                {sharedActions(1)}
               </ActionPanel>
             }
           />
@@ -304,7 +303,7 @@ function CaptureList() {
                     )
                   }
                 />
-                {sharedActions}
+                {sharedActions(1)}
               </ActionPanel>
             }
           />
@@ -320,7 +319,7 @@ function CaptureList() {
           actions={
             <ActionPanel>
               <Action title="Copy Text from Screen" icon={Icon.TextSelection} onAction={copyTextFromScreen} />
-              {sharedActions}
+              {sharedActions(1)}
             </ActionPanel>
           }
         />
@@ -335,7 +334,7 @@ function CaptureList() {
           actions={
             <ActionPanel>
               <Action title="Scan QR Code" icon={Icon.BarCode} onAction={scanCodesOnScreen} />
-              {sharedActions}
+              {sharedActions(1)}
             </ActionPanel>
           }
         />
@@ -348,7 +347,7 @@ function CaptureList() {
           actions={
             <ActionPanel>
               <Action title="Copy Text from Selected File" icon={Icon.TextDocument} onAction={copyTextFromFile} />
-              {sharedActions}
+              {sharedActions(1)}
             </ActionPanel>
           }
         />
@@ -361,7 +360,7 @@ function CaptureList() {
           actions={
             <ActionPanel>
               <Action title="Scan Codes in Selected Image" icon={Icon.Image} onAction={scanCodesInFile} />
-              {sharedActions}
+              {sharedActions(1)}
             </ActionPanel>
           }
         />

@@ -1,8 +1,12 @@
 import { open, showHUD, showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { asDroppyError, DroppyError, DROPPY_WEBSITE, openDroppy, openDroppyLink, openMCPDroplet } from "./droppy";
 
+/** The one action that fixes a refusal: a toast's primary action, or an action in a failure view. */
+export type DroppyFix = { title: string; onAction: () => void | Promise<void> };
+
 /** What to tell the user about a refused call, and the one action that fixes it. */
-export function describeError(error: DroppyError): { title: string; message: string; fix?: Toast.ActionOptions } {
+export function describeError(error: DroppyError): { title: string; message: string; fix?: DroppyFix } {
   switch (error.kind) {
     case "not-installed":
       return {
@@ -49,16 +53,22 @@ export function describeError(error: DroppyError): { title: string; message: str
     }
     case "busy":
       return { title: "Droppy Is Busy", message: error.message };
+    case "timeout":
+      return {
+        title: "Droppy Didn't Answer",
+        message: "It took too long. Try again.",
+        fix: { title: "Open Droppy", onAction: () => openDroppy() },
+      };
     default:
       return { title: "Droppy Couldn't Do That", message: error.message };
   }
 }
 
+/** A failure toast that names the fix: Raycast's own failure toast, with Droppy's wording and fix action. */
 export async function showDroppyFailure(error: unknown, title?: string) {
   const droppyError = asDroppyError(error);
   const description = describeError(droppyError);
-  await showToast({
-    style: Toast.Style.Failure,
+  await showFailureToast(droppyError, {
     title: title && droppyError.kind === "failed" ? title : description.title,
     message: description.message,
     primaryAction: description.fix,

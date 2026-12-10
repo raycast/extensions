@@ -3,6 +3,7 @@ import { useCachedPromise } from "@raycast/utils";
 import { ReactNode, useMemo, useState } from "react";
 import { addPathsToDroppy, selectedFinderPaths, showNoSelectionToast } from "./add-to-shelf";
 import { DroppyGate } from "./components/DroppyGate";
+import { failedWithoutData, LoadFailure } from "./components/LoadFailure";
 import { openDroppy, readJSONResource, tool } from "./lib/droppy";
 import { showDroppyFailure, withToast } from "./lib/feedback";
 import { formatBytes, formatFullDate, parseDate, plural } from "./lib/format";
@@ -82,12 +83,12 @@ export default function Command() {
 
 function BrowseShelf() {
   const [filter, setFilter] = useState<Filter>("all");
-  const { data, isLoading, revalidate, mutate } = useCachedPromise(loadShelf, [], {
+  const { data, isLoading, error, revalidate, mutate } = useCachedPromise(loadShelf, [], {
     keepPreviousData: true,
     onError: (error) => showDroppyFailure(error),
   });
   // Mirrors the notch while open: drops and removals there show up here.
-  useLiveRefresh(revalidate, 3000);
+  useLiveRefresh(revalidate, 3000, true, isLoading);
 
   const shelf = data?.shelf ?? [];
   const tray = data?.tray ?? [];
@@ -100,6 +101,8 @@ function BrowseShelf() {
     [filter, shelf, tray],
   );
   const isEmpty = shown.every((section) => section.items.length === 0);
+  // A failed read with nothing cached says so, instead of looking like an empty shelf.
+  const failed = failedWithoutData(error, data !== undefined);
   const clearable = shelf.filter((entry) => !entry.pinned).length;
 
   const addSelection = async () => {
@@ -127,18 +130,20 @@ function BrowseShelf() {
     );
   };
 
-  const generalActions = (
+  // Raycast binds Return and Command-Return to an action panel's first two
+  // actions, so these keep their shortcuts only where they come later.
+  const generalActions = (slot: "primary" | "later") => (
     <ActionPanel.Section>
       <Action
         title="Add Finder Selection to Shelf"
         icon={tinted(Icon.Plus)}
-        shortcut={Keyboard.Shortcut.Common.New}
+        shortcut={slot === "later" ? { modifiers: ["cmd", "shift"], key: "a" } : undefined}
         onAction={addSelection}
       />
       <Action
         title="Refresh"
         icon={Icon.ArrowClockwise}
-        shortcut={Keyboard.Shortcut.Common.Refresh}
+        shortcut={slot === "later" ? Keyboard.Shortcut.Common.Refresh : undefined}
         onAction={revalidate}
       />
       <Action
@@ -166,7 +171,9 @@ function BrowseShelf() {
         </Grid.Dropdown>
       }
     >
-      {isEmpty && !isLoading ? (
+      {failed ? (
+        <LoadFailure kind="grid" error={error} onRetry={revalidate} title="Couldn't Load Your Shelf" />
+      ) : isEmpty && !isLoading ? (
         <Grid.EmptyView
           icon={DroppyIcon}
           title={filter === "tray" ? "Your File Tray Is Empty" : "Your Shelf Is Empty"}
@@ -175,7 +182,7 @@ function BrowseShelf() {
               ? "Files you put in the floating File Tray show up here."
               : "Drop files on the notch to keep them here, or add what's selected in Finder."
           }
-          actions={<ActionPanel>{generalActions}</ActionPanel>}
+          actions={<ActionPanel>{generalActions("primary")}</ActionPanel>}
         />
       ) : null}
       {shown
@@ -215,13 +222,17 @@ function ShelfItem({
   clearable: number;
   onRemove: (entry: ShelfEntry) => void;
   onClear: () => void;
-  generalActions: ReactNode;
+  generalActions: (slot: "primary" | "later") => ReactNode;
 }) {
   const place = entry.source === "shelf" ? "Shelf" : "File Tray";
   const origin = entry.source === "shelf" ? "Shelf" : "File Tray";
   const path = entry.path;
   const allPaths = siblings.map((item) => item.path).filter((item): item is string => !!item);
   const added = parseDate(entry.date ?? undefined);
+  // Raycast binds Return and Command-Return to the first two actions, so an
+  // action that can land there (a missing file has no open actions) takes no shortcut.
+  const opens = !!(path || entry.url);
+  const removals = (entry.pinned ? 0 : 1) + (clearable > 0 ? 1 : 0);
 
   return (
     <Grid.Item
@@ -253,7 +264,7 @@ function ShelfItem({
               <Action.CopyToClipboard
                 title="Copy Link"
                 content={entry.url}
-                shortcut={{ modifiers: ["cmd", "shift"], key: "l" }}
+                shortcut={path ? { modifiers: ["cmd", "shift"], key: "l" } : undefined}
               />
             ) : null}
           </ActionPanel.Section>
@@ -287,7 +298,7 @@ function ShelfItem({
                 title={`Remove from ${place}`}
                 icon={{ source: Icon.MinusCircle, tintColor: Color.Red }}
                 style={Action.Style.Destructive}
-                shortcut={Keyboard.Shortcut.Common.Remove}
+                shortcut={opens ? Keyboard.Shortcut.Common.Remove : undefined}
                 onAction={() => onRemove(entry)}
               />
             ) : null}
@@ -296,12 +307,12 @@ function ShelfItem({
                 title="Clear Shelf"
                 icon={{ source: Icon.Trash, tintColor: Color.Red }}
                 style={Action.Style.Destructive}
-                shortcut={Keyboard.Shortcut.Common.RemoveAll}
+                shortcut={opens ? Keyboard.Shortcut.Common.RemoveAll : undefined}
                 onAction={onClear}
               />
             ) : null}
           </ActionPanel.Section>
-          {generalActions}
+          {generalActions(opens || removals >= 2 ? "later" : "primary")}
         </ActionPanel>
       }
     />

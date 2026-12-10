@@ -24,6 +24,12 @@ const CLIENT_VERSION = "1.0.0";
 /** Droppy gives a question it asks the user 120 seconds; a call may wait that long. */
 const DEFAULT_TIMEOUT_MS = 135_000;
 const INITIALIZE_TIMEOUT_MS = 25_000;
+/**
+ * Raycast stops a widget after 30 seconds, so a widget's read or action has
+ * this long in all, finding Droppy and starting the helper included. Work
+ * that needs longer (anything Droppy asks the user about) opens a command.
+ */
+export const WIDGET_DEADLINE_MS = 10_000;
 
 export type DroppyScope =
   | "clipboard"
@@ -57,6 +63,8 @@ export type DroppyErrorKind =
   | "unavailable"
   /** Too many calls at once, or another app's question is up. */
   | "busy"
+  /** Droppy did not answer in time. */
+  | "timeout"
   | "failed";
 
 export class DroppyError extends Error {
@@ -214,7 +222,7 @@ class DroppyConnection {
     return new Promise<JSONObject>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        reject(new DroppyError("failed", "Droppy took too long to answer."));
+        reject(new DroppyError("timeout", "Droppy took too long to answer."));
       }, timeoutMs);
       this.pending.set(id, { resolve, reject, timer });
       this.send({ jsonrpc: "2.0", id, method, params });
@@ -302,6 +310,34 @@ function connection(): Promise<DroppyConnection> {
   return shared;
 }
 
+/**
+ * The shared connection, or a timeout once `deadline` (a `Date.now()` time)
+ * passes. Finding Droppy and starting its helper count against the deadline.
+ */
+async function connectionBefore(deadline?: number): Promise<DroppyConnection> {
+  const opening = connection();
+  if (deadline === undefined) return opening;
+  let timer: NodeJS.Timeout | undefined;
+  const expired = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new DroppyError("timeout", "Droppy took too long to answer.")),
+      Math.max(0, deadline - Date.now()),
+    );
+  });
+  try {
+    return await Promise.race([opening, expired]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** The time a request may take: its own timeout, cut short by the deadline. */
+function requestTimeout(options: CallOptions): number {
+  const own = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  if (options.deadlineMs === undefined) return own;
+  return Math.max(1, Math.min(own, options.deadlineMs - Date.now()));
+}
+
 /** Closes the helper. A command needs this only when it must end before Raycast ends it. */
 export async function disconnect() {
   const current = shared;
@@ -323,13 +359,28 @@ export type ToolResult<T> = {
 
 type ContentBlock = { type?: string; text?: string; data?: string; mimeType?: string };
 
+export type CallOptions = {
+  /** How long the request may wait for Droppy's answer once the helper runs. */
+  timeoutMs?: number;
+  /**
+   * A `Date.now()` time by which the whole call, starting the helper included,
+   * has an answer or fails with a timeout. Widgets use {@link widgetDeadline}.
+   */
+  deadlineMs?: number;
+};
+
+/** The deadline for one widget read or action. */
+export function widgetDeadline(): CallOptions {
+  return { deadlineMs: Date.now() + WIDGET_DEADLINE_MS };
+}
+
 export async function callTool<T = JSONObject>(
   name: string,
   args: JSONObject = {},
-  options: { timeoutMs?: number } = {},
+  options: CallOptions = {},
 ): Promise<ToolResult<T>> {
-  const client = await connection();
-  const result = await client.request("tools/call", { name, arguments: args }, options.timeoutMs);
+  const client = await connectionBefore(options.deadlineMs);
+  const result = await client.request("tools/call", { name, arguments: args }, requestTimeout(options));
   const blocks = (Array.isArray(result.content) ? result.content : []) as ContentBlock[];
   const texts = blocks.filter((block) => block.type === "text" && typeof block.text === "string").map((b) => b.text!);
   const text = texts.join("\n\n");
@@ -353,21 +404,21 @@ export async function callTool<T = JSONObject>(
 }
 
 /** Calls a tool and returns only its data. */
-export async function tool<T = JSONObject>(name: string, args: JSONObject = {}, options?: { timeoutMs?: number }) {
+export async function tool<T = JSONObject>(name: string, args: JSONObject = {}, options?: CallOptions) {
   return (await callTool<T>(name, args, options)).data;
 }
 
 export type ResourceContents = { uri: string; mimeType?: string; text?: string; blob?: string };
 
-export async function readResource(uri: string): Promise<ResourceContents[]> {
-  const client = await connection();
-  const result = await client.request("resources/read", { uri });
+export async function readResource(uri: string, options: CallOptions = {}): Promise<ResourceContents[]> {
+  const client = await connectionBefore(options.deadlineMs);
+  const result = await client.request("resources/read", { uri }, requestTimeout(options));
   return (Array.isArray(result.contents) ? result.contents : []) as ResourceContents[];
 }
 
 /** Reads a resource whose text is JSON. */
-export async function readJSONResource<T>(uri: string): Promise<T> {
-  const [first] = await readResource(uri);
+export async function readJSONResource<T>(uri: string, options?: CallOptions): Promise<T> {
+  const [first] = await readResource(uri, options);
   if (!first?.text) throw new DroppyError("failed", "Droppy returned nothing for this.");
   return JSON.parse(first.text) as T;
 }

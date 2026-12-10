@@ -1,6 +1,7 @@
 import { Action, ActionPanel, Clipboard, Color, Icon, Image, Keyboard, List, showHUD } from "@raycast/api";
 import { useState } from "react";
 import { DroppyGate } from "./components/DroppyGate";
+import { failedWithoutData, LoadFailure } from "./components/LoadFailure";
 import { asDroppyError, openDroppy, openDroppyLink, tool } from "./lib/droppy";
 import { withToast } from "./lib/feedback";
 import { useDroppyTool } from "./lib/hooks";
@@ -129,6 +130,8 @@ function ToDoList() {
   );
 
   const dropletOff = isDropletOff(error) && !data?.todos?.length;
+  // Any other failed read with nothing cached shows the failure, never "No To-Dos Yet".
+  const failed = !dropletOff && failedWithoutData(error, data !== undefined);
   const now = new Date();
   const query = searchText.trim();
   const needle = query.toLowerCase();
@@ -185,12 +188,22 @@ function ToDoList() {
     );
   }
 
-  const refreshAction = (
+  // Raycast binds Return and Command-Return to an action panel's first two
+  // actions, so an action in those slots takes no shortcut of its own.
+  const refresh = (slot: "primary" | "later") => (
     <Action
       title="Refresh"
       icon={Icon.ArrowClockwise}
-      shortcut={Keyboard.Shortcut.Common.Refresh}
+      shortcut={slot === "later" ? Keyboard.Shortcut.Common.Refresh : undefined}
       onAction={() => revalidate()}
+    />
+  );
+  const openDroplet = (slot: "primary" | "later") => (
+    <Action
+      title="Open Calendar Droplet"
+      icon={DroppyIcon}
+      shortcut={slot === "later" ? Keyboard.Shortcut.Common.Open : undefined}
+      onAction={() => openDroppyLink(`store/${TODO_DROPLET_ID}`).catch(() => openDroppy())}
     />
   );
 
@@ -213,12 +226,8 @@ function ToDoList() {
           description="Droppy keeps your to-dos in its Calendar droplet. Turn it on, then come back here."
           actions={
             <ActionPanel>
-              <Action
-                title="Open Calendar Droplet"
-                icon={DroppyIcon}
-                onAction={() => openDroppyLink(`store/${TODO_DROPLET_ID}`).catch(() => openDroppy())}
-              />
-              {refreshAction}
+              {openDroplet("primary")}
+              {refresh("primary")}
             </ActionPanel>
           }
         />
@@ -244,13 +253,8 @@ function ToDoList() {
             icon={tinted(Icon.PlusCircle)}
             actions={
               <ActionPanel>
-                <Action
-                  title="Create To-Do"
-                  icon={Icon.Plus}
-                  shortcut={Keyboard.Shortcut.Common.New}
-                  onAction={() => createToDo(query)}
-                />
-                {refreshAction}
+                <Action title="Create To-Do" icon={Icon.Plus} onAction={() => createToDo(query)} />
+                {refresh("primary")}
               </ActionPanel>
             }
           />
@@ -284,22 +288,18 @@ function ToDoList() {
                       <Action
                         title="Copy Title"
                         icon={Icon.Clipboard}
-                        shortcut={Keyboard.Shortcut.Common.Copy}
                         onAction={async () => {
                           await Clipboard.copy(todo.title);
                           await showHUD("Copied to-do title");
                         }}
                       />
+                      {/* Calendar events cannot be completed here, so the droplet takes the second slot. */}
+                      {todo.source === "calendar" ? openDroplet("primary") : null}
                     </ActionPanel.Section>
                     <ActionPanel.Section>
                       {createAction}
-                      {refreshAction}
-                      <Action
-                        title="Open Calendar Droplet"
-                        icon={DroppyIcon}
-                        shortcut={Keyboard.Shortcut.Common.Open}
-                        onAction={() => openDroppyLink(`store/${TODO_DROPLET_ID}`).catch(() => openDroppy())}
-                      />
+                      {refresh("later")}
+                      {todo.source === "calendar" ? null : openDroplet("later")}
                     </ActionPanel.Section>
                     {todo.source === "calendar" ? null : (
                       <ActionPanel.Section>
@@ -319,12 +319,14 @@ function ToDoList() {
           </List.Section>
         );
       })}
-      {!query && !hasAny ? (
+      {failed ? (
+        <LoadFailure error={error} onRetry={revalidate} title="Couldn't Load Your To-Dos" />
+      ) : !query && !hasAny ? (
         <List.EmptyView
           icon={DroppyIcon}
           title="No To-Dos Yet"
           description="Type what you need to do, then press Return to add it to Droppy."
-          actions={<ActionPanel>{refreshAction}</ActionPanel>}
+          actions={<ActionPanel>{refresh("primary")}</ActionPanel>}
         />
       ) : (
         <List.EmptyView

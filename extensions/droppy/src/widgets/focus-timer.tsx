@@ -1,8 +1,9 @@
 import { Action, ActionPanel, Icon, launchCommand, LaunchType, Widget } from "@raycast/api";
-import { useCallback, useEffect, useState } from "react";
-import { asDroppyError, tool } from "../lib/droppy";
-import { describeError, showDroppyFailure } from "../lib/feedback";
+import { useCachedPromise } from "@raycast/utils";
+import { tool, widgetDeadline } from "../lib/droppy";
 import { formatClock, parseDate } from "../lib/format";
+import { useLiveRefresh } from "../lib/hooks";
+import { runWidgetAction, widgetProblem } from "../lib/widgets";
 import { DroppyBlue, Muted } from "../lib/theme";
 
 /** The parts of `timers_status` this card shows (TimersMCPCapability.statusJSON). */
@@ -91,44 +92,29 @@ function cardFor(status: TimersStatus, now: number): Card | undefined {
   return undefined;
 }
 
+type Sample = { status: TimersStatus; fetchedAt: number };
+
+async function fetchTimers(): Promise<Sample> {
+  return { status: await tool<TimersStatus>("timers_status", {}, widgetDeadline()), fetchedAt: Date.now() };
+}
+
 export default function FocusTimerWidget() {
-  const [card, setCard] = useState<Card>();
-  const [problem, setProblem] = useState<{ title: string; subtitle: string }>();
-  const [isLoading, setIsLoading] = useState(true);
+  const { data, error, isLoading, revalidate } = useCachedPromise(fetchTimers, [], {
+    keepPreviousData: true,
+    // The empty state shows the failure; a widget never toasts on its own.
+    onError: () => undefined,
+  });
+  useLiveRefresh(revalidate, POLL_MS, true, isLoading);
 
-  const load = useCallback(async () => {
-    try {
-      const status = await tool<TimersStatus>("timers_status");
-      setCard(cardFor(status, Date.now()));
-      setProblem(undefined);
-    } catch (error) {
-      const droppyError = asDroppyError(error);
-      const description = describeError(droppyError);
-      setCard(undefined);
-      setProblem({
-        title: description.title,
-        subtitle: droppyError.kind === "failed" ? droppyError.message : description.message,
-      });
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-    const timer = setInterval(load, POLL_MS);
-    return () => clearInterval(timer);
-  }, [load]);
+  // A timer that can't be read now may have ended: show the failure, not the last countdown.
+  const problem = error ? widgetProblem(error) : undefined;
+  const card = data && !error ? cardFor(data.status, data.fetchedAt) : undefined;
 
   const run =
     (name: string, args: Record<string, unknown> = {}) =>
     async () => {
-      try {
-        await tool(name, args);
-      } catch (error) {
-        await showDroppyFailure(error);
-      }
-      await load();
+      await runWidgetAction("timers", (options) => tool(name, args, options));
+      revalidate();
     };
 
   const openTimers = (

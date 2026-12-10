@@ -1,4 +1,5 @@
-import { getSelectedFinderItems, showHUD, showToast, Toast } from "@raycast/api";
+import { getSelectedFinderItems, showHUD } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { openDroppyLink } from "./lib/droppy";
 import { showDroppyFailure } from "./lib/feedback";
 import { plural } from "./lib/format";
@@ -14,8 +15,7 @@ export async function selectedFinderPaths(): Promise<string[]> {
 }
 
 export async function showNoSelectionToast() {
-  await showToast({
-    style: Toast.Style.Failure,
+  await showFailureToast("No files are selected in Finder.", {
     title: "Select files in Finder first",
     message: "Then run this command again.",
   });

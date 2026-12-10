@@ -1,7 +1,7 @@
 import { Icon, Image } from "@raycast/api";
 import { getFavicon } from "@raycast/utils";
 import path from "node:path";
-import { callTool, tool } from "./droppy";
+import { CallOptions, callTool, tool } from "./droppy";
 import { cacheImage } from "./images";
 import { tinted } from "./theme";
 
@@ -66,8 +66,8 @@ export function searchArgs(query: string, filter: ClipFilter, limit = 100) {
   };
 }
 
-export function searchClips(query: string, filter: ClipFilter, limit = 100) {
-  return tool<ClipPage>("clipboard_search", searchArgs(query, filter, limit));
+export function searchClips(query: string, filter: ClipFilter, limit = 100, options?: CallOptions) {
+  return tool<ClipPage>("clipboard_search", searchArgs(query, filter, limit), options);
 }
 
 export async function getClip(id: string): Promise<ClipDetail> {

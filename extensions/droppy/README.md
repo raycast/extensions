@@ -6,7 +6,7 @@ Search and paste from Droppy's clipboard history, browse the shelf and File Tray
 
 ## Setup
 
-Raycast talks to Droppy through Droppy's own MCP droplet. Nothing leaves your Mac.
+Raycast talks to Droppy through Droppy's own MCP droplet, on your Mac. Your Droppy data stays local (see [Privacy](#privacy) for the few public images and lists the extension loads).
 
 1. Install [Droppy](https://getdroppy.app) 16 or later.
 2. In Droppy, open **Settings › Droplet Store › MCP** and turn it on.
@@ -50,4 +50,11 @@ Mention `@droppy` in Raycast AI to use Droppy's tools in plain language, for exa
 
 ## Privacy
 
-The extension only talks to Droppy on your Mac, through the helper inside Droppy.app. Droppy decides what Raycast may see and do: every permission is off until you turn it on, and you can turn Raycast off again in Droppy's MCP droplet at any time.
+Your clipboard history, files, notes, to-dos, timers, and everything else from Droppy stay on your Mac: the extension reads and changes them only through the helper inside Droppy.app, which talks to Droppy locally. Droppy decides what Raycast may see and do: every permission is off until you turn it on, and you can turn Raycast off again in Droppy's MCP droplet at any time.
+
+The extension itself goes online only for public pictures and lists, and sends no personal data:
+
+- **Manage Droplets** downloads the public Droplet Store catalog from `https://getdroppy.app/functions/v1/droplet-catalog` and the Store's media list from `https://dl.getdroppy.app/site-assets/store-media/manifest.json`, then shows the droplet icons and Store images those lists point to. A droplet's detail can also show the screenshots its Store listing links to.
+- **Search Clipboard** and the **Recent Clips** widget show a website's icon for copied links through Raycast's favicon service (`https://api.ray.so/favicon`), which receives only the link's host name, such as `example.com`.
+
+Uploading with **Share with Droppy Cloud**, and searching or installing droplets, are done by Droppy itself, only when you ask for them.

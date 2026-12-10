@@ -1,5 +1,5 @@
 import { useCachedPromise } from "@raycast/utils";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { tool } from "./droppy";
 import { showDroppyFailure } from "./feedback";
 
@@ -22,15 +22,23 @@ export function useDroppyTool<T>(
       if (!options.quiet) showDroppyFailure(error);
     },
   });
-  useLiveRefresh(result.revalidate, options.refreshMs, options.execute ?? true);
+  useLiveRefresh(result.revalidate, options.refreshMs, options.execute ?? true, result.isLoading);
   return result;
 }
 
-/** Re-runs `revalidate` every `intervalMs` while the view is open. */
-export function useLiveRefresh(revalidate: () => void, intervalMs?: number, enabled = true) {
+/**
+ * Re-runs `revalidate` every `intervalMs` while the view is open. With
+ * `busy`, a tick is skipped while the last read is still running, so a slow
+ * Droppy never collects a pile of requests.
+ */
+export function useLiveRefresh(revalidate: () => void, intervalMs?: number, enabled = true, busy?: boolean) {
+  const running = useRef(busy);
+  running.current = busy;
   useEffect(() => {
     if (!intervalMs || !enabled) return;
-    const timer = setInterval(revalidate, intervalMs);
+    const timer = setInterval(() => {
+      if (!running.current) revalidate();
+    }, intervalMs);
     return () => clearInterval(timer);
   }, [revalidate, intervalMs, enabled]);
 }

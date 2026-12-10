@@ -1,8 +1,10 @@
 import { Action, ActionPanel, Clipboard, Form, Icon, Keyboard, List, showHUD, useNavigation } from "@raycast/api";
+import { useForm } from "@raycast/utils";
 import { useState } from "react";
 import { DroppyGate } from "./components/DroppyGate";
+import { failedWithoutData, LoadFailure } from "./components/LoadFailure";
 import { asDroppyError, openDroppy, openDroppyLink, tool } from "./lib/droppy";
-import { showDroppyFailure, withToast } from "./lib/feedback";
+import { describeError, showDroppyFailure, withToast } from "./lib/feedback";
 import { useDroppyTool } from "./lib/hooks";
 import { formatFullDate, parseDate, plural, relativeTime } from "./lib/format";
 import { DroppyIcon, Glyph, tinted } from "./lib/theme";
@@ -70,12 +72,7 @@ function NoteList() {
           actions={
             <ActionPanel>
               <Action title="Open Notes Droplet" icon={DroppyIcon} onAction={() => openNotesDroplet()} />
-              <Action
-                title="Refresh"
-                icon={Icon.ArrowClockwise}
-                shortcut={Keyboard.Shortcut.Common.Refresh}
-                onAction={() => revalidate()}
-              />
+              <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={() => revalidate()} />
             </ActionPanel>
           }
         />
@@ -83,10 +80,21 @@ function NoteList() {
     );
   }
 
+  // Any other failed read with nothing cached shows the failure, never "No Notes Yet".
+  const failed = failedWithoutData(error, data !== undefined);
+
+  /** The whole note, or undefined (with a toast) when it can't be read in full. */
   async function contentOf(note: NoteSummary): Promise<string | undefined> {
     if (current?.id === note.id && !current.clipped) return current.content;
     try {
-      return (await fetchNote(note.id)).content;
+      const full = await fetchNote(note.id);
+      if (!full.clipped) return full.content;
+      // Copying or pasting a cut-off note would silently drop its ending.
+      await showDroppyFailure(
+        new Error("This note is longer than Droppy hands to other apps. Copy it in Droppy instead."),
+        "Note Too Long to Copy",
+      );
+      return undefined;
     } catch (failure) {
       await showDroppyFailure(failure, "Couldn't Read the Note");
       return undefined;
@@ -104,19 +112,21 @@ function NoteList() {
 
   const pinned = notes.filter((note) => note.pinned);
   const others = notes.filter((note) => !note.pinned);
-  const createAction = (
+  const create = (slot: "primary" | "later") => (
     <Action.Push
       title="Create Note"
       icon={Icon.Plus}
-      shortcut={Keyboard.Shortcut.Common.New}
+      shortcut={slot === "later" ? Keyboard.Shortcut.Common.New : undefined}
       target={<NoteForm initialTitle={query} onSaved={() => revalidate()} />}
     />
   );
-  const refreshAction = (
+  // Raycast binds Return and Command-Return to an action panel's first two
+  // actions, so an action in those slots takes no shortcut of its own.
+  const refresh = (slot: "primary" | "later") => (
     <Action
       title="Refresh"
       icon={Icon.ArrowClockwise}
-      shortcut={Keyboard.Shortcut.Common.Refresh}
+      shortcut={slot === "later" ? Keyboard.Shortcut.Common.Refresh : undefined}
       onAction={() => {
         revalidate();
         detail.revalidate();
@@ -170,7 +180,6 @@ function NoteList() {
               <Action
                 title="Paste to Active App"
                 icon={Icon.AppWindow}
-                shortcut={{ modifiers: ["cmd", "shift"], key: "v" }}
                 onAction={async () => {
                   const text = await contentOf(note);
                   if (text !== undefined) await Clipboard.paste(text);
@@ -193,7 +202,7 @@ function NoteList() {
               />
             </ActionPanel.Section>
             <ActionPanel.Section>
-              {createAction}
+              {create("later")}
               <Action
                 title="Copy Title"
                 icon={Icon.Clipboard}
@@ -203,7 +212,7 @@ function NoteList() {
                   await showHUD("Copied note title");
                 }}
               />
-              {refreshAction}
+              {refresh("later")}
               <Action
                 title="Open Notes Droplet"
                 icon={DroppyIcon}
@@ -239,12 +248,14 @@ function NoteList() {
     >
       {pinned.length > 0 ? <List.Section title="Pinned">{pinned.map(renderNote)}</List.Section> : null}
       <List.Section title={pinned.length > 0 ? "Notes" : undefined}>{others.map(renderNote)}</List.Section>
-      {query ? (
+      {failed ? (
+        <LoadFailure error={error} onRetry={revalidate} title="Couldn't Load Your Notes" />
+      ) : query ? (
         <List.EmptyView
           icon={tinted(Icon.MagnifyingGlass)}
           title="No Matching Notes"
           description="Create a note with this text instead."
-          actions={<ActionPanel>{createAction}</ActionPanel>}
+          actions={<ActionPanel>{create("primary")}</ActionPanel>}
         />
       ) : (
         <List.EmptyView
@@ -253,8 +264,8 @@ function NoteList() {
           description="Write your first note. Markdown works."
           actions={
             <ActionPanel>
-              {createAction}
-              {refreshAction}
+              {create("primary")}
+              {refresh("primary")}
             </ActionPanel>
           }
         />
@@ -263,46 +274,43 @@ function NoteList() {
   );
 }
 
+type NoteFormValues = { title: string; body: string };
+
 function NoteForm({ initialTitle, onSaved }: { initialTitle?: string; onSaved: () => void }) {
   const { pop } = useNavigation();
-  const [titleError, setTitleError] = useState<string | undefined>();
-
-  async function submit(values: { title: string; body: string }) {
-    const title = values.title.trim();
-    const body = values.body.trim();
-    if (!title && !body) {
-      setTitleError("Write a title or some text");
-      return;
-    }
-    // Droppy makes the note's first line its title.
-    const content = title && body ? `${title}\n\n${body}` : title || body;
-    const created = await withToast({ working: "Creating Note", done: "Created Note" }, () =>
-      tool<NoteSummary>("note_create", { content }),
-    );
-    if (created) {
-      onSaved();
-      pop();
-    }
-  }
+  const { handleSubmit, itemProps, setValidationError } = useForm<NoteFormValues>({
+    initialValues: { title: initialTitle ?? "", body: "" },
+    async onSubmit(values) {
+      const title = values.title.trim();
+      const body = values.body.trim();
+      if (!title && !body) {
+        // Either field will do, so the rule spans both; the error sits on the title.
+        setValidationError("title", "Write a title or some text");
+        return false;
+      }
+      // Droppy makes the note's first line its title.
+      const content = title && body ? `${title}\n\n${body}` : title || body;
+      const created = await withToast({ working: "Creating Note", done: "Created Note" }, () =>
+        tool<NoteSummary>("note_create", { content }),
+      );
+      if (created) {
+        onSaved();
+        pop();
+      }
+    },
+  });
 
   return (
     <Form
       navigationTitle="Create Note"
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Create Note" icon={Icon.Plus} onSubmit={submit} />
+          <Action.SubmitForm title="Create Note" icon={Icon.Plus} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
-      <Form.TextField
-        id="title"
-        title="Title"
-        placeholder="Note title"
-        defaultValue={initialTitle}
-        error={titleError}
-        onChange={() => setTitleError(undefined)}
-      />
-      <Form.TextArea id="body" title="Text" placeholder="Write something. Markdown works." enableMarkdown />
+      <Form.TextField title="Title" placeholder="Note title" {...itemProps.title} />
+      <Form.TextArea title="Text" placeholder="Write something. Markdown works." enableMarkdown {...itemProps.body} />
     </Form>
   );
 }
@@ -316,62 +324,88 @@ function NoteEditor({
   initialContent?: string;
   onSaved: () => void;
 }) {
-  const { pop } = useNavigation();
   const loaded = useDroppyTool<Note>(
     "note_get",
     { id: note.id, max_chars: 200_000 },
     { execute: initialContent === undefined, quiet: true },
   );
   const content = initialContent ?? (loaded.data?.id === note.id ? loaded.data.content : undefined);
-  const [contentError, setContentError] = useState<string | undefined>();
-
-  async function submit(values: { content: string }) {
-    if (!values.content.trim()) {
-      setContentError("A note needs some text");
-      return;
-    }
-    if (values.content === content) {
-      pop();
-      return;
-    }
-    const updated = await withToast({ working: "Saving Note", done: "Saved Note", asksInDroppy: true }, () =>
-      tool<NoteSummary>("note_update", { id: note.id, content: values.content }),
-    );
-    if (updated) {
-      onSaved();
-      pop();
-    }
-  }
-
   // Saving a clipped copy would cut the note short, so a very long note is edited in Droppy instead.
   const tooLong = initialContent === undefined && loaded.data?.id === note.id && loaded.data.clipped;
+
+  if (tooLong) {
+    return (
+      <Form
+        navigationTitle="Edit Note"
+        actions={
+          <ActionPanel>
+            <Action title="Open Notes Droplet" icon={DroppyIcon} onAction={() => openNotesDroplet()} />
+          </ActionPanel>
+        }
+      >
+        <Form.Description title="Too Long" text="This note is too long to edit here. Edit it in Droppy instead." />
+      </Form>
+    );
+  }
+  if (content === undefined) {
+    // Reading the note failed: say so, with a way to try again, instead of loading forever.
+    const failure = loaded.error && !loaded.isLoading ? describeError(asDroppyError(loaded.error)) : undefined;
+    return (
+      <Form
+        navigationTitle="Edit Note"
+        isLoading={!failure}
+        actions={
+          failure ? (
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={() => loaded.revalidate()} />
+              <Action title="Open Notes Droplet" icon={DroppyIcon} onAction={() => openNotesDroplet()} />
+            </ActionPanel>
+          ) : undefined
+        }
+      >
+        {failure ? <Form.Description title={failure.title} text={failure.message} /> : null}
+      </Form>
+    );
+  }
+  return <NoteEditForm note={note} content={content} onSaved={onSaved} />;
+}
+
+/** The editor once the note's whole text is here, so the form starts from it. */
+function NoteEditForm({ note, content, onSaved }: { note: NoteSummary; content: string; onSaved: () => void }) {
+  const { pop } = useNavigation();
+  const { handleSubmit, itemProps } = useForm<{ content: string }>({
+    initialValues: { content },
+    validation: { content: (value) => (!value?.trim() ? "A note needs some text" : undefined) },
+    async onSubmit(values) {
+      if (values.content === content) {
+        pop();
+        return;
+      }
+      const updated = await withToast({ working: "Saving Note", done: "Saved Note", asksInDroppy: true }, () =>
+        tool<NoteSummary>("note_update", { id: note.id, content: values.content }),
+      );
+      if (updated) {
+        onSaved();
+        pop();
+      }
+    },
+  });
 
   return (
     <Form
       navigationTitle="Edit Note"
-      isLoading={content === undefined}
       actions={
         <ActionPanel>
-          {content !== undefined && !tooLong ? (
-            <Action.SubmitForm title="Save Note" icon={Icon.Check} onSubmit={submit} />
-          ) : null}
-          {tooLong ? <Action title="Open Notes Droplet" icon={DroppyIcon} onAction={() => openNotesDroplet()} /> : null}
+          <Action.SubmitForm title="Save Note" icon={Icon.Check} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
-      {tooLong ? (
-        <Form.Description title="Too Long" text="This note is too long to edit here. Edit it in Droppy instead." />
-      ) : content !== undefined ? (
-        <Form.TextArea
-          id="content"
-          title="Text"
-          placeholder="Write something. Markdown works."
-          defaultValue={content}
-          enableMarkdown
-          error={contentError}
-          onChange={() => setContentError(undefined)}
-        />
-      ) : null}
+      <Form.TextArea
+        title="Text"
+        placeholder="Write something. Markdown works."
+        enableMarkdown
+        {...itemProps.content}
+      />
     </Form>
   );
 }
