@@ -14,12 +14,19 @@
  */
 
 import { spawn } from "node:child_process";
-import { homedir } from "node:os";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
 
 import { CancelledError, WingetNotFoundError } from "./errors";
-import { type ExecutorResult, type SpawnWingetOptions } from "./types";
+import {
+  type BatchUpgradeRawResult,
+  type BatchUpgradeResult,
+  type BatchUpgradeTarget,
+  type ExecutorResult,
+  type SpawnWingetOptions,
+} from "./types";
 
 /**
  * Report (not kill) a watched operation that produces no output for this long.
@@ -345,12 +352,331 @@ function filterLoadingAnimation(output: string): string {
   return filtered.join("\n");
 }
 
+const BATCH_EVENT_POLL_MS = 250;
+
+interface BatchUpgradeManifest {
+  winget: string;
+  flags: string[];
+  eventsFile: string;
+  logsDir: string;
+  stopFile: string;
+  items: Array<{
+    index: number;
+    id: string;
+    source: string;
+  }>;
+}
+
+type BatchEvent =
+  | { type: "batch_started" }
+  | { type: "starting"; index: number }
+  | { type: "pid"; index: number; pid: number }
+  | { type: "done"; index: number; exitCode: number; usedForce?: boolean; logFile?: string }
+  | { type: "cancelled"; index: number };
+
+interface SpawnElevatedBatchOptions {
+  flags: string[];
+  signal?: AbortSignal;
+  onChildPid?: (pid: number | null) => void;
+  onPackageStart?: (index: number) => void | Promise<void>;
+  onPackageResult?: (index: number, result: BatchUpgradeRawResult) => void | Promise<void>;
+}
+
+/**
+ * PowerShell 5.1 runner executed once under UAC elevation. Reads targets from
+ * a JSON manifest (never interpolating package IDs into shell strings), runs
+ * each `winget upgrade` sequentially using child process stdout/stderr pipes,
+ * retries transient 1618 busy locks and modified-portable `--force` prompts,
+ * and appends JSONL progress events so the extension can stream live status
+ * and recover per-package output across the elevation boundary.
+ */
+function buildElevatedUpgradeBatchScript(): string {
+  return [
+    "param([Parameter(Mandatory=$true)][string]$ManifestPath)",
+    "$ErrorActionPreference = 'Stop'",
+    "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8",
+    "$utf8NoBom = New-Object System.Text.UTF8Encoding($false)",
+    "$manifest = [System.IO.File]::ReadAllText($ManifestPath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json",
+    "function Write-BatchEvent([hashtable]$Payload) {",
+    '  $line = ($Payload | ConvertTo-Json -Compress) + "`n"',
+    "  for ($try = 0; $try -lt 5; $try++) {",
+    "    try {",
+    "      [System.IO.File]::AppendAllText($manifest.eventsFile, $line, $utf8NoBom)",
+    "      return",
+    "    } catch {",
+    "      Start-Sleep -Milliseconds 50",
+    "    }",
+    "  }",
+    "}",
+    "function Format-WinArg([string]$Arg) {",
+    `  if ([string]::IsNullOrEmpty($Arg)) { return '""' }`,
+    `  if ($Arg -notmatch '[\\s"]') { return $Arg }`,
+    "  $sb = New-Object System.Text.StringBuilder",
+    `  [void]$sb.Append('"')`,
+    "  $backslashes = 0",
+    "  foreach ($ch in $Arg.ToCharArray()) {",
+    "    if ($ch -eq '\\') {",
+    "      $backslashes++",
+    `    } elseif ($ch -eq '"') {`,
+    `      [void]$sb.Append(('\\' * ($backslashes * 2 + 1)) + '"')`,
+    "      $backslashes = 0",
+    "    } else {",
+    "      if ($backslashes -gt 0) {",
+    "        [void]$sb.Append(('\\' * $backslashes))",
+    "        $backslashes = 0",
+    "      }",
+    "      [void]$sb.Append($ch)",
+    "    }",
+    "  }",
+    "  if ($backslashes -gt 0) {",
+    "    [void]$sb.Append(('\\' * ($backslashes * 2)))",
+    "  }",
+    `  [void]$sb.Append('"')`,
+    "  return $sb.ToString()",
+    "}",
+    "function Invoke-WingetItem([string]$Exe, [string[]]$ArgList, [int]$Index) {",
+    "  $psi = New-Object System.Diagnostics.ProcessStartInfo",
+    "  $psi.FileName = $Exe",
+    "  $psi.Arguments = (($ArgList | ForEach-Object { Format-WinArg $_ }) -join ' ')",
+    "  $psi.UseShellExecute = $false",
+    "  $psi.CreateNoWindow = $true",
+    "  $psi.RedirectStandardOutput = $true",
+    "  $psi.RedirectStandardError = $true",
+    "  $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8",
+    "  $psi.StandardErrorEncoding = [System.Text.Encoding]::UTF8",
+    "  $proc = New-Object System.Diagnostics.Process",
+    "  $proc.StartInfo = $psi",
+    "  [void]$proc.Start()",
+    "  Write-BatchEvent @{ type = 'pid'; index = $Index; pid = $proc.Id }",
+    "  $outTask = $proc.StandardOutput.ReadToEndAsync()",
+    "  $errTask = $proc.StandardError.ReadToEndAsync()",
+    "  $proc.WaitForExit()",
+    "  $stdout = $outTask.GetAwaiter().GetResult()",
+    "  $stderr = $errTask.GetAwaiter().GetResult()",
+    '  $combined = if ([string]::IsNullOrEmpty($stderr)) { $stdout } else { $stdout + "`n" + $stderr }',
+    "  return @{ exitCode = [int]$proc.ExitCode; output = $combined }",
+    "}",
+    "Write-BatchEvent @{ type = 'batch_started' }",
+    "foreach ($item in $manifest.items) {",
+    "  if (Test-Path -LiteralPath $manifest.stopFile) {",
+    "    Write-BatchEvent @{ type = 'cancelled'; index = [int]$item.index }",
+    "    break",
+    "  }",
+    "  $idx = [int]$item.index",
+    "  Write-BatchEvent @{ type = 'starting'; index = $idx }",
+    "  $baseArgs = @('upgrade', '--exact', '--id', [string]$item.id) + @($manifest.flags) + @('--source', [string]$item.source)",
+    "  $res = Invoke-WingetItem $manifest.winget $baseArgs $idx",
+    "  if ($res.exitCode -eq 1618 -or $res.output -match 'Installer failed with exit code:?\\s*1618\\b') {",
+    "    for ($s = 0; $s -lt 30; $s++) {",
+    "      if (Test-Path -LiteralPath $manifest.stopFile) { break }",
+    "      Start-Sleep -Seconds 1",
+    "    }",
+    "    if (-not (Test-Path -LiteralPath $manifest.stopFile)) {",
+    "      $res = Invoke-WingetItem $manifest.winget $baseArgs $idx",
+    "    }",
+    "  }",
+    "  $usedForce = $false",
+    "  if ($res.exitCode -eq -1978335147 -or ($res.output -match 'portable package' -and $res.output -match 'modified')) {",
+    "    $usedForce = $true",
+    "    $forceArgs = $baseArgs + @('--force')",
+    "    $res = Invoke-WingetItem $manifest.winget $forceArgs $idx",
+    "  }",
+    '  $logFile = Join-Path $manifest.logsDir ("pkg-" + $idx + ".log")',
+    "  [System.IO.File]::WriteAllText($logFile, [string]$res.output, $utf8NoBom)",
+    "  Write-BatchEvent @{ type = 'done'; index = $idx; exitCode = [int]$res.exitCode; usedForce = $usedForce; logFile = $logFile }",
+    "}",
+    "exit 0",
+  ].join("\r\n");
+}
+
+function parseBatchEventLines(raw: string, processedCount: number): { events: BatchEvent[]; nextCount: number } {
+  const lines = raw.split(/\r?\n/);
+  // Keep any incomplete final line (without trailing newline) for the next poll.
+  const completeCount = raw.endsWith("\n") ? lines.length - 1 : Math.max(0, lines.length - 1);
+  if (completeCount <= processedCount) {
+    return { events: [], nextCount: processedCount };
+  }
+  const events: BatchEvent[] = [];
+  for (let i = processedCount; i < completeCount; i++) {
+    const line = lines[i]?.trim();
+    if (!line) continue;
+    try {
+      events.push(JSON.parse(line) as BatchEvent);
+    } catch {
+      // Ignore malformed line
+    }
+  }
+  return { events, nextCount: completeCount };
+}
+
+/**
+ * Run all targets in a single elevated PowerShell process (one UAC prompt).
+ * Streams per-package start, winget PID, and stdout/exit-code results via
+ * JSONL events while keeping `Start-Process -Verb RunAs` hidden.
+ */
+async function runWingetUpgradeBatchElevated(
+  targets: BatchUpgradeTarget[],
+  options: SpawnElevatedBatchOptions,
+): Promise<BatchUpgradeResult> {
+  if (targets.length === 0) {
+    return { uacDeclined: false, cancelled: false, completedCount: 0, exitCode: 0 };
+  }
+
+  const env = repairedChildEnv();
+  const baseTemp = env.TEMP ?? tmpdir();
+  const batchDir = mkdtempSync(join(baseTemp, "winget-elevated-"));
+  const logsDir = join(batchDir, "logs");
+  const eventsFile = join(batchDir, "events.jsonl");
+  const stopFile = join(batchDir, "stop.flag");
+  const manifestPath = join(batchDir, "manifest.json");
+  const scriptPath = join(batchDir, "runner.ps1");
+
+  mkdirSync(logsDir, { recursive: true });
+  const manifest: BatchUpgradeManifest = {
+    winget: wingetExecutable(),
+    flags: options.flags,
+    eventsFile,
+    logsDir,
+    stopFile,
+    items: targets.map((t, index) => ({ index, id: t.id, source: t.source })),
+  };
+  writeFileSync(manifestPath, JSON.stringify(manifest), "utf-8");
+  writeFileSync(scriptPath, `\uFEFF${buildElevatedUpgradeBatchScript()}`, "utf-8");
+
+  const powershell = join(env.SystemRoot!, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+  const escapedPs = powershell.replace(/'/g, "''");
+  const escapedScript = scriptPath.replace(/'/g, "''");
+  const escapedManifest = manifestPath.replace(/'/g, "''");
+  const launcherCommand = [
+    "$ErrorActionPreference = 'Stop'",
+    `try { $p = Start-Process -FilePath '${escapedPs}' -ArgumentList @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', '${escapedScript}', '-ManifestPath', '${escapedManifest}') -Verb RunAs -WindowStyle Hidden -PassThru } catch { exit ${UAC_DECLINED_EXIT_CODE} }`,
+    "$p.WaitForExit()",
+    "exit $p.ExitCode",
+  ].join("; ");
+
+  let processedLineCount = 0;
+  let batchStarted = false;
+  let batchCancelled = false;
+  let completedCount = 0;
+  let eventQueue = Promise.resolve();
+
+  const flushEvents = () => {
+    eventQueue = eventQueue.then(async () => {
+      let raw = "";
+      try {
+        raw = readFileSync(eventsFile, "utf-8");
+      } catch {
+        return;
+      }
+      const { events, nextCount } = parseBatchEventLines(raw, processedLineCount);
+      processedLineCount = nextCount;
+      for (const event of events) {
+        switch (event.type) {
+          case "batch_started":
+            batchStarted = true;
+            break;
+          case "starting":
+            await options.onPackageStart?.(event.index);
+            break;
+          case "pid":
+            options.onChildPid?.(event.pid);
+            break;
+          case "done": {
+            options.onChildPid?.(null);
+            completedCount++;
+            let logText = "";
+            if (event.logFile) {
+              try {
+                logText = readFileSync(event.logFile, "utf-8");
+              } catch {
+                logText = "";
+              }
+            }
+            await options.onPackageResult?.(event.index, {
+              exitCode: event.exitCode,
+              stdout: filterLoadingAnimation(logText),
+              usedForce: event.usedForce,
+            });
+            break;
+          }
+          case "cancelled":
+            batchCancelled = true;
+            break;
+        }
+      }
+    });
+    return eventQueue;
+  };
+
+  let abortHandler: (() => void) | undefined;
+  if (options.signal) {
+    abortHandler = () => {
+      try {
+        writeFileSync(stopFile, "stop", "utf-8");
+      } catch {
+        // batchDir may already be gone
+      }
+    };
+    if (options.signal.aborted) {
+      abortHandler();
+    } else {
+      options.signal.addEventListener("abort", abortHandler, { once: true });
+    }
+  }
+
+  try {
+    const exitCode = await new Promise<number>((resolve, reject) => {
+      const child = spawn(powershell, ["-NoProfile", "-NonInteractive", "-Command", launcherCommand], {
+        windowsHide: true,
+        env,
+      });
+      const pollTimer = setInterval(() => {
+        void flushEvents();
+      }, BATCH_EVENT_POLL_MS);
+
+      child.on("close", (code) => {
+        clearInterval(pollTimer);
+        resolve(code ?? 1);
+      });
+      child.on("error", (error) => {
+        clearInterval(pollTimer);
+        reject(error);
+      });
+    });
+
+    await flushEvents();
+    options.onChildPid?.(null);
+
+    if (!batchStarted && completedCount === 0 && exitCode === UAC_DECLINED_EXIT_CODE) {
+      return { uacDeclined: true, cancelled: false, completedCount: 0, exitCode };
+    }
+    return {
+      uacDeclined: false,
+      cancelled: batchCancelled || Boolean(options.signal?.aborted),
+      completedCount,
+      exitCode,
+    };
+  } finally {
+    if (abortHandler) {
+      options.signal?.removeEventListener("abort", abortHandler);
+    }
+    try {
+      rmSync(batchDir, { recursive: true, force: true });
+    } catch {
+      // Best-effort temp cleanup
+    }
+  }
+}
+
 export {
+  buildElevatedUpgradeBatchScript,
+  parseBatchEventLines,
   configureWingetPath,
   filterLoadingAnimation,
   repairedChildEnv,
   runWinget,
   runWingetElevated,
+  runWingetUpgradeBatchElevated,
   UAC_DECLINED_EXIT_CODE,
   withQuerySlot,
 };

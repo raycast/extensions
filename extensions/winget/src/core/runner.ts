@@ -44,7 +44,9 @@ import {
   uninstallPackage,
   unpinPackage,
   upgradePackage,
+  upgradePackagesElevatedBatch,
 } from "../cli/commands";
+import { UAC_DECLINED_EXIT_CODE } from "../cli/spawn";
 import { type WingetExecutorOptions, type WingetOperationResult } from "../cli/types";
 
 import { finalizeOperationToast, operationTitle, progressMessage, showBusyToast, showOperationToast } from "./feedback";
@@ -85,6 +87,7 @@ import {
   writeOperationState,
 } from "./operations";
 import { supportPath } from "./paths";
+import { getElevateUpgradeAll } from "./prefs";
 import { isMutableDataStale, refreshSlicesIncrementally } from "./refresh";
 
 const CANCEL_POLL_MS = 500;
@@ -436,6 +439,7 @@ async function runOperation(request: OperationRequest): Promise<OperationState |
             lockPath,
             opId,
             () => fenced || cancelling,
+            controller.signal,
             request.kind === "upgrade-all" ? succeededTargets : undefined,
           );
           break;
@@ -638,6 +642,7 @@ async function runBulkOperation(
   lockPath: string,
   opId: string,
   shouldStop: () => boolean,
+  signal: AbortSignal,
   succeededTargets?: PackageTarget[],
 ): Promise<WingetOperationResult> {
   const targets = request.targets ?? [];
@@ -650,6 +655,11 @@ async function runBulkOperation(
 
   if (targets.length === 0) {
     return { success: true, noop: true };
+  }
+
+  const useElevatedBatch = request.kind === "upgrade-all" && (request.elevated ?? getElevateUpgradeAll());
+  if (useElevatedBatch) {
+    return runElevatedBulkUpgrade(targets, publish, indexPaths, lockPath, opId, shouldStop, signal, succeededTargets);
   }
 
   const bulkCounts = () => ({
@@ -753,6 +763,142 @@ async function runBulkOperation(
  * its commit if a mutation interleaves), so a user idling on the confirmation
  * dialog cannot hold the global lock; the engine acquires it normally after.
  */
+
+async function runElevatedBulkUpgrade(
+  targets: PackageTarget[],
+  publish: (patch: Partial<OperationState>, options?: { force?: boolean }) => void,
+  indexPaths: IndexPaths,
+  lockPath: string,
+  opId: string,
+  shouldStop: () => boolean,
+  signal: AbortSignal,
+  succeededTargets?: PackageTarget[],
+): Promise<WingetOperationResult> {
+  let completed = 0;
+  let succeeded = 0;
+  let skipped = 0;
+  let failed = 0;
+  const failedNames: string[] = [];
+  const failedDetails: string[] = [];
+  const completedIndices = new Set<number>();
+
+  const bulkCounts = () => ({
+    total: targets.length,
+    succeeded,
+    skipped,
+    failed,
+    failedNames,
+    failedDetails,
+  });
+
+  publish(
+    {
+      bulk: { index: 0, ...bulkCounts() },
+      message: "Waiting for UAC approval…",
+      stage: "uac",
+    },
+    { force: true },
+  );
+
+  const batchResult = await upgradePackagesElevatedBatch(targets, {
+    signal,
+    onChildPid: (pid) => {
+      registerWingetPid(lockPath, opId, pid);
+    },
+    onPackageStart: (index, target) => {
+      publish(
+        {
+          target,
+          bulk: { index: completed, ...bulkCounts(), currentPackageName: target.name },
+          message: `${target.name} (${index + 1}/${targets.length}) • Elevated`,
+          stage: "installing",
+        },
+        { force: true },
+      );
+    },
+    onPackageComplete: (index, target, result) => {
+      completedIndices.add(index);
+      completed++;
+      if (result.success && result.noop) {
+        skipped++;
+        if (!shouldStop()) {
+          markNotApplicableIfListed(indexPaths, target);
+        }
+      } else if (result.success) {
+        succeeded++;
+        succeededTargets?.push(target);
+        if (!shouldStop()) {
+          patchMutable(
+            indexPaths,
+            DEFAULT_ENV,
+            {},
+            (slices) => applyOperationPatch("upgrade", target, target.version, result, slices) ?? slices,
+          );
+        }
+      } else {
+        failed++;
+        failedNames.push(target.name);
+        failedDetails.push(`${target.name}: ${result.message ?? "Unknown error"}`);
+        if (!shouldStop()) {
+          markUpgradeFailedIfListed(indexPaths, target, result);
+        }
+      }
+      publish({
+        bulk: {
+          index: completed,
+          ...bulkCounts(),
+          currentPackageName: target.name,
+        },
+      });
+    },
+  });
+
+  registerWingetPid(lockPath, opId, null);
+
+  if (batchResult.uacDeclined) {
+    return {
+      success: false,
+      exitCode: UAC_DECLINED_EXIT_CODE,
+      message: "Cancelled in the UAC prompt",
+    };
+  }
+
+  if (shouldStop() || batchResult.cancelled) {
+    publish({ bulk: { index: completed, ...bulkCounts() }, target: undefined }, { force: true });
+    return {
+      success: false,
+      cancelled: true,
+      message: "Operation was cancelled",
+    };
+  }
+
+  for (let i = 0; i < targets.length; i++) {
+    if (!completedIndices.has(i)) {
+      const target = targets[i]!;
+      completed++;
+      failed++;
+      failedNames.push(target.name);
+      failedDetails.push(
+        `${target.name}: Elevated batch runner exited unexpectedly (exit code ${batchResult.exitCode})`,
+      );
+    }
+  }
+
+  publish(
+    {
+      bulk: { index: completed, ...bulkCounts() },
+      target: undefined,
+    },
+    { force: true },
+  );
+
+  if (failed > 0) {
+    const failedList = failedNames.slice(0, 5).join(", ") + (failedNames.length > 5 ? ", …" : "");
+    return { success: false, message: `Failed: ${failedList}` };
+  }
+  return { success: true, noop: succeeded === 0 };
+}
+
 async function runDirectUpgradeAll(): Promise<void> {
   const indexPaths = getIndexPaths();
 
@@ -810,6 +956,8 @@ async function runDirectUpgradeAll(): Promise<void> {
     return;
   }
 
+  const elevated = getElevateUpgradeAll();
+
   // Bulk mutations require confirmation; tolerate environments where the
   // Alert API is unavailable by proceeding.
   let confirmed = true;
@@ -818,9 +966,14 @@ async function runDirectUpgradeAll(): Promise<void> {
       .slice(0, 8)
       .map((t) => t.name)
       .join(", ");
+    const summary = names + (targets.length > 8 ? ", …" : "");
     confirmed = await confirmAlert({
-      title: `Upgrade ${targets.length} ${targets.length === 1 ? "package" : "packages"}?`,
-      message: names + (targets.length > 8 ? ", …" : ""),
+      title: elevated
+        ? `Upgrade ${targets.length} ${targets.length === 1 ? "package" : "packages"} as Administrator?`
+        : `Upgrade ${targets.length} ${targets.length === 1 ? "package" : "packages"}?`,
+      message: elevated
+        ? `${summary}\n\nRequests UAC once for the batch. Per-user installations may be affected.`
+        : summary,
     });
   } catch {
     confirmed = true;
@@ -835,6 +988,7 @@ async function runDirectUpgradeAll(): Promise<void> {
     kind: "upgrade-all",
     title: operationTitle("upgrade-all"),
     targets,
+    elevated,
   });
 }
 
@@ -884,4 +1038,4 @@ async function runOperationWithFollowUp(request: OperationRequest): Promise<Oper
   return runOperation(createOperationRequest({ ...request, force: true }));
 }
 
-export { getIndexPaths, runDirectUpgradeAll, runOperation, runOperationWithFollowUp };
+export { getIndexPaths, runDirectUpgradeAll, runElevatedBulkUpgrade, runOperation, runOperationWithFollowUp };
