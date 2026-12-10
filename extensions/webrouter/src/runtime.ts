@@ -1,12 +1,18 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { environment, getPreferenceValues } from "@raycast/api";
 import { REQUIREMENTS } from "./requirements";
 
 const INSTALL_TIMEOUT_MS = 300_000;
+const LOCK_POLL_MS = 500;
+const PYPI = "https://pypi.org/simple";
+
+// Options for every uv call: ignore uv config files, never download a Python interpreter,
+// and take packages only from PyPI.
+const UV_OPTIONS = ["--quiet", "--no-config", "--no-python-downloads", "--default-index", PYPI];
 
 // Variables passed through to uv so it can download packages behind a proxy or a custom CA.
 // Nothing else from Raycast's environment reaches WebRouter, so no API key is ever read or billed.
@@ -18,9 +24,10 @@ const PASS_THROUGH = [
   "https_proxy",
   "no_proxy",
   "SSL_CERT_FILE",
-  "UV_INDEX_URL",
-  "UV_DEFAULT_INDEX",
 ];
+
+const NO_PYTHON =
+  "WebRouter needs Python 3.11 or newer, and none was found. Install it with `brew install python` (see the README).";
 
 export class WebRouterError extends Error {}
 
@@ -47,7 +54,7 @@ export function findUv(configured?: string, home = homedir()): string {
 
 export function keylessEnvironment(uv: string, source: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {
-    PATH: [dirname(uv), "/usr/bin", "/bin", "/usr/sbin", "/sbin"].join(":"),
+    PATH: [dirname(uv), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"].join(":"),
     HOME: homedir(),
     TMPDIR: tmpdir(),
     LANG: "en_US.UTF-8",
@@ -85,7 +92,8 @@ export interface Runtime {
 }
 
 // Installs the WebRouter release pinned in src/requirements.ts into the extension's support folder.
-// Every file is checked against its SHA-256 hash; a changed pinned list gets a fresh environment.
+// Every file is checked against its SHA-256 hash and must be a prebuilt wheel; a changed pinned list
+// gets a fresh environment. A lock folder keeps two commands from installing into it at once.
 export async function prepareRuntime(
   uv: string,
   requirements: string,
@@ -97,22 +105,62 @@ export async function prepareRuntime(
   const venv = join(supportPath, `webrouter-${lockHash}`);
   const executable = join(venv, "bin", "webrouter");
   const marker = join(venv, ".installed");
-  if (existsSync(marker) && existsSync(executable)) return { executable, env };
+  const ready = () => existsSync(marker) && existsSync(executable);
+  if (ready()) return { executable, env };
 
+  mkdirSync(supportPath, { recursive: true });
+  await withLock(`${venv}.lock`, async () => {
+    if (ready()) return;
+    await install(uv, env, venv, requirements);
+    writeFileSync(marker, lockHash);
+  });
+  return { executable, env };
+}
+
+async function install(uv: string, env: NodeJS.ProcessEnv, venv: string, requirements: string) {
   rmSync(venv, { recursive: true, force: true });
   try {
-    await exec(uv, ["venv", "--quiet", "--python", ">=3.11", venv], env, INSTALL_TIMEOUT_MS);
-    const python = join(venv, "bin", "python");
+    await exec(uv, ["venv", ...UV_OPTIONS, "--python", ">=3.11", venv], env, INSTALL_TIMEOUT_MS);
+  } catch (error) {
+    rmSync(venv, { recursive: true, force: true });
+    const message = (error as Error).message;
+    throw new WebRouterError(
+      /no interpreter found|python downloads are set to .never./i.test(message)
+        ? NO_PYTHON
+        : `Could not set up Python: ${message}`,
+    );
+  }
+  try {
     const lockFile = join(venv, "requirements.txt");
     writeFileSync(lockFile, requirements);
-    const install = ["pip", "install", "--quiet", "--python", python, "--require-hashes", "--no-deps", "-r", lockFile];
-    await exec(uv, install, env, INSTALL_TIMEOUT_MS);
+    const python = join(venv, "bin", "python");
+    const args = ["pip", "install", ...UV_OPTIONS, "--python", python, "--require-hashes", "--no-deps"];
+    await exec(uv, [...args, "--only-binary", ":all:", "-r", lockFile], env, INSTALL_TIMEOUT_MS);
   } catch (error) {
     rmSync(venv, { recursive: true, force: true });
     throw new WebRouterError(`Could not install WebRouter: ${(error as Error).message}`);
   }
-  writeFileSync(marker, lockHash);
-  return { executable, env };
+}
+
+// Runs task while holding a lock folder. A lock older than two install timeouts is left over
+// from a crashed install and is removed.
+export async function withLock(lock: string, task: () => Promise<void>) {
+  for (;;) {
+    try {
+      mkdirSync(lock);
+      break;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      const age = Date.now() - (statSync(lock, { throwIfNoEntry: false })?.mtimeMs ?? Date.now());
+      if (age > 2 * INSTALL_TIMEOUT_MS) rmSync(lock, { recursive: true, force: true });
+      else await new Promise((resolve) => setTimeout(resolve, LOCK_POLL_MS));
+    }
+  }
+  try {
+    await task();
+  } finally {
+    rmSync(lock, { recursive: true, force: true });
+  }
 }
 
 let pending: Promise<Runtime> | undefined;
