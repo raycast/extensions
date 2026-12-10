@@ -8,6 +8,26 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "videoaime",
+    title: "VIDEO AI ME",
+    description:
+      "Make AI video ads from your AI assistant: scripts, voiceovers in 70+ languages, 300+ AI actors or your own custom actor with lip-sync, captions and merged clips, then publish or schedule them to 15 social platforms or launch them as Meta ads. Every paid step returns a credit estimate and waits for confirmation. Official server run by VIDEO AI ME. Hosted Streamable HTTP server at https://videoai.me/api/v1/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; API key from https://videoai.me/developers sent as a Bearer token. An active VIDEO AI ME Pro or Premium plan is required.",
+    icon: "https://videoai.me/brand/videoaime-icon-512.png",
+    homepage: "https://videoai.me/use-with/any-mcp-client",
+    apiKeyUrl: "https://videoai.me/developers",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://videoai.me/api/v1/mcp", "--header", "Authorization:${VIDEOAIME_AUTH_HEADER}"],
+      env: {
+        VIDEOAIME_AUTH_HEADER: "Bearer YOUR_VIDEOAIME_API_KEY",
+      },
+    },
+    remoteUrl: "https://videoai.me/api/v1/mcp",
+    headers: {
+      Authorization: "Bearer YOUR_VIDEOAIME_API_KEY",
+    },
+  },
+  {
     name: "transcribe-so",
     title: "transcribe.so",
     description:
