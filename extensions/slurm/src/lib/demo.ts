@@ -1234,12 +1234,14 @@ function buildQueueResponse(host: string, cmd: string): string {
       ),
     );
   }
-  const m = /sprio -h -j '?([^'\s]+)'?/.exec(cmd);
-  if (m) {
+  // sprio for every eligible pending job (as real sprio: Dependency/held jobs
+  // have no row). Columns: id|total|age|fairshare|qos|partition|jobsize|nice.
+  if (cmd.includes("---QPRIO---")) {
     out.push("---QPRIO---");
-    const hit = pend.find((p) => p.j.jobId.replace(/_.*$/, "") === m[1]);
-    if (hit && (hit.reason === "Priority" || hit.reason === "Resources")) {
-      out.push([m[1], hit.priority, hit.age, hit.priority - hit.age, 0, 0, 0, 0].join("|"));
+    for (const p of pend) {
+      if (p.reason !== "Priority" && p.reason !== "Resources") continue;
+      const qosPts = p.qos === "high" ? 5000 : 0;
+      out.push([p.j.jobId, p.priority, p.age, p.priority - p.age - qosPts, qosPts, 0, 0, 0].join("|"));
     }
   }
   return out.join("\n") + "\n";

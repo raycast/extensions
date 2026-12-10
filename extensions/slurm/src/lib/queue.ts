@@ -51,8 +51,9 @@ export type RunningJob = {
   tres: string;
 };
 
-// Weighted priority terms for one job, from sprio. Null when sprio has no row
-// (job not eligible yet) or the cluster doesn't use priority/multifactor.
+// Weighted priority terms for one job, from sprio (the points that add up to
+// %Q). Missing when sprio has no row (job not eligible yet, e.g. Dependency) or
+// the cluster doesn't use priority/multifactor.
 export type PriorityFactors = {
   total: number;
   age: number;
@@ -68,7 +69,7 @@ export type QueueSnapshot = {
   running: RunningJob[];
   fairshare: Record<string, number>; // user → best FairShare (0..1) over their associations. Plain record: survives useCachedPromise's JSON cache.
   fairshareByAssoc: Record<string, number>; // "account|user" → FairShare
-  factors: PriorityFactors | null; // only when a jobId was asked for
+  factors: Record<string, PriorityFactors>; // sprio jobId → terms, every eligible pending job; only fetched with a jobId (job detail). Plain record (JSON cache).
   fairshareError: string | null; // first line sshare printed when it produced no rows (missing, refused, no accounting)
 };
 
@@ -92,12 +93,9 @@ export function queueSnapshotCmd(opts: { jobId?: string; withRunning?: boolean }
   if (opts.withRunning) {
     parts.push(`echo '---QRUN---'`, `squeue -h -t RUNNING -o ${shellQuote(RUN_FMT)}`);
   }
-  if (opts.jobId) {
-    parts.push(
-      `echo '---QPRIO---'`,
-      `sprio -h -j ${shellQuote(opts.jobId.replace(/_.*$/, ""))} -o ${shellQuote(SPRIO_FMT)} 2>/dev/null || true`,
-    );
-  }
+  // All eligible pending jobs, not just the one asked for: the job detail
+  // compares fairshare + QoS points across everyone in the same line.
+  if (opts.jobId) parts.push(`echo '---QPRIO---'`, `sprio -h -o ${shellQuote(SPRIO_FMT)} 2>/dev/null || true`);
   return parts.join("; ");
 }
 
@@ -106,10 +104,10 @@ export async function fetchQueueSnapshot(
   opts: { jobId?: string; withRunning?: boolean } = {},
 ): Promise<QueueSnapshot> {
   const out = await runSsh(host, queueSnapshotCmd(opts));
-  return parseQueueSnapshot(out, opts.jobId);
+  return parseQueueSnapshot(out);
 }
 
-export function parseQueueSnapshot(out: string, jobId?: string): QueueSnapshot {
+export function parseQueueSnapshot(out: string): QueueSnapshot {
   const block = (name: string): string => {
     const start = out.indexOf(`---${name}---`);
     if (start < 0) return "";
@@ -168,13 +166,12 @@ export function parseQueueSnapshot(out: string, jobId?: string): QueueSnapshot {
     };
   });
 
-  let factors: PriorityFactors | null = null;
-  if (jobId) {
-    const row = lines(block("QPRIO"))[0];
-    if (row) {
-      const p = row.split("|").map((s) => toNum(s) ?? 0);
-      factors = { total: p[1], age: p[2], fairshare: p[3], qos: p[4], partition: p[5], jobSize: p[6], nice: p[7] };
-    }
+  const factors: Record<string, PriorityFactors> = {};
+  for (const row of lines(block("QPRIO"))) {
+    const [id, ...rest] = row.split("|").map((s) => s.trim());
+    if (!id) continue;
+    const p = rest.map((s) => toNum(s) ?? 0);
+    factors[id] = { total: p[0], age: p[1], fairshare: p[2], qos: p[3], partition: p[4], jobSize: p[5], nice: p[6] };
   }
 
   const fairshareError = Object.keys(fairshareByAssoc).length ? null : (shareErrors[0] ?? null);
@@ -182,6 +179,12 @@ export function parseQueueSnapshot(out: string, jobId?: string): QueueSnapshot {
 }
 
 // ---------- derivations ----------
+
+// sprio's terms for a pending job. sprio may print an array job under its base
+// id while squeue's %i carries the task notation, so fall back to that.
+export function factorsOf(snap: QueueSnapshot, jobId: string): PriorityFactors | null {
+  return snap.factors[jobId] ?? snap.factors[jobId.replace(/_.*$/, "")] ?? null;
+}
 
 // Reasons under which a pending job is actually being considered by the
 // scheduler, i.e. competing for resources in priority order.

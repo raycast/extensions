@@ -141,6 +141,7 @@ export type ListRow = {
   id: string;
   sub?: string; // usually the owner
   fraction: number | null; // 0..1; null draws a dashed "no value" outline
+  extraFraction?: number; // 0..1, a lighter segment stacked after `fraction` (e.g. QoS on top of fairshare)
   tone: ListTone;
   value: string;
   extra?: string;
@@ -222,6 +223,15 @@ function listRow(r: ListRow, y: number, t: Theme): string {
     parts.push(
       `<rect x="${L.bar}" y="${by}" width="${L.barW}" height="${BAR_H}" rx="${BAR_H / 2}" fill="${t.track}" />`,
     );
+    // Stacked segment first, as one longer pill underneath, so the main segment's
+    // rounded end sits on top of it.
+    const g = Math.max(0, Math.min(1 - f, r.extraFraction ?? 0));
+    if (g > 0) {
+      const tw = Math.max(BAR_H, L.barW * (f + g));
+      parts.push(
+        `<rect x="${L.bar}" y="${by}" width="${tw}" height="${BAR_H}" rx="${BAR_H / 2}" fill="${TONES[r.tone]}" fill-opacity="0.4" />`,
+      );
+    }
     if (fw) {
       parts.push(
         `<rect x="${L.bar}" y="${by}" width="${fw}" height="${BAR_H}" rx="${BAR_H / 2}" fill="${TONES[r.tone]}" />`,

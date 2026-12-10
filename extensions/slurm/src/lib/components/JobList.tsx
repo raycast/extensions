@@ -181,9 +181,10 @@ function paginateJobs(clusters: OkCluster[], searchText: string, visibleCount: n
 function fairshareSummary(queue: QueueSnapshot | undefined, user: string): string {
   if (!queue || !user) return "";
   const s = userStanding(queue, user);
-  if (s.fairshare == null) return "";
-  const rank = s.rank != null && s.rivals > 1 ? ` · ${s.rank}/${s.rivals}` : "";
-  return `fairshare ${s.fairshare.toFixed(3)}${rank}`;
+  // Only the rank: the raw 0–1 value would be a second fairshare metric next
+  // to the priority points the job detail shows.
+  if (s.fairshare == null || s.rank == null || s.rivals < 2) return "";
+  return `fairshare rank ${s.rank}/${s.rivals}`;
 }
 
 // The queue chip on a pending row, replacing the reason chip: "#4/10" when it

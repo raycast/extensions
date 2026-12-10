@@ -30,6 +30,7 @@ import {
   type RunningJob,
   dependencyTargets,
   fairshareOf,
+  factorsOf,
   fetchQueueSnapshot,
   queueStanding,
 } from "../queue";
@@ -245,7 +246,9 @@ function buildMarkdown({
   );
 
   const line = [...standing.ahead, job, ...standing.behind];
-  const fs = fairshareSection(queue, line, job);
+  // Points (fairshare + QoS) when sprio has them, else plain fairshare: one
+  // metric or the other, never both.
+  const fs = priorityShareSection(queue, line, job) ?? fairshareSection(queue, line, job);
   if (fs) parts.push(listChart([fs], { appearance: environment.appearance, title: "Fairshare" }));
   else {
     const note = fairshareNote(queue, policy, line, job);
@@ -254,7 +257,55 @@ function buildMarkdown({
   return parts.join("\n\n");
 }
 
-// Fairshare of the users with jobs in this line, best first (higher fairshare
+// What sets the order in this line, in Slurm's own priority points (the unit of
+// the Priority in the sidebar): the fairshare term plus the QoS term, from
+// sprio. One row per association × QoS — fairshare is per association, the QoS
+// bonus per QoS, so this is the smallest grouping whose rows actually differ.
+// The bar stacks fairshare (solid) and QoS (light); the number is their sum.
+// Age and other terms are left out: they belong to single jobs, not to a user.
+// Null when sprio has nothing for this job's line (priority/basic, sprio
+// missing or refused); the caller then falls back to plain fairshare.
+function priorityShareSection(queue: QueueSnapshot, line: PendingJob[], self: PendingJob): ListSection | null {
+  type Row = { user: string; account: string; qos: string; fs: number; q: number };
+  const rows = new Map<string, Row>();
+  for (const j of line) {
+    const f = factorsOf(queue, j.jobId);
+    if (!f) continue;
+    const key = `${j.account}|${j.user}|${j.qos}`;
+    if (!rows.has(key)) rows.set(key, { user: j.user, account: j.account, qos: j.qos, fs: f.fairshare, q: f.qos });
+  }
+  const all = [...rows.values()].sort((a, b) => b.fs + b.q - (a.fs + a.q));
+  const selfKey = (r: Row) => r.user === self.user && r.account === self.account && r.qos === self.qos;
+  if (all.length < 2 || !all.some(selfKey)) return null;
+
+  const anyQos = all.some((r) => r.q > 0);
+  const manyQos = new Set(all.map((r) => r.qos)).size > 1;
+  const userAccounts = new Map<string, Set<string>>();
+  for (const r of all) userAccounts.set(r.user, (userAccounts.get(r.user) ?? new Set()).add(r.account));
+  const manyAccounts = [...userAccounts.values()].some((a) => a.size > 1);
+
+  const best = Math.max(1, all[0].fs + all[0].q);
+  let shown = all.slice(0, MAX_WAIT_ROWS);
+  if (!shown.some(selfKey)) shown = [...shown.slice(0, MAX_WAIT_ROWS - 1), all.find(selfKey)!];
+  return {
+    title: anyQos ? "Fairshare + QoS priority in this line" : "Fairshare priority in this line",
+    rows: shown.map(
+      (r): ListRow => ({
+        id: r.user,
+        sub: manyAccounts ? r.account : undefined,
+        fraction: r.fs / best,
+        extraFraction: r.q / best,
+        tone: r.user === self.user ? "purple" : "blue",
+        value: Math.round(r.fs + r.q).toLocaleString("en-US"),
+        extra: manyQos ? r.qos : undefined,
+        highlight: selfKey(r),
+      }),
+    ),
+    more: all.length - shown.length,
+  };
+}
+
+// Fallback without sprio: fairshare of the users with jobs in this line, best first (higher fairshare
 // → higher priority), the owner highlighted. The value is Slurm's normalized
 // fairshare (0–1, as sshare prints it), not sprio's weighted points: the same
 // number scaled by the site's PriorityWeightFairShare. Bars are relative to the
