@@ -414,9 +414,13 @@ async function fetchCryptoFromBinance(
   signal?: AbortSignal,
 ): Promise<RateQuote | null> {
   if (verifiedSymbol === "USDT") {
-    const converted =
+    const allValues =
       conversion.points.length >= 2 ? conversion.points.map((pt) => pt.value) : [conversion.spot, conversion.spot];
-    const change = computeSeriesChangePercent(converted);
+    const latestTime = conversion.points[conversion.points.length - 1]?.time ?? Date.now();
+    const dayCutoff = latestTime - 24 * 60 * 60_000;
+    const dayPoints = conversion.points.filter((pt) => pt.time >= dayCutoff).map((pt) => pt.value);
+    const change24h = computeSeriesChangePercent(dayPoints.length >= 2 ? dayPoints : allValues.slice(-2));
+    const chartChange = chartRange === "24h" ? change24h : (computeSeriesChangePercent(allValues) ?? change24h);
     return buildQuote({
       id: asset.id,
       kind: "crypto",
@@ -424,10 +428,10 @@ async function fetchCryptoFromBinance(
       name: asset.name,
       coinId: asset.coinId,
       price: conversion.spot,
-      change24h: change,
-      chartChange: change,
+      change24h,
+      chartChange,
       quoteCurrency: targetCurrency,
-      points: converted,
+      points: allValues,
     });
   }
 
@@ -456,13 +460,13 @@ async function fetchCryptoFromBinance(
 
 async function fetchCryptoFromYahoo(
   asset: CryptoAsset,
-  verifiedSymbol: string,
+  yahooTicker: string,
   targetCurrency: string,
   conversion: ConversionSeries,
   chartRange: ChartRange,
   signal?: AbortSignal,
 ): Promise<RateQuote | null> {
-  const yahoo = await fetchYahooSeries(`${verifiedSymbol}-USD`, chartRange, signal);
+  const yahoo = await fetchYahooSeries(yahooTicker, chartRange, signal);
   if (!yahoo) return null;
 
   const convertedPoints =
@@ -475,7 +479,7 @@ async function fetchCryptoFromYahoo(
   return buildQuote({
     id: asset.id,
     kind: "crypto",
-    label: verifiedSymbol,
+    label: asset.symbol.toUpperCase(),
     name: asset.name,
     coinId: asset.coinId,
     price,
@@ -652,16 +656,18 @@ async function fetchCryptoQuotes(
 
   const conversion = await getUsdToCurrencySeries(targetCurrency, chartRange, signal);
 
-  // Split verified symbols (safe for Binance/Yahoo) vs custom CoinGecko coinIds (must match by coinId first).
+  // Split verified symbols (Binance -> Yahoo), Yahoo-sourced tickers (exact Yahoo symbol), and custom CoinGecko IDs.
   const verifiedAssets: Array<{ asset: CryptoAsset; symbol: string }> = [];
+  const yahooOnlyAssets: CryptoAsset[] = [];
   const coinIdOnlyAssets: CryptoAsset[] = [];
   for (const asset of remaining) {
     const verified = VERIFIED_SYMBOL_BY_COIN_ID[asset.coinId];
     if (verified) verifiedAssets.push({ asset, symbol: verified });
+    else if (asset.yahooSymbol) yahooOnlyAssets.push(asset);
     else coinIdOnlyAssets.push(asset);
   }
 
-  // Fetch verified symbols (Binance -> Yahoo) and custom coinIds (CoinGecko by exact coinId) in parallel.
+  // Fetch verified symbols (Binance -> Yahoo), Yahoo-sourced tickers, and custom CoinGecko IDs in parallel.
   const unresolvedVerified: Array<{ asset: CryptoAsset; symbol: string }> = [];
 
   await Promise.all([
@@ -672,13 +678,31 @@ async function fetchCryptoQuotes(
           const binance = await fetchCryptoFromBinance(asset, symbol, targetCurrency, conversion, chartRange, signal);
           if (binance) return { asset, symbol, quote: binance };
           if (signal.aborted) return { asset, symbol, quote: null };
-          const yahoo = await fetchCryptoFromYahoo(asset, symbol, targetCurrency, conversion, chartRange, signal);
+          const yahoo = await fetchCryptoFromYahoo(
+            asset,
+            `${symbol}-USD`,
+            targetCurrency,
+            conversion,
+            chartRange,
+            signal,
+          );
           return { asset, symbol, quote: yahoo };
         }),
       );
       for (const item of settled) {
         if (item.quote) quotes.set(item.asset.id, item.quote);
         else unresolvedVerified.push({ asset: item.asset, symbol: item.symbol });
+      }
+    })(),
+    (async () => {
+      const settled = await Promise.all(
+        yahooOnlyAssets.map(async (asset) => {
+          if (signal.aborted || !asset.yahooSymbol) return null;
+          return fetchCryptoFromYahoo(asset, asset.yahooSymbol, targetCurrency, conversion, chartRange, signal);
+        }),
+      );
+      for (const quote of settled) {
+        if (quote) quotes.set(quote.id, quote);
       }
     })(),
     (async () => {
@@ -883,12 +907,14 @@ async function searchCryptosFromYahoo(query: string, signal?: AbortSignal): Prom
 
     const rawName = (quote.shortname ?? quote.longname ?? symbol).replace(/\s+(USD|EUR|GBP|BTC|ETH)$/i, "").trim();
     const coinId = rawName.toLowerCase().replace(/[^a-z0-9]+/g, "-") || symbol.toLowerCase();
+    const yahooTicker = quote.symbol.endsWith("-USD") ? quote.symbol : `${symbol}-USD`;
     results.push({
       kind: "crypto",
       id: `crypto:${coinId}`,
       coinId,
       symbol,
       name: rawName || symbol,
+      yahooSymbol: yahooTicker,
     });
   }
 

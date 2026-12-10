@@ -6,6 +6,7 @@ export interface CryptoAsset {
   coinId: string;
   symbol: string;
   name: string;
+  yahooSymbol?: string;
 }
 
 export interface FiatPairAsset {

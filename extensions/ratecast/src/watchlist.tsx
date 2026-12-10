@@ -263,7 +263,10 @@ export default function ManageWatchlistCommand() {
     <Action.Push
       title={`Switch Conversion Currency (${baseCurrency})`}
       icon={Icon.Switch}
-      shortcut={Keyboard.Shortcut.Common.CopyName}
+      shortcut={{
+        macOS: { modifiers: ["cmd", "shift"], key: "b" },
+        Windows: { modifiers: ["ctrl", "shift"], key: "b" },
+      }}
       target={
         <CurrencyPickerView
           title="Conversion Currency"

@@ -17,7 +17,7 @@ Track live **cryptocurrency** and **fiat currency** rates directly in Raycast Ro
 
 ## Configuration
 
-Switch your **Conversion Currency** anytime right from a widget (`⌘ K` → **Conversion Currency**), from **Manage Watchlist** (`⌥ ⌘ C`), or in Raycast Extension Preferences:
+Switch your **Conversion Currency** anytime right from a widget (`⌘ K` → **Conversion Currency**), from **Manage Watchlist** (`⌘ ⇧ B`), or in Raycast Extension Preferences:
 
 - **Base Currency** — Convert crypto rates to any world fiat currency (`USD`, `BRL`, `EUR`, `GBP`, `JPY`, and 65+ more) or crypto unit (`BTC`, `ETH`, `SATS`).
 - **Chart Range** — Switch between `24 Hours` and `7 Days` in the **Rates: Charts** widget.
