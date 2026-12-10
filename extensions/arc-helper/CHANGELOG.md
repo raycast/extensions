@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.9.0] - {PR_MERGE_DATE}
+## [1.9.0] - 2026-12-10
 
 Root Search widgets, new in Raycast 2.16.
 
