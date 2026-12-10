@@ -95,7 +95,7 @@ describe("applyLiveOrRestart", () => {
       style: Toast.Style.Failure,
       title: "Couldn't switch model in Handy",
       message:
-        "Grant Raycast Accessibility access (System Settings → Privacy & Security), or restart Handy to apply.",
+        "Allow Raycast in System Settings → Privacy & Security → Accessibility (macOS 27: Device control and data access), or restart Handy to apply.",
       primaryAction: { title: "Restart Handy", onAction: expect.any(Function) },
     });
     expect(restartHandyActionMock).toHaveBeenCalledWith(
