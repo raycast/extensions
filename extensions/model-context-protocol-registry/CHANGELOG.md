@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Schedurly MCP Server] - 2026-12-09
+## [Add Schedurly MCP Server] - {PR_MERGE_DATE}
 
 - Add Schedurly to the official registry: the social media scheduler built for AI agents. Your agent writes, schedules and measures posts. Hosted Streamable HTTP server at https://mcp.schedurly.com with OAuth 2.1 sign-in (PKCE, dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A paid Schedurly plan is required.
 
