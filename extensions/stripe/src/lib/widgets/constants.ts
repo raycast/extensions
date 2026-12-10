@@ -43,17 +43,6 @@ export const PERIOD_MAX_PAGES: Record<WidgetPeriod, number> = {
 };
 
 /**
- * Balance transactions the Balance widget reads to estimate the next automatic payout, when Stripe hasn't created it
- * yet: those created in the last {@link INCOMING_LOOKBACK_DAYS} days (pending funds become available within days to a
- * few weeks), at most 10 pages, 1,000 transactions, newest first. Read only when no payout is pending or in transit,
- * once per 30-minute refresh. Above the cap the estimate is marked "+".
- */
-export const INCOMING_MAX_PAGES = 10;
-
-/** How far back the payout estimate looks for pending balance transactions. */
-export const INCOMING_LOOKBACK_DAYS = 60;
-
-/**
  * Currencies with a stat of their own on Volume (gross) and Balance (available). Narrow cards show four stats, so
  * two currencies leave room for the counts; a third currency or more is summed up in one "Currencies" stat ("2 More").
  */

@@ -49,8 +49,8 @@ src/
     use-scoped-push          push that keeps the caller's profile context (see below)
   widgets/                   one file per package.json "widgets" entry; read-only, no ProfileProvider
   components/widgets/        widget target resolution (profile + env from storage and widget prefs), scoped data
-  lib/widgets/               pure widget logic: metrics, caps, period boundaries, currency ordering, stale marking,
-                             expected payout from the payout schedule (payout-estimate)
+  lib/widgets/               pure widget logic: metrics, caps, period boundaries, currency ordering, stale marking.
+                             Show only what Stripe returns: never estimate payout dates or amounts
   lib/                       pure logic, no Raycast imports, tested: money, pagination, refunds, customers,
                              subscriptions, profiles, checkout, redact-secrets, mappers/, fixtures/
   utils/

@@ -1,7 +1,6 @@
 import type { VolumeCharge, VolumeRefund } from "@src/lib/widgets/volume";
 import type { PayoutSource } from "@src/lib/widgets/balance";
 import type { ListPage } from "@src/lib/widgets/list";
-import type { PendingTransactionSource } from "@src/lib/widgets/payout-estimate";
 
 /**
  * Typed builders for widget tests: the subset of each Stripe object the widgets read (a `Pick` of the SDK type).
@@ -50,17 +49,6 @@ export const payout = (
   status: "pending",
   created: NOW_S - 2 * HOUR,
   arrival_date: NOW_S + 24 * HOUR,
-  ...overrides,
-});
-
-/** A pending balance transaction (a charge's net) that becomes available in two days. */
-export const balanceTransaction = (overrides: Partial<PendingTransactionSource> = {}): PendingTransactionSource => ({
-  id: id("txn"),
-  net: 1000,
-  currency: "usd",
-  status: "pending",
-  created: NOW_S - HOUR,
-  available_on: NOW_S + 48 * HOUR,
   ...overrides,
 });
 

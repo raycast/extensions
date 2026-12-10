@@ -1,7 +1,6 @@
 import { formatAmount, toMajorUnits } from "@src/lib/money";
 import { ACCOUNT_ERROR_LABELS, type AccountEntry } from "@src/lib/widgets/all-accounts";
-import type { BalanceSummary } from "@src/lib/widgets/balance";
-import { formatCalendarDate } from "@src/lib/widgets/payout-estimate";
+import type { BalanceSummary, PayoutSchedule } from "@src/lib/widgets/balance";
 import { MAX_CURRENCY_STATS } from "@src/lib/widgets/constants";
 import {
   describeCurrencyOrder,
@@ -196,12 +195,40 @@ export const volumeStats = (summary: VolumeSummary, account: StatAccount, earlie
   return stats.map(withNote);
 };
 
-const ESTIMATE_NOTE = "Estimated from the payout schedule and balance; Stripe may differ";
+const INTERVAL_LABELS: Record<string, string> = {
+  daily: "Daily",
+  weekly: "Weekly",
+  monthly: "Monthly",
+  manual: "Manual",
+};
+
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** Stripe's schedule fields in words, as returned: "Monthly, day 1", "Weekly, friday", "7-day delay". */
+export const describePayoutSchedule = (schedule: PayoutSchedule): string => {
+  const interval = schedule.interval ? (INTERVAL_LABELS[schedule.interval] ?? capitalize(schedule.interval)) : "";
+  const weekly = schedule.weekly_payout_days?.length
+    ? schedule.weekly_payout_days.join(", ")
+    : (schedule.weekly_anchor ?? "");
+  const monthly = schedule.monthly_payout_days?.length
+    ? schedule.monthly_payout_days.join(", ")
+    : schedule.monthly_anchor != null
+      ? String(schedule.monthly_anchor)
+      : "";
+  const day =
+    schedule.interval === "weekly" && weekly
+      ? `, ${capitalize(weekly)}`
+      : schedule.interval === "monthly" && monthly
+        ? `, day ${monthly}`
+        : "";
+  const delay = schedule.delay_days != null ? ` · ${schedule.delay_days}-day delay` : "";
+  return `${interval}${day}${delay}` || "Unknown";
+};
 
 /**
- * The payout stats of the Balance card: the next created payout (pending or in transit, "Payout Dec 11"); else the
- * expected automatic payout per currency ("Payout ~Jan 4") (at most {@link MAX_CURRENCY_STATS}, further currencies in the last one's tooltip), "Manual"
- * for manual payouts, "None" when the schedule has nothing to pay out, or "Unknown" when the schedule couldn't be read.
+ * The payout stat of the Balance card, only from what Stripe returns: the next created payout (pending or in
+ * transit, "Payout Dec 11" with its amount and arrival date); without one, the payout schedule's interval ("Monthly",
+ * details in the tooltip), or "Unknown" when the account couldn't be read. No date or amount is estimated.
  */
 const payoutStats = (summary: BalanceSummary): StatView[] => {
   const payouts = { dashboardPath: "payouts", title: "Open Payouts" };
@@ -217,49 +244,23 @@ const payoutStats = (summary: BalanceSummary): StatView[] => {
       },
     ];
   }
-  const estimate = summary.payoutEstimate;
-  const none = (value: string, detail: string): StatView[] => [
-    { id: "next-payout", title: "Next Payout", value, detail, link: payouts },
+  const schedule = summary.payoutSchedule;
+  const interval = schedule?.interval;
+  return [
+    {
+      id: "next-payout",
+      title: "Payouts",
+      value: interval ? (INTERVAL_LABELS[interval] ?? capitalize(interval)) : "Unknown",
+      detail: schedule
+        ? `No pending or in-transit payout yet · Schedule: ${describePayoutSchedule(schedule)}`
+        : "No pending or in-transit payout, and the payout schedule couldn't be read",
+      link: payouts,
+    },
   ];
-  if (estimate?.kind === "manual") {
-    return none("Manual", "Manual payouts: Stripe pays out only when you create a payout");
-  }
-  if (estimate?.kind !== "scheduled") {
-    return none(
-      "Unknown",
-      "Payout schedule unavailable: no pending or in-transit payout, and the schedule couldn't be read",
-    );
-  }
-  const date = formatCalendarDate(estimate.date);
-  if (estimate.amounts.length === 0) {
-    return none("None", `No payout scheduled: nothing expected to be available by ${date}`);
-  }
-  const suffix = plus(estimate.truncated);
-  const atLeast = estimate.truncated ? " (at least: more incoming transactions than could be read)" : "";
-  const exact = (a: CurrencyAmount) => `${formatAmount(a.amount, a.currency)}${suffix}`;
-  const own =
-    estimate.amounts.length <= MAX_CURRENCY_STATS + 1
-      ? estimate.amounts
-      : estimate.amounts.slice(0, MAX_CURRENCY_STATS);
-  const others = estimate.amounts.slice(own.length);
-  return own.map((a, index) => ({
-    id: index === 0 ? "next-payout" : `next-payout-${a.currency}`,
-    // "~": expected, not yet created by Stripe; the tooltip says it is an estimate.
-    title: `Payout ~${date}`,
-    value: `${formatStatAmount(a.amount, a.currency)}${suffix}`,
-    detail: [
-      `Expected payout ${date}: ${exact(a)}${atLeast}`,
-      index === own.length - 1 && others.length > 0 ? `Also expected: ${others.map(exact).join(" · ")}` : "",
-      ESTIMATE_NOTE,
-    ]
-      .filter(Boolean)
-      .join(" · "),
-    link: payouts,
-  }));
 };
 
 /**
- * Balance: available per currency (see {@link currencyStats}), the next payout (or the expected one, see
+ * Balance: available per currency (see {@link currencyStats}), the next payout (or the payout schedule, see
  * {@link payoutStats}), then incoming per currency (Stripe's `pending` balance, "Incoming" in the Dashboard), then
  * available and incoming of the currencies summed up in "Currencies", at most `maxItems` stats in all.
  */
