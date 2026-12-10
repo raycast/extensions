@@ -8,7 +8,7 @@ import {
   launchCommand,
   openExtensionPreferences,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { createHash } from "node:crypto";
 import { TinkererApiClient, TinkererApiError } from "../api/client";
 import { TinkererCommunity } from "../api/community";
@@ -19,8 +19,12 @@ async function readDiscussions(baseUrl: string, apiKey: string) {
   return discussionRows((await community.feed(8)).posts);
 }
 
-function openFeed() {
-  return launchCommand({ name: "browse-feed", type: LaunchType.UserInitiated });
+async function openFeed() {
+  try {
+    await launchCommand({ name: "browse-feed", type: LaunchType.UserInitiated });
+  } catch (error) {
+    await showFailureToast(error, { title: "Could not open Browse Feed" });
+  }
 }
 
 export default function Discussions() {

@@ -11,7 +11,7 @@ import {
   openExtensionPreferences,
   showToast,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { createHash } from "node:crypto";
 import { TinkererApiClient, TinkererApiError } from "../api/client";
 import { fetchPromptDetail } from "../api/prompt-detail";
@@ -32,8 +32,12 @@ async function savedTitles(baseUrl: string, apiKey: string) {
     return [{ id, title, kind, url }];
   });
 }
-function browseSaved() {
-  return launchCommand({ name: "browse-prompts", type: LaunchType.UserInitiated, context: { view: "SAVED" } });
+async function browseSaved() {
+  try {
+    await launchCommand({ name: "browse-prompts", type: LaunchType.UserInitiated, context: { view: "SAVED" } });
+  } catch (error) {
+    await showFailureToast(error, { title: "Could not open Saved Prompts" });
+  }
 }
 async function copyPrompt(baseUrl: string, apiKey: string, id: string) {
   try {
