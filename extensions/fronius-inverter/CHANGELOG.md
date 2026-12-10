@@ -1,6 +1,6 @@
 # Changelog
 
-## [Power Flow and Hot Water widgets] - {PR_MERGE_DATE}
+## [Power Flow and Hot Water widgets] - 2026-12-10
 
 - Add Power Flow and Hot Water to Root Search. Choose which inverter and tank readings each widget shows.
 - Switch between numbers and up to twelve five-minute readings. Trend lines restart after a gap.
