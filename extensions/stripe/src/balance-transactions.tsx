@@ -79,7 +79,7 @@ const TransactionDetail = ({ transaction }: { transaction: BalanceTransactionVie
 
         <List.Item.Detail.Metadata.Label title="Timing" />
         <List.Item.Detail.Metadata.Label title="Created" text={convertTimestampToDate(transaction.created)} />
-        <List.Item.Detail.Metadata.Label title="Available On" text={convertTimestampToDate(transaction.availableOn)} />
+        <List.Item.Detail.Metadata.Label title="Available On" text={transaction.availableOnLabel} />
 
         <List.Item.Detail.Metadata.Separator />
 

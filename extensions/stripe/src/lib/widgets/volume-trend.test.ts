@@ -8,6 +8,7 @@ import {
   localDayStarts,
   parseTrendDays,
   summarizeVolumeTrend,
+  trendDayCount,
   VOLUME_TREND_MAX_PAGES,
   volumeTrendCharts,
   volumeTrendEmpty,
@@ -59,10 +60,10 @@ describe("localDayStarts", () => {
 });
 
 describe("summarizeVolumeTrend", () => {
-  const dayStarts = localDayStarts(NOW, 14, TZ);
+  const dayStarts = localDayStarts(NOW, 15, TZ);
 
   it("buckets gross volume by local day across midnight", () => {
-    const today = dayStarts[13];
+    const today = dayStarts[14];
     const summary = summarizeVolumeTrend(
       [
         charge({ amount: 1000, created: today }), // 00:00 today
@@ -77,7 +78,7 @@ describe("summarizeVolumeTrend", () => {
     expect(summary.currencies).toHaveLength(1);
     expect(summary.currencies[0].daily.at(-1)).toBe(1300);
     expect(summary.currencies[0].daily.at(-2)).toBe(2000);
-    expect(summary.currencies[0].daily.slice(0, 12).every((v) => v === 0)).toBe(true);
+    expect(summary.currencies[0].daily.slice(0, 13).every((v) => v === 0)).toBe(true);
   });
 
   it("buckets by local day over a DST change", () => {
@@ -94,9 +95,9 @@ describe("summarizeVolumeTrend", () => {
   it("keeps currencies apart, default currency first then by code", () => {
     const summary = summarizeVolumeTrend(
       [
-        charge({ amount: 100, currency: "usd", created: dayStarts[13] }),
-        charge({ amount: 200, currency: "eur", created: dayStarts[13] }),
-        charge({ amount: 300, currency: "chf", created: dayStarts[12] }),
+        charge({ amount: 100, currency: "usd", created: dayStarts[14] }),
+        charge({ amount: 200, currency: "eur", created: dayStarts[14] }),
+        charge({ amount: 300, currency: "chf", created: dayStarts[13] }),
       ],
       dayStarts,
       { days: 7, defaultCurrency: "usd" },
@@ -115,20 +116,34 @@ describe("summarizeVolumeTrend", () => {
       dayStarts,
       { days: 7, truncated: true },
     );
-    expect(summary.currencies[0].daily).toEqual([null, null, null, null, null, null, 0, 0, 0, 100, 0, 0, 0, 0]);
+    expect(summary.currencies[0].daily).toEqual([null, null, null, null, null, null, 0, 0, 0, 100, 0, 0, 0, 0, 0]);
   });
 
   it("treats a day starting exactly at the oldest charge read as incomplete (ties may be on the next page)", () => {
-    const summary = summarizeVolumeTrend([charge({ amount: 100, created: dayStarts[5] })], dayStarts, {
-      days: 7,
-      truncated: true,
-    });
+    const summary = summarizeVolumeTrend(
+      [charge({ amount: 100, created: dayStarts[5] }), charge({ amount: 100, created: dayStarts[9] })],
+      dayStarts,
+      { days: 7, truncated: true },
+    );
     expect(summary.currencies[0].daily[5]).toBeNull();
     expect(summary.currencies[0].daily[6]).toBe(0);
   });
 
+  it("leaves out a currency whose volume lies only in days the capped read didn't fully cover", () => {
+    // The oldest charge read (EUR, day 5) marks days 0-5 as gaps: EUR has no volume on a fully read day.
+    const summary = summarizeVolumeTrend(
+      [
+        charge({ amount: 100, currency: "eur", created: dayStarts[5] + 60 }),
+        charge({ amount: 100, currency: "usd", created: dayStarts[9] }),
+      ],
+      dayStarts,
+      { days: 7, truncated: true },
+    );
+    expect(summary.currencies.map((c) => c.currency)).toEqual(["usd"]);
+  });
+
   it("is empty for an account without sales", () => {
-    const summary = summarizeVolumeTrend([charge({ status: "failed", created: dayStarts[13] })], dayStarts, {
+    const summary = summarizeVolumeTrend([charge({ status: "failed", created: dayStarts[14] })], dayStarts, {
       days: 7,
     });
     expect(summary.currencies).toEqual([]);
@@ -141,12 +156,13 @@ describe("summarizeVolumeTrend", () => {
 });
 
 describe("loadVolumeTrend", () => {
-  it("reads 2N local days of charges from the first day's midnight", async () => {
-    const dayStarts = localDayStarts(NOW, 14, TZ);
+  it("reads 2N + 1 local days of charges (today and 2N complete days) from the first day's midnight", async () => {
+    const dayStarts = localDayStarts(NOW, 15, TZ);
+    expect(trendDayCount(7)).toBe(15);
     const { client: c, endpoint } = client([
       charge({ amount: 500, created: dayStarts[0] - 1 }),
       charge({ amount: 700, created: dayStarts[0] }),
-      charge({ amount: 900, created: dayStarts[13] }),
+      charge({ amount: 900, created: dayStarts[14] }),
     ]);
     const summary = await loadVolumeTrend(c, NOW, 7, TZ);
     expect(endpoint.calls[0]).toMatchObject({ created: { gte: dayStarts[0] } });
@@ -154,28 +170,47 @@ describe("loadVolumeTrend", () => {
     expect(summary.truncated).toBe(false);
     expect(summary.defaultCurrency).toBe("usd");
     expect(summary.currencies[0].daily[0]).toBe(700);
-    expect(summary.currencies[0].daily[13]).toBe(900);
+    expect(summary.currencies[0].daily[14]).toBe(900);
     expect(isVolumeTrendSummaryFor(7)(summary)).toBe(true);
     expect(isVolumeTrendSummaryFor(14)(summary)).toBe(false);
   });
 
   it("stops at the page cap and marks the oldest days as gaps", async () => {
-    const dayStarts = localDayStarts(NOW, 14, TZ);
-    // 100 per page: more than the cap's worth of charges, all in the last 2 days.
+    const dayStarts = localDayStarts(NOW, 15, TZ);
+    // 100 per page: more than the cap's worth of charges, every 50 s over yesterday and today.
     const many = Array.from({ length: VOLUME_TREND_MAX_PAGES * 100 + 50 }, (_, i) =>
-      charge({ amount: 1, created: dayStarts[12] + (i % (2 * DAY - 1)) }),
+      charge({ amount: 1, created: dayStarts[13] + i * 50 }),
     );
     const { client: c, endpoint } = client([...many, charge({ amount: 100, created: dayStarts[0] })]);
     const summary = await loadVolumeTrend(c, NOW, 7, TZ);
     expect(endpoint.calls).toHaveLength(VOLUME_TREND_MAX_PAGES);
     expect(summary.truncated).toBe(true);
-    expect(summary.currencies[0].daily.slice(0, 12).every((v) => v === null)).toBe(true);
+    expect(summary.currencies[0].daily.slice(0, 14).every((v) => v === null)).toBe(true);
+    expect(summary.currencies[0].daily[14]).toBeGreaterThan(0);
+  });
+
+  it("compares complete days only: a flat business shows no change in the morning", async () => {
+    // CHF 100 every day at noon; at 08:00 today's sale hasn't happened yet.
+    const now = new Date(zurich(2026, 12, 10, 8) * 1000);
+    const dayStarts = localDayStarts(now, 15, TZ);
+    const flat = dayStarts
+      .slice(0, 14)
+      .map((start) => charge({ amount: 10000, currency: "chf", created: start + 12 * 3600 }));
+    const { client: c } = client(flat, "chf");
+    const summary = await loadVolumeTrend(c, now, 7, TZ);
+    const [chart] = volumeTrendCharts(summary, { timeZone: TZ, locale: "en-US" });
+    expect(chart.points).toEqual([100, 100, 100, 100, 100, 100, 0]);
+    expect(chart.change).toEqual(expect.objectContaining({ text: "0%" }));
+    expect(chart.change?.tone).toBeUndefined();
+    expect(chart.referenceLine).toBe(100);
+    expect(chart.change?.tooltip).toContain("Last 7 complete days (Dec 3 – Dec 9)");
+    expect(chart.change?.tooltip).toContain("against the 7 before (Nov 26 – Dec 2)");
   });
 });
 
 const summaryOf = (daily: (number | null)[], overrides: Partial<VolumeTrendSummary> = {}): VolumeTrendSummary => ({
   days: 7,
-  dayStarts: localDayStarts(NOW, 14, TZ),
+  dayStarts: localDayStarts(NOW, 15, TZ),
   currencies: [{ currency: "usd", daily }],
   truncated: false,
   ...overrides,
@@ -195,29 +230,31 @@ describe("formatChange", () => {
 describe("volumeTrendCharts", () => {
   const previous = [1000, 1000, 1000, 1000, 1000, 1000, 1000];
 
-  it("charts the last N days with the total, the change and the previous daily average", () => {
-    const [chart] = volumeTrendCharts(summaryOf([...previous, 1000, 2000, 1000, 2000, 1000, 2000, 1400]), {
+  it("charts the last N days with the total, and compares the last N complete days with the N before", () => {
+    const [chart] = volumeTrendCharts(summaryOf([...previous, 1000, 2000, 1000, 2000, 1000, 2000, 1000, 1400]), {
       timeZone: TZ,
       locale: "en-US",
     });
     expect(chart.title).toBe("USD · 7d");
-    expect(chart.points).toEqual([10, 20, 10, 20, 10, 20, 14]);
+    // The chart ends today (14 so far); the change leaves today out: 100.00 against 70.00.
+    expect(chart.points).toEqual([20, 10, 20, 10, 20, 10, 14]);
     expect(chart.referenceLine).toBe(10);
     expect(chart.min).toBe(0);
     expect(chart.total?.text).toBe("$104.00");
     expect(chart.total?.tooltip).toContain("Gross volume Dec 4 – Dec 10: $104.00");
-    expect(chart.change).toMatchObject({ text: "+49%", tone: "up" });
-    expect(chart.change?.tooltip).toContain("previous 7 days (Nov 27 – Dec 3): $70.00");
+    expect(chart.change).toMatchObject({ text: "+43%", tone: "up" });
+    expect(chart.change?.tooltip).toContain("Last 7 complete days (Dec 3 – Dec 9): $100.00");
+    expect(chart.change?.tooltip).toContain("against the 7 before (Nov 26 – Dec 2): $70.00");
   });
 
-  it("marks a drop as down", () => {
-    const [chart] = volumeTrendCharts(summaryOf([...previous, 0, 0, 0, 0, 0, 0, 3500]), { timeZone: TZ });
+  it("marks a drop as down and ignores today's partial day", () => {
+    const [chart] = volumeTrendCharts(summaryOf([...previous, 0, 0, 0, 0, 0, 0, 3500, 0]), { timeZone: TZ });
     expect(chart.change).toMatchObject({ text: "-50%", tone: "down" });
   });
 
   it("has no comparison and no reference line when the previous period was cut by the cap", () => {
     const [chart] = volumeTrendCharts(
-      summaryOf([null, null, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000], {
+      summaryOf([null, null, ...Array<number>(13).fill(1000)], {
         truncated: true,
       }),
       { timeZone: TZ },
@@ -229,7 +266,7 @@ describe("volumeTrendCharts", () => {
   });
 
   it("marks a total with gaps as a lower bound and keeps the gaps", () => {
-    const daily = [null, null, null, null, null, null, null, null, null, 1000, 1000, 1000, 1000, 1000];
+    const daily = [...Array<null>(10).fill(null), 1000, 1000, 1000, 1000, 1000];
     const [chart] = volumeTrendCharts(summaryOf(daily, { truncated: true }), { timeZone: TZ });
     expect(chart.points).toEqual([null, null, 10, 10, 10, 10, 10]);
     expect(chart.total?.text).toBe("$50.00+");
@@ -238,7 +275,7 @@ describe("volumeTrendCharts", () => {
   });
 
   it("has no change when the previous period had no volume", () => {
-    const [chart] = volumeTrendCharts(summaryOf([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 500]), {
+    const [chart] = volumeTrendCharts(summaryOf([...Array<number>(14).fill(0), 500]), {
       timeZone: TZ,
     });
     expect(chart.change).toBeUndefined();
@@ -246,7 +283,7 @@ describe("volumeTrendCharts", () => {
   });
 
   it("gives two currencies a chart each, each titled by its currency, and sums up the rest", () => {
-    const zeros = Array<number>(13).fill(0);
+    const zeros = Array<number>(14).fill(0);
     const charts = volumeTrendCharts(
       summaryOf([], {
         currencies: [
@@ -270,7 +307,7 @@ describe("volumeTrendCharts", () => {
 
   it("uses zero-decimal currencies' amounts as they are", () => {
     const [chart] = volumeTrendCharts(
-      summaryOf([], { currencies: [{ currency: "jpy", daily: [...Array<number>(13).fill(0), 980] }] }),
+      summaryOf([], { currencies: [{ currency: "jpy", daily: [...Array<number>(14).fill(0), 980] }] }),
       { timeZone: TZ },
     );
     expect(chart.points.at(-1)).toBe(980);
@@ -279,7 +316,7 @@ describe("volumeTrendCharts", () => {
 
 describe("isEarlierTrend", () => {
   it("is true once the last day charted is before today", () => {
-    const summary = summaryOf(Array<number>(14).fill(0));
+    const summary = summaryOf(Array<number>(15).fill(0));
     expect(isEarlierTrend(summary, NOW, TZ)).toBe(false);
     expect(isEarlierTrend(summary, NOW.getTime() + DAY * 1000, TZ)).toBe(true);
   });

@@ -22,6 +22,7 @@ import { PERIOD_LABELS } from "@src/lib/widgets/volume";
  *   `customer.subscription.updated` event in the period that changed whether it is scheduled to cancel
  *   (`cancel_at_period_end` or `cancel_at`, read from `data.previous_attributes`) set it, and no deleted event followed.
  *   A schedule undone in the same period doesn't count; moving the cancel date doesn't either.
+ *   When the deleted events were capped, some of these may have ended already: Cancelling is then an upper bound.
  *
  * Stripe guarantees events for 30 days only. The events are still requested from the start of the period (older
  * ones Stripe returns are counted), but when the period started earlier than that, the event counts are lower bounds.
@@ -52,6 +53,11 @@ export type SubscriptionEventCounts = {
   cancelling: number;
   /** The updated events hit the page cap: cancelling is a lower bound. */
   cancellingTruncated: boolean;
+  /**
+   * The deleted events hit the page cap while some subscriptions counted as cancelling: some of them may have ended
+   * already, so cancelling is an upper bound (with `cancellingTruncated` too, it is unknown).
+   */
+  cancellingMayIncludeEnded: boolean;
   /**
    * Set when the period started before Stripe's 30-day event guarantee: events before this instant (unix seconds) may
    * be missing, so both counts are lower bounds.
@@ -167,6 +173,7 @@ export const summarizeSubscriptions = (input: {
   if (!events) return { period, since, created, createdTruncated, events: null };
   const ended = endedSubscriptionIds(events.deleted, since);
   const incomplete = events.incompleteBefore !== undefined;
+  const cancelling = countCancelling(events.updated, ended, since);
   return {
     period,
     since,
@@ -175,8 +182,10 @@ export const summarizeSubscriptions = (input: {
     events: {
       cancelled: ended.size,
       cancelledTruncated: (events.deletedTruncated ?? false) || incomplete,
-      cancelling: countCancelling(events.updated, ended, since),
+      cancelling,
       cancellingTruncated: (events.updatedTruncated ?? false) || incomplete,
+      // A deleted event that wasn't read can't take its subscription out of Cancelling. Zero can't be too high.
+      cancellingMayIncludeEnded: (events.deletedTruncated ?? false) && cancelling > 0,
       ...(incomplete ? { incompleteBefore: events.incompleteBefore } : {}),
     },
   };
@@ -248,6 +257,7 @@ export const isSubscriptionsSummary = (value: unknown): value is SubscriptionsSu
       cancelledTruncated: "boolean",
       cancelling: "number",
       cancellingTruncated: "boolean",
+      cancellingMayIncludeEnded: "boolean",
     })
   );
 };
@@ -283,6 +293,21 @@ export const formatNet = (
   return { value: formatSigned(net), bound: "exact" };
 };
 
+/**
+ * Cancelling and how sure it is: "12+" when updated events were capped (a lower bound), "≤ 12" when deleted events
+ * were capped (some may have ended: an upper bound), "?" when both.
+ */
+export const formatCancelling = (
+  cancelling: number,
+  truncated: boolean,
+  mayIncludeEnded: boolean,
+): { value: string; bound: "exact" | "at least" | "at most" | "unknown" } => {
+  if (truncated && mayIncludeEnded) return { value: "?", bound: "unknown" };
+  if (mayIncludeEnded) return { value: `≤ ${cancelling.toLocaleString()}`, bound: "at most" };
+  if (truncated) return { value: formatCount(cancelling, true), bound: "at least" };
+  return { value: formatCount(cancelling, false), bound: "exact" };
+};
+
 /** "Tue, 1 Dec, 10:30": when events may be missing from. */
 const formatInstant = (unixSeconds: number, locale?: string, timeZone?: string): string =>
   new Intl.DateTimeFormat(locale, {
@@ -297,7 +322,8 @@ const formatInstant = (unixSeconds: number, locale?: string, timeZone?: string):
 /**
  * Subscriptions: net change (headline, titled "Net · Week"), New, Cancelled, Cancelling. A key without
  * Events read access gets New as the headline and one stat saying cancellations need that access: a net change is
- * never shown without both sides. Lower bounds end in "+"; a net change that isn't exact says so ("≥", "≤").
+ * never shown without both sides. Lower bounds end in "+"; a net change or Cancelling that isn't exact says so
+ * ("≥", "≤", "?").
  * `earlierPeriod` ("Yesterday", "Last Week") marks numbers kept from an earlier period, as on the Volume card.
  */
 export const subscriptionsStats = (
@@ -338,12 +364,20 @@ export const subscriptionsStats = (
     ].map(withNote);
   }
 
-  const { cancelled, cancelledTruncated, cancelling, cancellingTruncated, incompleteBefore } = events;
+  const {
+    cancelled,
+    cancelledTruncated,
+    cancelling,
+    cancellingTruncated,
+    cancellingMayIncludeEnded,
+    incompleteBefore,
+  } = events;
   const retention =
     incompleteBefore !== undefined
       ? `Stripe keeps events for ${EVENT_RETENTION_DAYS} days: any before ${formatInstant(incompleteBefore, options.locale, options.timeZone ?? getLocalTimeZone())} may be missing`
       : "";
   const net = formatNet(created, createdTruncated, cancelled, cancelledTruncated);
+  const cancellingBound = formatCancelling(cancelling, cancellingTruncated, cancellingMayIncludeEnded);
   const netDetail = [
     `Net change ${phrase}${net.bound === "exact" ? "" : ` (${net.bound})`}: ${formatCount(created, createdTruncated)} new, ${formatCount(cancelled, cancelledTruncated)} cancelled`,
     retention,
@@ -366,8 +400,14 @@ export const subscriptionsStats = (
     {
       id: "cancelling",
       title: named("Cancelling"),
-      value: formatCount(cancelling, cancellingTruncated),
-      detail: [`Subscriptions set to cancel ${phrase} that haven't ended yet${atLeast(cancellingTruncated)}`, retention]
+      value: cancellingBound.value,
+      detail: [
+        `Subscriptions set to cancel ${phrase} that haven't ended yet${cancellingBound.bound === "exact" ? "" : ` (${cancellingBound.bound})`}`,
+        cancellingMayIncludeEnded
+          ? "Not all cancellations were read (too many): some of these may have ended already"
+          : "",
+        retention,
+      ]
         .filter(Boolean)
         .join(" · "),
       link: all,

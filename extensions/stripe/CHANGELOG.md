@@ -4,7 +4,7 @@
 
 ### Added
 
-- Widgets: Volume (gross volume, payments, refunds, failures for today, this week or this month), Balance (available, incoming, the next pending or in-transit payout) All Accounts (balance and gross volume for the chosen period), Volume Trend (gross volume per day over 7, 14 or 30 days, against the period before), Recent Payments (the last 3 payments: amount, status and customer as "Lena M.") and Subscriptions (new, cancelled and cancelling subscriptions). Read-only.
+- Widgets: Volume (gross volume, payments, refunds, failures for today, this week or this month), Balance (available, incoming, the next pending or in-transit payout), All Accounts (balance and gross volume for the chosen period), Volume Trend (gross volume per day over 7, 14 or 30 days, against the period before), Recent Payments (the last 3 payments: amount, status and customer as "Lena M.") and Subscriptions (new, cancelled and cancelling subscriptions). Read-only.
 - Search Stripe command: paste an ID, a Dashboard link, an email or a name. Includes a customer detail view.
 - Switch Stripe Account command, and a combined Account and Environment dropdown in every list.
 - Status filters and Stripe search on Charges and Payment Intents; category filter on Events.

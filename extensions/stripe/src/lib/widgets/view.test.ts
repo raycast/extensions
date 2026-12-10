@@ -143,13 +143,15 @@ describe("volumeStats", () => {
 });
 
 describe("balanceStats", () => {
+  // Stripe sends a payout's arrival date as 00:00 UTC: Fri 11 Dec 2026.
+  const arrivalDate = Date.UTC(2026, 11, 11) / 1000;
   const summary: BalanceSummary = {
     currencies: [
       { currency: "chf", available: 1284550, pending: 129900 },
       { currency: "usd", available: 4567820, pending: 150000 },
     ],
     currencyCount: 2,
-    nextPayout: { id: "po_1", amount: 2500000, currency: "usd", arrivalDate: 1_797_000_000, status: "in_transit" },
+    nextPayout: { id: "po_1", amount: 2500000, currency: "usd", arrivalDate, status: "in_transit" },
     defaultCurrency: "chf",
   };
 
@@ -167,14 +169,32 @@ describe("balanceStats", () => {
     expect(plain(stats[3].detail)).toBe("Incoming: CHF 1,299.00, not yet available for payout");
     expect(stats[0].title).toBe("CHF Available");
     expect(stats[1].title).toBe("USD Available");
-    expect(stats[2].title).toBe(`Payout ${formatDayMonth(1_797_000_000)}`);
-    expect(stats[2].detail).toContain(`in transit, arrives ${formatShortDate(1_797_000_000)}`);
+    expect(stats[2].title).toBe(`Payout ${formatDayMonth(arrivalDate, undefined, "UTC")}`);
+    expect(stats[2].detail).toContain(`in transit, arrives ${formatShortDate(arrivalDate, undefined, "UTC")}`);
     expect(plain(stats[0].value)).toBe("CHF 12.8K");
     expect(plain(stats[0].detail)).toBe(
       "Available balance: CHF 12,845.50 · Default currency (CHF) first, then by currency code; currencies are not converted",
     );
     expect(stats[2].value).toBe("$25K");
     expect(stats[2].link).toEqual({ dashboardPath: "payouts/po_1", title: "Open Payout" });
+  });
+
+  it("shows the payout's arrival date as Stripe's date, also west of UTC", () => {
+    const tz = process.env.TZ;
+    process.env.TZ = "America/Los_Angeles";
+    try {
+      expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe("America/Los_Angeles");
+      // Local time there, 00:00 UTC on 11 Dec is still 10 Dec: the date must not follow it.
+      expect(formatDayMonth(arrivalDate, "en-US")).toBe("Dec 10");
+      const payout = balanceStats(summary, 12).find((s) => s.id === "next-payout");
+      expect(payout?.title).toBe(`Payout ${formatDayMonth(arrivalDate, undefined, "UTC")}`);
+      expect(payout?.title).toMatch(/11/);
+      expect(payout?.detail).toContain(`arrives ${formatShortDate(arrivalDate, undefined, "UTC")}`);
+      expect(payout?.detail).toMatch(/11/);
+    } finally {
+      if (tz === undefined) delete process.env.TZ;
+      else process.env.TZ = tz;
+    }
   });
 
   it("sums up further currencies, counting those beyond the cached ones, and lists them after", () => {

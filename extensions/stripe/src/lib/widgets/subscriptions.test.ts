@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   cancellationChange,
   eventRetentionStart,
+  formatCancelling,
   formatNet,
   formatSigned,
   isSubscriptionsSummary,
@@ -111,6 +112,7 @@ describe("summarizeSubscriptions", () => {
       cancelledTruncated: false,
       cancelling: 0,
       cancellingTruncated: false,
+      cancellingMayIncludeEnded: false,
     });
   });
 
@@ -146,6 +148,35 @@ describe("summarizeSubscriptions", () => {
     });
     expect(summary.events?.cancelling).toBe(2);
     expect(summary.events?.cancelled).toBe(1);
+  });
+
+  it("marks Cancelling as possibly too high when the deleted events were capped", () => {
+    const summary = summarizeSubscriptions({
+      period: "today",
+      since,
+      subscriptions: [],
+      // The subscription's deleted event may be among those not read.
+      events: { deleted: [], deletedTruncated: true, updated: [scheduled("sub_maybe_ended")] },
+    });
+    expect(summary.events).toMatchObject({
+      cancelling: 1,
+      cancellingTruncated: false,
+      cancellingMayIncludeEnded: true,
+    });
+    const cancelling = subscriptionsStats(summary).find((s) => s.id === "cancelling");
+    expect(cancelling?.value).toBe("≤ 1");
+    expect(cancelling?.detail).toContain("(at most)");
+    expect(cancelling?.detail).toContain("some of these may have ended already");
+  });
+
+  it("never marks a zero Cancelling as possibly too high", () => {
+    const summary = summarizeSubscriptions({
+      period: "today",
+      since,
+      subscriptions: [],
+      events: { deleted: [], deletedTruncated: true, updated: [] },
+    });
+    expect(summary.events?.cancellingMayIncludeEnded).toBe(false);
   });
 
   it("marks event counts as lower bounds when events before the period may be missing", () => {
@@ -213,7 +244,13 @@ describe("loadSubscriptions", () => {
       since,
       created: 2,
       createdTruncated: false,
-      events: { cancelled: 1, cancelledTruncated: false, cancelling: 1, cancellingTruncated: false },
+      events: {
+        cancelled: 1,
+        cancelledTruncated: false,
+        cancelling: 1,
+        cancellingTruncated: false,
+        cancellingMayIncludeEnded: false,
+      },
     });
     expect(calls.subscriptions[0]).toEqual({ limit: WIDGET_PAGE_SIZE, status: "all", created: { gte: since } });
     expect(calls.events.map((c) => c.type).sort()).toEqual([
@@ -305,8 +342,23 @@ const summaryOf = (overrides: Partial<SubscriptionsSummary> = {}): Subscriptions
   since,
   created: 3,
   createdTruncated: false,
-  events: { cancelled: 1, cancelledTruncated: false, cancelling: 2, cancellingTruncated: false },
+  events: {
+    cancelled: 1,
+    cancelledTruncated: false,
+    cancelling: 2,
+    cancellingTruncated: false,
+    cancellingMayIncludeEnded: false,
+  },
   ...overrides,
+});
+
+describe("formatCancelling", () => {
+  it("is exact, a lower bound, an upper bound or unknown", () => {
+    expect(formatCancelling(3, false, false)).toEqual({ value: "3", bound: "exact" });
+    expect(formatCancelling(3, true, false)).toEqual({ value: "3+", bound: "at least" });
+    expect(formatCancelling(3, false, true)).toEqual({ value: "≤ 3", bound: "at most" });
+    expect(formatCancelling(3, true, true)).toEqual({ value: "?", bound: "unknown" });
+  });
 });
 
 describe("subscriptionsStats", () => {
@@ -328,7 +380,13 @@ describe("subscriptionsStats", () => {
       summaryOf({
         created: 2000,
         createdTruncated: true,
-        events: { cancelled: 4, cancelledTruncated: false, cancelling: 0, cancellingTruncated: false },
+        events: {
+          cancelled: 4,
+          cancelledTruncated: false,
+          cancelling: 0,
+          cancellingTruncated: false,
+          cancellingMayIncludeEnded: false,
+        },
       }),
     );
     expect(stats.map((s) => s.value)).toEqual(["≥ +1,996", "2,000+", "4", "0"]);
@@ -344,6 +402,7 @@ describe("subscriptionsStats", () => {
           cancelledTruncated: true,
           cancelling: 0,
           cancellingTruncated: true,
+          cancellingMayIncludeEnded: false,
           incompleteBefore: Date.UTC(2026, 11, 1, 11, 0) / 1000,
         },
       }),

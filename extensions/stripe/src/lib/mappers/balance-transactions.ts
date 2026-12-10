@@ -1,6 +1,8 @@
 import type Stripe from "stripe";
 import { formatAmount } from "@src/lib/money";
 import { getStripeId, humanize } from "@src/lib/mappers/shared";
+import { STRIPE_DATE_TIME_ZONE } from "@src/lib/widgets/time";
+import { DATE_LOCALE } from "@src/constants/formatting";
 
 /** The fields of a `Stripe.BalanceTransaction` the view reads. Any `Stripe.BalanceTransaction` satisfies it. */
 export type BalanceTransactionSource = Pick<
@@ -36,6 +38,8 @@ export type BalanceTransactionViewModel = {
   net: string;
   created: number;
   availableOn: number;
+  /** `available_on` as a date ("11/12/2026"). Stripe sends it as 00:00 UTC, so it is formatted in UTC. */
+  availableOnLabel: string;
   sourceId?: string;
 };
 
@@ -43,6 +47,17 @@ const signed = (amount: number, currency: string) => formatAmount(amount, curren
 
 /** Stripe's generated descriptions shout ("REFUND FOR CHARGE (…)", "STRIPE PAYOUT"): the type label says it better. */
 const isShouting = (text: string): boolean => /^[A-Z][A-Z\s]{5,}\b/.test(text);
+
+/** A date Stripe sends as 00:00 UTC, as a date in UTC: in local time it would read a day early west of UTC. */
+export const formatAvailableOn = (unixSeconds: number, locale: string = DATE_LOCALE): string =>
+  unixSeconds
+    ? new Intl.DateTimeFormat(locale, {
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        timeZone: STRIPE_DATE_TIME_ZONE,
+      }).format(unixSeconds * 1000)
+    : "";
 
 export const toBalanceTransactionViewModel = (transaction: BalanceTransactionSource): BalanceTransactionViewModel => {
   const { currency } = transaction;
@@ -63,6 +78,7 @@ export const toBalanceTransactionViewModel = (transaction: BalanceTransactionSou
     net: signed(transaction.net, currency),
     created: transaction.created,
     availableOn: transaction.available_on,
+    availableOnLabel: formatAvailableOn(transaction.available_on),
     sourceId: getStripeId(transaction.source) || undefined,
   };
 };

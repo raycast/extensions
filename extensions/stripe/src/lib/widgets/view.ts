@@ -10,7 +10,7 @@ import {
   type CurrencyOrder,
 } from "@src/lib/widgets/currency";
 import { formatCount } from "@src/lib/widgets/list";
-import { formatDayMonth, formatShortDate } from "@src/lib/widgets/time";
+import { formatDayMonth, formatShortDate, STRIPE_DATE_TIME_ZONE } from "@src/lib/widgets/time";
 import { describeEarlierPeriod, PERIOD_LABELS, type VolumeSummary } from "@src/lib/widgets/volume";
 import { ENVIRONMENT_LABELS } from "@src/lib/widgets/target";
 import type { Environment } from "@src/types";
@@ -191,7 +191,8 @@ export const volumeStats = (summary: VolumeSummary, earlierPeriod?: string): Sta
 /**
  * The payout stat of the Balance card, only from what Stripe returns: the next created payout (pending or in
  * transit, "Payout Dec 11" with its amount and arrival date), else none. No date or amount is estimated, and the
- * payout schedule (a setting, not news) is not shown.
+ * payout schedule (a setting, not news) is not shown. Stripe sends `arrival_date` as the date at 00:00 UTC, so it is
+ * formatted in UTC: in the local time zone it would read a day early west of UTC.
  */
 const payoutStats = (summary: BalanceSummary): StatView[] => {
   const payout = summary.nextPayout;
@@ -199,9 +200,9 @@ const payoutStats = (summary: BalanceSummary): StatView[] => {
   return [
     {
       id: "next-payout",
-      title: `Payout ${formatDayMonth(payout.arrivalDate)}`,
+      title: `Payout ${formatDayMonth(payout.arrivalDate, undefined, STRIPE_DATE_TIME_ZONE)}`,
       value: formatStatAmount(payout.amount, payout.currency),
-      detail: `Next payout ${formatAmount(payout.amount, payout.currency)}, ${payout.status === "in_transit" ? "in transit" : "pending"}, arrives ${formatShortDate(payout.arrivalDate)}`,
+      detail: `Next payout ${formatAmount(payout.amount, payout.currency)}, ${payout.status === "in_transit" ? "in transit" : "pending"}, arrives ${formatShortDate(payout.arrivalDate, undefined, STRIPE_DATE_TIME_ZONE)}`,
       link: { dashboardPath: `payouts/${payout.id}`, title: "Open Payout" },
     },
   ];

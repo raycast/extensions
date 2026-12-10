@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { formatAmount } from "@src/lib/money";
 import { balanceTransactionFixture } from "@src/lib/fixtures/stripe";
-import { toBalanceTransactionViewModel } from "@src/lib/mappers/balance-transactions";
+import { formatAvailableOn, toBalanceTransactionViewModel } from "@src/lib/mappers/balance-transactions";
 
 const signed = (amount: number, currency = "usd") => formatAmount(amount, currency, { signDisplay: true });
 
@@ -69,5 +69,23 @@ describe("toBalanceTransactionViewModel", () => {
     );
     expect(vm.amount).toBe(signed(1000, "jpy"));
     expect(vm.net).toBe(signed(960, "jpy"));
+  });
+});
+
+describe("formatAvailableOn", () => {
+  it("shows Stripe's 00:00 UTC date as that date, also west of UTC", () => {
+    const tz = process.env.TZ;
+    process.env.TZ = "America/Los_Angeles";
+    try {
+      const availableOn = Date.UTC(2026, 11, 11) / 1000;
+      expect(formatAvailableOn(availableOn)).toBe("11/12/2026");
+      expect(
+        toBalanceTransactionViewModel(balanceTransactionFixture({ available_on: availableOn })).availableOnLabel,
+      ).toBe("11/12/2026");
+      expect(formatAvailableOn(0)).toBe("");
+    } finally {
+      if (tz === undefined) delete process.env.TZ;
+      else process.env.TZ = tz;
+    }
   });
 });

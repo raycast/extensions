@@ -236,7 +236,7 @@ export type RecentPaymentItemView = {
 
 /**
  * The rows of the card. The account and environment are the widget's preferences, so rows don't repeat them; the
- * EmptyState and every problem state name the account in full. Once the data is stale, the first row's time is marked
+ * EmptyState and every problem state name the account in full. Once the data is stale, every row's time is marked
  * and its tooltip says which account it is and when the data was loaded ("Acme GmbH · Live · Updated 09:30").
  */
 export const recentPaymentItems = (
@@ -252,9 +252,9 @@ export const recentPaymentItems = (
 ): RecentPaymentItemView[] => {
   const { target, now, updatedAt, refreshFailed, locale, timeZone } = options;
   const stale = getStaleProps({ updatedAt, widget: "recent-payments", label: target.label, now, refreshFailed });
-  return data.payments.slice(0, RECENT_PAYMENTS_MAX_ITEMS).map((payment, index) => {
+  const markStale = !!stale.isStale;
+  return data.payments.slice(0, RECENT_PAYMENTS_MAX_ITEMS).map((payment) => {
     const exact = formatExactTime(payment.created, locale, timeZone);
-    const markStale = index === 0 && !!stale.isStale;
     return {
       id: payment.id,
       title: formatAmount(payment.amount, payment.currency, { trimZeroFraction: true }),

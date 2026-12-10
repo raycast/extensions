@@ -263,16 +263,18 @@ describe("recentPaymentItems", () => {
     expect(items[1].time.text).toBe("2h");
   });
 
-  it("marks the first row's time stale when the data is old or the refresh failed", async () => {
-    const old = await build([charge(), charge()], now - 3 * WIDGET_INTERVALS["recent-payments"]);
-    expect(old[0].time.stale).toBe(true);
-    expect(old[0].time.tooltip).toMatch(/2026, .* · Acme GmbH · Live · Updated /);
-    expect(old[1].time.stale).toBeUndefined();
-    expect(old[1].time.tooltip).not.toContain("Updated");
-    const failed = await build([charge()], now, true);
-    expect(failed[0].time.stale).toBe(true);
-    const fresh = await build([charge()]);
-    expect(fresh[0].time.stale).toBeUndefined();
+  it("marks every row's time stale when the data is old or the refresh failed", async () => {
+    const old = await build([charge(), charge(), charge()], now - 3 * WIDGET_INTERVALS["recent-payments"]);
+    expect(old).toHaveLength(3);
+    for (const item of old) {
+      expect(item.time.stale).toBe(true);
+      expect(item.time.tooltip).toMatch(/2026, .* · Acme GmbH · Live · Updated /);
+    }
+    const failed = await build([charge(), charge()], now, true);
+    expect(failed.every((item) => item.time.stale)).toBe(true);
+    const fresh = await build([charge(), charge()]);
+    expect(fresh.every((item) => item.time.stale === undefined)).toBe(true);
+    expect(fresh.every((item) => !item.time.tooltip.includes("Updated"))).toBe(true);
   });
 
   it("never shows a key or more than the last four card digits", async () => {

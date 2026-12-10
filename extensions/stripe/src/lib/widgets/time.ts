@@ -153,7 +153,16 @@ export const formatUpdatedAt = (at: number, now: Date | number, locale?: string)
   return `Updated ${date}, ${time}`;
 };
 
-/** "Thu, 11 Dec"-style short date for a payout arrival date (unix seconds), in the runtime's time zone. */
+/**
+ * The time zone of Stripe's date-only fields: a payout's `arrival_date` and a balance transaction's `available_on`
+ * are dates sent as 00:00 UTC. Format them in UTC, or they read a day early west of UTC.
+ */
+export const STRIPE_DATE_TIME_ZONE = "UTC";
+
+/**
+ * "Thu, 11 Dec"-style short date (unix seconds), in `timeZone` (default: the runtime's). Pass
+ * {@link STRIPE_DATE_TIME_ZONE} for a payout arrival date.
+ */
 export const formatShortDate = (unixSeconds: number, locale?: string, timeZone?: string): string =>
   new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "short", timeZone }).format(
     unixSeconds * 1000,
