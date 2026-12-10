@@ -2,7 +2,19 @@ import { Action, ActionPanel, Icon, Widget } from "@raycast/api";
 import { useEffect, useState } from "react";
 
 import { bestScore, keepBest } from "../lib/best";
-import { type Direction, TICK_MS, newPacman, pacmanFrame, stepPacman, togglePacman, turn } from "../lib/pacman";
+import {
+  type Direction,
+  type Pacman,
+  TICK_MS,
+  newPacman,
+  pacmanFrame,
+  revivePacman,
+  serialisePacman,
+  stepPacman,
+  togglePacman,
+  turn,
+} from "../lib/pacman";
+import { useSavedGame } from "../lib/saved";
 
 const directions: {
   direction: Direction;
@@ -17,7 +29,13 @@ const directions: {
 ];
 
 export default function PacmanWidget() {
-  const [game, setGame] = useState(() => newPacman());
+  const [game, setGame] = useSavedGame(
+    "pacman",
+    () => newPacman(),
+    (game): Pacman => ({ ...game, status: "paused" }),
+    revivePacman,
+    serialisePacman,
+  );
   const [best, setBest] = useState(() => bestScore("pacman"));
   useEffect(() => {
     if (game.status !== "playing") return;
@@ -76,6 +94,8 @@ export default function PacmanWidget() {
           <Action title="New Game" icon={Icon.ArrowCounterClockwise} onAction={() => setGame(newPacman())} />
         </ActionPanel>
       }
-    />
+    >
+      <Widget.EmptyState title="Pac-Man" subtitle="⌥ and an arrow key to start" />
+    </Widget.Media>
   );
 }

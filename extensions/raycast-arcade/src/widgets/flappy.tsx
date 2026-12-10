@@ -2,10 +2,12 @@ import { Action, ActionPanel, Icon, Widget } from "@raycast/api";
 import { useEffect, useState } from "react";
 
 import { bestScore, keepBest } from "../lib/best";
-import { TICK_MS, flap, flappyFrame, newFlappy, stepFlappy } from "../lib/flappy";
+import { type Flappy, TICK_MS, flap, flappyFrame, newFlappy, stepFlappy } from "../lib/flappy";
+import { useSavedGame } from "../lib/saved";
 
 export default function FlappyWidget() {
-  const [game, setGame] = useState(newFlappy);
+  // A game in flight is restored hanging in the air, ready for the next flap.
+  const [game, setGame] = useSavedGame("flappy", newFlappy, (game): Flappy => ({ ...game, status: "ready" }));
   const [best, setBest] = useState(() => bestScore("flappy"));
   // The game runs here, ten frames a second, each frame a new picture for the card.
   useEffect(() => {
@@ -23,13 +25,17 @@ export default function FlappyWidget() {
       media={{
         title:
           game.status === "ready"
-            ? "Flappy"
+            ? game.tick
+              ? `Score ${game.score}`
+              : "Flappy"
             : game.status === "over"
               ? `Game over · ${game.score}`
               : `Score ${game.score}`,
         artist:
           game.status === "ready"
-            ? "Enter or the play button flaps"
+            ? game.tick
+              ? "Paused · Enter flaps"
+              : "Enter or the play button flaps"
             : game.status === "over"
               ? `Best ${best} · Enter to go again`
               : `Best ${best}`,
@@ -45,6 +51,8 @@ export default function FlappyWidget() {
           <Action title="New Game" icon={Icon.ArrowCounterClockwise} onAction={() => setGame(newFlappy())} />
         </ActionPanel>
       }
-    />
+    >
+      <Widget.EmptyState title="Flappy" subtitle="Enter flaps" />
+    </Widget.Media>
   );
 }

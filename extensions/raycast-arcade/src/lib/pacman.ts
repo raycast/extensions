@@ -136,6 +136,13 @@ export function turn(game: Pacman, direction: Direction): Pacman {
 }
 
 /** Enter: starts, pauses, resumes, or begins again after the last life. */
+/** The game as JSON and back: the pellet sets travel as arrays. */
+export const serialisePacman = (_key: string, value: unknown) => (value instanceof Set ? [...value] : value);
+export function revivePacman(raw: unknown): Pacman {
+  const saved = raw as Omit<Pacman, "pellets" | "power"> & { pellets: string[]; power: string[] };
+  return { ...saved, pellets: new Set(saved.pellets), power: new Set(saved.power) };
+}
+
 export function togglePacman(game: Pacman): Pacman {
   if (game.status === "over") return { ...newPacman(), status: "playing" };
   return { ...game, status: game.status === "playing" ? "paused" : "playing" };
@@ -162,7 +169,7 @@ function moveGhost(ghost: Ghost, game: Pacman, random: () => number): Ghost {
   const usable = options.filter((d) => ghost.eaten || !same(stepFrom(ghost.at, d), DOOR));
   const choices = usable.length ? usable : [opposite[ghost.direction]];
   let direction: Direction;
-  if (frightened || ghost.name === "inky") {
+  if (frightened || (ghost.name === "inky" && !ghost.eaten)) {
     direction = choices[Math.floor(random() * choices.length)]!;
   } else {
     const ahead = { x: game.player.x + moves[game.direction].x * 4, y: game.player.y + moves[game.direction].y * 4 };

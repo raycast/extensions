@@ -2,7 +2,9 @@ import { Action, ActionPanel, Icon, Widget } from "@raycast/api";
 import { useEffect, useState } from "react";
 
 import { bestScore, keepBest } from "../lib/best";
+import { useSavedGame } from "../lib/saved";
 import {
+  type Tetris,
   gravityMs,
   hardDrop,
   move,
@@ -15,7 +17,11 @@ import {
 } from "../lib/tetris";
 
 export default function TetrisWidget() {
-  const [game, setGame] = useState(() => newTetris());
+  const [game, setGame] = useSavedGame(
+    "tetris",
+    () => newTetris(),
+    (game): Tetris => ({ ...game, status: "paused" }),
+  );
   const [best, setBest] = useState(() => bestScore("tetris"));
   // Gravity runs here, one row per interval for the level; every change is a new picture for the card.
   useEffect(() => {
@@ -35,7 +41,7 @@ export default function TetrisWidget() {
         : `${game.score} · level ${game.level}`;
   const line =
     game.status === "ready"
-      ? "⌥ arrows to start · ↩ drops"
+      ? "⌥ arrows or ↩ to start"
       : game.status === "paused"
         ? "Paused · Enter to resume"
         : game.status === "over"
@@ -56,10 +62,18 @@ export default function TetrisWidget() {
       actions={
         <ActionPanel>
           <Action
-            title={game.status === "over" ? "Play Again" : "Drop"}
-            icon={Icon.ArrowDownCircle}
+            title={
+              game.status === "over"
+                ? "Play Again"
+                : game.status === "playing"
+                  ? "Drop"
+                  : game.status === "paused"
+                    ? "Resume"
+                    : "Start"
+            }
+            icon={game.status === "playing" ? Icon.ArrowDownCircle : Icon.Play}
             onAction={() =>
-              setGame((current) => (current.status === "over" ? toggleTetris(current) : hardDrop(current)))
+              setGame((current) => (current.status === "playing" ? hardDrop(current) : toggleTetris(current)))
             }
           />
           <ActionPanel.Section>
@@ -98,6 +112,8 @@ export default function TetrisWidget() {
           </ActionPanel.Section>
         </ActionPanel>
       }
-    />
+    >
+      <Widget.EmptyState title="Tetris" subtitle="⌥ arrows or Enter to start" />
+    </Widget.Media>
   );
 }

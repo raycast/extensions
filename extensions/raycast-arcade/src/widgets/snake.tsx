@@ -2,7 +2,8 @@ import { Action, ActionPanel, Icon, Widget } from "@raycast/api";
 import { useEffect, useState } from "react";
 
 import { bestScore, keepBest } from "../lib/best";
-import { type Direction, TICK_MS, newSnake, snakeFrame, stepSnake, toggleSnake, turn } from "../lib/snake";
+import { useSavedGame } from "../lib/saved";
+import { type Direction, type Snake, TICK_MS, newSnake, snakeFrame, stepSnake, toggleSnake, turn } from "../lib/snake";
 
 const directions: {
   direction: Direction;
@@ -17,7 +18,11 @@ const directions: {
 ];
 
 export default function SnakeWidget() {
-  const [game, setGame] = useState(() => newSnake());
+  const [game, setGame] = useSavedGame(
+    "snake",
+    () => newSnake(),
+    (game): Snake => ({ ...game, status: "paused" }),
+  );
   const [best, setBest] = useState(() => bestScore("snake"));
   // The game runs here, five steps a second, each step a new picture for the card.
   useEffect(() => {
@@ -83,6 +88,8 @@ export default function SnakeWidget() {
           <Action title="New Game" icon={Icon.ArrowCounterClockwise} onAction={() => setGame(newSnake())} />
         </ActionPanel>
       }
-    />
+    >
+      <Widget.EmptyState title="Snake" subtitle="⌥ and an arrow key to start" />
+    </Widget.Media>
   );
 }
