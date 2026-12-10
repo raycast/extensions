@@ -57,6 +57,8 @@ Add **Battery Levels** or **Device Watch** in Raycast's **Manage Widgets**. Open
 
 Run **Choose Watched Device** to select one device for Device Watch. You can also enter its exact serial in settings. Choose battery charge, input and output power, or both, and toggle the charge ring. To remove a picker selection, use **Clear Watched Device** in the widget actions.
 
+![Device Watch showing battery charge, input and output](media/device-watch.png)
+
 ## Privacy and network access
 
 - Access and secret keys use Raycast password preferences.
