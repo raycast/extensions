@@ -8,6 +8,162 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "lotsagent",
+    title: "LotsAgent",
+    description:
+      "Put a real AI agent to work today, built from your knowledge, your skills and your tools. Create, test and publish agents and manage their knowledge, skills, workspaces and team. Official server run by LotsTech. Hosted Streamable HTTP server at https://api.lotsagent.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. A LotsAgent account is required; you can create one in the sign-in window.",
+    icon: "https://lotsagent.com/apple-touch-icon.png",
+    homepage: "https://lotsagent.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.lotsagent.com/mcp"],
+    },
+    remoteUrl: "https://api.lotsagent.com/mcp",
+  },
+  {
+    name: "lotsmail",
+    title: "LotsMail",
+    description:
+      "Business email on your own domain that your AI agent can read, search and draft in. Mailboxes, team access, search, drafts for review and sending with the owner's approval. Official server run by LotsTech. Hosted Streamable HTTP server at https://api.lotsmail.to/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. A Lots account is required; you can create one in the sign-in window.",
+    icon: "https://lotsmail.to/apple-touch-icon.png",
+    homepage: "https://lotsmail.to/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.lotsmail.to/mcp"],
+    },
+    remoteUrl: "https://api.lotsmail.to/mcp",
+  },
+  {
+    name: "lotsblog",
+    title: "LotsBlog",
+    description:
+      "Publish and run a blog on your own domain from any AI agent, with hosting and technical SEO. Create, schedule and publish articles, upload images, manage topics and read analytics. Official server run by LotsTech. Hosted Streamable HTTP server at https://api.lots.blog/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. A Lots account is required; you can create one in the sign-in window.",
+    icon: "https://lots.blog/apple-touch-icon.png",
+    homepage: "https://lots.blog/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.lots.blog/mcp"],
+    },
+    remoteUrl: "https://api.lots.blog/mcp",
+  },
+  {
+    name: "lotsinvoice",
+    title: "LotsInvoice",
+    description:
+      "Professional invoicing: exact invoices and estimates, a client portal and reminders, from any agent. Credit notes, customers, recorded payments and invoicing reports. Official server run by LotsTech. Hosted Streamable HTTP server at https://api.lotsinvoice.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. A Lots account is required; you can create one in the sign-in window.",
+    icon: "https://lotsinvoice.com/apple-touch-icon.png",
+    homepage: "https://lotsinvoice.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.lotsinvoice.com/mcp"],
+    },
+    remoteUrl: "https://api.lotsinvoice.com/mcp",
+  },
+  {
+    name: "lotsnotes",
+    title: "LotsNotes",
+    description:
+      "Business context every AI agent reads: positioning, customers, decisions and rules in shared notes. Workspaces, folders and an AGENTS.md that agents read before they work and update when asked. Official server run by LotsTech. Hosted Streamable HTTP server at https://api.lotsnotes.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. A Lots account is required; you can create one in the sign-in window.",
+    icon: "https://lotsnotes.com/apple-touch-icon.png",
+    homepage: "https://lotsnotes.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.lotsnotes.com/mcp"],
+    },
+    remoteUrl: "https://api.lotsnotes.com/mcp",
+  },
+  {
+    name: "lotscrm",
+    title: "LotsCRM",
+    description:
+      "The CRM that stays up to date: contacts, companies, deals, pipelines and follow-ups. Log conversations, move deals through pipelines, plan follow-ups and report on the pipeline. Official server run by LotsTech. Hosted Streamable HTTP server at https://api.lotscrm.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. A Lots account is required; you can create one in the sign-in window.",
+    icon: "https://lotscrm.com/apple-touch-icon.png",
+    homepage: "https://lotscrm.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.lotscrm.com/mcp"],
+    },
+    remoteUrl: "https://api.lotscrm.com/mcp",
+  },
+  {
+    name: "lotslink",
+    title: "LotsLink",
+    description:
+      "Free, unlimited short links, QR codes and click analytics your AI agent can create and track. Group links into campaign projects and use your own domains. Official server run by LotsTech. Hosted Streamable HTTP server at https://api.lots.link/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. A Lots account is required; you can create one in the sign-in window.",
+    icon: "https://lots.link/apple-touch-icon.png",
+    homepage: "https://lots.link/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.lots.link/mcp"],
+    },
+    remoteUrl: "https://api.lots.link/mcp",
+  },
+  {
+    name: "lotsbusiness",
+    title: "LotsBusiness",
+    description:
+      "Get your business online and found: website, Google Business Profile, business email and listings. Build and publish a website with AI, post to the Google profile, manage directory listings and website messages, for owners and agencies. Official server run by LotsTech. Hosted Streamable HTTP server at https://api.lots.business/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. A Lots account is required; you can create one in the sign-in window.",
+    icon: "https://lots.business/apple-touch-icon.png",
+    homepage: "https://lots.business/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.lots.business/mcp"],
+    },
+    remoteUrl: "https://api.lots.business/mcp",
+  },
+  {
+    name: "lotsstore",
+    title: "LotsStore",
+    description:
+      "Your online store: products, stock, orders, customers and payments into your own account. Discounts, refunds, domains and sales reports. Official server run by LotsTech. Hosted Streamable HTTP server at https://api.lotsstore.app/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. A Lots account is required; you can create one in the sign-in window.",
+    icon: "https://lotsstore.app/apple-touch-icon.png",
+    homepage: "https://lotsstore.app/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.lotsstore.app/mcp"],
+    },
+    remoteUrl: "https://api.lotsstore.app/mcp",
+  },
+  {
+    name: "lotsdirectory",
+    title: "LotsDirectory",
+    description:
+      "Launch once, get found everywhere: a product page built for search and AI, run from your AI agent. A public product page with images and a badge, weekly launches, directory submissions and answers to visitors' questions. Official server run by LotsTech. Hosted Streamable HTTP server at https://api.lots.directory/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. A Lots account is required; you can create one in the sign-in window.",
+    icon: "https://lots.directory/apple-touch-icon.png",
+    homepage: "https://lots.directory/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.lots.directory/mcp"],
+    },
+    remoteUrl: "https://api.lots.directory/mcp",
+  },
+  {
+    name: "lotsteam",
+    title: "LotsTeam",
+    description:
+      "Turn user requests and support messages into tasks and tell users what shipped, from any AI agent. User requests, tasks, support cases and changelog updates in one workspace. Official server run by LotsTech. Hosted Streamable HTTP server at https://api.lots.team/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. A Lots account is required; you can create one in the sign-in window.",
+    icon: "https://lots.team/apple-touch-icon.png",
+    homepage: "https://lots.team/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.lots.team/mcp"],
+    },
+    remoteUrl: "https://api.lots.team/mcp",
+  },
+  {
+    name: "lotssocial",
+    title: "LotsSocial",
+    description:
+      "Schedule, publish and track social posts on 11 networks from any AI agent, with a full dashboard. Connect accounts, check each post against the network's rules before it goes out, manage media and read analytics. Official server run by LotsTech. Hosted Streamable HTTP server at https://api.lots.social/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. A Lots account is required; you can create one in the sign-in window.",
+    icon: "https://lots.social/apple-touch-icon.png",
+    homepage: "https://lots.social/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.lots.social/mcp"],
+    },
+    remoteUrl: "https://api.lots.social/mcp",
+  },
+  {
     name: "propheus-digital-atlas",
     title: "Propheus Digital Atlas",
     description:
