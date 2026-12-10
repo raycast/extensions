@@ -30,6 +30,20 @@
       "mode": "view"
     },
     {
+      "name": "switch-account",
+      "title": "Switch Stripe Account",
+      "subtitle": "Stripe",
+      "description": "Quickly switch the active Stripe account and environment for all commands.",
+      "mode": "view"
+    },
+    {
+      "name": "search-stripe",
+      "title": "Search Stripe",
+      "subtitle": "Stripe",
+      "description": "Look up any Stripe object by ID, or customers by email or name.",
+      "mode": "view"
+    },
+    {
       "name": "fill-checkout",
       "title": "Fill Checkout",
       "subtitle": "Stripe",

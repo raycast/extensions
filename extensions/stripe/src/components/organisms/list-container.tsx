@@ -1,4 +1,4 @@
-import { List, Action, ActionPanel, Icon, openExtensionPreferences } from "@raycast/api";
+import { List, Action, ActionPanel, Icon, Image, openExtensionPreferences } from "@raycast/api";
 import { useProfileContext } from "@src/hooks";
 import { SHORTCUTS } from "@src/constants/keyboard-shortcuts";
 import { getEnvironmentLabel, getOppositeEnvironment } from "@src/utils/environment-helpers";
@@ -23,7 +23,21 @@ import { isEnvironment } from "@src/lib/profiles";
  * </ListContainer>
  * ```
  */
-export function ListContainer({ children, ...listProps }: List.Props) {
+/**
+ * A view-specific filter. Raycast lists have one search bar accessory: when a view passes `filter`, the dropdown is
+ * the filter, and account and environment are shown in the navigation title and switched with the
+ * Switch Account (⌘⇧P) and Switch Environment (⌘⇧M) actions.
+ */
+export type ListFilter = {
+  tooltip: string;
+  value: string;
+  onChange: (value: string) => void;
+  sections: { title?: string; items: { title: string; value: string; icon?: Image.ImageLike }[] }[];
+};
+
+export type ListContainerProps = List.Props & { filter?: ListFilter };
+
+export function ListContainer({ children, filter, ...listProps }: ListContainerProps) {
   const { activeProfile, activeEnvironment, setActiveEnvironment } = useProfileContext();
 
   // Check if current profile has the required API key for the selected environment
@@ -42,18 +56,30 @@ export function ListContainer({ children, ...listProps }: List.Props) {
     <List
       {...listProps}
       searchBarAccessory={
-        <List.Dropdown
-          tooltip="Select Environment"
-          value={activeEnvironment}
-          onChange={(newValue) => {
-            if (isEnvironment(newValue) && newValue !== activeEnvironment) {
-              void setActiveEnvironment(newValue);
-            }
-          }}
-        >
-          <List.Dropdown.Item title="Test Mode" value="test" />
-          <List.Dropdown.Item title="Live Mode" value="live" />
-        </List.Dropdown>
+        filter ? (
+          <List.Dropdown tooltip={filter.tooltip} value={filter.value} onChange={filter.onChange}>
+            {filter.sections.map((section, index) => (
+              <List.Dropdown.Section key={section.title ?? index} title={section.title}>
+                {section.items.map((item) => (
+                  <List.Dropdown.Item key={item.value} title={item.title} value={item.value} icon={item.icon} />
+                ))}
+              </List.Dropdown.Section>
+            ))}
+          </List.Dropdown>
+        ) : (
+          <List.Dropdown
+            tooltip="Select Environment"
+            value={activeEnvironment}
+            onChange={(newValue) => {
+              if (isEnvironment(newValue) && newValue !== activeEnvironment) {
+                void setActiveEnvironment(newValue);
+              }
+            }}
+          >
+            <List.Dropdown.Item title="Test Mode" value="test" />
+            <List.Dropdown.Item title="Live Mode" value="live" />
+          </List.Dropdown>
+        )
       }
     >
       {hasNoApiKey ? (
