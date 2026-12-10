@@ -1,5 +1,11 @@
 # Home Assistant Changelog
 
+## [Fix camera grid freeze and refresh] - 2026-12-07
+
+- Fix Raycast freezing when opening the Cameras command by passing snapshot file paths instead of base64 data URIs to the grid
+- Fix camera snapshots not refreshing by writing each snapshot to a new file and cleaning up old ones
+- Show the live camera stream on the camera detail page, falling back to the latest snapshot
+
 ## [Fix Assist pipeline selection, errors and conversation memory] - 2026-11-30
 
 - Assist now opens on Home Assistant's preferred pipeline instead of the first one in the list, and remembers the pipeline you pick

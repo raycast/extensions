@@ -1,5 +1,12 @@
 # WordReference Dictionary Translation Changelog
 
+## [Preview Pane and Raycast AI] - 2026-12-06
+
+- Show a translation preview beside the results and recent searches, toggled with ⌘Y
+- Add a Translate Word AI tool, so you can ask Raycast AI for a translation with `@wordreference`
+- Mention a word with `@wordreference` in the AI Chat composer to attach its full translation
+- Upgrade to Raycast API 2.x
+
 ## [Fix Search State] - 2026-12-03
 
 - Pressing Enter while a search is loading no longer opens the extension settings
