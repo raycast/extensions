@@ -5,7 +5,7 @@ import { batteryTitle } from "../lib/labels";
 
 // Raycast ticks the countdown itself, but a visible card doesn't refresh on its own. Poll for changes made elsewhere,
 // such as the menu bar, auto-off and the battery level.
-const POLL_INTERVAL_MS = 1_000;
+const POLL_INTERVAL_MS = 10_000;
 
 // A timer card that shows the current Doorstopper status: a countdown with a progress bar while a timer runs,
 // "Enabled indefinitely" when there is no end time, and an empty state with an Enable action while disabled.
@@ -85,8 +85,8 @@ export default function DoorstopperStatus() {
       isLoading={isLoading}
       subtitle={timed ? batteryTitle(status?.battery) : undefined}
       title="Doorstopper is enabled for"
-      endsAt={timed ? endsAt : undefined}
-      duration={timed && session ? endsAt - session.startedAt : undefined}
+      endsAt={timed ? (endsAt as number) : undefined}
+      duration={timed && session ? (endsAt as number) - session.startedAt : undefined}
       actions={actions}
     >
       <Widget.EmptyState title={empty.title} subtitle={empty.subtitle} />
