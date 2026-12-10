@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "neattrim",
+    title: "Neattrim",
+    description:
+      "Video, audio and image tools for your AI assistant: trim, compress and convert video, make GIFs and memes, cut and boost audio, convert, compress and resize images, remove image backgrounds, generate and burn in subtitles, transcribe speech in 99 languages, translate subtitles, turn lectures into notes, clean up talking videos and cut long videos into vertical shorts. 31 tools. Every tool runs on Neattrim's servers: files you pass are uploaded and come back as download links. Hosted Streamable HTTP server at https://api.neattrim.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration). Every Neattrim account, free included, can use it within its monthly allowance.",
+    icon: "https://neattrim.com/pwa/pwa-512x512.png",
+    homepage: "https://neattrim.com/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.neattrim.com/mcp"],
+    },
+    remoteUrl: "https://api.neattrim.com/mcp",
+  },
+  {
     name: "taskade",
     title: "Taskade",
     description:

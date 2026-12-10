@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Neattrim MCP Server] - 2026-12-10
+
+- Add Neattrim to the official registry: video, audio and image tools (trim, compress, convert, GIFs, subtitles, transcription, translation, background removal, shorts). 31 tools that run on Neattrim's servers. Hosted Streamable HTTP server at https://api.neattrim.com/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Taskade MCP Server] - 2026-12-10
 
 - Add Taskade to the official registry: manage Taskade projects, tasks, AI agents and automations from your AI assistant. Hosted Streamable HTTP server at https://www.taskade.com/mcp with OAuth sign-in (PKCE, dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
