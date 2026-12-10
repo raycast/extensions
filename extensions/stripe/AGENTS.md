@@ -68,6 +68,7 @@ Imports use the `@src/*` path alias. Raycast maps entry points by convention: co
   - never run from a widget's background refresh, and in an AI tool only behind an exported `confirmation`.
 - **Amounts are integers in minor units.** Do not divide by 100: zero-decimal (JPY, KRW, ...) and three-decimal (KWD, BHD, ...) currencies exist. Format through one helper built on `Intl.NumberFormat`.
 - **Never log, toast, copy or put API keys in error messages.** Keys come from the active profile only.
+- **No key-shaped literals in source, tests or fixtures** (`sk_`/`rk_`/`pk_` + `test_`/`live_` + body, `whsec_...`). Secret scanners flag them even when fake. Build fake keys at runtime, e.g. `["sk", "test", "FAKE0"].join("_")`.
 - Docs and examples recommend restricted keys (`rk_...`). Every read-only command must work with a read-only restricted key.
 
 ### Profiles and environment
