@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add 4A MCP Server] - {PR_MERGE_DATE}
+
+- Add 4A (FourA) to the official registry: live web data (read any public page through smart HTTP, rotating proxies or a full browser, follow the API a page calls, search Google) and a separate tool that sends data to a site. Hosted Streamable HTTP server at https://mcp.foura.ai/mcp with a 4A API key as a Bearer header, a direct HTTP connection in Raycast and an npx fallback for other clients.
+
 ## [Add Emisar MCP Server] - 2026-12-10
 
 - Add the official Emisar MCP server with OAuth sign-in and a direct connection in Raycast. Emisar provides policy-scoped infrastructure tools through self-hosted runners, with approval gates and an audit trail.
