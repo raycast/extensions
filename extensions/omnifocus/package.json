@@ -91,8 +91,71 @@
       ]
     }
   ],
+  "widgets": [
+    {
+      "name": "today",
+      "title": "Today",
+      "description": "Your overdue, due today and flagged OmniFocus tasks.",
+      "interval": "30m",
+      "preferences": [
+        {
+          "name": "show",
+          "type": "dropdown",
+          "required": false,
+          "title": "Show",
+          "description": "Which tasks the widget shows",
+          "default": "dueAndFlagged",
+          "data": [
+            {
+              "title": "Due and Flagged",
+              "value": "dueAndFlagged"
+            },
+            {
+              "title": "Due Today and Overdue",
+              "value": "due"
+            },
+            {
+              "title": "Flagged",
+              "value": "flagged"
+            }
+          ]
+        },
+        {
+          "name": "overdueLimit",
+          "type": "dropdown",
+          "required": false,
+          "title": "Overdue Tasks",
+          "description": "Leave out tasks that have been overdue for longer than this, flagged or not, so old ones don't fill the widget",
+          "default": "all",
+          "data": [
+            {
+              "title": "Show All",
+              "value": "all"
+            },
+            {
+              "title": "Up to 1 Week",
+              "value": "7"
+            },
+            {
+              "title": "Up to 1 Month",
+              "value": "30"
+            }
+          ]
+        },
+        {
+          "name": "includeDueSoon",
+          "type": "checkbox",
+          "required": false,
+          "title": "Due Soon",
+          "description": "Also show tasks due within OmniFocus's Due Soon setting, not just tasks due today",
+          "default": false,
+          "label": "Include tasks due soon"
+        }
+      ]
+    }
+  ],
   "dependencies": {
-    "@raycast/api": "^2.15.1",
+    "@raycast/api": "^2.16.1",
     "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
