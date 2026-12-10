@@ -17,12 +17,12 @@ Track live **cryptocurrency** and **fiat currency** rates directly in Raycast Ro
 
 ## Configuration
 
-Switch your **Conversion Currency** anytime right from a widget (`⌘ K` → **Conversion Currency**), from **Manage Watchlist** (`⌘ ⇧ B`), or in Raycast Extension Preferences:
+Switch your **Conversion Currency** and **Default Provider** anytime right from a widget (`⌘ K`), from **Manage Watchlist**, or in Raycast Extension Preferences:
 
 - **Base Currency** — Convert crypto rates to any world fiat currency (`USD`, `BRL`, `EUR`, `GBP`, `JPY`, and 65+ more) or crypto unit (`BTC`, `ETH`, `SATS`).
 - **Chart Range** — Switch between `24 Hours` and `7 Days` in the **Rates: Charts** widget.
-- **Open Crypto In** — Choose where clicking a cryptocurrency takes you: **CoinGecko**, **TradingView**, **CoinMarketCap**, **Binance**, **Google Finance**, **Yahoo Finance**, or **Coinbase**.
-- **Open Fiat In** — Choose where clicking a fiat pair takes you: **Yahoo Finance**, **Google Finance**, **TradingView**, **Wise**, or **XE**.
+- **Open Crypto In** — Choose your default click destination for cryptocurrencies (also switchable via **Default Crypto Provider** in the widget or watchlist action menu): **CoinGecko**, **TradingView**, **CoinMarketCap**, **Binance**, **Google Finance**, **Yahoo Finance**, or **Coinbase**.
+- **Open Fiat In** — Choose your default click destination for fiat pairs (also switchable via **Default Fiat Provider** in the widget or watchlist action menu): **Yahoo Finance**, **Google Finance**, **TradingView**, **Wise**, or **XE**.
 
 ## Data Sources
 

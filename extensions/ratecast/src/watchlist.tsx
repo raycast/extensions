@@ -24,15 +24,29 @@ import {
   movementIcon,
   searchFiatPairs,
 } from "./currencies";
-import { CRYPTO_PROVIDERS, FIAT_PROVIDERS, resolveDestination } from "./providers";
+import {
+  CRYPTO_PROVIDERS,
+  CRYPTO_PROVIDER_ENTRIES,
+  CryptoProviderId,
+  FIAT_PROVIDERS,
+  FIAT_PROVIDER_ENTRIES,
+  FiatProviderId,
+  normalizeCryptoProvider,
+  normalizeFiatProvider,
+  resolveDestination,
+} from "./providers";
 import { clearRateApiCache, fetchWatchlistQuotes, searchCryptos } from "./rates";
 import { ChartRange, CryptoAsset, FiatPairAsset, RateQuote, WatchlistAsset } from "./types";
 import {
+  ActiveProviders,
   MAX_WATCHLIST_ITEMS,
   assetLabel,
+  loadProviders,
   loadQuoteCurrency,
   loadWatchlist,
   resetWatchlist,
+  saveCryptoProvider,
+  saveFiatProvider,
   saveQuoteCurrency,
   saveWatchlist,
 } from "./watchlist-store";
@@ -90,6 +104,8 @@ function CurrencyPickerView({
 export default function ManageWatchlistCommand() {
   const prefs = getPreferenceValues<Preferences>();
   const prefCurrency = (prefs.baseCurrency || "USD").toUpperCase();
+  const prefCrypto = normalizeCryptoProvider(prefs.cryptoProvider);
+  const prefFiat = normalizeFiatProvider(prefs.fiatProvider);
   const chartRange: ChartRange = prefs.chartRange === "7d" ? "7d" : "24h";
 
   const [searchText, setSearchText] = useState("");
@@ -101,11 +117,15 @@ export default function ManageWatchlistCommand() {
     isLoading: storageLoading,
     mutate: mutateStorage,
   } = usePromise(
-    async (defaultCurrency: string) => {
-      const [assets, quoteCurrency] = await Promise.all([loadWatchlist(), loadQuoteCurrency(defaultCurrency)]);
-      return { assets, quoteCurrency };
+    async (defaultCurrency: string, defaultCrypto: CryptoProviderId, defaultFiat: FiatProviderId) => {
+      const [assets, quoteCurrency, providers] = await Promise.all([
+        loadWatchlist(),
+        loadQuoteCurrency(defaultCurrency),
+        loadProviders(defaultCrypto, defaultFiat),
+      ]);
+      return { assets, quoteCurrency, providers };
     },
-    [prefCurrency],
+    [prefCurrency, prefCrypto, prefFiat],
     {
       failureToastOptions: { title: "Could not load saved watchlist" },
     },
@@ -113,6 +133,10 @@ export default function ManageWatchlistCommand() {
 
   const watchlist = useMemo(() => storedState?.assets ?? [], [storedState]);
   const baseCurrency = storedState?.quoteCurrency ?? prefCurrency;
+  const activeProviders: ActiveProviders = useMemo(
+    () => storedState?.providers ?? { cryptoProvider: prefCrypto, fiatProvider: prefFiat },
+    [storedState, prefCrypto, prefFiat],
+  );
   const watchlistLoaded = !storageLoading && storedState !== undefined;
 
   useEffect(() => {
@@ -182,8 +206,8 @@ export default function ManageWatchlistCommand() {
   async function persistWatchlist(next: WatchlistAsset[], toastTitle?: string) {
     const saved = await saveWatchlist(next);
     clearRateApiCache();
-    await mutateStorage(Promise.resolve({ assets: saved, quoteCurrency: baseCurrency }), {
-      optimisticUpdate: () => ({ assets: saved, quoteCurrency: baseCurrency }),
+    await mutateStorage(Promise.resolve({ assets: saved, quoteCurrency: baseCurrency, providers: activeProviders }), {
+      optimisticUpdate: () => ({ assets: saved, quoteCurrency: baseCurrency, providers: activeProviders }),
       shouldRevalidateAfter: false,
     });
     if (toastTitle) {
@@ -194,11 +218,35 @@ export default function ManageWatchlistCommand() {
   async function handleSelectBaseCurrency(currency: string) {
     const saved = await saveQuoteCurrency(currency, prefCurrency);
     clearRateApiCache();
-    await mutateStorage(Promise.resolve({ assets: watchlist, quoteCurrency: saved }), {
-      optimisticUpdate: () => ({ assets: watchlist, quoteCurrency: saved }),
+    await mutateStorage(Promise.resolve({ assets: watchlist, quoteCurrency: saved, providers: activeProviders }), {
+      optimisticUpdate: () => ({ assets: watchlist, quoteCurrency: saved, providers: activeProviders }),
       shouldRevalidateAfter: false,
     });
     await showToast({ style: Toast.Style.Success, title: `Converting to ${saved}` });
+  }
+
+  async function handleSelectCryptoProvider(provider: CryptoProviderId) {
+    const saved = await saveCryptoProvider(provider, prefCrypto, prefFiat);
+    await mutateStorage(Promise.resolve({ assets: watchlist, quoteCurrency: baseCurrency, providers: saved }), {
+      optimisticUpdate: () => ({ assets: watchlist, quoteCurrency: baseCurrency, providers: saved }),
+      shouldRevalidateAfter: false,
+    });
+    await showToast({
+      style: Toast.Style.Success,
+      title: `Default crypto provider: ${CRYPTO_PROVIDERS[saved.cryptoProvider].title}`,
+    });
+  }
+
+  async function handleSelectFiatProvider(provider: FiatProviderId) {
+    const saved = await saveFiatProvider(provider, prefCrypto, prefFiat);
+    await mutateStorage(Promise.resolve({ assets: watchlist, quoteCurrency: baseCurrency, providers: saved }), {
+      optimisticUpdate: () => ({ assets: watchlist, quoteCurrency: baseCurrency, providers: saved }),
+      shouldRevalidateAfter: false,
+    });
+    await showToast({
+      style: Toast.Style.Success,
+      title: `Default fiat provider: ${FIAT_PROVIDERS[saved.fiatProvider].title}`,
+    });
   }
 
   async function addAsset(asset: WatchlistAsset) {
@@ -252,10 +300,13 @@ export default function ManageWatchlistCommand() {
 
     const defaults = await resetWatchlist();
     clearRateApiCache();
-    await mutateStorage(Promise.resolve({ assets: defaults, quoteCurrency: baseCurrency }), {
-      optimisticUpdate: () => ({ assets: defaults, quoteCurrency: baseCurrency }),
-      shouldRevalidateAfter: false,
-    });
+    await mutateStorage(
+      Promise.resolve({ assets: defaults, quoteCurrency: baseCurrency, providers: activeProviders }),
+      {
+        optimisticUpdate: () => ({ assets: defaults, quoteCurrency: baseCurrency, providers: activeProviders }),
+        shouldRevalidateAfter: false,
+      },
+    );
     await showToast({ style: Toast.Style.Success, title: "Reset watchlist to BTC & ETH" });
   }
 
@@ -341,19 +392,56 @@ export default function ManageWatchlistCommand() {
                       {quote && <Action.CopyToClipboard title="Copy Price" content={quote.formattedPrice} />}
                       {quote &&
                         (() => {
-                          const destination = resolveDestination(quote, prefs.cryptoProvider, prefs.fiatProvider);
+                          const destination = resolveDestination(
+                            quote,
+                            activeProviders.cryptoProvider,
+                            activeProviders.fiatProvider,
+                          );
                           return <Action.OpenInBrowser title={destination.title} url={destination.url} />;
                         })()}
                       {quote && (
                         <ActionPanel.Submenu title="Open in Another Provider" icon={Icon.Globe}>
                           {(quote.kind === "crypto"
-                            ? Object.values(CRYPTO_PROVIDERS)
-                            : Object.values(FIAT_PROVIDERS)
-                          ).map((provider) => (
-                            <Action.OpenInBrowser
-                              key={provider.title}
+                            ? CRYPTO_PROVIDER_ENTRIES.filter(([id]) => id !== activeProviders.cryptoProvider)
+                            : FIAT_PROVIDER_ENTRIES.filter(([id]) => id !== activeProviders.fiatProvider)
+                          ).map(([id, provider]) => (
+                            <Action.OpenInBrowser key={id} title={provider.title} url={provider.buildUrl(quote)} />
+                          ))}
+                        </ActionPanel.Submenu>
+                      )}
+                      {asset.kind === "crypto" ? (
+                        <ActionPanel.Submenu
+                          title={`Default Crypto Provider (${CRYPTO_PROVIDERS[activeProviders.cryptoProvider].title})`}
+                          icon={Icon.Link}
+                        >
+                          {CRYPTO_PROVIDER_ENTRIES.map(([id, provider]) => (
+                            <Action
+                              key={id}
                               title={provider.title}
-                              url={provider.buildUrl(quote)}
+                              icon={
+                                id === activeProviders.cryptoProvider
+                                  ? { source: Icon.Checkmark, tintColor: Color.Green }
+                                  : undefined
+                              }
+                              onAction={() => handleSelectCryptoProvider(id)}
+                            />
+                          ))}
+                        </ActionPanel.Submenu>
+                      ) : (
+                        <ActionPanel.Submenu
+                          title={`Default Fiat Provider (${FIAT_PROVIDERS[activeProviders.fiatProvider].title})`}
+                          icon={Icon.Link}
+                        >
+                          {FIAT_PROVIDER_ENTRIES.map(([id, provider]) => (
+                            <Action
+                              key={id}
+                              title={provider.title}
+                              icon={
+                                id === activeProviders.fiatProvider
+                                  ? { source: Icon.Checkmark, tintColor: Color.Green }
+                                  : undefined
+                              }
+                              onAction={() => handleSelectFiatProvider(id)}
                             />
                           ))}
                         </ActionPanel.Submenu>

@@ -5,14 +5,22 @@ import {
   Icon,
   LaunchType,
   Widget,
-  getPreferenceValues,
   launchCommand,
   openExtensionPreferences,
 } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { QUICK_CONVERSION_CURRENCIES } from "../currencies";
-import { CRYPTO_PROVIDERS, FIAT_PROVIDERS, resolveDestination } from "../providers";
+import {
+  CRYPTO_PROVIDERS,
+  CRYPTO_PROVIDER_ENTRIES,
+  CryptoProviderId,
+  FIAT_PROVIDERS,
+  FIAT_PROVIDER_ENTRIES,
+  FiatProviderId,
+  resolveDestination,
+} from "../providers";
 import { RateQuote } from "../types";
+import { ActiveProviders } from "../watchlist-store";
 
 async function openWatchlist() {
   try {
@@ -43,19 +51,69 @@ function ConversionCurrencySubmenu({
   );
 }
 
+function DefaultCryptoProviderSubmenu({
+  cryptoProvider,
+  onSelect,
+}: {
+  cryptoProvider: CryptoProviderId;
+  onSelect: (provider: CryptoProviderId) => void | Promise<void>;
+}) {
+  return (
+    <ActionPanel.Submenu title={`Default Crypto Provider (${CRYPTO_PROVIDERS[cryptoProvider].title})`} icon={Icon.Link}>
+      {CRYPTO_PROVIDER_ENTRIES.map(([id, provider]) => (
+        <Action
+          key={id}
+          title={provider.title}
+          icon={id === cryptoProvider ? { source: Icon.Checkmark, tintColor: Color.Green } : undefined}
+          onAction={() => onSelect(id)}
+        />
+      ))}
+    </ActionPanel.Submenu>
+  );
+}
+
+function DefaultFiatProviderSubmenu({
+  fiatProvider,
+  onSelect,
+}: {
+  fiatProvider: FiatProviderId;
+  onSelect: (provider: FiatProviderId) => void | Promise<void>;
+}) {
+  return (
+    <ActionPanel.Submenu title={`Default Fiat Provider (${FIAT_PROVIDERS[fiatProvider].title})`} icon={Icon.Link}>
+      {FIAT_PROVIDER_ENTRIES.map(([id, provider]) => (
+        <Action
+          key={id}
+          title={provider.title}
+          icon={id === fiatProvider ? { source: Icon.Checkmark, tintColor: Color.Green } : undefined}
+          onAction={() => onSelect(id)}
+        />
+      ))}
+    </ActionPanel.Submenu>
+  );
+}
+
 export function RateCardActions({
   quoteCurrency,
+  providers,
   onSelectCurrency,
+  onSelectCryptoProvider,
+  onSelectFiatProvider,
   onRefresh,
 }: {
   quoteCurrency: string;
+  providers: ActiveProviders;
   onSelectCurrency: (currency: string) => void | Promise<void>;
+  onSelectCryptoProvider: (provider: CryptoProviderId) => void | Promise<void>;
+  onSelectFiatProvider: (provider: FiatProviderId) => void | Promise<void>;
   onRefresh: () => void;
 }) {
   return (
     <ActionPanel>
       <Action title="Manage Watchlist" icon={Icon.List} onAction={openWatchlist} />
       <ConversionCurrencySubmenu quoteCurrency={quoteCurrency} onSelectCurrency={onSelectCurrency} />
+      <DefaultCryptoProviderSubmenu cryptoProvider={providers.cryptoProvider} onSelect={onSelectCryptoProvider} />
+      <DefaultFiatProviderSubmenu fiatProvider={providers.fiatProvider} onSelect={onSelectFiatProvider} />
       <Action title="Refresh Rates" icon={Icon.ArrowClockwise} onAction={onRefresh} />
       <Action title="Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
     </ActionPanel>
@@ -65,17 +123,25 @@ export function RateCardActions({
 export function RateItemActions({
   quote,
   quoteCurrency,
+  providers,
   onSelectCurrency,
+  onSelectCryptoProvider,
+  onSelectFiatProvider,
   onRefresh,
 }: {
   quote: RateQuote;
   quoteCurrency: string;
+  providers: ActiveProviders;
   onSelectCurrency: (currency: string) => void | Promise<void>;
+  onSelectCryptoProvider: (provider: CryptoProviderId) => void | Promise<void>;
+  onSelectFiatProvider: (provider: FiatProviderId) => void | Promise<void>;
   onRefresh: () => void;
 }) {
-  const prefs = getPreferenceValues<Preferences>();
-  const primary = resolveDestination(quote, prefs.cryptoProvider, prefs.fiatProvider);
-  const providers = quote.kind === "crypto" ? Object.values(CRYPTO_PROVIDERS) : Object.values(FIAT_PROVIDERS);
+  const primary = resolveDestination(quote, providers.cryptoProvider, providers.fiatProvider);
+  const otherProviders =
+    quote.kind === "crypto"
+      ? CRYPTO_PROVIDER_ENTRIES.filter(([id]) => id !== providers.cryptoProvider)
+      : FIAT_PROVIDER_ENTRIES.filter(([id]) => id !== providers.fiatProvider);
   const changeSuffix = quote.formattedChange24h ? ` (${quote.formattedChange24h})` : "";
 
   return (
@@ -84,10 +150,15 @@ export function RateItemActions({
       <Action.CopyToClipboard title="Copy Price" content={quote.formattedPrice} />
       <Action.CopyToClipboard title="Copy Summary" content={`${quote.label}: ${quote.formattedPrice}${changeSuffix}`} />
       <ActionPanel.Submenu title="Open in Another Provider" icon={Icon.Globe}>
-        {providers.map((provider) => (
-          <Action.OpenInBrowser key={provider.title} title={provider.title} url={provider.buildUrl(quote)} />
+        {otherProviders.map(([id, provider]) => (
+          <Action.OpenInBrowser key={id} title={provider.title} url={provider.buildUrl(quote)} />
         ))}
       </ActionPanel.Submenu>
+      {quote.kind === "crypto" ? (
+        <DefaultCryptoProviderSubmenu cryptoProvider={providers.cryptoProvider} onSelect={onSelectCryptoProvider} />
+      ) : (
+        <DefaultFiatProviderSubmenu fiatProvider={providers.fiatProvider} onSelect={onSelectFiatProvider} />
+      )}
       <ConversionCurrencySubmenu quoteCurrency={quoteCurrency} onSelectCurrency={onSelectCurrency} />
       <Action title="Manage Watchlist" icon={Icon.List} onAction={openWatchlist} />
       <Action title="Refresh Rates" icon={Icon.ArrowClockwise} onAction={onRefresh} />

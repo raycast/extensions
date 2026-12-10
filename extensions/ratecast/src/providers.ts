@@ -111,18 +111,38 @@ export const FIAT_PROVIDERS: Record<FiatProviderId, ProviderDefinition> = {
   },
 };
 
+export const DEFAULT_CRYPTO_PROVIDER: CryptoProviderId = "coingecko";
+export const DEFAULT_FIAT_PROVIDER: FiatProviderId = "yahoo-finance";
+
+export const CRYPTO_PROVIDER_ENTRIES = Object.entries(CRYPTO_PROVIDERS) as [CryptoProviderId, ProviderDefinition][];
+export const FIAT_PROVIDER_ENTRIES = Object.entries(FIAT_PROVIDERS) as [FiatProviderId, ProviderDefinition][];
+
+export function isCryptoProviderId(id: unknown): id is CryptoProviderId {
+  return typeof id === "string" && Object.prototype.hasOwnProperty.call(CRYPTO_PROVIDERS, id);
+}
+
+export function isFiatProviderId(id: unknown): id is FiatProviderId {
+  return typeof id === "string" && Object.prototype.hasOwnProperty.call(FIAT_PROVIDERS, id);
+}
+
+export function normalizeCryptoProvider(id?: string): CryptoProviderId {
+  return isCryptoProviderId(id) ? id : DEFAULT_CRYPTO_PROVIDER;
+}
+
+export function normalizeFiatProvider(id?: string): FiatProviderId {
+  return isFiatProviderId(id) ? id : DEFAULT_FIAT_PROVIDER;
+}
+
 export function resolveDestination(
   quote: RateQuote,
   cryptoProviderId?: string,
   fiatProviderId?: string,
 ): { title: string; url: string } {
   if (quote.kind === "crypto") {
-    const provider =
-      CRYPTO_PROVIDERS[(cryptoProviderId as CryptoProviderId) ?? "coingecko"] ?? CRYPTO_PROVIDERS.coingecko;
+    const provider = CRYPTO_PROVIDERS[normalizeCryptoProvider(cryptoProviderId)];
     return { title: `Open in ${provider.title}`, url: provider.buildUrl(quote) };
   }
 
-  const provider =
-    FIAT_PROVIDERS[(fiatProviderId as FiatProviderId) ?? "yahoo-finance"] ?? FIAT_PROVIDERS["yahoo-finance"];
+  const provider = FIAT_PROVIDERS[normalizeFiatProvider(fiatProviderId)];
   return { title: `Open in ${provider.title}`, url: provider.buildUrl(quote) };
 }
