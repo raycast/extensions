@@ -16,8 +16,8 @@ To disconnect: Action Panel → **Sign Out**, or Raycast → Settings → Extens
 
 On Raycast 2.16 or later, open **Manage Widgets** and add either iPF OS card.
 
-- **Lunch & Meal Plan** shows today's saved lunch and the planning deadline or status in EAT. Open **My Meals**, or go straight to the planner when a plan needs attention. It refreshes every 30 minutes.
-- **Assigned Tickets** shows up to three active assignments. Open a ticket from its row or choose **Open Assigned Tickets** to see the full queue. It refreshes every 15 minutes. To show ticket titles in Root Search, turn on **Show Ticket Titles** in the widget settings.
+- **Lunch & Meal Plan** shows today's saved lunch and the planning deadline or status in EAT. Select the row with the iPF mark to open **My Meals**, or select the planning row to open **Plan My Meals**. It refreshes every 30 minutes.
+- **Assigned Tickets** shows up to three active assignments. The row with the iPF mark opens **Assigned to Me**, and its Action Panel also offers **Open Ticket in Browser**. The other rows open individual tickets directly. It refreshes every 15 minutes. To show ticket titles in Root Search, turn on **Show Ticket Titles** in the widget settings.
 
 The cards reuse your iPF OS sign-in. Open a card's Action Panel for an immediate refresh.
 

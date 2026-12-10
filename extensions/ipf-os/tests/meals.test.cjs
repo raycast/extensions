@@ -174,7 +174,7 @@ function widgetFixture(file, overrides, { now, showTicketTitles = false } = {}) 
         Action: "Action",
         ActionPanel: "ActionPanel",
         Widget: { Status: "Status", List: { Item: "Item", Layout: { Rows: "rows" } }, EmptyState: "EmptyState" },
-      LocalStorage: { getItem: async () => undefined },
+        LocalStorage: { getItem: async () => undefined },
         getPreferenceValues: () => ({ baseUrl: "https://gateway.test/api/v1", showTicketTitles }),
         Icon: {},
         Color: { Red: "red" },
@@ -230,16 +230,42 @@ test("lunch widget uses the EAT date, absence notice and the override deadline",
     },
     { now: () => Date.parse("2026-11-26T22:30:00Z") },
   );
-  const lunch = (await widget.renderLoaded()).props;
+  const [lunch, shortcut, planner] = (await widget.renderLoaded()).props.children.map((row) => row.props);
+  assert.equal(shortcut.title, "My Meals");
+  assert.deepEqual(plain(shortcut.icon.value.source), { light: "extension-icon.png", dark: "extension-icon@dark.png" });
   assert.equal(lunch.title, "Rice · Beans");
-  assert.equal(lunch.subtitle, "Plan due Fri 15:15 EAT");
-  lunch.actions.props.children[0].props.onAction();
-  assert.deepEqual(widget.launched, [{ name: "plan-my-meals", context: { review: false } }]);
-  assert.equal((await widget.renderLoaded()).props.title, "Absence reported");
+  assert.equal(planner.title, "Plan due Fri 15:15 EAT");
+  shortcut.actions.props.children[0].props.onAction();
+  planner.actions.props.children.props.onAction();
+  assert.deepEqual(widget.launched, [{ name: "my-meals" }, { name: "plan-my-meals", context: { review: false } }]);
+  assert.equal((await widget.renderLoaded()).props.children[0].props.title, "Absence reported");
   assert.deepEqual(readDates, [
     ["2026-11-27", "2026-11-27"],
     ["2026-11-27", "2026-11-27"],
   ]);
+});
+
+test("lunch widget retains the dashboard meal if supplemental planning and absence reads fail", async () => {
+  const unavailable = async () => {
+    throw new Error("Request unavailable");
+  };
+  const widget = widgetFixture("src/widgets/lunch-and-meal-plan.tsx", {
+    "src/lib/api/meals.ts": api({
+      getMealsDashboard: async () => ({
+        ...dashboard(),
+        myCurrentSelection: {
+          ...saved,
+          week_start: "2026-11-23T00:00:00.000Z",
+          items: [{ ...saved.items[0], day: 4 }],
+        },
+      }),
+      getAbsences: unavailable,
+      getMealOptions: unavailable,
+    }),
+  });
+  const [lunch, , planner] = (await widget.renderLoaded()).props.children.map((row) => row.props);
+  assert.equal(lunch.title, "Rice · Beans");
+  assert.equal(planner.title, "Plan status unavailable");
 });
 
 test("assigned ticket widget reads the personal queue and omits ticket titles by default", async () => {
@@ -250,6 +276,7 @@ test("assigned ticket widget reads the personal queue and omits ticket titles by
         query = plain(input);
         return {
           items: [
+            { id: "2", ticketNumber: "OS-2", title: "First title", status: "OPEN", slaDueAt: null },
             {
               id: "1",
               ticketNumber: "OS-1",
@@ -257,6 +284,7 @@ test("assigned ticket widget reads the personal queue and omits ticket titles by
               status: "BLOCKED",
               slaDueAt: "2026-11-25T08:00:00Z",
             },
+            { id: "3", ticketNumber: "OS-3", title: "Last title", status: "OPEN", slaDueAt: null },
           ],
         };
       },
@@ -267,11 +295,15 @@ test("assigned ticket widget reads the personal queue and omits ticket titles by
     path: "/tickets/mine",
     query: { pageSize: 3, status: "OPEN,IN_PROGRESS,BLOCKED" },
   });
-  const item = list.children[1][0].props;
-  assert.equal(item.title, "OS-1");
-  assert.equal(item.subtitle, "Blocked");
-  assert.equal(item.accessories[0].text.value, "Overdue");
-  list.actions.props.children[0].props.onAction();
+  assert.equal(list.children[0], false);
+  const rows = list.children[1].map((row) => row.props);
+  assert.deepEqual(plain(rows.map((row) => row.title)), ["OS-2", "OS-1", "OS-3"]);
+  const shortcut = rows[1];
+  assert.deepEqual(plain(shortcut.icon.value.source), { light: "extension-icon.png", dark: "extension-icon@dark.png" });
+  assert.equal(shortcut.subtitle, "Blocked");
+  assert.equal(shortcut.accessories[0].text.value, "Overdue");
+  assert.equal(shortcut.actions.props.children[1].props.title, "Open Ticket in Browser");
+  shortcut.actions.props.children[0].props.onAction();
   assert.deepEqual(widget.launched, [{ name: "search-tickets", context: { scope: "assigned" } }]);
 });
 

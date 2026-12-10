@@ -36,25 +36,24 @@ async function loadLunchAndPlan(subject: string) {
   const today = eatToday();
   const date = new Date(`${today}T00:00:00Z`);
   const weekend = date.getUTCDay() === 0 || date.getUTCDay() === 6;
-  const [dashboard, absences] = await Promise.all([
+  const [dashboard, absenceResult] = await Promise.all([
     getMealsDashboard(),
-    weekend ? Promise.resolve([]) : getAbsences(today, today),
+    weekend ? Promise.resolve([]) : getAbsences(today, today).catch(() => undefined),
   ]);
-  const state = await loadMealPlanningState(dashboard, mealsAccountKey(subject));
+  const state = await loadMealPlanningState(dashboard, mealsAccountKey(subject)).catch(() => undefined);
   const selection = dashboard.myCurrentSelection;
   const day = selection ? (date.getTime() - Date.parse(selection.week_start.slice(0, 10))) / 86_400_000 + 1 : 0;
   const choice = selection?.items.find((item) => item.day === day);
 
   let title = "No saved lunch";
-  if (absences.length) title = "Absence reported";
+  if (absenceResult?.length) title = "Absence reported";
   else if (weekend) title = "Weekend";
   else if (choice?.main_name) title = [choice.main_name, choice.side_name].filter(Boolean).join(" · ");
   else if (choice) title = "Lunch skipped";
 
   return {
     title,
-    subtitle: planningSummary(dashboard, state),
-    needsPlan: (state === "ready" || state === "draft") && dashboard.windowStatus.canSubmit,
+    subtitle: state ? planningSummary(dashboard, state) : "Plan status unavailable",
     hasDraft: state === "draft",
   };
 }
@@ -62,20 +61,16 @@ async function loadLunchAndPlan(subject: string) {
 export default function LunchAndMealPlan() {
   const { data, isLoading, error, needsSignIn, accessDenied, revalidate } = useWidgetData(loadLunchAndPlan, 30);
   const meal = error ? undefined : data?.data;
-  const title = isLoading
-    ? "Lunch & Meal Plan"
-    : needsSignIn
-      ? "Connect to iPF OS"
-      : accessDenied
-        ? "Meals access required"
-        : (meal?.title ?? "Couldn’t load meals");
-  const subtitle = isLoading
-    ? "Checking your meals"
-    : needsSignIn
-      ? "Sign in to see your meals"
-      : accessDenied
-        ? "Open My Meals for details"
-        : (meal?.subtitle ?? "Refresh to try again");
+  const title = needsSignIn
+    ? "Connect to iPF OS"
+    : accessDenied
+      ? "Meals access required"
+      : (meal?.title ?? "Couldn’t load meals");
+  const subtitle = needsSignIn
+    ? "Sign in to see your meals"
+    : accessDenied
+      ? "Open My Meals for details"
+      : "Refresh to try again";
   const mealsAction = (
     <Action
       title={needsSignIn ? "Connect Account" : "Open My Meals"}
@@ -90,20 +85,36 @@ export default function LunchAndMealPlan() {
       onAction={() => openWidgetCommand("plan-my-meals", { review: meal?.hasDraft === true })}
     />
   );
+  const actions = (
+    <ActionPanel>
+      {mealsAction}
+      {meal && plannerAction}
+      <Action title="Refresh Meals" icon={Icon.ArrowClockwise} onAction={revalidate} />
+    </ActionPanel>
+  );
 
   return (
-    <Widget.Status
-      isLoading={isLoading}
-      title={title}
-      subtitle={subtitle}
-      actions={
-        <ActionPanel>
-          {meal?.needsPlan && plannerAction}
-          {mealsAction}
-          {!meal?.needsPlan && !needsSignIn && plannerAction}
-          <Action title="Refresh Meals" icon={Icon.ArrowClockwise} onAction={revalidate} />
-        </ActionPanel>
-      }
-    />
+    <Widget.List isLoading={isLoading} layout={Widget.List.Layout.Rows} actions={actions}>
+      {meal && !isLoading && <Widget.List.Item title={title} icon={Icon.Mug} />}
+      <Widget.List.Item
+        id="my-meals"
+        title={!meal && !isLoading ? title : "My Meals"}
+        subtitle={!meal && !isLoading ? subtitle : undefined}
+        icon={{
+          value: { source: { light: "extension-icon.png", dark: "extension-icon@dark.png" } },
+          tooltip: needsSignIn ? "Connect to iPF OS" : "Open My Meals",
+        }}
+        accessories={[{ icon: Icon.ArrowNe }]}
+        actions={actions}
+      />
+      {meal && !isLoading && (
+        <Widget.List.Item
+          id="meal-plan"
+          title={meal.subtitle}
+          icon={Icon.Calendar}
+          actions={<ActionPanel>{plannerAction}</ActionPanel>}
+        />
+      )}
+    </Widget.List>
   );
 }
