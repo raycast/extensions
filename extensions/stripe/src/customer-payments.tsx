@@ -1,222 +1,213 @@
-import { Action, ActionPanel, Icon, List, Color, showToast, Toast, confirmAlert, Alert } from "@raycast/api";
-import { showFailureToast, useCachedPromise } from "@raycast/utils";
+import { Action, ActionPanel, Color, Icon, Keyboard, List, showToast, Toast, useNavigation } from "@raycast/api";
+import { useCachedPromise } from "@raycast/utils";
+import type Stripe from "stripe";
 import { withProfileContext } from "@src/components";
-import { useStripeDashboard, useProfileContext } from "@src/hooks";
-import { STRIPE_API_VERSION } from "@src/enums";
+import { RefundForm, RefundTarget, runMutation, useConfirmMutation } from "@src/components/mutations";
+import { useProfileContext, useStripeClient, useStripeDashboard } from "@src/hooks";
 import { SHORTCUTS } from "@src/constants/keyboard-shortcuts";
-import Stripe from "stripe";
+import { formatAmount } from "@src/lib/money";
+import { getChargeRefundableAmount } from "@src/lib/refunds";
+import { createIdempotencyKey } from "@src/lib/idempotency";
+import { getCustomerLabel } from "@src/lib/customers";
+import { handleStripeError } from "@src/utils/error-handling";
+
+/** Cache key part: cached data is keyed by profile and environment so accounts never mix. */
+type CacheScope = { profileId?: string; environment: string };
+
+const PAGE_SIZE = 25;
 
 /**
  * Props for the CustomerPaymentsList component.
  */
-interface CustomerPaymentsListProps {
+export interface CustomerPaymentsListProps {
   customerId: string;
+  /** Email or name shown in confirmations. Falls back to the charge's billing email or the customer id. */
+  customerLabel?: string;
 }
 
+const getStatusColor = (charge: Stripe.Charge): Color => {
+  if (charge.refunded) return Color.SecondaryText;
+  if (charge.amount_refunded > 0) return Color.Yellow;
+  if (charge.status === "succeeded") return Color.Green;
+  if (charge.status === "failed") return Color.Red;
+  return Color.Blue;
+};
+
+const getPaymentIntentId = (charge: Stripe.Charge): string | null => {
+  if (!charge.payment_intent) return null;
+  return typeof charge.payment_intent === "string" ? charge.payment_intent : charge.payment_intent.id;
+};
+
 /**
- * Customer Payments View - Displays all payments (charges) for a specific customer.
+ * Customer Payments View - Displays payments (charges) for a specific customer.
  *
- * Features:
- * - Shows payment amount, date, description, and status
- * - Displays refund status (fully refunded, partially refunded, refundable amount)
- * - One-click refund action for eligible payments
- * - Quick navigation to payment in Stripe Dashboard
- * - Copy charge ID and receipt email
- * - View receipt in browser
- * - Auto-refreshes after refund operations
+ * - Shows amount, date, description, status and refund state (partially refunded, refundable remainder)
+ * - Full refund and partial refund (amount + reason form), both confirmed with amount, customer, profile
+ *   and environment, and sent with an idempotency key
+ * - Open in Stripe Dashboard, copy charge ID and receipt email, view receipt
  *
- * Color-coded status indicators:
- * - Green: Successful payment
- * - Yellow: Partially refunded
- * - Gray: Fully refunded
- * - Red: Failed payment
- * - Blue: Other statuses
- *
- * Useful for customer support when handling refund requests or reviewing payment history.
+ * Exported unwrapped so a parent command can push it inside its own profile provider.
  */
-function CustomerPaymentsList({ customerId }: CustomerPaymentsListProps) {
+export function CustomerPaymentsList({ customerId, customerLabel }: CustomerPaymentsListProps) {
   const { activeProfile, activeEnvironment } = useProfileContext();
   const { dashboardUrl } = useStripeDashboard();
-  const apiKey = activeEnvironment === "test" ? activeProfile?.testApiKey : activeProfile?.liveApiKey;
-  const stripe = apiKey ? new Stripe(apiKey, { apiVersion: STRIPE_API_VERSION }) : null;
+  const stripe = useStripeClient();
+  const confirmMutation = useConfirmMutation();
+  const { push } = useNavigation();
 
-  const { isLoading, data, revalidate } = useCachedPromise(
-    async () => {
-      if (!stripe) {
-        throw new Error(`Stripe ${activeEnvironment} API key is not configured`);
-      }
-
-      // Fetch charges for this customer
-      const charges = await stripe.charges.list({
-        customer: customerId,
-        limit: 100,
-      });
-
-      return charges.data;
-    },
-    [],
+  const { isLoading, data, pagination, revalidate } = useCachedPromise(
+    (id: string, scope: CacheScope) =>
+      async ({ cursor }: { page: number; cursor?: string }) => {
+        if (!stripe) {
+          throw new Error(`Stripe ${scope.environment} API key is not configured`);
+        }
+        const charges = await stripe.charges.list({
+          customer: id,
+          limit: PAGE_SIZE,
+          ...(cursor ? { starting_after: cursor } : {}),
+        });
+        return { data: charges.data, hasMore: charges.has_more, cursor: charges.data.at(-1)?.id };
+      },
+    [customerId, { profileId: activeProfile?.id, environment: activeEnvironment }],
     {
       keepPreviousData: true,
+      onError: (error) => handleStripeError(error, "load payments", activeEnvironment),
     },
   );
 
-  const handleRefund = async (charge: Stripe.Charge) => {
-    if (!stripe) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Error",
-        message: `Stripe ${activeEnvironment} API key is not configured`,
-      });
-      return;
+  const labelFor = (charge: Stripe.Charge): string =>
+    customerLabel || charge.billing_details?.email || charge.receipt_email || getCustomerLabel(charge.customer);
+
+  /** Re-reads the charge so the refundable amount shown and sent is current, not from a cached list. */
+  const loadRefundTarget = async (charge: Stripe.Charge): Promise<RefundTarget | null> => {
+    if (!stripe) return null;
+    try {
+      const fresh = await stripe.charges.retrieve(charge.id);
+      const remaining = getChargeRefundableAmount(fresh);
+      if (remaining <= 0) {
+        await showToast({ style: Toast.Style.Failure, title: "Nothing left to refund on this payment" });
+        revalidate();
+        return null;
+      }
+      return { chargeId: fresh.id, remaining, currency: fresh.currency, customerLabel: labelFor(fresh) };
+    } catch (error) {
+      await handleStripeError(error, "load payment", activeEnvironment);
+      return null;
     }
+  };
 
-    const remainingAmount = charge.amount - charge.amount_refunded;
+  const handleFullRefund = async (charge: Stripe.Charge) => {
+    if (!stripe) return;
+    const target = await loadRefundTarget(charge);
+    if (!target) return;
 
-    const confirmed = await confirmAlert({
-      title: "Refund Payment",
-      message: `Are you sure you want to refund ${(remainingAmount / 100).toFixed(
-        2,
-      )} ${charge.currency.toUpperCase()}?`,
-      primaryAction: {
-        title: "Refund",
-        style: Alert.ActionStyle.Destructive,
-      },
+    const amountLabel = formatAmount(target.remaining, target.currency);
+    const confirmed = await confirmMutation({
+      title: "Refund Payment?",
+      details: [
+        `Refund: ${amountLabel}`,
+        target.remaining < charge.amount
+          ? `Original payment: ${formatAmount(charge.amount, charge.currency)} (part already refunded)`
+          : null,
+        `Customer: ${target.customerLabel}`,
+        `Charge: ${target.chargeId}`,
+      ],
+      primaryActionTitle: `Refund ${amountLabel}`,
+      icon: Icon.ArrowCounterClockwise,
     });
-
     if (!confirmed) return;
 
-    try {
-      await showToast({
-        style: Toast.Style.Animated,
-        title: "Processing refund...",
-      });
-
-      // Create the refund
-      await stripe.refunds.create({
-        charge: charge.id,
-        reason: "requested_by_customer",
-      });
-
-      await showToast({
-        style: Toast.Style.Success,
-        title: "Refund Successful",
-        message: `Refunded ${(remainingAmount / 100).toFixed(2)} ${charge.currency.toUpperCase()}`,
-      });
-
-      // Revalidate the list to show updated status
-      revalidate();
-    } catch (error) {
-      await showFailureToast(error, {
-        title: "Refund Failed",
-      });
-    }
+    const idempotencyKey = createIdempotencyKey("refund");
+    const refund = await runMutation({
+      progressTitle: "Processing refund",
+      successTitle: `Refunded ${amountLabel} to ${target.customerLabel}`,
+      failureContext: "process refund",
+      environment: activeEnvironment,
+      action: () =>
+        stripe.refunds.create(
+          { charge: target.chargeId, amount: target.remaining, reason: "requested_by_customer" },
+          { idempotencyKey },
+        ),
+    });
+    if (refund) revalidate();
   };
 
-  const getStatusColor = (charge: Stripe.Charge): Color => {
-    if (charge.refunded) {
-      return Color.SecondaryText;
-    }
-    if (charge.amount_refunded > 0) {
-      return Color.Yellow;
-    }
-    if (charge.status === "succeeded") {
-      return Color.Green;
-    }
-    if (charge.status === "failed") {
-      return Color.Red;
-    }
-    return Color.Blue;
-  };
-
-  const formatAmount = (amount: number, currency: string): string => {
-    return `${currency.toUpperCase()} ${(amount / 100).toFixed(2)}`;
-  };
-
-  const isRefundable = (charge: Stripe.Charge): boolean => {
-    // Check if charge was successful and not fully refunded
-    return charge.status === "succeeded" && !charge.refunded && charge.amount > charge.amount_refunded;
-  };
-
-  const getPaymentIntentId = (charge: Stripe.Charge): string | null => {
-    if (!charge.payment_intent) return null;
-    if (typeof charge.payment_intent === "string") {
-      return charge.payment_intent;
-    }
-    return charge.payment_intent.id;
+  const handlePartialRefund = async (charge: Stripe.Charge) => {
+    const target = await loadRefundTarget(charge);
+    if (target) push(<RefundForm target={target} onRefunded={revalidate} />);
   };
 
   return (
-    <List isLoading={isLoading} navigationTitle={`Customer Payments - ${customerId}`}>
-      {data?.length === 0 ? (
-        <List.EmptyView title="No payments found" description="This customer has no payment history" />
-      ) : (
-        data?.map((charge) => {
-          const isPaymentRefundable = isRefundable(charge);
-          const isPartiallyRefunded = charge.amount_refunded > 0 && !charge.refunded;
-          const remainingAmount = charge.amount - charge.amount_refunded;
-          const paymentIntentId = getPaymentIntentId(charge);
+    <List isLoading={isLoading} pagination={pagination} navigationTitle={`Payments - ${customerLabel || customerId}`}>
+      <List.EmptyView title="No Payments Found" description="This customer has no payment history" />
+      {data?.map((charge) => {
+        const refundable = getChargeRefundableAmount(charge);
+        const isPartiallyRefunded = charge.amount_refunded > 0 && !charge.refunded;
+        const paymentIntentId = getPaymentIntentId(charge);
 
-          return (
-            <List.Item
-              key={charge.id}
-              title={formatAmount(charge.amount, charge.currency)}
-              subtitle={charge.description || charge.id}
-              accessories={[
-                {
-                  date: new Date(charge.created * 1000),
-                  tooltip: "Payment Date",
+        return (
+          <List.Item
+            key={charge.id}
+            title={formatAmount(charge.amount, charge.currency)}
+            subtitle={charge.description || charge.id}
+            keywords={[charge.id, ...(charge.receipt_email ? [charge.receipt_email] : [])]}
+            accessories={[
+              { date: new Date(charge.created * 1000), tooltip: "Payment Date" },
+              {
+                tag: {
+                  value: charge.refunded ? "Fully Refunded" : charge.status,
+                  color: getStatusColor(charge),
                 },
-                {
-                  tag: {
-                    value: charge.refunded ? "Fully Refunded" : charge.status,
-                    color: getStatusColor(charge),
-                  },
-                },
-                ...(isPartiallyRefunded
-                  ? [
-                      {
-                        tag: {
-                          value: `Refunded ${formatAmount(charge.amount_refunded, charge.currency)}`,
-                          color: Color.Yellow,
-                        },
+              },
+              ...(isPartiallyRefunded
+                ? [
+                    {
+                      tag: {
+                        value: `Refunded ${formatAmount(charge.amount_refunded, charge.currency)}`,
+                        color: Color.Yellow,
                       },
-                    ]
-                  : []),
-                ...(isPaymentRefundable
-                  ? [
-                      {
-                        tag: {
-                          value: `Refundable ${formatAmount(remainingAmount, charge.currency)}`,
-                          color: Color.Blue,
-                        },
-                      },
-                    ]
-                  : []),
-              ]}
-              actions={
-                <ActionPanel>
-                  <Action.OpenInBrowser
-                    title="Open in Stripe Dashboard"
-                    icon={Icon.Globe}
-                    url={
-                      paymentIntentId
-                        ? `${dashboardUrl}/payments/${paymentIntentId}`
-                        : `${dashboardUrl}/payments?query=${charge.id}`
-                    }
-                  />
-                  {isPaymentRefundable && (
+                    },
+                  ]
+                : []),
+              ...(refundable > 0
+                ? [{ tag: { value: `Refundable ${formatAmount(refundable, charge.currency)}`, color: Color.Blue } }]
+                : []),
+            ]}
+            actions={
+              <ActionPanel>
+                <Action.OpenInBrowser
+                  title="Open in Stripe Dashboard"
+                  icon={Icon.Globe}
+                  url={
+                    paymentIntentId
+                      ? `${dashboardUrl}/payments/${paymentIntentId}`
+                      : `${dashboardUrl}/payments?query=${charge.id}`
+                  }
+                  shortcut={Keyboard.Shortcut.Common.Open}
+                />
+                {refundable > 0 && (
+                  <ActionPanel.Section title="Refund">
                     <Action
                       title="Refund Payment"
                       icon={Icon.ArrowCounterClockwise}
                       style={Action.Style.Destructive}
-                      onAction={() => handleRefund(charge)}
+                      onAction={() => handleFullRefund(charge)}
                       shortcut={SHORTCUTS.REFUND}
                     />
-                  )}
+                    <Action
+                      title="Refund Partial Amount…"
+                      icon={Icon.ArrowCounterClockwise}
+                      style={Action.Style.Destructive}
+                      onAction={() => handlePartialRefund(charge)}
+                      shortcut={SHORTCUTS.REFUND_PARTIAL}
+                    />
+                  </ActionPanel.Section>
+                )}
+                <ActionPanel.Section>
                   <Action.CopyToClipboard
                     title="Copy Charge ID"
                     content={charge.id}
-                    shortcut={SHORTCUTS.COPY_SECONDARY}
+                    shortcut={Keyboard.Shortcut.Common.Copy}
                   />
                   {charge.receipt_email && (
                     <Action.CopyToClipboard
@@ -230,15 +221,15 @@ function CustomerPaymentsList({ customerId }: CustomerPaymentsListProps) {
                       title="View Receipt"
                       icon={Icon.Receipt}
                       url={charge.receipt_url}
-                      shortcut={{ modifiers: ["cmd"], key: "p" }}
+                      shortcut={SHORTCUTS.VIEW_RECEIPT}
                     />
                   )}
-                </ActionPanel>
-              }
-            />
-          );
-        })
-      )}
+                </ActionPanel.Section>
+              </ActionPanel>
+            }
+          />
+        );
+      })}
     </List>
   );
 }

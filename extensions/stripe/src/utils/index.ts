@@ -1,33 +1,6 @@
-import { startCase, camelCase } from "lodash";
-import { CENTS_PER_DOLLAR, DATE_FORMAT_OPTIONS, DATE_LOCALE } from "@src/constants/formatting";
+import { DATE_FORMAT_OPTIONS, DATE_LOCALE } from "@src/constants/formatting";
 
-/**
- * Converts a Stripe amount (in cents) to a decimal currency value.
- *
- * @param amount - Amount in cents (Stripe's standard format)
- * @returns Amount as a decimal number
- *
- * @example
- * ```typescript
- * convertAmount(1000) // 10.00
- * convertAmount(2550) // 25.50
- * ```
- */
-export const convertAmount = (amount: number): number => amount / CENTS_PER_DOLLAR;
-
-/**
- * Converts a string to title case format.
- *
- * @param str - String to convert
- * @returns Title-cased string
- *
- * @example
- * ```typescript
- * titleCase("payment_intent") // "Payment Intent"
- * titleCase("succeeded") // "Succeeded"
- * ```
- */
-export const titleCase = (str: string): string => startCase(camelCase(str));
+export { titleCase } from "@src/utils/title-case";
 
 /**
  * Converts a Unix timestamp to a formatted date string.

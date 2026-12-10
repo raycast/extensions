@@ -28,41 +28,6 @@ export const isStripeError = (error: unknown): error is Stripe.StripeRawError =>
 };
 
 /**
- * Checks if a customer field is an expanded Customer object.
- *
- * @param customer - The customer field to check
- * @returns True if the customer is an expanded Customer object
- *
- * @example
- * ```typescript
- * const charge = await stripe.charges.retrieve('ch_123', {
- *   expand: ['customer']
- * });
- *
- * if (isExpandedCustomer(charge.customer)) {
- *   console.log(charge.customer.email); // Type-safe access
- * }
- * ```
- */
-export const isExpandedCustomer = (
-  customer: string | Stripe.Customer | Stripe.DeletedCustomer | null | undefined,
-): customer is Stripe.Customer => {
-  return typeof customer === "object" && customer !== null && "id" in customer && !("deleted" in customer);
-};
-
-/**
- * Checks if a customer field is a deleted Customer object.
- *
- * @param customer - The customer field to check
- * @returns True if the customer is a deleted Customer object
- */
-export const isDeletedCustomer = (
-  customer: string | Stripe.Customer | Stripe.DeletedCustomer | null | undefined,
-): customer is Stripe.DeletedCustomer => {
-  return typeof customer === "object" && customer !== null && "deleted" in customer && customer.deleted === true;
-};
-
-/**
  * Checks if a payment intent field is an expanded PaymentIntent object.
  *
  * @param paymentIntent - The payment intent field to check
@@ -117,3 +82,5 @@ export const isExpandedProduct = (
 ): product is Stripe.Product => {
   return typeof product === "object" && product !== null && "id" in product && !("deleted" in product);
 };
+
+export { isDeletedCustomer, isExpandedCustomer } from "@src/lib/customers";

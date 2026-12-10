@@ -1,236 +1,93 @@
-import { useEffect, useRef } from "react";
-import { showToast, Toast } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import type Stripe from "stripe";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useProfileContext } from "@src/hooks/use-profile-context";
+import { useStripeClient } from "@src/hooks/use-stripe-client";
+import { buildListParams, toCursorPage, type CursorPage, type StripeListParams } from "@src/lib/pagination";
+import { redactSecrets } from "@src/lib/redact-secrets";
 import type { Environment } from "@src/types";
-import { titleCase, parseStripeError, getEnvironmentLabel } from "@src/utils";
-import get from "lodash/get";
-
-const BASE_URL = "https://api.stripe.com/v1/";
-
-type ToastResolveProps = {
-  isLoading: boolean;
-  data: unknown;
-  error: unknown;
-  endpoint: string;
-  testApiKey?: string;
-  liveApiKey?: string;
-  environment: Environment;
-  profileName?: string;
-};
+import { parseStripeError } from "@src/utils/error-handling";
 
 /**
- * Determines the appropriate toast notification options based on API request state.
- */
-const resolveToastOptions = ({
-  isLoading,
-  data,
-  error,
-  endpoint,
-  testApiKey,
-  liveApiKey,
-  environment,
-  profileName,
-}: ToastResolveProps): {
-  style: Toast.Style;
-  title: string;
-  message?: string;
-} => {
-  const envLabel = getEnvironmentLabel(environment);
-  const profileLabel = profileName ? ` (${profileName})` : "";
-  const apiKey = environment === "test" ? testApiKey : liveApiKey;
-
-  // Check for missing API key
-  if (!apiKey) {
-    return {
-      style: Toast.Style.Failure,
-      title: `${envLabel} API Key not configured${profileLabel}`,
-      message: `Please add a ${envLabel} API key to this profile`,
-    };
-  }
-
-  // Loading state
-  if (isLoading) {
-    return {
-      style: Toast.Style.Animated,
-      title: "Fetching...",
-      message: `${titleCase(endpoint)} from ${envLabel}${profileLabel}`,
-    };
-  }
-
-  // Error state
-  if (error) {
-    return {
-      style: Toast.Style.Failure,
-      title: `Failed to load ${titleCase(endpoint)}`,
-      message: error instanceof Error ? parseStripeError(error, environment) : "Unknown error occurred",
-    };
-  }
-
-  // Success state
-  if (data) {
-    return {
-      style: Toast.Style.Success,
-      title: `${titleCase(endpoint)} Loaded`,
-      message: `${envLabel}${profileLabel}`,
-    };
-  }
-
-  // Fallback
-  return {
-    style: Toast.Style.Failure,
-    title: "Error",
-    message: "Unknown error occurred",
-  };
-};
-
-/**
- * Extracts data from Stripe API response.
- * For list responses, extracts the `data` array; returns empty array on error.
- */
-const resolveData = (data: unknown, error: unknown, isList: boolean): unknown => {
-  if (isList) {
-    return error ? [] : get(data, "data", []);
-  }
-  return data;
-};
-
-/**
- * Options for configuring the Stripe API hook.
- */
-interface UseStripeApiOptions {
-  /**
-   * Whether the endpoint returns a list response.
-   * When true, the hook will:
-   * - Extract the `data` array from the response
-   * - Return an empty array on error instead of undefined
-   * - Set initial data to `{ data: [] }` for a better loading experience
-   *
-   * @default false
-   */
-  isList?: boolean;
-}
-
-/**
- * Custom hook for fetching data from the Stripe API.
+ * Data hooks for the read views. Both go through the SDK client from `useStripeClient()` (pinned to
+ * `STRIPE_API_VERSION`, with retries) and cache by resource, profile id and environment, so one account's data
+ * never shows under another. Failures show one toast (keys redacted); plain loads show none.
  *
- * This hook handles authentication, caching, and toast notifications for Stripe API requests.
- * It automatically manages API key selection based on the current environment (test/live).
+ * `keepPreviousData` is off on purpose: with it, switching profile or environment would keep showing the
+ * previous account's data until the new request finishes.
+ */
+
+/** Cache key of a request: the resource, profile and environment it was made for. Never includes the API key. */
+type CacheKey = { resource: string; profileId: string; environment: Environment };
+
+const showLoadFailure = (error: Error, label: string, environment: Environment) =>
+  showFailureToast(new Error(redactSecrets(parseStripeError(error, environment))), {
+    title: `Failed to Load ${label}`,
+  });
+
+/**
+ * Loads a single Stripe resource, e.g. the balance.
  *
- * @param endpoint - The Stripe API endpoint to fetch from (e.g., "charges", "customers")
- * @param options - Configuration options for the request
- * @returns An object containing loading state, data, error, and helper functions
+ * @param resource - Cache key for the resource, e.g. "balance".
+ * @param label - Title Case name for error toasts, e.g. "Balance".
+ * @param fetchResource - Reads the resource with the active client.
  *
  * @example
- * // Fetch a single resource
- * const { isLoading, data, error } = useStripeApi("balance");
- *
- * @example
- * // Fetch a list of resources
- * const { isLoading, data } = useStripeApi("charges", { isList: true });
+ * const { isLoading, data } = useStripeApi("balance", "Balance", (stripe) => stripe.balance.retrieve());
  */
-export const useStripeApi = (endpoint: string, options: UseStripeApiOptions = {}) => {
-  const { isList = false } = options;
+export const useStripeApi = <T>(resource: string, label: string, fetchResource: (stripe: Stripe) => Promise<T>) => {
+  const stripe = useStripeClient();
   const { activeProfile, activeEnvironment } = useProfileContext();
-  const toastShownRef = useRef<{ loading?: string; success?: string; error?: string }>({});
+  // Only fetch when the client belongs to the profile and environment the cache entry is for.
+  const clientMatches = (profileId: string, environment: Environment) =>
+    profileId !== "" && profileId === activeProfile?.id && environment === activeEnvironment;
 
-  const apiKey = activeEnvironment === "test" ? activeProfile?.testApiKey : activeProfile?.liveApiKey;
-
-  const { isLoading, data, error, revalidate, mutate } = useCachedPromise(
-    async (url: string, key: string, profileId: string, env: Environment) => {
-      if (!key) {
-        throw new Error(
-          `${env === "test" ? "Test" : "Live"} API key not configured for this profile. Open "Manage Stripe Accounts" to add it.`,
-        );
-      }
-
-      try {
-        const response = await fetch(url, {
-          headers: {
-            Authorization: `Bearer ${key}`,
-            "Stripe-Version": "2023-10-16", // Pin API version for stability
-          },
-        });
-
-        if (!response.ok) {
-          // Try to parse error response
-          let errorMessage = `HTTP ${response.status}: ${response.statusText}`;
-          try {
-            const errorData = (await response.json()) as { error?: { message?: string } };
-            if (errorData?.error?.message) {
-              errorMessage = errorData.error.message;
-            }
-          } catch {
-            // If JSON parsing fails, use status text
-          }
-          throw new Error(errorMessage);
-        }
-
-        return response.json();
-      } catch (err) {
-        // Re-throw with context
-        if (err instanceof Error) {
-          throw err;
-        }
-        throw new Error("Network request failed. Please check your connection.");
-      }
-    },
-    [BASE_URL + endpoint, apiKey || "", activeProfile?.id || "", activeEnvironment],
+  return useCachedPromise(
+    async ({ profileId, environment }: CacheKey): Promise<T | undefined> =>
+      clientMatches(profileId, environment) && stripe ? fetchResource(stripe) : undefined,
+    [{ resource, profileId: activeProfile?.id ?? "", environment: activeEnvironment }],
     {
-      keepPreviousData: true,
-      initialData: isList ? { data: [] } : undefined,
-      execute: !!apiKey && !!activeProfile,
+      keepPreviousData: false,
+      execute: stripe !== null,
       onError: (error) => {
-        // Error handling is done in the useEffect below
-        console.error(`Stripe API Error [${endpoint}]:`, error);
+        void showLoadFailure(error, label, activeEnvironment);
       },
     },
   );
+};
 
-  // Show toasts only when state actually changes (not on every render)
-  useEffect(() => {
-    const currentState = isLoading ? "loading" : error ? "error" : data ? "success" : "idle";
-    const toastKey = `${endpoint}-${activeProfile?.id}-${activeEnvironment}`;
+/**
+ * Loads a Stripe list endpoint page by page (cursor pagination with `starting_after`). Pass the returned
+ * `pagination` to the `List`.
+ *
+ * @param resource - Cache key for the list, e.g. "charges".
+ * @param label - Title Case name for error toasts, e.g. "Charges".
+ * @param fetchPage - Lists one page with the given params, e.g. `(stripe, params) => stripe.charges.list(params)`.
+ */
+export const useStripeList = <T extends { id: string }>(
+  resource: string,
+  label: string,
+  fetchPage: (stripe: Stripe, params: StripeListParams) => Promise<{ data: T[]; has_more: boolean }>,
+) => {
+  const stripe = useStripeClient();
+  const { activeProfile, activeEnvironment } = useProfileContext();
+  // Only fetch when the client belongs to the profile and environment the cache entry is for.
+  const clientMatches = (profileId: string, environment: Environment) =>
+    profileId !== "" && profileId === activeProfile?.id && environment === activeEnvironment;
 
-    // Only show toast if this is a new state for this endpoint/profile/env combo
-    if (toastShownRef.current[currentState as keyof typeof toastShownRef.current] === toastKey) {
-      return;
-    }
-
-    toastShownRef.current = { [currentState]: toastKey };
-
-    const toastOptions = resolveToastOptions({
-      isLoading,
-      data,
-      error,
-      endpoint,
-      environment: activeEnvironment,
-      testApiKey: activeProfile?.testApiKey,
-      liveApiKey: activeProfile?.liveApiKey,
-      profileName: activeProfile?.name,
-    });
-
-    showToast(toastOptions);
-  }, [
-    isLoading,
-    data,
-    error,
-    endpoint,
-    activeEnvironment,
-    activeProfile?.id,
-    activeProfile?.name,
-    activeProfile?.testApiKey,
-    activeProfile?.liveApiKey,
-  ]);
-
-  return {
-    isLoading: isLoading || !apiKey || !activeProfile,
-    data: resolveData(data, error, isList),
-    error,
-    revalidate,
-    mutate,
-    // Additional helper properties
-    hasApiKey: !!apiKey,
-    hasProfile: !!activeProfile,
-  };
+  return useCachedPromise(
+    ({ profileId, environment }: CacheKey) =>
+      async ({ cursor }: { cursor?: unknown }): Promise<CursorPage<T>> =>
+        clientMatches(profileId, environment) && stripe
+          ? toCursorPage(await fetchPage(stripe, buildListParams(cursor)))
+          : { data: [], hasMore: false },
+    [{ resource, profileId: activeProfile?.id ?? "", environment: activeEnvironment }],
+    {
+      initialData: [],
+      keepPreviousData: false,
+      execute: stripe !== null,
+      onError: (error) => {
+        void showLoadFailure(error, label, activeEnvironment);
+      },
+    },
+  );
 };

@@ -11,11 +11,13 @@ import {
   confirmAlert,
   Alert,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useState } from "react";
 import { useProfileContext } from "@src/hooks";
-import { StripeProfile } from "@src/types";
+import type { StripeProfile } from "@src/types";
 import { withProfileContext } from "@src/components";
 import { SHORTCUTS } from "@src/constants/keyboard-shortcuts";
+import { maskApiKey, normalizeApiKey } from "@src/lib/profiles";
 
 /**
  * Predefined color options for profile visual identification.
@@ -34,9 +36,22 @@ const PROFILE_COLORS = [
 /**
  * Props for the ProfileForm component.
  */
+type ProfileFormValues = {
+  name: string;
+  testApiKey: string;
+  liveApiKey: string;
+  accountId: string;
+  color: string;
+};
+
+/** Editable profile fields as entered in the form (empty optional fields become `undefined`). */
+type ProfileInput = Pick<StripeProfile, "name" | "testApiKey" | "liveApiKey" | "accountId" | "color">;
+
 interface ProfileFormProps {
+  /** The profile to edit; omit to create a new one. */
   profile?: StripeProfile;
-  onSubmit: (profile: Omit<StripeProfile, "id"> | ({ id: string } & Partial<StripeProfile>)) => Promise<void>;
+  /** Saves the profile. Rejects if it could not be saved. */
+  onSubmit: (input: ProfileInput) => Promise<void>;
 }
 
 /**
@@ -53,57 +68,31 @@ const ProfileForm = ({ profile, onSubmit }: ProfileFormProps) => {
   const { pop } = useNavigation();
   const [nameError, setNameError] = useState<string | undefined>();
 
-  const handleSubmit = async (values: {
-    name: string;
-    testApiKey: string;
-    liveApiKey: string;
-    accountId: string;
-    color: string;
-  }) => {
-    if (!values.name.trim()) {
+  const handleSubmit = async (values: ProfileFormValues) => {
+    const name = values.name.trim();
+    if (!name) {
       setNameError("Name is required");
       return;
     }
 
+    const input: ProfileInput = {
+      name,
+      testApiKey: normalizeApiKey(values.testApiKey),
+      liveApiKey: normalizeApiKey(values.liveApiKey),
+      accountId: values.accountId.trim() || undefined,
+      color: values.color,
+    };
+
     try {
-      if (profile) {
-        // Update existing profile
-        await onSubmit({
-          id: profile.id,
-          name: values.name,
-          testApiKey: values.testApiKey || undefined,
-          liveApiKey: values.liveApiKey || undefined,
-          accountId: values.accountId || undefined,
-          color: values.color,
-        });
-        await showToast({
-          style: Toast.Style.Success,
-          title: "Profile Updated",
-          message: values.name,
-        });
-      } else {
-        // Create new profile
-        await onSubmit({
-          name: values.name,
-          testApiKey: values.testApiKey || undefined,
-          liveApiKey: values.liveApiKey || undefined,
-          accountId: values.accountId || undefined,
-          color: values.color,
-          isDefault: false,
-        });
-        await showToast({
-          style: Toast.Style.Success,
-          title: "Profile Created",
-          message: values.name,
-        });
-      }
+      await onSubmit(input);
+      await showToast({
+        style: Toast.Style.Success,
+        title: profile ? "Profile Updated" : "Profile Created",
+        message: name,
+      });
       pop();
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Error",
-        message: error instanceof Error ? error.message : "Failed to save profile",
-      });
+      await showFailureToast(error, { title: "Failed to save profile" });
     }
   };
 
@@ -156,7 +145,7 @@ const ProfileForm = ({ profile, onSubmit }: ProfileFormProps) => {
         ))}
       </Form.Dropdown>
 
-      <Form.Description text="💡 Tip: You can get your API keys from the Stripe Dashboard under Developers > API Keys" />
+      <Form.Description text="Tip: You can get your API keys from the Stripe Dashboard under Developers > API Keys" />
     </Form>
   );
 };
@@ -180,23 +169,12 @@ const ManageProfiles = () => {
   const { profiles, activeProfile, addProfile, updateProfile, deleteProfile, setActiveProfile } = useProfileContext();
   const { push } = useNavigation();
 
-  const handleCreateProfile = async (
-    profileData: Omit<StripeProfile, "id"> | ({ id: string } & Partial<StripeProfile>),
-  ) => {
-    // This handler only receives create data (without id), but we type it to match ProfileFormProps
-    if ("id" in profileData) {
-      throw new Error("Create handler received profile with id");
-    }
-    await addProfile(profileData);
+  const handleCreateProfile = async (input: ProfileInput) => {
+    await addProfile({ ...input, isDefault: false });
   };
 
-  const handleUpdateProfile = async (data: Omit<StripeProfile, "id"> | ({ id: string } & Partial<StripeProfile>)) => {
-    // This handler only receives update data (with id), but we type it to match ProfileFormProps
-    if (!("id" in data)) {
-      throw new Error("Update handler received profile without id");
-    }
-    const { id, ...updates } = data;
-    await updateProfile(id, updates);
+  const handleUpdateProfile = (id: string) => async (input: ProfileInput) => {
+    await updateProfile(id, input);
   };
 
   const handleDeleteProfile = async (profile: StripeProfile) => {
@@ -222,12 +200,16 @@ const ManageProfiles = () => {
       return;
     }
 
-    await deleteProfile(profile.id);
-    await showToast({
-      style: Toast.Style.Success,
-      title: "Profile Deleted",
-      message: profile.name,
-    });
+    try {
+      await deleteProfile(profile.id);
+      await showToast({
+        style: Toast.Style.Success,
+        title: "Profile Deleted",
+        message: profile.name,
+      });
+    } catch (error) {
+      await showFailureToast(error, { title: "Failed to delete profile" });
+    }
   };
 
   return (
@@ -238,17 +220,23 @@ const ManageProfiles = () => {
           const hasTestKey = !!profile.testApiKey;
           const hasLiveKey = !!profile.liveApiKey;
 
-          const accessories = [];
-          if (hasTestKey) accessories.push({ tag: { value: "Test", color: Color.Blue } });
-          if (hasLiveKey) accessories.push({ tag: { value: "Live", color: Color.Green } });
-          if (isActive) accessories.push({ icon: { source: Icon.CheckCircle, tintColor: Color.Green } });
+          const accessories: List.Item.Accessory[] = [];
+          if (hasTestKey) {
+            accessories.push({ tag: { value: "Test", color: Color.Blue }, tooltip: maskApiKey(profile.testApiKey) });
+          }
+          if (hasLiveKey) {
+            accessories.push({ tag: { value: "Live", color: Color.Green }, tooltip: maskApiKey(profile.liveApiKey) });
+          }
+          if (isActive) {
+            accessories.push({ icon: { source: Icon.CheckCircle, tintColor: Color.Green }, tooltip: "Active" });
+          }
 
           return (
             <List.Item
               key={profile.id}
               title={profile.name}
               subtitle={profile.accountId}
-              icon={{ source: Icon.Circle, tintColor: profile.color as Color.ColorLike }}
+              icon={{ source: Icon.Circle, tintColor: profile.color ?? Color.SecondaryText }}
               accessories={accessories}
               actions={
                 <ActionPanel>
@@ -263,20 +251,10 @@ const ManageProfiles = () => {
                     <Action
                       title="Edit Profile"
                       icon={Icon.Pencil}
-                      onAction={() => push(<ProfileForm profile={profile} onSubmit={handleUpdateProfile} />)}
-                      shortcut={{ modifiers: ["cmd"], key: "e" }}
-                    />
-                  </ActionPanel.Section>
-                  <ActionPanel.Section>
-                    <Action.CopyToClipboard
-                      title="Copy Test Api Key"
-                      content={profile.testApiKey || ""}
-                      shortcut={{ modifiers: ["cmd", "shift"], key: "t" }}
-                    />
-                    <Action.CopyToClipboard
-                      title="Copy Live Api Key"
-                      content={profile.liveApiKey || ""}
-                      shortcut={{ modifiers: ["cmd", "shift"], key: "l" }}
+                      onAction={() =>
+                        push(<ProfileForm profile={profile} onSubmit={handleUpdateProfile(profile.id)} />)
+                      }
+                      shortcut={SHORTCUTS.EDIT}
                     />
                   </ActionPanel.Section>
                   <ActionPanel.Section>

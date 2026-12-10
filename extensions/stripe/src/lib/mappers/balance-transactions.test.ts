@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+import { formatAmount } from "@src/lib/money";
+import { balanceTransactionFixture } from "@src/lib/fixtures/stripe";
+import { toBalanceTransactionViewModel } from "@src/lib/mappers/balance-transactions";
+
+const signed = (amount: number, currency = "usd") => formatAmount(amount, currency, { signDisplay: true });
+
+describe("toBalanceTransactionViewModel", () => {
+  it("shows the gross amount with a plus sign, the fee as a deduction and the net", () => {
+    const vm = toBalanceTransactionViewModel(balanceTransactionFixture());
+    expect(vm).toMatchObject({
+      id: "txn_123",
+      title: "Charge",
+      typeLabel: "Charge",
+      statusLabel: "Available",
+      subtitle: signed(2000),
+      amount: signed(2000),
+      fee: signed(-88),
+      net: signed(1912),
+      sourceId: "ch_123",
+    });
+    expect(vm.amount.startsWith("+")).toBe(true);
+    expect(vm.fee.startsWith("-")).toBe(true);
+  });
+
+  it("keeps refunds negative", () => {
+    const vm = toBalanceTransactionViewModel(
+      balanceTransactionFixture({
+        type: "refund",
+        amount: -2000,
+        fee: 0,
+        net: -2000,
+        description: "REFUND FOR CHARGE",
+      }),
+    );
+    expect(vm.title).toBe("REFUND FOR CHARGE");
+    expect(vm.amount).toBe(signed(-2000));
+    expect(vm.fee).toBe(signed(0));
+    expect(vm.fee.startsWith("-")).toBe(false);
+    expect(vm.net).toBe(signed(-2000));
+  });
+
+  it("shows fee refunds (negative fees) as a credit", () => {
+    const vm = toBalanceTransactionViewModel(balanceTransactionFixture({ fee: -30 }));
+    expect(vm.fee).toBe(signed(30));
+  });
+
+  it("omits the subtitle for zero-amount transactions and handles a missing source", () => {
+    const vm = toBalanceTransactionViewModel(
+      balanceTransactionFixture({ type: "stripe_fee", amount: 0, fee: 0, net: 0, source: null }),
+    );
+    expect(vm.subtitle).toBeUndefined();
+    expect(vm.title).toBe("Stripe Fee");
+    expect(vm.sourceId).toBeUndefined();
+  });
+
+  it("formats zero-decimal currencies", () => {
+    const vm = toBalanceTransactionViewModel(
+      balanceTransactionFixture({ amount: 1000, fee: 40, net: 960, currency: "jpy" }),
+    );
+    expect(vm.amount).toBe(signed(1000, "jpy"));
+    expect(vm.net).toBe(signed(960, "jpy"));
+  });
+});

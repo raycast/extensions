@@ -1,34 +1,46 @@
 import { Action, ActionPanel, closeMainWindow, Color, Icon, List } from "@raycast/api";
-import type { Card } from "@src/data/cards";
-import { createAppleScript } from "@src/utils/cards";
-import { runAppleScript } from "@raycast/utils";
+import { runAppleScript, showFailureToast } from "@raycast/utils";
+import type { Card as CardType } from "@src/data/cards";
+import { createAppleScript, supportsFillCheckout } from "@src/lib/checkout";
+
+const CAN_FILL_CHECKOUT = supportsFillCheckout(process.platform);
 
 /**
  * Props for the Card component.
  */
 type CardProps = {
   /** The test card to display */
-  card: Card;
+  card: CardType;
   /** Whether to show the card category in the subtitle */
   showCategory?: boolean;
   /** Callback when card is used (for ranking) */
-  visitItem: (card: Card) => void;
+  visitItem: (card: CardType) => Promise<void> | void;
   /** Callback to reset card's usage ranking */
-  resetRanking: (card: Card) => void;
+  resetRanking: (card: CardType) => Promise<void> | void;
 };
 
 /**
  * Card - List item displaying a Stripe test card.
  *
  * Shows test card details with actions to:
- * - Autofill card into active checkout form
- * - Copy card number to clipboard
+ * - Autofill card into the focused checkout form (macOS only: it types with AppleScript)
+ * - Copy card number to clipboard (the primary action on other platforms)
  * - View card documentation
  * - Reset usage ranking
  *
  * Cards are ranked by usage frequency for quick access to commonly used test cards.
  */
 const Card = ({ card, showCategory = false, visitItem, resetRanking }: CardProps) => {
+  const fillCheckout = async () => {
+    try {
+      await visitItem(card);
+      await closeMainWindow();
+      await runAppleScript(createAppleScript(card));
+    } catch (error) {
+      await showFailureToast(error, { title: "Failed to fill checkout" });
+    }
+  };
+
   return (
     <List.Item
       title={card.name}
@@ -37,23 +49,14 @@ const Card = ({ card, showCategory = false, visitItem, resetRanking }: CardProps
       accessories={[
         {
           tag: {
-            value: card.number.toString(),
+            value: card.number,
             color: Color.SecondaryText,
           },
         },
       ]}
       actions={
         <ActionPanel>
-          <Action
-            title="Fill Checkout"
-            icon={Icon.Cart}
-            onAction={async () => {
-              visitItem(card);
-              await closeMainWindow();
-              const script = createAppleScript(card);
-              await runAppleScript(script);
-            }}
-          />
+          {CAN_FILL_CHECKOUT && <Action title="Fill Checkout" icon={Icon.Cart} onAction={fillCheckout} />}
 
           <Action.CopyToClipboard title="Copy Card Number" content={card.number} onCopy={() => visitItem(card)} />
 

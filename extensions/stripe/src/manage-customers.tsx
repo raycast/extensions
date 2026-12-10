@@ -1,12 +1,16 @@
-import { Action, ActionPanel, Icon, List, Color, useNavigation } from "@raycast/api";
+import { Action, ActionPanel, Icon, Keyboard, List, Color, useNavigation } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
 import { withProfileContext, ListContainer } from "@src/components";
-import { useStripeDashboard, useStripeClient } from "@src/hooks";
+import { useStripeDashboard, useStripeClient, useProfileContext } from "@src/hooks";
 import { SHORTCUTS } from "@src/constants/keyboard-shortcuts";
-import SubscriptionList from "@src/manage-subscriptions";
-import CustomerPaymentsList from "@src/customer-payments";
+import { SubscriptionList } from "@src/manage-subscriptions";
+import { CustomerPaymentsList } from "@src/customer-payments";
+import { handleStripeError } from "@src/utils/error-handling";
 import type Stripe from "stripe";
+
+/** Cache key part: cached data is keyed by profile and environment so accounts never mix. */
+type CacheScope = { profileId?: string; environment: string };
 
 /**
  * Customer List View - Search and manage Stripe customers.
@@ -23,13 +27,14 @@ import type Stripe from "stripe";
 function CustomerList() {
   const { dashboardUrl } = useStripeDashboard();
   const stripe = useStripeClient();
+  const { activeProfile, activeEnvironment } = useProfileContext();
   const [searchQuery, setSearchQuery] = useState("");
   const { push } = useNavigation();
 
   const { isLoading, data, pagination } = useCachedPromise(
-    (query: string) => async (options: { page: number; cursor?: string }) => {
+    (query: string, scope: CacheScope) => async (options: { page: number; cursor?: string }) => {
       if (!stripe) {
-        throw new Error("Stripe API key is not configured");
+        throw new Error(`Stripe ${scope.environment} API key is not configured`);
       }
 
       // Use search if query is provided
@@ -37,11 +42,8 @@ function CustomerList() {
         // Remove mailto: prefix if present
         const cleanQuery = query.replace(/^mailto:/i, "").trim();
 
-        // If the query doesn't contain a colon, assume it's an email search
-        let searchQuery = cleanQuery;
-        if (!cleanQuery.includes(":")) {
-          searchQuery = `email~"${cleanQuery}"`;
-        }
+        // Without a field (e.g. `name:"Jane"`), search by email. Quotes are escaped for Stripe's query language.
+        const searchQuery = cleanQuery.includes(":") ? cleanQuery : `email~"${cleanQuery.replace(/["\\]/g, "\\$&")}"`;
 
         const searchParams: Stripe.CustomerSearchParams = {
           query: searchQuery,
@@ -49,9 +51,9 @@ function CustomerList() {
           expand: ["data.subscriptions"],
         };
 
-        // Add page for search pagination
-        if (options.page && options.page > 1) {
-          searchParams.page = String(options.page);
+        // Search paginates with the `next_page` token, not with an item cursor.
+        if (options.cursor) {
+          searchParams.page = options.cursor;
         }
 
         const response = await stripe.customers.search(searchParams);
@@ -59,7 +61,7 @@ function CustomerList() {
         return {
           data: response.data,
           hasMore: response.has_more,
-          cursor: undefined, // Search uses page-based pagination
+          cursor: response.next_page ?? undefined,
         };
       } else {
         // Use list when no query
@@ -82,9 +84,10 @@ function CustomerList() {
         };
       }
     },
-    [searchQuery],
+    [searchQuery, { profileId: activeProfile?.id, environment: activeEnvironment }],
     {
       keepPreviousData: true,
+      onError: (error) => handleStripeError(error, "load customers", activeEnvironment),
     },
   );
 
@@ -94,11 +97,13 @@ function CustomerList() {
       pagination={pagination}
       searchBarPlaceholder="Search by customer email..."
       onSearchTextChange={setSearchQuery}
+      throttle
     >
+      <List.EmptyView title={searchQuery ? "No Matching Customers" : "No Customers Found"} icon={Icon.Person} />
       {data?.map((customer: Stripe.Customer) => {
-        const subscriptions = customer.subscriptions as Stripe.ApiList<Stripe.Subscription> | undefined;
-        const hasSubscriptions = subscriptions?.data && subscriptions.data.length > 0;
-        const subscriptionCount = subscriptions?.data?.length || 0;
+        const subscriptionCount = customer.subscriptions?.data.length ?? 0;
+        const hasSubscriptions = subscriptionCount > 0;
+        const customerLabel = customer.email || customer.name || customer.id;
 
         return (
           <List.Item
@@ -134,7 +139,7 @@ function CustomerList() {
                 <Action
                   title="View Payments"
                   icon={Icon.Coins}
-                  onAction={() => push(<CustomerPaymentsList customerId={customer.id} />)}
+                  onAction={() => push(<CustomerPaymentsList customerId={customer.id} customerLabel={customerLabel} />)}
                 />
                 <Action
                   title="View Subscriptions"
@@ -144,16 +149,16 @@ function CustomerList() {
                 <Action.OpenInBrowser
                   title="View in Stripe Dashboard"
                   url={`${dashboardUrl}/customers/${customer.id}`}
-                  shortcut={SHORTCUTS.OPEN_BROWSER}
+                  shortcut={Keyboard.Shortcut.Common.Open}
                 />
                 {customer.email && (
-                  <Action.CopyToClipboard
-                    title="Copy Email"
-                    content={customer.email}
-                    shortcut={SHORTCUTS.COPY_SECONDARY}
-                  />
+                  <Action.CopyToClipboard title="Copy Email" content={customer.email} shortcut={SHORTCUTS.COPY_EMAIL} />
                 )}
-                <Action.CopyToClipboard title="Copy Customer ID" content={customer.id} shortcut={SHORTCUTS.COPY_ID} />
+                <Action.CopyToClipboard
+                  title="Copy Customer ID"
+                  content={customer.id}
+                  shortcut={Keyboard.Shortcut.Common.Copy}
+                />
               </ActionPanel>
             }
           />

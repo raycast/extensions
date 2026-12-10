@@ -1,0 +1,100 @@
+import { describe, expect, it } from "vitest";
+import { formatAmount } from "@src/lib/money";
+import { chargeFixture } from "@src/lib/fixtures/stripe";
+import { groupCharges, toChargeViewModel } from "@src/lib/mappers/charges";
+
+describe("toChargeViewModel", () => {
+  it("maps a succeeded charge", () => {
+    const vm = toChargeViewModel(chargeFixture());
+    expect(vm).toMatchObject({
+      id: "ch_123",
+      title: "Jenny Rosen",
+      subtitle: formatAmount(2000, "usd"),
+      kind: "succeeded",
+      group: "succeeded",
+      succeeded: true,
+      statusLabel: "Succeeded",
+      refundState: "none",
+      amount: formatAmount(2000, "usd"),
+      card: { label: "Visa •••• 4242", expires: "12/2030", country: "US" },
+      billing: { name: "Jenny Rosen", email: "jenny@example.com", address: "1 Main St, Springfield, IL, 62701, US" },
+      paymentIntentId: "pi_123",
+      customerId: "cus_123",
+      receiptUrl: "https://pay.stripe.com/receipts/ch_123",
+    });
+    expect(vm.refundedAmount).toBeUndefined();
+    expect(vm.capturedAmount).toBeUndefined();
+  });
+
+  it("formats zero-decimal currencies without dividing by 100", () => {
+    const vm = toChargeViewModel(chargeFixture({ amount: 5000, amount_captured: 5000, currency: "jpy" }));
+    expect(vm.amount).toBe(formatAmount(5000, "jpy"));
+    expect(vm.amount).toContain("5,000");
+    expect(vm.amount).not.toContain("50.00");
+  });
+
+  it("marks fully refunded charges", () => {
+    const vm = toChargeViewModel(chargeFixture({ refunded: true, amount_refunded: 2000 }));
+    expect(vm.kind).toBe("refunded");
+    expect(vm.group).toBe("succeeded");
+    expect(vm.refundState).toBe("full");
+    expect(vm.refundedAmount).toBe(formatAmount(2000, "usd"));
+    expect(vm.subtitle).toBe(`${formatAmount(2000, "usd")} • Fully Refunded`);
+  });
+
+  it("marks partially refunded charges", () => {
+    const vm = toChargeViewModel(chargeFixture({ amount_refunded: 500 }));
+    expect(vm.kind).toBe("succeeded");
+    expect(vm.refundState).toBe("partial");
+    expect(vm.refundedAmount).toBe(formatAmount(500, "usd"));
+    expect(vm.subtitle).toBe(`${formatAmount(2000, "usd")} • Partially Refunded`);
+  });
+
+  it("flags disputed charges", () => {
+    const vm = toChargeViewModel(chargeFixture({ disputed: true }));
+    expect(vm.kind).toBe("disputed");
+    expect(vm.group).toBe("disputed");
+    expect(vm.subtitle).toBe(`DISPUTED - ${formatAmount(2000, "usd")}`);
+  });
+
+  it("shows the captured amount of failed and uncaptured charges", () => {
+    const vm = toChargeViewModel(chargeFixture({ status: "failed", amount_captured: 0, description: "Order 42" }));
+    expect(vm.kind).toBe("failed");
+    expect(vm.group).toBe("failed");
+    expect(vm.title).toBe("Order 42");
+    expect(vm.capturedAmount).toBe(formatAmount(0, "usd"));
+  });
+
+  it("handles expanded and missing relations and payment details", () => {
+    const vm = toChargeViewModel(
+      chargeFixture({
+        payment_intent: null,
+        customer: null,
+        receipt_url: null,
+        payment_method_details: null,
+        billing_details: { address: null, email: null, name: null, phone: null, tax_id: null },
+        status: "pending",
+      }),
+    );
+    expect(vm.title).toBe("Pending");
+    expect(vm.paymentIntentId).toBeUndefined();
+    expect(vm.customerId).toBeUndefined();
+    expect(vm.receiptUrl).toBeUndefined();
+    expect(vm.card).toBeUndefined();
+    expect(vm.billing).toEqual({ name: undefined, email: undefined, address: undefined });
+  });
+});
+
+describe("groupCharges", () => {
+  it("orders sections and drops empty ones", () => {
+    const sections = groupCharges(
+      [
+        chargeFixture({ id: "ch_ok" }),
+        chargeFixture({ id: "ch_disputed", disputed: true }),
+        chargeFixture({ id: "ch_pending", status: "pending" }),
+      ].map(toChargeViewModel),
+    );
+    expect(sections.map((s) => s.title)).toEqual(["Disputed (1)", "Successful (1)", "Other (1)"]);
+  });
+  it("returns no sections for no charges", () => expect(groupCharges([])).toEqual([]));
+});

@@ -1,4 +1,5 @@
 import { List } from "@raycast/api";
+import { useFrecencySorting } from "@raycast/utils";
 import {
   availableBalanceCards,
   brandCards,
@@ -14,8 +15,22 @@ import {
 } from "@src/data/cards";
 import type { Card as CardType } from "@src/data/cards";
 import Card from "@src/components/card";
-import { useFrecencySorting } from "@raycast/utils";
-import { createCardKey } from "@src/utils/cards";
+import { createCardKey, supportsFillCheckout } from "@src/lib/checkout";
+
+const CAN_FILL_CHECKOUT = supportsFillCheckout(process.platform);
+
+const SECTIONS: { title: string; cards: CardType[] }[] = [
+  { title: "Brand", cards: brandCards },
+  { title: "Country", cards: countryCards },
+  { title: "Declined", cards: declinedCards },
+  { title: "Fraudulent", cards: fraudulentCards },
+  { title: "Disputed", cards: disputedCards },
+  { title: "Refunded", cards: refundedCards },
+  { title: "Available Balance", cards: availableBalanceCards },
+  { title: "3D Secure", cards: secureCards },
+  { title: "Captcha", cards: captchaCards },
+  { title: "PIN", cards: pinCards },
+];
 
 /**
  * Fill Checkout - Browse and autofill Stripe test cards into checkout forms.
@@ -25,7 +40,7 @@ import { createCardKey } from "@src/utils/cards";
  * - Categorized test cards: Brand, Country, Declined, Fraudulent, Disputed, Refunded
  * - Special testing scenarios: Available Balance, 3D Secure, Captcha, PIN
  * - Frecency-based sorting (frequency + recency) for personalized card suggestions
- * - One-click autofill into active browser checkout forms
+ * - On macOS, types the card into the focused checkout form; elsewhere, copies the card number
  *
  * Useful for quickly testing various payment scenarios during development.
  */
@@ -39,80 +54,24 @@ const FillCheckout = () => {
   });
 
   return (
-    <List>
-      <List.Section key="favorites" title="Favorites">
-        {favoriteCards.slice(0, 3).map((card) => {
-          return (
-            <Card
-              key={createCardKey(card)}
-              card={card}
-              showCategory
-              visitItem={visitItem}
-              resetRanking={resetRanking}
-            />
-          );
-        })}
+    <List searchBarPlaceholder={CAN_FILL_CHECKOUT ? "Search test cards..." : "Search test cards to copy..."}>
+      <List.Section
+        key="favorites"
+        title="Favorites"
+        subtitle={CAN_FILL_CHECKOUT ? undefined : "Filling the checkout form needs macOS; copy the card number instead"}
+      >
+        {favoriteCards.slice(0, 3).map((card) => (
+          <Card key={createCardKey(card)} card={card} showCategory visitItem={visitItem} resetRanking={resetRanking} />
+        ))}
       </List.Section>
 
-      <List.Section title="Brand" subtitle={brandCards.length.toString()}>
-        {brandCards.map((card) => {
-          return <Card key={createCardKey(card)} card={card} visitItem={visitItem} resetRanking={resetRanking} />;
-        })}
-      </List.Section>
-
-      <List.Section title="Country" subtitle={countryCards.length.toString()}>
-        {countryCards.map((card) => {
-          return <Card key={createCardKey(card)} card={card} visitItem={visitItem} resetRanking={resetRanking} />;
-        })}
-      </List.Section>
-
-      <List.Section title="Declined" subtitle={declinedCards.length.toString()}>
-        {declinedCards.map((card) => {
-          return <Card key={createCardKey(card)} card={card} visitItem={visitItem} resetRanking={resetRanking} />;
-        })}
-      </List.Section>
-
-      <List.Section title="Fraudulent" subtitle={fraudulentCards.length.toString()}>
-        {fraudulentCards.map((card) => {
-          return <Card key={createCardKey(card)} card={card} visitItem={visitItem} resetRanking={resetRanking} />;
-        })}
-      </List.Section>
-
-      <List.Section title="Disputed" subtitle={disputedCards.length.toString()}>
-        {disputedCards.map((card) => {
-          return <Card key={createCardKey(card)} card={card} visitItem={visitItem} resetRanking={resetRanking} />;
-        })}
-      </List.Section>
-
-      <List.Section title="Refunded" subtitle={refundedCards.length.toString()}>
-        {refundedCards.map((card) => {
-          return <Card key={createCardKey(card)} card={card} visitItem={visitItem} resetRanking={resetRanking} />;
-        })}
-      </List.Section>
-
-      <List.Section title="Available Balance" subtitle={availableBalanceCards.length.toString()}>
-        {availableBalanceCards.map((card) => {
-          return <Card key={createCardKey(card)} card={card} visitItem={visitItem} resetRanking={resetRanking} />;
-        })}
-      </List.Section>
-
-      <List.Section title="3D Secure" subtitle={secureCards.length.toString()}>
-        {secureCards.map((card) => {
-          return <Card key={createCardKey(card)} card={card} visitItem={visitItem} resetRanking={resetRanking} />;
-        })}
-      </List.Section>
-
-      <List.Section title="Captcha" subtitle={captchaCards.length.toString()}>
-        {captchaCards.map((card) => {
-          return <Card key={createCardKey(card)} card={card} visitItem={visitItem} resetRanking={resetRanking} />;
-        })}
-      </List.Section>
-
-      <List.Section title="PIN" subtitle={pinCards.length.toString()}>
-        {pinCards.map((card) => {
-          return <Card key={createCardKey(card)} card={card} visitItem={visitItem} resetRanking={resetRanking} />;
-        })}
-      </List.Section>
+      {SECTIONS.map((section) => (
+        <List.Section key={section.title} title={section.title} subtitle={section.cards.length.toString()}>
+          {section.cards.map((card) => (
+            <Card key={createCardKey(card)} card={card} visitItem={visitItem} resetRanking={resetRanking} />
+          ))}
+        </List.Section>
+      ))}
     </List>
   );
 };

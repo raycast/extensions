@@ -1,24 +1,50 @@
+import { useMemo } from "react";
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
-import type Stripe from "stripe";
-import { convertTimestampToDate, titleCase, formatAmountWithSign, getTransactionIcon, getSourceId } from "@src/utils";
-import { useStripeApi, useStripeDashboard } from "@src/hooks";
+import { convertTimestampToDate } from "@src/utils";
+import { useStripeDashboard } from "@src/hooks";
+import { useStripeList } from "@src/hooks/use-stripe-api";
 import { STRIPE_ENDPOINTS } from "@src/enums";
+import { toBalanceTransactionViewModel, type BalanceTransactionViewModel } from "@src/lib/mappers/balance-transactions";
 import { ListContainer, withProfileContext } from "@src/components";
 import { SHORTCUTS } from "@src/constants/keyboard-shortcuts";
+
+const TYPE_ICONS: Record<string, { source: Icon; tintColor: Color }> = {
+  charge: { source: Icon.ArrowDown, tintColor: Color.Green },
+  refund: { source: Icon.ArrowUp, tintColor: Color.Red },
+  adjustment: { source: Icon.CircleProgress, tintColor: Color.Orange },
+  payout: { source: Icon.BankNote, tintColor: Color.Blue },
+  transfer: { source: Icon.ArrowRight, tintColor: Color.Purple },
+  payment: { source: Icon.Coins, tintColor: Color.Green },
+};
+const DEFAULT_ICON = { source: Icon.Receipt, tintColor: Color.SecondaryText };
+
+const getTypeIcon = (type: string) => TYPE_ICONS[type] ?? DEFAULT_ICON;
 
 /**
  * Action panel for balance transaction items.
  * Provides navigation to Stripe Dashboard and copy actions for transaction and source IDs.
  */
-const TransactionActions = ({ id, source, dashboardUrl }: { id: string; source: string; dashboardUrl: string }) => (
+const TransactionActions = ({
+  transaction,
+  dashboardUrl,
+}: {
+  transaction: BalanceTransactionViewModel;
+  dashboardUrl: string;
+}) => (
   <ActionPanel>
     <Action.OpenInBrowser
       title="View in Stripe Dashboard"
-      url={`${dashboardUrl}/balance/transactions/${id}`}
+      url={`${dashboardUrl}/balance/transactions/${transaction.id}`}
       icon={Icon.Globe}
     />
-    <Action.CopyToClipboard title="Copy Transaction ID" content={id} shortcut={SHORTCUTS.COPY_PRIMARY} />
-    {source && <Action.CopyToClipboard title="Copy Source ID" content={source} shortcut={SHORTCUTS.COPY_SECONDARY} />}
+    <Action.CopyToClipboard title="Copy Transaction ID" content={transaction.id} shortcut={SHORTCUTS.COPY_PRIMARY} />
+    {transaction.sourceId && (
+      <Action.CopyToClipboard
+        title="Copy Source ID"
+        content={transaction.sourceId}
+        shortcut={SHORTCUTS.COPY_SECONDARY}
+      />
+    )}
   </ActionPanel>
 );
 
@@ -27,98 +53,45 @@ const TransactionActions = ({ id, source, dashboardUrl }: { id: string; source: 
  * Shows transaction type, status, description, financial details (amount, fee, net),
  * timing (created, available on), and identifiers (transaction ID, source ID).
  */
-const TransactionDetail = ({
-  transaction,
-  icon,
-  color,
-}: {
-  transaction: Stripe.BalanceTransaction;
-  icon: Icon;
-  color: Color;
-}) => {
-  const sourceId = getSourceId(transaction.source);
+const TransactionDetail = ({ transaction }: { transaction: BalanceTransactionViewModel }) => (
+  <List.Item.Detail
+    metadata={
+      <List.Item.Detail.Metadata>
+        <List.Item.Detail.Metadata.Label
+          title="Type"
+          text={transaction.typeLabel}
+          icon={getTypeIcon(transaction.type)}
+        />
+        <List.Item.Detail.Metadata.Label title="Status" text={transaction.statusLabel} />
+        {transaction.description && (
+          <List.Item.Detail.Metadata.Label title="Description" text={transaction.description} />
+        )}
 
-  return (
-    <List.Item.Detail
-      metadata={
-        <List.Item.Detail.Metadata>
-          <List.Item.Detail.Metadata.Label
-            title="Type"
-            text={titleCase(transaction.type)}
-            icon={{ source: icon, tintColor: color }}
-          />
-          <List.Item.Detail.Metadata.Label title="Status" text={titleCase(transaction.status)} />
-          {transaction.description && (
-            <List.Item.Detail.Metadata.Label title="Description" text={transaction.description} />
-          )}
+        <List.Item.Detail.Metadata.Separator />
 
-          <List.Item.Detail.Metadata.Separator />
+        <List.Item.Detail.Metadata.Label title="Financial Details" />
+        <List.Item.Detail.Metadata.Label title="Amount" text={transaction.amount} />
+        <List.Item.Detail.Metadata.Label title="Fee" text={transaction.fee} />
+        <List.Item.Detail.Metadata.Label title="Net" text={transaction.net} />
 
-          <List.Item.Detail.Metadata.Label title="Financial Details" />
-          <List.Item.Detail.Metadata.Label
-            title="Amount"
-            text={formatAmountWithSign(transaction.amount, transaction.currency)}
-          />
-          <List.Item.Detail.Metadata.Label
-            title="Fee"
-            text={formatAmountWithSign(transaction.fee, transaction.currency)}
-          />
-          <List.Item.Detail.Metadata.Label
-            title="Net"
-            text={formatAmountWithSign(transaction.net, transaction.currency)}
-          />
+        <List.Item.Detail.Metadata.Separator />
 
-          <List.Item.Detail.Metadata.Separator />
+        <List.Item.Detail.Metadata.Label title="Timing" />
+        <List.Item.Detail.Metadata.Label title="Created" text={convertTimestampToDate(transaction.created)} />
+        <List.Item.Detail.Metadata.Label title="Available On" text={convertTimestampToDate(transaction.availableOn)} />
 
-          <List.Item.Detail.Metadata.Label title="Timing" />
-          <List.Item.Detail.Metadata.Label title="Created" text={convertTimestampToDate(transaction.created)} />
-          <List.Item.Detail.Metadata.Label
-            title="Available On"
-            text={convertTimestampToDate(transaction.available_on)}
-          />
+        <List.Item.Detail.Metadata.Separator />
 
-          <List.Item.Detail.Metadata.Separator />
-
-          <List.Item.Detail.Metadata.Label title="Identifiers" />
-          <List.Item.Detail.Metadata.Label title="Transaction ID" text={transaction.id} />
-          {sourceId && <List.Item.Detail.Metadata.Label title="Source ID" text={sourceId} />}
-        </List.Item.Detail.Metadata>
-      }
-    />
-  );
-};
+        <List.Item.Detail.Metadata.Label title="Identifiers" />
+        <List.Item.Detail.Metadata.Label title="Transaction ID" text={transaction.id} />
+        {transaction.sourceId && <List.Item.Detail.Metadata.Label title="Source ID" text={transaction.sourceId} />}
+      </List.Item.Detail.Metadata>
+    }
+  />
+);
 
 /**
- * List item for a single balance transaction.
- * Displays transaction description/type, amount with sign, and icon indicating transaction type.
- */
-const TransactionItem = ({
-  transaction,
-  dashboardUrl,
-}: {
-  transaction: Stripe.BalanceTransaction;
-  dashboardUrl: string;
-}) => {
-  const { icon, color } = getTransactionIcon(transaction.type);
-  const title = transaction.description ? titleCase(transaction.description) : titleCase(transaction.type);
-  const subtitle =
-    transaction.amount !== 0 ? formatAmountWithSign(transaction.amount, transaction.currency) : undefined;
-  const sourceId = getSourceId(transaction.source);
-
-  return (
-    <List.Item
-      key={transaction.id}
-      title={title}
-      subtitle={subtitle}
-      icon={{ source: icon, tintColor: color as Color.ColorLike }}
-      actions={<TransactionActions id={transaction.id} source={sourceId} dashboardUrl={dashboardUrl} />}
-      detail={<TransactionDetail transaction={transaction} icon={icon} color={color} />}
-    />
-  );
-};
-
-/**
- * Balance Transactions View - Displays recent Stripe balance transactions.
+ * Balance Transactions View - Displays Stripe balance transactions, loaded page by page.
  *
  * Shows all balance transactions with detailed information:
  * - Transaction type (charge, refund, adjustment, payout, etc.)
@@ -129,15 +102,42 @@ const TransactionItem = ({
  * Useful for understanding account balance changes and reconciliation.
  */
 const BalanceTransactions = () => {
-  const { isLoading, data } = useStripeApi(STRIPE_ENDPOINTS.BALANCE_TRANSACTIONS, { isList: true });
+  const { isLoading, data, error, pagination, revalidate } = useStripeList(
+    STRIPE_ENDPOINTS.BALANCE_TRANSACTIONS,
+    "Balance Transactions",
+    (stripe, params) => stripe.balanceTransactions.list(params),
+  );
   const { dashboardUrl } = useStripeDashboard();
-  const transactions = data as Stripe.BalanceTransaction[];
+  const transactions = useMemo(() => data.map(toBalanceTransactionViewModel), [data]);
 
   return (
-    <ListContainer isLoading={isLoading} isShowingDetail={!isLoading}>
+    <ListContainer isLoading={isLoading} isShowingDetail={transactions.length > 0} pagination={pagination}>
+      {!isLoading && transactions.length === 0 && (
+        <List.EmptyView
+          icon={error ? Icon.Warning : Icon.Receipt}
+          title={error ? "Could Not Load Balance Transactions" : "No Balance Transactions"}
+          description={
+            error
+              ? "Check your connection and API key, then try again."
+              : "No balance transactions in this account yet."
+          }
+          actions={
+            <ActionPanel>
+              <Action title="Reload" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      )}
       <List.Section title="Transactions">
         {transactions.map((transaction) => (
-          <TransactionItem key={transaction.id} transaction={transaction} dashboardUrl={dashboardUrl} />
+          <List.Item
+            key={transaction.id}
+            title={transaction.title}
+            subtitle={transaction.subtitle}
+            icon={getTypeIcon(transaction.type)}
+            actions={<TransactionActions transaction={transaction} dashboardUrl={dashboardUrl} />}
+            detail={<TransactionDetail transaction={transaction} />}
+          />
         ))}
       </List.Section>
     </ListContainer>

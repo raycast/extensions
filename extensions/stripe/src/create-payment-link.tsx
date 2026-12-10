@@ -1,10 +1,23 @@
 import { Form, ActionPanel, Action, showToast, Toast, Clipboard, open, Icon, List, useNavigation } from "@raycast/api";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
-import Stripe from "stripe";
+import type Stripe from "stripe";
 import { withProfileContext, ListContainer } from "@src/components";
-import { useProfileContext, useStripeDashboard } from "@src/hooks";
-import { STRIPE_API_VERSION } from "@src/enums";
+import { useConfirmMutation } from "@src/components/mutations";
+import { useProfileContext, useStripeClient, useStripeDashboard } from "@src/hooks";
+import { formatAmount } from "@src/lib/money";
+import { createIdempotencyKey } from "@src/lib/idempotency";
+import { handleStripeError } from "@src/utils/error-handling";
+
+/** Cache key part: cached data is keyed by profile and environment so accounts never mix. */
+type CacheScope = { profileId?: string; environment: string };
+
+/** "$12.50 / month", "¥1,000" or "Custom amount" for prices without a unit amount. */
+const formatPrice = (price: Stripe.Price): string => {
+  const interval = price.recurring?.interval ? ` / ${price.recurring.interval}` : "";
+  const amount = price.unit_amount == null ? "Custom amount" : formatAmount(price.unit_amount, price.currency);
+  return `${amount}${interval}`;
+};
 
 /**
  * Form values for creating a payment link.
@@ -29,83 +42,84 @@ interface PaymentLinkFormValues {
  *
  * Payment links are shareable URLs that customers can use to complete checkout.
  */
-function CreatePaymentLinkForm({ product, price }: { product: Stripe.Product; price: Stripe.Price }) {
-  const { activeProfile, activeEnvironment } = useProfileContext();
-  const apiKey = activeEnvironment === "test" ? activeProfile?.testApiKey : activeProfile?.liveApiKey;
-  const stripe = apiKey ? new Stripe(apiKey, { apiVersion: STRIPE_API_VERSION }) : null;
+export function CreatePaymentLinkForm({ product, price }: { product: Stripe.Product; price: Stripe.Price }) {
+  const { activeEnvironment } = useProfileContext();
+  const stripe = useStripeClient();
+  const confirmMutation = useConfirmMutation();
   const [isLoading, setIsLoading] = useState(false);
+  const inFlight = useRef(false);
   const [afterCompletionType, setAfterCompletionType] = useState<"redirect" | "hosted_confirmation">(
     "hosted_confirmation",
   );
 
   const handleSubmit = async (values: PaymentLinkFormValues) => {
-    if (!stripe) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Error",
-        message: `Stripe ${activeEnvironment} API key is not configured`,
-      });
+    if (!stripe || inFlight.current) {
+      if (!stripe) {
+        await showToast({
+          style: Toast.Style.Failure,
+          title: "Error",
+          message: `Stripe ${activeEnvironment} API key is not configured`,
+        });
+      }
       return;
     }
 
+    const quantity = values.quantity?.trim() ? Number(values.quantity) : 1;
+    if (!Number.isInteger(quantity) || quantity < 1) {
+      await showFailureToast("Quantity must be a whole number of at least 1", { title: "Invalid Quantity" });
+      return;
+    }
+    if (values.afterCompletionType === "redirect" && !values.redirectUrl?.trim()) {
+      await showFailureToast("Enter the URL to redirect to after payment", { title: "Missing Redirect URL" });
+      return;
+    }
+
+    const params: Stripe.PaymentLinkCreateParams = {
+      line_items: [{ price: price.id, quantity }],
+      allow_promotion_codes: values.allowPromotionCodes,
+      after_completion:
+        values.afterCompletionType === "redirect" && values.redirectUrl
+          ? { type: "redirect", redirect: { url: values.redirectUrl.trim() } }
+          : {
+              type: "hosted_confirmation",
+              hosted_confirmation: values.customMessage ? { custom_message: values.customMessage } : undefined,
+            },
+    };
+
+    const total = price.unit_amount == null ? null : formatAmount(price.unit_amount * quantity, price.currency);
+    const confirmed = await confirmMutation({
+      title: "Create Payment Link?",
+      details: [
+        `Product: ${product.name}`,
+        `Price: ${formatPrice(price)}${quantity > 1 ? ` × ${quantity}${total ? ` = ${total}` : ""}` : ""}`,
+      ],
+      primaryActionTitle: "Create Payment Link",
+      icon: Icon.Link,
+      liveWarning: "Live mode: anyone with the link can pay real money.",
+    });
+    if (!confirmed) return;
+
+    inFlight.current = true;
     setIsLoading(true);
+    const idempotencyKey = createIdempotencyKey("payment-link");
+    const toast = await showToast({ style: Toast.Style.Animated, title: "Creating payment link…" });
 
     try {
-      await showToast({
-        style: Toast.Style.Animated,
-        title: "Creating payment link...",
-      });
-
-      // Build payment link params
-      const params: Stripe.PaymentLinkCreateParams = {
-        line_items: [
-          {
-            price: price.id,
-            quantity: parseInt(values.quantity || "1"),
-          },
-        ],
-        allow_promotion_codes: values.allowPromotionCodes,
-      };
-
-      // Configure after completion behavior
-      if (values.afterCompletionType === "redirect" && values.redirectUrl) {
-        params.after_completion = {
-          type: "redirect",
-          redirect: { url: values.redirectUrl },
-        };
-      } else {
-        params.after_completion = {
-          type: "hosted_confirmation",
-          hosted_confirmation: values.customMessage ? { custom_message: values.customMessage } : undefined,
-        };
-      }
-
-      const paymentLink = await stripe.paymentLinks.create(params);
-
-      // Copy URL to clipboard
+      const paymentLink = await stripe.paymentLinks.create(params, { idempotencyKey });
       await Clipboard.copy(paymentLink.url);
 
-      await showToast({
-        style: Toast.Style.Success,
-        title: "Payment link created!",
-        message: "URL copied to clipboard",
-        primaryAction: {
-          title: "Open Link",
-          onAction: () => open(paymentLink.url),
-        },
-      });
+      toast.style = Toast.Style.Success;
+      toast.title = "Payment link created";
+      toast.message = "URL copied to clipboard";
+      toast.primaryAction = { title: "Open Link", onAction: () => open(paymentLink.url) };
     } catch (error) {
-      await showFailureToast(error, {
-        title: "Failed to create payment link",
-      });
+      await toast.hide();
+      await handleStripeError(error, "create payment link", activeEnvironment);
     } finally {
+      inFlight.current = false;
       setIsLoading(false);
     }
   };
-
-  const priceAmount = price.unit_amount ? (price.unit_amount / 100).toFixed(2) : "0.00";
-  const currency = price.currency?.toUpperCase() || "USD";
-  const interval = price.recurring?.interval ? ` / ${price.recurring.interval}` : "";
 
   return (
     <Form
@@ -118,7 +132,7 @@ function CreatePaymentLinkForm({ product, price }: { product: Stripe.Product; pr
       }
     >
       <Form.Description text={`Product: ${product.name}`} />
-      <Form.Description text={`Price: ${currency} ${priceAmount}${interval}`} />
+      <Form.Description text={`Price: ${formatPrice(price)}`} />
 
       <Form.Separator />
 
@@ -184,14 +198,12 @@ function ProductListItem({
   onSelectPrice: (product: Stripe.Product, price: Stripe.Price) => void;
 }) {
   const defaultPrice = prices[0];
-  const priceAmount = defaultPrice?.unit_amount ? (defaultPrice.unit_amount / 100).toFixed(2) : "N/A";
-  const currency = defaultPrice?.currency?.toUpperCase() || "";
 
   return (
     <List.Item
       key={product.id}
       title={product.name || "Unnamed Product"}
-      subtitle={defaultPrice ? `${currency} ${priceAmount}` : "No prices"}
+      subtitle={defaultPrice ? formatPrice(defaultPrice) : "No prices"}
       icon={{ source: Icon.Box, tintColor: "#635bff" }}
       accessories={[
         { text: product.active ? "Active" : "Inactive" },
@@ -208,19 +220,14 @@ function ProductListItem({
               />
               {prices.length > 1 && (
                 <ActionPanel.Section title="All Prices">
-                  {prices.map((price) => {
-                    const amount = price.unit_amount ? (price.unit_amount / 100).toFixed(2) : "0.00";
-                    const curr = price.currency?.toUpperCase() || "USD";
-                    const interval = price.recurring?.interval ? ` / ${price.recurring.interval}` : "";
-                    return (
-                      <Action
-                        key={price.id}
-                        title={`Use Price: ${curr} ${amount}${interval}`}
-                        icon={Icon.Coins}
-                        onAction={() => onSelectPrice(product, price)}
-                      />
-                    );
-                  })}
+                  {prices.map((price) => (
+                    <Action
+                      key={price.id}
+                      title={`Use Price: ${formatPrice(price)}`}
+                      icon={Icon.Coins}
+                      onAction={() => onSelectPrice(product, price)}
+                    />
+                  ))}
                 </ActionPanel.Section>
               )}
             </>
@@ -245,14 +252,13 @@ function ProductListItem({
 function ProductSelector() {
   const { activeProfile, activeEnvironment } = useProfileContext();
   const { dashboardUrl } = useStripeDashboard();
-  const apiKey = activeEnvironment === "test" ? activeProfile?.testApiKey : activeProfile?.liveApiKey;
-  const stripe = apiKey ? new Stripe(apiKey, { apiVersion: STRIPE_API_VERSION }) : null;
+  const stripe = useStripeClient();
   const { push } = useNavigation();
 
   const { isLoading, data } = useCachedPromise(
-    async () => {
+    async (scope: CacheScope) => {
       if (!stripe) {
-        throw new Error(`Stripe ${activeEnvironment} API key is not configured`);
+        throw new Error(`Stripe ${scope.environment} API key is not configured`);
       }
 
       // Fetch active products
@@ -275,15 +281,16 @@ function ProductSelector() {
 
       return productsWithPrices;
     },
-    [],
+    [{ profileId: activeProfile?.id, environment: activeEnvironment }],
     {
       keepPreviousData: true,
+      onError: (error) => handleStripeError(error, "load products", activeEnvironment),
     },
   );
 
   const handleSelectPrice = (product: Stripe.Product, price: Stripe.Price) => {
-    const WrappedForm = withProfileContext(() => <CreatePaymentLinkForm product={product} price={price} />);
-    push(<WrappedForm />);
+    // Pushed unwrapped: the form shares this list's profile provider.
+    push(<CreatePaymentLinkForm product={product} price={price} />);
   };
 
   // Group by product type if available

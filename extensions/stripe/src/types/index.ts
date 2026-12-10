@@ -1,5 +1,4 @@
 export type Environment = "test" | "live";
-export type EnvProps = { environment: Environment; setEnvironment: (environment: Environment) => void };
 
 export type StripeProfile = {
   id: string;
@@ -15,9 +14,14 @@ export type ProfileContextValue = {
   activeProfile: StripeProfile | null;
   activeEnvironment: Environment;
   profiles: StripeProfile[];
-  setActiveProfile: (profileId: string) => void;
-  setActiveEnvironment: (env: Environment) => void;
-  addProfile: (profile: Omit<StripeProfile, "id">) => void;
-  updateProfile: (id: string, profile: Partial<StripeProfile>) => void;
-  deleteProfile: (id: string) => void;
+  /** Switches the active profile. Never rejects: storage failures are shown as a failure toast. */
+  setActiveProfile: (profileId: string) => Promise<void>;
+  /** Switches the active environment. Never rejects: storage failures are shown as a failure toast. */
+  setActiveEnvironment: (env: Environment) => Promise<void>;
+  /** Adds a profile and persists the list. Rejects if the profiles could not be saved. */
+  addProfile: (profile: Omit<StripeProfile, "id">) => Promise<void>;
+  /** Updates a profile and persists the list. Rejects if the profiles could not be saved. */
+  updateProfile: (id: string, profile: Partial<Omit<StripeProfile, "id">>) => Promise<void>;
+  /** Deletes a profile (never the last one) and persists the list. Rejects if the profiles could not be saved. */
+  deleteProfile: (id: string) => Promise<void>;
 };

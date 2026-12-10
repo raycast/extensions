@@ -1,16 +1,16 @@
-import { Detail, Color } from "@raycast/api";
+import { Color, Detail, Icon, type Image } from "@raycast/api";
 import { useProfileContext } from "@src/hooks";
+import { getEnvironmentLabel } from "@src/utils/environment-helpers";
 
 interface ProfileStatusBannerProps {
   /**
    * Custom message to display instead of the default
    */
   message?: string;
-  /**
-   * Whether to show as an error state
-   */
-  isError?: boolean;
 }
+
+const keyStatusIcon = (hasKey: boolean): Image.ImageLike =>
+  hasKey ? { source: Icon.CheckCircle, tintColor: Color.Green } : { source: Icon.XMarkCircle, tintColor: Color.Red };
 
 /**
  * Component that displays the current profile and environment status
@@ -19,7 +19,7 @@ interface ProfileStatusBannerProps {
 export const ProfileStatusBanner = ({ message }: ProfileStatusBannerProps = {}) => {
   const { activeProfile, activeEnvironment } = useProfileContext();
 
-  const envText = activeEnvironment === "test" ? "Test Mode" : "Live Mode";
+  const envText = `${getEnvironmentLabel(activeEnvironment)} Mode`;
 
   const defaultMessage = activeProfile
     ? `**Profile:** ${activeProfile.name}\n**Environment:** ${envText}`
@@ -38,19 +38,13 @@ export const ProfileStatusBanner = ({ message }: ProfileStatusBannerProps = {}) 
             <Detail.Metadata.Separator />
             <Detail.Metadata.Label
               title="Test API Key"
-              icon={
-                activeProfile.testApiKey
-                  ? { source: "✅", tintColor: Color.Green }
-                  : { source: "❌", tintColor: Color.Red }
-              }
+              text={activeProfile.testApiKey ? "Configured" : "Missing"}
+              icon={keyStatusIcon(!!activeProfile.testApiKey)}
             />
             <Detail.Metadata.Label
               title="Live API Key"
-              icon={
-                activeProfile.liveApiKey
-                  ? { source: "✅", tintColor: Color.Green }
-                  : { source: "❌", tintColor: Color.Red }
-              }
+              text={activeProfile.liveApiKey ? "Configured" : "Missing"}
+              icon={keyStatusIcon(!!activeProfile.liveApiKey)}
             />
           </Detail.Metadata>
         )

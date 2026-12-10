@@ -1,0 +1,142 @@
+import type Stripe from "stripe";
+import { formatAmount } from "@src/lib/money";
+import { formatAddress, getStripeId, humanize } from "@src/lib/mappers/shared";
+
+type ChargeCard = Pick<
+  Stripe.Charge.PaymentMethodDetails.Card,
+  "brand" | "last4" | "exp_month" | "exp_year" | "country"
+>;
+
+/** The fields of a `Stripe.Charge` the Charges view reads. Any `Stripe.Charge` satisfies it. */
+export type ChargeSource = Pick<
+  Stripe.Charge,
+  | "id"
+  | "amount"
+  | "amount_captured"
+  | "amount_refunded"
+  | "currency"
+  | "status"
+  | "refunded"
+  | "disputed"
+  | "description"
+  | "created"
+  | "billing_details"
+  | "payment_intent"
+  | "customer"
+  | "receipt_url"
+> & { payment_method_details: { card?: ChargeCard | null } | null };
+
+/** Drives the list icon: the most important fact about the charge. */
+export type ChargeKind = "refunded" | "disputed" | "succeeded" | "failed" | "other";
+/** Section the charge is listed under. */
+export type ChargeGroup = "disputed" | "failed" | "succeeded" | "other";
+export type RefundState = "none" | "partial" | "full";
+
+export type ChargeViewModel = {
+  id: string;
+  title: string;
+  subtitle: string;
+  kind: ChargeKind;
+  group: ChargeGroup;
+  succeeded: boolean;
+  statusLabel: string;
+  disputed: boolean;
+  refundState: RefundState;
+  description?: string;
+  created: number;
+  amount: string;
+  /** Set when anything was refunded. */
+  refundedAmount?: string;
+  /** Set when less than the full amount was captured. */
+  capturedAmount?: string;
+  card?: { label: string; expires?: string; country?: string };
+  billing: { name?: string; email?: string; address?: string };
+  paymentIntentId?: string;
+  customerId?: string;
+  receiptUrl?: string;
+};
+
+const getRefundState = (charge: ChargeSource): RefundState => {
+  if (charge.refunded) return "full";
+  return charge.amount_refunded > 0 ? "partial" : "none";
+};
+
+const getKind = (charge: ChargeSource): ChargeKind => {
+  if (charge.refunded) return "refunded";
+  if (charge.disputed) return "disputed";
+  if (charge.status === "succeeded") return "succeeded";
+  if (charge.status === "failed") return "failed";
+  return "other";
+};
+
+const getGroup = (charge: ChargeSource): ChargeGroup => {
+  if (charge.disputed) return "disputed";
+  if (charge.status === "failed") return "failed";
+  if (charge.status === "succeeded") return "succeeded";
+  return "other";
+};
+
+const REFUND_SUFFIX: Record<RefundState, string> = {
+  none: "",
+  partial: " • Partially Refunded",
+  full: " • Fully Refunded",
+};
+
+export const toChargeViewModel = (charge: ChargeSource): ChargeViewModel => {
+  const amount = formatAmount(charge.amount, charge.currency);
+  const refundState = getRefundState(charge);
+  const billing = charge.billing_details;
+  const card = charge.payment_method_details?.card ?? undefined;
+  const customerName = billing.name || billing.email;
+  const subtitle = `${charge.disputed ? "DISPUTED - " : ""}${amount}${REFUND_SUFFIX[refundState]}`;
+
+  return {
+    id: charge.id,
+    title: charge.description || customerName || humanize(charge.status),
+    subtitle,
+    kind: getKind(charge),
+    group: getGroup(charge),
+    succeeded: charge.status === "succeeded",
+    statusLabel: humanize(charge.status),
+    disputed: charge.disputed,
+    refundState,
+    description: charge.description || undefined,
+    created: charge.created,
+    amount,
+    refundedAmount: charge.amount_refunded > 0 ? formatAmount(charge.amount_refunded, charge.currency) : undefined,
+    capturedAmount:
+      charge.amount_captured < charge.amount ? formatAmount(charge.amount_captured, charge.currency) : undefined,
+    card: card
+      ? {
+          label: `${humanize(card.brand ?? "")} •••• ${card.last4 ?? ""}`.trim(),
+          expires: card.exp_month && card.exp_year ? `${card.exp_month}/${card.exp_year}` : undefined,
+          country: card.country || undefined,
+        }
+      : undefined,
+    billing: {
+      name: billing.name || undefined,
+      email: billing.email || undefined,
+      address: formatAddress(billing.address) || undefined,
+    },
+    paymentIntentId: getStripeId(charge.payment_intent) || undefined,
+    customerId: getStripeId(charge.customer) || undefined,
+    receiptUrl: charge.receipt_url || undefined,
+  };
+};
+
+export type ChargeSection = { group: ChargeGroup; title: string; charges: ChargeViewModel[] };
+
+const GROUP_TITLES: Record<ChargeGroup, string> = {
+  disputed: "Disputed",
+  failed: "Failed",
+  succeeded: "Successful",
+  other: "Other",
+};
+const GROUP_ORDER: ChargeGroup[] = ["disputed", "failed", "succeeded", "other"];
+
+/** Non-empty sections in display order, titled with their item count. */
+export const groupCharges = (charges: ChargeViewModel[]): ChargeSection[] =>
+  GROUP_ORDER.map((group) => {
+    const items = charges.filter((charge) => charge.group === group);
+    return { group, title: `${GROUP_TITLES[group]} (${items.length})`, charges: items };
+  }).filter((section) => section.charges.length > 0);

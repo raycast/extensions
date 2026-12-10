@@ -1,8 +1,8 @@
-import { List, Action, ActionPanel, openExtensionPreferences } from "@raycast/api";
+import { List, Action, ActionPanel, Icon, openExtensionPreferences } from "@raycast/api";
 import { useProfileContext } from "@src/hooks";
 import { SHORTCUTS } from "@src/constants/keyboard-shortcuts";
-import { getEnvironmentLabel, getOppositeEnvironment } from "@src/utils";
-import { Environment } from "@src/types";
+import { getEnvironmentLabel, getOppositeEnvironment } from "@src/utils/environment-helpers";
+import { isEnvironment } from "@src/lib/profiles";
 
 /**
  * ListContainer - Wrapper component for Stripe data list views.
@@ -46,7 +46,9 @@ export function ListContainer({ children, ...listProps }: List.Props) {
           tooltip="Select Environment"
           value={activeEnvironment}
           onChange={(newValue) => {
-            setActiveEnvironment(newValue as Environment);
+            if (isEnvironment(newValue) && newValue !== activeEnvironment) {
+              void setActiveEnvironment(newValue);
+            }
           }}
         >
           <List.Dropdown.Item title="Test Mode" value="test" />
@@ -60,12 +62,13 @@ export function ListContainer({ children, ...listProps }: List.Props) {
           description={
             hasNoKeys
               ? `Connect your Stripe account to get started.\n\nYou'll be able to:\n• View charges, customers, and events\n• Check account balance\n• Manage subscriptions\n• Create payment links\n• And more!\n\nProfile: "${activeProfile?.name || "Unknown"}"`
-              : `The current profile doesn't have a ${activeEnvironment} API key.\n\nYou can either:\n• Switch to ${oppositeEnvLabel} Mode (if you have that key)\n• Add the ${activeEnvironment} key to this profile\n• Switch to a different profile with Cmd+Shift+A\n\nProfile: "${activeProfile?.name || "Unknown"}"`
+              : `The current profile doesn't have a ${activeEnvironment} API key.\n\nYou can either:\n• Switch to ${oppositeEnvLabel} Mode (if you have that key)\n• Add the ${activeEnvironment} key to this profile\n• Switch to a different profile in Manage Profiles\n\nProfile: "${activeProfile?.name || "Unknown"}"`
           }
           actions={
             <ActionPanel>
               <Action
                 title="Open Extension Preferences"
+                icon={Icon.Gear}
                 onAction={openExtensionPreferences}
                 shortcut={SHORTCUTS.OPEN_PREFERENCES}
               />
@@ -78,6 +81,7 @@ export function ListContainer({ children, ...listProps }: List.Props) {
               ) : (
                 <Action
                   title={`Switch to ${oppositeEnvLabel} Mode`}
+                  icon={Icon.Switch}
                   onAction={() => setActiveEnvironment(oppositeEnv)}
                   shortcut={SHORTCUTS.SWITCH_ENVIRONMENT}
                 />
