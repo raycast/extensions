@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add VIDEO AI ME MCP Server] - 2026-12-10
+
+- Add VIDEO AI ME to the official registry: make AI video ads (scripts, voiceovers, AI actors with lip-sync, captions) and publish them to 15 social platforms or launch them as Meta ads from your AI assistant. Hosted Streamable HTTP server at https://videoai.me/api/v1/mcp with an API key sent as a Bearer token, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add transcribe.so MCP Server] - 2026-12-10
 
 - Add transcribe.so to the official registry to find who said what and exactly when in a YouTube video, podcast or uploaded recording, with transcripts, chapters, cited answers, subtitles and chapter timestamps. Hosted Streamable HTTP server at https://transcribe.so/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
