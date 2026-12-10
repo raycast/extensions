@@ -78,7 +78,6 @@ export default function UnreadEmails() {
   }
 
   const threads = data?.status === "ok" ? data.threads : [];
-  const showInbox = data?.status === "ok" && data.inboxCount > 1;
 
   return (
     <Widget.List
@@ -92,33 +91,23 @@ export default function UnreadEmails() {
       }
     >
       {threads.map((thread) => (
-        <ThreadItem key={thread.id} thread={thread} showInbox={showInbox} onChange={revalidate} />
+        <ThreadItem key={thread.id} thread={thread} onChange={revalidate} />
       ))}
       <Widget.EmptyState title="No Unread Email" subtitle="You're all caught up." />
     </Widget.List>
   );
 }
 
-function ThreadItem({
-  thread,
-  showInbox,
-  onChange,
-}: {
-  thread: UnreadThread;
-  showInbox: boolean;
-  onChange: () => void;
-}) {
-  const inboxName = thread.inbox.name || thread.inbox.email_address;
+function ThreadItem({ thread, onChange }: { thread: UnreadThread; onChange: () => void }) {
+  const senderAndInbox = [thread.from && `From ${thread.from}`, `To ${thread.inbox.email_address}`]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <Widget.List.Item
       id={thread.id}
-      icon={Icon.Envelope}
+      icon={{ value: Icon.Envelope, tooltip: senderAndInbox }}
       title={thread.subject || "(No subject)"}
-      subtitle={thread.from ?? undefined}
-      accessories={[
-        ...(showInbox ? [{ text: inboxName, icon: Icon.Tray }] : []),
-        { text: shortAge(thread.received_at), tooltip: new Date(thread.received_at).toLocaleString() },
-      ]}
+      accessories={[{ text: shortAge(thread.received_at), tooltip: new Date(thread.received_at).toLocaleString() }]}
       actions={
         <ActionPanel>
           <Action title="Open Thread" icon={Icon.Eye} onAction={() => openThread(thread)} />

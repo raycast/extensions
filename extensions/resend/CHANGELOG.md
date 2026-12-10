@@ -1,8 +1,9 @@
 # Resend Changelog
 
-## [Open Threads from the Unread Emails Widget] - {PR_MERGE_DATE}
+## [Unread Emails Widget Improvements] - {PR_MERGE_DATE}
 
 - Clicking an email in the Unread Emails widget opens its thread instead of the inbox list
+- Show each email's sender and inbox in a tooltip on its icon, so the subject gets the full row
 
 ## [Widgets] - 2026-12-10
 
