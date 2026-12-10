@@ -31,6 +31,7 @@ import { fetchAllQuotas } from "./history";
 import { UsageView } from "./usageView";
 import { providerInfo, providerTitle } from "./providers";
 import { providerOverviewMarkdown, quotaChartMarkdown, remainingHex } from "./quotaChart";
+import { displayWindowLabel, orderWindows, shortWindowLabel } from "./windowLabels";
 
 /**
  * "details": list + detail pane per account. "limits": one line per account with every limit inline.
@@ -447,14 +448,15 @@ function ProviderItem(props: {
   );
 }
 
-/** "Week 55%, 5h 66%" for the overview's per-account rows. */
+/** "7d 55%, 5h 66%" for the overview's per-account rows. */
 function accountLimitsSummary(file: AuthFile, result: QuotaResult | undefined): string {
   if (file.disabled) return "Disabled";
-  const windows = result?.quota?.windows ?? [];
+  const windows = orderWindows(result?.quota?.windows ?? []);
   if (windows.length === 0) return result?.error ? "Quota unavailable" : (result?.quota?.note ?? "Quota not reported");
+  const allLabels = windows.map((w) => w.label);
   const parts = windows.map((w) => {
     const left = percentLeft(w);
-    return `${shortLabel(w.label)} ${left === null ? "?" : `${Math.round(left)}%`}`;
+    return `${shortWindowLabel(w.label, allLabels)} ${left === null ? "?" : `${Math.round(left)}%`}`;
   });
   return parts.join(", ") + (result?.error ? " (stale)" : "");
 }
@@ -578,7 +580,8 @@ function limitAccessories(
     accessories.push({ icon: Icon.RotateAntiClockwise, tooltip: "Rate-limit reset available" });
   }
 
-  const windows = result?.quota?.windows ?? [];
+  const windows = orderWindows(result?.quota?.windows ?? []);
+  const allLabels = windows.map((w) => w.label);
   for (const window of windows) {
     const raw = percentLeft(window);
     if (raw === null) continue;
@@ -586,8 +589,8 @@ function limitAccessories(
     const reset = window.resetsAt ? `, resets ${relative(window.resetsAt)}` : "";
     accessories.push({
       icon: getProgressIcon(left / 100, remainingHex(left)),
-      text: `${shortLabel(window.label)} ${left}%`,
-      tooltip: `${window.label}: ${left}% left${reset}`,
+      text: `${shortWindowLabel(window.label, allLabels)} ${left}%`,
+      tooltip: `${displayWindowLabel(window.label)}: ${left}% left${reset}`,
     });
   }
 
@@ -602,29 +605,22 @@ function limitAccessories(
   return accessories;
 }
 
-/** e.g. "4 accounts · W 123% / 300%": remaining weekly capacity summed across accounts with data. */
+/** e.g. "4 accounts · 7d 123% / 300%": remaining weekly capacity summed across accounts with data. */
 function sectionSubtitle(accounts: AuthFile[], quotas: Record<string, QuotaResult> | undefined): string {
   const count = `${accounts.length} ${accounts.length === 1 ? "account" : "accounts"}`;
   const weekly = accounts
-    .map((f) => quotas?.[f.auth_index]?.quota?.windows.find((w) => w.label === "Weekly"))
+    .map((f) => quotas?.[f.auth_index]?.quota?.windows.find((w) => displayWindowLabel(w.label) === "7d"))
     .map((w) => (w ? percentLeft(w) : null))
     .filter((v): v is number => v !== null);
   if (weekly.length === 0) return count;
   const left = Math.round(weekly.reduce((sum, value) => sum + value, 0));
-  return `${count} · W ${left}% / ${weekly.length * 100}%`;
+  return `${count} · 7d ${left}% / ${weekly.length * 100}%`;
 }
 
 /** Bundled Management Center logos; monochrome marks follow Raycast’s text color. */
 function providerIcon(provider: string): Image.ImageLike {
   const info = providerInfo(provider);
   return info.logo ? { source: info.logo, ...(info.monochrome ? { tintColor: Color.PrimaryText } : {}) } : Icon.Person;
-}
-
-function shortLabel(label: string): string {
-  if (label === "5-Hour") return "5h";
-  if (label === "Weekly") return "Week";
-  if (label === "Monthly") return "Month";
-  return label.replace(/^Weekly /, "");
 }
 
 function accountTitle(file: AuthFile | undefined): string | undefined {

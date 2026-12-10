@@ -22,8 +22,10 @@ import * as artifact from "./core/artifact";
 import * as cliVersion from "./core/cli-version";
 import * as installer from "./core/installer";
 import * as which from "./core/which";
+import * as sessionLock from "./core/session-lock";
 import * as unlock from "./core/unlock";
 import * as itemFields from "./item-fields";
+import * as lockDelay from "./lock-delay";
 import * as generatorDefaults from "./generator-defaults";
 import { getPanelRows } from "./item-panel";
 import { normalizeItemDetail } from "./pass-cli-normalize";
@@ -82,6 +84,8 @@ function loadView(
       if (name === "./folder-view") return folderViewStub;
       if (name === "./session-lock-view") return sessionLockStub;
       if (name === "./core/unlock") return unlock;
+      if (name === "./core/session-lock") return sessionLock;
+      if (name === "./lock-delay") return lockDelay;
       if (name === "./types") return types;
       if (name === "./sort" || name === "./lib/sort") return sort;
       if (name === "./vault-dropdown" || name === "./lib/vault-dropdown") return vaultDropdown;
@@ -5783,4 +5787,818 @@ test("Get TOTP Code shows nothing of a locked session with a lock code, rather t
   assert.equal(totp.render(Command, {}).props.error, "session_locked");
   assert.equal(shownSaved, false);
   assert.equal(listings, 0);
+});
+
+// The lock's delay: pass-cli can't change it, so the lock is removed, then created again with the same code.
+type LockNow = { hasLock: boolean; lockAfterSeconds?: number };
+
+const MAX_LOCK_DELAY = "pass-cli allows 15 minutes at most.";
+const FORGOT_LOCK_CODE = "Forgot your code? Choose Logout in the Actions, then log in again.";
+
+function lockScreen(
+  view: "ChangeLockDelayView" | "ChangeLockCodeView" | "RemoveLockView" | "CreateLockView",
+  {
+    platform = "darwin",
+    lockAfterSeconds = 300,
+    changeLockDelay = async () => ({ state: "changed" }),
+    changeLockCode = async () => ({ state: "changed" }),
+    removeLock = async () => undefined,
+    createLock = async () => undefined,
+    getSessionLock = async () => ({ hasLock: true, lockAfterSeconds: 600 }),
+  }: {
+    platform?: string;
+    lockAfterSeconds?: number;
+    changeLockDelay?: (code: string, seconds: number) => Promise<unknown>;
+    changeLockCode?: (code: string, newCode: string, seconds: number) => Promise<unknown>;
+    removeLock?: (code: string) => Promise<void>;
+    createLock?: (code: string, seconds: number) => Promise<void>;
+    getSessionLock?: () => Promise<LockNow>;
+  } = {},
+) {
+  const harness = hookHarness();
+  const events: string[] = [];
+  // `helper`: shown with showFailureToast, which adds Report Error, as Raycast's review rules ask for caught errors.
+  const toasts: { style: string; title: string; message?: string; shown: string[]; helper?: boolean }[] = [];
+  const copied: string[] = [];
+  const module = loadView(
+    "lock-delay-view.tsx",
+    {
+      react: harness.react,
+      "react/jsx-runtime": typedJsx,
+      "@raycast/api": {
+        Form: Object.assign(() => null, {
+          Description: "Form.Description",
+          PasswordField: "Form.PasswordField",
+          Dropdown: Object.assign(() => null, { Item: "Form.Dropdown.Item" }),
+        }),
+        Action: Object.assign(() => null, { SubmitForm: "Action.SubmitForm", Style: { Destructive: "destructive" } }),
+        ActionPanel: "ActionPanel",
+        Icon: {},
+        Toast: { Style: { Animated: "animated", Success: "success", Failure: "failure" } },
+        showToast: async (toast: { style: string; title: string }) => {
+          const shown = { ...toast, shown: [toast.title] };
+          toasts.push(shown);
+          return shown;
+        },
+        Keyboard: { Shortcut: { Common: { Refresh: {} } } },
+        useNavigation: () => ({ pop: () => void events.push("pop") }),
+        Clipboard: { copy: async (value: string) => void copied.push(value) },
+        showHUD: async (title: string) => void events.push(`hud: ${title}`),
+      },
+      "@raycast/utils": {
+        useForm: fakeUseForm(harness.react, []),
+        showFailureToast: async (error: unknown, options: { title: string; message?: string }) => {
+          const message = options.message ?? (error instanceof Error ? error.message : String(error));
+          const shown = { style: "failure", title: options.title, message, shown: [options.title], helper: true };
+          toasts.push(shown);
+          return shown;
+        },
+      },
+      "./pass-cli": {
+        changeLockDelay: async (code: string, seconds: number) => {
+          events.push(`change ${seconds}`);
+          return changeLockDelay(code, seconds);
+        },
+        changeLockCode: async (code: string, newCode: string, seconds: number) => {
+          events.push(`change code ${seconds}`);
+          return changeLockCode(code, newCode, seconds);
+        },
+        removeLock: async (code: string) => {
+          events.push("remove");
+          return removeLock(code);
+        },
+        createLock: async (code: string, seconds: number) => {
+          events.push(`create ${seconds}`);
+          return createLock(code, seconds);
+        },
+        lockDelayCommand: async (seconds: number, hasLock: boolean) => `command ${seconds} ${hasLock}`,
+        lockCodeCommand: async (seconds: number) => `code command ${seconds}`,
+        removeLockCommand: async () => "remove command",
+        getSessionLock: async () => {
+          events.push("read lock");
+          return getSessionLock();
+        },
+      },
+    },
+    { process: { platform, env: {} } },
+  );
+  const props = {
+    lockAfterSeconds,
+    onChanged: (lock?: LockNow) => events.push(`changed ${lock ? (lock.lockAfterSeconds ?? "none") : "?"}`),
+    onLoggedOut: () => events.push("logged out"),
+    // Login's own Logout, which tells the screen once it has logged out.
+    logOut: async (whenDone: () => void) => {
+      events.push("logout");
+      whenDone();
+    },
+  };
+  // The form shown: the view picks it, by platform.
+  const form = module[view](props) as unknown as { type: Component; props: Element["props"] };
+  const render = () => harness.render(form.type, form.props) as unknown as Element;
+  const all = () => actions(render());
+  const action = (title: string) => actions(render().props.actions).find((entry) => entry.title === title)!;
+  const field = (id: string) => all().find((entry) => entry.id === id)!;
+  const delays = () =>
+    [field("delay").children]
+      .flat(Infinity)
+      .flatMap(actions)
+      .map((entry) => `${entry.value} ${entry.title}`);
+  const fill = (values: Record<string, string>) => {
+    for (const [id, value] of Object.entries(values)) (field(id).onChange as (value: string) => void)(value);
+  };
+  const submit = (title: string) => {
+    const ids = ["delay", "code", "newCode", "confirmation"].filter((id) => field(id));
+    const values = Object.fromEntries(ids.map((id) => [id, field(id).value]));
+    return (action(title).onSubmit as (values: unknown) => Promise<unknown>)(values);
+  };
+  const texts = () =>
+    all()
+      .map((entry) => entry.text)
+      .filter(Boolean);
+  const lastToast = () => {
+    const { style, title, message } = toasts[toasts.length - 1];
+    return [style, title, message].filter(Boolean).join(" | ");
+  };
+  return { harness, events, toasts, copied, render, action, field, delays, fill, submit, texts, lastToast };
+}
+
+test("Change Lock Delay keeps the code, shows the delay in use, and closes once it's changed", async () => {
+  const sent: unknown[] = [];
+  const screen = lockScreen("ChangeLockDelayView", {
+    changeLockDelay: async (...args) => {
+      sent.push(args);
+      return { state: "changed" };
+    },
+  });
+  assert.equal(screen.render().props.navigationTitle, "Change Lock Delay");
+  assert.equal(screen.field("delay").title, "Lock After");
+  assert.equal(screen.field("delay").value, "300");
+  assert.deepEqual(screen.delays(), [
+    "30 30 seconds",
+    "60 1 minute",
+    "120 2 minutes",
+    "300 5 minutes",
+    "600 10 minutes",
+    "900 15 minutes",
+  ]);
+  assert.equal(screen.field("code").title, "Lock Code");
+  assert.equal(screen.field("code").placeholder, "Enter your lock code");
+  assert.deepEqual(screen.texts(), [MAX_LOCK_DELAY, `Your lock code stays the same. ${FORGOT_LOCK_CODE}`]);
+
+  screen.fill({ delay: "600", code: "example-123" });
+  await screen.submit("Change Lock Delay");
+  assert.deepEqual(sent, [["example-123", 600]]);
+  assert.deepEqual(screen.toasts[0].shown, ["Changing Lock Delay"]);
+  assert.equal(screen.lastToast(), "success | Lock Delay Changed | Locks after 10 minutes unused");
+  assert.deepEqual(screen.events, ["change 600", "changed 600", "pop"]);
+  assert.equal(screen.field("code").value, "");
+});
+
+test("a lock delay set in a terminal is the one shown", () => {
+  const screen = lockScreen("ChangeLockDelayView", { lockAfterSeconds: 420 });
+  assert.equal(screen.field("delay").value, "420");
+  assert.ok(screen.delays().includes("420 7 minutes"));
+});
+
+test("a lock delay that can't be changed says why, empties the code and stays open", async () => {
+  const screen = lockScreen("ChangeLockDelayView", {
+    changeLockDelay: async () => {
+      throw new PassCliError(
+        "Error removing session lock: Could not perform operation. Reason: InvalidValue",
+        "unknown",
+      );
+    },
+  });
+  await screen.submit("Change Lock Delay");
+  assert.equal(screen.field("code").error, "Enter your lock code");
+  assert.deepEqual(screen.events, []);
+
+  screen.fill({ delay: "900", code: "example-999" });
+  await screen.submit("Change Lock Delay");
+  assert.match(screen.lastToast(), /^failure \| Couldn't Change Lock Delay \| .*InvalidValue/);
+  // Login asks pass-cli again: nothing is taken for granted.
+  assert.deepEqual(screen.events, ["change 900", "changed ?"]);
+  assert.equal(screen.field("code").value, "");
+  assert.equal(screen.field("delay").value, "900");
+});
+
+test("a lock removed and not created again says so, and is restored with the same code and delay", async () => {
+  const sent: unknown[] = [];
+  const screen = lockScreen("ChangeLockDelayView", {
+    changeLockDelay: async () => ({
+      state: "lock_removed",
+      reason: new PassCliError("Network error", "network_error"),
+    }),
+    createLock: async (...args) => {
+      sent.push(args);
+      if (sent.length === 1) throw new PassCliError("Network error", "network_error");
+    },
+  });
+  screen.fill({ delay: "600", code: "example-123" });
+  await screen.submit("Change Lock Delay");
+  assert.equal(screen.lastToast(), "failure | Lock Removed | Network error");
+  // Login offers Create Lock from then on, even once this screen is closed.
+  assert.deepEqual(screen.events, ["change 600", "changed none"]);
+  assert.deepEqual(screen.texts(), [
+    "Your session has no lock now. Choose Create Lock Again to restore it with the same code.",
+  ]);
+  assert.equal(screen.field("code"), undefined);
+  assert.ok(!JSON.stringify(screen.render()).includes("example-123"));
+
+  // It fails again, and can be tried again.
+  await (screen.action("Create Lock Again").onAction as () => Promise<void>)();
+  assert.equal(screen.lastToast(), "failure | Couldn't Create Lock | Network error");
+  await (screen.action("Create Lock Again").onAction as () => Promise<void>)();
+  assert.deepEqual(sent, [
+    ["example-123", 600],
+    ["example-123", 600],
+  ]);
+  assert.equal(screen.lastToast(), "success | Lock Created | Locks after 10 minutes unused");
+  assert.deepEqual(screen.events.slice(2), ["create 600", "changed ?", "create 600", "changed 600", "pop"]);
+});
+
+test("a session ended while its lock is changed or created goes to the login", async () => {
+  const ended = async () => {
+    throw new PassCliError("Your pass-cli session has ended.", "not_authenticated");
+  };
+  const change = lockScreen("ChangeLockDelayView", { changeLockDelay: ended });
+  change.fill({ code: "example-999" });
+  await change.submit("Change Lock Delay");
+  assert.equal(change.lastToast(), "failure | Logged Out | pass-cli ended the session. Log in again.");
+  assert.deepEqual(change.events, ["change 300", "logged out", "pop"]);
+
+  const create = lockScreen("CreateLockView", { createLock: ended });
+  create.fill({ code: "example-123", confirmation: "example-123" });
+  await create.submit("Create Lock");
+  assert.deepEqual(create.events, ["create 300", "logged out", "pop"]);
+});
+
+test("a lock delay change submitted twice runs once, and one that ends after its screen closed closes no other", async () => {
+  let finish: (change: unknown) => void = () => undefined;
+  const screen = lockScreen("ChangeLockDelayView", {
+    changeLockDelay: () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  });
+  screen.render();
+  const close = screen.harness.effects.map((effect) => effect() as unknown as () => void);
+  screen.fill({ code: "example-123" });
+  const submitted = [screen.submit("Change Lock Delay"), screen.submit("Change Lock Delay")];
+  await new Promise(setImmediate);
+  close.forEach((cleanup) => cleanup());
+  finish({ state: "changed" });
+  await Promise.all(submitted);
+  // Login still knows the new delay.
+  assert.deepEqual(screen.events, ["change 300", "changed 300"]);
+});
+
+test("Create Lock asks for the new code twice, and starts at 5 minutes", async () => {
+  const sent: unknown[] = [];
+  const screen = lockScreen("CreateLockView", {
+    createLock: async (...args) => {
+      sent.push(args);
+      if (sent.length === 1) throw new PassCliError("Error locking session", "unknown");
+    },
+  });
+  assert.equal(screen.render().props.navigationTitle, "Create Lock");
+  assert.equal(screen.field("delay").title, "Lock After");
+  assert.equal(screen.field("delay").value, "300");
+  assert.equal(screen.field("code").placeholder, "Choose a lock code");
+  assert.equal(screen.field("confirmation").title, "Confirm Lock Code");
+  assert.equal(screen.field("confirmation").placeholder, "Enter it again");
+  assert.deepEqual(screen.texts(), [
+    MAX_LOCK_DELAY,
+    "If you forget this code, the only way out is Logout, then a new login.",
+  ]);
+
+  await screen.submit("Create Lock");
+  assert.equal(screen.field("code").error, "Choose a lock code");
+  // pass-cli leaves out the spaces around a code: this one would be empty.
+  screen.fill({ code: "  ", confirmation: "  " });
+  await screen.submit("Create Lock");
+  assert.equal(screen.field("code").error, "Choose a lock code");
+  screen.fill({ code: "example-123", confirmation: "example-132" });
+  await screen.submit("Create Lock");
+  assert.equal(screen.field("confirmation").error, "The codes don't match");
+  assert.deepEqual(sent, []);
+
+  screen.fill({ confirmation: "example-123" });
+  await screen.submit("Create Lock");
+  assert.deepEqual(screen.toasts[0].shown, ["Creating Lock"]);
+  assert.equal(screen.lastToast(), "failure | Couldn't Create Lock | Error locking session");
+  assert.equal(screen.field("code").value, "");
+  assert.equal(screen.field("confirmation").value, "");
+
+  screen.fill({ delay: "60", code: "example-123", confirmation: "example-123" });
+  await screen.submit("Create Lock");
+  assert.deepEqual(sent, [
+    ["example-123", 300],
+    ["example-123", 60],
+  ]);
+  assert.equal(screen.lastToast(), "success | Lock Created | Locks after 1 minute unused");
+  assert.deepEqual(screen.events, ["create 300", "changed ?", "create 60", "changed 60", "pop"]);
+});
+
+test("on Windows, the lock screens give the commands for PowerShell, and never ask for the code", async () => {
+  const change = lockScreen("ChangeLockDelayView", { platform: "win32" });
+  assert.equal(change.field("code"), undefined);
+  assert.deepEqual(change.texts(), [
+    MAX_LOCK_DELAY,
+    `Copy the commands, run them in PowerShell and enter your lock code when asked. ${FORGOT_LOCK_CODE}`,
+  ]);
+  change.fill({ delay: "900" });
+  await change.submit("Copy Commands");
+  assert.deepEqual(change.copied, ["command 900 true"]);
+  assert.deepEqual(change.events, ["hud: Commands Copied"]);
+
+  const create = lockScreen("CreateLockView", { platform: "win32" });
+  assert.equal(create.field("code"), undefined);
+  assert.deepEqual(create.texts(), [
+    MAX_LOCK_DELAY,
+    "Copy the command, run it in PowerShell and enter your lock code when asked.",
+  ]);
+  await create.submit("Copy Command");
+  assert.deepEqual(create.copied, ["command 300 false"]);
+  assert.deepEqual(create.events, ["hud: Command Copied"]);
+
+  // Without a delay to choose, nothing to fill in.
+  const code = lockScreen("ChangeLockCodeView", { platform: "win32", lockAfterSeconds: 600 });
+  assert.equal(code.render().props.navigationTitle, "Change Lock Code");
+  assert.equal(code.field("code"), undefined);
+  assert.deepEqual(code.texts(), [
+    `Copy the commands, run them in PowerShell and enter your lock code when asked, then your new code once they ask for it. ${FORGOT_LOCK_CODE}`,
+  ]);
+  await (code.action("Copy Commands").onAction as () => Promise<void>)();
+  assert.deepEqual(code.copied, ["code command 600"]);
+  assert.deepEqual(code.events, ["hud: Commands Copied"]);
+
+  const remove = lockScreen("RemoveLockView", { platform: "win32" });
+  assert.equal(remove.render().props.navigationTitle, "Remove Lock");
+  assert.equal(remove.field("code"), undefined);
+  assert.deepEqual(remove.texts(), [
+    `Copy the commands, run them in PowerShell and enter your lock code when asked. Your session will no longer lock itself. ${FORGOT_LOCK_CODE}`,
+  ]);
+  await (remove.action("Copy Commands").onAction as () => Promise<void>)();
+  assert.deepEqual(remove.copied, ["remove command"]);
+  assert.deepEqual(remove.events, ["hud: Commands Copied"]);
+});
+
+test("on Windows, Check Again reads the lock that PowerShell's commands left, for Login, then closes the screen", async () => {
+  for (const view of ["ChangeLockDelayView", "ChangeLockCodeView", "RemoveLockView", "CreateLockView"] as const) {
+    const screen = lockScreen(view, { platform: "win32" });
+    const titles = actions(screen.render().props.actions)
+      .map((entry) => entry.title)
+      .filter(Boolean);
+    // Right after copying the commands.
+    assert.equal(titles[1], "Check Again", view);
+    await (screen.action("Check Again").onAction as () => Promise<void>)();
+    // Login gets the lock pass-cli read, then the screen closes.
+    assert.deepEqual(screen.events, ["read lock", "changed 600", "pop"], view);
+    assert.deepEqual(screen.toasts, [], view);
+  }
+});
+
+test("on Windows, a Check Again that can't read the lock says why and keeps the screen for another try", async () => {
+  for (const view of ["ChangeLockDelayView", "ChangeLockCodeView", "RemoveLockView", "CreateLockView"] as const) {
+    let reads = 0;
+    const screen = lockScreen(view, {
+      platform: "win32",
+      getSessionLock: async () => {
+        reads += 1;
+        if (reads === 1) throw new PassCliError("Error checking session lock: connection failed", "network_error");
+        return { hasLock: false };
+      },
+    });
+    await (screen.action("Check Again").onAction as () => Promise<void>)();
+    // Login keeps what it knew: nothing tells it the lock is unknown, and the screen stays.
+    assert.deepEqual(screen.events, ["read lock"], view);
+    assert.equal(screen.lastToast(), "failure | Couldn't Check Lock | Error checking session lock: connection failed");
+    assert.equal(screen.toasts[screen.toasts.length - 1].helper, true, view);
+    assert.equal(screen.render().props.isLoading, false, view);
+
+    await (screen.action("Check Again").onAction as () => Promise<void>)();
+    assert.deepEqual(screen.events, ["read lock", "read lock", "changed none", "pop"], view);
+  }
+
+  // A session pass-cli ended shows the login, as after an attempt.
+  const ended = lockScreen("RemoveLockView", {
+    platform: "win32",
+    getSessionLock: async () => {
+      throw new PassCliError("Not logged in", "not_authenticated");
+    },
+  });
+  await (ended.action("Check Again").onAction as () => Promise<void>)();
+  assert.deepEqual(ended.events, ["read lock", "logged out", "pop"]);
+  assert.equal(ended.lastToast(), "failure | Logged Out | pass-cli ended the session. Log in again.");
+});
+
+test("Change Lock Code asks for the current code, then the new one twice, and keeps the delay", async () => {
+  const sent: unknown[] = [];
+  const screen = lockScreen("ChangeLockCodeView", {
+    lockAfterSeconds: 600,
+    changeLockCode: async (...args) => {
+      sent.push(args);
+      if (sent.length === 1) {
+        throw new PassCliError(
+          "Error removing session lock: Could not perform operation. Reason: InvalidValue",
+          "unknown",
+        );
+      }
+      return { state: "changed" };
+    },
+  });
+  assert.equal(screen.render().props.navigationTitle, "Change Lock Code");
+  assert.equal(screen.field("delay"), undefined);
+  assert.equal(screen.field("code").title, "Lock Code");
+  assert.equal(screen.field("code").placeholder, "Enter your lock code");
+  assert.equal(screen.field("newCode").title, "New Lock Code");
+  assert.equal(screen.field("newCode").placeholder, "Choose a new lock code");
+  assert.equal(screen.field("confirmation").title, "Confirm New Lock Code");
+  assert.equal(screen.field("confirmation").placeholder, "Enter it again");
+  assert.deepEqual(screen.texts(), [FORGOT_LOCK_CODE]);
+  const codes = ["code", "newCode", "confirmation"];
+
+  await screen.submit("Change Lock Code");
+  assert.equal(screen.field("code").error, "Enter your lock code");
+  assert.equal(screen.field("newCode").error, "Choose a new lock code");
+  // pass-cli leaves out the spaces around a code: this one would be empty.
+  screen.fill({ code: "example-999", newCode: "  ", confirmation: "  " });
+  await screen.submit("Change Lock Code");
+  assert.equal(screen.field("newCode").error, "Choose a new lock code");
+  screen.fill({ newCode: "example-456", confirmation: "example-465" });
+  await screen.submit("Change Lock Code");
+  assert.equal(screen.field("confirmation").error, "The codes don't match");
+  assert.deepEqual(sent, []);
+
+  // A wrong current code: nothing changed, and no code stays on screen.
+  screen.fill({ confirmation: "example-456" });
+  await screen.submit("Change Lock Code");
+  assert.deepEqual(screen.toasts[0].shown, ["Changing Lock Code"]);
+  assert.match(screen.lastToast(), /^failure \| Couldn't Change Lock Code \| .*InvalidValue/);
+  assert.deepEqual(screen.events, ["change code 600", "changed ?"]);
+  for (const id of codes) assert.equal(screen.field(id).value, "");
+
+  screen.fill({ code: "example-123", newCode: "example-456", confirmation: "example-456" });
+  await screen.submit("Change Lock Code");
+  assert.deepEqual(sent[1], ["example-123", "example-456", 600]);
+  assert.equal(screen.lastToast(), "success | Lock Code Changed | Locks after 10 minutes unused");
+  assert.deepEqual(screen.events.slice(2), ["change code 600", "changed 600", "pop"]);
+  for (const id of codes) assert.equal(screen.field(id).value, "");
+});
+
+test("a lock removed while its code is changed is created again with the new code and the same delay", async () => {
+  const sent: unknown[] = [];
+  const screen = lockScreen("ChangeLockCodeView", {
+    changeLockCode: async () => ({
+      state: "lock_removed",
+      reason: new PassCliError("Network error", "network_error"),
+    }),
+    createLock: async (...args) => void sent.push(args),
+  });
+  screen.fill({ code: "example-123", newCode: "example-456", confirmation: "example-456" });
+  await screen.submit("Change Lock Code");
+  assert.equal(screen.lastToast(), "failure | Lock Removed | Network error");
+  assert.deepEqual(screen.texts(), [
+    "Your session has no lock now. Choose Create Lock Again to restore it with your new code.",
+  ]);
+  assert.equal(screen.field("code"), undefined);
+  assert.ok(!JSON.stringify(screen.render()).includes("example-"));
+
+  await (screen.action("Create Lock Again").onAction as () => Promise<void>)();
+  assert.deepEqual(sent, [["example-456", 300]]);
+  assert.equal(screen.lastToast(), "success | Lock Created | Locks after 5 minutes unused");
+  assert.deepEqual(screen.events, ["change code 300", "changed none", "create 300", "changed 300", "pop"]);
+});
+
+test("Remove Lock asks for the code, says what it does, and closes once the lock is removed", async () => {
+  const sent: unknown[] = [];
+  const screen = lockScreen("RemoveLockView", {
+    removeLock: async (code) => {
+      sent.push(code);
+      if (sent.length === 1) {
+        throw new PassCliError(
+          "Error removing session lock: Could not perform operation. Reason: InvalidValue",
+          "unknown",
+        );
+      }
+    },
+  });
+  assert.equal(screen.render().props.navigationTitle, "Remove Lock");
+  assert.equal(screen.field("delay"), undefined);
+  assert.equal(screen.field("code").title, "Lock Code");
+  assert.equal(screen.field("code").placeholder, "Enter your lock code");
+  assert.deepEqual(screen.texts(), [`Your session will no longer lock itself. ${FORGOT_LOCK_CODE}`]);
+
+  await screen.submit("Remove Lock");
+  assert.equal(screen.field("code").error, "Enter your lock code");
+  assert.deepEqual(sent, []);
+
+  screen.fill({ code: "example-999" });
+  await screen.submit("Remove Lock");
+  assert.deepEqual(screen.toasts[0].shown, ["Removing Lock"]);
+  assert.match(screen.lastToast(), /^failure \| Couldn't Remove Lock \| .*InvalidValue/);
+  assert.equal(screen.field("code").value, "");
+
+  screen.fill({ code: "example-123" });
+  await screen.submit("Remove Lock");
+  assert.deepEqual(sent, ["example-999", "example-123"]);
+  // No delay to tell anymore.
+  assert.equal(screen.lastToast(), "success | Lock Removed");
+  // Login offers Create Lock from then on.
+  assert.deepEqual(screen.events, ["remove", "changed ?", "remove", "changed none", "pop"]);
+  assert.equal(screen.field("code").value, "");
+});
+
+test("a session ended while its lock is removed or its code changed goes to the login", async () => {
+  const ended = async () => {
+    throw new PassCliError("Your pass-cli session has ended.", "not_authenticated");
+  };
+  const remove = lockScreen("RemoveLockView", { removeLock: ended });
+  remove.fill({ code: "example-999" });
+  await remove.submit("Remove Lock");
+  assert.equal(remove.lastToast(), "failure | Logged Out | pass-cli ended the session. Log in again.");
+  assert.deepEqual(remove.events, ["remove", "logged out", "pop"]);
+
+  const code = lockScreen("ChangeLockCodeView", { changeLockCode: ended });
+  code.fill({ code: "example-999", newCode: "example-456", confirmation: "example-456" });
+  await code.submit("Change Lock Code");
+  assert.deepEqual(code.events, ["change code 300", "logged out", "pop"]);
+});
+
+test("the screens that ask for the lock code offer Logout for a forgotten one, and close once logged out", async () => {
+  for (const view of ["ChangeLockDelayView", "ChangeLockCodeView", "RemoveLockView"] as const) {
+    for (const platform of ["darwin", "win32"]) {
+      const screen = lockScreen(view, { platform });
+      const texts = screen.texts().map(String);
+      assert.ok(texts[texts.length - 1].endsWith(FORGOT_LOCK_CODE), `${view} on ${platform}: ${texts.join(" / ")}`);
+      const logout = screen.action("Logout");
+      assert.equal(logout?.style, "destructive", `${view} on ${platform}`);
+      await (logout.onAction as () => Promise<void>)();
+      assert.deepEqual(screen.events, ["logout", "pop"]);
+    }
+  }
+  // A new lock has no code to forget yet.
+  for (const platform of ["darwin", "win32"]) {
+    assert.equal(lockScreen("CreateLockView", { platform }).action("Logout"), undefined);
+  }
+});
+
+/** The Login command, with what pass-cli says of the session's lock. */
+async function loginScreen(
+  getSessionLock: () => Promise<LockNow>,
+  logout: (force: boolean) => Promise<void> = async () => undefined,
+) {
+  const harness = hookHarness();
+  const toasts: string[] = [];
+  const shown: { title: string; message?: string; primaryAction?: { title: string; onAction: () => void } }[] = [];
+  const views = {
+    ChangeLockDelayView: () => null,
+    ChangeLockCodeView: () => null,
+    RemoveLockView: () => null,
+    CreateLockView: () => null,
+  };
+  const LoginScreen = () => null;
+  const { default: Command } = loadView("../login.tsx", {
+    react: harness.react,
+    "react/jsx-runtime": typedJsx,
+    "@raycast/api": {
+      List: Object.assign(() => null, { EmptyView: "List.EmptyView" }),
+      ActionPanel: "ActionPanel",
+      Action: Object.assign(() => null, {
+        Push: "Action.Push",
+        OpenInBrowser: "Action.OpenInBrowser",
+        Style: { Destructive: "destructive" },
+      }),
+      Alert: { ActionStyle: {} },
+      Icon: {},
+      Toast: { Style: { Animated: "animated", Success: "success", Failure: "failure" } },
+      showToast: async (toast: { title: string }) => {
+        toasts.push(toast.title);
+        shown.push(toast);
+        return toast;
+      },
+      confirmAlert: async () => true,
+    },
+    "./lib/pass-cli": { getSessionLock, logout },
+    "./lib/types": types,
+    "./lib/login-view": { LoginScreen, useBrowserLogin: () => ({ status: { state: "none" }, reset: () => undefined }) },
+    "./lib/lock-delay-view": views,
+    "./lib/shortcuts": shortcuts,
+    "./lib/error-views": { CliPathErrorView: () => null },
+  });
+  const render = () => harness.render(Command, {}) as unknown as Element & { type: unknown };
+  render();
+  harness.effects.forEach((effect) => effect());
+  const settled = async () => {
+    for (let i = 0; i < 4; i++) await new Promise(setImmediate);
+  };
+  await settled();
+  const menu = () =>
+    actions(actions(render()).find((entry) => entry.title === "You're Logged In")?.actions).filter(
+      (entry) => entry.title,
+    );
+  const target = (index = 0) => menu()[index].target as { type: unknown; props: Record<string, unknown> };
+  return { render, menu, target, views, LoginScreen, settled, toasts, shown };
+}
+
+const menuTitles = (entries: Element["props"][]) => entries.map((entry) => entry.title);
+
+test("Login offers to change the lock's delay or code and to remove it, or to create a lock for a session without one", async () => {
+  const screen = await loginScreen(async () => ({ hasLock: true, lockAfterSeconds: 300 }));
+  assert.deepEqual(menuTitles(screen.menu()), [
+    "Change Lock Delay",
+    "Change Lock Code",
+    "Remove Lock",
+    "Logout",
+    "View CLI Documentation",
+  ]);
+  assert.equal(screen.target().type, screen.views.ChangeLockDelayView);
+  assert.equal(screen.target().props.lockAfterSeconds, 300);
+  // A new code keeps the delay.
+  assert.equal(screen.target(1).type, screen.views.ChangeLockCodeView);
+  assert.equal(screen.target(1).props.lockAfterSeconds, 300);
+  assert.equal(screen.target(2).type, screen.views.RemoveLockView);
+
+  // Once removed, Login offers Create Lock.
+  (screen.target(2).props.onChanged as (lock?: LockNow) => void)({ hasLock: false });
+  assert.deepEqual(menuTitles(screen.menu()), ["Create Lock", "Logout", "View CLI Documentation"]);
+  (screen.target().props.onChanged as (lock?: LockNow) => void)({ hasLock: true, lockAfterSeconds: 300 });
+
+  // The next change starts from the new delay.
+  (screen.target().props.onChanged as (lock?: LockNow) => void)({ hasLock: true, lockAfterSeconds: 900 });
+  assert.equal(screen.target().props.lockAfterSeconds, 900);
+  // Removed and not created again.
+  (screen.target().props.onChanged as (lock?: LockNow) => void)({ hasLock: false });
+  assert.deepEqual(menuTitles(screen.menu()), ["Create Lock", "Logout", "View CLI Documentation"]);
+  assert.equal(screen.target().type, screen.views.CreateLockView);
+});
+
+test("Login asks pass-cli again after a lock change that failed, and shows the login when the session has ended", async () => {
+  let lock: LockNow | Error = { hasLock: true, lockAfterSeconds: 300 };
+  const screen = await loginScreen(async () => {
+    if (lock instanceof Error) throw lock;
+    return lock;
+  });
+  const failed = async () => {
+    (screen.target().props.onChanged as (lock?: LockNow) => void)();
+    await screen.settled();
+  };
+  lock = { hasLock: false };
+  await failed();
+  assert.deepEqual(menuTitles(screen.menu()), ["Create Lock", "Logout", "View CLI Documentation"]);
+  // Offline, the menu stays as it was, without another message over the failure's.
+  lock = new PassCliError("Network error", "network_error");
+  await failed();
+  assert.deepEqual(menuTitles(screen.menu()), ["Create Lock", "Logout", "View CLI Documentation"]);
+  assert.deepEqual(screen.toasts, []);
+
+  (screen.target().props.onLoggedOut as () => void)();
+  assert.equal(screen.render().type, screen.LoginScreen);
+});
+
+test("Logout from a lock screen logs out as Login does, and closes that screen, also once forced", async () => {
+  const lock = async () => ({ hasLock: true, lockAfterSeconds: 300 });
+  type LogOut = (whenDone: () => void) => Promise<void>;
+  for (const index of [0, 1, 2]) {
+    const closed: string[] = [];
+    const screen = await loginScreen(lock);
+    await (screen.target(index).props.logOut as LogOut)(() => closed.push("closed"));
+    assert.deepEqual(screen.toasts, ["Logging Out"]);
+    assert.equal(screen.shown[0].title, "Logged Out");
+    assert.deepEqual(closed, ["closed"]);
+    assert.equal(screen.render().type, screen.LoginScreen);
+  }
+
+  // Proton refuses to end a locked session, and can't be asked offline: Force Logout then closes the screen too.
+  const closed: string[] = [];
+  const refused = await loginScreen(lock, async (force) => {
+    if (!force) throw new PassCliError("Network error", "network_error");
+  });
+  await (refused.target().props.logOut as LogOut)(() => closed.push("closed"));
+  assert.deepEqual(closed, []);
+  assert.notEqual(refused.render().type, refused.LoginScreen);
+  assert.equal(refused.shown[0].title, "Couldn't Log Out");
+  assert.equal(refused.shown[0].primaryAction?.title, "Force Logout");
+  refused.shown[0].primaryAction?.onAction();
+  await refused.settled();
+  assert.deepEqual(closed, ["closed"]);
+  assert.equal(refused.render().type, refused.LoginScreen);
+});
+
+test("Login still shows its screen when pass-cli says there's no session", async () => {
+  const screen = await loginScreen(async () => {
+    throw new PassCliError("Not authenticated.", "not_authenticated");
+  });
+  assert.equal(screen.render().type, screen.LoginScreen);
+  assert.deepEqual(screen.toasts, []);
+});
+
+/** pass-cli.ts over an adapter, with what it saves of the session's lock. */
+function passCliWithLock(adapter: Record<string, unknown>, isDevelopment = false) {
+  const saved: string[] = [];
+  const api = loadView("pass-cli.ts", {
+    "@raycast/api": { environment: { isDevelopment, supportPath: "/fixture" }, getPreferenceValues: () => ({}) },
+    "node:os": { homedir: () => "/fixture" },
+    "node:path": { delimiter: ":", join: (...parts: string[]) => parts.join("/") },
+    "./cache": {
+      clearCache: async () => undefined,
+      setSessionHasLock: async (hasLock: boolean, seconds?: number) =>
+        void saved.push(hasLock ? `lock ${seconds}` : "no lock"),
+      setSessionUsedAt: async () => void saved.push("used"),
+    },
+    "./cli": { ensureCli: async () => "/fixture-cli" },
+    "./core/adapter": {
+      createPassCliAdapter: () => {
+        if (isDevelopment) throw new Error("mock data runs no pass-cli");
+        return adapter;
+      },
+    },
+    "./core/login": { isDetachedLoginRunning: async () => false },
+    "./mock-data": {},
+  }) as unknown as {
+    getSessionLock: () => Promise<LockNow>;
+    changeLockDelay: (code: string, seconds: number) => Promise<{ state: string }>;
+    changeLockCode: (code: string, newCode: string, seconds: number) => Promise<{ state: string }>;
+    removeLock: (code: string) => Promise<void>;
+    createLock: (code: string, seconds: number) => Promise<void>;
+    lockDelayCommand: (seconds: number, hasLock: boolean) => Promise<string>;
+  };
+  return { api, saved };
+}
+
+test("a removed lock and a changed code are saved for the next opening, and the mock data's lock follows", async () => {
+  const removed = passCliWithLock({ removeLock: async () => undefined });
+  await removed.api.removeLock("example-123");
+  // Session Locked has nothing to wait for anymore.
+  assert.deepEqual(removed.saved, ["no lock"]);
+
+  const kept = passCliWithLock({
+    removeLock: async () => {
+      throw new PassCliError("InvalidValue", "unknown");
+    },
+  });
+  await assert.rejects(kept.api.removeLock("example-999"), /InvalidValue/);
+  assert.deepEqual(kept.saved, []);
+
+  const changed = passCliWithLock({ changeLockCode: async () => ({ state: "changed" }) });
+  await changed.api.changeLockCode("example-123", "example-456", 120);
+  assert.deepEqual(changed.saved.sort(), ["lock 120", "used"]);
+
+  const lost = passCliWithLock({
+    changeLockCode: async () => ({
+      state: "lock_removed",
+      reason: new PassCliError("Network error", "network_error"),
+    }),
+  });
+  assert.equal((await lost.api.changeLockCode("example-123", "example-456", 120)).state, "lock_removed");
+  assert.deepEqual(lost.saved, ["no lock"]);
+
+  const { api } = passCliWithLock({}, true);
+  assert.equal((await api.changeLockCode("example-123", "example-456", 300)).state, "changed");
+  assert.equal((await api.getSessionLock()).hasLock, true);
+  await api.removeLock("example-456");
+  assert.equal((await api.getSessionLock()).hasLock, false);
+  await api.createLock("example-123", 60);
+  assert.equal((await api.getSessionLock()).lockAfterSeconds, 60);
+});
+
+test("a lock's new delay is the one saved for the next opening, and a removed lock is saved too", async () => {
+  const changed = passCliWithLock({ changeLockDelay: async () => ({ state: "changed" }) });
+  await changed.api.changeLockDelay("example-123", 900);
+  // Changing it used the session: Session Locked mustn't show for the time before.
+  assert.deepEqual(changed.saved.sort(), ["lock 900", "used"]);
+
+  const removed = passCliWithLock({
+    changeLockDelay: async () => ({
+      state: "lock_removed",
+      reason: new PassCliError("Network error", "network_error"),
+    }),
+  });
+  assert.equal((await removed.api.changeLockDelay("example-123", 900)).state, "lock_removed");
+  assert.deepEqual(removed.saved, ["no lock"]);
+
+  const created = passCliWithLock({ createLock: async () => undefined });
+  await created.api.createLock("example-123", 60);
+  assert.deepEqual(created.saved.sort(), ["lock 60", "used"]);
+
+  const failed = passCliWithLock({
+    changeLockDelay: async () => {
+      throw new PassCliError("InvalidValue", "unknown");
+    },
+  });
+  await assert.rejects(failed.api.changeLockDelay("example-999", 900), /InvalidValue/);
+  assert.deepEqual(failed.saved, []);
+});
+
+test("what pass-cli says of the lock is saved, and the mock data's lock changes without pass-cli", async () => {
+  const locked = passCliWithLock({ sessionLock: async () => ({ hasLock: true, lockAfterSeconds: 120 }) });
+  assert.deepEqual(await locked.api.getSessionLock(), { hasLock: true, lockAfterSeconds: 120 });
+  assert.deepEqual(locked.saved, ["lock 120"]);
+
+  const { api } = passCliWithLock({}, true);
+  const before = await api.getSessionLock();
+  assert.equal(before.hasLock, true);
+  await api.changeLockDelay("example-123", 900);
+  assert.equal((await api.getSessionLock()).lockAfterSeconds, 900);
 });

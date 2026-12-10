@@ -6,8 +6,34 @@ export function getRateTitle(rate: CurrencyRate) {
   return `${rate.currencyA.code} – ${rate.currencyB.code}`;
 }
 
+/** The pair's rates as shown, e.g. "42.32 / 42.61" (buy / sell), or the cross rate alone (see `formatRate`). */
 export function getRateSubtitle(rate: CurrencyRate) {
-  return rate.rateCross ? `${rate.rateCross}` : `${rate.rateBuy ?? "–"} / ${rate.rateSell ?? "–"}`;
+  const format = (value: number | undefined) => (value === undefined ? "–" : formatRate(value));
+  return rate.rateCross ? formatRate(rate.rateCross) : `${format(rate.rateBuy)} / ${format(rate.rateSell)}`;
+}
+
+/**
+ * A rate, or a change of one, rounded to 2 decimals, halves away from zero: 42.6126 → 42.61, 42.615 → 42.62.
+ * Rates have at most 4 decimals, so it's rounded as a whole number of ten-thousandths: `toFixed(2)` alone rounds
+ * the binary value, which turns 1.005 into 1.00.
+ */
+export function roundRate(value: number) {
+  const hundredths = Math.round(Math.round(Math.abs(value) * 10_000) / 100);
+  return (Math.sign(value) * hundredths) / 100;
+}
+
+/** The pair's currencies in as few characters as fit a widget: "USD" for a pair with UAH, else e.g. "EUR/USD". */
+export function getShortRateTitle(rate: CurrencyRate) {
+  return rate.currencyB.code === "UAH" ? rate.currencyA.code : `${rate.currencyA.code}/${rate.currencyB.code}`;
+}
+
+/**
+ * A rate as it's shown and copied everywhere: rounded to 2 decimals (see `roundRate`), e.g. "42.61". A rate too
+ * small for that, which would read "0.00", keeps its own decimals, e.g. "0.0026".
+ */
+export function formatRate(value: number) {
+  const rounded = roundRate(value);
+  return rounded === 0 && value !== 0 ? String(value) : rounded.toFixed(2);
 }
 
 /** What "Currency Rate Menu Bar" shows next to the flag (its "Menu Bar Title" preference). */
@@ -32,10 +58,11 @@ export function getRateMenuBarTitle(rate: CurrencyRate, mode: RateMenuBarTitle, 
   if (mode === "none") return undefined;
 
   const suffix = change ? ` ${formatRateChange(change.delta, { compact: true })}` : "";
-  if (rate.rateCross !== undefined) return `${rate.rateCross}${suffix}`;
-  if (mode === "buy") return `${rate.rateBuy ?? "–"}${suffix}`;
+  const format = (value: number | undefined) => (value === undefined ? "–" : formatRate(value));
+  if (rate.rateCross !== undefined) return `${formatRate(rate.rateCross)}${suffix}`;
+  if (mode === "buy") return `${format(rate.rateBuy)}${suffix}`;
   if (mode === "buySell") return `${getRateSubtitle(rate)}${suffix}`;
-  return `${rate.rateSell ?? "–"}${suffix}`;
+  return `${format(rate.rateSell)}${suffix}`;
 }
 
 /** With `previous`, the change since that day comes first, green when the rate went up and red when it went down. */
@@ -55,7 +82,7 @@ const rateFieldLabels: Record<RateField, string> = { sell: "Sell", buy: "Buy", c
 
 export interface RateChange {
   field: RateField;
-  /** `to - from`, rounded to the 4 decimals rates have. */
+  /** `to - from` as they're shown, rounded to 2 decimals, so it adds up with the rates next to it. Never 0. */
   delta: number;
   from: number;
   to: number;
@@ -80,16 +107,14 @@ export function getRateChange(
   const to = rate[rateFieldKeys[field]];
   if (from === undefined || to === undefined) return undefined;
 
-  // Rates have at most 4 decimals, so smaller differences are floating-point noise.
-  const delta = Math.round((to - from) * 10_000) / 10_000;
-  return Math.abs(delta) < 0.00005 ? undefined : { field, delta, from, to };
+  // Rates are shown rounded, so a difference that doesn't show isn't a change.
+  const delta = roundRate(roundRate(to) - roundRate(from));
+  return delta === 0 ? undefined : { field, delta, from, to };
 }
 
-/** "↑ 0.12" or "↓ 0.0450": 2 decimals, or 4 when the change needs them. `compact` drops the space. */
+/** "↑ 0.12" or "↓ 0.05", with 2 decimals like the rates. `compact` drops the space. */
 export function formatRateChange(delta: number, options: { compact?: boolean } = {}) {
-  const abs = Math.abs(delta);
-  const digits = Math.abs(Math.round(abs * 100) / 100 - abs) < 0.00005 ? 2 : 4;
-  return `${delta > 0 ? "↑" : "↓"}${options.compact ? "" : " "}${abs.toFixed(digits)}`;
+  return `${delta > 0 ? "↑" : "↓"}${options.compact ? "" : " "}${Math.abs(delta).toFixed(2)}`;
 }
 
 /** "since yesterday", or e.g. "since 7 Nov" when `day` ("YYYY-MM-DD") is earlier. `now` is unix milliseconds. */
@@ -104,9 +129,10 @@ export function formatChangeSince(day: string, now = Date.now()) {
   return `since ${then.toLocaleDateString(undefined, { day: "numeric", month: "short" })}`;
 }
 
-/** E.g. "Sell 41.2 → 41.32 since yesterday". */
+/** E.g. "Sell 41.20 → 41.32 since yesterday". */
 export function formatRateChangeTooltip(change: RateChange, day: string) {
-  return `${rateFieldLabels[change.field]} ${change.from} → ${change.to} ${formatChangeSince(day)}`;
+  const label = rateFieldLabels[change.field];
+  return `${label} ${formatRate(change.from)} → ${formatRate(change.to)} ${formatChangeSince(day)}`;
 }
 
 /** Parses a positive amount like "200", "200.50", "200,50" or "1 000". */
