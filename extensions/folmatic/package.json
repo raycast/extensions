@@ -1,0 +1,88 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "folmatic",
+  "title": "Folmatic",
+  "description": "Jump to folders, favorites, tabs and downloads in the Folmatic file manager, or run saved searches, Batch Rename presets, Automation rules and any command.",
+  "icon": "folmatic.png",
+  "author": "folmatic",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity",
+    "System"
+  ],
+  "license": "MIT",
+  "keywords": [
+    "file manager",
+    "finder",
+    "folders",
+    "favorites",
+    "tabs",
+    "downloads"
+  ],
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "typecheck": "tsc --noEmit",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "preferences": [
+    {
+      "name": "folmaticConfigDir",
+      "title": "Config Folder",
+      "description": "Only needed when Folmatic runs with FOLMATIC_CONFIG_DIR. Otherwise, the extension uses the folder that Folmatic uses. To pick a hidden folder such as ~/.config, press ⌘⇧. in the folder picker.",
+      "type": "directory",
+      "required": false,
+      "placeholder": "~/.config/folmatic"
+    },
+    {
+      "name": "folmaticDownloadsFolder",
+      "title": "Downloads Folder",
+      "description": "The folder that the dl and latest features list.",
+      "type": "directory",
+      "required": false,
+      "placeholder": "~/Downloads",
+      "default": "~/Downloads"
+    }
+  ],
+  "commands": [
+    {
+      "name": "folmatic-hub",
+      "title": "Folmatic",
+      "description": "Browse every Folmatic feature, or type one with its arguments to run it at once, such as fav dow, open ~/Code or cmd view.icon.",
+      "mode": "view",
+      "icon": "folmatic.png",
+      "keywords": [
+        "file manager",
+        "folder",
+        "favorites",
+        "tabs",
+        "downloads"
+      ],
+      "arguments": [
+        {
+          "name": "input",
+          "placeholder": "Feature and Arguments",
+          "type": "text",
+          "required": false
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3",
+    "yaml": "^2.9.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.4.0",
+    "@types/react": "^19.2.18",
+    "eslint": "^10.9.1",
+    "prettier": "^3.9.6",
+    "typescript": "^5.9.3"
+  }
+}

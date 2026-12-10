@@ -11,6 +11,9 @@ import { downloadCli } from "../utils/download-cli";
 // Tracks whether a download attempt has already been made this session.
 let cliDownloadAttempted = false;
 
+/** STATUS_DLL_INIT_FAILED — console init can fail after Raycast has been up a long time. */
+const STATUS_DLL_INIT_FAILED = 3221225794;
+
 // Splits text into es.exe arguments on whitespace, keeping quoted parts such as path:"C:\Program Files" together.
 function splitArgs(text: string): string[] {
   return text.match(/(?:[^\s"]+|"[^"]*"?)+/g) ?? [];
@@ -22,6 +25,101 @@ function toSearchArgs(searchText: string): string[] {
   return splitArgs(searchText).map((arg) => (arg.startsWith("-") ? `"-"${arg.slice(1)}` : arg));
 }
 
+function getErrorCode(error: unknown): unknown {
+  return error && typeof error === "object" && "code" in error ? error.code : undefined;
+}
+
+function getErrorStderr(error: unknown): string {
+  return error && typeof error === "object" && "stderr" in error ? String(error.stderr) : "";
+}
+
+/** IPC / spawn failures that often recover on a second attempt after sleep or long idle. */
+function isRetryableEsError(error: unknown): boolean {
+  const errorCode = getErrorCode(error);
+  const stderr = getErrorStderr(error);
+  return (
+    errorCode === 8 ||
+    errorCode === STATUS_DLL_INIT_FAILED ||
+    errorCode === -1073741518 ||
+    stderr.includes("Everything IPC")
+  );
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function exportCsvWithEs(esExePath: string | undefined, args: string[]): Promise<string> {
+  const csvPath = join(tmpdir(), `everything-search-${randomUUID()}.csv`);
+  const exportArgs = [...args];
+  // Insert path after -export-csv (always the first flag in buildEsArgs).
+  exportArgs[1] = `"${csvPath}"`;
+
+  try {
+    await execFileAsync(esExePath ? basename(esExePath) : "es.exe", exportArgs, {
+      cwd: esExePath ? dirname(esExePath) : undefined,
+      windowsVerbatimArguments: true,
+      windowsHide: true,
+    });
+    return await readFile(csvPath, "utf8");
+  } finally {
+    await rm(csvPath, { force: true });
+  }
+}
+
+function buildEsArgs(
+  searchText: string,
+  preferences: Pick<Preferences, "defaultSort" | "maxResults" | "customCliArgs" | "useRegex">,
+): string[] {
+  const maxResultsCount = Number(preferences.maxResults) || 100;
+  const cliArgs = `${preferences.customCliArgs?.trim() || ""}${preferences.useRegex ? " -r" : ""}`;
+
+  // Placeholder at index 1 is replaced with a unique CSV path per attempt.
+  return [
+    "-export-csv",
+    '""',
+    "-n",
+    String(maxResultsCount),
+    "-name",
+    "-filename-column",
+    "-size",
+    "-date-created",
+    "-date-modified",
+    ...splitArgs(preferences.defaultSort || ""),
+    ...splitArgs(cliArgs),
+    ...toSearchArgs(searchText),
+  ];
+}
+
+function csvDataLines(csv: string): string[] {
+  const lines = csv
+    .trim()
+    .split(/\r?\n/)
+    .filter((line) => line);
+  return lines.slice(1);
+}
+
+/**
+ * Run es.exe once, and retry once when IPC looks stale.
+ * After overnight idle, es.exe can exit with IPC errors or write a header-only CSV
+ * (no error) until a fresh process reconnects to Everything.
+ */
+async function runEsSearchWithRetry(esExePath: string | undefined, args: string[]): Promise<string> {
+  try {
+    const csv = await exportCsvWithEs(esExePath, args);
+    if (csvDataLines(csv).length > 0) {
+      return csv;
+    }
+  } catch (error) {
+    if (!isRetryableEsError(error)) {
+      throw error;
+    }
+  }
+
+  await delay(150);
+  return exportCsvWithEs(esExePath, args);
+}
+
 export async function searchFilesWithCLI(searchText: string, preferences: Preferences): Promise<FileInfo[]> {
   if (!searchText) {
     return [];
@@ -30,29 +128,10 @@ export async function searchFilesWithCLI(searchText: string, preferences: Prefer
   const { esExePath, defaultSort, maxResults, customCliArgs, useRegex } = preferences;
 
   try {
-    const maxResultsCount = Number(maxResults) || 100;
-
-    const cliArgs = `${customCliArgs?.trim() || ""}${useRegex ? " -r" : ""}`;
-
+    // Use es.exe with CSV output format to get file info in one call.
     // es.exe prints results in the console code page, which garbles non-ASCII file names, but its
     // CSV export is always UTF-8. So the results are exported to a temporary file and read back.
-    const csvPath = join(tmpdir(), `everything-search-${randomUUID()}.csv`);
-
-    // Use es.exe with CSV output format to get file info in one call
-    const args = [
-      "-export-csv",
-      `"${csvPath}"`,
-      "-n",
-      String(maxResultsCount),
-      "-name",
-      "-filename-column",
-      "-size",
-      "-date-created",
-      "-date-modified",
-      ...splitArgs(defaultSort || ""),
-      ...splitArgs(cliArgs),
-      ...toSearchArgs(searchText),
-    ];
+    const args = buildEsArgs(searchText, { defaultSort, maxResults, customCliArgs, useRegex });
 
     if (esExePath && !existsSync(esExePath)) {
       throw Object.assign(new Error(`Cannot find es.exe at: ${esExePath}`), { code: "ENOENT" });
@@ -67,25 +146,8 @@ export async function searchFilesWithCLI(searchText: string, preferences: Prefer
     // has no console of its own, so Windows creates a new one for every search, and after Raycast
     // has been running for a few hours creating it with a window can fail: es.exe then exits with
     // 0xC0000142 before printing anything.
-    let csv: string;
-    try {
-      await execFileAsync(esExePath ? basename(esExePath) : "es.exe", args, {
-        cwd: esExePath ? dirname(esExePath) : undefined,
-        windowsVerbatimArguments: true,
-        windowsHide: true,
-      });
-      csv = await readFile(csvPath, "utf8");
-    } finally {
-      await rm(csvPath, { force: true });
-    }
-
-    const lines = csv
-      .trim()
-      .split(/\r?\n/)
-      .filter((line) => line);
-
-    // Skip header line and parse CSV data
-    const dataLines = lines.slice(1);
+    const csv = await runEsSearchWithRetry(esExePath, args);
+    const dataLines = csvDataLines(csv);
 
     const results = await Promise.all(
       dataLines.map(async (line) => {
@@ -139,10 +201,9 @@ export async function searchFilesWithCLI(searchText: string, preferences: Prefer
     );
     return results;
   } catch (error) {
-    const errorCode = error && typeof error === "object" && "code" in error ? error.code : undefined;
+    const errorCode = getErrorCode(error);
     const errorMessage = error instanceof Error ? error.message : String(error);
-    const hasStderr = error && typeof error === "object" && "stderr" in error;
-    const stderr = hasStderr ? String(error.stderr) : "";
+    const stderr = getErrorStderr(error);
     // es.exe exits with code 8 ("Everything IPC not found") when the Everything app is not running
     const isEverythingNotRunning = errorCode === 8 || stderr.includes("Everything IPC");
 
