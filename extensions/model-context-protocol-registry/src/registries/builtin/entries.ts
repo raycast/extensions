@@ -7311,6 +7311,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://weeny.cloud/mcp",
   },
+  {
+    name: "pulsepost",
+    title: "PulsePost",
+    description:
+      "Social media scheduler for AI assistants. List your connected channels, read each network's posting rules, create drafts, schedule or publish posts, manage your queued posts and upload media from a URL. Networks include X, YouTube, Bluesky, Mastodon and Telegram. Hosted Streamable HTTP server at https://nindzia.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with dynamic client registration, or an API key sent as a Bearer token.",
+    icon: "https://nindzia.com/icons/icon-512.png",
+    homepage: "https://nindzia.com/ai-agents",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://nindzia.com/mcp"],
+    },
+    remoteUrl: "https://nindzia.com/mcp",
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
