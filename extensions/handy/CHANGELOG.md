@@ -1,5 +1,11 @@
 # Handy Changelog
 
+## [Fix custom model selection] - {PR_MERGE_DATE}
+
+### Fixed
+
+- **Select Model** can now switch to custom models (`.bin` / `.gguf` files in Handy's `models` folder). The extension used the raw filename (`my-model.bin`) as the model name and id, but Handy shows it in the tray as `My Model` with id `my-model`. The tray click never matched, so the command always failed with a misleading Accessibility permission hint, and the Restart Handy fallback wrote an id Handy does not know.
+
 ## [Add Select Microphone] - 2026-12-07
 
 ### Added
