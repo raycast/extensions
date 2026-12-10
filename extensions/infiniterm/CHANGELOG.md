@@ -1,6 +1,6 @@
 # Infiniterm Changelog
 
-## [Join Host] - {PR_MERGE_DATE}
+## [Join Host] - 2026-12-10
 
 - New Join Host command: open a viewer window on another host's canvas, from the hosts you joined before or a new one
 - Error screens in Join Host and Go to Card offer Open Extension Preferences, and the card list offers Try Again
