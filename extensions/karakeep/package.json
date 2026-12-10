@@ -41,7 +41,7 @@
           "value": "en"
         },
         {
-          "title": "中文",
+          "title": "\u4e2d\u6587",
           "value": "zh"
         }
       ],
@@ -61,8 +61,17 @@
       "type": "password",
       "required": true,
       "title": "API Key",
-      "description": "Create one in Karakeep under Settings → API Keys",
+      "description": "Create one in Karakeep under Settings \u2192 API Keys",
       "placeholder": "Paste your Karakeep API key",
+      "default": ""
+    },
+    {
+      "name": "customHeaders",
+      "type": "password",
+      "required": false,
+      "title": "Custom Headers",
+      "description": "Optional HTTP headers sent with every API request, as JSON (e.g. {\"P-Access-Token-Id\": \"...\", \"P-Access-Token\": \"...\"}) or Name: Value lines",
+      "placeholder": "{\"P-Access-Token-Id\": \"...\", \"P-Access-Token\": \"...\"}",
       "default": ""
     },
     {
@@ -71,7 +80,7 @@
       "label": "Opening a Bookmark",
       "title": "Opening a Bookmark",
       "required": false,
-      "description": "What ↵ does on a URL bookmark",
+      "description": "What \u21b5 does on a URL bookmark",
       "data": [
         {
           "title": "Open in Browser",
@@ -93,7 +102,7 @@
       "label": "Opening a Note",
       "title": "Opening a Note",
       "required": false,
-      "description": "What ↵ does on a note",
+      "description": "What \u21b5 does on a note",
       "data": [
         {
           "title": "View Details",
@@ -301,6 +310,7 @@
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
     "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
-    "publish": "npx @raycast/api@latest publish"
+    "publish": "npx @raycast/api@latest publish",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test --experimental-strip-types tests/*.test.mts"
   }
 }

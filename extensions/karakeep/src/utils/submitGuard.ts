@@ -1,6 +1,7 @@
 import { Clipboard, getPreferenceValues, openExtensionPreferences, showToast, Toast } from "@raycast/api";
 import { logger } from "@chrismessina/raycast-logger";
 import { getPortFromUrl, isLocalHost, probeApi } from "./connection";
+import { sanitizeUrlForDisplay } from "./url";
 import { findContainerByPort, findDockerPath, isDockerRunning, startContainer, waitForApi } from "./docker";
 import { getTranslator } from "../i18n/standalone";
 
@@ -74,8 +75,8 @@ export async function ensureReachable(
   // from committing half of itself. Docker recovery is skipped entirely; there
   // is nothing to start.
   if (probe === "unauthorized") {
-    log.info("API key rejected before submit", { apiUrl });
-    const detail = `${apiUrl} rejected the configured API key (HTTP 401).`;
+    log.info("API key rejected before submit", { apiUrl: sanitizeUrlForDisplay(apiUrl) });
+    const detail = `${sanitizeUrlForDisplay(apiUrl)} rejected the configured API key (HTTP 401).`;
     const toast = await presentToast(existingToast, {
       style: Toast.Style.Failure,
       title: t("connection.unauthorized"),
@@ -100,7 +101,7 @@ export async function ensureReachable(
     return "unauthorized";
   }
 
-  log.info("API unreachable before submit", { apiUrl });
+  log.info("API unreachable before submit", { apiUrl: sanitizeUrlForDisplay(apiUrl) });
 
   const canTryDocker = isLocalHost(apiUrl) && Boolean(findDockerPath());
   const port = getPortFromUrl(apiUrl);
@@ -131,7 +132,11 @@ export async function ensureReachable(
         toast.style = Toast.Style.Failure;
         toast.title = t("connection.startedNoResponse");
         toast.message = undefined;
-        await attachRecovery(toast, recoverableInput, `${apiUrl} did not respond after starting ${container.name}.`);
+        await attachRecovery(
+          toast,
+          recoverableInput,
+          `${sanitizeUrlForDisplay(apiUrl)} did not respond after starting ${container.name}.`,
+        );
         return "unreachable";
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
@@ -145,7 +150,7 @@ export async function ensureReachable(
     }
   }
 
-  const detail = `Could not connect to ${apiUrl}.`;
+  const detail = `Could not connect to ${sanitizeUrlForDisplay(apiUrl)}.`;
   const toast = await presentToast(existingToast, {
     style: Toast.Style.Failure,
     title: t("connection.unreachable"),

@@ -1,5 +1,11 @@
 # Karakeep Changelog
 
+## [Custom Headers & URL Credentials Support] - {PR_MERGE_DATE}
+
+- Added an optional **Custom Headers** preference (accepting a JSON object or `Name: Value` lines) sent with all Karakeep API and preview asset requests, enabling access behind reverse proxies such as Pangolin (`P-Access-Token-Id` / `P-Access-Token`) or Cloudflare Access
+- Stripped embedded `username:password` credentials from configured Server URLs before calling `fetch` (avoiding `TypeError: Request cannot be constructed from a URL that includes credentials`) and attached `Authorization: Basic` on reachability probes
+- Redacted embedded URL credentials and `Basic` authorization headers from error messages, toasts, and logs
+
 ## [2.4.6] - 2026-10-24
 
 - Fixed screenshot previews being blank on self-hosted Karakeep v0.33.x. The extension was fetching images through the Next.js image optimizer route (`/_next/image`), which returns HTTP 400 in v0.33.x. It now fetches directly from `/api/assets/{id}`, which returns the image with HTTP 200 on all supported server versions.

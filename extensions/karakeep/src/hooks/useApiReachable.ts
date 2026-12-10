@@ -20,7 +20,7 @@ export function useApiReachable() {
   // Raycast snapshots preferences per command run, so apiKey cannot change
   // mid-run today — it is in the deps below because memoizing on apiUrl alone
   // would be wrong. Recovery is relaunching; see AuthErrorView's popToRoot.
-  const { apiUrl, apiKey } = getPreferenceValues<Preferences>();
+  const { apiUrl, apiKey, customHeaders } = getPreferenceValues<Preferences>();
   const [state, setState] = useState<ReachabilityState>("checking");
   const [isRecovering, setIsRecovering] = useState(false);
   // Only probed once the server is known down — a healthy hosted user never
@@ -48,7 +48,7 @@ export function useApiReachable() {
     const result = apiUrl ? await probeApi(apiUrl) : "unauthorized";
     if (mounted.current) setState(result === "ok" ? "reachable" : result);
     return result === "ok";
-  }, [apiUrl, apiKey]);
+  }, [apiUrl, apiKey, customHeaders]);
 
   useEffect(() => {
     check();

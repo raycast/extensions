@@ -77,6 +77,7 @@ It is strongly recommended to [set up Karakeep with Docker](https://docs.karakee
 
 1. Open Raycast Preferences → Extensions → Karakeep
 2. Enter your Karakeep API URL and API key
+3. *(Optional)* If your instance sits behind a reverse proxy that requires extra headers (such as Pangolin's `P-Access-Token-Id` and `P-Access-Token` or Cloudflare Access service tokens), enter them in **Custom Headers** as a JSON object (e.g. `{"P-Access-Token-Id": "...", "P-Access-Token": "..."}`) or `Name: Value` lines
 
 You can also customize default actions for link and text bookmarks, and choose which bookmark details to display (tags, description, note, summary, creation date, preview image).
 

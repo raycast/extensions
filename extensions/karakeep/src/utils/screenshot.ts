@@ -4,6 +4,8 @@ import { mkdir, readdir, rename, stat, unlink, writeFile } from "fs/promises";
 import path from "path";
 import { getApiConfig } from "./config";
 import { describeConnectionError, getConnectionErrorCode, isConnectionError } from "./connection";
+import { mergeHeaders } from "./headers";
+import { buildFetchTarget } from "./url";
 
 const log = logger.child("[Screenshot]");
 
@@ -51,8 +53,8 @@ async function sweepExpiredCacheEntries(imageCacheDirectory: string) {
 }
 
 export async function getScreenshot(id: string) {
-  const { apiUrl, apiKey } = await getApiConfig();
-  const imageUrl = `${apiUrl}/api/assets/${id}`;
+  const { apiUrl, apiKey, customHeaders } = await getApiConfig();
+  const { url: imageUrl } = buildFetchTarget(apiUrl, `/api/assets/${id}`);
   const imageCacheDirectory = path.join(environment.supportPath, "preview-images");
   const cacheKey = cacheKeyFromAssetId(id);
 
@@ -72,10 +74,9 @@ export async function getScreenshot(id: string) {
   let response: Response;
   try {
     response = await fetch(imageUrl, {
-      headers: {
-        Accept: "image/png,image/jpeg;q=0.9,*/*;q=0.1",
+      headers: mergeHeaders({ Accept: "image/png,image/jpeg;q=0.9,*/*;q=0.1" }, customHeaders, {
         Authorization: `Bearer ${apiKey}`,
-      },
+      }),
     });
   } catch (error) {
     // Previews fail silently into a placeholder, so without this a stopped
