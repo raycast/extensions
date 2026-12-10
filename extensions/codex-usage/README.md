@@ -15,7 +15,9 @@ A native Raycast widget for your ChatGPT credit balance, plan allowance, and res
 
 Use two-thirds width or larger to see the primary allowance, reset countdown, and credit balance together in **Nested Rings** or **Numbers Only**. A half-width card shows the allowance and reset countdown on the first page. With these sample data, the second page shows the credit balance and session tokens. Use **⌘⇧↑** and **⌘⇧↓** to switch pages.
 
-In **Configure Widget**, use **Indicator Style** to switch between **Nested Rings**, **Dials**, and **Numbers Only**. **Accent Color** sets a pair of neighboring shades for the rings and dials. Dials show whole percentages and a short reset countdown. Hover for the exact reset time, or open the dashboard for credit usage and the latest session token total.
+In **Configure Widget**, use **Indicator Style** to switch between **Nested Rings**, **Dials**, and **Numbers Only**. **Accent Color** sets a pair of neighboring shades for the rings and dials. **Dials** show only the remaining plan allowance and the time until it resets, with the weekly window preferred when available. Hover over the reset arc for the scheduled reset time.
+
+To see credits and session tokens in the widget, use **Nested Rings** or **Numbers Only**. You can also find these readings in the **Codex Usage** dashboard.
 
 ![Three Root Search widget styles with sample data](media/root-search-widget.png)
 

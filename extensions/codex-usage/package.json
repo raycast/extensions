@@ -32,7 +32,7 @@
         {
           "name": "indicatorStyle",
           "title": "Indicator Style",
-          "description": "Choose how the widget shows usage.",
+          "description": "Dials show plan allowance and reset time. Choose Nested Rings or Numbers Only to see credits and session tokens.",
           "type": "dropdown",
           "required": false,
           "default": "rings",

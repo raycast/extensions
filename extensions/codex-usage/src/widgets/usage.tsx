@@ -83,6 +83,31 @@ export default function CodexUsage() {
   const { balance, monthlySpend } = data?.credits ?? {};
   const { total, recordedAt } = data?.session ?? {};
   const recorded = recordedAt ? `Recorded ${time.format(recordedAt)}` : undefined;
+  const credit =
+    balance !== undefined
+      ? {
+          title: "Credits left",
+          value:
+            typeof balance === "number" && Math.abs(balance) >= 1_000
+              ? compact.format(balance)
+              : creditBalance(balance),
+          tooltip: `ChatGPT credit balance · ${creditBalance(balance)}`,
+        }
+      : monthlySpend && {
+          title: "Credits used",
+          value: compact.format(monthlySpend.used),
+          tooltip: `${creditNumber.format(monthlySpend.used)} credits used this month`,
+        };
+  const session =
+    total !== undefined
+      ? {
+          title: "Session tokens",
+          value: compact.format(total),
+          tooltip: [`${tokenNumber.format(total)} cumulative tokens reported by Codex`, recorded]
+            .filter(Boolean)
+            .join(" · "),
+        }
+      : undefined;
   const status = loading ? { title: "Loading Codex Usage", subtitle: "Fetching account usage." } : quotaStatus(data);
   const showRings = indicatorStyle !== "numbers";
   const [quotaColor, resetColor] = accentPalettes.get(accentColor ?? "") ?? defaultPalette;
@@ -104,27 +129,23 @@ export default function CodexUsage() {
     window.resetsAt ? `Resets ${time.format(window.resetsAt * 1000)}` : "ChatGPT plan allowance remaining";
 
   if (indicatorStyle === "dials") {
-    const renderDial = (window: UsageWindow) => {
-      const title = windowTitle(window);
-      return (
-        <Widget.Gauges.Item
-          key={window.id}
-          title={title.length <= 11 ? title : "Plan left"}
-          value={dialPercent(window.remaining / 100)}
-          fraction={window.remaining / 100}
-          color={window.remaining < 20 ? Color.Orange : quotaColor}
-          tooltip={`${percent.format(window.remaining / 100)} left · ${quotaTooltip(window)}`}
-        />
-      );
-    };
-    const empty =
-      data?.rateStatus === "ready" || total !== undefined
-        ? { title: "No Gauge Data", subtitle: "Open the dashboard for available readings." }
+    const primaryTitle = primary && windowTitle(primary);
+    const dialStatus =
+      !loading && !primary && (credit || session)
+        ? { title: "No Plan Limit Data", subtitle: "Open the dashboard for available credits and session tokens." }
         : status;
     return (
       <Widget.Gauges isLoading={loading} variant={Widget.Gauges.Variant.Dial} actions={actions}>
-        <Widget.EmptyState title={empty.title} subtitle={empty.subtitle} />
-        {primary && renderDial(primary)}
+        <Widget.EmptyState title={dialStatus.title} subtitle={dialStatus.subtitle} />
+        {primary && primaryTitle && (
+          <Widget.Gauges.Item
+            title={primaryTitle.length <= 11 ? primaryTitle : "Plan left"}
+            value={dialPercent(primary.remaining / 100)}
+            fraction={primary.remaining / 100}
+            color={primary.remaining < 20 ? Color.Orange : quotaColor}
+            tooltip={`${percent.format(primary.remaining / 100)} left · ${quotaTooltip(primary)}`}
+          />
+        )}
         {countdown && (
           <Widget.Gauges.Item
             title={resetTitle}
@@ -134,7 +155,6 @@ export default function CodexUsage() {
             tooltip={`${countdown.label} · ${resetTooltip}`}
           />
         )}
-        {secondary && renderDial(secondary)}
       </Widget.Gauges>
     );
   }
@@ -163,32 +183,9 @@ export default function CodexUsage() {
           tooltip={resetTooltip}
         />
       )}
-      {balance !== undefined && (
-        <Widget.Stats.Item
-          title="Credits left"
-          value={
-            typeof balance === "number" && Math.abs(balance) >= 1_000 ? compact.format(balance) : creditBalance(balance)
-          }
-          tooltip={`ChatGPT credit balance · ${creditBalance(balance)}`}
-        />
-      )}
-      {balance === undefined && monthlySpend && (
-        <Widget.Stats.Item
-          title="Credits used"
-          value={compact.format(monthlySpend.used)}
-          tooltip={`${creditNumber.format(monthlySpend.used)} credits used this month`}
-        />
-      )}
+      {credit && <Widget.Stats.Item {...credit} />}
       {secondary && renderWindow(secondary)}
-      {total !== undefined && (
-        <Widget.Stats.Item
-          title="Session tokens"
-          value={compact.format(total)}
-          tooltip={[`${tokenNumber.format(total)} cumulative tokens reported by Codex`, recorded]
-            .filter(Boolean)
-            .join(" · ")}
-        />
-      )}
+      {session && <Widget.Stats.Item {...session} />}
     </Widget.Stats>
   );
 }
