@@ -8,6 +8,22 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "podhoc",
+    title: "Podhoc",
+    description:
+      "Make a personalized podcast from source material. Choose the language, duration and narrator, get a credit quote, then create a private episode and retrieve its audio. Requires a scoped API key from an active or trialing Podhoc Pro account. Generation uses credits.",
+    icon: getFavicon("https://podhoc.com"),
+    homepage: "https://podhoc.com/integrations/ai-agents/",
+    apiKeyUrl: "https://app.podhoc.com/account/api-access",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api-ext.podhoc.com/v1/mcp", "--header", "X-Api-Key:${PODHOC_API_KEY}"],
+      env: { PODHOC_API_KEY: "YOUR_PODHOC_API_KEY" },
+    },
+    remoteUrl: "https://api-ext.podhoc.com/v1/mcp",
+    headers: { "X-Api-Key": "YOUR_PODHOC_API_KEY" },
+  },
+  {
     name: "neattrim",
     title: "Neattrim",
     description:

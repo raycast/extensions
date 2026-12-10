@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Podhoc MCP Server] - {PR_MERGE_DATE}
+
+- Add Podhoc to the official registry for quoting and generating private podcasts from source material using a delegated Podhoc API key.
+
 ## [Add Neattrim MCP Server] - 2026-12-10
 
 - Add Neattrim to the official registry: video, audio and image tools (trim, compress, convert, GIFs, subtitles, transcription, translation, background removal, shorts). 31 tools that run on Neattrim's servers. Hosted Streamable HTTP server at https://api.neattrim.com/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
