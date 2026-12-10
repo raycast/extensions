@@ -4,7 +4,7 @@ import { formatAmount, type FormatAmountOptions } from "@src/lib/money";
  * Per-currency totals for widgets. Amounts in different currencies are never added together, and never compared
  * either: without exchange rates there is no "largest" across currencies. Totals are grouped by currency and ordered
  * by the account's default currency first (Stripe's Dashboard reports in it), then by a rule the card states in its
- * tooltip: number of payments (Today) or currency code (Balance).
+ * tooltip: number of payments (Volume) or currency code (Balance).
  * No Raycast imports here, so this module is unit tested.
  */
 

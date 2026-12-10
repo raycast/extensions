@@ -21,17 +21,19 @@ import { dashboardUrl } from "@src/lib/widgets/dashboard";
 import { classifyWidgetError, describeErrorForLog, describeLoadError } from "@src/lib/widgets/errors";
 import { getStaleProps } from "@src/lib/widgets/stale";
 import { ENVIRONMENT_LABELS, loadAllAccountTargets, type WidgetPreferences } from "@src/lib/widgets/target";
+import { parseWidgetPeriod } from "@src/lib/widgets/time";
 import { allAccountsStats } from "@src/lib/widgets/view";
 
 const logError = (error: unknown) => console.error(describeErrorForLog(error));
 
 /**
- * Today's gross volume and available balance for every account with a key for the environment (the widget's
- * preference, or the active environment for every account). Accounts load independently: one failing shows "Error"
+ * Gross volume for the chosen period (today, this week or this month) and available balance for every account with a
+ * key for the environment (the widget's preference, or the active environment for every account). Accounts load independently: one failing shows "Error"
  * without hiding the others. Read-only.
  */
 export default function AllAccountsWidget() {
   const preferences = getPreferenceValues<WidgetPreferences>();
+  const period = parseWidgetPeriod(preferences.period);
   const config = usePromise(
     (environment: string) => loadAllAccountTargets(getActiveProfileConfig, { environment }),
     [preferences.environment ?? "follow"],
@@ -42,12 +44,13 @@ export default function AllAccountsWidget() {
 
   const { data, updatedAt, error, isLoading, revalidate } = useScopedData<AccountEntry[]>(
     "all-accounts",
-    resolved && resolved.targets.length > 0 ? resolved.scope : undefined,
+    // The period is part of the cache scope: switching the preference never shows another period's numbers.
+    resolved && resolved.targets.length > 0 ? `${resolved.scope}:${period}` : undefined,
     (previous) => {
       const now = new Date();
       return loadAllAccounts(
         split?.load ?? [],
-        (target) => loadAccountSummary(createStripeClient(target.apiKey), now),
+        (target) => loadAccountSummary(createStripeClient(target.apiKey), now, period),
         { now: now.getTime(), previous },
       );
     },

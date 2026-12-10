@@ -4,7 +4,7 @@
 
 ### Added
 
-- Widgets: Today (volume, payments, refunds, failures), Balance (available, pending, next payout), Needs Attention (disputes with deadlines, failed payouts, past-due subscriptions, failed payments) and All Accounts. Read-only; each shows its account and environment.
+- Widgets: Volume (gross volume, payments, refunds, failures for today, this week or this month), Balance (available, pending, next payout), Needs Attention (disputes with deadlines, failed payouts, past-due subscriptions, failed payments) and All Accounts (balance and gross volume for the chosen period). Read-only; each shows its account and environment.
 - Search Stripe command: paste an ID, a Dashboard link, an email or a name. Includes a customer detail view.
 - Switch Stripe Account command, and a combined Account and Environment dropdown in every list.
 - Status filters and Stripe search on Charges and Payment Intents; category filter on Events.

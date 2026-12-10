@@ -209,9 +209,9 @@
   },
   "widgets": [
     {
-      "name": "today",
-      "title": "Today",
-      "description": "Today's gross volume, successful payments, refunds and failed payments for one Stripe account.",
+      "name": "volume",
+      "title": "Volume",
+      "description": "Gross volume, successful payments, refunds and failed payments for one Stripe account: today, this week or this month.",
       "interval": "15m",
       "preferences": [
         {
@@ -241,6 +241,28 @@
             {
               "title": "Test",
               "value": "test"
+            }
+          ]
+        },
+        {
+          "name": "period",
+          "title": "Period",
+          "description": "Calendar period to date, in your local time: today since midnight, this week since Monday, or this month since the 1st.",
+          "type": "dropdown",
+          "required": false,
+          "default": "today",
+          "data": [
+            {
+              "title": "Today",
+              "value": "today"
+            },
+            {
+              "title": "This Week",
+              "value": "week"
+            },
+            {
+              "title": "This Month",
+              "value": "month"
             }
           ]
         }
@@ -325,7 +347,7 @@
     {
       "name": "all-accounts",
       "title": "All Accounts",
-      "description": "Today's gross volume and available balance for every Stripe account you have set up.",
+      "description": "Gross volume (today, this week or this month) and available balance for every Stripe account you have set up.",
       "interval": "15m",
       "preferences": [
         {
@@ -347,6 +369,28 @@
             {
               "title": "Test",
               "value": "test"
+            }
+          ]
+        },
+        {
+          "name": "period",
+          "title": "Period",
+          "description": "Calendar period to date, in your local time: today since midnight, this week since Monday, or this month since the 1st.",
+          "type": "dropdown",
+          "required": false,
+          "default": "today",
+          "data": [
+            {
+              "title": "Today",
+              "value": "today"
+            },
+            {
+              "title": "This Week",
+              "value": "week"
+            },
+            {
+              "title": "This Month",
+              "value": "month"
             }
           ]
         }

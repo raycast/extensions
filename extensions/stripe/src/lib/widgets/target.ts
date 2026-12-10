@@ -10,8 +10,11 @@ import { getKeyFingerprint } from "@src/lib/key-fingerprint";
 /** The widget's `environment` preference: a fixed environment, or "follow" the one selected in the extension. */
 export type WidgetEnvironmentPreference = Environment | "follow";
 
-/** The `account` and `environment` preferences of a widget (all-accounts has no `account`). */
-export type WidgetPreferences = { account?: string; environment?: string };
+/**
+ * The `account`, `environment` and `period` preferences of a widget (all-accounts has no `account`; only Volume and
+ * All Accounts have `period`).
+ */
+export type WidgetPreferences = { account?: string; environment?: string; period?: string };
 
 /** What the extension has stored: profiles (with preference keys merged in), the active profile and environment. */
 export type StoredProfileState = {

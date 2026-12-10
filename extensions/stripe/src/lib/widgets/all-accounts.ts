@@ -1,23 +1,28 @@
 import { classifyWidgetError, type WidgetErrorKind } from "@src/lib/widgets/errors";
-import { loadToday, type TodayClient } from "@src/lib/widgets/today";
+import { loadVolume, type VolumeClient } from "@src/lib/widgets/volume";
 import { summarizeBalance, type BalanceSource } from "@src/lib/widgets/balance";
 import type { CurrencyAmount } from "@src/lib/widgets/currency";
 import { hasFields, isArrayOf, isCurrencyAmount } from "@src/lib/widgets/scoped-cache";
 import type { WidgetTarget } from "@src/lib/widgets/target";
+import { WIDGET_PERIODS, type WidgetPeriod } from "@src/lib/widgets/time";
 
 /**
- * The All Accounts widget: per account, today's gross volume and the available balance. Accounts load independently
+ * The All Accounts widget: per account, the period's gross volume (today, this week or this month) and the available
+ * balance. Accounts load independently
  * (`Promise.allSettled`), so one failing account shows "Error" without hiding the others.
  * No Raycast imports here, so this module is unit tested.
  */
 
-export type AccountClient = TodayClient & { balance: { retrieve(): Promise<BalanceSource> } };
+export type AccountClient = VolumeClient & { balance: { retrieve(): Promise<BalanceSource> } };
 
 export type AccountSummaryOk = {
   ok: true;
-  /** Today's gross volume per currency: default currency first, then most payments first. */
+  /** The period's gross volume per currency: default currency first, then most payments first. */
   gross: CurrencyAmount[];
   grossTruncated: boolean;
+  /** The period the gross volume is for, and its start (unix seconds). */
+  period: WidgetPeriod;
+  since: number;
   /** Available balance per currency (non-zero): default currency first, then by currency code. */
   available: CurrencyAmount[];
   /** Unix ms of the load this came from. Older than the card's own load when kept after a failed refresh. */
@@ -35,17 +40,20 @@ export type AccountEntry = {
   stale?: boolean;
 };
 
-/** Today's gross volume and the available balance of one account. */
+/** The period's gross volume and the available balance of one account. */
 export const loadAccountSummary = async (
   client: AccountClient,
   now: Date,
+  period: WidgetPeriod,
   timeZone?: string,
 ): Promise<Omit<AccountSummaryOk, "ok" | "updatedAt">> => {
-  const [today, balance] = await Promise.all([loadToday(client, now, timeZone), client.balance.retrieve()]);
+  const [volume, balance] = await Promise.all([loadVolume(client, now, period, timeZone), client.balance.retrieve()]);
   return {
-    gross: today.gross.map(({ currency, amount }) => ({ currency, amount })),
-    grossTruncated: today.chargesTruncated,
-    available: summarizeBalance(balance, today.defaultCurrency)
+    gross: volume.gross.map(({ currency, amount }) => ({ currency, amount })),
+    grossTruncated: volume.chargesTruncated,
+    period: volume.period,
+    since: volume.since,
+    available: summarizeBalance(balance, volume.defaultCurrency)
       .map((b) => ({ currency: b.currency, amount: b.available }))
       .filter((b) => b.amount !== 0),
   };
@@ -111,6 +119,8 @@ export const isAccountEntries = isArrayOf<AccountEntry>((entry) => {
     isTotals(result.gross) &&
     isTotals(result.available) &&
     typeof result.grossTruncated === "boolean" &&
+    WIDGET_PERIODS.includes(result.period) &&
+    typeof result.since === "number" &&
     typeof result.updatedAt === "number"
   );
 });

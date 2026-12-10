@@ -49,7 +49,7 @@ src/
     use-scoped-push          push that keeps the caller's profile context (see below)
   widgets/                   one file per package.json "widgets" entry; read-only, no ProfileProvider
   components/widgets/        widget target resolution (profile + env from storage and widget prefs), scoped data
-  lib/widgets/               pure widget logic: metrics, caps, day boundaries, currency ordering, stale marking
+  lib/widgets/               pure widget logic: metrics, caps, period boundaries, currency ordering, stale marking
   lib/                       pure logic, no Raycast imports, tested: money, pagination, refunds, customers,
                              subscriptions, profiles, checkout, redact-secrets, mappers/, fixtures/
   utils/
@@ -85,7 +85,8 @@ Imports use the `@src/*` path alias. Raycast maps entry points by convention: co
 - Read-only accounts (`profile.readOnly`, `isReadOnly` in context): hide mutating actions and pass `readOnly` to `runMutation`; `useConfirmMutation` refuses writes as a backstop. Validate keys with `src/lib/key-validation`.
 - List views get `<ProfileSwitcherActions />` in every item and empty-view action panel: when a view passes a `filter` to `ListContainer`, these actions are the only way to switch account. `ListContainer` builds the navigation title; `COMMAND_TITLES` in `src/lib/account-switch` must match package.json (a test enforces it).
 - Never make a destructive action the first or second action of a panel: Raycast binds them to ↵ and ⌘↵.
-- Widgets never write to Stripe, never show raw error text, cap pages per refresh (`src/lib/widgets/constants`) and mark capped numbers with "+". They drop cached data whose scope differs from the current one or that another widget wrote: the widget name is in the cache key and the cached envelope.
+- Widgets never write to Stripe, never show raw error text, cap pages per refresh (`src/lib/widgets/constants`, per period for Volume and All Accounts) and mark capped numbers with "+". They drop cached data whose scope differs from the current one or that another widget wrote: the widget name is in the cache key and the cached envelope, and a widget with a `period` preference appends it to the scope. Load widget data through `useWidgetData`, which gives each widget its own `Cache` namespace: widgets run as separate processes, and a shared cache directory (as `useCachedPromise` creates for identical loader functions) races and crashes cards.
+- Periods (`startOfPeriod` in `src/lib/widgets/time`) are calendar periods to date in local time: today from midnight, this week from Monday, this month from the 1st. Numbers from an earlier period are labelled ("Yesterday", "Last Week") and marked stale.
 - Raycast mounts pushed views at the navigation root, outside the command's providers. Push with `useScopedPush()` (never bare `useNavigation().push`), which re-provides the caller's profile context and pins the pushed view to its account and environment.
 
 ### Stripe API

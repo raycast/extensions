@@ -18,7 +18,13 @@ const target = (profileId: string): WidgetTarget => ({
   label: `${profileId.toUpperCase()} · Live`,
   shortLabel: `Live · ${profileId.toUpperCase()}`,
 });
-const summary = { gross: [{ currency: "usd", amount: 100 }], grossTruncated: false, available: [] };
+const summary = {
+  gross: [{ currency: "usd", amount: 100 }],
+  grossTruncated: false,
+  period: "today" as const,
+  since: 0,
+  available: [],
+};
 
 describe("loadAllAccounts", () => {
   it("loads accounts independently: one failure doesn't hide the others", async () => {
@@ -76,7 +82,7 @@ describe("splitAccountTargets", () => {
 });
 
 describe("loadAccountSummary", () => {
-  it("returns today's gross and the non-zero available balance in the default currency order", async () => {
+  it("returns the period's gross and the non-zero available balance in the default currency order", async () => {
     const result = await loadAccountSummary(
       {
         charges: listEndpoint([charge({ amount: 4900, currency: "chf" }), charge({ amount: 150000, currency: "usd" })]),
@@ -94,9 +100,11 @@ describe("loadAccountSummary", () => {
         },
       },
       NOW,
+      "week",
       "Europe/Zurich",
     );
     expect(result.gross.map((g) => g.currency)).toEqual(["chf", "usd"]);
+    expect(result).toMatchObject({ period: "week", since: Date.UTC(2026, 11, 6, 23) / 1000 });
     expect(result.available).toEqual([
       { currency: "chf", amount: 1284550 },
       { currency: "usd", amount: 4567820 },
@@ -116,12 +124,18 @@ describe("isAccountEntries", () => {
           ok: true,
           gross: [],
           grossTruncated: false,
+          period: "month",
+          since: 0,
           available: [{ currency: "usd", amount: 1 }],
           updatedAt: 1,
         },
       },
     ];
     expect(isAccountEntries(entries)).toBe(true);
+    // Cached by a build without periods: dropped.
+    const withoutPeriod: Record<string, unknown> = { ...entries[1].result };
+    delete withoutPeriod.period;
+    expect(isAccountEntries([{ ...entries[1], result: withoutPeriod }])).toBe(false);
     expect(isAccountEntries([{ id: "dp_1", kind: "dispute", title: "x", tooltip: "", tone: "red", path: "" }])).toBe(
       false,
     );

@@ -6,22 +6,27 @@ import { useWidgetTarget } from "@src/components/widgets/use-widget-target";
 import { getCardState } from "@src/lib/widgets/card-state";
 import { dashboardUrl } from "@src/lib/widgets/dashboard";
 import type { WidgetPreferences } from "@src/lib/widgets/target";
-import { describeEarlierDay, isTodaySummary, loadToday } from "@src/lib/widgets/today";
-import { todayStats } from "@src/lib/widgets/view";
+import { parseWidgetPeriod } from "@src/lib/widgets/time";
+import { describeEarlierPeriod, isVolumeSummaryFor, loadVolume } from "@src/lib/widgets/volume";
+import { volumeStats } from "@src/lib/widgets/view";
 
 /**
- * Today's gross volume per currency, successful payments, refunds and failed payments for one account. Numbers from
- * an earlier day (no refresh succeeded since midnight) are labelled with their day and marked stale. Read-only.
+ * Gross volume per currency, successful payments, refunds and failed payments for one account, for the period chosen in
+ * the widget's preferences (today, this week or this month, in local time). Numbers from an earlier period (no refresh
+ * succeeded since it changed) are labelled with their period and marked stale. Read-only.
  */
-export default function TodayWidget() {
+export default function VolumeWidget() {
   const preferences = getPreferenceValues<WidgetPreferences>();
+  const period = parseWidgetPeriod(preferences.period);
   const target = useWidgetTarget(preferences);
   const okTarget = target.targetState?.kind === "ok" ? target.targetState.target : undefined;
+  // The period is part of the cache scope: switching the preference never shows another period's numbers.
+  const scopedTarget = okTarget ? { ...okTarget, scope: `${okTarget.scope}:${period}` } : undefined;
   const { data, updatedAt, error, isLoading, revalidate } = useWidgetData(
-    "today",
-    okTarget,
-    (client) => loadToday(client, new Date()),
-    isTodaySummary,
+    "volume",
+    scopedTarget,
+    (client) => loadVolume(client, new Date(), period),
+    isVolumeSummaryFor(period),
   );
   const state = getCardState({ targetState: target.targetState, targetError: target.targetError, data, error });
   const reload = () => {
@@ -39,15 +44,15 @@ export default function TodayWidget() {
         </CardActions>
       }
     >
-      <Widget.EmptyState {...getEmptyStateProps(state, { title: "Today", subtitle: "Loading…" })} />
+      <Widget.EmptyState {...getEmptyStateProps(state, { title: "Volume", subtitle: "Loading…" })} />
       {state.kind === "data" &&
-        todayStats(state.data, state.target, describeEarlierDay(state.data, Date.now())).map((stat) => (
+        volumeStats(state.data, state.target, describeEarlierPeriod(state.data, Date.now())).map((stat) => (
           <Widget.Stats.Item
             key={stat.id}
             {...statProps({
               stat,
               target: state.target,
-              widget: "today",
+              widget: "volume",
               updatedAt,
               refreshFailed: state.refreshFailed,
               command: { name: "charges", title: "View Charges" },

@@ -11,7 +11,7 @@ import {
 } from "@src/lib/widgets/currency";
 import { formatCount } from "@src/lib/widgets/list";
 import { formatShortDate } from "@src/lib/widgets/time";
-import type { TodaySummary } from "@src/lib/widgets/today";
+import { describeEarlierPeriod, PERIOD_LABELS, type VolumeSummary } from "@src/lib/widgets/volume";
 import { ENVIRONMENT_LABELS } from "@src/lib/widgets/target";
 import type { Environment } from "@src/types";
 
@@ -76,20 +76,22 @@ const currencyStats = (options: {
   id: string;
   /** "Gross", "Available". */
   noun: string;
-  /** Appended to every title, e.g. "Yesterday". */
+  /** Appended to every title but the first, e.g. "Yesterday". */
   suffix?: string;
+  /** In the first title, between environment and account, e.g. "This Week" (default: `suffix`). */
+  note?: string;
   account: StatAccount;
   totals: readonly CurrencyAmount[];
   truncated: boolean;
-  /** "Gross volume today (captured payments)": the tooltip says what the headline is, its title doesn't. */
+  /** "Gross volume this week (captured payments)": the tooltip says what the headline is, its title doesn't. */
   description: string;
   orderNote: string;
   link: StatView["link"];
   empty: string;
 }): StatView[] => {
-  const { id, noun, suffix, account, totals, truncated, description, orderNote, link, empty } = options;
+  const { id, noun, suffix, note = suffix, account, totals, truncated, description, orderNote, link, empty } = options;
   const title = (what: string, first: boolean) =>
-    first ? formatHeadlineTitle(account, suffix) : suffix ? `${what} ${suffix}` : what;
+    first ? formatHeadlineTitle(account, note) : suffix ? `${what} ${suffix}` : what;
   const exact = (t: CurrencyAmount) => `${formatAmount(t.amount, t.currency)}${plus(truncated)}`;
   const atLeast = truncated ? " (at least)" : "";
   if (totals.length === 0) {
@@ -117,17 +119,19 @@ const currencyStats = (options: {
 };
 
 /**
- * Today: gross volume per currency (see {@link currencyStats}), successful payments, failed payments, refunded.
- * `earlierDay` ("Yesterday") marks numbers kept from an earlier day because no refresh has succeeded since midnight:
- * every title says which day they are for, and every stat is stale.
+ * Volume: gross volume per currency (see {@link currencyStats}), successful payments, failed payments, refunded, for the
+ * summary's period. The headline names the period ("Live · Week · Acme GmbH"), so it shows on every card.
+ * `earlierPeriod` ("Yesterday", "Last Week") marks numbers kept from an earlier period because no refresh has succeeded
+ * since it changed: every title says which period they are for, and every stat is stale.
  */
-export const todayStats = (summary: TodaySummary, account: StatAccount, earlierDay?: string): StatView[] => {
-  const day = earlierDay ?? "today";
-  const suffix = earlierDay;
+export const volumeStats = (summary: VolumeSummary, account: StatAccount, earlierPeriod?: string): StatView[] => {
+  const labels = PERIOD_LABELS[summary.period];
+  const day = earlierPeriod ?? labels.phrase;
+  const suffix = earlierPeriod;
   const named = (title: string) => (suffix ? `${title} ${suffix}` : title);
-  const note = earlierDay ? `${earlierDay}'s numbers: today's haven't loaded yet` : "";
+  const note = earlierPeriod ? `${earlierPeriod}'s numbers: ${labels.phrase}'s haven't loaded yet` : "";
   const withNote = (stat: StatView): StatView =>
-    earlierDay ? { ...stat, detail: `${note} · ${stat.detail}`, stale: true } : stat;
+    earlierPeriod ? { ...stat, detail: `${note} · ${stat.detail}`, stale: true } : stat;
   const payments = { dashboardPath: "payments", title: "Open Payments" };
 
   const refunded = summarizeCurrencies(summary.refunded, "0");
@@ -138,6 +142,7 @@ export const todayStats = (summary: TodaySummary, account: StatAccount, earlierD
       id: "gross",
       noun: "Gross",
       suffix,
+      note: earlierPeriod ?? labels.title,
       account,
       totals: summary.gross,
       truncated: summary.chargesTruncated,
@@ -260,8 +265,10 @@ const plural = (count: number, one: string, many = `${one}s`) => `${count} ${cou
 /**
  * All Accounts. Accounts that failed come first, then the others in their stored order, one stat each: the value is
  * the available balance in the account's leading currency; the title is environment, account, "+N cur." when the
- * account has N other currencies, and today's gross volume (leading currency), so a narrow card cuts the gross volume
- * first; the tooltip has every currency of both. Failed accounts show "Error".
+ * account has N other currencies, and the period's gross volume (leading currency) with the period ("$1.5K this
+ * week"), so a narrow card cuts the gross volume first; the tooltip has every currency of both. Failed accounts show
+ * "Error". Gross volume from an earlier period ("$1.5K last week": no refresh has succeeded since the period changed)
+ * says so and is stale.
  *
  * A summary stat comes first whenever something would otherwise go unseen on a narrow card (four stats): an error,
  * profiles without a key for this environment, accounts not loaded, or more accounts than fit.
@@ -269,9 +276,17 @@ const plural = (count: number, one: string, many = `${one}s`) => `${count} ${cou
 export const allAccountsStats = (
   entries: readonly AccountEntry[],
   environment: Environment,
-  options: { maxItems: number; notLoaded: number; withoutKey: number; narrowItems?: number },
+  options: {
+    maxItems: number;
+    notLoaded: number;
+    withoutKey: number;
+    narrowItems?: number;
+    /** Unix ms, to tell gross volume of an earlier period. */
+    now?: number;
+    timeZone?: string;
+  },
 ): AccountStat[] => {
-  const { maxItems, notLoaded, withoutKey, narrowItems = 4 } = options;
+  const { maxItems, notLoaded, withoutKey, narrowItems = 4, now = Date.now(), timeZone } = options;
   const env = ENVIRONMENT_LABELS[environment];
   const ordered = [...entries.filter((e) => !e.result.ok), ...entries.filter((e) => e.result.ok)];
   const stats = ordered.map((entry): AccountStat => {
@@ -285,7 +300,11 @@ export const allAccountsStats = (
         link: { command: "manage-profiles" },
       };
     }
-    const { gross: grossTotals, available: availableTotals, grossTruncated } = entry.result;
+    const { gross: grossTotals, available: availableTotals, grossTruncated, period } = entry.result;
+    const labels = PERIOD_LABELS[period];
+    const earlier = describeEarlierPeriod(entry.result, now, { timeZone });
+    // "today", "this week"; "last week" for the one before, "Week of Mon 23 Nov" before that.
+    const phrase = earlier ? (earlier === labels.previous ? earlier.toLowerCase() : earlier) : labels.phrase;
     const gross = summarizeCurrencies(grossTotals, "0", { compact: true });
     const available = summarizeCurrencies(availableTotals, "0");
     const firstAvailable = availableTotals[0];
@@ -296,15 +315,16 @@ export const allAccountsStats = (
     const others = otherCount > 0 ? [`+${otherCount} cur.`] : [];
     return {
       id: entry.profileId,
-      title: [name, ...others, `${gross.value}${plus(grossTruncated)} today`].join(" · "),
+      title: [name, ...others, `${gross.value}${plus(grossTruncated)} ${phrase}`].join(" · "),
       value: firstAvailable ? formatStatAmount(firstAvailable.amount, firstAvailable.currency) : "0",
       updatedAt: entry.result.updatedAt,
       detail: [
         `Available: ${available.all || "none"}`,
-        `Gross today: ${gross.all || "none"}${grossTruncated ? " (at least)" : ""}`,
+        `Gross ${phrase}: ${gross.all || "none"}${grossTruncated ? " (at least)" : ""}`,
+        ...(earlier ? [`${labels.phrase[0].toUpperCase()}${labels.phrase.slice(1)}'s numbers haven't loaded yet`] : []),
         ...(otherCount > 0 ? [`${currencies.size} currencies, not converted`] : []),
       ].join(" · "),
-      stale: entry.stale,
+      stale: entry.stale || !!earlier,
       link: { dashboardPath: "payments", title: "Open Payments" },
     };
   });

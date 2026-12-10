@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { allAccountsStats, balanceStats, formatStatAmount, todayStats } from "@src/lib/widgets/view";
+import { allAccountsStats, balanceStats, formatStatAmount, volumeStats } from "@src/lib/widgets/view";
 import type { AccountEntry } from "@src/lib/widgets/all-accounts";
 import type { BalanceSummary } from "@src/lib/widgets/balance";
-import type { TodaySummary } from "@src/lib/widgets/today";
+import type { VolumeSummary } from "@src/lib/widgets/volume";
+import type { WidgetPeriod } from "@src/lib/widgets/time";
 
 const plain = (s: string) => s.replace(/\s/g, " ");
 
@@ -19,7 +20,8 @@ describe("formatStatAmount", () => {
 
 const acme = { environment: "live" as const, profileName: "Acme GmbH" };
 const total = (currency: string, amount: number, count = 1) => ({ currency, amount, count });
-const today = (overrides: Partial<TodaySummary> = {}): TodaySummary => ({
+const today = (overrides: Partial<VolumeSummary> = {}): VolumeSummary => ({
+  period: "today",
   gross: [],
   succeeded: 0,
   failed: 0,
@@ -30,14 +32,14 @@ const today = (overrides: Partial<TodaySummary> = {}): TodaySummary => ({
   ...overrides,
 });
 
-describe("todayStats", () => {
-  it("gives each currency its own gross stat, the first titled with environment then account", () => {
-    const stats = todayStats(
+describe("volumeStats", () => {
+  it("gives each currency its own gross stat, the first titled with environment, period, then account", () => {
+    const stats = volumeStats(
       today({ gross: [total("chf", 4900), total("usd", 150000)], succeeded: 2, failed: 1, defaultCurrency: "chf" }),
       acme,
     );
     expect(stats.map((s) => [s.id, s.title, plain(s.value)])).toEqual([
-      ["gross-chf", "Live · Acme GmbH", "CHF 49.00"],
+      ["gross-chf", "Live · Today · Acme GmbH", "CHF 49.00"],
       ["gross-usd", "Gross USD", "$1,500.00"],
       ["succeeded", "Successful", "2"],
       ["failed", "Failed", "1"],
@@ -50,29 +52,29 @@ describe("todayStats", () => {
   });
 
   it("never claims a largest currency without a default one", () => {
-    const stats = todayStats(today({ gross: [total("eur", 100, 3), total("usd", 150000, 1)] }), acme);
+    const stats = volumeStats(today({ gross: [total("eur", 100, 3), total("usd", 150000, 1)] }), acme);
     expect(stats[0].detail).toContain("Currencies by most payments, not converted");
     expect(stats[0].detail).not.toMatch(/largest/i);
   });
 
   it("sums up a third currency and more in Other Currencies", () => {
-    const stats = todayStats(
+    const stats = volumeStats(
       today({ gross: [total("chf", 4900), total("usd", 100), total("eur", 200), total("jpy", 980)] }),
       acme,
     );
     expect(stats.slice(0, 3).map((s) => [s.title, plain(s.value)])).toEqual([
-      ["Live · Acme GmbH", "CHF 49.00"],
+      ["Live · Today · Acme GmbH", "CHF 49.00"],
       ["Gross USD", "$1.00"],
       ["Other Currencies", "+2"],
     ]);
     expect(plain(stats[2].detail)).toBe("Gross volume today (captured payments): €2.00 · ¥980");
     // Exactly three currencies: the third gets its own stat rather than "+1".
-    const three = todayStats(today({ gross: [total("chf", 1), total("usd", 1), total("eur", 1)] }), acme);
-    expect(three.slice(0, 3).map((s) => s.title)).toEqual(["Live · Acme GmbH", "Gross USD", "Gross EUR"]);
+    const three = volumeStats(today({ gross: [total("chf", 1), total("usd", 1), total("eur", 1)] }), acme);
+    expect(three.slice(0, 3).map((s) => s.title)).toEqual(["Live · Today · Acme GmbH", "Gross USD", "Gross EUR"]);
   });
 
   it("shows lower bounds with + on gross and counts when charges hit the cap, and on refunds separately", () => {
-    const stats = todayStats(
+    const stats = volumeStats(
       today({
         gross: [total("usd", 150000)],
         succeeded: 1000,
@@ -83,19 +85,19 @@ describe("todayStats", () => {
       { environment: "test", profileName: "Acme GmbH" },
     );
     expect(stats.map((s) => [s.title, plain(s.value)])).toEqual([
-      ["Test · Acme GmbH", "$1,500.00+"],
+      ["Test · Today · Acme GmbH", "$1,500.00+"],
       ["Successful", "1,000+"],
       ["Failed", "5+"],
       ["Refunded", "$5.00"],
     ]);
     expect(stats[0].detail).toContain("(at least)");
-    const refunds = todayStats(today({ refunded: [total("usd", 500)], refundsTruncated: true }), acme);
+    const refunds = volumeStats(today({ refunded: [total("usd", 500)], refundsTruncated: true }), acme);
     expect(refunds.find((s) => s.id === "refunded")?.value).toBe("$5.00+");
     expect(refunds.find((s) => s.id === "succeeded")?.value).toBe("0");
   });
 
   it("labels numbers from an earlier day and marks them stale", () => {
-    const stats = todayStats(today({ gross: [total("usd", 100)], succeeded: 1 }), acme, "Yesterday");
+    const stats = volumeStats(today({ gross: [total("usd", 100)], succeeded: 1 }), acme, "Yesterday");
     expect(stats.map((s) => s.title)).toEqual([
       "Live · Yesterday · Acme GmbH",
       "Successful Yesterday",
@@ -104,6 +106,31 @@ describe("todayStats", () => {
     ]);
     expect(stats.every((s) => s.stale)).toBe(true);
     expect(stats[0].detail).toMatch(/^Yesterday's numbers: today's haven't loaded yet · Gross volume Yesterday/);
+  });
+
+  it("names the week or month in the headline and the tooltips", () => {
+    const week = volumeStats(today({ period: "week", gross: [total("usd", 100)], succeeded: 1 }), acme);
+    expect(week.map((s) => s.title)).toEqual(["Live · Week · Acme GmbH", "Successful", "Failed", "Refunded"]);
+    expect(week[0].detail).toMatch(/^Gross volume this week \(captured payments\)/);
+    expect(week[1].detail).toBe("Successful payments this week");
+    expect(week.every((s) => !s.stale)).toBe(true);
+    const month = volumeStats(today({ period: "month", refunded: [total("usd", 500)] }), acme);
+    expect(month[0].title).toBe("Live · Month · Acme GmbH");
+    expect(month.find((s) => s.id === "refunded")?.detail).toBe("Refunded this month: $5.00");
+  });
+
+  it("labels numbers from last week or last month and marks them stale", () => {
+    const stats = volumeStats(today({ period: "week", gross: [total("usd", 100)] }), acme, "Last Week");
+    expect(stats.map((s) => s.title)).toEqual([
+      "Live · Last Week · Acme GmbH",
+      "Successful Last Week",
+      "Failed Last Week",
+      "Refunded Last Week",
+    ]);
+    expect(stats.every((s) => s.stale)).toBe(true);
+    expect(stats[0].detail).toMatch(/^Last Week's numbers: this week's haven't loaded yet/);
+    const month = volumeStats(today({ period: "month" }), acme, "Last Month");
+    expect(month[0]).toMatchObject({ title: "Live · Last Month · Acme GmbH", stale: true });
   });
 });
 
@@ -161,7 +188,16 @@ describe("balanceStats", () => {
 });
 
 describe("allAccountsStats", () => {
-  const entry = (id: string, ok = true, currencies = ["usd"]): AccountEntry => ({
+  // Thu 10 Dec 2026 09:30 UTC; today started 9 Dec 23:00 UTC in Zurich.
+  const now = Date.UTC(2026, 11, 10, 9, 30);
+  const todayStart = Date.UTC(2026, 11, 9, 23) / 1000;
+  const entry = (
+    id: string,
+    ok = true,
+    currencies = ["usd"],
+    period: WidgetPeriod = "today",
+    since = todayStart,
+  ): AccountEntry => ({
     profileId: id,
     profileName: id,
     scope: id,
@@ -170,12 +206,14 @@ describe("allAccountsStats", () => {
           ok: true,
           gross: [{ currency: "usd", amount: 150000 }],
           grossTruncated: false,
+          period,
+          since,
           available: currencies.map((currency) => ({ currency, amount: 4567820 })),
           updatedAt: 1,
         }
       : { ok: false, errorKind: "auth" },
   });
-  const options = { maxItems: 12, notLoaded: 0, withoutKey: 0 };
+  const options = { maxItems: 12, notLoaded: 0, withoutKey: 0, now, timeZone: "Europe/Zurich" };
 
   it("shows each account with environment and balance, failures first behind a summary", () => {
     const stats = allAccountsStats([entry("Acme"), entry("Side", false)], "live", options);
@@ -184,6 +222,27 @@ describe("allAccountsStats", () => {
       ["Live · Side · Key rejected", "Error"],
       ["Live · Acme · $1.5K today", "$45.7K"],
     ]);
+  });
+
+  it("names the period after the gross volume", () => {
+    const week = Date.UTC(2026, 11, 6, 23) / 1000;
+    const month = Date.UTC(2026, 10, 30, 23) / 1000;
+    const stats = allAccountsStats(
+      [entry("Acme", true, ["usd"], "week", week), entry("Side", true, ["usd"], "month", month)],
+      "live",
+      options,
+    );
+    expect(stats.map((s) => s.title)).toEqual(["Live · Acme · $1.5K this week", "Live · Side · $1.5K this month"]);
+    expect(stats[0].detail).toContain("Gross this week: $1.5K");
+    expect(stats.every((s) => !s.stale)).toBe(true);
+  });
+
+  it("says when gross volume is from the period before and marks it stale", () => {
+    const lastWeek = Date.UTC(2026, 10, 29, 23) / 1000;
+    const [stat] = allAccountsStats([entry("Acme", true, ["usd"], "week", lastWeek)], "live", options);
+    expect(stat.title).toBe("Live · Acme · $1.5K last week");
+    expect(stat.detail).toContain("This week's numbers haven't loaded yet");
+    expect(stat.stale).toBe(true);
   });
 
   it("needs no summary for a few healthy accounts", () => {
@@ -199,7 +258,7 @@ describe("allAccountsStats", () => {
 
   it("counts accounts without a key and accounts not loaded in the summary", () => {
     const entries = Array.from({ length: 11 }, (_, i) => entry(`P${i}`));
-    const stats = allAccountsStats(entries, "test", { maxItems: 12, notLoaded: 4, withoutKey: 2 });
+    const stats = allAccountsStats(entries, "test", { ...options, notLoaded: 4, withoutKey: 2 });
     expect(stats).toHaveLength(12);
     expect(stats[0]).toMatchObject({ id: "summary", title: "Test · 4 Not Shown · 2 No Key", value: "11 of 17" });
     expect(stats[0].detail).toContain("2 accounts without a Test key");

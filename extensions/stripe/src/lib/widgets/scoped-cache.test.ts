@@ -1,22 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { ErrorScopes, WIDGET_CACHE_VERSION, readEnvelope } from "@src/lib/widgets/scoped-cache";
-import { isTodaySummary, summarizeToday } from "@src/lib/widgets/today";
+import { isVolumeSummary, isVolumeSummaryFor, summarizeVolume } from "@src/lib/widgets/volume";
 import { isBalanceSummary } from "@src/lib/widgets/balance";
 import { isAttentionRows } from "@src/lib/widgets/needs-attention";
 
-const today = summarizeToday([], [], 0);
+const volume = summarizeVolume([], [], 0);
 const envelope = (overrides: object = {}) => ({
-  widget: "today",
+  widget: "volume",
   version: WIDGET_CACHE_VERSION,
   scope: "p:live:fp",
   updatedAt: 1,
-  value: today,
+  value: volume,
   ...overrides,
 });
 
 describe("readEnvelope", () => {
   it("returns data cached by this widget for this scope", () => {
-    expect(readEnvelope(envelope(), { widget: "today", scope: "p:live:fp" }, isTodaySummary)?.value).toEqual(today);
+    expect(readEnvelope(envelope(), { widget: "volume", scope: "p:live:fp" }, isVolumeSummary)?.value).toEqual(volume);
   });
 
   it("drops another widget's data even when the cache key coincides", () => {
@@ -28,21 +28,34 @@ describe("readEnvelope", () => {
     // Data written before the widget name was stored: no name, so dropped.
     expect(
       readEnvelope(
-        { scope: "p:live:fp", updatedAt: 1, value: today },
-        { widget: "today", scope: "p:live:fp" },
-        isTodaySummary,
+        { scope: "p:live:fp", updatedAt: 1, value: volume },
+        { widget: "volume", scope: "p:live:fp" },
+        isVolumeSummary,
       ),
     ).toBeUndefined();
   });
 
   it("drops data for another scope, from another build, or of the wrong shape", () => {
-    const expected = { widget: "today" as const, scope: "p:live:fp" };
-    expect(readEnvelope(envelope({ scope: "p:test:fp" }), expected, isTodaySummary)).toBeUndefined();
-    expect(readEnvelope(envelope({ version: WIDGET_CACHE_VERSION - 1 }), expected, isTodaySummary)).toBeUndefined();
-    expect(readEnvelope(envelope({ value: [{ id: "dp_1" }] }), expected, isTodaySummary)).toBeUndefined();
-    expect(readEnvelope(envelope(), { widget: "today", scope: undefined }, isTodaySummary)).toBeUndefined();
-    expect(readEnvelope(undefined, expected, isTodaySummary)).toBeUndefined();
-    expect(readEnvelope("text", expected, isTodaySummary)).toBeUndefined();
+    const expected = { widget: "volume" as const, scope: "p:live:fp" };
+    expect(readEnvelope(envelope({ scope: "p:test:fp" }), expected, isVolumeSummary)).toBeUndefined();
+    expect(readEnvelope(envelope({ version: WIDGET_CACHE_VERSION - 1 }), expected, isVolumeSummary)).toBeUndefined();
+    expect(readEnvelope(envelope({ value: [{ id: "dp_1" }] }), expected, isVolumeSummary)).toBeUndefined();
+    expect(readEnvelope(envelope(), { widget: "volume", scope: undefined }, isVolumeSummary)).toBeUndefined();
+    expect(readEnvelope(undefined, expected, isVolumeSummary)).toBeUndefined();
+    expect(readEnvelope("text", expected, isVolumeSummary)).toBeUndefined();
+  });
+
+  it("never shows another period's numbers after the period preference changes", () => {
+    // The widget appends the period to the target's scope; the value also says which period it is for.
+    const week = summarizeVolume([], [], 0, { period: "week" });
+    const cached = envelope({ scope: "p:live:fp:week", value: week });
+    expect(readEnvelope(cached, { widget: "volume", scope: "p:live:fp:month" }, isVolumeSummary)).toBeUndefined();
+    expect(
+      readEnvelope(cached, { widget: "volume", scope: "p:live:fp:week" }, isVolumeSummaryFor("week")),
+    ).toBeDefined();
+    expect(
+      readEnvelope(cached, { widget: "volume", scope: "p:live:fp:week" }, isVolumeSummaryFor("month")),
+    ).toBeUndefined();
   });
 });
 

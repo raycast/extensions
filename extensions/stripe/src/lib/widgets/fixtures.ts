@@ -1,4 +1,4 @@
-import type { TodayCharge, TodayRefund } from "@src/lib/widgets/today";
+import type { VolumeCharge, VolumeRefund } from "@src/lib/widgets/volume";
 import type { PayoutSource as BalancePayout } from "@src/lib/widgets/balance";
 import type { DisputeSource, PayoutSource, SubscriptionSource } from "@src/lib/widgets/needs-attention";
 import type { ListPage } from "@src/lib/widgets/list";
@@ -17,7 +17,7 @@ let seq = 0;
 const id = (prefix: string) => `${prefix}_${++seq}`;
 
 /** A charge; by default captured in full when it succeeded, like a card payment without manual capture. */
-export const charge = (overrides: Partial<TodayCharge> = {}): TodayCharge => {
+export const charge = (overrides: Partial<VolumeCharge> = {}): VolumeCharge => {
   const amount = overrides.amount ?? 1000;
   const succeeded = (overrides.status ?? "succeeded") === "succeeded";
   return {
@@ -32,7 +32,7 @@ export const charge = (overrides: Partial<TodayCharge> = {}): TodayCharge => {
   };
 };
 
-export const refund = (overrides: Partial<TodayRefund> = {}): TodayRefund => ({
+export const refund = (overrides: Partial<VolumeRefund> = {}): VolumeRefund => ({
   id: id("re"),
   amount: 500,
   currency: "usd",
