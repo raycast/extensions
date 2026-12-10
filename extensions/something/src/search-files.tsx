@@ -87,11 +87,23 @@ export default function Command() {
         : undefined;
   const unreachable = searching && error !== undefined && isConnectionError(error);
 
+  // Raycast keeps the selected row across renders when its id is still in the list, so a row
+  // picked while typing stayed selected in the results of the finished query, wherever it ranked.
+  // Each new set of results selects its top match instead; the arrow keys move it from there.
+  const [selectedId, setSelectedId] = useState<string>();
+  const [shownResult, setShownResult] = useState(result);
+  if (result !== shownResult) {
+    setShownResult(result);
+    setSelectedId(result?.matches[0]?.path);
+  }
+
   return (
     <List
       isLoading={isLoading || initial.isLoading}
       filtering={false}
       onSearchTextChange={setText}
+      selectedItemId={selectedId}
+      onSelectionChange={(id) => setSelectedId(id ?? undefined)}
       searchBarPlaceholder="Fuzzy search files…"
     >
       {oldMessage ? (
@@ -147,6 +159,7 @@ function MatchItem({ match }: { match: Match }) {
   const path = isDir && match.path.length > 1 ? match.path.slice(0, -1) : match.path;
   return (
     <List.Item
+      id={match.path}
       title={basename(path) || path}
       subtitle={tildify(dirname(path))}
       icon={{ fileIcon: path }}
