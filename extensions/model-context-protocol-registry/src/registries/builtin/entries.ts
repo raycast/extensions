@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "itsha",
+    title: "Itsha",
+    description:
+      "Read, add and update your Itsha to-do and shopping lists, reminders, notes, planners, habit and budget trackers, timers, documents and flowcharts from your AI assistant; connected apps never delete. Official server run by Itsha. Hosted Streamable HTTP server at https://itsha.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration and client ID metadata documents). An Itsha account is required; free accounts can connect.",
+    icon: "https://itsha.com/itsha-icon-512.png",
+    homepage: "https://itsha.com/mcp/docs",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://itsha.com/mcp"],
+    },
+    remoteUrl: "https://itsha.com/mcp",
+  },
+  {
     name: "node4",
     title: "Node4",
     description:
