@@ -1,107 +1,101 @@
-import { Action, ActionPanel, Color, Icon, LaunchType, List, Toast, launchCommand, showToast } from "@raycast/api";
-import { PowerMode, PowerModeTarget, getPowerModeDetails, setPowerMode } from "./utils/powerManagement";
+import { Action, ActionPanel, Color, Icon, List, Toast, showToast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useEffect, useState } from "react";
+import { getPowerBackend } from "./power/powerManagement";
+import { PowerMode, PowerSource, type PowerProfiles } from "./power/types";
+import { refreshLowPowerMenuBar } from "./utils/powerCommands";
 
-async function togglePowerMode(currentSetting: boolean, target: PowerModeTarget): Promise<void> {
-  await setPowerMode(currentSetting ? PowerMode.Normal : PowerMode.Low, target);
+const powerProfiles = [
+  { source: PowerSource.AC, label: "AC power", icon: Icon.Plug },
+  { source: PowerSource.Battery, label: "battery power", icon: Icon.Battery },
+];
 
-  launchCommand({ name: "lowpower-menubar", type: LaunchType.Background }).catch(() => {
-    console.debug("low-power-menubar is disabled");
-  });
+enum SettingsPhase {
+  Loading,
+  Ready,
+  Saving,
+  Unavailable,
 }
 
-export default function Command() {
-  const [batteryPower, setBatteryPower] = useState<boolean>();
-  const [acPower, setACPower] = useState<boolean>();
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+type SettingsState =
+  | { phase: SettingsPhase.Loading | SettingsPhase.Unavailable }
+  | { phase: SettingsPhase.Ready | SettingsPhase.Saving; profiles: PowerProfiles };
+
+export default function LowPowerModeSettings() {
+  const [state, setState] = useState<SettingsState>({ phase: SettingsPhase.Loading });
 
   useEffect(() => {
-    const details = getPowerModeDetails();
-    setBatteryPower(details.battery);
-    setACPower(details.ac);
-    setIsLoading(false);
-  });
+    let active = true;
+
+    async function loadProfiles() {
+      try {
+        const currentProfiles = await getPowerBackend().getProfiles();
+        if (active) setState({ phase: SettingsPhase.Ready, profiles: currentProfiles });
+      } catch (error) {
+        if (active) {
+          setState({ phase: SettingsPhase.Unavailable });
+          await showFailureToast(error, { title: "Could not read power settings" });
+        }
+      }
+    }
+
+    void loadProfiles();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function changeLowPowerMode(source: PowerSource, label: string, enabled: boolean) {
+    if (state.phase !== SettingsPhase.Ready) return;
+
+    const mode = enabled ? PowerMode.Low : PowerMode.Automatic;
+    const { profiles } = state;
+    setState({ phase: SettingsPhase.Saving, profiles });
+
+    try {
+      await getPowerBackend().setMode(mode, source);
+    } catch (error) {
+      setState({ phase: SettingsPhase.Ready, profiles });
+      await showFailureToast(error, { title: `Could not change Low Power Mode on ${label}` });
+      return;
+    }
+
+    setState({ phase: SettingsPhase.Ready, profiles: { ...profiles, [source]: mode } });
+    refreshLowPowerMenuBar();
+    await showToast({
+      title: `Low Power Mode ${enabled ? "enabled" : "disabled"} on ${label}`,
+      style: Toast.Style.Success,
+    });
+  }
+
+  const profiles = "profiles" in state ? state.profiles : undefined;
+  const isLoading = state.phase === SettingsPhase.Loading || state.phase === SettingsPhase.Saving;
 
   return (
     <List navigationTitle="Low Power Mode Settings" isLoading={isLoading}>
-      <List.Item
-        title="Low Power on AC Power"
-        subtitle={acPower ? "Enabled" : "Disabled"}
-        icon={{
-          source: Icon.Plug,
-          tintColor: acPower ? Color.Yellow : Color.Blue,
-        }}
-        actions={
-          <ActionPanel>
-            <Action
-              title={acPower ? "Disable" : "Enable"}
-              onAction={async () => {
-                setIsLoading(true);
+      {powerProfiles.map(({ source, label, icon }) => {
+        const mode = profiles?.[source];
+        const enabled = mode === PowerMode.Low;
 
-                try {
-                  await togglePowerMode(Boolean(acPower), PowerModeTarget.AC);
-                } catch {
-                  setIsLoading(false);
-
-                  showToast({
-                    title: "Failed to toggle low power mode on AC power.",
-                    style: Toast.Style.Failure,
-                  });
-
-                  return;
-                }
-
-                setACPower(!acPower);
-                setIsLoading(false);
-
-                showToast({
-                  title: `Low power mode on AC power is turned ${acPower ? "off" : "on"}`,
-                  style: Toast.Style.Success,
-                });
-              }}
-            />
-          </ActionPanel>
-        }
-      />
-      <List.Item
-        title="Low Power on Battery Power"
-        subtitle={batteryPower ? "Enabled" : "Disabled"}
-        icon={{
-          source: Icon.Battery,
-          tintColor: batteryPower ? Color.Yellow : Color.Blue,
-        }}
-        actions={
-          <ActionPanel>
-            <Action
-              title={batteryPower ? "Disable" : "Enable"}
-              onAction={async () => {
-                setIsLoading(true);
-
-                try {
-                  await togglePowerMode(Boolean(batteryPower), PowerModeTarget.Battery);
-                } catch {
-                  setIsLoading(false);
-
-                  showToast({
-                    title: "Failed to toggle low power mode on battery power.",
-                    style: Toast.Style.Failure,
-                  });
-
-                  return;
-                }
-
-                setBatteryPower(!batteryPower);
-                setIsLoading(false);
-
-                showToast({
-                  title: `Low power mode on battery power is turned ${batteryPower ? "off" : "on"}`,
-                  style: Toast.Style.Success,
-                });
-              }}
-            />
-          </ActionPanel>
-        }
-      />
+        return (
+          <List.Item
+            key={source}
+            title={`Low Power on ${label}`}
+            subtitle={mode === undefined ? "Unavailable" : enabled ? "Enabled" : "Disabled"}
+            icon={{ source: icon, tintColor: enabled ? Color.Yellow : Color.Blue }}
+            actions={
+              mode !== undefined && state.phase === SettingsPhase.Ready ? (
+                <ActionPanel>
+                  <Action
+                    title={enabled ? "Disable" : "Enable"}
+                    onAction={() => changeLowPowerMode(source, label, !enabled)}
+                  />
+                </ActionPanel>
+              ) : undefined
+            }
+          />
+        );
+      })}
     </List>
   );
 }
