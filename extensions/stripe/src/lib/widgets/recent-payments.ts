@@ -2,6 +2,7 @@ import type Stripe from "stripe";
 import { formatAmount } from "@src/lib/money";
 import { redactSecrets } from "@src/lib/redact-secrets";
 import { toChargeViewModel, type ChargeSource } from "@src/lib/mappers/charges";
+import { getStripeId } from "@src/lib/mappers/shared";
 import { classifyWidgetError } from "@src/lib/widgets/errors";
 import type { ListPage } from "@src/lib/widgets/list";
 import { hasFields, isArrayOf } from "@src/lib/widgets/scoped-cache";
@@ -21,8 +22,27 @@ import { formatDayMonth, getLocalTimeZone, wallClock } from "@src/lib/widgets/ti
 /** The fields of a `Stripe.Charge` the widget reads. Any `Stripe.Charge` satisfies it. */
 export type RecentChargeSource = ChargeSource & Pick<Stripe.Charge, "receipt_email">;
 
-/** Payments the card shows: few enough that every row has room for its amount and customer. */
+/** Payments the card shows: few enough that every row has room for its amount and time. */
 export const RECENT_PAYMENTS_MAX_ITEMS = 3;
+
+/** Charges read per refresh, so that failed attempts later retried successfully can be left out and 3 still show. */
+export const RECENT_PAYMENTS_READ_LIMIT = 10;
+
+/**
+ * Leaves out failed charges whose payment intent has another charge that didn't fail: the customer retried and paid,
+ * so the failure is history, not news. Failures that were never retried stay.
+ */
+export const withoutRetriedFailures = <T extends Pick<ChargeSource, "status" | "payment_intent">>(
+  charges: readonly T[],
+): T[] => {
+  const settled = new Set(
+    charges
+      .filter((c) => c.status !== "failed")
+      .map((c) => getStripeId(c.payment_intent))
+      .filter(Boolean),
+  );
+  return charges.filter((c) => c.status !== "failed" || !settled.has(getStripeId(c.payment_intent)));
+};
 
 export type RecentPaymentsClient = {
   charges: { list(params: Stripe.ChargeListParams): Promise<ListPage<RecentChargeSource>> };
@@ -138,19 +158,20 @@ export const toRecentPayment = (charge: RecentChargeSource): RecentPayment => {
 };
 
 /**
- * The latest {@link RECENT_PAYMENTS_MAX_ITEMS} charges, newest first, in one request. The customer is expanded; a restricted
+ * The latest {@link RECENT_PAYMENTS_MAX_ITEMS} charges, newest first, in one request of
+ * {@link RECENT_PAYMENTS_READ_LIMIT}, without failed attempts that were retried successfully. The customer is expanded; a restricted
  * key that may read charges but not customers gets a permission error for that, so the request is repeated once
  * without the expansion. Any other error is thrown.
  */
 export const loadRecentPayments = async (client: RecentPaymentsClient): Promise<RecentPayments> => {
   let page: ListPage<RecentChargeSource>;
   try {
-    page = await client.charges.list({ limit: RECENT_PAYMENTS_MAX_ITEMS, expand: ["data.customer"] });
+    page = await client.charges.list({ limit: RECENT_PAYMENTS_READ_LIMIT, expand: ["data.customer"] });
   } catch (error) {
     if (classifyWidgetError(error) !== "permission") throw error;
-    page = await client.charges.list({ limit: RECENT_PAYMENTS_MAX_ITEMS });
+    page = await client.charges.list({ limit: RECENT_PAYMENTS_READ_LIMIT });
   }
-  const payments = page.data
+  const payments = withoutRetriedFailures(page.data)
     .map(toRecentPayment)
     // Stripe lists newest first; sort anyway (stable), so the card never depends on it.
     .sort((a, b) => b.created - a.created)

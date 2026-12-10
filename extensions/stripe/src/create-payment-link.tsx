@@ -249,7 +249,7 @@ function ProductListItem({
           {canCreate && prices.length > 0 && (
             <>
               <Action
-                title="Create with Default Price"
+                title="Create Payment Link…"
                 icon={Icon.Link}
                 onAction={() => onSelectPrice(product, defaultPrice)}
               />
@@ -258,7 +258,7 @@ function ProductListItem({
                   {prices.map((price) => (
                     <Action
                       key={price.id}
-                      title={`Use ${formatPrice(price)}`}
+                      title={`Use ${formatPrice(price)}…`}
                       icon={Icon.Coins}
                       onAction={() => onSelectPrice(product, price)}
                     />

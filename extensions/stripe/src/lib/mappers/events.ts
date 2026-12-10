@@ -64,7 +64,7 @@ export const getEventCategory = (eventType: string): EventCategory => {
 
 const EVENT_TITLES: Record<string, string> = {
   "charge.succeeded": "Payment Successful",
-  "charge.failed": "Payment Failed",
+  "charge.failed": "Charge Failed",
   "charge.captured": "Payment Captured",
   "charge.refunded": "Payment Refunded",
   "charge.updated": "Payment Updated",

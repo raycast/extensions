@@ -274,12 +274,18 @@ describe("volumeTrendCharts", () => {
     expect(chart.change).toBeUndefined();
   });
 
-  it("has no change when the previous period had no volume", () => {
-    const [chart] = volumeTrendCharts(summaryOf([...Array<number>(14).fill(0), 500]), {
+  it("says New, without a percentage or line, when the earlier period had no volume", () => {
+    const [chart] = volumeTrendCharts(summaryOf([...Array<number>(13).fill(0), 500, 0]), {
       timeZone: TZ,
     });
-    expect(chart.change).toBeUndefined();
+    expect(chart.change).toMatchObject({ text: "New", tone: "up" });
+    expect(chart.change?.tooltip).toContain("No gross volume in the 7 days before");
     expect(chart.referenceLine).toBeUndefined();
+  });
+
+  it("has no change when neither period had volume", () => {
+    const [chart] = volumeTrendCharts(summaryOf(Array<number>(15).fill(0)), { timeZone: TZ });
+    expect(chart?.change).toBeUndefined();
   });
 
   it("gives two currencies a chart each, each titled by its currency, and sums up the rest", () => {

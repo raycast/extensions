@@ -90,6 +90,7 @@ describe("toEventViewModel", () => {
         data: { object: { id: "ch_1", amount: 500, currency: "usd", status: "failed", customer: "cus_1" } },
       }),
     );
+    expect(vm.title).toBe("Charge Failed");
     expect(vm.actionReason).toBe("Payment failed - contact customer");
     expect(vm.subtitle).toBe(formatAmount(500, "usd"));
     expect(vm.iconTooltip).toBe("Payment failed - contact customer");

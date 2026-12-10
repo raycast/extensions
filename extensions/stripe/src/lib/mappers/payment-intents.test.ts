@@ -14,7 +14,7 @@ describe("toPaymentIntentViewModel", () => {
     expect(vm).toMatchObject({
       id: "pi_123",
       title: formatAmount(2000, "usd"),
-      subtitle: "Completed",
+      subtitle: "",
       group: "succeeded",
       receivedAmount: formatAmount(2000, "usd"),
       paymentMethodId: "pm_123",

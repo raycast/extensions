@@ -4,7 +4,7 @@
 
 ### Added
 
-- Widgets: Volume (gross volume, payments, refunds, failures for today, this week or this month), Balance (available, incoming, the next pending or in-transit payout), All Accounts (balance and gross volume for the chosen period), Volume Trend (gross volume per day over 7, 14 or 30 days, against the period before), Recent Payments (the last 3 payments: amount, status and customer as "Lena M.") and Subscriptions (new, cancelled and cancelling subscriptions). Read-only.
+- Widgets: Volume (gross volume, payments, refunds, failures for today, this week or this month), Balance (available, incoming, the next pending or in-transit payout), All Accounts (balance and gross volume for the chosen period), Volume Trend (gross volume per day over 7, 14 or 30 days, against the period before), Recent Payments (the last 3 payments: amount, status and time, with the customer in the tooltip; a failed attempt that was then paid is left out) and Subscriptions (new, cancelled and cancelling subscriptions). Read-only.
 - Search Stripe command: paste an ID, a Dashboard link, an email or a name. Includes a customer detail view.
 - Switch Stripe Account command, and a combined Account and Environment dropdown in every list.
 - Status filters and Stripe search on Charges and Payment Intents; category filter on Events.
@@ -28,9 +28,16 @@
 - Data from one account or environment no longer shows under another after switching.
 - Keyboard shortcuts: Refund ⌘⇧R, Switch Environment ⌘⇧M, Switch Account ⌘⇧P; Delete uses Raycast's standard shortcut.
 - Updated to the latest Stripe API version.
+- Widgets keep the currency when there is nothing to count ("CHF · Today", "CHF 0"), and All Accounts labels the balance ("Available · Acme").
+- Volume Trend shows "New" when the period before had no volume, instead of leaving the comparison out silently.
+- A widget's "Account Not Found" leads with the fix, so a narrow card still shows it.
+- Customer payments use the same shortcuts as Charges (Copy Charge ID ⌘C, View Receipt ⌘↵).
+- Events tell "Charge Failed" from "Payment Failed", and payment intents without a description show the receipt email instead of repeating their status.
+- Create Payment Link's product action reads "Create Payment Link…": it opens the form.
 
 ### Fixed
 
+- Search Stripe's empty state no longer cuts off its hint.
 - Views opened from Manage Customers (payments, subscriptions) and other pushed screens no longer lose the active account.
 - Fill Checkout types a valid future expiry date and is only offered on macOS.
 - Editing the default account no longer overwrites keys set in preferences.

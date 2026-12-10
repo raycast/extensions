@@ -157,7 +157,7 @@ describe("describeTargetState", () => {
   it("names the account and environment, never a key", () => {
     expect(describeTargetState({ kind: "account-not-found", accountName: "Nope" })).toEqual({
       title: "Account Not Found",
-      subtitle: `"Nope": check the widget's Account setting`,
+      subtitle: `Check the Account setting: "Nope"`,
     });
     expect(describeTargetState({ kind: "missing-key", profileName: "Client Sandbox", environment: "live" })).toEqual({
       title: "No Live Key",

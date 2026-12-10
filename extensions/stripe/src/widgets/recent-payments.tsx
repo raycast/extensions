@@ -74,7 +74,6 @@ export default function RecentPaymentsWidget() {
             key={item.id}
             id={item.id}
             title={item.title}
-            subtitle={item.subtitle}
             icon={{ value: STATUS_ICONS[item.status], tooltip: item.iconTooltip }}
             accessories={[
               {

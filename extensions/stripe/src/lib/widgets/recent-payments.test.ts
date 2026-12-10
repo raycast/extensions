@@ -5,6 +5,8 @@ import { WIDGET_INTERVALS } from "@src/lib/widgets/constants";
 import { NOW, NOW_S, HOUR } from "@src/lib/widgets/fixtures";
 import {
   RECENT_PAYMENTS_MAX_ITEMS,
+  RECENT_PAYMENTS_READ_LIMIT,
+  withoutRetriedFailures,
   shortenCustomer,
   describeCustomer,
   formatRelativeTime,
@@ -163,8 +165,24 @@ describe("loadRecentPayments", () => {
     const middle = charge({ created: NOW_S - 2 * HOUR });
     const { client, calls } = fakeClient(() => [older, newest, middle]);
     const result = await loadRecentPayments(client);
-    expect(calls).toEqual([{ limit: RECENT_PAYMENTS_MAX_ITEMS, expand: ["data.customer"] }]);
+    expect(calls).toEqual([{ limit: RECENT_PAYMENTS_READ_LIMIT, expand: ["data.customer"] }]);
     expect(result.payments.map((p) => p.id)).toEqual([newest.id, middle.id, older.id]);
+  });
+
+  it("leaves out a failed attempt whose payment intent was then paid", async () => {
+    const failed = charge({ status: "failed", payment_intent: "pi_1", created: NOW_S - 120 });
+    const retried = charge({ payment_intent: "pi_1", created: NOW_S - 60 });
+    const lone = charge({ status: "failed", payment_intent: "pi_2", created: NOW_S - 30 });
+    const noIntent = charge({ status: "failed", created: NOW_S - 10 });
+    const { client } = fakeClient(() => [noIntent, lone, retried, failed]);
+    const result = await loadRecentPayments(client);
+    expect(result.payments.map((p) => p.id)).toEqual([noIntent.id, lone.id, retried.id]);
+  });
+
+  it("keeps failures that were never retried", () => {
+    const a = charge({ status: "failed", payment_intent: "pi_a" });
+    const b = charge({ status: "failed", payment_intent: "pi_a" });
+    expect(withoutRetriedFailures([a, b])).toEqual([a, b]);
   });
 
   it("never returns more than the card can show", async () => {
@@ -177,8 +195,8 @@ describe("loadRecentPayments", () => {
     const { client, calls } = fakeClient((params) => (params.expand ? permissionError() : [c]));
     const result = await loadRecentPayments(client);
     expect(calls).toEqual([
-      { limit: RECENT_PAYMENTS_MAX_ITEMS, expand: ["data.customer"] },
-      { limit: RECENT_PAYMENTS_MAX_ITEMS },
+      { limit: RECENT_PAYMENTS_READ_LIMIT, expand: ["data.customer"] },
+      { limit: RECENT_PAYMENTS_READ_LIMIT },
     ]);
     expect(result.payments[0].customer).toBe("b@x.ch");
   });

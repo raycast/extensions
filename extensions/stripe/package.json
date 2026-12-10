@@ -421,7 +421,7 @@
     {
       "name": "recent-payments",
       "title": "Recent Payments",
-      "description": "The latest payments of one Stripe account with amount, customer and status.",
+      "description": "The latest payments of one Stripe account with amount, status and time; hover for the customer.",
       "interval": "5m",
       "preferences": [
         {
