@@ -1,84 +1,100 @@
 import { Action, ActionPanel, Icon, LaunchType, Widget, getPreferenceValues, launchCommand } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
+import { showFailureToast, useCachedPromise, usePromise } from "@raycast/utils";
+import { useEffect, useRef } from "react";
 
-import { getCreatedIssues, getMyIssues } from "../api/getIssues";
+import { getWidgetIssues } from "../api/getIssues";
 import { linear } from "../api/linearClient";
 import { getStatusIcon } from "../helpers/states";
 
-import { authorizeWidget, signInWidget } from "./authorize-widget";
-import { useWidgetData, WidgetSetupRequired } from "./use-widget-data";
+import { authorizeWidget, getAccountKey, signInWidget, WidgetSetupRequired } from "./authorize-widget";
 
-type WidgetPreferences = {
-  widgetIssueView?: "assigned" | "created";
-  widgetIssueStatus?: "all" | "started" | "unstarted" | "backlog";
-  widgetIssueSort?: "updated" | "priority";
-};
+async function openIssues(command: string, context?: { widgetIssueId: string }) {
+  try {
+    await launchCommand({ name: command, type: LaunchType.UserInitiated, context });
+  } catch (error) {
+    await showFailureToast(error, { title: "Could not open your issues" });
+  }
+}
 
 export default function MyIssuesWidget() {
+  const { widgetIssueView, widgetIssueStatus, widgetIssueSort } =
+    getPreferenceValues<Preferences.Widgets.MyIssuesWidget>();
+  const command = widgetIssueView === "created" ? "created-issues" : "assigned-issues";
+  const abortable = useRef<AbortController>(null);
   const {
-    widgetIssueView = "assigned",
-    widgetIssueStatus = "all",
-    widgetIssueSort = "updated",
-  } = getPreferenceValues<WidgetPreferences>();
+    data: account,
+    isLoading: isLoadingAccount,
+    revalidate: revalidateAccount,
+  } = usePromise(() => getAccountKey(linear));
   const {
     data: issues,
     error,
-    refresh,
     isLoading,
-  } = useWidgetData(
-    JSON.stringify(["linear-issues", widgetIssueView, widgetIssueStatus, widgetIssueSort]),
-    async (signal) => {
-      await authorizeWidget(linear, signal);
-      const issues = await (widgetIssueView === "created" ? getCreatedIssues() : getMyIssues());
-      return (issues ?? [])
-        .filter((issue) => widgetIssueStatus === "all" || issue.state.type === widgetIssueStatus)
-        .sort((a, b) =>
-          widgetIssueSort === "priority"
-            ? (a.priority || 5) - (b.priority || 5)
-            : new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
-        )
-        .slice(0, 12)
-        .map((issue) => ({
+    revalidate,
+  } = useCachedPromise(
+    // The account is only part of the cache key.
+    async (
+      options: Pick<Preferences.Widgets.MyIssuesWidget, "widgetIssueView" | "widgetIssueStatus" | "widgetIssueSort">,
+      account: string,
+    ) => {
+      await authorizeWidget(linear, abortable.current?.signal);
+      const issues = await getWidgetIssues(options, 12);
+      return {
+        account,
+        issues: issues.map((issue) => ({
           id: issue.id,
           title: issue.title,
           identifier: issue.identifier,
-          url: issue.url,
           state: { type: issue.state.type, color: issue.state.color, name: issue.state.name },
-        }));
+        })),
+      };
     },
-    60_000,
+    [{ widgetIssueView, widgetIssueStatus, widgetIssueSort }, account ?? ""],
+    {
+      abortable,
+      execute: account !== undefined,
+      keepPreviousData: true,
+      // Widgets can't show a toast on their own, so the card shows the error instead.
+      onError: () => {},
+    },
   );
+
+  // Raycast keeps the widget running while its card is visible, so refresh it while it's on screen.
+  useEffect(() => {
+    const timer = setInterval(revalidate, 60_000);
+    return () => clearInterval(timer);
+  }, [revalidate]);
+
   const needsLogin = error instanceof WidgetSetupRequired;
+  // Never show issues cached for a different account, such as before switching accounts.
+  const visibleIssues = !issues || needsLogin || issues.account !== account ? [] : issues.issues;
   const actions = (
     <ActionPanel>
       <Action
         title={needsLogin ? "Log in" : "Open My Issues"}
         icon={needsLogin ? Icon.Person : Icon.List}
         onAction={async () => {
-          if (!needsLogin)
-            return launchCommand({
-              name: widgetIssueView === "created" ? "created-issues" : "assigned-issues",
-              type: LaunchType.UserInitiated,
-            });
+          if (!needsLogin) return openIssues(command);
           try {
             await signInWidget(linear);
-            await refresh();
+            await revalidateAccount();
+            await revalidate();
           } catch (error) {
             await showFailureToast(error, { title: "Could not sign in" });
           }
         }}
       />
-      <Action title="Refresh Issues" icon={Icon.ArrowClockwise} onAction={refresh} />
+      <Action title="Refresh Issues" icon={Icon.ArrowClockwise} onAction={revalidate} />
     </ActionPanel>
   );
   return (
-    <Widget.List isLoading={isLoading} actions={actions}>
+    <Widget.List isLoading={isLoadingAccount || isLoading} actions={actions}>
       {needsLogin ? (
         <Widget.EmptyState title="Log into your account" subtitle="Sign in to Linear to see your issues." />
       ) : (
         <Widget.EmptyState title="My Issues" subtitle={error ? "Couldn't load. Try refreshing." : "Nothing here"} />
       )}
-      {(issues ?? []).map((issue) => (
+      {visibleIssues.map((issue) => (
         <Widget.List.Item
           key={issue.id}
           id={issue.id}
@@ -90,13 +106,7 @@ export default function MyIssuesWidget() {
               <Action
                 title="Open Issue"
                 icon={Icon.Document}
-                onAction={() =>
-                  launchCommand({
-                    name: widgetIssueView === "created" ? "created-issues" : "assigned-issues",
-                    type: LaunchType.UserInitiated,
-                    context: { widgetIssueId: issue.id },
-                  })
-                }
+                onAction={() => openIssues(command, { widgetIssueId: issue.id })}
               />
             </ActionPanel>
           }

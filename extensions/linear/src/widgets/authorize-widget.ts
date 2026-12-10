@@ -1,6 +1,19 @@
+import { createHash } from "node:crypto";
+
 import { OAuthService } from "@raycast/utils";
 
-import { WidgetSetupRequired } from "./use-widget-data";
+/** The user has to sign in from the widget before it can load data. */
+export class WidgetSetupRequired extends Error {}
+
+/**
+ * Identifies the stored credentials without exposing them. Keying cached data by it means one account's issues are
+ * never shown for another, even when a refresh fails after switching accounts.
+ */
+export async function getAccountKey(service: OAuthService) {
+  const tokens = service.personalAccessToken ? undefined : await service.client.getTokens();
+  const credential = service.personalAccessToken ?? tokens?.refreshToken ?? tokens?.accessToken;
+  return credential ? createHash("sha256").update(credential).digest("hex").slice(0, 16) : "signed-out";
+}
 
 /** Explicit sign-in uses the normal authorization view, without launching a command. */
 export async function signInWidget(service: OAuthService) {
@@ -11,7 +24,7 @@ export async function signInWidget(service: OAuthService) {
 }
 
 /** Refresh an existing login without ever opening an authorization prompt in the background. */
-export async function authorizeWidget(service: OAuthService, signal: AbortSignal) {
+export async function authorizeWidget(service: OAuthService, signal?: AbortSignal) {
   if (service.personalAccessToken) {
     service.onAuthorize?.({ token: service.personalAccessToken, type: "personal" });
     return;
