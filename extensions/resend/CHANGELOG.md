@@ -1,5 +1,10 @@
 # Resend Changelog
 
+## [Unread Emails Widget Improvements] - 2026-12-10
+
+- Clicking an email in the Unread Emails widget opens its thread instead of the inbox list
+- Show each email's sender and inbox in a tooltip on its icon, so the subject gets the full row
+
 ## [Widgets] - 2026-12-10
 
 - Add an Unread Emails widget with unread email from every inbox or only the ones you choose, and a Mark as Read action
