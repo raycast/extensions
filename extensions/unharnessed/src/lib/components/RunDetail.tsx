@@ -3,6 +3,7 @@ import { usePromise } from "@raycast/utils";
 import { useCallback, useEffect } from "react";
 import { isAttentionStatus, markSeen } from "@/lib/attention";
 import { RunActions } from "@/lib/components/RunActions";
+import { thinkingLabel } from "@/lib/components/ThinkingDropdown";
 import {
   KIND_LABEL,
   STATUS_LABEL,
@@ -127,6 +128,7 @@ export function RunDetailView({ run, onChange }: { run: RunView; onChange: () =>
           />
           <Detail.Metadata.Label title="Cost" text={formatCost(run.state?.usage.cost)} />
           {model && <Detail.Metadata.Label title="Model" text={catalog ? modelName(model, catalog) : model} />}
+          <Detail.Metadata.Label title="Reasoning Effort" text={thinkingLabel(run.meta.thinking)} />
           {goal?.status && <Detail.Metadata.Label title="Goal State" text={goal.status} />}
           {goal?.continuationsUsed !== undefined && (
             <Detail.Metadata.Label title="Continuations" text={String(goal.continuationsUsed)} />

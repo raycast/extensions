@@ -13,12 +13,19 @@ const LABELS: Record<string, string> = {
   max: "Max",
 };
 
+const DEFAULT_LABEL = "Unharnessed Default";
+
+/** The label of a reasoning effort level; no level means Unharnessed's own default. */
+export function thinkingLabel(level?: string): string {
+  return level ? (LABELS[level] ?? level) : DEFAULT_LABEL;
+}
+
 export function ThinkingDropdown(props: Props) {
   return (
     <Form.Dropdown {...props} title="Reasoning Effort">
-      <Form.Dropdown.Item value="default" title="Unharnessed Default" />
+      <Form.Dropdown.Item value="default" title={DEFAULT_LABEL} />
       {THINKING_LEVELS.map((level) => (
-        <Form.Dropdown.Item key={level} value={level} title={LABELS[level]} />
+        <Form.Dropdown.Item key={level} value={level} title={thinkingLabel(level)} />
       ))}
     </Form.Dropdown>
   );
