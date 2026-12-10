@@ -4,6 +4,7 @@
 
 - Add the ZenMux Usage widget to Root Search with remaining 5-hour and 7-day quota and PAYG balance.
 - Open the full usage dashboard from the widget or refresh the readings from its action panel.
+- Identify cached readings after a refresh fails.
 
 ## [AI Models] - 2026-09-24
 
