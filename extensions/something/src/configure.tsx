@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Color, Form, Icon, List, Toast, showToast, useNavigation, Keyboard } from "@raycast/api";
-import { showFailureToast, useForm } from "@raycast/utils";
+import { showFailureToast, useForm, usePromise } from "@raycast/utils";
 import { basename, dirname } from "node:path";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   DaemonConfig,
   configPath,
@@ -26,24 +26,15 @@ function unique(items: string[]): string[] {
 }
 
 export default function Command() {
-  const [config, setConfigState] = useState<DaemonConfig>();
-  const [loadError, setLoadError] = useState<string>();
-  const [isLoading, setIsLoading] = useState(true);
   const [reindexing, setReindexing] = useState(false);
 
   // The daemon alone writes the file, so this is always what it saved last
-  const reload = useCallback(() => {
-    try {
-      setConfigState(readConfig());
-      setLoadError(undefined);
-    } catch (e) {
-      setLoadError(describe(e));
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(reload, [reload]);
+  const {
+    data: config,
+    error: loadError,
+    isLoading,
+    revalidate: reload,
+  } = usePromise(async () => readConfig(), [], { onError: () => {} });
 
   // After a change to what is indexed, watch the daemon rebuild it
   useEffect(() => {
@@ -90,18 +81,23 @@ export default function Command() {
       }
       return true;
     } catch (e) {
-      toast.style = Toast.Style.Failure;
+      await toast.hide();
       const tooOld = e instanceof DaemonVersionError;
-      toast.title = tooOld
-        ? "something-daemon needs an update"
-        : isConnectionError(e)
-          ? "Can't reach something-daemon"
-          : "Not saved";
-      toast.message = tooOld
-        ? `${describe(e)}. Run: ${UPGRADE_COMMAND}`
-        : isConnectionError(e)
-          ? "Start it to change the config"
-          : describe(e);
+      const unreachable = isConnectionError(e);
+      await showFailureToast(
+        tooOld
+          ? new Error(`${describe(e)}. Run: ${UPGRADE_COMMAND}`)
+          : unreachable
+            ? new Error("Start it to change the config")
+            : e,
+        {
+          title: tooOld
+            ? "something-daemon needs an update"
+            : unreachable
+              ? "Can't reach something-daemon"
+              : "Not saved",
+        },
+      );
       return false;
     }
   }
@@ -142,7 +138,17 @@ export default function Command() {
     return (
       <List>
         {loadError ? (
-          <List.EmptyView icon={Icon.ExclamationMark} title="Can't read the config" description={loadError} />
+          <List.EmptyView
+            icon={Icon.ExclamationMark}
+            title="Can't read the config"
+            description={describe(loadError)}
+            actions={
+              <ActionPanel>
+                <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={reload} />
+                <Action.ShowInFinder path={configPath()} />
+              </ActionPanel>
+            }
+          />
         ) : (
           <SetupHelp />
         )}
