@@ -2,6 +2,7 @@ import { classifyWidgetError, type WidgetErrorKind } from "@src/lib/widgets/erro
 import { loadToday, type TodayClient } from "@src/lib/widgets/today";
 import { summarizeBalance, type BalanceSource } from "@src/lib/widgets/balance";
 import type { CurrencyAmount } from "@src/lib/widgets/currency";
+import { hasFields, isArrayOf, isCurrencyAmount } from "@src/lib/widgets/scoped-cache";
 import type { WidgetTarget } from "@src/lib/widgets/target";
 
 /**
@@ -14,10 +15,10 @@ export type AccountClient = TodayClient & { balance: { retrieve(): Promise<Balan
 
 export type AccountSummaryOk = {
   ok: true;
-  /** Today's gross volume per currency, largest first. */
+  /** Today's gross volume per currency: default currency first, then most payments first. */
   gross: CurrencyAmount[];
   grossTruncated: boolean;
-  /** Available balance per currency, largest first. */
+  /** Available balance per currency (non-zero): default currency first, then by currency code. */
   available: CurrencyAmount[];
   /** Unix ms of the load this came from. Older than the card's own load when kept after a failed refresh. */
   updatedAt: number;
@@ -42,8 +43,8 @@ export const loadAccountSummary = async (
 ): Promise<Omit<AccountSummaryOk, "ok" | "updatedAt">> => {
   const [today, balance] = await Promise.all([loadToday(client, now, timeZone), client.balance.retrieve()]);
   return {
-    gross: today.gross,
-    grossTruncated: today.truncated,
+    gross: today.gross.map(({ currency, amount }) => ({ currency, amount })),
+    grossTruncated: today.chargesTruncated,
     available: summarizeBalance(balance, today.defaultCurrency)
       .map((b) => ({ currency: b.currency, amount: b.available }))
       .filter((b) => b.amount !== 0),
@@ -91,12 +92,25 @@ export const ACCOUNT_ERROR_LABELS: Record<WidgetErrorKind, string> = {
   other: "Couldn't load",
 };
 
-/**
- * Which targets to load when there are at most `maxItems` stats: all of them if they fit, else one fewer than fits, so
- * the last stat can say how many more there are.
- */
-export const splitAccountTargets = <T>(targets: readonly T[], maxItems: number): { load: T[]; notLoaded: number } => {
-  if (targets.length <= maxItems) return { load: [...targets], notLoaded: 0 };
-  const load = targets.slice(0, Math.max(0, maxItems - 1));
+/** Which targets to load: the first `max`; the rest are only counted (the summary stat says how many). */
+export const splitAccountTargets = <T>(targets: readonly T[], max: number): { load: T[]; notLoaded: number } => {
+  const load = targets.slice(0, Math.max(0, max));
   return { load, notLoaded: targets.length - load.length };
 };
+
+const isTotals = isArrayOf(isCurrencyAmount);
+
+/** Minimal shape check for cached {@link AccountEntry} lists. */
+export const isAccountEntries = isArrayOf<AccountEntry>((entry) => {
+  if (!hasFields(entry, { profileId: "string", profileName: "string", scope: "string", result: "object" })) {
+    return false;
+  }
+  const result = (entry as AccountEntry).result;
+  if (!result.ok) return typeof result.errorKind === "string";
+  return (
+    isTotals(result.gross) &&
+    isTotals(result.available) &&
+    typeof result.grossTruncated === "boolean" &&
+    typeof result.updatedAt === "number"
+  );
+});

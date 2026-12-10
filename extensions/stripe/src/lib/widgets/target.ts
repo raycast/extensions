@@ -44,6 +44,7 @@ export type WidgetTargetResult =
   | { kind: "ok"; target: WidgetTarget }
   | { kind: "no-profiles" }
   | { kind: "account-not-found"; accountName: string }
+  | { kind: "ambiguous-name"; accountName: string; count: number }
   | { kind: "missing-key"; profileName: string; environment: Environment };
 
 export const ENVIRONMENT_LABELS: Record<Environment, string> = { live: "Live", test: "Test" };
@@ -60,10 +61,10 @@ export const formatTargetShortLabel = (profileName: string, environment: Environ
 export const resolveWidgetEnvironment = (preference: string | undefined, active: Environment): Environment =>
   isEnvironment(preference) ? preference : active;
 
-/** The profile named `name`, ignoring case and surrounding spaces, or undefined. */
-export const findProfileByName = (profiles: readonly StripeProfile[], name: string): StripeProfile | undefined => {
+/** Every profile named `name`, ignoring case and surrounding spaces. */
+export const findProfilesByName = (profiles: readonly StripeProfile[], name: string): StripeProfile[] => {
   const wanted = name.trim().toLocaleLowerCase();
-  return profiles.find((profile) => profile.name.trim().toLocaleLowerCase() === wanted);
+  return profiles.filter((profile) => profile.name.trim().toLocaleLowerCase() === wanted);
 };
 
 export const getProfileKey = (profile: StripeProfile, environment: Environment): string | undefined =>
@@ -91,7 +92,8 @@ export const toWidgetTarget = (profile: StripeProfile, environment: Environment)
 /**
  * Resolves a single-account widget's target:
  *
- * - `account` set: the profile with that name (case-insensitive); none → `account-not-found`, never another account.
+ * - `account` set: the profile with that name (case-insensitive); none → `account-not-found`, never another account;
+ *   several → `ambiguous-name`, never a guess.
  * - `account` empty: the active profile.
  * - Environment: the widget's `environment` preference, or the active environment for "follow".
  * - No key for that environment → `missing-key`.
@@ -103,8 +105,10 @@ export const resolveWidgetTarget = (state: StoredProfileState, preferences: Widg
 
   let profile: StripeProfile | undefined;
   if (accountName) {
-    profile = findProfileByName(state.profiles, accountName);
-    if (!profile) return { kind: "account-not-found", accountName };
+    const matches = findProfilesByName(state.profiles, accountName);
+    if (matches.length === 0) return { kind: "account-not-found", accountName };
+    if (matches.length > 1) return { kind: "ambiguous-name", accountName, count: matches.length };
+    profile = matches[0];
   } else {
     profile = state.profiles.find((p) => p.id === state.activeProfileId) ?? state.profiles[0];
   }
@@ -140,6 +144,11 @@ export const describeTargetProblem = (
       return {
         title: `No Account Named "${result.accountName}"`,
         subtitle: "Check the widget's Account setting or Manage Stripe Accounts",
+      };
+    case "ambiguous-name":
+      return {
+        title: `${result.count} Accounts Named "${result.accountName}"`,
+        subtitle: "Rename one in Manage Stripe Accounts",
       };
     case "missing-key":
       return {

@@ -80,7 +80,10 @@ function AccountEnvironmentDropdown() {
         tooltip="Environment"
         value={activeEnvironment}
         onChange={(value) => {
-          if (isEnvironment(value) && value !== activeEnvironment) void setActiveEnvironment(value);
+          if (!isEnvironment(value) || value === activeEnvironment) return;
+          // Through the switch hook, so a pinned (pushed) view returns to the root like every other switch.
+          if (activeProfile) void switchTo(activeProfile.id, value);
+          else void setActiveEnvironment(value);
         }}
       >
         {(environments as Environment[]).map((env) => (

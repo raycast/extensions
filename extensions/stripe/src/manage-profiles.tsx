@@ -15,7 +15,7 @@ import {
   openExtensionPreferences,
 } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useProfileContext } from "@src/hooks";
 import type { Environment, StripeProfile } from "@src/types";
 import { withProfileContext } from "@src/components";
@@ -24,6 +24,7 @@ import { hasAnyApiKey, isDefaultProfile, isEnvironment, maskApiKey, normalizeApi
 import { REMOVE_ALL_KEYS_UPDATE } from "@src/lib/profile-mutations";
 import {
   checkKeyAccount,
+  resolveAccountId,
   suggestReadOnly,
   validateApiKeyInput,
   type AccountCheckResult,
@@ -84,8 +85,9 @@ interface ProfileFormProps {
  * ProfileForm - Form for creating or editing a Stripe profile.
  *
  * On submit the keys are checked locally (type, environment, whitespace), then each new or changed key is checked
- * with Stripe by reading its account, which fills in the account id. A rejected key is a field error; a check that
- * could not run (offline) offers "Save Anyway". Keys never appear in errors or toasts.
+ * with Stripe by reading its account; the Live key's account fills in the account id (see `resolveAccountId`). A
+ * rejected key is a field error; a check that could not run (offline) offers "Save Anyway" until the form is edited,
+ * submitted again or closed. Keys never appear in errors or toasts.
  */
 const ProfileForm = ({ profile, onSubmit }: ProfileFormProps) => {
   const { pop } = useNavigation();
@@ -101,15 +103,41 @@ const ProfileForm = ({ profile, onSubmit }: ProfileFormProps) => {
     test: profile?.testApiKey ?? "",
     live: profile?.liveApiKey ?? "",
   });
+  // Set while a key check or a save runs: a second submit (or "Save Anyway") is ignored meanwhile.
   const submitting = useRef(false);
+  // The "Couldn't Check Key" toast whose "Save Anyway" would save the values that were checked. Any edit, a new
+  // submit or closing the form drops it, so the action can never save stale values or pop another view.
+  const pendingSave = useRef<Toast | null>(null);
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      const toast = pendingSave.current;
+      pendingSave.current = null;
+      void toast?.hide();
+    };
+  }, []);
+
+  /** Drops a pending "Save Anyway": the form changed since the check, so the user must submit again. */
+  const dropPendingSave = () => {
+    const toast = pendingSave.current;
+    if (!toast) return;
+    pendingSave.current = null;
+    void toast.hide();
+  };
 
   const handleKeyChange = (environment: Environment) => (value: string) => {
+    dropPendingSave();
     keysRef.current = { ...keysRef.current, [environment]: value };
     if (keyErrors[environment]) setKeyErrors((errors) => ({ ...errors, [environment]: undefined }));
     if (!readOnlyTouched.current) setReadOnly(suggestReadOnly([keysRef.current.test, keysRef.current.live]));
   };
 
+  /** Saves and closes the form. Returns without saving if the form was closed meanwhile. */
   const save = async (input: ProfileInput, detail?: string) => {
+    if (!mounted.current) return;
     try {
       await onSubmit(input);
       await showToast({
@@ -117,7 +145,7 @@ const ProfileForm = ({ profile, onSubmit }: ProfileFormProps) => {
         title: profile ? "Profile Updated" : "Profile Created",
         message: detail ? `${input.name}: ${detail}` : input.name,
       });
-      pop();
+      if (mounted.current) pop();
     } catch (error) {
       await showFailureToast(error, { title: "Failed to save profile" });
     }
@@ -125,6 +153,8 @@ const ProfileForm = ({ profile, onSubmit }: ProfileFormProps) => {
 
   const handleSubmit = async (values: ProfileFormValues) => {
     if (submitting.current) return;
+    // A new submit supersedes an earlier "Save Anyway" offer.
+    dropPendingSave();
     const name = values.name.trim();
     if (!name) setNameError("Name is required");
 
@@ -147,13 +177,24 @@ const ProfileForm = ({ profile, onSubmit }: ProfileFormProps) => {
       defaultEnvironment: isEnvironment(values.defaultEnvironment) ? values.defaultEnvironment : undefined,
     };
 
+    const changed = (environment: Environment) =>
+      input[KEY_FIELD[environment]] !== normalizeApiKey(profile?.[KEY_FIELD[environment]]);
+    const liveChanged = changed("live");
+
     // Only new or changed keys are checked with Stripe: renaming a profile needs no network.
-    const toCheck = (["live", "test"] as const).filter((environment) => {
-      const key = input[KEY_FIELD[environment]];
-      return !!key && key !== normalizeApiKey(profile?.[KEY_FIELD[environment]]);
-    });
+    const toCheck = (["live", "test"] as const).filter(
+      (environment) => !!input[KEY_FIELD[environment]] && changed(environment),
+    );
     if (toCheck.length === 0) {
-      await save(input);
+      // A removed Live key takes its account id with it.
+      const { accountId: resolvedId } = resolveAccountId(input.accountId, {}, liveChanged);
+      setAccountId(resolvedId ?? "");
+      submitting.current = true;
+      try {
+        await save({ ...input, accountId: resolvedId });
+      } finally {
+        submitting.current = false;
+      }
       return;
     }
 
@@ -170,6 +211,13 @@ const ProfileForm = ({ profile, onSubmit }: ProfileFormProps) => {
           result: await checkKey(input[KEY_FIELD[environment]] as string),
         })),
       );
+      if (!mounted.current) {
+        // The form was closed while the keys were checked: nothing is saved.
+        toast.style = Toast.Style.Failure;
+        toast.title = "Profile Not Saved";
+        toast.message = "The form was closed before the key check finished.";
+        return;
+      }
 
       const invalid = results.filter(({ result }) => result.status === "invalid");
       if (invalid.length > 0) {
@@ -184,11 +232,16 @@ const ProfileForm = ({ profile, onSubmit }: ProfileFormProps) => {
         return;
       }
 
-      // Prefer the Live account id: a Test key may belong to a sandbox with its own id.
-      const found = results.find(({ result }) => result.status === "ok")?.result;
-      const verified = found?.status === "ok" ? found : undefined;
-      if (verified) setAccountId(verified.accountId);
-      const checkedInput: ProfileInput = verified ? { ...input, accountId: verified.accountId } : input;
+      // The account id comes from the Live key only: a Test key may belong to a sandbox with its own id.
+      const byEnvironment = Object.fromEntries(results.map(({ environment, result }) => [environment, result]));
+      const { accountId: resolvedId, testAccountDiffers } = resolveAccountId(
+        input.accountId,
+        byEnvironment,
+        liveChanged,
+      );
+      setAccountId(resolvedId ?? "");
+      const checkedInput: ProfileInput = { ...input, accountId: resolvedId };
+      const sandboxNote = testAccountDiffers ? "Test key belongs to a different account (sandbox)" : undefined;
 
       const unreachable = results.find(({ result }) => result.status === "unreachable")?.result;
       if (unreachable && unreachable.status === "unreachable") {
@@ -199,19 +252,28 @@ const ProfileForm = ({ profile, onSubmit }: ProfileFormProps) => {
           title: "Save Anyway",
           onAction: (t) => {
             void t.hide();
-            void save(checkedInput);
+            // Only the offer still on screen counts: an edit, a new submit or closing the form withdrew it.
+            if (pendingSave.current !== toast || !mounted.current || submitting.current) return;
+            pendingSave.current = null;
+            submitting.current = true;
+            void save(checkedInput).finally(() => {
+              submitting.current = false;
+            });
           },
         };
+        pendingSave.current = toast;
         return;
       }
 
       await toast.hide();
-      const detail = verified
-        ? verified.displayName
-          ? `${verified.displayName} (${verified.accountId})`
-          : verified.accountId
-        : "key works; it can't read account details";
-      await save(checkedInput, detail);
+      const verified = [byEnvironment.live, byEnvironment.test].find((result) => result?.status === "ok");
+      const accountDetail =
+        verified?.status === "ok"
+          ? verified.displayName
+            ? `${verified.displayName} (${verified.accountId})`
+            : verified.accountId
+          : "key works; it can't read account details";
+      await save(checkedInput, [accountDetail, sandboxNote].filter(Boolean).join(". "));
     } finally {
       submitting.current = false;
       setIsChecking(false);
@@ -248,7 +310,10 @@ const ProfileForm = ({ profile, onSubmit }: ProfileFormProps) => {
         placeholder="My Business Account"
         defaultValue={profile?.name}
         error={nameError}
-        onChange={() => nameError && setNameError(undefined)}
+        onChange={() => {
+          dropPendingSave();
+          if (nameError) setNameError(undefined);
+        }}
       />
 
       <Form.Separator />
@@ -282,6 +347,7 @@ const ProfileForm = ({ profile, onSubmit }: ProfileFormProps) => {
         label="Read-only (hide actions that change Stripe data)"
         value={readOnly}
         onChange={(value) => {
+          dropPendingSave();
           readOnlyTouched.current = true;
           setReadOnly(value);
         }}
@@ -292,6 +358,7 @@ const ProfileForm = ({ profile, onSubmit }: ProfileFormProps) => {
         id="defaultEnvironment"
         title="Default Environment"
         defaultValue={profile?.defaultEnvironment ?? LAST_USED}
+        onChange={dropPendingSave}
         info="The environment to switch to when you make this account active, if it has a key for it."
       >
         <Form.Dropdown.Item value={LAST_USED} title="Use Last Used" icon={Icon.Clock} />
@@ -306,11 +373,19 @@ const ProfileForm = ({ profile, onSubmit }: ProfileFormProps) => {
         title="Account ID"
         placeholder="acct_… (filled in when the key is checked)"
         value={accountId}
-        onChange={setAccountId}
+        onChange={(value) => {
+          if (value !== accountId) dropPendingSave();
+          setAccountId(value);
+        }}
         info="Filled in from Stripe when a key is checked. For reference only."
       />
 
-      <Form.Dropdown id="color" title="Color" defaultValue={profile?.color || PROFILE_COLORS[0].value}>
+      <Form.Dropdown
+        id="color"
+        title="Color"
+        defaultValue={profile?.color || PROFILE_COLORS[0].value}
+        onChange={dropPendingSave}
+      >
         {PROFILE_COLORS.map((color) => (
           <Form.Dropdown.Item key={color.value} value={color.value} title={color.name} />
         ))}

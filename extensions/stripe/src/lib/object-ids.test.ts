@@ -109,6 +109,22 @@ describe("parseSearchInput", () => {
     });
   });
 
+  it("returns the account a Dashboard URL is for", () => {
+    expect(parseSearchInput("https://dashboard.stripe.com/acct_1Abc/test/invoices/in_RkLena0003")).toMatchObject({
+      id: "in_RkLena0003",
+      accountId: "acct_1Abc",
+    });
+    expect(parseSearchInput("https://dashboard.stripe.com/acct_1Abc/connect/accounts/acct_2Def")).toMatchObject({
+      id: "acct_2Def",
+      accountId: "acct_1Abc",
+    });
+    // A connected account that is the object itself is not the account the Dashboard shows.
+    expect(parseSearchInput("https://dashboard.stripe.com/connect/accounts/acct_1Abc")).not.toHaveProperty("accountId");
+    expect(parseSearchInput("https://dashboard.stripe.com/test/payments/pi_3RkUncaptured001")).not.toHaveProperty(
+      "accountId",
+    );
+  });
+
   it("treats other URLs as text", () => {
     expect(parseSearchInput("https://example.com/payments/pi_123abc")).toEqual({
       kind: "text",
@@ -126,10 +142,40 @@ describe("parseSearchInput", () => {
   });
 
   it("never passes API keys or webhook secrets on", () => {
-    expect(parseSearchInput(fakeKey("sk", "test", "FAKE0"))).toEqual({ kind: "secret" });
-    expect(parseSearchInput(fakeKey("rk", "live", "FAKE0"))).toEqual({ kind: "secret" });
-    expect(parseSearchInput(` "${fakeKey("pk", "live", "FAKE0")}" `)).toEqual({ kind: "secret" });
-    expect(parseSearchInput(fakeKey("whsec", "FAKE0"))).toEqual({ kind: "secret" });
-    expect(parseSearchInput(`key is ${fakeKey("sk", "live", "FAKE0")}`)).toEqual({ kind: "secret" });
+    const apiKey = { kind: "secret", secret: "api_key" };
+    expect(parseSearchInput(fakeKey("sk", "test", "FAKE0"))).toEqual(apiKey);
+    expect(parseSearchInput(fakeKey("rk", "live", "FAKE0"))).toEqual(apiKey);
+    expect(parseSearchInput(` "${fakeKey("pk", "live", "FAKE0")}" `)).toEqual(apiKey);
+    expect(parseSearchInput(fakeKey("whsec", "FAKE0"))).toEqual(apiKey);
+    expect(parseSearchInput(`key is ${fakeKey("sk", "live", "FAKE0")}`)).toEqual(apiKey);
+  });
+
+  it("never passes ephemeral keys on", () => {
+    expect(parseSearchInput(fakeKey("ek", "test", "FAKE0"))).toEqual({ kind: "secret", secret: "api_key" });
+    expect(parseSearchInput(fakeKey("ek", "live", "FAKE0"))).toEqual({ kind: "secret", secret: "api_key" });
+  });
+
+  it("never treats a client secret as an id, and offers only its intent's id", () => {
+    const paymentIntentSecret = fakeKey("pi", "3RkFake0001", "secret", "FAKE0abc");
+    const setupIntentSecret = fakeKey("seti", "1RkFake0002", "secret", "FAKE0def");
+    expect(classifyStripeId(paymentIntentSecret)).toBeNull();
+    expect(parseSearchInput(paymentIntentSecret)).toEqual({
+      kind: "secret",
+      secret: "client_secret",
+      baseId: "pi_3RkFake0001",
+    });
+    expect(parseSearchInput(` "${setupIntentSecret}" `)).toEqual({
+      kind: "secret",
+      secret: "client_secret",
+      baseId: "seti_1RkFake0002",
+    });
+    // Anything else carrying "_secret_" (e.g. a checkout URL with a client secret) is a secret without a base id.
+    expect(parseSearchInput(`https://example.com/pay?cs=${paymentIntentSecret}`)).toEqual({
+      kind: "secret",
+      secret: "client_secret",
+    });
+    expect(parseSearchInput(`https://dashboard.stripe.com/payments/${paymentIntentSecret}`)).toMatchObject({
+      kind: "secret",
+    });
   });
 });

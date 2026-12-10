@@ -167,16 +167,17 @@ const PaymentIntents = () => {
       planSearch(searchText, { objectTypes: ["payment_intent"], statusClauses: filter.clauses, supportsLast4: false }),
     [searchText, filter],
   );
-  const { isLoading, data, error, pagination, revalidate, searchError } = useSearchableList<Stripe.PaymentIntent>({
-    resource: "payment_intents",
-    label: "Payment Intents",
-    plan,
-    matchesFilter: filter.matches,
-    searchFields: paymentIntentSearchFields,
-    list: (stripe, params) => stripe.paymentIntents.list(params),
-    search: (stripe, params) => stripe.paymentIntents.search(params),
-    retrieve: (stripe, id) => stripe.paymentIntents.retrieve(id),
-  });
+  const { isLoading, data, error, pagination, revalidate, searchError, queryNeedsSearch } =
+    useSearchableList<Stripe.PaymentIntent>({
+      resource: "payment_intents",
+      label: "Payment Intents",
+      plan,
+      matchesFilter: filter.matches,
+      searchFields: paymentIntentSearchFields,
+      list: (stripe, params) => stripe.paymentIntents.list(params),
+      search: (stripe, params) => stripe.paymentIntents.search(params),
+      retrieve: (stripe, id) => stripe.paymentIntents.retrieve(id),
+    });
   const { dashboardUrl } = useStripeDashboard();
   const sections = useMemo(() => groupPaymentIntents(data.map(toPaymentIntentViewModel)), [data]);
   const isFiltered = searchText.trim() !== "" || status !== "all";
@@ -199,23 +200,44 @@ const PaymentIntents = () => {
     >
       {!isLoading && sections.length === 0 && (
         <List.EmptyView
-          icon={error ? Icon.Warning : isFiltered ? Icon.MagnifyingGlass : Icon.Coins}
+          icon={
+            error
+              ? Icon.Warning
+              : plan.kind === "secret"
+                ? { source: Icon.Lock, tintColor: Color.Red }
+                : isFiltered
+                  ? Icon.MagnifyingGlass
+                  : Icon.Coins
+          }
           title={
-            error ? "Could Not Load Payment Intents" : isFiltered ? "No Matching Payment Intents" : "No Payment Intents"
+            error
+              ? "Could Not Load Payment Intents"
+              : queryNeedsSearch
+                ? "This Query Needs Stripe Search"
+                : isFiltered
+                  ? "No Matching Payment Intents"
+                  : "No Payment Intents"
           }
           description={
             error
               ? "Check your connection and API key, then try again."
               : plan.kind === "secret"
-                ? "That looks like an API key. It was not sent anywhere."
-                : searchError
-                  ? `Search failed, so only loaded payment intents were filtered: ${searchError}`
-                  : isFiltered
-                    ? "New payment intents can take up to a minute to appear in search."
-                    : "No payment intents in this account yet."
+                ? "That looks like an API key or client secret. It was not sent anywhere."
+                : queryNeedsSearch
+                  ? `This query needs Stripe Search, which isn't available for this account. Search by ID, customer, email or amount instead, or clear the search to list all payment intents.${searchError ? `\n\n${searchError}` : ""}`
+                  : searchError
+                    ? `Search failed, so only loaded payment intents were filtered: ${searchError}`
+                    : isFiltered
+                      ? pagination?.hasMore
+                        ? "None of the payment intents checked so far match. Search older ones to keep looking."
+                        : "New payment intents can take up to a minute to appear in search."
+                      : "No payment intents in this account yet."
           }
           actions={
             <ActionPanel>
+              {isFiltered && pagination?.hasMore && !error && (
+                <Action title="Search Older Payment Intents" icon={Icon.ArrowDown} onAction={pagination.onLoadMore} />
+              )}
               <Action title="Reload" icon={Icon.ArrowClockwise} onAction={revalidate} />
               <ProfileSwitcherActions />
             </ActionPanel>

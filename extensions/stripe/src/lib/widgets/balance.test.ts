@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findNextPayout, loadBalance, summarizeBalance } from "@src/lib/widgets/balance";
+import { findNextPayout, isBalanceSummary, loadBalance, summarizeBalance } from "@src/lib/widgets/balance";
 import { HOUR, NOW_S, listEndpoint, payout } from "@src/lib/widgets/fixtures";
 
 const balance = {
@@ -15,17 +15,17 @@ const balance = {
 };
 
 describe("summarizeBalance", () => {
-  it("joins available and pending per currency, largest available first", () => {
+  it("joins available and pending per currency, by currency code (amounts can't be ranked across currencies)", () => {
     expect(summarizeBalance(balance)).toEqual([
-      { currency: "jpy", available: 1250000, pending: 0 },
-      { currency: "usd", available: 4567820, pending: 0 },
       { currency: "chf", available: 1284550, pending: 129900 },
       { currency: "eur", available: 0, pending: -12000 },
+      { currency: "jpy", available: 1250000, pending: 0 },
+      { currency: "usd", available: 4567820, pending: 0 },
     ]);
   });
 
   it("puts the default currency first", () => {
-    expect(summarizeBalance(balance, "chf").map((b) => b.currency)).toEqual(["chf", "jpy", "usd", "eur"]);
+    expect(summarizeBalance(balance, "usd").map((b) => b.currency)).toEqual(["usd", "chf", "eur", "jpy"]);
   });
 });
 
@@ -84,5 +84,15 @@ describe("loadBalance", () => {
     });
     expect(summary.currencies).toHaveLength(12);
     expect(summary.currencyCount).toBe(14);
+  });
+});
+
+describe("isBalanceSummary", () => {
+  it("accepts a balance summary and rejects other widgets' data", () => {
+    expect(isBalanceSummary({ currencies: [{ currency: "chf", available: 1, pending: 0 }], currencyCount: 1 })).toBe(
+      true,
+    );
+    expect(isBalanceSummary({ gross: [], succeeded: 0, failed: 0, refunded: [], since: 0 })).toBe(false);
+    expect(isBalanceSummary([])).toBe(false);
   });
 });

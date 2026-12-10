@@ -3,6 +3,8 @@ import {
   buildAttentionRows,
   countAttentionItems,
   disputeRows,
+  formatAttentionCount,
+  isAttentionRows,
   failedPayoutRows,
   loadNeedsAttention,
   pastDueRows,
@@ -124,6 +126,71 @@ describe("buildAttentionRows", () => {
   it("fits exactly without a more row", () => {
     const disputes = Array.from({ length: 4 }, () => dispute());
     expect(buildAttentionRows({ ...empty, disputes }, NOW, 4).map((r) => r.kind)).toEqual(Array(4).fill("dispute"));
+  });
+});
+
+describe("lists that hit their page cap", () => {
+  const none = { disputes: false, payouts: false, subscriptions: false };
+
+  it("never looks all clear: an empty card gets a More in Dashboard row", () => {
+    const rows = buildAttentionRows({ ...empty, truncated: { ...none, disputes: true } }, NOW, 11);
+    expect(rows).toEqual([
+      expect.objectContaining({ kind: "more", title: "More in Dashboard", path: "disputes", truncated: true }),
+    ]);
+    expect(formatAttentionCount(rows)).toBe("0+ to review");
+  });
+
+  it("ends the shown rows with a more row and counts N+", () => {
+    const rows = buildAttentionRows(
+      {
+        ...empty,
+        disputes: [dispute()],
+        failedPayouts: [payout({ status: "failed" })],
+        truncated: { ...none, payouts: true },
+      },
+      NOW,
+      11,
+    );
+    expect(rows.map((r) => r.kind)).toEqual(["dispute", "payout", "more"]);
+    expect(rows[2]).toMatchObject({ path: "payouts", query: { status: "failed" } });
+    expect(formatAttentionCount(rows)).toBe("2+ to review");
+  });
+
+  it("says N+ More when rows were left out too", () => {
+    const disputes = Array.from({ length: 12 }, () => dispute());
+    const rows = buildAttentionRows({ ...empty, disputes, truncated: { ...none, disputes: true } }, NOW, 11);
+    expect(rows).toHaveLength(11);
+    expect(rows[10]).toMatchObject({ kind: "more", title: "2+ More", hidden: 2 });
+    expect(formatAttentionCount(rows)).toBe("12+ to review");
+  });
+
+  it("keeps the failed payments row when charges hit the cap, even with none failed among those read", () => {
+    const rows = buildAttentionRows({ ...empty, failedCharges: { count: 0, truncated: true } }, NOW, 11);
+    expect(rows).toEqual([
+      expect.objectContaining({ kind: "failed-charges", title: "Failed Payments", subtitle: "Check in Dashboard" }),
+    ]);
+    expect(formatAttentionCount(rows)).toBe("0+ to review");
+  });
+
+  it("reads disputes past the default cap, as Stripe can't filter them by status", async () => {
+    const older = Array.from({ length: 450 }, () => dispute({ status: "won" }));
+    const disputes = listEndpoint([...older, dispute({ id: "dp_open_old" })]);
+    const empty = listEndpoint([]);
+    const input = await loadNeedsAttention(
+      { disputes, payouts: empty, subscriptions: empty, charges: listEndpoint([]) },
+      NOW,
+    );
+    expect(disputes.calls).toHaveLength(5);
+    expect(input.disputes.map((d) => d.id)).toContain("dp_open_old");
+    expect(input.truncated).toEqual(none);
+  });
+});
+
+describe("isAttentionRows", () => {
+  it("accepts rows and rejects other widgets' data", () => {
+    expect(isAttentionRows(buildAttentionRows({ ...empty, disputes: [dispute()] }, NOW, 11))).toBe(true);
+    expect(isAttentionRows({ gross: [], succeeded: 0 })).toBe(false);
+    expect(isAttentionRows([{ currency: "usd", amount: 1 }])).toBe(false);
   });
 });
 

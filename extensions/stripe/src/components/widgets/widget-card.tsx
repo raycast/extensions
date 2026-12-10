@@ -51,7 +51,7 @@ export const statProps = (options: {
     updatedAt,
     widget,
     label: target.label,
-    refreshFailed: refreshFailed || !!stale,
+    refreshFailed: refreshFailed || !!stale || !!stat.stale,
     detail: stat.detail,
   });
   const link = stat.link;

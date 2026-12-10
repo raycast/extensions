@@ -3,7 +3,7 @@ import { Action, ActionPanel, Color, Detail, Icon, Keyboard, List, showToast, To
 import { useCachedPromise } from "@raycast/utils";
 import type Stripe from "stripe";
 import { ListContainer, ProfileSwitcherActions, withProfileContext } from "@src/components";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { runMutation, useConfirmMutation, useInFlightGuard } from "@src/components/mutations";
 import { isSameScope, useProfileContext, useStripeClient, useStripeDashboard, useStripeScope } from "@src/hooks";
 import type { StripeScope } from "@src/hooks/use-stripe-scope";
@@ -12,7 +12,7 @@ import { formatAmount } from "@src/lib/money";
 import { formatRecurringTotal, getCurrentPeriodEnd, getRecurringTotal } from "@src/lib/subscriptions";
 import { getCancellationState, getResumeParams } from "@src/lib/subscription-cancellation";
 import { planInvoiceRefund } from "@src/lib/invoice-refunds";
-import { createIdempotencyKey } from "@src/lib/idempotency";
+import { createIdempotencyKeyStore } from "@src/lib/idempotency";
 import { getCustomerId, getCustomerLabel, isExpandedCustomer } from "@src/lib/customers";
 import { convertTimestampToDate, getSubscriptionStatusColor } from "@src/utils";
 import { handleStripeError } from "@src/utils/error-handling";
@@ -132,6 +132,8 @@ export function SubscriptionList({ customerId }: SubscriptionListProps = {}) {
   const scopeRef = useRef(scope);
   scopeRef.current = scope;
   const isCurrent = (row: SubscriptionRow) => isSameScope(row.scope, scopeRef.current);
+  // One key per refund (charge and amount), reused until it succeeds, so a retry after a timeout can't refund twice.
+  const [refundKeys] = useState(() => createIdempotencyKeyStore("refund"));
 
   const {
     isLoading,
@@ -296,8 +298,9 @@ export function SubscriptionList({ customerId }: SubscriptionListProps = {}) {
       });
       if (!confirmed || !isCurrent(row)) return;
 
-      const idempotencyKey = createIdempotencyKey("refund");
       const { chargeId, amount } = plan;
+      const request = [chargeId, amount, "last-payment"].join(":");
+      const idempotencyKey = refundKeys.keyFor(request);
       const refund = await runMutation({
         progressTitle: "Processing refund",
         successTitle: `Refunded ${amountLabel} to ${customerLabel}`,
@@ -308,7 +311,9 @@ export function SubscriptionList({ customerId }: SubscriptionListProps = {}) {
         action: () =>
           stripe.refunds.create({ charge: chargeId, amount, reason: "requested_by_customer" }, { idempotencyKey }),
       });
-      if (refund) revalidate();
+      if (refund) refundKeys.succeeded(request);
+      // Also after a failure or timeout: Stripe may have processed the refund, so reload the refundable state.
+      revalidate();
     });
 
   return (
@@ -318,7 +323,15 @@ export function SubscriptionList({ customerId }: SubscriptionListProps = {}) {
       isLoading={isLoading}
       pagination={pagination}
     >
-      <List.EmptyView title="No Subscriptions Found" icon={Icon.Calendar} />
+      <List.EmptyView
+        title="No Subscriptions Found"
+        icon={Icon.Calendar}
+        actions={
+          <ActionPanel>
+            <ProfileSwitcherActions />
+          </ActionPanel>
+        }
+      />
       {rows?.map((row) => {
         const { subscription } = row;
         // Rows from another profile, environment or key stay read-only until the current scope has loaded, and a

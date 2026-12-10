@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import type Stripe from "stripe";
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import { ListContainer, ProfileSwitcherActions, withProfileContext } from "@src/components";
+import { ListContainer, ProfileSwitcherActions, useAccountSwitch, withProfileContext } from "@src/components";
 import { CustomerDetail } from "@src/components/customer-detail";
 import { SHORTCUTS } from "@src/constants/keyboard-shortcuts";
 import {
@@ -14,13 +14,14 @@ import {
   useStripeScope,
 } from "@src/hooks";
 import type { StripeScope } from "@src/hooks/use-stripe-scope";
+import { environmentsWithKeys } from "@src/lib/account-switch";
 import { humanize } from "@src/lib/mappers/shared";
 import { parseSearchInput, type StripeObjectInfo, type StripeObjectType } from "@src/lib/object-ids";
 import { STRIPE_PAGE_SIZE } from "@src/lib/pagination";
 import { redactSecrets } from "@src/lib/redact-secrets";
 import { assertScopeUnchanged } from "@src/lib/scope-guard";
 import { customerEmailQuery, customerTextQuery, MIN_SUBSTRING_LENGTH, summarizeObject } from "@src/lib/search";
-import type { Environment } from "@src/types";
+import type { Environment, StripeProfile } from "@src/types";
 import { convertTimestampToDate } from "@src/utils";
 import { getEnvironmentLabel } from "@src/utils/environment-helpers";
 import { parseStripeError } from "@src/utils/error-handling";
@@ -89,6 +90,15 @@ const EnvironmentSwitchAction = ({ environment }: { environment: Environment }) 
       shortcut={SHORTCUTS.SWITCH_ENVIRONMENT}
       onAction={() => setActiveEnvironment(environment)}
     />
+  );
+};
+
+/** Switches to the profile a Dashboard link belongs to, in the link's environment when that profile has a key for it. */
+const ProfileSwitchAction = ({ profile, environment }: { profile: StripeProfile; environment?: Environment }) => {
+  const switchTo = useAccountSwitch();
+  const target = environment && environmentsWithKeys(profile).includes(environment) ? environment : undefined;
+  return (
+    <Action title={`Switch to ${profile.name}`} icon={Icon.Person} onAction={() => switchTo(profile.id, target)} />
   );
 };
 
@@ -200,7 +210,7 @@ const CustomerItem = ({ customer }: { customer: Stripe.Customer }) => {
 const SearchStripe = () => {
   const [searchText, setSearchText] = useState("");
   const parsed = useMemo(() => parseSearchInput(searchText), [searchText]);
-  const { activeProfile, activeEnvironment } = useProfileContext();
+  const { activeProfile, activeEnvironment, profiles } = useProfileContext();
   const stripe = useStripeClient();
   const scope = useStripeScope();
   const scopeRef = useRef(scope);
@@ -242,13 +252,24 @@ const SearchStripe = () => {
 
   const where = `${activeProfile?.name ?? "this account"} · ${getEnvironmentLabel(activeEnvironment)}`;
   const otherEnvironment: Environment = activeEnvironment === "test" ? "live" : "test";
+  const keyedEnvironments = environmentsWithKeys(activeProfile);
+  const canSwitchTo = (environment: Environment) =>
+    environment !== activeEnvironment && keyedEnvironments.includes(environment);
   const result = lookup && !isLoading ? data : undefined;
   // Ids are unique across modes, so an object found here settles it: only explain the mode when it is not found.
   const mismatch =
     parsed.kind === "id" && parsed.environment && parsed.environment !== activeEnvironment && result?.kind !== "object";
+  // A Dashboard link names its account ("/acct_.../"): point out a link for another account, and the profile for it.
+  const linkAccountId = parsed.kind === "id" ? parsed.accountId : undefined;
+  const linkProfile = linkAccountId ? profiles.find((profile) => profile.accountId === linkAccountId) : undefined;
+  const otherAccount =
+    linkAccountId !== undefined &&
+    linkAccountId !== activeProfile?.accountId &&
+    (activeProfile?.accountId !== undefined || (linkProfile !== undefined && linkProfile.id !== activeProfile?.id)) &&
+    result?.kind !== "object";
   const switchActions = (
     <ActionPanel>
-      <EnvironmentSwitchAction environment={otherEnvironment} />
+      {canSwitchTo(otherEnvironment) && <EnvironmentSwitchAction environment={otherEnvironment} />}
       <ProfileSwitcherActions />
     </ActionPanel>
   );
@@ -269,14 +290,32 @@ const SearchStripe = () => {
             }
           />
         );
-      case "secret":
+      case "secret": {
+        const { baseId } = parsed;
         return (
           <List.EmptyView
             icon={{ source: Icon.Lock, tintColor: Color.Red }}
-            title="That Looks Like an API Key"
-            description="It was not sent anywhere. Search by object ID, email or name instead."
+            title={parsed.secret === "client_secret" ? "That Looks Like a Client Secret" : "That Looks Like an API Key"}
+            description={
+              baseId
+                ? `It was not sent anywhere. To look up the intent it belongs to, search for its ID (${baseId}) instead.`
+                : "It was not sent anywhere. Search by object ID, email or name instead."
+            }
+            actions={
+              <ActionPanel>
+                {baseId && (
+                  <Action
+                    title="Search for the Intent ID"
+                    icon={Icon.MagnifyingGlass}
+                    onAction={() => setSearchText(baseId)}
+                  />
+                )}
+                <ProfileSwitcherActions />
+              </ActionPanel>
+            }
           />
         );
+      }
       case "text":
         if (!lookup) {
           return (
@@ -293,7 +332,11 @@ const SearchStripe = () => {
         <List.EmptyView
           icon={Icon.QuestionMarkCircle}
           title={`Not Found in ${where}`}
-          description={`Check the ID, or try ${getEnvironmentLabel(otherEnvironment)} mode or another account.`}
+          description={
+            canSwitchTo(otherEnvironment)
+              ? `Check the ID, or try ${getEnvironmentLabel(otherEnvironment)} mode or another account.`
+              : "Check the ID, or try another account."
+          }
           actions={switchActions}
         />
       );
@@ -326,18 +369,49 @@ const SearchStripe = () => {
       isLoading={isLoading && lookup !== null}
       navigationTitle="Search Stripe"
       searchBarPlaceholder="Paste an ID or Dashboard link, or type an email or name"
+      searchText={searchText}
       onSearchTextChange={setSearchText}
       throttle
     >
+      {otherAccount && linkAccountId && (
+        <List.Section title="Account">
+          <List.Item
+            icon={{ source: Icon.Building, tintColor: Color.Orange }}
+            title="This Link Is for Another Stripe Account"
+            subtitle={
+              linkProfile && linkProfile.id !== activeProfile?.id
+                ? `${linkAccountId} is "${linkProfile.name}"`
+                : `${linkAccountId} is not one of your accounts here`
+            }
+            accessories={[{ text: `Searching ${where}` }]}
+            actions={
+              <ActionPanel>
+                {linkProfile && linkProfile.id !== activeProfile?.id && (
+                  <ProfileSwitchAction
+                    profile={linkProfile}
+                    environment={parsed.kind === "id" ? parsed.environment : undefined}
+                  />
+                )}
+                <Action.CopyToClipboard title="Copy Account ID" content={linkAccountId} />
+                <ProfileSwitcherActions />
+              </ActionPanel>
+            }
+          />
+        </List.Section>
+      )}
       {mismatch && parsed.kind === "id" && parsed.environment && (
         <List.Section title="Environment">
           <List.Item
             icon={{ source: Icon.Switch, tintColor: Color.Orange }}
             title={`This Link Is for ${getEnvironmentLabel(parsed.environment)} Mode`}
-            subtitle={`You are searching ${where}`}
+            subtitle={
+              canSwitchTo(parsed.environment)
+                ? `You are searching ${where}`
+                : `"${activeProfile?.name ?? "This account"}" has no ${getEnvironmentLabel(parsed.environment)} key`
+            }
             actions={
               <ActionPanel>
-                <EnvironmentSwitchAction environment={parsed.environment} />
+                {canSwitchTo(parsed.environment) && <EnvironmentSwitchAction environment={parsed.environment} />}
                 <ProfileSwitcherActions />
               </ActionPanel>
             }
@@ -362,6 +436,17 @@ const SearchStripe = () => {
       {mismatch && result?.kind === "not_found" && (
         <List.Section title="Result">
           <List.Item icon={Icon.QuestionMarkCircle} title={`Not Found in ${where}`} actions={switchActions} />
+        </List.Section>
+      )}
+      {mismatch && result?.kind === "error" && (
+        <List.Section title="Result">
+          <List.Item
+            icon={{ source: Icon.Warning, tintColor: Color.Red }}
+            title="Search Failed"
+            subtitle={result.message}
+            accessories={[{ text: where }]}
+            actions={switchActions}
+          />
         </List.Section>
       )}
     </ListContainer>

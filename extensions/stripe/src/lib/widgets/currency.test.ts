@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { formatMoreCurrencies, preferCurrency, sumByCurrency, summarizeCurrencies } from "@src/lib/widgets/currency";
+import {
+  describeCurrencyOrder,
+  formatMoreCurrencies,
+  orderCurrencies,
+  sumByCurrency,
+  summarizeCurrencies,
+} from "@src/lib/widgets/currency";
 
 describe("sumByCurrency", () => {
-  it("never adds different currencies and orders largest first (major units)", () => {
+  it("never adds different currencies, counts items and orders by currency code", () => {
     const totals = sumByCurrency([
       { currency: "usd", amount: 1000 },
       { currency: "chf", amount: 4900 },
@@ -10,21 +16,10 @@ describe("sumByCurrency", () => {
       { currency: "jpy", amount: 30 },
     ]);
     expect(totals).toEqual([
-      { currency: "chf", amount: 4900 },
-      { currency: "jpy", amount: 30 },
-      { currency: "usd", amount: 1500 },
+      { currency: "chf", amount: 4900, count: 1 },
+      { currency: "jpy", amount: 30, count: 1 },
+      { currency: "usd", amount: 1500, count: 2 },
     ]);
-  });
-
-  it("compares in major units, so zero- and three-decimal currencies are not off by 100x", () => {
-    // 5 KWD (5000 minor) > 40 JPY > 0.50 USD.
-    expect(
-      sumByCurrency([
-        { currency: "usd", amount: 50 },
-        { currency: "jpy", amount: 40 },
-        { currency: "kwd", amount: 5000 },
-      ]).map((t) => t.currency),
-    ).toEqual(["jpy", "kwd", "usd"]);
   });
 
   it("drops zero totals unless asked to keep them", () => {
@@ -33,23 +28,37 @@ describe("sumByCurrency", () => {
       { currency: "eur", amount: -100 },
       { currency: "usd", amount: 1 },
     ];
-    expect(sumByCurrency(items)).toEqual([{ currency: "usd", amount: 1 }]);
+    expect(sumByCurrency(items)).toEqual([{ currency: "usd", amount: 1, count: 1 }]);
     expect(sumByCurrency(items, { keepZero: true })).toHaveLength(2);
   });
 });
 
-describe("preferCurrency", () => {
+describe("orderCurrencies", () => {
   const totals = [
-    { currency: "usd", amount: 150000 },
-    { currency: "eur", amount: 3000 },
-    { currency: "chf", amount: 4900 },
+    { currency: "chf", amount: 4900, count: 1 },
+    { currency: "eur", amount: 3000, count: 5 },
+    { currency: "usd", amount: 150000, count: 2 },
   ];
-  it("moves the default currency first and keeps the rest in order", () => {
-    expect(preferCurrency(totals, "CHF").map((t) => t.currency)).toEqual(["chf", "usd", "eur"]);
+  it("puts the default currency first, then most items first", () => {
+    expect(orderCurrencies(totals, "CHF", "count").map((t) => t.currency)).toEqual(["chf", "eur", "usd"]);
+    expect(orderCurrencies(totals, undefined, "count").map((t) => t.currency)).toEqual(["eur", "usd", "chf"]);
   });
-  it("keeps the order without a default or when it has no total", () => {
-    expect(preferCurrency(totals, undefined)).toEqual(totals);
-    expect(preferCurrency(totals, "gbp")).toEqual(totals);
+  it("orders by code without counts, never by amount", () => {
+    expect(orderCurrencies(totals, "usd", "code").map((t) => t.currency)).toEqual(["usd", "chf", "eur"]);
+    expect(orderCurrencies(totals, "gbp", "code").map((t) => t.currency)).toEqual(["chf", "eur", "usd"]);
+  });
+});
+
+describe("describeCurrencyOrder", () => {
+  it("says how currencies are ordered, and nothing for one currency", () => {
+    expect(describeCurrencyOrder(["usd"], "usd", "count")).toBe("");
+    expect(describeCurrencyOrder(["chf", "usd"], "chf", "count")).toBe(
+      "Default currency (CHF) first, then by most payments; currencies are not converted",
+    );
+    expect(describeCurrencyOrder(["eur", "usd"], undefined, "count")).toBe(
+      "Currencies by most payments, not converted",
+    );
+    expect(describeCurrencyOrder(["eur", "usd"], "gbp", "code")).toBe("Currencies by currency code, not converted");
   });
 });
 

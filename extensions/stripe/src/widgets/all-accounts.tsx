@@ -11,11 +11,12 @@ import { createStripeClient } from "@src/lib/stripe-client";
 import { getActiveProfileConfig } from "@src/utils/profile-storage";
 import {
   loadAccountSummary,
+  isAccountEntries,
   loadAllAccounts,
   splitAccountTargets,
   type AccountEntry,
 } from "@src/lib/widgets/all-accounts";
-import { ALL_ACCOUNTS_MAX_PROFILES } from "@src/lib/widgets/constants";
+import { ALL_ACCOUNTS_MAX_PROFILES, WIDGET_MAX_ITEMS } from "@src/lib/widgets/constants";
 import { dashboardUrl } from "@src/lib/widgets/dashboard";
 import { classifyWidgetError, describeErrorForLog, describeLoadError } from "@src/lib/widgets/errors";
 import { getStaleProps } from "@src/lib/widgets/stale";
@@ -40,6 +41,7 @@ export default function AllAccountsWidget() {
   const split = resolved ? splitAccountTargets(resolved.targets, ALL_ACCOUNTS_MAX_PROFILES) : undefined;
 
   const { data, updatedAt, error, isLoading, revalidate } = useScopedData<AccountEntry[]>(
+    "all-accounts",
     resolved && resolved.targets.length > 0 ? resolved.scope : undefined,
     (previous) => {
       const now = new Date();
@@ -49,6 +51,7 @@ export default function AllAccountsWidget() {
         { now: now.getTime(), previous },
       );
     },
+    isAccountEntries,
   );
   const reload = () => {
     config.revalidate();
@@ -71,8 +74,9 @@ export default function AllAccountsWidget() {
   const stats =
     resolved && data
       ? allAccountsStats(data, resolved.environment, {
-          maxItems: ALL_ACCOUNTS_MAX_PROFILES,
+          maxItems: WIDGET_MAX_ITEMS,
           notLoaded: split?.notLoaded ?? 0,
+          withoutKey: resolved.withoutKey,
         })
       : [];
 

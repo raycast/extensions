@@ -30,7 +30,7 @@ export type ChargeSource = Pick<
 /** Drives the list icon: the most important fact about the charge. */
 export type ChargeKind = "refunded" | "disputed" | "succeeded" | "failed" | "other";
 /** Section the charge is listed under. */
-export type ChargeGroup = "disputed" | "failed" | "succeeded" | "other";
+export type ChargeGroup = "disputed" | "failed" | "refunded" | "succeeded" | "other";
 export type RefundState = "none" | "partial" | "full";
 
 export type ChargeViewModel = {
@@ -40,6 +40,7 @@ export type ChargeViewModel = {
   kind: ChargeKind;
   group: ChargeGroup;
   succeeded: boolean;
+  /** "Succeeded", or "Succeeded · Fully Refunded" when the whole amount was refunded. */
   statusLabel: string;
   disputed: boolean;
   refundState: RefundState;
@@ -55,6 +56,8 @@ export type ChargeViewModel = {
   paymentIntentId?: string;
   customerId?: string;
   receiptUrl?: string;
+  /** Dashboard path below the environment's base URL: the payment intent's page, else the charge's own. */
+  dashboardPath: string;
 };
 
 const getRefundState = (charge: ChargeSource): RefundState => {
@@ -73,6 +76,8 @@ const getKind = (charge: ChargeSource): ChargeKind => {
 const getGroup = (charge: ChargeSource): ChargeGroup => {
   if (charge.disputed) return "disputed";
   if (charge.status === "failed") return "failed";
+  // Fully refunded only: a partially refunded charge is still a successful payment.
+  if (charge.refunded) return "refunded";
   if (charge.status === "succeeded") return "succeeded";
   return "other";
 };
@@ -99,6 +104,7 @@ export const toChargeViewModel = (charge: ChargeSource): ChargeViewModel => {
   const card = charge.payment_method_details?.card ?? undefined;
   const customerName = billing.name || billing.email;
   const subtitle = `${charge.disputed ? "DISPUTED - " : ""}${amount}${REFUND_SUFFIX[refundState]}`;
+  const paymentIntentId = getStripeId(charge.payment_intent) || undefined;
 
   return {
     id: charge.id,
@@ -107,7 +113,7 @@ export const toChargeViewModel = (charge: ChargeSource): ChargeViewModel => {
     kind: getKind(charge),
     group: getGroup(charge),
     succeeded: charge.status === "succeeded",
-    statusLabel: humanize(charge.status),
+    statusLabel: `${humanize(charge.status)}${refundState === "full" ? " · Fully Refunded" : ""}`,
     disputed: charge.disputed,
     refundState,
     description: charge.description || undefined,
@@ -127,9 +133,10 @@ export const toChargeViewModel = (charge: ChargeSource): ChargeViewModel => {
       email: billing.email || undefined,
       address: formatAddress(billing.address) || undefined,
     },
-    paymentIntentId: getStripeId(charge.payment_intent) || undefined,
+    paymentIntentId,
     customerId: getStripeId(charge.customer) || undefined,
     receiptUrl: charge.receipt_url || undefined,
+    dashboardPath: `payments/${paymentIntentId ?? charge.id}`,
   };
 };
 
@@ -138,10 +145,11 @@ export type ChargeSection = { group: ChargeGroup; title: string; charges: Charge
 const GROUP_TITLES: Record<ChargeGroup, string> = {
   disputed: "Disputed",
   failed: "Failed",
+  refunded: "Refunded",
   succeeded: "Successful",
   other: "Other",
 };
-const GROUP_ORDER: ChargeGroup[] = ["disputed", "failed", "succeeded", "other"];
+const GROUP_ORDER: ChargeGroup[] = ["disputed", "failed", "refunded", "succeeded", "other"];
 
 /** Non-empty sections in display order, titled with their item count. */
 export const groupCharges = (charges: ChargeViewModel[]): ChargeSection[] =>

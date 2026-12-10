@@ -162,6 +162,17 @@ describe("initializeProfiles", () => {
     expect(config.activeProfileId).toBe("p1");
     expect(config.activeEnvironment).toBe("test");
   });
+
+  it("round-trips an explicit readOnly: false (allow writes on a restricted key)", async () => {
+    const profiles = [
+      { id: "default", name: "Default", isDefault: true, preferenceKeyFingerprints: {} },
+      { id: "p1", name: "Other", liveApiKey: fakeKey("rk", "live", "other"), readOnly: false },
+    ];
+    storage.set(PROFILES_KEY, JSON.stringify(profiles));
+    const config = await initializeProfiles();
+    expect(config.profiles[1]).toEqual(profiles[1]);
+    expect(config.profiles[1].readOnly).toBe(false);
+  });
 });
 
 describe("resetCorruptProfiles", () => {

@@ -49,7 +49,9 @@ export const parseProfile = (value: unknown): StripeProfile | null => {
   if (accountId) profile.accountId = accountId;
   if (color) profile.color = color;
   if (record.isDefault === true) profile.isDefault = true;
-  if (record.readOnly === true) profile.readOnly = true;
+  // Keep an explicit `false` too: it records "allow writes" for a restricted key, which the form would otherwise
+  // re-suggest as read-only. Absent (profiles saved before the setting existed) stays `undefined`.
+  if (typeof record.readOnly === "boolean") profile.readOnly = record.readOnly;
   if (isEnvironment(record.defaultEnvironment)) profile.defaultEnvironment = record.defaultEnvironment;
   const fingerprints = parseFingerprints(record.preferenceKeyFingerprints);
   if (fingerprints) profile.preferenceKeyFingerprints = fingerprints;

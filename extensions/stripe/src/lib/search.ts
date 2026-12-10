@@ -55,10 +55,50 @@ export const combineQuery = (groups: string[][]): { query: string | null; comple
   return { query: kept.map((group) => group[0]).join(" AND "), complete: kept.length === nonEmpty.length };
 };
 
-const RAW_QUERY = /^-?[a-z_][a-z0-9_.]*(\[["'][^"']+["']\])?\s*(:(?!\/\/)|~|>=|<=|>|<)/i;
+/** Fields Stripe's Search API accepts, per object type the read views search. */
+export const SEARCH_QUERY_FIELDS: Partial<Record<StripeObjectInfo["type"], readonly string[]>> = {
+  charge: [
+    "amount",
+    "billing_details.address.postal_code",
+    "created",
+    "currency",
+    "customer",
+    "disputed",
+    "metadata",
+    "payment_method_details.card.last4",
+    "refunded",
+    "status",
+  ],
+  payment_intent: ["amount", "created", "currency", "customer", "metadata", "status"],
+  customer: ["created", "email", "metadata", "name", "phone"],
+};
 
-/** True when the user typed search query syntax themselves, e.g. `status:"failed"` or `metadata["order"]:"6735"`. */
-export const isRawSearchQuery = (text: string): boolean => RAW_QUERY.test(text.trim());
+/** One clause: optional "-", a field (metadata with a key), an operator and a value that starts right after it. */
+const RAW_CLAUSE = /^-?([a-z_][a-z0-9_.]*)(\[["'][^"']+["']\])?(:|~|>=|<=|>|<)(\S)/i;
+
+/**
+ * True when the user typed search query syntax themselves, e.g. `status:"failed"` or `metadata["order"]:"6735"`:
+ * every clause (joined by AND or OR) names one of `fields` and its value follows the operator without a space.
+ * Prose such as "Order: 123" or "re: refund" stays text.
+ */
+export const isRawSearchQuery = (text: string, fields: readonly string[]): boolean => {
+  const clauses = text.trim().split(/\s+(?:AND|OR)\s+/);
+  return clauses.every((clause) => {
+    const match = RAW_CLAUSE.exec(clause);
+    if (!match) return false;
+    const [, field, key] = match;
+    if (key && field !== "metadata") return false;
+    return fields.includes(field);
+  });
+};
+
+/** The Search API fields of the view's object types. */
+const searchFieldsFor = (objectTypes: StripeObjectInfo["type"][]): string[] =>
+  objectTypes.flatMap((type) => SEARCH_QUERY_FIELDS[type] ?? []);
+
+/** Query for 4 digits on charges: card last 4 or billing postal code (ORed, so no other clause can be ANDed). */
+export const last4OrPostalCodeQuery = (digits: string): string =>
+  `${searchClause("payment_method_details.card.last4", digits)} OR ${searchClause("billing_details.address.postal_code", digits)}`;
 
 /** Customers with exactly this email (case as Stripe stores it). */
 export const customerEmailQuery = (email: string): string => searchClause("email", email);
@@ -105,8 +145,13 @@ export const parseAmountQuery = (text: string): { amount: number; currency: stri
 export type SearchPlan =
   /** The list endpoint, filtered client-side by `localText` (may be empty). */
   | { kind: "list"; localText: string }
-  /** The search endpoint; results are further filtered client-side by `localText` (may be empty). */
-  | { kind: "search"; query: string; localText: string; text: string }
+  /**
+   * The search endpoint; results are further filtered client-side by `localText` (may be empty).
+   * `raw`: the user typed the query, so it means nothing to the client-side filter; without Search there is
+   * nothing to fall back on. `listIfEmpty`: when the first search returns nothing (Search lags behind by up to a
+   * minute), filter the listed items by `text` instead.
+   */
+  | { kind: "search"; query: string; localText: string; text: string; raw?: true; listIfEmpty?: true }
   /** Resolve the email to customers first, then search with `customer` alternatives ANDed with `groups`. */
   | { kind: "customer_email"; email: string; groups: string[][]; text: string }
   /** Retrieve one object by id. */
@@ -125,8 +170,9 @@ export type SearchPlanOptions = {
 
 /**
  * Turns search bar text plus a status filter into a plan. Supported input: an id of the listed type (retrieved),
- * a customer id, an email (resolved to customers), "4242" (card last 4, charges only), an amount with a currency
- * ("12.50 usd"), or raw query syntax (`status:"failed"`). Other text filters the loaded items client-side.
+ * a customer id, an email (resolved to customers), "4242" (card last 4 or postal code, charges only), an amount with
+ * a currency ("12.50 usd"), or raw query syntax on the view's searchable fields (`status:"failed"`). Other text
+ * filters the loaded items client-side.
  */
 export const planSearch = (input: string, options: SearchPlanOptions): SearchPlan => {
   const parsed = parseSearchInput(input);
@@ -149,9 +195,17 @@ export const planSearch = (input: string, options: SearchPlanOptions): SearchPla
       return { kind: "customer_email", email: parsed.email, groups: [status], text: parsed.email };
     case "text": {
       const text = parsed.text;
-      if (isRawSearchQuery(text)) return search([text.includes(" OR ") ? text.split(" OR ") : [text], status], text);
+      if (isRawSearchQuery(text, searchFieldsFor(options.objectTypes))) {
+        const plan = search([text.includes(" OR ") ? text.split(" OR ") : [text], status], text);
+        return plan.kind === "search" ? { ...plan, raw: true } : plan;
+      }
       if (options.supportsLast4 && /^\d{4}$/.test(text)) {
-        return search([[searchClause("payment_method_details.card.last4", text)], status], text);
+        // Stripe cannot mix AND and OR: with a status filter, search the card's last 4 only.
+        const query =
+          status.length === 0
+            ? last4OrPostalCodeQuery(text)
+            : combineQuery([[searchClause("payment_method_details.card.last4", text)], status]).query;
+        return query ? { kind: "search", query, localText: "", text, listIfEmpty: true } : search([status], text, text);
       }
       const amount = parseAmountQuery(text);
       if (amount) {
@@ -163,6 +217,19 @@ export const planSearch = (input: string, options: SearchPlanOptions): SearchPla
       return search([status], text, text);
     }
   }
+};
+
+/**
+ * Whether a failed search should fall back to listing: only errors about the search itself (a query Stripe rejects,
+ * 400, or Search not being available for the account). Authentication, permission, rate limit, server and network
+ * errors are not hidden behind a fallback: they are shown as they are.
+ */
+export const isSearchFallbackError = (error: unknown): boolean => {
+  if (!isRecord(error)) return false;
+  const statusCode = typeof error.statusCode === "number" ? error.statusCode : undefined;
+  if (statusCode === 400) return true;
+  const message = typeof error.message === "string" ? error.message : "";
+  return statusCode === 404 && error.code !== "resource_missing" && /search/i.test(message);
 };
 
 /** The query for a `customer_email` plan once its customers are known, or null when there are none. */

@@ -4,14 +4,14 @@ import { useCachedPromise } from "@raycast/utils";
 import type Stripe from "stripe";
 import { ProfileSwitcherActions, withProfileContext } from "@src/components";
 import { buildNavigationTitle } from "@src/lib/account-switch";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { RefundForm, RefundTarget, runMutation, useConfirmMutation, useInFlightGuard } from "@src/components/mutations";
 import { isSameScope, useProfileContext, useStripeClient, useStripeDashboard, useStripeScope } from "@src/hooks";
 import type { StripeScope } from "@src/hooks/use-stripe-scope";
 import { SHORTCUTS } from "@src/constants/keyboard-shortcuts";
 import { formatAmount } from "@src/lib/money";
 import { getChargeRefundableAmount } from "@src/lib/refunds";
-import { createIdempotencyKey } from "@src/lib/idempotency";
+import { createIdempotencyKeyStore } from "@src/lib/idempotency";
 import { getCustomerLabel } from "@src/lib/customers";
 import { handleStripeError } from "@src/utils/error-handling";
 
@@ -64,6 +64,9 @@ export function CustomerPaymentsList({ customerId, customerLabel }: CustomerPaym
   const scopeRef = useRef(scope);
   scopeRef.current = scope;
   const isCurrent = (row: ChargeRow) => isSameScope(row.scope, scopeRef.current);
+  // One key per full refund (charge and amount), reused until it succeeds: retrying after a timeout that Stripe did
+  // process can't refund twice.
+  const [idempotencyKeys] = useState(() => createIdempotencyKeyStore("refund"));
 
   const { isLoading, data, pagination, revalidate } = useCachedPromise(
     (id: string, scope: StripeScope) =>
@@ -134,7 +137,8 @@ export function CustomerPaymentsList({ customerId, customerLabel }: CustomerPaym
       });
       if (!confirmed || !isCurrent(row)) return;
 
-      const idempotencyKey = createIdempotencyKey("refund");
+      const request = [target.chargeId, target.remaining, "full"].join(":");
+      const idempotencyKey = idempotencyKeys.keyFor(request);
       const refund = await runMutation({
         progressTitle: "Processing refund",
         successTitle: `Refunded ${amountLabel} to ${target.customerLabel}`,
@@ -148,14 +152,16 @@ export function CustomerPaymentsList({ customerId, customerLabel }: CustomerPaym
             { idempotencyKey },
           ),
       });
-      if (refund) revalidate();
+      if (refund) idempotencyKeys.succeeded(request);
+      // Also after a failure or timeout: Stripe may have processed the refund, so reload what is left to refund.
+      revalidate();
     });
 
   const handlePartialRefund = (row: ChargeRow) =>
     runExclusive(async () => {
       if (!isCurrent(row)) return;
       const target = await loadRefundTarget(row.charge);
-      if (target && isCurrent(row)) push(<RefundForm target={target} onRefunded={revalidate} />);
+      if (target && isCurrent(row)) push(<RefundForm target={target} onSettled={revalidate} />);
     });
 
   return (
@@ -168,7 +174,15 @@ export function CustomerPaymentsList({ customerId, customerLabel }: CustomerPaym
         activeEnvironment,
       )}
     >
-      <List.EmptyView title="No Payments Found" description="This customer has no payment history" />
+      <List.EmptyView
+        title="No Payments Found"
+        description="This customer has no payment history"
+        actions={
+          <ActionPanel>
+            <ProfileSwitcherActions />
+          </ActionPanel>
+        }
+      />
       {data?.map((row) => {
         const { charge } = row;
         // Charges from another profile, environment or key stay read-only until the current scope has loaded, and a

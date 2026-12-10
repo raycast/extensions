@@ -1,4 +1,4 @@
-import type { StripeProfile } from "@src/types";
+import type { Environment, StripeProfile } from "@src/types";
 import { resolveActiveProfileId } from "@src/lib/profiles";
 
 /**
@@ -49,4 +49,44 @@ export const deleteProfileFromState = (state: ProfileState, id: string): Profile
   if (state.profiles.length <= 1 || !state.profiles.some((p) => p.id === id)) return null;
   const profiles = state.profiles.filter((p) => p.id !== id);
   return { profiles, activeProfileId: resolveActiveProfileId(profiles, state.activeProfileId) };
+};
+
+// ------------------------------------------------------------------ persistence
+
+/** The scope the provider keeps in memory and in storage: profiles, active profile id and environment. */
+export type PersistedScope = ProfileState & { environment: Environment };
+
+/** One LocalStorage write of a commit. */
+export type PersistStep = "profiles" | "activeProfileId" | "environment";
+
+/**
+ * The storage writes a change from `previous` to `next` needs, in an order where storage stays consistent if a write
+ * fails part way: the active profile id never points at a profile that storage doesn't hold yet, and the environment
+ * is written right after the active id it was chosen for.
+ *
+ * - The new active profile already exists (switching, deleting the active profile): active id and environment first,
+ *   then the profiles.
+ * - The new active profile is new (adding the first usable profile): the profiles first, then the active id and
+ *   environment.
+ */
+export const planPersistSteps = (previous: PersistedScope, next: PersistedScope): PersistStep[] => {
+  const profiles: PersistStep[] = next.profiles !== previous.profiles ? ["profiles"] : [];
+  const active: PersistStep[] = [];
+  if (next.activeProfileId && next.activeProfileId !== previous.activeProfileId) active.push("activeProfileId");
+  if (next.environment !== previous.environment) active.push("environment");
+  const activeExistsInStorage =
+    !next.activeProfileId || previous.profiles.some((profile) => profile.id === next.activeProfileId);
+  return activeExistsInStorage ? [...active, ...profiles] : [...profiles, ...active];
+};
+
+/** What storage holds after `step` of the change to `next` was written on top of `stored`. */
+export const applyPersistStep = (stored: PersistedScope, next: PersistedScope, step: PersistStep): PersistedScope => {
+  switch (step) {
+    case "profiles":
+      return { ...stored, profiles: next.profiles };
+    case "activeProfileId":
+      return { ...stored, activeProfileId: next.activeProfileId };
+    case "environment":
+      return { ...stored, environment: next.environment };
+  }
 };

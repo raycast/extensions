@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   addProfileToState,
+  applyPersistStep,
   deleteProfileFromState,
+  planPersistSteps,
+  type PersistedScope,
   REMOVE_ALL_KEYS_UPDATE,
   updateProfileInState,
   type ProfileState,
@@ -77,5 +80,49 @@ describe("deleteProfileFromState", () => {
   it("never deletes the last profile and ignores unknown ids", () => {
     expect(deleteProfileFromState({ profiles: [other], activeProfileId: "b" }, "b")).toBeNull();
     expect(deleteProfileFromState({ profiles: [other, keyed], activeProfileId: "b" }, "zzz")).toBeNull();
+  });
+});
+
+describe("planPersistSteps", () => {
+  const base: PersistedScope = { profiles: [defaultProfile, keyed], activeProfileId: "default", environment: "live" };
+
+  it("writes only what changed", () => {
+    expect(planPersistSteps(base, base)).toEqual([]);
+    expect(planPersistSteps(base, { ...base, profiles: [...base.profiles] })).toEqual(["profiles"]);
+  });
+
+  it("writes the active id and its environment together, before profiles when the profile already exists", () => {
+    // Deleting the active profile: storage must never hold an active id for a profile it no longer has.
+    const next: PersistedScope = { profiles: [keyed], activeProfileId: "a", environment: "test" };
+    expect(planPersistSteps(base, next)).toEqual(["activeProfileId", "environment", "profiles"]);
+  });
+
+  it("writes the profiles first when the new active profile is new", () => {
+    const start: PersistedScope = { profiles: [], activeProfileId: null, environment: "live" };
+    const next: PersistedScope = { profiles: [keyed], activeProfileId: "a", environment: "test" };
+    expect(planPersistSteps(start, next)).toEqual(["profiles", "activeProfileId", "environment"]);
+  });
+
+  it("never writes a null active id", () => {
+    expect(planPersistSteps(base, { ...base, activeProfileId: null })).toEqual([]);
+  });
+});
+
+describe("applyPersistStep", () => {
+  it("tracks what storage holds after a partial write", () => {
+    const stored: PersistedScope = {
+      profiles: [defaultProfile, keyed],
+      activeProfileId: "default",
+      environment: "live",
+    };
+    const next: PersistedScope = { profiles: [keyed], activeProfileId: "a", environment: "test" };
+    const afterActive = applyPersistStep(stored, next, "activeProfileId");
+    // The environment and profile writes failed: storage holds the new active id with the old list and environment.
+    expect(afterActive).toEqual({ profiles: stored.profiles, activeProfileId: "a", environment: "live" });
+    const all = (["environment", "profiles"] as const).reduce(
+      (scope, step) => applyPersistStep(scope, next, step),
+      afterActive,
+    );
+    expect(all).toEqual(next);
   });
 });

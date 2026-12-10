@@ -26,6 +26,9 @@ import { parseStripeError } from "@src/utils/error-handling";
 const RECENT_CHARGES = 5;
 const MAX_LISTED = 10;
 
+/** Subscriptions that are current: billing, in a trial, or retrying a failed payment. */
+const CURRENT_SUBSCRIPTION_STATUSES = new Set<Stripe.Subscription.Status>(["active", "trialing", "past_due"]);
+
 type Section<T> = { items: T[]; hasMore: boolean } | { error: string };
 
 type CustomerOverview = {
@@ -52,6 +55,11 @@ const toSection = <T,>(
   result.status === "fulfilled"
     ? { items: result.value.data, hasMore: result.value.has_more }
     : { error: redactSecrets(parseStripeError(result.reason, scope.environment)) };
+
+const currentSubscriptions = (section: Section<Stripe.Subscription>): Section<Stripe.Subscription> =>
+  "error" in section
+    ? section
+    : { ...section, items: section.items.filter((item) => CURRENT_SUBSCRIPTION_STATUSES.has(item.status)) };
 
 const sectionMarkdown = <T,>(
   title: string,
@@ -88,13 +96,17 @@ const buildMarkdown = ({ customer, charges, subscriptions, invoices }: CustomerO
           )} | ${cell(charge.description ?? "")} |`,
       ),
     ]),
-    ...sectionMarkdown("Active Subscriptions", subscriptions, "No active subscriptions.", (items) =>
+    ...sectionMarkdown("Subscriptions", subscriptions, "No active, trialing or past due subscriptions.", (items) =>
       items.map((subscription) => {
         const total = getRecurringTotal(subscription);
         const price = total ? formatRecurringTotal(total) : "Custom pricing";
-        const trial = subscription.trial_end && subscription.status === "trialing" ? " · trialing" : "";
+        const trialEnd =
+          subscription.status === "trialing" && subscription.trial_end
+            ? ` until ${shortDate(subscription.trial_end)}`
+            : "";
+        const status = `${humanize(subscription.status)}${trialEnd}`;
         const ending = subscription.cancel_at_period_end ? " · cancels at period end" : "";
-        return `- **${price}**${trial}${ending} · \`${subscription.id}\``;
+        return `- **${price}** · ${status}${ending} · \`${subscription.id}\``;
       }),
     ),
     ...sectionMarkdown("Open Invoices", invoices, "No open invoices.", (items) => [
@@ -112,8 +124,8 @@ const buildMarkdown = ({ customer, charges, subscriptions, invoices }: CustomerO
 };
 
 /**
- * Read-only overview of one customer: contact details and balance, the last payments, active subscriptions and
- * open invoices. Pushed with `useScopedPush`, so it stays on the account and environment it was opened from.
+ * Read-only overview of one customer: contact details and balance, the last payments, current (active, trialing or
+ * past due) subscriptions and open invoices. Pushed with `useScopedPush`, so it stays on the account and environment it was opened from.
  * Each list loads independently, so a restricted key without access to one of them still shows the others.
  */
 export function CustomerDetail({ customerId }: CustomerDetailProps) {
@@ -133,14 +145,15 @@ export function CustomerDetail({ customerId }: CustomerDetailProps) {
       const [customer, charges, subscriptions, invoices] = await Promise.all([
         stripe.customers.retrieve(id),
         Promise.allSettled([stripe.charges.list({ customer: id, limit: RECENT_CHARGES })]),
-        Promise.allSettled([stripe.subscriptions.list({ customer: id, status: "active", limit: MAX_LISTED })]),
+        // Without a status, Stripe lists every subscription that is not canceled; keep the current ones.
+        Promise.allSettled([stripe.subscriptions.list({ customer: id, limit: MAX_LISTED })]),
         Promise.allSettled([stripe.invoices.list({ customer: id, status: "open", limit: MAX_LISTED })]),
       ]);
       check();
       return {
         customer,
         charges: toSection(charges[0], requested),
-        subscriptions: toSection(subscriptions[0], requested),
+        subscriptions: currentSubscriptions(toSection(subscriptions[0], requested)),
         invoices: toSection(invoices[0], requested),
       };
     },

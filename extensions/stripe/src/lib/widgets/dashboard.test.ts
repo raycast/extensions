@@ -9,12 +9,18 @@ describe("dashboardUrl", () => {
     );
   });
 
-  it("opens the profile's account when it has an account id", () => {
-    expect(dashboardUrl({ environment: "test", accountId: "acct_1Acme" }, "payments", { status: "failed" })).toBe(
-      "https://dashboard.stripe.com/acct_1Acme/test/payments?status=failed",
+  it("opens the profile's account in Live when it has an account id", () => {
+    expect(dashboardUrl({ environment: "live", accountId: "acct_1Acme" }, "payments", { status: "failed" })).toBe(
+      "https://dashboard.stripe.com/acct_1Acme/payments?status=failed",
     );
     expect(dashboardUrl({ environment: "live", accountId: "../evil" }, "payments")).toBe(
       "https://dashboard.stripe.com/payments",
+    );
+  });
+
+  it("omits the account id in Test (the id is the Live account's; sandboxes have their own)", () => {
+    expect(dashboardUrl({ environment: "test", accountId: "acct_1Acme" }, "payments", { status: "failed" })).toBe(
+      "https://dashboard.stripe.com/test/payments?status=failed",
     );
   });
 });

@@ -6,6 +6,7 @@ import {
   getAccountDisplayName,
   INVALID_KEY_MESSAGE,
   isRestrictedKey,
+  resolveAccountId,
   safeErrorMessage,
   suggestReadOnly,
   validateApiKeyInput,
@@ -166,5 +167,53 @@ describe("suggestReadOnly", () => {
     expect(suggestReadOnly([fakeKey("sk", "test"), ` ${fakeKey("rk", "live")} `])).toBe(true);
     expect(suggestReadOnly([fakeKey("sk", "test"), fakeKey("sk", "live")])).toBe(false);
     expect(suggestReadOnly(["", null])).toBe(false);
+  });
+});
+
+describe("resolveAccountId", () => {
+  const ok = (accountId: string) => ({ status: "ok" as const, accountId });
+  const noPermission = { status: "no-permission" as const };
+  const unreachable = { status: "unreachable" as const, message: "offline" };
+
+  it("takes the id from a readable Live key", () => {
+    expect(resolveAccountId("acct_Old", { live: ok("acct_Live") }, true)).toEqual({
+      accountId: "acct_Live",
+      testAccountDiffers: false,
+    });
+  });
+
+  it("keeps the Live id when only the Test key was rotated (sandbox ids differ)", () => {
+    expect(resolveAccountId("acct_Live", { test: ok("acct_Sandbox") }, false)).toEqual({
+      accountId: "acct_Live",
+      testAccountDiffers: false,
+    });
+  });
+
+  it("never takes the id from a Test key", () => {
+    expect(resolveAccountId(undefined, { test: ok("acct_Sandbox") }, false).accountId).toBeUndefined();
+  });
+
+  it("clears the id when a changed Live key can't be read", () => {
+    expect(resolveAccountId("acct_Old", { live: noPermission }, true).accountId).toBeUndefined();
+    expect(resolveAccountId("acct_Old", { live: unreachable, test: ok("acct_X") }, true).accountId).toBeUndefined();
+  });
+
+  it("clears the id when the Live key was removed", () => {
+    expect(resolveAccountId("acct_Old", {}, true).accountId).toBeUndefined();
+  });
+
+  it("flags a Test key from a different account but keeps the Live id", () => {
+    expect(resolveAccountId(undefined, { live: ok("acct_Live"), test: ok("acct_Sandbox") }, true)).toEqual({
+      accountId: "acct_Live",
+      testAccountDiffers: true,
+    });
+    expect(resolveAccountId(undefined, { live: ok("acct_Same"), test: ok("acct_Same") }, true).testAccountDiffers).toBe(
+      false,
+    );
+  });
+
+  it("keeps a typed id when the Live key is unchanged", () => {
+    expect(resolveAccountId("  acct_Typed ", {}, false).accountId).toBe("acct_Typed");
+    expect(resolveAccountId("", {}, false).accountId).toBeUndefined();
   });
 });

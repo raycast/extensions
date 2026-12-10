@@ -3,7 +3,7 @@ import type { StripeProfile } from "@src/types";
 import {
   buildScope,
   describeTargetState,
-  findProfileByName,
+  findProfilesByName,
   loadAllAccountTargets,
   loadWidgetTarget,
   resolveAllAccountTargets,
@@ -117,10 +117,22 @@ describe("resolveWidgetTarget", () => {
   });
 });
 
-describe("findProfileByName", () => {
+describe("findProfilesByName", () => {
   it("matches case-insensitively", () => {
-    expect(findProfileByName([acme, side], "ACME gmbh")?.id).toBe("default");
-    expect(findProfileByName([acme, side], "Acme")).toBeUndefined();
+    expect(findProfilesByName([acme, side], "ACME gmbh").map((p) => p.id)).toEqual(["default"]);
+    expect(findProfilesByName([acme, side], "Acme")).toEqual([]);
+  });
+});
+
+describe("duplicate account names", () => {
+  it("refuses to guess between profiles with the same name and asks to rename one", () => {
+    const twin = { ...side, id: "twin", name: " acme gmbh " };
+    const result = resolveWidgetTarget(state({ profiles: [acme, side, twin] }), { account: "Acme GmbH" });
+    expect(result).toEqual({ kind: "ambiguous-name", accountName: "Acme GmbH", count: 2 });
+    expect(describeTargetState(result as Exclude<typeof result, { kind: "ok" }>)).toEqual({
+      title: '2 Accounts Named "Acme GmbH"',
+      subtitle: "Rename one in Manage Stripe Accounts",
+    });
   });
 });
 

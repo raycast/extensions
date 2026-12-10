@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   loadAccountSummary,
   loadAllAccounts,
+  isAccountEntries,
   splitAccountTargets,
   type AccountEntry,
 } from "@src/lib/widgets/all-accounts";
@@ -67,10 +68,10 @@ describe("loadAllAccounts", () => {
 });
 
 describe("splitAccountTargets", () => {
-  it("loads all that fit, else one fewer and counts the rest", () => {
-    expect(splitAccountTargets([1, 2, 3], 12)).toEqual({ load: [1, 2, 3], notLoaded: 0 });
+  it("loads the first that fit and counts the rest", () => {
+    expect(splitAccountTargets([1, 2, 3], 11)).toEqual({ load: [1, 2, 3], notLoaded: 0 });
     const many = Array.from({ length: 15 }, (_, i) => i);
-    expect(splitAccountTargets(many, 12)).toEqual({ load: many.slice(0, 11), notLoaded: 4 });
+    expect(splitAccountTargets(many, 11)).toEqual({ load: many.slice(0, 11), notLoaded: 4 });
   });
 });
 
@@ -100,5 +101,30 @@ describe("loadAccountSummary", () => {
       { currency: "chf", amount: 1284550 },
       { currency: "usd", amount: 4567820 },
     ]);
+  });
+});
+
+describe("isAccountEntries", () => {
+  it("accepts entries and rejects other widgets' data", () => {
+    const entries: AccountEntry[] = [
+      { profileId: "a", profileName: "A", scope: "a", result: { ok: false, errorKind: "network" } },
+      {
+        profileId: "b",
+        profileName: "B",
+        scope: "b",
+        result: {
+          ok: true,
+          gross: [],
+          grossTruncated: false,
+          available: [{ currency: "usd", amount: 1 }],
+          updatedAt: 1,
+        },
+      },
+    ];
+    expect(isAccountEntries(entries)).toBe(true);
+    expect(isAccountEntries([{ id: "dp_1", kind: "dispute", title: "x", tooltip: "", tone: "red", path: "" }])).toBe(
+      false,
+    );
+    expect(isAccountEntries({ gross: [] })).toBe(false);
   });
 });

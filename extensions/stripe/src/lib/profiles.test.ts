@@ -420,9 +420,11 @@ describe("parseStoredProfiles", () => {
       readOnly: true,
       defaultEnvironment: "test",
     });
+    // An explicit false ("allow writes") is kept, so the form doesn't re-suggest read-only for an rk_ key.
     expect(parseProfile({ id: "a", name: "A", readOnly: false, defaultEnvironment: "live" })).toEqual({
       id: "a",
       name: "A",
+      readOnly: false,
       defaultEnvironment: "live",
     });
     expect(parseProfile({ id: "a", name: "A", readOnly: "yes", defaultEnvironment: "staging" })).toEqual({

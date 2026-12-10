@@ -3,19 +3,27 @@ import { CardActions, getEmptyStateProps, statProps } from "@src/components/widg
 import { OpenCommandAction, OpenInDashboardAction } from "@src/components/widgets/widget-actions";
 import { useWidgetData } from "@src/components/widgets/use-widget-data";
 import { useWidgetTarget } from "@src/components/widgets/use-widget-target";
-import { loadBalance } from "@src/lib/widgets/balance";
+import { isBalanceSummary, loadBalance } from "@src/lib/widgets/balance";
 import { getCardState } from "@src/lib/widgets/card-state";
 import { WIDGET_MAX_ITEMS } from "@src/lib/widgets/constants";
 import { dashboardUrl } from "@src/lib/widgets/dashboard";
 import type { WidgetPreferences } from "@src/lib/widgets/target";
 import { balanceStats } from "@src/lib/widgets/view";
 
-/** Available and pending balance per currency, largest first, and the next payout, for one account. Read-only. */
+/**
+ * Available balance per currency (default currency first, then by code), the next payout, then pending, for one
+ * account. Read-only.
+ */
 export default function BalanceWidget() {
   const preferences = getPreferenceValues<WidgetPreferences>();
   const target = useWidgetTarget(preferences);
   const okTarget = target.targetState?.kind === "ok" ? target.targetState.target : undefined;
-  const { data, updatedAt, error, isLoading, revalidate } = useWidgetData(okTarget, (client) => loadBalance(client));
+  const { data, updatedAt, error, isLoading, revalidate } = useWidgetData(
+    "balance",
+    okTarget,
+    (client) => loadBalance(client),
+    isBalanceSummary,
+  );
   const state = getCardState({ targetState: target.targetState, targetError: target.targetError, data, error });
   const reload = () => {
     target.revalidate();
@@ -39,7 +47,7 @@ export default function BalanceWidget() {
         })}
       />
       {state.kind === "data" &&
-        balanceStats(state.data, state.target.shortLabel, WIDGET_MAX_ITEMS).map((stat) => (
+        balanceStats(state.data, state.target, WIDGET_MAX_ITEMS).map((stat) => (
           <Widget.Stats.Item
             key={stat.id}
             {...statProps({

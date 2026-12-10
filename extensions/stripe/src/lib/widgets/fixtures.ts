@@ -16,14 +16,21 @@ export const HOUR = 3600;
 let seq = 0;
 const id = (prefix: string) => `${prefix}_${++seq}`;
 
-export const charge = (overrides: Partial<TodayCharge> = {}): TodayCharge => ({
-  id: id("ch"),
-  amount: 1000,
-  currency: "usd",
-  status: "succeeded",
-  created: NOW_S - HOUR,
-  ...overrides,
-});
+/** A charge; by default captured in full when it succeeded, like a card payment without manual capture. */
+export const charge = (overrides: Partial<TodayCharge> = {}): TodayCharge => {
+  const amount = overrides.amount ?? 1000;
+  const succeeded = (overrides.status ?? "succeeded") === "succeeded";
+  return {
+    id: id("ch"),
+    amount,
+    amount_captured: succeeded ? amount : 0,
+    captured: succeeded,
+    currency: "usd",
+    status: "succeeded",
+    created: NOW_S - HOUR,
+    ...overrides,
+  };
+};
 
 export const refund = (overrides: Partial<TodayRefund> = {}): TodayRefund => ({
   id: id("re"),

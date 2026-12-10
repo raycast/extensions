@@ -14,8 +14,12 @@ import {
 import { hasAnyApiKey, resolveEnvironmentForProfile } from "@src/lib/profiles";
 import {
   addProfileToState,
+  applyPersistStep,
   deleteProfileFromState,
+  planPersistSteps,
   updateProfileInState,
+  type PersistedScope,
+  type PersistStep,
   type ProfileState,
 } from "@src/lib/profile-mutations";
 import { StripeGuide } from "@src/components/organisms";
@@ -41,6 +45,11 @@ export const ProfileProvider = ({ children, skipGuide = false }: ProfileProvider
   // Latest committed state, so mutations never compute from a stale render's closure.
   const stateRef = useRef<ProfileState>(EMPTY_STATE);
   const environmentRef = useRef<Environment>("live");
+  // Bumped on every environment change, so a failed write only restores the environment if nothing changed it since.
+  const environmentVersionRef = useRef(0);
+  // What LocalStorage holds, updated after each successful write. A failed write restores this, not the in-memory
+  // value from before the change, so memory never disagrees with storage after a partial write.
+  const storedRef = useRef<PersistedScope>({ ...EMPTY_STATE, environment: "live" });
   // Serialises storage writes so they reach storage in the order they were made.
   const writeQueueRef = useRef<Promise<void>>(Promise.resolve());
 
@@ -51,6 +60,7 @@ export const ProfileProvider = ({ children, skipGuide = false }: ProfileProvider
 
   const applyEnvironment = useCallback((next: Environment) => {
     environmentRef.current = next;
+    environmentVersionRef.current += 1;
     setActiveEnvironmentState(next);
   }, []);
 
@@ -61,6 +71,11 @@ export const ProfileProvider = ({ children, skipGuide = false }: ProfileProvider
         if (cancelled) return;
         applyState({ profiles: config.profiles, activeProfileId: config.activeProfileId });
         applyEnvironment(config.activeEnvironment);
+        storedRef.current = {
+          profiles: config.profiles,
+          activeProfileId: config.activeProfileId,
+          environment: config.activeEnvironment,
+        };
         setInitError(null);
         setIsInitialized(true);
       })
@@ -84,12 +99,30 @@ export const ProfileProvider = ({ children, skipGuide = false }: ProfileProvider
     return next;
   }, []);
 
+  /** Runs one storage write and records it in {@link storedRef}. Only call from inside {@link enqueueWrite}. */
+  const persistStep = useCallback(async (next: PersistedScope, step: PersistStep): Promise<void> => {
+    switch (step) {
+      case "profiles":
+        await saveProfiles(next.profiles);
+        break;
+      case "activeProfileId":
+        if (next.activeProfileId) await saveActiveProfileId(next.activeProfileId);
+        break;
+      case "environment":
+        await saveActiveEnvironment(next.environment);
+        break;
+    }
+    storedRef.current = applyPersistStep(storedRef.current, next, step);
+  }, []);
+
   /**
    * Computes the next profiles and active id from the latest state, applies both at once, then persists what
    * changed. When the active profile changes, the environment follows it in the same step (see
    * {@link resolveEnvironmentForProfile}), so no render pairs the new profile with an environment it has no key for.
-   * If a write fails, the previous state is restored (unless a later change already replaced it) and the returned
-   * promise rejects. Returning `null` from `compute` means "no change".
+   * Writes run in the order {@link planPersistSteps} gives against what storage holds, so storage stays consistent if
+   * one fails. If a write fails,
+   * memory is reset to what storage holds (unless a later change already replaced it) and the returned promise
+   * rejects. Returning `null` from `compute` means "no change".
    */
   const commit = useCallback(
     (compute: (previous: ProfileState) => ProfileState | null): Promise<void> => {
@@ -97,7 +130,6 @@ export const ProfileProvider = ({ children, skipGuide = false }: ProfileProvider
       const next = compute(previous);
       if (!next) return Promise.resolve();
 
-      const profilesChanged = next.profiles !== previous.profiles;
       const activeChanged = next.activeProfileId !== previous.activeProfileId;
       const previousEnvironment = environmentRef.current;
       const nextEnvironment = activeChanged
@@ -108,21 +140,27 @@ export const ProfileProvider = ({ children, skipGuide = false }: ProfileProvider
         : previousEnvironment;
       const environmentChanged = nextEnvironment !== previousEnvironment;
 
+      const target: PersistedScope = { ...next, environment: nextEnvironment };
+
       applyState(next);
       if (environmentChanged) applyEnvironment(nextEnvironment);
+      const environmentVersion = environmentVersionRef.current;
       return enqueueWrite(async () => {
-        if (profilesChanged) await saveProfiles(next.profiles);
-        if (activeChanged && next.activeProfileId) await saveActiveProfileId(next.activeProfileId);
-        if (environmentChanged) await saveActiveEnvironment(nextEnvironment);
+        // Planned against what storage holds when the write runs, so a value an earlier failed write left out is
+        // written now instead of being skipped as "unchanged".
+        for (const step of planPersistSteps(storedRef.current, target)) await persistStep(target, step);
       }).catch((error: unknown) => {
         if (stateRef.current === next) {
-          applyState(previous);
-          if (environmentChanged && environmentRef.current === nextEnvironment) applyEnvironment(previousEnvironment);
+          const stored = storedRef.current;
+          applyState({ profiles: stored.profiles, activeProfileId: stored.activeProfileId });
+          if (environmentChanged && environmentVersionRef.current === environmentVersion) {
+            applyEnvironment(stored.environment);
+          }
         }
         throw error;
       });
     },
-    [applyState, applyEnvironment, enqueueWrite],
+    [applyState, applyEnvironment, enqueueWrite, persistStep],
   );
 
   const setActiveProfile = useCallback(
@@ -143,13 +181,16 @@ export const ProfileProvider = ({ children, skipGuide = false }: ProfileProvider
   const setActiveEnvironment = useCallback(
     async (env: Environment): Promise<void> => {
       applyEnvironment(env);
+      const version = environmentVersionRef.current;
       try {
-        await enqueueWrite(() => saveActiveEnvironment(env));
+        await enqueueWrite(() => persistStep({ ...storedRef.current, environment: env }, "environment"));
       } catch (error) {
+        // Like commit: go back to what storage holds, unless a later switch already replaced this one.
+        if (environmentVersionRef.current === version) applyEnvironment(storedRef.current.environment);
         await showFailureToast(error, { title: "Failed to switch environment" });
       }
     },
-    [applyEnvironment, enqueueWrite],
+    [applyEnvironment, enqueueWrite, persistStep],
   );
 
   const addProfile = useCallback(

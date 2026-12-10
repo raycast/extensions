@@ -20,6 +20,9 @@
 - Every confirmation names the account and Live or Test environment it will act on.
 - Subscriptions can be cancelled at period end, not only immediately.
 - Events are grouped by category.
+- Fully refunded charges are listed under Refunded instead of Successful.
+- Open in Stripe Dashboard opens the right account when its ID is known.
+- Retrying a refund after a timeout reuses its idempotency key, so it can't refund twice.
 - Data from one account or environment no longer shows under another after switching.
 - Keyboard shortcuts: Refund ⌘⇧R, Switch Environment ⌘⇧M, Switch Account ⌘⇧P; Delete uses Raycast's standard shortcut.
 - Updated to the latest Stripe API version.

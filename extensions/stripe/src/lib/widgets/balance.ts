@@ -1,14 +1,15 @@
 import type Stripe from "stripe";
 import { loadDefaultCurrency, type AccountCurrencyClient } from "@src/lib/widgets/account";
-import { compareByMajorAmountDesc, sumByCurrency, type CurrencyAmount } from "@src/lib/widgets/currency";
+import { orderCurrencies, sumByCurrency, type CurrencyAmount } from "@src/lib/widgets/currency";
 import type { ListPage } from "@src/lib/widgets/list";
 import { WIDGET_MAX_ITEMS } from "@src/lib/widgets/constants";
+import { hasFields, isArrayOf } from "@src/lib/widgets/scoped-cache";
 
 /**
  * The Balance widget's numbers. No Raycast imports here, so this module is unit tested.
  *
  * - Available / pending: Stripe's balance per currency, as returned (pending can be negative). The account's default
- *   currency first, then the largest available amount (in major units: there are no exchange rates here).
+ *   currency first, then by currency code: without exchange rates, amounts in different currencies can't be ranked.
  * - Next payout: the payout with status `pending` or `in_transit` with the earliest `arrival_date`.
  */
 
@@ -25,33 +26,31 @@ export type CurrencyBalance = { currency: string; available: number; pending: nu
 export type NextPayout = { id: string; amount: number; currency: string; arrivalDate: number; status: string };
 
 export type BalanceSummary = {
-  /** One entry per currency, largest available first, at most {@link WIDGET_MAX_ITEMS}. */
+  /** One entry per currency, default currency first, then by code, at most {@link WIDGET_MAX_ITEMS}. */
   currencies: CurrencyBalance[];
   /** Number of currencies in the balance, including any left out of `currencies`. */
   currencyCount: number;
   nextPayout?: NextPayout;
+  /** The account's default currency, if it could be read. */
+  defaultCurrency?: string;
 };
 
-/** Joins available and pending per currency: `defaultCurrency` first, then by available amount, largest first. */
+/** Joins available and pending per currency: `defaultCurrency` first, then by currency code. */
 export const summarizeBalance = (balance: BalanceSource, defaultCurrency?: string): CurrencyBalance[] => {
   const available = sumByCurrency(balance.available, { keepZero: true });
   const pending = sumByCurrency(balance.pending, { keepZero: true });
   const codes = new Set([...available, ...pending].map((b) => b.currency));
   const amountOf = (list: CurrencyAmount[], code: string) => list.find((b) => b.currency === code)?.amount ?? 0;
-  return [...codes]
-    .map((currency) => ({ currency, available: amountOf(available, currency), pending: amountOf(pending, currency) }))
-    .sort(
-      (a, b) =>
-        Number(b.currency === defaultCurrency) - Number(a.currency === defaultCurrency) ||
-        compareByMajorAmountDesc(
-          { currency: a.currency, amount: a.available },
-          { currency: b.currency, amount: b.available },
-        ) ||
-        compareByMajorAmountDesc(
-          { currency: a.currency, amount: a.pending },
-          { currency: b.currency, amount: b.pending },
-        ),
-    );
+  return orderCurrencies(
+    [...codes].map((currency) => ({
+      currency,
+      amount: amountOf(available, currency),
+      available: amountOf(available, currency),
+      pending: amountOf(pending, currency),
+    })),
+    defaultCurrency,
+    "code",
+  ).map(({ currency, available, pending }) => ({ currency, available, pending }));
 };
 
 const UPCOMING_PAYOUT_STATUSES = new Set(["pending", "in_transit"]);
@@ -82,5 +81,13 @@ export const loadBalance = async (client: BalanceClient): Promise<BalanceSummary
     currencies: currencies.slice(0, WIDGET_MAX_ITEMS),
     currencyCount: currencies.length,
     nextPayout: findNextPayout([...pending.data, ...inTransit.data]),
+    ...(defaultCurrency ? { defaultCurrency } : {}),
   };
 };
+
+/** Minimal shape check for a cached {@link BalanceSummary}. */
+export const isBalanceSummary = (value: unknown): value is BalanceSummary =>
+  hasFields(value, { currencyCount: "number" }) &&
+  isArrayOf((b) => hasFields(b, { currency: "string", available: "number", pending: "number" }))(
+    (value as BalanceSummary).currencies,
+  );

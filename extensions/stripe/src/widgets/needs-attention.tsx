@@ -8,7 +8,8 @@ import { WIDGET_MAX_ITEMS } from "@src/lib/widgets/constants";
 import { dashboardUrl } from "@src/lib/widgets/dashboard";
 import {
   buildAttentionRows,
-  countAttentionItems,
+  formatAttentionCount,
+  isAttentionRows,
   loadNeedsAttention,
   type AttentionKind,
   type AttentionTone,
@@ -47,10 +48,15 @@ export default function NeedsAttentionWidget() {
   const target = useWidgetTarget(preferences);
   const okTarget = target.targetState?.kind === "ok" ? target.targetState.target : undefined;
   // The header row takes one of the card's items.
-  const { data, updatedAt, error, isLoading, revalidate } = useWidgetData(okTarget, async (client) => {
-    const now = new Date();
-    return buildAttentionRows(await loadNeedsAttention(client, now), now, WIDGET_MAX_ITEMS - 1);
-  });
+  const { data, updatedAt, error, isLoading, revalidate } = useWidgetData(
+    "needs-attention",
+    okTarget,
+    async (client) => {
+      const now = new Date();
+      return buildAttentionRows(await loadNeedsAttention(client, now), now, WIDGET_MAX_ITEMS - 1);
+    },
+    isAttentionRows,
+  );
   const state = getCardState({ targetState: target.targetState, targetError: target.targetError, data, error });
   const reload = () => {
     target.revalidate();
@@ -93,7 +99,7 @@ export default function NeedsAttentionWidget() {
         <Widget.List.Item
           id="account"
           title={state.target.label}
-          subtitle={`${countAttentionItems(rows)} to review`}
+          subtitle={formatAttentionCount(rows)}
           icon={{
             value: {
               source: Icon.Building,

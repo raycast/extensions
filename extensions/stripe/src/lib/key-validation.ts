@@ -154,3 +154,39 @@ export const checkKeyAccount = async (retrieveAccount: () => Promise<AccountLike
  */
 export const suggestReadOnly = (keys: Array<string | undefined | null>): boolean =>
   keys.some((key) => isRestrictedKey(key?.trim()));
+
+// ------------------------------------------------------------------ account id
+
+export type AccountIdResolution = {
+  /** The account id to save, or `undefined` to clear it. */
+  accountId: string | undefined;
+  /** True when both keys were read and the Test key belongs to another account (usually a sandbox). */
+  testAccountDiffers: boolean;
+};
+
+/**
+ * Decides which account id a profile keeps after its keys were checked. The id opens the Live account in the
+ * Dashboard, so it only ever comes from the Live key: a Test key may belong to a sandbox with its own id.
+ *
+ * - Live key checked and readable: its id.
+ * - Live key changed but could not be read (no permission, offline): cleared, since the old id may be another account.
+ * - Live key removed: cleared.
+ * - Live key unchanged (only Test rotated, or nothing checked): the previous id is kept.
+ *
+ * @param previousId - the id in the form before the check (may have been typed by the user).
+ * @param results - the checks that ran, by environment.
+ * @param liveChanged - whether the Live key was added, changed or removed.
+ */
+export const resolveAccountId = (
+  previousId: string | undefined,
+  results: Partial<Record<Environment, AccountCheckResult>>,
+  liveChanged: boolean,
+): AccountIdResolution => {
+  const live = results.live;
+  const test = results.test;
+  const liveId = live?.status === "ok" ? live.accountId : undefined;
+  const testDiffers = !!liveId && test?.status === "ok" && test.accountId !== liveId;
+  if (liveId) return { accountId: liveId, testAccountDiffers: testDiffers };
+  const previous = previousId?.trim() || undefined;
+  return { accountId: liveChanged ? undefined : previous, testAccountDiffers: false };
+};

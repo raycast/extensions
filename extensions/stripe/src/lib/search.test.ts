@@ -21,7 +21,9 @@ import {
   parseAmountQuery,
   PAYMENT_INTENT_STATUS_FILTERS,
   paymentIntentSearchFields,
+  isSearchFallbackError,
   planSearch,
+  SEARCH_QUERY_FIELDS,
   searchClause,
   summarizeObject,
 } from "@src/lib/search";
@@ -50,13 +52,28 @@ describe("query language", () => {
     expect(combineQuery([["a:1", "a:2"], ["c:1"]])).toEqual({ query: "a:1 OR a:2", complete: false });
   });
 
-  it("detects raw query syntax", () => {
-    expect(isRawSearchQuery(`status:"failed"`)).toBe(true);
-    expect(isRawSearchQuery(`metadata["order"]:"6735"`)).toBe(true);
-    expect(isRawSearchQuery("amount>1000")).toBe(true);
-    expect(isRawSearchQuery("-status:'failed'")).toBe(true);
-    expect(isRawSearchQuery("lena")).toBe(false);
-    expect(isRawSearchQuery("https://example.com")).toBe(false);
+  it("detects raw query syntax on the resource's searchable fields", () => {
+    const fields = SEARCH_QUERY_FIELDS.charge ?? [];
+    expect(isRawSearchQuery(`status:"failed"`, fields)).toBe(true);
+    expect(isRawSearchQuery(`metadata["order"]:"6735"`, fields)).toBe(true);
+    expect(isRawSearchQuery("amount>1000", fields)).toBe(true);
+    expect(isRawSearchQuery("-status:'failed'", fields)).toBe(true);
+    expect(isRawSearchQuery(`status:"failed" AND amount>1000`, fields)).toBe(true);
+    expect(isRawSearchQuery(`payment_method_details.card.last4:"4242"`, fields)).toBe(true);
+    expect(isRawSearchQuery("lena", fields)).toBe(false);
+    expect(isRawSearchQuery("https://example.com", fields)).toBe(false);
+  });
+
+  it("keeps prose with a colon as text", () => {
+    const fields = SEARCH_QUERY_FIELDS.charge ?? [];
+    expect(isRawSearchQuery("Order: 123", fields)).toBe(false);
+    expect(isRawSearchQuery("re: refund", fields)).toBe(false);
+    expect(isRawSearchQuery("status: failed", fields)).toBe(false);
+    expect(isRawSearchQuery(`order:"123"`, fields)).toBe(false);
+    expect(isRawSearchQuery(`status:"failed" AND order:"1"`, fields)).toBe(false);
+    expect(isRawSearchQuery(`status["x"]:"failed"`, fields)).toBe(false);
+    // Fields of another resource are not raw queries here.
+    expect(isRawSearchQuery(`refunded:"true"`, SEARCH_QUERY_FIELDS.payment_intent ?? [])).toBe(false);
   });
 
   it("builds customer queries", () => {
@@ -149,8 +166,19 @@ describe("planSearch", () => {
     });
   });
 
-  it("searches card last 4 on charges only", () => {
-    expect(planSearch("4242", charges)).toMatchObject({ query: `payment_method_details.card.last4:"4242"` });
+  it("searches card last 4 or postal code on charges only, listing if Search finds nothing", () => {
+    expect(planSearch("4242", charges)).toEqual({
+      kind: "search",
+      query: `payment_method_details.card.last4:"4242" OR billing_details.address.postal_code:"4242"`,
+      localText: "",
+      text: "4242",
+      listIfEmpty: true,
+    });
+    // Stripe cannot mix AND and OR: with a status filter, the card's last 4 only.
+    expect(planSearch("4242", failed)).toMatchObject({
+      query: `payment_method_details.card.last4:"4242" AND status:"failed"`,
+      listIfEmpty: true,
+    });
     expect(planSearch("4242", pis)).toEqual({ kind: "list", localText: "4242" });
   });
 
@@ -161,13 +189,22 @@ describe("planSearch", () => {
     expect(planSearch("12.50", charges)).toEqual({ kind: "list", localText: "12.50" });
   });
 
-  it("passes raw queries through", () => {
+  it("passes raw queries through, marked raw", () => {
     expect(planSearch(`metadata["order"]:"6735"`, failed)).toMatchObject({
       query: `metadata["order"]:"6735" AND status:"failed"`,
+      raw: true,
+      localText: "",
     });
     expect(planSearch(`status:"failed" OR status:"pending"`, failed)).toMatchObject({
       query: `status:"failed" OR status:"pending"`,
+      raw: true,
     });
+  });
+
+  it("treats prose with a colon as text, never as a query", () => {
+    expect(planSearch("Order: 123", charges)).toEqual({ kind: "list", localText: "Order: 123" });
+    expect(planSearch("re: refund", charges)).toEqual({ kind: "list", localText: "re: refund" });
+    expect(planSearch(`refunded:"true"`, pis)).toEqual({ kind: "list", localText: `refunded:"true"` });
   });
 
   it("filters plain text client-side", () => {
@@ -176,6 +213,27 @@ describe("planSearch", () => {
 
   it("does nothing with API keys", () => {
     expect(planSearch(fakeKey("sk", "live", "FAKE0"), charges)).toEqual({ kind: "secret" });
+    expect(planSearch(fakeKey("ek", "test", "FAKE0"), charges)).toEqual({ kind: "secret" });
+    expect(planSearch(fakeKey("pi", "3RkFake0001", "secret", "FAKE0abc"), pis)).toEqual({ kind: "secret" });
+  });
+});
+
+describe("isSearchFallbackError", () => {
+  it("falls back for errors about the search itself", () => {
+    expect(
+      isSearchFallbackError({ statusCode: 400, type: "StripeInvalidRequestError", message: "Invalid query" }),
+    ).toBe(true);
+    expect(isSearchFallbackError({ statusCode: 404, message: "Search is not available for this account" })).toBe(true);
+  });
+
+  it("shows every other error as it is", () => {
+    expect(isSearchFallbackError({ statusCode: 401, message: "Invalid API Key provided" })).toBe(false);
+    expect(isSearchFallbackError({ statusCode: 403, message: "The provided key does not have access" })).toBe(false);
+    expect(isSearchFallbackError({ statusCode: 429, message: "Too many requests" })).toBe(false);
+    expect(isSearchFallbackError({ statusCode: 500, message: "Search failed" })).toBe(false);
+    expect(isSearchFallbackError({ statusCode: 404, code: "resource_missing", message: "No such search" })).toBe(false);
+    expect(isSearchFallbackError(new Error("fetch failed"))).toBe(false);
+    expect(isSearchFallbackError(null)).toBe(false);
   });
 });
 

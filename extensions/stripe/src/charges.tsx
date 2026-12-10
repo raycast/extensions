@@ -23,13 +23,11 @@ const KIND_ICONS: Record<ChargeKind, { source: Icon; tintColor: Color }> = {
  */
 const ChargeActions = ({ charge, dashboardUrl }: { charge: ChargeViewModel; dashboardUrl: string }) => (
   <ActionPanel>
-    {charge.paymentIntentId && (
-      <Action.OpenInBrowser
-        title="View in Stripe Dashboard"
-        url={`${dashboardUrl}/payments/${charge.paymentIntentId}`}
-        icon={Icon.Globe}
-      />
-    )}
+    <Action.OpenInBrowser
+      title="View in Stripe Dashboard"
+      url={`${dashboardUrl}/${charge.dashboardPath}`}
+      icon={Icon.Globe}
+    />
     {charge.receiptUrl && <Action.OpenInBrowser title="View Receipt" url={charge.receiptUrl} icon={Icon.Receipt} />}
     {charge.customerId && (
       <Action.OpenInBrowser
@@ -71,7 +69,13 @@ const ChargeDetail = ({ charge }: { charge: ChargeViewModel }) => {
           <List.Item.Detail.Metadata.Label
             title="Status"
             text={charge.statusLabel}
-            icon={charge.succeeded ? Icon.CheckCircle : Icon.XMarkCircle}
+            icon={
+              charge.refundState === "full"
+                ? KIND_ICONS.refunded
+                : charge.succeeded
+                  ? Icon.CheckCircle
+                  : Icon.XMarkCircle
+            }
           />
           {charge.disputed && (
             <List.Item.Detail.Metadata.Label
@@ -133,9 +137,9 @@ const ChargeDetail = ({ charge }: { charge: ChargeViewModel }) => {
 /**
  * Charges View - Displays recent Stripe charges, loaded page by page.
  *
- * Organizes charges into sections (Disputed, Failed, Successful, Other). The dropdown filters by status and the
- * search bar searches with Stripe's Search API: a charge id, a customer id or email, card last 4, an amount with a
- * currency ("12.50 usd") or raw query syntax. Other text filters the loaded charges.
+ * Organizes charges into sections (Disputed, Failed, Refunded, Successful, Other). The dropdown filters by status and
+ * the search bar searches with Stripe's Search API: a charge id, a customer id or email, card last 4 or postal code,
+ * an amount with a currency ("12.50 usd") or raw query syntax. Other text filters the loaded charges.
  */
 const Charges = () => {
   const [searchText, setSearchText] = useState("");
@@ -145,16 +149,17 @@ const Charges = () => {
     () => planSearch(searchText, { objectTypes: ["charge"], statusClauses: filter.clauses, supportsLast4: true }),
     [searchText, filter],
   );
-  const { isLoading, data, error, pagination, revalidate, searchError } = useSearchableList<Stripe.Charge>({
-    resource: "charges",
-    label: "Charges",
-    plan,
-    matchesFilter: filter.matches,
-    searchFields: chargeSearchFields,
-    list: (stripe, params) => stripe.charges.list(params),
-    search: (stripe, params) => stripe.charges.search(params),
-    retrieve: (stripe, id) => stripe.charges.retrieve(id),
-  });
+  const { isLoading, data, error, pagination, revalidate, searchError, queryNeedsSearch } =
+    useSearchableList<Stripe.Charge>({
+      resource: "charges",
+      label: "Charges",
+      plan,
+      matchesFilter: filter.matches,
+      searchFields: chargeSearchFields,
+      list: (stripe, params) => stripe.charges.list(params),
+      search: (stripe, params) => stripe.charges.search(params),
+      retrieve: (stripe, id) => stripe.charges.retrieve(id),
+    });
   const { dashboardUrl } = useStripeDashboard();
   const sections = useMemo(() => groupCharges(data.map(toChargeViewModel)), [data]);
   const isFiltered = searchText.trim() !== "" || status !== "all";
@@ -177,21 +182,44 @@ const Charges = () => {
     >
       {!isLoading && sections.length === 0 && (
         <List.EmptyView
-          icon={error ? Icon.Warning : isFiltered ? Icon.MagnifyingGlass : Icon.CreditCard}
-          title={error ? "Could Not Load Charges" : isFiltered ? "No Matching Charges" : "No Charges"}
+          icon={
+            error
+              ? Icon.Warning
+              : plan.kind === "secret"
+                ? { source: Icon.Lock, tintColor: Color.Red }
+                : isFiltered
+                  ? Icon.MagnifyingGlass
+                  : Icon.CreditCard
+          }
+          title={
+            error
+              ? "Could Not Load Charges"
+              : queryNeedsSearch
+                ? "This Query Needs Stripe Search"
+                : isFiltered
+                  ? "No Matching Charges"
+                  : "No Charges"
+          }
           description={
             error
               ? "Check your connection and API key, then try again."
               : plan.kind === "secret"
-                ? "That looks like an API key. It was not sent anywhere."
-                : searchError
-                  ? `Search failed, so only loaded charges were filtered: ${searchError}`
-                  : isFiltered
-                    ? "New charges can take up to a minute to appear in search."
-                    : "No charges in this account yet."
+                ? "That looks like an API key or client secret. It was not sent anywhere."
+                : queryNeedsSearch
+                  ? `This query needs Stripe Search, which isn't available for this account. Search by ID, customer, email or amount instead, or clear the search to list all charges.${searchError ? `\n\n${searchError}` : ""}`
+                  : searchError
+                    ? `Search failed, so only loaded charges were filtered: ${searchError}`
+                    : isFiltered
+                      ? pagination?.hasMore
+                        ? "None of the charges checked so far match. Search older charges to keep looking."
+                        : "New charges can take up to a minute to appear in search."
+                      : "No charges in this account yet."
           }
           actions={
             <ActionPanel>
+              {isFiltered && pagination?.hasMore && !error && (
+                <Action title="Search Older Charges" icon={Icon.ArrowDown} onAction={pagination.onLoadMore} />
+              )}
               <Action title="Reload" icon={Icon.ArrowClockwise} onAction={revalidate} />
               <ProfileSwitcherActions />
             </ActionPanel>

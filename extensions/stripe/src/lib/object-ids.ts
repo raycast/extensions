@@ -62,13 +62,33 @@ const PREFIXES: Record<string, PrefixInfo> = {
 
 const ID_PATTERN = /^([a-z]+)_([A-Za-z0-9][A-Za-z0-9_]*)$/;
 
-/** API keys (secret, restricted, publishable) and webhook secrets. Input like this is never sent anywhere. */
-const SECRET_PATTERN = /\b(?:(?:sk|rk|pk)_(?:test|live)|whsec)_\S+/;
+/** API keys (secret, restricted, publishable), ephemeral keys and webhook secrets. Never sent anywhere. */
+const KEY_PATTERN = /\b(?:(?:sk|rk|pk|ek)_(?:test|live)|whsec)_\S+/;
+
+/**
+ * Client secrets of Payment Intents and Setup Intents ("pi_..._secret_..."): they let anyone confirm the intent, so
+ * they are never sent anywhere either, not even as the id of a retrieve request.
+ */
+const CLIENT_SECRET_PATTERN = /_secret_/i;
+
+/** The object id at the start of a client secret, e.g. the Payment Intent id of "pi_..._secret_...". */
+const CLIENT_SECRET_BASE = /^((?:pi|seti)_[A-Za-z0-9]+)_secret_/;
+
+/** What kind of secret the search bar input looks like. */
+export type SecretKind = "api_key" | "client_secret";
+
+const detectSecret = (value: string): SecretKind | null => {
+  if (KEY_PATTERN.test(value)) return "api_key";
+  if (CLIENT_SECRET_PATTERN.test(value)) return "client_secret";
+  return null;
+};
 
 /** Info about a Stripe id, or null when the prefix is unknown or the text is not shaped like an id. */
 export const classifyStripeId = (id: string): StripeObjectInfo | null => {
   const match = ID_PATTERN.exec(id);
   if (!match || match[2].length < 3) return null;
+  // A client secret starts with its object's id but is not an id: never treat it as one (it would be sent).
+  if (CLIENT_SECRET_PATTERN.test(id)) return null;
   // Subscription schedules ("sub_sched_...") share the "sub" prefix but are not subscriptions.
   if (id.startsWith("sub_sched_")) return null;
   const info = PREFIXES[match[1]];
@@ -90,8 +110,12 @@ export const isEmail = (value: string): boolean => EMAIL_PATTERN.test(value);
 
 export type ParsedSearchInput =
   | { kind: "empty" }
-  /** Looks like an API key or webhook secret: never send it to Stripe or keep it in a cache key. */
-  | { kind: "secret" }
+  /**
+   * Looks like an API key, ephemeral key, webhook secret or client secret: never send it to Stripe or keep it in a
+   * cache key. For a Payment Intent or Setup Intent client secret, `baseId` is the intent's own id (not a secret),
+   * which the view may offer to look up instead.
+   */
+  | { kind: "secret"; secret: SecretKind; baseId?: string }
   | {
       kind: "id";
       id: string;
@@ -100,6 +124,8 @@ export type ParsedSearchInput =
       source: "id" | "url";
       /** Mode the URL (or id) points at, when it says: "/test/" in a Dashboard URL, or "cs_test_" ids. */
       environment?: "test" | "live";
+      /** Account a Dashboard URL is for: its leading "/acct_.../" segment, when it has one. */
+      accountId?: string;
     }
   | { kind: "email"; email: string }
   | { kind: "text"; text: string };
@@ -117,6 +143,8 @@ export const cleanSearchInput = (input: string): string => {
   return value.replace(/^mailto:/i, "").trim();
 };
 
+const ACCOUNT_SEGMENT = /^acct_[A-Za-z0-9]+$/;
+
 const parseDashboardUrl = (value: string): ParsedSearchInput | null => {
   let url: URL;
   try {
@@ -131,7 +159,9 @@ const parseDashboardUrl = (value: string): ParsedSearchInput | null => {
     const object = classifyStripeId(segments[i]);
     if (!object) continue;
     const environment = segments.includes("test") ? "test" : (envFromId(segments[i]) ?? "live");
-    return { kind: "id", id: segments[i], object, source: "url", environment };
+    // "/acct_1/..." names the account the Dashboard shows; an account id that is the object itself does not.
+    const accountId = i > 0 && ACCOUNT_SEGMENT.test(segments[0]) ? segments[0] : undefined;
+    return { kind: "id", id: segments[i], object, source: "url", environment, ...(accountId ? { accountId } : {}) };
   }
   return null;
 };
@@ -143,7 +173,11 @@ const parseDashboardUrl = (value: string): ParsedSearchInput | null => {
 export const parseSearchInput = (input: string): ParsedSearchInput => {
   const value = cleanSearchInput(input);
   if (!value) return { kind: "empty" };
-  if (SECRET_PATTERN.test(value)) return { kind: "secret" };
+  const secret = detectSecret(value);
+  if (secret) {
+    const baseId = secret === "client_secret" ? CLIENT_SECRET_BASE.exec(value)?.[1] : undefined;
+    return { kind: "secret", secret, ...(baseId ? { baseId } : {}) };
+  }
 
   if (/^https?:\/\//i.test(value)) {
     const fromUrl = parseDashboardUrl(value);

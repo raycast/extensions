@@ -43,7 +43,7 @@ src/
   hooks/
     use-stripe-client        Stripe SDK client for the active profile + environment
     use-stripe-api           raw fetch + useCachedPromise for simple list/read endpoints
-    use-stripe-dashboard     dashboard base URL (adds /test in Test mode)
+    use-stripe-dashboard     dashboard base URL (/test in Test; /acct_<id> in Live when the account id is known)
     use-profile-context      access ProfileContext
     use-stripe-scope         {profileId, environment, keyFingerprint}: key every cache with it
     use-scoped-push          push that keeps the caller's profile context (see below)
@@ -85,7 +85,7 @@ Imports use the `@src/*` path alias. Raycast maps entry points by convention: co
 - Read-only accounts (`profile.readOnly`, `isReadOnly` in context): hide mutating actions and pass `readOnly` to `runMutation`; `useConfirmMutation` refuses writes as a backstop. Validate keys with `src/lib/key-validation`.
 - List views get `<ProfileSwitcherActions />` in every item and empty-view action panel: when a view passes a `filter` to `ListContainer`, these actions are the only way to switch account. `ListContainer` builds the navigation title; `COMMAND_TITLES` in `src/lib/account-switch` must match package.json (a test enforces it).
 - Never make a destructive action the first or second action of a panel: Raycast binds them to ↵ and ⌘↵.
-- Widgets never write to Stripe, never show raw error text, cap pages per refresh (`src/lib/widgets/constants`), and drop cached data whose scope differs from the current one.
+- Widgets never write to Stripe, never show raw error text, cap pages per refresh (`src/lib/widgets/constants`) and mark capped numbers with "+". They drop cached data whose scope differs from the current one or that another widget wrote: the widget name is in the cache key and the cached envelope.
 - Raycast mounts pushed views at the navigation root, outside the command's providers. Push with `useScopedPush()` (never bare `useNavigation().push`), which re-provides the caller's profile context and pins the pushed view to its account and environment.
 
 ### Stripe API
