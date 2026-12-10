@@ -394,10 +394,11 @@ async function checkForWidgetsInPullRequestDiff(
   extensionFolder: string,
   { github, context }: Pick<API, "github" | "context">
 ) {
-  const { data: files } = await github.rest.pulls.listFiles({
+  const files = await github.paginate(github.rest.pulls.listFiles, {
     owner: context.repo.owner,
     repo: context.repo.repo,
     pull_number: context.issue.number,
+    per_page: 100,
   });
 
   const packageJsonPath = `extensions/${extensionFolder}/package.json`;
