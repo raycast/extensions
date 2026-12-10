@@ -25,6 +25,8 @@ Add **Club Discussions** or **Saved Prompts** in Raycast's **Manage Widgets**. E
 
 Saved Prompts reads your member account's saved collection. **Copy Prompt** fetches the full text for the selected item. **Open Saved Prompts** opens the same collection in the extension. Both widgets pause when Screenshot Demo Mode is enabled.
 
+![Saved Prompts with an empty saved collection](media/saved-prompts.png)
+
 ## Requirements
 
 - macOS with [Raycast](https://www.raycast.com/) installed
