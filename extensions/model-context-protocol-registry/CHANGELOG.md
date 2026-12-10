@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Propheus Digital Atlas MCP Server] - 2026-12-10
+
+- Add Propheus Digital Atlas to the official registry: real-world US location intelligence across 20 tools (demographics, spending, livability, H3-9 spatial economics, places, drive/walk trade areas, lookalike areas, and site scorecards across all 50 states). Hosted Streamable HTTP server at https://mcp.propheus.com/mcp with OAuth 2.1 sign-in (or optional Bearer API key), a direct HTTP connection in Raycast, and an `mcp-remote` fallback for other clients.
+
 ## [Add Weeny Cloud MCP Server] - 2026-12-10
 
 - Add Weeny Cloud to the official registry for deploying and managing apps on a persistent Linux server. It connects directly over HTTP in Raycast with browser OAuth sign-in and offers an `mcp-remote` fallback for other clients.
