@@ -495,12 +495,14 @@
   "1weiho",
   "pnowy",
   "ridemountainpig",
-  "j3lte",
   "ernest0n",
   "JonathanXDR",
   "danilorequena",
   "danulqua",
   "Fizzbow"
+ ],
+ "pastContributors": [
+   "j3lte"
  ],
  "dependencies": {
   "@apollo/client": "^3.4.8",

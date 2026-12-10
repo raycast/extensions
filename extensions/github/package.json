@@ -27,7 +27,6 @@
     "dennis_zoma",
     "litomore",
     "dmitrii_mitrofanov",
-    "j3lte",
     "stelo",
     "vlasischar",
     "javalangruntimeexception",
@@ -57,7 +56,8 @@
   ],
   "pastContributors": [
     "Lemon",
-    "ppy"
+    "ppy",
+    "j3lte"
   ],
   "categories": [
     "Developer Tools",
