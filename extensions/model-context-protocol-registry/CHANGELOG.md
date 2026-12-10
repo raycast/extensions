@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Mint MCP Server] - {PR_MERGE_DATE}
+
+- Add Mint to the official registry: create, inspect, revise and retrieve Mint 3D assets, including static 3D models generated from text or reference images and downloaded as GLB. Hosted Streamable HTTP server at https://mcp.mint.gg/mcp with Mint OAuth sign-in for account operations, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Emisar MCP Server] - 2026-12-10
 
 - Add the official Emisar MCP server with OAuth sign-in and a direct connection in Raycast. Emisar provides policy-scoped infrastructure tools through self-hosted runners, with approval gates and an audit trail.
