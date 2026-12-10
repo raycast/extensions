@@ -1,30 +1,30 @@
-import { Action, ActionPanel, Icon, LaunchType, Widget, launchCommand } from "@raycast/api";
+import { Action, ActionPanel, Widget } from "@raycast/api";
 
+import { StocksActions, staleAccessories } from "./stocks-actions";
 import { useWidgetData } from "./use-widget-data";
 import { loadWatchlist } from "./watchlist";
 
 export default function WatchlistWidget() {
-  const { data: stocks, error, refresh, isLoading } = useWidgetData("favorite-quotes-v1", loadWatchlist, 60_000);
-  const actions = (
-    <ActionPanel>
-      <Action
-        title="Open Stocks"
-        icon={Icon.LineChart}
-        onAction={() => launchCommand({ name: "index", type: LaunchType.UserInitiated })}
-      />
-      <Action title="Refresh Stocks" icon={Icon.ArrowClockwise} onAction={refresh} />
-    </ActionPanel>
+  const { data, error, refresh, isLoading } = useWidgetData(
+    "favorite-quotes-v2",
+    async (signal) => ({ stocks: await loadWatchlist(signal), updatedAt: Date.now() }),
+    60_000,
   );
+  const stale = data ? staleAccessories(error, data.updatedAt) : [];
   return (
-    <Widget.List layout="rows" isLoading={isLoading} actions={actions}>
+    <Widget.List layout="rows" isLoading={isLoading} actions={<StocksActions onRefresh={refresh} />}>
       <Widget.EmptyState title="Stocks" subtitle={error?.message ?? "Add favorites in View Stocks"} />
-      {(stocks ?? []).map((stock) => (
+      {(data?.stocks ?? []).map((stock) => (
         <Widget.List.Item
           key={stock.symbol}
           id={stock.symbol}
           title={stock.symbol}
           icon={stock.icon}
-          accessories={[{ text: stock.price }, { text: { value: stock.change, color: stock.icon.tintColor } }]}
+          accessories={[
+            ...stale,
+            { text: stock.price },
+            { text: { value: stock.change, color: stock.icon.tintColor } },
+          ]}
           actions={
             <ActionPanel>
               <Action.OpenInBrowser
