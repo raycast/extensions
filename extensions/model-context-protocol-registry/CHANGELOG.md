@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add FlowState Hosted MCP Server] - 2026-12-10
+## [Add FlowState Hosted MCP Server] - {PR_MERGE_DATE}
 
 - Add FlowState Hosted to the official registry for shared project memory (decisions, to-dos and a review queue). The hosted server supports direct HTTP in Raycast and an `mcp-remote` fallback for other clients.
 
