@@ -1,6 +1,6 @@
 # Magpie Quotas Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-10
 
 - Add Magpie Quotas widget displaying connected Magpie providers with their icon, name, and quota percentage or pay-as-you-go balance
 - Add a widget preference to switch percentage display between Remaining (%) and Used (%)
