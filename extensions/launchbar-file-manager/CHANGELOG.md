@@ -1,6 +1,6 @@
 # LaunchBar File Manager Changelog
 
-## [Copy files to the clipboard] - {PR_MERGE_DATE}
+## [Copy files to the clipboard] - 2026-12-10
 
 - Add a Copy File action (`⌘C`) that puts the highlighted file, or every selected file, on the clipboard as files
 - Compress to ZIP no longer reads a file name that starts with `-` as a `zip` or `ditto` option
