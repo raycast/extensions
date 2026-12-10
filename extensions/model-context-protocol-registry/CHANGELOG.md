@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Trading Agent Data MCP Server] - 2026-12-10
+
+- Add Trading Agent Data to the official registry: company financials from official filings and public registers in 13 markets, with every figure dated by its filing date. Eight read-only tools. Hosted Streamable HTTP server at https://www.tradingagentapp.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; works without a key on a demo tier.
+
 ## [Add Does It Quantum MCP Server] - 2026-12-10
 
 - Add Does It Quantum to the official registry for sourced post-quantum support lookups and visual cards. The hosted server supports direct HTTP in Raycast and an `mcp-remote` fallback for other clients.
