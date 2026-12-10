@@ -1,6 +1,5 @@
-import { closeMainWindow, open } from "@raycast/api";
+import { openInVitals } from "./lib/quick";
 
 export default async function ToggleDropdown() {
-  await closeMainWindow();
-  await open("vitals://dropdown");
+  await openInVitals("vitals://dropdown", "Couldn't open Vitals' dropdown");
 }

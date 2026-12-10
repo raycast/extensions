@@ -1,4 +1,5 @@
 import { getPreferenceValues, open, showToast, Toast, confirmAlert, Alert } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
@@ -167,19 +168,14 @@ export async function quitThroughVitals(
 
 export async function showFailure(error: unknown, title: string) {
   if (error instanceof VitalsMissingError) {
-    await showToast({
-      style: Toast.Style.Failure,
+    await showFailureToast(error, {
       title: "Vitals isn't installed",
       message: "Get it from vitalsmac.com",
-      primaryAction: { title: "Get Vitals", onAction: () => open(VITALS_DOWNLOAD) },
+      primaryAction: { title: "Download Free Trial", onAction: () => open(VITALS_DOWNLOAD) },
     });
     return;
   }
-  await showToast({
-    style: Toast.Style.Failure,
-    title,
-    message: error instanceof Error ? error.message : String(error),
-  });
+  await showFailureToast(error, { title });
 }
 
 // MARK: - Figures, as Vitals writes them

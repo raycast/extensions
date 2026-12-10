@@ -54,7 +54,7 @@ export default function CheckMyMacCommand() {
   );
 
   return (
-    <List isLoading={status.isLoading || wrong.isLoading} navigationTitle="Check My Mac">
+    <List isLoading={status.isLoading || wrong.isLoading} searchBarPlaceholder="Filter readings">
       {s && (
         <List.Section title="Now" subtitle={measuredText(s.measured_seconds_ago)}>
           {s.cpu && (

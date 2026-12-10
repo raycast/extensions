@@ -112,7 +112,14 @@ export default function DevServersCommand() {
                   <Action.OpenInBrowser title="Open in Browser" url={`http://localhost:${project.ports[0]}`} />
                 )}
                 <Action.CopyToClipboard title="Copy Path" content={project.path} />
-                {idle.length > 0 && <Action title="Stop All Idle Servers" icon={Icon.Stop} onAction={stopAllIdle} />}
+                {idle.length > 0 && (
+                  <Action
+                    title="Stop All Idle Servers"
+                    icon={Icon.Stop}
+                    style={Action.Style.Destructive}
+                    onAction={stopAllIdle}
+                  />
+                )}
               </ActionPanel>
             }
           />

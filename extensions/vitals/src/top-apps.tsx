@@ -97,6 +97,7 @@ export default function TopAppsCommand(props: LaunchProps<{ launchContext?: { by
   const order = useRef<{ by: Metric; keys: string[] }>({ by, keys: [] });
   const lastMove = useRef(0);
   const selected = useRef<string | null | undefined>(undefined);
+  const shown = useRef(new Map<string, AppSummary>());
   const [rerankAsked, setRerankAsked] = useState(0);
   const apps = useMemo(() => {
     const fresh = data?.apps ?? [];
@@ -106,12 +107,16 @@ export default function TopAppsCommand(props: LaunchProps<{ launchContext?: { by
       order.current = { by, keys: fresh.map(keyOf) };
       return fresh;
     }
-    const byKey = new Map(fresh.map((app) => [keyOf(app), app]));
-    const kept = held.keys.filter((key) => byKey.has(key));
+    // An app that falls out of the top 20 keeps its row, with its last figures, until the list
+    // re-ranks: a row never vanishes from under the cursor.
+    const byKey = new Map(held.keys.map((key) => [key, shown.current.get(key)]));
+    for (const app of fresh) byKey.set(keyOf(app), app);
+    const kept = held.keys.filter((key) => byKey.get(key));
     const arrived = fresh.map(keyOf).filter((key) => !kept.includes(key));
     order.current = { by, keys: [...kept, ...arrived] };
     return order.current.keys.map((key) => byKey.get(key)!);
   }, [data, by, rerankAsked]);
+  shown.current = new Map(apps.map((app) => [keyOf(app), app]));
   const leader = Math.max(...(data?.apps ?? []).map((app) => amount(app, by)), 0);
   const rerank = () => {
     lastMove.current = 0;

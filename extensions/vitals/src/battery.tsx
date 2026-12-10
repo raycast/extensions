@@ -36,7 +36,7 @@ export default function BatteryCommand() {
   }
   const percent = battery?.percent ?? 0;
   return (
-    <List isLoading={isLoading}>
+    <List isLoading={isLoading} searchBarPlaceholder="Filter battery readings and apps">
       {battery && (
         <List.Section title="Battery" subtitle={measuredText(data?.measured_seconds_ago)}>
           <List.Item

@@ -8,7 +8,12 @@ export default function AILimitsMenuBar() {
   const { data, isLoading, error, revalidate } = usePromise(() => vitals<Limits>(["limits"], 30_000));
   const lead = data?.plans
     .flatMap((plan) => plan.limits.map((limit) => ({ plan, limit })))
-    .find(({ plan, limit }) => plan.tool === data.lead?.tool && limit.name === data.lead?.limit);
+    .find(
+      ({ plan, limit }) =>
+        plan.tool === data.lead?.tool &&
+        (data.lead?.account === undefined || plan.account === data.lead.account) &&
+        limit.name === data.lead?.limit,
+    );
   return (
     <MenuBarExtra
       isLoading={isLoading}

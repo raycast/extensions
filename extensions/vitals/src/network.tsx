@@ -26,7 +26,9 @@ export default function NetworkCommand() {
       shortcut={{ modifiers: ["cmd", "shift"], key: "i" }}
       onAction={async () => {
         await showToast({ style: Toast.Style.Animated, title: "Asking ipquery.io…" });
-        setAsksPublic(true);
+        // Asked once already and it found nothing: ask again.
+        if (asksPublic) revalidate();
+        else setAsksPublic(true);
       }}
     />
   );
@@ -50,7 +52,7 @@ export default function NetworkCommand() {
     ) : null;
   const others = (data?.connections ?? []).filter((c) => !c.primary);
   return (
-    <List isLoading={isLoading}>
+    <List isLoading={isLoading} searchBarPlaceholder="Filter addresses">
       {data && !data.ip_address && !data.connections?.length && (
         <List.EmptyView
           icon={Icon.WifiDisabled}

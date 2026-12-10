@@ -27,4 +27,4 @@ Nothing is quit without Vitals' verdict. When Vitals says it is safe, Raycast as
 - macOS 15 or later.
 - AI Plan Limits needs **Show Usage Limits of Your AI Plans** turned on in Vitals → Settings → Integrations. Setting the fans needs **Full System Metrics**.
 
-Everything is read on your Mac by the Vitals app. The extension sends nothing anywhere; the public IP address is asked of ipquery.io only when you choose Show Public IP Address.
+Everything is read on your Mac by the Vitals app. The extension sends none of it anywhere. The icons of AI tools and coding agents are loaded through Raycast's favicon service, by the tool's website address only. The public IP address is asked of ipquery.io only when you choose Show Public IP Address.
