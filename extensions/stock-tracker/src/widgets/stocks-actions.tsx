@@ -1,14 +1,11 @@
-import { Action, ActionPanel, Color, Icon, LaunchType, Toast, Widget, launchCommand, showToast } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, LaunchType, Widget, launchCommand } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 
 async function openStocks() {
   try {
     await launchCommand({ name: "index", type: LaunchType.UserInitiated });
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Could not open View Stocks",
-      message: error instanceof Error ? error.message : String(error),
-    });
+    await showFailureToast(error, { title: "Could not open View Stocks" });
   }
 }
 
