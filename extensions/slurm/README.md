@@ -9,7 +9,7 @@ Nothing is installed on the cluster. The extension runs stock Slurm commands (`s
 ## Features
 
 - **Your jobs and everyone's**, across all active clusters, with live GPU utilization and GPU memory for running jobs, time left, and time to start for pending ones
-- **Queue insight**: your place in line, Slurm's estimated start, which of your other jobs are ahead, fairshare of everyone in the same line, and unfinished dependencies
+- **Queue insight**: your place in line, Slurm's estimated start, which of your other jobs are ahead, fairshare + QoS priority of everyone in the same line, and unfinished dependencies
 - **One-screen job detail** with a per-GPU utilization chart, plus CPU and RAM for your own jobs
 - **Node utilization**: GPU availability per node, a per-cluster overview chart, and a drill-down into who is running what on a node
 - **Hardware overview** grouped by node type, with per-node allocation
