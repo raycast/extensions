@@ -1,9 +1,10 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { environment, getPreferenceValues } from "@raycast/api";
+import { REQUIREMENTS } from "./requirements";
 
 const INSTALL_TIMEOUT_MS = 300_000;
 
@@ -83,16 +84,16 @@ export interface Runtime {
   env: NodeJS.ProcessEnv;
 }
 
-// Installs the WebRouter release pinned in assets/requirements.txt into the extension's support folder.
-// Every file is checked against its SHA-256 hash; a changed lock file gets a fresh environment.
+// Installs the WebRouter release pinned in src/requirements.ts into the extension's support folder.
+// Every file is checked against its SHA-256 hash; a changed pinned list gets a fresh environment.
 export async function prepareRuntime(
   uv: string,
-  lockFile: string,
+  requirements: string,
   supportPath: string,
   source: NodeJS.ProcessEnv = process.env,
 ): Promise<Runtime> {
   const env = keylessEnvironment(uv, source);
-  const lockHash = createHash("sha256").update(readFileSync(lockFile)).digest("hex").slice(0, 16);
+  const lockHash = createHash("sha256").update(requirements).digest("hex").slice(0, 16);
   const venv = join(supportPath, `webrouter-${lockHash}`);
   const executable = join(venv, "bin", "webrouter");
   const marker = join(venv, ".installed");
@@ -102,6 +103,8 @@ export async function prepareRuntime(
   try {
     await exec(uv, ["venv", "--quiet", "--python", ">=3.11", venv], env, INSTALL_TIMEOUT_MS);
     const python = join(venv, "bin", "python");
+    const lockFile = join(venv, "requirements.txt");
+    writeFileSync(lockFile, requirements);
     const install = ["pip", "install", "--quiet", "--python", python, "--require-hashes", "--no-deps", "-r", lockFile];
     await exec(uv, install, env, INSTALL_TIMEOUT_MS);
   } catch (error) {
@@ -117,9 +120,8 @@ let pending: Promise<Runtime> | undefined;
 export function runtime(): Promise<Runtime> {
   if (!pending) {
     const { uvPath } = getPreferenceValues<Preferences>();
-    const lockFile = join(environment.assetsPath, "requirements.txt");
     pending = Promise.resolve()
-      .then(() => prepareRuntime(findUv(uvPath), lockFile, environment.supportPath))
+      .then(() => prepareRuntime(findUv(uvPath), REQUIREMENTS, environment.supportPath))
       .catch((error) => {
         pending = undefined;
         throw error;

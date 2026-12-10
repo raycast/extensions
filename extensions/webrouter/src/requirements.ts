@@ -1,4 +1,5 @@
-# WebRouter and its dependencies, pinned with SHA-256 hashes. Installed with `uv pip install --require-hashes`.
+// WebRouter and its dependencies, pinned with SHA-256 hashes; written to a file and installed by runtime.ts.
+export const REQUIREMENTS = String.raw`# WebRouter and its dependencies, pinned with SHA-256 hashes. Installed with uv pip install --require-hashes.
 # Regenerate: echo "webrouter==0.18.0" | uv pip compile - --generate-hashes --universal --python-version 3.11 --no-header
 annotated-types==0.8.0 \
     --hash=sha256:13b2beaad985e05e2d6407ee4c4f35590b11f8d693a258a561055cac8f64cab7 \
@@ -586,3 +587,4 @@ urllib3==2.8.0 \
 webrouter==0.18.0 \
     --hash=sha256:ae70d0ae4b45db689569fc39924ab84844c0ab355ea54ec838b0a2fc50cf6ebc \
     --hash=sha256:e7abdac73f1779f75d6e63322e9bbed72acc421fcb933f3aeb1857ef0beeda10
+`;
