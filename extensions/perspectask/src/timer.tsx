@@ -1,5 +1,4 @@
 import { Icon, MenuBarExtra, open, openExtensionPreferences, showHUD } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import { launchSearchTasks, launchSearchTimers } from "./components/launch-command";
 import { useRecentTimers, useTasks, useTimerStatus } from "./components/use-tasks";
@@ -41,7 +40,7 @@ function TimerMenu({ apiKey }: { apiKey: string }) {
       await Promise.all([timers.revalidate(), revalidateTasks()]);
       await showHUD(done);
     } catch (error) {
-      await showFailureToast(error, { title: failure });
+      await showHUD(`${failure}: ${error instanceof Error ? error.message : String(error)}`);
     }
   };
 
