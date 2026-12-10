@@ -1,5 +1,11 @@
 # WiiM Changelog
 
+## [New Additions] - {PR_MERGE_DATE}
+
+- Add stop command
+- Add widget support
+- Improve device discovery by setting multicast interface
+
 ## [Device, Dependencies and Vitest] - 2026-11-10
 
 - Show selected device
