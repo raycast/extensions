@@ -165,7 +165,11 @@ test("package.json widget agent dropdowns match the metric catalog", () => {
   );
   assert.equal(agentPrefs.length, 3);
   for (const pref of agentPrefs) {
-    assert.deepEqual(pref.data, expected, "Run: node --experimental-strip-types scripts/sync-widget-preferences.ts");
+    assert.deepEqual(
+      pref.data,
+      expected,
+      `Set the "data" of widgetAgent1..3 in package.json to buildWidgetAgentDropdownData():\n${JSON.stringify(expected, null, 2)}`,
+    );
   }
   assert.ok(expected.some((option) => option.value === "mistral:studio"));
 });

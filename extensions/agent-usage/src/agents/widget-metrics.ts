@@ -1,7 +1,7 @@
 /**
  * Static catalog of the quota metrics each agent can show in the widget.
- * It drives the widget's "Agent 1/2/3" dropdowns in package.json (kept in
- * sync by `scripts/sync-widget-preferences.ts`, checked by a test) and the
+ * It drives the widget's "Agent 1/2/3" dropdowns in package.json (kept
+ * in sync with `buildWidgetAgentDropdownData()`, enforced by a test) and the
  * keys returned by `widget-windows.ts`. Pure — no @raycast/api.
  */
 import type { AgentId } from "./types.ts";
