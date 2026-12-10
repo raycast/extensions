@@ -38,22 +38,21 @@ permissions:
   pull-requests: read
 
 jobs:
-  # Installs and builds extension code, so it gets no token besides the one the Ray CLI publishes
-  # with. Anything else that needs a secret belongs in post_publish.
-  extensions_build_publish:
+  # Installs, validates and builds the changed extensions. When publishing, it uploads the builds
+  # for the publish job.
+  build:
     # Skip PR checks for the maintenance commit the Merge PR workflow pushes right before merging.
     if: github.repository == 'raycast/extensions' && !(github.event_name == 'pull_request' && github.actor == 'github-actions[bot]')
-    name: "${{ github.event_name == 'push' && 'Publish' || (github.event_name == 'pull_request' && 'Check' || github.event_name == 'workflow_dispatch' && inputs.command || github.event_name ) }}"
+    name: "${{ github.event_name == 'pull_request' && 'Check' || 'Build' }}"
     runs-on: macos-26
-    outputs:
-      store_urls: ${{ steps.ray_cli.outputs.store_urls }}
     steps:
       - name: Setup Xcode
         uses: raycast/github-actions/setup-xcode@xcode-26.4.x
       # Read the two .github files this job needs through the API. A git checkout here fetched the
       # whole repo tree a second time (the Ray CLI action fetches it again) and took up to 15 minutes.
       # PR checks read them from the base commit so a PR can't change the rules it is checked against.
-      - name: Load Ray CLI config
+      - &load_ray_cli_config
+        name: Load Ray CLI config
         id: allow_owners_only_for_extensions
         env:
           GH_TOKEN: ${{ github.token }}
@@ -90,9 +89,35 @@ jobs:
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
       - name: Run Ray CLI
-        id: ray_cli
-        uses: raycast/github-actions/ray@v1.18.0
+        uses: raycast/github-actions/ray@v1.19.0
         with:
+          stage: build
+          command: "${{ github.event.inputs.command }}"
+          paths: "${{ github.event.inputs.paths }}"
+          cli_version: "${{ github.event.inputs.cli_version }}"
+          allow_owners_only_for_extensions: "${{ steps.allow_owners_only_for_extensions.outputs.value }}"
+
+  # Publishes what the build job built, without installing dependencies or building. It reads the
+  # extensions to publish and their manifests from its own checkout, and the CLI refuses a build
+  # made for another extension.
+  publish:
+    name: Publish
+    needs: build
+    # Also runs when some extensions failed to build, to publish the others, as before the split.
+    if: >-
+      always()
+      && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.command == 'publish'))
+      && (needs.build.result == 'success' || needs.build.result == 'failure')
+    runs-on: ubuntu-latest
+    outputs:
+      store_urls: ${{ steps.ray_cli.outputs.store_urls }}
+    steps:
+      - *load_ray_cli_config
+      - name: Run Ray CLI
+        id: ray_cli
+        uses: raycast/github-actions/ray@v1.19.0
+        with:
+          stage: publish
           access_token: "${{ secrets.RAYCAST_CLI_ACCESS_TOKEN }}"
           command: "${{ github.event.inputs.command }}"
           paths: "${{ github.event.inputs.paths }}"
@@ -100,27 +125,27 @@ jobs:
           allow_owners_only_for_extensions: "${{ steps.allow_owners_only_for_extensions.outputs.value }}"
 
   # Runs on a fresh runner that never checks out, installs or builds extension code, so nothing
-  # from the job above can reach the tokens and webhooks used here.
+  # from the build job can reach the tokens and webhooks used here.
   post_publish:
     name: Post-publish
-    needs: extensions_build_publish
-    # Also runs when the job above failed, to report it. PR checks have nothing to do here.
-    if: always() && github.event_name != 'pull_request' && needs.extensions_build_publish.result != 'skipped'
+    needs: [build, publish]
+    # Also runs when a job above failed, to report it. PR checks have nothing to do here.
+    if: always() && github.event_name != 'pull_request' && needs.build.result != 'skipped'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: write
     steps:
       - name: Post Store URLs
-        if: github.event_name == 'push' && needs.extensions_build_publish.result == 'success'
+        if: github.event_name == 'push' && needs.publish.result == 'success'
         uses: raycast/github-actions/git-post-store-urls-to-pr@v1.18.0
         with:
-          store_urls: ${{ needs.extensions_build_publish.outputs.store_urls }}
+          store_urls: ${{ needs.publish.outputs.store_urls }}
           # The comment is posted with the job token (see permissions above).
           github_token: ${{ github.token }}
       - name: Reward Contributor
         uses: actions/github-script@v9
-        if: github.event_name == 'push' && needs.extensions_build_publish.result == 'success'
+        if: github.event_name == 'push' && needs.publish.result == 'success'
         env:
           PUBLISHING_BOT_TOKEN: ${{ secrets.RAYCAST_CLI_ACCESS_TOKEN }}
         with:
@@ -149,7 +174,7 @@ jobs:
         run: echo "SHORT_SHA=${GITHUB_SHA::8}" >> "$GITHUB_ENV"
 
       - name: Notify Failure to Slack
-        if: (failure() || needs.extensions_build_publish.result == 'failure') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        if: (failure() || needs.build.result == 'failure' || needs.publish.result == 'failure') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         uses: raycast/github-actions/slack-send@v1.18.0
         with:
           webhook: ${{ github.event_name == 'workflow_dispatch' && secrets.SLACK_RELEASE_CHANNEL_WEBHOOK_URL || secrets.SLACK_STREAM_ERRORS_STORE_PUBLIC }}
@@ -158,7 +183,8 @@ jobs:
             :no_entry_sign: ${{ github.workflow }} has failed
             <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|Action logs> | <${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}|Commit: ${{ env.SHORT_SHA }}>
       - name: Notify Success to Slack
-        if: success() && needs.extensions_build_publish.result == 'success' && github.event_name == 'workflow_dispatch'
+        # A manual build run has no publish job, which then counts as skipped.
+        if: success() && needs.build.result == 'success' && (needs.publish.result == 'success' || (inputs.command == 'build' && needs.publish.result == 'skipped')) && github.event_name == 'workflow_dispatch'
         uses: raycast/github-actions/slack-send@v1.18.0
         with:
           webhook: ${{ secrets.SLACK_RELEASE_CHANNEL_WEBHOOK_URL }}
