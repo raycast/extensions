@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add extension.dev MCP Server] - {PR_MERGE_DATE}
+## [Add extension.dev MCP Server] - 2026-12-10
 
 - Add extension.dev MCP to the official registry: build, run, debug, test and ship Chrome, Firefox, Edge and Safari extensions from your AI agent. Hosted Streamable HTTP server at https://mcp.extension.dev/mcp with OAuth sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and the local `npx -y @extension.dev/mcp` server for other clients.
 
