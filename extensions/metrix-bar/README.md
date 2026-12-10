@@ -64,7 +64,7 @@ Press `Enter` to act on the selected dashboard:
 - `⌘E`: Rename the selected dashboard instance locally.
 - `⌘⇧P`: Pause or resume delivery in **Search Inboxes**.
 
-Common actions (`⌘K`) remain available even when the list is empty or Metrix.Bar is offline, including **Refresh List**, **Refresh All Dashboards**, **Open Metrix.Bar**, **Open Metrix.Bar Settings** (Agent, Registries, Account, General), and **Extension Preferences**.
+Common actions (`⌘K`) remain available even when the list is empty or Metrix.Bar is offline: **Refresh List**, **Open Metrix.Bar**, **Open Metrix.Bar Settings** (Agent, Registries, Account, General), and **Extension Preferences**. When at least one enabled dashboard is loaded, **Refresh All Dashboards** is also available.
 
 ## Open Dashboards Directly from Raycast Search
 
@@ -94,7 +94,7 @@ Saved Quicklinks open Metrix.Bar directly without querying the list first, and y
 
 ### Privacy & Network Access
 
-Quicklinks, copied links, AI tool outputs, and error messages never expose your API token or inbox webhook secrets. All dashboard, registry, and inbox requests stay on your Mac via Metrix.Bar's local API; dashboard icons are fetched from Iconify or the dashboard's icon URL when needed.
+Quicklinks, copied panel/install links, AI tool outputs, and error messages never expose your API token or inbox webhook secrets. **Copy Webhook URL** copies the inbox's full secret-bearing webhook URL to your clipboard as concealed text (keeping it out of Clipboard History); treat copied webhook URLs as secrets and do not share them publicly. All dashboard, registry, and inbox requests stay on your Mac via Metrix.Bar's local API; dashboard icons are fetched from Iconify or the dashboard's icon URL when needed.
 
 ## License
 
