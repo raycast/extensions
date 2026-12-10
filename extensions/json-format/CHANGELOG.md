@@ -1,6 +1,6 @@
 # Changelog
 
-## [Add Format like Prettier preference] - {PR_MERGE_DATE}
+## [Add Format like Prettier preference] - 2026-12-10
 
 - Add a "Format like Prettier" preference. It puts the brackets of each object on their own lines instead of `[{` and `}, {`, and keeps short arrays like `[1, 2, 3]` on one line. It's off by default, so the current output doesn't change.
 
