@@ -1,5 +1,11 @@
 # Resend Changelog
 
+## [Widgets] - {PR_MERGE_DATE}
+
+- Add an Unread Emails widget with unread email from every inbox or only the ones you choose, and a Mark as Read action
+- Add an Email Metrics widget with emails sent and delivery, open, click, bounce, and complaint rates
+- Upgrade Raycast API to 2.16.0
+
 ## [Inboxes, Usage, Suppressions, and Automations] - 2026-12-02
 
 - Add an Inboxes command to browse inboxes, filter threads by folder, search, mark threads read or unread, archive or trash them, and reply or reply all
