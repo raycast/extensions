@@ -52,6 +52,11 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
     info: [
       { name: "Task", value: task ? `${task.number ? `#${task.number} ` : ""}${task.title}` : input.task },
       { name: "Status", value: input.status },
+      {
+        name: "Its open subtasks",
+        value:
+          input.subtasks === "complete" ? `${input.status} too` : input.subtasks === "keep" ? "stay open" : undefined,
+      },
       { name: "When", value: input.when },
       { name: "Deadline", value: input.deadline },
       { name: "Priority", value: input.priority },
@@ -62,52 +67,58 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
   };
 };
 
-/** Changes one task; each part goes through Kern's own rules, so a refusal comes back in Kern's words. */
+/** Changes one task; each part goes through Kern's own rules, so a refusal comes back in Kern's words. The parts are
+ *  separate requests: if one fails, the answer still lists the parts already saved, so nothing is redone or claimed. */
 export default async function tool(input: Input) {
   const id = input.task;
   const done: string[] = [];
-  const fields: Record<string, unknown> = {};
-  if (input.when !== undefined) fields.when = clear(input.when);
-  if (input.deadline !== undefined) fields.deadline = clear(input.deadline);
-  if (input.priority !== undefined) fields.priority = clear(input.priority);
-  if (Object.keys(fields).length) {
-    await call("update_task", { id, ...fields });
-    done.push(...Object.keys(fields));
-  }
-  if (input.space !== undefined) {
-    const name = input.space.trim().toLowerCase();
-    const ctx = await call<Context>("get_context");
-    const space = name === "inbox" ? null : ctx.spaces.find((s) => s.name.toLowerCase() === name);
-    if (space === undefined)
-      return {
-        changed: done,
-        error: `No Space called "${input.space}". Spaces: ${ctx.spaces.map((s) => s.name).join(", ")}`,
-      };
-    await call("move_task", { id, space_id: space?.id ?? null });
-    done.push("space");
-  }
-  if (input.add_labels?.length) {
-    await call("add_labels", { id, labels: input.add_labels });
-    done.push("labels added");
-  }
-  if (input.remove_labels?.length) {
-    await call("remove_labels", { id, labels: input.remove_labels });
-    done.push("labels removed");
-  }
-  let status: unknown;
-  if (input.status) {
-    try {
-      status = await call("set_status", {
-        id,
-        status: input.status,
-        ...(input.subtasks ? { subtasks: input.subtasks } : {}),
-      });
-      done.push("status");
-    } catch (e) {
-      // e.g. open subtasks: Kern's words say what to ask the user
-      if (e instanceof KernError) return { task: id, changed: done, status_refused: e.message };
-      throw e;
+  try {
+    const fields: Record<string, unknown> = {};
+    if (input.when !== undefined) fields.when = clear(input.when);
+    if (input.deadline !== undefined) fields.deadline = clear(input.deadline);
+    if (input.priority !== undefined) fields.priority = clear(input.priority);
+    if (Object.keys(fields).length) {
+      await call("update_task", { id, ...fields });
+      done.push(...Object.keys(fields));
     }
+    if (input.space !== undefined) {
+      const name = input.space.trim().toLowerCase();
+      const ctx = await call<Context>("get_context");
+      const space = name === "inbox" ? null : ctx.spaces.find((s) => s.name.toLowerCase() === name);
+      if (space === undefined)
+        return {
+          task: id,
+          changed: done,
+          error: `No Space called "${input.space}". Spaces: ${ctx.spaces.map((s) => s.name).join(", ")}`,
+        };
+      await call("move_task", { id, space_id: space?.id ?? null });
+      done.push("space");
+    }
+    if (input.add_labels?.length) {
+      await call("add_labels", { id, labels: input.add_labels });
+      done.push("labels added");
+    }
+    if (input.remove_labels?.length) {
+      await call("remove_labels", { id, labels: input.remove_labels });
+      done.push("labels removed");
+    }
+    let status: unknown;
+    if (input.status) {
+      try {
+        status = await call("set_status", {
+          id,
+          status: input.status,
+          ...(input.subtasks ? { subtasks: input.subtasks } : {}),
+        });
+        done.push("status");
+      } catch (e) {
+        // e.g. open subtasks: Kern's words say what to ask the user
+        if (e instanceof KernError) return { task: id, changed: done, status_refused: e.message };
+        throw e;
+      }
+    }
+    return { task: id, changed: done, ...(status ? { status } : {}) };
+  } catch (e) {
+    return { task: id, changed: done, error: e instanceof Error ? e.message : String(e) };
   }
-  return { task: id, changed: done, ...(status ? { status } : {}) };
 }

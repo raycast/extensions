@@ -1,8 +1,8 @@
 // A task's page: its line, notes, subtasks and what you said, with its fields alongside.
-import { Detail, Icon } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { Action, ActionPanel, Detail, Icon, useNavigation } from "@raycast/api";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
 
-import { call } from "../kern";
+import { AccountChanged, asAccount, call } from "../kern";
 import { type Context, type Task, type TaskDetail as Full, dayName, dayOf, deadlineText, priorityIcon } from "../model";
 import TaskActions, { makeChange } from "./TaskActions";
 
@@ -18,14 +18,55 @@ function plain(text: string): string {
 
 export default function TaskDetail(props: {
   id: string;
+  /** The signed-in account the list was loaded for: the saved copy of this page is keyed by it too. */
+  uid: string;
   context: Context | undefined;
   link?: string;
   onListChange?: () => void;
 }) {
-  const { data, isLoading, revalidate } = useCachedPromise((id: string) => call<Full>("get_task", { id }), [props.id]);
+  const { pop } = useNavigation();
+  const { data, error, isLoading, revalidate } = useCachedPromise(
+    (u: string, id: string) => asAccount(u, () => call<Full>("get_task", { id })),
+    [props.uid, props.id],
+    {
+      onError: (e) => {
+        // another account is signed in now: this page was the old one's, so leave it and reload the list behind it
+        if (e instanceof AccountChanged) {
+          props.onListChange?.();
+          pop();
+          return;
+        }
+        // a failure with the saved page on screen gets a toast; with nothing saved, the page says it (below)
+        if (data)
+          void showFailureToast(e, {
+            title: "Couldn't refresh from Kern",
+            primaryAction: {
+              title: "Retry",
+              onAction: (t) => {
+                void t.hide();
+                void revalidate();
+              },
+            },
+          });
+      },
+    },
+  );
   const today = props.context?.today ?? dayOf(new Date());
 
-  if (!data) return <Detail isLoading={isLoading} markdown="" />;
+  if (!data)
+    return (
+      <Detail
+        isLoading={isLoading}
+        markdown={error ? `## Couldn't load this task from Kern\n\n${error.message}` : ""}
+        actions={
+          error ? (
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={() => void revalidate()} />
+            </ActionPanel>
+          ) : undefined
+        }
+      />
+    );
   const t: Task = { ...data, when: data.when_date ?? undefined, deadline: data.deadline ?? undefined };
 
   const parts = [`# ${plain(t.title)}`];
@@ -98,6 +139,7 @@ export default function TaskDetail(props: {
       actions={
         <TaskActions
           task={t}
+          uid={props.uid}
           context={props.context}
           link={data.url}
           change={change}

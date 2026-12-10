@@ -52,7 +52,7 @@ export const PRIORITIES: { value: Priority; title: string }[] = [
 
 export const VIEW_TITLES: Record<View, string> = {
   today: "Today",
-  inbox: "Unfiled",
+  inbox: "Inbox",
   upcoming: "Upcoming",
   todo: "To Do",
   later: "Later",

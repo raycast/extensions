@@ -9,9 +9,10 @@ import {
   launchCommand,
   showHUD,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useEffect, useState } from "react";
 
-import { addTask } from "./filing";
+import { PartialAdd, addTask, addedMessage } from "./filing";
 import { account, check, signOut } from "./kern";
 
 type State =
@@ -31,21 +32,15 @@ export default function Command(props: LaunchProps<{ launchContext?: { text?: st
     setState({ step: "working" });
     let signedIn = false;
     try {
-      const { email } = await account();
-      // the token on this Mac may be one Kern no longer takes (switched off in its Settings): ask Kern itself
+      // the token on this Mac may be one Kern no longer takes (switched off in its Settings): ask Kern itself, and only
+      // then read the account, since that check may have signed in again, perhaps as someone else
       await check();
+      const { email } = await account();
       signedIn = true;
-      let added: string | undefined;
-      if (text) {
-        const r = await addTask(text);
-        added =
-          r.added.length === 1
-            ? `${r.added[0].space ? `Saved to ${r.added[0].space}` : "Saved, needs a space"}: ${r.added[0].title}`
-            : `Saved ${r.added.length} tasks`;
-      }
+      const added = text ? addedMessage(await addTask(text)) : undefined;
       setState({ step: "in", email, added });
     } catch (e) {
-      const message = e instanceof Error ? e.message : String(e);
+      const message = e instanceof PartialAdd ? e.summary : e instanceof Error ? e.message : String(e);
       // the words Add Task handed over are never lost: on the clipboard, as Add Task does
       if (text) await Clipboard.copy(text);
       setState({
@@ -64,7 +59,7 @@ export default function Command(props: LaunchProps<{ launchContext?: { text?: st
     state.step === "working"
       ? "Signing in to Kern…"
       : state.step === "in"
-        ? `## Raycast is signed in to Kern\n\n${state.email ? `As **${state.email}**. ` : ""}Add Task, Today, your lists and Raycast AI now use this account.${state.added ? `\n\n${state.added}.` : ""}\n\nKern lists Raycast in its Settings › Connected apps, where you choose the spaces it can see.`
+        ? `## Raycast is signed in to Kern\n\n${state.email ? `As **${state.email}**. ` : ""}Add Task, Today, your lists and Raycast AI now use this account.${state.added ? `\n\n${state.added}` : ""}\n\nKern lists Raycast in its Settings › Connected apps, where you choose the spaces it can see.`
         : state.step === "out"
           ? "## Signed out of Kern\n\nRaycast forgot its Kern sign-in on this Mac. Sign in again to use Kern from Raycast."
           : `## Couldn't sign in to Kern\n\n${state.error}`;
@@ -80,16 +75,26 @@ export default function Command(props: LaunchProps<{ launchContext?: { text?: st
               <Action
                 title="Open Today"
                 icon={Icon.Sun}
-                onAction={() => launchCommand({ name: "today", type: LaunchType.UserInitiated })}
+                onAction={async () => {
+                  try {
+                    await launchCommand({ name: "today", type: LaunchType.UserInitiated });
+                  } catch (e) {
+                    await showFailureToast(e, { title: "Couldn't open Today" });
+                  }
+                }}
               />
               <Action
                 title="Sign out"
                 icon={Icon.Logout}
                 style={Action.Style.Destructive}
                 onAction={async () => {
-                  await signOut();
-                  setState({ step: "out" });
-                  await showHUD("Signed out of Kern");
+                  try {
+                    await signOut();
+                    setState({ step: "out" });
+                    await showHUD("Signed out of Kern");
+                  } catch (e) {
+                    await showFailureToast(e, { title: "Couldn't sign out of Kern" });
+                  }
                 }}
               />
             </>

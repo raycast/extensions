@@ -14,6 +14,7 @@ import {
   showToast,
   useNavigation,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 
 import { KernError, call } from "../kern";
 import {
@@ -74,11 +75,7 @@ export function makeChange(
               await mutate(undo());
               await showToast({ style: Toast.Style.Success, title: "Undone" });
             } catch (e) {
-              await showToast({
-                style: Toast.Style.Failure,
-                title: "Couldn't undo",
-                message: e instanceof Error ? e.message : String(e),
-              });
+              await showFailureToast(e, { title: "Couldn't undo" });
             }
           },
         };
@@ -99,6 +96,8 @@ const check = (on: boolean) => (on ? Icon.Checkmark : undefined);
 
 export default function TaskActions(props: {
   task: Task;
+  /** The signed-in account the list was loaded for. */
+  uid: string;
   context: Context | undefined;
   link: string | undefined;
   change: Change;
@@ -206,7 +205,7 @@ export default function TaskActions(props: {
           <Action.Push
             title="Open Task"
             icon={Icon.Sidebar}
-            target={<TaskDetail id={t.id} context={ctx} link={link} onListChange={props.refresh} />}
+            target={<TaskDetail id={t.id} uid={props.uid} context={ctx} link={link} onListChange={props.refresh} />}
           />
         )}
         {open ? (

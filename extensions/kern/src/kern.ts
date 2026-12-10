@@ -1,7 +1,9 @@
 // Talks to Kern: signs in through Kern's own OAuth server (the one claude.ai uses) and calls the
 // tools of Kern's connector, the MCP server, over plain HTTP. No new API: every task rule lives on the
 // server, as it does for Claude.
-import { LocalStorage, OAuth, environment } from "@raycast/api";
+import { rmSync } from "node:fs";
+
+import { Cache, LocalStorage, OAuth, environment } from "@raycast/api";
 
 // Kern's own address (Supabase's custom domain since 17 Oct 2026). The project's supabase.co address
 // still answers for older builds; a sign-in made there keeps working here (same server, same tokens).
@@ -115,9 +117,12 @@ export class SignedOut extends Error {
   }
 }
 
-/** Forgets this Mac's Kern sign-in, as Raycast's own Log Out does; the next command signs in again. */
+/** Forgets this Mac's Kern sign-in, as Raycast's own Log Out does, and the copies of tasks, spaces and labels the lists
+ *  keep for a quick start: the next command signs in again and nothing of this account shows to the next one. */
 export async function signOut(): Promise<void> {
   await client.removeTokens();
+  // every list's saved copy lives in the extension's cache folder (each hook in its own subfolder)
+  rmSync(new Cache().storageDirectory, { recursive: true, force: true });
 }
 
 let pending: Promise<string> | null = null;
@@ -134,7 +139,7 @@ export function accessToken(force = false): Promise<string> {
         if (fresh) return fresh;
       }
       await client.removeTokens();
-      if (environment.commandMode !== "view") throw new SignedOut();
+      if (environment.entryPointMode !== "view") throw new SignedOut();
       return signIn();
     })().finally(() => {
       pending = null;
@@ -170,7 +175,7 @@ async function rpc(method: string, params: Record<string, unknown>): Promise<Res
   if (res.status === 401) {
     const why = /error_description="([^"]*)"/.exec(res.headers.get("www-authenticate") ?? "")?.[1];
     await client.removeTokens();
-    if (environment.commandMode !== "view") throw new SignedOut(why);
+    if (environment.entryPointMode !== "view") throw new SignedOut(why);
     res = await send(await accessToken());
   }
   if (!res.ok) throw new Error(`Kern didn't answer (${res.status})`);
@@ -208,17 +213,45 @@ export async function call<T>(tool: string, args: Record<string, unknown> = {}):
   }
 }
 
+function claims(token: string): { sub: string; email?: string } {
+  return JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8")) as { sub: string; email?: string };
+}
+
 /** The signed-in account, read from the token (it never leaves this Mac): its id and its email. */
 export async function account(): Promise<{ id: string; email: string | null }> {
-  const token = await accessToken();
-  const payload = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8")) as {
-    sub: string;
-    email?: string;
-  };
+  const payload = claims(await accessToken());
   return { id: payload.sub, email: payload.email || null };
 }
 
-/** The signed-in account's id. */
-export async function userId(): Promise<string> {
-  return (await account()).id;
+/** The account whose sign-in is on this Mac, read from the stored token without asking Kern (an expired token still
+ *  names its account; a refresh never changes it); with none stored, it signs in first. The lists key their saved copies
+ *  by it, so one account's tasks never show while another is signed in. */
+export async function currentAccount(): Promise<string> {
+  const stored = (await client.getTokens())?.accessToken;
+  return claims(stored ?? (await accessToken())).sub;
+}
+
+/** The sign-in on this Mac changed to another account while a list was loading (Kern refused the old one and someone
+ *  signed in again): that answer belongs to the new account and is never saved under the old one. */
+export class AccountChanged extends Error {
+  constructor() {
+    super("Raycast is now signed in to another Kern account");
+  }
+}
+
+/** Loads one account's data: the answer counts only if the same account is still signed in when it arrives. A load that
+ *  failed because Kern refused the old sign-in and someone signed in as another account says so too (AccountChanged),
+ *  so the first account's saved copy leaves the screen. */
+export async function asAccount<T>(uid: string, load: () => Promise<T>): Promise<T> {
+  let result: T;
+  try {
+    result = await load();
+  } catch (e) {
+    // read only what's stored: never open a second sign-in from here
+    const stored = (await client.getTokens())?.accessToken;
+    if (stored && claims(stored).sub !== uid) throw new AccountChanged();
+    throw e;
+  }
+  if ((await currentAccount()) !== uid) throw new AccountChanged();
+  return result;
 }

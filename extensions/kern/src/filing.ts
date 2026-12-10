@@ -3,7 +3,7 @@
 // space or nothing; docs/ux.md, "Auto-filing", whatever the function's own auto_file says); a task it can't place waits
 // unfiled in the app's Recent with a File button.
 import { FUNCTIONS, ANON_KEY, KernError, accessToken, call } from "./kern";
-import { type Context, captureTitle, dayOf } from "./model";
+import { type Context, captureTitle, dayName, dayOf } from "./model";
 
 interface FiledReminder {
   anchor?: "when" | "deadline" | null;
@@ -46,13 +46,21 @@ export interface AddResult {
   missed: string[];
 }
 
-/** Adding stopped part-way: `added` were made before it failed, so a retry must not make them again. */
+/** Adding stopped part-way: `added` were made before it failed, so a retry must not make them again; `missed` are parts
+ *  of those that didn't land. */
 export class PartialAdd extends Error {
   constructor(
     message: string,
     readonly added: Added[],
+    readonly missed: string[],
   ) {
     super(message);
+  }
+
+  /** For a person: which tasks are in Kern, and what of them isn't. */
+  get summary(): string {
+    const lost = this.missed.length ? ` (without ${this.missed.join(", ")})` : "";
+    return `Added ${this.added.map((a) => `“${a.title}”`).join(", ")}${lost}, then Kern stopped: ${this.message}`;
   }
 }
 
@@ -86,12 +94,23 @@ async function file(text: string, ctx: Context): Promise<FilingResult> {
     });
   let res = await send(await accessToken());
   if (res.status === 401) res = await send(await accessToken(true));
-  if (res.status === 429) throw new Error("Kern has filed a lot this hour; try again later");
-  if (res.status === 422) throw new Error("Kern's AI didn't file these words");
-  if (!res.ok) throw new Error(`Kern's filing didn't answer (${res.status})`);
+  if (res.status === 429) throw new Error("Kern AI has had a lot to write up this hour; try again later");
+  if (res.status === 422) throw new Error("Kern AI couldn't write these words up");
+  if (!res.ok) throw new Error(`Kern AI didn't answer (${res.status})`);
   const result = (await res.json()) as FilingResult;
-  if (!result || !Array.isArray(result.tasks)) throw new Error("Kern's filing answer couldn't be read");
+  if (!result || !Array.isArray(result.tasks)) throw new Error("Kern AI's answer couldn't be read");
   return result;
+}
+
+/** What a person reads once the words are in Kern: where the task went, and every part that didn't land. Add Task's HUD and
+ *  Sign in to Kern (adding the words Add Task handed over) say the same. */
+export function addedMessage(r: AddResult): string {
+  const lost = r.missed.length ? ` (without ${r.missed.join(", ")})` : "";
+  if (r.notFiled) return `Saved as typed, no space: ${r.notFiled}${lost}`;
+  if (r.added.length !== 1) return `Saved ${r.added.length} tasks${lost}`;
+  const first = r.added[0];
+  const when = first.when ? ` · ${dayName(first.when, dayOf(new Date()))}` : "";
+  return `${first.space ? `Saved to ${first.space}` : "Saved, needs a space"}: ${first.title}${when}${lost}`;
 }
 
 /** Files the words and makes the tasks. If only the filing fails, the words are still saved, as the capture;
@@ -102,7 +121,7 @@ export async function addTask(text: string): Promise<AddResult> {
   let notFiled: string | undefined;
   try {
     result = await file(text, ctx);
-    if (result.tasks.length === 0) notFiled = result.note ?? "Kern's AI found nothing to file";
+    if (result.tasks.length === 0) notFiled = result.note ?? "Kern AI found no task in these words";
   } catch (e) {
     notFiled = e instanceof Error ? e.message : String(e);
   }
@@ -115,7 +134,7 @@ export async function addTask(text: string): Promise<AddResult> {
     try {
       previous = await addOne(f, previous);
     } catch (e) {
-      if (added.length) throw new PartialAdd(e instanceof Error ? e.message : String(e), added);
+      if (added.length) throw new PartialAdd(e instanceof Error ? e.message : String(e), added, missed);
       throw e;
     }
   }

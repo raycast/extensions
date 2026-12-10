@@ -1,9 +1,9 @@
 // One list for every command: a Kern view (Today, Inbox, Upcoming, To Do, Later) or Search.
-import { Color, Icon, List } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
-import { useState } from "react";
+import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
+import { showFailureToast, useCachedPromise, usePromise } from "@raycast/utils";
+import { useRef, useState } from "react";
 
-import { call, userId } from "../kern";
+import { AccountChanged, asAccount, call, currentAccount } from "../kern";
 import {
   type Context,
   type Task,
@@ -20,12 +20,46 @@ import TaskActions, { makeChange } from "./TaskActions";
 
 type Scope = "open" | "finished";
 
-export function useContext() {
-  return useCachedPromise(() => call<Context>("get_context"), [], { keepPreviousData: true });
+/** The account signed in on this Mac, read afresh at every launch, never from a saved copy. */
+export function useAccount() {
+  // a failure is shown in the view (LoadFailed), not in a toast as well
+  return usePromise(currentAccount, [], { onError: () => undefined });
 }
 
-export function useUserId() {
-  return useCachedPromise(() => userId(), []).data;
+/** What a saved copy's loader does on failure: a sign-in that changed to another account reloads under that account
+ *  (`changed`); anything else is said in a toast with Retry when `toast()` says so (older data on screen; otherwise the
+ *  view says it). */
+export function onLoadError(changed: () => void, toast: () => boolean, title: string, retry: () => void) {
+  return (e: Error) => {
+    if (e instanceof AccountChanged) return changed();
+    if (toast())
+      void showFailureToast(e, {
+        title,
+        primaryAction: {
+          title: "Retry",
+          onAction: (t) => {
+            void t.hide();
+            retry();
+          },
+        },
+      });
+  };
+}
+
+/** A load that failed with nothing saved to show: the reason and Retry, never an empty list. */
+export function LoadFailed(props: { error: Error; retry: () => void }) {
+  return (
+    <List.EmptyView
+      icon={Icon.Warning}
+      title="Couldn't load your tasks from Kern"
+      description={props.error.message}
+      actions={
+        <ActionPanel>
+          <Action title="Retry" icon={Icon.ArrowClockwise} onAction={props.retry} />
+        </ActionPanel>
+      }
+    />
+  );
 }
 
 const EMPTY: Record<View | "search", string> = {
@@ -37,35 +71,74 @@ const EMPTY: Record<View | "search", string> = {
   search: "No tasks found.",
 };
 
+/** Which account is signed in comes first: the list below is made afresh for each account (its `key`), and every copy it
+ *  saves is keyed by the account, so after a sign-out and a sign-in as someone else nothing of the first account shows. */
 export default function TaskList(props: { view: View | "search" }) {
-  const { view } = props;
+  const account = useAccount();
+  if (!account.data)
+    return (
+      <List isLoading={account.isLoading}>
+        {account.error ? <LoadFailed error={account.error} retry={() => void account.revalidate()} /> : null}
+      </List>
+    );
+  return (
+    <AccountTaskList
+      key={account.data}
+      uid={account.data}
+      view={props.view}
+      accountChanged={() => void account.revalidate()}
+    />
+  );
+}
+
+function AccountTaskList(props: { uid: string; view: View | "search"; accountChanged: () => void }) {
+  const { uid, view } = props;
   const search = view === "search";
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState<Scope>("open");
-  const ctx = useContext();
-  const uid = useUserId();
+  const showing = useRef(false);
+  const ctx = useCachedPromise((u: string) => asAccount(u, () => call<Context>("get_context")), [uid], {
+    keepPreviousData: true,
+    // without its spaces and labels the Move and Labels menus are empty: always say so
+    onError: onLoadError(
+      props.accountChanged,
+      () => true,
+      "Couldn't load your spaces and labels from Kern",
+      () => void ctx.revalidate(),
+    ),
+  });
 
-  const { data, isLoading, mutate, revalidate } = useCachedPromise(
-    async (v: View | "search", q: string, s: Scope) => {
-      if (v !== "search") return call<Task[]>("list_tasks", { view: v, limit: 500 });
-      const status = s === "open" ? ["todo", "later"] : ["done", "canceled"];
-      if (!q.trim() && s === "finished") {
-        // newest first, done and canceled together
-        const [done, canceled] = await Promise.all([
-          call<Task[]>("list_tasks", { view: "done", limit: 100 }),
-          call<Task[]>("list_tasks", { view: "canceled", limit: 50 }),
-        ]);
-        return [...done, ...canceled].sort((a, b) => (b.completed_on ?? "").localeCompare(a.completed_on ?? ""));
-      }
-      return call<Task[]>("search_tasks", {
-        ...(q.trim() ? { query: q.trim() } : {}),
-        status,
-        limit: q.trim() ? 100 : 300,
-      });
+  const { data, error, isLoading, mutate, revalidate } = useCachedPromise(
+    (u: string, v: View | "search", q: string, s: Scope) =>
+      asAccount(u, async () => {
+        if (v !== "search") return call<Task[]>("list_tasks", { view: v, limit: 500 });
+        const status = s === "open" ? ["todo", "later"] : ["done", "canceled"];
+        if (!q.trim() && s === "finished") {
+          // newest first, done and canceled together
+          const [done, canceled] = await Promise.all([
+            call<Task[]>("list_tasks", { view: "done", limit: 100 }),
+            call<Task[]>("list_tasks", { view: "canceled", limit: 50 }),
+          ]);
+          return [...done, ...canceled].sort((a, b) => (b.completed_on ?? "").localeCompare(a.completed_on ?? ""));
+        }
+        return call<Task[]>("search_tasks", {
+          ...(q.trim() ? { query: q.trim() } : {}),
+          status,
+          limit: q.trim() ? 100 : 300,
+        });
+      }),
+    [uid, view, search ? query : "", search ? scope : "open"],
+    {
+      keepPreviousData: true,
+      onError: onLoadError(
+        props.accountChanged,
+        () => showing.current,
+        "Couldn't refresh from Kern",
+        () => reload(),
+      ),
     },
-    [view, search ? query : "", search ? scope : "open"],
-    { keepPreviousData: true },
   );
+  showing.current = data !== undefined;
 
   const context = ctx.data;
   const today = context?.today ?? dayOf(new Date());
@@ -97,7 +170,7 @@ export default function TaskList(props: { view: View | "search" }) {
     if (t.rrule) accessories.push({ icon: Icon.Repeat, tooltip: "Repeats" });
 
     const where = [t.space ?? "Inbox", t.section].filter(Boolean).join(" › ");
-    const link = uid ? taskLink(t, uid) : undefined;
+    const link = taskLink(t, uid);
     return (
       <List.Item
         key={t.id}
@@ -112,6 +185,7 @@ export default function TaskList(props: { view: View | "search" }) {
         actions={
           <TaskActions
             task={t}
+            uid={uid}
             context={context}
             link={link}
             change={makeChange(mutate, () => t.id)}
@@ -158,7 +232,6 @@ export default function TaskList(props: { view: View | "search" }) {
   return (
     <List
       isLoading={isLoading || ctx.isLoading}
-      navigationTitle={title}
       searchBarPlaceholder={search ? "Search your tasks…" : `Filter ${title}…`}
       {...(search ? { filtering: false, throttle: true, onSearchTextChange: setQuery } : {})}
       searchBarAccessory={
@@ -170,7 +243,11 @@ export default function TaskList(props: { view: View | "search" }) {
         ) : undefined
       }
     >
-      <List.EmptyView icon={Icon.CheckCircle} title={isLoading ? "Loading…" : EMPTY[view]} />
+      {error && !data ? (
+        <LoadFailed error={error} retry={reload} />
+      ) : (
+        <List.EmptyView icon={Icon.CheckCircle} title={isLoading ? "Loading…" : EMPTY[view]} />
+      )}
       {body}
     </List>
   );
