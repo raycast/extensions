@@ -85,7 +85,9 @@ function PerspectivesView() {
           <List.Dropdown.Item title={ALL_TASKS_TITLE} value={ALL_TASKS} />
 
           <List.Dropdown.Section title="Built-in Perspectives">
-            {builtInNames?.map((n) => <List.Dropdown.Item key={n} title={n} value={n} />)}
+            {builtInNames?.map((n) => (
+              <List.Dropdown.Item key={n} title={n} value={n} />
+            ))}
           </List.Dropdown.Section>
 
           <List.Dropdown.Section title="Custom Perspectives">

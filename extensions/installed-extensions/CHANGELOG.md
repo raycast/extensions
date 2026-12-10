@@ -1,6 +1,10 @@
 # Installed Extensions Changelog
 
-## [Improve README] - {PR_MERGE_DATE}
+## [Add Ask AI Support] - 2026-12-08
+
+- Add Ask Installed Extensions to answer questions about installed extensions, command counts, and update dates.
+
+## [Improve README] - 2026-12-08
 
 - Rewrite the README to explain what each command does.
 

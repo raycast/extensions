@@ -181,16 +181,18 @@ export function confirmedPinOverrides(
 /**
  * Set every package in the state to the given selected value. Keys in
  * `locked` (pinned packages) are never selected — a pin is a lock, so
- * Select All means "select everything upgradable".
+ * Select All means "select everything upgradable". With `shown`, only those
+ * keys change: Select All under a filter leaves the rows it hides as they were.
  */
 export function setAllSelection(
   state: SelectionState,
   selected: boolean,
   locked: ReadonlySet<string> = new Set(),
+  shown?: ReadonlySet<string>,
 ): Map<string, boolean> {
   const next = new Map<string, boolean>();
-  for (const key of state.keys()) {
-    next.set(key, selected && !locked.has(key));
+  for (const [key, current] of state) {
+    next.set(key, shown && !shown.has(key) ? current : selected && !locked.has(key));
   }
   return next;
 }
@@ -216,6 +218,165 @@ export function selectedKeys(state: SelectionState): Set<string> {
  */
 export function selectedPackages(packages: readonly SelectablePackage[], state: SelectionState): SelectablePackage[] {
   return packages.filter((pkg) => state.get(selectionKey(pkg.kind, pkg.name)) === true);
+}
+
+/**
+ * Lowercase, without diacritics, and with spaces and separators removed, so
+ * "Visual Studio" and "visual-studio-code" compare as "visualstudio" and
+ * "visualstudiocode".
+ */
+function searchForm(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, "");
+}
+
+/**
+ * How well a package name matches the review's search text, as close as we can
+ * get to Raycast's built-in list filter (which the Upgrade All command still
+ * uses, and whose exact rules are not documented): case- and diacritic-insensitive,
+ * ignoring spaces and separators, and fuzzy (the search's letters in order,
+ * not necessarily together). Higher is a better match: 4 the whole name, 3 a
+ * prefix, 2 a run starting a word, 1 a run anywhere, 0 a fuzzy match.
+ * `undefined` when the name does not match; blank search text matches every
+ * name equally. Search text of only punctuation (`@`, `-`) has nothing left
+ * to compare once separators are ignored, so it matches names that contain it
+ * as typed.
+ */
+export function searchRank(name: string, searchText: string): number | undefined {
+  const typed = searchText.trim();
+  if (typed === "") return 0;
+  const query = searchForm(typed);
+  if (query === "") return name.toLowerCase().includes(typed.toLowerCase()) ? 1 : undefined;
+  // A separator ends a word; the target is the name's words run together.
+  const words = name.split(/[^\p{L}\p{N}\p{M}]+/u).map(searchForm);
+  const target = words.join("");
+  if (target === query) return 4;
+  if (target.startsWith(query)) return 3;
+  let wordStart = 0;
+  for (const word of words) {
+    if (wordStart > 0 && target.startsWith(query, wordStart)) return 2;
+    wordStart += word.length;
+  }
+  if (target.includes(query)) return 1;
+  let next = 0;
+  for (const char of target) {
+    if (char === query[next]) next++;
+    if (next === query.length) return 0;
+  }
+  return undefined;
+}
+
+/**
+ * The items whose name matches the search text, best match first (see
+ * `searchRank`); equal matches keep their order.
+ */
+export function rankBySearchText<T extends { name: string }>(items: readonly T[], searchText: string): T[] {
+  return items
+    .map((item) => ({ item, rank: searchRank(item.name, searchText) }))
+    .filter((entry): entry is { item: T; rank: number } => entry.rank !== undefined)
+    .sort((a, b) => b.rank - a.rank)
+    .map((entry) => entry.item);
+}
+
+/**
+ * List sections ordered by their best match for the search text, so the
+ * best-matching row is the list's first row. Ties and
+ * blank search text keep the given order.
+ */
+export function orderSectionsBySearchText<S extends { items: readonly { name: string }[] }>(
+  sections: readonly S[],
+  searchText: string,
+): S[] {
+  if (searchText.trim() === "") return [...sections];
+  const best = (section: S) => Math.max(-1, ...section.items.map((item) => searchRank(item.name, searchText) ?? -1));
+  return sections
+    .map((section) => ({ section, rank: best(section) }))
+    .sort((a, b) => b.rank - a.rank)
+    .map((entry) => entry.section);
+}
+
+/**
+ * What a list doing its own search knows about its highlighted row, from
+ * Raycast's selection events (`reportHighlight`).
+ */
+export interface RowHighlight {
+  /** The search text `carried` and `moved` belong to. */
+  searchText: string;
+  /** The row Raycast reported last, under any search text. */
+  reported?: string;
+  /**
+   * The row Raycast had highlighted when the search text last changed, until
+   * Raycast reports a row other than the first.
+   */
+  carried?: string;
+  /** The row the user moved to since that change. */
+  moved?: string;
+}
+
+/**
+ * Record a change of the search text: a row the user moved to belongs to the
+ * old text, so it is dropped, also when the text later comes back.
+ */
+export function changeSearchText(state: RowHighlight, searchText: string): RowHighlight {
+  return state.searchText === searchText ? state : { searchText, reported: state.reported, carried: state.reported };
+}
+
+/**
+ * Record a selection event. Raycast keeps its highlighted row while the rows
+ * reorder and reports it again under the new search text, so the first event
+ * naming the row highlighted before the change is that kept row, not a move,
+ * and is not recorded (unless it is the first row anyway). Any event naming a
+ * row other than the first ends that, so later events naming it are moves.
+ * `rowIds` are the shown rows' ids in list order.
+ */
+export function reportHighlight(
+  state: RowHighlight,
+  searchText: string,
+  id: string | undefined,
+  rowIds: readonly string[],
+): RowHighlight {
+  const current = changeSearchText(state, searchText);
+  const kept = id !== undefined && id === current.carried && id !== rowIds[0];
+  return {
+    ...current,
+    reported: id,
+    carried: id !== rowIds[0] ? undefined : current.carried,
+    moved: kept ? current.moved : id,
+  };
+}
+
+/**
+ * The row a list doing its own search should highlight, so ⏎ acts on the best
+ * match: the first row after each change of the search text, or a row
+ * highlighted since then (see `reportHighlight`) while the list still shows
+ * it. `rowIds` are the shown rows' ids in list order; none shown gives
+ * `undefined`.
+ */
+export function highlightedRowId(
+  state: RowHighlight,
+  searchText: string,
+  rowIds: readonly string[],
+): string | undefined {
+  const moved = state.searchText === searchText ? state.moved : undefined;
+  return moved !== undefined && rowIds.includes(moved) ? moved : rowIds[0];
+}
+
+/**
+ * The packages the review lists under its kind filter (`undefined` for both
+ * kinds) and search text. A run takes its packages from these only, so a
+ * package the filter hides is never upgraded behind it.
+ */
+export function shownPackages<T extends SelectablePackage>(
+  packages: readonly T[],
+  kind: PackageKind | undefined,
+  searchText: string,
+): T[] {
+  return packages.filter(
+    (pkg) => (kind === undefined || pkg.kind === kind) && searchRank(pkg.name, searchText) !== undefined,
+  );
 }
 
 /**

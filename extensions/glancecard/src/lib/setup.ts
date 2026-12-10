@@ -426,10 +426,25 @@ export const withVersion = (text: string, version: string, sha?: string) =>
     return `${head}${sha}${quote}${said ? comment.replace(/v\d+\.\d+\.\d+[\w.-]*/, version) : ` # ${version}`}`;
   });
 
-/** The workflow moved to a release, asking GitHub for the release's commit only when a step is pinned by SHA. */
-export async function movedTo(text: string, version: string): Promise<string> {
-  const pinned = [...text.matchAll(GLANCECARD_STEP)].some((m) => COMMIT_SHA.test(m[2]));
-  if (!pinned) return withVersion(text, version);
-  const commit = await gh().rest<{ sha: string }>(`/repos/gfazioli/glancecard/commits/${encodeURIComponent(version)}`);
-  return withVersion(text, version, commit.data.sha);
+/**
+ * What a workflow is written with for the latest release: from 1.0.0 on its major tag (`v1`), which
+ * glancecard moves to every 1.x release, so the workflow runs the latest one with nothing to merge;
+ * before 1.0.0 the release itself.
+ */
+export const actionRef = (latest: string) => latest.match(/^(v[1-9]\d*)\.\d+\.\d+$/)?.[1] ?? latest;
+
+/** Whether a workflow's version runs the latest release: the release itself, or its major tag. */
+export const followsLatest = (version: string, latest: string) => version === latest || version === actionRef(latest);
+
+/** Whether a glancecard step is pinned to a commit SHA, the way Dependabot keeps it. */
+export const pinnedBySha = (text: string) => [...text.matchAll(GLANCECARD_STEP)].some((m) => COMMIT_SHA.test(m[2]));
+
+/**
+ * The workflow moved on: a step on a tag to the latest release's major tag (`v1`); a step pinned by
+ * SHA, a choice to keep, to the latest release's commit, asking GitHub for it.
+ */
+export async function movedTo(text: string, latest: string): Promise<string> {
+  if (!pinnedBySha(text)) return withVersion(text, actionRef(latest));
+  const commit = await gh().rest<{ sha: string }>(`/repos/gfazioli/glancecard/commits/${encodeURIComponent(latest)}`);
+  return withVersion(text, latest, commit.data.sha);
 }

@@ -33,6 +33,7 @@ export enum VSCodeBuild {
   Code = "Code",
   CodeInsiders = "Code - Insiders",
   Cursor = "Cursor",
+  GrokBuild = "Grok Build",
   IBMBob = "IBM Bob",
   Kiro = "Kiro",
   Positron = "Positron",
