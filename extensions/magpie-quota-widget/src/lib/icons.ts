@@ -229,13 +229,13 @@ function ensureMagpieIconsExtracted(): void {
       fs.closeSync(fd);
     }
 
+    const stamp: BinaryStamp = {
+      exePath,
+      size: stat.size,
+      mtimeMs: stat.mtimeMs,
+    };
+    fs.writeFileSync(STAMP_PATH, JSON.stringify(stamp), "utf8");
     if (count > 0) {
-      const stamp: BinaryStamp = {
-        exePath,
-        size: stat.size,
-        mtimeMs: stat.mtimeMs,
-      };
-      fs.writeFileSync(STAMP_PATH, JSON.stringify(stamp), "utf8");
       iconCache.clear();
     }
     syncedBinaryKey = key;
@@ -324,16 +324,6 @@ export function resolveProviderIcon(
       iconCache.set(cacheKey, img);
       return img;
     }
-  }
-
-  // 3. Remote fallback if Magpie binary is installed in a non-standard location
-  if (trimmed && !trimmed.startsWith("file:")) {
-    const img: Image.ImageLike = {
-      source: `https://unpkg.com/@lobehub/icons-static-png@latest/dark/${encodeURIComponent(trimmed)}.png`,
-      fallback: Icon.Plug,
-    };
-    iconCache.set(cacheKey, img);
-    return img;
   }
 
   const fallback: Image.ImageLike = Icon.Plug;

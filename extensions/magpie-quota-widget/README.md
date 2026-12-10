@@ -1,46 +1,22 @@
-# Magpie Quotas — Raycast Widget
+# Magpie Quotas
 
-A minimal [Raycast Widget](https://developers.raycast.com/api-reference/widget) that displays the quota and balance of your connected [Magpie](https://usemagpie.ai) providers directly in Raycast Root Search.
+A minimal Raycast Widget that displays the quota and balance of your connected [Magpie](https://usemagpie.ai) providers in Root Search.
 
 ## Features
 
-- **Minimal ring gauges (`Widget.Gauges`)**: displays only each connected provider's icon, name, and reading — no clutter.
+- **Minimal ring gauges**: displays each connected provider's icon, name, and reading without extra clutter.
 - **Plans & Pay-as-you-go**:
   - **Subscription / quota plans**: shows percentage with a ring gauge and status colors (`> 30%` remaining green, `10%–30%` orange, `≤ 10%` red).
-  - **Pay-as-you-go providers**: displays the balance directly using Magpie's own currency/unit format (e.g., `¥5.60`, `$12.34`), highlighting `≤ 0` balances in red.
+  - **Pay-as-you-go providers**: displays the balance directly using Magpie's native currency/unit format (e.g., `¥5.60`, `$12.34`), highlighting `≤ 0` balances in red.
 - **Remaining or Used mode**: switch percentage display between **Remaining (%)** and **Used (%)** in the widget settings.
-- **Local-only reads (zero upstream requests)**: reads Magpie's local files (`~/.cache/magpie/providers-state.json`, `~/.config/magpie/providers.json`, `~/.config/magpie/quotas.json`) without calling upstream provider APIs or triggering extra quota polls.
+- **Strictly local-only**: reads only Magpie's local files (`~/.cache/magpie/providers-state.json`, `~/.config/magpie/providers.json`, `~/.config/magpie/quotas.json`) and extracts provider icons from your local Magpie installation (falling back to a built-in Raycast icon if unavailable). Zero network requests.
 - **Auto-discovery & multi-account merging**: automatically tracks enabled & ready providers and merges multiple accounts under the same provider into one gauge (preferring the active account).
 - **Live & background refresh**: watches local Magpie files while visible, plus a `1m` background refresh interval when hidden.
 - **Cross-platform**: works on both Windows and macOS.
 
 ## Requirements
 
-- [Raycast](https://www.raycast.com/) with Widget support (`@raycast/api >= 2.16.0`)
-- [Magpie](https://usemagpie.ai) installed with at least one connected provider
-- Node.js & npm
-
-## Installation
-
-Clone the repository and install dependencies:
-
-```bash
-git clone https://github.com/sayid233/magpie-quota-widget.git
-cd magpie-quota-widget
-npm install
-```
-
-Load the extension into Raycast using either method:
-
-- **Development mode** (recommended for first-time setup):
-  ```bash
-  npm run dev
-  ```
-- **Production build**:
-  ```bash
-  npm run build
-  ```
-  Or run **Import Extension** inside Raycast and select the `magpie-quota-widget` directory.
+- [Magpie](https://usemagpie.ai) installed on your computer with at least one connected provider.
 
 ## Usage
 
@@ -83,8 +59,4 @@ Press `Ctrl + K` (`⌘ + K` on macOS) on the widget card for quick actions:
 
 ## Privacy
 
-This extension is strictly read-only against local Magpie files on your machine (`~/.config/magpie/` and `~/.cache/magpie/`). It never reads API keys/tokens, never contacts model providers, and never sends telemetry.
-
-## License
-
-MIT
+This extension is strictly local-only and read-only against Magpie files on your machine (`~/.config/magpie/`, `~/.cache/magpie/`, and the locally installed Magpie app for provider icons). It never reads API keys/tokens, never makes network requests, and never sends telemetry.

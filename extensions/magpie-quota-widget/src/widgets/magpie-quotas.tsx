@@ -30,27 +30,48 @@ function getGaugeColor(item: ProviderQuotaItem): Color {
   return Color.Green;
 }
 
-function openMagpieApp(): void {
+function openMagpieApp(): Promise<void> {
   if (process.platform === "win32") {
     const localAppData = process.env.LOCALAPPDATA ?? "";
     const exePath = path.join(localAppData, "Programs", "magpie", "magpie.exe");
     const target = fs.existsSync(exePath) ? exePath : "magpie";
-    const child = spawn(target, [], {
-      detached: true,
-      stdio: "ignore",
-      windowsHide: true,
+    return new Promise((resolve, reject) => {
+      const child = spawn(target, [], {
+        detached: true,
+        stdio: "ignore",
+        windowsHide: true,
+      });
+      child.once("error", (err) =>
+        reject(new Error(`Could not open Magpie: ${err.message}`)),
+      );
+      child.once("spawn", () => {
+        child.unref();
+        resolve();
+      });
     });
-    child.unref();
-    return;
   }
 
   if (process.platform === "darwin") {
-    const child = spawn("open", ["-a", "Magpie"], {
-      detached: true,
-      stdio: "ignore",
+    return new Promise((resolve, reject) => {
+      const child = spawn("open", ["-a", "Magpie"], {
+        stdio: "ignore",
+      });
+      child.once("error", (err) =>
+        reject(new Error(`Could not open Magpie: ${err.message}`)),
+      );
+      child.once("close", (code) => {
+        if (code === 0) resolve();
+        else
+          reject(
+            new Error("Could not open Magpie. Make sure Magpie is installed."),
+          );
+      });
     });
-    child.unref();
   }
+
+  return Promise.reject(
+    new Error("Opening Magpie is only supported on Windows and macOS."),
+  );
 }
 
 export default function MagpieQuotasWidget() {
