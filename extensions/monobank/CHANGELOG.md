@@ -1,6 +1,6 @@
 # monobank Changelog
 
-## [Widgets] - {PR_MERGE_DATE}
+## [Widgets] - 2026-12-10
 
 - Added seven widgets for the row at the top of Raycast's Root Search. Add them with "Manage Widgets":
   - "Balances": your total balance in UAH, then your cards and FOP accounts, pinned ones first. Copy a balance or open the account's statement. Turn the total off in the widget's preferences
