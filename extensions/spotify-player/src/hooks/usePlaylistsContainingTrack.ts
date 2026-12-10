@@ -12,9 +12,11 @@ type UsePlaylistsContainingTrackProps = {
 type CachedMembership = {
   snapshotId: string;
   contains: boolean;
+  checkedAt: number;
 };
 
 const MAX_CACHED_TRACKS = 25;
+const MEMBERSHIP_CACHE_TTL_MS = 60_000;
 // Bounded in-memory cache of (trackUri -> playlistId -> { snapshotId, contains }).
 // Never retains track objects; skips re-scanning playlists whose snapshot_id is unchanged.
 const membershipCache = new Map<string, Map<string, CachedMembership>>();
@@ -58,29 +60,32 @@ export function usePlaylistsContainingTrack({ playlists, trackUri, options }: Us
       const signal = abortable.current?.signal;
       const containingIds: string[] = [];
       const trackCache = getCachedPlaylistMap(uri);
+      const now = Date.now();
+      let hasError = false;
 
       // These consumers display membership across the catalog. Walk it sequentially;
       // each check discards its page before fetching the next one.
       for (const { id, snapshotId } of entries) {
         signal?.throwIfAborted();
         const cached = snapshotId ? trackCache.get(id) : undefined;
-        if (cached && cached.snapshotId === snapshotId) {
+        if (cached && cached.snapshotId === snapshotId && now - cached.checkedAt < MEMBERSHIP_CACHE_TTL_MS) {
           if (cached.contains) containingIds.push(id);
           continue;
         }
         try {
           const contains = await playlistContainsTrack(id, uri, signal);
           if (snapshotId) {
-            trackCache.set(id, { snapshotId, contains });
+            trackCache.set(id, { snapshotId, contains, checkedAt: Date.now() });
           }
           if (contains) containingIds.push(id);
         } catch (error) {
           // Cancellation ends the whole walk; other failures affect only this playlist.
           signal?.throwIfAborted();
+          hasError = true;
           console.error(`Could not check playlist ${id}`, error);
         }
       }
-      return { uri, ids: containingIds };
+      return { uri, ids: containingIds, hasError };
     },
     [playlistEntries, trackUri ?? ""],
     { execute: options?.execute !== false && playlists.length > 0 && !!trackUri, abortable },
@@ -96,13 +101,19 @@ export function usePlaylistsContainingTrack({ playlists, trackUri, options }: Us
       ? playlistEntries
           .filter(({ id, snapshotId }) => {
             const cached = snapshotId ? membershipCache.get(trackUri)?.get(id) : undefined;
-            return cached && cached.snapshotId === snapshotId && cached.contains;
+            return (
+              cached &&
+              cached.snapshotId === snapshotId &&
+              Date.now() - cached.checkedAt < MEMBERSHIP_CACHE_TTL_MS &&
+              cached.contains
+            );
           })
           .map(({ id }) => id)
       : undefined;
 
   return {
     playlistsContainingTrack: data && data.uri === trackUri ? data.ids : (cachedIds ?? []),
+    playlistsContainingTrackError: data && data.uri === trackUri ? data.hasError : false,
     playlistsContainingTrackIsLoading: isLoading,
     playlistsContainingTrackRevalidate: revalidateAndInvalidate,
   };

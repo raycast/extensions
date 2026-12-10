@@ -1178,6 +1178,7 @@ test("catalog membership keeps earlier matches and checks later playlists after 
   try {
     assert.deepEqual(checked, ["p0", "p1", "p2"]);
     assert.deepEqual(state.playlistsContainingTrack, ["p0", "p2"]);
+    assert.equal(state.playlistsContainingTrackError, true);
     assert.equal(state.playlistsContainingTrackIsLoading, false);
     assert.ok(errors.mock.calls.some(({ arguments: args }) => args[0] === "Could not check playlist p1"));
   } finally {
@@ -1528,5 +1529,153 @@ test("usePlaylistsContainingTrack caches membership by snapshot_id and invalidat
     }
   } finally {
     invalidatePlaylistMembershipCache();
+  }
+});
+
+test("usePlaylistsContainingTrack re-scans cached membership once the TTL expires", async (t) => {
+  resetStats();
+  let now = 1_000_000;
+  t.mock.method(Date, "now", () => now);
+
+  let containsTrack = true;
+  const client = fixture({ playlists: 1, tracks: 10 });
+  client.getPlaylistsByPlaylistIdTracks = async () => {
+    stats.calls.tracks = (stats.calls.tracks ?? 0) + 1;
+    return {
+      items: containsTrack ? [{ track: { uri: "spotify:track:target" } }] : [],
+      next: null,
+    };
+  };
+
+  const { usePlaylistsContainingTrack, invalidatePlaylistMembershipCache } = loadSource(
+    "../hooks/usePlaylistsContainingTrack.ts",
+  );
+  invalidatePlaylistMembershipCache();
+
+  let state;
+  function Membership({ playlists, uri }) {
+    state = usePlaylistsContainingTrack({ playlists, trackUri: uri });
+    return null;
+  }
+
+  const playlists = [{ id: "p0", snapshot_id: "s0-1" }];
+  try {
+    const r1 = await mount(React.createElement(Membership, { playlists, uri: "spotify:track:target" }));
+    assert.deepEqual(state.playlistsContainingTrack, ["p0"]);
+    assert.equal(state.playlistsContainingTrackError, false);
+    assert.equal(stats.calls.tracks, 1);
+    await unmount(r1);
+
+    // Within TTL and with identical snapshot_id, cache avoids re-scanning
+    now += 30_000;
+    containsTrack = false;
+    const r2 = await mount(React.createElement(Membership, { playlists, uri: "spotify:track:target" }));
+    assert.deepEqual(state.playlistsContainingTrack, ["p0"]);
+    assert.equal(stats.calls.tracks, 1);
+    await unmount(r2);
+
+    // Once the 60s TTL expires, same snapshot_id is re-scanned
+    now += 30_000;
+    const r3 = await mount(React.createElement(Membership, { playlists, uri: "spotify:track:target" }));
+    assert.deepEqual(state.playlistsContainingTrack, []);
+    assert.equal(state.playlistsContainingTrackError, false);
+    assert.equal(stats.calls.tracks, 2);
+    await unmount(r3);
+  } finally {
+    invalidatePlaylistMembershipCache();
+  }
+});
+
+test("Now Playing shows Unknown or Partial instead of None when playlist checks fail", async (t) => {
+  const { invalidatePlaylistMembershipCache } = loadSource("../hooks/usePlaylistsContainingTrack.ts");
+  const NowPlaying = loadSource("../nowPlaying.tsx").default;
+  t.mock.method(console, "error", () => {});
+  t.mock.method(console, "log", () => {});
+
+  async function renderMetadata(setupClient) {
+    resetStats();
+    invalidatePlaylistMembershipCache();
+    setupClient();
+    const renderer = await mount(React.createElement(NowPlaying));
+    const detail = renderer.root.findByType("Detail");
+    const metaRenderer = await mount(detail.props.metadata);
+    return {
+      metaRenderer,
+      cleanup: async () => {
+        await unmount(metaRenderer);
+        await unmount(renderer);
+        invalidatePlaylistMembershipCache();
+      },
+    };
+  }
+
+  // 1. Partial playlist failure with no matches -> "Unknown"
+  {
+    const { metaRenderer, cleanup } = await renderMetadata(() => {
+      fixture({ playlists: 2, tracks: 1, contains: () => false, fail: (id) => id === "p1" });
+    });
+    try {
+      const label = metaRenderer.root
+        .findAllByType("Detail.Metadata.Label")
+        .find((node) => node.props.title === "In Playlists");
+      assert.ok(label);
+      assert.equal(label.props.text, "Unknown");
+      assert.equal(label.props.icon.source, "QuestionMark");
+    } finally {
+      await cleanup();
+    }
+  }
+
+  // 2. Partial playlist failure with an earlier match -> "In Playlists (Partial)"
+  {
+    const { metaRenderer, cleanup } = await renderMetadata(() => {
+      fixture({ playlists: 2, tracks: 1, contains: (id) => id === "p0", fail: (id) => id === "p1" });
+    });
+    try {
+      const tagList = metaRenderer.root.findByType("Detail.Metadata.TagList");
+      assert.equal(tagList.props.title, "In Playlists (Partial)");
+      const items = metaRenderer.root.findAllByType("Detail.Metadata.TagList.Item");
+      assert.deepEqual(
+        items.map((item) => item.props.text),
+        ["Playlist 0"],
+      );
+    } finally {
+      await cleanup();
+    }
+  }
+
+  // 3. Playlist catalog fetch error -> "Unknown"
+  {
+    const { metaRenderer, cleanup } = await renderMetadata(() => {
+      const client = fixture({ playlists: 2, tracks: 1 });
+      client.getMePlaylists = async () => {
+        throw new Error("Playlists unavailable");
+      };
+    });
+    try {
+      const label = metaRenderer.root
+        .findAllByType("Detail.Metadata.Label")
+        .find((node) => node.props.title === "In Playlists");
+      assert.ok(label);
+      assert.equal(label.props.text, "Unknown");
+    } finally {
+      await cleanup();
+    }
+  }
+
+  // 4. All checks succeed with no matches -> "None"
+  {
+    const { metaRenderer, cleanup } = await renderMetadata(() => {
+      fixture({ playlists: 2, tracks: 1, contains: () => false });
+    });
+    try {
+      const label = metaRenderer.root
+        .findAllByType("Detail.Metadata.Label")
+        .find((node) => node.props.title === "In Playlists");
+      assert.ok(label);
+      assert.equal(label.props.text, "None");
+    } finally {
+      await cleanup();
+    }
   }
 });
