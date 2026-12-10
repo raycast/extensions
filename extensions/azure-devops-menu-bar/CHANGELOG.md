@@ -1,6 +1,6 @@
 # Changelog
 
-## [Less Menu Shuffle. More Pipeline Clarity. 🚀] - {PR_MERGE_DATE}
+## [Less Menu Shuffle. More Pipeline Clarity. 🚀] - 2026-12-10
 
 - ⭐ **Your favorites. Ready from the first click.** Saved repository ordering is ready when the menu opens—no brief reshuffle while favorites load.
 - 🛟 **Favorites hiccup? Your PRs stay within reach.** If saved favorites cannot be loaded, repositories remain accessible with a clear error.
