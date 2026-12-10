@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Weeny Cloud MCP Server] - {PR_MERGE_DATE}
+## [Add Weeny Cloud MCP Server] - 2026-12-10
 
 - Add Weeny Cloud to the official registry for deploying and managing apps on a persistent Linux server. It connects directly over HTTP in Raycast with browser OAuth sign-in and offers an `mcp-remote` fallback for other clients.
 
