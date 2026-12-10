@@ -1,6 +1,6 @@
 # Raycast Hotkeys Map Changelog
 
-## [Security and stability improvements] - {PR_MERGE_DATE}
+## [Security and stability improvements] - 2026-12-10
 
 - Fix an issue that prevented the keyboard and its controls from loading in the interactive viewer.
 - Store the MCP bearer token in a Raycast password preference and restrict sync to the local Raycast MCP server.
