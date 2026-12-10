@@ -136,6 +136,9 @@ export async function classicReleases(api: Azure, now: number, skipProbe: boolea
         .filter((item) => lower(item.status) === "approved" && isIdentity(item.approvedBy, viewer.personal)),
     ));
   const approvedAttempts = new Set(approved?.map(approvalAttempt).filter((attempt) => attempt !== undefined));
+  const waitingApprovedAttempts = new Set(
+    pending.map(approvalAttempt).filter((attempt) => attempt !== undefined && approvedAttempts.has(attempt)),
+  );
   const releaseRow = (item: z.infer<typeof release>): PipelineRow => ({
     key: `release:${item.id}`,
     runKey: `release:${item.id}`,
@@ -168,12 +171,16 @@ export async function classicReleases(api: Azure, now: number, skipProbe: boolea
         runKey: key,
         approvedByMe:
           ["Running", "Queued", "Cancellation Requested"].includes(state) &&
-          approved?.some(
-            (approval) =>
+          pending.some((approval) => {
+            const attempt = approvalAttempt(approval);
+            return (
               approval.release.id === item.id &&
               approval.releaseEnvironment?.id === stage.id &&
-              approval.attempt === (step?.attempt ?? 1),
-          ),
+              approval.attempt === (step?.attempt ?? 1) &&
+              attempt !== undefined &&
+              waitingApprovedAttempts.has(attempt)
+            );
+          }),
         title: `${row.title} / ${stage.name}`,
         kind: "Release Stage",
         state,
@@ -245,7 +252,7 @@ export async function classicReleases(api: Azure, now: number, skipProbe: boolea
       ...releaseRow(parent),
       key: `classic-waiting:${item.id}`,
       runKey: key,
-      approvedByMe: approvedAttempts.has(attempt),
+      approvedByMe: waitingApprovedAttempts.has(attempt),
       title: `${parent.name} / ${stage.name}`,
       kind: "Request",
       state: "Queued",

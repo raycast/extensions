@@ -49,7 +49,7 @@ export interface PipelineData {
   approvals: "available" | "unavailable";
 }
 
-export const pipelineActivityVersion = 1;
+export const pipelineActivityVersion = 2;
 
 export function activePipeline(row: PipelineRow) {
   return row.kind !== "Pipeline" && (actionStates.has(row.state) || row.state === "Running" || row.state === "Queued");

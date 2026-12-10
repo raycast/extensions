@@ -215,7 +215,7 @@ async function liveBuilds(api: Azure, now: number, membership: Memberships) {
         (step) => lower(step.status) === "approved" && isIdentity(step.actualApprover, viewer.personal),
       );
       const pending = lower(item.status) === "pending";
-      if (approvedByMe) approvedRuns.add(run.key);
+      if (approvedByMe && pending && pendingCheckpoints.has(id)) approvedRuns.add(run.key);
       if (!pending || item.steps?.length) unresolved.delete(id);
       if (
         !pendingCheckpoints.has(id) ||
