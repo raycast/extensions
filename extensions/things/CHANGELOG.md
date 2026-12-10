@@ -1,6 +1,6 @@
 # Things Changelog
 
-## [Things Today Widget] - {PR_MERGE_DATE}
+## [Things Today Widget] - 2026-12-10
 
 - Added the Things Today widget to Manage Widgets. See today's to-dos and projects in Root Search, with note previews and color-coded deadline flags.
 - Click an item to open it in Things, or open the full Today list from the card.
