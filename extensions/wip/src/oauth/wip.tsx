@@ -221,15 +221,21 @@ async function fetchInBackground<T>(path: string): Promise<T> {
   return (await response.json()) as T;
 }
 
-// The API counts todos from an ISO 8601 timestamp, so build the user's midnight in their WIP time zone.
-function startOfTodayIn(timeZone: string): string {
-  const now = new Date();
-  const date = new Intl.DateTimeFormat("en-CA", { timeZone }).format(now);
-  const offset = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "longOffset" })
-    .formatToParts(now)
-    .find((part) => part.type === "timeZoneName")
-    ?.value.replace("GMT", "");
-  return `${date}T00:00:00${offset || "Z"}`;
+// The API counts todos from an ISO 8601 timestamp in the user's WIP time zone.
+function startOfTodayIn(timeZone: string, now = new Date()): string {
+  const formatDay = new Intl.DateTimeFormat("en-CA", { timeZone });
+  const today = formatDay.format(now);
+  let end = now.getTime();
+  let start = end - 48 * 60 * 60 * 1000;
+
+  // Find the first instant of today, even if clocks change or skip midnight.
+  while (end - start > 1) {
+    const mid = Math.floor((start + end) / 2);
+    if (formatDay.format(mid) === today) end = mid;
+    else start = mid;
+  }
+
+  return new Date(end).toISOString();
 }
 
 export async function fetchStreakSummary(): Promise<StreakSummary> {
