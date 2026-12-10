@@ -8,6 +8,8 @@ import { openRexApp } from "../lib/rex";
 import { currentSessions } from "../lib/sessions";
 
 const SHOWN: State[] = ["blocked", "error", "done"];
+// The status shows only as an icon, leaving the row's width to the tab and session names
+const KIND_ICONS: Record<string, Icon> = { question: Icon.QuestionMarkCircle, auth: Icon.Key };
 // Asks again while the card shows, rather than following Rex's events, so no rex process outlives the widget
 const VISIBLE_REFRESH_MS = 15000;
 
@@ -71,8 +73,10 @@ export default function NeedsYou() {
             id={`${session.host}:${session.id}:${tab.id}`}
             title={tab.name}
             subtitle={session.host ? `${session.label} on ${session.host}` : session.label}
-            icon={{ value: { source: look.icon, tintColor: look.color }, tooltip: statusTitle(status) }}
-            accessories={[{ text: { value: statusTitle(status), color: look.color } }]}
+            icon={{
+              value: { source: (status.kind && KIND_ICONS[status.kind]) || look.icon, tintColor: look.color },
+              tooltip: statusTitle(status),
+            }}
             actions={
               <ActionPanel>
                 <Action
