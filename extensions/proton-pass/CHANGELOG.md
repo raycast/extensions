@@ -1,5 +1,10 @@
 # proton-pass Changelog
 
+## [Proton Pass CLI 2.8.1] - {PR_MERGE_DATE}
+
+- The extension downloads Proton Pass CLI 2.8.1 instead of 2.7.1. You stay logged in
+- pass-cli 2.8.1 locks its saved session while it renews it, so the commands the extension runs at the same time, e.g. one per vault or per TOTP code, no longer overwrite each other's session
+
 ## [Session Lock Settings] - 2026-12-10
 
 - The Login command manages the lock of your pass-cli session, the code it asks for after a while unused. On "You're Logged In", its actions are Change Lock Delay, Change Lock Code and Remove Lock, or Create Lock for a session without a lock
