@@ -1,31 +1,19 @@
 import { Icon, MenuBarExtra, open } from '@raycast/api';
-import { useEffect, useState } from 'react';
-import { type WearingResponse, getWearingToday, logWearing } from './lib/api';
+import { getWearingToday, logWearing } from './lib/api';
+import { usePromise } from '@raycast/utils';
 import { authorizeNoteboxd, getApiBaseUrl } from './lib/auth';
 
 export default function MenuBarWearingCommand() {
-  const [wearing, setWearing] = useState<WearingResponse | null>(null);
-  const [signedIn, setSignedIn] = useState<boolean>(true);
-  const [isLoading, setIsLoading] = useState(true);
-
-  async function refresh() {
-    setIsLoading(true);
-    try {
+  const { data: wearing, isLoading, error, revalidate } = usePromise(
+    async () => {
       await authorizeNoteboxd(false);
-      const res = await getWearingToday(false);
-      setWearing(res);
-      setSignedIn(true);
-    } catch {
-      setSignedIn(false);
-      setWearing(null);
-    } finally {
-      setIsLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    void refresh();
-  }, []);
+      return getWearingToday(false);
+    },
+    [],
+    { onError: () => {} },
+  );
+  const signedIn = !error;
+  const refresh = async () => { await revalidate(); };
 
   const todayFirst = wearing?.today[0];
   const title = todayFirst ? todayFirst.fragrance.name : 'Noteboxd';

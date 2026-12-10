@@ -9,9 +9,8 @@ import {
   resolveAuthHeader,
 } from './helpers';
 
-export interface NoteboxdPreferences {
-  apiKey?: string;
-  apiBaseUrl?: string;
+export function isApiKeyMode(): boolean {
+  return Boolean(getPreferenceValues<Preferences>().apiKey?.trim());
 }
 
 const oauthClient = new OAuth.PKCEClient({
@@ -22,7 +21,7 @@ const oauthClient = new OAuth.PKCEClient({
 });
 
 export function getApiBaseUrl(): string {
-  const prefs = getPreferenceValues<NoteboxdPreferences>();
+  const prefs = getPreferenceValues<Preferences>();
   return normalizeBaseUrl(prefs.apiBaseUrl);
 }
 
@@ -58,7 +57,7 @@ export async function authorizeNoteboxd(interactive = true): Promise<{
   mode: 'api_key' | 'oauth';
   baseUrl: string;
 }> {
-  const prefs = getPreferenceValues<NoteboxdPreferences>();
+  const prefs = getPreferenceValues<Preferences>();
   const baseUrl = normalizeBaseUrl(prefs.apiBaseUrl);
 
   const apiKeyAuth = resolveAuthHeader({ apiKey: prefs.apiKey });

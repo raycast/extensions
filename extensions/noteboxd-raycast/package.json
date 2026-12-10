@@ -2,19 +2,21 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "noteboxd-raycast",
   "title": "Noteboxd",
-  "description": "Search fragrances, save to Cabinet & Wishlist, and log Wearing Today from Raycast.",
+  "description": "Search Noteboxd fragrances, save to your cabinet, wishlist and collections, and log what you wear with a Noteboxd account.",
   "icon": "command-icon.png",
   "author": "noteboxd",
   "categories": [
     "Web",
     "Productivity"
   ],
+  "platforms": [
+    "macOS"
+  ],
   "license": "MIT",
   "scripts": {
     "build": "ray build -e dist",
     "dev": "ray develop",
-    "typecheck": "node ../../node_modules/typescript/bin/tsc --noEmit -p tsconfig.json",
-    "test": "node --import tsx --test \"src/**/*.test.ts\""
+    "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
     "@raycast/api": "1.104.9",

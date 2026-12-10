@@ -1,6 +1,6 @@
 # Noteboxd for Raycast
 
-Search the Noteboxd fragrance catalog, manage your Cabinet & Wishlist, add bottles to Collections, and log Wearing Today directly from Raycast or your macOS menu bar.
+Search the Noteboxd fragrance catalog, manage your Cabinet & Wishlist, add bottles to Collections, and log Wearing Today or from your macOS menu bar.
 
 ## Authentication
 1. **Recommended (OAuth 2.1 PKCE)**: Run any command (`Search Fragrances`, `My Cabinet & Wishlist`, `Log Wearing Today`) — Raycast opens Noteboxd in your browser to approve `noteboxd-raycast-extension` and returns you to Raycast.
@@ -12,11 +12,3 @@ Search the Noteboxd fragrance catalog, manage your Cabinet & Wishlist, add bottl
 - **My Cabinet & Wishlist**: Filter by `Current`, `Tried`, `Finished`, or `Wishlist`, log a wear, switch status, or remove.
 - **Quick Save Fragrance**: Search and add directly to Cabinet, Wishlist, or any Collection (including creating new collections).
 - **Wearing Today (Menu Bar)**: Displays today's Scent of the Day and quick Cabinet picks right in your macOS menu bar.
-
-## Development
-```sh
-pnpm install --filter noteboxd-raycast
-pnpm --filter noteboxd-raycast typecheck
-pnpm --filter noteboxd-raycast test
-pnpm --filter noteboxd-raycast build
-```

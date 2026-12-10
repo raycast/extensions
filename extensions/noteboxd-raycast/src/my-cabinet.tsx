@@ -1,53 +1,37 @@
-import { Action, ActionPanel, Icon, List, Toast, showToast } from '@raycast/api';
-import { useEffect, useState } from 'react';
+import { Action, ActionPanel, Icon, List, Toast, openExtensionPreferences, showToast } from '@raycast/api';
+import { useState } from 'react';
+import { showFailureToast, usePromise } from '@raycast/utils';
 import {
   type CabinetStatus,
-  type SavedEntryRow,
   listSavedFragrances,
   logWearing,
   removeFragrance,
   saveFragrance,
 } from './lib/api';
 import { getApiBaseUrl } from './lib/auth';
-import { showFailureToast } from './lib/toast';
 
 type FilterValue = 'CURRENT' | 'TRIED' | 'FINISHED' | 'WISHLIST';
 
 export default function MyCabinetCommand() {
   const [filter, setFilter] = useState<FilterValue>('CURRENT');
-  const [items, setItems] = useState<SavedEntryRow[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-
-  async function refresh(activeFilter: FilterValue) {
-    setIsLoading(true);
-    try {
-      const res =
-        activeFilter === 'WISHLIST'
-          ? await listSavedFragrances('wishlist', undefined, 50)
-          : await listSavedFragrances('cabinet', activeFilter, 50);
-      setItems(res.data);
-    } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: 'Failed to load Cabinet',
-        message: err instanceof Error ? err.message : 'Unknown error',
-      });
-    } finally {
-      setIsLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    void refresh(filter);
-  }, [filter]);
+  const { data, isLoading, error, revalidate } = usePromise(
+    async (activeFilter: FilterValue) =>
+      activeFilter === 'WISHLIST'
+        ? (await listSavedFragrances('wishlist', undefined, 50)).data
+        : (await listSavedFragrances('cabinet', activeFilter, 50)).data,
+    [filter],
+    { onError: () => {} },
+  );
+  const items = data ?? [];
+  const refresh = async () => { await revalidate(); };
 
   async function handleMove(fragranceId: string, status: CabinetStatus) {
     try {
       await saveFragrance({ target: 'cabinet', fragranceId, status });
       await showToast({ style: Toast.Style.Success, title: `Moved to ${status.toLowerCase()}` });
-      await refresh(filter);
+      await refresh();
     } catch (err) {
-      await showFailureToast('Could not move fragrance', err);
+      await showFailureToast(err, { title: 'Could not move fragrance' });
     }
   }
 
@@ -58,9 +42,9 @@ export default function MyCabinetCommand() {
         fragranceId,
       });
       await showToast({ style: Toast.Style.Success, title: 'Removed' });
-      await refresh(filter);
+      await refresh();
     } catch (err) {
-      await showFailureToast('Could not remove fragrance', err);
+      await showFailureToast(err, { title: 'Could not remove fragrance' });
     }
   }
 
@@ -71,7 +55,7 @@ export default function MyCabinetCommand() {
       isLoading={isLoading}
       searchBarAccessory={
         <List.Dropdown
-          tooltip="Filter Shelf"
+          tooltip="Filter Cabinet"
           value={filter}
           onChange={(v) => setFilter(v as FilterValue)}
         >
@@ -82,7 +66,19 @@ export default function MyCabinetCommand() {
         </List.Dropdown>
       }
     >
-      {items.length === 0 && !isLoading ? (
+      {error && items.length === 0 && !isLoading ? (
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Failed to load Cabinet"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={() => void revalidate()} />
+              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={() => void openExtensionPreferences()} />
+            </ActionPanel>
+          }
+        />
+      ) : items.length === 0 && !isLoading ? (
         <List.EmptyView
           icon={Icon.Box}
           title="No fragrances in this Cabinet tab"
@@ -112,7 +108,7 @@ export default function MyCabinetCommand() {
                           message: row.fragrance.name,
                         }),
                       )
-                      .catch((err) => showFailureToast('Could not log Wearing Today', err))
+                      .catch((err) => showFailureToast(err, { title: 'Could not log Wearing Today' }))
                   }
                 />
                 {filter !== 'CURRENT' && (

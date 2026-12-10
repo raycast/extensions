@@ -5,9 +5,11 @@ import {
   Icon,
   List,
   Toast,
+  openExtensionPreferences,
   showToast,
 } from '@raycast/api';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { showFailureToast, usePromise } from '@raycast/utils';
 import {
   type CabinetStatus,
   type FragranceCard,
@@ -15,68 +17,51 @@ import {
   saveFragrance,
   searchFragrances,
 } from './lib/api';
-import { getApiBaseUrl, signOutNoteboxd } from './lib/auth';
+import { getApiBaseUrl, isApiKeyMode, signOutNoteboxd } from './lib/auth';
 import { formatFragranceScore } from './lib/helpers';
-import { showFailureToast } from './lib/toast';
 
 export default function SearchFragrancesCommand() {
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<FragranceCard[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-
-  useEffect(() => {
-    const trimmed = query.trim();
-    if (!trimmed) {
-      setResults([]);
-      return;
-    }
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      setIsLoading(true);
-      try {
-        const res = await searchFragrances(trimmed, 18);
-        if (!cancelled) setResults(res.results);
-      } catch (err) {
-        if (!cancelled) {
-          await showToast({
-            style: Toast.Style.Failure,
-            title: 'Search failed',
-            message: err instanceof Error ? err.message : 'Unable to reach Noteboxd',
-          });
-        }
-      } finally {
-        if (!cancelled) setIsLoading(false);
-      }
-    }, 220);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [query]);
+  const trimmed = query.trim();
+  const { data, isLoading, error, revalidate, mutate } = usePromise(
+    async (q: string) => (await searchFragrances(q, 18)).results,
+    [trimmed],
+    { execute: trimmed.length > 0, onError: () => {} },
+  );
+  const results = trimmed ? (data ?? []) : [];
 
   async function handleSaveCabinet(item: FragranceCard, status: CabinetStatus) {
-    const res = await saveFragrance({ target: 'cabinet', fragranceId: item.id, status });
-    setResults((prev) =>
-      prev.map((r) => (r.id === item.id ? { ...r, viewerState: res.viewerState } : r)),
-    );
-    await showToast({
-      style: Toast.Style.Success,
-      title: `Saved to Cabinet (${status.toLowerCase()})`,
-      message: `${item.brand.name} · ${item.name}`,
-    });
+    try {
+      const res = await saveFragrance({ target: 'cabinet', fragranceId: item.id, status });
+      await mutate(undefined, {
+        optimisticUpdate: (prev) =>
+          (prev ?? []).map((r) => (r.id === item.id ? { ...r, viewerState: res.viewerState } : r)),
+      });
+      await showToast({
+        style: Toast.Style.Success,
+        title: `Saved to Cabinet (${status.toLowerCase()})`,
+        message: `${item.brand.name} · ${item.name}`,
+      });
+    } catch (err) {
+      await showFailureToast(err, { title: 'Could not save to Cabinet' });
+    }
   }
 
   async function handleWishlist(item: FragranceCard) {
-    const res = await saveFragrance({ target: 'wishlist', fragranceId: item.id });
-    setResults((prev) =>
-      prev.map((r) => (r.id === item.id ? { ...r, viewerState: res.viewerState } : r)),
-    );
-    await showToast({
-      style: Toast.Style.Success,
-      title: 'Added to Wishlist',
-      message: `${item.brand.name} · ${item.name}`,
-    });
+    try {
+      const res = await saveFragrance({ target: 'wishlist', fragranceId: item.id });
+      await mutate(undefined, {
+        optimisticUpdate: (prev) =>
+          (prev ?? []).map((r) => (r.id === item.id ? { ...r, viewerState: res.viewerState } : r)),
+      });
+      await showToast({
+        style: Toast.Style.Success,
+        title: 'Added to Wishlist',
+        message: `${item.brand.name} · ${item.name}`,
+      });
+    } catch (err) {
+      await showFailureToast(err, { title: 'Could not add to Wishlist' });
+    }
   }
 
   async function handleWear(item: FragranceCard) {
@@ -88,7 +73,7 @@ export default function SearchFragrancesCommand() {
         message: `${item.brand.name} · ${item.name}`,
       });
     } catch (err) {
-      await showFailureToast('Could not log Wearing Today', err);
+      await showFailureToast(err, { title: 'Could not log Wearing Today' });
     }
   }
 
@@ -102,7 +87,19 @@ export default function SearchFragrancesCommand() {
       searchBarPlaceholder="Search fragrances or houses on Noteboxd..."
       throttle
     >
-      {results.length === 0 ? (
+      {error && results.length === 0 && !isLoading ? (
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Search failed"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={() => void revalidate()} />
+              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={() => void openExtensionPreferences()} />
+            </ActionPanel>
+          }
+        />
+      ) : results.length === 0 ? (
         <List.EmptyView
           icon={Icon.MagnifyingGlass}
           title={query.trim() ? 'No fragrances matched' : 'Search Noteboxd'}
@@ -195,16 +192,24 @@ export default function SearchFragrancesCommand() {
                     title="Copy Noteboxd URL"
                     content={item.url || `${baseUrl}/fragrances/${item.slug}`}
                   />
-                  <Action
-                    title="Sign Out of Noteboxd"
-                    icon={Icon.Logout}
-                    style={Action.Style.Destructive}
-                    onAction={() =>
-                      void signOutNoteboxd().then(() =>
-                        showToast({ style: Toast.Style.Success, title: 'Signed out' }),
-                      )
-                    }
-                  />
+                  {isApiKeyMode() ? (
+                    <Action
+                      title="Clear API Key in Preferences to Sign Out"
+                      icon={Icon.Key}
+                      onAction={() => void openExtensionPreferences()}
+                    />
+                  ) : (
+                    <Action
+                      title="Sign Out of Noteboxd"
+                      icon={Icon.Logout}
+                      style={Action.Style.Destructive}
+                      onAction={() =>
+                        void signOutNoteboxd().then(() =>
+                          showToast({ style: Toast.Style.Success, title: 'Signed out' }),
+                        )
+                      }
+                    />
+                  )}
                 </ActionPanel>
               }
             />

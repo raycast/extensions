@@ -5,18 +5,17 @@ import {
   Icon,
   List,
   Toast,
+  openExtensionPreferences,
   showToast,
   useNavigation,
 } from '@raycast/api';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { showFailureToast, usePromise } from '@raycast/utils';
 import {
-  type FragranceCard,
-  type WearingResponse,
   getWearingToday,
   logWearing,
   searchFragrances,
 } from './lib/api';
-import { showFailureToast } from './lib/toast';
 
 function WearNoteForm({
   fragranceId,
@@ -41,7 +40,7 @@ function WearNoteForm({
       onLogged();
       pop();
     } catch (err) {
-      await showFailureToast('Could not log Wearing Today', err);
+      await showFailureToast(err, { title: 'Could not log Wearing Today' });
     }
   }
 
@@ -67,50 +66,25 @@ function WearNoteForm({
 
 export default function LogWearingCommand() {
   const [query, setQuery] = useState('');
-  const [wearing, setWearing] = useState<WearingResponse | null>(null);
-  const [searchResults, setSearchResults] = useState<FragranceCard[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-
-  async function loadWearing() {
-    setIsLoading(true);
-    try {
-      const res = await getWearingToday(true);
-      setWearing(res);
-    } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: 'Could not load Cabinet picks',
-        message: err instanceof Error ? err.message : 'Unknown error',
-      });
-    } finally {
-      setIsLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    void loadWearing();
-  }, []);
-
-  useEffect(() => {
-    const q = query.trim();
-    if (!q) {
-      setSearchResults([]);
-      return;
-    }
-    let cancelled = false;
-    const t = setTimeout(async () => {
-      try {
-        const res = await searchFragrances(q, 12);
-        if (!cancelled) setSearchResults(res.results);
-      } catch {
-        // ignore transient search errors while typing
-      }
-    }, 220);
-    return () => {
-      cancelled = true;
-      clearTimeout(t);
-    };
-  }, [query]);
+  const trimmed = query.trim();
+  const {
+    data: wearing,
+    isLoading: wearingLoading,
+    error: wearingError,
+    revalidate: revalidateWearing,
+  } = usePromise(async () => getWearingToday(true), [], { onError: () => {} });
+  const {
+    data: searchData,
+    isLoading: searchLoading,
+    error: searchError,
+    revalidate: revalidateSearch,
+  } = usePromise(async (q: string) => (await searchFragrances(q, 12)).results, [trimmed], {
+    execute: trimmed.length > 0,
+    onError: () => {},
+  });
+  const searchResults = trimmed ? (searchData ?? []) : [];
+  const isLoading = wearingLoading || searchLoading;
+  const loadWearing = async () => { await revalidateWearing(); };
 
   async function quickLog(fragranceId: string, label: string) {
     try {
@@ -122,7 +96,7 @@ export default function LogWearingCommand() {
       });
       await loadWearing();
     } catch (err) {
-      await showFailureToast('Could not log Wearing Today', err);
+      await showFailureToast(err, { title: 'Could not log Wearing Today' });
     }
   }
 
@@ -132,6 +106,23 @@ export default function LogWearingCommand() {
       onSearchTextChange={setQuery}
       searchBarPlaceholder="Pick from Cabinet or search any fragrance..."
     >
+      {(wearingError && !wearing) || (searchError && searchResults.length === 0 && trimmed) ? (
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Could not load fragrances"
+          description={(searchError && trimmed ? searchError : wearingError)?.message}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Retry"
+                icon={Icon.ArrowClockwise}
+                onAction={() => void (trimmed ? revalidateSearch() : revalidateWearing())}
+              />
+              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={() => void openExtensionPreferences()} />
+            </ActionPanel>
+          }
+        />
+      ) : null}
       {wearing && wearing.today.length > 0 && (
         <List.Section title="Wearing Today">
           {wearing.today.map((entry) => (
