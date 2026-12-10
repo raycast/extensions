@@ -1,4 +1,5 @@
-import { LaunchType, launchCommand, showToast, Toast } from "@raycast/api";
+import { LaunchType, launchCommand } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 
 export async function openEnergyCommand(
   name: "device-detail" | "list-devices" | "choose-watched-device",
@@ -7,11 +8,7 @@ export async function openEnergyCommand(
 ) {
   try {
     await launchCommand({ name, type: LaunchType.UserInitiated, ...(device ? { arguments: { device } } : {}) });
-  } catch {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: `Could not open ${title}`,
-      message: "Check that the command is enabled in Raycast Settings.",
-    });
+  } catch (error) {
+    await showFailureToast(error, { title: `Could not open ${title}` });
   }
 }
