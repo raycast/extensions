@@ -1,0 +1,82 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "noteboxd-raycast",
+  "title": "Noteboxd",
+  "description": "Search fragrances, save to Cabinet & Wishlist, and log Wearing Today from Raycast.",
+  "icon": "command-icon.png",
+  "author": "noteboxd",
+  "categories": [
+    "Web",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "typecheck": "node ../../node_modules/typescript/bin/tsc --noEmit -p tsconfig.json",
+    "test": "node --import tsx --test \"src/**/*.test.ts\""
+  },
+  "dependencies": {
+    "@raycast/api": "1.104.9",
+    "@raycast/utils": "1.19.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19",
+    "typescript": "^5"
+  },
+  "preferences": [
+    {
+      "name": "apiKey",
+      "type": "password",
+      "required": false,
+      "title": "Personal API Key (Optional)",
+      "description": "Optional nb_live_ personal API key fallback; leave blank to sign in via Noteboxd OAuth 2.1."
+    },
+    {
+      "name": "apiBaseUrl",
+      "type": "textfield",
+      "required": false,
+      "default": "https://www.noteboxd.com",
+      "title": "Noteboxd URL",
+      "description": "Noteboxd server origin (https://www.noteboxd.com by default)."
+    }
+  ],
+  "commands": [
+    {
+      "name": "search-fragrances",
+      "title": "Search Fragrances",
+      "subtitle": "Noteboxd",
+      "description": "Search the Noteboxd fragrance encyclopedia and save to Cabinet or Wishlist.",
+      "mode": "view"
+    },
+    {
+      "name": "log-wearing",
+      "title": "Log Wearing Today",
+      "subtitle": "Noteboxd",
+      "description": "Quickly log today's fragrance from your Cabinet or catalog search.",
+      "mode": "view"
+    },
+    {
+      "name": "my-cabinet",
+      "title": "My Cabinet & Wishlist",
+      "subtitle": "Noteboxd",
+      "description": "Browse your Current, Tried, Finished, and Wishlist fragrances.",
+      "mode": "view"
+    },
+    {
+      "name": "quick-save",
+      "title": "Quick Save Fragrance",
+      "subtitle": "Noteboxd",
+      "description": "Save a fragrance directly to Cabinet, Wishlist, or Collections.",
+      "mode": "view"
+    },
+    {
+      "name": "menu-bar-wearing",
+      "title": "Wearing Today",
+      "subtitle": "Noteboxd",
+      "description": "View and log your Scent of the Day from the macOS menu bar.",
+      "mode": "menu-bar",
+      "interval": "15m"
+    }
+  ]
+}
