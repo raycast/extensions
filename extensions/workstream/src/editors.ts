@@ -139,5 +139,6 @@ export async function openVim(
     ]);
     return;
   }
-  await execute("/usr/bin/osascript", ["-e", terminalVim, path, vimBin]);
+  const { runAppleScript } = await import("@raycast/utils");
+  await runAppleScript(terminalVim, [path, vimBin]);
 }

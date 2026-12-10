@@ -17,30 +17,46 @@ import {
   listTemplates,
   MissingCliError,
 } from "./workstream.ts";
-import type { Settings } from "./workstream.ts";
 
 export default function WorkstreamInventory() {
-  const settings = getPreferenceValues<Settings>();
+  const settings = getPreferenceValues<Preferences>();
   const {
     data: streamsData,
+    error: streamsError,
     isLoading: streamsLoading,
     revalidate: reloadStreams,
-  } = usePromise(listStreams, [settings]);
+  } = usePromise(listStreams, [settings], { onError: () => {} });
   const {
     data: basesData,
     error: basesError,
     isLoading: basesLoading,
     revalidate: reloadBases,
-  } = usePromise(listBases, [settings]);
+  } = usePromise(listBases, [settings], { onError: () => {} });
   const {
     data: templatesData,
+    error: templatesError,
     isLoading: templatesLoading,
     revalidate: reloadTemplates,
-  } = usePromise(listTemplates, [settings]);
+  } = usePromise(listTemplates, [settings], { onError: () => {} });
 
   const streams = streamsData ?? [];
   const bases = basesData ?? [];
   const templates = templatesData ?? [];
+  const isLoading = streamsLoading || basesLoading || templatesLoading;
+  const errors = [
+    { title: "Could Not Read Workstreams", error: streamsError },
+    { title: "Could Not Read Base Repositories", error: basesError },
+    { title: "Could Not Read Templates", error: templatesError },
+  ].filter(({ error }) => error !== undefined);
+  const hasItems = streams.length + bases.length + templates.length > 0;
+  const hasData =
+    streamsData !== undefined ||
+    basesData !== undefined ||
+    templatesData !== undefined;
+  const error = errors[0]?.error;
+  const missingCli = errors.some(
+    ({ error }) => error instanceof MissingCliError,
+  );
 
   const leasedCount = streams.filter((s) => s.owner !== "idle").length;
   const agentCount = streams.filter((s) => s.owner.startsWith("agent:")).length;
@@ -52,54 +68,70 @@ export default function WorkstreamInventory() {
     void reloadBases();
     void reloadTemplates();
   };
+  const refreshAction = (
+    <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={refresh} />
+  );
 
   return (
     <List
-      isLoading={streamsLoading || basesLoading || templatesLoading}
+      isLoading={isLoading}
       searchBarPlaceholder="Search repositories and templates…"
     >
-      {basesError instanceof MissingCliError ? (
+      {!hasData && missingCli ? (
         <MissingCliEmptyView onRefresh={refresh} />
       ) : (
-        <List.EmptyView
-          title={basesError ? "Could Not Read Inventory" : "Nothing Registered"}
-          description={
-            basesError?.message ??
-            "Run `workstream base add` or save a template to populate inventory."
-          }
-        />
+        !isLoading && (
+          <List.EmptyView
+            title={error ? "Could Not Read Inventory" : "Nothing Registered"}
+            description={
+              error?.message ??
+              "Run `workstream base add` or save a template to populate inventory."
+            }
+            actions={<ActionPanel>{refreshAction}</ActionPanel>}
+          />
+        )
       )}
 
-      <List.Section title="Local Overview">
-        <List.Item
-          icon={Icon.BarChart}
-          title="Workstreams Summary"
-          subtitle={`${streams.length} total${settings.showOwners ? ` · ${leasedCount} leased (${agentCount} agent)` : ""} · ${dirtyCount} dirty`}
-          accessories={[
-            { text: `${bases.length} bases` },
-            { text: `${templates.length} templates` },
-            ...(missingBases > 0
-              ? [
-                  {
-                    tag: {
-                      value: `${missingBases} missing base`,
-                      color: Color.Red,
+      {hasData && errors.length > 0 && (
+        <List.Section title="Inventory Errors">
+          {errors.map(({ title, error }) => (
+            <List.Item
+              key={title}
+              icon={Icon.ExclamationMark}
+              title={title}
+              subtitle={error?.message}
+              actions={<ActionPanel>{refreshAction}</ActionPanel>}
+            />
+          ))}
+        </List.Section>
+      )}
+
+      {hasItems && streamsData !== undefined && (
+        <List.Section title="Local Overview">
+          <List.Item
+            icon={Icon.BarChart}
+            title="Workstreams Summary"
+            subtitle={`${streams.length} total${settings.showOwners ? ` · ${leasedCount} leased (${agentCount} agent)` : ""} · ${dirtyCount} dirty`}
+            accessories={[
+              ...(basesData ? [{ text: `${bases.length} bases` }] : []),
+              ...(templatesData
+                ? [{ text: `${templates.length} templates` }]
+                : []),
+              ...(missingBases > 0
+                ? [
+                    {
+                      tag: {
+                        value: `${missingBases} missing base`,
+                        color: Color.Red,
+                      },
                     },
-                  },
-                ]
-              : []),
-          ]}
-          actions={
-            <ActionPanel>
-              <Action
-                title="Refresh"
-                icon={Icon.ArrowClockwise}
-                onAction={refresh}
-              />
-            </ActionPanel>
-          }
-        />
-      </List.Section>
+                  ]
+                : []),
+            ]}
+            actions={<ActionPanel>{refreshAction}</ActionPanel>}
+          />
+        </List.Section>
+      )}
 
       <List.Section title={`Base Repositories (${bases.length})`}>
         {bases.map((base) => (

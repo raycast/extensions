@@ -1,7 +1,6 @@
 import { getPreferenceValues } from "@raycast/api";
 import { refreshSnapshot } from "../stream-cache.ts";
 import { inspectWorkstream } from "../workstream-context.ts";
-import type { Settings } from "../workstream.ts";
 
 type Input = {
   /** Exact workstream name. Omit to list workstreams. */
@@ -13,7 +12,7 @@ type Input = {
 };
 
 export default async function inspect(input: Input) {
-  const settings = getPreferenceValues<Settings>();
+  const settings = getPreferenceValues<Preferences>();
   const name = input.name?.trim();
   if (name) return inspectWorkstream(settings, name);
 

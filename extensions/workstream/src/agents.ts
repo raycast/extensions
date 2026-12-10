@@ -90,7 +90,8 @@ async function launchCliInTerminal(
     ]);
     return;
   }
-  await execute("/usr/bin/osascript", ["-e", terminalAgent, path, bin]);
+  const { runAppleScript } = await import("@raycast/utils");
+  await runAppleScript(terminalAgent, [path, bin]);
 }
 
 export async function workInAgent(

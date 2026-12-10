@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "workstream",
   "title": "Workstream",
-  "description": "Open, create, and switch between task folders that hold a Git worktree from every repo the task touches.",
+  "description": "Open, create, and switch between task folders with Git worktrees from multiple repos. Requires the Workstream CLI.",
   "icon": "icon.png",
   "author": "joseph_emmanuel",
   "license": "MIT",
@@ -112,7 +112,7 @@
       "required": false,
       "title": "Agents and Owners",
       "label": "Show owners and leases",
-      "description": "Show who owns each workstream, claim and release actions, and the Mine and Agents filters. Turn this on when AI agents or teammates share your workstreams.",
+      "description": "Show who owns each workstream, claim and release actions, and owner filters. Set Lease Owner to enable the Mine filter.",
       "default": false
     },
     {
@@ -171,7 +171,6 @@
     "dev": "ray develop",
     "lint": "ray lint",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/*.test.ts",
     "publish": "npx @raycast/api@latest publish"
   },
   "type": "module",

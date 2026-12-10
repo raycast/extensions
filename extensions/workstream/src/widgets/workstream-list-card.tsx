@@ -9,13 +9,13 @@ import { usePromise } from "@raycast/utils";
 import { useRankedStreams } from "../launch.ts";
 import { readWidgetStreams } from "../widget-streams.ts";
 import { MissingCliError } from "../workstream.ts";
-import type { Settings } from "../workstream.ts";
 import { openWidgetCommand } from "./shared.ts";
 
 const maxItems = 12;
 
 export default function WorkstreamListCard() {
-  const settings = getPreferenceValues<Settings>();
+  const settings =
+    getPreferenceValues<Preferences.Widgets.WorkstreamListCard>();
   const { data, error, isLoading, revalidate } = usePromise(
     readWidgetStreams,
     [settings],

@@ -7,12 +7,11 @@ import {
 import type { LaunchProps } from "@raycast/api";
 import { lastVisit, launchStream } from "./launch.ts";
 import { MissingCliError, WorkstreamError } from "./workstream.ts";
-import type { Settings } from "./workstream.ts";
 
 export default async function ResumeWorkstream({
   launchContext,
 }: LaunchProps<{ launchContext: { stream?: string } }>) {
-  const settings = getPreferenceValues<Settings>();
+  const settings = getPreferenceValues<Preferences>();
   const named = launchContext?.stream?.trim();
   const previous = named ? undefined : lastVisit(settings);
   const name = named || previous?.name;

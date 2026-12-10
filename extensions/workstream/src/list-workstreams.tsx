@@ -5,7 +5,6 @@ import {
   Clipboard,
   Color,
   confirmAlert,
-  environment,
   getApplications,
   getPreferenceValues,
   Icon,
@@ -18,7 +17,7 @@ import {
   useNavigation,
 } from "@raycast/api";
 import type { Application } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { createDeeplink, showFailureToast, usePromise } from "@raycast/utils";
 import { basename } from "node:path";
 import { agentCliCommand, agentHarnesses, workInAgent } from "./agents.ts";
 import { editorNames, editorTitles, jetBrainsApps } from "./editors.ts";
@@ -69,11 +68,7 @@ async function tryOpen(work: () => Promise<void>) {
   try {
     await work();
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Could not open workstream",
-      message: error instanceof Error ? error.message : String(error),
-    });
+    await showFailureToast(error, { title: "Could not open workstream" });
   }
 }
 
@@ -528,6 +523,8 @@ function Repositories({
     defaultEditor: settings.editor ?? "vscode",
     applications,
     repos: async () => data?.repos.map((repo) => repo.path) ?? [],
+    onOpened: (launcher: Launcher) =>
+      recordVisit(settings, { name, path }, launcher),
   } satisfies OpenTarget;
   const controls = (
     <StreamControls
@@ -582,6 +579,7 @@ function Repositories({
               path: repo.path,
               defaultEditor: target.defaultEditor,
               applications,
+              onOpened: target.onOpened,
             };
             return (
               <List.Item
@@ -757,9 +755,13 @@ function StreamDetail({
 }
 
 export default function ListWorkstreams() {
-  const settings = getPreferenceValues<Settings>();
+  const settings = getPreferenceValues<Preferences>();
   const [showingDetail, setShowingDetail] = useState(false);
-  const [filter, setFilter] = useState<StreamFilter>("all");
+  const [selectedFilter, setFilter] = useState<StreamFilter>("all");
+  const [detailRevision, setDetailRevision] = useState(0);
+  const canFilterMine = settings.showOwners && Boolean(settings.owner?.trim());
+  const filter =
+    selectedFilter === "mine" && !canFilterMine ? "all" : selectedFilter;
   const {
     snapshot,
     error,
@@ -781,6 +783,7 @@ export default function ListWorkstreams() {
     filterStreams(allStreams, filter, settings.owner),
   );
   const refresh = () => {
+    setDetailRevision((revision) => revision + 1);
     void refreshMetadata();
     refreshStatus();
   };
@@ -817,7 +820,9 @@ export default function ListWorkstreams() {
           <List.Dropdown.Item title="All Workstreams" value="all" />
           {settings.showOwners && (
             <>
-              <List.Dropdown.Item title="Mine" value="mine" />
+              {canFilterMine && (
+                <List.Dropdown.Item title="Mine" value="mine" />
+              )}
               <List.Dropdown.Item title="Agents" value="agents" />
               <List.Dropdown.Item title="Idle" value="idle" />
             </>
@@ -861,7 +866,11 @@ export default function ListWorkstreams() {
             keywords={settings.showOwners ? [summary.owner] : undefined}
             detail={
               showingDetail ? (
-                <StreamDetail settings={settings} summary={summary} />
+                <StreamDetail
+                  key={detailRevision}
+                  settings={settings}
+                  summary={summary}
+                />
               ) : undefined
             }
             accessories={
@@ -925,7 +934,10 @@ export default function ListWorkstreams() {
                   title="Create Quicklink"
                   quicklink={{
                     name: `Open ${summary.name}`,
-                    link: `raycast://extensions/${environment.ownerOrAuthorName}/${environment.extensionName}/resume-workstream?context=${encodeURIComponent(JSON.stringify({ stream: summary.name }))}`,
+                    link: createDeeplink({
+                      command: "resume-workstream",
+                      context: { stream: summary.name },
+                    }),
                   }}
                 />
                 <Action.CopyToClipboard

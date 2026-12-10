@@ -7,16 +7,8 @@ import { promisify } from "node:util";
 
 export const execute = promisify(execFile);
 
-export type Editor = "vscode" | "zed" | "vim" | "ghostty" | "finder";
-
-export interface Settings {
-  binaryPath?: string;
-  configPath?: string;
-  owner?: string;
-  editor?: Editor;
-  /** Show owners, leases, and agent filters. Off keeps the UI to plain folders. */
-  showOwners?: boolean;
-}
+export type Editor = Preferences["editor"];
+export type Settings = Partial<Preferences>;
 
 export interface StreamInfo {
   name: string;
@@ -310,7 +302,7 @@ export function filterStreams<T extends StreamListItem>(
   const mine = owner?.trim();
   switch (filter) {
     case "mine":
-      return mine ? streams.filter((s) => s.owner === mine) : streams;
+      return mine ? streams.filter((s) => s.owner === mine) : [];
     case "agents":
       return streams.filter((s) => s.owner.startsWith("agent:"));
     case "idle":

@@ -11,7 +11,6 @@ import { editorTitles } from "../editors.ts";
 import { lastVisit } from "../launch.ts";
 import { readResumeCard } from "../widget-streams.ts";
 import { MissingCliError } from "../workstream.ts";
-import type { Settings } from "../workstream.ts";
 import { openWidgetCommand } from "./shared.ts";
 
 const listCue = "Open List Workstreams";
@@ -25,7 +24,8 @@ const cardMessages = {
 export default function ResumeWorkstreamCard() {
   const { data, error, isLoading, revalidate } = usePromise(
     async () => {
-      const settings = getPreferenceValues<Settings>();
+      const settings =
+        getPreferenceValues<Preferences.Widgets.ResumeWorkstreamCard>();
       return readResumeCard(settings, lastVisit(settings));
     },
     [],

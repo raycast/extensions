@@ -4,7 +4,7 @@
 
 ## Get started
 
-1. Install the Workstream CLI. If it's missing, the extension shows this command with a copy button.
+1. Install the required Workstream CLI separately. The extension shows the install command with a copy button if the CLI is missing.
 
    ```sh
    curl -fsSL https://workstream.astrojose.xyz/install.sh | sh
@@ -42,15 +42,11 @@ In Raycast 2.16 or later, add the **Resume Workstream** and **Workstream List** 
 | Preference            | Use it to                                                                                                                                              |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Default Editor**    | Choose what Return opens: VS Code, Zed, Vim, Ghostty, or Finder                                                                                        |
-| **Agents and Owners** | Show who owns each workstream, claim and release actions, and the Mine and Agents filters. Turn it on when agents or teammates share your workstreams. |
-| **Lease Owner**       | Set the owner the extension acts as, such as `human:alex`. Leave empty to use the CLI's `default_owner`.                                               |
+| **Agents and Owners** | Show who owns each workstream, claim and release actions, and owner filters. Turn it on when agents or teammates share your workstreams.               |
+| **Lease Owner**       | Set an owner such as `human:alex` to enable **Mine**. Leave empty to use the CLI's `default_owner` for claim and release actions.                       |
 | **Workstream Binary** | Point to the CLI if it isn't on `PATH`, in `~/.local/bin`, or in Go's binary folders                                                                   |
 | **Workstream Config** | Use a config file other than the CLI default                                                                                                           |
 
 ## Script Commands
 
 Optional Script Commands in [`scripts/`](scripts) add an `open-workstream.sh` command and a `workstream-status.sh` inline status that refreshes every minute. Add the folder in **Raycast Settings → Extensions → Script Commands → Add Directories**. Both honor `WORKSTREAM_BIN` and `WORKSTREAM_CONFIG`.
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md).

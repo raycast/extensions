@@ -15,6 +15,18 @@ import { checkedTime, useStreamSnapshot } from "./stream-cache.ts";
 import { activityLabel, MissingCliError } from "./workstream.ts";
 import type { Settings, StreamSummary } from "./workstream.ts";
 
+async function launchFromMenu(
+  title: string,
+  options: Parameters<typeof launchCommand>[0],
+) {
+  try {
+    await launchCommand(options);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    await showHUD(`Could not launch ${title}. ${message}`);
+  }
+}
+
 async function openStream(summary: StreamSummary, settings: Settings) {
   try {
     await launchStream(settings, summary.name, {
@@ -28,7 +40,7 @@ async function openStream(summary: StreamSummary, settings: Settings) {
 export default function MenuBarWorkstreams({
   launchContext,
 }: LaunchProps<{ launchContext: { refresh?: boolean } }>) {
-  const settings = getPreferenceValues<Settings>();
+  const settings = getPreferenceValues<Preferences>();
   const { snapshot, error, isLoading } = useStreamSnapshot(settings, {
     force: launchContext?.refresh,
     onError: console.error,
@@ -135,7 +147,7 @@ export default function MenuBarWorkstreams({
           title="Resume Last Workstream"
           icon={Icon.ArrowRight}
           onAction={() =>
-            launchCommand({
+            launchFromMenu("Resume Last Workstream", {
               name: "resume-workstream",
               type: LaunchType.UserInitiated,
             })
@@ -145,7 +157,7 @@ export default function MenuBarWorkstreams({
           title="List Workstreams"
           icon={Icon.List}
           onAction={() =>
-            void launchCommand({
+            launchFromMenu("List Workstreams", {
               name: "list-workstreams",
               type: LaunchType.UserInitiated,
             })
@@ -155,7 +167,7 @@ export default function MenuBarWorkstreams({
           title="New Workstream"
           icon={Icon.Plus}
           onAction={() =>
-            void launchCommand({
+            launchFromMenu("New Workstream", {
               name: "new-workstream",
               type: LaunchType.UserInitiated,
             })
@@ -165,7 +177,7 @@ export default function MenuBarWorkstreams({
           title="Refresh"
           icon={Icon.ArrowClockwise}
           onAction={() =>
-            launchCommand({
+            launchFromMenu("Workstream Monitor", {
               name: "menubar-workstreams",
               type: LaunchType.Background,
               context: { refresh: true },
