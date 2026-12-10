@@ -40,14 +40,15 @@ const perspectives: Record<TodayFilter, string> = {
   inbox: "Inbox",
 };
 
-// Circles in OmniFocus's status colors.
+// Circles in OmniFocus's status colors. Flagged-only tasks get a gray circle, and the orange flag icon says they're
+// flagged: Raycast's yellow renders as amber in the light theme, too close to orange to tell apart.
 const statusStyles: Record<TodayStatus, { color: Color; label: string }> = {
   overdue: { color: Color.Red, label: "Overdue" },
   dueToday: { color: Color.Yellow, label: "Due today" },
   dueSoon: { color: Color.Yellow, label: "Due soon" },
   planned: { color: Color.Blue, label: "Planned" },
   tagged: { color: Color.Yellow, label: "Tagged for today" },
-  flagged: { color: Color.Orange, label: "Flagged" },
+  flagged: { color: Color.SecondaryText, label: "Flagged" },
   inbox: { color: Color.SecondaryText, label: "Inbox" },
 };
 
@@ -95,8 +96,8 @@ function taskIcon(task: TodayTask) {
 
 function accessories(task: TodayTask): Widget.Accessory[] {
   const result: Widget.Accessory[] = [];
-  // The flag shows when the circle is for something else; an orange circle already says flagged.
-  if (task.flagged && task.status !== "flagged") {
+  // Every flagged task shows the flag, whatever its circle color.
+  if (task.flagged) {
     result.push({ icon: { source: Icon.Flag, tintColor: Color.Orange }, tooltip: "Flagged" });
   }
   // A planned task shows the day it's planned for; any other task shows its due date, if it has one.
