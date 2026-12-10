@@ -283,6 +283,7 @@ function AddFolderForm({ onSubmit }: { onSubmit: (paths: string[]) => Promise<bo
         {...itemProps.folders}
       />
       <Form.TextField
+        autoFocus
         title="Or a Path"
         placeholder="~/code"
         info="Folders under it are indexed and watched for changes. Anything already indexed is kept."
@@ -326,6 +327,7 @@ function ExcludeForm({ onSubmit }: { onSubmit: (entries: string[]) => Promise<bo
         {...itemProps.picked}
       />
       <Form.TextField
+        autoFocus
         title="Or a Name or Path"
         placeholder="node_modules"
         info="A name with no slash, like node_modules or .git, leaves out every file and folder called that. A path leaves out just that one, with everything under it."
