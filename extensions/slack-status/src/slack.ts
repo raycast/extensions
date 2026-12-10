@@ -84,8 +84,17 @@ export function useSlackWorkspaces(slackAuth: OAuthService) {
   return usePromise(async (): Promise<SlackStatusData> => {
     const [additional, disabledIds] = await Promise.all([loadAdditionalWorkspaces(), loadDisabledWorkspaceIds()]);
 
-    const [primaryInfo, primaryTeam, additionalWorkspaces] = await Promise.all([
-      fetchPrimaryProfileAndDndInfo(slack, slackAuth),
+    const [primaryResult, primaryTeam, additionalWorkspaces] = await Promise.all([
+      // With additional workspaces, a failing main workspace mustn't hide the healthy ones.
+      fetchPrimaryProfileAndDndInfo(slack, slackAuth).then(
+        (info) => ({ info, error: undefined }),
+        (error: unknown) => {
+          if (additional.length === 0) {
+            throw error;
+          }
+          return { info: undefined, error: describeSlackError(error) };
+        },
+      ),
       // The workspace name is only shown once there's more than one workspace.
       additional.length > 0 ? slack.auth.test().catch(() => undefined) : undefined,
       Promise.all(
@@ -101,7 +110,9 @@ export function useSlackWorkspaces(slackAuth: OAuthService) {
       isPrimary: true,
       enabled: isWorkspaceEnabled(PRIMARY_WORKSPACE_ID, disabledIds, additional.length),
       client: slack,
-      ...primaryInfo,
+      profile: primaryResult.info?.profile,
+      dnd: primaryResult.info?.dnd,
+      error: primaryResult.error,
     };
 
     return { workspaces: [primary, ...additionalWorkspaces] };

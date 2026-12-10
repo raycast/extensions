@@ -213,7 +213,7 @@ export async function updateWorkspaces({
 
   if (failures.length > 0) {
     // With a single workspace, keep the original error so nothing changes for single-workspace users.
-    if (targets.length === 1) {
+    if (workspaces.length === 1) {
       throw failures[0].reason;
     }
     throw new WorkspaceUpdateError(
