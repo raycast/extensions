@@ -66,21 +66,26 @@ export function invoiceTotals(invoices: Invoice[], currency: string, today: Date
 }
 
 /** Hours and value of billable time not yet invoiced on active projects. Needs nested timeslips. Day rates use the project's hours per day. */
-export function unbilledTotals(timeslips: Timeslip[]) {
+export function unbilledTotals(timeslips: Timeslip[], currency: string) {
   let hours = 0;
   let value = 0;
+  let foreignCount = 0;
   for (const slip of timeslips) {
     if (typeof slip.task === "string" || typeof slip.project === "string") continue;
     // Time on finished or non-billable projects is never going to be invoiced, so it isn't counted.
     if (!slip.task.is_billable || !slip.project.is_billable || slip.project.status !== "Active") continue;
+    // Rates on projects in other currencies can't be added to the company-currency total, so they're counted but not summed.
+    if (slip.project.currency !== currency) {
+      foreignCount++;
+      continue;
+    }
     const slipHours = Number(slip.hours) || 0;
     const rate = Number(slip.task.billing_rate) || 0;
     const hoursPerDay = Number(slip.project.hours_per_day) || 8;
     hours += slipHours;
-    // ponytail: assumes task rates are in the company currency; convert here if multi-currency projects turn up
     value += slip.task.billing_period === "day" ? (slipHours / hoursPerDay) * rate : slipHours * rate;
   }
-  return { hours, value };
+  return { hours, value, foreignCount };
 }
 
 /** Accounts counted as "in the bank": active, business, not credit cards, in the company currency. */

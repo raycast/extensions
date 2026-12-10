@@ -22,7 +22,7 @@ async function loadMoney(token: string) {
       .map((account) => `${account.name}: ${formatWhole(currency, Number(account.current_balance))}`)
       .join("\n"),
     invoices: invoiceTotals(invoices, currency),
-    unbilled: unbilledTotals(unbilled),
+    unbilled: unbilledTotals(unbilled, company.currency),
   };
 }
 
@@ -94,7 +94,7 @@ export default function Money() {
             id="unbilled"
             title="Unbilled time"
             value={money(data.unbilled.value)}
-            tooltip={`${Number(data.unbilled.hours.toFixed(2))}h of billable time not yet invoiced`}
+            tooltip={`${Number(data.unbilled.hours.toFixed(2))}h of billable time not yet invoiced${data.unbilled.foreignCount ? `, excluding ${plural(data.unbilled.foreignCount, "timeslip")} in other currencies` : ""}`}
             isStale={isStale}
             actions={
               <ActionPanel>

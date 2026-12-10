@@ -127,7 +127,6 @@
     "typescript": "^5.8.2"
   },
   "scripts": {
-    "check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-widgets.mts",
     "pull": "npx @raycast/api@latest pull-contributions",
     "build": "ray build",
     "dev": "ray develop",

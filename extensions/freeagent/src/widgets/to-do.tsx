@@ -27,8 +27,8 @@ async function loadToDo(token: string) {
   const items: ToDo[] = [];
   const deadlines: ToDo[] = [...timeline]
     .sort((a, b) => a.dated_on.localeCompare(b.dated_on))
-    .map((item, index) => ({
-      id: `tax-${index}-${item.dated_on}-${item.nature}`,
+    .map((item) => ({
+      id: `tax-${item.dated_on}-${item.nature}-${item.description}-${item.is_personal ? "personal" : "company"}`,
       kind: "tax",
       title: taxTitle(item.description, item.nature),
       nature: `${item.nature}: ${item.description}`,
