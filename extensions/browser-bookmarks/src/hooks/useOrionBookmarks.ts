@@ -23,13 +23,18 @@ export default function useOrionBookmarks(
 ) {
   const [currentProfile, setCurrentProfile] = useCachedState(profileStateKey, "");
 
-  const { data: profiles, mutate: mutateProfiles } = useCachedPromise(
-    async (enabled: boolean) => {
-      if (!enabled) {
+  const {
+    data: profiles,
+    isLoading: isLoadingProfiles,
+    mutate: mutateProfiles,
+    error: profilesError,
+  } = useCachedPromise(
+    async (path: string, isEnabled: boolean) => {
+      if (!isEnabled) {
         return;
       }
 
-      const found = await readOrionProfiles(basePath);
+      const found = await readOrionProfiles(path);
       const nextProfile = orionProfileToRead(found, currentProfile);
       if (nextProfile !== currentProfile) {
         setCurrentProfile(nextProfile);
@@ -37,18 +42,23 @@ export default function useOrionBookmarks(
 
       return found;
     },
-    [enabled],
+    [basePath, enabled],
   );
 
-  const { data, isLoading, mutate, error } = useCachedPromise(
-    async (profile: string, enabled: boolean) => {
-      if (!enabled) {
+  const {
+    data,
+    isLoading: isLoadingBookmarks,
+    mutate,
+    error: bookmarksError,
+  } = useCachedPromise(
+    async (path: string, profile: string, isEnabled: boolean) => {
+      if (!isEnabled) {
         return;
       }
 
-      return readOrionBookmarks(basePath, profile);
+      return readOrionBookmarks(path, profile);
     },
-    [currentProfile, enabled],
+    [basePath, currentProfile, enabled],
   );
 
   const bookmarks = useMemo(
@@ -63,11 +73,11 @@ export default function useOrionBookmarks(
   return {
     bookmarks,
     folders,
-    isLoading,
+    isLoading: isLoadingProfiles || isLoadingBookmarks,
     mutate: async () => {
       await Promise.all([mutate(), mutateProfiles()]);
     },
-    error,
+    error: profilesError || bookmarksError,
     profiles: profiles ?? [],
     currentProfile,
     setCurrentProfile,
