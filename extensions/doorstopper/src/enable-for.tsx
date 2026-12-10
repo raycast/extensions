@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Color, Icon, List, showHUD } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, LaunchProps, List, showHUD } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { PRESETS, disable, durationLabel, enable, getStatus, refreshMenuBar } from "./lib/session";
@@ -6,10 +6,12 @@ import { parseDuration } from "./lib/parse";
 import { presetSubtitle, startAccessoryTitle, turnOnMessage } from "./lib/labels";
 import { rememberDuration } from "./lib/recent";
 import { showCommandFailure } from "./lib/feedback";
+import type { WidgetLaunchContext } from "./lib/launch-context";
 
-export default function Command() {
+export default function Command({ launchContext }: Readonly<LaunchProps<{ launchContext: WidgetLaunchContext }>>) {
   const { data: status, isLoading, revalidate } = usePromise(getStatus);
   const [searchText, setSearchText] = useState("");
+  const suppressHUD = launchContext?.suppressHUD === true;
 
   async function start(minutes: number | null, options: { remember?: boolean } = {}) {
     try {
@@ -18,21 +20,25 @@ export default function Command() {
         await rememberDuration(minutes);
         await refreshMenuBar();
       }
-      await showHUD(turnOnMessage(minutes));
+      if (!suppressHUD) {
+        await showHUD(turnOnMessage(minutes));
+      }
     } catch (error) {
       await showCommandFailure(error, "Failed to enable Doorstopper");
     }
-    revalidate();
+    void revalidate();
   }
 
   async function turnOff() {
     try {
       await disable();
-      await showHUD("Doorstopper is now disabled");
+      if (!suppressHUD) {
+        await showHUD("Doorstopper is now disabled");
+      }
     } catch (error) {
       await showCommandFailure(error, "Failed to disable Doorstopper");
     }
-    revalidate();
+    void revalidate();
   }
 
   const on = status?.on ?? false;

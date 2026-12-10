@@ -1,5 +1,9 @@
 # Doorstopper Changelog
 
+## [Widget Support] - {PR_MERGE_DATE}
+
+- Add widget support
+
 ## [Fix Enable For in Menu Bar] - 2026-11-12
 
 - Fixed Enable For in the menu bar failing with "Run Doorstopper Status Menu Bar once and keep it enabled in Raycast" even though the menu bar was running.
