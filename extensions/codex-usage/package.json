@@ -17,7 +17,7 @@
   "commands": [
     {
       "name": "overview",
-      "title": "Codex Usage & Recent Chats",
+      "title": "Codex Usage",
       "description": "View credit usage and reopen recent local Codex chats.",
       "mode": "view"
     }

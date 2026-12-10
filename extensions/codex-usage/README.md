@@ -21,7 +21,7 @@ In **Configure Widget**, use **Indicator Style** to switch between **Nested Ring
 
 ## Open the dashboard
 
-Click the widget or select it and press **Enter** to open **Codex Usage & Recent Chats** in Raycast. You can also search for that command directly. Raycast may ask you to confirm the launch if it opens the command through its deeplink.
+Click the widget or select it and press **Enter** to open **Codex Usage** in Raycast. You can also search for that command directly. Raycast may ask you to confirm the launch if it opens the command through its deeplink.
 
 - Search your recent local Codex chats by title or project. Select a chat and press **Enter** to open it in the ChatGPT desktop app. The action panel also offers the chat link, a Codex CLI resume command, and the project folder when available.
 - **Credit Usage** shows the balance, saved limit resets, and current monthly credit spending when the server reports them. **Open ChatGPT Usage** opens the account page. For detailed credit history, use **Settings → Usage & billing → Analytics** in the desktop app.
