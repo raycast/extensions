@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Update HappyHorse artwork] - {PR_MERGE_DATE}
+## [Update HappyHorse artwork] - 2026-12-10
 
 - Use the favicon from the official HappyHorse website for the HappyHorse registry card.
 
