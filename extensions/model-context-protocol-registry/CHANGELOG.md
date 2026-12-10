@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add transcribe.so MCP Server] - 2026-12-10
+
+- Add transcribe.so to the official registry to find who said what and exactly when in a YouTube video, podcast or uploaded recording, with transcripts, chapters, cited answers, subtitles and chapter timestamps. Hosted Streamable HTTP server at https://transcribe.so/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Emisar MCP Server] - 2026-12-10
 
 - Add the official Emisar MCP server with OAuth sign-in and a direct connection in Raycast. Emisar provides policy-scoped infrastructure tools through self-hosted runners, with approval gates and an audit trail.
