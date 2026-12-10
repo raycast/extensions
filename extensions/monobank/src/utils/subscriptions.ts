@@ -642,16 +642,21 @@ export function formatCadence(cadence: SubscriptionCadence) {
   return cadence[0].toUpperCase() + cadence.slice(1);
 }
 
-/** E.g. "today", "tomorrow", "in 3 days", "12 Dec", or "expected 5 Nov" once the date has passed. */
-export function formatNextDate(subscription: ScheduledCharge, now = new Date()) {
+/**
+ * E.g. "today", "tomorrow", "in 3 days", "12 Dec", "3 Jan 2027" in another year, or "expected 5 Nov" once the date
+ * has passed. `short` is for where space is short, like a widget's row: "in 3d", "3 Jan" without the year (the next
+ * charge is never a year away) and "due 5 Nov".
+ */
+export function formatNextDate(subscription: ScheduledCharge, now = new Date(), options: { short?: boolean } = {}) {
+  const { short = false } = options;
   const next = toDay(subscription.nextDate);
   const days = daysBetween(startOfDay(now), next);
-  const date = formatDate(next, { year: next.getFullYear() !== now.getFullYear() });
+  const date = formatDate(next, { year: !short && next.getFullYear() !== now.getFullYear() });
 
-  if (days < 0) return `expected ${date}`;
+  if (days < 0) return short ? `due ${date}` : `expected ${date}`;
   if (days === 0) return "today";
   if (days === 1) return "tomorrow";
-  if (days <= SUBSCRIPTION_UPCOMING_DAYS) return `in ${days} days`;
+  if (days <= SUBSCRIPTION_UPCOMING_DAYS) return short ? `in ${days}d` : `in ${days} days`;
   return date;
 }
 

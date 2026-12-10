@@ -6,6 +6,10 @@
 - **Search** plays the selected song followed by Spotify recommendations unless **Continue with Recommendations** is turned off. If Spotify returns no recommendations and the song is on an album, the rest of that album plays.
 - Keep multi-song playback errors visible instead of falling back to desktop playback that would lose the requested songs.
 
+## [Spotify Player Widget] - {PR_MERGE_DATE}
+
+- Add a **Spotify Player** widget that shows the current track with its artwork, and lets you play, pause and change tracks without leaving Raycast. It reads playback from the Spotify app, so it works on macOS only.
+
 ## [Fix Sign-Outs, Menu Bar and Windows Playback] - 2026-12-08
 
 - Stay signed in when two commands refresh the Spotify session at the same time, for example the menu bar in the background and the command you opened, or when Spotify is briefly unavailable or rate limits the refresh. A session Spotify revoked still asks you to sign in again (#9988, #23517, #23731, #24265).

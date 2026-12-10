@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.9.0] - 2026-12-10
+
+Root Search widgets, new in Raycast 2.16.
+
+### Added
+
+- **Upcoming Events Widget** - Active events and the ones starting next, with a map filter. Click an event to open its map
+- **Next Event Widget** - A live countdown to the next event, or to the end of the one running now, with a map filter
+- **Ermal's Offers Widget** - Ermal's time-limited barter offers and when they end
+- **Blueprint Progress Widget** - Blueprints collected, overall and by rarity
+
 ## [1.8.0] - 2026-12-09
 
 ARC Raiders 2.9 (Flickering Flames Part Two) support and MetaForge quest data sync.
