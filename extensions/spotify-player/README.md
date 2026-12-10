@@ -148,7 +148,7 @@ Use this to replay the current song/episode from the beginning.
 
 Use this to see your queue and change what plays next. Select a song, then **Move up** (⌘⌥↑ / Ctrl+Alt+↑) or **Move Down** (⌘⌥↓ / Ctrl+Alt+↓) to place it above or below the song next to it. **Move to Next** (⌘⌥⇧↑ / Ctrl+Alt+Shift+↑) and **Move to End** (⌘⌥⇧↓ / Ctrl+Alt+Shift+↓) jump to the front or back. The current song keeps playing from the same position.
 
-Raycast's list has no drag-and-drop, and Spotify's Web API has no queue-reorder call, so these actions replay the current song together with the new upcoming order. That needs Premium. A queue that includes a local file can't be reordered from the extension.
+Raycast's list has no drag-and-drop, and Spotify's Web API has no queue-reorder call, so these actions replay the current song together with the new upcoming order. Spotify returns only the next 20 songs in that order, so a longer queue is cut down to them when it is rewritten. That needs Premium. A queue that includes a local file can't be reordered from the extension.
 
 ---
 
