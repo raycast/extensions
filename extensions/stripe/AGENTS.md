@@ -1,0 +1,116 @@
+# AGENTS.md: Stripe Raycast extension
+
+Guidance for coding agents (and humans) working on this extension. Keep it short and true: update it in the same PR when a rule here changes.
+
+## What this is
+
+A Raycast extension for Stripe with multiple accounts ("profiles"), each with optional Test and Live keys:
+
+- Read views: balance, balance transactions, charges, payment intents, events, connected accounts.
+- Management: customers, subscriptions, customer payments (refunds and cancellations happen here).
+- Creation: coupons (form and quick), payment links, and `*.new` quick links.
+- Fill Checkout: types a Stripe test card into the focused checkout form.
+
+It lives in the `raycast/extensions` monorepo at `extensions/stripe`. Only touch files in this folder.
+
+## Commands
+
+Run from `extensions/stripe`:
+
+| Task                                              | Command            |
+| ------------------------------------------------- | ------------------ |
+| Install                                           | `npm ci`           |
+| Dev (needs the Raycast app)                       | `npm run dev`      |
+| Type check                                        | `npx tsc --noEmit` |
+| Lint (also validates the `package.json` manifest) | `npm run lint`     |
+| Lint autofix                                      | `npm run fix-lint` |
+| Production build                                  | `npm run build`    |
+
+Before handing work back, run type check, lint and build. All three must pass with no new warnings. There is no automated test suite yet (see "Testing").
+
+## Layout
+
+```
+src/
+  <command>.tsx              one file per package.json "commands" entry (file name == command name)
+  contexts/profile-context   ProfileProvider: loads profiles, active profile and environment from LocalStorage
+  components/
+    hoc/with-profile-context wrap every command's default export with this
+    hoc/with-env-context     DEPRECATED, do not use in new code
+    organisms/               ListContainer (env dropdown + missing-key empty state), ProfileSwitcherActions,
+                             StripeGuide (first-run guide), ProfileStatusBanner
+    actions/stripe-actions   shared actions (open in dashboard, copy id, ...)
+  hooks/
+    use-stripe-client        Stripe SDK client for the active profile + environment
+    use-stripe-api           raw fetch + useCachedPromise for simple list/read endpoints
+    use-stripe-dashboard     dashboard base URL (adds /test in Test mode)
+    use-profile-context      access ProfileContext
+  utils/
+    profile-storage          profile persistence (LocalStorage keys: stripe-profiles, stripe-active-profile-id,
+                             stripe-active-environment) and migration of the legacy preference keys
+    stripe-helpers           amount formatting
+    error-handling, toast-helpers, status-colors, type-guards, environment-helpers, cards (AppleScript)
+  constants/                 keyboard shortcuts, formatting constants
+  data/cards.ts              Stripe test card catalogue
+  enums/index.ts             STRIPE_API_VERSION, endpoints, quick links
+```
+
+Imports use the `@src/*` path alias. Raycast maps entry points by convention: commands to `src/<name>.tsx`, AI tools to `src/tools/<name>.ts`, widgets to `src/widgets/<name>.tsx`. Every entry point must also be declared in `package.json`.
+
+## Rules that matter
+
+### Money and safety
+
+- **Live mode is real money.** Any action that mutates Stripe (refund, cancel, create, update, delete) must:
+  - show a `confirmAlert` with `Alert.ActionStyle.Destructive` that states the exact amount and currency, the customer, the profile name and the environment;
+  - compute the amount it shows from the object it acts on (the charge or invoice payment), never from a price's `unit_amount`;
+  - pass an `idempotencyKey` on create calls;
+  - never run from a widget's background refresh, and in an AI tool only behind an exported `confirmation`.
+- **Amounts are integers in minor units.** Do not divide by 100: zero-decimal (JPY, KRW, ...) and three-decimal (KWD, BHD, ...) currencies exist. Format through one helper built on `Intl.NumberFormat`.
+- **Never log, toast, copy or put API keys in error messages.** Keys come from the active profile only.
+- Docs and examples recommend restricted keys (`rk_...`). Every read-only command must work with a read-only restricted key.
+
+### Profiles and environment
+
+- Every command's default export is wrapped in `withProfileContext` (pass `{ skipGuide: true }` for no-view commands). Use `useProfileContext`, `useStripeClient` and `useStripeDashboard`; do not read `getPreferenceValues()` for keys or create `Stripe` clients at module scope.
+- Profile and environment are global and persisted: switching in one command switches all commands. Any surface that shows or changes Stripe data must show which profile and environment it is using.
+- Cached data must be keyed by profile id and environment so one account's data never appears under another.
+- Pushed views (`useNavigation().push`) should be the unwrapped component so they share the parent's provider.
+
+### Stripe API
+
+- One API version. `STRIPE_API_VERSION` in `src/enums` must be used by both the SDK client and the raw `fetch` in `use-stripe-api` (`Stripe-Version` header). Do not hardcode another version anywhere.
+- Use cursor pagination (`starting_after`) for lists and wire it to Raycast's `pagination` prop. The default page is 10 items; never treat it as "everything".
+- Upgrading the `stripe` SDK changes the pinned API version. Read Stripe's API changelog for every version crossed. Known breaking points for this code: `Invoice.charge` was removed in favour of invoice payments, and `Subscription.current_period_end` moved to subscription items.
+
+### Raycast conventions
+
+- Use `@raycast/utils` hooks (`useCachedPromise`, `useFetch`, `usePromise`) with `keepPreviousData` and `pagination`.
+- Errors: `showFailureToast(error, { title })` or the helpers in `utils/error-handling`. No success toasts for plain data loads.
+- Every list has a `List.EmptyView`; the missing-key case is handled by `ListContainer`.
+- Keyboard shortcuts come from `src/constants/keyboard-shortcuts.ts`; prefer `Keyboard.Shortcut.Common.*` where one fits.
+- Titles are Title Case; action titles start with a verb. Icons use `Icon.*`, not emoji.
+- Fill Checkout drives the keyboard with AppleScript, which only works on macOS. Gate it by platform rather than shipping a broken action on Windows.
+
+### Changelog and Store
+
+- Every user-facing change adds an entry at the top of `CHANGELOG.md`: `## [Short Title] - {PR_MERGE_DATE}` and one or two lines. Raycast fills in the date on merge.
+- New commands, widgets or tools need a `title` and a `description` of at least 12 characters in `package.json`, and Store screenshots in `metadata/` when the UI changes noticeably.
+- Do not add dependencies for what the platform gives you (`Intl` for formatting, `@raycast/utils` for data). `lodash` use should shrink, not grow.
+
+## Testing
+
+No test runner is configured yet. Until there is:
+
+- Keep pure logic (amount formatting, mappers, query building, profile migration, expiry dates) free of Raycast imports so it can be unit tested without mocking the host.
+- Verify UI changes in `npm run dev` against a Stripe **test mode** key or a sandbox. Never test mutations with live keys.
+
+When a runner is added, use Vitest with `*.test.ts` files next to the code, add an `npm test` script and record it in the table above.
+
+## Definition of done
+
+1. `npx tsc --noEmit`, `npm run lint` and `npm run build` pass.
+2. Mutating actions follow "Money and safety".
+3. `CHANGELOG.md` has an entry for user-facing changes.
+4. `package.json` declares every new command, widget, tool or preference.
+5. This file still describes the code.
