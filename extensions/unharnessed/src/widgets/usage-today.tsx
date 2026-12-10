@@ -41,6 +41,9 @@ export default function UsageToday() {
   };
 
   const today = usage.data?.today;
+  // A first scan of a long history stops at its time budget: its totals are partial until it completes.
+  const partial = usage.data !== undefined && !usage.data.complete;
+  const partialNote = partial ? "Still reading older sessions: this total may grow. " : "";
   const days = usage.data?.days ?? [];
   const pastDays = days.slice(0, -1).filter((day) => day.turns > 0);
   const averageCost = pastDays.length ? pastDays.reduce((sum, day) => sum + day.cost, 0) / pastDays.length : 0;
@@ -73,7 +76,8 @@ export default function UsageToday() {
           value={formatCost(today.cost)}
           fraction={costFraction}
           color={costFraction !== undefined ? budgetColor(costFraction) : undefined}
-          tooltip={costTooltip(today.cost, averageCost, budget)}
+          isStale={partial}
+          tooltip={partialNote + costTooltip(today.cost, averageCost, budget)}
           actions={
             <ActionPanel>
               <Action title="Set Daily Cost Budget" icon={Icon.Gear} onAction={() => openCommandPreferences()} />
@@ -85,7 +89,8 @@ export default function UsageToday() {
         <Widget.Stats.Item
           title="Tokens Today"
           value={formatTokens(today.tokens)}
-          tooltip={`${today.tokens.toLocaleString("en-US")} input and output tokens in ${plural(today.turns, "answer")} from ${plural(today.sessions, "session")}`}
+          isStale={partial}
+          tooltip={`${partialNote}${today.tokens.toLocaleString("en-US")} input and output tokens in ${plural(today.turns, "answer")} from ${plural(today.sessions, "session")}`}
         />
       )}
       {board.data && (

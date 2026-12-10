@@ -93,6 +93,11 @@ export function openRunDetails(runId: string): Promise<void> {
   return openCommand("runs", "the run", { runId });
 }
 
+/** Opens a run's details in the Unharnessed Runs command, which exports and opens its transcript. */
+export function openRunTranscript(runId: string): Promise<void> {
+  return openCommand("runs", "the transcript", { runId, transcript: "open" });
+}
+
 /** Opens the Unharnessed Runs list on a session running outside Raycast, which has no details view. */
 export function openSessionInRuns(sessionId: string): Promise<void> {
   return openCommand("runs", "Unharnessed Runs", { sessionId });

@@ -11,7 +11,7 @@ This extension makes Raycast the launcher and the monitor for that work. It is *
 
 ## Status
 
-Version 1 is implemented and builds, lints and type-checks. It has not yet been run against a real Unharnessed binary, nor on Raycast for Windows. The widgets were rendered outside Raycast against real run folders and session files, but not yet checked on screen at every card size.
+Version 1 is implemented and builds, lints and type-checks. It has not yet been run against a real Unharnessed binary, nor on Raycast for Windows.
 
 ## Commands
 

@@ -1,4 +1,4 @@
-import { Color, Widget } from "@raycast/api";
+import { Color, Icon, Widget } from "@raycast/api";
 import { CardActions } from "@/lib/components/CardActions";
 import { formatCost, formatTokens, oneLine } from "@/lib/format";
 import { HISTORY_DAYS } from "@/lib/usage";
@@ -25,6 +25,11 @@ export default function UsageTrends() {
   const averageTokens = average(activeDays.map((day) => day.tokens));
   const today = data?.today;
   const period = `${HISTORY_DAYS} days`;
+  // A first scan of a long history stops at its time budget: its charts are partial until it completes.
+  const reading: Widget.Accessory[] =
+    data && !data.complete
+      ? [{ icon: Icon.Clock, tooltip: "Still reading older sessions: these totals may grow" }]
+      : [];
 
   return (
     <Widget.Charts isLoading={isLoading} actions={<CardActions onRefresh={revalidate} />}>
@@ -41,6 +46,7 @@ export default function UsageTrends() {
           referenceLine={averageCost || undefined}
           color={Color.Green}
           accessories={[
+            ...reading,
             { text: formatCost(today?.cost), tooltip: "Today" },
             {
               text: `avg ${formatCost(averageCost)}`,
@@ -59,6 +65,7 @@ export default function UsageTrends() {
           min={0}
           color={Color.Purple}
           accessories={[
+            ...reading,
             {
               text: formatTokens(sum(hours.map((hour) => hour.tokens))),
               tooltip: "Input and output tokens, last 24 hours",
@@ -74,6 +81,7 @@ export default function UsageTrends() {
           referenceLine={averageTokens || undefined}
           color={Color.Blue}
           accessories={[
+            ...reading,
             {
               text: formatTokens(sum(days.map((day) => day.tokens))),
               tooltip: `Input and output tokens, last ${period}`,
@@ -87,7 +95,7 @@ export default function UsageTrends() {
           points={days.map((day) => day.sessions)}
           min={0}
           color={Color.Orange}
-          accessories={[{ text: String(today?.sessions ?? 0), tooltip: "Sessions that worked today" }]}
+          accessories={[...reading, { text: String(today?.sessions ?? 0), tooltip: "Sessions that worked today" }]}
         />
       )}
     </Widget.Charts>

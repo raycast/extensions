@@ -85,12 +85,11 @@ export default function CurrentRun() {
   const runs = data?.runs ?? [];
   const elsewhere = data?.elsewhere ?? [];
   const active = runs.filter((run) => run.isActive);
-  const latestEnded = runs.find(
-    (run) =>
-      !run.isActive &&
-      inProject(filter, projectName(run)) &&
-      Date.now() - (run.endedAt ?? run.startedAt).getTime() < RECENT_MS,
-  );
+  const endedAt = (run: RunView) => (run.endedAt ?? run.startedAt).getTime();
+  // The run that ended last, not the one that started last: a long run can end after a newer short one.
+  const latestEnded = runs
+    .filter((run) => !run.isActive && inProject(filter, projectName(run)) && Date.now() - endedAt(run) < RECENT_MS)
+    .sort((a, b) => endedAt(b) - endedAt(a))[0];
   // What works now in the chosen project, newest or oldest first; else the run of that project that ended last.
   const shown = orderLive(active, elsewhere, runOrder, filter)[0];
   const run: RunView | undefined = shown ? shown.run : latestEnded;
@@ -116,6 +115,7 @@ export default function CurrentRun() {
         layout="rows"
         actions={<WidgetRunActions run={run} onChange={revalidate} />}
       >
+        <Widget.EmptyState title="Nothing running" subtitle="Press Enter to start a goal" />
         <Widget.List.Item
           icon={{ value: statusIcon(run.status), tooltip: STATUS_LABEL[run.status] }}
           title={oneLine(run.meta.objective, 80)}
@@ -158,6 +158,7 @@ export default function CurrentRun() {
         layout="rows"
         actions={<WidgetSessionActions session={session} onRefresh={revalidate} />}
       >
+        <Widget.EmptyState title="Nothing running" subtitle="Press Enter to start a goal" />
         <Widget.List.Item
           icon={{ value: { source: Icon.CircleProgress50, tintColor: Color.Blue }, tooltip: "Running" }}
           title={oneLine(goal?.objective ?? session.title, 80)}

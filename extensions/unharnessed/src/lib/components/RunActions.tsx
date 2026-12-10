@@ -23,9 +23,29 @@ interface Props {
   onChange: () => void;
   /** Shown first, for example "Show Details" in the list. */
   primary?: ReactNode;
+  /** Replaces the transcript export, such as in a widget, where an action must finish within 30 seconds. */
+  transcriptAction?: ReactNode;
 }
 
-export function RunActions({ run, onChange, primary }: Props) {
+/** Exports a run's session to HTML and opens it, with a toast while it works. */
+export async function showTranscript(run: RunView): Promise<void> {
+  const sessionId = run.state?.sessionId;
+  if (!sessionId) return;
+  const toast = await showToast({ style: Toast.Style.Animated, title: "Exporting the transcript…" });
+  try {
+    await openTranscript(await sessionFileFor(sessionId), runFiles.transcript(run.dir));
+    await toast.hide();
+  } catch (error) {
+    await showFailureToast(error, { title: "Could not export the transcript" });
+  }
+}
+
+export const TRANSCRIPT_SHORTCUT: Keyboard.Shortcut = {
+  macOS: { modifiers: ["cmd"], key: "t" },
+  Windows: { modifiers: ["ctrl"], key: "t" },
+};
+
+export function RunActions({ run, onChange, primary, transcriptAction }: Props) {
   const sessionId = run.state?.sessionId;
 
   async function resume() {
@@ -34,17 +54,6 @@ export function RunActions({ run, onChange, primary }: Props) {
       await resumeInTerminal(await sessionFileFor(sessionId), run.state?.sessionCwd ?? run.meta.cwd);
     } catch (error) {
       await showFailureToast(error, { title: "Could not open the terminal" });
-    }
-  }
-
-  async function transcript() {
-    if (!sessionId) return;
-    const toast = await showToast({ style: Toast.Style.Animated, title: "Exporting the transcript…" });
-    try {
-      await openTranscript(await sessionFileFor(sessionId), runFiles.transcript(run.dir));
-      await toast.hide();
-    } catch (error) {
-      await showFailureToast(error, { title: "Could not export the transcript" });
     }
   }
 
@@ -85,14 +94,15 @@ export function RunActions({ run, onChange, primary }: Props) {
         {primary}
         {/* While the run is active its process holds the session, and Unharnessed refuses to resume it. */}
         {sessionId && !run.isActive && <Action title="Resume in Terminal" icon={Icon.Terminal} onAction={resume} />}
-        {sessionId && (
-          <Action
-            title="View Transcript in Browser"
-            icon={Icon.Globe}
-            shortcut={{ macOS: { modifiers: ["cmd"], key: "t" }, Windows: { modifiers: ["ctrl"], key: "t" } }}
-            onAction={transcript}
-          />
-        )}
+        {sessionId &&
+          (transcriptAction ?? (
+            <Action
+              title="View Transcript in Browser"
+              icon={Icon.Globe}
+              shortcut={TRANSCRIPT_SHORTCUT}
+              onAction={() => showTranscript(run)}
+            />
+          ))}
         <Action
           title={`Open Project in ${editorName()}`}
           icon={Icon.Code}

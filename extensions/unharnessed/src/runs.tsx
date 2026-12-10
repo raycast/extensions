@@ -57,12 +57,19 @@ function projectsOf(cwds: string[]): Project[] {
     .sort((a, b) => a.title.localeCompare(b.title));
 }
 
-/** Widgets launch this command with a run's id to open its details, or a session's id to select it in the list. */
-type LaunchContext = { runId?: string; sessionId?: string };
+/**
+ * Widgets launch this command with a run's id to open its details (and its transcript, with `transcript`),
+ * or a session's id to select it in the list.
+ */
+type LaunchContext = { runId?: string; sessionId?: string; transcript?: string };
 
 export default function Command(props: LaunchProps<{ launchContext: LaunchContext }>) {
-  const runId = props.launchContext?.runId;
-  return runId ? <RunDetail runId={runId} /> : <Runs selectedSessionId={props.launchContext?.sessionId} />;
+  const { runId, sessionId, transcript } = props.launchContext ?? {};
+  return runId ? (
+    <RunDetail runId={runId} isRoot openTranscript={transcript === "open"} />
+  ) : (
+    <Runs selectedSessionId={sessionId} />
+  );
 }
 
 function Runs({ selectedSessionId }: { selectedSessionId?: string }) {
