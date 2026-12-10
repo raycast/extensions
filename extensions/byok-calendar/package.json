@@ -1,0 +1,283 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "byok-calendar",
+  "title": "BYOK Natural Language Calendar",
+  "description": "Create macOS & Google Calendar events from natural language using your own LLM API key (OpenAI, Anthropic, Gemini, OpenRouter, or Ollama).",
+  "icon": "extension-icon.png",
+  "author": "david_jiang",
+  "categories": [
+    "Productivity",
+    "Applications"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "create-event",
+      "title": "Create Calendar Event",
+      "description": "Parse natural language with your own LLM key, review details, and save to Calendar.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "input",
+          "placeholder": "e.g. Dinner with Sam thu 7pm at Nopa",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "quick-create",
+      "title": "Quick Create Calendar Event",
+      "description": "Instantly parse natural language with your own LLM key and save without preview.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "input",
+          "placeholder": "e.g. Lunch with Alex tomorrow 12:30pm",
+          "type": "text",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "parse-selection",
+      "title": "Create Event from Selected Text",
+      "description": "Parse highlighted text into a calendar event using your own LLM key.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "provider",
+      "type": "dropdown",
+      "required": true,
+      "title": "LLM Provider",
+      "description": "Choose which LLM provider to use for natural-language parsing.",
+      "default": "openai",
+      "data": [
+        {
+          "title": "OpenAI",
+          "value": "openai"
+        },
+        {
+          "title": "Anthropic (Claude)",
+          "value": "anthropic"
+        },
+        {
+          "title": "Google Gemini",
+          "value": "gemini"
+        },
+        {
+          "title": "OpenRouter",
+          "value": "openrouter"
+        },
+        {
+          "title": "Custom OpenAI-Compatible (Ollama, Groq, etc.)",
+          "value": "custom"
+        }
+      ]
+    },
+    {
+      "name": "modelPreset",
+      "type": "dropdown",
+      "required": true,
+      "title": "Model",
+      "description": "Pick a preset or leave on Provider Default (OpenAI: gpt-6-luna, Gemini: gemini-2.5-flash-lite, Anthropic: claude-haiku-4-5, OpenRouter: openai/gpt-6-luna, Custom: llama3.2).",
+      "default": "auto",
+      "data": [
+        {
+          "title": "Provider Default (Recommended)",
+          "value": "auto"
+        },
+        {
+          "title": "OpenAI · GPT-6 Luna (Fast & Cheap)",
+          "value": "gpt-6-luna"
+        },
+        {
+          "title": "OpenAI · GPT-6.1 Terra (Smarter)",
+          "value": "gpt-6.1-terra"
+        },
+        {
+          "title": "OpenAI · GPT-5 Mini",
+          "value": "gpt-5-mini"
+        },
+        {
+          "title": "OpenAI · GPT-5 Nano",
+          "value": "gpt-5-nano"
+        },
+        {
+          "title": "OpenAI · GPT-4o Mini",
+          "value": "gpt-4o-mini"
+        },
+        {
+          "title": "Google · Gemini 2.5 Flash-Lite (Fast & Cheap)",
+          "value": "gemini-2.5-flash-lite"
+        },
+        {
+          "title": "Google · Gemini 3 Flash (Smarter)",
+          "value": "gemini-3-flash"
+        },
+        {
+          "title": "Anthropic · Claude Haiku 4.5 (Fast)",
+          "value": "claude-haiku-4-5"
+        },
+        {
+          "title": "Anthropic · Claude Sonnet 4.5 (Smarter)",
+          "value": "claude-sonnet-4-5"
+        }
+      ]
+    },
+    {
+      "name": "model",
+      "type": "textfield",
+      "required": false,
+      "title": "Custom Model Override (Optional)",
+      "description": "Only needed if you want a model not listed above (e.g. Ollama model name or OpenRouter slug). Leave blank to use the dropdown above.",
+      "placeholder": "Leave blank to use Model dropdown"
+    },
+    {
+      "name": "openaiApiKey",
+      "type": "password",
+      "required": false,
+      "title": "OpenAI API Key",
+      "description": "Used only when Provider is OpenAI (stored in macOS Keychain via Raycast).",
+      "placeholder": "sk-..."
+    },
+    {
+      "name": "anthropicApiKey",
+      "type": "password",
+      "required": false,
+      "title": "Anthropic API Key",
+      "description": "Used only when Provider is Anthropic (Claude).",
+      "placeholder": "sk-ant-..."
+    },
+    {
+      "name": "geminiApiKey",
+      "type": "password",
+      "required": false,
+      "title": "Google Gemini API Key",
+      "description": "Used only when Provider is Google Gemini.",
+      "placeholder": "AIza..."
+    },
+    {
+      "name": "openrouterApiKey",
+      "type": "password",
+      "required": false,
+      "title": "OpenRouter API Key",
+      "description": "Used only when Provider is OpenRouter.",
+      "placeholder": "sk-or-..."
+    },
+    {
+      "name": "customBaseUrl",
+      "type": "textfield",
+      "required": false,
+      "title": "Custom Base URL",
+      "description": "Used only when Provider is Custom OpenAI-Compatible. Non-localhost URLs must use https://.",
+      "placeholder": "http://localhost:11434/v1"
+    },
+    {
+      "name": "customApiKey",
+      "type": "password",
+      "required": false,
+      "title": "Custom Endpoint API Key (Optional)",
+      "description": "Used only when Provider is Custom OpenAI-Compatible. Leave blank for local Ollama.",
+      "placeholder": "Optional bearer token"
+    },
+    {
+      "name": "defaultCalendar",
+      "type": "textfield",
+      "required": false,
+      "title": "Default Calendar Name",
+      "description": "Name of your preferred calendar (e.g. Personal, Work, or \"Calendar (Google)\"). Leave blank for macOS default.",
+      "placeholder": "e.g. Personal or Personal (Google)"
+    },
+    {
+      "name": "defaultDurationMinutes",
+      "type": "dropdown",
+      "required": true,
+      "title": "Default Event Duration",
+      "description": "Used when no end time or duration is mentioned.",
+      "default": "60",
+      "data": [
+        {
+          "title": "30 minutes",
+          "value": "30"
+        },
+        {
+          "title": "45 minutes",
+          "value": "45"
+        },
+        {
+          "title": "60 minutes",
+          "value": "60"
+        },
+        {
+          "title": "90 minutes",
+          "value": "90"
+        }
+      ]
+    },
+    {
+      "name": "defaultAlertMinutes",
+      "type": "dropdown",
+      "required": true,
+      "title": "Default Alert",
+      "description": "Default reminder if none is specified in your prompt.",
+      "default": "none",
+      "data": [
+        {
+          "title": "None",
+          "value": "none"
+        },
+        {
+          "title": "At time of event",
+          "value": "0"
+        },
+        {
+          "title": "5 minutes before",
+          "value": "5"
+        },
+        {
+          "title": "10 minutes before",
+          "value": "10"
+        },
+        {
+          "title": "15 minutes before",
+          "value": "15"
+        },
+        {
+          "title": "30 minutes before",
+          "value": "30"
+        },
+        {
+          "title": "1 hour before",
+          "value": "60"
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.93.0",
+    "@raycast/utils": "^1.19.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^1.0.11",
+    "@types/node": "22.19.17",
+    "@types/react": "19.0.10",
+    "eslint": "^8.57.0",
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.2"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish",
+    "typecheck": "tsc --noEmit",
+    "test": "rm -rf dist-test && tsc src/date-utils.ts src/llm.ts src/viz.ts --outDir dist-test --module commonjs --target es2022 --esModuleInterop --skipLibCheck && node --test tests/*.test.mjs && rm -rf dist-test"
+  }
+}
