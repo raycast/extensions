@@ -76,17 +76,19 @@ const appleScripts: { [key in TerminalApp]: (c: string) => string } = {
     end tell
     `,
   kitty: (c: string) => runCommandInTermAppleScript(c, names.kitty),
-  rex: (c: string) => `
-    set cmd to "${escapeAppleScriptString(c)}"
-    tell application "Rex"
-      activate
-      set s to current session
-      if s is not missing value and not remote of s then
-        show (run command cmd in s)
-      else
-        new session running cmd
-      end if
-    end tell
+  rex: () => `
+    on run argv
+      set cmd to item 1 of argv
+      tell application "Rex"
+        activate
+        set s to current session
+        if s is not missing value and not remote of s then
+          show (run command cmd in s)
+        else
+          new session running cmd
+        end if
+      end tell
+    end run
   `,
   // c is a bare command line inside the AppleScript literal `do script` runs —
   // no shell quoting wraps it, so only the AppleScript literal needs escaping.
@@ -136,7 +138,7 @@ export const useTerminalApp = () => {
       await closeMainWindow(); // Close Raycast in case the brew cmd typed in raycast window
       await new Promise((resolve) => setTimeout(resolve, 400)); // Wait for Raycast to close
       const cmd = data ? appleScripts[preferences.terminalApp](command) : appleScripts.terminal(command);
-      await runAppleScript(cmd);
+      await runAppleScript(cmd, [command]);
       await closeMainWindow();
     },
   };
