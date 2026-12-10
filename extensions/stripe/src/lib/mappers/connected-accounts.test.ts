@@ -39,6 +39,8 @@ describe("toAccountViewModel", () => {
 
   it("falls back to the email, then the id", () => {
     expect(toAccountViewModel(accountFixture()).name).toBe("owner@example.com");
+    // The email is not repeated as the subtitle.
+    expect(toAccountViewModel(accountFixture({ default_currency: "eur" })).subtitle).toBe("EUR");
     const bare = toAccountViewModel(
       accountFixture({ email: null, default_currency: undefined, capabilities: undefined, charges_enabled: false }),
     );

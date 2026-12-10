@@ -45,7 +45,7 @@ const PaymentIntentActions = ({
 }) => (
   <ActionPanel>
     <Action.OpenInBrowser
-      title="View in Stripe Dashboard"
+      title="Open in Dashboard"
       url={`${dashboardUrl}/payments/${paymentIntent.id}`}
       icon={Icon.Globe}
     />
@@ -188,11 +188,11 @@ const PaymentIntents = () => {
       isShowingDetail={sections.length > 0}
       pagination={pagination}
       navigationTitle="Payment Intents"
-      searchBarPlaceholder='ID, customer, email, "12.50 usd" or metadata["key"]:"value"'
+      searchBarPlaceholder='ID, email or "12.50 usd"'
       onSearchTextChange={setSearchText}
       throttle
       filter={{
-        tooltip: "Filter by Status",
+        tooltip: "Status",
         value: filter.value,
         onChange: setStatus,
         sections: [{ items: PAYMENT_INTENT_STATUS_FILTERS.map(({ title, value }) => ({ title, value })) }],
@@ -213,7 +213,7 @@ const PaymentIntents = () => {
             error
               ? "Could Not Load Payment Intents"
               : queryNeedsSearch
-                ? "This Query Needs Stripe Search"
+                ? "Needs Stripe Search"
                 : isFiltered
                   ? "No Matching Payment Intents"
                   : "No Payment Intents"
@@ -224,19 +224,19 @@ const PaymentIntents = () => {
               : plan.kind === "secret"
                 ? "That looks like an API key or client secret. It was not sent anywhere."
                 : queryNeedsSearch
-                  ? `This query needs Stripe Search, which isn't available for this account. Search by ID, customer, email or amount instead, or clear the search to list all payment intents.${searchError ? `\n\n${searchError}` : ""}`
+                  ? `Stripe Search isn't available for this account. Search by ID, email or amount instead.${searchError ? `\n\n${searchError}` : ""}`
                   : searchError
-                    ? `Search failed, so only loaded payment intents were filtered: ${searchError}`
+                    ? `Search failed; only loaded payment intents were filtered. ${searchError}`
                     : isFiltered
                       ? pagination?.hasMore
-                        ? "None of the payment intents checked so far match. Search older ones to keep looking."
-                        : "New payment intents can take up to a minute to appear in search."
+                        ? "None of the loaded payment intents match. Search older ones to keep looking."
+                        : "New payment intents can take a minute to appear in search."
                       : "No payment intents in this account yet."
           }
           actions={
             <ActionPanel>
               {isFiltered && pagination?.hasMore && !error && (
-                <Action title="Search Older Payment Intents" icon={Icon.ArrowDown} onAction={pagination.onLoadMore} />
+                <Action title="Search Older" icon={Icon.ArrowDown} onAction={pagination.onLoadMore} />
               )}
               <Action title="Reload" icon={Icon.ArrowClockwise} onAction={revalidate} />
               <ProfileSwitcherActions />
@@ -251,7 +251,7 @@ const PaymentIntents = () => {
               key={paymentIntent.id}
               title={paymentIntent.title}
               subtitle={paymentIntent.subtitle}
-              icon={getStatusIcon(paymentIntent.status)}
+              icon={{ value: getStatusIcon(paymentIntent.status), tooltip: paymentIntent.statusLabel }}
               actions={<PaymentIntentActions paymentIntent={paymentIntent} dashboardUrl={dashboardUrl} />}
               detail={<PaymentIntentDetail paymentIntent={paymentIntent} />}
             />

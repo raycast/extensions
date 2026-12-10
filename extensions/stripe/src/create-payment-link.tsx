@@ -9,6 +9,7 @@ import { isSameScope, useProfileContext, useStripeClient, useStripeDashboard, us
 import type { StripeScope } from "@src/hooks/use-stripe-scope";
 import { formatAmount } from "@src/lib/money";
 import { createIdempotencyKey } from "@src/lib/idempotency";
+import { buildNavigationTitle } from "@src/lib/account-switch";
 import { handleStripeError } from "@src/utils/error-handling";
 import { classifyStripeError, PERMISSION_DENIED_MESSAGE } from "@src/lib/key-validation";
 
@@ -68,8 +69,8 @@ export function CreatePaymentLinkForm({
       if (!stripe) {
         await showToast({
           style: Toast.Style.Failure,
-          title: "Error",
-          message: `Stripe ${activeEnvironment} API key is not configured`,
+          title: "API Key Missing",
+          message: `Add a ${activeEnvironment} key in Manage Stripe Accounts.`,
         });
       }
       return;
@@ -78,7 +79,7 @@ export function CreatePaymentLinkForm({
     if (isReadOnly) return; // confirmMutation refuses too; the form is replaced below anyway
 
     if (!isSameScope(loadedScope, scope)) {
-      await showFailureToast("The profile or environment changed. Go back and pick the product again.", {
+      await showFailureToast("The account or environment changed. Pick the product again.", {
         title: "Product From Another Account",
       });
       return;
@@ -155,15 +156,15 @@ export function CreatePaymentLinkForm({
   return (
     <Form
       isLoading={isLoading}
-      navigationTitle={`Create Payment Link - ${product.name}`}
+      navigationTitle={buildNavigationTitle(`Payment Link · ${product.name}`, activeProfile?.name, activeEnvironment)}
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Create Payment Link" icon={Icon.Link} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
-      <Form.Description text={`Product: ${product.name}`} />
-      <Form.Description text={`Price: ${formatPrice(price)}`} />
+      <Form.Description title="Product" text={product.name} />
+      <Form.Description title="Price" text={formatPrice(price)} />
 
       <Form.Separator />
 
@@ -248,7 +249,7 @@ function ProductListItem({
           {canCreate && prices.length > 0 && (
             <>
               <Action
-                title="Create Payment Link with Default Price"
+                title="Create with Default Price"
                 icon={Icon.Link}
                 onAction={() => onSelectPrice(product, defaultPrice)}
               />
@@ -257,7 +258,7 @@ function ProductListItem({
                   {prices.map((price) => (
                     <Action
                       key={price.id}
-                      title={`Use Price: ${formatPrice(price)}`}
+                      title={`Use ${formatPrice(price)}`}
                       icon={Icon.Coins}
                       onAction={() => onSelectPrice(product, price)}
                     />
@@ -339,13 +340,13 @@ function ProductSelector() {
   const productsData = data?.products ?? [];
 
   return (
-    <ListContainer isLoading={!isReadOnly && isLoading} searchBarPlaceholder="Search products...">
+    <ListContainer isLoading={!isReadOnly && isLoading} searchBarPlaceholder="Search products">
       {isReadOnly ? (
         <ReadOnlyEmptyView profileName={activeProfile?.name} />
       ) : productsData.length === 0 ? (
         <List.EmptyView
           title="No Active Products"
-          description="Create a product in Stripe Dashboard first"
+          description="Create a product in the Stripe Dashboard first."
           actions={
             <ActionPanel>
               <Action.OpenInBrowser title="Create Product" url={`${dashboardUrl}/products/create`} icon={Icon.Plus} />

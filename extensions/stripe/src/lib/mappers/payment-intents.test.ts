@@ -13,8 +13,8 @@ describe("toPaymentIntentViewModel", () => {
     const vm = toPaymentIntentViewModel(paymentIntentFixture({ metadata: { order_id: "42" } }));
     expect(vm).toMatchObject({
       id: "pi_123",
-      title: "Completed",
-      subtitle: formatAmount(2000, "usd"),
+      title: formatAmount(2000, "usd"),
+      subtitle: "Completed",
       group: "succeeded",
       receivedAmount: formatAmount(2000, "usd"),
       paymentMethodId: "pm_123",
@@ -60,7 +60,7 @@ describe("toPaymentIntentViewModel", () => {
     const vm = toPaymentIntentViewModel(
       paymentIntentFixture({ status: "canceled", canceled_at: 1_733_100_000, description: "Order 42" }),
     );
-    expect(vm.title).toBe("Order 42");
+    expect(vm.subtitle).toBe("Order 42");
     expect(vm.canceledAt).toBe(1_733_100_000);
     expect(vm.group).toBe("canceled");
   });

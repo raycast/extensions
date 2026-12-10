@@ -3,6 +3,7 @@ import { showFailureToast } from "@raycast/utils";
 import { useProfileContext } from "@src/hooks";
 import { openManageAccounts, useAccountSwitch, withProfileContext } from "@src/components";
 import {
+  buildNavigationTitle,
   environmentLabel,
   formatAccountScope,
   listAccountScopes,
@@ -35,12 +36,8 @@ const SwitchAccount = () => {
 
   return (
     <List
-      navigationTitle={
-        activeProfile
-          ? `Switch Stripe Account · ${formatAccountScope(activeProfile.name, activeEnvironment)}`
-          : "Switch Stripe Account"
-      }
-      searchBarPlaceholder="Search accounts..."
+      navigationTitle={buildNavigationTitle("Switch Account", activeProfile?.name, activeEnvironment)}
+      searchBarPlaceholder="Search accounts"
     >
       <List.EmptyView
         icon={Icon.PersonLines}
@@ -74,7 +71,7 @@ const SwitchAccount = () => {
           actions={
             <ActionPanel>
               <Action
-                title={entry.isActive ? "Keep This Account" : "Switch to This Account"}
+                title={entry.isActive ? "Keep This Account" : "Switch Account"}
                 icon={Icon.Switch}
                 onAction={() => select(entry)}
               />

@@ -54,11 +54,11 @@ const FillCheckout = () => {
   });
 
   return (
-    <List searchBarPlaceholder={CAN_FILL_CHECKOUT ? "Search test cards..." : "Search test cards to copy..."}>
+    <List searchBarPlaceholder={CAN_FILL_CHECKOUT ? "Search test cards" : "Search test cards to copy"}>
       <List.Section
         key="favorites"
         title="Favorites"
-        subtitle={CAN_FILL_CHECKOUT ? undefined : "Filling the checkout form needs macOS; copy the card number instead"}
+        subtitle={CAN_FILL_CHECKOUT ? undefined : "Filling needs macOS: copy instead"}
       >
         {favoriteCards.slice(0, 3).map((card) => (
           <Card key={createCardKey(card)} card={card} showCategory visitItem={visitItem} resetRanking={resetRanking} />

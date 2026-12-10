@@ -33,7 +33,7 @@ const TransactionActions = ({
 }) => (
   <ActionPanel>
     <Action.OpenInBrowser
-      title="View in Stripe Dashboard"
+      title="Open in Dashboard"
       url={`${dashboardUrl}/balance/transactions/${transaction.id}`}
       icon={Icon.Globe}
     />
@@ -112,7 +112,12 @@ const BalanceTransactions = () => {
   const transactions = useMemo(() => data.map(toBalanceTransactionViewModel), [data]);
 
   return (
-    <ListContainer isLoading={isLoading} isShowingDetail={transactions.length > 0} pagination={pagination}>
+    <ListContainer
+      isLoading={isLoading}
+      isShowingDetail={transactions.length > 0}
+      pagination={pagination}
+      searchBarPlaceholder="Filter by description or type"
+    >
       {!isLoading && transactions.length === 0 && (
         <List.EmptyView
           icon={error ? Icon.Warning : Icon.Receipt}
@@ -136,7 +141,15 @@ const BalanceTransactions = () => {
             key={transaction.id}
             title={transaction.title}
             subtitle={transaction.subtitle}
-            icon={getTypeIcon(transaction.type)}
+            icon={{
+              value: getTypeIcon(transaction.type),
+              tooltip: `${transaction.typeLabel} · ${transaction.statusLabel}`,
+            }}
+            keywords={[
+              transaction.id,
+              transaction.typeLabel,
+              ...(transaction.description ? [transaction.description] : []),
+            ]}
             actions={<TransactionActions transaction={transaction} dashboardUrl={dashboardUrl} />}
             detail={<TransactionDetail transaction={transaction} />}
           />

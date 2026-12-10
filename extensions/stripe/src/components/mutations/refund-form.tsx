@@ -15,6 +15,7 @@ import {
 } from "@src/lib/refunds";
 import { useProfileContext } from "@src/hooks/use-profile-context";
 import { runMutation } from "@src/components/mutations/run-mutation";
+import { buildNavigationTitle } from "@src/lib/account-switch";
 
 export type RefundTarget = {
   chargeId: string;
@@ -71,7 +72,7 @@ export function RefundForm({
         await showToast({
           style: Toast.Style.Failure,
           title: next > 0 ? "Refundable Amount Changed" : "Nothing Left to Refund",
-          message: `Refundable now: ${formatAmount(next, target.currency)}. Check the payment before trying again.`,
+          message: `Now refundable: ${formatAmount(next, target.currency)}. Check the payment first.`,
         });
       }
     } catch {
@@ -141,7 +142,7 @@ export function RefundForm({
   return (
     <Form
       isLoading={isSubmitting}
-      navigationTitle="Refund Partial Amount"
+      navigationTitle={buildNavigationTitle("Refund", activeProfile?.name, activeEnvironment)}
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Refund" icon={Icon.ArrowCounterClockwise} onSubmit={handleSubmit} />

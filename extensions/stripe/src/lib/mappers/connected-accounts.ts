@@ -62,10 +62,12 @@ export const toAccountViewModel = (account: AccountSource): AccountViewModel => 
   const fullName =
     individual?.first_name && individual.last_name ? `${individual.first_name} ${individual.last_name}` : undefined;
   const capabilities = Object.keys(account.capabilities ?? {});
+  const name = fullName || company?.name || account.email || account.id;
   return {
     id: account.id,
-    name: fullName || company?.name || account.email || account.id,
-    subtitle: account.email || account.default_currency?.toUpperCase() || undefined,
+    name,
+    // The email, unless it is already the name; then the currency.
+    subtitle: (account.email !== name && account.email) || account.default_currency?.toUpperCase() || undefined,
     status,
     fullyEnabled: status === "enabled",
     statusLabel: status === "enabled" ? "Fully Enabled" : "Limited",

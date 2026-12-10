@@ -10,10 +10,10 @@ describe("toBalanceTransactionViewModel", () => {
     const vm = toBalanceTransactionViewModel(balanceTransactionFixture());
     expect(vm).toMatchObject({
       id: "txn_123",
-      title: "Charge",
+      title: signed(2000),
       typeLabel: "Charge",
       statusLabel: "Available",
-      subtitle: signed(2000),
+      subtitle: "Charge",
       amount: signed(2000),
       fee: signed(-88),
       net: signed(1912),
@@ -33,7 +33,10 @@ describe("toBalanceTransactionViewModel", () => {
         description: "REFUND FOR CHARGE",
       }),
     );
-    expect(vm.title).toBe("REFUND FOR CHARGE");
+    // Stripe's all-caps description stays in the detail; the row shows the type.
+    expect(vm.title).toBe(signed(-2000));
+    expect(vm.subtitle).toBe("Refund");
+    expect(vm.description).toBe("REFUND FOR CHARGE");
     expect(vm.amount).toBe(signed(-2000));
     expect(vm.fee).toBe(signed(0));
     expect(vm.fee.startsWith("-")).toBe(false);
@@ -52,6 +55,12 @@ describe("toBalanceTransactionViewModel", () => {
     expect(vm.subtitle).toBeUndefined();
     expect(vm.title).toBe("Stripe Fee");
     expect(vm.sourceId).toBeUndefined();
+  });
+
+  it("leads with the amount and keeps readable descriptions", () => {
+    const vm = toBalanceTransactionViewModel(balanceTransactionFixture({ description: "Pro Plan · Nov 2026" }));
+    expect(vm.title).toBe(signed(2000));
+    expect(vm.subtitle).toBe("Pro Plan · Nov 2026");
   });
 
   it("formats zero-decimal currencies", () => {

@@ -74,7 +74,20 @@ export const getCommandBaseTitle = (commandName: string | null | undefined): str
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
- * Builds `<base> · <Profile Name> · Live|Test`.
+ * Longest navigation title that fits next to the primary action and "Actions ⌘K" in Raycast's bottom bar (~750px
+ * window) without being cut off.
+ */
+export const NAVIGATION_TITLE_MAX = 40;
+
+/** Cuts `value` to `max` characters, ending with "…" when it was cut. */
+export const truncateText = (value: string, max: number): string =>
+  value.length <= max ? value : `${value.slice(0, Math.max(0, max - 1)).trimEnd()}…`;
+
+/**
+ * Builds `<base> · <Profile Name> · Live|Test`, shortened to {@link NAVIGATION_TITLE_MAX} characters so the account
+ * and environment are never the part Raycast cuts off. In order, it tries: the full title; for a base with context
+ * (`Payments · jane@example.com`) the context alone, then the first part alone; the first part truncated; the account
+ * and environment alone; the account name truncated. The environment always stays: Live is real money.
  *
  * Views written before the title was built here put the account in their own title (`Charges - Acme (Live)`); that
  * suffix is stripped so the account and environment appear once.
@@ -83,6 +96,7 @@ export const buildNavigationTitle = (
   base: string | undefined,
   profileName: string | undefined,
   environment: Environment,
+  max: number = NAVIGATION_TITLE_MAX,
 ): string => {
   let cleanBase = (base ?? "").trim();
   cleanBase = cleanBase.replace(/\s*\((?:Test|Live)(?: Mode)?\)$/, "");
@@ -90,7 +104,16 @@ export const buildNavigationTitle = (
     cleanBase = cleanBase.replace(new RegExp(`\\s+[-·–]\\s+${escapeRegExp(profileName)}$`), "");
   }
   const scope = formatAccountScope(profileName, environment);
-  return cleanBase ? `${cleanBase} · ${scope}` : scope;
+  const [head, ...rest] = cleanBase.split(" · ");
+  const context = rest.join(" · ");
+  const room = max - scope.length - 3;
+  const candidates = [cleanBase, context, head, room >= 10 ? truncateText(head, room) : ""]
+    .filter(Boolean)
+    .map((part) => `${part} · ${scope}`);
+  const fitting = [...candidates, scope].find((title) => title.length <= max);
+  if (fitting) return fitting;
+  const env = environmentLabel(environment);
+  return profileName ? `${truncateText(profileName, Math.max(1, max - env.length - 3))} · ${env}` : env;
 };
 
 export type AccountScopeEntry = {

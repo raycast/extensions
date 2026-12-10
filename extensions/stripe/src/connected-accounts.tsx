@@ -27,7 +27,7 @@ const STATUS_ICONS: Record<AccountStatus, { source: Icon; tintColor: Color }> = 
 const AccountActions = ({ account, dashboardUrl }: { account: AccountViewModel; dashboardUrl: string }) => (
   <ActionPanel>
     <Action.OpenInBrowser
-      title="View in Stripe Dashboard"
+      title="Open in Dashboard"
       url={`${dashboardUrl}/connect/accounts/${account.id}`}
       icon={Icon.Globe}
     />
@@ -119,7 +119,7 @@ const ConnectedAccounts = () => {
       isLoading={isLoading}
       isShowingDetail={sections.length > 0}
       pagination={pagination}
-      searchBarPlaceholder="Search accounts..."
+      searchBarPlaceholder="Filter accounts"
     >
       {!isLoading && sections.length === 0 && (
         <List.EmptyView
@@ -145,7 +145,8 @@ const ConnectedAccounts = () => {
               key={account.id}
               title={account.name}
               subtitle={account.subtitle}
-              icon={STATUS_ICONS[account.status]}
+              icon={{ value: STATUS_ICONS[account.status], tooltip: account.statusLabel }}
+              keywords={[account.id, ...(account.email ? [account.email] : [])]}
               actions={<AccountActions account={account} dashboardUrl={dashboardUrl} />}
               detail={<AccountDetail account={account} />}
             />

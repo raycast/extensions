@@ -25,14 +25,14 @@ export const CopyIdAction = ({ id, title = "Copy ID" }: { id: string; title?: st
  * Action to open a Stripe Dashboard URL in browser.
  *
  * @param props.url - The Stripe Dashboard URL
- * @param props.title - Custom title for the action (default: "View in Stripe Dashboard")
+ * @param props.title - Custom title for the action (default: "Open in Dashboard")
  *
  * @example
  * ```typescript
  * <ViewInDashboardAction url={`${dashboardUrl}/customers/${customerId}`} />
  * ```
  */
-export const ViewInDashboardAction = ({ url, title = "View in Stripe Dashboard" }: { url: string; title?: string }) => (
+export const ViewInDashboardAction = ({ url, title = "Open in Dashboard" }: { url: string; title?: string }) => (
   <Action.OpenInBrowser title={title} url={url} icon={Icon.Globe} />
 );
 

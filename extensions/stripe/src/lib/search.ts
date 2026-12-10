@@ -264,7 +264,7 @@ type StatusFilterDef<T> = { value: string; title: string; clauses: string[]; mat
 type ChargeFilterSource = Pick<Stripe.Charge, "status" | "refunded" | "disputed">;
 
 export const CHARGE_STATUS_FILTERS: StatusFilterDef<ChargeFilterSource>[] = [
-  { value: "all", title: "All Charges", clauses: [], matches: () => true },
+  { value: "all", title: "All Statuses", clauses: [], matches: () => true },
   {
     value: "succeeded",
     title: "Succeeded",
@@ -339,7 +339,7 @@ const statusFilter = (
 });
 
 export const PAYMENT_INTENT_STATUS_FILTERS: StatusFilterDef<PaymentIntentFilterSource>[] = [
-  { value: "all", title: "All Payment Intents", clauses: [], matches: () => true },
+  { value: "all", title: "All Statuses", clauses: [], matches: () => true },
   statusFilter("incomplete", "Incomplete", ["requires_payment_method", "requires_confirmation", "requires_action"]),
   statusFilter("requires_capture", "Ready to Capture", ["requires_capture"]),
   statusFilter("processing", "Processing", ["processing"]),

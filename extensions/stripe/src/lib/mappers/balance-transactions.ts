@@ -20,8 +20,9 @@ export type BalanceTransactionSource = Pick<
 
 export type BalanceTransactionViewModel = {
   id: string;
+  /** Signed amount, so rows next to the detail panel lead with it; the type for zero-amount transactions. */
   title: string;
-  /** Signed amount, omitted for zero-amount transactions. */
+  /** Description, else the type. Omitted when the title already says it. */
   subtitle?: string;
   type: string;
   typeLabel: string;
@@ -40,13 +41,18 @@ export type BalanceTransactionViewModel = {
 
 const signed = (amount: number, currency: string) => formatAmount(amount, currency, { signDisplay: true });
 
+/** Stripe's generated descriptions shout ("REFUND FOR CHARGE (…)", "STRIPE PAYOUT"): the type label says it better. */
+const isShouting = (text: string): boolean => /^[A-Z][A-Z\s]{5,}\b/.test(text);
+
 export const toBalanceTransactionViewModel = (transaction: BalanceTransactionSource): BalanceTransactionViewModel => {
   const { currency } = transaction;
   const typeLabel = humanize(transaction.type);
+  const description = transaction.description || undefined;
+  const label = description && !isShouting(description) ? description : typeLabel;
   return {
     id: transaction.id,
-    title: transaction.description || typeLabel,
-    subtitle: transaction.amount !== 0 ? signed(transaction.amount, currency) : undefined,
+    title: transaction.amount !== 0 ? signed(transaction.amount, currency) : typeLabel,
+    subtitle: transaction.amount !== 0 ? label : label !== typeLabel ? label : undefined,
     type: transaction.type,
     typeLabel,
     statusLabel: humanize(transaction.status),

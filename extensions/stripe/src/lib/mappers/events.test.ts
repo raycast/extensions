@@ -37,7 +37,8 @@ describe("getEventCategory / getEventTitle", () => {
   });
   it("uses friendly titles and falls back to humanized parts", () => {
     expect(getEventTitle("invoice.paid")).toBe("Invoice Paid");
-    expect(getEventTitle("radar.early_fraud_warning.created")).toBe("Radar → Early Fraud Warning → Created");
+    expect(getEventTitle("radar.early_fraud_warning.created")).toBe("Early Fraud Warning Created");
+    expect(getEventTitle("payment_intent.partially_funded")).toBe("Payment Partially Funded");
   });
 });
 
@@ -82,7 +83,7 @@ describe("toEventViewModel", () => {
     expect(vm.actionReason).toBeUndefined();
   });
 
-  it("puts the action reason first and hides the customer for actionable events", () => {
+  it("shows the amount in the row and the action reason in the icon tooltip", () => {
     const vm = toEventViewModel(
       eventFixture({
         type: "charge.failed",
@@ -90,14 +91,16 @@ describe("toEventViewModel", () => {
       }),
     );
     expect(vm.actionReason).toBe("Payment failed - contact customer");
-    expect(vm.subtitle).toBe(`Payment failed - contact customer • ${formatAmount(500, "usd")} • Failed`);
+    expect(vm.subtitle).toBe(formatAmount(500, "usd"));
+    expect(vm.iconTooltip).toBe("Payment failed - contact customer");
   });
 
-  it("shows the customer for other events", () => {
+  it("uses the category as the tooltip of other events", () => {
     const vm = toEventViewModel(
       eventFixture({ type: "customer.updated", request: null, data: { object: { id: "cus_1", customer: "cus_1" } } }),
     );
-    expect(vm.subtitle).toBe("Customer: cus_1");
+    expect(vm.subtitle).toBe("");
+    expect(vm.iconTooltip).toBe("Customers");
     expect(vm.requestId).toBeUndefined();
   });
 });

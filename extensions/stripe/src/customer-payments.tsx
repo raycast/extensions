@@ -29,12 +29,19 @@ export interface CustomerPaymentsListProps {
   customerLabel?: string;
 }
 
-const getStatusColor = (charge: Stripe.Charge): Color => {
-  if (charge.refunded) return Color.SecondaryText;
-  if (charge.amount_refunded > 0) return Color.Yellow;
-  if (charge.status === "succeeded") return Color.Green;
-  if (charge.status === "failed") return Color.Red;
-  return Color.Blue;
+/** Row icon: the payment's state at a glance, with the words in the tooltip. */
+const getStatusIcon = (charge: Stripe.Charge): { source: Icon; tintColor: Color } => {
+  if (charge.refunded) return { source: Icon.ArrowCounterClockwise, tintColor: Color.SecondaryText };
+  if (charge.amount_refunded > 0) return { source: Icon.ArrowCounterClockwise, tintColor: Color.Yellow };
+  if (charge.status === "succeeded") return { source: Icon.CheckCircle, tintColor: Color.Green };
+  if (charge.status === "failed") return { source: Icon.XMarkCircle, tintColor: Color.Red };
+  return { source: Icon.Clock, tintColor: Color.Blue };
+};
+
+const getStatusTooltip = (charge: Stripe.Charge): string => {
+  if (charge.refunded) return "Fully Refunded";
+  if (charge.amount_refunded > 0) return "Partially Refunded";
+  return charge.status.charAt(0).toUpperCase() + charge.status.slice(1);
 };
 
 const getPaymentIntentId = (charge: Stripe.Charge): string | null => {
@@ -103,7 +110,7 @@ export function CustomerPaymentsList({ customerId, customerLabel }: CustomerPaym
       const fresh = await stripe.charges.retrieve(charge.id);
       const remaining = getChargeRefundableAmount(fresh);
       if (remaining <= 0) {
-        await showToast({ style: Toast.Style.Failure, title: "Nothing left to refund on this payment" });
+        await showToast({ style: Toast.Style.Failure, title: "Already Fully Refunded" });
         revalidate();
         return null;
       }
@@ -168,6 +175,7 @@ export function CustomerPaymentsList({ customerId, customerLabel }: CustomerPaym
     <List
       isLoading={isLoading}
       pagination={pagination}
+      searchBarPlaceholder="Filter by description or ID"
       navigationTitle={buildNavigationTitle(
         `Payments · ${customerLabel || customerId}`,
         activeProfile?.name,
@@ -175,8 +183,8 @@ export function CustomerPaymentsList({ customerId, customerLabel }: CustomerPaym
       )}
     >
       <List.EmptyView
-        title="No Payments Found"
-        description="This customer has no payment history"
+        title="No Payments"
+        description="This customer has no payments yet."
         actions={
           <ActionPanel>
             <ProfileSwitcherActions />
@@ -196,34 +204,27 @@ export function CustomerPaymentsList({ customerId, customerLabel }: CustomerPaym
           <List.Item
             key={charge.id}
             title={formatAmount(charge.amount, charge.currency)}
-            subtitle={charge.description || charge.id}
+            subtitle={charge.description || undefined}
+            icon={{ value: getStatusIcon(charge), tooltip: getStatusTooltip(charge) }}
             keywords={[charge.id, ...(charge.receipt_email ? [charge.receipt_email] : [])]}
             accessories={[
-              { date: new Date(charge.created * 1000), tooltip: "Payment Date" },
-              {
-                tag: {
-                  value: charge.refunded ? "Fully Refunded" : charge.status,
-                  color: getStatusColor(charge),
-                },
-              },
               ...(isPartiallyRefunded
                 ? [
                     {
                       tag: {
-                        value: `Refunded ${formatAmount(charge.amount_refunded, charge.currency)}`,
+                        value: `−${formatAmount(charge.amount_refunded, charge.currency)}`,
                         color: Color.Yellow,
                       },
+                      tooltip: `Refunded ${formatAmount(charge.amount_refunded, charge.currency)}, ${formatAmount(refundable, charge.currency)} left to refund`,
                     },
                   ]
                 : []),
-              ...(refundable > 0
-                ? [{ tag: { value: `Refundable ${formatAmount(refundable, charge.currency)}`, color: Color.Blue } }]
-                : []),
+              { date: new Date(charge.created * 1000), tooltip: "Payment Date" },
             ]}
             actions={
               <ActionPanel>
                 <Action.OpenInBrowser
-                  title="Open in Stripe Dashboard"
+                  title="Open in Dashboard"
                   icon={Icon.Globe}
                   url={
                     paymentIntentId

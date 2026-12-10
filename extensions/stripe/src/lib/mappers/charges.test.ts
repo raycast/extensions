@@ -8,8 +8,9 @@ describe("toChargeViewModel", () => {
     const vm = toChargeViewModel(chargeFixture());
     expect(vm).toMatchObject({
       id: "ch_123",
-      title: "Jenny Rosen",
-      subtitle: formatAmount(2000, "usd"),
+      title: formatAmount(2000, "usd"),
+      subtitle: "Jenny Rosen",
+      iconTooltip: "Succeeded",
       kind: "succeeded",
       group: "succeeded",
       succeeded: true,
@@ -40,7 +41,7 @@ describe("toChargeViewModel", () => {
     expect(vm.statusLabel).toBe("Succeeded · Fully Refunded");
     expect(vm.refundState).toBe("full");
     expect(vm.refundedAmount).toBe(formatAmount(2000, "usd"));
-    expect(vm.subtitle).toBe(`${formatAmount(2000, "usd")} • Fully Refunded`);
+    expect(vm.iconTooltip).toBe("Succeeded · Fully Refunded");
   });
 
   it("marks partially refunded charges", () => {
@@ -50,14 +51,15 @@ describe("toChargeViewModel", () => {
     expect(vm.statusLabel).toBe("Succeeded");
     expect(vm.refundState).toBe("partial");
     expect(vm.refundedAmount).toBe(formatAmount(500, "usd"));
-    expect(vm.subtitle).toBe(`${formatAmount(2000, "usd")} • Partially Refunded`);
+    expect(vm.iconTooltip).toBe("Succeeded · Partially Refunded");
   });
 
   it("flags disputed charges", () => {
     const vm = toChargeViewModel(chargeFixture({ disputed: true }));
     expect(vm.kind).toBe("disputed");
     expect(vm.group).toBe("disputed");
-    expect(vm.subtitle).toBe(`DISPUTED - ${formatAmount(2000, "usd")}`);
+    expect(vm.iconTooltip).toBe("Disputed · Succeeded");
+    expect(vm.title).toBe(formatAmount(2000, "usd"));
   });
 
   it("keeps refunded disputed charges under Disputed", () => {
@@ -78,7 +80,7 @@ describe("toChargeViewModel", () => {
     );
     expect(vm.kind).toBe("failed");
     expect(vm.group).toBe("failed");
-    expect(vm.title).toBe("Order 42");
+    expect(vm.subtitle).toBe("Order 42");
     expect(vm.capturedAmount).toBeUndefined();
   });
 
@@ -103,7 +105,7 @@ describe("toChargeViewModel", () => {
         status: "pending",
       }),
     );
-    expect(vm.title).toBe("Pending");
+    expect(vm.subtitle).toBe("Pending");
     expect(vm.paymentIntentId).toBeUndefined();
     expect(vm.customerId).toBeUndefined();
     expect(vm.receiptUrl).toBeUndefined();

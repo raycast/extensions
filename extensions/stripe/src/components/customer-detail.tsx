@@ -13,6 +13,7 @@ import {
 } from "@src/hooks";
 import type { StripeScope } from "@src/hooks/use-stripe-scope";
 import { SHORTCUTS } from "@src/constants/keyboard-shortcuts";
+import { buildNavigationTitle } from "@src/lib/account-switch";
 import { isDeletedCustomer } from "@src/lib/customers";
 import { formatAddress, humanize } from "@src/lib/mappers/shared";
 import { formatAmount } from "@src/lib/money";
@@ -20,7 +21,6 @@ import { redactSecrets } from "@src/lib/redact-secrets";
 import { assertScopeUnchanged } from "@src/lib/scope-guard";
 import { formatRecurringTotal, getRecurringTotal } from "@src/lib/subscriptions";
 import { convertTimestampToDate } from "@src/utils";
-import { getEnvironmentLabel } from "@src/utils/environment-helpers";
 import { parseStripeError } from "@src/utils/error-handling";
 
 const RECENT_CHARGES = 5;
@@ -173,7 +173,7 @@ export function CustomerDetail({ customerId }: CustomerDetailProps) {
   return (
     <Detail
       isLoading={isLoading}
-      navigationTitle={`${label} · ${activeProfile?.name ?? "Stripe"} · ${getEnvironmentLabel(activeEnvironment)}`}
+      navigationTitle={buildNavigationTitle(label, activeProfile?.name, activeEnvironment)}
       markdown={markdown}
       metadata={
         active ? (

@@ -46,7 +46,7 @@ export function StripeGuide() {
         <ActionPanel>
           <Action icon={Icon.Gear} title="Open Extension Preferences" onAction={openExtensionPreferences} />
           <Action icon={Icon.PersonLines} title="Manage Stripe Accounts" onAction={openManageProfiles} />
-          <Action.OpenInBrowser title="Get Api Keys" url="https://dashboard.stripe.com/apikeys" icon={Icon.Key} />
+          <Action.OpenInBrowser title="Get API Keys" url="https://dashboard.stripe.com/apikeys" icon={Icon.Key} />
         </ActionPanel>
       }
     />

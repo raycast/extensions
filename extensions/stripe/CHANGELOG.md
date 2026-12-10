@@ -14,6 +14,7 @@
 
 ### Changed
 
+- Shorter labels: rows lead with the amount, status shows as a coloured icon with a tooltip, and titles, actions and placeholders fit Raycast's window without cutting off amounts, accounts or Live/Test.
 - Lists load more results as you scroll instead of stopping at the first page.
 - Amounts are formatted correctly for zero-decimal (JPY, KRW) and three-decimal (KWD, BHD) currencies.
 - Refunds use the charge's real remaining amount, support partial refunds (⌥⇧⌘R) and send idempotency keys.

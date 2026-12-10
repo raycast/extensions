@@ -35,8 +35,12 @@ export type RefundState = "none" | "partial" | "full";
 
 export type ChargeViewModel = {
   id: string;
+  /** The amount: the list shows the detail panel, so the row leads with what tells charges apart. */
   title: string;
+  /** Description, else the billing name or email, else the status. */
   subtitle: string;
+  /** Tooltip of the row icon, e.g. "Disputed" or "Partially Refunded": the row has no room for a tag. */
+  iconTooltip: string;
   kind: ChargeKind;
   group: ChargeGroup;
   succeeded: boolean;
@@ -82,10 +86,12 @@ const getGroup = (charge: ChargeSource): ChargeGroup => {
   return "other";
 };
 
-const REFUND_SUFFIX: Record<RefundState, string> = {
-  none: "",
-  partial: " • Partially Refunded",
-  full: " • Fully Refunded",
+const getIconTooltip = (charge: ChargeSource, refundState: RefundState): string => {
+  const parts = [humanize(charge.status)];
+  if (charge.disputed) parts.unshift("Disputed");
+  if (refundState === "full") parts.push("Fully Refunded");
+  if (refundState === "partial") parts.push("Partially Refunded");
+  return parts.join(" · ");
 };
 
 /**
@@ -103,13 +109,13 @@ export const toChargeViewModel = (charge: ChargeSource): ChargeViewModel => {
   const billing = charge.billing_details;
   const card = charge.payment_method_details?.card ?? undefined;
   const customerName = billing.name || billing.email;
-  const subtitle = `${charge.disputed ? "DISPUTED - " : ""}${amount}${REFUND_SUFFIX[refundState]}`;
   const paymentIntentId = getStripeId(charge.payment_intent) || undefined;
 
   return {
     id: charge.id,
-    title: charge.description || customerName || humanize(charge.status),
-    subtitle,
+    title: amount,
+    subtitle: charge.description || customerName || humanize(charge.status),
+    iconTooltip: getIconTooltip(charge, refundState),
     kind: getKind(charge),
     group: getGroup(charge),
     succeeded: charge.status === "succeeded",

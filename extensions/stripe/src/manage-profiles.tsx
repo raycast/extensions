@@ -344,14 +344,14 @@ const ProfileForm = ({ profile, onSubmit }: ProfileFormProps) => {
       <Form.Checkbox
         id="readOnly"
         title="Permissions"
-        label="Read-only (hide actions that change Stripe data)"
+        label="Read-only (hide write actions)"
         value={readOnly}
         onChange={(value) => {
           dropPendingSave();
           readOnlyTouched.current = true;
           setReadOnly(value);
         }}
-        info="On by default for restricted (rk_) keys. Restricted keys can still have write access, so this is your choice."
+        info="Hides refunds, cancellations and create actions. On by default for restricted (rk_) keys, which can still have write access."
       />
 
       <Form.Dropdown
@@ -371,7 +371,7 @@ const ProfileForm = ({ profile, onSubmit }: ProfileFormProps) => {
       <Form.TextField
         id="accountId"
         title="Account ID"
-        placeholder="acct_… (filled in when the key is checked)"
+        placeholder="acct_…"
         value={accountId}
         onChange={(value) => {
           if (value !== accountId) dropPendingSave();
@@ -457,7 +457,7 @@ const ManageProfiles = () => {
 
     const confirmed = await confirmAlert({
       title: "Delete Profile?",
-      message: `Are you sure you want to delete "${profile.name}"? This action cannot be undone.`,
+      message: `"${profile.name}" and its keys are deleted. This cannot be undone.`,
       primaryAction: {
         title: "Delete",
         style: Alert.ActionStyle.Destructive,
@@ -483,13 +483,13 @@ const ManageProfiles = () => {
   const handleRemoveAllKeys = async (profile: StripeProfile) => {
     const isDefault = isDefaultProfile(profile);
     const confirmed = await confirmAlert({
-      title: `Remove All Keys from "${profile.name}"?`,
+      title: "Remove All Keys?",
       message: [
-        `The Test and Live API keys saved for "${profile.name}" are removed from this extension. The profile and its settings stay.`,
+        `The Test and Live keys saved for "${profile.name}" are removed. The profile and its settings stay.`,
         isDefault
-          ? "Keys set in the extension Preferences stay in Preferences and are used again the next time a Stripe command opens. Clear them in Extension Preferences to remove them too."
+          ? "Keys set in the extension Preferences stay there and are used again. Clear them in Preferences too."
           : null,
-        "This doesn't revoke the keys. If a key leaked, roll it in the Stripe Dashboard.",
+        "This doesn't revoke the keys. If one leaked, roll it in the Stripe Dashboard.",
       ]
         .filter(Boolean)
         .join("\n\n"),
@@ -514,7 +514,7 @@ const ManageProfiles = () => {
   };
 
   return (
-    <List navigationTitle="Manage Stripe Accounts" searchBarPlaceholder="Search profiles...">
+    <List navigationTitle="Manage Stripe Accounts" searchBarPlaceholder="Search accounts">
       <List.Section title="Profiles">
         {profiles.map((profile) => {
           const isActive = activeProfile?.id === profile.id;

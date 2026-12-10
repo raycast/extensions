@@ -8,6 +8,7 @@ import { useProfileContext, useStripeClient } from "@src/hooks";
 import { formatAmount, parseMajorAmount } from "@src/lib/money";
 import { parseCurrencyCode, parseDurationInMonths, parseMaxRedemptions, parsePercentOff } from "@src/lib/coupons";
 import { createIdempotencyKey } from "@src/lib/idempotency";
+import { buildNavigationTitle } from "@src/lib/account-switch";
 
 /**
  * Form values for creating a new Stripe coupon.
@@ -146,27 +147,21 @@ function CreateCouponForm() {
   return (
     <Form
       isLoading={isLoading}
+      navigationTitle={buildNavigationTitle("Create Coupon", activeProfile?.name, activeEnvironment)}
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Create Coupon" icon={Icon.PlusCircle} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
-      <Form.Description text="Create a coupon for discounting charges" />
-
       <Form.TextField
         id="id"
         title="Coupon Code"
-        placeholder="e.g., SUMMER2026 (optional - auto-generated if empty)"
-        info="Unique identifier for the coupon (leave empty to auto-generate)"
+        placeholder="SUMMER2026 (optional)"
+        info="Unique code customers enter. Leave empty to auto-generate."
       />
 
-      <Form.TextField
-        id="name"
-        title="Coupon Name"
-        placeholder="e.g., Summer Sale"
-        info="Internal name for the coupon"
-      />
+      <Form.TextField id="name" title="Coupon Name" placeholder="Summer Sale" info="Internal name for the coupon" />
 
       <Form.Separator />
 
@@ -184,7 +179,7 @@ function CreateCouponForm() {
         <Form.TextField
           id="percentOff"
           title="Percent Off"
-          placeholder="e.g., 25"
+          placeholder="25"
           info="Discount percentage above 0 and up to 100, with at most 2 decimals"
         />
       ) : (
@@ -192,7 +187,7 @@ function CreateCouponForm() {
           <Form.TextField
             id="amountOff"
             title="Amount Off"
-            placeholder="e.g., 10.00"
+            placeholder="10.00"
             info="Fixed discount amount in major units (e.g. 10.00 USD, 1000 JPY)"
           />
           <Form.TextField id="currency" title="Currency" placeholder="USD" defaultValue="USD" />
@@ -216,7 +211,7 @@ function CreateCouponForm() {
         <Form.TextField
           id="durationInMonths"
           title="Duration (Months)"
-          placeholder="e.g., 3"
+          placeholder="3"
           info="Number of months the coupon applies (required, at least 1)"
         />
       )}
@@ -226,7 +221,7 @@ function CreateCouponForm() {
       <Form.TextField
         id="maxRedemptions"
         title="Max Redemptions"
-        placeholder="e.g., 100 (optional)"
+        placeholder="100 (optional)"
         info="Maximum number of times this coupon can be redeemed"
       />
 

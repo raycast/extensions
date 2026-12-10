@@ -95,7 +95,8 @@ function CustomerList() {
     <ListContainer
       isLoading={isLoading}
       pagination={pagination}
-      searchBarPlaceholder="Search by customer email..."
+      navigationTitle="Customers"
+      searchBarPlaceholder="Search by email"
       onSearchTextChange={setSearchText}
       throttle
     >
@@ -111,19 +112,15 @@ function CustomerList() {
             <List.Item
               key={customer.id}
               title={customer.email || customer.name || "Unnamed Customer"}
-              subtitle={customer.id}
+              subtitle={customer.email && customer.name ? customer.name : undefined}
+              keywords={[customer.id]}
               accessories={[
-                {
-                  date: new Date(customer.created * 1000),
-                  tooltip: "Created",
-                },
                 ...(hasSubscriptions
                   ? [
                       {
-                        tag: {
-                          value: `${subscriptionCount} subscription${subscriptionCount > 1 ? "s" : ""}`,
-                          color: Color.Blue,
-                        },
+                        icon: { source: Icon.Calendar, tintColor: Color.Blue },
+                        text: String(subscriptionCount),
+                        tooltip: `${subscriptionCount} subscription${subscriptionCount > 1 ? "s" : ""}`,
                       },
                     ]
                   : []),
@@ -135,6 +132,7 @@ function CustomerList() {
                       },
                     ]
                   : []),
+                { date: new Date(customer.created * 1000), tooltip: "Created" },
               ]}
               actions={
                 <ActionPanel>
@@ -151,7 +149,7 @@ function CustomerList() {
                     onAction={() => push(<SubscriptionList customerId={customer.id} />)}
                   />
                   <Action.OpenInBrowser
-                    title="View in Stripe Dashboard"
+                    title="Open in Dashboard"
                     url={`${dashboardUrl}/customers/${customer.id}`}
                     shortcut={Keyboard.Shortcut.Common.Open}
                   />

@@ -10,6 +10,8 @@ import {
   formatAccountScope,
   getCommandBaseTitle,
   listAccountScopes,
+  NAVIGATION_TITLE_MAX,
+  truncateText,
 } from "@src/lib/account-switch";
 import type { StripeProfile } from "@src/types";
 
@@ -87,9 +89,36 @@ describe("buildNavigationTitle", () => {
   });
 
   it("keeps unrelated titles intact", () => {
-    expect(buildNavigationTitle("Create Payment Link - Pro Plan", "Acme", "live")).toBe(
-      "Create Payment Link - Pro Plan · Acme · Live",
+    expect(buildNavigationTitle("Payment Link - Pro Plan", "Acme", "live")).toBe(
+      "Payment Link - Pro Plan · Acme · Live",
     );
+  });
+
+  it("shortens long titles but always keeps the account and environment", () => {
+    // The context (a customer) wins over the generic first part.
+    expect(buildNavigationTitle("Payments · sarah@brightlabs.io", "Acme GmbH", "live")).toBe(
+      "sarah@brightlabs.io · Acme GmbH · Live",
+    );
+    expect(buildNavigationTitle("Payments · a-very-long-customer-name@example.com", "Acme GmbH", "test")).toBe(
+      "Payments · Acme GmbH · Test",
+    );
+    expect(buildNavigationTitle("Create Payment Link - Enterprise Plan", "Acme GmbH", "live")).toBe(
+      "Create Payment Link… · Acme GmbH · Live",
+    );
+    expect(buildNavigationTitle("Charges", "Brightlabs International GmbH", "live")).toBe(
+      "Brightlabs International GmbH · Live",
+    );
+    const long = buildNavigationTitle("Charges", "Brightlabs International Holdings Group GmbH & Co. KG", "live");
+    expect(long.length).toBeLessThanOrEqual(NAVIGATION_TITLE_MAX);
+    expect(long.endsWith("… · Live")).toBe(true);
+  });
+});
+
+describe("truncateText", () => {
+  it("keeps short text and ends cut text with an ellipsis", () => {
+    expect(truncateText("Acme", 10)).toBe("Acme");
+    expect(truncateText("Acme GmbH Holdings", 10)).toBe("Acme GmbH…");
+    expect(truncateText("Acme GmbH Holdings", 10)).toHaveLength(10);
   });
 });
 

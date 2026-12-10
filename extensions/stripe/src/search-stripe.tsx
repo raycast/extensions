@@ -108,7 +108,6 @@ const ObjectItem = ({ id, info, object }: { id: string; info: StripeObjectInfo; 
   const { push } = useScopedPush();
   const summary = summarizeObject(info, object);
   const accessories: List.Item.Accessory[] = [];
-  if (summary.amount) accessories.push({ text: summary.amount });
   if (summary.status) {
     accessories.push({ tag: { value: humanize(summary.status), color: statusColor(summary.status) } });
   }
@@ -123,8 +122,9 @@ const ObjectItem = ({ id, info, object }: { id: string; info: StripeObjectInfo; 
   return (
     <List.Item
       icon={TYPE_ICONS[info.type] ?? Icon.Circle}
-      title={summary.title}
-      subtitle={id}
+      title={summary.amount ?? summary.title}
+      subtitle={summary.amount ? summary.title : undefined}
+      keywords={[id]}
       accessories={accessories}
       actions={
         <ActionPanel>
@@ -137,7 +137,7 @@ const ObjectItem = ({ id, info, object }: { id: string; info: StripeObjectInfo; 
           )}
           {summary.dashboardPath && (
             <Action.OpenInBrowser
-              title="Open in Stripe Dashboard"
+              title="Open in Dashboard"
               url={`${dashboardUrl}/${summary.dashboardPath}`}
               icon={Icon.Globe}
             />
@@ -187,7 +187,7 @@ const CustomerItem = ({ customer }: { customer: Stripe.Customer }) => {
             onAction={() => push(<CustomerDetail customerId={customer.id} />)}
           />
           <Action.OpenInBrowser
-            title="Open in Stripe Dashboard"
+            title="Open in Dashboard"
             url={`${dashboardUrl}/customers/${customer.id}`}
             icon={Icon.Globe}
           />
@@ -282,7 +282,7 @@ const SearchStripe = () => {
           <List.EmptyView
             icon={Icon.MagnifyingGlass}
             title="Search Stripe"
-            description={`Paste an ID (pi_, ch_, cus_, in_, sub_, evt_, …) or a Dashboard link, or type a customer's email or name.\n\nSearching ${where}.`}
+            description={`Paste an ID (pi_, ch_, cus_, …) or a Dashboard link, or type an email or name.\n\nSearching ${where}.`}
             actions={
               <ActionPanel>
                 <ProfileSwitcherActions />
@@ -355,8 +355,8 @@ const SearchStripe = () => {
       return (
         <List.EmptyView
           icon={Icon.Person}
-          title={`No Customers Found in ${where}`}
-          description="Search matches customer names and emails. New customers can take up to a minute to appear."
+          title="No Customers Found"
+          description={`Searched names and emails in ${where}. New customers can take a minute to appear.`}
           actions={switchActions}
         />
       );
@@ -368,7 +368,7 @@ const SearchStripe = () => {
     <ListContainer
       isLoading={isLoading && lookup !== null}
       navigationTitle="Search Stripe"
-      searchBarPlaceholder="Paste an ID or Dashboard link, or type an email or name"
+      searchBarPlaceholder="Paste an ID or link, or type an email"
       searchText={searchText}
       onSearchTextChange={setSearchText}
       throttle
@@ -377,13 +377,9 @@ const SearchStripe = () => {
         <List.Section title="Account">
           <List.Item
             icon={{ source: Icon.Building, tintColor: Color.Orange }}
-            title="This Link Is for Another Stripe Account"
-            subtitle={
-              linkProfile && linkProfile.id !== activeProfile?.id
-                ? `${linkAccountId} is "${linkProfile.name}"`
-                : `${linkAccountId} is not one of your accounts here`
-            }
-            accessories={[{ text: `Searching ${where}` }]}
+            title="Link for Another Account"
+            subtitle={linkProfile && linkProfile.id !== activeProfile?.id ? `"${linkProfile.name}"` : "Not set up here"}
+            accessories={[{ text: linkAccountId, tooltip: `Searching ${where}` }]}
             actions={
               <ActionPanel>
                 {linkProfile && linkProfile.id !== activeProfile?.id && (
@@ -403,7 +399,7 @@ const SearchStripe = () => {
         <List.Section title="Environment">
           <List.Item
             icon={{ source: Icon.Switch, tintColor: Color.Orange }}
-            title={`This Link Is for ${getEnvironmentLabel(parsed.environment)} Mode`}
+            title={`Link for ${getEnvironmentLabel(parsed.environment)} Mode`}
             subtitle={
               canSwitchTo(parsed.environment)
                 ? `You are searching ${where}`
@@ -425,7 +421,8 @@ const SearchStripe = () => {
       )}
       {result?.kind === "customers" && result.customers.length > 0 && (
         <List.Section
-          title={result.hasMore ? `Customers (first ${result.customers.length}, refine to narrow down)` : "Customers"}
+          title="Customers"
+          subtitle={result.hasMore ? `First ${result.customers.length} · type more to narrow` : undefined}
         >
           {result.customers.map((customer) => (
             <CustomerItem key={customer.id} customer={customer} />

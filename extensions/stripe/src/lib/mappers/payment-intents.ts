@@ -23,7 +23,9 @@ export type PaymentIntentGroup = "action_required" | "processing" | "succeeded" 
 
 export type PaymentIntentViewModel = {
   id: string;
+  /** The amount: the list shows the detail panel, so the row leads with what tells payments apart. */
   title: string;
+  /** Description, else the status. The status itself is the row icon's tooltip. */
   subtitle: string;
   status: Stripe.PaymentIntent.Status;
   statusLabel: string;
@@ -75,8 +77,8 @@ export const toPaymentIntentViewModel = (paymentIntent: PaymentIntentSource): Pa
   const statusLabel = getPaymentIntentStatusLabel(paymentIntent.status);
   return {
     id: paymentIntent.id,
-    title: paymentIntent.description || statusLabel,
-    subtitle: formatAmount(paymentIntent.amount, currency),
+    title: formatAmount(paymentIntent.amount, currency),
+    subtitle: paymentIntent.description || statusLabel,
     status: paymentIntent.status,
     statusLabel,
     group: getGroup(paymentIntent.status),

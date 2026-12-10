@@ -2,20 +2,20 @@ import { Action, ActionPanel, Form, Icon, List, showToast, Toast } from "@raycas
 import { openManageAccounts, ProfileSwitcherActions } from "@src/components/organisms/profile-switcher";
 
 export const readOnlyDescription = (profileName: string | undefined) =>
-  `${profileName ? `"${profileName}"` : "This account"} is read-only, so actions that change Stripe data are hidden. Turn off Read-only for it in Manage Stripe Accounts, or switch to another account.`;
+  `${profileName ? `"${profileName}"` : "This account"} is read-only. Turn off Read-only in Manage Stripe Accounts, or switch account.`;
 
 /** Shown when a write is attempted on a read-only profile (defense in depth: the action should be hidden). */
 export const showReadOnlyToast = (profileName: string | undefined) =>
   showToast({
     style: Toast.Style.Failure,
-    title: "This Account Is Read-only",
-    message: `${profileName ?? "The active account"} is marked read-only. Nothing was changed.`,
-    primaryAction: { title: "Open Manage Stripe Accounts", onAction: () => void openManageAccounts() },
+    title: "Account Is Read-only",
+    message: `${profileName ?? "This account"} is read-only. Nothing was changed.`,
+    primaryAction: { title: "Manage Accounts", onAction: () => void openManageAccounts() },
   });
 
 const ReadOnlyActions = () => (
   <ActionPanel>
-    <Action title="Open Manage Stripe Accounts" icon={Icon.Person} onAction={openManageAccounts} />
+    <Action title="Manage Stripe Accounts" icon={Icon.Person} onAction={openManageAccounts} />
     <ProfileSwitcherActions showManageAccounts={false} />
   </ActionPanel>
 );
@@ -32,7 +32,7 @@ export const ReadOnlyForm = ({ profileName, navigationTitle }: { profileName?: s
 export const ReadOnlyEmptyView = ({ profileName }: { profileName?: string }) => (
   <List.EmptyView
     icon={Icon.Lock}
-    title="This Account Is Read-only"
+    title="Account Is Read-only"
     description={readOnlyDescription(profileName)}
     actions={<ReadOnlyActions />}
   />

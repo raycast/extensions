@@ -14,6 +14,7 @@ import { getCancellationState, getResumeParams } from "@src/lib/subscription-can
 import { planInvoiceRefund } from "@src/lib/invoice-refunds";
 import { createIdempotencyKeyStore } from "@src/lib/idempotency";
 import { getCustomerId, getCustomerLabel, isExpandedCustomer } from "@src/lib/customers";
+import { humanize } from "@src/lib/mappers/shared";
 import { convertTimestampToDate, getSubscriptionStatusColor } from "@src/utils";
 import { handleStripeError } from "@src/utils/error-handling";
 
@@ -97,7 +98,7 @@ ${
       actions={
         <ActionPanel>
           <Action.OpenInBrowser
-            title="View in Stripe Dashboard"
+            title="Open in Dashboard"
             url={`${dashboardUrl}/subscriptions/${subscription.id}`}
             shortcut={Keyboard.Shortcut.Common.Open}
           />
@@ -181,7 +182,7 @@ export function SubscriptionList({ customerId }: SubscriptionListProps = {}) {
       if (!stripe || !isCurrent(row)) return;
       const periodEnd = convertTimestampToDate(getCurrentPeriodEnd(subscription));
       const confirmed = await confirmMutation({
-        title: "Cancel Subscription at Period End?",
+        title: "Cancel at Period End?",
         details: [
           `The subscription stays active until ${periodEnd || "the end of the current period"}, then ends. No refund is made.`,
           ...describeSubscription(subscription),
@@ -208,7 +209,7 @@ export function SubscriptionList({ customerId }: SubscriptionListProps = {}) {
       const { subscription } = row;
       if (!stripe || !isCurrent(row)) return;
       const confirmed = await confirmMutation({
-        title: "Cancel Subscription Immediately?",
+        title: "Cancel Subscription Now?",
         details: [
           "The subscription ends now. This cannot be undone and no refund is made.",
           ...describeSubscription(subscription),
@@ -240,7 +241,7 @@ export function SubscriptionList({ customerId }: SubscriptionListProps = {}) {
           "The scheduled cancellation is removed and billing continues.",
           ...describeSubscription(subscription),
         ],
-        primaryActionTitle: "Resume Subscription",
+        primaryActionTitle: "Resume",
         icon: Icon.Play,
       });
       if (!confirmed || !isCurrent(row)) return;
@@ -319,12 +320,12 @@ export function SubscriptionList({ customerId }: SubscriptionListProps = {}) {
   return (
     <ListContainer
       navigationTitle="Subscriptions"
-      searchBarPlaceholder="Filter by customer email, name or subscription ID..."
+      searchBarPlaceholder="Filter by email, name or ID"
       isLoading={isLoading}
       pagination={pagination}
     >
       <List.EmptyView
-        title="No Subscriptions Found"
+        title="No Subscriptions"
         icon={Icon.Calendar}
         actions={
           <ActionPanel>
@@ -362,7 +363,7 @@ export function SubscriptionList({ customerId }: SubscriptionListProps = {}) {
               { date: new Date(subscription.created * 1000), tooltip: "Started" },
               {
                 tag: {
-                  value: subscription.status.toUpperCase(),
+                  value: humanize(subscription.status),
                   color: getSubscriptionStatusColor(subscription.status),
                 },
               },
@@ -375,7 +376,7 @@ export function SubscriptionList({ customerId }: SubscriptionListProps = {}) {
                   onAction={() => push(<SubscriptionDetail subscription={subscription} />)}
                 />
                 <Action.OpenInBrowser
-                  title="View in Stripe Dashboard"
+                  title="Open in Dashboard"
                   url={`${dashboardUrl}/subscriptions/${subscription.id}`}
                   shortcut={Keyboard.Shortcut.Common.Open}
                 />

@@ -23,11 +23,7 @@ const KIND_ICONS: Record<ChargeKind, { source: Icon; tintColor: Color }> = {
  */
 const ChargeActions = ({ charge, dashboardUrl }: { charge: ChargeViewModel; dashboardUrl: string }) => (
   <ActionPanel>
-    <Action.OpenInBrowser
-      title="View in Stripe Dashboard"
-      url={`${dashboardUrl}/${charge.dashboardPath}`}
-      icon={Icon.Globe}
-    />
+    <Action.OpenInBrowser title="Open in Dashboard" url={`${dashboardUrl}/${charge.dashboardPath}`} icon={Icon.Globe} />
     {charge.receiptUrl && <Action.OpenInBrowser title="View Receipt" url={charge.receiptUrl} icon={Icon.Receipt} />}
     {charge.customerId && (
       <Action.OpenInBrowser
@@ -170,11 +166,11 @@ const Charges = () => {
       isShowingDetail={sections.length > 0}
       pagination={pagination}
       navigationTitle="Charges"
-      searchBarPlaceholder='ID, customer, email, last 4, "12.50 usd" or status:"failed"'
+      searchBarPlaceholder='ID, email, last 4 or "12.50 usd"'
       onSearchTextChange={setSearchText}
       throttle
       filter={{
-        tooltip: "Filter by Status",
+        tooltip: "Status",
         value: filter.value,
         onChange: setStatus,
         sections: [{ items: CHARGE_STATUS_FILTERS.map(({ title, value }) => ({ title, value })) }],
@@ -195,7 +191,7 @@ const Charges = () => {
             error
               ? "Could Not Load Charges"
               : queryNeedsSearch
-                ? "This Query Needs Stripe Search"
+                ? "Needs Stripe Search"
                 : isFiltered
                   ? "No Matching Charges"
                   : "No Charges"
@@ -206,19 +202,19 @@ const Charges = () => {
               : plan.kind === "secret"
                 ? "That looks like an API key or client secret. It was not sent anywhere."
                 : queryNeedsSearch
-                  ? `This query needs Stripe Search, which isn't available for this account. Search by ID, customer, email or amount instead, or clear the search to list all charges.${searchError ? `\n\n${searchError}` : ""}`
+                  ? `Stripe Search isn't available for this account. Search by ID, email or amount instead.${searchError ? `\n\n${searchError}` : ""}`
                   : searchError
-                    ? `Search failed, so only loaded charges were filtered: ${searchError}`
+                    ? `Search failed; only loaded charges were filtered. ${searchError}`
                     : isFiltered
                       ? pagination?.hasMore
-                        ? "None of the charges checked so far match. Search older charges to keep looking."
-                        : "New charges can take up to a minute to appear in search."
+                        ? "None of the loaded charges match. Search older ones to keep looking."
+                        : "New charges can take a minute to appear in search."
                       : "No charges in this account yet."
           }
           actions={
             <ActionPanel>
               {isFiltered && pagination?.hasMore && !error && (
-                <Action title="Search Older Charges" icon={Icon.ArrowDown} onAction={pagination.onLoadMore} />
+                <Action title="Search Older" icon={Icon.ArrowDown} onAction={pagination.onLoadMore} />
               )}
               <Action title="Reload" icon={Icon.ArrowClockwise} onAction={revalidate} />
               <ProfileSwitcherActions />
@@ -233,7 +229,7 @@ const Charges = () => {
               key={charge.id}
               title={charge.title}
               subtitle={charge.subtitle}
-              icon={KIND_ICONS[charge.kind]}
+              icon={{ value: KIND_ICONS[charge.kind], tooltip: charge.iconTooltip }}
               actions={<ChargeActions charge={charge} dashboardUrl={dashboardUrl} />}
               detail={<ChargeDetail charge={charge} />}
             />

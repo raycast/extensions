@@ -44,11 +44,7 @@ const ACTION_REQUIRED_ICON = { source: Icon.ExclamationMark, tintColor: Color.Or
  */
 const EventActions = ({ event, dashboardUrl }: { event: EventViewModel; dashboardUrl: string }) => (
   <ActionPanel>
-    <Action.OpenInBrowser
-      title="View in Stripe Dashboard"
-      url={`${dashboardUrl}/events/${event.id}`}
-      icon={Icon.Globe}
-    />
+    <Action.OpenInBrowser title="Open in Dashboard" url={`${dashboardUrl}/events/${event.id}`} icon={Icon.Globe} />
     <Action.CopyToClipboard title="Copy Event ID" content={event.id} shortcut={SHORTCUTS.COPY_PRIMARY} />
     <Action.CopyToClipboard title="Copy Event Type" content={event.type} shortcut={SHORTCUTS.COPY_TYPE} />
     {event.object.id && (
@@ -222,9 +218,9 @@ const Events = () => {
       isShowingDetail={sections.length > 0}
       pagination={pagination}
       navigationTitle="Events"
-      searchBarPlaceholder="Filter loaded events by type, ID or object..."
+      searchBarPlaceholder="Filter by type, ID or object"
       filter={{
-        tooltip: "Filter by Category",
+        tooltip: "Category",
         value: category,
         onChange: (value) => setCategory(isEventFilter(value) ? value : "all"),
         sections: [
@@ -272,7 +268,10 @@ const Events = () => {
               title={event.title}
               subtitle={event.subtitle}
               keywords={[event.type, event.id, ...(event.object.id ? [event.object.id] : [])]}
-              icon={event.actionReason ? ACTION_REQUIRED_ICON : CATEGORY_ICONS[event.category]}
+              icon={{
+                value: event.actionReason ? ACTION_REQUIRED_ICON : CATEGORY_ICONS[event.category],
+                tooltip: event.iconTooltip,
+              }}
               actions={<EventActions event={event} dashboardUrl={dashboardUrl} />}
               detail={<EventDetail event={event} />}
             />

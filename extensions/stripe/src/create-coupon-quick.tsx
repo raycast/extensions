@@ -17,6 +17,7 @@ import { createStripeClient } from "@src/lib/stripe-client";
 import { createIdempotencyKey } from "@src/lib/idempotency";
 import { parsePercentOff } from "@src/lib/coupons";
 import { formatMutationMessage, formatMutationTitle, getEnvironmentName } from "@src/lib/mutation-summary";
+import { formatAccountScope } from "@src/lib/account-switch";
 import { classifyStripeError, PERMISSION_DENIED_MESSAGE } from "@src/lib/key-validation";
 import { openManageAccounts } from "@src/components/organisms/profile-switcher";
 
@@ -48,7 +49,7 @@ export default async function CreateCouponQuick(props: LaunchProps<{ arguments: 
     await showToast({
       style: Toast.Style.Failure,
       title: "No Stripe Account",
-      message: "Add a profile in Manage Profiles",
+      message: "Add one in Manage Stripe Accounts.",
     });
     return;
   }
@@ -56,9 +57,9 @@ export default async function CreateCouponQuick(props: LaunchProps<{ arguments: 
   if (activeProfile.readOnly) {
     await showToast({
       style: Toast.Style.Failure,
-      title: "This Account Is Read-only",
-      message: `${activeProfile.name} is marked read-only. Nothing was created.`,
-      primaryAction: { title: "Open Manage Stripe Accounts", onAction: () => void openManageAccounts() },
+      title: "Account Is Read-only",
+      message: `${activeProfile.name} is read-only. Nothing was created.`,
+      primaryAction: { title: "Manage Accounts", onAction: () => void openManageAccounts() },
     });
     return;
   }
@@ -68,7 +69,7 @@ export default async function CreateCouponQuick(props: LaunchProps<{ arguments: 
     await showToast({
       style: Toast.Style.Failure,
       title: `${getEnvironmentName(activeEnvironment)} Key Missing`,
-      message: `Add a ${activeEnvironment} API key for ${activeProfile.name}, or switch environment`,
+      message: `Add one for ${activeProfile.name}, or switch environment.`,
     });
     return;
   }
@@ -103,8 +104,9 @@ export default async function CreateCouponQuick(props: LaunchProps<{ arguments: 
     );
 
     await Clipboard.copy(coupon.id);
+    // Short enough for the one-line HUD; the account and environment stay in it.
     await showHUD(
-      `${percentOff}% off coupon ${coupon.id} created in ${activeProfile.name} (${getEnvironmentName(activeEnvironment)}) and copied`,
+      `Copied ${coupon.id} · ${percentOff}% Off · ${formatAccountScope(activeProfile.name, activeEnvironment)}`,
     );
   } catch (error) {
     if (classifyStripeError(error) === "permission") {

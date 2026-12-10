@@ -72,11 +72,13 @@ const EVENT_TITLES: Record<string, string> = {
   "payment_intent.payment_failed": "Payment Failed",
   "payment_intent.created": "Payment Started",
   "payment_intent.canceled": "Payment Canceled",
-  "payment_intent.amount_capturable_updated": "Payment Ready to Capture",
+  "payment_intent.amount_capturable_updated": "Ready to Capture",
+  "payment_intent.requires_action": "Needs Action",
+  "payment_intent.processing": "Payment Processing",
   "customer.created": "New Customer",
   "customer.updated": "Customer Updated",
   "customer.deleted": "Customer Deleted",
-  "customer.subscription.created": "Subscription Started",
+  "customer.subscription.created": "New Subscription",
   "customer.subscription.updated": "Subscription Changed",
   "customer.subscription.deleted": "Subscription Ended",
   "customer.subscription.trial_will_end": "Trial Ending Soon",
@@ -85,7 +87,7 @@ const EVENT_TITLES: Record<string, string> = {
   "invoice.created": "Invoice Created",
   "invoice.finalized": "Invoice Finalized",
   "invoice.paid": "Invoice Paid",
-  "invoice.payment_failed": "Invoice Payment Failed",
+  "invoice.payment_failed": "Invoice Unpaid",
   "invoice.upcoming": "Upcoming Invoice",
   "payout.created": "Payout Scheduled",
   "payout.paid": "Payout Sent",
@@ -108,9 +110,28 @@ const EVENT_TITLES: Record<string, string> = {
   "payment_method.updated": "Payment Method Updated",
 };
 
-/** Human-friendly title for an event type, e.g. "invoice.paid" -> "Invoice Paid". */
-export const getEventTitle = (eventType: string): string =>
-  EVENT_TITLES[eventType] ?? eventType.split(".").map(humanize).join(" → ");
+/** Object names shortened in fallback titles: the list row is narrow next to the detail panel. */
+const SHORT_NOUNS: Record<string, string> = {
+  "Payment Intent": "Payment",
+  "Checkout Session": "Checkout",
+};
+
+/**
+ * Human-friendly title for an event type, e.g. "invoice.paid" -> "Invoice Paid". Unknown types keep their last two
+ * parts, e.g. "radar.early_fraud_warning.created" -> "Early Fraud Warning Created"; the detail shows the full type.
+ */
+export const getEventTitle = (eventType: string): string => {
+  const known = EVENT_TITLES[eventType];
+  if (known) return known;
+  return eventType
+    .split(".")
+    .slice(-2)
+    .map((part) => {
+      const word = humanize(part);
+      return SHORT_NOUNS[word] ?? word;
+    })
+    .join(" ");
+};
 
 const ACTION_REASONS: Record<string, string> = {
   "charge.failed": "Payment failed - contact customer",
@@ -158,7 +179,10 @@ export type EventViewModel = {
   id: string;
   type: string;
   title: string;
+  /** Amount, else a status worth noticing. The action reason and customer are in the icon tooltip and detail. */
   subtitle: string;
+  /** Tooltip of the row icon: the action reason, else the category. */
+  iconTooltip: string;
   category: EventCategory;
   actionReason?: string;
   created: number;
@@ -173,19 +197,16 @@ export const toEventViewModel = (event: EventSource): EventViewModel => {
   const actionReason = getActionReason(event.type);
   const statusLabel = object.status ? humanize(object.status) : undefined;
 
-  const parts: string[] = [];
-  if (actionReason) parts.push(actionReason);
-  if (object.amount) parts.push(object.amount);
-  // Customer only when no action is required, to avoid clutter.
-  if (!actionReason && object.customerId) parts.push(`Customer: ${object.customerId}`);
-  if (object.status && statusLabel && !QUIET_STATUSES.has(object.status)) parts.push(statusLabel);
+  const notableStatus = object.status && !QUIET_STATUSES.has(object.status) ? statusLabel : undefined;
+  const category = getEventCategory(event.type);
 
   return {
     id: event.id,
     type: event.type,
     title: getEventTitle(event.type),
-    subtitle: parts.join(" • "),
-    category: getEventCategory(event.type),
+    subtitle: object.amount ?? notableStatus ?? "",
+    iconTooltip: actionReason ?? CATEGORY_TITLES[category],
+    category,
     actionReason,
     created: event.created,
     livemode: event.livemode,
