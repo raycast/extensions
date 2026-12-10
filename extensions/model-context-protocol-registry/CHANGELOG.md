@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Taskade MCP Server] - 2026-12-10
+
+- Add Taskade to the official registry: manage Taskade projects, tasks, AI agents and automations from your AI assistant. Hosted Streamable HTTP server at https://www.taskade.com/mcp with OAuth sign-in (PKCE, dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add GivAgent MCP Server] - 2026-12-10
 
 - Add GivAgent to the official registry: clean-Markdown doc and OpenAPI/Swagger YAML distillation, live official error dictionaries, package supply-chain safety checks (OSV CVEs and OpenSSF Scorecard), live LLM pricing and open coding benchmarks, cloud status feeds, and community-verified developer gotchas. Hosted Streamable HTTP server at https://givagent.io/mcp with no sign-in required by default, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
