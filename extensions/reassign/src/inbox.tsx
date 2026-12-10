@@ -1,12 +1,14 @@
-import { Action, ActionPanel, Color, Icon, Image, Keyboard, launchCommand, LaunchType, List } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Image, Keyboard, List } from "@raycast/api";
 import { useCachedPromise, withAccessToken } from "@raycast/utils";
 import { useRef, useState } from "react";
 import { AgendaNavActions } from "./components/agenda-actions";
 import { BacklogScheduleForm } from "./components/backlog-schedule-form";
 import { refusalView } from "./components/states";
 import { reassignProvider } from "./lib/oauth";
-import { getScheduleWithBacklog, manageBacklog } from "./lib/api";
+import { getScheduleWithInbox, manageBacklog } from "./lib/api";
 import { runMutation } from "./lib/feedback";
+import { openCommand } from "./lib/launch";
+import { crossShortcut } from "./lib/shortcuts";
 import { humanDuration, isIsoDate, relativeDayLabel, todayISO } from "./lib/format";
 import {
   Area,
@@ -27,7 +29,7 @@ function Command() {
   const [showingDetail, setShowingDetail] = useState(true);
   // The lowest priority to show (0 = all). A new value reads the Inbox again from the first page.
   const [minPriority, setMinPriority] = useState("0");
-  const { data, isLoading, revalidate } = useCachedPromise(getScheduleWithBacklog, [todayISO(), Number(minPriority)], {
+  const { data, isLoading, revalidate } = useCachedPromise(getScheduleWithInbox, [todayISO(), Number(minPriority)], {
     keepPreviousData: true,
   });
 
@@ -75,10 +77,10 @@ function Command() {
   const projects = data?.ok ? (data.data.projects ?? []) : [];
   // An archived project refuses a new link, so the menu offers only the live ones.
   const liveProjects = projects.filter((p) => !p.archived);
-  const items = data?.ok ? (data.data.backlog ?? []) : [];
+  const items = data?.ok ? data.data.inbox : [];
   const isEmpty = items.length === 0;
-  // `backlogCount` counts the whole Inbox, so an empty Inbox is not a filter miss.
-  const filterHidesAll = minPriority !== "0" && !(data?.ok && data.data.backlogCount === 0);
+  // `inboxEmpty` reads the whole Inbox, so an empty Inbox is not a filter miss.
+  const filterHidesAll = minPriority !== "0" && !(data?.ok && data.data.inboxEmpty);
 
   function nav() {
     return (
@@ -103,7 +105,11 @@ function Command() {
             <BacklogScheduleForm item={item} todayIso={todayIso} onSubmit={(start) => scheduleItem(item.id, start)} />
           }
         />
-        <ActionPanel.Submenu title="Set Priority" icon={Icon.Flag} shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}>
+        <ActionPanel.Submenu
+          title="Set Priority"
+          icon={Icon.Flag}
+          shortcut={crossShortcut({ modifiers: ["cmd", "shift"], key: "p" })}
+        >
           {PRIORITY_CHOICES.map(({ value, title }) => (
             <Action
               key={value}
@@ -121,7 +127,7 @@ function Command() {
           <ActionPanel.Submenu
             title="Set Project"
             icon={Icon.Folder}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "j" }}
+            shortcut={crossShortcut({ modifiers: ["cmd", "shift"], key: "j" })}
           >
             <Action
               title="No Project"
@@ -149,18 +155,18 @@ function Command() {
           title="Add Idea"
           icon={Icon.Plus}
           shortcut={Keyboard.Shortcut.Common.New}
-          onAction={() => launchCommand({ name: "add", type: LaunchType.UserInitiated })}
+          onAction={() => openCommand("add", "Add Block")}
         />
         <Action
           title="Remove Idea"
           icon={Icon.Trash}
           style={Action.Style.Destructive}
-          shortcut={{ modifiers: ["ctrl"], key: "x" }}
+          shortcut={Keyboard.Shortcut.Common.Remove}
           onAction={async () => {
             const result = await runMutation(
               "Removing…",
               "Removed the idea",
-              () => manageBacklog([{ op: "remove", id: item.id }]),
+              () => manageBacklog([{ op: "delete", id: item.id }]),
               undefined,
               { onUndone: revalidate },
             );
@@ -176,7 +182,6 @@ function Command() {
     <List
       isLoading={isLoading}
       isShowingDetail={!isEmpty && showingDetail}
-      navigationTitle="Inbox"
       searchBarPlaceholder="Filter ideas by name, area, activity, or project"
       searchBarAccessory={
         <List.Dropdown tooltip="Filter by priority" value={minPriority} onChange={setMinPriority}>
@@ -219,16 +224,8 @@ function Command() {
           }
           actions={
             <ActionPanel>
-              <Action
-                title="Add Idea"
-                icon={Icon.Plus}
-                onAction={() => launchCommand({ name: "add", type: LaunchType.UserInitiated })}
-              />
-              <Action
-                title="Open Agenda"
-                icon={Icon.List}
-                onAction={() => launchCommand({ name: "agenda", type: LaunchType.UserInitiated })}
-              />
+              <Action title="Add Idea" icon={Icon.Plus} onAction={() => openCommand("add", "Add Block")} />
+              <Action title="Open Agenda" icon={Icon.List} onAction={() => openCommand("agenda", "Agenda")} />
               {nav()}
             </ActionPanel>
           }

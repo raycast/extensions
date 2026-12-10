@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
+<!-- The script hash covers the exact UTF-8 text between the inline script tags. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-PcrxFosDaWz/bjYbmKro08MK/bxgJe4KUozW36wwtYg='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Raycast Hotkeys — Keyboard Map</title>
 <link rel="icon" type="image/png" href="app-icon.png" />
@@ -180,6 +182,7 @@
     transition: all 0.15s ease;
   }
 
+  a.btn { text-decoration: none; }
   .btn:hover { border-color: var(--border-strong); background: var(--surface-2); }
   .btn.active {
     background: var(--text);
@@ -1214,7 +1217,7 @@
     <span id="pendingRebindsText"><strong>Pending Rebinds</strong></span>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
       <button id="barApplyMcpBtn" class="btn active" style="padding:5px 10px;font-size:12px;display:none">Apply via MCP</button>
-      <button id="barApplyAiBtn" class="btn" style="padding:5px 10px;font-size:12px">Apply via AI</button>
+      <a id="barApplyAiBtn" href="raycast://extensions/raycast/raycast-ai/ai-chat" class="btn" style="padding:5px 10px;font-size:12px">Apply via AI</a>
       <button id="barCopyRebindsBtn" class="btn" style="padding:5px 10px;font-size:12px">Copy Rebinds</button>
       <button id="barDiscardRebindsBtn" class="link-btn" style="color:#f87171">Discard All</button>
     </div>
@@ -1405,10 +1408,10 @@
     </div>
     <p class="panel-meta">Optionally connect to your local <strong>Raycast MCP Server</strong> (<code>http://127.0.0.1:8267/mcp</code>, requires Raycast Pro) to pull live hotkeys, aliases, and Hyper Key settings—and apply rebinds directly. On Raycast Free, you can edit, rebind, and use <strong>JSON Import / Export</strong> without MCP.</p>
     <input id="mcpUrlInput" class="search-input" style="width:100%; padding-left:12px" value="http://127.0.0.1:8267/mcp" placeholder="MCP Endpoint URL" />
-    <input id="mcpTokenInput" class="search-input" type="password" style="width:100%; padding-left:12px" placeholder="Paste Raycast MCP Bearer Token (stored locally only)…" />
+    <p id="mcpTokenStatus" class="panel-meta">Set <strong>MCP Bearer Token</strong> under Raycast Settings → Extensions → Raycast Hotkeys Map → Open Hotkeys Map. Quit and reopen the viewer after changing it.</p>
     <div id="mcpStatus" class="panel-meta" style="min-height:18px"></div>
     <div class="modal-actions">
-      <button id="openMcpSettingsBtn" class="btn">Open Raycast MCP Settings</button>
+      <a id="openMcpSettingsBtn" href="raycast://settings/mcp" class="btn">Open Raycast MCP Settings</a>
       <button id="runMcpSyncBtn" class="btn active">Sync Now</button>
     </div>
   </div>
@@ -1426,10 +1429,10 @@
     <div class="modal-actions">
       <button id="resetIgnoredBtn" class="btn">Restore Ignored</button>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button id="openRaycastSettingsBtn" class="btn" title="Open Raycast Shortcuts Settings">Raycast Shortcuts</button>
+        <a id="openRaycastSettingsBtn" href="raycast://settings/shortcuts" class="btn" title="Open Raycast Shortcuts Settings">Raycast Shortcuts</a>
         <button id="copyRebindsBtn" class="btn" style="display:none">Copy Rebinds</button>
         <button id="applyViaMcpBtn" class="btn active" style="display:none" title="Apply rebound hotkeys directly to Raycast via MCP Server">Apply via MCP</button>
-        <button id="applyViaAiBtn" class="btn" style="display:none" title="Copy rebinds prompt and open Raycast AI to apply them">Apply via AI</button>
+        <a id="applyViaAiBtn" href="raycast://extensions/raycast/raycast-ai/ai-chat" class="btn" style="display:none" title="Copy rebinds prompt and open Raycast AI to apply them">Apply via AI</a>
       </div>
     </div>
   </div>
@@ -1489,24 +1492,35 @@ function escHtml(v) {
 }
 
 function safeColor(c, fallback = "#888888") {
-  return typeof c === "string" && /^#[0-9a-fA-F]{3,8}$/.test(c.trim()) ? c.trim() : fallback;
+  return typeof c === "string" && /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(c.trim()) ? c.trim() : fallback;
 }
+
+const STARTER_FLAG_KEY = "raycast_is_starter_data_v1";
+const USER_HOTKEYS_FLAG_KEY = "raycast_has_user_hotkeys_v1";
+const GROUPS_STORAGE_KEY = "raycast_groups_custom_v1";
+const ALIASES_STORAGE_KEY = "raycast_aliases_custom_v1";
+const IGNORED_CONFLICTS_KEY = "raycast_ignored_conflicts_v1";
+const STORAGE_KEY = "raycast_hotkeys_custom_v1";
+const CUSTOM_TITLES_KEY = "raycast_custom_titles_v1";
+const CUSTOM_HK_GROUPS_KEY = "raycast_custom_hk_groups_v1";
+const CUSTOM_APPS_KEY = "raycast_custom_app_layers_v1";
+const HIDDEN_APPS_KEY = "raycast_hidden_app_layers_v1";
 
 // Hydrate durable native user-state across rebuilds (stored in ~/Library/Application Support/RaycastHotkeysMap/user-state.json)
 (() => {
   const ps = window.__PERSISTED_STATE;
   if (!ps || typeof ps !== "object") return;
   const map = {
-    hotkeys: "raycast_hotkeys_custom_v1",
-    aliases: "raycast_aliases_custom_v1",
-    groups: "raycast_groups_custom_v1",
-    ignoredConflicts: "raycast_ignored_conflicts_v1",
-    customTitles: "raycast_custom_titles_v1",
-    customHkGroups: "raycast_custom_hk_groups_v1",
-    customApps: "raycast_custom_app_layers_v1",
-    hiddenApps: "raycast_hidden_app_layers_v1",
-    isStarterData: "raycast_is_starter_data_v1",
-    hasUserHotkeys: "raycast_has_user_hotkeys_v1"
+    hotkeys: STORAGE_KEY,
+    aliases: ALIASES_STORAGE_KEY,
+    groups: GROUPS_STORAGE_KEY,
+    ignoredConflicts: IGNORED_CONFLICTS_KEY,
+    customTitles: CUSTOM_TITLES_KEY,
+    customHkGroups: CUSTOM_HK_GROUPS_KEY,
+    customApps: CUSTOM_APPS_KEY,
+    hiddenApps: HIDDEN_APPS_KEY,
+    isStarterData: STARTER_FLAG_KEY,
+    hasUserHotkeys: USER_HOTKEYS_FLAG_KEY
   };
   Object.entries(map).forEach(([k, lsKey]) => {
     if (ps[k] !== undefined) {
@@ -1515,14 +1529,12 @@ function safeColor(c, fallback = "#888888") {
   });
 })();
 
-const STARTER_FLAG_KEY = "raycast_is_starter_data_v1";
-const USER_HOTKEYS_FLAG_KEY = "raycast_has_user_hotkeys_v1";
 let isStarterData = (() => {
   try {
     const saved = localStorage.getItem(STARTER_FLAG_KEY);
     if (saved !== null) return JSON.parse(saved) === true;
   } catch {}
-  return !localStorage.getItem("raycast_hotkeys_custom_v1");
+  return !localStorage.getItem(STORAGE_KEY);
 })();
 let hasUserHotkeys = (() => {
   try {
@@ -1580,7 +1592,7 @@ function persistUserState() {
         customTitles: CUSTOM_TITLES,
         customHkGroups: CUSTOM_HK_GROUPS,
         customApps: JSON.parse(localStorage.getItem(CUSTOM_APPS_KEY) || "{}"),
-        hiddenApps: JSON.parse(localStorage.getItem("raycast_hidden_app_layers_v1") || "[]"),
+        hiddenApps: JSON.parse(localStorage.getItem(HIDDEN_APPS_KEY) || "[]"),
         isStarterData,
         hasUserHotkeys
       };
@@ -1598,7 +1610,6 @@ function persistUserState() {
 
 const DEFAULT_GROUPS = window.HOTKEYS_DATA.groups;
 
-const GROUPS_STORAGE_KEY = "raycast_groups_custom_v1";
 let GROUPS = (() => {
   try {
     const saved = localStorage.getItem(GROUPS_STORAGE_KEY);
@@ -1607,7 +1618,6 @@ let GROUPS = (() => {
   return structuredClone(DEFAULT_GROUPS);
 })();
 
-const ALIASES_STORAGE_KEY = "raycast_aliases_custom_v1";
 const ALIASES = (() => {
   try {
     const saved = localStorage.getItem(ALIASES_STORAGE_KEY);
@@ -1619,7 +1629,6 @@ const ALIASES = (() => {
   return structuredClone(window.HOTKEYS_DATA.aliases);
 })();
 
-const IGNORED_CONFLICTS_KEY = "raycast_ignored_conflicts_v1";
 let ignoredConflicts = new Set((() => {
   try { return JSON.parse(localStorage.getItem(IGNORED_CONFLICTS_KEY) || "[]"); } catch { return []; }
 })());
@@ -1771,6 +1780,7 @@ function suggestBetterBindings(h, limit = 3) {
 }
 
 const APP_LAYERS = {
+  __proto__: null,
   macos: keyboardMap.macosLayer,
   vscode: {
     name: "VS Code",
@@ -1840,7 +1850,6 @@ function formatCombo(h) {
 
 const DEFAULT_HOTKEYS = window.HOTKEYS_DATA.hotkeys;
 
-const STORAGE_KEY = "raycast_hotkeys_custom_v1";
 let HOTKEYS = (() => {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
@@ -1928,7 +1937,7 @@ function getFilteredHotkeys() {
 
 function renderGroups() {
   const el = document.getElementById("groupPills");
-  el.innerHTML = "";
+  el.textContent = "";
   Object.entries(GROUPS).forEach(([id, g]) => {
     const count = HOTKEYS.filter(h => !h.cleared && h.group === id).length;
     const col = safeColor(g.color);
@@ -1946,7 +1955,7 @@ function renderGroups() {
 
 function renderAppLayers() {
   const el = document.getElementById("appLayerPills");
-  el.innerHTML = "";
+  el.textContent = "";
   Object.entries(APP_LAYERS).forEach(([id, layer]) => {
     const btn = document.createElement("button");
     btn.className = `mod-pill ${state.activeAppLayers.has(id) ? "active" : ""}`;
@@ -1967,9 +1976,9 @@ function renderAppLayers() {
         const saved = JSON.parse(localStorage.getItem(CUSTOM_APPS_KEY) || "{}");
         delete saved[id];
         localStorage.setItem(CUSTOM_APPS_KEY, JSON.stringify(saved));
-        const hidden = new Set(JSON.parse(localStorage.getItem("raycast_hidden_app_layers_v1") || "[]"));
+        const hidden = new Set(JSON.parse(localStorage.getItem(HIDDEN_APPS_KEY) || "[]"));
         hidden.add(id);
-        localStorage.setItem("raycast_hidden_app_layers_v1", JSON.stringify([...hidden]));
+        localStorage.setItem(HIDDEN_APPS_KEY, JSON.stringify([...hidden]));
       } catch {}
       persistUserState();
       render();
@@ -1985,7 +1994,7 @@ function renderAppLayers() {
 function renderMods() {
   const el = document.getElementById("modPills");
   const restoreFocus = el.contains(document.activeElement);
-  el.innerHTML = "";
+  el.textContent = "";
   getModFilters().forEach(m => {
     const btn = document.createElement("button");
     btn.className = `mod-pill ${state.modFilter === m.id ? "active" : ""}`;
@@ -2148,7 +2157,7 @@ function renderKeyboard(filtered, conflicts) {
   const maxCount = Math.max(1, ...Object.values(byKey.bindings).map(entries => entries.length));
 
   const kb = document.getElementById("keyboard");
-  kb.innerHTML = "";
+  kb.textContent = "";
 
   const baseRows = state.layout === "ISO" ? ROWS_ISO : ROWS_ANSI;
   const rows = state.profile === "macbook" ? baseRows : [FN_ROW, ...baseRows];
@@ -2175,7 +2184,7 @@ function renderKeyboard(filtered, conflicts) {
   const numpadEl = document.getElementById("numpad");
   if (state.profile === "full") {
     numpadEl.style.display = "grid";
-    numpadEl.innerHTML = "";
+    numpadEl.textContent = "";
     NUMPAD_KEYS.forEach(nk => {
       const kEl = makeKeyEl(nk, byKey, maxCount);
       if (nk.cls) kEl.classList.add(nk.cls);
@@ -2357,7 +2366,7 @@ function renderHotkeyItem(h, { inInspector = false, conflict } = {}) {
       input.className = "hk-rename-input";
       input.value = currentTitle;
       input.placeholder = "Shortcut name (empty to reset)";
-      nameWrap.innerHTML = "";
+      nameWrap.textContent = "";
       nameWrap.appendChild(input);
       input.focus();
       input.select();
@@ -2413,7 +2422,7 @@ function renderPanels(filtered, byKey) {
   const insTitle = document.getElementById("inspectorTitle");
   const insMeta = document.getElementById("inspectorMeta");
   const insList = document.getElementById("inspectorList");
-  insList.innerHTML = "";
+  insList.textContent = "";
 
   if (state.selectedKey) {
     const items = byKey.bindings[state.selectedKey] || [];
@@ -2508,7 +2517,7 @@ function renderPanels(filtered, byKey) {
 
   // All matching list or Aliases tab
   const allList = document.getElementById("allList");
-  allList.innerHTML = "";
+  allList.textContent = "";
   document.getElementById("tabHotkeys").classList.toggle("active", state.activeTab === "hotkeys");
   const aliasesTabBtn = document.getElementById("tabAliases");
   aliasesTabBtn.textContent = `Aliases (${ALIASES.length})`;
@@ -2554,12 +2563,12 @@ function renderConflictsModal(conflicts = findConflicts()) {
   btn.classList.toggle("active", conflicts.length > 0 && document.getElementById("conflictsModal").classList.contains("open"));
 
   const list = document.getElementById("conflictsList");
-  list.innerHTML = "";
+  list.textContent = "";
   const rebinds = HOTKEYS.filter(h => h.rebound);
   const copyBtn = document.getElementById("copyRebindsBtn");
   const aiBtn = document.getElementById("applyViaAiBtn");
   const mcpBtn = document.getElementById("applyViaMcpBtn");
-  const hasMcpToken = !!document.getElementById("mcpTokenInput")?.value?.trim();
+  const hasMcpToken = hasConfiguredToken;
   copyBtn.style.display = rebinds.length ? "inline-block" : "none";
   aiBtn.style.display = rebinds.length ? "inline-block" : "none";
   mcpBtn.style.display = (rebinds.length && hasMcpToken) ? "inline-block" : "none";
@@ -2903,7 +2912,7 @@ document.getElementById("saveDraftBtn").onclick = () => {
 const groupsModal = document.getElementById("groupsModal");
 function renderGroupsEditor() {
   const container = document.getElementById("groupsEditList");
-  container.innerHTML = "";
+  container.textContent = "";
   Object.entries(GROUPS).forEach(([id, g]) => {
     const count = HOTKEYS.filter(h => h.group === id).length;
     const row = document.createElement("div");
@@ -3019,25 +3028,11 @@ document.getElementById("svgBtn").onclick = () => {
   saveExportContent("raycast-hotkeys-map.svg", svg, "image/svg+xml");
 };
 
-// Native WKWebView MCP HTTP bridge (falls back to fetch in browser)
-const __mcpPending = {};
-window.__onMcpFetchResult = res => {
-  const cb = __mcpPending[res.id];
-  if (cb) { delete __mcpPending[res.id]; cb(res); }
-};
-
-function mcpHttpPost(url, headers, bodyObj) {
-  const payload = JSON.stringify(bodyObj);
-  if (window.webkit?.messageHandlers?.mcpFetch) {
-    return new Promise(resolve => {
-      const id = "m_" + Date.now() + "_" + Math.random().toString(36).slice(2);
-      __mcpPending[id] = resolve;
-      window.webkit.messageHandlers.mcpFetch.postMessage({ id, url, method: "POST", headers, body: payload });
-    });
-  }
-  return fetch(url, { method: "POST", headers, body: payload })
-    .then(async r => ({ status: r.status, sessionId: r.headers.get("Mcp-Session-Id") || "", text: await r.text(), error: "" }))
-    .catch(err => ({ status: 0, sessionId: "", text: "", error: String(err) }));
+// Only the native transport can access the credential and the loopback server.
+async function mcpHttpPost(url, headers, bodyObj) {
+  const bridge = window.webkit?.messageHandlers?.mcpFetch;
+  if (!bridge) throw new Error("Open the Hotkeys Map viewer in Raycast to use MCP.");
+  return bridge.postMessage({ url, method: "POST", headers, body: JSON.stringify(bodyObj) });
 }
 
 function parseMcpResponse(text) {
@@ -3053,29 +3048,47 @@ function parseMcpResponse(text) {
 
 const MCP_CFG_KEY = "raycast_mcp_cfg_v1";
 const mcpModal = document.getElementById("mcpModal");
-(() => {
-  try {
-    const saved = JSON.parse(localStorage.getItem(MCP_CFG_KEY) || "{}");
-    if (saved.url) document.getElementById("mcpUrlInput").value = saved.url;
-    if (saved.token) document.getElementById("mcpTokenInput").value = saved.token;
-  } catch {}
-})();
+const mcpUrlInput = document.getElementById("mcpUrlInput");
+const mcpEndpoints = ["http://localhost:8267/mcp", "http://127.0.0.1:8267/mcp", "http://[::1]:8267/mcp"];
+let hasConfiguredToken = false;
 
+function showMcpError(error) {
+  const status = document.getElementById("mcpStatus");
+  status.style.color = "#f87171";
+  status.textContent = error.message || String(error);
+}
+
+async function loadMcpSettings() {
+  const raw = localStorage.getItem(MCP_CFG_KEY);
+  let saved;
+  try { saved = JSON.parse(raw); } catch { localStorage.removeItem(MCP_CFG_KEY); }
+  if (typeof saved?.url === "string") mcpUrlInput.value = saved.url;
+  if (saved && Object.hasOwn(saved, "token")) {
+    // Discard the legacy plaintext copy; users re-enter it in Raycast preferences.
+    localStorage.setItem(MCP_CFG_KEY, JSON.stringify({ url: mcpUrlInput.value }));
+  }
+  const bridge = window.webkit?.messageHandlers?.mcpTokenExists;
+  if (bridge && await bridge.postMessage({})) {
+    hasConfiguredToken = true;
+    document.getElementById("mcpTokenStatus").textContent =
+      "Token configured in Raycast. To change or clear it, update the extension preference, then quit and reopen the viewer.";
+    renderConflictsModal();
+  }
+}
+
+const mcpSettingsReady = loadMcpSettings().catch(showMcpError);
 document.getElementById("mcpSyncBtn").onclick = () => mcpModal.classList.add("open");
 document.getElementById("closeMcpBtn").onclick = () => mcpModal.classList.remove("open");
-document.getElementById("openMcpSettingsBtn").onclick = () => { window.location.href = "raycast://settings/mcp"; };
 
-async function mcpCallTool(url, token, sessionId, name, args) {
+async function mcpCallTool(url, sessionId, name, args) {
   const headers = {
     "Content-Type": "application/json",
     "Accept": "application/json, text/event-stream",
-    ...(token ? { "Authorization": `Bearer ${token}` } : {}),
     ...(sessionId ? { "Mcp-Session-Id": sessionId } : {})
   };
   const res = await mcpHttpPost(url, headers, {
     jsonrpc: "2.0", id: Date.now(), method: "tools/call", params: { name, arguments: args }
   });
-  if (res.error) throw new Error(res.error);
   if (res.status >= 400) throw new Error(`HTTP ${res.status}: ${res.text.slice(0, 140)}`);
   const parsed = parseMcpResponse(res.text);
   if (!parsed) throw new Error("Empty or invalid MCP JSON-RPC response.");
@@ -3118,11 +3131,9 @@ function parseRaycastHotkeyValue(val) {
   return { key, mods };
 }
 
-const CUSTOM_TITLES_KEY = "raycast_custom_titles_v1";
 const CUSTOM_TITLES = (() => {
   try { return JSON.parse(localStorage.getItem(CUSTOM_TITLES_KEY) || "{}"); } catch { return {}; }
 })();
-const CUSTOM_HK_GROUPS_KEY = "raycast_custom_hk_groups_v1";
 const CUSTOM_HK_GROUPS = (() => {
   try { return JSON.parse(localStorage.getItem(CUSTOM_HK_GROUPS_KEY) || "{}"); } catch { return {}; }
 })();
@@ -3174,40 +3185,34 @@ function inferGroup(groupStr) {
 }
 
 async function mcpConnect() {
-  const url = document.getElementById("mcpUrlInput").value.trim() || "http://127.0.0.1:8267/mcp";
-  const token = document.getElementById("mcpTokenInput").value.trim();
-  localStorage.setItem(MCP_CFG_KEY, JSON.stringify({ url, token }));
-  const initHeaders = {
-    "Content-Type": "application/json",
-    "Accept": "application/json, text/event-stream",
-    ...(token ? { "Authorization": `Bearer ${token}` } : {})
-  };
+  await mcpSettingsReady;
+  const url = mcpUrlInput.value.trim();
+  if (!mcpEndpoints.includes(url)) {
+    throw new Error("Use http://localhost:8267/mcp, http://127.0.0.1:8267/mcp, or http://[::1]:8267/mcp.");
+  }
+  if (!hasConfiguredToken) {
+    throw new Error("Set the MCP Bearer Token in Raycast extension settings, then reopen the viewer.");
+  }
+  localStorage.setItem(MCP_CFG_KEY, JSON.stringify({ url }));
+  const initHeaders = { "Content-Type": "application/json", "Accept": "application/json, text/event-stream" };
   const initRes = await mcpHttpPost(url, initHeaders, {
     jsonrpc: "2.0", id: 1, method: "initialize",
     params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "raycast-hotkeys-map", version: "1.0.0" } }
   });
-  if (initRes.error || initRes.status === 0) throw new Error(initRes.error || "Could not reach 127.0.0.1:8267 — is Raycast MCP Server turned on?");
   if (initRes.status >= 400) throw new Error(`HTTP ${initRes.status} — check your MCP Bearer Token.`);
   const sessionId = initRes.sessionId;
   const listRes = await mcpHttpPost(url, { ...initHeaders, ...(sessionId ? { "Mcp-Session-Id": sessionId } : {}) }, {
     jsonrpc: "2.0", id: 2, method: "tools/list", params: {}
   });
+  if (listRes.status >= 400) throw new Error(`Could not list MCP tools (HTTP ${listRes.status}).`);
   const listJson = parseMcpResponse(listRes.text);
   const tools = listJson?.result?.tools || [];
-  return { url, token, sessionId, tools };
+  return { url, sessionId, tools };
 }
 
 async function runMcpSync({ silent = false } = {}) {
   const statusEl = document.getElementById("mcpStatus");
   const pill = document.getElementById("mcpStatusPill");
-  const token = document.getElementById("mcpTokenInput").value.trim();
-  if (!token) {
-    if (!silent) {
-      statusEl.style.color = "#f87171";
-      statusEl.textContent = "✗ Paste your Raycast MCP Bearer Token first.";
-    }
-    return;
-  }
   pill.style.display = "inline-flex";
   pill.innerHTML = `<span style="width:7px;height:7px;border-radius:50%;background:#fbbf24;display:inline-block"></span> MCP Syncing…`;
   if (!silent) {
@@ -3215,13 +3220,13 @@ async function runMcpSync({ silent = false } = {}) {
     statusEl.textContent = "Connecting to Raycast MCP Server…";
   }
   try {
-    const { url, token: tok, sessionId, tools } = await mcpConnect();
+    const { url, sessionId, tools } = await mcpConnect();
     const searchTool = tools.find(t => /search[-_]?settings/i.test(t.name));
     if (!searchTool) throw new Error("Connected, but Settings extension is not enabled under Shared Extensions.");
 
     if (!silent) statusEl.textContent = "Fetching Hyper Key configuration…";
     try {
-      const hkRes = await mcpCallTool(url, tok, sessionId, searchTool.name, { query: "hyper key", limit: 20, tier: "general" });
+      const hkRes = await mcpCallTool(url, sessionId, searchTool.name, { query: "hyper key", limit: 20, tier: "general" });
       const hkText = hkRes?.result?.content?.find(c => c.type === "text")?.text || "{}";
       const hkSettings = (JSON.parse(hkText).settings || []);
       const incShift = hkSettings.find(s => s.id === "general:hyperKeyIncludeShift");
@@ -3240,7 +3245,7 @@ async function runMcpSync({ silent = false } = {}) {
     const foundHotkeys = [];
     let cursor = undefined;
     for (let page = 0; page < 10; page++) {
-      const r = await mcpCallTool(url, tok, sessionId, searchTool.name, { query: "hotkey", limit: 200, ...(cursor ? { cursor } : {}) });
+      const r = await mcpCallTool(url, sessionId, searchTool.name, { query: "hotkey", limit: 200, ...(cursor ? { cursor } : {}) });
       const textBlock = r?.result?.content?.find(c => c.type === "text")?.text || "{}";
       const parsed = JSON.parse(textBlock);
       const settings = parsed.settings || parsed.object?.settings || [];
@@ -3270,7 +3275,7 @@ async function runMcpSync({ silent = false } = {}) {
     const foundAliases = [];
     cursor = undefined;
     for (let page = 0; page < 10; page++) {
-      const r = await mcpCallTool(url, tok, sessionId, searchTool.name, { query: "alias", limit: 200, ...(cursor ? { cursor } : {}) });
+      const r = await mcpCallTool(url, sessionId, searchTool.name, { query: "alias", limit: 200, ...(cursor ? { cursor } : {}) });
       const textBlock = r?.result?.content?.find(c => c.type === "text")?.text || "{}";
       const parsed = JSON.parse(textBlock);
       const settings = parsed.settings || parsed.object?.settings || [];
@@ -3326,7 +3331,7 @@ async function runMcpSync({ silent = false } = {}) {
     foundAliases.forEach(a => ALIASES.push(a));
     const timeStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     const refreshSvg = `<svg class="mcp-refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>`;
-    pill.innerHTML = `<span style="width:7px;height:7px;border-radius:50%;background:#34d399;display:inline-block;flex-shrink:0"></span><span>MCP · ${timeStr}</span>${refreshSvg}`;
+    pill.innerHTML = `<span style="width:7px;height:7px;border-radius:50%;background:#34d399;display:inline-block;flex-shrink:0"></span><span>MCP · ${escHtml(timeStr)}</span>${refreshSvg}`;
     statusEl.style.color = "#34d399";
     statusEl.textContent = `✓ Synced ${foundHotkeys.length} live hotkeys & ${foundAliases.length} aliases from Raycast!`;
     setStarterData(false);
@@ -3343,9 +3348,9 @@ async function runMcpSync({ silent = false } = {}) {
 
 document.getElementById("runMcpSyncBtn").onclick = () => runMcpSync({ silent: false });
 document.getElementById("mcpStatusPill").onclick = () => runMcpSync({ silent: true });
-if (document.getElementById("mcpTokenInput").value.trim()) {
-  setTimeout(() => runMcpSync({ silent: true }), 400);
-}
+mcpSettingsReady.then(() => {
+  if (hasConfiguredToken) runMcpSync({ silent: true });
+});
 
 async function applyRebindsViaMcp(triggerBtn) {
   const rebinds = HOTKEYS.filter(h => h.rebound);
@@ -3354,7 +3359,7 @@ async function applyRebindsViaMcp(triggerBtn) {
   const origText = triggerBtn.textContent;
   triggerBtn.textContent = "Applying…";
   try {
-    const { url, token, sessionId, tools } = await mcpConnect();
+    const { url, sessionId, tools } = await mcpConnect();
     const updateTool = tools.find(t => /update[-_]?setting/i.test(t.name));
     if (!updateTool) throw new Error("update-setting tool not available on MCP server.");
     let applied = 0;
@@ -3363,15 +3368,15 @@ async function applyRebindsViaMcp(triggerBtn) {
       if (!h.settingId) continue;
       if (h.cleared) {
         try {
-          await mcpCallTool(url, token, sessionId, updateTool.name, { id: h.settingId, value: null });
+          await mcpCallTool(url, sessionId, updateTool.name, { id: h.settingId, value: null });
         } catch {
-          await mcpCallTool(url, token, sessionId, updateTool.name, { id: h.settingId, value: "" });
+          await mcpCallTool(url, sessionId, updateTool.name, { id: h.settingId, value: "" });
         }
         clearedToRemove.add(h);
         applied++;
       } else {
         const modifiers = h.mods.filter(m => ["ctrl","opt","shift","cmd"].includes(m)).map(m => m === "opt" ? "alt" : m);
-        await mcpCallTool(url, token, sessionId, updateTool.name, { id: h.settingId, value: { modifiers, key: h.key } });
+        await mcpCallTool(url, sessionId, updateTool.name, { id: h.settingId, value: { modifiers, key: h.key } });
         h.rebound = false;
         delete h.originalCombo;
         delete h.originalKey;
@@ -3398,7 +3403,6 @@ async function applyRebindsViaMcp(triggerBtn) {
 document.getElementById("applyViaMcpBtn").onclick = e => applyRebindsViaMcp(e.currentTarget);
 document.getElementById("barApplyMcpBtn").onclick = e => applyRebindsViaMcp(e.currentTarget);
 
-document.getElementById("barApplyAiBtn").onclick = () => document.getElementById("applyViaAiBtn").click();
 document.getElementById("barCopyRebindsBtn").onclick = () => {
   const rebinds = HOTKEYS.filter(h => h.rebound);
   const md = rebinds.map(h => h.cleared ? `- [ ] **${h.title}** → *(clear hotkey)*` : `- [ ] **${h.title}** → \`${formatCombo(h)}\` (${h.combo})`).join("\n");
@@ -3442,22 +3446,24 @@ document.getElementById("resetIgnoredBtn").onclick = () => {
   persistUserState();
   render();
 };
-document.getElementById("openRaycastSettingsBtn").onclick = () => {
-  window.location.href = "raycast://settings/shortcuts";
-};
+// Scripted clicks must not hand URLs off to other applications.
+window.addEventListener("click", event => {
+  if (window.webkit?.messageHandlers && !event.isTrusted && event.target.closest?.("a[href]")) event.preventDefault();
+}, true);
 
-document.getElementById("applyViaAiBtn").onclick = () => {
+function copyAiPrompt(event) {
   const rebinds = HOTKEYS.filter(h => h.rebound);
-  if (!rebinds.length) return;
+  if (!rebinds.length) { event.preventDefault(); return; }
   const lines = rebinds.map(h => h.cleared ? `- "${h.title}" -> (clear / remove hotkey)` : `- "${h.title}" -> ${h.combo}`).join("\n");
   const prompt = `Please update these Raycast command hotkeys for me:\n${lines}`;
-  navigator.clipboard.writeText(prompt).finally(() => {
-    const b = document.getElementById("applyViaAiBtn");
-    b.textContent = "Copied & Opening AI…";
-    window.location.href = "raycast://extensions/raycast/raycast-ai/ai-chat";
+  const button = event.currentTarget;
+  navigator.clipboard.writeText(prompt).then(() => {
+    button.textContent = "Copied & Opening AI…";
     setTimeout(() => renderConflictsModal(), 1500);
-  });
-};
+  }).catch(() => alert("Could not copy the rebind prompt."));
+}
+document.getElementById("applyViaAiBtn").onclick = copyAiPrompt;
+document.getElementById("barApplyAiBtn").onclick = copyAiPrompt;
 
 document.getElementById("copyRebindsBtn").onclick = () => {
   const rebinds = HOTKEYS.filter(h => h.rebound);
@@ -3654,9 +3660,8 @@ document.getElementById("clearFiltersBtn").onclick = () => {
   render();
 };
 
-const CUSTOM_APPS_KEY = "raycast_custom_app_layers_v1";
 try {
-  const hiddenApps = JSON.parse(localStorage.getItem("raycast_hidden_app_layers_v1") || "[]");
+  const hiddenApps = JSON.parse(localStorage.getItem(HIDDEN_APPS_KEY) || "[]");
   hiddenApps.forEach(id => { delete APP_LAYERS[id]; });
   const savedApps = JSON.parse(localStorage.getItem(CUSTOM_APPS_KEY) || "{}");
   Object.assign(APP_LAYERS, savedApps);
@@ -3801,7 +3806,7 @@ document.getElementById("closeErgoBtn").onclick = () => ergoModal.classList.remo
 document.getElementById("ergoBtn").onclick = () => {
   closeAllMenus();
   let left = 0, right = 0, easy = 0, med = 0, hard = 0;
-  const keyCounts = {};
+  const keyCounts = Object.create(null);
   const stretchList = [];
   HOTKEYS.forEach(h => {
     if (h.cleared || !h.key) return;
@@ -3832,7 +3837,7 @@ document.getElementById("ergoBtn").onclick = () => {
     </div>
     <div>
       <div style="font-weight:600;margin-bottom:6px">Most-Used Keys</div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap">${topKeys.map(([k, n]) => `<span class="kbd-combo">${escHtml(k)} × ${n}</span>`).join("")}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">${topKeys.map(([k, n]) => `<span class="kbd-combo">${escHtml(k)} × ${escHtml(n)}</span>`).join("")}</div>
     </div>
     ${stretchList.length ? `<div>
       <div style="font-weight:600;margin-bottom:6px">Stretch Shortcuts (Candidates for Hyper Key)</div>
@@ -3876,7 +3881,7 @@ function renderPalette() {
   const q = cmdInput.value.trim().toLowerCase();
   const items = getPaletteCommands().filter(c => !q || `${c.label} ${c.tag}`.toLowerCase().includes(q)).slice(0, 12);
   if (cmdIdx >= items.length) cmdIdx = 0;
-  cmdList.innerHTML = "";
+  cmdList.textContent = "";
   items.forEach((item, i) => {
     const div = document.createElement("div");
     div.className = "hotkey-item";
