@@ -1,5 +1,13 @@
 # Spotify Player Changelog
 
+## [Fix Sign-Outs, Menu Bar and Windows Playback] - 2026-12-08
+
+- Stay signed in when two commands refresh the Spotify session at the same time, for example the menu bar in the background and the command you opened, or when Spotify is briefly unavailable or rate limits the refresh. A session Spotify revoked still asks you to sign in again (#9988, #23517, #23731, #24265).
+- The menu bar shows what's playing from Spotify's API when Raycast can't find the Spotify app, for example when it's installed on an external drive, instead of always showing "Nothing is playing right now" (#16493, #7688).
+- On Windows, playing a playlist, album or other item when Spotify is closed or hasn't played anything yet starts playback instead of only opening it in Spotify (#23339).
+- Failing to play shows the actual error instead of "missing expected parameter key: modifiers" (#22907, #23523, #24062, #24165, #24332).
+- Generate Playlist falls back to your default AI model when Raycast doesn't support the playlist model on your platform (#23022, #23714, #24646).
+
 ## [Synced Lyrics in Find Lyrics] - 2026-12-01
 
 - Added real-time synced lyrics support to **Find Lyrics** using LRCLIB timestamps with local playback progress extrapolation and automatic track-change updates.

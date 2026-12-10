@@ -4,10 +4,11 @@
 // command still match the record, so a reused PID is never hit (ISC-28.1).
 
 import { execFile, execFileSync, spawn } from "node:child_process";
-import { chmodSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { buildArgv, type RunSpec } from "./argv";
+import { modelUsed } from "./history";
 import { readText } from "./loaders";
 import { parseTokens, type Tokens } from "./metadata";
 import { runLabel } from "./output";
@@ -27,6 +28,10 @@ export interface RunMeta {
   lstart?: string;
   finalDir: string;
   finalName: string;
+  /** The model it ran on, as History shows it (ISC-142.1); absent in records from before it was kept. */
+  model?: string;
+  /** Where it ran: a Result view run is recorded when it ends (ISC-131); absent means background. */
+  kind?: "foreground";
 }
 
 export type BgStatus = RunStatus;
@@ -44,7 +49,7 @@ export interface RunRecord extends RunMeta {
   tokens?: Tokens;
 }
 
-/** What Show Background Runs calls each status. */
+/** What Fabric History calls each status. */
 export const STATUS_LABEL: Record<BgStatus, string> = {
   running: "Running",
   done: "Done",
@@ -96,6 +101,72 @@ export interface StartOptions {
   now?: Date;
 }
 
+/**
+ * Records a run that finished in the Result view (ISC-131) as a background run is recorded, so Fabric
+ * History and the menu's Recent read every run one way and listRuns prunes it after 7 days. The
+ * input is never written. The exit file goes in before meta.json, so no reader ever sees it as
+ * running or lost. Returns the run's id.
+ */
+export function recordFinished(
+  runsDir: string,
+  o: {
+    pattern: string;
+    inputLabel: string;
+    model?: string;
+    startedAt: Date;
+    result: { code: number | null; stdout: string; stderr: string; aborted: boolean };
+  },
+): string {
+  privateDir(runsDir);
+  const id = newId(o.startedAt);
+  const dir = join(runsDir, id);
+  mkdirSync(dir, { mode: 0o700 });
+  const file = (name: string, text: string) => writeFileSync(join(dir, name), text, { mode: 0o600 });
+  // Only a finished run keeps its answer: a stopped or failed one's partial text is never shown (ISC-140.1).
+  const finished = !o.result.aborted && o.result.code === 0;
+  if (finished && o.result.stdout.trim()) file("answer.md", o.result.stdout);
+  file("stderr", redact(o.result.stderr));
+  file("exit", String(o.result.aborted ? STOPPED_CODE : (o.result.code ?? 1)));
+  const meta: RunMeta = {
+    id,
+    pattern: o.pattern,
+    inputLabel: o.inputLabel,
+    startedAt: o.startedAt.toISOString(),
+    finalDir: "",
+    finalName: "",
+    kind: "foreground",
+    ...(o.model ? { model: o.model } : {}),
+  };
+  file("meta.json", JSON.stringify(meta));
+  return id;
+}
+
+/**
+ * Deletes one finished run's record, answer included (ISC-134.2). Refuses a running run and any id
+ * that isn't a run id, so it never reaches outside the runs folder. Answers saved to the Save Folder
+ * are separate files and stay. Returns whether it deleted.
+ */
+export function deleteRun(runsDir: string, id: string): boolean {
+  const r = readRun(runsDir, id);
+  if (!r || r.status === "running") return false;
+  rmSync(join(runsDir, id), { recursive: true, force: true });
+  return true;
+}
+
+/** Deletes every finished run's record (Clear History, ISC-134.2); running runs stay. Returns how many went. */
+export function clearFinished(runsDir: string): number {
+  return runIds(runsDir).filter((id) => deleteRun(runsDir, id)).length;
+}
+
+/** Every run record's id in `runsDir`, unordered; none when the folder is missing or unreadable. */
+function runIds(runsDir: string): string[] {
+  try {
+    return readdirSync(runsDir).filter((d) => ID.test(d));
+  } catch {
+    return [];
+  }
+}
+
 export async function startBackground(o: StartOptions): Promise<RunMeta> {
   if (!o.fabricPath.startsWith("/")) throw new Error(`fabric path must be absolute: ${o.fabricPath}`);
   if (!FILE_NAME.test(o.finalName) || o.finalName.includes("..")) throw new PathError(`bad file name: ${o.finalName}`);
@@ -129,6 +200,7 @@ export async function startBackground(o: StartOptions): Promise<RunMeta> {
     lstart: pid ? await ps(pid, "lstart") : undefined,
     finalDir,
     finalName: o.finalName,
+    model: modelUsed(o.spec),
   };
   writeFileSync(join(runDir, "meta.json"), JSON.stringify(meta), { mode: 0o600 });
   return meta;
@@ -202,12 +274,7 @@ export function readRun(runsDir: string, id: string): RunRecord | undefined {
 
 /** Newest first. Finished records older than `maxAgeDays` are deleted; saved answers never are (ISC-28). */
 export function listRuns(runsDir: string, now = new Date(), maxAgeDays = 7): RunRecord[] {
-  let ids: string[];
-  try {
-    ids = readdirSync(runsDir).filter((d) => ID.test(d));
-  } catch {
-    return [];
-  }
+  const ids = runIds(runsDir);
   const cutoff = now.getTime() - maxAgeDays * 86_400_000;
   const out: RunRecord[] = [];
   for (const id of ids) {
@@ -221,6 +288,52 @@ export function listRuns(runsDir: string, now = new Date(), maxAgeDays = 7): Run
     if (r) out.push(r);
   }
   return out.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+}
+
+/**
+ * The `n` newest finished runs, in Fabric History's own order (by start, newest first), so the
+ * menu reads as the top of that list (ISC-130). Ids begin with the start time, so records are read
+ * newest first and reading stops at the `n`th finished one: the minute tick never reads the whole
+ * 7-day history (ISC-130.4). Reads only: pruning stays with listRuns (ISC-130.3).
+ */
+export function recentRuns(
+  runsDir: string,
+  n = 5,
+  readOne = readRun,
+  /** "background" leaves out runs watched in Raycast (ISC-132). */
+  include: "all" | "background" = "all",
+  /** Ids the caller already knows are running (the menu read them a moment ago), so they aren't read again. */
+  skip: ReadonlySet<string> = new Set(),
+  /** History's retention: a finished run older than this is gone the moment History opens, so it isn't offered. */
+  now = new Date(),
+  maxAgeDays = 7,
+): RunRecord[] {
+  const cutoff = now.getTime() - maxAgeDays * 86_400_000;
+  const ids = runIds(runsDir).sort().reverse();
+  const out: RunRecord[] = [];
+  for (const id of ids) {
+    if (out.length >= n) break;
+    if (skip.has(id)) continue;
+    const r = readOne(runsDir, id);
+    if (!r || r.status === "running") continue;
+    // Ids start with their start time and are read newest first, so the first expired run means every older
+    // one is expired too: stop there rather than reread the whole history each minute (Greptile, #34323).
+    if (Date.parse(r.startedAt) < cutoff) break;
+    if (include === "all" || r.kind !== "foreground") out.push(r);
+  }
+  return out.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+}
+
+/**
+ * Only the running runs, for Fabric Runs' minute tick: a record with an exit file is over, so only
+ * the rest are read in full. Prunes nothing (Fabric History does that).
+ */
+export function runningRuns(runsDir: string): RunRecord[] {
+  return runIds(runsDir)
+    .filter((d) => !existsSync(join(runsDir, d, "exit")))
+    .map((id) => readRun(runsDir, id))
+    .filter((r): r is RunRecord => r?.status === "running")
+    .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
 }
 
 /**
