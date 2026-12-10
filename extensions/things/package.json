@@ -169,6 +169,13 @@
       "subtitle": "Things",
       "description": "Create a Things tag, optionally under a parent tag.",
       "mode": "view"
+    },
+    {
+      "name": "show-deadlines-list",
+      "title": "Show Deadlines List",
+      "subtitle": "Things",
+      "description": "Open to-dos that have a deadline, sorted by due date.",
+      "mode": "view"
     }
   ],
   "tools": [

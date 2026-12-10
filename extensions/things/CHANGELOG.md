@@ -1,5 +1,9 @@
 # Things Changelog
 
+## [Show Deadlines List] - 2026-12-10
+
+- Added Show Deadlines List: open to-dos with a real deadline (JXA; skips Trash and Things’ recurring-deadline placeholder), grouped by due date
+
 ## [Manage Tags] - 2026-12-07
 
 - Added Show Tags: lists every tag with its parent chain, child tag count and item count (direct items, plus items reached via child tags); filter by All, Used, Unused, Root Level or No Children; sort by Name, Things Order or Usage (⌥⌘S)
