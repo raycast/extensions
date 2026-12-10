@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "publora",
+    title: "Publora",
+    description:
+      "Draft, schedule and publish posts to LinkedIn, X, Instagram, Threads, TikTok, YouTube, Facebook, Bluesky, Mastodon and Telegram from one Publora account, with media uploads, LinkedIn comments and reactions, and post and profile analytics. Agency tools manage client workspaces, channels, team members, post approvals and webhooks (72 tools). Publishing, rescheduling and deleting posts act on your live social accounts. Official server run by Publora. Hosted Streamable HTTP server at https://mcp.publora.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE); a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Publora account with at least one connected social account is required; the free Starter plan covers 15 posts a month on 3 accounts (X needs Pro, from $5.99 per account a month).",
+    icon: "https://raw.githubusercontent.com/publora-team/cursor-publora/main/assets/publora-logo-plate.png",
+    homepage: "https://docs.publora.com/mcp/client-setup",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.publora.com/mcp"],
+    },
+    remoteUrl: "https://mcp.publora.com/mcp",
+  },
+  {
     name: "node4",
     title: "Node4",
     description:
