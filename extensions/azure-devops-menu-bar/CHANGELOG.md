@@ -1,10 +1,10 @@
 # Changelog
 
-## [Smoother Favorites and Approval Status] - {PR_MERGE_DATE}
+## [Less Menu Shuffle. More Pipeline Clarity. 🚀] - {PR_MERGE_DATE}
 
-- Keep saved favorite ordering ready when opening the menu to avoid briefly regrouping repositories.
-- Keep pull requests accessible if saved favorites cannot be loaded, with an error explaining the problem.
-- Clear personal pipeline approval checkmarks after each gate resolves; later gates are evaluated independently.
+- ⭐ **Your favorites. Ready from the first click.** Saved repository ordering is ready when the menu opens—no brief reshuffle while favorites load.
+- 🛟 **Favorites hiccup? Your PRs stay within reach.** If saved favorites cannot be loaded, repositories remain accessible with a clear error.
+- ✅ **Approve the gate. Follow the run.** Personal approval checkmarks clear on the next successful refresh after a gate resolves. Each later gate gets a fresh start.
 
 ## [Your DevOps Control Tower, Upgraded 🚀] - 2026-12-10
 
