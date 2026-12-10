@@ -1,4 +1,5 @@
 import { open } from "@raycast/api";
+import { HttpError } from "oazapfts";
 import { invalidateCache } from "../helpers/apiCache";
 import { getErrorMessage } from "../helpers/getError";
 import { checkSpotifyApp } from "../helpers/isSpotifyInstalled";
