@@ -132,6 +132,33 @@
       ]
     }
   ],
+  "widgets": [
+    {
+      "name": "lunch-and-meal-plan",
+      "title": "Lunch & Meal Plan",
+      "description": "See today's saved lunch and the next step for your meal plan.",
+      "icon": "lunch-widget.png",
+      "interval": "30m"
+    },
+    {
+      "name": "assigned-ticket-queue",
+      "title": "Assigned Tickets",
+      "description": "See your active assignments, with ticket status and overdue indicators.",
+      "icon": "tickets-widget.png",
+      "interval": "15m",
+      "preferences": [
+        {
+          "name": "showTicketTitles",
+          "title": "Ticket Titles",
+          "label": "Show ticket titles",
+          "description": "Show titles alongside ticket numbers in Raycast Root Search.",
+          "type": "checkbox",
+          "required": false,
+          "default": false
+        }
+      ]
+    }
+  ],
   "preferences": [
     {
       "name": "baseUrl",
@@ -168,13 +195,15 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "~2.15.1",
+    "@raycast/api": "~2.16.0",
     "@raycast/utils": "^2.3.3",
+    "proper-lockfile": "^4.1.2",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
     "@types/node": "26.6.5",
+    "@types/proper-lockfile": "^4.1.4",
     "@types/react": "19.3.0",
     "eslint": "^10.5.0",
     "prettier": "^3.8.5",
