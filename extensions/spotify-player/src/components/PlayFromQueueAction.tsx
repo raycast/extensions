@@ -66,7 +66,8 @@ function TogglePlaybackAction({ isPaused, onPlay, setPaused }: QueuePosition) {
 }
 
 // What to show when a jump didn't land on the selected song.
-const missedJump: Record<Exclude<JumpResult, "reached">, { title: string; message: string }> = {
+// An unclear landing isn't reported, since it may well have reached the song.
+const missedJump: Record<Exclude<JumpResult, "reached" | "unclear">, { title: string; message: string }> = {
   short: { title: "Stopped before the song you picked", message: "Spotify missed some skips. Press Play on it again." },
   past: { title: "Went past the song you picked", message: "Spotify skipped further than asked." },
 };
@@ -117,7 +118,7 @@ export function PlayFromQueueAction({ uri, ...position }: PlayFromQueueActionPro
       }
 
       const result = await landed.catch(() => undefined);
-      const missed = result && result !== "reached" ? missedJump[result] : undefined;
+      const missed = result === "short" || result === "past" ? missedJump[result] : undefined;
 
       if (closeWindowOnAction) {
         if (missed) await showHUD(missed.title);
