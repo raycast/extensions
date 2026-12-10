@@ -581,8 +581,33 @@ export function recommendCostOptimalRoute(
   };
 }
 
-export function formatGatewayProbeSummary(probe: GatewayProbeResult): string {
+export function formatGatewayProbeSummary(
+  probe: GatewayProbeResult,
+  latestError?: Error | string | null,
+): string {
   const gatewayLabel = getGatewayTypeLabel(probe.gatewayType);
+  const hasRefreshError =
+    latestError instanceof Error ||
+    (typeof latestError === "string" && latestError.trim().length > 0);
+  if (hasRefreshError) {
+    const errorMessage =
+      latestError instanceof Error
+        ? latestError.message.trim() || "Unknown error"
+        : String(latestError).trim();
+    const staleCheckedLabel = probe.ok
+      ? "Last Successful Probe (stale)"
+      : "Last Saved Probe (stale)";
+    return [
+      `${gatewayLabel} Gateway Pulse — Outage (Refresh Failed)`,
+      `Status: Outage / Refresh Failed (${errorMessage})`,
+      `Endpoint: ${probe.endpoint}`,
+      `${staleCheckedLabel}: ${probe.checkedAtIso}`,
+      `Latency (stale): ${probe.latencyMs} ms`,
+      `Models Available (stale): ${probe.modelCount}`,
+      `Bearer Auth Sent: ${probe.authConfigured ? "Yes (hidden)" : "No"}`,
+    ].join("\n");
+  }
+
   const statusLine = probe.ok
     ? `Healthy (${probe.statusCode ?? 200} OK)`
     : `Error (${probe.error ?? (probe.statusCode ? `HTTP ${probe.statusCode}` : "Unknown")})`;

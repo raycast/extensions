@@ -85,7 +85,7 @@ export default function GatewayStatusCommand() {
           }
       : { value: "Probing...", color: Color.Yellow };
 
-  const probeSummaryText = probe ? formatGatewayProbeSummary(probe) : "";
+  const probeSummaryText = probe ? formatGatewayProbeSummary(probe, error) : "";
 
   const summaryMarkdown = probe
     ? [
