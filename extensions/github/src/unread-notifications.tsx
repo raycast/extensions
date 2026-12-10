@@ -13,7 +13,7 @@ import {
   Toast,
   Keyboard,
 } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useMemo } from "react";
 
 import { getGitHubClient } from "./api/githubClient";
@@ -32,6 +32,15 @@ import { useViewer } from "./hooks/useViewer";
 const preferences = getPreferenceValues<Preferences.UnreadNotifications>();
 
 type NotificationWithIcon = Notification & { icon?: { value: Image; tooltip: string } };
+
+// launchCommand rejects when the Notifications command is disabled, so say so instead of failing silently.
+async function openNotificationsCommand() {
+  try {
+    await launchCommand({ name: "notifications", type: LaunchType.UserInitiated });
+  } catch (error) {
+    await showFailureToast(error, { title: "Could not open Notifications" });
+  }
+}
 
 function UnreadNotifications() {
   const { octokit } = getGitHubClient();
@@ -149,9 +158,12 @@ function UnreadNotifications() {
             const title = notification.subject.title;
             const updatedAt = new Date(notification.updated_at);
             const tooltip = getNotificationTooltip(updatedAt);
-            // The status colors match the Notifications command. A notification that moved up after one
-            // was marked as read has no icon until the refetch.
-            const icon = notification.icon?.value ?? { source: Icon.Bell, tintColor: Color.PrimaryText };
+            // The status colors match the Notifications command; icons without one keep the text color so they
+            // stay visible in light mode. A notification that moved up after one was marked as read has no icon
+            // until the refetch.
+            const icon = notification.icon
+              ? { ...notification.icon.value, tintColor: notification.icon.value.tintColor ?? Color.PrimaryText }
+              : { source: Icon.Bell, tintColor: Color.PrimaryText };
             return (
               <MenuBarExtra.Item
                 key={notification.id}
@@ -176,10 +188,7 @@ function UnreadNotifications() {
           <MenuBarExtra.Item title="No Unread Notifications" />
         )}
         {hasUnread && data.length > maxItems ? (
-          <MenuBarExtra.Item
-            title={`... ${data.length - maxItems} more`}
-            onAction={() => launchCommand({ name: "notifications", type: LaunchType.UserInitiated })}
-          />
+          <MenuBarExtra.Item title={`... ${data.length - maxItems} more`} onAction={openNotificationsCommand} />
         ) : null}
       </MenuBarExtra.Section>
 
@@ -199,7 +208,7 @@ function UnreadNotifications() {
           title="View All Notifications"
           icon={Icon.Eye}
           shortcut={Keyboard.Shortcut.Common.OpenWith}
-          onAction={() => launchCommand({ name: "notifications", type: LaunchType.UserInitiated })}
+          onAction={openNotificationsCommand}
         />
 
         <MenuBarExtra.Item
