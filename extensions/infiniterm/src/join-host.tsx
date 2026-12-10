@@ -1,6 +1,7 @@
-import { Action, ActionPanel, Form, Icon, Keyboard, List, openExtensionPreferences, useNavigation } from "@raycast/api";
+import { Action, ActionPanel, Form, Icon, Keyboard, List, useNavigation } from "@raycast/api";
 import { useCachedPromise, useForm } from "@raycast/utils";
 import { useState } from "react";
+import { IftErrorActions } from "./components/ift-error-actions.tsx";
 import { joinHost, supportsJoin } from "./lib/ift.ts";
 import { colorProblem, hostLabel, hostProblem, listJoinedHosts, newJoinArgs, rejoinArgs } from "./lib/joins.ts";
 
@@ -43,13 +44,6 @@ export default function Command() {
   const { data: supported, isLoading, error } = useCachedPromise(supportsJoin, [], { keepPreviousData: false });
   const [hosts] = useState(listJoinedHosts);
 
-  // Both failures come down to the ift Path preference, so offer it right here.
-  const fixPath = (
-    <ActionPanel>
-      <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
-    </ActionPanel>
-  );
-
   if (error) {
     return (
       <List>
@@ -57,7 +51,7 @@ export default function Command() {
           icon={Icon.ExclamationMark}
           title="Cannot run ift"
           description={error.message}
-          actions={fixPath}
+          actions={<IftErrorActions />}
         />
       </List>
     );
@@ -71,7 +65,7 @@ export default function Command() {
           icon={Icon.ExclamationMark}
           title="This ift has no join verb yet"
           description="Needs infiniterm 0.6.0 or newer. Check the ift Path preference if you expected it."
-          actions={fixPath}
+          actions={<IftErrorActions />}
         />
       </List>
     );

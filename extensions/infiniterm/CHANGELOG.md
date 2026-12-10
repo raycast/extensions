@@ -3,6 +3,7 @@
 ## [Join Host] - {PR_MERGE_DATE}
 
 - New Join Host command: open a viewer window on another host's canvas, from the hosts you joined before or a new one
+- Error screens in Join Host and Go to Card offer Open Extension Preferences, and the card list offers Try Again
 
 ## [Initial Version] - 2026-11-08
 
