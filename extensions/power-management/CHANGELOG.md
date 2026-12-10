@@ -1,6 +1,6 @@
 # Power Management Changelog
 
-## [Power Status Widget] - {PR_MERGE_DATE}
+## [Power Status Widget] - 2026-12-10
 
 - The **Power Status** widget shows the battery gauge, the power source, and the active power mode in Raycast Root Search.
 - The ring is green above 30% charge. It is yellow from 11% to 30% and red at 10% or below.
