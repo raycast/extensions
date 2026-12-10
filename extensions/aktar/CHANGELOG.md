@@ -1,6 +1,6 @@
 # Aktar Changelog
 
-## [Token per Client] - {PR_MERGE_DATE}
+## [Token per Client] - 2026-12-10
 
 - The check that the app is Aktar names the extension's token by its id, so Aktar versions that give each client its own token (Mac 0.29.0, Windows and Linux 0.23.0) prove themselves with this one. Older versions ignore the id and keep working
 
