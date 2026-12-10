@@ -4,17 +4,17 @@ Control your [Metrix.Bar](https://metrix.bar/) dashboards directly from [Raycast
 
 ## Screenshots
 
-|                Search Dashboards                |                Dashboard Actions                |
-| :---------------------------------------------: | :---------------------------------------------: |
-| ![Search Dashboards](metadata/metrix-bar-1.png) | ![Dashboard Actions](metadata/metrix-bar-2.png) |
+|              Search Dashboards               |              Dashboard Actions               |
+| :------------------------------------------: | :------------------------------------------: |
+| ![Search Dashboards](media/metrix-bar-1.png) | ![Dashboard Actions](media/metrix-bar-2.png) |
 
-|                Dashboard Details                |                Browse Registries                |
-| :---------------------------------------------: | :---------------------------------------------: |
-| ![Dashboard Details](metadata/metrix-bar-3.png) | ![Browse Registries](metadata/metrix-bar-4.png) |
+|              Dashboard Details               |              Browse Registries               |
+| :------------------------------------------: | :------------------------------------------: |
+| ![Dashboard Details](media/metrix-bar-3.png) | ![Browse Registries](media/metrix-bar-4.png) |
 
-|                Plus Inbox Messages                |
-| :-----------------------------------------------: |
-| ![Plus Inbox Messages](metadata/metrix-bar-5.png) |
+|              Plus Inbox Messages               |
+| :--------------------------------------------: |
+| ![Plus Inbox Messages](media/metrix-bar-5.png) |
 
 ## What You Can Do
 
@@ -51,7 +51,7 @@ Press `Enter` to act on the selected dashboard:
 | Dashboard State              | Press Enter             | Key Actions (`⌘K`)                                                                                                                                                                                                                                                                             |
 | :--------------------------- | :---------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Enabled                      | Open panel              | Open Dashboard Settings, Panel Actions (`Open in Window`, `Toggle Panel`, `Close Panel`, `Open in Full Screen`, `Launch Standalone App` on Plus), Refresh Dashboard, Show Details, Add to Raycast Search, Copy Panel Link, Pin/Unpin, Manage Dashboard (`Rename…`, `Move to Group`, `Disable`) |
-| Disabled (tagged `Disabled`) | Open dashboard settings | Enable Dashboard, Show Details, Pin/Unpin, Manage Dashboard (`Rename…`, `Move to Group`)                                                                                                                                                                                                       |
+| Disabled (tagged `Disabled`) | Open dashboard settings | Show Details, Enable Dashboard, Pin/Unpin, Manage Dashboard (`Rename…`, `Move to Group`)                                                                                                                                                                                                       |
 
 ### Keyboard Shortcuts
 

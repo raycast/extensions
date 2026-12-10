@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Icon, List, open, openExtensionPreferences, showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import type { ReactElement } from "react";
 
 import {
@@ -22,10 +23,8 @@ export async function showMetrixErrorToast(title: string, error: unknown): Promi
         ? { title: "Open Preferences", onAction: () => void openExtensionPreferences() }
         : undefined;
 
-  await showToast({
-    style: Toast.Style.Failure,
+  await showFailureToast(new Error(message), {
     title,
-    message,
     primaryAction,
   });
 }

@@ -132,16 +132,26 @@ export function messageSender(message: Pick<InboxMessage, "sender">, parsed?: In
   return parsed?.parsed.from.length ? formatAddresses(parsed.parsed.from) : message.sender || "Unknown";
 }
 
+function escapeMarkdown(value: string): string {
+  return value.replaceAll(/[\\`*_[\]<>#!~|]/gu, "\\$&");
+}
+
+function escapeMarkdownInline(value: string): string {
+  return escapeMarkdown(value.replaceAll(/[\r\n]+/gu, " "));
+}
+
 export function formatInboxMessageMarkdown(message: InboxParsedMessage): string {
-  const subject = messageSubject(message, message);
-  const body = message.parsed.text.trim() || "_Empty message body._";
+  const subject = escapeMarkdownInline(messageSubject(message, message));
+  const rawBody = message.parsed.text.trim();
+  const body = rawBody ? escapeMarkdown(rawBody) : "_Empty message body._";
   const parts = [`# ${subject}`, body];
   if (message.parsed.truncated) {
     parts.push("> Message body was truncated by Metrix.Bar.");
   }
   if (message.parsed.attachments.length > 0) {
     const lines = message.parsed.attachments.map(
-      (attachment) => `- ${attachment.name || "Attachment"} (${attachment.type}, ${formatBytes(attachment.size)})`,
+      (attachment) =>
+        `- ${escapeMarkdownInline(attachment.name || "Attachment")} (${escapeMarkdownInline(attachment.type)}, ${formatBytes(attachment.size)})`,
     );
     parts.push(`## Attachments\n\n${lines.join("\n")}`);
   }
@@ -156,7 +166,7 @@ export function formatInboxMessageDetailMarkdown(
   const parsed = detailState.status === "ready" || detailState.status === "loading" ? detailState.data : undefined;
   if (parsed) return formatInboxMessageMarkdown(parsed);
 
-  const subject = messageSubject(message);
+  const subject = escapeMarkdownInline(messageSubject(message));
   if (detailState.status === "error") {
     const errorLine = `> Could not load message content: ${safeErrorMessage(detailState.error, "Refresh and try again.")}`;
     return options?.includeHeaderOnError ? `# ${subject}\n\n${errorLine}` : errorLine;

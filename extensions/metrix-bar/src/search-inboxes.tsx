@@ -55,7 +55,7 @@ function InboxActions({
         });
         return;
       }
-      await Clipboard.copy(webhookUrl);
+      await Clipboard.copy(webhookUrl, { concealed: true });
       await showToast({ style: Toast.Style.Success, title: "Copied Webhook URL", message: inbox.name });
     } catch (error) {
       await showMetrixErrorToast("Could Not Copy Webhook URL", error);
