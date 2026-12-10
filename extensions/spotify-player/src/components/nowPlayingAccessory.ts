@@ -6,6 +6,6 @@ export type NowPlayingState = "playing" | "paused";
 // plays, still gray while it's paused.
 export function nowPlayingAccessory(state: NowPlayingState): List.Item.Accessory {
   return state === "paused"
-    ? { icon: { source: "now-paused-flat.png" }, tooltip: "Paused" }
-    : { icon: { source: "now-playing.gif" }, tooltip: "Now Playing" };
+    ? { icon: { source: "paused.png" }, tooltip: "Paused" }
+    : { icon: { source: "playing.gif" }, tooltip: "Now Playing" };
 }

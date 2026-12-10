@@ -144,13 +144,12 @@ test("the Queue command shows the playing song above the upcoming ones", async (
   assert.deepEqual(titles(sections[0]), ["Song now"]);
   assert.deepEqual(titles(sections[1]), ["Song a", "Song b"]);
   // Only the playing song shows the equalizer. This fixture has no playback state, which counts as playing.
-  assert.deepEqual(renderer.root.findAllByType("List.Item").map(equalizerIcon), ["now-playing.gif", null, null]);
+  assert.deepEqual(renderer.root.findAllByType("List.Item").map(equalizerIcon), ["playing.gif", null, null]);
   await act(async () => renderer.unmount());
 });
 
 const equalizerIcon = (item) =>
-  item.props.accessories.map((a) => a.icon?.source).find((source) => /^now-(playing|paused)/.test(source ?? "")) ??
-  null;
+  item.props.accessories.map((a) => a.icon?.source).find((source) => /^(playing|paused)\./.test(source ?? "")) ?? null;
 
 test("the playing song shows still bars while playback is paused", async () => {
   resetStats();
@@ -163,7 +162,7 @@ test("the playing song shows still bars while playback is paused", async () => {
   });
   await settle();
   const items = renderer.root.findAllByType("List.Item");
-  assert.deepEqual(items.map(equalizerIcon), ["now-paused-flat.png", null]);
+  assert.deepEqual(items.map(equalizerIcon), ["paused.png", null]);
   assert.equal(items[0].props.accessories[0].tooltip, "Paused");
   await act(async () => renderer.unmount());
 });
@@ -414,14 +413,14 @@ test("Enter on the playing song pauses it, then resumes it without skipping or r
   await settle();
   assert.equal(state.isPlaying, false);
   assert.equal(primary().props.title, "Play");
-  assert.equal(equalizerIcon(nowPlaying()), "now-paused-flat.png");
+  assert.equal(equalizerIcon(nowPlaying()), "paused.png");
   assert.equal(toasts.at(-1).title, "Paused");
 
   await act(async () => primary().props.onAction());
   await settle();
   assert.equal(state.isPlaying, true);
   assert.equal(primary().props.title, "Pause");
-  assert.equal(equalizerIcon(nowPlaying()), "now-playing.gif");
+  assert.equal(equalizerIcon(nowPlaying()), "playing.gif");
   assert.equal(toasts.at(-1).title, "Playing");
   // Resuming sends no song or context, so Spotify keeps the queue.
   assert.equal(state.played.length, 1);
@@ -451,14 +450,14 @@ test("a quick Pause then Play is carried out in that order and ends up playing",
   await settle();
   // The row flips right away, before Spotify has paused.
   assert.equal(primary().props.title, "Play");
-  assert.equal(equalizerIcon(nowPlaying()), "now-paused-flat.png");
+  assert.equal(equalizerIcon(nowPlaying()), "paused.png");
   const playing = primary().props.onAction();
   await act(async () => Promise.all([pausing, playing]));
   await settle();
   assert.deepEqual(state.commands, ["pause", "play"]);
   assert.equal(state.isPlaying, true);
   assert.equal(primary().props.title, "Pause");
-  assert.equal(equalizerIcon(nowPlaying()), "now-playing.gif");
+  assert.equal(equalizerIcon(nowPlaying()), "playing.gif");
   await act(async () => renderer.unmount());
 });
 
@@ -475,7 +474,7 @@ test("Pause shows right away, survives a refresh while Spotify is slow, and goes
   const pausing = primary().props.onAction();
   await settle();
   assert.equal(primary().props.title, "Play");
-  assert.equal(equalizerIcon(nowPlaying()), "now-paused-flat.png");
+  assert.equal(equalizerIcon(nowPlaying()), "paused.png");
   // The 5-second refresh comes due while Spotify hasn't answered. It must not undo what the row shows.
   await wait(5200);
   await settle();
@@ -485,7 +484,7 @@ test("Pause shows right away, survives a refresh while Spotify is slow, and goes
   await settle();
   assert.equal(state.isPlaying, true);
   assert.equal(primary().props.title, "Pause");
-  assert.equal(equalizerIcon(nowPlaying()), "now-playing.gif");
+  assert.equal(equalizerIcon(nowPlaying()), "playing.gif");
   assert.equal(toasts.at(-1).title, "Failed to pause");
   assert.equal(toasts.at(-1).style, "failure");
   assert.ok(!toasts.some((toast) => toast.title === "Paused"));
@@ -532,7 +531,7 @@ test("a pause stays shown when Spotify reports the old state for a moment", asyn
   await settle();
   assert.equal(state.isPlaying, false);
   assert.equal(primary().props.title, "Play");
-  assert.equal(equalizerIcon(nowPlaying()), "now-paused-flat.png");
+  assert.equal(equalizerIcon(nowPlaying()), "paused.png");
   await act(async () => renderer.unmount());
 });
 
@@ -567,7 +566,7 @@ test("a pause or new song from another app shows up while the list is open", asy
   await act(() => new Promise((r) => setTimeout(r, 5200)));
   await settle();
   assert.equal(primary().props.title, "Play");
-  assert.equal(equalizerIcon(nowPlaying()), "now-paused-flat.png");
+  assert.equal(equalizerIcon(nowPlaying()), "paused.png");
   assert.equal(nowPlaying().props.title, uri("a"));
   await act(async () => renderer.unmount());
 });
