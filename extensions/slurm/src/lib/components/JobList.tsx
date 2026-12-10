@@ -256,11 +256,7 @@ function JobItem({
             onAction={() => push(<JobDetailView host={host} jobId={job.jobId} owned={owned} />)}
           />
           <ActionPanel.Section>
-            <Action.CopyToClipboard
-              title="Copy Job ID"
-              content={job.jobId}
-              shortcut={{ modifiers: ["cmd"], key: "." }}
-            />
+            <Action.CopyToClipboard title="Copy Job ID" content={job.jobId} shortcut={Keyboard.Shortcut.Common.Copy} />
             <Action
               title="Cancel Job"
               icon={Icon.Stop}

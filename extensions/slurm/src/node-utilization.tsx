@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Action, ActionPanel, Color, Detail, Icon, List, environment, useNavigation } from "@raycast/api";
+import { Action, ActionPanel, Color, Detail, Icon, List, environment, useNavigation, Keyboard } from "@raycast/api";
 import { usePoll } from "./lib/live";
 import { useCachedPromise } from "@raycast/utils";
 import { listJobs, listNodes, type Job, type SlurmNode } from "./lib/slurm";
@@ -379,7 +379,7 @@ function ClusterOverview({ host, names, meUser }: { host: string; names: string[
           <Action
             title="Refresh"
             icon={Icon.ArrowClockwise}
-            shortcut={{ modifiers: ["cmd"], key: "r" }}
+            shortcut={Keyboard.Shortcut.Common.Refresh}
             onAction={() => revalidate()}
           />
           {nodes.length ? (

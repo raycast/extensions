@@ -1,4 +1,14 @@
-import { Action, ActionPanel, Color, Icon, List, Toast, showToast, updateCommandMetadata } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Color,
+  Icon,
+  List,
+  Toast,
+  showToast,
+  updateCommandMetadata,
+  Keyboard,
+} from "@raycast/api";
 import { usePoll } from "./lib/live";
 import { useCachedPromise } from "@raycast/utils";
 import {
@@ -273,10 +283,10 @@ function ClusterItem({
           <Action
             title="Reload SSH Config"
             icon={Icon.ArrowClockwise}
-            shortcut={{ modifiers: ["cmd"], key: "r" }}
+            shortcut={Keyboard.Shortcut.Common.Refresh}
             onAction={onReload}
           />
-          <Action.CopyToClipboard title="Copy Alias" content={host.name} shortcut={{ modifiers: ["cmd"], key: "." }} />
+          <Action.CopyToClipboard title="Copy Alias" content={host.name} shortcut={Keyboard.Shortcut.Common.Copy} />
         </ActionPanel>
       }
     />

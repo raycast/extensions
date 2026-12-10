@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Color, Icon, LaunchType, List, launchCommand } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, LaunchType, List, launchCommand, Keyboard } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { openMasterInTerminal } from "../ssh";
 import type { SshErrorInfo, SshErrorKind } from "../errors";
@@ -56,7 +56,7 @@ export function ClusterAuthRow({ host, info, onReauth }: { host: string; info: S
             <Action
               title="Retry"
               icon={Icon.ArrowClockwise}
-              shortcut={{ modifiers: ["cmd"], key: "r" }}
+              shortcut={Keyboard.Shortcut.Common.Refresh}
               onAction={onReauth}
             />
           )}

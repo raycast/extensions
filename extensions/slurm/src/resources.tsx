@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Action, ActionPanel, Color, Detail, Icon, List, environment, useNavigation } from "@raycast/api";
+import { Action, ActionPanel, Color, Detail, Icon, List, environment, useNavigation, Keyboard } from "@raycast/api";
 import { usePoll } from "./lib/live";
 import { useCachedPromise } from "@raycast/utils";
 import { listNodes, type SlurmNode } from "./lib/slurm";
@@ -127,7 +127,7 @@ function GroupItem({ g, host }: { g: Group; host: string }) {
             <Action.CopyToClipboard
               title="Copy Hostlist"
               content={compressHostlist(g.nodes.map((n) => n.name))}
-              shortcut={{ modifiers: ["cmd"], key: "." }}
+              shortcut={Keyboard.Shortcut.Common.Copy}
             />
             <Action.CopyToClipboard title="Copy Node Names" content={g.nodes.map((n) => n.name).join(",")} />
             <Action.CopyToClipboard title="Copy Shape Description" content={title} />
@@ -207,7 +207,7 @@ function GroupDetail({ initial, host }: { initial: Group; host: string }) {
           <Action
             title="Refresh"
             icon={Icon.ArrowClockwise}
-            shortcut={{ modifiers: ["cmd"], key: "r" }}
+            shortcut={Keyboard.Shortcut.Common.Refresh}
             onAction={() => revalidate()}
           />
         </ActionPanel>

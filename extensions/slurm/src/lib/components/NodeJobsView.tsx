@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Action, ActionPanel, Color, Icon, List, useNavigation } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, List, useNavigation, Keyboard } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { listNodeJobs, listNodes, type NodeJob, type SlurmNode } from "../slurm";
 import { usePoll } from "../live";
@@ -180,11 +180,7 @@ function NodeJobRow({
             onAction={() => push(<JobDetailView host={host} jobId={job.jobId} owned={owned} />)}
           />
           <ActionPanel.Section>
-            <Action.CopyToClipboard
-              title="Copy Job ID"
-              content={job.jobId}
-              shortcut={{ modifiers: ["cmd"], key: "." }}
-            />
+            <Action.CopyToClipboard title="Copy Job ID" content={job.jobId} shortcut={Keyboard.Shortcut.Common.Copy} />
             <Action.CopyToClipboard title="Copy User" content={job.user} />
           </ActionPanel.Section>
         </ActionPanel>

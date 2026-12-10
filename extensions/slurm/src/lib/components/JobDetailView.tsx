@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Action, ActionPanel, Color, Detail, Icon, environment } from "@raycast/api";
+import { Action, ActionPanel, Color, Detail, Icon, environment, Keyboard } from "@raycast/api";
 import { usePoll } from "../live";
 import { useCachedPromise } from "@raycast/utils";
 import { showJob, streamJobMetrics } from "../slurm";
@@ -133,18 +133,14 @@ export function JobDetailView({ host, jobId, owned = false }: { host: string; jo
           <Action
             title="Refresh"
             icon={Icon.ArrowClockwise}
-            shortcut={{ modifiers: ["cmd"], key: "r" }}
+            shortcut={Keyboard.Shortcut.Common.Refresh}
             onAction={() => {
               revalidate();
               if (pending) revalidateQueue();
             }}
           />
           <ActionPanel.Section>
-            <Action.CopyToClipboard
-              title="Copy Job ID"
-              content={displayId}
-              shortcut={{ modifiers: ["cmd"], key: "." }}
-            />
+            <Action.CopyToClipboard title="Copy Job ID" content={displayId} shortcut={Keyboard.Shortcut.Common.Copy} />
             {meaningful(fields?.StdOut) ? (
               <Action.CopyToClipboard title="Copy Output Path" content={meaningful(fields?.StdOut)} />
             ) : null}
