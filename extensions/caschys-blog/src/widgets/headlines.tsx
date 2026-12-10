@@ -8,7 +8,7 @@ import {
   launchCommand,
   openExtensionPreferences,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { useRef } from "react";
 import { htmlToPlainText, loadArticles, safeParseDate, type Article } from "../utils";
 
@@ -54,7 +54,13 @@ export default function Headlines() {
           <Action
             title="Open Latest Articles"
             icon={Icon.List}
-            onAction={() => launchCommand({ name: "latest-articles", type: LaunchType.UserInitiated })}
+            onAction={async () => {
+              try {
+                await launchCommand({ name: "latest-articles", type: LaunchType.UserInitiated });
+              } catch (error) {
+                await showFailureToast(error, { title: "Could not open Latest Articles" });
+              }
+            }}
           />
           <Action
             title="Refresh Headlines"

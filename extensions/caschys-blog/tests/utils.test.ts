@@ -92,15 +92,33 @@ describe("fetchArticles", () => {
     expect(showToast).not.toHaveBeenCalled();
   });
 
-  it("reports a cold widget timeout as a completed failure", async () => {
+  it("uses the same deadline to cancel a redirected headline request", async () => {
     const { loadArticles } = await import("../src/utils");
-    httpsGet.mockImplementation(() => {
-      throw Object.assign(new Error("Aborted"), { name: "AbortError" });
-    });
-    await expect(loadArticles("headlines")).rejects.toMatchObject({
-      name: "Error",
-      message: "The feed request timed out",
-    });
+    const controller = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(controller.signal);
+    try {
+      const signals: AbortSignal[] = [];
+      httpsGet.mockImplementation((_url, options, callback) => {
+        const request = Object.assign(new EventEmitter(), { setTimeout: vi.fn() });
+        signals.push(options.signal);
+        if (signals.length === 1) {
+          queueMicrotask(() => callback({ statusCode: 302, headers: { location: "/feed/" }, resume: vi.fn() }));
+        } else {
+          options.signal?.addEventListener("abort", () => request.emit("error", controller.signal.reason));
+        }
+        return request;
+      });
+      const result = loadArticles("headlines");
+      await vi.waitFor(() => expect(signals).toHaveLength(2));
+      expect(signals[0]).toBe(controller.signal);
+      expect(signals[1]).toBe(controller.signal);
+      expect(timeout).toHaveBeenCalledWith(20_000);
+      const rejected = expect(result).rejects.toThrow("The feed request timed out");
+      controller.abort();
+      await rejected;
+    } finally {
+      timeout.mockRestore();
+    }
   });
 
   it("keeps paging when WordPress returns fewer items than requested", async () => {
