@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "mcp-ads",
+    title: "MCP Ads",
+    description:
+      "Manage connected ad, analytics, and social accounts, including Google Ads, Meta Ads, TikTok Ads, LinkedIn Ads, Microsoft Ads, Snapchat Ads, Google Analytics 4, Search Console, Tag Manager, WordPress, Instagram, Facebook Pages, LinkedIn, Threads, X, and TikTok. Review performance, manage campaigns and budgets, and schedule or publish posts. MCP Ads says new campaigns start paused. This third-party server requires an MCP Ads account, paid access after any trial, and browser sign-in for each connected platform. See the provider's privacy policy at https://mcp-ads.com/privacy.",
+    icon: "https://mcp-ads.com/static/logo-512.png",
+    homepage: "https://mcp-ads.com/docs/quickstart",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp-ads.com/mcp-slim"],
+    },
+    remoteUrl: "https://mcp-ads.com/mcp-slim",
+  },
+  {
     name: "replyless",
     title: "Replyless",
     description:

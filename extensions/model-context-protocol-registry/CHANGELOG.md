@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add MCP Ads MCP Server] - 2026-12-10
+
+- Add MCP Ads for managing connected advertising and social accounts.
+
 ## [Add Replyless MCP Server] - 2026-12-10
 
 - Add Replyless to the official registry: search, read, draft, tidy and send Gmail, Outlook, Zoho Mail and IMAP email. Nine tools; drafts go to Replyless Drafts for review and email is sent only on request. Hosted Streamable HTTP server at https://mcp.replyless.ai/mcp with OAuth 2.1 sign-in (dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
