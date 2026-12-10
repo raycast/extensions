@@ -7,8 +7,8 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { NodeHtmlMarkdown } from "node-html-markdown";
 import { useEffect, useRef, useState } from "react";
+import TurndownService from "turndown";
 import {
   createFeverClient,
   type Article,
@@ -19,7 +19,11 @@ import {
 } from "./fever";
 
 const pageSize = 50;
-const markdown = new NodeHtmlMarkdown();
+const markdown = new TurndownService({
+  headingStyle: "atx",
+  codeBlockStyle: "fenced",
+});
+markdown.remove(["script", "style", "noscript"]);
 
 function articleTitle(article: Article) {
   return (
@@ -46,12 +50,7 @@ function ArticleDetail({
   const [article, setArticle] = useState(initialArticle);
   const updating = useRef(false);
   const url = articleUrl(article);
-  const body = markdown.translate(
-    article.html.replace(
-      /<(script|style|noscript)\b[^>]*>[\s\S]*?<\/\1>/gi,
-      "",
-    ),
-  );
+  const body = markdown.turndown(article.html);
 
   async function mark(status: ArticleStatus) {
     if (updating.current) return;
