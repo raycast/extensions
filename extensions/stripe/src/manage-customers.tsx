@@ -2,7 +2,7 @@ import { useScopedPush } from "@src/hooks/use-scoped-push";
 import { Action, ActionPanel, Icon, Keyboard, List, Color } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
-import { withProfileContext, ListContainer } from "@src/components";
+import { withProfileContext, ListContainer, ProfileSwitcherActions } from "@src/components";
 import { isSameScope, useStripeDashboard, useStripeClient, useProfileContext, useStripeScope } from "@src/hooks";
 import type { StripeScope } from "@src/hooks/use-stripe-scope";
 import { buildCustomerSearchQuery } from "@src/lib/customers";
@@ -167,6 +167,7 @@ function CustomerList() {
                     content={customer.id}
                     shortcut={Keyboard.Shortcut.Common.Copy}
                   />
+                  <ProfileSwitcherActions />
                 </ActionPanel>
               }
             />

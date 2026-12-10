@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
-import { useStripeDashboard, useProfileContext } from "@src/hooks";
+import { useStripeDashboard } from "@src/hooks";
 import { useStripeList } from "@src/hooks/use-stripe-api";
 import { convertTimestampToDate } from "@src/utils";
 import { STRIPE_ENDPOINTS } from "@src/enums";
@@ -112,18 +112,13 @@ const ConnectedAccounts = () => {
     (stripe, params) => stripe.accounts.list(params),
   );
   const { dashboardUrl } = useStripeDashboard();
-  const { activeProfile, activeEnvironment } = useProfileContext();
   const sections = useMemo(() => groupAccounts(data.map(toAccountViewModel)), [data]);
-
-  const profileLabel = activeProfile?.name ? ` - ${activeProfile.name}` : "";
-  const envLabel = activeEnvironment === "test" ? " (Test)" : " (Live)";
 
   return (
     <ListContainer
       isLoading={isLoading}
       isShowingDetail={sections.length > 0}
       pagination={pagination}
-      navigationTitle={`Connected Accounts${profileLabel}${envLabel}`}
       searchBarPlaceholder="Search accounts..."
     >
       {!isLoading && sections.length === 0 && (

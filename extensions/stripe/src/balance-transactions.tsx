@@ -5,7 +5,7 @@ import { useStripeDashboard } from "@src/hooks";
 import { useStripeList } from "@src/hooks/use-stripe-api";
 import { STRIPE_ENDPOINTS } from "@src/enums";
 import { toBalanceTransactionViewModel, type BalanceTransactionViewModel } from "@src/lib/mappers/balance-transactions";
-import { ListContainer, withProfileContext } from "@src/components";
+import { ListContainer, ProfileSwitcherActions, withProfileContext } from "@src/components";
 import { SHORTCUTS } from "@src/constants/keyboard-shortcuts";
 
 const TYPE_ICONS: Record<string, { source: Icon; tintColor: Color }> = {
@@ -45,6 +45,7 @@ const TransactionActions = ({
         shortcut={SHORTCUTS.COPY_SECONDARY}
       />
     )}
+    <ProfileSwitcherActions />
   </ActionPanel>
 );
 
@@ -124,6 +125,7 @@ const BalanceTransactions = () => {
           actions={
             <ActionPanel>
               <Action title="Reload" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              <ProfileSwitcherActions />
             </ActionPanel>
           }
         />

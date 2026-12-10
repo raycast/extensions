@@ -4,7 +4,7 @@ import { useStripeDashboard } from "@src/hooks";
 import { useStripeApi } from "@src/hooks/use-stripe-api";
 import { STRIPE_ENDPOINTS } from "@src/enums";
 import { toBalanceSections, type BalanceFundsViewModel } from "@src/lib/mappers/balance";
-import { ListContainer, withProfileContext } from "@src/components";
+import { ListContainer, ProfileSwitcherActions, withProfileContext } from "@src/components";
 import { SHORTCUTS } from "@src/constants/keyboard-shortcuts";
 
 /**
@@ -25,6 +25,7 @@ const BalanceActions = ({ funds, dashboardUrl }: { funds: BalanceFundsViewModel;
     />
     <Action.CopyToClipboard title="Copy Amount" content={funds.amount} shortcut={SHORTCUTS.COPY_PRIMARY} />
     <Action.CopyToClipboard title="Copy Currency" content={funds.currencyLabel} shortcut={SHORTCUTS.COPY_SECONDARY} />
+    <ProfileSwitcherActions />
   </ActionPanel>
 );
 
@@ -74,6 +75,7 @@ const Balance = () => {
           actions={
             <ActionPanel>
               <Action title="Reload" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              <ProfileSwitcherActions />
             </ActionPanel>
           }
         />
