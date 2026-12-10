@@ -24,7 +24,12 @@ export default withResend(Command);
 function Command({ launchContext }: LaunchProps<{ launchContext?: ThreadLaunchContext }>) {
   if (launchContext?.thread) {
     return (
-      <ThreadDetail selector={{ inboxId: launchContext.inboxId }} thread={launchContext.thread} onChange={() => {}} />
+      <ThreadDetail
+        selector={{ inboxId: launchContext.inboxId }}
+        thread={launchContext.thread}
+        onChange={() => {}}
+        isRoot
+      />
     );
   }
   return <Inboxes />;
@@ -244,10 +249,12 @@ function ThreadDetail({
   selector,
   thread,
   onChange,
+  isRoot = false,
 }: {
   selector: InboxSelector;
   thread: InboxThread;
   onChange: () => void;
+  isRoot?: boolean;
 }) {
   const {
     data: { emails, hasMore },
@@ -293,7 +300,7 @@ function ThreadDetail({
   return (
     <Detail
       isLoading={isLoading}
-      navigationTitle={thread.subject || "Thread"}
+      navigationTitle={isRoot ? undefined : thread.subject || "Thread"}
       markdown={[
         `# ${thread.subject || "(No Subject)"}`,
         ...emails.map(formatEmail),
