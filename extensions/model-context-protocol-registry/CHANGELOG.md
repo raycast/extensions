@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add HausCraft MCP Server] - {PR_MERGE_DATE}
+
+- Add HausCraft to the official registry: design and build houses in 3D from a conversation, every piece sized, with a materials takeoff. Hosted Streamable HTTP server at https://hauscraft.app/mcp with OAuth sign-in (PKCE, dynamic client registration) asked only for account tools, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Neattrim MCP Server] - 2026-12-10
 
 - Add Neattrim to the official registry: video, audio and image tools (trim, compress, convert, GIFs, subtitles, transcription, translation, background removal, shorts). 31 tools that run on Neattrim's servers. Hosted Streamable HTTP server at https://api.neattrim.com/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

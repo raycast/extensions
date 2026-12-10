@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "hauscraft",
+    title: "HausCraft",
+    description:
+      "Design and build houses in 3D from a conversation: walls, roofs, rooms, doors and windows, decks, fences and the lot, every board sized, with a materials takeoff of lumber, sheathing, roofing and flooring. Calculators for rafters, trusses, stairs, decks, joists and fences answer with a cut list and a 3D model, no account needed. Signed in, your properties are kept: change any part of a building by asking, build a house from a floor plan picture or PDF, furnish rooms, run wiring and plumbing, and see it from any side. Official server run by HausCraft. Hosted Streamable HTTP server at https://hauscraft.app/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration), asked only when an account's tool is called.",
+    icon: "https://hauscraft.app/logo/mark-512.png",
+    homepage: "https://hauscraft.app/ai/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://hauscraft.app/mcp"],
+    },
+    remoteUrl: "https://hauscraft.app/mcp",
+  },
+  {
     name: "neattrim",
     title: "Neattrim",
     description:
