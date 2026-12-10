@@ -33,7 +33,8 @@
       "type": "password",
       "required": false,
       "title": "Personal API Key (Optional)",
-      "description": "Optional nb_live_ personal API key fallback; leave blank to sign in via Noteboxd OAuth 2.1."
+      "description": "Optional nb_live_ personal API key fallback; leave blank to sign in via Noteboxd OAuth 2.1.",
+      "placeholder": "nb_live_..."
     },
     {
       "name": "apiBaseUrl",
@@ -41,7 +42,8 @@
       "required": false,
       "default": "https://www.noteboxd.com",
       "title": "Noteboxd URL",
-      "description": "Noteboxd server origin (https://www.noteboxd.com by default)."
+      "description": "Noteboxd server origin (https://www.noteboxd.com by default).",
+      "placeholder": "https://www.noteboxd.com"
     }
   ],
   "commands": [
@@ -216,6 +218,50 @@
           },
           {
             "meetsCriteria": "Lists Aventus by Creed from the wishlist"
+          }
+        ]
+      },
+      {
+        "input": "@noteboxd-raycast Log Aventus by Creed as what I'm wearing today",
+        "mocks": {
+          "log-wearing": {
+            "ok": true,
+            "logged": {
+              "id": "1",
+              "name": "Aventus",
+              "brand": "Creed"
+            }
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "log-wearing"
+          },
+          {
+            "meetsCriteria": "Confirms Aventus by Creed was logged as wearing today"
+          }
+        ]
+      },
+      {
+        "input": "@noteboxd-raycast Save Aventus by Creed to my wishlist",
+        "mocks": {
+          "save-fragrance": {
+            "ok": true,
+            "saved": {
+              "id": "1",
+              "name": "Aventus",
+              "brand": "Creed"
+            },
+            "target": "wishlist",
+            "status": null
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "save-fragrance"
+          },
+          {
+            "meetsCriteria": "Confirms Aventus by Creed was saved to the wishlist"
           }
         ]
       }
