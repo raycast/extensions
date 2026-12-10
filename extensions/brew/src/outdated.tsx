@@ -162,9 +162,17 @@ function ShowUpgradesContent() {
     [reviewPackages, filter, searchText],
   );
   const runPackages = useMemo(() => selectedPackages(shown, reviewSelection), [shown, reviewSelection]);
+  const pendingRunPackages = useMemo(
+    () =>
+      runPackages.filter(
+        (p) => upgrade.states.get(upgradeKey({ name: p.name, isCask: p.kind === "cask" }))?.status !== "upgraded",
+      ),
+    [runPackages, upgrade.states],
+  );
   const shownUpgradableCount = shown.filter((p) => p.pinned !== true).length;
   const allSelected = runPackages.length === shownUpgradableCount && shownUpgradableCount > 0;
-  const runTitle = runPackages.length === upgradableCount ? "Upgrade All" : `Upgrade ${runPackages.length} Selected`;
+  const runTitle =
+    pendingRunPackages.length === upgradableCount ? "Upgrade All" : `Upgrade ${pendingRunPackages.length} Selected`;
   // The packages of the run under way, kept from its start: the filter may
   // change mid-run, and a row outside the run must not read "Pending".
   const [runKeys, setRunKeys] = useState<ReadonlySet<string>>(new Set());
@@ -212,17 +220,22 @@ function ShowUpgradesContent() {
   }, [upgrade, cancelRefresh, runPackages]);
 
   const startUpgradeInTerminal = useCallback(async () => {
-    const selectedKeys = new Set(
-      runPackages
-        .filter(
-          (p) => upgrade.states.get(upgradeKey({ name: p.name, isCask: p.kind === "cask" }))?.status !== "upgraded",
-        )
-        .map((p) => selectionKey(p.kind, p.name)),
+    if (upgrade.isUpgrading || startingRef.current) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Brew is Busy",
+        message: "An upgrade is already running",
+      });
+      return;
+    }
+    const selectedKeys = new Set(pendingRunPackages.map((p) => selectionKey(p.kind, p.name)));
+    const base = applyPinOverridesToResults(
+      upgrade.isUpgrading ? (upgrade.outdated ?? data) : (data ?? upgrade.outdated),
+      pinOverrides,
     );
-    const base = upgrade.isUpgrading ? (upgrade.outdated ?? data) : (data ?? upgrade.outdated);
     const targets: Array<OutdatedCask | OutdatedFormula> = [
-      ...(base?.formulae.filter((f) => selectedKeys.has(selectionKey("formula", f.name))) ?? []),
-      ...(base?.casks.filter((c) => selectedKeys.has(selectionKey("cask", c.name))) ?? []),
+      ...(base?.formulae.filter((f) => f.pinned !== true && selectedKeys.has(selectionKey("formula", f.name))) ?? []),
+      ...(base?.casks.filter((c) => c.pinned !== true && selectedKeys.has(selectionKey("cask", c.name))) ?? []),
     ];
     if (targets.length === 0) {
       await showToast({
@@ -241,11 +254,32 @@ function ShowUpgradesContent() {
       });
       return;
     }
-    for (const pkg of targets) {
-      if (!(await ensureTrusted(pkg))) return;
+    startingRef.current = true;
+    try {
+      for (const pkg of targets) {
+        if (!(await ensureTrusted(pkg))) return;
+      }
+      await cancelRefresh();
+      try {
+        await runCommandInTerminal(brewUpgradePackagesCommand(targets));
+      } catch (err) {
+        await showBrewFailureToast("Could not open terminal", ensureError(err));
+        return;
+      }
+      revalidate();
+    } finally {
+      startingRef.current = false;
     }
-    await runCommandInTerminal(brewUpgradePackagesCommand(targets));
-  }, [runPackages, upgrade.states, upgrade.isUpgrading, upgrade.outdated, data, runCommandInTerminal]);
+  }, [
+    pendingRunPackages,
+    upgrade.isUpgrading,
+    upgrade.outdated,
+    data,
+    pinOverrides,
+    cancelRefresh,
+    runCommandInTerminal,
+    revalidate,
+  ]);
 
   const toggle = useCallback((key: string) => setSelection(toggleSelection(reviewSelection, key)), [reviewSelection]);
 
@@ -322,7 +356,7 @@ function ShowUpgradesContent() {
           isCask={isCask}
           pinned={(pinOverrides.get(key) ?? item.pinned) === true}
           included={reviewSelection.get(key) === true}
-          runTitle={runPackages.length > 0 ? runTitle : undefined}
+          runTitle={pendingRunPackages.length > 0 ? runTitle : undefined}
           terminalName={terminalName}
           terminalIcon={terminalIcon}
           allSelected={allSelected}
@@ -342,7 +376,7 @@ function ShowUpgradesContent() {
       pinOverrides,
       reviewSelection,
       runTitle,
-      runPackages.length,
+      pendingRunPackages.length,
       terminalName,
       terminalIcon,
       allSelected,

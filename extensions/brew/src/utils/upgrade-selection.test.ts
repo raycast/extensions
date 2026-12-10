@@ -13,6 +13,7 @@ import {
   brewName,
   brewUninstallCommand,
   brewUpgradeCommand,
+  brewUpgradePackagesCommand,
   isCask,
   normalizeOutdatedResults,
   pinLookupKey,
@@ -934,5 +935,41 @@ describe("pin lookup key", () => {
     expect(pinLookupKey("brotli")).toBe("brotli");
     expect(pinLookupKey("python@3.14")).toBe("python@3.14");
     expect(pinLookupKey("1password")).toBe("1password");
+  });
+});
+
+describe("brewUpgradePackagesCommand", () => {
+  const formula = {
+    name: "jq",
+    installed_versions: ["1.7"],
+    current_version: "1.7.1",
+    pinned: false,
+    pinned_version: null,
+  };
+  const cask = {
+    name: "raycast",
+    token: "raycast",
+    installed_versions: ["1.0"],
+    current_version: "1.1",
+    pinned: false,
+    pinned_version: null,
+  };
+
+  it("joins formula and cask commands with ; so a failing formula does not block casks", () => {
+    const cmd = brewUpgradePackagesCommand([formula, cask]);
+    expect(cmd).toContain("; ");
+    expect(cmd).not.toContain("&&");
+    expect(cmd).toContain("upgrade jq");
+    expect(cmd).toContain("upgrade --cask raycast");
+  });
+
+  it("emits a single command when only formulae or only casks are selected", () => {
+    const formulaCmd = brewUpgradePackagesCommand([formula]);
+    expect(formulaCmd).not.toContain(";");
+    expect(formulaCmd).not.toContain("--cask");
+
+    const caskCmd = brewUpgradePackagesCommand([cask]);
+    expect(caskCmd).not.toContain(";");
+    expect(caskCmd).toContain("--cask");
   });
 });

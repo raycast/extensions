@@ -549,5 +549,5 @@ export function brewUpgradePackagesCommand(packages: ReadonlyArray<Cask | Formul
   if (casks.length > 0) {
     commands.push(`${brewExecutable()} upgrade --cask ${casks.join(" ")}`);
   }
-  return commands.join(" && ");
+  return commands.join("; ");
 }
