@@ -1,13 +1,5 @@
 # Changelog
 
-## 2.16.0 - 2026-12-10
-
-### ✨ New
-
-- **Widgets**: Extensions can now show widgets at the top of Root Search, such as the pull requests waiting for review, the song that's playing or the numbers someone checks every morning. Declare them in the new `widgets` array in your manifest and render one of seven templates from `src/widgets/<name>.tsx`: `Widget.Charts`, `Widget.Gauges`, `Widget.List`, `Widget.Media`, `Widget.Stats`, `Widget.Status` or `Widget.Timer`. Users add them with **Manage Widgets** and choose their size. Widgets can refresh in the background with an `interval`, and cards and their items can have their own actions. See [Widgets](./widgets/getting-started.md) and the [Widget API reference](./api-reference/widget.md).
-- **Environment**: `environment.entryPointType` is now `"widget"` when your code runs as a widget.
-- **Preferences**: Widgets can declare their own preferences, typed as `Preferences.Widgets.<WidgetName>`. Called from a widget, `openCommandPreferences()` opens the widget's preferences.
-
 ## 2.10.0 - 2026-10-21
 
 ### ✨ New
