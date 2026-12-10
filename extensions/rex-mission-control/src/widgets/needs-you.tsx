@@ -43,6 +43,8 @@ export default function NeedsYou() {
         SHOWN.indexOf(a.status.state) - SHOWN.indexOf(b.status.state) ||
         (b.status.updated ?? "").localeCompare(a.status.updated ?? ""),
     );
+  // Name the host only when the card mixes hosts; otherwise it repeats on every row
+  const mixedHosts = new Set(waiting.map(({ session }) => session.host)).size > 1;
   const working = tabs.filter(({ status }) => status.state === "working").length;
 
   return (
@@ -72,7 +74,7 @@ export default function NeedsYou() {
             key={`${session.host}:${session.id}:${tab.id}`}
             id={`${session.host}:${session.id}:${tab.id}`}
             title={tab.name}
-            subtitle={session.host ? `${session.label} on ${session.host}` : session.label}
+            subtitle={mixedHosts && session.host ? `${session.label} on ${session.host}` : session.label}
             icon={{
               value: { source: (status.kind && KIND_ICONS[status.kind]) || look.icon, tintColor: look.color },
               tooltip: statusTitle(status),
