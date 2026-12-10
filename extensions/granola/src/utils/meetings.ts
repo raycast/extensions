@@ -458,8 +458,8 @@ export interface WeekStats {
   /** People you met this week: in your notes, and invited to meetings on your calendar that have started. */
   people: number;
   /**
-   * People whose first note with you is this week, or undefined when the loaded notes don't reach
-   * back before the week, so nobody can be told apart as new.
+   * People you met this week with no earlier note or calendar meeting with them, or undefined when
+   * the loaded notes don't reach back before the week, so nobody can be told apart as new.
    */
   newPeople?: number;
   /** When not every note was loaded: how far back `newPeople` looked for an earlier meeting. */
@@ -515,16 +515,20 @@ export function computeWeekStats(input: {
       ...started.flatMap((meeting) => meeting.attendees.map((person) => person.email)),
     ].filter(counts),
   );
-  // New means no earlier note with them, so it's only as good as how far back the notes go.
+  // New means met this week, counted the same way as People, with no note or calendar meeting with
+  // them before it. It's only as good as how far back the notes go; the calendar reaches two weeks.
   const { historySince } = input;
   let newPeople: number | undefined;
   if (historySince === undefined || historySince < weekStart) {
-    const index = buildPeopleIndex(records, self);
-    newPeople = 0;
-    for (const email of met) {
-      const firstMet = index.get(email)?.firstMet;
-      if (firstMet !== undefined && firstMet >= weekStart) newPeople += 1;
-    }
+    const metBefore = new Set([
+      ...records
+        .filter((record) => recordTime(record) < weekStart)
+        .flatMap((record) => record.people.map((person) => person.email)),
+      ...meetings
+        .filter((meeting) => meeting.start < weekStart)
+        .flatMap((meeting) => meeting.attendees.map((person) => person.email)),
+    ]);
+    newPeople = Array.from(met).filter((email) => !metBefore.has(email)).length;
   }
 
   return {

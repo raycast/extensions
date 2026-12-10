@@ -19,7 +19,7 @@ function formatHours(hours: number) {
 
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
-/** What New People counted: new means no earlier note, so it's only as good as how far back notes go. */
+/** What New People counted: new means no earlier note or meeting, so it's only as good as how far back notes go. */
 function newPeopleDetail(newPeople: number | undefined, since: number | undefined) {
   if (newPeople === undefined) return "Can't tell who's new: your notes loaded don't reach back before this week";
   if (since === undefined) return "People you met for the first time this week";

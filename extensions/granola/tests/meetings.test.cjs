@@ -418,6 +418,32 @@ test("This Week counts meetings from the calendar, with or without a note, and n
   assert.equal(stats.people, 2, "Dana from the meeting without a note, and Lee");
 });
 
+test("someone first met this week in a meeting without a note counts as new", () => {
+  const dana = { email: "dana@client.io", name: "Dana" };
+  const lee = { email: "lee@client.io", name: "Lee" };
+  const kim = { email: "kim@client.io", name: "Kim" };
+  // This week, no notes taken: a first meeting with Dana, and Lee and Kim again.
+  const intro = {
+    id: "intro",
+    title: "Intro",
+    start: NOW - 3 * HOUR,
+    end: NOW - 2 * HOUR,
+    attendees: [dana, lee, kim],
+  };
+  // Last week: a meeting with Lee on the calendar, and a note with Kim.
+  const lastWeek = {
+    id: "last",
+    title: "Sync",
+    start: NOW - 7 * 24 * HOUR,
+    end: NOW - 7 * 24 * HOUR + HOUR,
+    attendees: [lee],
+  };
+  const kimNote = record({ id: "kim", start: NOW - 8 * 24 * HOUR, end: NOW - 8 * 24 * HOUR + HOUR, people: [kim] });
+  const stats = m.computeWeekStats({ records: [kimNote], meetings: [lastWeek, intro], now: NOW, weekStartsOn: 1 });
+  assert.equal(stats.people, 3);
+  assert.equal(stats.newPeople, 1, "only Dana: Lee was on last week's calendar, Kim in last week's note");
+});
+
 test("This Week counts a meeting once however many notes it has, and no days-long note as hours", () => {
   const call = { id: "call", title: "Call", start: NOW - 3 * HOUR, end: NOW - 2 * HOUR, attendees: [] };
   const notes = [
