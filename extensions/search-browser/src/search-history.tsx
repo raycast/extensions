@@ -5,6 +5,7 @@ import { FallbackSearchItem } from "./components/FallbackSearchItem";
 import { NotInstalledView } from "./components/NotInstalledView";
 import { useHistory, useSearchInstalled } from "./hooks/useSearchBrowser";
 import { getSiteIcon } from "./lib/data";
+import { startNewPrivateTabWithFeedback } from "./lib/private-tab-action";
 import { formatVisitTime, getDateSectionLabel, getDomain, matchesQuery } from "./lib/utils";
 
 const SECTION_ORDER = ["Today", "Yesterday", "This Week", "This Month", "Older"] as const;
@@ -93,6 +94,17 @@ export default function SearchHistoryCommand() {
               icon={Icon.Clock}
               title="No History Entries"
               description="Sites you visit in Search Browser will appear here."
+              actions={
+                <ActionPanel>
+                  <Action
+                    title="New Private Tab"
+                    icon={{ source: Icon.EyeDisabled, tintColor: Color.Purple }}
+                    shortcut={{ modifiers: ["cmd", "shift"], key: "n" }}
+                    onAction={startNewPrivateTabWithFeedback}
+                  />
+                  <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />
+                </ActionPanel>
+              }
             />
           )}
         </>
