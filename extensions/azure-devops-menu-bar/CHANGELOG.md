@@ -1,11 +1,8 @@
 # Changelog
 
-## [Cleaner Code, Stronger Foundations 🧹] - {PR_MERGE_DATE}
+## [Maintenance Update 🧹] - {PR_MERGE_DATE}
 
-- 🧹 **Same experience. Less complexity.** Clearer ownership across the UI, Azure discovery, and persistence makes future fixes easier and safer.
-- 🛡️ **One owner for transaction cleanup.** Centralized rollback and connection handling protect complete snapshots and credential boundaries.
-- ✅ **Fewer repeated decisions.** Simplified pipeline states, approval matching, and identity handling preserve existing behavior.
-- 🔒 **Your setup stays yours.** No new settings, data migrations, or changes to saved preferences and favorites.
+- Maintenance update. Commands, settings, and saved favorites are unchanged.
 
 ## [Your DevOps Control Tower, Upgraded 🚀] - 2026-12-10
 
