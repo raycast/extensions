@@ -320,28 +320,8 @@ describe("subscriptionsStats", () => {
       ["cancelling", "Cancelling", "2"],
     ]);
     expect(stats[0].detail).toBe("Net change this week: 3 new, 1 cancelled");
-    expect(stats[1].detail).toBe("Subscriptions created this week, excluding incomplete: 3 · 75% of changes");
+    expect(stats[1].detail).toBe("Subscriptions created this week, excluding incomplete: 3");
     expect(stats.every((s) => !s.stale)).toBe(true);
-  });
-
-  it("rings New green and Cancelled red with their share of all changes, only when both counts are exact", () => {
-    const rings = (summary: SubscriptionsSummary) =>
-      subscriptionsStats(summary, acme).map((s) => [s.id, s.ring?.color, s.ring?.fraction]);
-    expect(rings(summaryOf())).toEqual([
-      ["net", undefined, undefined],
-      ["new", "green", 0.75],
-      ["cancelled", "red", 0.25],
-      ["cancelling", undefined, undefined],
-    ]);
-    const none = { cancelled: 0, cancelledTruncated: false, cancelling: 0, cancellingTruncated: false };
-    expect(rings(summaryOf({ created: 0, events: none })).every(([, color]) => color === undefined)).toBe(true);
-    expect(rings(summaryOf({ createdTruncated: true })).every(([, color]) => color === undefined)).toBe(true);
-    expect(
-      rings(summaryOf({ events: { ...none, cancelled: 1, incompleteBefore: since } })).every(
-        ([, color]) => color === undefined,
-      ),
-    ).toBe(true);
-    expect(rings(summaryOf({ events: undefined })).every(([, color]) => color === undefined)).toBe(true);
   });
 
   it("marks capped counts with + and says the net change is a bound", () => {

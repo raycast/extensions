@@ -1,9 +1,9 @@
-import { ActionPanel, Color, Icon } from "@raycast/api";
+import { ActionPanel, Icon } from "@raycast/api";
 import type { ReactNode } from "react";
 import type { CardState } from "@src/lib/widgets/card-state";
 import { getStaleProps } from "@src/lib/widgets/stale";
 import type { WidgetName } from "@src/lib/widgets/constants";
-import type { StatColor, StatView } from "@src/lib/widgets/view";
+import type { StatView } from "@src/lib/widgets/view";
 import { dashboardUrl } from "@src/lib/widgets/dashboard";
 import type { WidgetTarget } from "@src/lib/widgets/target";
 import { ManageAccountsAction, OpenCommandAction, OpenInDashboardAction, ReloadAction } from "./widget-actions";
@@ -36,8 +36,6 @@ export const getEmptyStateProps = (state: CardState<unknown>, empty: { title: st
   state.kind === "problem" ? { title: state.title, subtitle: state.subtitle } : empty;
 
 /** Props shared by a stat built from a {@link StatView}: stale marking, tooltip naming the account, actions. */
-const RING_COLORS: Record<StatColor, Color> = { green: Color.Green, red: Color.Red };
-
 export const statProps = (options: {
   stat: StatView;
   target: Pick<WidgetTarget, "environment" | "accountId" | "label">;
@@ -61,7 +59,6 @@ export const statProps = (options: {
     id: stat.id,
     title: stat.title,
     value: stat.value,
-    ...(stat.ring ? { fraction: stat.ring.fraction, color: RING_COLORS[stat.ring.color] } : {}),
     ...staleProps,
     actions: (
       <ActionPanel>

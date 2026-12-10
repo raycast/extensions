@@ -346,35 +346,14 @@ export const subscriptionsStats = (
     .filter(Boolean)
     .join(" · ");
 
-  // Rings: each side's share of all changes (new + cancelled), only when both counts are exact and non-zero in sum.
-  const changes = created + cancelled;
-  const exact = !createdTruncated && !cancelledTruncated && incompleteBefore === undefined;
-  const share = (count: number) => (exact && changes > 0 ? count / changes : undefined);
-  const ring = (count: number, color: "green" | "red"): Pick<StatView, "ring"> => {
-    const fraction = share(count);
-    return fraction === undefined ? {} : { ring: { fraction, color } };
-  };
-  const shareNote = (count: number) => {
-    const fraction = share(count);
-    return fraction === undefined ? "" : `${Math.round(fraction * 100)}% of changes`;
-  };
-
   const stats: StatView[] = [
     { id: "net", title: headline, value: net.value, detail: netDetail, link: all },
-    {
-      id: "new",
-      title: named("New"),
-      value: formatCount(created, createdTruncated),
-      detail: [newDetail, shareNote(created)].filter(Boolean).join(" · "),
-      link: all,
-      ...ring(created, "green"),
-    },
+    { id: "new", title: named("New"), value: formatCount(created, createdTruncated), detail: newDetail, link: all },
     {
       id: "cancelled",
       title: named("Cancelled"),
       value: formatCount(cancelled, cancelledTruncated),
-      ...ring(cancelled, "red"),
-      detail: [`Subscriptions that ended ${phrase}${atLeast(cancelledTruncated)}`, shareNote(cancelled), retention]
+      detail: [`Subscriptions that ended ${phrase}${atLeast(cancelledTruncated)}`, retention]
         .filter(Boolean)
         .join(" · "),
       link: { dashboardPath: "subscriptions?status=canceled", title: "Open Cancelled Subscriptions" },

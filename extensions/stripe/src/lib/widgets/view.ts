@@ -46,12 +46,7 @@ export type StatView = {
   link?: { dashboardPath: string; title: string } | { command: string };
   /** Out of date regardless of when it was loaded (e.g. yesterday's numbers). */
   stale?: boolean;
-  /** A coloured ring beside the value, filled to `fraction` (0 to 1). */
-  ring?: { fraction: number; color: StatColor };
 };
-
-/** Ring colours, mapped to Raycast's `Color` by the widget card. */
-export type StatColor = "green" | "red";
 
 /** The account a card shows, for titles. */
 export type StatAccount = { environment: Environment; profileName: string };
