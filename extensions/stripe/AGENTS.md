@@ -51,8 +51,8 @@ src/
   components/widgets/        widget target resolution (profile + env from storage and widget prefs), scoped data
   lib/widgets/               pure widget logic: metrics, caps, period boundaries, currency ordering, stale marking.
                              Show only changing data Stripe returns: no estimates, no settings (e.g. payout schedule)
-  lib/                       pure logic, no Raycast imports, tested: money, pagination, refunds, customers,
-                             subscriptions, profiles, checkout, redact-secrets, mappers/, fixtures/
+  lib/                       pure logic, no Raycast imports: money, pagination, refunds, customers,
+                             subscriptions, profiles, checkout, redact-secrets, mappers/
   utils/
     profile-storage          profile persistence (LocalStorage keys: stripe-profiles, stripe-active-profile-id,
                              stripe-active-environment) and migration of the legacy preference keys
@@ -117,9 +117,8 @@ Imports use the `@src/*` path alias. Raycast maps entry points by convention: co
 
 Vitest, with `*.test.ts` next to the code (`npm test`). The `@src/*` alias works in tests.
 
-- Keep pure logic (amount formatting, parsing, mappers, query building, profile migration, expiry dates) in `src/lib/` free of Raycast imports, and test it there. Typed Stripe fixtures live in `src/lib/fixtures/`.
+- Keep pure logic in `src/lib/` free of Raycast imports. Tests cover what costs money or leaks data between accounts: money, refunds, idempotency, confirmations, cancellations, secret redaction, key validation, profiles, scope and widget cache isolation. Add a test when you change those.
 - Where a test needs `@raycast/api`, mock it with `vi.mock` (in-memory LocalStorage, `getPreferenceValues`).
-- Offline previews: `npm run preview -- command:<name>|widget:<name>|all` renders with mocked Raycast APIs and fixture data into `preview/out/` (HTML plus PNG; `--help` lists flags such as `--item`, `--actions`, `--run`, `--env`, `--profile`). It approximates Raycast's look; it is a regression check, not a substitute for the real app. `preview/` is not bundled.
 - Verify UI changes in `npm run dev` against a Stripe **test mode** key or a sandbox. Never test mutations with live keys.
 
 ## Definition of done

@@ -37,6 +37,7 @@
 
 ### Fixed
 
+- Create Payment Link loads prices in one request instead of one per product, so large catalogues no longer hit Stripe's rate limit.
 - Search Stripe's empty state no longer cuts off its hint.
 - Views opened from Manage Customers (payments, subscriptions) and other pushed screens no longer lose the active account.
 - Fill Checkout types a valid future expiry date and is only offered on macOS.
