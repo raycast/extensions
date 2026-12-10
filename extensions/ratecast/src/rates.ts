@@ -405,6 +405,10 @@ function buildIdentityQuote(asset: CryptoAsset, targetCurrency: string, fixedVal
   });
 }
 
+function hasHistoricalConversion(targetCurrency: string, conversion: ConversionSeries): boolean {
+  return targetCurrency === "USD" || conversion.points.length >= 2;
+}
+
 async function fetchCryptoFromBinance(
   asset: CryptoAsset,
   verifiedSymbol: string,
@@ -413,10 +417,28 @@ async function fetchCryptoFromBinance(
   chartRange: ChartRange,
   signal?: AbortSignal,
 ): Promise<RateQuote | null> {
+  const canConvertHistory = hasHistoricalConversion(targetCurrency, conversion);
+
   if (verifiedSymbol === "USDT") {
-    const allValues =
-      conversion.points.length >= 2 ? conversion.points.map((pt) => pt.value) : [conversion.spot, conversion.spot];
-    const latestTime = conversion.points[conversion.points.length - 1]?.time ?? Date.now();
+    if (targetCurrency === "USD") {
+      return buildIdentityQuote(asset, targetCurrency, 1);
+    }
+    if (!canConvertHistory) {
+      return buildQuote({
+        id: asset.id,
+        kind: "crypto",
+        label: verifiedSymbol,
+        name: asset.name,
+        coinId: asset.coinId,
+        price: conversion.spot,
+        change24h: null,
+        chartChange: null,
+        quoteCurrency: targetCurrency,
+        points: [],
+      });
+    }
+    const allValues = conversion.points.map((pt) => pt.value);
+    const latestTime = conversion.points[conversion.points.length - 1].time;
     const dayCutoff = latestTime - 24 * 60 * 60_000;
     const dayPoints = conversion.points.filter((pt) => pt.time >= dayCutoff).map((pt) => pt.value);
     const change24h = computeSeriesChangePercent(dayPoints.length >= 2 ? dayPoints : allValues.slice(-2));
@@ -438,8 +460,23 @@ async function fetchCryptoFromBinance(
   const usdPoints = await fetchBinanceTimedUsd(verifiedSymbol, chartRange, signal);
   if (!usdPoints || usdPoints.length === 0) return null;
 
-  const convertedPoints = convertTimedPoints(usdPoints, conversion);
   const price = usdPoints[usdPoints.length - 1].value * conversion.spot;
+  if (!canConvertHistory) {
+    return buildQuote({
+      id: asset.id,
+      kind: "crypto",
+      label: verifiedSymbol,
+      name: asset.name,
+      coinId: asset.coinId,
+      price,
+      change24h: null,
+      chartChange: null,
+      quoteCurrency: targetCurrency,
+      points: [],
+    });
+  }
+
+  const convertedPoints = convertTimedPoints(usdPoints, conversion);
   const dayPoints = chartRange === "7d" ? convertedPoints.slice(-7) : convertedPoints;
   const change24h = computeSeriesChangePercent(dayPoints);
   const chartChange = chartRange === "24h" ? change24h : (computeSeriesChangePercent(convertedPoints) ?? change24h);
@@ -469,9 +506,24 @@ async function fetchCryptoFromYahoo(
   const yahoo = await fetchYahooSeries(yahooTicker, chartRange, signal);
   if (!yahoo) return null;
 
+  const price = yahoo.spot * conversion.spot;
+  if (!hasHistoricalConversion(targetCurrency, conversion)) {
+    return buildQuote({
+      id: asset.id,
+      kind: "crypto",
+      label: asset.symbol.toUpperCase(),
+      name: asset.name,
+      coinId: asset.coinId,
+      price,
+      change24h: null,
+      chartChange: null,
+      quoteCurrency: targetCurrency,
+      points: [],
+    });
+  }
+
   const convertedPoints =
     yahoo.points.length > 0 ? convertTimedPoints(yahoo.points, conversion) : [yahoo.spot * conversion.spot];
-  const price = yahoo.spot * conversion.spot;
   const dayPoints = chartRange === "7d" ? convertedPoints.slice(-25) : convertedPoints;
   const change24h = computeSeriesChangePercent(dayPoints);
   const chartChange = chartRange === "24h" ? change24h : (computeSeriesChangePercent(convertedPoints) ?? change24h);
@@ -502,6 +554,7 @@ async function fetchCryptosFromCoinGecko(
 
   try {
     const directSupported = COINGECKO_VS_CURRENCIES.has(targetCurrency.toLowerCase());
+    const canConvertHistory = directSupported || hasHistoricalConversion(targetCurrency, conversion);
     const vs = directSupported ? targetCurrency.toLowerCase() : "usd";
     const ids = assets.map((asset) => asset.coinId).join(",");
     const url = `${COINGECKO_BASE}/coins/markets?vs_currency=${encodeURIComponent(vs)}&ids=${encodeURIComponent(ids)}&sparkline=true&price_change_percentage=24h`;
@@ -519,6 +572,26 @@ async function fetchCryptosFromCoinGecko(
       const row = byCoinId.get(asset.coinId);
       if (!row || typeof row.current_price !== "number" || !Number.isFinite(row.current_price)) continue;
 
+      const price = directSupported ? row.current_price : row.current_price * conversion.spot;
+      if (!canConvertHistory) {
+        quotes.set(
+          asset.id,
+          buildQuote({
+            id: asset.id,
+            kind: "crypto",
+            label: asset.symbol.toUpperCase(),
+            name: asset.name,
+            coinId: asset.coinId,
+            price,
+            change24h: null,
+            chartChange: null,
+            quoteCurrency: targetCurrency,
+            points: [],
+          }),
+        );
+        continue;
+      }
+
       const rawSparkline = (row.sparkline_in_7d?.price ?? []).filter(
         (value): value is number => typeof value === "number" && Number.isFinite(value),
       );
@@ -529,7 +602,6 @@ async function fetchCryptosFromCoinGecko(
       }));
       const selectedTimed = chartRange === "24h" ? timedSparkline.slice(-24) : timedSparkline;
 
-      const price = directSupported ? row.current_price : row.current_price * conversion.spot;
       const points = directSupported
         ? [...selectedTimed.map((pt) => pt.value), price]
         : [...convertTimedPoints(selectedTimed, conversion), price];
