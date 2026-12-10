@@ -1,6 +1,6 @@
 # Orb Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-10
 
 - Search Tabs: search the tabs of every Space by title and URL, loaded or not, and switch to one. Tabs in private windows are never listed.
 - Search Spaces: switch the front Orb window to another Space.
