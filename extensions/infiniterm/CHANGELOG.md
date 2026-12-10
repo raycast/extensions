@@ -1,5 +1,9 @@
 # Infiniterm Changelog
 
+## [Join Host] - {PR_MERGE_DATE}
+
+- New Join Host command: open a viewer window on another host's canvas, from the hosts you joined before or a new one
+
 ## [Initial Version] - 2026-11-08
 
 - Open Finder folders in Infiniterm as terminal cards, in a workspace you pick or a new one
