@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "flowstate-hosted",
+    title: "FlowState Hosted",
+    description:
+      "Hosted memory server for AI coding agents: projects, decisions, to-dos and a review queue. The plan you and your agents agree on, a checklist of where you are, and a record of what is done, shared across every AI app you connect. Official server run by DialectForge LLC. Hosted Streamable HTTP server at https://hosted.flowstatemcp.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in, no API key. A FlowState Hosted account is required ($12 a month).",
+    icon: "https://flowstatemcp.com/icon-512.png",
+    homepage: "https://flowstatemcp.com/hosted",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://hosted.flowstatemcp.com/mcp"],
+    },
+    remoteUrl: "https://hosted.flowstatemcp.com/mcp",
+  },
+  {
     name: "pocketbase-cloud",
     title: "PocketBase Cloud",
     description:

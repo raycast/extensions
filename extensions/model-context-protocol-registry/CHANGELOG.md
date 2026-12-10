@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add FlowState Hosted MCP Server] - 2026-12-10
+
+- Add FlowState Hosted to the official registry for shared project memory (decisions, to-dos and a review queue). The hosted server supports direct HTTP in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Update ZeroAi MCP warranty wording] - 2026-12-11
 
 - Update the ZeroAi community entry: Subscription warranty included, with after-sales support for account bans.
