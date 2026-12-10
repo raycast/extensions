@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "agent-flow",
+    title: "Agent Flow",
+    description:
+      "Pay-per-call MCP gateway for web search, scraping, enrichment, SEO, social, market, and media APIs from one prepaid wallet.",
+    icon: "https://letagentflow.com/app-icon.svg",
+    homepage: "https://letagentflow.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://letagentflow.com/mcp"],
+    },
+    remoteUrl: "https://letagentflow.com/mcp",
+  },
+  {
     name: "node4",
     title: "Node4",
     description:
