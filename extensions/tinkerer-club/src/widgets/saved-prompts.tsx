@@ -18,7 +18,7 @@ import { fetchPromptDetail } from "../api/prompt-detail";
 import { parsePromptDisplay } from "../lib/prompt";
 import { toDisplayItems } from "../lib/results";
 
-async function savedTitles(baseUrl: string, apiKey: string) {
+export async function savedTitles(baseUrl: string, apiKey: string) {
   const client = new TinkererApiClient({ baseUrl, apiKey });
   const result = await client.call(
     { path: "prompt.list", type: "query" },
@@ -39,7 +39,7 @@ async function browseSaved() {
     await showFailureToast(error, { title: "Could not open Saved Prompts" });
   }
 }
-async function copyPrompt(baseUrl: string, apiKey: string, id: string) {
+export async function copyPrompt(baseUrl: string, apiKey: string, id: string) {
   try {
     const current = getPreferenceValues<Preferences>();
     if (current.demoMode || current.baseUrl !== baseUrl || current.authorizationValue?.trim() !== apiKey) {
@@ -54,12 +54,8 @@ async function copyPrompt(baseUrl: string, apiKey: string, id: string) {
     if (!prompt.content?.trim()) throw new Error("The club did not return full prompt text.");
     await Clipboard.copy(prompt.content);
     await showToast({ style: Toast.Style.Success, title: "Prompt copied" });
-  } catch {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Could not copy the full prompt",
-      message: "Open Saved Prompts to check access and content.",
-    });
+  } catch (error) {
+    await showFailureToast(error, { title: "Could not copy the full prompt" });
   }
 }
 export default function SavedPrompts() {
