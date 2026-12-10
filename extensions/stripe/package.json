@@ -164,16 +164,18 @@
   "dependencies": {
     "@raycast/api": "^2.16.0",
     "@raycast/utils": "^2.3.3",
-    "lodash": "^4.17.21",
     "stripe": "^23.3.0"
   },
   "devDependencies": {
+    "@iconify-json/lucide": "^1.2.165",
     "@raycast/eslint-config": "^2.2.0",
-    "@types/lodash": "^4.17.20",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
     "eslint": "^9.39.5",
+    "jsdom": "^27.4.0",
     "prettier": "^3.10.2",
+    "react-dom": "19.3.1",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
   },
@@ -184,7 +186,8 @@
     "publish": "npx @raycast/api@latest publish",
     "lint": "ray lint",
     "test": "vitest run",
-    "type-check": "tsc --noEmit"
+    "type-check": "tsc --noEmit",
+    "preview": "node preview/cli.mjs"
   },
   "overrides": {
     "brace-expansion": "5.0.9",

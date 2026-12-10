@@ -1,3 +1,4 @@
+import { useScopedPush } from "@src/hooks/use-scoped-push";
 import {
   Action,
   ActionPanel,
@@ -171,7 +172,7 @@ const ProfileForm = ({ profile, onSubmit }: ProfileFormProps) => {
  */
 const ManageProfiles = () => {
   const { profiles, activeProfile, addProfile, updateProfile, deleteProfile, setActiveProfile } = useProfileContext();
-  const { push } = useNavigation();
+  const { push } = useScopedPush();
 
   const handleCreateProfile = async (input: ProfileInput) => {
     await addProfile({ ...input, isDefault: false });

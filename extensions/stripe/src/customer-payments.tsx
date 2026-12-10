@@ -1,4 +1,5 @@
-import { Action, ActionPanel, Color, Icon, Keyboard, List, showToast, Toast, useNavigation } from "@raycast/api";
+import { useScopedPush } from "@src/hooks/use-scoped-push";
+import { Action, ActionPanel, Color, Icon, Keyboard, List, showToast, Toast } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import type Stripe from "stripe";
 import { withProfileContext } from "@src/components";
@@ -57,7 +58,7 @@ export function CustomerPaymentsList({ customerId, customerLabel }: CustomerPaym
   const stripe = useStripeClient();
   const confirmMutation = useConfirmMutation();
   const runExclusive = useInFlightGuard();
-  const { push } = useNavigation();
+  const { push } = useScopedPush();
   // Latest scope, read after `await`s: a charge loaded from another profile, environment or key is never refunded.
   const scopeRef = useRef(scope);
   scopeRef.current = scope;

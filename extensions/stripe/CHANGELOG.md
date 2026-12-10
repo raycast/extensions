@@ -1,5 +1,30 @@
 # Stripe Changelog
 
+## [Safer Mutations, Pagination and Account Fixes] - {PR_MERGE_DATE}
+
+### Changed
+
+- Lists load more results as you scroll instead of stopping at the first page.
+- Amounts are formatted correctly for zero-decimal (JPY, KRW) and three-decimal (KWD, BHD) currencies.
+- Refunds use the charge's real remaining amount, support partial refunds (⌥⇧⌘R) and send idempotency keys.
+- Every confirmation names the account and Live or Test environment it will act on.
+- Subscriptions can be cancelled at period end, not only immediately.
+- Events are grouped by category.
+- Data from one account or environment no longer shows under another after switching.
+- Keyboard shortcuts: Refund ⌘⇧R, Switch Environment ⌘⇧M, Switch Account ⌘⇧P; Delete uses Raycast's standard shortcut.
+- Updated to the latest Stripe API version.
+
+### Fixed
+
+- Views opened from Manage Customers (payments, subscriptions) and other pushed screens no longer lose the active account.
+- Fill Checkout types a valid future expiry date and is only offered on macOS.
+- Editing the default account no longer overwrites keys set in preferences.
+- A corrupted account list is backed up and can be reset instead of being silently replaced.
+
+### Removed
+
+- The "Copy API Key" action. API keys are never copied or shown in full.
+
 ## [Security Maintenance] - 2026-05-21
 
 - Updated the extension to address security advisories.

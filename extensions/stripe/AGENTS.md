@@ -36,20 +36,23 @@ src/
   contexts/profile-context   ProfileProvider: loads profiles, active profile and environment from LocalStorage
   components/
     hoc/with-profile-context wrap every command's default export with this
-    hoc/with-env-context     DEPRECATED, do not use in new code
     organisms/               ListContainer (env dropdown + missing-key empty state), ProfileSwitcherActions,
                              StripeGuide (first-run guide), ProfileStatusBanner
     actions/stripe-actions   shared actions (open in dashboard, copy id, ...)
+    mutations/               useConfirmMutation, runMutation, RefundForm, useInFlightGuard: every Stripe write
   hooks/
     use-stripe-client        Stripe SDK client for the active profile + environment
     use-stripe-api           raw fetch + useCachedPromise for simple list/read endpoints
     use-stripe-dashboard     dashboard base URL (adds /test in Test mode)
     use-profile-context      access ProfileContext
+    use-stripe-scope         {profileId, environment, keyFingerprint}: key every cache with it
+    use-scoped-push          push that keeps the caller's profile context (see below)
+  lib/                       pure logic, no Raycast imports, tested: money, pagination, refunds, customers,
+                             subscriptions, profiles, checkout, redact-secrets, mappers/, fixtures/
   utils/
     profile-storage          profile persistence (LocalStorage keys: stripe-profiles, stripe-active-profile-id,
                              stripe-active-environment) and migration of the legacy preference keys
-    stripe-helpers           amount formatting
-    error-handling, toast-helpers, status-colors, type-guards, environment-helpers, cards (AppleScript)
+    stripe-helpers, error-handling, toast-helpers, status-colors, type-guards, environment-helpers
   constants/                 keyboard shortcuts, formatting constants
   data/cards.ts              Stripe test card catalogue
   enums/index.ts             STRIPE_API_VERSION, endpoints, quick links
@@ -66,7 +69,7 @@ Imports use the `@src/*` path alias. Raycast maps entry points by convention: co
   - compute the amount it shows from the object it acts on (the charge or invoice payment), never from a price's `unit_amount`;
   - pass an `idempotencyKey` on create calls;
   - never run from a widget's background refresh, and in an AI tool only behind an exported `confirmation`.
-- **Amounts are integers in minor units.** Do not divide by 100: zero-decimal (JPY, KRW, ...) and three-decimal (KWD, BHD, ...) currencies exist. Format through one helper built on `Intl.NumberFormat`.
+- **Amounts are integers in minor units.** Do not divide by 100: zero-decimal (JPY, KRW, ...) and three-decimal (KWD, BHD, ...) currencies exist. Format with `formatAmount` and parse input with `parseMajorAmount` from `src/lib/money`.
 - **Never log, toast, copy or put API keys in error messages.** Keys come from the active profile only.
 - **No key-shaped literals in source, tests or fixtures** (`sk_`/`rk_`/`pk_` + `test_`/`live_` + body, `whsec_...`). Secret scanners flag them even when fake. Build fake keys at runtime, e.g. `["sk", "test", "FAKE0"].join("_")`.
 - Docs and examples recommend restricted keys (`rk_...`). Every read-only command must work with a read-only restricted key.
@@ -76,12 +79,12 @@ Imports use the `@src/*` path alias. Raycast maps entry points by convention: co
 - Every command's default export is wrapped in `withProfileContext` (pass `{ skipGuide: true }` for no-view commands). Use `useProfileContext`, `useStripeClient` and `useStripeDashboard`; do not read `getPreferenceValues()` for keys or create `Stripe` clients at module scope.
 - Profile and environment are global and persisted: switching in one command switches all commands. Any surface that shows or changes Stripe data must show which profile and environment it is using.
 - Cached data must be keyed by `useStripeScope()` (profile id, environment and key fingerprint) so one account's data never appears under another, and responses that arrive after a scope change are dropped.
-- Pushed views (`useNavigation().push`) should be the unwrapped component so they share the parent's provider.
+- Raycast mounts pushed views at the navigation root, outside the command's providers. Push with `useScopedPush()` (never bare `useNavigation().push`), which re-provides the caller's profile context and pins the pushed view to its account and environment.
 
 ### Stripe API
 
 - One API version. `STRIPE_API_VERSION` in `src/enums` must be used by both the SDK client and the raw `fetch` in `use-stripe-api` (`Stripe-Version` header). Do not hardcode another version anywhere.
-- Use cursor pagination (`starting_after`) for lists and wire it to Raycast's `pagination` prop. The default page is 10 items; never treat it as "everything".
+- Use cursor pagination (`starting_after`) for lists and wire it to Raycast's `pagination` prop. Page size is `PAGE_SIZE` (25) from `src/lib/pagination`; one page is never "everything".
 - Upgrading the `stripe` SDK changes the pinned API version. Read Stripe's API changelog for every version crossed. Known breaking points for this code: `Invoice.charge` was removed in favour of invoice payments, and `Subscription.current_period_end` moved to subscription items.
 
 ### Raycast conventions
@@ -97,7 +100,7 @@ Imports use the `@src/*` path alias. Raycast maps entry points by convention: co
 
 - Every user-facing change adds an entry at the top of `CHANGELOG.md`: `## [Short Title] - {PR_MERGE_DATE}` and one or two lines. Raycast fills in the date on merge.
 - New commands, widgets or tools need a `title` and a `description` of at least 12 characters in `package.json`, and Store screenshots in `metadata/` when the UI changes noticeably.
-- Do not add dependencies for what the platform gives you (`Intl` for formatting, `@raycast/utils` for data). `lodash` use should shrink, not grow.
+- Do not add dependencies for what the platform gives you (`Intl` for formatting, `@raycast/utils` for data).
 
 ## Testing
 
@@ -105,6 +108,7 @@ Vitest, with `*.test.ts` next to the code (`npm test`). The `@src/*` alias works
 
 - Keep pure logic (amount formatting, parsing, mappers, query building, profile migration, expiry dates) in `src/lib/` free of Raycast imports, and test it there. Typed Stripe fixtures live in `src/lib/fixtures/`.
 - Where a test needs `@raycast/api`, mock it with `vi.mock` (in-memory LocalStorage, `getPreferenceValues`).
+- Offline previews: `npm run preview -- command:<name>|widget:<name>|all` renders with mocked Raycast APIs and fixture data into `preview/out/` (HTML plus PNG; `--help` lists flags such as `--item`, `--actions`, `--run`, `--env`, `--profile`). It approximates Raycast's look; it is a regression check, not a substitute for the real app. `preview/` is not bundled.
 - Verify UI changes in `npm run dev` against a Stripe **test mode** key or a sandbox. Never test mutations with live keys.
 
 ## Definition of done

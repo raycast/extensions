@@ -1,4 +1,5 @@
-import { Action, ActionPanel, Icon, Keyboard, List, Color, useNavigation } from "@raycast/api";
+import { useScopedPush } from "@src/hooks/use-scoped-push";
+import { Action, ActionPanel, Icon, Keyboard, List, Color } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
 import { withProfileContext, ListContainer } from "@src/components";
@@ -32,7 +33,7 @@ function CustomerList() {
   const { activeEnvironment } = useProfileContext();
   const scope = useStripeScope();
   const [searchText, setSearchText] = useState("");
-  const { push } = useNavigation();
+  const { push } = useScopedPush();
   // Null for empty or too-short input: Stripe's search rejects it, so the plain list is shown instead.
   const searchFilter = buildCustomerSearchQuery(searchText);
 

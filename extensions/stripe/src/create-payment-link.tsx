@@ -1,3 +1,4 @@
+import { useScopedPush } from "@src/hooks/use-scoped-push";
 import { Form, ActionPanel, Action, showToast, Toast, Clipboard, open, Icon, List, useNavigation } from "@raycast/api";
 import { useRef, useState } from "react";
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
@@ -276,7 +277,7 @@ function ProductSelector() {
   const scope = useStripeScope();
   const { dashboardUrl } = useStripeDashboard();
   const stripe = useStripeClient();
-  const { push } = useNavigation();
+  const { push } = useScopedPush();
 
   const { isLoading, data } = useCachedPromise(
     async (scope: StripeScope) => {

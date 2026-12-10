@@ -1,15 +1,5 @@
-import {
-  Action,
-  ActionPanel,
-  Color,
-  Detail,
-  Icon,
-  Keyboard,
-  List,
-  showToast,
-  Toast,
-  useNavigation,
-} from "@raycast/api";
+import { useScopedPush } from "@src/hooks/use-scoped-push";
+import { Action, ActionPanel, Color, Detail, Icon, Keyboard, List, showToast, Toast } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import type Stripe from "stripe";
 import { ListContainer, withProfileContext } from "@src/components";
@@ -137,7 +127,7 @@ export function SubscriptionList({ customerId }: SubscriptionListProps = {}) {
   const stripe = useStripeClient();
   const confirmMutation = useConfirmMutation();
   const runExclusive = useInFlightGuard();
-  const { push } = useNavigation();
+  const { push } = useScopedPush();
   // Latest scope, read after `await`s: a row loaded from another profile, environment or key is never acted on.
   const scopeRef = useRef(scope);
   scopeRef.current = scope;
