@@ -1,6 +1,6 @@
 # Things Changelog
 
-## [Show Deadlines List] - {PR_MERGE_DATE}
+## [Show Deadlines List] - 2026-12-10
 
 - Added Show Deadlines List: open to-dos with a real deadline (JXA; skips Trash and Things’ recurring-deadline placeholder), grouped by due date
 
