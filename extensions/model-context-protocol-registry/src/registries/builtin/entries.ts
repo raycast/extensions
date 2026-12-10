@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "mint",
+    title: "Mint",
+    description:
+      "Create, inspect, revise and retrieve Mint 3D assets from your AI assistant: generate static 3D models from text or reference images and download them as GLB. Official server run by Mint. Hosted Streamable HTTP server at https://mcp.mint.gg/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Tool discovery is public; account operations require Mint OAuth sign-in, and generation uses Mint Credits.",
+    icon: getFavicon("https://mint.gg"),
+    homepage: "https://mcp.mint.gg/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.mint.gg/mcp"],
+    },
+    remoteUrl: "https://mcp.mint.gg/mcp",
+  },
+  {
     name: "transcribe-so",
     title: "transcribe.so",
     description:
