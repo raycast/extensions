@@ -289,7 +289,13 @@ const release = named.extend({
     )
     .optional(),
 });
-const manual = z.object({ id, status: z.string(), name: z.string().optional(), createdOn: z.string().optional() });
+const manual = z.object({
+  id,
+  status: z.string(),
+  name: z.string().optional(),
+  createdOn: z.string().optional(),
+  releaseEnvironment: entry.nullish(),
+});
 const environment = named;
 const deployment = z.object({
   id,
@@ -320,6 +326,13 @@ function approvalAttempt(item: z.infer<typeof classicApproval>) {
   }
   return undefined;
 }
+
+function latestDeployStep(environment: z.infer<typeof stage>) {
+  return [...(environment.deploySteps ?? [])].sort((a, b) => (b.attempt ?? 0) - (a.attempt ?? 0))[0];
+}
+
+const classicStageKey = (releaseId: number, stageId: number, attempt = 1) =>
+  `release:${releaseId}:stage:${stageId}:${attempt}`;
 
 export async function classicReleases(api: Azure, now: number, skipProbe: boolean, membership: Memberships) {
   const rows: PipelineRow[] = [];
@@ -414,14 +427,14 @@ export async function classicReleases(api: Azure, now: number, skipProbe: boolea
     const row = releaseRow(item);
     rows.push(row);
     for (const stage of item.environments ?? []) {
-      const step = [...(stage.deploySteps ?? [])].sort((a, b) => (b.attempt ?? 0) - (a.attempt ?? 0))[0];
+      const step = latestDeployStep(stage);
       const state =
         lower(step?.operationStatus) === "cancelling"
           ? "Cancellation Requested"
           : lower(stage.status) === "notstarted"
             ? "Not Run"
             : classify(stage.status);
-      const key = `${row.key}:stage:${stage.id}:${step?.attempt ?? 1}`;
+      const key = classicStageKey(item.id, stage.id, step?.attempt);
       rows.push({
         ...row,
         key,
@@ -450,9 +463,11 @@ export async function classicReleases(api: Azure, now: number, skipProbe: boolea
     const row = releaseRow(item);
     for (const intervention of items) {
       if (lower(intervention.status) !== "pending") continue;
+      const stage = item.environments?.find((stage) => stage.id === intervention.releaseEnvironment?.id);
       rows.push({
         ...row,
         key: `classic-intervention:${releaseId}:${intervention.id}`,
+        runKey: stage ? classicStageKey(releaseId, stage.id, latestDeployStep(stage)?.attempt) : row.runKey,
         title: intervention.name || row.title,
         kind: "Request",
         check: "Classic Manual Intervention",
@@ -470,7 +485,7 @@ export async function classicReleases(api: Azure, now: number, skipProbe: boolea
     rows.push({
       key: `classic-approval:${approval.id}`,
       runKey: approval.releaseEnvironment
-        ? `release:${approval.release.id}:stage:${approval.releaseEnvironment.id}:${approval.attempt ?? 1}`
+        ? classicStageKey(approval.release.id, approval.releaseEnvironment.id, approval.attempt ?? undefined)
         : `release:${approval.release.id}`,
       pipelineId: definition && `release:${definition.id}`,
       pipeline: definition?.name ?? "Classic Releases",
@@ -497,7 +512,7 @@ export async function classicReleases(api: Azure, now: number, skipProbe: boolea
       ["Succeeded", "Partially Succeeded", "Failed", "Canceled"].includes(classify(stage.status))
     )
       continue;
-    const key = `release:${item.release.id}:stage:${stage.id}:${latestAttempt}`;
+    const key = classicStageKey(item.release.id, stage.id, latestAttempt);
     if (rows.some((row) => row.runKey === key && activePipeline(row))) continue;
     rows.push({
       ...releaseRow(parent),
