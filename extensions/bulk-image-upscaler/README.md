@@ -2,6 +2,8 @@
 
 Inspect images from Finder on macOS or File Explorer on Windows for **4K**, **8K**, or **300 DPI print** scale factors — and batch upscale JPG, PNG, and WebP files with AI right from Raycast using [Bulk Image Upscaler](https://www.bulkimageupscaler.com/).
 
+> **Pricing & Account Notice:** Planning (`Plan 4K / 8K Resolution`) and browsing modes (`View AI Upscaling Modes`) work offline for free with no account or API key required. **Batch Upscale Images** is a paid cloud service that requires a Bulk Image Upscaler account and a Personal API Key (**Free accounts can create a Personal API Key** — no paid plan is required to generate one): new accounts receive **10 one-time free signup credits** (up to 5 images per batch); continued use requires a paid plan (Go $9/mo, Plus $19/mo, Pro $39/mo) or a one-time credit pack (from $9) — see [pricing](https://www.bulkimageupscaler.com/pricing).
+
 ## Commands
 
 ### 1. Plan 4K / 8K Resolution (Offline — No API Key Required)
@@ -11,7 +13,7 @@ Select one or more JPG, PNG, or WebP images (or a folder) in Finder or File Expl
 - Recommends the smallest clean scale factor that respects each mode's output megapixel cap.
 - Jump directly to **Batch Upscale Images** with your selected files, mode, and recommended scale prefilled, or open the [online resolution scaler](https://www.bulkimageupscaler.com/resolution-scaler) / [4K image upscaler](https://www.bulkimageupscaler.com/4k-image-upscaler) in your browser.
 
-### 2. Batch Upscale Images (Account & Personal API Key)
+### 2. Batch Upscale Images (Account & API Key — Paid Service)
 - Pre-populates files from Finder or File Explorer, or lets you pick multiple images in the form.
 - **Preview Credit Quote** checks exact credit cost and estimated output dimensions before charging.
 - **Run Batch Upscale** uploads the batch, saves results to a local subfolder (default: `upscaled/`), and shows per-image status with one-click file manager and folder actions.
@@ -35,8 +37,8 @@ Browse all active modes, scale selection policies, output megapixel caps, and cr
 Offline planning (`Plan 4K / 8K Resolution`) and mode browsing (`View AI Upscaling Modes`) work out of the box without any configuration.
 
 To run cloud **Batch Upscale Images**:
-1. Create an account on [Bulk Image Upscaler](https://www.bulkimageupscaler.com/) (new accounts receive 10 free credits).
-2. Open your [Dashboard](https://www.bulkimageupscaler.com/dashboard) and create a Personal API Key (`biu_live_...`).
+1. Create a free account on [Bulk Image Upscaler](https://www.bulkimageupscaler.com/) (new accounts receive 10 one-time free signup credits, up to 5 images per batch).
+2. Open your [Dashboard](https://www.bulkimageupscaler.com/dashboard) and create a Personal API Key (`biu_live_...`). Free accounts can create a Personal API Key without upgrading to a paid plan.
 3. Paste the key into the extension's **Personal API Key** preference in Raycast.
 
-API calls use your account's credit balance and plan batch limits. Review [credit plans & pricing](https://www.bulkimageupscaler.com/pricing) for monthly plans and permanent credit packs.
+API calls draw from your account's credit balance and plan batch limits. After using the 10 free signup credits, continued batch upscaling requires a paid plan or permanent credit pack — review [credit plans & pricing](https://www.bulkimageupscaler.com/pricing) for details.
