@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "codex-usage",
   "private": true,
-  "title": "Codex Usage & Limits",
+  "title": "Codex Usage",
   "description": "Check ChatGPT credits and reset times and reopen recent chats using the Codex CLI or ChatGPT desktop app.",
   "icon": "codex-usage.png",
   "author": "Exist",
@@ -25,7 +25,7 @@
   "widgets": [
     {
       "name": "usage",
-      "title": "Codex Usage & Limits",
+      "title": "Codex Usage",
       "description": "ChatGPT credits, plan allowance, and reset countdowns in Root Search.",
       "interval": "5m",
       "preferences": [

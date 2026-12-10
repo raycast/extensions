@@ -1,4 +1,4 @@
-# Codex Usage & Limits Changelog
+# Codex Usage Changelog
 
 ## [Initial Release] - {PR_MERGE_DATE}
 

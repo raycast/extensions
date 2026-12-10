@@ -1,4 +1,4 @@
-# Codex Usage & Limits
+# Codex Usage
 
 A native Raycast widget for your ChatGPT credit balance, plan allowance, and reset countdown. It appears above the results whenever you open Raycast with an empty search field.
 
