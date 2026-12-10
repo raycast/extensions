@@ -1,7 +1,7 @@
-import { OmniFocusTask } from "../types/task";
 import { executeScript } from "../utils/executeScript";
 
-export type TodayFilter = "dueAndFlagged" | "due" | "flagged";
+/** "due" is Forecast's Today: due, planned or tagged for today, plus anything overdue. */
+export type TodayFilter = "dueAndFlagged" | "due" | "flagged" | "inbox";
 
 export type TodayOptions = {
   filter: TodayFilter;
@@ -13,10 +13,23 @@ export type TodayOptions = {
   includeDueSoon: boolean;
 };
 
+/** Why a task is listed, most urgent first. A task gets the first that applies. */
+export type TodayStatus = "overdue" | "dueToday" | "dueSoon" | "planned" | "tagged" | "flagged" | "inbox";
+
+export type TodayTask = {
+  id: string;
+  name: string;
+  status: TodayStatus;
+  flagged: boolean;
+  dueDate: string | null;
+  plannedDate: string | null;
+  projectName: string | null;
+};
+
 export type TodayTasks = {
   /** False when OmniFocus isn't open. The script checks first, so it never launches OmniFocus. */
   isRunning: boolean;
-  tasks: OmniFocusTask[];
+  tasks: TodayTask[];
 };
 
 export function overdueDaysFromPreference(overdueLimit?: string) {
@@ -25,9 +38,11 @@ export function overdueDaysFromPreference(overdueLimit?: string) {
 }
 
 /**
- * Lists the remaining tasks that are due (overdue, due today, or due soon with `includeDueSoon`) or flagged,
- * depending on `filter`: upcoming tasks first, then overdue ones (most recent first), then flagged ones. Like
- * `listAllTasks`, this doesn't change what the OmniFocus window shows, so it's safe to run in the background.
+ * Lists the remaining tasks for today, flagged tasks or inbox tasks, depending on `filter`. Today matches
+ * OmniFocus's Forecast: tasks due today (or soon, with `includeDueSoon`), planned for today, or tagged with the
+ * Forecast tag, plus overdue tasks and tasks planned for earlier days. Today's tasks come first, then past ones
+ * (most recent first), then other flagged ones. Like `listAllTasks`, this doesn't change what the OmniFocus window
+ * shows, so it's safe to run in the background.
  */
 export async function listTodayTasks(options: TodayOptions): Promise<TodayTasks> {
   const result = await executeScript<string>(
@@ -41,58 +56,113 @@ if (!omnifocus.running()) {
 function readTodayTasks(options) {
   const { filter, limit, overdueDays, includeDueSoon } = options;
   const iso = (date) => (date ? date.toISOString() : null);
+  const now = new Date();
   const startOfToday = new Date();
   startOfToday.setHours(0, 0, 0, 0);
   const endOfToday = new Date();
   endOfToday.setHours(23, 59, 59, 999);
-  const oldestDue = overdueDays === null ? null : new Date(startOfToday.getTime() - overdueDays * 24 * 60 * 60 * 1000);
+  const oldest = overdueDays === null ? null : new Date(startOfToday.getTime() - overdueDays * 24 * 60 * 60 * 1000);
 
   const isRemaining = (task) =>
     task.taskStatus !== Task.Status.Completed && task.taskStatus !== Task.Status.Dropped;
-  const isDue = (task) => {
-    const due = task.dueDate;
-    if (!due) {
-      return false;
-    }
-    return due <= endOfToday || (includeDueSoon && task.taskStatus === Task.Status.DueSoon);
-  };
   // Deferred (blocked) flagged tasks aren't actionable yet, so they're left out, as in OmniFocus's Flagged perspective.
   const isFlagged = (task) => task.flagged && task.taskStatus !== Task.Status.Blocked;
-  const isTooOld = (task) => oldestDue !== null && task.dueDate !== null && task.dueDate < oldestDue;
-
-  const matches = (task) =>
-    filter === "due" ? isDue(task) : filter === "flagged" ? isFlagged(task) : isDue(task) || isFlagged(task);
-  // The cheap due date and flag checks go first; taskStatus is slower to read.
-  const found = flattenedTasks.filter((task) => matches(task) && !isTooOld(task) && isRemaining(task));
-  // Tasks due today or soon first, earliest first; then overdue ones, most recent first, so long-overdue tasks
-  // don't fill the card; then flagged tasks that aren't due, in OmniFocus order.
-  const group = (task) => (!isDue(task) ? 2 : task.dueDate >= startOfToday ? 0 : 1);
-  found.sort((a, b) => {
-    const ga = group(a);
-    const gb = group(b);
-    if (ga !== gb) {
-      return ga - gb;
+  // The tag whose tasks Forecast shows as today, set in Forecast's view options. Null when none is set.
+  const forecastTag = Tag.forecastTag;
+  // Planned dates need OmniFocus 4.7+ and a migrated database; without them, reading one throws.
+  let hasPlannedDates = true;
+  const plannedDateOf = (task) => {
+    if (!hasPlannedDates) {
+      return null;
     }
-    if (ga === 0) {
-      return a.dueDate - b.dueDate;
+    try {
+      return task.plannedDate;
+    } catch (e) {
+      hasPlannedDates = false;
+      return null;
     }
-    return ga === 1 ? b.dueDate - a.dueDate : 0;
-  });
+  };
 
-  const tasks = found.slice(0, limit).map((task) => {
+  // Where a task falls in Forecast: "today" (due, planned or tagged for today), "past" (overdue or planned for an
+  // earlier day, with that date) or null. The cheap date checks come before reading tags or the status.
+  const forecastOf = (task) => {
+    const due = task.dueDate;
+    const planned = plannedDateOf(task);
+    const dueToday =
+      due !== null &&
+      due >= startOfToday &&
+      (due <= endOfToday || (includeDueSoon && task.taskStatus === Task.Status.DueSoon));
+    const plannedToday = planned !== null && planned >= startOfToday && planned <= endOfToday;
+    const tagged = forecastTag !== null && task.tags.includes(forecastTag);
+    if (dueToday || plannedToday || tagged) {
+      const dates = [dueToday ? due : null, plannedToday ? planned : null].filter(Boolean);
+      return { group: 0, date: dates.length ? Math.min(...dates.map(Number)) : Infinity };
+    }
+    const pastDates = [due, planned].filter((date) => date !== null && date < startOfToday);
+    return pastDates.length ? { group: 1, date: Math.max(...pastDates.map(Number)) } : null;
+  };
+
+  const statusOf = (task, planned) => {
+    const due = task.dueDate;
+    if (due !== null && due < now) {
+      return "overdue";
+    }
+    if (due !== null && due <= endOfToday) {
+      return "dueToday";
+    }
+    if (due !== null && includeDueSoon && task.taskStatus === Task.Status.DueSoon) {
+      return "dueSoon";
+    }
+    if (planned !== null && planned <= endOfToday) {
+      return "planned";
+    }
+    if (forecastTag !== null && task.tags.includes(forecastTag)) {
+      return "tagged";
+    }
+    return task.flagged ? "flagged" : "inbox";
+  };
+
+  const toResult = (task) => {
+    const planned = plannedDateOf(task);
     const project = task.containingProject;
     return {
       id: task.id.primaryKey,
       name: task.name,
+      status: statusOf(task, planned),
       flagged: task.flagged,
       dueDate: iso(task.dueDate),
-      dropped: false,
-      completed: false,
-      tags: task.tags.map((tag) => tag.name),
+      plannedDate: iso(planned),
       projectName: project ? project.name : null,
     };
-  });
-  return JSON.stringify({ isRunning: true, tasks });
+  };
+
+  // The inbox is listed in OmniFocus's order, without the overdue limit: every item there still needs sorting.
+  if (filter === "inbox") {
+    return JSON.stringify({ isRunning: true, tasks: inbox.filter(isRemaining).slice(0, limit).map(toResult) });
+  }
+
+  const found = [];
+  for (const task of flattenedTasks) {
+    const forecast = forecastOf(task);
+    const listed =
+      filter === "due" ? forecast !== null : filter === "flagged" ? isFlagged(task) : forecast !== null || isFlagged(task);
+    if (!listed || !isRemaining(task)) {
+      continue;
+    }
+    // Long-overdue tasks are left out, flagged or not, so they don't fill the card.
+    if (forecast !== null && forecast.group === 1 && oldest !== null && forecast.date < oldest.getTime()) {
+      continue;
+    }
+    found.push({ task, group: forecast ? forecast.group : 2, date: forecast ? forecast.date : 0 });
+  }
+  // Today's tasks first, earliest first; then past ones, most recent first; then other flagged ones, in OmniFocus order.
+  // Compares instead of subtracting: today's tasks without a date sort at Infinity, and Infinity - Infinity is NaN.
+  const compare = (x, y) => (x === y ? 0 : x < y ? -1 : 1);
+  found.sort((a, b) =>
+    a.group !== b.group ? a.group - b.group : a.group === 0 ? compare(a.date, b.date) : compare(b.date, a.date),
+  );
+
+  return JSON.stringify({ isRunning: true, tasks: found.slice(0, limit).map((entry) => toResult(entry.task)) });
 }
 
 return omnifocus.evaluateJavascript("(" + readTodayTasks.toString() + ")(" + JSON.stringify(args.options) + ")");

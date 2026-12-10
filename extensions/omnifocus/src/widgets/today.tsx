@@ -13,23 +13,42 @@ import {
 } from "@raycast/api";
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { completeTask } from "../lib/api/complete.task";
-import { listTodayTasks, overdueDaysFromPreference, TodayFilter } from "../lib/api/list-today-tasks";
-import { OmniFocusTask } from "../lib/types/task";
+import {
+  listTodayTasks,
+  overdueDaysFromPreference,
+  TodayFilter,
+  TodayStatus,
+  TodayTask,
+} from "../lib/api/list-today-tasks";
 
 // A widget list shows at most 12 items.
 const LIMIT = 12;
 const DAY = 24 * 60 * 60 * 1000;
 
-function emptyTitle(filter: TodayFilter, includeDueSoon: boolean) {
-  const due = includeDueSoon ? "due soon" : "due today";
-  return filter === "flagged" ? "Nothing flagged" : filter === "due" ? `Nothing ${due}` : `Nothing ${due} or flagged`;
-}
+const emptyTitles: Record<TodayFilter, string> = {
+  dueAndFlagged: "Nothing for today",
+  due: "Nothing for today",
+  flagged: "Nothing flagged",
+  inbox: "Inbox is empty",
+};
 
 // The OmniFocus perspective that lists the same tasks as the widget.
 const perspectives: Record<TodayFilter, string> = {
   dueAndFlagged: "Forecast",
   due: "Forecast",
   flagged: "Flagged",
+  inbox: "Inbox",
+};
+
+// Circles in OmniFocus's status colors.
+const statusStyles: Record<TodayStatus, { color: Color; label: string }> = {
+  overdue: { color: Color.Red, label: "Overdue" },
+  dueToday: { color: Color.Yellow, label: "Due today" },
+  dueSoon: { color: Color.Yellow, label: "Due soon" },
+  planned: { color: Color.Blue, label: "Planned" },
+  tagged: { color: Color.Yellow, label: "Tagged for today" },
+  flagged: { color: Color.Orange, label: "Flagged" },
+  inbox: { color: Color.SecondaryText, label: "Inbox" },
 };
 
 function startOfDay(date: Date) {
@@ -38,23 +57,19 @@ function startOfDay(date: Date) {
   return start;
 }
 
-function isOverdue(task: OmniFocusTask) {
-  return Boolean(task.dueDate) && new Date(task.dueDate!) < new Date();
-}
-
-/** Days from today to the due date: 0 today, 1 tomorrow, -1 yesterday. */
-function daysUntil(due: Date) {
-  return Math.round((startOfDay(due).getTime() - startOfDay(new Date()).getTime()) / DAY);
+/** Days from today to the date: 0 today, 1 tomorrow, -1 yesterday. */
+function daysUntil(date: Date) {
+  return Math.round((startOfDay(date).getTime() - startOfDay(new Date()).getTime()) / DAY);
 }
 
 /** Short enough for a narrow card: "5 PM", "Today", "Tomorrow", "Yesterday", "Mon" or "Nov 22". */
-function formatDue(due: Date) {
-  const days = daysUntil(due);
+function formatDate(date: Date) {
+  const days = daysUntil(date);
   if (days === 0) {
-    // Tasks due at the end of the day, OmniFocus's usual default due time, just say "Today".
-    const endOfDay =
-      (due.getHours() === 23 && due.getMinutes() === 59) || (due.getHours() === 0 && due.getMinutes() === 0);
-    return endOfDay ? "Today" : due.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    // Dates at the end or start of the day, such as OmniFocus's usual default due time, just say "Today".
+    const allDay =
+      (date.getHours() === 23 && date.getMinutes() === 59) || (date.getHours() === 0 && date.getMinutes() === 0);
+    return allDay ? "Today" : date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
   }
   if (days === 1) {
     return "Tomorrow";
@@ -63,36 +78,37 @@ function formatDue(due: Date) {
     return "Yesterday";
   }
   if (Math.abs(days) < 7) {
-    return due.toLocaleDateString(undefined, { weekday: "short" });
+    return date.toLocaleDateString(undefined, { weekday: "short" });
   }
-  return due.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
-/**
- * A circle in OmniFocus's status colors: red when overdue, yellow when due today or soon, orange when flagged. Its
- * tooltip names the status and the project, which isn't shown as a subtitle so the task name gets the row's width.
- */
-function taskIcon(task: OmniFocusTask) {
-  const [tintColor, status] = isOverdue(task)
-    ? [Color.Red, "Overdue"]
-    : task.dueDate
-      ? [Color.Yellow, daysUntil(new Date(task.dueDate)) === 0 ? "Due today" : "Due soon"]
-      : [Color.Orange, "Flagged"];
-  return { value: { source: Icon.Circle, tintColor }, tooltip: `${status} · ${task.projectName ?? "Inbox"}` };
+function fullDate(date: Date) {
+  return date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
-function accessories(task: OmniFocusTask): Widget.Accessory[] {
+/** The circle's tooltip names the status and the project, which isn't shown so the task name gets the row's width. */
+function taskIcon(task: TodayTask) {
+  const { color, label } = statusStyles[task.status];
+  return { value: { source: Icon.Circle, tintColor: color }, tooltip: `${label} · ${task.projectName ?? "Inbox"}` };
+}
+
+function accessories(task: TodayTask): Widget.Accessory[] {
   const result: Widget.Accessory[] = [];
-  // A flagged task that's also due keeps its flag; otherwise the orange circle already says it.
-  if (task.flagged && task.dueDate) {
+  // The flag shows when the circle is for something else; an orange circle already says flagged.
+  if (task.flagged && task.status !== "flagged") {
     result.push({ icon: { source: Icon.Flag, tintColor: Color.Orange }, tooltip: "Flagged" });
   }
-  if (task.dueDate) {
+  // A planned task shows the day it's planned for; any other task shows its due date, if it has one.
+  if (task.status === "planned" && task.plannedDate) {
+    const planned = new Date(task.plannedDate);
+    result.push({ text: formatDate(planned), tooltip: `Planned ${fullDate(planned)}` });
+  } else if (task.dueDate) {
     const due = new Date(task.dueDate);
-    const overdue = isOverdue(task);
+    const overdue = task.status === "overdue";
     result.push({
-      text: { value: formatDue(due), color: overdue ? Color.Red : Color.SecondaryText },
-      tooltip: `${overdue ? "Was due" : "Due"} ${due.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`,
+      text: { value: formatDate(due), color: overdue ? Color.Red : Color.SecondaryText },
+      tooltip: `${overdue ? "Was due" : "Due"} ${fullDate(due)}`,
     });
   }
   return result;
@@ -111,7 +127,7 @@ export default function Today() {
     onError: () => {},
   });
 
-  async function complete(task: OmniFocusTask) {
+  async function complete(task: TodayTask) {
     const toast = await showToast({ style: Toast.Style.Animated, title: "Completing task…" });
     try {
       // The row disappears right away; it comes back if completing fails.
@@ -162,9 +178,10 @@ export default function Today() {
       }
     >
       {error ? (
-        <Widget.EmptyState title="Couldn't load tasks" subtitle="Automation needs OmniFocus Pro" />
+        // Any failure lands here: no Pro, Raycast not allowed to control OmniFocus, or a timeout. Refresh retries.
+        <Widget.EmptyState title="Couldn't load tasks" subtitle="Needs OmniFocus Pro and automation access" />
       ) : (
-        <Widget.EmptyState title={emptyTitle(filter, includeDueSoon)} subtitle="You're all caught up" />
+        <Widget.EmptyState title={emptyTitles[filter]} subtitle="You're all caught up" />
       )}
       {tasks.map((task) => (
         <Widget.List.Item
