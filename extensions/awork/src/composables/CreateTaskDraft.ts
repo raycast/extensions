@@ -4,7 +4,7 @@ type UnknownValues = Record<string, unknown> | undefined;
 
 export interface ParentTaskCandidate {
   id: string;
-  projectId: string;
+  projectId?: string;
   parentId?: string;
   typeOfWorkId?: string;
 }
@@ -65,7 +65,7 @@ export const normalizeCreateTaskDraftValues = (draftValues: UnknownValues): Part
 };
 
 export const getSelectableParentTasks = <T extends ParentTaskCandidate>(tasks: T[] | undefined): T[] =>
-  tasks?.filter((task) => !task.parentId) ?? [];
+  tasks?.filter((task) => task.projectId && !task.parentId) ?? [];
 
 export const findSelectableParentTask = <T extends ParentTaskCandidate>(
   tasks: T[] | undefined,

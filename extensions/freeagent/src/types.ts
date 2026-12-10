@@ -54,7 +54,7 @@ export interface TimelineItem {
   description: string;
   nature: string;
   dated_on: string;
-  amount_due: string;
+  amount_due?: string;
   is_personal: boolean;
 }
 
@@ -68,6 +68,8 @@ export interface BankAccount {
   currency: string;
   is_personal: boolean;
   status: string;
+  unexplained_transaction_count?: number;
+  marked_for_review_count?: number;
 }
 
 export interface BankTransaction {
@@ -94,6 +96,7 @@ export interface Timeslip {
   hours: string;
   comment?: string;
   status: string;
+  timer?: { running: boolean; start_from: string };
   created_at: string;
   updated_at: string;
 }
@@ -109,6 +112,7 @@ export interface Project {
   budget?: string;
   normal_billing_rate?: string;
   billing_period?: string;
+  hours_per_day?: string;
   currency: string;
   created_at: string;
   updated_at: string;

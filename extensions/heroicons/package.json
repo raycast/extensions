@@ -2,13 +2,15 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "heroicons",
   "title": "Heroicons",
-  "description": "Search and preview Heroicons",
+  "description": "Search Tailwind Heroicons by keyword, filter outline, solid and mini variants, and copy SVG, JSX, or React and Vue imports.",
   "icon": "command-icon.png",
   "author": "johndoe123789",
   "contributors": [
     "mil3na",
-    "j3lte",
     "Cybrarist"
+  ],
+  "pastContributors": [
+    "j3lte"
   ],
   "categories": [
     "Developer Tools",
@@ -151,5 +153,8 @@
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
     "publish": "ray publish"
-  }
+  },
+  "platforms": [
+    "macOS"
+  ]
 }

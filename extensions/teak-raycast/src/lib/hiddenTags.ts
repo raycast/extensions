@@ -1,9 +1,9 @@
 import type { ParsedSearchFilters } from "./searchFilters";
+import { HIDDEN_TAGS } from "./teakTables";
 
 // Cards tagged `secret` or `hidden` stay out of lists and searches until a
-// search names one of those tags. Raycast can't import the workspace at
-// publish time, so a test checks this list against Teak's own.
-export const HIDDEN_TAGS = ["secret", "hidden"] as const;
+// search names one of those tags.
+export { HIDDEN_TAGS } from "./teakTables";
 
 export const HIDDEN_CARDS_HINT =
   "Some cards are hidden. Search #secret or #hidden to see them.";
@@ -17,7 +17,6 @@ export const isHiddenTag = (tag: string | undefined): boolean =>
 export const hasHiddenTag = (tags: readonly string[]): boolean =>
   tags.some(isHiddenTag);
 
-/** The hidden tag a card gains when `after` is saved over `before`, if any. */
 export const newlyHiddenTag = (
   before: readonly string[],
   after: readonly string[],
@@ -29,17 +28,12 @@ export const newlyHiddenTag = (
 const queryWords = (filters: ParsedSearchFilters): string[] =>
   filters.query.toLowerCase().split(/\s+/).filter(Boolean);
 
-/** Whether the search itself asks for hidden cards: `tag:secret` or `#hidden`. */
 export const searchNamesHiddenTag = (filters: ParsedSearchFilters): boolean =>
   isHiddenTag(filters.tag) ||
   queryWords(filters).some(
     (word) => word.startsWith("#") && isHiddenTag(word.slice(1)),
   );
 
-/**
- * Whether an empty result may be hiding cards: the search is blank, or only
- * has the plain word `secret` or `hidden`, which doesn't reveal them.
- */
 export const shouldCheckForHiddenCards = (
   filters: ParsedSearchFilters,
 ): boolean =>

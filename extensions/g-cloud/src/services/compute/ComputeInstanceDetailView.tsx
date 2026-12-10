@@ -10,7 +10,9 @@ import {
   Detail,
   Clipboard,
   Keyboard,
+  useNavigation,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { ComputeService, ComputeInstance } from "./ComputeService";
 import { ReactElement, useMemo, useCallback, useEffect, useState } from "react";
 import { useStreamerMode } from "../../utils/useStreamerMode";
@@ -43,6 +45,7 @@ export default function ComputeInstanceDetailView({
   projectId,
 }: ComputeInstanceDetailViewProps): ReactElement {
   const [currentInstance, setCurrentInstance] = useState(instance);
+  const { pop } = useNavigation();
   const { isEnabled: isStreamerMode } = useStreamerMode();
   const zone = service.formatZone(currentInstance.zone);
   const machineType = service.formatMachineType(currentInstance.machineType);
@@ -394,6 +397,47 @@ export default function ComputeInstanceDetailView({
     });
   }, [currentInstance, zone, projectId]);
 
+  const deleteInstance = useCallback(async () => {
+    if (
+      await confirmAlert({
+        title: "Delete Instance",
+        message: `Permanently delete ${currentInstance.name}? Disks configured to auto-delete will also be deleted. This action cannot be undone.`,
+        primaryAction: {
+          title: "Delete",
+          style: Alert.ActionStyle.Destructive,
+        },
+      })
+    ) {
+      const deletingToast = await showToast({
+        style: Toast.Style.Animated,
+        title: `Deleting instance ${currentInstance.name}...`,
+        message: `Zone: ${zone}`,
+      });
+
+      try {
+        const result = await service.deleteInstance(currentInstance.name, zone);
+        deletingToast.hide();
+        await onRefresh();
+
+        showToast({
+          style: Toast.Style.Success,
+          title: result.isTimedOut ? "Delete requested" : "Instance deleted",
+          message: result.isTimedOut
+            ? `${currentInstance.name} is still being deleted. Refresh again in a moment to confirm.`
+            : `${currentInstance.name} has been permanently deleted.`,
+        });
+        pop();
+      } catch (error) {
+        deletingToast.hide();
+        const friendly = friendlyErrorMessage(error, "Failed to delete instance");
+        await showFailureToast(error, {
+          title: friendly.title,
+          message: friendly.message,
+        });
+      }
+    }
+  }, [currentInstance.name, onRefresh, pop, service, zone]);
+
   return (
     <Detail
       markdown={markdown}
@@ -468,7 +512,10 @@ export default function ComputeInstanceDetailView({
                 title="Copy Connection Command"
                 icon={Icon.Terminal}
                 onAction={copyConnectionCommand}
-                shortcut={{ modifiers: ["cmd", "shift"], key: "t" }}
+                shortcut={{
+                  macOS: { modifiers: ["cmd", "shift"], key: "t" },
+                  Windows: { modifiers: ["ctrl", "shift"], key: "t" },
+                }}
               />
             </ActionPanel.Section>
           )}
@@ -481,14 +528,29 @@ export default function ComputeInstanceDetailView({
                 icon={{ source: action.icon, tintColor: action.tintColor }}
                 shortcut={
                   index === 0
-                    ? { modifiers: ["cmd"], key: "s" }
+                    ? { macOS: { modifiers: ["cmd"], key: "s" }, Windows: { modifiers: ["ctrl"], key: "s" } }
                     : action.kind === "restart"
-                      ? { modifiers: ["cmd", "shift"], key: "r" }
-                      : { modifiers: ["cmd", "shift"], key: "s" }
+                      ? {
+                          macOS: { modifiers: ["cmd", "shift"], key: "r" },
+                          Windows: { modifiers: ["ctrl", "shift"], key: "r" },
+                        }
+                      : {
+                          macOS: { modifiers: ["cmd", "shift"], key: "s" },
+                          Windows: { modifiers: ["ctrl", "shift"], key: "s" },
+                        }
                 }
                 onAction={() => handleLifecycleAction(action.kind)}
               />
             ))}
+          </ActionPanel.Section>
+          <ActionPanel.Section title="VM Management">
+            <Action
+              title="Delete Instance"
+              icon={Icon.Trash}
+              style={Action.Style.Destructive}
+              onAction={deleteInstance}
+              shortcut={Keyboard.Shortcut.Common.Remove}
+            />
           </ActionPanel.Section>
           <ActionPanel.Section title="Privacy">
             <StreamerModeAction />

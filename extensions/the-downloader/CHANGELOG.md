@@ -1,5 +1,81 @@
 # The Downloader Changelog
 
+## [Account-Safe Rate Limits and Documentation Updates] - 2026-12-08
+
+- **Automatic YouTube rate-limit protection** — automatically detects whether a YouTube download is running as a guest session, a signed-in account, or a YouTube Premium account (via **Video: Browser Cookies**), enforces a conservative rolling hourly limit (15 videos/hour guest, 30 videos/hour signed in), and pauses with a *"Try again in XX minutes"* message — plus an automatic protective cooldown if YouTube returns a rate-limit or bot-check error. This lowers the chance of a rate limit or an account block; it can't rule one out, and transcripts and Chat About Link aren't counted.
+- **Polite batch caps and pauses** — playlists download at most 10 videos (5 for audio) per run with short pauses between items, a whole channel is refused (one of its tabs, such as Videos, works like a playlist), subtitles add a short delay, and image galleries cap at 30 files per run with pauses between files. Fast Download applies the playlist cap to any link that turns out to be a list.
+- **Advanced: Disable Download Limits** — optional preference (off by default, not recommended, at your own risk) to turn off the built-in rate limits, caps, and delays.
+- **Neutral descriptions** — updated the Store description and the tool descriptions for yt-dlp and Deno to refer to supported sites generally rather than singling out YouTube.
+- **Video: Browser Cookies wording** — simplified the preference and documentation text to describe videos that require your login.
+- **Rights-holder contact** — added a contact note under *Responsible use* in the README for rights holders and site owners.
+
+## [Spotify Downloads Removed] - 2026-12-02
+
+- **Spotify downloads are gone** — The Downloader no longer takes Spotify links, and spotDL is no longer one of its tools. A Spotify link is refused with a short message in Download, Fast Download, Chat About Link and the AI tools. The feature never downloaded from Spotify: it read a link's track list through a Spotify Developer app the user had to create, and fetched the same songs from YouTube Music. Spotify's Developer Policy does not allow a Developer app to be combined with another service's content, and fetching whole albums and playlists of commercial music is not what this extension is for.
+- **What it left behind is removed** — on the next run, the spotDL program the extension downloaded (about 40 MB) and the settings it kept for it, the Spotify keys among them, are deleted from the extension's support folder. A spotDL you installed yourself is not touched. The Spotify and spotDL preferences are gone.
+- **Your history stays** — earlier Spotify downloads remain in Download History, listed as Audio, and their files are untouched.
+- **Responsible use** — the README now says what The Downloader is for: content you have the right to save. It also says that The Downloader does not remove DRM.
+
+## [Markdown Pages, Recent Links and More Video Options] - 2026-12-02
+
+- **Webpages as Markdown** — a third Save Mode next to Complete and Lightweight: the article's text, links, images, lists, code and tables as one `.md` file, with the title, source, author and dates on top for notes apps such as Obsidian. It needs no monolith, and when monolith is missing the set-up screen offers it.
+- **Playlists and Channels** — a playlist or channel link lists its videos in the form: pick the ones you want, or leave it empty for all of them. They are saved into a folder named after the playlist, numbered in its order, and the live view shows which video it is on (2 of 5). A playlist with a private or deleted video still saves the rest and says what was left out.
+- **Clip** — download only part of a video or its audio: `1:30-2:45`, `90-120` or `1:30-` (to the end). The cut is exact, and the file's name carries the clip's times.
+- **Subtitles** — put a caption track the video has inside the file, or save it next to the video as `.srt`.
+- **Audio Language** — a video with several soundtracks (YouTube's dubbed audio) lets you pick one, the original first. A dubbed download is saved under its own name (`… [German (Germany)].mp4`).
+- **Copy Page as Markdown** (⌘⇧C in the form) — the article on the clipboard instead of in a file. Saving or copying a page that blocks apps (HTTP 403, 429) or is gone (404, 410) uses the Internet Archive's latest copy and says so, in the toast and in the file's front matter.
+- **Markdown Images and Folder** — optionally save a page's images into an `assets` folder beside the `.md` file, so the note works offline (Webpage: Markdown Images, or the Images checkbox in the form). Webpage: Markdown Folder sends Markdown saves to a folder of their own, such as your Obsidian vault; a note saved inside a vault gets Open in Obsidian.
+- **Linked Files** — a saved webpage can take the files it links to with it: PDFs, slides, archives, data and media on the page's own site go into an `assets` folder beside the page. The Download form lists them to choose from (Linked Files checkbox, or Webpage: Linked Files in the preferences, which Fast Download follows), and a Markdown note's links then point at the copies; a saved file the article itself doesn't link is listed at the end of the note.
+- **Chat About Link Reads More** — a web page is read as Markdown, so a table keeps its rows, code its lines and a link its address (addresses are left out first when the model's context is small), and the model gets the page's outline, tags, update date and structured data: a product's price and rating, a recipe's times, an event's date. A link to a text or Markdown file (a raw README) can be chatted about and saved as Markdown; a saved Markdown file's relative links lead back to where it came from, and its images are saved with it when Images is on. For a video the model also gets its most replayed moments, a song's artist and album, a series' episode, its location, license and channel page; long descriptions go in full when the model has room. The same reaches Raycast AI through `read-link` and `get-link-info`.
+- **Download a Moment** — in Chat About Link, an answer's timestamps open the Download form with that part of the video filled in as the clip.
+- **Check Tools** — a new command that lists every tool The Downloader uses with its version, where it was found and whether it runs, reads a test link, and copies diagnostics for a bug report (without your home folder's name or any secret).
+- **Fast Download Without a URL** — takes the link in your clipboard, or the browser tab you're on, so it works from a hotkey.
+- **Download History** — export the list as CSV or JSON, remove the entries whose files are gone, and see each day's total size.
+- **Recent Links** — type `@` in Raycast AI Chat and choose Recent Links to mention a link you downloaded or chatted about. Its transcript, caption or article is attached to the message, from the same cache Chat About Link and `read-link` use.
+- **Video: Metadata** — optionally write the title, channel, date and chapters into the file, with the thumbnail as cover art.
+- **SponsorBlock** — cut sponsors out of YouTube downloads, or also self-promotion, intros and outros. Chosen in the Download form for one download, with the default under Video: SponsorBlock in the preferences.
+- **Video: Browser Cookies** — optionally give yt-dlp the browser chosen under Cookies from Browser, for age-restricted, private or members-only videos. The Custom Browser Spec takes a Firefox container (`firefox::Work`).
+- **FLAC and WAV** audio for videos, next to MP3, M4A and Opus.
+- **Filetype Checked Against the Link** — the form asks yt-dlp what each link holds and offers only what it can give: no Video for an audio-only track, no Audio for a silent clip, no Transcript without captions, no Image without a thumbnail, and only Website for a page with no media (a Wikipedia article, say), whatever the site. A webpage with a video also offers Image and Transcript. The Filetype info says what was left out and why; a link yt-dlp can't read for another reason shows why, and the download can still be tried.
+- **Raycast AI Model** — GPT-6.2 Sol joins the list.
+- **Audio from Raycast AI Chat** — `@the-downloader` can save only a video's audio (MP3, M4A, Opus, FLAC or WAV), and asks before it downloads anything.
+- **Fixes**
+  - A public Vimeo video downloads without an account again: yt-dlp's reader for vimeo.com pages now needs a login, so the video is read through Vimeo's player.
+  - A video that does need a login says to turn on Video: Browser Cookies, instead of listing yt-dlp's command-line options. Chat About Link and Raycast AI, which read a video without your login, point to Download instead.
+  - The reason a download failed is readable in dark mode.
+  - Smallest File keeps a video's own language: on a video with dubbed soundtracks it used to save a dub.
+  - A DRM-protected video says it can't be downloaded, instead of suggesting other formats.
+  - Force IPv4 now applies to the download, the thumbnail and the transcript, not only to the preview.
+  - A download folder with `%` in its name works, and very long titles no longer exceed the file-name limit.
+  - A playlist or channel link shows its first video's details right away instead of reading every entry first.
+  - Stop during the merge step also removes the downloaded streams and the half-written file.
+  - A long conversion to MP3 or a big merge is no longer stopped as "stuck"; a huge Network Idle Timeout no longer stops every download at once.
+  - A failed download's toast shows the error itself instead of pages of warnings; a gallery that failed part-way says how many files were saved.
+  - A link pasted or copied with a trailing space or line break is accepted in Download, Fast Download and the clipboard auto-load.
+  - Pressing Download while one is running returns to its live view instead of covering its Stop button.
+  - Chat About Link: a question asked while the saved chat was loading can't replace it; an older load can't overwrite a newer one; an X post without a video is read as a post; nested lists keep their parent items; Chinese, Japanese and Thai questions find the matching passages; Wikipedia pages get their real title.
+  - Ollama: an address typed without `http://` works, and an embedding model is no longer picked as the default.
+  - On Windows, tool output is read as UTF-8 and no console window flashes up for each tool run.
+  - Stopping or timing out a video's details ends everything yt-dlp started (its deno; on Windows the Python behind `yt-dlp.exe`), not only yt-dlp itself.
+  - Chat About Link asks before it stops a running download: it opens in place of the Download command.
+  - A summary of a very long video on a small model (Apple Intelligence) merges its notes first instead of cutting each to a few words; an empty model answer shows as an error instead of an empty reply.
+  - Images for the AI are recognized by their content, so a JPEG served as `image/jpg` is read and an SVG or an error page is skipped.
+  - Pages made mostly of scripts, or with an endless feed, are read in a fraction of the time.
+  - Download History notices a file moved or deleted while it's open.
+  - Spotify downloads work into a folder with `{` or `}` in its name.
+  - A tool path preference set to the folder instead of the program uses the program inside it.
+  - An error from a tool too old for an option says to update it; a failed update isn't offered again before every download.
+  - Download History shows why it couldn't be read, with Try Again, instead of looking empty, and checks for missing files without slowing the list.
+  - Transcript downloads use Video: Browser Cookies too, so a members-only video's captions can be saved.
+  - The links in this extension's Store page lead to its guides on GitHub instead of a missing page.
+  - Stopping a Markdown save shows Cancelled instead of a failure.
+  - Filetype Image on a playlist or channel link saves the first video's thumbnail, not one for every video.
+  - Asking Raycast AI to download a playlist or channel link no longer downloads every video of it: it says to use Download, which lists them.
+  - A page that uses its own elements with names such as `<svg-icon>` is read whole; its text used to go missing.
+  - A video site's video that yt-dlp finds no formats for (a region block, a site change) keeps its Video and Audio options and says what may be wrong, instead of offering only Website.
+- gallery-dl's links point to Codeberg, where its development moved.
+- Updated to Raycast API 2.14 (the Node.js 26 runtime), execa 10 and TypeScript 6.
+
 ## [Initial Release] - 2026-10-29
 
 Download videos, audio, image galleries, Spotify music and complete webpages from Raycast, and chat with AI about any video, post or article. The Downloader started from [Video Downloader](https://www.raycast.com/vimtor/video-downloader) by vimtor and its contributors.

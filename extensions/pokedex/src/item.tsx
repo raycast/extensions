@@ -8,7 +8,7 @@ import { useCallback, useMemo, useState } from "react";
 import { fetchItems, fetchItem } from "./api";
 import Descriptions from "./components/description";
 import ItemPrices from "./components/item_price";
-import { fixItemEffectText, getLocalizedName } from "./utils";
+import { fixItemEffectText, getLocalizedName, matchesSearch } from "./utils";
 
 export default function PokeItems(props: { arguments: { search?: string } }) {
   const { search } = props.arguments;
@@ -63,7 +63,7 @@ export default function PokeItems(props: { arguments: { search?: string } }) {
     const searchFiltered: Record<string, typeof items> = {};
     Object.entries(filtered || {}).forEach(([pocketName, list]) => {
       const filteredList = list.filter((i) =>
-        i.name.toLowerCase().includes(search.toLowerCase()),
+        matchesSearch(search, i.name, getLocalizedName(i.itemnames, i.name)),
       );
       if (filteredList.length > 0) {
         searchFiltered[pocketName] = filteredList;

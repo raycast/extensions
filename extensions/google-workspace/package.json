@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "google-workspace",
   "title": "Google Workspace",
-  "description": "Search and download Google Drive files, create documents, and find people in your Google Workspace directory.",
+  "description": "Search and download files, browse starred files, create Google Docs, Sheets, Slides and Forms, and find people in your Workspace directory.",
   "icon": "google-logo.png",
   "owner": "raycast",
   "access": "public",

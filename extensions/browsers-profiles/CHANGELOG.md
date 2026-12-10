@@ -1,5 +1,9 @@
 # Raycast Browsers Profiles
 
+## [Fix browsers filter with spaces] - 2026-12-07
+
+- Trim whitespace and ignore empty entries in the "Browsers Filter" preference, so values like `Chrome, Firefox` match every listed browser
+
 ## [Add Brave Origin browser support] - 2026-09-07
 
 - Adding Brave Origin browser to supported browser list

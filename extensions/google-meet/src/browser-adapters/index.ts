@@ -13,6 +13,7 @@ export function getAdapterForBrowser(browserName: SupportedBrowsers, application
       return createSafariAdapter();
     case "Arc":
     case "Dia":
+    case "Ardia":
       return createArcFamilyAdapter(browserName);
     case "Firefox":
     case "Firefox Developer Edition":
@@ -29,6 +30,7 @@ export function getAdapterForBrowser(browserName: SupportedBrowsers, application
     case "Sogou Explorer":
     case "Vivaldi":
     case "Yandex":
+    case "yab":
       return createChromiumAdapter(application);
     default: {
       const unsupportedBrowser: never = browserName;

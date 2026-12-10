@@ -2,20 +2,37 @@ import {
   List,
   ActionPanel,
   Action,
+  Color,
   Icon,
+  showHUD,
   showToast,
   Toast,
   Clipboard,
-  Color,
   getPreferenceValues,
   Keyboard,
 } from "@raycast/api";
 import { useState, useEffect, useRef, useMemo } from "react";
-import { listVaultsAndItems, getTotp } from "./lib/pass-cli";
-import { Item, PassCliError, PassCliErrorType } from "./lib/types";
-import { getItemIcon, getTotpRemainingSeconds, formatTotpCode } from "./lib/utils";
+import { useFrecencySorting } from "@raycast/utils";
+import { listVaultsAndItems, getTotp, localTotpCode, lockedSessionError } from "./lib/pass-cli";
+import { Item, PassCliError, PassCliErrorType, Vault } from "./lib/types";
+import {
+  getTotpRemainingSeconds,
+  formatTotpCode,
+  hiddenTotpCode,
+  TOTP_ICON,
+  totpProgressIcon,
+  totpTimerColor,
+} from "./lib/utils";
+import { itemKey, monospace } from "./lib/format";
+import { getListIcon } from "./lib/item-icon";
+import { platformShortcut } from "./lib/shortcuts";
+import { SortByMenu, compareNames, preferredSortOrder, sortItems } from "./lib/sort";
+import { ALL_VAULTS_VALUE, VaultDropdown } from "./lib/vault-dropdown";
+import { countItemsByVault } from "./lib/item-counts";
+import { listedUnder, SHARED_WITH_ME } from "./lib/shared-items";
 import { clearCache, getCachedItems, setCachedItems } from "./lib/cache";
 import { renderErrorView } from "./lib/error-views";
+import type { ReloadOptions } from "./lib/session-lock-view";
 import { createRequestTracker, createSerialQueue, failedVaultsTitle, getRefreshResult } from "./lib/refresh";
 
 interface TotpItem extends Item {
@@ -31,13 +48,27 @@ function currentCode(item: TotpItem): string | undefined {
   return item.currentTotpTimeStep === getTotpTimeStep() ? item.currentTotp : undefined;
 }
 
+/** The vaults that have codes, as listed, for the vault menu. */
+function vaultsWithCodes(items: TotpItem[]): Vault[] {
+  const vaults = new Map<string, Vault>();
+  for (const item of items) {
+    const shareId = listedUnder(item);
+    if (!vaults.has(shareId))
+      vaults.set(shareId, item.sharedWithMe ? SHARED_WITH_ME : { shareId, name: item.vaultName });
+  }
+  return Array.from(vaults.values());
+}
+
 async function loadCode(item: TotpItem): Promise<TotpItem> {
   const timeStep = getTotpTimeStep();
+  // Generated here from the listing when possible: asking pass-cli meant one command per item every 30 seconds.
+  const local = localTotpCode(item.shareId, item.itemId);
+  if (local) return { ...item, currentTotp: local, currentTotpTimeStep: timeStep };
   try {
     const code = await getTotp(item.shareId, item.itemId);
     return { ...item, currentTotp: timeStep === getTotpTimeStep() ? code : undefined, currentTotpTimeStep: timeStep };
   } catch (error) {
-    if (error instanceof PassCliError && error.type === "not_authenticated") throw error;
+    if (error instanceof PassCliError && PassCliError.isSessionBlocked(error.type)) throw error;
     return { ...item, currentTotp: currentCode(item) };
   }
 }
@@ -53,9 +84,35 @@ export default function Command() {
   const itemsRef = useRef<TotpItem[]>([]);
   const currentTimeStepRef = useRef<number>(getTotpTimeStep());
   const isRefreshingRef = useRef(false);
+  const isListingRef = useRef(false);
   const hasLoadedFromCache = useRef(false);
   const loads = useMemo(createRequestTracker, []);
   const cacheWrites = useMemo(createSerialQueue, []);
+  const showWebsiteIcons = preferences.showWebsiteIcons ?? false;
+  // With Hide Codes, dots stand for the codes until Show Codes, for as long as the command stays open.
+  const hideCodes = preferences.hideCodes ?? false;
+  const [areCodesShown, setAreCodesShown] = useState(false);
+  // As in Browse Items, whose use counts here too: copying a code there brings it up here, and the other way round.
+  const [sortOrder, setSortOrder] = useState(preferredSortOrder);
+  const { data: mostUsed, visitItem } = useFrecencySorting(items, {
+    key: itemKey,
+    namespace: "items",
+    sortUnvisited: compareNames,
+  });
+  const sortedItems = useMemo(() => sortItems(items, sortOrder, mostUsed), [items, sortOrder, mostUsed]);
+  // As in Browse Items, with the vaults that have codes, and the last selection restored.
+  const [selectedVaultId, setSelectedVaultId] = useState(ALL_VAULTS_VALUE);
+  const vaults = useMemo(() => vaultsWithCodes(items), [items]);
+  const itemCounts = useMemo(() => countItemsByVault(vaults, items), [vaults, items]);
+  const shownItems =
+    selectedVaultId === ALL_VAULTS_VALUE
+      ? sortedItems
+      : sortedItems.filter((item) => listedUnder(item) === selectedVaultId);
+  // As in Browse Items. Made once per list rather than on every second of the countdown.
+  const icons = useMemo(
+    () => new Map(items.map((item) => [itemKey(item), getListIcon(item, showWebsiteIcons)])),
+    [items, showWebsiteIcons],
+  );
 
   useEffect(() => {
     loadTotpItems();
@@ -76,13 +133,30 @@ export default function Command() {
     };
   }, []);
 
-  async function loadTotpItems() {
+  async function loadTotpItems(options?: ReloadOptions) {
     const isLatest = loads.start();
-    // The login screen stays while loading after a login or Check Again, until there's something to show.
-    if (error !== "not_authenticated") setError(null);
+    // The login and Session Locked screens stay while loading after a login or Check Again, until there's something to
+    // show. Once unlocked, the items already here show at once, until their codes come with the listing.
+    if (!PassCliError.isSessionBlocked(error) || (options?.isUnlocked === true && itemsRef.current.length > 0)) {
+      setError(null);
+    }
     setIsLoading(true);
 
     try {
+      // The saved items of a session with a lock code show once pass-cli says it isn't locked.
+      if (!hasLoadedFromCache.current && options?.isUnlocked !== true) {
+        // Session Locked shows at once when the session has most likely locked itself, until pass-cli says.
+        let showsLockDue = false;
+        const blocked = await lockedSessionError((locked) => {
+          if (!isLatest()) return;
+          showsLockDue = true;
+          setError(locked.type);
+        });
+        if (!isLatest()) return;
+        if (blocked) throw blocked;
+        // E.g. used in a terminal meanwhile: it isn't locked.
+        if (showsLockDue) setError(null);
+      }
       const cachedItems = !hasLoadedFromCache.current ? (await getCachedItems())?.data : undefined;
       if (!isLatest()) return;
       hasLoadedFromCache.current = true;
@@ -96,16 +170,14 @@ export default function Command() {
           setItems(itemsWithPlaceholder);
           itemsRef.current = itemsWithPlaceholder;
           setError(null);
-          setIsLoading(false);
-
-          const itemsWithTotp = await Promise.all(cachedTotpItems.map(loadCode));
-          if (!isLatest()) return;
-          setItems(itemsWithTotp);
-          itemsRef.current = itemsWithTotp;
+          // Their codes come with the listing below, which brings what's needed to generate them.
         }
       }
 
-      const { items: freshItems, failedVaults } = await listVaultsAndItems();
+      isListingRef.current = true;
+      const { items: freshItems, failedVaults } = await listVaultsAndItems().finally(() => {
+        if (isLatest()) isListingRef.current = false;
+      });
       if (!isLatest()) return;
 
       const {
@@ -135,15 +207,19 @@ export default function Command() {
           style: Toast.Style.Failure,
           title: failedVaultsTitle(failedVaults.map(({ vault }) => vault.name)),
           message: failedVaults[0].message,
-          primaryAction: { title: "Retry", onAction: loadTotpItems },
+          primaryAction: { title: "Retry", onAction: () => loadTotpItems() },
         });
       }
     } catch (e: unknown) {
       if (!isLatest()) return;
       if (e instanceof PassCliError && e.type === "not_authenticated") {
         await resetSession();
-      } else if (itemsRef.current.length === 0 || (e instanceof PassCliError && e.type === "not_installed")) {
-        // Without pass-cli, no code can load: the screen saying how to fix it comes first.
+      } else if (
+        itemsRef.current.length === 0 ||
+        (e instanceof PassCliError && (PassCliError.isCliPath(e.type) || e.type === "session_locked"))
+      ) {
+        // Without pass-cli, or while the session is locked, no code can load: the screen saying how to fix it comes
+        // first. A locked session's items stay saved, for once it's unlocked.
         if (e instanceof PassCliError) {
           setError(e.type);
         } else {
@@ -154,7 +230,7 @@ export default function Command() {
           style: Toast.Style.Failure,
           title: "Couldn't Load TOTP Items",
           message: e instanceof Error ? e.message : "Unknown error",
-          primaryAction: { title: "Retry", onAction: loadTotpItems },
+          primaryAction: { title: "Retry", onAction: () => loadTotpItems() },
         });
       }
     } finally {
@@ -164,6 +240,7 @@ export default function Command() {
 
   async function resetSession() {
     loads.start(); // Invalidate pending listings and queued cache writes from the ended session.
+    isListingRef.current = false;
     itemsRef.current = [];
     setItems([]);
     setError("not_authenticated");
@@ -172,7 +249,8 @@ export default function Command() {
   }
 
   async function refreshTotpCodes() {
-    if (isRefreshingRef.current) return;
+    // Codes can't be generated here before the listing, which brings them: until then, each would be asked of pass-cli.
+    if (isRefreshingRef.current || isListingRef.current) return;
 
     isRefreshingRef.current = true;
     setIsRefreshing(true);
@@ -188,6 +266,10 @@ export default function Command() {
           if (itemsRef.current !== currentItems) continue;
           if (error instanceof PassCliError && error.type === "not_authenticated") {
             await resetSession();
+            break;
+          }
+          if (error instanceof PassCliError && error.type === "session_locked") {
+            setError(error.type);
             break;
           }
           throw error;
@@ -230,52 +312,83 @@ export default function Command() {
       return;
     }
     await Clipboard.copy(totp, { concealed: preferences.copyPasswordTransient ?? true });
-    showToast({ style: Toast.Style.Success, title: "TOTP Copied", message: item.title });
+    visitItem(item);
+    // Like Raycast's own Copy actions: the HUD closes Raycast's window.
+    await showHUD("TOTP Code Copied");
   }
 
-  function getTimerColor(): Color {
-    if (remainingSeconds > 10) return Color.Green;
-    if (remainingSeconds > 5) return Color.Yellow;
-    return Color.Red;
-  }
+  const getTimerColor = () => totpTimerColor(remainingSeconds);
 
   return (
-    <List isLoading={isLoading || isRefreshing} searchBarPlaceholder="Search TOTP items...">
-      <List.Section title="TOTP Codes" subtitle={isRefreshing ? "Refreshing..." : `Refreshing in ${remainingSeconds}s`}>
-        {items.map((item) => {
-          const code = currentCode(item);
-          return (
-            <List.Item
-              key={`${item.shareId}-${item.itemId}`}
-              icon={getItemIcon(item.type)}
-              title={item.title}
-              subtitle={item.vaultName}
-              accessories={[
-                {
-                  tag: {
-                    value: code ? formatTotpCode(code) : "---",
-                    color: getTimerColor(),
-                  },
-                },
-                { text: `${remainingSeconds}s`, icon: Icon.Clock },
-              ]}
-              actions={
-                <ActionPanel>
-                  {code && <Action title="Copy TOTP Code" icon={Icon.Clipboard} onAction={() => copyTotp(item)} />}
+    <List
+      isLoading={isLoading || isRefreshing}
+      searchBarPlaceholder="Search TOTP items..."
+      searchBarAccessory={
+        <VaultDropdown
+          vaults={vaults}
+          itemCounts={itemCounts}
+          // By name: Sort vaults by is Browse Items' preference, which this command can't read.
+          order="name"
+          onVaultChange={setSelectedVaultId}
+        />
+      }
+    >
+      {shownItems.map((item) => {
+        const code = currentCode(item);
+        return (
+          <List.Item
+            key={`${item.shareId}-${item.itemId}`}
+            icon={icons.get(itemKey(item))}
+            title={item.title}
+            subtitle={item.vaultName}
+            accessories={[
+              {
+                // Said as in Browse Items' details.
+                tag: code
+                  ? {
+                      value: hideCodes && !areCodesShown ? hiddenTotpCode(code) : monospace(formatTotpCode(code)),
+                      color: getTimerColor(),
+                    }
+                  : { value: isLoading || isRefreshing ? "Loading…" : "Unavailable", color: Color.SecondaryText },
+              },
+              // Fixed-width digits and a circle that empties: nothing moves as the seconds go by. Codes here follow the
+              // 30-second period of getTotpRemainingSeconds.
+              {
+                text: monospace(`${String(remainingSeconds).padStart(2, "0")}s`),
+                icon: totpProgressIcon(remainingSeconds, 30, getTimerColor()),
+              },
+            ]}
+            actions={
+              <ActionPanel>
+                {code && <Action title="Copy TOTP Code" icon={Icon.Clipboard} onAction={() => copyTotp(item)} />}
+                {hideCodes && (
                   <Action
-                    title="Refresh Codes"
-                    icon={Icon.ArrowClockwise}
-                    shortcut={Keyboard.Shortcut.Common.Refresh}
-                    onAction={refreshTotpCodes}
+                    title={areCodesShown ? "Hide Codes" : "Show Codes"}
+                    icon={areCodesShown ? Icon.EyeDisabled : Icon.Eye}
+                    shortcut={platformShortcut(["cmd"], "h")}
+                    onAction={() => setAreCodesShown((shown) => !shown)}
                   />
-                </ActionPanel>
-              }
-            />
-          );
-        })}
-      </List.Section>
-      {items.length === 0 && !isLoading && !error && (
-        <List.EmptyView icon={Icon.Clock} title="No TOTP Items" description="None of your items have TOTP configured" />
+                )}
+                <SortByMenu value={sortOrder} onChange={setSortOrder} />
+                <Action
+                  title="Refresh Codes"
+                  icon={Icon.ArrowClockwise}
+                  shortcut={Keyboard.Shortcut.Common.Refresh}
+                  onAction={refreshTotpCodes}
+                />
+              </ActionPanel>
+            }
+          />
+        );
+      })}
+      {shownItems.length === 0 && !isLoading && !error && (
+        <List.EmptyView
+          icon={TOTP_ICON}
+          title="No TOTP Items"
+          description={
+            items.length === 0 ? "None of your items have TOTP configured" : "None of this vault's items have TOTP"
+          }
+        />
       )}
     </List>
   );

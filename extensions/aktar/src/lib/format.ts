@@ -91,6 +91,26 @@ export function thumbnail(filename: string, url: string | null): Image.ImageLike
 
 export function destinationIcon(destination: Pick<Destination, "provider">): Image.ImageLike {
   switch (destination.provider) {
+    case "webdav":
+      return Icon.Network;
+    case "sftp":
+      return Icon.Terminal;
+    case "customHTTP":
+      return Icon.Code;
+    case "nextcloud":
+    case "pcloud":
+      return Icon.Cloud;
+    case "ftp":
+    case "ftps":
+      return Icon.Network;
+    case "scp":
+      return Icon.Terminal;
+    case "github":
+      return Icon.Code;
+    case "immich":
+      return Icon.Image;
+    case "localFolder":
+      return Icon.Folder;
     case "cloudflareR2":
       return Icon.Cloud;
     case "amazonS3":
