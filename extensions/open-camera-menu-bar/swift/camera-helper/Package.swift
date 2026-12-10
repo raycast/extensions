@@ -3,22 +3,20 @@
 import PackageDescription
 
 let package = Package(
-    name: "OpenCameraHelper",
-    platforms: [.macOS(.v12)],
+    name: "camera-helper",
+    platforms: [.macOS(.v13)],
+    dependencies: [
+        .package(url: "https://github.com/raycast/extensions-swift-tools", from: "1.0.4"),
+    ],
     targets: [
         .executableTarget(
-            name: "OpenCameraHelper",
-            path: "Sources",
-            linkerSettings: [
-                // Embed Info.plist so macOS has a camera usage description
-                // if it ever treats the helper as its own responsible process.
-                .unsafeFlags([
-                    "-Xlinker", "-sectcreate",
-                    "-Xlinker", "__TEXT",
-                    "-Xlinker", "__info_plist",
-                    "-Xlinker", "Info.plist",
-                ]),
-            ]
+            name: "camera-helper",
+            dependencies: [
+                .product(name: "RaycastSwiftMacros", package: "extensions-swift-tools"),
+                .product(name: "RaycastSwiftPlugin", package: "extensions-swift-tools"),
+                .product(name: "RaycastTypeScriptPlugin", package: "extensions-swift-tools"),
+            ],
+            path: "Sources"
         ),
     ]
 )

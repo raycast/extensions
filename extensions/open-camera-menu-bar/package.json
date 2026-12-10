@@ -64,11 +64,7 @@
     "typescript": "^6.0.3"
   },
   "scripts": {
-    "prebuild": "npm run build-helper-universal && shasum -a 256 assets/OpenCameraHelper > assets/OpenCameraHelper.sha256",
     "build": "ray build -e dist",
-    "build-helper": "cd swift/camera-helper && swift build -c release --scratch-path ../../.raycast-swift-build/camera-helper && cp \"$(swift build -c release --scratch-path ../../.raycast-swift-build/camera-helper --show-bin-path)/OpenCameraHelper\" ../../assets/OpenCameraHelper",
-    "build-helper-universal": "cd swift/camera-helper && swift build -c release --scratch-path ../../.raycast-swift-build/camera-helper --arch arm64 --arch x86_64 && cp \"$(swift build -c release --scratch-path ../../.raycast-swift-build/camera-helper --arch arm64 --arch x86_64 --show-bin-path)/OpenCameraHelper\" ../../assets/OpenCameraHelper",
-    "predev": "npm run build-helper",
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",

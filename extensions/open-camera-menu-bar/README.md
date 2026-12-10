@@ -17,8 +17,4 @@ In the camera window:
 | `M` | Mirror the video |
 | `Esc` or `⌘W` | Close the window |
 
-Right-click the video for the same options and to pick another camera. Changes you make in the window last until you close it. The preferences set what you see when it opens.
-
-## Development
-
-The camera window is a small Swift program in `swift/camera-helper`. `npm run dev` and `npm run build` compile it into `assets/OpenCameraHelper`, which needs the Xcode command line tools.
+Right-click the video for the same options and to pick another camera. Grid and mirror changes last until you close the window, and the preferences set their starting state when it opens. The window remembers the camera you pick.
