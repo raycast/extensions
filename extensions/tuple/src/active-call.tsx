@@ -13,7 +13,7 @@ import {
   stopWebcam,
   unmuteCall,
 } from "./lib/tuple";
-import { callPeople, CallViewParticipant, Contact, TupleErrorKind } from "./lib/types";
+import { callPeople, CallViewParticipant, Contact, memberSummary, TupleErrorKind } from "./lib/types";
 
 export default function ActiveCallMenuBar() {
   const call = usePromise(getActiveCall, [], { onError: () => {} });
@@ -151,13 +151,4 @@ async function runAction(action: () => Promise<void>, onChange: () => void) {
 
 function personName(person: CallViewParticipant): string {
   return person.name || person.email || "Participant";
-}
-
-function memberSummary(people: CallViewParticipant[]): string | undefined {
-  if (people.length === 0) {
-    return undefined;
-  }
-  const [first] = people;
-  const name = first.name || first.email || "In call";
-  return people.length === 1 ? name : `${name} +${people.length - 1}`;
 }

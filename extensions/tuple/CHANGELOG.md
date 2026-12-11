@@ -1,5 +1,10 @@
 # Tuple Changelog
 
+## [Widgets] - {PR_MERGE_DATE}
+
+- Add four Root Search widgets: Current Call, Recent Calls, Pair Now, and Who’s Pairing.
+- Add Copy Transcript to recorded calls, which copies only what was said.
+- Update to Raycast API 2.
 ## [Stop Webcam] - 2026-11-25
 
 - Add Stop Webcam, as a hotkey-friendly command and in Active Call, to ask Tuple to stop sharing your webcam.

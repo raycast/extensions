@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { promisify } from "node:util";
 import { Alert, confirmAlert, getPreferenceValues } from "@raycast/api";
 import {
-  CallView,
+  ActiveCall,
   Contact,
   OngoingCall,
   Room,
@@ -176,7 +176,7 @@ export async function getCall(callId?: string): Promise<CanonicalCall> {
 }
 
 /** State supplies controls that the canonical Call metadata intentionally omits. */
-export async function getActiveCall(): Promise<CallView> {
+export async function getActiveCall(): Promise<ActiveCall> {
   const state = await runTupleJson<StateSummary>(["state"]);
   if (!state.in_call && state.call === null) {
     throw new TupleError(TupleErrorKind.NoActiveCall, "No active call.");
@@ -193,7 +193,7 @@ export async function getActiveCall(): Promise<CallView> {
   if (call.id !== state.call.call_id || call.state !== "active") {
     throw new TupleError(TupleErrorKind.Unknown, "The active call changed. Refresh and try again.");
   }
-  return state.call;
+  return { ...state.call, started_at: call.started_at };
 }
 
 export async function listContacts(): Promise<Contact[]> {
@@ -352,6 +352,11 @@ export async function getLocalClockCapture(callId: string): Promise<string> {
 
 export async function getLocalClockCaptureMarkdown(callId: string): Promise<string> {
   return formatCapture(await getCapture(callId), true);
+}
+
+/** Only what was said, without events or shared content. */
+export async function getTranscript(callId: string): Promise<string> {
+  return formatCapture(await getCapture(callId), false, true);
 }
 
 /** Bounded store-owned recent calls, filtered before the limit is applied. */

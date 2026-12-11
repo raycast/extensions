@@ -379,14 +379,23 @@ test("idle state is empty, active state uses canonical metadata, races fail", as
   await assert.rejects(tuple.getActiveCall(), (error) => error.kind === TupleErrorKind.NoActiveCall);
   const view = { call_id: "call-id", muted: true, transcribing: false, active_room_slug: null, participants: [] };
   fake(
-    `process.stdout.write(JSON.stringify(args.includes('state') ? {in_call:true,call:${JSON.stringify(view)}} : {id:'call-id',state:'active',participants:[],title:null,summary:null,started_at:null,ended_at:null}));`,
+    `process.stdout.write(JSON.stringify(args.includes('state') ? {in_call:true,call:${JSON.stringify(view)}} : {id:'call-id',state:'active',participants:[],title:null,summary:null,started_at:'2026-06-20T10:00:00Z',ended_at:null}));`,
   );
-  assert.deepEqual(await tuple.getActiveCall(), view);
+  assert.deepEqual(await tuple.getActiveCall(), { ...view, started_at: "2026-06-20T10:00:00Z" });
   assert.deepEqual(calls()[1], ["--format", "json", "call", "show", "call-id"]);
   fake(
     `process.stdout.write(JSON.stringify(args.includes('state') ? {in_call:true,call:${JSON.stringify(view)}} : {id:'other-call',state:'active',participants:[],title:null,summary:null,started_at:null,ended_at:null}));`,
   );
   await assert.rejects(tuple.getActiveCall(), /active call changed/);
+});
+
+test("deeplink call IDs never reach the CLI as flags", () => {
+  const { launchCallId } = load("src/lib/calls.ts");
+  assert.equal(launchCallId({ callId: " call-id " }), "call-id");
+  assert.equal(launchCallId({ callId: "--help" }), undefined);
+  assert.equal(launchCallId({ callId: "-v" }), undefined);
+  assert.equal(launchCallId({ callId: 42 }), undefined);
+  assert.equal(launchCallId(undefined), undefined);
 });
 
 test("guarded contacts use core joinability without capacity arithmetic", () => {
