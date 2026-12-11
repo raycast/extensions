@@ -1,5 +1,5 @@
 import type { RaycastCard } from "./api";
-import { DONE_VERB_BY_CATEGORY, type DoneVerb } from "./doneVerbs";
+import { DONE_VERB_BY_CATEGORY, type DoneVerb } from "./teakTables";
 
 export const doneVerb = (category?: string | null): DoneVerb =>
   (category && DONE_VERB_BY_CATEGORY[category]) || "done";

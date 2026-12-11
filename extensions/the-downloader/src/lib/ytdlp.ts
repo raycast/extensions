@@ -17,7 +17,10 @@ import {
   runWithWatchdog,
 } from "./run.js";
 import { SponsorCut, sponsorCategories } from "./sponsorblock.js";
+import { PLAYLIST_PICK_LIMIT } from "./limits.js";
 import { ytdlpTarget } from "./url.js";
+
+export { PLAYLIST_PICK_LIMIT };
 
 /**
  * Pull the first JSON object out of yt-dlp's stdout. yt-dlp can emit `[debug]`
@@ -186,9 +189,6 @@ export type PlaylistInfo = {
   lists?: string[];
 };
 
-/** Most videos the form lists to choose from. A channel can have thousands, each page of which is a request. */
-export const PLAYLIST_PICK_LIMIT = 300;
-
 /** True when the probed video is the first entry of a playlist or channel link, not a single video. */
 export function isPlaylistProbe(video: Video | undefined): boolean {
   return video?.playlist_index != null;
@@ -200,12 +200,14 @@ export function buildPlaylistArgs(o: {
   forceIpv4?: boolean;
   denoPath?: string;
   cookiesFromBrowser?: string;
+  limit?: number;
 }): string[] {
+  const limit = o.limit ?? PLAYLIST_PICK_LIMIT;
   return [
     "--flat-playlist",
     // One more than is listed, to know whether there are more.
     "--playlist-end",
-    String(PLAYLIST_PICK_LIMIT + 1),
+    String(limit + 1),
     ...(o.forceIpv4 ? ["--force-ipv4"] : []),
     ...(o.denoPath ? ["--js-runtimes", `deno:${o.denoPath}`] : []),
     ...cookieArgs(o.cookiesFromBrowser),
@@ -217,7 +219,7 @@ export function buildPlaylistArgs(o: {
 }
 
 /** Read `--flat-playlist --dump-single-json` output. Entries keep their place in the playlist as `index`. */
-export function parsePlaylist(json: unknown): PlaylistInfo {
+export function parsePlaylist(json: unknown, limit = PLAYLIST_PICK_LIMIT): PlaylistInfo {
   const list = json as { title?: unknown; entries?: unknown } | null;
   const all = Array.isArray(list?.entries) ? list.entries : [];
   const listTitle = typeof list?.title === "string" && list.title.trim() ? list.title.trim() : undefined;
@@ -233,7 +235,7 @@ export function parsePlaylist(json: unknown): PlaylistInfo {
     });
     return { title: listTitle, entries: [], truncated: false, lists };
   }
-  const entries = all.slice(0, PLAYLIST_PICK_LIMIT).map((entry, i): PlaylistEntry => {
+  const entries = all.slice(0, limit).map((entry, i): PlaylistEntry => {
     const e = (entry ?? {}) as { title?: unknown; duration?: unknown; id?: unknown };
     const title = typeof e.title === "string" && e.title.trim() ? e.title.trim() : undefined;
     return {
@@ -242,7 +244,7 @@ export function parsePlaylist(json: unknown): PlaylistInfo {
       duration: typeof e.duration === "number" && e.duration > 0 ? e.duration : undefined,
     };
   });
-  return { title: listTitle, entries, truncated: all.length > PLAYLIST_PICK_LIMIT };
+  return { title: listTitle, entries, truncated: all.length > limit };
 }
 
 /** List the videos of a playlist or channel link (see `buildPlaylistArgs`). */
@@ -251,10 +253,11 @@ export async function fetchPlaylist(
   url: string,
   forceIpv4: boolean,
   denoPath?: string,
-  opts?: ProbeOptions,
+  opts?: ProbeOptions & { limit?: number },
 ): Promise<PlaylistInfo> {
-  const args = buildPlaylistArgs({ url, forceIpv4, denoPath, cookiesFromBrowser: opts?.cookiesFromBrowser });
-  return parsePlaylist(extractDumpJson<unknown>(await runForJson(ytdlPath, args, opts)));
+  const limit = opts?.limit ?? PLAYLIST_PICK_LIMIT;
+  const args = buildPlaylistArgs({ url, forceIpv4, denoPath, cookiesFromBrowser: opts?.cookiesFromBrowser, limit });
+  return parsePlaylist(extractDumpJson<unknown>(await runForJson(ytdlPath, args, opts)), limit);
 }
 
 const LIVE_STATUSES = new Set(["is_live", "is_upcoming", "post_live"]);
@@ -303,7 +306,7 @@ export type VideoDownloadArgs = {
   abortSignal?: AbortSignal;
   /** Leave out yt-dlp's generic page reader (see `KNOWN_SITES_ONLY`). */
   knownSitesOnly?: boolean;
-  /** A browser spec whose logins yt-dlp uses (age-restricted, private or members-only videos). */
+  /** A browser spec whose logins yt-dlp uses for videos that need a login. */
   cookiesFromBrowser?: string;
   /** Write the title, artist, date and chapters into the file, and the thumbnail as its cover where the format has one. */
   embedMetadata?: boolean;
@@ -319,9 +322,16 @@ export type VideoDownloadArgs = {
   audioLanguage?: string;
   /**
    * The link is a playlist or channel and is downloaded as one: `items` are the
-   * 1-based places of the videos to fetch, all of them when empty or missing.
+   * 1-based places of the videos to fetch (all of them — or up to `maxItems` —
+   * when empty or missing).
    */
-  playlist?: { items?: number[] };
+  playlist?: { items?: number[]; maxItems?: number };
+  /** Polite yt-dlp delays (seconds) between playlist items and metadata requests. */
+  sleep?: { requests?: number; interval?: number; maxInterval?: number };
+  /** Polite yt-dlp delay (seconds) before fetching subtitles. */
+  sleepSubtitles?: number;
+  /** Called each time a finished file is moved into place (lets callers track partial progress on abort). */
+  onFileSaved?: (count: number) => void;
 };
 
 /**
@@ -402,9 +412,26 @@ export function buildVideoDownloadArgs(a: VideoDownloadArgs): string[] {
   const removed = a.clip ? [] : sponsorCategories(a.sponsorCut);
   if (removed.length > 0) args.push("--sponsorblock-remove", removed.join(","));
   if (a.clip) args.push("--download-sections", sectionArg(a.clip), "--force-keyframes-at-cuts");
-  if (a.playlist?.items?.length) {
-    const items = [...new Set(a.playlist.items.filter((n) => Number.isInteger(n) && n > 0))].sort((x, y) => x - y);
-    if (items.length > 0) args.push("--playlist-items", items.join(","));
+  if (a.playlist) {
+    const max =
+      a.playlist.maxItems && Number.isInteger(a.playlist.maxItems) && a.playlist.maxItems > 0
+        ? a.playlist.maxItems
+        : undefined;
+    const picked = (a.playlist.items ?? []).filter((n) => Number.isInteger(n) && n > 0);
+    if (picked.length > 0) {
+      const unique = [...new Set(picked)].sort((x, y) => x - y);
+      const capped = max ? unique.slice(0, max) : unique;
+      args.push("--playlist-items", capped.join(","));
+    } else if (max) {
+      args.push("--playlist-items", `1-${max}`);
+    }
+  }
+  if (a.sleep?.requests && a.sleep.requests > 0) args.push("--sleep-requests", String(a.sleep.requests));
+  if (a.sleep?.interval && a.sleep.interval > 0) {
+    args.push("--sleep-interval", String(a.sleep.interval));
+    if (a.sleep.maxInterval && a.sleep.maxInterval >= a.sleep.interval) {
+      args.push("--max-sleep-interval", String(a.sleep.maxInterval));
+    }
   }
   if (downloadFormat === "bestaudio") {
     // Without an explicit selector yt-dlp would download its default best
@@ -420,7 +447,10 @@ export function buildVideoDownloadArgs(a: VideoDownloadArgs): string[] {
     args.push("--format", selector, "--merge-output-format", target === "webm" ? "webm/mkv" : target);
     // Captions go with a whole video only: an extracted audio file has no place
     // for them, and a clip's would keep the whole video's timing.
-    if (a.subtitles && !a.clip) args.push(...subtitleArgs(a.subtitles));
+    if (a.subtitles && !a.clip) {
+      args.push(...subtitleArgs(a.subtitles));
+      if (a.sleepSubtitles && a.sleepSubtitles > 0) args.push("--sleep-subtitles", String(a.sleepSubtitles));
+    }
   }
   args.push(
     "--no-quiet",
@@ -663,6 +693,7 @@ export async function runVideoDownload(
     if (tagged) {
       filePath = tagged[1].trim();
       files.push(filePath);
+      options.onFileSaved?.(files.length);
       // This video is finished, and so are its captions: a playlist's next video starts its own.
       captions = [];
     }
