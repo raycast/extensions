@@ -548,6 +548,28 @@
           "description": "Show the reminder's list name alongside its due date.",
           "default": false,
           "required": false
+        },
+        {
+          "name": "primaryAction",
+          "type": "dropdown",
+          "title": "Primary Action (Enter)",
+          "description": "Action to run when pressing Enter on the widget.",
+          "required": false,
+          "default": "create-reminder",
+          "data": [
+            {
+              "title": "Create Reminder",
+              "value": "create-reminder"
+            },
+            {
+              "title": "Quick Add Reminder",
+              "value": "quick-add-reminder"
+            },
+            {
+              "title": "Open Today's View",
+              "value": "my-reminders"
+            }
+          ]
         }
       ]
     }

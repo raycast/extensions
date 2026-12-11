@@ -1,5 +1,9 @@
 # Apple Reminders Changelog
 
+## [Widget Primary Action Preference] - {PR_MERGE_DATE}
+
+- Add a **Primary Action (Enter)** preference to the **Reminders** widget so you can choose whether pressing `Enter` opens **Create Reminder**, **Quick Add Reminder**, or **Open Today's View**.
+
 ## [Reminders Widget] - 2026-12-11
 
 - Add a **Reminders** widget for Root Search to view and complete upcoming, overdue, or high-priority reminders at a glance.
