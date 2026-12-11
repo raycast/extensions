@@ -1,6 +1,6 @@
 # HideMyEmail Changelog
 
-## [Fix stuck loading toast on email creation] - {PR_MERGE_DATE}
+## [Fix stuck loading toast on email creation] - 2026-12-11
 
 - Hide the "Adding email..." toast after creating a new Hide My Email address and await copying it to the clipboard before showing the HUD
 
