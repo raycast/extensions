@@ -1,6 +1,6 @@
 # Apple Reminders Changelog
 
-## [Reminders Widget] - {PR_MERGE_DATE}
+## [Reminders Widget] - 2026-12-11
 
 - Add a **Reminders** widget for Root Search to view and complete upcoming, overdue, or high-priority reminders at a glance.
 - Support filtering by view (`Today & Overdue`, `Scheduled`, `High Priority`, `All Incomplete`) or list name, and optionally displaying list names.
