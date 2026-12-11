@@ -221,7 +221,7 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.2.0"
+    "@raycast/api": "^2.16.1"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
