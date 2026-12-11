@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Wunderlust MCP Server] - {PR_MERGE_DATE}
+## [Add Wunderlust MCP Server] - 2026-12-11
 
 - Add Wunderlust to the official registry: search hand-picked sites, UI components, motion and 3D tools and AI tools, with the idea worth exploring and the caveats of each. Hosted Streamable HTTP server at https://wunderlust.xyz/api/mcp, no sign-in
 
