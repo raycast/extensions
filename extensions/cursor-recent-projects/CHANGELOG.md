@@ -1,5 +1,9 @@
 # Grok Build Changelog
 
+## [Support Grok Build App Bundle] - 2026-12-10
+
+- Resolve the installed macOS app bundle (`Grok Build` or `Cursor`) dynamically instead of hardcoding `"Cursor"`, fixing project opening, new windows, active workspace switching, and CLI resolution on Grok Build installs
+
 ## [Fix Recent Projects Crash] - 2026-12-08
 
 - Fix Search Recent Projects crashing with React error #185 by giving every list item a stable `id` (file path for local entries, full URI for remote entries)

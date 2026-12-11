@@ -170,6 +170,40 @@ export function matchesQuery(query: string, ...fields: Array<string | undefined>
   return tokens.every((token) => haystack.includes(token));
 }
 
+const PRIVATE_TAB_CORE_KEYWORDS = ["private", "incognito", "inprivate", "safe", "anonymous", "stealth"];
+const PRIVATE_TAB_VOCABULARY = [
+  ...PRIVATE_TAB_CORE_KEYWORDS,
+  "new",
+  "open",
+  "start",
+  "tab",
+  "window",
+  "mode",
+  "browsing",
+  "browser",
+];
+
+/**
+ * Return true when a search query clearly expresses intent to start a private / incognito / safe tab
+ * (e.g. "incognito", "private tab", "safe", "incognito mode", "inprivate") without hijacking short
+ * 3-letter prefixes like "inc", "pri", or "saf" while typing normal URLs or site names.
+ */
+export function matchesPrivateTabIntent(query: string): boolean {
+  const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (tokens.length === 0 || tokens.length > 4) return false;
+
+  const hasPrivacyKeyword = tokens.some((token) =>
+    PRIVATE_TAB_CORE_KEYWORDS.some(
+      (keyword) =>
+        token === keyword ||
+        (keyword.startsWith(token) && (token.length >= 5 || (tokens.length > 1 && token.length >= 4)))
+    )
+  );
+  if (!hasPrivacyKeyword) return false;
+
+  return tokens.every((token) => PRIVATE_TAB_VOCABULARY.some((word) => word.startsWith(token)));
+}
+
 /**
  * Safely decode a base64-encoded JSON string (used inside Search's icloud.json `values`).
  */

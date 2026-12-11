@@ -1,5 +1,10 @@
 # Codex Changelog
 
+## [Root Search Usage Widget] - 2026-12-11
+
+- Added the Codex Usage widget with Nested Rings, Dials, and Numbers Only styles.
+- Usage Stats now shows the credit balance and monthly credit spend when available.
+
 ## [Streaming Search, Search Projects, and Bug Fixes] - 2026-12-06
 
 - Transcript search streams results on Codex CLI 0.171 or later. Show Matches lists all message matches and opens them in context. Results refresh after archiving or renaming a thread

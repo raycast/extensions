@@ -29,6 +29,20 @@
       "interval": "1h"
     }
   ],
+  "widgets": [
+    {
+      "name": "unreviewed-changes",
+      "title": "Unreviewed Changes",
+      "description": "Shows extension changes awaiting review from the last scan, most urgent and newest first",
+      "interval": "1h"
+    },
+    {
+      "name": "extension-risk",
+      "title": "Extension Risk",
+      "description": "Shows how many installed extensions are at each risk level in the last scan, highest risk first",
+      "interval": "1h"
+    }
+  ],
   "preferences": [
     {
       "name": "analyzeCode",
@@ -41,7 +55,7 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.9.0",
+    "@raycast/api": "^2.16.0",
     "proper-lockfile": "^4.1.2",
     "zod": "^4.6.7"
   },
@@ -49,7 +63,7 @@
     "@raycast/eslint-config": "^2.2.0",
     "@types/node": "22.19.17",
     "@types/proper-lockfile": "^4.1.4",
-    "@types/react": "19.0.10",
+    "@types/react": "19.3.0",
     "eslint": "^10.5.0",
     "prettier": "^3.8.5",
     "typescript": "^6.0.3"

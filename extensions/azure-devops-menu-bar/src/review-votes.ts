@@ -11,15 +11,19 @@ const votes = new Map([
 
 export const voteState = (vote: number) => votes.get(vote) ?? noVote;
 
-export function reviewVotes(pr: Pick<Review, "assignments">) {
-  const present = new Set(pr.assignments.map(({ vote }) => voteState(vote)));
-  return [...votes.values()].filter((vote) => present.has(vote));
+export function reviewVotes(pr: Pick<Review, "assignments" | "approvalVotes">) {
+  const present = new Set(pr.assignments.filter(({ vote }) => vote < 5).map(({ vote }) => voteState(vote)));
+  const approvals = pr.approvalVotes ?? pr.assignments.filter(({ vote }) => vote >= 5).map(({ vote }) => vote);
+  return [
+    ...[...votes.values()].filter((vote) => present.has(vote)),
+    ...approvals.map((vote) => ({ ...voteState(vote), icon: "\u2705" })),
+  ];
 }
 
 const failedChecks = { icon: "\u26A0\uFE0F", label: "Required checks failed" };
 export const newReviewBadge = { icon: "\u{1F195}", label: "New pull request" };
 
-export function reviewBadges(pr: Pick<Review, "assignments" | "requiredChecks">, isNew = false) {
+export function reviewBadges(pr: Pick<Review, "assignments" | "approvalVotes" | "requiredChecks">, isNew = false) {
   const badges = reviewVotes(pr);
   if (isNew) badges.unshift(newReviewBadge);
   if (pr.requiredChecks === "failed") badges.push(failedChecks);

@@ -1,5 +1,12 @@
 # Raycast Hotkeys Map Changelog
 
+## [Security and stability improvements] - 2026-12-10
+
+- Fix an issue that prevented the keyboard and its controls from loading in the interactive viewer.
+- Store the MCP bearer token in a Raycast password preference and restrict sync to the local Raycast MCP server.
+- Validate saved data and exports, protect local snapshot files, and restrict which links the viewer can open.
+- Warn when an unreadable saved map is replaced by a backup or the starter map.
+
 ## [Initial Version] - 2026-12-03
 
 - Interactive macOS keyboard visualizer (ANSI & ISO layouts; MacBook, TKL, and Full Numpad profiles) with color-coded groups and exact modifier filtering
