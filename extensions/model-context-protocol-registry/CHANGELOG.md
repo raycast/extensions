@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add 500Toolbox MCP Server] - 2026-12-11
+
+- Add 500Toolbox to the community registry: 30 MCP tools for PDF, image, video, file conversion and developer tasks. Hosted server at https://api.500toolbox.com/api/v1/mcp with Bearer API key auth, plus the local npm package `@500toolbox/mcp`. Free tier: 100 credits a month plus 200 welcome credits, then pay per successful call, with no subscription.
+
 ## [Add ReUI MCP Server] - 2026-12-11
 
 - Add ReUI to the official registry. The ReUI MCP server connects your coding agent to the live ReUI registry. The server runs over Streamable HTTP and works with any MCP-capable agent.
