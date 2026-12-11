@@ -280,6 +280,45 @@ export async function fetchHistory(
   }));
 }
 
+// A title and explanation for a failed sign-in or fetch, for the list command's error view.
+export function describeShareError(error: unknown): {
+  title: string;
+  description: string;
+} {
+  const code = shareCode(error);
+  if (code && CREDENTIAL_ERRORS.includes(code))
+    return {
+      title: "Dexcom rejected your sign-in",
+      description:
+        "Check the account name, password and region in the extension's settings.",
+    };
+  if (code && LOCKOUT_ERRORS.includes(code))
+    return {
+      title: "Dexcom has locked sign-in",
+      description:
+        "Too many failed attempts. Wait about 30 minutes, then check your settings and try again.",
+    };
+  if (axios.isAxiosError(error) && error.response?.status === 429)
+    return {
+      title: "Dexcom is limiting requests",
+      description: "Try again in a few minutes.",
+    };
+  if (axios.isAxiosError(error) && !error.response)
+    return {
+      title: "Couldn't reach Dexcom",
+      description: "Check your internet connection and try again.",
+    };
+  return {
+    title: "Couldn't load glucose readings",
+    description: shareError(error).message,
+  };
+}
+
+// Whether signing in again could fix the error: the saved session expired or Dexcom no longer knows it.
+export function isSessionError(error: unknown): boolean {
+  return SESSION_ERRORS.includes(shareCode(error) ?? "");
+}
+
 function shareCode(error: unknown): string | undefined {
   return axios.isAxiosError(error) ? error.response?.data?.Code : undefined;
 }

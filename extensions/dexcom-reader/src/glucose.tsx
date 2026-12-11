@@ -1,23 +1,33 @@
 // fetchGlucoseData.tsx
-import { Color, List, LocalStorage, getPreferenceValues } from "@raycast/api";
+import {
+  Color,
+  Icon,
+  List,
+  LocalStorage,
+  getPreferenceValues,
+} from "@raycast/api";
 import { useEffect, useState } from "react";
 import {
   usDexcomDataURL,
   dexcomDataURL,
   TREND_VALUE_MAPPING,
 } from "./constants";
-import { GlucoseData, LoadingState } from "./types";
-import { showFailureToast } from "@raycast/utils";
-import { authenticateWithDexcom, sessionKey } from "./api/auth";
+import { GlucoseData } from "./types";
+import { forgetSession, sessionKey, signInToShare } from "./api/auth";
 import { fetchGlucoseData } from "./api/fetchGlucoseData";
-import { AxiosResponse, isAxiosError } from "axios";
 import { UpdateCredentialsAction } from "./actions";
-import { MGDL, threshold, toUnit } from "./lib/readings";
+import {
+  MGDL,
+  describeShareError,
+  isSessionError,
+  threshold,
+  toUnit,
+} from "./lib/readings";
 
 export default function FetchGlucoseData() {
   const [glucoseData, setGlucoseData] = useState<GlucoseData[]>([]);
-  const [loadingState, setLoadingState] = useState(LoadingState.Loading);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<ReturnType<typeof describeShareError>>();
   const preferences = getPreferenceValues<Preferences>();
   const mmol = preferences.unit === "mmol/L";
   const lo = threshold(preferences.low, MGDL.defaultLow, mmol);
@@ -34,83 +44,53 @@ export default function FetchGlucoseData() {
     fetchData();
   }, []);
 
-  const fetchData = async (attempt = 0) => {
+  const fetchData = async (retried = false) => {
+    const { accountName, password, isNorthAmerica } = preferences;
+    setIsLoading(true);
     try {
-      let sessionId = await LocalStorage.getItem<string>(
-        sessionKey(preferences.accountName, preferences.isNorthAmerica),
-      );
-
-      if (!sessionId) {
-        sessionId = await authenticateWithDexcom(
-          preferences.accountName,
-          preferences.password,
-          preferences.isNorthAmerica,
-        );
-
-        if (!sessionId) {
-          setLoadingState(LoadingState.Error);
-          setErrorMessage("Failed to authenticate with Dexcom");
-          return;
-        }
-      }
-
-      setLoadingState(LoadingState.Loading);
-
-      const dexcomUrl = preferences.isNorthAmerica
-        ? usDexcomDataURL
-        : dexcomDataURL;
-
-      const response: AxiosResponse = await fetchGlucoseData(
+      const sessionId =
+        (await LocalStorage.getItem<string>(
+          sessionKey(accountName, isNorthAmerica),
+        )) ?? (await signInToShare(accountName, password, isNorthAmerica));
+      const response = await fetchGlucoseData(
         sessionId,
-        dexcomUrl,
+        isNorthAmerica ? usDexcomDataURL : dexcomDataURL,
       );
-
-      if (response.status !== 200) {
-        setLoadingState(LoadingState.Error);
-        setErrorMessage(`Error fetching data: ${response.statusText}`);
-        throw new Error(`Error fetching data: ${response.statusText}`);
-      }
-
       setGlucoseData(response.data);
-      setLoadingState(LoadingState.Success);
+      setError(undefined);
     } catch (error) {
-      // Sign in again once, in case the session expired. Not when Dexcom is limiting requests,
-      // since that only adds more of them.
-      const rateLimited = isAxiosError(error) && error.response?.status === 429;
-      if (attempt === 0 && !rateLimited) {
-        const sessionId = await authenticateWithDexcom(
-          preferences.accountName,
-          preferences.password,
-          preferences.isNorthAmerica,
-        );
-        if (sessionId) return fetchData(1);
+      // Sign in again once if the saved session expired. Not for any other error: signing in again with a
+      // rejected password counts towards Dexcom's lockout, and when it's limiting requests it only adds more.
+      if (!retried && isSessionError(error)) {
+        await forgetSession(accountName, isNorthAmerica);
+        return fetchData(true);
       }
-      const message = rateLimited
-        ? "Dexcom is limiting requests. Try again in a few minutes."
-        : String(error);
-      await showFailureToast({
-        title: "Error fetching glucose data",
-        message,
-      });
-      setLoadingState(LoadingState.Error);
-      setErrorMessage(message);
+      setGlucoseData([]);
+      setError(describeShareError(error));
+    } finally {
+      setIsLoading(false);
     }
   };
 
-  if (loadingState === LoadingState.Error) {
-    return (
-      <List>
-        <List.Item
-          title="Error"
-          subtitle={errorMessage ?? "Unknown error"}
-          actions={<UpdateCredentialsAction fetchData={fetchData} />}
-        />
-      </List>
-    );
-  }
+  const actions = <UpdateCredentialsAction fetchData={() => fetchData()} />;
 
   return (
-    <List isLoading={loadingState === LoadingState.Loading}>
+    <List isLoading={isLoading}>
+      {error ? (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title={error.title}
+          description={error.description}
+          actions={actions}
+        />
+      ) : (
+        <List.EmptyView
+          icon={Icon.Heartbeat}
+          title="No readings"
+          description="Dexcom has nothing from the last 24 hours."
+          actions={actions}
+        />
+      )}
       {glucoseData.map((data) => (
         <List.Item
           key={data.DT}
@@ -119,7 +99,7 @@ export default function FetchGlucoseData() {
           subtitle={new Date(
             parseInt(data.DT.match(/\d+/)?.[0] ?? "0", 10),
           ).toLocaleString()}
-          actions={<UpdateCredentialsAction fetchData={fetchData} />}
+          actions={actions}
         />
       ))}
     </List>

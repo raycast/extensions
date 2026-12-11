@@ -10,6 +10,8 @@
 - Show a clear message when Dexcom is limiting requests, instead of retrying
 - Keep the Dexcom session per account and region, so changing accounts in settings no longer shows the previous account's readings
 - Remove the Refresh action's "Data refreshed" toast, which appeared before the data had loaded
+- Show sign-in and loading errors in the list as a full error
+- Stop the list signing in again after Dexcom rejects the password, which counted towards Dexcom's sign-in lockout
 
 ## [Fix expired session ID error] - 2025-06-12
 

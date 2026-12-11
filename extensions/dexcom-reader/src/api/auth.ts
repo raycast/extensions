@@ -8,7 +8,6 @@ import {
   dexcomLoginURL,
 } from "../constants";
 import { LocalStorage } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
 
 // Sessions are saved per account and region, so changing either in settings never reads another account's data.
 export function sessionKey(accountName: string, isNorthAmerica: boolean) {
@@ -59,21 +58,4 @@ export async function signInToShare(
     sessionId,
   );
   return sessionId;
-}
-
-// Like signInToShare, but shows a failure toast and returns undefined instead of throwing.
-export async function authenticateWithDexcom(
-  accountName: string,
-  password: string,
-  isNorthAmerica: boolean,
-): Promise<string | undefined> {
-  try {
-    return await signInToShare(accountName, password, isNorthAmerica);
-  } catch (error) {
-    await showFailureToast({
-      title: "Authentication Failed",
-      message: String(error),
-    });
-    return undefined;
-  }
 }
