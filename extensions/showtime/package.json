@@ -1,0 +1,70 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "showtime",
+  "title": "Showtime",
+  "description": "Demo mode for Windows: center one window in the spotlight, minimize everything else, hide desktop icons and the Windows taskbar, then put it all back with Curtain Call.",
+  "icon": "showtime.png",
+  "author": "dylan_andersen",
+  "categories": [
+    "Productivity",
+    "System"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "Windows"
+  ],
+  "commands": [
+    {
+      "name": "demo",
+      "title": "Showtime",
+      "subtitle": "Windows Demo Mode",
+      "description": "Center the active window at 85% of the screen, minimize other windows, hide desktop icons, and auto-hide the Windows taskbar.",
+      "mode": "no-view",
+      "icon": "showtime.png",
+      "keywords": [
+        "demo",
+        "demo mode",
+        "present",
+        "presentation",
+        "clean desktop",
+        "screen share",
+        "spotlight",
+        "windows",
+        "showtime"
+      ]
+    },
+    {
+      "name": "exit-demo",
+      "title": "Curtain Call",
+      "subtitle": "Windows Demo Mode",
+      "description": "End demo mode and restore your Windows desktop: window sizes, maximized states, stacking order, desktop icons, and taskbar setting.",
+      "mode": "no-view",
+      "icon": "curtain-call.png",
+      "keywords": [
+        "exit demo",
+        "demo mode",
+        "restore",
+        "end demo",
+        "windows",
+        "curtain call"
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.15.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/node": "22.13.10",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
