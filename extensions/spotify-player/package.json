@@ -16,7 +16,6 @@
     "tonka3000",
     "pernielsentikaer",
     "stevensd2m",
-    "erics118",
     "hjoelh",
     "hobhouse",
     "jatindotdev",
@@ -47,14 +46,16 @@
     "clemenzi",
     "0xdhrv",
     "stefanbd",
-    "vedant_mahajan"
+    "vedant_mahajan",
+    "docmaddog"
   ],
   "pastContributors": [
     "bkeys818",
     "jonasengelmann",
     "thomaslombart",
     "sxn",
-    "andreaselia"
+    "andreaselia",
+    "erics118"
   ],
   "debug": {
     "reloadShortcut": {
@@ -579,7 +580,7 @@
   },
   "scripts": {
     "build": "ray build",
-    "test": "node --test src/__tests__/library.test.mjs src/__tests__/lyrics.test.mjs",
+    "test": "node --test src/__tests__/library.test.mjs src/__tests__/lyrics.test.mjs src/__tests__/queuePlayback.test.mjs",
     "test:memory": "node --expose-gc --max-old-space-size=100 src/__tests__/memory.mjs",
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",

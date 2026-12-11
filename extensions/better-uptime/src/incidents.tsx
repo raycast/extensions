@@ -1,14 +1,18 @@
-import { Action, ActionPanel, Color, getPreferenceValues, List, useNavigation } from "@raycast/api";
-import { ActionCopyScreenshotUrl, ActionDeleteIncident } from "./actions";
-import { IncidentItem, Preferences, IncidentsResponse } from "./interface";
+import { useState } from "react";
+import { Action, ActionPanel, Color, List, useNavigation } from "@raycast/api";
+import { ActionCopyScreenshotUrl, ActionDeleteIncident, ActionOpenInBetterStack } from "./actions";
+import { getApiUrl, getAuthHeaders } from "./api";
+import { getTeamId, hasSeveralTeams } from "./team";
+import { IncidentItem, IncidentsResponse } from "./interface";
 import { useFetch } from "@raycast/utils";
-import { baseUrl, incidentStatusMap } from "./constants";
+import { endpoints, incidentStatusMap } from "./constants";
 import AddIncidentCommand from "./add-incident";
 import { formatDateTime, getIncidentDuration } from "./utils";
 
 export default function IncidentsCommand() {
-  const preferences = getPreferenceValues<Preferences>();
   const { push } = useNavigation();
+  // Read once, so every page that is loaded later belongs to the same team
+  const [teamId] = useState(getTeamId);
 
   const {
     isLoading: isLoadingUnresolvedIncidents,
@@ -16,9 +20,9 @@ export default function IncidentsCommand() {
     revalidate: revalidateUnresolvedIncidents,
     pagination: unresolvedPagination,
   } = useFetch<IncidentsResponse, undefined, IncidentItem[]>(
-    (options) => `${baseUrl}/incidents?resolved=false&page=${options.page + 1}`,
+    (options) => getApiUrl(`${endpoints.incidents}?resolved=false&page=${options.page + 1}`, teamId),
     {
-      headers: { Authorization: `Bearer ${preferences.apiKey}` },
+      headers: getAuthHeaders(),
       mapResult(result) {
         return {
           data: result.data,
@@ -35,9 +39,9 @@ export default function IncidentsCommand() {
     revalidate: revalidateResolvedIncidents,
     pagination: resolvedPagination,
   } = useFetch<IncidentsResponse, undefined, IncidentItem[]>(
-    (options) => `${baseUrl}/incidents?resolved=true&page=${options.page + 1}`,
+    (options) => getApiUrl(`${endpoints.incidents}?resolved=true&page=${options.page + 1}`, teamId),
     {
-      headers: { Authorization: `Bearer ${preferences.apiKey}` },
+      headers: getAuthHeaders(),
       mapResult(result) {
         return {
           data: result.data,
@@ -55,6 +59,8 @@ export default function IncidentsCommand() {
       : undefined;
 
   const isLoading = isLoadingResolvedIncidents || isLoadingUnresolvedIncidents;
+  // With all teams selected, each incident says which team it belongs to
+  const showTeam = hasSeveralTeams([...(unresolvedIncidents ?? []), ...(resolvedIncidents ?? [])]);
 
   if (!isLoading && !unresolvedIncidents?.length && !resolvedIncidents?.length) {
     return (
@@ -76,14 +82,14 @@ export default function IncidentsCommand() {
       {!!unresolvedIncidents?.length && (
         <List.Section title="Unresolved">
           {unresolvedIncidents?.map((item) => (
-            <Incident key={item.id} item={item} onDeleted={revalidateUnresolvedIncidents} />
+            <Incident key={item.id} item={item} onDeleted={revalidateUnresolvedIncidents} showTeam={showTeam} />
           ))}
         </List.Section>
       )}
       {!!resolvedIncidents?.length && (
         <List.Section title="Resolved">
           {resolvedIncidents?.map((item) => (
-            <Incident key={item.id} item={item} onDeleted={revalidateResolvedIncidents} />
+            <Incident key={item.id} item={item} onDeleted={revalidateResolvedIncidents} showTeam={showTeam} />
           ))}
         </List.Section>
       )}
@@ -91,11 +97,14 @@ export default function IncidentsCommand() {
   );
 }
 
-function Incident({ item, onDeleted }: { item: IncidentItem; onDeleted: () => void }) {
+function Incident({ item, onDeleted, showTeam }: { item: IncidentItem; onDeleted: () => void; showTeam: boolean }) {
+  // Incidents that weren't raised by a monitor can have no name
+  const name = item.attributes.name || item.attributes.cause || `Incident ${item.id}`;
+
   return (
     <List.Item
       icon={incidentStatusMap[item.attributes.status] || incidentStatusMap.Unconfirmed}
-      title={item.attributes.name}
+      title={name}
       detail={
         <List.Item.Detail
           metadata={
@@ -107,9 +116,12 @@ function Incident({ item, onDeleted }: { item: IncidentItem; onDeleted: () => vo
                   value: `ID: ${item.id}`,
                 }}
               />
-              <List.Item.Detail.Metadata.Label title="Name" text={item.attributes.name} />
-              <List.Item.Detail.Metadata.Label title="Cause" text={item.attributes.cause} />
+              <List.Item.Detail.Metadata.Label title="Name" text={name} />
+              {item.attributes.cause && <List.Item.Detail.Metadata.Label title="Cause" text={item.attributes.cause} />}
               <List.Item.Detail.Metadata.Label title="Status" text={item.attributes.status} />
+              {showTeam && item.attributes.team_name && (
+                <List.Item.Detail.Metadata.Label title="Team" text={item.attributes.team_name} />
+              )}
 
               {item.attributes.url && (
                 <List.Item.Detail.Metadata.Link title="URL" text={item.attributes.url} target={item.attributes.url} />
@@ -140,7 +152,10 @@ function Incident({ item, onDeleted }: { item: IncidentItem; onDeleted: () => vo
                     text={formatDateTime(item.attributes.acknowledged_at)}
                   />
                   {item.attributes.acknowledged_by && (
-                    <List.Item.Detail.Metadata.Label title="Acknowledged By" text={item.attributes.acknowledged_by} />
+                    <List.Item.Detail.Metadata.Label
+                      title="Acknowledged By"
+                      text={item.attributes.acknowledged_by.name}
+                    />
                   )}
                 </>
               )}
@@ -152,7 +167,7 @@ function Incident({ item, onDeleted }: { item: IncidentItem; onDeleted: () => vo
                     text={formatDateTime(item.attributes.resolved_at)}
                   />
                   {item.attributes.resolved_by && (
-                    <List.Item.Detail.Metadata.Label title="Resolved By" text={item.attributes.resolved_by} />
+                    <List.Item.Detail.Metadata.Label title="Resolved By" text={item.attributes.resolved_by.name} />
                   )}
                 </>
               )}
@@ -201,6 +216,7 @@ function Incident({ item, onDeleted }: { item: IncidentItem; onDeleted: () => vo
       }
       actions={
         <ActionPanel>
+          <ActionOpenInBetterStack resource="incidents" item={item} />
           {item.attributes.url && <Action.OpenInBrowser title="Open URL in Browser" url={item.attributes.url} />}
           {item.attributes.screenshot_url && (
             <>

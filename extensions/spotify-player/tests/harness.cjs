@@ -100,6 +100,10 @@ const api = {
   getPreferenceValues: () => preferences,
   showToast: async (toast) => {
     toasts.push(toast);
+    // Like Raycast's Toast, which can be hidden after it's shown.
+    toast.hide = async () => {
+      toast.hidden = true;
+    };
     return toast;
   },
   showHUD: async () => {},

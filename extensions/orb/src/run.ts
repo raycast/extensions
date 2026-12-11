@@ -1,6 +1,6 @@
-import { closeMainWindow, showToast, Toast } from "@raycast/api";
+import { closeMainWindow, showHUD, showToast, Toast } from "@raycast/api";
 import { runAppleScript, showFailureToast } from "@raycast/utils";
-import { gone, listSpaces, noWindow, notRunning, spaceRows, type Space } from "./orb";
+import { gone, listSpaces, needsUpdate, noWindow, notRunning, refused, said, spaceRows, type Space } from "./orb";
 
 const orb = "surf.orb.Orb";
 
@@ -22,6 +22,9 @@ export function problem(result: string, goneTitle: string) {
   if (result === notRunning) return "Orb is not running";
   if (result === noWindow) return "No Orb window is open";
   if (result === gone) return goneTitle;
+  if (result === needsUpdate) return "This needs Orb 0.2.1 or later";
+  if (result === refused) return "Orb opens only http and https addresses";
+  if (result.startsWith(said)) return result.slice(said.length).replace(/^Error: /, "");
 }
 
 export async function spaces(): Promise<Space[] | string> {
@@ -41,5 +44,28 @@ export async function act(script: string, goneTitle: string, ...args: string[]) 
     await closeMainWindow();
   } catch (error) {
     await showFailureToast(error, { title: "Orb could not do that" });
+  }
+}
+
+export async function answer<T>(script: string, done: (value: T) => string | Promise<string>) {
+  try {
+    const output = await run(script);
+    const title = problem(output, "That is no longer there");
+    if (title) return void (await showToast({ style: Toast.Style.Failure, title }));
+    await showHUD(await done(output === "ok" ? (undefined as T) : JSON.parse(output)));
+  } catch (error) {
+    await showFailureToast(error, { title: "Orb could not do that" });
+  }
+}
+
+export async function hud<T>(script: string, done: (value: T) => string | Promise<string>, ...args: string[]) {
+  try {
+    const output = await run(script, ...args);
+    const text =
+      problem(output, "That is no longer there") ??
+      (await done(output === "ok" ? (undefined as T) : JSON.parse(output)));
+    if (text) await showHUD(text);
+  } catch (error) {
+    await showHUD(error instanceof Error ? error.message : String(error));
   }
 }

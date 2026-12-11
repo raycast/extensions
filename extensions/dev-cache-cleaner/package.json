@@ -48,7 +48,15 @@
       "subtitle": "Dev Cache Cleaner",
       "description": "Show reclaimable cache space in the menu bar",
       "mode": "menu-bar",
-      "interval": "1d"
+      "interval": "1h"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "reclaimable-space",
+      "title": "Reclaimable Space",
+      "description": "The space your developer caches hold, the part safe to clean and the free disk space, from the last scan",
+      "interval": "1h"
     }
   ],
   "preferences": [
@@ -71,12 +79,12 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.1.0"
+    "@raycast/api": "^2.16.1"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.1.1",
     "@types/node": "^25.6.0",
-    "@types/react": "19.2.14",
+    "@types/react": "19.3.0",
     "eslint": "^10.3.0",
     "prettier": "^3.8.3",
     "typescript": "^6.0.3"

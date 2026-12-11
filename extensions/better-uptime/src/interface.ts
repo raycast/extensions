@@ -1,7 +1,3 @@
-export interface Preferences {
-  apiKey: string;
-}
-
 export interface MonitorItem {
   id: string;
   type: string;
@@ -9,19 +5,27 @@ export interface MonitorItem {
 }
 
 export interface MonitorItemAttributes {
-  url: string;
+  // Playwright monitors have no URL
+  url: string | null;
   pronounceable_name: string;
   monitor_type: string;
-  last_checked_at: string;
+  last_checked_at: string | null;
   status: string;
+  paused?: boolean;
+  paused_at?: string | null;
   check_frequency: number;
   call: boolean;
   sms: boolean;
   email: boolean;
   push: boolean;
-  monitor_group_id: number | null;
+  monitor_group_id: string | number | null;
   http_method: string | null;
   regions: string[] | null;
+  team_id?: string;
+  team_name?: string;
+  port?: string | null;
+  required_keyword?: string | null;
+  expected_status_codes?: number[] | null;
 }
 
 export interface MonitorsState {
@@ -34,18 +38,28 @@ export interface IncidentItem {
   attributes: IncidentItemAttributes;
 }
 
-export interface IncidentItemAttributes {
+// Who acknowledged or resolved an incident. The e-mail is missing when it wasn't a team member, like the API or Slack.
+export interface IncidentActor {
   name: string;
+  email: string | null;
+}
+
+export interface IncidentItemAttributes {
+  name: string | null;
   url: string | null;
   http_method: string | null;
-  cause: string;
-  incident_group_id: number | null;
-  started_at: string;
+  cause: string | null;
+  incident_group_id: string | number | null;
+  // Missing while the incident is unconfirmed
+  started_at: string | null;
   acknowledged_at: string | null;
-  acknowledged_by: string | null;
+  acknowledged_by: IncidentActor | null;
   resolved_at: string | null;
-  resolved_by: string | null;
+  resolved_by: IncidentActor | null;
   status: string;
+  // Whether the incident belongs to another team that escalated it to this one
+  shared?: boolean;
+  team_id?: string;
   team_name: string;
   response_content: string | null;
   response_options: string | null;
@@ -88,7 +102,11 @@ export interface HeartbeatItemAttributes {
   email: boolean;
   push: boolean;
   status: string;
-  heartbeat_group_id: number | null;
+  paused?: boolean;
+  paused_at?: string | null;
+  heartbeat_group_id: string | number | null;
+  team_id?: string;
+  team_name?: string;
 }
 
 export interface HeartbeatsState {
@@ -129,4 +147,47 @@ export interface HeartbeatGroupItemAttributes {
 
 export interface HeartbeatGroupsState {
   data: HeartbeatGroupItem[];
+}
+
+export type GroupItem = MonitorGroupItem | HeartbeatGroupItem;
+
+export interface OnCallUser {
+  id: string;
+  first_name: string | null;
+  last_name: string | null;
+  email: string;
+  phone_numbers?: string[];
+  // Whether the person is on holiday during part of the shift
+  on_holiday?: boolean;
+}
+
+export interface OnCallShift {
+  starts_at: string;
+  ends_at: string;
+  // Whether an override puts these people on call instead of the rotation
+  override: boolean;
+  users: OnCallUser[];
+}
+
+export interface OnCallScheduleItem {
+  id: string;
+  type: string;
+  attributes: {
+    // Missing only on a primary schedule without a name of its own
+    name: string | null;
+    default_schedule: boolean;
+    // Without a time range, only the shift running now
+    shifts?: OnCallShift[];
+    team_id?: string;
+    team_name?: string;
+  };
+}
+
+export interface ResponseTimesResponse {
+  data: {
+    id: string;
+    attributes: {
+      regions: { region: string; response_times: { at: string; response_time: number }[] }[];
+    };
+  };
 }

@@ -95,7 +95,7 @@ export async function scanProjectArtifacts(): Promise<ScanResult[]> {
     const age = formatAge(lastMod);
 
     results.push({
-      id: `artifact-${Buffer.from(artifactPath).toString("base64url").slice(0, 20)}`,
+      id: artifactId(artifactPath),
       title: `${dirName} (${projectName})`,
       description: `${formatBytes(size)} in ${projectName}, last modified ${age}. Safe to remove — rebuild with package install or build command.`,
       category: "build-artifacts",
@@ -112,6 +112,11 @@ export async function scanProjectArtifacts(): Promise<ScanResult[]> {
   // Sort by size descending
   results.sort((a, b) => b.size - a.size);
   return results;
+}
+
+/** The whole path, encoded: its first 20 characters were the same for every artifact under one home folder. */
+export function artifactId(artifactPath: string): string {
+  return `artifact-${Buffer.from(artifactPath).toString("base64url")}`;
 }
 
 function getSearchPaths(customPaths?: string): string[] {

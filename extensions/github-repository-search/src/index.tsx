@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useDebounce } from "use-debounce";
+import { type Options, useDebounce } from "use-debounce";
 import {
   Action,
   ActionPanel,
@@ -43,6 +43,9 @@ const github = OAuthService.github({
   scope: "repo read:org read:user",
   personalAccessToken: getPreferenceValues<Preferences>().token || undefined,
 });
+
+// Raycast runs in Node, where use-debounce v10 disables callbacks unless explicitly enabled.
+const SEARCH_DEBOUNCE_OPTIONS: Options = { debounceOnServer: true };
 
 // Same sort values as the GitHub extension's Search Repositories. GitHub ignores sort:created, so
 // the oldest-first option sorts by last update.
@@ -89,7 +92,7 @@ function Command(props: LaunchProps<{ arguments: Arguments.Index }>) {
 
   const [sort, setSort] = useState("best-match");
   const sortValue = sort === "best-match" ? undefined : sort;
-  const [debouncedSearchText] = useDebounce(searchText, 200);
+  const [debouncedSearchText] = useDebounce(searchText, 200, SEARCH_DEBOUNCE_OPTIONS);
   // `effectiveQuery` is the one view of the active filters: what the search bar plus preferences ask
   // for right now, even with no text. Visited rows, the `@me` check and filter checkmarks all read it.
   // `liveQuery` is the same, but empty when there is nothing to search; found rows and failures must

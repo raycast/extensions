@@ -35,6 +35,16 @@
       "mode": "view"
     },
     {
+      "name": "monitor-current-tab",
+      "title": "Monitor Current Tab",
+      "subtitle": "Better Stack",
+      "description": "Add a monitor for the page open in your browser.",
+      "keywords": [
+        "better uptime"
+      ],
+      "mode": "view"
+    },
+    {
       "name": "incidents",
       "title": "Show Incidents",
       "subtitle": "Better Stack",
@@ -73,6 +83,64 @@
         "better uptime"
       ],
       "mode": "view"
+    },
+    {
+      "name": "on-call-schedule",
+      "title": "On-Call Schedule",
+      "subtitle": "Better Stack",
+      "description": "See who's on call now and who's up next.",
+      "keywords": [
+        "better uptime",
+        "oncall"
+      ],
+      "mode": "view"
+    },
+    {
+      "name": "switch-team",
+      "title": "Switch Team",
+      "subtitle": "Better Stack",
+      "description": "Choose which team to show everywhere, or all teams.",
+      "keywords": [
+        "better uptime",
+        "team"
+      ],
+      "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "status",
+      "title": "Status",
+      "description": "Whether your monitors and heartbeats are up, and which ones are down.",
+      "interval": "1m"
+    },
+    {
+      "name": "ongoing-incidents",
+      "title": "Ongoing Incidents",
+      "description": "Unresolved incidents, with actions to acknowledge and resolve them.",
+      "interval": "1m"
+    },
+    {
+      "name": "on-call-now",
+      "title": "On Call Now",
+      "description": "Who's on call now and who's up next.",
+      "interval": "5m"
+    },
+    {
+      "name": "response-time",
+      "title": "Response Time",
+      "description": "Response times of up to four monitors over the last 24 hours.",
+      "interval": "10m",
+      "preferences": [
+        {
+          "name": "monitors",
+          "type": "textfield",
+          "required": false,
+          "title": "Monitors",
+          "placeholder": "Website, API",
+          "description": "Names, URLs or IDs of up to four monitors to chart, separated by commas. Leave empty to chart the first four monitors that are being checked, with any that are down first."
+        }
+      ]
     }
   ],
   "tools": [
@@ -90,9 +158,15 @@
       "name": "get-heartbeats",
       "title": "Get Heartbeats",
       "description": "Check to see the details of a heartbeat."
+    },
+    {
+      "name": "get-on-call",
+      "title": "Get On-Call",
+      "description": "Check who is on call for every on-call schedule: right now, next, or on specific days and weeks, past or future."
     }
   ],
   "ai": {
+    "instructions": "Use get-on-call for any question about who is on call, on-call schedules, shifts, rotations or overrides. Call it with no arguments for who is on call now or next; it uses the current time itself, so never guess today's date. Only pass `from` and `to` when the user names a specific day, week or period. Times from the tools are in UTC; when you mention one, convert it to the user's time zone (get-on-call returns it as `user_time_zone`) or say that it's UTC.",
     "evals": [
       {
         "input": "@better-uptime Is the Raycast monitor up?",
@@ -582,8 +656,14 @@
                 "call": false,
                 "team_name": "Your team",
                 "response_url": null,
-                "acknowledged_by": "Andreas Elia",
-                "resolved_by": "Andreas Elia",
+                "acknowledged_by": {
+                  "name": "Andreas Elia",
+                  "email": null
+                },
+                "resolved_by": {
+                  "name": "Andreas Elia",
+                  "email": null
+                },
                 "response_options": null,
                 "regions": null,
                 "acknowledged_at": "2025-01-29T22:41:01.376Z",
@@ -835,6 +915,236 @@
             "meetsCriteria": "Returns the status of heartbeats"
           }
         ]
+      },
+      {
+        "input": "@better-uptime Who's on call right now?",
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-on-call"
+            }
+          },
+          {
+            "meetsCriteria": "Says that Ada Lovelace is on call"
+          }
+        ],
+        "mocks": {
+          "get-on-call": {
+            "current_time": "2026-12-11T15:00:00.000Z",
+            "user_time_zone": "UTC",
+            "range": {
+              "from": "2026-12-11T15:00:00.000Z",
+              "to": "2026-12-18T15:00:00.000Z"
+            },
+            "schedules": [
+              {
+                "id": "101",
+                "name": "Primary Schedule",
+                "is_default_schedule": true,
+                "team_name": "Raycast",
+                "on_call_now": {
+                  "starts_at": "2026-12-08T09:00:00.000Z",
+                  "ends_at": "2026-12-15T09:00:00.000Z",
+                  "is_override": false,
+                  "people": [
+                    {
+                      "name": "Ada Lovelace",
+                      "email": "ada@example.com",
+                      "on_holiday": false
+                    }
+                  ]
+                },
+                "shifts": [
+                  {
+                    "starts_at": "2026-12-08T09:00:00.000Z",
+                    "ends_at": "2026-12-15T09:00:00.000Z",
+                    "is_override": false,
+                    "people": [
+                      {
+                        "name": "Ada Lovelace",
+                        "email": "ada@example.com",
+                        "on_holiday": false
+                      }
+                    ]
+                  },
+                  {
+                    "starts_at": "2026-12-15T09:00:00.000Z",
+                    "ends_at": "2026-12-22T09:00:00.000Z",
+                    "is_override": false,
+                    "people": [
+                      {
+                        "name": "Grace Hopper",
+                        "email": "grace@example.com",
+                        "on_holiday": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "102",
+                "name": "Backend",
+                "is_default_schedule": false,
+                "team_name": "Raycast",
+                "on_call_now": null,
+                "shifts": [
+                  {
+                    "starts_at": "2026-12-12T09:00:00.000Z",
+                    "ends_at": "2026-12-13T09:00:00.000Z",
+                    "is_override": true,
+                    "people": [
+                      {
+                        "name": "Alan Turing",
+                        "email": "alan@example.com",
+                        "on_holiday": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "input": "@better-uptime Who's on call after the current shift on the primary schedule?",
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-on-call"
+            }
+          },
+          {
+            "meetsCriteria": "Says that Grace Hopper is on call next"
+          }
+        ],
+        "mocks": {
+          "get-on-call": {
+            "current_time": "2026-12-11T15:00:00.000Z",
+            "user_time_zone": "UTC",
+            "range": {
+              "from": "2026-12-11T15:00:00.000Z",
+              "to": "2026-12-18T15:00:00.000Z"
+            },
+            "schedules": [
+              {
+                "id": "101",
+                "name": "Primary Schedule",
+                "is_default_schedule": true,
+                "team_name": "Raycast",
+                "on_call_now": {
+                  "starts_at": "2026-12-08T09:00:00.000Z",
+                  "ends_at": "2026-12-15T09:00:00.000Z",
+                  "is_override": false,
+                  "people": [
+                    {
+                      "name": "Ada Lovelace",
+                      "email": "ada@example.com",
+                      "on_holiday": false
+                    }
+                  ]
+                },
+                "shifts": [
+                  {
+                    "starts_at": "2026-12-08T09:00:00.000Z",
+                    "ends_at": "2026-12-15T09:00:00.000Z",
+                    "is_override": false,
+                    "people": [
+                      {
+                        "name": "Ada Lovelace",
+                        "email": "ada@example.com",
+                        "on_holiday": false
+                      }
+                    ]
+                  },
+                  {
+                    "starts_at": "2026-12-15T09:00:00.000Z",
+                    "ends_at": "2026-12-22T09:00:00.000Z",
+                    "is_override": false,
+                    "people": [
+                      {
+                        "name": "Grace Hopper",
+                        "email": "grace@example.com",
+                        "on_holiday": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "102",
+                "name": "Backend",
+                "is_default_schedule": false,
+                "team_name": "Raycast",
+                "on_call_now": null,
+                "shifts": [
+                  {
+                    "starts_at": "2026-12-12T09:00:00.000Z",
+                    "ends_at": "2026-12-13T09:00:00.000Z",
+                    "is_override": true,
+                    "people": [
+                      {
+                        "name": "Alan Turing",
+                        "email": "alan@example.com",
+                        "on_holiday": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "input": "@better-uptime Who's on call on 2026-12-24?",
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-on-call",
+              "arguments": {
+                "from": {
+                  "includes": "2026-12-24"
+                }
+              }
+            }
+          },
+          {
+            "meetsCriteria": "Says that Alan Turing is on call on that day"
+          }
+        ],
+        "mocks": {
+          "get-on-call": {
+            "current_time": "2026-12-11T15:00:00.000Z",
+            "user_time_zone": "UTC",
+            "range": {
+              "from": "2026-12-24T00:00:00.000Z",
+              "to": "2026-12-25T00:00:00.000Z"
+            },
+            "schedules": [
+              {
+                "id": "101",
+                "name": "Primary Schedule",
+                "is_default_schedule": true,
+                "team_name": "Raycast",
+                "shifts": [
+                  {
+                    "starts_at": "2026-12-22T09:00:00.000Z",
+                    "ends_at": "2026-12-29T09:00:00.000Z",
+                    "is_override": false,
+                    "people": [
+                      {
+                        "name": "Alan Turing",
+                        "email": "alan@example.com",
+                        "on_holiday": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
       }
     ]
   },
@@ -845,18 +1155,24 @@
       "required": true,
       "title": "Better Stack API Token",
       "description": "Find it in Better Stack under API tokens → Team-based tokens → Incidents API tokens."
+    },
+    {
+      "name": "teamId",
+      "type": "textfield",
+      "required": false,
+      "title": "Team ID",
+      "placeholder": "t123",
+      "description": "Limits everything to one team, for API tokens that can access more than one. It's the part after /team/ in the address of your Better Stack dashboard, like t123. A team picked with the Switch Team command takes priority."
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.5.0",
-    "@raycast/utils": "^2.3.3",
-    "node-fetch": "^3.3.2"
+    "@raycast/api": "^2.16.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.0.4",
     "@types/node": "22.13.10",
-    "@types/node-fetch": "^2.6.12",
-    "@types/react": "19.0.10",
+    "@types/react": "19.3.0",
     "eslint": "^9.22.0",
     "prettier": "^3.5.3",
     "typescript": "^5.8.2"

@@ -1,14 +1,8 @@
-import { baseUrl } from "../constants";
-import { IncidentsState } from "../interface";
-import { getPreferenceValues } from "@raycast/api";
-import fetch from "node-fetch";
+import { apiFetch } from "../api";
+import { endpoints } from "../constants";
+import { IncidentsResponse } from "../interface";
 
+// Returns the first page of incidents, since an account can have thousands of them
 export default async function () {
-  const preferences = getPreferenceValues<Preferences>();
-  const response = await fetch(`${baseUrl}/incidents`, {
-    headers: { Authorization: `Bearer ${preferences.apiKey}` },
-  });
-  const incidents = (await response.json()) as IncidentsState;
-
-  return incidents;
+  return apiFetch<IncidentsResponse>(endpoints.incidents);
 }
