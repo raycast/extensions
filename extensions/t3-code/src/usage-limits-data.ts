@@ -444,11 +444,8 @@ function buildUltraShortTitle(
   shortProvider: string,
   shortWindow: string,
 ): string {
-  if (/^gemini\b/i.test(shortWindow)) {
+  if (/^(gemini|claude\/gpt)\b/i.test(shortWindow)) {
     return shortWindow;
-  }
-  if (shortProvider.toLowerCase() === "antigravity") {
-    return `AG ${shortWindow}`;
   }
   if (shortWindow.toLowerCase().startsWith(shortProvider.toLowerCase())) {
     return shortWindow;
@@ -1059,7 +1056,9 @@ export function buildCompactRowGroups(
             : "";
         rows.push({
           key: `${group.key}:gemini`,
-          title: suffix ? `Gemini ${suffix}` : "Gemini",
+          title: suffix
+            ? `Antigravity · Gemini ${suffix}`
+            : "Antigravity · Gemini",
           checkedAt: group.checkedAt,
           tightest: geminiTightest,
           buckets: gemini.map((w) => ({
@@ -1074,7 +1073,9 @@ export function buildCompactRowGroups(
         });
         rows.push({
           key: `${group.key}:3p`,
-          title: suffix ? `AG Claude/GPT ${suffix}` : "AG Claude/GPT",
+          title: suffix
+            ? `Antigravity · Claude/GPT ${suffix}`
+            : "Antigravity · Claude/GPT",
           checkedAt: group.checkedAt,
           tightest: tpTightest,
           buckets: thirdParty.map((w) => ({
