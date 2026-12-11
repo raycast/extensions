@@ -1,6 +1,6 @@
 # Lega Serie A Changelog
 
-## [Calcio at a Glance] - {PR_MERGE_DATE}
+## [Calcio at a Glance] - 2026-12-11
 
 - Added the Next Match widget, which counts down to the next Serie A match, of every club or the one you choose, and shows the score and minute while it's played.
 - Added the League Table widget, with your favorite club highlighted and kept on the card.
