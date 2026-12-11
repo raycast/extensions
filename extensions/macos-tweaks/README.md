@@ -17,6 +17,12 @@ Discover and toggle hidden macOS settings without the Terminal. Browse a curated
 - **Add Dock Spacer** — Add an empty tile to the Dock to split your apps into groups, small or regular, on either side of the divider
 - **Tweaks Menu Bar** — Quick access from the menu bar with badge showing how many tweaks are active
 
+## Widget
+
+- **Modified Tweaks** — Your modified tweaks right in Root Search: click one to open it in My Tweaks, where you can switch it back or reset it to its default. Add it with Raycast's **Manage Widgets** command
+
+![Modified Tweaks widget in Root Search](media/modified-tweaks-widget.png)
+
 ## Features
 
 - 129 curated tweaks across 15 categories
