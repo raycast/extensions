@@ -206,7 +206,10 @@ export function ActionDeleteIncident({ item, onDeleted }: { item: IncidentItem; 
         await withToast(
           { loading: "Deleting incident...", success: "Incident deleted", failure: "Unable to delete incident" },
           async () => {
-            await apiFetch(`${endpoints.incidents}/${item.id}`, { method: "DELETE" });
+            await apiFetch(`${endpoints.incidents}/${item.id}`, {
+              method: "DELETE",
+              teamId: item.attributes.team_id || undefined,
+            });
             onDeleted();
           },
         );

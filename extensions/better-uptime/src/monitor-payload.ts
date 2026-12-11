@@ -33,6 +33,26 @@ export interface MonitorFormValues {
 export const httpMonitorTypes = ["status", "expected_status_code", "keyword", "keyword_absence"];
 export const allRegions = ["us", "eu", "as", "au"];
 
+// What a new monitor starts with, in the form and in the AI tool
+export const defaultMonitorValues: MonitorFormValues = {
+  monitor_type: "status",
+  url: "",
+  pronounceable_name: "",
+  required_keyword: "",
+  expected_status_codes: "",
+  port: "",
+  request_body: "",
+  check_frequency: "180",
+  http_timeout: "30",
+  host_timeout: "5000",
+  regions: allRegions,
+  monitor_group_id: "",
+  email: true,
+  sms: false,
+  call: false,
+  push: false,
+};
+
 // Mail monitors check these ports when none are given
 export const defaultPorts: Record<string, string> = {
   smtp: "25,465,587",
