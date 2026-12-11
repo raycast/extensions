@@ -1,6 +1,6 @@
 # Sync Folders Changelog
 
-## [Sync Presets Widget] - {PR_MERGE_DATE}
+## [Sync Presets Widget] - 2026-12-11
 
 - Sync Presets widget: your sync presets in Root Search, each with when it last synced ("2h ago", "Never") and how its last run went, with the files and duration or the error in the tooltip
 - Presets that need attention come first: a failed last run, then never synced, then the oldest sync; past 12 presets, the last row opens My Sync Folders
