@@ -1,63 +1,69 @@
-import {
-  Action,
-  ActionPanel,
-  getPreferenceValues,
-  Grid,
-  Icon,
-} from "@raycast/api";
+import { Action, ActionPanel, Grid, Icon } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
+import groupBy from "lodash.groupby";
 import { getSquad } from "../api";
-import { Squad } from "../types";
-import { getFlagEmoji, positionMap } from "../utils";
+import { Team } from "../types";
+import ErrorView from "./error_view";
 import Player from "./player";
 
-const { language } = getPreferenceValues();
+export default function ClubSquad(props: { club: Team }) {
+  const {
+    data: players,
+    isLoading,
+    error,
+    revalidate,
+  } = usePromise(getSquad, [props.club]);
 
-export default function ClubSquad(props: {
-  team_name: string;
-  season: string;
-  netco_id: string;
-}) {
-  const { data: positions, isLoading } = usePromise(getSquad, [props.netco_id]);
+  // Goalkeepers first, through to forwards: the role is "1" to "4".
+  const positions = Object.entries(groupBy(players, (p) => p.role)).sort(
+    ([a], [b]) => Number(a) - Number(b),
+  );
 
   return (
     <Grid
       throttle
-      navigationTitle={`Squad | ${props.team_name} | Club`}
+      navigationTitle={`Squad | ${props.club.shortName} | Club`}
       isLoading={isLoading}
     >
-      {positions &&
-        Object.entries(positions).map(([code, players]) => {
-          const position =
-            language === "en" ? positionMap.get(code) : players[0].role;
-
-          return (
-            <Grid.Section title={position} key={code}>
-              {players.map((member: Squad) => {
-                return (
-                  <Grid.Item
-                    key={member.player_id}
-                    title={member.short_name}
-                    content={{
-                      source: member.medium_shot,
-                      fallback: "player_placeholder.png",
-                    }}
-                    accessory={{ icon: getFlagEmoji(member.nationality) }}
-                    actions={
-                      <ActionPanel>
-                        <Action.Push
-                          title="Player Profile"
-                          icon={Icon.Sidebar}
-                          target={<Player {...member} />}
-                        />
-                      </ActionPanel>
+      {error && (
+        <ErrorView
+          type="grid"
+          title="Couldn't Load the Squad"
+          error={error}
+          onRetry={revalidate}
+        />
+      )}
+      {positions.map(([role, members]) => (
+        <Grid.Section title={members[0].roleLabel} key={role}>
+          {members.map((member) => (
+            <Grid.Item
+              key={member.playerId}
+              title={member.shortName}
+              content={{
+                source: member.playerImage ?? "player_placeholder.png",
+                fallback: "player_placeholder.png",
+              }}
+              accessory={
+                member.nationalityImage
+                  ? {
+                      icon: member.nationalityImage,
+                      tooltip: member.nationality,
                     }
+                  : undefined
+              }
+              actions={
+                <ActionPanel>
+                  <Action.Push
+                    title="Player Profile"
+                    icon={Icon.Sidebar}
+                    target={<Player {...member} />}
                   />
-                );
-              })}
-            </Grid.Section>
-          );
-        })}
+                </ActionPanel>
+              }
+            />
+          ))}
+        </Grid.Section>
+      ))}
     </Grid>
   );
 }
