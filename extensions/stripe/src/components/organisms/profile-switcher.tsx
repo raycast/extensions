@@ -22,23 +22,31 @@ export const openManageAccounts = async () => {
  * Without an environment, only the account changes and the profile context picks its environment (it keeps the current
  * one when the profile has a key for it). With one, that environment is set after the account, so it wins over the
  * context's choice and is the last value written to storage.
+ *
+ * Resolves to `true` once the switch is saved (or nothing had to change). On failure the setters show a failure toast
+ * and roll back, and this resolves to `false` without leaving a pinned view, so callers must not report success.
  */
 export const useAccountSwitch = () => {
   const { profiles, activeProfile, activeEnvironment, setActiveProfile, setActiveEnvironment, isPinned } =
     useProfileContext();
 
   return useCallback(
-    async (profileId: string, environment?: Environment): Promise<void> => {
-      if (!profiles.some((p) => p.id === profileId)) return;
+    async (profileId: string, environment?: Environment): Promise<boolean> => {
+      if (!profiles.some((p) => p.id === profileId)) {
+        await showFailureToast(new Error("This account no longer exists."), { title: "Failed to switch account" });
+        return false;
+      }
       const profileChanges = profileId !== activeProfile?.id;
-      const pending: Promise<void>[] = [];
+      const pending: Promise<boolean>[] = [];
       if (profileChanges) pending.push(setActiveProfile(profileId));
       if (environment && (profileChanges || environment !== activeEnvironment)) {
         pending.push(setActiveEnvironment(environment));
       }
-      await Promise.all(pending);
+      // Each setter shows its own failure toast and rolls memory back to what storage holds.
+      const saved = (await Promise.all(pending)).every(Boolean);
       // A pushed view stays on the account it was opened from; return to the root view, which follows the switch.
-      if (isPinned && pending.length > 0) await popToRoot({ clearSearchBar: false });
+      if (saved && isPinned && pending.length > 0) await popToRoot({ clearSearchBar: false });
+      return saved;
     },
     [profiles, activeProfile?.id, activeEnvironment, setActiveProfile, setActiveEnvironment, isPinned],
   );

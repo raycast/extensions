@@ -514,7 +514,7 @@ const ManageProfiles = () => {
   };
 
   return (
-    <List navigationTitle="Manage Stripe Accounts" searchBarPlaceholder="Search accounts">
+    <List searchBarPlaceholder="Search accounts">
       <List.Section title="Profiles">
         {profiles.map((profile) => {
           const isActive = activeProfile?.id === profile.id;

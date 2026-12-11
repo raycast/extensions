@@ -116,7 +116,7 @@ export const buildStore = (environment: "test" | "live"): FixtureStore => {
   });
   const noEmail = customer(ctx, { id: "cus_RkWalkIn000008", created: ago(3), name: "Walk-in Customer" });
 
-  // ---------------------------------------------------------------- catalogue
+  // ---------------------------------------------------------------- catalog
   const pro = product(ctx, { id: "prod_RkProPlan", name: "Pro Plan", description: "For growing teams" });
   const team = product(ctx, { id: "prod_RkTeamPlan", name: "Team Plan", description: "Up to 25 seats" });
   const starter = product(ctx, { id: "prod_RkStarter", name: "Starter", description: "Solo creators" });

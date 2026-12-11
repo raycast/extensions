@@ -151,7 +151,7 @@ export const isVolumeTrendSummaryFor =
 
 // --------------------------------------------------------------------------------------------- view
 
-/** An accessory's text and hover text. `tone` colours a change: up, down or none. */
+/** An accessory's text and hover text. `tone` colors a change: up, down or none. */
 export type TrendAccessory = { text: string; tooltip: string; tone?: "up" | "down" };
 
 /** One chart of the card. Points and the reference line are in major units of the currency. */

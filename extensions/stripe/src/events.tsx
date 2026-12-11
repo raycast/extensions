@@ -18,7 +18,7 @@ import {
 } from "@src/lib/search";
 import { groupEvents, toEventViewModel, type EventCategory, type EventViewModel } from "@src/lib/mappers/events";
 import { humanize } from "@src/lib/mappers/shared";
-import { ListContainer, ProfileSwitcherActions, withProfileContext } from "@src/components";
+import { ListContainer, useAccountScopeLabel, ProfileSwitcherActions, withProfileContext } from "@src/components";
 import { SHORTCUTS } from "@src/constants/keyboard-shortcuts";
 
 const CATEGORY_ICONS: Record<EventCategory, { source: Icon; tintColor: Color }> = {
@@ -209,6 +209,7 @@ const useEvents = (category: EventFilter) => {
 const Events = () => {
   const [category, setCategory] = useState<EventFilter>("all");
   const { isLoading, data, error, pagination, revalidate } = useEvents(category);
+  const accountScope = useAccountScopeLabel();
   const { dashboardUrl } = useStripeDashboard();
   const sections = useMemo(() => groupEvents(data.map(toEventViewModel)), [data]);
 
@@ -217,7 +218,6 @@ const Events = () => {
       isLoading={isLoading}
       isShowingDetail={sections.length > 0}
       pagination={pagination}
-      navigationTitle="Events"
       searchBarPlaceholder="Filter by type, ID or object"
       filter={{
         tooltip: "Category",
@@ -260,8 +260,9 @@ const Events = () => {
           }
         />
       )}
-      {sections.map((section) => (
-        <List.Section key={section.key} title={section.title}>
+      {sections.map((section, index) => (
+        // The search bar dropdown is the status filter here, so the first section shows the account and environment.
+        <List.Section key={section.key} title={section.title} subtitle={index === 0 ? accountScope : undefined}>
           {section.events.map((event) => (
             <List.Item
               key={event.id}

@@ -6,7 +6,7 @@ import type Stripe from "stripe";
  */
 
 export type CancellationState =
-  /** Can be cancelled. */
+  /** Can be canceled. */
   | { kind: "active" }
   /** Will end on `cancelAt` (unix seconds) unless resumed. */
   | { kind: "scheduled"; cancelAt: number | null }

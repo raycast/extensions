@@ -103,7 +103,7 @@ export const summarizeVolume = (
 };
 
 /**
- * Reads the period's charges and refunds (capped per period) and summarises them. `now` and `timeZone` decide where
+ * Reads the period's charges and refunds (capped per period) and summarizes them. `now` and `timeZone` decide where
  * the period starts.
  */
 export const loadVolume = async (

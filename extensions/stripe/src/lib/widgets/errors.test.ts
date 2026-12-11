@@ -7,7 +7,7 @@ import {
 } from "@src/lib/widgets/errors";
 
 describe("classifyWidgetError", () => {
-  it("recognises Stripe's error types and status codes", () => {
+  it("recognizes Stripe's error types and status codes", () => {
     expect(classifyWidgetError({ type: "StripeAuthenticationError" })).toBe("auth");
     expect(classifyWidgetError({ statusCode: 401 })).toBe("auth");
     expect(classifyWidgetError({ type: "StripePermissionError" })).toBe("permission");

@@ -6,7 +6,6 @@ import { useWidgetTarget } from "@src/components/widgets/use-widget-target";
 import { getCardState } from "@src/lib/widgets/card-state";
 import { dashboardUrl } from "@src/lib/widgets/dashboard";
 import { getStaleProps } from "@src/lib/widgets/stale";
-import type { WidgetPreferences } from "@src/lib/widgets/target";
 import {
   isEarlierTrend,
   isVolumeTrendSummaryFor,
@@ -33,7 +32,7 @@ const toAccessory = (accessory: TrendAccessory): Widget.Accessory => ({
  * reach are gaps, and then there is no comparison. Read-only.
  */
 export default function VolumeTrendWidget() {
-  const preferences = getPreferenceValues<WidgetPreferences & { days?: string }>();
+  const preferences = getPreferenceValues<Preferences.Widgets.VolumeTrend>();
   const days = parseTrendDays(preferences.days);
   const target = useWidgetTarget(preferences);
   const okTarget = target.targetState?.kind === "ok" ? target.targetState.target : undefined;

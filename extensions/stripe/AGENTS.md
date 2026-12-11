@@ -58,7 +58,7 @@ src/
                              stripe-active-environment) and migration of the legacy preference keys
     stripe-helpers, error-handling, toast-helpers, status-colors, type-guards, environment-helpers
   constants/                 keyboard shortcuts, formatting constants
-  data/cards.ts              Stripe test card catalogue
+  data/cards.ts              Stripe test card catalog
   enums/index.ts             STRIPE_API_VERSION, endpoints, quick links
 ```
 
@@ -84,11 +84,12 @@ Imports use the `@src/*` path alias. Raycast maps entry points by convention: co
 - Profile and environment are global and persisted: switching in one command switches all commands. Any surface that shows or changes Stripe data must show which profile and environment it is using, except widgets, whose preferences choose them.
 - Cached data must be keyed by `useStripeScope()` (profile id, environment and key fingerprint) so one account's data never appears under another, and responses that arrive after a scope change are dropped.
 - Read-only accounts (`profile.readOnly`, `isReadOnly` in context): hide mutating actions and pass `readOnly` to `runMutation`; `useConfirmMutation` refuses writes as a backstop. Validate keys with `src/lib/key-validation`.
-- List views get `<ProfileSwitcherActions />` in every item and empty-view action panel: when a view passes a `filter` to `ListContainer`, these actions are the only way to switch account. `ListContainer` builds the navigation title; `COMMAND_TITLES` in `src/lib/account-switch` must match package.json (a test enforces it).
-- Space is tight: in views with a detail panel, lead rows with the amount and put the rest in the detail; status as a coloured icon with a tooltip. `buildNavigationTitle` caps titles at 40 characters and never drops the environment.
+- List views get `<ProfileSwitcherActions />` in every item and empty-view action panel: when a view passes a `filter` to `ListContainer`, these actions are the only way to switch account, and the view shows the account and environment in its first section's subtitle (`useAccountScopeLabel`).
+- No `navigationTitle` on a command's root view (Raycast shows the command title there): at the root, the account and environment show in `ListContainer`'s Account · Environment dropdown (or, in forms, a `Form.Description`). Pushed views (opened with `useScopedPush`, `isPinned` in the context) get `<title> · <Account> · Live|Test` from `buildNavigationTitle`; `ListContainer` sets it only when pinned, falling back to the command title from `COMMAND_TITLES` in `src/lib/account-switch` (keyed by `environment.entryPointName`; must match package.json, a test enforces it).
+- Space is tight: in views with a detail panel, lead rows with the amount and put the rest in the detail; status as a colored icon with a tooltip. `buildNavigationTitle` caps pushed views' titles at 40 characters and never drops the environment.
 - Never make a destructive action the first or second action of a panel: Raycast binds them to ↵ and ⌘↵.
 - Widgets never write to Stripe, never show raw error text, cap pages per refresh (`src/lib/widgets/constants`, per period for Volume and All Accounts) and mark capped numbers with "+". They drop cached data whose scope differs from the current one or that another widget wrote: the widget name is in the cache key and the cached envelope, and a widget with a `period` preference appends it to the scope. Load widget data through `useWidgetData`, which gives each widget its own `Cache` namespace: widgets run as separate processes, and a shared cache directory (as `useCachedPromise` creates for identical loader functions) races and crashes cards.
-- Periods (`startOfPeriod` in `src/lib/widgets/time`) are calendar periods to date in local time: today from midnight, this week from Monday, this month from the 1st. Numbers from an earlier period are labelled ("Yesterday", "Last Week", "Earlier") and marked stale.
+- Periods (`startOfPeriod` in `src/lib/widgets/time`) are calendar periods to date in local time: today from midnight, this week from Monday, this month from the 1st. Numbers from an earlier period are labeled ("Yesterday", "Last Week", "Earlier") and marked stale.
 - Widget cards don't repeat the account or environment chosen in the widget's preferences: titles (about 14 characters) say what the number is, leading with the currency or date (`USD Gross`, `Payout Dec 11`), and the first title names the period (`CHF · Today`). The account and environment appear only in tooltips and problem states; All Accounts names its accounts. Values stay under about 9 characters (`formatStatAmount`), and secondary facts go in the tooltip. EmptyState titles are short and fixed; the account goes first in the subtitle. A narrow card shows only the first 4 stats.
 - Raycast mounts pushed views at the navigation root, outside the command's providers. Push with `useScopedPush()` (never bare `useNavigation().push`), which re-provides the caller's profile context and pins the pushed view to its account and environment.
 
@@ -96,7 +97,7 @@ Imports use the `@src/*` path alias. Raycast maps entry points by convention: co
 
 - One API version. `STRIPE_API_VERSION` in `src/enums` must be used by both the SDK client and the raw `fetch` in `use-stripe-api` (`Stripe-Version` header). Do not hardcode another version anywhere.
 - Use cursor pagination (`starting_after`) for lists and wire it to Raycast's `pagination` prop. Page size is `PAGE_SIZE` (25) from `src/lib/pagination`; one page is never "everything".
-- Upgrading the `stripe` SDK changes the pinned API version. Read Stripe's API changelog for every version crossed. Known breaking points for this code: `Invoice.charge` was removed in favour of invoice payments, and `Subscription.current_period_end` moved to subscription items.
+- Upgrading the `stripe` SDK changes the pinned API version. Read Stripe's API changelog for every version crossed. Known breaking points for this code: `Invoice.charge` was removed in favor of invoice payments, and `Subscription.current_period_end` moved to subscription items.
 
 ### Raycast conventions
 

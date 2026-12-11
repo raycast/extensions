@@ -68,7 +68,7 @@ describe("parseSearchInput", () => {
     expect(parseSearchInput("   ")).toEqual({ kind: "empty" });
   });
 
-  it("recognises ids, tolerating whitespace and quotes", () => {
+  it("recognizes ids, tolerating whitespace and quotes", () => {
     expect(parseSearchInput(` "cus_RkLenaMuller01" `)).toMatchObject({
       kind: "id",
       id: "cus_RkLenaMuller01",
@@ -133,7 +133,17 @@ describe("parseSearchInput", () => {
     expect(parseSearchInput("https://dashboard.stripe.com/test/payments")).toMatchObject({ kind: "text" });
   });
 
-  it("recognises emails", () => {
+  it("treats Dashboard URLs with malformed escapes as text instead of throwing", () => {
+    expect(parseSearchInput("https://dashboard.stripe.com/test/%")).toEqual({
+      kind: "text",
+      text: "https://dashboard.stripe.com/test/%",
+    });
+    expect(parseSearchInput("https://dashboard.stripe.com/test/payments/pi_1%E0%A4%A")).toMatchObject({
+      kind: "text",
+    });
+  });
+
+  it("recognizes emails", () => {
     expect(parseSearchInput("mailto:Lena@Alpenhaus.ch")).toEqual({ kind: "email", email: "Lena@Alpenhaus.ch" });
   });
 

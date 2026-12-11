@@ -14,15 +14,15 @@ import { PERIOD_LABELS } from "@src/lib/widgets/volume";
  * - New: subscriptions created since the start of the period (`subscriptions.list`, `status: "all"`), except those
  *   still `incomplete` or `incomplete_expired`: their first payment never succeeded, so they never started. Trials
  *   count (a trial is a started subscription), and so does one created and ended in the same period (it also counts
- *   as cancelled, so the net change is 0).
- * - Cancelled: subscriptions that ended in the period. The list endpoint can't filter by `ended_at`, so these are the
+ *   as canceled, so the net change is 0).
+ * - Canceled: subscriptions that ended in the period. The list endpoint can't filter by `ended_at`, so these are the
  *   `customer.subscription.deleted` events created in the period, one per subscription, except for subscriptions that
  *   expired incomplete (never started, so never new either).
- * - Cancelling: subscriptions set to cancel in the period that haven't ended: per subscription, the latest
+ * - Canceling: subscriptions set to cancel in the period that haven't ended: per subscription, the latest
  *   `customer.subscription.updated` event in the period that changed whether it is scheduled to cancel
  *   (`cancel_at_period_end` or `cancel_at`, read from `data.previous_attributes`) set it, and no deleted event followed.
  *   A schedule undone in the same period doesn't count; moving the cancel date doesn't either.
- *   When the deleted events were capped, some of these may have ended already: Cancelling is then an upper bound.
+ *   When the deleted events were capped, some of these may have ended already: Canceling is then an upper bound.
  *
  * Stripe guarantees events for 30 days only. The events are still requested from the start of the period (older
  * ones Stripe returns are counted), but when the period started earlier than that, the event counts are lower bounds.
@@ -47,17 +47,17 @@ export type SubscriptionsClient = {
 
 /** Counts read from events; null in the summary when the key can't read events. */
 export type SubscriptionEventCounts = {
-  cancelled: number;
-  /** The deleted events hit the page cap: cancelled is a lower bound. */
-  cancelledTruncated: boolean;
-  cancelling: number;
-  /** The updated events hit the page cap: cancelling is a lower bound. */
-  cancellingTruncated: boolean;
+  canceled: number;
+  /** The deleted events hit the page cap: canceled is a lower bound. */
+  canceledTruncated: boolean;
+  canceling: number;
+  /** The updated events hit the page cap: canceling is a lower bound. */
+  cancelingTruncated: boolean;
   /**
-   * The deleted events hit the page cap while some subscriptions counted as cancelling: some of them may have ended
-   * already, so cancelling is an upper bound (with `cancellingTruncated` too, it is unknown).
+   * The deleted events hit the page cap while some subscriptions counted as canceling: some of them may have ended
+   * already, so canceling is an upper bound (with `cancelingTruncated` too, it is unknown).
    */
-  cancellingMayIncludeEnded: boolean;
+  cancelingMayIncludeEnded: boolean;
   /**
    * Set when the period started before Stripe's 30-day event guarantee: events before this instant (unix seconds) may
    * be missing, so both counts are lower bounds.
@@ -134,7 +134,7 @@ export const endedSubscriptionIds = (deleted: readonly SubscriptionEvent[], sinc
 };
 
 /** Subscriptions whose latest schedule change in the period set them to cancel, and that haven't ended. */
-export const countCancelling = (
+export const countCanceling = (
   updated: readonly SubscriptionEvent[],
   ended: ReadonlySet<string>,
   since: number,
@@ -173,19 +173,19 @@ export const summarizeSubscriptions = (input: {
   if (!events) return { period, since, created, createdTruncated, events: null };
   const ended = endedSubscriptionIds(events.deleted, since);
   const incomplete = events.incompleteBefore !== undefined;
-  const cancelling = countCancelling(events.updated, ended, since);
+  const canceling = countCanceling(events.updated, ended, since);
   return {
     period,
     since,
     created,
     createdTruncated,
     events: {
-      cancelled: ended.size,
-      cancelledTruncated: (events.deletedTruncated ?? false) || incomplete,
-      cancelling,
-      cancellingTruncated: (events.updatedTruncated ?? false) || incomplete,
-      // A deleted event that wasn't read can't take its subscription out of Cancelling. Zero can't be too high.
-      cancellingMayIncludeEnded: (events.deletedTruncated ?? false) && cancelling > 0,
+      canceled: ended.size,
+      canceledTruncated: (events.deletedTruncated ?? false) || incomplete,
+      canceling,
+      cancelingTruncated: (events.updatedTruncated ?? false) || incomplete,
+      // A deleted event that wasn't read can't take its subscription out of Canceling. Zero can't be too high.
+      cancelingMayIncludeEnded: (events.deletedTruncated ?? false) && canceling > 0,
       ...(incomplete ? { incompleteBefore: events.incompleteBefore } : {}),
     },
   };
@@ -253,11 +253,11 @@ export const isSubscriptionsSummary = (value: unknown): value is SubscriptionsSu
   return (
     summary.events === null ||
     hasFields(summary.events, {
-      cancelled: "number",
-      cancelledTruncated: "boolean",
-      cancelling: "number",
-      cancellingTruncated: "boolean",
-      cancellingMayIncludeEnded: "boolean",
+      canceled: "number",
+      canceledTruncated: "boolean",
+      canceling: "number",
+      cancelingTruncated: "boolean",
+      cancelingMayIncludeEnded: "boolean",
     })
   );
 };
@@ -277,35 +277,35 @@ export const formatSigned = (value: number): string =>
   value > 0 ? `+${value.toLocaleString()}` : value < 0 ? `${MINUS}${Math.abs(value).toLocaleString()}` : "0";
 
 /**
- * The net change and how sure it is. New is a lower bound when capped, Cancelled when capped or incomplete: a capped
- * New makes the net a lower bound ("≥ +297"), a capped Cancelled an upper bound ("≤ +2"), both: unknown ("?").
+ * The net change and how sure it is. New is a lower bound when capped, Canceled when capped or incomplete: a capped
+ * New makes the net a lower bound ("≥ +297"), a capped Canceled an upper bound ("≤ +2"), both: unknown ("?").
  */
 export const formatNet = (
   created: number,
   createdTruncated: boolean,
-  cancelled: number,
-  cancelledTruncated: boolean,
+  canceled: number,
+  canceledTruncated: boolean,
 ): { value: string; bound: "exact" | "at least" | "at most" | "unknown" } => {
-  const net = created - cancelled;
-  if (createdTruncated && cancelledTruncated) return { value: "?", bound: "unknown" };
+  const net = created - canceled;
+  if (createdTruncated && canceledTruncated) return { value: "?", bound: "unknown" };
   if (createdTruncated) return { value: `≥ ${formatSigned(net)}`, bound: "at least" };
-  if (cancelledTruncated) return { value: `≤ ${formatSigned(net)}`, bound: "at most" };
+  if (canceledTruncated) return { value: `≤ ${formatSigned(net)}`, bound: "at most" };
   return { value: formatSigned(net), bound: "exact" };
 };
 
 /**
- * Cancelling and how sure it is: "12+" when updated events were capped (a lower bound), "≤ 12" when deleted events
+ * Canceling and how sure it is: "12+" when updated events were capped (a lower bound), "≤ 12" when deleted events
  * were capped (some may have ended: an upper bound), "?" when both.
  */
-export const formatCancelling = (
-  cancelling: number,
+export const formatCanceling = (
+  canceling: number,
   truncated: boolean,
   mayIncludeEnded: boolean,
 ): { value: string; bound: "exact" | "at least" | "at most" | "unknown" } => {
   if (truncated && mayIncludeEnded) return { value: "?", bound: "unknown" };
-  if (mayIncludeEnded) return { value: `≤ ${cancelling.toLocaleString()}`, bound: "at most" };
-  if (truncated) return { value: formatCount(cancelling, true), bound: "at least" };
-  return { value: formatCount(cancelling, false), bound: "exact" };
+  if (mayIncludeEnded) return { value: `≤ ${canceling.toLocaleString()}`, bound: "at most" };
+  if (truncated) return { value: formatCount(canceling, true), bound: "at least" };
+  return { value: formatCount(canceling, false), bound: "exact" };
 };
 
 /** "Tue, 1 Dec, 10:30": when events may be missing from. */
@@ -320,9 +320,9 @@ const formatInstant = (unixSeconds: number, locale?: string, timeZone?: string):
   }).format(unixSeconds * 1000);
 
 /**
- * Subscriptions: net change (headline, titled "Net · Week"), New, Cancelled, Cancelling. A key without
+ * Subscriptions: net change (headline, titled "Net · Week"), New, Canceled, Canceling. A key without
  * Events read access gets New as the headline and one stat saying cancellations need that access: a net change is
- * never shown without both sides. Lower bounds end in "+"; a net change or Cancelling that isn't exact says so
+ * never shown without both sides. Lower bounds end in "+"; a net change or Canceling that isn't exact says so
  * ("≥", "≤", "?").
  * `earlierPeriod` ("Yesterday", "Last Week") marks numbers kept from an earlier period, as on the Volume card.
  */
@@ -355,8 +355,8 @@ export const subscriptionsStats = (
         link: all,
       },
       {
-        id: "cancelled",
-        title: named("Cancelled"),
+        id: "canceled",
+        title: named("Canceled"),
         value: "No Access",
         detail: "This key can't read events: allow Events read access to count cancellations and the net change",
         link: { command: "manage-profiles" },
@@ -364,22 +364,16 @@ export const subscriptionsStats = (
     ].map(withNote);
   }
 
-  const {
-    cancelled,
-    cancelledTruncated,
-    cancelling,
-    cancellingTruncated,
-    cancellingMayIncludeEnded,
-    incompleteBefore,
-  } = events;
+  const { canceled, canceledTruncated, canceling, cancelingTruncated, cancelingMayIncludeEnded, incompleteBefore } =
+    events;
   const retention =
     incompleteBefore !== undefined
       ? `Stripe keeps events for ${EVENT_RETENTION_DAYS} days: any before ${formatInstant(incompleteBefore, options.locale, options.timeZone ?? getLocalTimeZone())} may be missing`
       : "";
-  const net = formatNet(created, createdTruncated, cancelled, cancelledTruncated);
-  const cancellingBound = formatCancelling(cancelling, cancellingTruncated, cancellingMayIncludeEnded);
+  const net = formatNet(created, createdTruncated, canceled, canceledTruncated);
+  const cancelingBound = formatCanceling(canceling, cancelingTruncated, cancelingMayIncludeEnded);
   const netDetail = [
-    `Net change ${phrase}${net.bound === "exact" ? "" : ` (${net.bound})`}: ${formatCount(created, createdTruncated)} new, ${formatCount(cancelled, cancelledTruncated)} cancelled`,
+    `Net change ${phrase}${net.bound === "exact" ? "" : ` (${net.bound})`}: ${formatCount(created, createdTruncated)} new, ${formatCount(canceled, canceledTruncated)} canceled`,
     retention,
   ]
     .filter(Boolean)
@@ -389,21 +383,21 @@ export const subscriptionsStats = (
     { id: "net", title: `Net · ${period}`, value: net.value, detail: netDetail, link: all },
     { id: "new", title: named("New"), value: formatCount(created, createdTruncated), detail: newDetail, link: all },
     {
-      id: "cancelled",
-      title: named("Cancelled"),
-      value: formatCount(cancelled, cancelledTruncated),
-      detail: [`Subscriptions that ended ${phrase}${atLeast(cancelledTruncated)}`, retention]
+      id: "canceled",
+      title: named("Canceled"),
+      value: formatCount(canceled, canceledTruncated),
+      detail: [`Subscriptions that ended ${phrase}${atLeast(canceledTruncated)}`, retention]
         .filter(Boolean)
         .join(" · "),
-      link: { dashboardPath: "subscriptions?status=canceled", title: "Open Cancelled Subscriptions" },
+      link: { dashboardPath: "subscriptions?status=canceled", title: "Open Canceled Subscriptions" },
     },
     {
-      id: "cancelling",
-      title: named("Cancelling"),
-      value: cancellingBound.value,
+      id: "canceling",
+      title: named("Canceling"),
+      value: cancelingBound.value,
       detail: [
-        `Subscriptions set to cancel ${phrase} that haven't ended yet${cancellingBound.bound === "exact" ? "" : ` (${cancellingBound.bound})`}`,
-        cancellingMayIncludeEnded
+        `Subscriptions set to cancel ${phrase} that haven't ended yet${cancelingBound.bound === "exact" ? "" : ` (${cancelingBound.bound})`}`,
+        cancelingMayIncludeEnded
           ? "Not all cancellations were read (too many): some of these may have ended already"
           : "",
         retention,

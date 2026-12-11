@@ -25,7 +25,6 @@ import {
   ENVIRONMENT_LABELS,
   READ_ACCOUNTS_FAILED,
   loadAllAccountTargets,
-  type WidgetPreferences,
 } from "@src/lib/widgets/target";
 import { parseWidgetPeriod } from "@src/lib/widgets/time";
 import { allAccountsStats } from "@src/lib/widgets/view";
@@ -38,7 +37,7 @@ const logError = (error: unknown) => console.error(describeErrorForLog(error));
  * independently: one failing shows "Error" without hiding the others. Read-only.
  */
 export default function AllAccountsWidget() {
-  const preferences = getPreferenceValues<WidgetPreferences>();
+  const preferences = getPreferenceValues<Preferences.Widgets.AllAccounts>();
   const period = parseWidgetPeriod(preferences.period);
   const config = usePromise(
     (environment: string) => loadAllAccountTargets(getActiveProfileConfig, { environment }),

@@ -52,7 +52,7 @@ export const payout = (
   ...overrides,
 });
 
-/** A fake list endpoint over `items` that honours `limit`, `starting_after` and `created[gte]`, and records params. */
+/** A fake list endpoint over `items` that honors `limit`, `starting_after` and `created[gte]`, and records params. */
 export const listEndpoint = <T extends { id: string; created?: number }>(items: T[]) => {
   const calls: Record<string, unknown>[] = [];
   const list = async (params: object): Promise<ListPage<T>> => {

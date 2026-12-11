@@ -11,7 +11,6 @@ import {
   recentPaymentItems,
   type PaymentStatus,
 } from "@src/lib/widgets/recent-payments";
-import type { WidgetPreferences } from "@src/lib/widgets/target";
 
 /** The Charges command's icons, plus partial refunds (as in its detail panel), pending and uncaptured. */
 const STATUS_ICONS: Record<PaymentStatus, Image.ImageLike> = {
@@ -31,7 +30,7 @@ const COMMAND = { name: "charges", title: "View Charges" };
  * The latest payments (charges) of one account, newest first: amount, customer, status and when. Read-only.
  */
 export default function RecentPaymentsWidget() {
-  const preferences = getPreferenceValues<WidgetPreferences>();
+  const preferences = getPreferenceValues<Preferences.Widgets.RecentPayments>();
   const target = useWidgetTarget(preferences);
   const okTarget = target.targetState?.kind === "ok" ? target.targetState.target : undefined;
   const { data, updatedAt, error, isLoading, revalidate } = useWidgetData(

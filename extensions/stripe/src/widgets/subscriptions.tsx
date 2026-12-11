@@ -6,7 +6,6 @@ import { useWidgetTarget } from "@src/components/widgets/use-widget-target";
 import { getCardState } from "@src/lib/widgets/card-state";
 import { dashboardUrl } from "@src/lib/widgets/dashboard";
 import { isSubscriptionsSummaryFor, loadSubscriptions, subscriptionsStats } from "@src/lib/widgets/subscriptions";
-import type { WidgetPreferences } from "@src/lib/widgets/target";
 import { parseWidgetPeriod } from "@src/lib/widgets/time";
 import { describeEarlierPeriod } from "@src/lib/widgets/volume";
 
@@ -14,11 +13,11 @@ const COMMAND = { name: "manage-customers", title: "Manage Subscriptions" };
 
 /**
  * Subscription changes of one account for the period chosen in the widget's preferences (today, this week or this
- * month, in local time): net change, new, cancelled and set to cancel. Counts only; numbers from an earlier period are
- * labelled with their period and marked stale. Read-only.
+ * month, in local time): net change, new, canceled and set to cancel. Counts only; numbers from an earlier period are
+ * labeled with their period and marked stale. Read-only.
  */
 export default function SubscriptionsWidget() {
-  const preferences = getPreferenceValues<WidgetPreferences>();
+  const preferences = getPreferenceValues<Preferences.Widgets.Subscriptions>();
   const period = parseWidgetPeriod(preferences.period);
   const target = useWidgetTarget(preferences);
   const okTarget = target.targetState?.kind === "ok" ? target.targetState.target : undefined;

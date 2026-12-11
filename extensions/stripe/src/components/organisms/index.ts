@@ -1,4 +1,9 @@
-export { ListContainer, type ListFilter, type ListContainerProps } from "@src/components/organisms/list-container";
+export {
+  ListContainer,
+  useAccountScopeLabel,
+  type ListFilter,
+  type ListContainerProps,
+} from "@src/components/organisms/list-container";
 export {
   ProfileSwitcherActions,
   openManageAccounts,

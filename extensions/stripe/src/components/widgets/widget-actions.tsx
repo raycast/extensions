@@ -1,19 +1,15 @@
 import { Action, Icon, LaunchType, launchCommand } from "@raycast/api";
-import { describeErrorForLog } from "@src/lib/widgets/errors";
 
 /**
  * Actions for widget cards. Widgets can't push views or show forms: they open the Dashboard, copy, or launch one of
  * the extension's commands. None of them writes to Stripe.
  */
 
-/** Launches a command of this extension. Failures are logged (redacted): a widget can't show a toast on its own. */
-export const openCommand = async (name: string): Promise<void> => {
-  try {
-    await launchCommand({ name, type: LaunchType.UserInitiated });
-  } catch (error) {
-    console.error(describeErrorForLog(error));
-  }
-};
+/**
+ * Launches a command of this extension. Not caught on purpose: when a widget action throws (the command is disabled,
+ * say), Raycast shows a failure toast and leaves the card as it is.
+ */
+export const openCommand = (name: string): Promise<void> => launchCommand({ name, type: LaunchType.UserInitiated });
 
 export function OpenCommandAction(props: { title: string; command: string; icon?: Icon }) {
   const { title, command, icon = Icon.AppWindowList } = props;

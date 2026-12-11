@@ -70,7 +70,7 @@ describe("mergeProfilesWithPreferences", () => {
     expect(profile.preferenceKeyFingerprints).toEqual({});
   });
 
-  it("keeps a renamed and recoloured default profile and only syncs the keys", () => {
+  it("keeps a renamed and recolored default profile and only syncs the keys", () => {
     const stored: StripeProfile[] = [
       { id: DEFAULT_PROFILE_ID, name: "Acme Inc", color: "#F03E3E", accountId: "acct_1", isDefault: true },
       other,
@@ -221,7 +221,7 @@ describe("mergeProfilesWithPreferences", () => {
     });
   });
 
-  it("recognises a default profile by the isDefault flag", () => {
+  it("recognizes a default profile by the isDefault flag", () => {
     const stored: StripeProfile[] = [other, { id: "legacy", name: "Legacy", isDefault: true }];
     expect(mergeProfilesWithPreferences(stored, { liveApiKey: fakeKey("sk", "live", "x") })[1]).toEqual({
       id: "legacy",

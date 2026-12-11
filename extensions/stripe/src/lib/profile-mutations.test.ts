@@ -68,7 +68,7 @@ describe("removing keys", () => {
 describe("deleteProfileFromState", () => {
   it("computes the profiles and the next active id together", () => {
     const state: ProfileState = { profiles: [defaultProfile, other, keyed], activeProfileId: "b" };
-    // The key-less default is skipped in favour of a profile with a key.
+    // The key-less default is skipped in favor of a profile with a key.
     expect(deleteProfileFromState(state, "b")).toEqual({ profiles: [defaultProfile, keyed], activeProfileId: "a" });
   });
 

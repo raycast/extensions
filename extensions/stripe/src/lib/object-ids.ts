@@ -153,7 +153,13 @@ const parseDashboardUrl = (value: string): ParsedSearchInput | null => {
     return null;
   }
   if (url.hostname !== "dashboard.stripe.com") return null;
-  const segments = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+  let segments: string[];
+  try {
+    segments = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+  } catch {
+    // A malformed escape ("/test/%") is not a Dashboard link we understand: treat the input as plain text.
+    return null;
+  }
   // The object is the last id in the path: "/acct_1/test/payments/pi_2" is the payment intent, not the account.
   for (let i = segments.length - 1; i >= 0; i--) {
     const object = classifyStripeId(segments[i]);

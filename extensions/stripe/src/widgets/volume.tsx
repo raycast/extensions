@@ -5,7 +5,6 @@ import { useWidgetData } from "@src/components/widgets/use-widget-data";
 import { useWidgetTarget } from "@src/components/widgets/use-widget-target";
 import { getCardState } from "@src/lib/widgets/card-state";
 import { dashboardUrl } from "@src/lib/widgets/dashboard";
-import type { WidgetPreferences } from "@src/lib/widgets/target";
 import { parseWidgetPeriod } from "@src/lib/widgets/time";
 import { describeEarlierPeriod, isVolumeSummaryFor, loadVolume } from "@src/lib/widgets/volume";
 import { volumeStats } from "@src/lib/widgets/view";
@@ -13,10 +12,10 @@ import { volumeStats } from "@src/lib/widgets/view";
 /**
  * Gross volume per currency, successful payments, refunds and failed payments for one account, for the period chosen in
  * the widget's preferences (today, this week or this month, in local time). Numbers from an earlier period (no refresh
- * succeeded since it changed) are labelled with their period and marked stale. Read-only.
+ * succeeded since it changed) are labeled with their period and marked stale. Read-only.
  */
 export default function VolumeWidget() {
-  const preferences = getPreferenceValues<WidgetPreferences>();
+  const preferences = getPreferenceValues<Preferences.Widgets.Volume>();
   const period = parseWidgetPeriod(preferences.period);
   const target = useWidgetTarget(preferences);
   const okTarget = target.targetState?.kind === "ok" ? target.targetState.target : undefined;

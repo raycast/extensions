@@ -219,7 +219,7 @@ const lucideBody = (name: string): string | undefined => {
   return alias ? lucide.icons[alias.parent]?.body : undefined;
 };
 
-/** Raycast semantic colours as drawn on the dark theme. */
+/** Raycast semantic colors as drawn on the dark theme. */
 export const RAYCAST_COLORS: Record<string, string> = {
   "raycast-blue": "#56C2FF",
   "raycast-green": "#59D499",

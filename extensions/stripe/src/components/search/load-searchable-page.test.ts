@@ -113,6 +113,15 @@ describe("loadSearchablePage: other plans", () => {
     expect(page).toMatchObject({ data: [], hasMore: true });
   });
 
+  it("applies the status filter to an id lookup", async () => {
+    const plan: SearchPlan = { kind: "retrieve", id: "ch_1", text: "ch_1" };
+    const hidden = endpoints({ matchesFilter: () => false });
+    expect(await loadSearchablePage(plan, undefined, hidden)).toEqual({ data: [], hasMore: false });
+    expect(hidden.retrieve).toHaveBeenCalledWith("ch_1");
+    const shown = endpoints({ matchesFilter: (value) => value.id === "ch_1" });
+    expect(await loadSearchablePage(plan, undefined, shown)).toEqual({ data: [item("ch_1")], hasMore: false });
+  });
+
   it("never calls Stripe for secrets", async () => {
     const api = endpoints();
     const secret = ["pi", "3RkFake0001", "secret", "FAKE0abc"].join("_");

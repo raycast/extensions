@@ -4,7 +4,7 @@ import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
 import { useStripeDashboard } from "@src/hooks";
 import { convertTimestampToDate } from "@src/utils";
 import { groupCharges, toChargeViewModel, type ChargeKind, type ChargeViewModel } from "@src/lib/mappers/charges";
-import { ListContainer, withProfileContext, ProfileSwitcherActions } from "@src/components";
+import { ListContainer, useAccountScopeLabel, withProfileContext, ProfileSwitcherActions } from "@src/components";
 import { SHORTCUTS } from "@src/constants/keyboard-shortcuts";
 import { useSearchableList } from "@src/components/search/use-searchable-list";
 import { CHARGE_STATUS_FILTERS, chargeSearchFields, findStatusFilter, planSearch } from "@src/lib/search";
@@ -156,6 +156,7 @@ const Charges = () => {
       search: (stripe, params) => stripe.charges.search(params),
       retrieve: (stripe, id) => stripe.charges.retrieve(id),
     });
+  const accountScope = useAccountScopeLabel();
   const { dashboardUrl } = useStripeDashboard();
   const sections = useMemo(() => groupCharges(data.map(toChargeViewModel)), [data]);
   const isFiltered = searchText.trim() !== "" || status !== "all";
@@ -165,7 +166,6 @@ const Charges = () => {
       isLoading={isLoading}
       isShowingDetail={sections.length > 0}
       pagination={pagination}
-      navigationTitle="Charges"
       searchBarPlaceholder='ID, email, last 4 or "12.50 usd"'
       onSearchTextChange={setSearchText}
       throttle
@@ -222,8 +222,9 @@ const Charges = () => {
           }
         />
       )}
-      {sections.map((section) => (
-        <List.Section key={section.group} title={section.title}>
+      {sections.map((section, index) => (
+        // The search bar dropdown is the status filter here, so the first section shows the account and environment.
+        <List.Section key={section.group} title={section.title} subtitle={index === 0 ? accountScope : undefined}>
           {section.charges.map((charge) => (
             <List.Item
               key={charge.id}

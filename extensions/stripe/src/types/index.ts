@@ -46,11 +46,15 @@ export type ProfileContextValue = {
   isReadOnly: boolean;
   /**
    * Switches the active profile, and the environment to the profile's default (see `resolveEnvironmentForProfile`).
-   * Never rejects: storage failures are shown as a failure toast.
+   * Never rejects: storage failures are shown as a failure toast and resolve to `false` (memory is rolled back to what
+   * storage holds). Resolves to `true` when the switch was saved or nothing had to change.
    */
-  setActiveProfile: (profileId: string) => Promise<void>;
-  /** Switches the active environment. Never rejects: storage failures are shown as a failure toast. */
-  setActiveEnvironment: (env: Environment) => Promise<void>;
+  setActiveProfile: (profileId: string) => Promise<boolean>;
+  /**
+   * Switches the active environment. Never rejects: storage failures are shown as a failure toast and resolve to
+   * `false`. Resolves to `true` when the switch was saved.
+   */
+  setActiveEnvironment: (env: Environment) => Promise<boolean>;
   /** Adds a profile and persists the list. Rejects if the profiles could not be saved. */
   addProfile: (profile: Omit<StripeProfile, "id">) => Promise<void>;
   /** Updates a profile and persists the list. Rejects if the profiles could not be saved. */

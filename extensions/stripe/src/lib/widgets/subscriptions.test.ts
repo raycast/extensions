@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   cancellationChange,
   eventRetentionStart,
-  formatCancelling,
+  formatCanceling,
   formatNet,
   formatSigned,
   isSubscriptionsSummary,
@@ -39,8 +39,8 @@ const resumed = (subId: string, created = NOW_S - HOUR) =>
   );
 
 /**
- * A fake client: subscriptions honour `created[gte]` and `status: "all"` (Stripe's default leaves out canceled ones),
- * events honour `type` and `created[gte]`. `eventsError` makes every events request fail.
+ * A fake client: subscriptions honor `created[gte]` and `status: "all"` (Stripe's default leaves out canceled ones),
+ * events honor `type` and `created[gte]`. `eventsError` makes every events request fail.
  */
 const fakeClient = (
   subscriptions: SubscriptionRow[],
@@ -108,11 +108,11 @@ describe("summarizeSubscriptions", () => {
       },
     });
     expect(summary.events).toEqual({
-      cancelled: 2,
-      cancelledTruncated: false,
-      cancelling: 0,
-      cancellingTruncated: false,
-      cancellingMayIncludeEnded: false,
+      canceled: 2,
+      canceledTruncated: false,
+      canceling: 0,
+      cancelingTruncated: false,
+      cancelingMayIncludeEnded: false,
     });
   });
 
@@ -125,13 +125,13 @@ describe("summarizeSubscriptions", () => {
         deleted: [deleted("sub_ended")],
         updated: [
           scheduled("sub_set"),
-          // Set, then resumed: not cancelling.
+          // Set, then resumed: not canceling.
           resumed("sub_undone", NOW_S - HOUR),
           scheduled("sub_undone", NOW_S - 2 * HOUR),
-          // Resumed, then set again: cancelling.
+          // Resumed, then set again: canceling.
           scheduled("sub_again", NOW_S - HOUR),
           resumed("sub_again", NOW_S - 2 * HOUR),
-          // Set and ended in the period: it counts as cancelled, not cancelling.
+          // Set and ended in the period: it counts as canceled, not canceling.
           scheduled("sub_ended", NOW_S - 2 * HOUR),
           // Set before the period.
           scheduled("sub_old", since - 1),
@@ -146,11 +146,11 @@ describe("summarizeSubscriptions", () => {
         ],
       },
     });
-    expect(summary.events?.cancelling).toBe(2);
-    expect(summary.events?.cancelled).toBe(1);
+    expect(summary.events?.canceling).toBe(2);
+    expect(summary.events?.canceled).toBe(1);
   });
 
-  it("marks Cancelling as possibly too high when the deleted events were capped", () => {
+  it("marks Canceling as possibly too high when the deleted events were capped", () => {
     const summary = summarizeSubscriptions({
       period: "today",
       since,
@@ -159,24 +159,24 @@ describe("summarizeSubscriptions", () => {
       events: { deleted: [], deletedTruncated: true, updated: [scheduled("sub_maybe_ended")] },
     });
     expect(summary.events).toMatchObject({
-      cancelling: 1,
-      cancellingTruncated: false,
-      cancellingMayIncludeEnded: true,
+      canceling: 1,
+      cancelingTruncated: false,
+      cancelingMayIncludeEnded: true,
     });
-    const cancelling = subscriptionsStats(summary).find((s) => s.id === "cancelling");
-    expect(cancelling?.value).toBe("≤ 1");
-    expect(cancelling?.detail).toContain("(at most)");
-    expect(cancelling?.detail).toContain("some of these may have ended already");
+    const canceling = subscriptionsStats(summary).find((s) => s.id === "canceling");
+    expect(canceling?.value).toBe("≤ 1");
+    expect(canceling?.detail).toContain("(at most)");
+    expect(canceling?.detail).toContain("some of these may have ended already");
   });
 
-  it("never marks a zero Cancelling as possibly too high", () => {
+  it("never marks a zero Canceling as possibly too high", () => {
     const summary = summarizeSubscriptions({
       period: "today",
       since,
       subscriptions: [],
       events: { deleted: [], deletedTruncated: true, updated: [] },
     });
-    expect(summary.events?.cancellingMayIncludeEnded).toBe(false);
+    expect(summary.events?.cancelingMayIncludeEnded).toBe(false);
   });
 
   it("marks event counts as lower bounds when events before the period may be missing", () => {
@@ -187,8 +187,8 @@ describe("summarizeSubscriptions", () => {
       events: { deleted: [], updated: [], incompleteBefore: since + 60 },
     });
     expect(summary.events).toMatchObject({
-      cancelledTruncated: true,
-      cancellingTruncated: true,
+      canceledTruncated: true,
+      cancelingTruncated: true,
       incompleteBefore: since + 60,
     });
   });
@@ -245,11 +245,11 @@ describe("loadSubscriptions", () => {
       created: 2,
       createdTruncated: false,
       events: {
-        cancelled: 1,
-        cancelledTruncated: false,
-        cancelling: 1,
-        cancellingTruncated: false,
-        cancellingMayIncludeEnded: false,
+        canceled: 1,
+        canceledTruncated: false,
+        canceling: 1,
+        cancelingTruncated: false,
+        cancelingMayIncludeEnded: false,
       },
     });
     expect(calls.subscriptions[0]).toEqual({ limit: WIDGET_PAGE_SIZE, status: "all", created: { gte: since } });
@@ -281,8 +281,8 @@ describe("loadSubscriptions", () => {
     expect(calls.subscriptions).toHaveLength(pages);
     expect(summary.created).toBe(pages * WIDGET_PAGE_SIZE);
     expect(summary.createdTruncated).toBe(true);
-    expect(summary.events?.cancelledTruncated).toBe(true);
-    expect(summary.events?.cancellingTruncated).toBe(false);
+    expect(summary.events?.canceledTruncated).toBe(true);
+    expect(summary.events?.cancelingTruncated).toBe(false);
   });
 
   it("keeps New when the key can't read events", async () => {
@@ -309,7 +309,7 @@ describe("loadSubscriptions", () => {
     // Still asks from the start of the month: Stripe may return older events.
     expect(calls.events[0].created).toEqual({ gte: summary.since });
     expect(summary.events?.incompleteBefore).toBe(Math.floor(now.getTime() / 1000) - 30 * 24 * HOUR);
-    expect(summary.events?.cancelledTruncated).toBe(true);
+    expect(summary.events?.canceledTruncated).toBe(true);
   });
 });
 
@@ -343,21 +343,21 @@ const summaryOf = (overrides: Partial<SubscriptionsSummary> = {}): Subscriptions
   created: 3,
   createdTruncated: false,
   events: {
-    cancelled: 1,
-    cancelledTruncated: false,
-    cancelling: 2,
-    cancellingTruncated: false,
-    cancellingMayIncludeEnded: false,
+    canceled: 1,
+    canceledTruncated: false,
+    canceling: 2,
+    cancelingTruncated: false,
+    cancelingMayIncludeEnded: false,
   },
   ...overrides,
 });
 
-describe("formatCancelling", () => {
+describe("formatCanceling", () => {
   it("is exact, a lower bound, an upper bound or unknown", () => {
-    expect(formatCancelling(3, false, false)).toEqual({ value: "3", bound: "exact" });
-    expect(formatCancelling(3, true, false)).toEqual({ value: "3+", bound: "at least" });
-    expect(formatCancelling(3, false, true)).toEqual({ value: "≤ 3", bound: "at most" });
-    expect(formatCancelling(3, true, true)).toEqual({ value: "?", bound: "unknown" });
+    expect(formatCanceling(3, false, false)).toEqual({ value: "3", bound: "exact" });
+    expect(formatCanceling(3, true, false)).toEqual({ value: "3+", bound: "at least" });
+    expect(formatCanceling(3, false, true)).toEqual({ value: "≤ 3", bound: "at most" });
+    expect(formatCanceling(3, true, true)).toEqual({ value: "?", bound: "unknown" });
   });
 });
 
@@ -367,10 +367,10 @@ describe("subscriptionsStats", () => {
     expect(stats.map((s) => [s.id, s.title, s.value])).toEqual([
       ["net", "Net · Week", "+2"],
       ["new", "New", "3"],
-      ["cancelled", "Cancelled", "1"],
-      ["cancelling", "Cancelling", "2"],
+      ["canceled", "Canceled", "1"],
+      ["canceling", "Canceling", "2"],
     ]);
-    expect(stats[0].detail).toBe("Net change this week: 3 new, 1 cancelled");
+    expect(stats[0].detail).toBe("Net change this week: 3 new, 1 canceled");
     expect(stats[1].detail).toBe("Subscriptions created this week, excluding incomplete: 3");
     expect(stats.every((s) => !s.stale)).toBe(true);
   });
@@ -381,16 +381,16 @@ describe("subscriptionsStats", () => {
         created: 2000,
         createdTruncated: true,
         events: {
-          cancelled: 4,
-          cancelledTruncated: false,
-          cancelling: 0,
-          cancellingTruncated: false,
-          cancellingMayIncludeEnded: false,
+          canceled: 4,
+          canceledTruncated: false,
+          canceling: 0,
+          cancelingTruncated: false,
+          cancelingMayIncludeEnded: false,
         },
       }),
     );
     expect(stats.map((s) => s.value)).toEqual(["≥ +1,996", "2,000+", "4", "0"]);
-    expect(stats[0].detail).toBe("Net change this week (at least): 2,000+ new, 4 cancelled");
+    expect(stats[0].detail).toBe("Net change this week (at least): 2,000+ new, 4 canceled");
   });
 
   it("explains event counts that may miss events older than 30 days", () => {
@@ -398,11 +398,11 @@ describe("subscriptionsStats", () => {
       summaryOf({
         period: "month",
         events: {
-          cancelled: 1,
-          cancelledTruncated: true,
-          cancelling: 0,
-          cancellingTruncated: true,
-          cancellingMayIncludeEnded: false,
+          canceled: 1,
+          canceledTruncated: true,
+          canceling: 0,
+          cancelingTruncated: true,
+          cancelingMayIncludeEnded: false,
           incompleteBefore: Date.UTC(2026, 11, 1, 11, 0) / 1000,
         },
       }),
@@ -419,7 +419,7 @@ describe("subscriptionsStats", () => {
     const stats = subscriptionsStats(summaryOf({ events: null }));
     expect(stats.map((s) => [s.id, s.title, s.value])).toEqual([
       ["new", "New · Week", "3"],
-      ["cancelled", "Cancelled", "No Access"],
+      ["canceled", "Canceled", "No Access"],
     ]);
     expect(stats[1].link).toEqual({ command: "manage-profiles" });
     expect(stats[1].detail).not.toMatch(/Stripe|Error/);
@@ -430,8 +430,8 @@ describe("subscriptionsStats", () => {
     expect(stats.map((s) => s.title)).toEqual([
       "Net · Last Week",
       "New Last Week",
-      "Cancelled Last Week",
-      "Cancelling Last Week",
+      "Canceled Last Week",
+      "Canceling Last Week",
     ]);
     expect(stats.every((s) => s.stale)).toBe(true);
     expect(stats[0].detail).toMatch(/^Last Week's numbers: this week's haven't loaded yet · Net change Last Week/);
@@ -446,7 +446,7 @@ describe("isSubscriptionsSummary", () => {
   it("accepts summaries with and without events, and rejects other shapes and periods", () => {
     expect(isSubscriptionsSummary(summaryOf())).toBe(true);
     expect(isSubscriptionsSummary(summaryOf({ events: null }))).toBe(true);
-    expect(isSubscriptionsSummary({ ...summaryOf(), events: { cancelled: "1" } })).toBe(false);
+    expect(isSubscriptionsSummary({ ...summaryOf(), events: { canceled: "1" } })).toBe(false);
     expect(isSubscriptionsSummary({ ...summaryOf(), period: "year" })).toBe(false);
     expect(isSubscriptionsSummary({ succeeded: 1 })).toBe(false);
     expect(isSubscriptionsSummaryFor("week")(summaryOf())).toBe(true);

@@ -8,7 +8,7 @@ import { useProfileContext, useStripeClient } from "@src/hooks";
 import { formatAmount, parseMajorAmount } from "@src/lib/money";
 import { parseCurrencyCode, parseDurationInMonths, parseMaxRedemptions, parsePercentOff } from "@src/lib/coupons";
 import { createIdempotencyKey } from "@src/lib/idempotency";
-import { buildNavigationTitle } from "@src/lib/account-switch";
+import { formatAccountScope } from "@src/lib/account-switch";
 
 /**
  * Form values for creating a new Stripe coupon.
@@ -141,19 +141,19 @@ function CreateCouponForm() {
   };
 
   if (isReadOnly) {
-    return <ReadOnlyForm profileName={activeProfile?.name} navigationTitle="Create Coupon" />;
+    return <ReadOnlyForm profileName={activeProfile?.name} />;
   }
 
   return (
     <Form
       isLoading={isLoading}
-      navigationTitle={buildNavigationTitle("Create Coupon", activeProfile?.name, activeEnvironment)}
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Create Coupon" icon={Icon.PlusCircle} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
+      <Form.Description title="Account" text={formatAccountScope(activeProfile?.name, activeEnvironment)} />
       <Form.TextField
         id="id"
         title="Coupon Code"

@@ -24,7 +24,7 @@ const optionalString = (value: unknown): string | undefined => {
   return trimmed ? trimmed : undefined;
 };
 
-/** Normalises an API key: trims whitespace and turns empty strings into `undefined`. */
+/** Normalizes an API key: trims whitespace and turns empty strings into `undefined`. */
 export const normalizeApiKey = (value: unknown): string | undefined => optionalString(value);
 
 /**
@@ -165,7 +165,7 @@ const syncDefaultProfile = (profile: StripeProfile, keys: PreferenceKeys): Strip
  * Merges the stored profiles with the API keys from the extension preferences.
  *
  * - Nothing stored (first launch): returns a single default profile built from the preference keys.
- * - A default profile is stored: only its API keys are synced (see {@link syncDefaultProfile}). Its name, colour and
+ * - A default profile is stored: only its API keys are synced (see {@link syncDefaultProfile}). Its name, color and
  *   account id (which the user may have edited) are kept.
  * - No default profile is stored (the user deleted it): the stored profiles are returned unchanged.
  *

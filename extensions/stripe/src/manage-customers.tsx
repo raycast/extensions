@@ -95,7 +95,6 @@ function CustomerList() {
     <ListContainer
       isLoading={isLoading}
       pagination={pagination}
-      navigationTitle="Customers"
       searchBarPlaceholder="Search by email"
       onSearchTextChange={setSearchText}
       throttle

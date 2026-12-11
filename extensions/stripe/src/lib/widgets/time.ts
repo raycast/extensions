@@ -72,9 +72,9 @@ const startOfLocalDate = (year: number, month: number, day: number, timeZone: st
   // Two passes: the offset at the hint can differ from the offset at midnight on a DST day.
   let candidate = midnightAsUtc - offsetAt(hint ?? midnightAsUtc, timeZone);
   candidate = midnightAsUtc - offsetAt(candidate, timeZone);
-  // Date.UTC normalises overflowing days (e.g. day 0), so compare with the normalised date.
-  const normalised = new Date(midnightAsUtc);
-  const target = `${normalised.getUTCFullYear()}-${normalised.getUTCMonth() + 1}-${normalised.getUTCDate()}`;
+  // Date.UTC normalizes overflowing days (e.g. day 0), so compare with the normalized date.
+  const normalized = new Date(midnightAsUtc);
+  const target = `${normalized.getUTCFullYear()}-${normalized.getUTCMonth() + 1}-${normalized.getUTCDate()}`;
   // Midnight skipped by a DST change: the candidate is still on the previous day. Step to the first instant after it.
   for (let i = 0; i < 12 && wallClockDate(candidate, timeZone) !== target; i++) candidate += 15 * 60 * 1000;
   return Math.floor(candidate / 1000);

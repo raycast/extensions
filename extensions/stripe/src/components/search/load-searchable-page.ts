@@ -61,7 +61,8 @@ export const loadSearchablePage = async <T extends { id: string }>(
     try {
       const item = await retrieve(plan.id);
       check();
-      return { data: [item], hasMore: false };
+      // The status filter applies to an id lookup too: a failed charge doesn't show under "Succeeded".
+      return { data: matchesFilter(item) ? [item] : [], hasMore: false };
     } catch (error) {
       if (isResourceMissing(error)) return { data: [], hasMore: false };
       throw error;

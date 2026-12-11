@@ -82,7 +82,7 @@ describe("summarizeCurrencies", () => {
     expect(summarizeCurrencies([], "0")).toEqual({ value: "0", more: "", all: "" });
   });
 
-  it("pluralises the note", () => {
+  it("pluralizes the note", () => {
     expect(formatMoreCurrencies(0)).toBe("");
     expect(formatMoreCurrencies(1)).toBe("+1 currency");
     expect(formatMoreCurrencies(4)).toBe("+4 currencies");

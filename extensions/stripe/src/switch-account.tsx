@@ -3,7 +3,6 @@ import { showFailureToast } from "@raycast/utils";
 import { useProfileContext } from "@src/hooks";
 import { openManageAccounts, useAccountSwitch, withProfileContext } from "@src/components";
 import {
-  buildNavigationTitle,
   environmentLabel,
   formatAccountScope,
   listAccountScopes,
@@ -14,7 +13,8 @@ const ENV_TAG_COLOR = { live: Color.Orange, test: Color.SecondaryText } as const
 
 /**
  * Switch Stripe Account: every account × environment with a key. Enter makes it the active scope for all commands
- * (profile and environment are global), confirms with a HUD and closes Raycast.
+ * (profile and environment are global), confirms with a HUD and closes Raycast. The active scope is marked with a
+ * checkmark and an Active tag.
  */
 const SwitchAccount = () => {
   const { profiles, activeProfile, activeEnvironment } = useProfileContext();
@@ -23,8 +23,10 @@ const SwitchAccount = () => {
 
   const select = async (entry: AccountScopeEntry) => {
     try {
-      // Awaited so the choice is stored before Raycast closes the command.
-      await switchTo(entry.profile.id, entry.environment);
+      // Awaited so the choice is stored before Raycast closes the command. On failure switchTo has already shown a
+      // failure toast; keep the list open so the user can retry.
+      const saved = await switchTo(entry.profile.id, entry.environment);
+      if (!saved) return;
       await showHUD(`Switched to ${formatAccountScope(entry.profile.name, entry.environment)}`, {
         clearRootSearch: true,
         popToRootType: PopToRootType.Immediate,
@@ -35,10 +37,7 @@ const SwitchAccount = () => {
   };
 
   return (
-    <List
-      navigationTitle={buildNavigationTitle("Switch Account", activeProfile?.name, activeEnvironment)}
-      searchBarPlaceholder="Search accounts"
-    >
+    <List searchBarPlaceholder="Search accounts">
       <List.EmptyView
         icon={Icon.PersonLines}
         title="No Accounts with API Keys"

@@ -8,6 +8,7 @@ import {
   encodeAccountScope,
   environmentLabel,
   environmentsWithKeys,
+  formatAccountScope,
   getCommandBaseTitle,
 } from "@src/lib/account-switch";
 import type { Environment, StripeProfile } from "@src/types";
@@ -21,8 +22,11 @@ import {
  * ListContainer - Wrapper component for Stripe data list views.
  *
  * Provides consistent UI features for all list-based Stripe views:
- * - Navigation title `<title> · <Account> · Live|Test` (title: `navigationTitle` if given, else the command title)
  * - Account · Environment dropdown (one section per account) unless the view passes its own `filter`
+ * - In a pushed view (opened with `useScopedPush`, so `isPinned`), the navigation title
+ *   `<title> · <Account> · Live|Test` (title: `navigationTitle` if given, else the command title). At a command's
+ *   root there is no navigation title (Raycast shows the command title there): the dropdown shows the account and
+ *   environment, and views that pass a `filter` show them with {@link useAccountScopeLabel} in a section subtitle.
  * - Empty state handling when API keys are missing, with the account switcher actions
  *
  * @param children - List items to display when API key is configured
@@ -37,8 +41,8 @@ import {
  */
 /**
  * A view-specific filter. Raycast lists have one search bar accessory: when a view passes `filter`, the dropdown is
- * the filter, and account and environment are shown in the navigation title and switched with the
- * Switch Account (⌘⇧P) and Switch Environment (⌘⇧M) actions.
+ * the filter, so the view shows account and environment itself (a section subtitle from {@link useAccountScopeLabel})
+ * and they are switched with the Switch Account (⌘⇧P) and Switch Environment (⌘⇧M) actions.
  */
 export type ListFilter = {
   tooltip: string;
@@ -77,7 +81,7 @@ function AccountEnvironmentDropdown() {
     const available = environmentsWithKeys(activeProfile);
     return (
       <List.Dropdown
-        tooltip="Environment"
+        tooltip={activeProfile ? "Account and Environment" : "Environment"}
         value={activeEnvironment}
         onChange={(value) => {
           if (!isEnvironment(value) || value === activeEnvironment) return;
@@ -89,7 +93,12 @@ function AccountEnvironmentDropdown() {
         {(environments as Environment[]).map((env) => (
           <List.Dropdown.Item
             key={env}
-            title={itemTitle(env, available.includes(env))}
+            // With no navigation title at the root, the dropdown is where the account name shows.
+            title={
+              activeProfile
+                ? `${activeProfile.name} · ${itemTitle(env, available.includes(env))}`
+                : itemTitle(env, available.includes(env))
+            }
             value={env}
             icon={ENV_ICON[env]}
           />
@@ -132,8 +141,14 @@ function AccountEnvironmentDropdown() {
   );
 }
 
+/** `Acme GmbH · Live`: the active account and environment, for views whose search bar dropdown is a `filter`. */
+export const useAccountScopeLabel = (): string => {
+  const { activeProfile, activeEnvironment } = useProfileContext();
+  return formatAccountScope(activeProfile?.name, activeEnvironment);
+};
+
 export function ListContainer({ children, filter, navigationTitle, ...listProps }: ListContainerProps) {
-  const { activeProfile, activeEnvironment, profiles } = useProfileContext();
+  const { activeProfile, activeEnvironment, profiles, isPinned } = useProfileContext();
 
   const currentApiKey = activeEnvironment === "test" ? activeProfile?.testApiKey : activeProfile?.liveApiKey;
   const hasNoApiKey = !currentApiKey;
@@ -141,11 +156,14 @@ export function ListContainer({ children, filter, navigationTitle, ...listProps 
   const otherKeyed = environmentsWithKeys(activeProfile).filter((env) => env !== activeEnvironment);
   const profileName = activeProfile?.name || "Unknown";
 
-  const title = buildNavigationTitle(
-    navigationTitle ?? getCommandBaseTitle(environment.commandName),
-    activeProfile?.name,
-    activeEnvironment,
-  );
+  // Only pushed views get a navigation title; at the root Raycast shows the command title.
+  const title = isPinned
+    ? buildNavigationTitle(
+        navigationTitle ?? getCommandBaseTitle(environment.entryPointName),
+        activeProfile?.name,
+        activeEnvironment,
+      )
+    : undefined;
 
   const switchHints = [
     otherKeyed.length > 0 && `• Switch to ${environmentLabel(otherKeyed[0])} (${shortcutHint("M")})`,

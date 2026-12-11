@@ -7,7 +7,6 @@ import { isBalanceSummary, loadBalance } from "@src/lib/widgets/balance";
 import { getCardState } from "@src/lib/widgets/card-state";
 import { WIDGET_MAX_ITEMS } from "@src/lib/widgets/constants";
 import { dashboardUrl } from "@src/lib/widgets/dashboard";
-import type { WidgetPreferences } from "@src/lib/widgets/target";
 import { balanceStats } from "@src/lib/widgets/view";
 
 /**
@@ -15,7 +14,7 @@ import { balanceStats } from "@src/lib/widgets/view";
  * for one account. Read-only.
  */
 export default function BalanceWidget() {
-  const preferences = getPreferenceValues<WidgetPreferences>();
+  const preferences = getPreferenceValues<Preferences.Widgets.Balance>();
   const target = useWidgetTarget(preferences);
   const okTarget = target.targetState?.kind === "ok" ? target.targetState.target : undefined;
   const { data, updatedAt, error, isLoading, revalidate } = useWidgetData(

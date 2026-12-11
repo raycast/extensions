@@ -9,7 +9,7 @@ import {
   type PaymentIntentViewModel,
 } from "@src/lib/mappers/payment-intents";
 import { humanize } from "@src/lib/mappers/shared";
-import { ListContainer, ProfileSwitcherActions, withProfileContext } from "@src/components";
+import { ListContainer, useAccountScopeLabel, ProfileSwitcherActions, withProfileContext } from "@src/components";
 import { SHORTCUTS } from "@src/constants/keyboard-shortcuts";
 import { useSearchableList } from "@src/components/search/use-searchable-list";
 import {
@@ -178,6 +178,7 @@ const PaymentIntents = () => {
       search: (stripe, params) => stripe.paymentIntents.search(params),
       retrieve: (stripe, id) => stripe.paymentIntents.retrieve(id),
     });
+  const accountScope = useAccountScopeLabel();
   const { dashboardUrl } = useStripeDashboard();
   const sections = useMemo(() => groupPaymentIntents(data.map(toPaymentIntentViewModel)), [data]);
   const isFiltered = searchText.trim() !== "" || status !== "all";
@@ -187,7 +188,6 @@ const PaymentIntents = () => {
       isLoading={isLoading}
       isShowingDetail={sections.length > 0}
       pagination={pagination}
-      navigationTitle="Payment Intents"
       searchBarPlaceholder='ID, email or "12.50 usd"'
       onSearchTextChange={setSearchText}
       throttle
@@ -244,8 +244,9 @@ const PaymentIntents = () => {
           }
         />
       )}
-      {sections.map((section) => (
-        <List.Section key={section.group} title={section.title}>
+      {sections.map((section, index) => (
+        // The search bar dropdown is the status filter here, so the first section shows the account and environment.
+        <List.Section key={section.group} title={section.title} subtitle={index === 0 ? accountScope : undefined}>
           {section.paymentIntents.map((paymentIntent) => (
             <List.Item
               key={paymentIntent.id}

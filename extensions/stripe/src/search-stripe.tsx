@@ -367,7 +367,6 @@ const SearchStripe = () => {
   return (
     <ListContainer
       isLoading={isLoading && lookup !== null}
-      navigationTitle="Search Stripe"
       searchBarPlaceholder="Paste an ID or link, or type an email"
       searchText={searchText}
       onSearchTextChange={setSearchText}

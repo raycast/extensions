@@ -220,7 +220,8 @@
           "description": "Account name as in Manage Stripe Accounts. Empty: the active account.",
           "type": "textfield",
           "required": false,
-          "default": ""
+          "default": "",
+          "placeholder": "Account name (optional)"
         },
         {
           "name": "environment",
@@ -280,7 +281,8 @@
           "description": "Account name as in Manage Stripe Accounts. Empty: the active account.",
           "type": "textfield",
           "required": false,
-          "default": ""
+          "default": "",
+          "placeholder": "Account name (optional)"
         },
         {
           "name": "environment",
@@ -370,7 +372,8 @@
           "description": "Account name as in Manage Stripe Accounts. Empty: the active account.",
           "type": "textfield",
           "required": false,
-          "default": ""
+          "default": "",
+          "placeholder": "Account name (optional)"
         },
         {
           "name": "environment",
@@ -430,7 +433,8 @@
           "description": "Account name as in Manage Stripe Accounts. Empty: the active account.",
           "type": "textfield",
           "required": false,
-          "default": ""
+          "default": "",
+          "placeholder": "Account name (optional)"
         },
         {
           "name": "environment",
@@ -459,7 +463,7 @@
     {
       "name": "subscriptions",
       "title": "Subscriptions",
-      "description": "New and cancelled subscriptions of one Stripe account: today, this week or this month.",
+      "description": "New and canceled subscriptions of one Stripe account: today, this week or this month.",
       "interval": "15m",
       "preferences": [
         {
@@ -468,7 +472,8 @@
           "description": "Account name as in Manage Stripe Accounts. Empty: the active account.",
           "type": "textfield",
           "required": false,
-          "default": ""
+          "default": "",
+          "placeholder": "Account name (optional)"
         },
         {
           "name": "environment",

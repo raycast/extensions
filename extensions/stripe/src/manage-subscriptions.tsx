@@ -219,16 +219,16 @@ export function SubscriptionList({ customerId }: SubscriptionListProps = {}) {
       });
       if (!confirmed || !isCurrent(row)) return;
 
-      const cancelled = await runMutation({
-        progressTitle: "Cancelling subscription",
-        successTitle: "Subscription cancelled",
+      const canceled = await runMutation({
+        progressTitle: "Canceling subscription",
+        successTitle: "Subscription canceled",
         failureContext: "cancel subscription",
         environment: activeEnvironment,
         readOnly: isReadOnly,
         profileName: activeProfile?.name,
         action: () => stripe.subscriptions.cancel(subscription.id),
       });
-      if (cancelled) revalidate();
+      if (canceled) revalidate();
     });
 
   const handleResume = (row: SubscriptionRow) =>

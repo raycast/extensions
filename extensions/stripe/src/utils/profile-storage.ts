@@ -55,7 +55,7 @@ export const getStoredProfiles = async (): Promise<StripeProfile[]> => {
 
 /**
  * Backs up the unreadable stored profiles under a `stripe-profiles-backup-<timestamp>` key and removes them, so the
- * next initialisation starts from the extension preferences. Only call after the user confirmed.
+ * next initialization starts from the extension preferences. Only call after the user confirmed.
  */
 export const resetCorruptProfiles = async (): Promise<void> => {
   const raw = await LocalStorage.getItem<string>(STORAGE_KEY);

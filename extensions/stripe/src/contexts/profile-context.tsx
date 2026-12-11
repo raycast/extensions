@@ -50,7 +50,7 @@ export const ProfileProvider = ({ children, skipGuide = false }: ProfileProvider
   // What LocalStorage holds, updated after each successful write. A failed write restores this, not the in-memory
   // value from before the change, so memory never disagrees with storage after a partial write.
   const storedRef = useRef<PersistedScope>({ ...EMPTY_STATE, environment: "live" });
-  // Serialises storage writes so they reach storage in the order they were made.
+  // Serializes storage writes so they reach storage in the order they were made.
   const writeQueueRef = useRef<Promise<void>>(Promise.resolve());
 
   const applyState = useCallback((next: ProfileState) => {
@@ -164,30 +164,34 @@ export const ProfileProvider = ({ children, skipGuide = false }: ProfileProvider
   );
 
   const setActiveProfile = useCallback(
-    async (profileId: string): Promise<void> => {
+    async (profileId: string): Promise<boolean> => {
       try {
         await commit((previous) =>
           previous.activeProfileId === profileId || !previous.profiles.some((p) => p.id === profileId)
             ? null
             : { ...previous, activeProfileId: profileId },
         );
+        return true;
       } catch (error) {
         await showFailureToast(error, { title: "Failed to switch account" });
+        return false;
       }
     },
     [commit],
   );
 
   const setActiveEnvironment = useCallback(
-    async (env: Environment): Promise<void> => {
+    async (env: Environment): Promise<boolean> => {
       applyEnvironment(env);
       const version = environmentVersionRef.current;
       try {
         await enqueueWrite(() => persistStep({ ...storedRef.current, environment: env }, "environment"));
+        return true;
       } catch (error) {
         // Like commit: go back to what storage holds, unless a later switch already replaced this one.
         if (environmentVersionRef.current === version) applyEnvironment(storedRef.current.environment);
         await showFailureToast(error, { title: "Failed to switch environment" });
+        return false;
       }
     },
     [applyEnvironment, enqueueWrite, persistStep],

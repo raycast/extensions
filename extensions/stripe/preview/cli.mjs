@@ -255,7 +255,7 @@ for (const entry of expanded) {
     fs.writeFileSync(htmlPath, html);
     if (png) {
       if (!browser) {
-        // Playwright is preinstalled globally (resolved through NODE_PATH), which only CommonJS require honours.
+        // Playwright is preinstalled globally (resolved through NODE_PATH), which only CommonJS require honors.
         const { chromium } = createRequire(import.meta.url)("playwright");
         browser = await chromium.launch();
       }

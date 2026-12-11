@@ -11,10 +11,10 @@ import { getKeyFingerprint } from "@src/lib/key-fingerprint";
 export type WidgetEnvironmentPreference = Environment | "follow";
 
 /**
- * The `account`, `environment` and `period` preferences of a widget (all-accounts has no `account`; only Volume and
- * All Accounts have `period`).
+ * The preferences target resolution reads. Widgets pass their generated `Preferences.Widgets.*` values, which satisfy
+ * this shape (All Accounts has no `account`).
  */
-export type WidgetPreferences = { account?: string; environment?: string; period?: string };
+export type WidgetTargetPreferences = { account?: string; environment?: string };
 
 /** What the extension has stored: profiles (with preference keys merged in), the active profile and environment. */
 export type StoredProfileState = {
@@ -101,7 +101,10 @@ export const toWidgetTarget = (profile: StripeProfile, environment: Environment)
  * - Environment: the widget's `environment` preference, or the active environment for "follow".
  * - No key for that environment → `missing-key`.
  */
-export const resolveWidgetTarget = (state: StoredProfileState, preferences: WidgetPreferences): WidgetTargetResult => {
+export const resolveWidgetTarget = (
+  state: StoredProfileState,
+  preferences: WidgetTargetPreferences,
+): WidgetTargetResult => {
   if (state.profiles.length === 0) return { kind: "no-profiles" };
   const environment = resolveWidgetEnvironment(preferences.environment, state.activeEnvironment);
   const accountName = preferences.account?.trim() ?? "";
@@ -127,7 +130,7 @@ export const resolveWidgetTarget = (state: StoredProfileState, preferences: Widg
  */
 export const resolveAllAccountTargets = (
   state: StoredProfileState,
-  preferences: WidgetPreferences,
+  preferences: WidgetTargetPreferences,
 ): { environment: Environment; targets: WidgetTarget[]; withoutKey: number } => {
   const environment = resolveWidgetEnvironment(preferences.environment, state.activeEnvironment);
   const targets = state.profiles
@@ -181,7 +184,7 @@ export const isCorruptProfilesError = (error: unknown): boolean =>
  */
 export const loadWidgetTarget = async (
   read: () => Promise<StoredProfileState>,
-  preferences: WidgetPreferences,
+  preferences: WidgetTargetPreferences,
 ): Promise<WidgetTargetState> => {
   let state: StoredProfileState;
   try {
@@ -205,7 +208,7 @@ export type AllAccountsTargetState =
 /** Like {@link loadWidgetTarget}, for the All Accounts widget. `scope` covers every target's scope. */
 export const loadAllAccountTargets = async (
   read: () => Promise<StoredProfileState>,
-  preferences: WidgetPreferences,
+  preferences: WidgetTargetPreferences,
 ): Promise<AllAccountsTargetState> => {
   let state: StoredProfileState;
   try {
