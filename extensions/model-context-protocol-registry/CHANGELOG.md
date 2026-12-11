@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Wunderlust MCP Server] - 2026-12-11
+
+- Add Wunderlust to the official registry: search hand-picked sites, UI components, motion and 3D tools and AI tools, with the idea worth exploring and the caveats of each. Hosted Streamable HTTP server at https://wunderlust.xyz/api/mcp, no sign-in
+
 ## [Add PostFast MCP Server] - 2026-12-11
 
 - Add PostFast to the official registry: schedule and publish social media posts, including video, to 11 networks, hold posts for approval, read and answer comments, and read post analytics. Local stdio server `postfast-mcp` (MIT) through `npx`, configured with a `POSTFAST_API_KEY` environment variable.

@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "wunderlust",
+    title: "Wunderlust",
+    description:
+      "Search hand-picked sites, UI components, motion and 3D tools and AI tools, with the idea worth exploring and the caveats of each. Hosted Streamable HTTP server, no sign-in. Raycast connects over HTTP; other clients use the mcp-remote proxy (needs Node.js).",
+    icon: "https://raw.githubusercontent.com/wunderlustxyz/wunderlust/main/assets/logo.png",
+    homepage: "https://wunderlust.xyz/connect",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://wunderlust.xyz/api/mcp"],
+    },
+    remoteUrl: "https://wunderlust.xyz/api/mcp",
+  },
+  {
     name: "postfast",
     title: "PostFast",
     description:
