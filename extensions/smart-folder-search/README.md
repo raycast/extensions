@@ -18,24 +18,24 @@ Lists the smart folders saved in `~/Library/Saved Searches`. Each one shows a sh
 
 ## Actions
 
-On a file: **Open**, **Show in Finder**, **Quick Look** (⌘Y), **Open With** (⌘O), **Copy File** (⌘⇧C), **Copy Path** (⌘⇧.) and **Refresh Results** (⌘R).
+On a file: **Open**, **Show in Finder**, **Quick Look** (⌘Y), **Open With** (⌘⇧O), **Copy File** (⌘⇧C), **Copy Path** (⌘⌃C) and **Refresh Results** (⌘R).
 
 On a smart folder:
 
-| Action | Shortcut |
-| --- | --- |
-| Show Items | ↵ |
-| Open in Finder | ⌘↵ |
-| Edit Smart Folder | ⌘E |
-| New Smart Folder | ⌘N |
-| Copy Query | |
-| Delete Smart Folder | ⌃X |
+| Action              | Shortcut |
+| ------------------- | -------- |
+| Show Items          | ↵        |
+| Open in Finder      | ⌘↵       |
+| Edit Smart Folder   | ⌘E       |
+| New Smart Folder    | ⌘N       |
+| Copy Query          |          |
+| Delete Smart Folder | ⌃X       |
 
 ![Smart folder actions](media/actions.png)
 
 ## Create and Edit Smart Folders
 
-The form saves a real Finder smart folder, so it also appears in Finder's sidebar and **Go** menu.
+The form saves a real Finder smart folder in `~/Library/Saved Searches`, so Finder can open it too.
 
 - **Name** renames the smart folder in Finder too.
 - **Description** replaces the automatic summary in Raycast. It is stored in Raycast only.
@@ -51,11 +51,3 @@ Smart folders built from more than one kind of rule open as a raw Spotlight quer
 - macOS with Spotlight indexing turned on for the folders you search.
 - Smart folders saved in the default location, `~/Library/Saved Searches`.
 
-## Development
-
-```sh
-npm install
-npm run dev
-```
-
-`npm run dev` installs the extension in Raycast, where it stays after you stop the command. `npm run build` and `npm run lint` run the same checks as the Raycast Store.

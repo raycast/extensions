@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { access, mkdir, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { access, copyFile, mkdir, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { promisify } from "node:util";
@@ -41,16 +41,22 @@ const systemPrefixes = ["/System/", "/Library/", "/private/", "/usr/", "/opt/", 
 const userLibrary = join(home, "Library") + "/";
 const userLibraryAllowed = [join(userLibrary, "CloudStorage") + "/", join(userLibrary, "Mobile Documents") + "/"];
 
-export async function listSmartFolders(): Promise<SmartFolder[]> {
+export interface SmartFolderList {
+  folders: SmartFolder[];
+  skipped: string[];
+}
+
+export async function listSmartFolders(): Promise<SmartFolderList> {
   const entries = await readdir(savedSearchesDir).catch(() => []);
-  const folders = await Promise.all(
-    entries
-      .filter((entry) => entry.endsWith(".savedSearch"))
-      .map((entry) => readSmartFolder(join(savedSearchesDir, entry))),
-  );
-  return folders
-    .filter((folder): folder is SmartFolder => folder !== undefined)
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const paths = entries.filter((entry) => entry.endsWith(".savedSearch")).map((entry) => join(savedSearchesDir, entry));
+  const results = await Promise.allSettled(paths.map(readSmartFolder));
+  const folders: SmartFolder[] = [];
+  const skipped: string[] = [];
+  results.forEach((result, index) => {
+    if (result.status === "fulfilled" && result.value) folders.push(result.value);
+    else skipped.push(basename(paths[index], ".savedSearch"));
+  });
+  return { folders: folders.sort((a, b) => a.name.localeCompare(b.name)), skipped };
 }
 
 async function readSmartFolder(path: string): Promise<SmartFolder | undefined> {
@@ -69,7 +75,7 @@ async function readSmartFolder(path: string): Promise<SmartFolder | undefined> {
   };
 }
 
-function scopeToPath(scope: string): string | undefined {
+export function scopeToPath(scope: string): string | undefined {
   if (computerScopes.has(scope)) return undefined;
   if (homeScopes.has(scope)) return home;
   if (scope.startsWith("file://")) return decodeURIComponent(new URL(scope).pathname);
@@ -189,7 +195,8 @@ async function validateDraft(draft: SmartFolderDraft, currentPath?: string): Pro
   const query = buildQuery(draft.kind, draft.value);
   if (!query) throw new Error("Add at least one search term");
   const path = smartFolderPath(draft.name);
-  if (path !== currentPath && (await exists(path))) throw new Error(`"${draft.name}" already exists`);
+  const sameFile = currentPath !== undefined && path.toLowerCase() === currentPath.toLowerCase();
+  if (!sameFile && (await exists(path))) throw new Error(`"${draft.name}" already exists`);
   return query;
 }
 
@@ -216,11 +223,18 @@ export async function updateSmartFolder(folder: SmartFolder, draft: SmartFolderD
   const query = await validateDraft(draft, folder.path);
   const queryChanged = query !== folder.query || JSON.stringify(draft.scopes) !== JSON.stringify(folder.scopes);
   if (queryChanged) {
-    const plutil = (...args: string[]) => run("/usr/bin/plutil", [...args, folder.path]);
-    await plutil("-replace", "RawQuery", "-string", query);
-    await plutil("-replace", "RawQueryDict.RawQuery", "-string", query);
-    await plutil("-replace", "RawQueryDict.SearchScopes", "-json", JSON.stringify(draft.scopes));
-    await plutil("-remove", "SearchCriteria").catch(() => undefined);
+    const draftPath = join(savedSearchesDir, `.${basename(folder.path)}.${process.pid}.tmp`);
+    const plutil = (...args: string[]) => run("/usr/bin/plutil", [...args, draftPath]);
+    try {
+      await copyFile(folder.path, draftPath);
+      await plutil("-replace", "RawQuery", "-string", query);
+      await plutil("-replace", "RawQueryDict.RawQuery", "-string", query);
+      await plutil("-replace", "RawQueryDict.SearchScopes", "-json", JSON.stringify(draft.scopes));
+      await plutil("-remove", "SearchCriteria").catch(() => undefined);
+      await rename(draftPath, folder.path);
+    } finally {
+      await rm(draftPath, { force: true });
+    }
   }
   const path = smartFolderPath(draft.name);
   if (path !== folder.path) await rename(folder.path, path);

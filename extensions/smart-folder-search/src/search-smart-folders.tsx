@@ -20,7 +20,22 @@ const pageSize = 100;
 
 export default function Command(props: LaunchProps<{ arguments: Arguments.SearchSmartFolders }>) {
   const wanted = props.arguments.folder?.trim().toLowerCase() ?? "";
-  const { data: folders, isLoading, revalidate } = useCachedPromise(listSmartFolders, [], { initialData: [] });
+  const {
+    data: { folders, skipped },
+    isLoading,
+    error,
+    revalidate,
+  } = useCachedPromise(listSmartFolders, [], {
+    initialData: { folders: [], skipped: [] },
+    onData: ({ skipped }) => {
+      if (skipped.length === 0) return;
+      showToast({
+        style: Toast.Style.Failure,
+        title: `Skipped ${skipped.length} unreadable smart ${skipped.length === 1 ? "folder" : "folders"}`,
+        message: skipped.join(", "),
+      });
+    },
+  });
   const descriptions = useCachedPromise(loadDescriptions, [], { initialData: {} });
   const refresh = () => {
     revalidate();
@@ -55,12 +70,21 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Search
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Filter smart folders">
-      {!isLoading && (
+      {error ? (
         <List.EmptyView
-          icon={Icon.MagnifyingGlass}
-          title="No smart folders found in ~/Library/Saved Searches"
-          actions={<ActionPanel>{newFolderAction}</ActionPanel>}
+          icon={Icon.Warning}
+          title="Could not read your smart folders"
+          description={error.message}
+          actions={<ActionPanel>{retryAction(refresh)}</ActionPanel>}
         />
+      ) : (
+        !isLoading && (
+          <List.EmptyView
+            icon={Icon.MagnifyingGlass}
+            title={skipped.length ? "No readable smart folders" : "No smart folders found in ~/Library/Saved Searches"}
+            actions={<ActionPanel>{newFolderAction}</ActionPanel>}
+          />
+        )
       )}
       {folders.map((folder) => (
         <List.Item
@@ -70,8 +94,12 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Search
           subtitle={{ value: descriptions.data[folder.name] ?? describeQuery(folder.query), tooltip: folder.query }}
           actions={
             <ActionPanel>
-              <Action.Push title="Show Items" icon={Icon.List} target={<SmartFolderItems folder={folder} />} />
-              <Action.Open title="Open in Finder" target={folder.path} application="Finder" />
+              <Action.Push
+                title="Show Items"
+                icon={Icon.List}
+                target={<SmartFolderItems folder={folder} navigationTitle={folder.name} />}
+              />
+              <Action.Open title="Open in Finder" icon={Icon.Finder} target={folder.path} />
               <ActionPanel.Section>
                 <Action.Push
                   title="Edit Smart Folder"
@@ -108,12 +136,24 @@ function pickFolder(folders: SmartFolder[], wanted: string): SmartFolder | undef
   return matches.length === 1 ? matches[0] : undefined;
 }
 
-function SmartFolderItems({ folder }: { folder: SmartFolder }) {
+function retryAction(onAction: () => void) {
+  return (
+    <Action
+      title="Try Again"
+      icon={Icon.ArrowClockwise}
+      shortcut={Keyboard.Shortcut.Common.Refresh}
+      onAction={onAction}
+    />
+  );
+}
+
+function SmartFolderItems({ folder, navigationTitle }: { folder: SmartFolder; navigationTitle?: string }) {
   const [searchText, setSearchText] = useState("");
   const [shown, setShown] = useState(pageSize);
   const {
     data: items,
     isLoading,
+    error,
     revalidate,
   } = useCachedPromise(searchSmartFolder, [folder], {
     initialData: [],
@@ -133,7 +173,7 @@ function SmartFolderItems({ folder }: { folder: SmartFolder }) {
     <List
       isLoading={isLoading}
       filtering={false}
-      navigationTitle={folder.name}
+      navigationTitle={navigationTitle}
       searchBarPlaceholder={`Search ${folder.name}`}
       onSearchTextChange={(text) => {
         setSearchText(text);
@@ -145,7 +185,16 @@ function SmartFolderItems({ folder }: { folder: SmartFolder }) {
         onLoadMore: () => setShown((count) => count + pageSize),
       }}
     >
-      {!isLoading && <List.EmptyView icon={Icon.Document} title="No items" />}
+      {error ? (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title={`Could not search ${folder.name}`}
+          description={error.message}
+          actions={<ActionPanel>{retryAction(revalidate)}</ActionPanel>}
+        />
+      ) : (
+        !isLoading && <List.EmptyView icon={Icon.Document} title="No items" />
+      )}
       {matches.slice(0, shown).map((item) => (
         <List.Item
           key={item.path}
