@@ -9,7 +9,7 @@
   - **AI Limits Rings** (concentric rings with large quota percentages).
   - **AI Limits Status** (compact one-line summary of the tightest quotas and next reset).
 - Added automatic detection for `T3 Code (Beta).app` alongside `T3 Code (Alpha).app` and `T3 Code (Nightly).app`.
-- Added an optional opt-in `Local Antigravity CLI Fallback` preference for local servers when Antigravity is signed in via the local `agy` CLI.
+- Added a `Local Antigravity CLI Fallback` preference (can be toggled in extension settings) for local servers when an authenticated Antigravity instance reports no windows.
 
 ## [Threads from other machines] - 2026-11-23
 

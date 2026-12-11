@@ -72,16 +72,16 @@
           "type": "dropdown",
           "required": false,
           "title": "Grouping",
-          "description": "Pack all windows of each provider onto one row, or show each limit window on its own row (Rows layout).",
-          "default": "by-provider",
+          "description": "Show each limit window on its own row (fills all columns on wide cards), or pack all windows of each provider onto one row.",
+          "default": "all-windows",
           "data": [
-            {
-              "title": "One Row per Provider",
-              "value": "by-provider"
-            },
             {
               "title": "One Row per Limit Window",
               "value": "all-windows"
+            },
+            {
+              "title": "One Row per Provider",
+              "value": "by-provider"
             }
           ]
         },
@@ -396,8 +396,8 @@
       "required": false,
       "title": "Local Antigravity CLI Fallback",
       "label": "Read local agy CLI when T3 Code reports no Antigravity windows",
-      "description": "Optional fallback for local loopback servers: runs `agy usage --json` if a single local Antigravity provider has no windows and does not require usage access in T3 Code.",
-      "default": false
+      "description": "Fallback for local loopback servers: runs `agy usage --json` when a single authenticated local Antigravity provider has no windows and does not require usage access in T3 Code.",
+      "default": true
     }
   ],
   "dependencies": {

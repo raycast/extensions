@@ -26,7 +26,7 @@ export default function UsageLimitsListWidget() {
       ? Widget.List.Layout.Tiles
       : Widget.List.Layout.Rows;
   const showRemaining = prefs.displayMode !== "used";
-  const grouping = prefs.grouping ?? "by-provider";
+  const grouping = prefs.grouping ?? "all-windows";
   const sortOrder = prefs.sortOrder ?? "lowest-remaining";
   const showReset = prefs.showReset !== false;
   const providerFilter = prefs.providerFilter?.trim() ?? "";

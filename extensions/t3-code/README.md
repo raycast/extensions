@@ -85,7 +85,7 @@ Everything runs against the T3 Code server on this machine, over loopback:
 - `GET /.well-known/t3/environment` for the server's orchestration protocol version.
 - `POST /api/auth/websocket-ticket`, then a WebSocket to `/ws`, for protocol v2 thread creation (`orchestration.launchThread`) and AI usage limits (`server.refreshProviders` with `limitsOnly: true`, `subscribeServerConfig` with `usageLimitSources: true` for native providers, CLI Proxy hubs, and HTTP quota sources, falling back to `server.getConfig` on older servers).
 - `POST /api/orchestration/dispatch` for `thread.create` and `thread.turn.start` on protocol v1.
-- Optional opt-in `Local Antigravity CLI Fallback` preference: when enabled for a local loopback server with a single enabled Antigravity provider that reports no windows (and does not require usage access in T3 Code), runs `agy usage --json` locally.
+- Optional `Local Antigravity CLI Fallback` preference (enabled by default, can be disabled in preferences): for a local loopback server with a single authenticated Antigravity provider that reports no windows and does not require usage access in T3 Code, runs `agy usage --json` locally.
 
 On protocol v2 the extension sends the `x-t3-orchestration-protocol` header and maps the
 v2 thread fields onto the v1 shape. v2 removed thread creation over HTTP, so Prompt T3 Code

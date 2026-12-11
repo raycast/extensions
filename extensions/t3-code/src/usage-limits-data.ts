@@ -397,7 +397,7 @@ function shortProviderLabel(name: string, driver: string): string {
     return "Grok";
   }
   if (driver === "antigravity" && lower === "antigravity") {
-    return "AntiG";
+    return "Antigravity";
   }
   return name.split(/\s+/)[0] ?? name;
 }
@@ -407,7 +407,7 @@ function shortWindowLabelOf(
   kind: ServerProviderUsageWindow["kind"],
 ): string {
   if (/^cursor models$/i.test(label)) {
-    return "Cur";
+    return "Cursor";
   }
   if (/^other models$/i.test(label)) {
     return "Other";
@@ -425,9 +425,9 @@ function shortWindowLabelOf(
     return "30d";
   }
   const cleaned = label
-    .replace(/\bGemini Models\b/i, "Gem")
-    .replace(/\bClaude and GPT models\b/i, "3P")
-    .replace(/\bCursor Models\b/i, "Cur")
+    .replace(/\bGemini Models\b/i, "Gemini")
+    .replace(/\bClaude and GPT models\b/i, "Cl/GPT")
+    .replace(/\bCursor Models\b/i, "Cursor")
     .replace(/\bOther Models\b/i, "Other")
     .replace(/\b5-hour\b/i, "5h")
     .replace(/\bWeekly · /i, "")
@@ -444,6 +444,12 @@ function buildUltraShortTitle(
   shortProvider: string,
   shortWindow: string,
 ): string {
+  if (/^gemini\b/i.test(shortWindow)) {
+    return shortWindow;
+  }
+  if (shortProvider.toLowerCase() === "antigravity") {
+    return `AG ${shortWindow}`;
+  }
   if (shortWindow.toLowerCase().startsWith(shortProvider.toLowerCase())) {
     return shortWindow;
   }

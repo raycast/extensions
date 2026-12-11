@@ -1614,9 +1614,9 @@ export async function fetchServerUsageSnapshot(
     }
 
     let providers = config.providers ?? [];
-    const allowLocalAgy = Boolean(
-      (preferences() as { localAntigravityCli?: boolean }).localAntigravityCli,
-    );
+    const allowLocalAgy =
+      (preferences() as { localAntigravityCli?: boolean })
+        .localAntigravityCli !== false;
     const isLocal = LOOPBACK_HOSTS.has(new URL(target.origin).hostname);
     if (allowLocalAgy && isLocal && remainingMs() > 1_000) {
       const enabledAntigravity = providers.filter(
@@ -1624,9 +1624,10 @@ export async function fetchServerUsageSnapshot(
           provider.driver === "antigravity" &&
           provider.enabled &&
           provider.installed &&
-          provider.availability !== "unavailable",
+          provider.availability !== "unavailable" &&
+          provider.auth.status === "authenticated",
       );
-      // Only attribute local `agy` CLI output when there is a single enabled local
+      // Only attribute local `agy` CLI output when there is a single authenticated local
       // Antigravity instance and T3 Code did not gate it behind usage-access consent.
       if (
         enabledAntigravity.length === 1 &&
