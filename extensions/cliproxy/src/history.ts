@@ -40,9 +40,16 @@ export function observations(accounts: QuotaAccount[], quotas: Record<string, Qu
   });
 }
 
-/** Every fresh quota fetch contributes an observation, including ordinary account-list refreshes. */
-export async function fetchAllQuotas(connection: ConnectionId, accounts: QuotaAccount[]) {
-  const entries = await Promise.all(accounts.map(async (a) => [a.auth_index, await loadQuota(connection, a)] as const));
+export type QuotaRefresh = boolean | { authIndex: string };
+
+/** Record successful quota readings with their original fetch timestamps. */
+export async function fetchAllQuotas(connection: ConnectionId, accounts: QuotaAccount[], force: QuotaRefresh = false) {
+  const entries = await Promise.all(
+    accounts.map(async (account) => {
+      const refresh = typeof force === "boolean" ? force : force.authIndex === account.auth_index;
+      return [account.auth_index, await loadQuota(connection, account, refresh)] as const;
+    }),
+  );
   const quotas = Object.fromEntries(entries);
   let historyError: string | null = null;
   try {
