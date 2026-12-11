@@ -9,7 +9,7 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
-const { spawn } = require("node:child_process");
+const { execFileSync, spawn } = require("node:child_process");
 
 const SR = 48000;
 const LEAD = 0.1; // write-ahead, in seconds
@@ -357,12 +357,27 @@ function main() {
     }
   };
 
+  // Only remove files this engine owns: a new engine may already have replaced them.
+  const removeIfOwn = (file, owns) => {
+    try {
+      if (owns(fs.readFileSync(file, "utf8"))) fs.unlinkSync(file);
+    } catch {
+      // already removed
+    }
+  };
+  const releasePid = () => removeIfOwn(PID, (text) => text === String(process.pid));
+
+  // A PID left by a crash or reboot can be reused by an unrelated process: only an engine counts.
+  const isEngine = (pid) => {
+    try {
+      return execFileSync("/bin/ps", ["-p", String(pid), "-o", "command="], { encoding: "utf8" }).includes(__filename);
+    } catch {
+      return false;
+    }
+  };
   try {
     const other = Number(fs.readFileSync(PID, "utf8"));
-    if (other && other !== process.pid) {
-      process.kill(other, 0);
-      process.exit(0); // an engine is already running
-    }
+    if (other && other !== process.pid && isEngine(other)) process.exit(0); // an engine is already running
   } catch {
     // no other engine
   }
@@ -447,19 +462,22 @@ function main() {
   function stop() {
     if (ended) return;
     ended = true;
+    // Release the PID right away so a quick Start launches a new engine instead of waiting on this one.
+    releasePid();
     clearInterval(timer);
     sox.kill("SIGTERM");
     setTimeout(() => cleanup(0), 400).unref();
   }
 
   function cleanup(code) {
-    for (const file of [STATUS, PID]) {
+    removeIfOwn(STATUS, (text) => {
       try {
-        if (file !== PID || fs.readFileSync(PID, "utf8") === String(process.pid)) fs.unlinkSync(file);
+        return JSON.parse(text).pid === process.pid;
       } catch {
-        // already removed
+        return true;
       }
-    }
+    });
+    releasePid();
     process.exit(code);
   }
 

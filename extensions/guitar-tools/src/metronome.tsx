@@ -47,21 +47,24 @@ export default function Command() {
   const taps = useRef<number[]>([]);
   const tapTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  function update(patch: Partial<MetronomeConfig>) {
+  /** Saves first and changes the displayed settings only once the save succeeded. Returns false on failure. */
+  function update(patch: Partial<MetronomeConfig>): boolean {
     const next = { ...configRef.current, ...patch };
-    configRef.current = next;
-    setConfig(next);
     try {
       writeConfig(next);
     } catch (error) {
       void showFailureToast(error, { title: "Could not save the setting" });
+      return false;
     }
+    configRef.current = next;
+    setConfig(next);
+    return true;
   }
 
-  function start() {
-    update({ playing: true });
+  async function start() {
+    if (!update({ playing: true })) return;
     try {
-      ensureEngine();
+      await ensureEngine();
       setRunning(true);
     } catch (error) {
       update({ playing: false });
@@ -71,7 +74,7 @@ export default function Command() {
   }
 
   function stop() {
-    update({ playing: false });
+    if (!update({ playing: false })) return;
     stopEngine();
     setRunning(false);
     setBeat(null);
@@ -274,7 +277,7 @@ export default function Command() {
   );
 }
 
-function TempoForm(props: { bpm: number; onSubmit: (bpm: number) => void }) {
+function TempoForm(props: { bpm: number; onSubmit: (bpm: number) => boolean }) {
   const { pop } = useNavigation();
   const parse = (value?: string) => Number((value ?? "").replace(",", "."));
   const { handleSubmit, itemProps } = useForm<{ bpm: string }>({
@@ -286,8 +289,7 @@ function TempoForm(props: { bpm: number; onSubmit: (bpm: number) => void }) {
       },
     },
     onSubmit: (values) => {
-      props.onSubmit(parse(values.bpm));
-      pop();
+      if (props.onSubmit(parse(values.bpm))) pop();
     },
   });
   return (
