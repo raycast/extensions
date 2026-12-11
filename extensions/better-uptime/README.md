@@ -6,7 +6,7 @@ To use it, you'll need a team-based Incidents API token. In Better Stack, go to 
 
 Monitor Current Tab adds a monitor for the page open in your browser. It needs the [Raycast browser extension](https://www.raycast.com/browser-extension).
 
-If your API token can access more than one team, set the Team ID preference (like `t123`) so Better Stack knows which team to use.
+If your API token can access more than one team, set the Team ID preference (like `t123`) to see only that team. Without it, lists and widgets include every team the token can reach, and on-call rows say which team they belong to.
 
 ## Widgets
 
@@ -14,5 +14,5 @@ Add them with the Manage Widgets command in Raycast:
 
 - **Status** shows whether everything is up, and names what's down.
 - **Ongoing Incidents** lists unresolved incidents. You can acknowledge and resolve them from the widget.
-- **On Call Now** shows who's on call for up to twelve schedules. The On-Call Schedule command lists them all.
+- **On Call Now** lists who's on call now, then who's up next over the following two weeks. The icon on the left says when: a green person is on call now, an arrow is up next and a clock is later. The next person's row says when they take over, like "Mon 8am". Hover the calendar icon on a row for the full times and the schedule. The On-Call Schedule command shows the full schedule.
 - **Response Time** charts the last 24 hours for up to four monitors. Pick them in the widget's settings, or leave it empty to chart the first four monitors that are being checked, with any that are down first.
