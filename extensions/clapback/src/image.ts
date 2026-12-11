@@ -1,7 +1,8 @@
 // Getting the picture to reply to (a screen selection or the clipboard) and shrinking it for /analyze, with the
-// tools macOS already has (screencapture, sips, osascript), so the extension needs no native modules.
+// tools macOS already has (screencapture, sips, AppleScript), so the extension needs no native modules.
 
 import { Clipboard, environment } from "@raycast/api";
+import { runAppleScript } from "@raycast/utils";
 import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -53,16 +54,20 @@ export async function clipboardImage(): Promise<string | null> {
     ["TIFF", "tiff"],
   ]) {
     const out = join(d, `${stamp()}.${ext}`);
-    const script = `set f to open for access (POSIX file "${out}") with write permission
-try
-  write (the clipboard as «class ${cls}») to f
-  close access f
-on error
-  close access f
-  error "no image"
-end try`;
     try {
-      await run("/usr/bin/osascript", ["-e", script]);
+      await runAppleScript(
+        `on run argv
+  set f to open for access (POSIX file (item 1 of argv)) with write permission
+  try
+    write (the clipboard as «class ${cls}») to f
+    close access f
+  on error
+    close access f
+    error "no image"
+  end try
+end run`,
+        [out],
+      );
       if (existsSync(out) && statSync(out).size > 0) return out;
     } catch {
       /* not this kind of image */

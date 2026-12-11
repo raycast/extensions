@@ -12,19 +12,30 @@ import {
   launchCommand,
   LaunchType,
   open,
+  openExtensionPreferences,
   showHUD,
   showToast,
 } from "@raycast/api";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { copyFile } from "node:fs/promises";
-import { writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { LicenseError, PaywallError, makeMemes, type AnalyzeOptions } from "./api";
 import { upgradeUrl } from "./license";
 import { LicenseForm } from "./set-license-key";
 import { dir, prune, toAnalyzeJpeg } from "./image";
 import { readChatText } from "./chat-text";
+
+/** Opens Set License Key; launchCommand throws if that command is disabled, so say so instead. */
+async function openLicense() {
+  try {
+    await launchCommand({ name: "set-license-key", type: LaunchType.UserInitiated });
+  } catch (e) {
+    await showFailureToast(e, { title: "Couldn't open Set License Key" });
+  }
+}
 
 type Meme = { id: string; templateId: string; name: string; captions: string; path: string };
 type Round = { title: string; memes: Meme[] };
@@ -63,7 +74,8 @@ export function MemeGrid({ picture, emptyHint }: { picture: () => Promise<string
         return { id: `${stamp}-${i}`, templateId: m.templateId, name: m.name, captions: m.captions, path };
       });
       prune(out, 96);
-      setRounds((r) => [{ title, memes }, ...r]);
+      // Pruning may have deleted an old round's files: drop those rounds rather than show memes that can't be copied.
+      setRounds((r) => [{ title, memes }, ...r].filter((round) => round.memes.every((m) => existsSync(m.path))));
       setProblem(null);
       setPaywall(null);
       if (batch.freeLeft !== null) {
@@ -88,36 +100,32 @@ export function MemeGrid({ picture, emptyHint }: { picture: () => Promise<string
       }
       toast.title = e instanceof LicenseError ? "License key not accepted" : "Couldn't make memes";
       toast.message = message;
-      if (e instanceof LicenseError)
-        toast.primaryAction = {
-          title: "Set License Key",
-          onAction: () => launchCommand({ name: "set-license-key", type: LaunchType.UserInitiated }),
-        };
+      toast.primaryAction =
+        e instanceof LicenseError
+          ? { title: "Set License Key", onAction: openLicense }
+          : { title: "Retry", onAction: () => makeRound(title, opts) };
       if (!rounds.length) setProblem(message);
     } finally {
       setLoading(false);
     }
   }
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const path = await picture();
-        if (!path) {
-          setProblem(emptyHint);
-          setLoading(false);
-          return;
-        }
-        picturePath.current = path;
-        image.current = await toAnalyzeJpeg(path);
-      } catch (e) {
-        setProblem(e instanceof Error ? e.message : String(e));
-        setLoading(false);
-        return;
-      }
-      await makeRound("Memes");
-    })();
-  }, []);
+  // Get the picture and shrink it, then make the first round. A failure shows in the grid with a Retry action.
+  const prepared = usePromise(
+    async () => {
+      const path = await picture();
+      if (!path) throw new Error(emptyHint);
+      picturePath.current = path;
+      chatText.current = undefined;
+      image.current = await toAnalyzeJpeg(path);
+      return path;
+    },
+    [],
+    {
+      onData: () => makeRound("Memes"),
+      onError: () => setLoading(false),
+    },
+  );
 
   const more = () =>
     makeRound(`More (${rounds.length + 1})`, {
@@ -131,6 +139,14 @@ export function MemeGrid({ picture, emptyHint }: { picture: () => Promise<string
     });
 
   const retry = () => makeRound(lastRound.current.title, lastRound.current.opts);
+  /** Retry whatever failed: getting the picture, or the last round. */
+  const retryAll = () => {
+    setProblem(null);
+    if (image.current) return retry();
+    setLoading(true);
+    prepared.revalidate();
+  };
+  const problemText = prepared.isLoading ? null : (prepared.error?.message ?? problem);
   const upgradeActions = (
     <>
       <Action.OpenInBrowser title="Get Unlimited ($9.99/Month)" icon={Icon.Star} url={paywall?.url ?? upgradeUrl()} />
@@ -172,9 +188,17 @@ export function MemeGrid({ picture, emptyHint }: { picture: () => Promise<string
         />
       ) : rounds.length === 0 ? (
         <Grid.EmptyView
-          icon={problem ? Icon.Warning : Icon.Image}
-          title={problem ?? "Reading your picture…"}
-          description={problem ? undefined : "Picking templates and writing captions takes a few seconds."}
+          icon={problemText ? Icon.Warning : Icon.Image}
+          title={problemText ?? "Reading your picture…"}
+          description={problemText ? undefined : "Picking templates and writing captions takes a few seconds."}
+          actions={
+            problemText ? (
+              <ActionPanel>
+                <Action title="Retry" icon={Icon.ArrowClockwise} onAction={retryAll} />
+                <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+              </ActionPanel>
+            ) : undefined
+          }
         />
       ) : (
         rounds.map((round, ri) => (

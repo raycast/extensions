@@ -4,20 +4,15 @@
 // If reading fails, memes are made without chat_text.
 
 import { environment } from "@raycast/api";
-import { execFile } from "node:child_process";
+import { runAppleScript } from "@raycast/utils";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { promisify } from "node:util";
-
-const run = promisify(execFile);
 
 /** The cleaned words of the picture, or undefined if reading fails or finds no text. Usually takes 0.2–0.7s. */
 export async function readChatText(imagePath: string): Promise<string | undefined> {
   try {
-    const script = join(environment.assetsPath, "ocr.js");
-    const { stdout } = await run("/usr/bin/osascript", ["-l", "JavaScript", script, imagePath], {
-      timeout: 8000,
-      maxBuffer: 4_000_000,
-    });
+    const script = readFileSync(join(environment.assetsPath, "ocr.js"), "utf8");
+    const stdout = await runAppleScript(script, [imagePath], { language: "JavaScript", timeout: 8000 });
     return clean(stdout.split("\n")) || undefined;
   } catch (e) {
     console.error("chat text: reading failed", e);

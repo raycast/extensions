@@ -6,7 +6,10 @@ import { randomUUID } from "node:crypto";
 import { identity, post, prefs } from "./api";
 
 const INSTALL = "installId";
-const LICENSE = "licenseKey";
+/** LocalStorage key for the license, stored as JSON like useLocalStorage does (set-license-key.tsx reads it that way). */
+export const LICENSE = "license";
+/** Where early builds kept the key as a plain string. */
+const LEGACY_LICENSE = "licenseKey";
 
 export async function getInstallId(): Promise<string> {
   const known = await LocalStorage.getItem<string>(INSTALL);
@@ -17,7 +20,20 @@ export async function getInstallId(): Promise<string> {
 }
 
 export async function getLicenseKey(): Promise<string | undefined> {
-  return (await LocalStorage.getItem<string>(LICENSE)) || undefined;
+  const stored = await LocalStorage.getItem<string>(LICENSE);
+  if (stored) {
+    try {
+      const key = JSON.parse(stored);
+      if (typeof key === "string" && key) return key;
+    } catch {
+      /* not JSON: ignore it */
+    }
+  }
+  const legacy = await LocalStorage.getItem<string>(LEGACY_LICENSE);
+  if (!legacy) return undefined;
+  await LocalStorage.setItem(LICENSE, JSON.stringify(legacy));
+  await LocalStorage.removeItem(LEGACY_LICENSE);
+  return legacy;
 }
 
 export const looksLikeKey = (key: string) => /^cbr_[0-9a-f]{32}$/.test(key.trim());
@@ -26,11 +42,7 @@ export const looksLikeKey = (key: string) => /^cbr_[0-9a-f]{32}$/.test(key.trim(
 export async function activateLicense(key: string): Promise<void> {
   const k = key.trim();
   await post("/raycast/license", {}, { "x-install-id": await getInstallId(), "x-license-key": k });
-  await LocalStorage.setItem(LICENSE, k);
-}
-
-export async function removeLicense(): Promise<void> {
-  await LocalStorage.removeItem(LICENSE);
+  await LocalStorage.setItem(LICENSE, JSON.stringify(k));
 }
 
 export const upgradeUrl = () => `${prefs().base}/raycast/upgrade`;

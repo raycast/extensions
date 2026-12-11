@@ -4,8 +4,6 @@
 import { getPreferenceValues } from "@raycast/api";
 import { getInstallId, getLicenseKey } from "./license";
 
-type Prefs = { appKey?: string; apiUrl?: string; font?: string; layout?: string; watermark?: boolean };
-
 export type CaptionBox = { x: number; y: number; w: number; h: number; style: string; text: string };
 type MemeSpec = {
   template_id: string;
@@ -44,7 +42,7 @@ export class PaywallError extends ApiError {
 export class LicenseError extends ApiError {}
 
 export function prefs() {
-  const p = getPreferenceValues<Prefs>();
+  const p = getPreferenceValues<Preferences>();
   return {
     ...p,
     appKey: p.appKey?.trim() || "",
@@ -85,8 +83,9 @@ export async function identity(): Promise<Record<string, string>> {
 function analyzeFields(image: string, o: AnalyzeOptions) {
   const p = prefs();
   const body: Record<string, unknown> = { image, layout: p.layout === "bar" ? "bar" : "auto" };
-  if (o.exclude?.length) body.exclude = o.exclude.slice(-60);
-  if (o.avoidCaptions?.length) body.avoid_captions = o.avoidCaptions.slice(-8);
+  // Callers list the newest round first, so the head keeps what the user saw last.
+  if (o.exclude?.length) body.exclude = o.exclude.slice(0, 60);
+  if (o.avoidCaptions?.length) body.avoid_captions = o.avoidCaptions.slice(0, 8);
   if (o.direction?.trim()) body.direction = o.direction.trim().slice(0, 200);
   if (o.chatText) body.chat_text = o.chatText.slice(0, 2000);
   return body;
