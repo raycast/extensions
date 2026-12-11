@@ -4,7 +4,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { setTimeout } from "node:timers/promises";
-import { connectionId, ConnectionChangedError, type ConnectionId } from "./api";
+import { ApiError, connectionId, ConnectionChangedError, type ConnectionId } from "./api";
 import type { Quota, QuotaResult } from "./quota";
 
 const REUSE_MS = 60_000;
@@ -92,7 +92,12 @@ async function beginRequest(db: DatabaseSync): Promise<boolean> {
 
 function failedQuota(previous: QuotaResult | null, error: unknown): QuotaResult {
   const message = error instanceof Error ? error.message : String(error);
-  return { quota: previous?.quota ?? null, fetchedAt: previous?.fetchedAt ?? null, error: message };
+  return {
+    quota: previous?.quota ?? null,
+    fetchedAt: previous?.fetchedAt ?? null,
+    error: message,
+    ...(error instanceof ApiError && error.status > 0 ? { errorStatus: error.status } : {}),
+  };
 }
 
 function readLegacyQuota(key: string): QuotaResult | null {

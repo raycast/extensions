@@ -85,7 +85,7 @@ export async function fetchQuota(connection: ConnectionId, file: QuotaAccount): 
 }
 
 /** Latest quota for an account. On failure `quota` is the last good fetch (if any) and `error` says why it's stale. */
-export type QuotaResult = { quota: Quota | null; fetchedAt: number | null; error: string | null };
+export type QuotaResult = { quota: Quota | null; fetchedAt: number | null; error: string | null; errorStatus?: number };
 
 export function loadQuota(connection: ConnectionId, account: QuotaAccount, force = false): Promise<QuotaResult> {
   return requestQuota(connection, account.auth_index, force, () => fetchQuota(connection, account));
@@ -367,7 +367,7 @@ function expectOk(res: UpstreamResponse): Record<string, unknown> {
   if (res.status < 200 || res.status >= 300) {
     const body = record(res.body);
     const message = isRecord(body.error) ? str(body.error.message) : (str(body.error) ?? str(body.message));
-    throw new Error(message ? `${res.status} ${message}` : `Upstream HTTP ${res.status}`);
+    throw new ApiError(message ? `${res.status} ${message}` : `Upstream HTTP ${res.status}`, res.status);
   }
   if (!isRecord(res.body)) throw new Error("Unexpected upstream response");
   return res.body;

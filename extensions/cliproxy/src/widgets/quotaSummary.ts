@@ -5,6 +5,8 @@ import { displayWindowLabel, normalizeBucketLabel } from "../windowLabels";
 const PERIODS = { "7d": 7 * 24 * 3_600_000, "5h": 5 * 3_600_000 };
 export type WidgetQuotaWindow = keyof typeof PERIODS;
 
+export const QUOTA_TIMEOUT: QuotaResult = { quota: null, fetchedAt: null, error: "Quota refresh timed out" };
+
 export async function loadAccountQuota(
   connection: ConnectionId,
   account: AuthFile,
@@ -45,11 +47,28 @@ export function summarizeProviderQuota(
   const staleSamples = quotas.flatMap((result, index) =>
     result?.error && result.fetchedAt !== null && remaining[index] !== null ? [result.fetchedAt] : [],
   );
+  const accountFailures = quotas.map(quotaFailure);
+  const failure = accountFailures.includes("Rate limited")
+    ? "Rate limited"
+    : accountFailures.includes("Timed out")
+      ? "Timed out"
+      : accountFailures.find(Boolean);
   return {
     remaining,
     totalLeft: known.reduce((sum, left) => sum + left, 0),
     capacity: known.length * 100,
     nextResetAt: futureResets.length ? Math.min(...futureResets) : undefined,
     staleSince: staleSamples.length ? Math.min(...staleSamples) : undefined,
+    accountFailures,
+    failure,
+    partial: known.length > 0 && accountFailures.some((issue, index) => issue !== null && remaining[index] === null),
   };
+}
+
+function quotaFailure(result: QuotaResult | null) {
+  if (!result?.error) return null;
+  // Snapshots written before errorStatus was added still carry the HTTP status in these messages.
+  if (result.errorStatus === 429 || /^(?:(?:Upstream |Quota endpoint returned )?HTTP )?429(?:\s|$)/.test(result.error))
+    return "Rate limited";
+  return result.error === QUOTA_TIMEOUT.error ? "Timed out" : "Refresh failed";
 }

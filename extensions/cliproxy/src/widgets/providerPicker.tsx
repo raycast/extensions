@@ -10,7 +10,6 @@ export function WidgetProviderPicker() {
 
   return (
     <Form
-      navigationTitle="Choose Widget Providers"
       isLoading={isLoading}
       actions={
         <ActionPanel>

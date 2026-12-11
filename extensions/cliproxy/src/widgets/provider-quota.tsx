@@ -14,7 +14,7 @@ import { ApiError, connectionId, listAuthFiles, type AuthFile, type ConnectionId
 import { providerIcon } from "../providerIcon";
 import { providerInfo, providerTitle } from "../providers";
 import type { QuotaResult } from "../quota";
-import { loadAccountQuota, summarizeProviderQuota, type WidgetQuotaWindow } from "./quotaSummary";
+import { loadAccountQuota, QUOTA_TIMEOUT, summarizeProviderQuota, type WidgetQuotaWindow } from "./quotaSummary";
 import { readHiddenProviders, watchProviderSelection } from "./providerSelection";
 
 type WidgetPreferences = Preferences.Widgets.ProviderQuota;
@@ -97,16 +97,18 @@ function ProviderGauge({
   quotas: (QuotaResult | null)[];
   windowType: WidgetQuotaWindow;
 }) {
-  const { remaining, totalLeft, capacity, nextResetAt, staleSince } = summarizeProviderQuota(quotas, windowType);
-  const rateLimited = quotas.some((result) => /^429(?:\s|$)/.test(result?.error ?? ""));
-  const refreshFailed = quotas.some((result) => result?.error);
-  const emptyValue = rateLimited ? "Rate limited" : refreshFailed ? "Refresh failed" : `No ${windowType} quota`;
+  const { remaining, totalLeft, capacity, nextResetAt, staleSince, accountFailures, failure, partial } =
+    summarizeProviderQuota(quotas, windowType);
+  const resetDate = nextResetAt === undefined ? undefined : `↻ ${shortDate(nextResetAt)}`;
   const tooltip = [
     staleSince !== undefined ? `Last known quota · ${exactDate(staleSince)}` : null,
     nextResetAt ? `Resets · ${exactDate(nextResetAt)}` : null,
-    ...remaining.map(
-      (left, index) => `Account ${index + 1} · ${left === null ? "Quota unavailable" : `${Math.round(left)}% left`}`,
-    ),
+    ...remaining.map((left, index) => {
+      const issue = accountFailures[index];
+      const detail = left === null ? (issue ?? "Quota unavailable") : `${Math.round(left)}% left`;
+      const reason = left !== null && issue ? ` · ${issue}` : "";
+      return `Account ${index + 1} · ${detail}${reason}`;
+    }),
   ]
     .filter(Boolean)
     .join("\n");
@@ -115,8 +117,8 @@ function ProviderGauge({
     <Widget.Gauges.Item
       id={provider}
       title={`${providerTitle(provider)} · ${windowType}`}
-      value={capacity > 0 ? `${Math.round(totalLeft)}%/${capacity}%` : emptyValue}
-      subtitle={nextResetAt === undefined ? undefined : `↻ ${shortDate(nextResetAt)}`}
+      value={capacity > 0 ? `${Math.round(totalLeft)}%/${capacity}%` : (failure ?? `No ${windowType} quota`)}
+      subtitle={partial ? "Partial" : resetDate}
       color={providerInfo(provider).color}
       fraction={capacity > 0 ? totalLeft / capacity : undefined}
       isStale={staleSince !== undefined}
@@ -142,12 +144,12 @@ function exactDate(ms: number): string {
 async function loadProviders(connection: ConnectionId, force: boolean) {
   // Raycast ends widget runs after 30 seconds. Keep completed readings if a provider is slow.
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const deadline = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), 24_000);
+  const deadline = new Promise<QuotaResult>((resolve) => {
+    timer = setTimeout(() => resolve(QUOTA_TIMEOUT), 24_000);
   });
   try {
     const loaded = await Promise.race([Promise.all([listAuthFiles(connection), readHiddenProviders()]), deadline]);
-    if (!loaded) throw new Error("CLIProxyAPI took too long to respond");
+    if (!Array.isArray(loaded)) throw new Error("CLIProxyAPI took too long to respond");
     const [accounts, hiddenIds] = loaded;
     const hidden = new Set(hiddenIds);
     const groups = new Map<string, AuthFile[]>();

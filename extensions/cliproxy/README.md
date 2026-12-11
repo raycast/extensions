@@ -55,7 +55,7 @@ The six Store screenshots in `metadata` show Overview, Details, Limits, Forecast
 
 ## Usage history and forecasts
 
-The extension records fresh quota observations whenever it loads quotas. The Record Quota History command also runs in the background about every 15 minutes while Raycast is running. Disable Collect Usage History in extension preferences to stop background sampling. Foreground refreshes still record observations. Raycast scheduling is approximate; sleep, closed Raycast and failed requests leave gaps.
+Opening or refreshing the Accounts view records successful quota readings. The **Record Quota History** command also records readings when run manually and in the background about every 15 minutes while Raycast is running. Disable **Collect Usage History** in extension preferences to stop scheduled sampling. The widget shares quota readings with both without recording its own samples. Scheduling is approximate, and sleep, closed Raycast and failed requests can leave gaps.
 
 History stays in local JSON files under the extension's support directory, separated by a hash of the server URL and management key. Observations contain opaque account identifiers, provider names, quota percentages, reset times and timestamps. They contain no emails, filenames, management keys or account tokens. Files older than 28 days are pruned on subsequent samples for that connection. Changing connection settings starts a separate history.
 
