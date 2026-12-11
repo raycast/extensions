@@ -160,3 +160,44 @@ export function formatShiftTime(dateString: string, now: number) {
   if (days > 0 && days < 7) return `${date.toLocaleDateString(undefined, { weekday: "short" })} ${time}`;
   return `${date.toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ${time}`;
 }
+
+export interface OnCallRow {
+  id: string;
+  schedule: OnCallScheduleItem;
+  // Missing when nobody is on call for the schedule right now
+  shift?: OnCallShift;
+  isCurrent: boolean;
+}
+
+// The rows of the On Call Now widget, like a calendar: who's on call now for each schedule, then the shifts coming up, soonest first
+export function getOnCallRows(schedules: OnCallScheduleItem[], now: number, limit: number) {
+  const current = schedules.map<OnCallRow>((schedule) => ({
+    id: `${schedule.id}-now`,
+    schedule,
+    shift: getCurrentShift(schedule, now),
+    isCurrent: true,
+  }));
+  const upcoming = schedules
+    .flatMap((schedule) =>
+      getUpcomingShifts(schedule, now).map<OnCallRow>((shift) => ({
+        id: `${schedule.id}-${shift.starts_at}`,
+        schedule,
+        shift,
+        isCurrent: false,
+      })),
+    )
+    .sort((a, b) => new Date(a.shift?.starts_at ?? 0).getTime() - new Date(b.shift?.starts_at ?? 0).getTime());
+
+  return [...current, ...upcoming].slice(0, limit);
+}
+
+// What the clock or calendar icon at the end of a row says when it's hovered
+export function describeOnCallRow(row: OnCallRow, now: number) {
+  if (!row.shift) return "Nobody is on call right now";
+
+  const range = row.isCurrent
+    ? `On call until ${formatShiftTime(row.shift.ends_at, now)}`
+    : `On call from ${formatShiftTime(row.shift.starts_at, now)} until ${formatShiftTime(row.shift.ends_at, now)}`;
+
+  return row.shift.override ? `${range}, covering instead of the rotation` : range;
+}

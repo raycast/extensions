@@ -7,16 +7,26 @@ import { OnCallScheduleItem } from "../interface";
 import { getErrorMessage } from "../utils";
 import { ActionOpenCommand, ActionRefresh, useRefreshWhileVisible } from "../widget-actions";
 import {
-  formatShiftTime,
-  getCurrentShift,
+  describeOnCallRow,
+  getOnCallRows,
   getScheduleName,
   getUserLabel,
   getUserName,
   sortSchedules,
 } from "../widget-data";
 
-// A widget shows up to twelve items. The On-Call Schedule command lists every schedule.
+// A widget shows up to twelve items. The On-Call Schedule command lists everything.
 const WIDGET_ITEM_LIMIT = 12;
+// How far ahead to look for the shifts that come after the current one
+const DAYS_AHEAD = 14;
+
+async function loadSchedules() {
+  const from = new Date();
+  const to = new Date(from.getTime() + DAYS_AHEAD * 24 * 60 * 60 * 1000);
+  const range = `from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`;
+
+  return sortSchedules(await fetchAllPages<OnCallScheduleItem>(`${endpoints.onCallSchedules}?${range}`));
+}
 
 export default function OnCallNowWidget() {
   const {
@@ -25,8 +35,7 @@ export default function OnCallNowWidget() {
     isLoading,
     revalidate,
   } = useCachedPromise(
-    // Without a time range, each schedule comes with the shift that's running now
-    async () => sortSchedules(await fetchAllPages<OnCallScheduleItem>(endpoints.onCallSchedules)),
+    loadSchedules,
     [],
     // Widgets can't show toasts while they load, so the error goes on the card
     { keepPreviousData: true, onError: () => {} },
@@ -35,10 +44,12 @@ export default function OnCallNowWidget() {
   useRefreshWhileVisible(revalidate, 300);
 
   const now = Date.now();
+  const rows = getOnCallRows(schedules ?? [], now, WIDGET_ITEM_LIMIT);
+  const hasSeveralSchedules = (schedules ?? []).length > 1;
 
   return (
     <Widget.List
-      layout="tiles"
+      layout="rows"
       isLoading={isLoading}
       actions={
         <ActionPanel>
@@ -58,35 +69,43 @@ export default function OnCallNowWidget() {
         <Widget.EmptyState title="No On-Call Schedules" subtitle="Set one up in Better Stack" />
       )}
 
-      {(schedules ?? []).slice(0, WIDGET_ITEM_LIMIT).map((schedule) => {
-        const shift = getCurrentShift(schedule, now);
-        const users = shift?.users ?? [];
+      {rows.map((row) => {
+        const users = row.shift?.users ?? [];
         const isEveryoneOnHoliday = users.length > 0 && users.every((user) => user.on_holiday);
+        // A filled circle is on call now: green, orange when they're away, red when it's nobody. An outline is coming up.
+        const circle = !row.isCurrent
+          ? { source: Icon.Circle, tintColor: Color.SecondaryText }
+          : {
+              source: Icon.CircleFilled,
+              tintColor: users.length === 0 ? Color.Red : isEveryoneOnHoliday ? Color.Orange : Color.Green,
+            };
 
         return (
           <Widget.List.Item
-            key={schedule.id}
-            id={schedule.id}
-            icon={{
-              source: users.length > 1 ? Icon.TwoPeople : Icon.Person,
-              tintColor: users.length === 0 ? Color.Red : isEveryoneOnHoliday ? Color.Orange : Color.Green,
-            }}
+            key={row.id}
+            id={row.id}
+            icon={{ value: circle, tooltip: row.isCurrent ? "On call now" : "Coming up" }}
             title={users.length > 0 ? users.map(getUserLabel).join(", ") : "No One on Call"}
-            subtitle={getScheduleName(schedule)}
+            subtitle={hasSeveralSchedules ? getScheduleName(row.schedule) : undefined}
+            // The times are a hover away, so the row stays short enough to read at any width
             accessories={[
-              ...(shift
-                ? [{ text: `until ${formatShiftTime(shift.ends_at, now)}`, tooltip: "When the shift ends" }]
+              ...(row.shift?.override
+                ? [
+                    {
+                      icon: { source: Icon.Switch, tintColor: Color.Orange },
+                      tooltip: "Covering instead of the rotation",
+                    },
+                  ]
                 : []),
-              ...(shift?.override
-                ? [{ text: { value: "Override", color: Color.Orange }, tooltip: "Covering instead of the rotation" }]
-                : []),
+              { icon: row.isCurrent ? Icon.Clock : Icon.Calendar, tooltip: describeOnCallRow(row, now) },
             ]}
             actions={
               <ActionPanel>
+                <ActionOpenCommand title="Open On-Call Schedule" name="on-call-schedule" icon={Icon.Calendar} />
                 <Action.OpenInBrowser
                   title="Open in Better Stack"
                   icon="command-icon.png"
-                  url={getDashboardListUrl("oncalls", schedule.attributes.team_id)}
+                  url={getDashboardListUrl("oncalls", row.schedule.attributes.team_id)}
                 />
                 {users.map((user) => (
                   <Action.CopyToClipboard
@@ -95,7 +114,6 @@ export default function OnCallNowWidget() {
                     content={user.email}
                   />
                 ))}
-                <ActionOpenCommand title="Open On-Call Schedule" name="on-call-schedule" icon={Icon.Calendar} />
               </ActionPanel>
             }
           />

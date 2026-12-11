@@ -112,7 +112,7 @@
     {
       "name": "on-call-now",
       "title": "On Call Now",
-      "description": "Who's on call for each schedule right now.",
+      "description": "Who's on call now and who's up next.",
       "interval": "5m"
     },
     {
@@ -147,9 +147,15 @@
       "name": "get-heartbeats",
       "title": "Get Heartbeats",
       "description": "Check to see the details of a heartbeat."
+    },
+    {
+      "name": "get-on-call",
+      "title": "Get On-Call",
+      "description": "Check who is on call right now and who is on call next, for every on-call schedule."
     }
   ],
   "ai": {
+    "instructions": "Use get-on-call for any question about who is on call, on-call schedules, shifts, rotations or overrides. Times from the tools are in UTC; when you mention one, convert it to the user's time zone or say that it's UTC.",
     "evals": [
       {
         "input": "@better-uptime Is the Raycast monitor up?",
@@ -898,6 +904,152 @@
             "meetsCriteria": "Returns the status of heartbeats"
           }
         ]
+      },
+      {
+        "input": "@better-uptime Who's on call right now?",
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-on-call"
+            }
+          },
+          {
+            "meetsCriteria": "Says that Ada Lovelace is on call"
+          }
+        ],
+        "mocks": {
+          "get-on-call": {
+            "current_time": "2026-12-11T15:00:00.000Z",
+            "schedules": [
+              {
+                "id": "101",
+                "name": "Primary Schedule",
+                "is_default_schedule": true,
+                "team_name": "Raycast",
+                "on_call_now": {
+                  "starts_at": "2026-12-08T09:00:00.000Z",
+                  "ends_at": "2026-12-15T09:00:00.000Z",
+                  "is_override": false,
+                  "people": [
+                    {
+                      "name": "Ada Lovelace",
+                      "email": "ada@example.com",
+                      "on_holiday": false
+                    }
+                  ]
+                },
+                "upcoming_shifts": [
+                  {
+                    "starts_at": "2026-12-15T09:00:00.000Z",
+                    "ends_at": "2026-12-22T09:00:00.000Z",
+                    "is_override": false,
+                    "people": [
+                      {
+                        "name": "Grace Hopper",
+                        "email": "grace@example.com",
+                        "on_holiday": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "102",
+                "name": "Backend",
+                "is_default_schedule": false,
+                "team_name": "Raycast",
+                "on_call_now": null,
+                "upcoming_shifts": [
+                  {
+                    "starts_at": "2026-12-12T09:00:00.000Z",
+                    "ends_at": "2026-12-13T09:00:00.000Z",
+                    "is_override": true,
+                    "people": [
+                      {
+                        "name": "Alan Turing",
+                        "email": "alan@example.com",
+                        "on_holiday": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "input": "@better-uptime Who's on call after the current shift on the primary schedule?",
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-on-call"
+            }
+          },
+          {
+            "meetsCriteria": "Says that Grace Hopper is on call next"
+          }
+        ],
+        "mocks": {
+          "get-on-call": {
+            "current_time": "2026-12-11T15:00:00.000Z",
+            "schedules": [
+              {
+                "id": "101",
+                "name": "Primary Schedule",
+                "is_default_schedule": true,
+                "team_name": "Raycast",
+                "on_call_now": {
+                  "starts_at": "2026-12-08T09:00:00.000Z",
+                  "ends_at": "2026-12-15T09:00:00.000Z",
+                  "is_override": false,
+                  "people": [
+                    {
+                      "name": "Ada Lovelace",
+                      "email": "ada@example.com",
+                      "on_holiday": false
+                    }
+                  ]
+                },
+                "upcoming_shifts": [
+                  {
+                    "starts_at": "2026-12-15T09:00:00.000Z",
+                    "ends_at": "2026-12-22T09:00:00.000Z",
+                    "is_override": false,
+                    "people": [
+                      {
+                        "name": "Grace Hopper",
+                        "email": "grace@example.com",
+                        "on_holiday": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "102",
+                "name": "Backend",
+                "is_default_schedule": false,
+                "team_name": "Raycast",
+                "on_call_now": null,
+                "upcoming_shifts": [
+                  {
+                    "starts_at": "2026-12-12T09:00:00.000Z",
+                    "ends_at": "2026-12-13T09:00:00.000Z",
+                    "is_override": true,
+                    "people": [
+                      {
+                        "name": "Alan Turing",
+                        "email": "alan@example.com",
+                        "on_holiday": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
       }
     ]
   },

@@ -1,5 +1,10 @@
 # Better Stack Changelog
 
+## [On-call in Raycast AI and widget rows] - {PR_MERGE_DATE}
+
+- Add a tool so Raycast AI can answer who's on call now and who's up next
+- Show the On Call Now widget as rows, with who's on call now followed by who's up next
+
 ## [Widgets and on-call] - {PR_MERGE_DATE}
 
 - Add a Status widget that shows whether your monitors and heartbeats are up, and which ones are down
