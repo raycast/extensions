@@ -27,38 +27,44 @@ export function dayKey(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-export async function listLogs(
-  dir: string,
-  since: number,
-): Promise<Array<{ path: string; mtimeMs: number; size: number }>> {
-  const out: Array<{ path: string; mtimeMs: number; size: number }> = [];
-  async function walk(d: string) {
+type LogFile = { path: string; mtimeMs: number; size: number };
+
+export async function listLogs(dir: string, since: number): Promise<LogFile[]> {
+  const out: LogFile[] = [];
+  async function walk(d: string, isRoot: boolean) {
     let entries;
     try {
       entries = await readdir(d, { withFileTypes: true });
-    } catch {
-      return;
+    } catch (e) {
+      const code = (e as NodeJS.ErrnoException).code;
+      if (isRoot && code === "ENOENT") throw new Error(`No Claude Code logs at ${d}`);
+      // A subfolder removed mid-scan is fine; anything else means the totals would be incomplete.
+      if (!isRoot && code === "ENOENT") return;
+      throw new Error(`Can't read ${d} (${code ?? "unknown error"})`);
     }
     await Promise.all(
       entries.map(async (e) => {
         const p = join(d, e.name);
-        if (e.isDirectory()) return walk(p);
+        if (e.isDirectory()) return walk(p, false);
         if (!e.name.endsWith(".jsonl")) return;
         const s = await stat(p);
         if (s.mtimeMs >= since) out.push({ path: p, mtimeMs: s.mtimeMs, size: s.size });
       }),
     );
   }
-  await walk(dir);
+  await walk(dir, true);
   return out;
 }
 
+type Usage = NonNullable<NonNullable<Entry["message"]>["usage"]>;
+
 export async function parseLog(path: string): Promise<FileUsage> {
-  const days: FileUsage = {};
-  // Each content block of one API response is logged with the same usage, so count each response once.
-  const seen = new Set<string>();
+  // One API response is logged once per content block. Keep only its last record, which carries the final totals.
+  const responses = new Map<string, { timestamp: string; sessionId?: string; usage: Usage }>();
+  let lineNo = 0;
   const lines = createInterface({ input: createReadStream(path, { encoding: "utf8" }), crlfDelay: Infinity });
   for await (const line of lines) {
+    lineNo++;
     if (!line.includes('"usage"')) continue;
     let entry: Entry;
     try {
@@ -68,18 +74,33 @@ export async function parseLog(path: string): Promise<FileUsage> {
     }
     const usage = entry.message?.usage;
     if (entry.type !== "assistant" || !usage || !entry.timestamp) continue;
-    const id = `${entry.message?.id}:${entry.requestId}`;
-    if (seen.has(id)) continue;
-    seen.add(id);
+    const id = entry.message?.id && entry.requestId ? `${entry.message.id}:${entry.requestId}` : `line:${lineNo}`;
+    responses.set(id, { timestamp: entry.timestamp, sessionId: entry.sessionId, usage });
+  }
 
-    const key = dayKey(new Date(entry.timestamp));
+  const days: FileUsage = {};
+  for (const { timestamp, sessionId, usage } of responses.values()) {
+    const key = dayKey(new Date(timestamp));
     const day = (days[key] ??= { input: 0, output: 0, cacheRead: 0, sessions: [] });
     day.input += (usage.input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0);
     day.output += usage.output_tokens ?? 0;
     day.cacheRead += usage.cache_read_input_tokens ?? 0;
-    if (entry.sessionId && !day.sessions.includes(entry.sessionId)) day.sessions.push(entry.sessionId);
+    if (sessionId && !day.sessions.includes(sessionId)) day.sessions.push(sessionId);
   }
   return days;
+}
+
+export async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  async function worker() {
+    while (next < items.length) {
+      const i = next++;
+      results[i] = await fn(items[i]);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
 }
 
 export function mergeDays(

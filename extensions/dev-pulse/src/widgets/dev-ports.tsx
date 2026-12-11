@@ -16,12 +16,22 @@ import { homedir } from "node:os";
 import { basename } from "node:path";
 import { errorMessage, run } from "../lib/util";
 
-type Prefs = { minPort?: string; showSystem?: boolean; clickAction?: "open" | "stop"; confirmStop?: boolean };
+type Scope = "local" | "all" | "address";
 
-type Listener = { port: number; pid: number; command: string; cwd: string; localOnly: boolean };
+type Listener = {
+  port: number;
+  pid: number;
+  command: string;
+  cwd: string;
+  scope: Scope;
+  host: string;
+};
 
 const LSOF = "/usr/sbin/lsof";
+// lsof exits 1 when nothing matches, which for these queries just means "none".
+const LSOF_OK = { okExitCodes: [1] };
 const MAX_ITEMS = 12;
+const STOP_WAIT_MS = 3000;
 
 function parseFields(output: string): Array<Record<string, string>> {
   const records: Array<Record<string, string>> = [];
@@ -42,8 +52,16 @@ function parseFields(output: string): Array<Record<string, string>> {
   return records;
 }
 
+function classify(address: string): { scope: Scope; host: string } {
+  if (address === "*" || address === "0.0.0.0" || address === "[::]") return { scope: "all", host: "localhost" };
+  if (/^(127\.|\[::1\]$|localhost$)/.test(address)) return { scope: "local", host: "localhost" };
+  return { scope: "address", host: address };
+}
+
+const SCOPE_RANK: Record<Scope, number> = { all: 0, local: 1, address: 2 };
+
 async function loadListeners(minPort: number, showSystem: boolean): Promise<Listener[]> {
-  const listening = parseFields(await run(LSOF, ["-nP", "-iTCP", "-sTCP:LISTEN", "-Fpcn"]));
+  const listening = parseFields(await run(LSOF, ["-nP", "-iTCP", "-sTCP:LISTEN", "-Fpcn"], LSOF_OK));
 
   const byPort = new Map<number, Listener>();
   for (const r of listening) {
@@ -51,23 +69,44 @@ async function loadListeners(minPort: number, showSystem: boolean): Promise<List
     if (!match) continue;
     const port = Number(match[2]);
     if (port < minPort) continue;
-    const localOnly = /^(127\.|\[::1\]|localhost)/.test(match[1]);
+    const bind = classify(match[1]);
     const existing = byPort.get(port);
-    if (existing) existing.localOnly &&= localOnly;
-    else byPort.set(port, { port, pid: Number(r.pid), command: r.command, cwd: "", localOnly });
+    // A port bound on several addresses is reported once, using its widest bind.
+    if (!existing || SCOPE_RANK[bind.scope] < SCOPE_RANK[existing.scope]) {
+      byPort.set(port, { port, pid: Number(r.pid), command: r.command, cwd: existing?.cwd ?? "", ...bind });
+    }
   }
   if (byPort.size === 0) return [];
 
   const pids = [...new Set([...byPort.values()].map((l) => l.pid))];
   const cwds = new Map<number, string>();
-  for (const r of parseFields(await run(LSOF, ["-a", "-d", "cwd", "-p", pids.join(","), "-Fpn"]))) {
-    cwds.set(Number(r.pid), r.name);
-  }
+  const cwdOutput = await run(LSOF, ["-a", "-d", "cwd", "-p", pids.join(","), "-Fpn"], LSOF_OK);
+  for (const r of parseFields(cwdOutput)) cwds.set(Number(r.pid), r.name);
 
   return [...byPort.values()]
     .map((l) => ({ ...l, cwd: cwds.get(l.pid) ?? "" }))
     .filter((l) => showSystem || (l.cwd !== "" && l.cwd !== "/"))
     .sort((a, b) => a.port - b.port);
+}
+
+async function stillListening(l: Listener): Promise<boolean> {
+  const out = await run(LSOF, ["-nP", "-a", "-p", String(l.pid), `-iTCP:${l.port}`, "-sTCP:LISTEN", "-t"], LSOF_OK);
+  return out.split("\n").includes(String(l.pid));
+}
+
+async function waitUntilStopped(l: Listener): Promise<boolean> {
+  const deadline = Date.now() + STOP_WAIT_MS;
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 250));
+    if (!(await stillListening(l))) return true;
+  }
+  return false;
+}
+
+function scopeLabel(l: Listener): string {
+  if (l.scope === "local") return "this Mac only";
+  if (l.scope === "all") return "all interfaces";
+  return `only ${l.host}`;
 }
 
 function projectLabel(cwd: string): string {
@@ -77,7 +116,7 @@ function projectLabel(cwd: string): string {
 }
 
 export default function DevPorts() {
-  const prefs = getPreferenceValues<Prefs>();
+  const prefs = getPreferenceValues<Preferences.Widgets.DevPorts>();
   const minPort = Number(prefs.minPort) || 1024;
   const showSystem = prefs.showSystem ?? false;
   const confirmStop = prefs.confirmStop ?? true;
@@ -85,40 +124,53 @@ export default function DevPorts() {
   const { data, isLoading, error, revalidate } = useCachedPromise(loadListeners, [minPort, showSystem]);
   const listeners = (data ?? []).slice(0, MAX_ITEMS);
 
-  function kill(l: Listener): boolean {
+  async function stopOne(l: Listener): Promise<"stopped" | "running" | "gone" | "denied"> {
+    // The card can be showing an old snapshot, so make sure this PID still owns the port before signalling it.
+    if (!(await stillListening(l))) return "gone";
     try {
       process.kill(l.pid, "SIGTERM");
-      return true;
     } catch (e) {
-      // ESRCH means it already exited, which is what the user wanted.
-      return (e as NodeJS.ErrnoException).code === "ESRCH";
+      const code = (e as NodeJS.ErrnoException).code;
+      return code === "ESRCH" ? "gone" : "denied";
     }
+    return (await waitUntilStopped(l)) ? "stopped" : "running";
   }
 
   async function stop(targets: Listener[]) {
     if (targets.length === 0) return;
-    const pids = [...new Set(targets.map((l) => l.pid))];
-    const label = targets.map((l) => `:${l.port}`).join(", ");
     if (confirmStop) {
       const ok = await confirmAlert({
-        title: targets.length === 1 ? `Stop ${targets[0].command} on :${targets[0].port}?` : `Stop ${label}?`,
+        title:
+          targets.length === 1
+            ? `Stop ${targets[0].command} on :${targets[0].port}?`
+            : `Stop ${targets.map((l) => `:${l.port}`).join(", ")}?`,
         message: targets.map((l) => `:${l.port}  ${l.command} (pid ${l.pid})  ${l.cwd || "unknown folder"}`).join("\n"),
         primaryAction: { title: "Stop", style: Alert.ActionStyle.Destructive },
       });
       if (!ok) return;
     }
-    const failed = pids.filter((pid) => !kill(targets.find((l) => l.pid === pid)!));
-    if (failed.length === 0) {
-      await showToast({ style: Toast.Style.Success, title: `Stopped ${label}` });
+
+    const toast = await showToast({ style: Toast.Style.Animated, title: "Stopping…" });
+    const results = await Promise.all(targets.map(async (l) => ({ l, result: await stopOne(l) })));
+    const ports = (r: string) =>
+      results
+        .filter((x) => x.result === r)
+        .map((x) => `:${x.l.port}`)
+        .join(", ");
+
+    const problems = [
+      ports("running") && `${ports("running")} still running`,
+      ports("denied") && `${ports("denied")} not permitted`,
+      ports("gone") && `${ports("gone")} already gone or reassigned`,
+    ].filter(Boolean);
+    if (problems.length === 0) {
+      toast.style = Toast.Style.Success;
+      toast.title = `Stopped ${ports("stopped")}`;
     } else {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Couldn't stop some processes",
-        message: `pid ${failed.join(", ")} (owned by another user?)`,
-      });
+      toast.style = ports("stopped") ? Toast.Style.Success : Toast.Style.Failure;
+      toast.title = ports("stopped") ? `Stopped ${ports("stopped")}` : "Nothing stopped";
+      toast.message = problems.join(" · ");
     }
-    // Give servers a moment to release their ports before re-reading them.
-    await new Promise((r) => setTimeout(r, 600));
     await revalidate();
   }
 
@@ -137,6 +189,7 @@ export default function DevPorts() {
                   key={l.port}
                   title={`:${l.port}  ${l.command} · ${projectLabel(l.cwd)}`}
                   icon={Icon.Stop}
+                  style={Action.Style.Destructive}
                   onAction={() => stop([l])}
                 />
               ))}
@@ -160,7 +213,7 @@ export default function DevPorts() {
         <Widget.EmptyState title="No dev servers" subtitle={`Nothing listening on port ${minPort} or above`} />
       )}
       {listeners.map((l) => {
-        const url = `http://localhost:${l.port}`;
+        const url = `http://${l.host}:${l.port}`;
         const stopAction = (
           <Action
             key="stop"
@@ -179,8 +232,8 @@ export default function DevPorts() {
             title={`:${l.port}`}
             subtitle={projectLabel(l.cwd)}
             icon={{
-              value: { source: Icon.Dot, tintColor: l.localOnly ? Color.Green : Color.Orange },
-              tooltip: `${l.command} · pid ${l.pid} · ${l.localOnly ? "this Mac only" : "all interfaces"}\n${l.cwd || "unknown folder"}`,
+              value: { source: Icon.Dot, tintColor: l.scope === "local" ? Color.Green : Color.Orange },
+              tooltip: `${l.command} · pid ${l.pid} · ${scopeLabel(l)}\n${l.cwd || "unknown folder"}`,
             }}
             actions={
               <ActionPanel>

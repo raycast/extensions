@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "dev-pulse",
   "title": "Dev Pulse",
-  "description": "Widgets for uncommitted work across your repos, local dev servers you can stop, and Claude Code token usage.",
+  "description": "Track pending Git changes, open or stop local servers, and view Claude Code token usage in widgets.",
   "icon": "icon.png",
   "author": "shubbu03",
   "platforms": [
@@ -57,6 +57,7 @@
           "description": "Ignore ports below this number",
           "type": "textfield",
           "required": false,
+          "placeholder": "1024",
           "default": "1024"
         },
         {

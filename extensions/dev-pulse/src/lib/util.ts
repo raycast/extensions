@@ -6,12 +6,18 @@ export function expandHome(p: string | undefined, fallback: string): string {
   return value.startsWith("~") ? homedir() + value.slice(1) : value;
 }
 
-export function run(file: string, args: string[], timeoutMs = 8000): Promise<string> {
+export function run(
+  file: string,
+  args: string[],
+  options: { timeoutMs?: number; okExitCodes?: number[] } = {},
+): Promise<string> {
+  const { timeoutMs = 8000, okExitCodes = [] } = options;
   return new Promise((resolve, reject) => {
     execFile(file, args, { timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024 }, (error, stdout) => {
-      // lsof exits 1 when nothing matches; its stdout is still valid.
-      if (error && !stdout) reject(error);
-      else resolve(stdout);
+      if (!error) return resolve(stdout);
+      const code = (error as { code?: unknown }).code;
+      if (typeof code === "number" && okExitCodes.includes(code)) resolve(stdout);
+      else reject(error);
     });
   });
 }

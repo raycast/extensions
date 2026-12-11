@@ -1,10 +1,8 @@
 import { Action, ActionPanel, Cache, Color, Icon, Widget, getPreferenceValues } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { join } from "node:path";
-import { FileUsage, dayKey, listLogs, mergeDays, parseLog } from "../lib/claude-logs";
+import { FileUsage, dayKey, listLogs, mapLimit, mergeDays, parseLog } from "../lib/claude-logs";
 import { compact, errorMessage, expandHome } from "../lib/util";
-
-type Prefs = { claudeDir?: string };
 
 type Summary = {
   today: number;
@@ -18,12 +16,13 @@ type Summary = {
 
 const DAY = 24 * 60 * 60 * 1000;
 const LOOKBACK_DAYS = 14;
+const MAX_OPEN_LOGS = 8;
 const cache = new Cache({ namespace: "claude-usage" });
 
-// Parsed results are cached per file and reused until the file's size or mtime changes.
+// Parsed results are cached per file and reused until the file or the time zone (which decides the day) changes.
 async function parseCached(file: { path: string; mtimeMs: number; size: number }): Promise<FileUsage> {
   const key = file.path;
-  const stamp = `${file.mtimeMs}:${file.size}`;
+  const stamp = `${file.mtimeMs}:${file.size}:${Intl.DateTimeFormat().resolvedOptions().timeZone}`;
   const hit = cache.get(key);
   if (hit) {
     const parsed = JSON.parse(hit) as { stamp: string; days: FileUsage };
@@ -40,7 +39,7 @@ async function loadUsage(projectsDir: string): Promise<Summary> {
   const since = start.getTime() - (LOOKBACK_DAYS - 1) * DAY;
 
   const files = await listLogs(projectsDir, since);
-  const days = mergeDays(await Promise.all(files.map(parseCached)));
+  const days = mergeDays(await mapLimit(files, MAX_OPEN_LOGS, parseCached));
 
   const total = (d?: { input: number; output: number }) => (d ? d.input + d.output : 0);
   const todayKey = dayKey(new Date());
@@ -70,7 +69,7 @@ async function loadUsage(projectsDir: string): Promise<Summary> {
 }
 
 export default function ClaudeUsage() {
-  const prefs = getPreferenceValues<Prefs>();
+  const prefs = getPreferenceValues<Preferences.Widgets.ClaudeUsage>();
   const claudeDir = expandHome(prefs.claudeDir, "~/.claude");
   const { data, isLoading, error, revalidate } = useCachedPromise(loadUsage, [join(claudeDir, "projects")]);
 
@@ -85,8 +84,11 @@ export default function ClaudeUsage() {
 
   return (
     <Widget.Stats isLoading={isLoading} actions={actions}>
-      {error ? <Widget.EmptyState title="Couldn't read Claude logs" subtitle={errorMessage(error)} /> : null}
-      {data && !error ? (
+      <Widget.EmptyState
+        title={error ? "Couldn't read Claude logs" : "No Claude Code usage yet"}
+        subtitle={error ? errorMessage(error) : `Nothing logged in ${claudeDir} in the last ${LOOKBACK_DAYS} days`}
+      />
+      {data && !error && data.busiestDay > 0 ? (
         <>
           <Widget.Stats.Item
             id="today"

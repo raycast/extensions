@@ -1,11 +1,9 @@
-import { Action, ActionPanel, Application, Color, Icon, Widget, getPreferenceValues } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Widget, getPreferenceValues } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { existsSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { errorMessage, expandHome, run } from "../lib/util";
-
-type Prefs = { projectsDir?: string; openWith?: Application; showClean?: boolean };
 
 type Repo = {
   name: string;
@@ -16,6 +14,7 @@ type Repo = {
   ahead: number;
   behind: number;
   hasUpstream: boolean;
+  error?: string;
 };
 
 const MAX_ITEMS = 12;
@@ -48,21 +47,42 @@ async function loadRepos(root: string): Promise<Repo[]> {
   const repos = await Promise.all(
     dirs.map(async (d) => {
       try {
-        const out = await run("/usr/bin/git", ["--no-optional-locks", "-C", d.path, "status", "--porcelain=v1", "-b"]);
+        const out = await run("/usr/bin/git", [
+          "--no-optional-locks",
+          "-C",
+          d.path,
+          "status",
+          "--porcelain=v1",
+          "-b",
+          "--untracked-files=all",
+        ]);
         return parseStatus(d.name, d.path, out);
-      } catch {
-        return undefined;
+      } catch (e) {
+        const failed: Repo = {
+          name: d.name,
+          path: d.path,
+          branch: "",
+          changed: 0,
+          untracked: 0,
+          ahead: 0,
+          behind: 0,
+          hasUpstream: false,
+          error: errorMessage(e).split("\n")[0],
+        };
+        return failed;
       }
     }),
   );
 
-  const score = (r: Repo) => r.changed + r.untracked + r.ahead * 2 + r.behind;
-  return repos.filter((r): r is Repo => !!r).sort((a, b) => score(b) - score(a) || a.name.localeCompare(b.name));
+  // Failed scans sort first so they can't pass for clean repos.
+  const score = (r: Repo) => (r.error ? Infinity : r.changed + r.untracked + r.ahead * 2 + r.behind);
+  return repos.sort((a, b) => score(b) - score(a) || a.name.localeCompare(b.name));
 }
 
 const DEFAULT_BRANCHES = new Set(["main", "master"]);
 
 function accessories(repo: Repo): Widget.Accessory[] {
+  if (repo.error) return [{ text: { value: "scan failed", color: Color.Red }, tooltip: repo.error }];
   const out: Widget.Accessory[] = [];
   const dirty = repo.changed + repo.untracked;
   if (dirty > 0) {
@@ -84,6 +104,12 @@ function accessories(repo: Repo): Widget.Accessory[] {
 }
 
 function rowIcon(repo: Repo): Widget.List.Item.Props["icon"] {
+  if (repo.error) {
+    return {
+      value: { source: Icon.ExclamationMark, tintColor: Color.Red },
+      tooltip: `git status failed: ${repo.error}`,
+    };
+  }
   const pending = repo.changed + repo.untracked + repo.ahead + repo.behind > 0;
   const upstream = repo.hasUpstream ? "" : " · no upstream";
   return pending
@@ -92,13 +118,13 @@ function rowIcon(repo: Repo): Widget.List.Item.Props["icon"] {
 }
 
 export default function RepoPulse() {
-  const prefs = getPreferenceValues<Prefs>();
+  const prefs = getPreferenceValues<Preferences.Widgets.RepoPulse>();
   const root = expandHome(prefs.projectsDir, "~");
   const { data, isLoading, error, revalidate } = useCachedPromise(loadRepos, [root]);
 
   const showClean = prefs.showClean ?? true;
   const repos = (data ?? [])
-    .filter((r) => showClean || r.changed + r.untracked + r.ahead + r.behind > 0)
+    .filter((r) => showClean || r.error || r.changed + r.untracked + r.ahead + r.behind > 0)
     .slice(0, MAX_ITEMS);
 
   const cardActions = (
@@ -120,7 +146,7 @@ export default function RepoPulse() {
           key={repo.path}
           id={repo.path}
           title={repo.name}
-          subtitle={DEFAULT_BRANCHES.has(repo.branch) ? undefined : repo.branch}
+          subtitle={!repo.branch || DEFAULT_BRANCHES.has(repo.branch) ? undefined : repo.branch}
           icon={rowIcon(repo)}
           accessories={accessories(repo)}
           actions={
