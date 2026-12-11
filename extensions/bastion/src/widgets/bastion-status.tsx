@@ -1,55 +1,76 @@
 import { Action, ActionPanel, Icon, LaunchType, Widget, launchCommand } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { limitText, sessionSubtitle, sessionTitle } from "../format";
-import { IntegrationOffError, loadBastion } from "../status";
+import { useEffect } from "react";
+import { limitText, sessionEnd, sessionKind, sessionName } from "../format";
+import { IntegrationOffError, bastionURL, loadBastion } from "../status";
 
 /** The most limits shown when no session runs. */
 const mostLimits = 3;
 
-export default function BastionStatus() {
-  const { data, error, isLoading } = usePromise(loadBastion);
-  const actions = (
-    <ActionPanel>
-      <Action
-        title="Start Preset"
-        icon={Icon.Play}
-        onAction={() => launchCommand({ name: "start-preset", type: LaunchType.UserInitiated })}
-      />
-    </ActionPanel>
-  );
+/** How often a card on screen reads Bastion's status again. The manifest's `interval` refreshes hidden cards only. */
+const refreshMilliseconds = 30_000;
 
+export default function BastionStatus() {
+  const { data, error, isLoading, revalidate } = usePromise(loadBastion);
+
+  useEffect(() => {
+    const timer = setInterval(revalidate, refreshMilliseconds);
+    return () => clearInterval(timer);
+  }, [revalidate]);
+
+  const startPreset = (
+    <Action
+      title="Start Preset"
+      icon={Icon.Play}
+      onAction={() => launchCommand({ name: "start-preset", type: LaunchType.UserInitiated })}
+    />
+  );
+  const refresh = <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />;
+
+  // One template for every state, so the card keeps its type as Bastion's state comes and goes.
   if (error) {
     return (
-      <Widget.Status
-        isLoading={false}
-        title={error instanceof IntegrationOffError ? "Raycast is off in Bastion" : "Bastion's status is unreadable"}
-        subtitle={error.message}
-      />
+      <Widget.List
+        isLoading={isLoading}
+        actions={
+          <ActionPanel>
+            {refresh}
+            <Action.OpenInBrowser title="Get Bastion" url={bastionURL} />
+          </ActionPanel>
+        }
+      >
+        <Widget.EmptyState
+          title={error instanceof IntegrationOffError ? "Bastion is not set up" : "Bastion's status is unreadable"}
+          subtitle={error.message}
+        />
+      </Widget.List>
     );
   }
 
   const session = data?.status.session;
-  if (session) {
-    const now = new Date();
-    return (
-      <Widget.Status
-        isLoading={isLoading}
-        title={sessionTitle(session, now)}
-        subtitle={sessionSubtitle(session)}
-        actions={actions}
-      />
-    );
-  }
-
-  const limits = data?.status.limits.slice(0, mostLimits) ?? [];
+  const limits = session ? [] : (data?.status.limits.slice(0, mostLimits) ?? []);
   return (
-    <Widget.List isLoading={isLoading} actions={actions}>
+    <Widget.List
+      isLoading={isLoading}
+      actions={
+        <ActionPanel>
+          {startPreset}
+          {refresh}
+        </ActionPanel>
+      }
+    >
       <Widget.EmptyState title="No session" subtitle="No limits today" />
-      {limits.length > 0 && <Widget.List.Item id="no-session" title="No session" />}
-      {limits.map((limit, index) => (
+      {session && (
         <Widget.List.Item
-          key={`limit-${index}`}
-          id={`limit-${index}`}
+          title={sessionName(session)}
+          subtitle={sessionKind(session)}
+          accessories={[{ text: sessionEnd(session) }]}
+        />
+      )}
+      {limits.map((limit, index) => (
+        // Limit names can repeat, and these rows have no actions, so they need no stable id.
+        <Widget.List.Item
+          key={`${index}-${limit.name}`}
           title={limit.name}
           accessories={[{ text: limitText(limit) }]}
         />

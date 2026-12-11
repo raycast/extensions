@@ -42,10 +42,10 @@ export interface Bastion {
   token: string;
 }
 
-/** The integration is switched off in Bastion, or Bastion has not written its files yet. */
+/** Bastion is not installed, its Raycast integration is off, or it has not written its files yet. */
 export class IntegrationOffError extends Error {
   constructor() {
-    super("Turn on Raycast in Bastion › Settings › Integrations.");
+    super("Install Bastion, then turn on Settings › Integrations › Raycast.");
     this.name = "IntegrationOffError";
   }
 }
@@ -78,3 +78,6 @@ export async function loadBastion(): Promise<Bastion> {
 function isMissingFile(error: unknown): boolean {
   return error instanceof Error && "code" in error && error.code === "ENOENT";
 }
+
+/** Where to get Bastion, for people who installed this extension first. */
+export const bastionURL = "https://github.com/Vractos/Bastion";

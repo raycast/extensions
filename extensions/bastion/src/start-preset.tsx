@@ -1,20 +1,26 @@
-import { Action, ActionPanel, Icon, List, closeMainWindow, open, showToast, Toast } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { Action, ActionPanel, Icon, List, closeMainWindow, open } from "@raycast/api";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { startLink } from "./link";
 import { presetDetail } from "./format";
-import { Bastion, BastionPreset, IntegrationOffError, loadBastion } from "./status";
+import { Bastion, BastionPreset, IntegrationOffError, bastionURL, loadBastion } from "./status";
 
 export default function StartPreset() {
-  const { data, error, isLoading } = usePromise(loadBastion);
+  const { data, error, isLoading, revalidate } = usePromise(loadBastion);
 
   if (error) {
     const isOff = error instanceof IntegrationOffError;
     return (
-      <List>
+      <List isLoading={isLoading}>
         <List.EmptyView
           icon={Icon.Lock}
-          title={isOff ? "Raycast is off in Bastion" : "Could not read Bastion's status"}
+          title={isOff ? "Bastion is not set up" : "Could not read Bastion's status"}
           description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              <Action.OpenInBrowser title="Get Bastion" url={bastionURL} />
+            </ActionPanel>
+          }
         />
       </List>
     );
@@ -55,10 +61,6 @@ async function start(bastion: Bastion, preset: BastionPreset): Promise<void> {
     await open(startLink(bastion.status, preset, bastion.token));
     await closeMainWindow();
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Could not reach Bastion",
-      message: error instanceof Error ? error.message : String(error),
-    });
+    await showFailureToast(error, { title: "Could not reach Bastion" });
   }
 }

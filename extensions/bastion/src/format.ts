@@ -17,20 +17,18 @@ export function presetDetail(preset: BastionPreset): string {
   return preset.isLocked ? `${lengthText(preset.minutes)} · Locked` : lengthText(preset.minutes);
 }
 
-/** Whole minutes left, rounded up, never below zero. */
-export function minutesLeft(session: BastionSession, now: Date): number {
-  return Math.max(0, Math.ceil((Date.parse(session.endTime) - now.getTime()) / 60_000));
+export function sessionName(session: BastionSession): string {
+  return session.presetName ?? (session.isLocked ? "Locked session" : "Focus session");
 }
 
-export function sessionTitle(session: BastionSession, now: Date): string {
-  const name = session.presetName ?? (session.isLocked ? "Locked session" : "Focus session");
-  return `${name} · ${lengthText(minutesLeft(session, now))} left`;
+export function sessionKind(session: BastionSession): string {
+  return session.isEndingEarly ? "Ending early" : session.isLocked ? "Locked" : "Normal";
 }
 
-export function sessionSubtitle(session: BastionSession): string {
+/** `Until 3:40 PM`, in the system's 12- or 24-hour format. */
+export function sessionEnd(session: BastionSession): string {
   const end = new Date(session.endTime).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  const kind = session.isEndingEarly ? "Ending early" : session.isLocked ? "Locked" : "Normal";
-  return `Ends at ${end} · ${kind}`;
+  return `Until ${end}`;
 }
 
 export function limitText(limit: BastionLimit): string {

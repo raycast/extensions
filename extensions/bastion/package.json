@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "bastion",
   "title": "Bastion",
-  "description": "See your Bastion focus session and start your session presets.",
+  "description": "View your focus session and daily limits, and start saved session presets, with the Bastion website blocker for macOS installed.",
   "icon": "icon.png",
   "author": "paulo_vinicius",
   "categories": ["Productivity"],
@@ -19,7 +19,7 @@
   "widgets": [
     {
       "name": "bastion-status",
-      "title": "Bastion",
+      "title": "Bastion Status",
       "description": "Your focus session, or today's limits when none runs.",
       "interval": "1m"
     }
