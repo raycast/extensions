@@ -1,6 +1,6 @@
 # Sourcetree Changelog
 
-## [Fix Folder Tree Recursion Crash] - {PR_MERGE_DATE}
+## [Fix Folder Tree Recursion Crash] - 2026-12-11
 
 - Guard `getFolderTree` against cyclic or missing parent references in Sourcetree's bookmarks plist to prevent `Maximum call stack size exceeded`
 
