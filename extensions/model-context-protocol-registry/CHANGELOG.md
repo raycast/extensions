@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add CocoIndex Code MCP Server] - {PR_MERGE_DATE}
+
+- Add CocoIndex Code to the community registry: AST-based semantic code search over a local repository, with embeddings from a local model or a cloud provider and incremental re-indexing. One tool, search. Local stdio server through `uvx --with cocoindex-code[full] cocoindex-code serve` with `COCOINDEX_CODE_ROOT_PATH` set to the repository; it needs uv.
+
 ## [Add Trading Agent Data MCP Server] - 2026-12-10
 
 - Add Trading Agent Data to the official registry: company financials from official filings and public registers in 13 markets, with every figure dated by its filing date. Eight read-only tools. Hosted Streamable HTTP server at https://www.tradingagentapp.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; works without a key on a demo tier.
