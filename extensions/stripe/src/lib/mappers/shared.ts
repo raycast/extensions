@@ -1,7 +1,7 @@
 import type Stripe from "stripe";
 
 /**
- * Small helpers shared by the view-model mappers. No Raycast imports, so everything here is unit tested.
+ * Small helpers shared by the view-model mappers. No Raycast imports.
  */
 
 /** Turns an API identifier into Title Case words, e.g. "requires_payment_method" -> "Requires Payment Method". */

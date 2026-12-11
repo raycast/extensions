@@ -26,22 +26,22 @@
 - Open in Stripe Dashboard opens the right account when its ID is known.
 - Retrying a refund after a timeout reuses its idempotency key, so it can't refund twice.
 - Data from one account or environment no longer shows under another after switching.
-- Keyboard shortcuts: Refund ⌘⇧R, Switch Environment ⌘⇧M, Switch Account ⌘⇧P; Delete uses Raycast's standard shortcut.
+- Keyboard shortcuts: Refund ⌘⇧R, Switch Environment ⌘⇧M, Switch Account ⌘⇧P, Copy ID ⌘⇧C and Copy Email ⌘⇧E in customer and subscription lists (⌘⇧C used to copy the email), Cancel Subscription Immediately ⌃⇧X; Delete uses Raycast's standard shortcut.
+- Manage Subscriptions: ⌘↵ opens the subscription in the Dashboard; the cancel actions moved to their own section, and Cancel at Period End has no shortcut.
+- Switching account keeps the current Test or Live environment. If the account has no key for it, the command says so instead of switching to the other environment.
 - Updated to the latest Stripe API version.
-- Widgets keep the currency when there is nothing to count ("CHF · Today", "CHF 0"), and All Accounts labels the balance ("Available · Acme").
-- Volume Trend shows "New" when the period before had no volume, instead of leaving the comparison out silently.
-- A widget's "Account Not Found" leads with the fix, so a narrow card still shows it.
 - Customer payments use the same shortcuts as Charges (Copy Charge ID ⌘C, View Receipt ⌘↵).
 - Events tell "Charge Failed" from "Payment Failed", and payment intents without a description show the receipt email instead of repeating their status.
-- Create Payment Link's product action reads "Create Payment Link…": it opens the form.
 
 ### Fixed
 
-- Lists with the Account and Environment dropdown no longer switch back to Live when they open.
-- Create Payment Link loads prices in one request instead of one per product, so large catalogues no longer hit Stripe's rate limit.
-- Search Stripe's empty state no longer cuts off its hint.
+- Create Payment Link loads prices in one request instead of one per product, so large catalogs no longer hit Stripe's rate limit.
 - Views opened from Manage Customers (payments, subscriptions) and other pushed screens no longer lose the active account.
-- Fill Checkout types a valid future expiry date and is only offered on macOS.
+- Fill Checkout types a valid future expiry date. Typing needs macOS; elsewhere it copies the card number.
+- Manage Customers, Manage Subscriptions, Customer Payments and Create Payment Link show an error with Reload when loading fails, instead of an empty list.
+- Error messages and "Report Error" no longer include the raw Stripe error, which can contain a masked key and the account ID.
+- Prices billed every few months read "every 3 months" instead of "/ month".
+- Adding an account while the active one has no keys makes the new account active.
 - Editing the default account no longer overwrites keys set in preferences.
 - A corrupted account list is backed up and can be reset instead of being silently replaced.
 

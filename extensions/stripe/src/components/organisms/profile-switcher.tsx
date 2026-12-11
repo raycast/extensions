@@ -16,12 +16,11 @@ export const openManageAccounts = async () => {
 };
 
 /**
- * Switches account and environment together. Both state updates are applied synchronously before either storage write
- * is awaited, so React renders the new scope once instead of briefly showing the new account in the old environment.
+ * Switches account and environment together, as one change in the profile context: both are applied in one render,
+ * written to storage in order, and rolled back together if a write fails.
  *
- * Without an environment, only the account changes and the profile context picks its environment (it keeps the current
- * one when the profile has a key for it). With one, that environment is set after the account, so it wins over the
- * context's choice and is the last value written to storage.
+ * Without an environment, only the account changes and the profile context picks its environment (the profile's
+ * default environment, else the current one). With one, that environment is used.
  *
  * Resolves to `true` once the switch is saved (or nothing had to change). On failure the setters show a failure toast
  * and roll back, and this resolves to `false` without leaving a pinned view, so callers must not report success.
@@ -37,15 +36,14 @@ export const useAccountSwitch = () => {
         return false;
       }
       const profileChanges = profileId !== activeProfile?.id;
-      const pending: Promise<boolean>[] = [];
-      if (profileChanges) pending.push(setActiveProfile(profileId));
-      if (environment && (profileChanges || environment !== activeEnvironment)) {
-        pending.push(setActiveEnvironment(environment));
-      }
+      const environmentChanges = !!environment && environment !== activeEnvironment;
+      if (!profileChanges && !environmentChanges) return true;
       // Each setter shows its own failure toast and rolls memory back to what storage holds.
-      const saved = (await Promise.all(pending)).every(Boolean);
+      const saved = profileChanges
+        ? await setActiveProfile(profileId, environment)
+        : await setActiveEnvironment(environment ?? activeEnvironment);
       // A pushed view stays on the account it was opened from; return to the root view, which follows the switch.
-      if (saved && isPinned && pending.length > 0) await popToRoot({ clearSearchBar: false });
+      if (saved && isPinned) await popToRoot({ clearSearchBar: false });
       return saved;
     },
     [profiles, activeProfile?.id, activeEnvironment, setActiveProfile, setActiveEnvironment, isPinned],

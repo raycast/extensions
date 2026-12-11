@@ -4,7 +4,7 @@ import { getInvoicePaymentRefundableAmount } from "@src/lib/refunds";
 
 /**
  * Works out what "refund the last payment" of an invoice would actually refund, before asking the user.
- * No Raycast imports: unit tested with a stub client in invoice-refunds.test.ts.
+ * No Raycast imports.
  */
 
 export type InvoiceRefundPlan =
@@ -21,7 +21,7 @@ export type InvoiceRefundPlan =
     }
   | { ok: false; reason: string };
 
-/** The subset of the Stripe client this needs, so tests can pass a stub. */
+/** The subset of the Stripe client this needs. */
 export type InvoiceRefundClient = {
   invoices: Pick<Stripe["invoices"], "retrieve">;
   paymentIntents: Pick<Stripe["paymentIntents"], "retrieve">;

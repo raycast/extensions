@@ -1,7 +1,7 @@
 import { Action, ActionPanel, closeMainWindow, Color, Icon, List } from "@raycast/api";
 import { runAppleScript, showFailureToast } from "@raycast/utils";
 import type { Card as CardType } from "@src/data/cards";
-import { createAppleScript, supportsFillCheckout } from "@src/lib/checkout";
+import { createAppleScriptArguments, FILL_CHECKOUT_APPLE_SCRIPT, supportsFillCheckout } from "@src/lib/checkout";
 
 const CAN_FILL_CHECKOUT = supportsFillCheckout(process.platform);
 
@@ -35,7 +35,7 @@ const Card = ({ card, showCategory = false, visitItem, resetRanking }: CardProps
     try {
       await visitItem(card);
       await closeMainWindow();
-      await runAppleScript(createAppleScript(card));
+      await runAppleScript(FILL_CHECKOUT_APPLE_SCRIPT, createAppleScriptArguments(card));
     } catch (error) {
       await showFailureToast(error, { title: "Failed to fill checkout" });
     }

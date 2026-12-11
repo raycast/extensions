@@ -9,15 +9,15 @@ import {
   type CurrencyAmount,
   type CurrencyOrder,
 } from "@src/lib/widgets/currency";
+import { canKeepCachedData } from "@src/lib/widgets/errors";
 import { formatCount } from "@src/lib/widgets/list";
 import { formatDayMonth, formatShortDate, STRIPE_DATE_TIME_ZONE } from "@src/lib/widgets/time";
 import { describeEarlierPeriod, PERIOD_LABELS, type VolumeSummary } from "@src/lib/widgets/volume";
-import { ENVIRONMENT_LABELS } from "@src/lib/widgets/target";
+import { environmentLabel } from "@src/lib/account-switch";
 import type { Environment } from "@src/types";
 
 /**
- * The text of each widget's stats, built from the cached summaries. No Raycast imports here, so this module is
- * unit tested.
+ * The text of each widget's stats, built from the cached summaries.
  *
  * Space: a stat's title gets one line of about 14 characters in a column of a medium card (Raycast lays out one stat
  * per page on the narrowest cards and up to four side by side at full width), and its value about 9 characters. So:
@@ -147,9 +147,28 @@ export const volumeStats = (summary: VolumeSummary, earlierPeriod?: string): Sta
     earlierPeriod ? { ...stat, detail: `${note} · ${stat.detail}`, stale: true } : stat;
   const payments = { dashboardPath: "payments", title: "Open Payments" };
 
-  const refunded = summarizeCurrencies(summary.refunded, "0");
-  const firstRefund = summary.refunded[0];
   const refundsPlus = plus(summary.refundsTruncated);
+  // A key without Refunds read access: the stat says so, as the Subscriptions card does for events.
+  const refundedStat: StatView = summary.refunded
+    ? (() => {
+        const refunded = summarizeCurrencies(summary.refunded, "0");
+        const firstRefund = summary.refunded[0];
+        return {
+          id: "refunded",
+          // The value shows the first currency; "(+2)" says there are more, listed in the tooltip.
+          title: named(refunded.more ? `Refunded (+${summary.refunded.length - 1})` : "Refunded"),
+          value: firstRefund ? `${formatStatAmount(firstRefund.amount, firstRefund.currency)}${refundsPlus}` : "0",
+          detail: `Refunded ${day}${summary.refundsTruncated ? " (at least)" : ""}: ${refunded.all || "none"}`,
+          link: payments,
+        };
+      })()
+    : {
+        id: "refunded",
+        title: named("Refunded"),
+        value: "No Access",
+        detail: "This key can't read refunds: allow Refunds read access to see the refunded total",
+        link: { command: "manage-profiles" },
+      };
   const stats: StatView[] = [
     ...currencyStats({
       id: "gross",
@@ -182,14 +201,7 @@ export const volumeStats = (summary: VolumeSummary, earlierPeriod?: string): Sta
       detail: `Failed payments ${day}`,
       link: { dashboardPath: "payments?status=failed", title: "Open Failed Payments" },
     },
-    {
-      id: "refunded",
-      // The value shows the first currency; "(+2)" says there are more, listed in the tooltip.
-      title: named(refunded.more ? `Refunded (+${summary.refunded.length - 1})` : "Refunded"),
-      value: firstRefund ? `${formatStatAmount(firstRefund.amount, firstRefund.currency)}${refundsPlus}` : "0",
-      detail: `Refunded ${day}${summary.refundsTruncated ? " (at least)" : ""}: ${refunded.all || "none"}`,
-      link: payments,
-    },
+    refundedStat,
   ];
   return stats.map(withNote);
 };
@@ -274,7 +286,12 @@ export const balanceStats = (summary: BalanceSummary, maxItems: number): StatVie
 };
 
 /** A stat of the All Accounts card, with the account it belongs to (none for the summary). */
-export type AccountStat = StatView & { updatedAt?: number; profileId?: string };
+export type AccountStat = StatView & {
+  updatedAt?: number;
+  profileId?: string;
+  /** The account failed to load for a reason that may pass (offline): the stat offers Reload first. */
+  retry?: boolean;
+};
 
 /** "1 Error", "2 Errors". */
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
@@ -307,7 +324,7 @@ export const allAccountsStats = (
   },
 ): AccountStat[] => {
   const { maxItems, notLoaded, withoutKey, narrowItems = 4, now = Date.now(), timeZone } = options;
-  const env = ENVIRONMENT_LABELS[environment];
+  const env = environmentLabel(environment);
   const errors = entries.filter((e) => !e.result.ok).length;
   const ok = entries.length - errors;
   const total = entries.length + notLoaded;
@@ -322,14 +339,17 @@ export const allAccountsStats = (
     const base = { profileId: entry.profileId };
     if (!entry.result.ok) {
       const reason = ACCOUNT_ERROR_LABELS[entry.result.errorKind];
+      // Offline or a failed load: trying again is the fix. A key problem is fixed in Manage Stripe Accounts.
+      const retry = canKeepCachedData(entry.result.errorKind);
       return [
         {
           ...base,
           id: entry.profileId,
           title: name,
           value: "Error",
-          detail: `${reason}: open Manage Stripe Accounts`,
+          detail: retry ? `${reason}: reload to try again` : `${reason}: open Manage Stripe Accounts`,
           link: { command: "manage-profiles" },
+          ...(retry ? { retry: true } : {}),
         },
       ];
     }

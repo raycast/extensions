@@ -1,9 +1,9 @@
 import type Stripe from "stripe";
 
 /**
- * The one Stripe API version this extension speaks. Used by the SDK client and by every raw `fetch`
- * (`Stripe-Version` header). It must equal the version the installed `stripe` SDK is typed for, so the
- * compiler flags a mismatch after an SDK upgrade. Do not hardcode a version anywhere else.
+ * The one Stripe API version this extension speaks, pinned on every SDK client (see `createStripeClient`). It must
+ * equal the version the installed `stripe` SDK is typed for, so the compiler flags a mismatch after an SDK upgrade.
+ * Do not hardcode a version anywhere else.
  */
 export const STRIPE_API_VERSION: Stripe.LatestApiVersion = "2026-11-18.endive";
 

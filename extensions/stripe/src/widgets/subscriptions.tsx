@@ -26,7 +26,7 @@ export default function SubscriptionsWidget() {
   const { data, updatedAt, error, isLoading, revalidate } = useWidgetData(
     "subscriptions",
     scopedTarget,
-    (client) => loadSubscriptions(client, new Date(), period),
+    (client, _target, { deadline }) => loadSubscriptions(client, new Date(), period, { deadline }),
     isSubscriptionsSummaryFor(period),
   );
   const state = getCardState({ targetState: target.targetState, targetError: target.targetError, data, error });

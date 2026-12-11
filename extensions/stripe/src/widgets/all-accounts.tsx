@@ -7,7 +7,7 @@ import {
   ReloadAction,
 } from "@src/components/widgets/widget-actions";
 import { useScopedData } from "@src/components/widgets/use-widget-data";
-import { createStripeClient } from "@src/lib/stripe-client";
+import { createWidgetStripeClient } from "@src/lib/stripe-client";
 import { getActiveProfileConfig } from "@src/utils/profile-storage";
 import {
   loadAccountSummary,
@@ -20,12 +20,8 @@ import { ALL_ACCOUNTS_MAX_PROFILES, WIDGET_MAX_ITEMS } from "@src/lib/widgets/co
 import { dashboardUrl } from "@src/lib/widgets/dashboard";
 import { classifyWidgetError, describeErrorForLog, describeLoadError } from "@src/lib/widgets/errors";
 import { getStaleProps } from "@src/lib/widgets/stale";
-import {
-  CORRUPT_ACCOUNTS,
-  ENVIRONMENT_LABELS,
-  READ_ACCOUNTS_FAILED,
-  loadAllAccountTargets,
-} from "@src/lib/widgets/target";
+import { environmentLabel } from "@src/lib/account-switch";
+import { CORRUPT_ACCOUNTS, READ_ACCOUNTS_FAILED, loadAllAccountTargets } from "@src/lib/widgets/target";
 import { parseWidgetPeriod } from "@src/lib/widgets/time";
 import { allAccountsStats } from "@src/lib/widgets/view";
 
@@ -51,11 +47,11 @@ export default function AllAccountsWidget() {
     "all-accounts",
     // The period is part of the cache scope: switching the preference never shows another period's numbers.
     resolved && resolved.targets.length > 0 ? `${resolved.scope}:${period}` : undefined,
-    (previous) => {
+    (previous, { deadline }) => {
       const now = new Date();
       return loadAllAccounts(
         split?.load ?? [],
-        (target) => loadAccountSummary(createStripeClient(target.apiKey), now, period),
+        (target) => loadAccountSummary(createWidgetStripeClient(target.apiKey), now, period, { deadline }),
         { now: now.getTime(), previous },
       );
     },
@@ -66,7 +62,7 @@ export default function AllAccountsWidget() {
     revalidate();
   };
 
-  const env = resolved ? ENVIRONMENT_LABELS[resolved.environment] : "";
+  const env = resolved ? environmentLabel(resolved.environment) : "";
   const emptyState = (() => {
     if (config.error) return READ_ACCOUNTS_FAILED;
     if (config.data?.kind === "corrupt") return CORRUPT_ACCOUNTS;
@@ -128,6 +124,7 @@ export default function AllAccountsWidget() {
               {...staleProps}
               actions={
                 <ActionPanel>
+                  {stat.retry && <ReloadAction onReload={reload} />}
                   {target && link && "dashboardPath" in link && (
                     <OpenInDashboardAction title={link.title} url={dashboardUrl(target, link.dashboardPath)} />
                   )}

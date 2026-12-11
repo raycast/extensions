@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import type Stripe from "stripe";
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
@@ -10,20 +10,19 @@ import {
   useProfileContext,
   useScopedPush,
   useStripeClient,
+  useScopeRef,
   useStripeDashboard,
-  useStripeScope,
 } from "@src/hooks";
 import type { StripeScope } from "@src/hooks/use-stripe-scope";
-import { environmentsWithKeys } from "@src/lib/account-switch";
+import { environmentLabel, environmentsWithKeys } from "@src/lib/account-switch";
+import { isResourceMissing } from "@src/components/search/load-searchable-page";
 import { humanize } from "@src/lib/mappers/shared";
 import { parseSearchInput, type StripeObjectInfo, type StripeObjectType } from "@src/lib/object-ids";
 import { STRIPE_PAGE_SIZE } from "@src/lib/pagination";
-import { redactSecrets } from "@src/lib/redact-secrets";
 import { assertScopeUnchanged } from "@src/lib/scope-guard";
 import { customerEmailQuery, customerTextQuery, MIN_SUBSTRING_LENGTH, summarizeObject } from "@src/lib/search";
 import type { Environment, StripeProfile } from "@src/types";
 import { convertTimestampToDate } from "@src/utils";
-import { getEnvironmentLabel } from "@src/utils/environment-helpers";
 import { parseStripeError } from "@src/utils/error-handling";
 
 /** What the search bar asks for: one object by id, or a customer search. */
@@ -67,11 +66,6 @@ const statusColor = (status: string): Color => {
   return Color.SecondaryText;
 };
 
-const isResourceMissing = (error: unknown) =>
-  typeof error === "object" &&
-  error !== null &&
-  ((error as { code?: string }).code === "resource_missing" || (error as { statusCode?: number }).statusCode === 404);
-
 /** Read-only: retrieves one object with the SDK resource named in `StripeObjectInfo.resource`. */
 const retrieveObject = (stripe: Stripe, object: StripeObjectInfo, id: string): Promise<unknown> => {
   if (object.resource === "checkout.sessions") return stripe.checkout.sessions.retrieve(id);
@@ -85,7 +79,7 @@ const EnvironmentSwitchAction = ({ environment }: { environment: Environment }) 
   const { setActiveEnvironment } = useProfileContext();
   return (
     <Action
-      title={`Switch to ${getEnvironmentLabel(environment)} Mode`}
+      title={`Switch to ${environmentLabel(environment)} Mode`}
       icon={Icon.Switch}
       shortcut={SHORTCUTS.SWITCH_ENVIRONMENT}
       onAction={() => setActiveEnvironment(environment)}
@@ -212,9 +206,7 @@ const SearchStripe = () => {
   const parsed = useMemo(() => parseSearchInput(searchText), [searchText]);
   const { activeProfile, activeEnvironment, profiles } = useProfileContext();
   const stripe = useStripeClient();
-  const scope = useStripeScope();
-  const scopeRef = useRef(scope);
-  scopeRef.current = scope;
+  const { scope, scopeRef } = useScopeRef();
 
   const lookup = useMemo((): Lookup | null => {
     if (parsed.kind === "id") return { kind: "retrieve", id: parsed.id, object: parsed.object };
@@ -243,14 +235,14 @@ const SearchStripe = () => {
       } catch (error) {
         if (error instanceof Error && error.name === "AbortError") throw error;
         if (isResourceMissing(error)) return { kind: "not_found" };
-        return { kind: "error", message: redactSecrets(parseStripeError(error, requested.environment)) };
+        return { kind: "error", message: parseStripeError(error, requested.environment) };
       }
     },
     [lookup, scope],
     { keepPreviousData: false, execute: stripe !== null && lookup !== null },
   );
 
-  const where = `${activeProfile?.name ?? "this account"} · ${getEnvironmentLabel(activeEnvironment)}`;
+  const where = `${activeProfile?.name ?? "this account"} · ${environmentLabel(activeEnvironment)}`;
   const otherEnvironment: Environment = activeEnvironment === "test" ? "live" : "test";
   const keyedEnvironments = environmentsWithKeys(activeProfile);
   const canSwitchTo = (environment: Environment) =>
@@ -334,7 +326,7 @@ const SearchStripe = () => {
           title={`Not Found in ${where}`}
           description={
             canSwitchTo(otherEnvironment)
-              ? `Check the ID, or try ${getEnvironmentLabel(otherEnvironment)} mode or another account.`
+              ? `Check the ID, or try ${environmentLabel(otherEnvironment)} mode or another account.`
               : "Check the ID, or try another account."
           }
           actions={switchActions}
@@ -398,11 +390,11 @@ const SearchStripe = () => {
         <List.Section title="Environment">
           <List.Item
             icon={{ source: Icon.Switch, tintColor: Color.Orange }}
-            title={`Link for ${getEnvironmentLabel(parsed.environment)} Mode`}
+            title={`Link for ${environmentLabel(parsed.environment)} Mode`}
             subtitle={
               canSwitchTo(parsed.environment)
                 ? `You are searching ${where}`
-                : `"${activeProfile?.name ?? "This account"}" has no ${getEnvironmentLabel(parsed.environment)} key`
+                : `"${activeProfile?.name ?? "This account"}" has no ${environmentLabel(parsed.environment)} key`
             }
             actions={
               <ActionPanel>

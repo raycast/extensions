@@ -1,14 +1,12 @@
 import type { Environment, StripeProfile } from "@src/types";
 import { isEnvironment, normalizeApiKey } from "@src/lib/profiles";
 import { getKeyFingerprint } from "@src/lib/key-fingerprint";
+import { environmentLabel, formatAccountScope } from "@src/lib/account-switch";
 
 /**
  * Which account and environment a widget reads, from its preferences and the extension's stored profiles.
- * No Raycast imports here, so this module is unit tested; `useWidgetTarget` feeds it from LocalStorage.
+ * No Raycast imports here; `useWidgetTarget` feeds it from LocalStorage.
  */
-
-/** The widget's `environment` preference: a fixed environment, or "follow" the one selected in the extension. */
-export type WidgetEnvironmentPreference = Environment | "follow";
 
 /**
  * The preferences target resolution reads. Widgets pass their generated `Preferences.Widgets.*` values, which satisfy
@@ -50,15 +48,9 @@ export type WidgetTargetResult =
   | { kind: "ambiguous-name"; accountName: string; count: number }
   | { kind: "missing-key"; profileName: string; environment: Environment };
 
-export const ENVIRONMENT_LABELS: Record<Environment, string> = { live: "Live", test: "Test" };
-
-/** "Acme GmbH · Live". */
-export const formatTargetLabel = (profileName: string, environment: Environment): string =>
-  `${profileName} · ${ENVIRONMENT_LABELS[environment]}`;
-
 /** "Live · Acme GmbH": environment first, for subtitles that may be cut. */
 export const formatTargetShortLabel = (profileName: string, environment: Environment): string =>
-  `${ENVIRONMENT_LABELS[environment]} · ${profileName}`;
+  `${environmentLabel(environment)} · ${profileName}`;
 
 /** The environment a widget uses: its own preference, or the extension's active one for "follow" (or anything else). */
 export const resolveWidgetEnvironment = (preference: string | undefined, active: Environment): Environment =>
@@ -86,7 +78,7 @@ export const toWidgetTarget = (profile: StripeProfile, environment: Environment)
     environment,
     apiKey,
     scope: buildScope(profile.id, environment, apiKey),
-    label: formatTargetLabel(profile.name, environment),
+    label: formatAccountScope(profile.name, environment),
     shortLabel: formatTargetShortLabel(profile.name, environment),
     accountId: profile.accountId,
   };
@@ -159,7 +151,7 @@ export const describeTargetProblem = (
       };
     case "missing-key":
       return {
-        title: `No ${ENVIRONMENT_LABELS[result.environment]} Key`,
+        title: `No ${environmentLabel(result.environment)} Key`,
         subtitle: `${result.profileName}: add one in Manage Stripe Accounts`,
       };
   }

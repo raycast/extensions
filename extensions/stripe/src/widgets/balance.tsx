@@ -10,8 +10,8 @@ import { dashboardUrl } from "@src/lib/widgets/dashboard";
 import { balanceStats } from "@src/lib/widgets/view";
 
 /**
- * Available balance per currency (default currency first, then by code), the next or expected payout, then incoming,
- * for one account. Read-only.
+ * Available balance per currency (default currency first, then by code), the next created payout (if any, and if the
+ * key may read payouts), then incoming, for one account. Read-only.
  */
 export default function BalanceWidget() {
   const preferences = getPreferenceValues<Preferences.Widgets.Balance>();

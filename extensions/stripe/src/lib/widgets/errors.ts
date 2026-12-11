@@ -2,7 +2,7 @@ import { redactSecrets } from "@src/lib/redact-secrets";
 
 /**
  * Classifies a widget's load error without ever showing its message: Stripe and network errors can echo request
- * details, so cards only show text built here. No Raycast imports here, so this module is unit tested.
+ * details, so cards only show text built here. No Raycast imports here.
  */
 
 export type WidgetErrorKind = "auth" | "permission" | "network" | "other";

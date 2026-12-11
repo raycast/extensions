@@ -12,7 +12,7 @@ import { formatDayMonth, getLocalTimeZone, wallClock } from "@src/lib/widgets/ti
 
 /**
  * The Recent Payments widget: the latest charges of one account, newest first, one request per refresh. No Raycast
- * imports here, so this module is unit tested.
+ * imports here.
  *
  * Status comes from the Charges command's mapper (`toChargeViewModel`), so the widget and the command agree on what is
  * refunded, disputed or failed. The customer is the expanded Customer's name or email when the key may read customers,
@@ -29,19 +29,32 @@ export const RECENT_PAYMENTS_MAX_ITEMS = 3;
 export const RECENT_PAYMENTS_READ_LIMIT = 10;
 
 /**
- * Leaves out failed charges whose payment intent has another charge that didn't fail: the customer retried and paid,
- * so the failure is history, not news. Failures that were never retried stay.
+ * Leaves out failed charges whose payment intent has a succeeded charge: the customer retried and paid, so the failure
+ * is history, not news. Of several failures on the same payment intent that never succeeded, only the newest stays.
+ * Failures without a payment intent all stay.
  */
-export const withoutRetriedFailures = <T extends Pick<ChargeSource, "status" | "payment_intent">>(
+export const withoutRetriedFailures = <T extends Pick<ChargeSource, "id" | "status" | "payment_intent" | "created">>(
   charges: readonly T[],
 ): T[] => {
-  const settled = new Set(
+  const intentOf = (c: T) => getStripeId(c.payment_intent);
+  const paid = new Set(
     charges
-      .filter((c) => c.status !== "failed")
-      .map((c) => getStripeId(c.payment_intent))
+      .filter((c) => c.status === "succeeded")
+      .map(intentOf)
       .filter(Boolean),
   );
-  return charges.filter((c) => c.status !== "failed" || !settled.has(getStripeId(c.payment_intent)));
+  const newestFailure = new Map<string, T>();
+  for (const c of charges) {
+    const intent = intentOf(c);
+    if (c.status !== "failed" || !intent || paid.has(intent)) continue;
+    const kept = newestFailure.get(intent);
+    if (!kept || c.created > kept.created) newestFailure.set(intent, c);
+  }
+  return charges.filter((c) => {
+    const intent = intentOf(c);
+    if (c.status !== "failed" || !intent) return true;
+    return !paid.has(intent) && newestFailure.get(intent)?.id === c.id;
+  });
 };
 
 export type RecentPaymentsClient = {
@@ -64,8 +77,6 @@ export type RecentPayment = {
   statusLabel: string;
   /** Customer name or email, billing name or email, receipt email, else a short description. */
   customer?: string;
-  /** What `customer` is, so the card can shorten it: a person's name, an email, or a description. */
-  customerKind?: CustomerKind;
   /** "Visa •••• 4242": brand and last four digits only. */
   card?: string;
   /** Below the Dashboard's base URL: the payment intent's page, else the charge's. */
@@ -103,44 +114,21 @@ const customerName = (customer: RecentChargeSource["customer"]): string | undefi
   return clean(c.name) ?? clean(c.email);
 };
 
-export type CustomerKind = "name" | "email" | "description";
-
-const isEmail = (text: string) => /^[^\s@]+@[^\s@]+$/.test(text);
-
-/** Who paid, and what kind of text that is. */
-export const describeCustomerWithKind = (
-  charge: RecentChargeSource,
-): { text: string; kind: CustomerKind } | undefined => {
-  const named = customerName(charge.customer) ?? clean(charge.billing_details?.name);
-  if (named) return { text: named, kind: isEmail(named) ? "email" : "name" };
-  const email = clean(charge.billing_details?.email) ?? clean(charge.receipt_email);
-  if (email) return { text: email, kind: "email" };
-  const description = clean(charge.description);
-  return description ? { text: cut(description, MAX_DESCRIPTION_LENGTH), kind: "description" } : undefined;
-};
-
-export const describeCustomer = (charge: RecentChargeSource): string | undefined =>
-  describeCustomerWithKind(charge)?.text;
-
-/** Longest shortened customer shown in a row. */
-export const MAX_SHORT_CUSTOMER_LENGTH = 16;
-
-/**
- * The customer as a row shows it: "Lena Müller" → "Lena M.", "lena@example.com" → "lena", a description cut short.
- * The full text is in the status icon's tooltip.
- */
-export const shortenCustomer = (text: string, kind: CustomerKind = "name"): string => {
-  if (kind === "email") return cut(text.split("@")[0], MAX_SHORT_CUSTOMER_LENGTH);
-  if (kind === "description") return cut(text, MAX_SHORT_CUSTOMER_LENGTH);
-  const words = text.split(/\s+/).filter(Boolean);
-  const last = words.length > 1 ? Array.from(words[words.length - 1])[0] : undefined;
-  const short = last && /\p{L}/u.test(last) ? `${words[0]} ${last.toUpperCase()}.` : text;
-  return cut(short, MAX_SHORT_CUSTOMER_LENGTH);
-};
+/** Who paid: customer name or email, billing name or email, receipt email, else a short description. */
+const describeCustomer = (charge: RecentChargeSource): string | undefined =>
+  customerName(charge.customer) ??
+  clean(charge.billing_details?.name) ??
+  clean(charge.billing_details?.email) ??
+  clean(charge.receipt_email) ??
+  (() => {
+    const description = clean(charge.description);
+    return description && cut(description, MAX_DESCRIPTION_LENGTH);
+  })();
 
 export const toRecentPayment = (charge: RecentChargeSource): RecentPayment => {
   const view = toChargeViewModel(charge);
   const status = getStatus(charge);
+  const customer = describeCustomer(charge);
   return {
     id: charge.id,
     amount: charge.amount,
@@ -148,11 +136,8 @@ export const toRecentPayment = (charge: RecentChargeSource): RecentPayment => {
     created: charge.created,
     status,
     statusLabel: status === "uncaptured" ? `${view.iconTooltip} · Uncaptured` : view.iconTooltip,
-    ...(() => {
-      const customer = describeCustomerWithKind(charge);
-      return customer ? { customer: customer.text, customerKind: customer.kind } : {};
-    })(),
-    card: view.card?.label || undefined,
+    ...(customer ? { customer } : {}),
+    ...(view.card?.label ? { card: view.card.label } : {}),
     dashboardPath: view.dashboardPath,
   };
 };
@@ -190,6 +175,8 @@ const PAYMENT_STATUSES = new Set<string>([
   "other",
 ]);
 
+const isOptionalString = (value: unknown): boolean => value === undefined || typeof value === "string";
+
 const isRecentPayment = (value: unknown): boolean =>
   hasFields(value, {
     id: "string",
@@ -199,7 +186,10 @@ const isRecentPayment = (value: unknown): boolean =>
     status: "string",
     statusLabel: "string",
     dashboardPath: "string",
-  }) && PAYMENT_STATUSES.has((value as { status: string }).status);
+  }) &&
+  PAYMENT_STATUSES.has((value as RecentPayment).status) &&
+  isOptionalString((value as RecentPayment).customer) &&
+  isOptionalString((value as RecentPayment).card);
 
 export const isRecentPayments = (value: unknown): value is RecentPayments =>
   hasFields(value, { payments: "object" }) &&
@@ -246,7 +236,6 @@ export type RecentPaymentItemView = {
   id: string;
   /** The exact amount without a zero fraction ("CHF 49", "CHF 49.90"): it leads the row. */
   title: string;
-  subtitle?: string;
   status: PaymentStatus;
   /** "Succeeded · Visa •••• 4242". */
   iconTooltip: string;
@@ -279,7 +268,6 @@ export const recentPaymentItems = (
     return {
       id: payment.id,
       title: formatAmount(payment.amount, payment.currency, { trimZeroFraction: true }),
-      subtitle: payment.customer && shortenCustomer(payment.customer, payment.customerKind),
       status: payment.status,
       iconTooltip: [payment.statusLabel, payment.customer, payment.card].filter(Boolean).join(" · "),
       time: {

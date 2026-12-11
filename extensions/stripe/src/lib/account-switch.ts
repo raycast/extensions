@@ -1,5 +1,5 @@
 import type { Environment, StripeProfile } from "@src/types";
-import { isEnvironment, maskApiKey, normalizeApiKey } from "@src/lib/profiles";
+import { getProfileKey, isEnvironment, maskApiKey, normalizeApiKey } from "@src/lib/profiles";
 
 /**
  * Pure logic for showing and switching the active account (profile) and environment. No Raycast imports.
@@ -13,8 +13,7 @@ export const environmentLabel = (env: Environment): string => (env === "test" ? 
 /** The environments a profile has an API key for, in {@link ENVIRONMENT_ORDER}. */
 export const environmentsWithKeys = (
   profile: Pick<StripeProfile, "testApiKey" | "liveApiKey"> | null | undefined,
-): Environment[] =>
-  ENVIRONMENT_ORDER.filter((env) => !!normalizeApiKey(env === "test" ? profile?.testApiKey : profile?.liveApiKey));
+): Environment[] => ENVIRONMENT_ORDER.filter((env) => !!normalizeApiKey(getProfileKey(profile, env)));
 
 export type AccountScopeValue = { profileId: string; environment: Environment };
 
@@ -42,7 +41,7 @@ export const formatAccountScope = (profileName: string | undefined, environment:
 
 /**
  * Titles of the package.json view commands, by command name. Raycast has no API for the running command's title, and
- * importing package.json into the bundle is not reliable, so this is kept in sync by a unit test.
+ * importing package.json into the bundle is not reliable, so keep this in sync with package.json.
  */
 export const COMMAND_TITLES: Readonly<Record<string, string>> = {
   "manage-profiles": "Manage Stripe Accounts",
@@ -134,7 +133,7 @@ export const listAccountScopes = (
 ): AccountScopeEntry[] =>
   profiles.flatMap((profile) =>
     environmentsWithKeys(profile).map((environment) => {
-      const key = environment === "test" ? profile.testApiKey : profile.liveApiKey;
+      const key = getProfileKey(profile, environment);
       const subtitle = [profile.accountId, maskApiKey(key)].filter(Boolean).join(" · ");
       const label = environmentLabel(environment);
       return {

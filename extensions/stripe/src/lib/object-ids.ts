@@ -1,6 +1,6 @@
 /**
- * Recognises what a user pasted into a search bar: a Stripe object id, a Stripe Dashboard URL, an email, or plain
- * text. No Raycast imports: unit tested in object-ids.test.ts.
+ * Recognizes what a user pasted into a search bar: a Stripe object id, a Stripe Dashboard URL, an email, or plain
+ * text. No Raycast imports.
  */
 
 export type StripeObjectType =

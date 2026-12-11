@@ -2,7 +2,7 @@ import type { WidgetName } from "@src/lib/widgets/constants";
 
 /**
  * The envelope widgets cache their data in, and the checks that decide whether a cached envelope or an error belongs to
- * the card asking for it. No Raycast imports here, so this module is unit tested.
+ * the card asking for it. No Raycast imports here.
  *
  * Raycast's cache is shared by every entry point of the extension, and `useCachedPromise` keys it by the hash of the
  * function's source text plus its arguments. Widgets share one data hook (the same function text), so the widget name
@@ -10,7 +10,7 @@ import type { WidgetName } from "@src/lib/widgets/constants";
  */
 
 /** Bump when the shape of any widget's cached value changes, so data cached by an older build is dropped. */
-export const WIDGET_CACHE_VERSION = 8;
+export const WIDGET_CACHE_VERSION = 9;
 
 export type ScopedEnvelope<T> = {
   widget: WidgetName;
@@ -39,6 +39,12 @@ export const readEnvelope = <T>(
   return cached as ScopedEnvelope<T>;
 };
 
+const toError = (value: unknown): Error => {
+  if (!isRecord(value)) return new Error(String(value));
+  const message = typeof value.message === "string" ? value.message : "Widget load failed";
+  return Object.assign(new Error(message), value);
+};
+
 /**
  * Which scope each load error came from. A failed load for one account must not show under another after a switch:
  * the data hook keeps its last error until the next load settles.
@@ -46,11 +52,14 @@ export const readEnvelope = <T>(
 export class ErrorScopes {
   private readonly scopes = new WeakMap<object, string>();
 
-  /** Records that `error` came from a load for `scope`, and returns it as an object (primitives become an Error). */
-  record(error: unknown, scope: string): object {
-    const object = isRecord(error) ? error : new Error(String(error));
-    this.scopes.set(object, scope);
-    return object;
+  /**
+   * Records that `error` came from a load for `scope`, and returns it as an Error. Anything else is wrapped in one: an
+   * object's own fields (Stripe's `type`, `statusCode`, `code`) are copied, so the error is classified the same.
+   */
+  record(error: unknown, scope: string): Error {
+    const wrapped = error instanceof Error ? error : toError(error);
+    this.scopes.set(wrapped, scope);
+    return wrapped;
   }
 
   /** `error` if it came from a load for `scope`, else undefined. */

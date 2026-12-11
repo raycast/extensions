@@ -8,8 +8,7 @@ import {
 } from "@src/lib/search";
 
 /**
- * Loads one page of a searchable read view (see `useSearchableList`). No Raycast imports: unit tested in
- * load-searchable-page.test.ts with fake list and search endpoints.
+ * Loads one page of a searchable read view (see `useSearchableList`). No Raycast imports.
  */
 
 /** How many list or search pages one load may read to find a match when results are filtered client-side. */
@@ -36,7 +35,8 @@ export type PageEndpoints<T> = {
   onSearchFallback: (error: unknown, raw: boolean) => void;
 };
 
-const isResourceMissing = (error: unknown) =>
+/** True for Stripe's "No such …" error (`resource_missing`, or a 404). */
+export const isResourceMissing = (error: unknown) =>
   typeof error === "object" &&
   error !== null &&
   ((error as { code?: string }).code === "resource_missing" || (error as { statusCode?: number }).statusCode === 404);

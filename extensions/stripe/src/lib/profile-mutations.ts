@@ -1,5 +1,5 @@
 import type { Environment, StripeProfile } from "@src/types";
-import { resolveActiveProfileId } from "@src/lib/profiles";
+import { hasAnyApiKey, resolveActiveProfileId } from "@src/lib/profiles";
 
 /**
  * Pure state transitions for the profile list and the active profile id, so the provider can apply the profiles and
@@ -11,11 +11,14 @@ export type ProfileState = {
   activeProfileId: string | null;
 };
 
-/** Appends a profile. It becomes active when there was no active profile. */
+/**
+ * Appends a profile. It becomes active when there was no active profile, or when the active profile has no API key
+ * at all (such as the key-less default profile on first run), so the first account added is the one in use.
+ */
 export const addProfileToState = (state: ProfileState, profile: StripeProfile): ProfileState => {
   const profiles = [...state.profiles, profile];
-  const activeProfileId =
-    state.activeProfileId && profiles.some((p) => p.id === state.activeProfileId) ? state.activeProfileId : profile.id;
+  const current = state.activeProfileId ? state.profiles.find((p) => p.id === state.activeProfileId) : undefined;
+  const activeProfileId = current && hasAnyApiKey(current) ? current.id : profile.id;
   return { profiles, activeProfileId };
 };
 

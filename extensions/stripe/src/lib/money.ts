@@ -3,7 +3,7 @@
  * decimals. Never divide by 100 directly: use these.
  *
  * Exponents follow Stripe's docs (https://docs.stripe.com/currencies#zero-decimal and #three-decimal).
- * No Raycast imports here, so this module is unit tested and shared by commands, widgets and AI tools.
+ * No Raycast imports, so it is shared by commands, widgets and AI tools.
  */
 
 /** Currencies Stripe treats as having no minor unit: the amount is in whole units. */
@@ -39,12 +39,6 @@ export const getCurrencyExponent = (currency: string): number => {
 
 /** Converts a Stripe minor-unit amount to major units, e.g. 1050 USD -> 10.5, 1000 JPY -> 1000. */
 export const toMajorUnits = (amount: number, currency: string): number => amount / 10 ** getCurrencyExponent(currency);
-
-/** Converts major units to a Stripe minor-unit integer, e.g. 10.5 USD -> 1050. Rounds half away from zero. */
-export const toMinorUnits = (major: number, currency: string): number => {
-  const factor = 10 ** getCurrencyExponent(currency);
-  return Math.sign(major) * Math.round(Math.abs(major) * factor);
-};
 
 export type FormatAmountOptions = {
   /** Show "+" for positive amounts, e.g. for balance transactions. Default false. */

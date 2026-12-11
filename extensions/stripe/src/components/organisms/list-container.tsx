@@ -2,7 +2,7 @@ import { useRef } from "react";
 import { List, Action, ActionPanel, Color, Icon, Image, environment, openExtensionPreferences } from "@raycast/api";
 import { useProfileContext } from "@src/hooks";
 import { SHORTCUTS } from "@src/constants/keyboard-shortcuts";
-import { isEnvironment } from "@src/lib/profiles";
+import { getProfileKey, isEnvironment } from "@src/lib/profiles";
 import {
   buildNavigationTitle,
   decodeAccountScope,
@@ -172,7 +172,7 @@ export const useAccountScopeLabel = (): string => {
 export function ListContainer({ children, filter, navigationTitle, ...listProps }: ListContainerProps) {
   const { activeProfile, activeEnvironment, profiles, isPinned } = useProfileContext();
 
-  const currentApiKey = activeEnvironment === "test" ? activeProfile?.testApiKey : activeProfile?.liveApiKey;
+  const currentApiKey = getProfileKey(activeProfile, activeEnvironment);
   const hasNoApiKey = !currentApiKey;
   const hasNoKeys = !activeProfile?.testApiKey && !activeProfile?.liveApiKey;
   const otherKeyed = environmentsWithKeys(activeProfile).filter((env) => env !== activeEnvironment);

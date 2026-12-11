@@ -2,9 +2,9 @@ import { useMemo, useRef } from "react";
 import { Cache } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import type Stripe from "stripe";
-import { createStripeClient } from "@src/lib/stripe-client";
+import { createWidgetStripeClient } from "@src/lib/stripe-client";
 import { ScopeChangedError } from "@src/lib/scope-guard";
-import type { WidgetName } from "@src/lib/widgets/constants";
+import { widgetLoadDeadline, type WidgetName } from "@src/lib/widgets/constants";
 import { describeErrorForLog } from "@src/lib/widgets/errors";
 import { ErrorScopes, WIDGET_CACHE_VERSION, readEnvelope, type ScopedEnvelope } from "@src/lib/widgets/scoped-cache";
 import type { WidgetTarget } from "@src/lib/widgets/target";
@@ -49,18 +49,22 @@ const writeCached = (widget: WidgetName, scope: string, envelope: unknown) => {
   }
 };
 
+/** What a load gets besides the previous value: `deadline` (unix ms) after which it requests no further list page. */
+export type WidgetLoadContext = { deadline: number };
+
 /**
  * Loads data cached per widget and `scope` (undefined: not yet known, nothing runs). Widget name and scope are the
  * hook's arguments, the widget picks its own cache namespace and the envelope stores both, so one widget's data never
  * shows in another, or one account's under another. Anything
  * cached for another widget, scope or build, or whose value fails `isValid`, is dropped; so is an error from a load
  * for another scope. `load` must return only what the card shows (it is cached); it may read `previous`, the last
- * value for this scope.
+ * value for this scope, and must stop reading lists at `context.deadline` (see `listCapped`), returning what it read
+ * marked as truncated: that result is shown and cached like any capped one.
  */
 export const useScopedData = <T>(
   widget: WidgetName,
   scope: string | undefined,
-  load: (previous: T | undefined) => Promise<T>,
+  load: (previous: T | undefined, context: WidgetLoadContext) => Promise<T>,
   isValid: (value: unknown) => value is T,
 ) => {
   const loadRef = useRef(load);
@@ -79,9 +83,10 @@ export const useScopedData = <T>(
   const { data, error, isLoading, revalidate } = usePromise(
     async (name: WidgetName, requested: string): Promise<ScopedEnvelope<T>> => {
       try {
+        const context: WidgetLoadContext = { deadline: widgetLoadDeadline() };
         if (scopeRef.current !== requested) throw new ScopeChangedError();
         const previous = previousRef.current?.scope === requested ? previousRef.current.value : undefined;
-        const value = await loadRef.current(previous);
+        const value = await loadRef.current(previous, context);
         // A response for a scope the card no longer shows is dropped.
         if (scopeRef.current !== requested) throw new ScopeChangedError();
         const envelope: ScopedEnvelope<T> = {
@@ -102,7 +107,9 @@ export const useScopedData = <T>(
   );
 
   const loaded = readEnvelope(data, { widget, scope }, isValid);
-  const scoped = loaded && (!cached || loaded.updatedAt >= cached.updatedAt) ? loaded : cached;
+  // This process's own load is the newest data for the scope: comparing timestamps with the cache could prefer an
+  // older value written under a skewed clock.
+  const scoped = loaded ?? cached;
   previousRef.current = scoped;
   return {
     data: scoped?.value,
@@ -115,12 +122,13 @@ export const useScopedData = <T>(
 
 /**
  * Loads a single-account widget's data for `target` with a client for its key, cached per widget and target scope
- * (profile, environment and key fingerprint). Read-only: `load` gets a client, but widgets never call a Stripe write.
+ * (profile, environment and key fingerprint). The client uses the widget request settings (a short timeout, one
+ * retry), so a slow request can't outlast the refresh. Read-only: `load` gets a client, but widgets never call a Stripe write.
  */
 export const useWidgetData = <T>(
   widget: WidgetName,
   target: WidgetTarget | undefined,
-  load: (client: Stripe, target: WidgetTarget) => Promise<T>,
+  load: (client: Stripe, target: WidgetTarget, context: WidgetLoadContext) => Promise<T>,
   isValid: (value: unknown) => value is T,
 ) => {
   const targetRef = useRef(target);
@@ -128,10 +136,10 @@ export const useWidgetData = <T>(
   return useScopedData<T>(
     widget,
     target?.scope,
-    () => {
+    (_previous, context) => {
       const current = targetRef.current;
       if (!current) throw new ScopeChangedError();
-      return load(createStripeClient(current.apiKey), current);
+      return load(createWidgetStripeClient(current.apiKey), current, context);
     },
     isValid,
   );

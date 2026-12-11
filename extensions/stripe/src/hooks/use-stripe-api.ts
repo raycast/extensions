@@ -1,10 +1,8 @@
-import { useRef } from "react";
 import type Stripe from "stripe";
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useStripeClient } from "@src/hooks/use-stripe-client";
-import { isSameScope, useStripeScope, type StripeScope } from "@src/hooks/use-stripe-scope";
+import { isSameScope, useScopeRef, type StripeScope } from "@src/hooks/use-stripe-scope";
 import { buildListParams, toCursorPage, type CursorPage, type StripeListParams } from "@src/lib/pagination";
-import { redactSecrets } from "@src/lib/redact-secrets";
 import { assertScopeUnchanged } from "@src/lib/scope-guard";
 import type { Environment } from "@src/types";
 import { parseStripeError } from "@src/utils/error-handling";
@@ -26,22 +24,9 @@ import { parseStripeError } from "@src/utils/error-handling";
 type CacheKey = { resource: string; scope: StripeScope };
 
 const showLoadFailure = (error: Error, label: string, environment: Environment) =>
-  showFailureToast(new Error(redactSecrets(parseStripeError(error, environment))), {
+  showFailureToast(new Error(parseStripeError(error, environment)), {
     title: `Failed to Load ${label}`,
   });
-
-/**
- * The current scope, plus a ref that always holds the scope of the latest render. Fetchers compare against the
- * ref after each `await`, because their closure only knows the scope they were created in.
- */
-const useScopeRef = () => {
-  const scope = useStripeScope();
-  const scopeRef = useRef(scope);
-  // Updated during render on purpose: the abort in @raycast/utils runs in a later effect, and a response that
-  // resolves in between must already see the new scope.
-  scopeRef.current = scope;
-  return { scope, scopeRef };
-};
 
 /**
  * Loads a single Stripe resource, e.g. the balance.

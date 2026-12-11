@@ -22,6 +22,7 @@ import { withProfileContext } from "@src/components";
 import { SHORTCUTS } from "@src/constants/keyboard-shortcuts";
 import { hasAnyApiKey, isDefaultProfile, isEnvironment, maskApiKey, normalizeApiKey } from "@src/lib/profiles";
 import { REMOVE_ALL_KEYS_UPDATE } from "@src/lib/profile-mutations";
+import { environmentLabel } from "@src/lib/account-switch";
 import {
   checkKeyAccount,
   resolveAccountId,
@@ -47,8 +48,6 @@ const PROFILE_COLORS = [
 
 /** Dropdown value for "no default environment: keep the one last used". */
 const LAST_USED = "last-used";
-
-const ENVIRONMENT_LABEL: Record<Environment, string> = { test: "Test", live: "Live" };
 
 type ProfileFormValues = {
   name: string;
@@ -227,7 +226,7 @@ const ProfileForm = ({ profile, onSubmit }: ProfileFormProps) => {
           ),
         );
         toast.style = Toast.Style.Failure;
-        toast.title = `${invalid.map(({ environment }) => ENVIRONMENT_LABEL[environment]).join(" and ")} Key Not Accepted`;
+        toast.title = `${invalid.map(({ environment }) => environmentLabel(environment)).join(" and ")} Key Not Accepted`;
         toast.message = "Stripe rejected the key. Check it and try again.";
         return;
       }
@@ -411,7 +410,7 @@ const profileAccessories = (profile: StripeProfile, isActive: boolean): List.Ite
     if (!key) continue;
     const isDefaultEnvironment = profile.defaultEnvironment === environment;
     accessories.push({
-      tag: { value: ENVIRONMENT_LABEL[environment], color: environment === "test" ? Color.Blue : Color.Green },
+      tag: { value: environmentLabel(environment), color: environment === "test" ? Color.Blue : Color.Green },
       icon: isDefaultEnvironment ? Icon.Star : undefined,
       tooltip: `${maskApiKey(key)}${isDefaultEnvironment ? " (default environment)" : ""}`,
     });
@@ -561,6 +560,15 @@ const ManageProfiles = () => {
                         shortcut={SHORTCUTS.OPEN_PREFERENCES}
                       />
                     )}
+                  </ActionPanel.Section>
+                  {/* Always present, so a destructive action is never the first or second (⌘↵) action. */}
+                  <ActionPanel.Section>
+                    <Action
+                      title="Add New Profile"
+                      icon={Icon.Plus}
+                      onAction={() => push(<ProfileForm onSubmit={handleCreateProfile} />)}
+                      shortcut={Keyboard.Shortcut.Common.New}
+                    />
                   </ActionPanel.Section>
                   <ActionPanel.Section>
                     {hasAnyApiKey(profile) && (

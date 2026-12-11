@@ -4,21 +4,21 @@ import { useCachedPromise } from "@raycast/utils";
 import type Stripe from "stripe";
 import { ProfileSwitcherActions, withProfileContext } from "@src/components";
 import { buildNavigationTitle } from "@src/lib/account-switch";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { RefundForm, RefundTarget, runMutation, useConfirmMutation, useInFlightGuard } from "@src/components/mutations";
-import { isSameScope, useProfileContext, useStripeClient, useStripeDashboard, useStripeScope } from "@src/hooks";
+import { isSameScope, useProfileContext, useScopeRef, useStripeClient, useStripeDashboard } from "@src/hooks";
 import type { StripeScope } from "@src/hooks/use-stripe-scope";
 import { SHORTCUTS } from "@src/constants/keyboard-shortcuts";
 import { formatAmount } from "@src/lib/money";
 import { getChargeRefundableAmount } from "@src/lib/refunds";
 import { createIdempotencyKeyStore } from "@src/lib/idempotency";
 import { getCustomerLabel } from "@src/lib/customers";
-import { handleStripeError } from "@src/utils/error-handling";
+import { getStripeId } from "@src/lib/mappers/shared";
+import { STRIPE_PAGE_SIZE } from "@src/lib/pagination";
+import { handleStripeError, parseStripeError } from "@src/utils/error-handling";
 
 /** A loaded charge and the scope (profile, environment, key) it was loaded from. */
 type ChargeRow = { charge: Stripe.Charge; scope: StripeScope };
-
-const PAGE_SIZE = 25;
 
 /**
  * Props for the CustomerPaymentsList component.
@@ -44,11 +44,6 @@ const getStatusTooltip = (charge: Stripe.Charge): string => {
   return charge.status.charAt(0).toUpperCase() + charge.status.slice(1);
 };
 
-const getPaymentIntentId = (charge: Stripe.Charge): string | null => {
-  if (!charge.payment_intent) return null;
-  return typeof charge.payment_intent === "string" ? charge.payment_intent : charge.payment_intent.id;
-};
-
 /**
  * Customer Payments View - Displays payments (charges) for a specific customer.
  *
@@ -61,21 +56,19 @@ const getPaymentIntentId = (charge: Stripe.Charge): string | null => {
  */
 export function CustomerPaymentsList({ customerId, customerLabel }: CustomerPaymentsListProps) {
   const { activeEnvironment, activeProfile, isReadOnly } = useProfileContext();
-  const scope = useStripeScope();
   const { dashboardUrl } = useStripeDashboard();
   const stripe = useStripeClient();
   const confirmMutation = useConfirmMutation();
   const runExclusive = useInFlightGuard();
   const { push } = useScopedPush();
   // Latest scope, read after `await`s: a charge loaded from another profile, environment or key is never refunded.
-  const scopeRef = useRef(scope);
-  scopeRef.current = scope;
+  const { scope, scopeRef } = useScopeRef();
   const isCurrent = (row: ChargeRow) => isSameScope(row.scope, scopeRef.current);
   // One key per full refund (charge and amount), reused until it succeeds: retrying after a timeout that Stripe did
   // process can't refund twice.
   const [idempotencyKeys] = useState(() => createIdempotencyKeyStore("refund"));
 
-  const { isLoading, data, pagination, revalidate } = useCachedPromise(
+  const { isLoading, data, error, pagination, revalidate } = useCachedPromise(
     (id: string, scope: StripeScope) =>
       async ({ cursor }: { page: number; cursor?: string }) => {
         if (!stripe) {
@@ -83,7 +76,7 @@ export function CustomerPaymentsList({ customerId, customerLabel }: CustomerPaym
         }
         const charges = await stripe.charges.list({
           customer: id,
-          limit: PAGE_SIZE,
+          limit: STRIPE_PAGE_SIZE,
           ...(cursor ? { starting_after: cursor } : {}),
         });
         return {
@@ -96,6 +89,7 @@ export function CustomerPaymentsList({ customerId, customerLabel }: CustomerPaym
     {
       // Never show (and act on) the previous account's or environment's charges while the new scope loads.
       keepPreviousData: false,
+      execute: stripe !== null,
       onError: (error) => handleStripeError(error, "load payments", activeEnvironment),
     },
   );
@@ -182,15 +176,29 @@ export function CustomerPaymentsList({ customerId, customerLabel }: CustomerPaym
         activeEnvironment,
       )}
     >
-      <List.EmptyView
-        title="No Payments"
-        description="This customer has no payments yet."
-        actions={
-          <ActionPanel>
-            <ProfileSwitcherActions />
-          </ActionPanel>
-        }
-      />
+      {error && !data?.length ? (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Could Not Load Payments"
+          description={parseStripeError(error, activeEnvironment)}
+          actions={
+            <ActionPanel>
+              <Action title="Reload" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              <ProfileSwitcherActions />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <List.EmptyView
+          title="No Payments"
+          description="This customer has no payments yet."
+          actions={
+            <ActionPanel>
+              <ProfileSwitcherActions />
+            </ActionPanel>
+          }
+        />
+      )}
       {data?.map((row) => {
         const { charge } = row;
         // Charges from another profile, environment or key stay read-only until the current scope has loaded, and a
@@ -198,7 +206,7 @@ export function CustomerPaymentsList({ customerId, customerLabel }: CustomerPaym
         const refundable = getChargeRefundableAmount(charge);
         const canRefund = !isReadOnly && refundable > 0 && isSameScope(row.scope, scope);
         const isPartiallyRefunded = charge.amount_refunded > 0 && !charge.refunded;
-        const paymentIntentId = getPaymentIntentId(charge);
+        const paymentIntentId = getStripeId(charge.payment_intent);
 
         return (
           <List.Item

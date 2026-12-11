@@ -12,14 +12,14 @@ import type Stripe from "stripe";
 /**
  * The Volume Trend widget: gross volume per local day for the last N days (ending today), per currency. The change is
  * computed from complete days only: the last N complete days (yesterday back N days) against the N complete days
- * before them, so today's partial day never biases it. No Raycast imports here, so this module is unit tested.
+ * before them, so today's partial day never biases it.
  *
  * Gross volume is the Volume widget's (`summarizeVolume`): `amount_captured` of succeeded, captured charges, refunds not
  * subtracted. Days are local calendar days (midnight to midnight, DST-safe via `startOfLocalDay`); today is the day so
  * far. Currencies are never added or compared.
  *
- * The 2N + 1 days of charges (today and 2N complete days) are read newest first with a page cap, so a cap cuts the
- * oldest days. A day the read didn't fully cover has no value (`null`, a gap in the chart), never a zero, and the
+ * The 2N + 1 days of charges (today and 2N complete days) are read newest first with a page cap and a deadline, so
+ * either cuts the oldest days. A day the read didn't fully cover has no value (`null`, a gap in the chart), never a zero, and the
  * comparison is left out unless all 2N complete days were covered.
  */
 
@@ -36,7 +36,8 @@ export const trendDayCount = (days: TrendDays): number => 2 * days + 1;
 /**
  * List requests per refresh for the charges of 2N + 1 days: 30 pages, 3,000 charges (about 50 a day over 61 days, 100
  * a day over 31). Requests are sequential and the widget refreshes every 30 minutes, far below Stripe's read rate limit. A busier
- * account loses its oldest days (gaps, and no comparison), never a wrong total.
+ * account, or a read that reaches the refresh's deadline, loses its oldest days (gaps, and no comparison), never a
+ * wrong total.
  */
 export const VOLUME_TREND_MAX_PAGES = 30;
 
@@ -54,7 +55,7 @@ export type VolumeTrendSummary = {
   dayStarts: number[];
   /** Currencies with gross volume in the days that were fully read, default currency first, then by code. */
   currencies: CurrencyTrend[];
-  /** Charges hit the page cap: the oldest days were not (fully) read. */
+  /** Charges hit the page cap or the deadline: the oldest days were not (fully) read. */
   truncated: boolean;
   defaultCurrency?: string;
 };
@@ -122,12 +123,13 @@ export const loadVolumeTrend = async (
   client: VolumeTrendClient,
   now: Date,
   days: TrendDays,
-  timeZone?: string,
+  { timeZone, deadline }: { timeZone?: string; deadline?: number } = {},
 ): Promise<VolumeTrendSummary> => {
   const dayStarts = localDayStarts(now, trendDayCount(days), timeZone);
   const [charges, defaultCurrency] = await Promise.all([
     listCapped<VolumeCharge>((page) => client.charges.list({ ...page, created: { gte: dayStarts[0] } }), {
       maxPages: VOLUME_TREND_MAX_PAGES,
+      deadline,
     }),
     loadDefaultCurrency(client),
   ]);

@@ -41,7 +41,7 @@ export default function VolumeTrendWidget() {
   const { data, updatedAt, error, isLoading, revalidate } = useWidgetData(
     "volume-trend",
     scopedTarget,
-    (client) => loadVolumeTrend(client, new Date(), days),
+    (client, _target, { deadline }) => loadVolumeTrend(client, new Date(), days, { deadline }),
     isVolumeTrendSummaryFor(days),
   );
   const state = getCardState({ targetState: target.targetState, targetError: target.targetError, data, error });

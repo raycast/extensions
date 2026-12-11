@@ -1,13 +1,11 @@
 import { showToast, Toast } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
 import type { Environment } from "@src/types";
-import { handleStripeError } from "@src/utils/error-handling";
-import { classifyStripeError, PERMISSION_DENIED_MESSAGE } from "@src/lib/key-validation";
+import { handleMutationError } from "@src/utils/error-handling";
 import { showReadOnlyToast } from "@src/components/mutations/read-only";
 
 /**
  * Runs a Stripe mutation behind a progress toast. On success the toast turns into `successTitle`; on failure
- * one failure toast is shown through `handleStripeError` (which hides API keys) and `undefined` is returned.
+ * one failure toast is shown through `handleMutationError` (which hides API keys) and `undefined` is returned.
  * A permission error (403, typically a restricted key without write access) gets a message that says so.
  *
  * Pass `readOnly` (the context's `isReadOnly`): a read-only profile never runs `action`.
@@ -46,11 +44,7 @@ export const runMutation = async <T>({
     return result;
   } catch (error) {
     await toast.hide();
-    if (classifyStripeError(error) === "permission") {
-      await showFailureToast(error, { title: `Failed to ${failureContext}`, message: PERMISSION_DENIED_MESSAGE });
-      return undefined;
-    }
-    await handleStripeError(error, failureContext, environment);
+    await handleMutationError(error, failureContext, environment);
     return undefined;
   }
 };

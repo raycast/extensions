@@ -7,7 +7,7 @@ import { formatRecurringTotal, getRecurringTotal } from "@src/lib/subscriptions"
 
 /**
  * Builders for Stripe's Search API (https://docs.stripe.com/search#search-query-language) and the client-side
- * filters the read views fall back to. No Raycast imports: unit tested in search.test.ts.
+ * filters the read views fall back to. No Raycast imports.
  *
  * Search query language, as used here:
  * - a clause is `field:"value"` (exact) or `field~"value"` (substring, at least 3 characters, only on some
@@ -36,10 +36,6 @@ export const searchClause = (field: string, value: string, operator: ":" | "~" =
 
 /** `field:1250` for numeric fields such as `amount`. */
 export const numericClause = (field: string, value: number): string => `${field}:${Math.trunc(value)}`;
-
-/** `metadata["key"]:"value"`. */
-export const metadataClause = (key: string, value: string): string =>
-  `metadata["${escapeSearchValue(key)}"]:"${escapeSearchValue(value)}"`;
 
 /**
  * A query as groups of alternatives: the groups are ANDed, the alternatives in one group are ORed. Stripe cannot
@@ -256,8 +252,6 @@ const metadataValues = (metadata: unknown): string[] =>
   isRecord(metadata) ? Object.entries(metadata).flatMap(([key, value]) => [key, String(value)]) : [];
 
 // ------------------------------------------------------------------ charges
-
-export type ChargeStatusFilter = "all" | "succeeded" | "failed" | "pending" | "refunded" | "disputed";
 
 type StatusFilterDef<T> = { value: string; title: string; clauses: string[]; matches: (item: T) => boolean };
 

@@ -10,17 +10,18 @@ import type { StripeScope } from "@src/hooks/use-stripe-scope";
 import { formatAmount } from "@src/lib/money";
 import { createIdempotencyKey } from "@src/lib/idempotency";
 import { buildNavigationTitle } from "@src/lib/account-switch";
-import { handleStripeError } from "@src/utils/error-handling";
-import { classifyStripeError, PERMISSION_DENIED_MESSAGE } from "@src/lib/key-validation";
+import { formatBillingInterval } from "@src/lib/subscriptions";
+import { handleMutationError, handleStripeError, parseStripeError } from "@src/utils/error-handling";
 
-/** "$12.50 / month", "¥1,000" or "Custom amount" for prices without a unit amount. */
+/** "$12.50 / month", "$75.00 every 3 months", "¥1,000" or "Custom amount" for prices without a unit amount. */
 const formatPrice = (price: Stripe.Price): string => {
-  const interval = price.recurring?.interval ? ` / ${price.recurring.interval}` : "";
+  const recurring = price.recurring;
+  const interval = recurring?.interval ? ` ${formatBillingInterval(recurring.interval, recurring.interval_count)}` : "";
   const amount = price.unit_amount == null ? "Custom amount" : formatAmount(price.unit_amount, price.currency);
   return `${amount}${interval}`;
 };
 
-/** Pages of 100 active prices read per load: enough for most catalogues, bounded so a huge one stays fast. */
+/** Pages of 100 active prices read per load: enough for most catalogs, bounded so a huge one stays fast. */
 const MAX_PRICE_PAGES = 3;
 /** Prices offered per product, newest first (the first is "the default" in the list). */
 const MAX_PRICES_PER_PRODUCT = 10;
@@ -156,11 +157,7 @@ export function CreatePaymentLinkForm({
       pop();
     } catch (error) {
       await toast.hide();
-      if (classifyStripeError(error) === "permission") {
-        await showFailureToast(error, { title: "Failed to create payment link", message: PERMISSION_DENIED_MESSAGE });
-      } else {
-        await handleStripeError(error, "create payment link", activeEnvironment);
-      }
+      await handleMutationError(error, "create payment link", activeEnvironment);
     } finally {
       inFlight.current = false;
       setIsLoading(false);
@@ -310,7 +307,7 @@ function ProductSelector() {
   const stripe = useStripeClient();
   const { push } = useScopedPush();
 
-  const { isLoading, data } = useCachedPromise(
+  const { isLoading, data, error, revalidate } = useCachedPromise(
     async (scope: StripeScope) => {
       if (!stripe) {
         throw new Error(`Stripe ${scope.environment} API key is not configured`);
@@ -339,8 +336,9 @@ function ProductSelector() {
     {
       // Never show (and act on) the previous account's or environment's products while the new scope loads.
       keepPreviousData: false,
-      // A read-only account cannot create links, so there is nothing to load.
-      execute: !isReadOnly,
+      // A read-only account cannot create links, so there is nothing to load. Without a key, ListContainer shows the
+      // missing-key state instead.
+      execute: !isReadOnly && stripe !== null,
       onError: (error) => handleStripeError(error, "load products", activeEnvironment),
     },
   );
@@ -360,6 +358,18 @@ function ProductSelector() {
     <ListContainer isLoading={!isReadOnly && isLoading} searchBarPlaceholder="Search products">
       {isReadOnly ? (
         <ReadOnlyEmptyView profileName={activeProfile?.name} />
+      ) : error && productsData.length === 0 ? (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Could Not Load Products"
+          description={parseStripeError(error, activeEnvironment)}
+          actions={
+            <ActionPanel>
+              <Action title="Reload" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              <ProfileSwitcherActions />
+            </ActionPanel>
+          }
+        />
       ) : productsData.length === 0 ? (
         <List.EmptyView
           title="No Active Products"
@@ -367,6 +377,7 @@ function ProductSelector() {
           actions={
             <ActionPanel>
               <Action.OpenInBrowser title="Create Product" url={`${dashboardUrl}/products/create`} icon={Icon.Plus} />
+              <ProfileSwitcherActions />
             </ActionPanel>
           }
         />

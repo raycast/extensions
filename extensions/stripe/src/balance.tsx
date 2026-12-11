@@ -71,7 +71,11 @@ const Balance = () => {
   const sections = useMemo(() => (data ? toBalanceSections(data) : []), [data]);
 
   return (
-    <ListContainer isLoading={isLoading} isShowingDetail={sections.length > 0}>
+    <ListContainer
+      isLoading={isLoading}
+      isShowingDetail={sections.length > 0}
+      searchBarPlaceholder="Filter by currency"
+    >
       {!isLoading && sections.length === 0 && (
         <List.EmptyView
           icon={error ? Icon.Warning : Icon.BankNote}

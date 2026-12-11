@@ -1,13 +1,12 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import type Stripe from "stripe";
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
-import { isSameScope, useStripeClient, useStripeDashboard, useStripeScope } from "@src/hooks";
+import { isSameScope, useScopeRef, useStripeClient, useStripeDashboard } from "@src/hooks";
 import type { StripeScope } from "@src/hooks/use-stripe-scope";
 import { convertTimestampToDate } from "@src/utils";
 import { parseStripeError } from "@src/utils/error-handling";
 import { STRIPE_PAGE_SIZE } from "@src/lib/pagination";
-import { redactSecrets } from "@src/lib/redact-secrets";
 import { assertScopeUnchanged } from "@src/lib/scope-guard";
 import {
   EVENT_CATEGORY_FILTER_TITLES,
@@ -144,9 +143,7 @@ const MAX_ROUNDS = 4;
  */
 const useEvents = (category: EventFilter) => {
   const stripe = useStripeClient();
-  const scope = useStripeScope();
-  const scopeRef = useRef(scope);
-  scopeRef.current = scope;
+  const { scope, scopeRef } = useScopeRef();
 
   return useCachedPromise(
     (selected: EventFilter, requested: StripeScope) =>
@@ -185,7 +182,7 @@ const useEvents = (category: EventFilter) => {
       keepPreviousData: false,
       execute: stripe !== null,
       onError: (error) => {
-        void showFailureToast(new Error(redactSecrets(parseStripeError(error, scope.environment))), {
+        void showFailureToast(new Error(parseStripeError(error, scope.environment)), {
           title: "Failed to Load Events",
         });
       },

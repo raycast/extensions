@@ -1,4 +1,5 @@
 import type Stripe from "stripe";
+import { classifyWidgetError } from "@src/lib/widgets/errors";
 import { loadDefaultCurrency, type AccountCurrencyClient } from "@src/lib/widgets/account";
 import { PERIOD_MAX_PAGES } from "@src/lib/widgets/constants";
 import { orderCurrencies, sumByCurrency, type CurrencyTotal } from "@src/lib/widgets/currency";
@@ -15,7 +16,7 @@ import {
 } from "@src/lib/widgets/time";
 
 /**
- * The Volume widget's numbers. No Raycast imports here, so this module is unit tested.
+ * The Volume widget's numbers.
  *
  * Definitions, for charges and refunds created since the start of the period (`created[gte]`): local midnight today,
  * Monday 00:00 this week, or the 1st 00:00 this month (see `startOfPeriod`):
@@ -24,7 +25,7 @@ import {
  *   subtracted.
  * - Successful payments: number of those charges.
  * - Refunded: sum of `amount` of refunds with status `succeeded` or `pending`, per currency (failed and canceled
- *   refunds returned no money).
+ *   refunds returned no money). A key without Refunds read access gets no refunded total (`null`), the rest as usual.
  * - Failed payments: number of charges with status `failed`.
  *
  * Totals are never added or compared across currencies. The account's default currency leads (Stripe's Dashboard
@@ -48,8 +49,10 @@ export type VolumeSummary = {
   gross: CurrencyTotal[];
   succeeded: number;
   failed: number;
-  /** Refunded per currency, default currency first, then most refunds first. */
-  refunded: CurrencyTotal[];
+  /**
+   * Refunded per currency, default currency first, then most refunds first; `null` when the key can't read refunds.
+   */
+  refunded: CurrencyTotal[] | null;
   /** Charges hit the page cap: gross volume and the counts are lower bounds. */
   chargesTruncated: boolean;
   /** Refunds hit the page cap: refunded is a lower bound. */
@@ -69,7 +72,7 @@ const isCapturedSale = (charge: VolumeCharge): boolean => charge.status === "suc
 
 export const summarizeVolume = (
   charges: readonly VolumeCharge[],
-  refunds: readonly VolumeRefund[],
+  refunds: readonly VolumeRefund[] | null,
   since: number,
   options: {
     period?: WidgetPeriod;
@@ -89,11 +92,13 @@ export const summarizeVolume = (
     ),
     succeeded: sales.length,
     failed: inPeriod(charges).filter((c) => c.status === "failed").length,
-    refunded: orderCurrencies(
-      sumByCurrency(inPeriod(refunds).filter((r) => COUNTED_REFUND_STATUSES.has(r.status ?? ""))),
-      defaultCurrency,
-      "count",
-    ),
+    refunded:
+      refunds &&
+      orderCurrencies(
+        sumByCurrency(inPeriod(refunds).filter((r) => COUNTED_REFUND_STATUSES.has(r.status ?? ""))),
+        defaultCurrency,
+        "count",
+      ),
     chargesTruncated,
     refundsTruncated,
     period,
@@ -102,29 +107,74 @@ export const summarizeVolume = (
   };
 };
 
+export type VolumeLoadOptions = {
+  /** Decides, with `now`, where the period starts. Defaults to the local time zone. */
+  timeZone?: string;
+  /** Unix ms after which no further list page is requested (see `listCapped`). */
+  deadline?: number;
+};
+
 /**
- * Reads the period's charges and refunds (capped per period) and summarizes them. `now` and `timeZone` decide where
- * the period starts.
+ * Reads the period's charges and refunds (capped per period) and summarizes them. A permission error on refunds
+ * leaves out the refunded total; any other error fails the load.
  */
 export const loadVolume = async (
   client: VolumeClient,
   now: Date,
   period: WidgetPeriod,
-  timeZone?: string,
+  { timeZone, deadline }: VolumeLoadOptions = {},
 ): Promise<VolumeSummary> => {
   const since = startOfPeriod(now, period, timeZone);
-  const cap = { maxPages: PERIOD_MAX_PAGES[period] };
+  const cap = { maxPages: PERIOD_MAX_PAGES[period], deadline };
+  const readRefunds = async () => {
+    try {
+      return await listCapped<VolumeRefund>((page) => client.refunds.list({ ...page, created: { gte: since } }), cap);
+    } catch (error) {
+      if (classifyWidgetError(error) === "permission") return null;
+      throw error;
+    }
+  };
   const [charges, refunds, defaultCurrency] = await Promise.all([
     listCapped<VolumeCharge>((page) => client.charges.list({ ...page, created: { gte: since } }), cap),
-    listCapped<VolumeRefund>((page) => client.refunds.list({ ...page, created: { gte: since } }), cap),
+    readRefunds(),
     loadDefaultCurrency(client),
   ]);
-  return summarizeVolume(charges.items, refunds.items, since, {
+  return summarizeVolume(charges.items, refunds?.items ?? null, since, {
     period,
     chargesTruncated: charges.truncated,
-    refundsTruncated: refunds.truncated,
+    refundsTruncated: refunds?.truncated ?? false,
     defaultCurrency,
   });
+};
+
+export type GrossVolumeClient = AccountCurrencyClient & {
+  charges: { list(params: Stripe.ChargeListParams): Promise<ListPage<VolumeCharge>> };
+};
+
+/** The period's gross volume only, as the Volume widget counts it: charges (capped per period) and the default currency. */
+export type GrossVolume = Pick<VolumeSummary, "gross" | "chargesTruncated" | "period" | "since" | "defaultCurrency">;
+
+/** Reads the period's charges and the default currency, without refunds: for cards that show gross volume only. */
+export const loadGrossVolume = async (
+  client: GrossVolumeClient,
+  now: Date,
+  period: WidgetPeriod,
+  { timeZone, deadline }: VolumeLoadOptions = {},
+): Promise<GrossVolume> => {
+  const since = startOfPeriod(now, period, timeZone);
+  const [charges, defaultCurrency] = await Promise.all([
+    listCapped<VolumeCharge>((page) => client.charges.list({ ...page, created: { gte: since } }), {
+      maxPages: PERIOD_MAX_PAGES[period],
+      deadline,
+    }),
+    loadDefaultCurrency(client),
+  ]);
+  const { gross, chargesTruncated } = summarizeVolume(charges.items, [], since, {
+    period,
+    chargesTruncated: charges.truncated,
+    defaultCurrency,
+  });
+  return { gross, chargesTruncated, period, since, ...(defaultCurrency ? { defaultCurrency } : {}) };
 };
 
 const isTotals = isArrayOf(isCurrencyAmount);
@@ -141,7 +191,7 @@ export const isVolumeSummary = (value: unknown): value is VolumeSummary =>
   }) &&
   WIDGET_PERIODS.includes((value as VolumeSummary).period) &&
   isTotals((value as VolumeSummary).gross) &&
-  isTotals((value as VolumeSummary).refunded);
+  ((value as VolumeSummary).refunded === null || isTotals((value as VolumeSummary).refunded));
 
 /** A shape check that also rejects a summary for another period: switching the preference never shows stale numbers. */
 export const isVolumeSummaryFor =

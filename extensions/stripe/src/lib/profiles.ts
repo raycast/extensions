@@ -3,7 +3,7 @@ import { getKeyFingerprint } from "@src/lib/key-fingerprint";
 
 /**
  * Pure profile logic: parsing stored profiles, syncing the default profile with the extension preferences,
- * and resolving the active profile and environment. No Raycast imports so it can be unit tested.
+ * and resolving the active profile and environment. No Raycast imports.
  */
 
 export const DEFAULT_PROFILE_ID = "default";
@@ -107,10 +107,6 @@ export const parseStoredProfilesResult = (raw: string | undefined | null): Store
   return { profiles, corrupt: parsed.length > 0 && profiles.length === 0, dropped: parsed.length - profiles.length };
 };
 
-/** Parses the stored profiles, returning `[]` for corrupt values. Prefer {@link parseStoredProfilesResult}. */
-export const parseStoredProfiles = (raw: string | undefined | null): StripeProfile[] =>
-  parseStoredProfilesResult(raw).profiles;
-
 export const isDefaultProfile = (profile: StripeProfile): boolean =>
   profile.id === DEFAULT_PROFILE_ID || profile.isDefault === true;
 
@@ -194,9 +190,15 @@ export const resolveActiveProfileId = (
 
 type EnvironmentProfile = Pick<StripeProfile, "testApiKey" | "liveApiKey" | "defaultEnvironment">;
 
+/** The profile's stored API key for `environment`, as stored (not normalized). */
+export const getProfileKey = (
+  profile: Pick<StripeProfile, "testApiKey" | "liveApiKey"> | null | undefined,
+  environment: Environment,
+): string | undefined => (environment === "test" ? profile?.testApiKey : profile?.liveApiKey);
+
 /** Whether the profile has a (non-blank) key for `environment`. */
 export const hasKeyFor = (profile: EnvironmentProfile | null | undefined, environment: Environment): boolean =>
-  !!normalizeApiKey(environment === "test" ? profile?.testApiKey : profile?.liveApiKey);
+  !!normalizeApiKey(getProfileKey(profile, environment));
 
 /**
  * Resolves the active environment on launch.
@@ -219,20 +221,23 @@ export const resolveActiveEnvironment = (
  * The environment to use after switching to `profile`, given the environment in use now:
  *
  * 1. the profile's default environment, if it has one and a key for it;
- * 2. else the current environment, if the profile has a key for it;
- * 3. else whichever environment the profile has a key for;
- * 4. else (no keys at all) the current environment, so the missing-key state names the one the user was in.
+ * 2. else the current environment. A profile without a key for it shows the missing-key state, which names the
+ *    environment and offers to switch: the environment never flips from Test to Live (or back) on its own.
+ *
+ * The one exception is `fromKeylessProfile` (the profile active before had no key at all, e.g. the key-less default
+ * profile on first run): there was no environment in real use, so a profile with a key for only the other
+ * environment switches to it.
  */
 export const resolveEnvironmentForProfile = (
   profile: EnvironmentProfile | null | undefined,
   current: Environment,
+  { fromKeylessProfile = false }: { fromKeylessProfile?: boolean } = {},
 ): Environment => {
   const preferred = profile?.defaultEnvironment;
   if (preferred && hasKeyFor(profile, preferred)) return preferred;
-  if (hasKeyFor(profile, current)) return current;
+  if (hasKeyFor(profile, current) || !fromKeylessProfile) return current;
   const other: Environment = current === "test" ? "live" : "test";
-  if (hasKeyFor(profile, other)) return other;
-  return current;
+  return hasKeyFor(profile, other) ? other : current;
 };
 
 /** Below this length (after the prefix) a key is not real; showing its last four would reveal most of it. */

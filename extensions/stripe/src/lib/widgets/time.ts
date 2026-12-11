@@ -1,10 +1,8 @@
 /**
  * Date helpers for widgets. Stripe filters take unix seconds; "today", "this week" and "this month" are the user's
  * local calendar periods.
- * No Raycast imports here, so this module is unit tested.
+ * No Raycast imports here.
  */
-
-const HOUR_SECONDS = 60 * 60;
 
 /** The runtime's time zone, e.g. "Europe/Zurich". */
 export const getLocalTimeZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -135,13 +133,6 @@ export const startOfPreviousPeriod = (
   period: WidgetPeriod,
   timeZone: string = getLocalTimeZone(),
 ): number => startOfPeriod((start - 1) * 1000, period, timeZone);
-
-/** `now` minus `hours`, in unix seconds. */
-export const hoursAgo = (now: Date | number, hours: number): number =>
-  Math.floor((typeof now === "number" ? now : now.getTime()) / 1000) - Math.round(hours * HOUR_SECONDS);
-
-/** `now` minus `days` (24 h each), in unix seconds. */
-export const daysAgo = (now: Date | number, days: number): number => hoursAgo(now, days * 24);
 
 /** Short "Updated 14:05" / "Updated 9 Dec, 14:05" text for a stale tooltip. `at` is unix milliseconds. */
 export const formatUpdatedAt = (at: number, now: Date | number, locale?: string): string => {

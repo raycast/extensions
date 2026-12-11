@@ -9,7 +9,7 @@ const INSTRUCTION = `
 1. Open your [Stripe Dashboard](https://dashboard.stripe.com)
 2. Navigate to **Developers → API Keys**
 3. Copy your **Secret key** (starts with \`sk_test_\` or \`sk_live_\`)
-4. Open Extension Preferences (⌘,) and paste your key, or add it to an account in **Manage Stripe Accounts**
+4. Open Extension Preferences and paste your key, or add it to an account in **Manage Stripe Accounts**
 
 
 ## 🧪 Test Environments

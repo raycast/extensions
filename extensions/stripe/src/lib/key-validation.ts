@@ -1,9 +1,10 @@
 import type { Environment } from "@src/types";
+import { environmentLabel } from "@src/lib/account-switch";
 import { redactSecrets } from "@src/lib/redact-secrets";
 
 /**
  * Pure checks for API keys entered in the profile form, and classification of the errors Stripe returns when a key
- * is checked or used for a write. No Raycast or Stripe imports so it can be unit tested.
+ * is checked or used for a write. No Raycast or Stripe imports.
  *
  * Every message here is static or passed through {@link redactSecrets}: a key never ends up in a field error, a toast
  * or a log.
@@ -34,8 +35,6 @@ export const describeKey = (key: string): KeyDescription => {
 export const isRestrictedKey = (key: string | undefined | null): boolean =>
   !!key && describeKey(key).kind === "restricted";
 
-const ENVIRONMENT_LABEL: Record<Environment, string> = { test: "Test", live: "Live" };
-
 export type KeyCheck =
   | { ok: true; /** The trimmed key, or `undefined` when the field is empty. */ key: string | undefined }
   | { ok: false; error: string };
@@ -62,10 +61,10 @@ export const validateApiKeyInput = (raw: string | undefined | null, slot: Enviro
       return { ok: false, error: "This doesn't look like a Stripe API key. Keys start with sk_ or rk_." };
   }
   if (environment !== slot) {
-    const actual = environment ? ENVIRONMENT_LABEL[environment] : "different";
+    const actual = environment ? environmentLabel(environment) : "different";
     return {
       ok: false,
-      error: `This is a ${actual} key. Enter it in the ${actual} API Key field, or use a ${ENVIRONMENT_LABEL[slot]} key here.`,
+      error: `This is a ${actual} key. Enter it in the ${actual} API Key field, or use a ${environmentLabel(slot)} key here.`,
     };
   }
   return { ok: true, key };

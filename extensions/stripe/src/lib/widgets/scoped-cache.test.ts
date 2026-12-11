@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ErrorScopes, WIDGET_CACHE_VERSION, readEnvelope } from "@src/lib/widgets/scoped-cache";
 import { isVolumeSummary, isVolumeSummaryFor, summarizeVolume } from "@src/lib/widgets/volume";
 import { isBalanceSummary } from "@src/lib/widgets/balance";
+import { classifyWidgetError } from "@src/lib/widgets/errors";
 
 const volume = summarizeVolume([], [], 0);
 const envelope = (overrides: object = {}) => ({
@@ -65,10 +66,14 @@ describe("ErrorScopes", () => {
     expect(scopes.pick(error, undefined)).toBeUndefined();
   });
 
-  it("keeps error objects as they are and wraps anything else", () => {
+  it("keeps Error instances as they are and wraps anything else in an Error", () => {
     const scopes = new ErrorScopes();
+    const error = new Error("offline");
+    expect(scopes.record(error, "s")).toBe(error);
     const stripeError = { type: "StripeAuthenticationError", statusCode: 401 };
-    expect(scopes.record(stripeError, "s")).toBe(stripeError);
+    const wrappedObject = scopes.record(stripeError, "s");
+    expect(wrappedObject).toBeInstanceOf(Error);
+    expect(classifyWidgetError(wrappedObject)).toBe("auth");
     const wrapped = scopes.record("boom", "s");
     expect(wrapped).toBeInstanceOf(Error);
     expect(scopes.pick(wrapped, "s")).toBe(wrapped);

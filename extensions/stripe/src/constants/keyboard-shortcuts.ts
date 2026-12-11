@@ -76,15 +76,6 @@ export const SHORTCUTS = {
   OPEN_BROWSER: Keyboard.Shortcut.Common.Open,
 
   /**
-   * Open a secondary link, such as a receipt.
-   * (⌘P was used before, but Raycast reserves it for the search bar dropdown.)
-   */
-  VIEW_RECEIPT: {
-    macOS: { modifiers: ["cmd", "opt"], key: "r" },
-    Windows: { modifiers: ["ctrl", "alt"], key: "r" },
-  },
-
-  /**
    * Open preferences. ⌘, is reserved by Raycast (it already opens the preferences), so this uses ⌘⇧,.
    */
   OPEN_PREFERENCES: {
@@ -101,6 +92,15 @@ export const SHORTCUTS = {
    * Delete/Cancel action. ⌘⌫ is reserved by Raycast, so this uses the common Remove shortcut.
    */
   DELETE: Keyboard.Shortcut.Common.Remove,
+
+  /**
+   * Cancel a subscription immediately. A dedicated shortcut (⌃⇧X), so the irreversible cancel is not on a generic
+   * remove shortcut.
+   */
+  CANCEL_SUBSCRIPTION: {
+    macOS: { modifiers: ["ctrl", "shift"], key: "x" },
+    Windows: { modifiers: ["ctrl", "shift"], key: "x" },
+  },
 
   /**
    * Refund action. ⌘R is the common Refresh shortcut, so a destructive refund uses ⌘⇧R.

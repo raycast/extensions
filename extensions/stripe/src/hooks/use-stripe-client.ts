@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import type Stripe from "stripe";
 import { useProfileContext } from "@src/hooks/use-profile-context";
+import { getProfileKey } from "@src/lib/profiles";
 import { createStripeClient } from "@src/lib/stripe-client";
 
 /**
@@ -10,7 +11,7 @@ import { createStripeClient } from "@src/lib/stripe-client";
 export const useStripeClient = (): Stripe | null => {
   const { activeProfile, activeEnvironment } = useProfileContext();
 
-  const apiKey = activeEnvironment === "test" ? activeProfile?.testApiKey : activeProfile?.liveApiKey;
+  const apiKey = getProfileKey(activeProfile, activeEnvironment);
 
   return useMemo(() => (apiKey ? createStripeClient(apiKey) : null), [apiKey]);
 };

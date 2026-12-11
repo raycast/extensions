@@ -7,8 +7,7 @@ import {
 } from "@src/lib/widgets/target";
 
 /**
- * What a single-account widget card shows, from its target and its data hook. No Raycast imports here, so this
- * module is unit tested.
+ * What a single-account widget card shows, from its target and its data hook. No Raycast imports here.
  */
 
 export type CardState<T> =

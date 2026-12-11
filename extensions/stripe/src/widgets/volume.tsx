@@ -24,7 +24,7 @@ export default function VolumeWidget() {
   const { data, updatedAt, error, isLoading, revalidate } = useWidgetData(
     "volume",
     scopedTarget,
-    (client) => loadVolume(client, new Date(), period),
+    (client, _target, { deadline }) => loadVolume(client, new Date(), period, { deadline }),
     isVolumeSummaryFor(period),
   );
   const state = getCardState({ targetState: target.targetState, targetError: target.targetError, data, error });

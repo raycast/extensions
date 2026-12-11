@@ -20,9 +20,14 @@ const keyed: StripeProfile = { id: "a", name: "A", testApiKey: fakeKey("sk", "te
 const other: StripeProfile = { id: "b", name: "B" };
 
 describe("addProfileToState", () => {
-  it("keeps the active profile", () => {
+  it("keeps an active profile that has a key", () => {
+    const next = addProfileToState({ profiles: [keyed], activeProfileId: "a" }, other);
+    expect(next).toEqual({ profiles: [keyed, other], activeProfileId: "a" });
+  });
+
+  it("activates the new profile when the active one has no keys", () => {
     const next = addProfileToState({ profiles: [defaultProfile], activeProfileId: "default" }, keyed);
-    expect(next).toEqual({ profiles: [defaultProfile, keyed], activeProfileId: "default" });
+    expect(next).toEqual({ profiles: [defaultProfile, keyed], activeProfileId: "a" });
   });
 
   it("activates the new profile when none is active", () => {

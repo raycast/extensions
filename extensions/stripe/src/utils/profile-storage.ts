@@ -126,10 +126,6 @@ export const initializeProfiles = async (): Promise<ActiveProfileConfig> => {
   return { profiles, activeProfile, activeProfileId, activeEnvironment };
 };
 
-export const validateProfile = (profile: StripeProfile, environment: Environment): boolean => {
-  return environment === "test" ? !!profile.testApiKey : !!profile.liveApiKey;
-};
-
 /**
  * Get the current active profile configuration without writing to storage, for no-view commands.
  *

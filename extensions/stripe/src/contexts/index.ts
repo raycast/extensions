@@ -1,1 +1,1 @@
-export { ProfileContext, ProfileProvider } from "./profile-context";
+export { ProfileProvider } from "./profile-context";

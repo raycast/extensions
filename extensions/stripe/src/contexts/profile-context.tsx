@@ -116,28 +116,31 @@ export const ProfileProvider = ({ children, skipGuide = false }: ProfileProvider
   }, []);
 
   /**
-   * Computes the next profiles and active id from the latest state, applies both at once, then persists what
-   * changed. When the active profile changes, the environment follows it in the same step (see
-   * {@link resolveEnvironmentForProfile}), so no render pairs the new profile with an environment it has no key for.
+   * Computes the next profiles and active id from the latest state, applies them and the environment at once, then
+   * persists what changed. When the active profile changes, the environment is `environment` if given, else the one
+   * {@link resolveEnvironmentForProfile} picks (normally the current one), in the same step, so profile and
+   * environment are one change: no render pairs them wrongly, and a failed write rolls both back together.
    * Writes run in the order {@link planPersistSteps} gives against what storage holds, so storage stays consistent if
-   * one fails. If a write fails,
-   * memory is reset to what storage holds (unless a later change already replaced it) and the returned promise
-   * rejects. Returning `null` from `compute` means "no change".
+   * one fails. If a write fails, memory is reset to what storage holds (unless a later change already replaced it)
+   * and the returned promise rejects. Returning `null` from `compute` means "no change".
    */
   const commit = useCallback(
-    (compute: (previous: ProfileState) => ProfileState | null): Promise<void> => {
+    (compute: (previous: ProfileState) => ProfileState | null, environment?: Environment): Promise<void> => {
       const previous = stateRef.current;
       const next = compute(previous);
       if (!next) return Promise.resolve();
 
       const activeChanged = next.activeProfileId !== previous.activeProfileId;
       const previousEnvironment = environmentRef.current;
-      const nextEnvironment = activeChanged
-        ? resolveEnvironmentForProfile(
+      const previousActive = previous.profiles.find((p) => p.id === previous.activeProfileId);
+      const nextEnvironment = !activeChanged
+        ? previousEnvironment
+        : (environment ??
+          resolveEnvironmentForProfile(
             next.profiles.find((p) => p.id === next.activeProfileId),
             previousEnvironment,
-          )
-        : previousEnvironment;
+            { fromKeylessProfile: !hasAnyApiKey(previousActive) },
+          ));
       const environmentChanged = nextEnvironment !== previousEnvironment;
 
       const target: PersistedScope = { ...next, environment: nextEnvironment };
@@ -164,12 +167,14 @@ export const ProfileProvider = ({ children, skipGuide = false }: ProfileProvider
   );
 
   const setActiveProfile = useCallback(
-    async (profileId: string): Promise<boolean> => {
+    async (profileId: string, environment?: Environment): Promise<boolean> => {
       try {
-        await commit((previous) =>
-          previous.activeProfileId === profileId || !previous.profiles.some((p) => p.id === profileId)
-            ? null
-            : { ...previous, activeProfileId: profileId },
+        await commit(
+          (previous) =>
+            previous.activeProfileId === profileId || !previous.profiles.some((p) => p.id === profileId)
+              ? null
+              : { ...previous, activeProfileId: profileId },
+          environment,
         );
         return true;
       } catch (error) {
@@ -244,7 +249,7 @@ export const ProfileProvider = ({ children, skipGuide = false }: ProfileProvider
 
   if (initError) {
     return (
-      <List>
+      <List searchBarPlaceholder="Stripe accounts could not be loaded">
         <List.EmptyView
           icon={Icon.ExclamationMark}
           title="Failed to Initialize Profiles"

@@ -2,7 +2,7 @@ import type Stripe from "stripe";
 
 /**
  * Cancellation state of a subscription and the update params to undo a scheduled cancellation.
- * No Raycast imports: unit tested in subscription-cancellation.test.ts.
+ * No Raycast imports.
  */
 
 export type CancellationState =

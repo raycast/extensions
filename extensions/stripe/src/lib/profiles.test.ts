@@ -8,13 +8,14 @@ import {
   maskApiKey,
   mergeProfilesWithPreferences,
   parseProfile,
-  parseStoredProfiles,
   parseStoredProfilesResult,
   resolveActiveEnvironment,
   resolveActiveProfileId,
   resolveEnvironmentForProfile,
 } from "@src/lib/profiles";
 import type { StripeProfile } from "@src/types";
+
+const parseStoredProfiles = (raw: string | undefined | null) => parseStoredProfilesResult(raw).profiles;
 
 /** Builds fake Stripe-shaped keys at runtime so no key-shaped literal lives in the source. */
 const fakeKey = (type: "sk" | "rk" | "pk", mode: "test" | "live" | null, body: string) =>
@@ -353,10 +354,17 @@ describe("resolveEnvironmentForProfile", () => {
     expect(resolveEnvironmentForProfile({ testApiKey: test, liveApiKey: live }, "live")).toBe("live");
   });
 
-  it("falls back to whichever key exists", () => {
-    expect(resolveEnvironmentForProfile({ testApiKey: test }, "live")).toBe("test");
-    expect(resolveEnvironmentForProfile({ liveApiKey: live, defaultEnvironment: "test" }, "test")).toBe("live");
-    expect(resolveEnvironmentForProfile({ liveApiKey: live, testApiKey: "  " }, "test")).toBe("live");
+  it("keeps the current environment when the profile has no key for it", () => {
+    expect(resolveEnvironmentForProfile({ testApiKey: test }, "live")).toBe("live");
+    expect(resolveEnvironmentForProfile({ liveApiKey: live, defaultEnvironment: "test" }, "test")).toBe("test");
+    expect(resolveEnvironmentForProfile({ liveApiKey: live, testApiKey: "  " }, "test")).toBe("test");
+  });
+
+  it("falls back to whichever key exists when coming from a profile without keys", () => {
+    const fromKeyless = { fromKeylessProfile: true };
+    expect(resolveEnvironmentForProfile({ testApiKey: test }, "live", fromKeyless)).toBe("test");
+    expect(resolveEnvironmentForProfile({ liveApiKey: live, testApiKey: "  " }, "test", fromKeyless)).toBe("live");
+    expect(resolveEnvironmentForProfile({}, "live", fromKeyless)).toBe("live");
   });
 
   it("keeps the current environment for a profile without keys", () => {

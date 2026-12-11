@@ -1,7 +1,7 @@
 import type { Card } from "@src/data/cards";
 
 /**
- * Pure helpers for Fill Checkout. No Raycast imports so they can be unit tested.
+ * Pure helpers for Fill Checkout. No Raycast imports.
  */
 
 /** ZIP / postal code typed into the checkout form. */
@@ -31,14 +31,9 @@ export const createExpiryDate = (now: Date = new Date()): string => {
   return `${month}/${year}`;
 };
 
-/**
- * Escapes a value for use inside a double-quoted AppleScript string literal. Backslashes and double quotes are
- * escaped; control characters (newlines, tabs, ...) are removed so the value cannot break out of the literal
- * or the line.
- */
-export const escapeAppleScriptString = (value: string): string =>
-  // eslint-disable-next-line no-control-regex
-  value.replace(/[\u0000-\u001f\u007f]/g, "").replace(/[\\"]/g, (char) => `\\${char}`);
+/** Removes control characters (newlines, tabs, ...), which would press keys such as Return in the form. */
+// eslint-disable-next-line no-control-regex
+const stripControlCharacters = (value: string): string => value.replace(/[\u0000-\u001f\u007f]/g, "");
 
 export type AppleScriptOptions = {
   /** Reference date for the expiry date. Defaults to now. */
@@ -48,23 +43,32 @@ export type AppleScriptOptions = {
 };
 
 /**
- * AppleScript that types a test card into the focused checkout form using System Events:
+ * AppleScript that types its arguments into the focused checkout form using System Events:
  * card number → Tab → expiry → Tab → CVC → Tab → Tab (skips the country) → ZIP.
+ *
+ * The values are passed as arguments (`on run argv`, see {@link createAppleScriptArguments}), never interpolated
+ * into the script, so no value can change what the script does.
  */
-export const createAppleScript = (card: Pick<Card, "number" | "cvc">, options: AppleScriptOptions = {}): string => {
-  const keystroke = (value: string) => `        keystroke "${escapeAppleScriptString(value)}"`;
-  const tab = `        key code ${TAB_KEY_CODE}`;
+export const FILL_CHECKOUT_APPLE_SCRIPT = [
+  `on run argv`,
+  `    tell application "System Events"`,
+  `        keystroke (item 1 of argv)`,
+  `        key code ${TAB_KEY_CODE}`,
+  `        keystroke (item 2 of argv)`,
+  `        key code ${TAB_KEY_CODE}`,
+  `        keystroke (item 3 of argv)`,
+  `        key code ${TAB_KEY_CODE}`,
+  `        key code ${TAB_KEY_CODE}`,
+  `        keystroke (item 4 of argv)`,
+  `    end tell`,
+  `end run`,
+].join("\n");
 
-  return [
-    `tell application "System Events"`,
-    keystroke(card.number),
-    tab,
-    keystroke(createExpiryDate(options.now)),
-    tab,
-    keystroke(String(card.cvc)),
-    tab,
-    tab,
-    keystroke(options.zip ?? DEFAULT_ZIP),
-    `end tell`,
-  ].join("\n");
-};
+/** Arguments for {@link FILL_CHECKOUT_APPLE_SCRIPT}: card number, expiry date, CVC and ZIP. */
+export const createAppleScriptArguments = (
+  card: Pick<Card, "number" | "cvc">,
+  options: AppleScriptOptions = {},
+): string[] =>
+  [card.number, createExpiryDate(options.now), String(card.cvc), options.zip ?? DEFAULT_ZIP].map(
+    stripControlCharacters,
+  );

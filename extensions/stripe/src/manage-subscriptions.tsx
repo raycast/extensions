@@ -3,9 +3,9 @@ import { Action, ActionPanel, Color, Detail, Icon, Keyboard, List, showToast, To
 import { useCachedPromise } from "@raycast/utils";
 import type Stripe from "stripe";
 import { ListContainer, ProfileSwitcherActions, withProfileContext } from "@src/components";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { runMutation, useConfirmMutation, useInFlightGuard } from "@src/components/mutations";
-import { isSameScope, useProfileContext, useStripeClient, useStripeDashboard, useStripeScope } from "@src/hooks";
+import { isSameScope, useProfileContext, useScopeRef, useStripeClient, useStripeDashboard } from "@src/hooks";
 import type { StripeScope } from "@src/hooks/use-stripe-scope";
 import { SHORTCUTS } from "@src/constants/keyboard-shortcuts";
 import { formatAmount } from "@src/lib/money";
@@ -14,20 +14,13 @@ import { getCancellationState, getResumeParams } from "@src/lib/subscription-can
 import { planInvoiceRefund } from "@src/lib/invoice-refunds";
 import { createIdempotencyKeyStore } from "@src/lib/idempotency";
 import { getCustomerId, getCustomerLabel, isExpandedCustomer } from "@src/lib/customers";
-import { humanize } from "@src/lib/mappers/shared";
+import { getStripeId, humanize } from "@src/lib/mappers/shared";
+import { STRIPE_PAGE_SIZE } from "@src/lib/pagination";
 import { convertTimestampToDate, getSubscriptionStatusColor } from "@src/utils";
-import { handleStripeError } from "@src/utils/error-handling";
+import { handleStripeError, parseStripeError } from "@src/utils/error-handling";
 
 /** A loaded subscription and the scope (profile, environment, key) it was loaded from. */
 type SubscriptionRow = { subscription: Stripe.Subscription; scope: StripeScope };
-
-const RESULTS_LIMIT = 10;
-
-const getLatestInvoiceId = (subscription: Stripe.Subscription): string | null => {
-  const invoice = subscription.latest_invoice;
-  if (!invoice) return null;
-  return typeof invoice === "string" ? invoice : invoice.id;
-};
 
 /**
  * "$25.00 / month": the list-price total of all items (unit amount × quantity), or null when it cannot be stated
@@ -124,14 +117,12 @@ export interface SubscriptionListProps {
 export function SubscriptionList({ customerId }: SubscriptionListProps = {}) {
   const { dashboardUrl } = useStripeDashboard();
   const { activeEnvironment, activeProfile, isReadOnly } = useProfileContext();
-  const scope = useStripeScope();
   const stripe = useStripeClient();
   const confirmMutation = useConfirmMutation();
   const runExclusive = useInFlightGuard();
   const { push } = useScopedPush();
   // Latest scope, read after `await`s: a row loaded from another profile, environment or key is never acted on.
-  const scopeRef = useRef(scope);
-  scopeRef.current = scope;
+  const { scope, scopeRef } = useScopeRef();
   const isCurrent = (row: SubscriptionRow) => isSameScope(row.scope, scopeRef.current);
   // One key per refund (charge and amount), reused until it succeeds, so a retry after a timeout can't refund twice.
   const [refundKeys] = useState(() => createIdempotencyKeyStore("refund"));
@@ -139,6 +130,7 @@ export function SubscriptionList({ customerId }: SubscriptionListProps = {}) {
   const {
     isLoading,
     data: rows,
+    error,
     pagination,
     revalidate,
   } = useCachedPromise(
@@ -148,7 +140,7 @@ export function SubscriptionList({ customerId }: SubscriptionListProps = {}) {
       }
 
       const params: Stripe.SubscriptionListParams = {
-        limit: RESULTS_LIMIT,
+        limit: STRIPE_PAGE_SIZE,
         expand: ["data.customer"],
         status: "all",
       };
@@ -166,6 +158,8 @@ export function SubscriptionList({ customerId }: SubscriptionListProps = {}) {
     {
       // Never show (and act on) the previous account's or environment's rows while the new scope loads.
       keepPreviousData: false,
+      // Without a key, ListContainer shows the missing-key state instead.
+      execute: stripe !== null,
       onError: (error) => handleStripeError(error, "load subscriptions", activeEnvironment),
     },
   );
@@ -267,7 +261,7 @@ export function SubscriptionList({ customerId }: SubscriptionListProps = {}) {
       const toast = await showToast({ style: Toast.Style.Animated, title: "Checking last payment…" });
       let plan: Awaited<ReturnType<typeof planInvoiceRefund>>;
       try {
-        plan = await planInvoiceRefund(stripe, getLatestInvoiceId(subscription));
+        plan = await planInvoiceRefund(stripe, getStripeId(subscription.latest_invoice) || null);
       } catch (error) {
         await toast.hide();
         await handleStripeError(error, "load last payment", activeEnvironment);
@@ -324,15 +318,29 @@ export function SubscriptionList({ customerId }: SubscriptionListProps = {}) {
       isLoading={isLoading}
       pagination={pagination}
     >
-      <List.EmptyView
-        title="No Subscriptions"
-        icon={Icon.Calendar}
-        actions={
-          <ActionPanel>
-            <ProfileSwitcherActions />
-          </ActionPanel>
-        }
-      />
+      {error && !rows?.length ? (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Could Not Load Subscriptions"
+          description={parseStripeError(error, activeEnvironment)}
+          actions={
+            <ActionPanel>
+              <Action title="Reload" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              <ProfileSwitcherActions />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <List.EmptyView
+          title="No Subscriptions"
+          icon={Icon.Calendar}
+          actions={
+            <ActionPanel>
+              <ProfileSwitcherActions />
+            </ActionPanel>
+          }
+        />
+      )}
       {rows?.map((row) => {
         const { subscription } = row;
         // Rows from another profile, environment or key stay read-only until the current scope has loaded, and a
@@ -386,7 +394,6 @@ export function SubscriptionList({ customerId }: SubscriptionListProps = {}) {
                       <Action
                         title="Cancel at Period End"
                         icon={{ source: Icon.Clock, tintColor: Color.Orange }}
-                        shortcut={SHORTCUTS.DELETE}
                         onAction={() => handleCancelAtPeriodEnd(row)}
                       />
                     )}
@@ -402,7 +409,7 @@ export function SubscriptionList({ customerId }: SubscriptionListProps = {}) {
                         title="Cancel Immediately"
                         icon={{ source: Icon.XMarkCircle, tintColor: Color.Red }}
                         style={Action.Style.Destructive}
-                        shortcut={Keyboard.Shortcut.Common.RemoveAll}
+                        shortcut={SHORTCUTS.CANCEL_SUBSCRIPTION}
                         onAction={() => handleCancelImmediately(row)}
                       />
                     )}

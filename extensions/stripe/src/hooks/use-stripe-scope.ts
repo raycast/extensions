@@ -1,6 +1,7 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { useProfileContext } from "@src/hooks/use-profile-context";
 import { getKeyFingerprint } from "@src/lib/key-fingerprint";
+import { getProfileKey } from "@src/lib/profiles";
 import type { Environment } from "@src/types";
 
 export type StripeScope = {
@@ -16,13 +17,26 @@ export type StripeScope = {
  */
 export const useStripeScope = (): StripeScope => {
   const { activeProfile, activeEnvironment } = useProfileContext();
-  const apiKey = activeEnvironment === "test" ? activeProfile?.testApiKey : activeProfile?.liveApiKey;
+  const apiKey = getProfileKey(activeProfile, activeEnvironment);
   const profileId = activeProfile?.id ?? "none";
   const keyFingerprint = getKeyFingerprint(apiKey);
   return useMemo(
     () => ({ profileId, environment: activeEnvironment, keyFingerprint }),
     [profileId, activeEnvironment, keyFingerprint],
   );
+};
+
+/**
+ * The current scope, plus a ref that always holds the scope of the latest render. Fetchers compare against the
+ * ref after each `await`, because their closure only knows the scope they were created in.
+ */
+export const useScopeRef = () => {
+  const scope = useStripeScope();
+  const scopeRef = useRef(scope);
+  // Updated during render on purpose: the abort in @raycast/utils runs in a later effect, and a response that
+  // resolves in between must already see the new scope.
+  scopeRef.current = scope;
+  return { scope, scopeRef };
 };
 
 /** True when two scopes point at the same account, environment and key. */

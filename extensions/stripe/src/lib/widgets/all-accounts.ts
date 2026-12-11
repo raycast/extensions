@@ -1,5 +1,5 @@
 import { classifyWidgetError, type WidgetErrorKind } from "@src/lib/widgets/errors";
-import { loadVolume, type VolumeClient } from "@src/lib/widgets/volume";
+import { loadGrossVolume, type GrossVolumeClient, type VolumeLoadOptions } from "@src/lib/widgets/volume";
 import { summarizeBalance, type BalanceSource } from "@src/lib/widgets/balance";
 import type { CurrencyAmount } from "@src/lib/widgets/currency";
 import { hasFields, isArrayOf, isCurrencyAmount } from "@src/lib/widgets/scoped-cache";
@@ -9,11 +9,11 @@ import { WIDGET_PERIODS, type WidgetPeriod } from "@src/lib/widgets/time";
 /**
  * The All Accounts widget: per account, the period's gross volume (today, this week or this month) and the available
  * balance. Accounts load independently
- * (`Promise.allSettled`), so one failing account shows "Error" without hiding the others.
- * No Raycast imports here, so this module is unit tested.
+ * (`Promise.allSettled`), so one failing account shows "Error" without hiding the others. Only what the card shows is
+ * read: charges, the default currency and the balance (no refunds).
  */
 
-export type AccountClient = VolumeClient & { balance: { retrieve(): Promise<BalanceSource> } };
+export type AccountClient = GrossVolumeClient & { balance: { retrieve(): Promise<BalanceSource> } };
 
 export type AccountSummaryOk = {
   ok: true;
@@ -45,9 +45,12 @@ export const loadAccountSummary = async (
   client: AccountClient,
   now: Date,
   period: WidgetPeriod,
-  timeZone?: string,
+  options: VolumeLoadOptions = {},
 ): Promise<Omit<AccountSummaryOk, "ok" | "updatedAt">> => {
-  const [volume, balance] = await Promise.all([loadVolume(client, now, period, timeZone), client.balance.retrieve()]);
+  const [volume, balance] = await Promise.all([
+    loadGrossVolume(client, now, period, options),
+    client.balance.retrieve(),
+  ]);
   return {
     gross: volume.gross.map(({ currency, amount }) => ({ currency, amount })),
     grossTruncated: volume.chargesTruncated,

@@ -12,18 +12,14 @@ import {
 import { randomInt } from "node:crypto";
 import { showFailureToast } from "@raycast/utils";
 import { getActiveProfileConfig } from "@src/utils/profile-storage";
-import { handleStripeError } from "@src/utils/error-handling";
+import { handleMutationError } from "@src/utils/error-handling";
 import { createStripeClient } from "@src/lib/stripe-client";
 import { createIdempotencyKey } from "@src/lib/idempotency";
 import { parsePercentOff } from "@src/lib/coupons";
 import { formatMutationMessage, formatMutationTitle, getEnvironmentName } from "@src/lib/mutation-summary";
 import { formatAccountScope } from "@src/lib/account-switch";
-import { classifyStripeError, PERMISSION_DENIED_MESSAGE } from "@src/lib/key-validation";
+import { getProfileKey } from "@src/lib/profiles";
 import { openManageAccounts } from "@src/components/organisms/profile-switcher";
-
-interface QuickCouponArguments {
-  percentage: string;
-}
 
 const CODE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 
@@ -34,7 +30,7 @@ const generateCouponCode = () =>
  * Creates a "forever" percent-off coupon in the active profile and environment, after a confirmation that
  * names both. Never falls back to the other environment's key: a missing key is reported instead.
  */
-export default async function CreateCouponQuick(props: LaunchProps<{ arguments: QuickCouponArguments }>) {
+export default async function CreateCouponQuick(props: LaunchProps<{ arguments: Arguments.CreateCouponQuick }>) {
   const { percentage } = props.arguments;
   let config: Awaited<ReturnType<typeof getActiveProfileConfig>>;
   try {
@@ -64,7 +60,7 @@ export default async function CreateCouponQuick(props: LaunchProps<{ arguments: 
     return;
   }
 
-  const apiKey = activeEnvironment === "test" ? activeProfile.testApiKey : activeProfile.liveApiKey;
+  const apiKey = getProfileKey(activeProfile, activeEnvironment);
   if (!apiKey) {
     await showToast({
       style: Toast.Style.Failure,
@@ -109,10 +105,6 @@ export default async function CreateCouponQuick(props: LaunchProps<{ arguments: 
       `Copied ${coupon.id} · ${percentOff}% Off · ${formatAccountScope(activeProfile.name, activeEnvironment)}`,
     );
   } catch (error) {
-    if (classifyStripeError(error) === "permission") {
-      await showFailureToast(error, { title: "Failed to create coupon", message: PERMISSION_DENIED_MESSAGE });
-      return;
-    }
-    await handleStripeError(error, "create coupon", activeEnvironment);
+    await handleMutationError(error, "create coupon", activeEnvironment);
   }
 }

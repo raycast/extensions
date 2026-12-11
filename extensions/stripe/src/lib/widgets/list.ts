@@ -1,29 +1,37 @@
 import { WIDGET_MAX_PAGES, WIDGET_PAGE_SIZE } from "@src/lib/widgets/constants";
 
-/**
- * Bounded cursor pagination for widgets. No Raycast imports here, so this module is unit tested.
- */
+/** Bounded cursor pagination for widgets: a page cap and a time limit per refresh. */
 
 export type ListPage<T> = { data: T[]; has_more: boolean };
 
 export type CappedList<T> = {
   items: T[];
-  /** True when Stripe has more items than were read: counts and sums are lower bounds ("300+"). */
+  /**
+   * True when Stripe has more items than were read (the page cap or the deadline was hit): counts and sums are lower
+   * bounds ("300+").
+   */
   truncated: boolean;
 };
 
 /**
  * Reads up to `maxPages` pages of `pageSize` items. `fetchPage` gets the `limit` and the id to start after (none for
  * the first page) and returns Stripe's list response, e.g.
- * `(params) => stripe.charges.list({ ...params, created: { gte } })`.
+ * `(params) => stripe.charges.list({ ...params, created: { gte } })`. With a `deadline` (unix ms), no page after the
+ * first starts once it has passed: what was read is returned as truncated, so the refresh finishes in time and the
+ * card marks the numbers as lower bounds.
  */
 export const listCapped = async <T extends { id: string }>(
   fetchPage: (params: { limit: number; starting_after?: string }) => Promise<ListPage<T>>,
-  { maxPages = WIDGET_MAX_PAGES, pageSize = WIDGET_PAGE_SIZE }: { maxPages?: number; pageSize?: number } = {},
+  {
+    maxPages = WIDGET_MAX_PAGES,
+    pageSize = WIDGET_PAGE_SIZE,
+    deadline,
+  }: { maxPages?: number; pageSize?: number; deadline?: number } = {},
 ): Promise<CappedList<T>> => {
   const items: T[] = [];
   let startingAfter: string | undefined;
   for (let page = 0; page < maxPages; page++) {
+    if (page > 0 && deadline !== undefined && Date.now() >= deadline) break;
     const result = await fetchPage(
       startingAfter ? { limit: pageSize, starting_after: startingAfter } : { limit: pageSize },
     );

@@ -45,11 +45,13 @@ export type ProfileContextValue = {
   /** The active profile is marked read-only: hide actions that change Stripe data and refuse them if reached. */
   isReadOnly: boolean;
   /**
-   * Switches the active profile, and the environment to the profile's default (see `resolveEnvironmentForProfile`).
-   * Never rejects: storage failures are shown as a failure toast and resolve to `false` (memory is rolled back to what
-   * storage holds). Resolves to `true` when the switch was saved or nothing had to change.
+   * Switches the active profile, and with it the environment: `environment` if given, else the profile's default
+   * environment or the current one (see `resolveEnvironmentForProfile`). Both are one change: if saving fails, both
+   * roll back. Never rejects: storage failures are shown as a failure toast and resolve to `false` (memory is rolled
+   * back to what storage holds). Resolves to `true` when the switch was saved or nothing had to change (the profile
+   * is already active; `environment` is then ignored, use `setActiveEnvironment`).
    */
-  setActiveProfile: (profileId: string) => Promise<boolean>;
+  setActiveProfile: (profileId: string, environment?: Environment) => Promise<boolean>;
   /**
    * Switches the active environment. Never rejects: storage failures are shown as a failure toast and resolve to
    * `false`. Resolves to `true` when the switch was saved.

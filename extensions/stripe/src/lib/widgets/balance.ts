@@ -1,29 +1,27 @@
 import type Stripe from "stripe";
-import { readDefaultCurrency } from "@src/lib/widgets/account";
+import { loadDefaultCurrency, type AccountCurrencyClient } from "@src/lib/widgets/account";
+import { classifyWidgetError } from "@src/lib/widgets/errors";
 import { orderCurrencies, sumByCurrency, type CurrencyAmount } from "@src/lib/widgets/currency";
 import type { ListPage } from "@src/lib/widgets/list";
 import { WIDGET_MAX_ITEMS } from "@src/lib/widgets/constants";
 import { hasFields, isArrayOf } from "@src/lib/widgets/scoped-cache";
 
 /**
- * The Balance widget's numbers. No Raycast imports here, so this module is unit tested.
+ * The Balance widget's numbers. No Raycast imports here.
  *
  * - Available / incoming: Stripe's `available` and `pending` balance per currency, as returned (incoming can be
  *   negative). Stripe's Dashboard calls the pending balance "Incoming". The account's default currency first, then by
  *   currency code: without exchange rates, amounts in different currencies can't be ranked.
  * - Next payout: the payout with status `pending` or `in_transit` with the earliest `arrival_date`, as Stripe returns
  *   it. Without one, no payout stat: Stripe's API has no expected-payout date or amount, and settings such as the
- *   payout schedule are not shown (widgets show changing data only).
+ *   payout schedule are not shown (widgets show changing data only). A key without Payouts read access gets no payout
+ *   stat either; the balance still shows.
  */
 
 export type BalanceSource = Pick<Stripe.Balance, "available" | "pending">;
 export type PayoutSource = Pick<Stripe.Payout, "id" | "amount" | "currency" | "status" | "arrival_date">;
 
-/** The fields of the key's own `Stripe.Account` the widget reads. Any `Stripe.Account` satisfies it. */
-export type BalanceAccountSource = Pick<Stripe.Account, "default_currency">;
-
-export type BalanceClient = {
-  accounts: { retrieveCurrent(): Promise<BalanceAccountSource> };
+export type BalanceClient = AccountCurrencyClient & {
   balance: { retrieve(): Promise<BalanceSource> };
   payouts: { list(params: Stripe.PayoutListParams): Promise<ListPage<PayoutSource>> };
 };
@@ -76,17 +74,29 @@ export const findNextPayout = (payouts: readonly PayoutSource[]): NextPayout | u
 /** Upcoming payouts per status: Stripe filters by one status per request, and few payouts are ever in flight. */
 const PAYOUT_LIMIT = 100;
 
+/** Upcoming payouts, or none when the key can't read payouts (a restricted key); any other error is thrown. */
+const loadUpcomingPayouts = async (client: BalanceClient): Promise<PayoutSource[]> => {
+  try {
+    const [pending, inTransit] = await Promise.all([
+      client.payouts.list({ status: "pending", limit: PAYOUT_LIMIT }),
+      client.payouts.list({ status: "in_transit", limit: PAYOUT_LIMIT }),
+    ]);
+    return [...pending.data, ...inTransit.data];
+  } catch (error) {
+    if (classifyWidgetError(error) === "permission") return [];
+    throw error;
+  }
+};
+
 export const loadBalance = async (client: BalanceClient): Promise<BalanceSummary> => {
-  const [balance, pending, inTransit, account] = await Promise.all([
+  const [balance, payouts, defaultCurrency] = await Promise.all([
     client.balance.retrieve(),
-    client.payouts.list({ status: "pending", limit: PAYOUT_LIMIT }),
-    client.payouts.list({ status: "in_transit", limit: PAYOUT_LIMIT }),
+    loadUpcomingPayouts(client),
     // Optional: a restricted key without Account read access still gets the balance and created payouts.
-    client.accounts.retrieveCurrent().catch(() => undefined),
+    loadDefaultCurrency(client),
   ]);
-  const defaultCurrency = readDefaultCurrency(account);
   const currencies = summarizeBalance(balance, defaultCurrency);
-  const nextPayout = findNextPayout([...pending.data, ...inTransit.data]);
+  const nextPayout = findNextPayout(payouts);
   return {
     currencies: currencies.slice(0, WIDGET_MAX_ITEMS),
     currencyCount: currencies.length,

@@ -1,15 +1,14 @@
-import { useRef } from "react";
 import type Stripe from "stripe";
 import { Action, ActionPanel, Color, Detail, Icon } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { CustomerPaymentsList } from "@src/customer-payments";
 import {
   isSameScope,
   useProfileContext,
   useScopedPush,
   useStripeClient,
+  useScopeRef,
   useStripeDashboard,
-  useStripeScope,
 } from "@src/hooks";
 import type { StripeScope } from "@src/hooks/use-stripe-scope";
 import { SHORTCUTS } from "@src/constants/keyboard-shortcuts";
@@ -17,7 +16,6 @@ import { buildNavigationTitle } from "@src/lib/account-switch";
 import { isDeletedCustomer } from "@src/lib/customers";
 import { formatAddress, humanize } from "@src/lib/mappers/shared";
 import { formatAmount } from "@src/lib/money";
-import { redactSecrets } from "@src/lib/redact-secrets";
 import { assertScopeUnchanged } from "@src/lib/scope-guard";
 import { formatRecurringTotal, getRecurringTotal } from "@src/lib/subscriptions";
 import { convertTimestampToDate } from "@src/utils";
@@ -54,7 +52,7 @@ const toSection = <T,>(
 ): Section<T> =>
   result.status === "fulfilled"
     ? { items: result.value.data, hasMore: result.value.has_more }
-    : { error: redactSecrets(parseStripeError(result.reason, scope.environment)) };
+    : { error: parseStripeError(result.reason, scope.environment) };
 
 const currentSubscriptions = (section: Section<Stripe.Subscription>): Section<Stripe.Subscription> =>
   "error" in section
@@ -130,9 +128,7 @@ const buildMarkdown = ({ customer, charges, subscriptions, invoices }: CustomerO
  */
 export function CustomerDetail({ customerId }: CustomerDetailProps) {
   const stripe = useStripeClient();
-  const scope = useStripeScope();
-  const scopeRef = useRef(scope);
-  scopeRef.current = scope;
+  const { scope, scopeRef } = useScopeRef();
   const { dashboardUrl } = useStripeDashboard();
   const { push } = useScopedPush();
   const { activeProfile, activeEnvironment } = useProfileContext();
@@ -158,7 +154,15 @@ export function CustomerDetail({ customerId }: CustomerDetailProps) {
       };
     },
     [customerId, scope],
-    { keepPreviousData: false, execute: stripe !== null },
+    {
+      keepPreviousData: false,
+      execute: stripe !== null,
+      onError: (error) => {
+        void showFailureToast(new Error(parseStripeError(error, scope.environment)), {
+          title: "Failed to Load Customer",
+        });
+      },
+    },
   );
 
   const customer = data?.customer;
@@ -167,7 +171,7 @@ export function CustomerDetail({ customerId }: CustomerDetailProps) {
   const markdown = data
     ? buildMarkdown(data)
     : error
-      ? `# Could Not Load Customer\n\n${redactSecrets(parseStripeError(error, scope.environment))}`
+      ? `# Could Not Load Customer\n\n${parseStripeError(error, scope.environment)}`
       : "";
 
   return (

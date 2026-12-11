@@ -6,6 +6,16 @@ import type { WidgetPeriod } from "@src/lib/widgets/time";
  * {@link WIDGET_MAX_PAGES} requests per list. Counts that hit the cap are shown as "300+".
  */
 
+/**
+ * Time a widget refresh may spend reading lists, in milliseconds from the start of the load. Raycast stops a refresh
+ * that runs too long, and nothing is cached then, so every later refresh would fail the same way. Past this deadline
+ * no further page is requested: what was read is shown as a lower bound ("+"), like a list that hit its page cap.
+ */
+export const WIDGET_LOAD_BUDGET_MS = 15_000;
+
+/** The deadline (unix ms) for a load that starts now. */
+export const widgetLoadDeadline = (now: number = Date.now()): number => now + WIDGET_LOAD_BUDGET_MS;
+
 /** Items per list request (Stripe's maximum). */
 export const WIDGET_PAGE_SIZE = 100;
 
@@ -16,7 +26,7 @@ export const WIDGET_MAX_PAGES = 3;
  * List requests per refresh for today's charges and refunds (Volume, All Accounts): 10 pages, 1,000 objects. Every succeeded charge has to be read to sum the gross
  * volume, so a lower cap would make the headline a lower bound for any shop with a few hundred sales a day. 10
  * sequential requests per list every 15 minutes stays far below Stripe's rate limit (100 read requests per second in
- * Live) and well inside a widget refresh's time budget. Above that the totals are marked "+".
+ * Live). Above that, or past {@link WIDGET_LOAD_BUDGET_MS}, the totals are marked "+".
  */
 export const WIDGET_DAY_MAX_PAGES = 10;
 
@@ -30,8 +40,8 @@ export const WIDGET_WEEK_MAX_PAGES = 20;
 
 /**
  * List requests per refresh for this month's charges and refunds: 30 pages, 3,000 objects (about 100 a day by the end
- * of the month). The same pacing as {@link WIDGET_WEEK_MAX_PAGES}; 30 sequential requests take seconds, inside a widget
- * refresh's time budget. A busier account sees a lower bound, marked "+", rather than a refresh that times out.
+ * of the month). The same pacing as {@link WIDGET_WEEK_MAX_PAGES}. A busier account, or a slow connection that reaches
+ * {@link WIDGET_LOAD_BUDGET_MS} first, sees a lower bound, marked "+", rather than a refresh that times out.
  */
 export const WIDGET_MONTH_MAX_PAGES = 30;
 

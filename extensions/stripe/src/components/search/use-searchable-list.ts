@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import type Stripe from "stripe";
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
-import { isSameScope, useStripeClient, useStripeScope } from "@src/hooks";
+import { isSameScope, useScopeRef, useStripeClient } from "@src/hooks";
 import type { StripeScope } from "@src/hooks/use-stripe-scope";
 import {
   loadSearchablePage,
@@ -12,7 +12,6 @@ import {
   type SearchResponse,
 } from "@src/components/search/load-searchable-page";
 import type { StripeListParams } from "@src/lib/pagination";
-import { redactSecrets } from "@src/lib/redact-secrets";
 import { assertScopeUnchanged } from "@src/lib/scope-guard";
 import type { SearchPlan } from "@src/lib/search";
 import { parseStripeError } from "@src/utils/error-handling";
@@ -32,7 +31,7 @@ export type SearchableListOptions<T extends { id: string }> = {
   retrieve: (stripe: Stripe, id: string) => Promise<T>;
 };
 
-const errorMessage = (error: unknown, scope: StripeScope) => redactSecrets(parseStripeError(error, scope.environment));
+const errorMessage = (error: unknown, scope: StripeScope) => parseStripeError(error, scope.environment);
 
 const errorKey = (scope: StripeScope, planKey: string) =>
   `${scope.profileId}:${scope.environment}:${scope.keyFingerprint}:${planKey}`;
@@ -49,9 +48,7 @@ const errorKey = (scope: StripeScope, planKey: string) =>
  */
 export const useSearchableList = <T extends { id: string }>(options: SearchableListOptions<T>) => {
   const stripe = useStripeClient();
-  const scope = useStripeScope();
-  const scopeRef = useRef(scope);
-  scopeRef.current = scope;
+  const { scope, scopeRef } = useScopeRef();
   const optionsRef = useRef(options);
   optionsRef.current = options;
 

@@ -1,10 +1,11 @@
 import type Stripe from "stripe";
 import { formatAmount } from "@src/lib/money";
+import { getStripeId } from "@src/lib/mappers/shared";
 
 /**
  * Subscription and invoice helpers for API version 2026-11-18 and later, where `Invoice.charge` is gone
  * (payments live in `Invoice.payments`) and billing periods live on subscription items.
- * No Raycast imports: unit tested in subscriptions.test.ts.
+ * No Raycast imports.
  */
 
 /** End of the current billing period: the earliest `current_period_end` across items, or null. */
@@ -22,9 +23,6 @@ export type InvoiceRefundTarget = {
   currency: string;
 };
 
-const idOf = (value: string | { id: string } | undefined): string | undefined =>
-  typeof value === "string" ? value : value?.id;
-
 const paidAt = (payment: Stripe.InvoicePayment): number => payment.status_transitions?.paid_at ?? 0;
 
 /**
@@ -38,8 +36,8 @@ export const getInvoiceRefundTarget = (invoice: Stripe.Invoice): InvoiceRefundTa
   const chosen =
     paid.find((p) => p.is_default) ??
     [...paid].sort((a, b) => paidAt(b) - paidAt(a) || (b.created ?? 0) - (a.created ?? 0))[0];
-  const paymentIntentId = idOf(chosen.payment.payment_intent);
-  const chargeId = idOf(chosen.payment.charge);
+  const paymentIntentId = getStripeId(chosen.payment.payment_intent) || undefined;
+  const chargeId = getStripeId(chosen.payment.charge) || undefined;
   if (!paymentIntentId && !chargeId) return null;
   return { paymentIntentId, chargeId, amountPaid: chosen.amount_paid ?? 0, currency: chosen.currency };
 };
@@ -83,10 +81,10 @@ export const getRecurringTotal = (subscription: Stripe.Subscription): RecurringT
   return total;
 };
 
+/** "/ month" or "every 3 months". */
+export const formatBillingInterval = (interval: Stripe.Price.Recurring.Interval, intervalCount = 1): string =>
+  intervalCount > 1 ? `every ${intervalCount} ${interval}s` : `/ ${interval}`;
+
 /** "$25.00 / month" or "$75.00 every 3 months". */
-export const formatRecurringTotal = (total: RecurringTotal): string => {
-  const amount = formatAmount(total.amount, total.currency);
-  return total.intervalCount > 1
-    ? `${amount} every ${total.intervalCount} ${total.interval}s`
-    : `${amount} / ${total.interval}`;
-};
+export const formatRecurringTotal = (total: RecurringTotal): string =>
+  `${formatAmount(total.amount, total.currency)} ${formatBillingInterval(total.interval, total.intervalCount)}`;

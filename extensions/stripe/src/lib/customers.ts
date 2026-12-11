@@ -1,8 +1,9 @@
 import type Stripe from "stripe";
+import { getStripeId } from "@src/lib/mappers/shared";
 
 /**
  * Helpers for Stripe's expandable `customer` field, which can be an id, a Customer or a DeletedCustomer.
- * No Raycast imports: unit tested in customers.test.ts.
+ * No Raycast imports.
  */
 
 export type CustomerField = string | Stripe.Customer | Stripe.DeletedCustomer | null | undefined;
@@ -16,10 +17,7 @@ export const isDeletedCustomer = (customer: CustomerField): customer is Stripe.D
   typeof customer === "object" && customer !== null && "deleted" in customer && customer.deleted === true;
 
 /** Customer id whatever the field's shape, or null. */
-export const getCustomerId = (customer: CustomerField): string | null => {
-  if (!customer) return null;
-  return typeof customer === "string" ? customer : customer.id;
-};
+export const getCustomerId = (customer: CustomerField): string | null => getStripeId(customer) || null;
 
 /** Email, else name, else id, for display. `fallback` when there is no customer at all. */
 export const getCustomerLabel = (customer: CustomerField, fallback = "Unknown Customer"): string => {

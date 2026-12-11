@@ -1,7 +1,7 @@
 /**
  * Text for confirmation dialogs of actions that change Stripe data. Every dialog states the account
  * (profile name) and the environment, and Live mode is called out in the title.
- * No Raycast imports: unit tested in mutation-summary.test.ts.
+ * No Raycast imports.
  */
 
 export type MutationEnvironment = "test" | "live";
