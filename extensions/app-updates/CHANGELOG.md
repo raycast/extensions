@@ -1,6 +1,6 @@
 # App Updates Changelog
 
-## [Apps to Update Widget] - {PR_MERGE_DATE}
+## [Apps to Update Widget] - 2026-12-11
 
 - Apps to Update widget: your apps with an update available, from Homebrew Cask, Sparkle and the Mac App Store, listed in Root Search
 - The widget scans again only when the list is more than 15 minutes old, and keeps an offline scan from reading as "all apps up to date"
