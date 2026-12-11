@@ -96,6 +96,8 @@ export default function RemindersWidget() {
 
   async function openQuickAdd() {
     try {
+      // quick-add-reminder is a no-view command with a required `text` argument, so launchCommand
+      // cannot open its Root Search input bar interactively without pre-filling `arguments.text`.
       await open("raycast://extensions/raycast/apple-reminders/quick-add-reminder");
     } catch (err) {
       await showFailureToast(err, { title: "Could not open Quick Add Reminder" });
@@ -169,17 +171,22 @@ export default function RemindersWidget() {
               accessories={accessories.length > 0 ? accessories : undefined}
               actions={
                 <ActionPanel>
+                  {reminders.length === 1 &&
+                    (primaryActionsMap[primaryAction as keyof typeof primaryActionsMap] ??
+                      primaryActionsMap["create-reminder"])}
                   <Action
                     title="Complete Reminder"
                     icon={Icon.CheckCircle}
                     onAction={() => completeReminder(reminder)}
                   />
-                  <Action
-                    title="Open Today's View"
-                    icon={Icon.Calendar}
-                    shortcut={{ modifiers: ["cmd"], key: "return" }}
-                    onAction={() => openCommand("my-reminders", { listId: "today" })}
-                  />
+                  {!(reminders.length === 1 && primaryAction === "my-reminders") && (
+                    <Action
+                      title="Open Today's View"
+                      icon={Icon.Calendar}
+                      shortcut={{ modifiers: ["cmd"], key: "return" }}
+                      onAction={() => openCommand("my-reminders", { listId: "today" })}
+                    />
+                  )}
                   <Action.Open
                     title="Open in Apple Reminders"
                     target={reminder.openUrl}
