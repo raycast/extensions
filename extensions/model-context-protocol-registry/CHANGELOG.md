@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Leadsets MCP Server] - {PR_MERGE_DATE}
+## [Add Leadsets MCP Server] - 2026-12-11
 
 - Add Leadsets to the official registry: Unlimited B2B Contact Data for AI Agents, Starting from $29/mo. Search people and companies, enrich records, verify work emails and scrape public company and careers pages. Hosted Streamable HTTP server at https://mcp.leadsets.ai with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Leadsets account is required; the free plan has 1,000 free enrichments plus 100 free search records, no card.
 
