@@ -12,7 +12,9 @@ import {
 import { useCallback } from "react";
 import { useConnectionRecovery } from "../hooks/useConnectionRecovery";
 import { isAuthError } from "../utils/apiError";
+import { isCustomHeadersError } from "../utils/headers";
 import { describeConnectionError, probeApi } from "../utils/connection";
+import { sanitizeUrlForDisplay } from "../utils/url";
 import { shouldGuard } from "../utils/guard";
 import { useTranslation } from "../hooks/useTranslation";
 
@@ -45,7 +47,9 @@ export function connectionGuard(error: unknown, hasLiveData: boolean, onRetry: (
           server is up, there is nothing to start, and Docker recovery would be
           both wasted work and the wrong story. Branch to its own screen rather
           than teaching the recovery view a second personality. */}
-      {isAuthError(error) ? (
+      {isCustomHeadersError(error) ? (
+        <InvalidHeadersErrorView message={error.message} />
+      ) : isAuthError(error) ? (
         <AuthErrorView onRetry={onRetry} />
       ) : (
         <ConnectionErrorView error={error} onRetry={onRetry} />
@@ -61,6 +65,36 @@ export function connectionGuard(error: unknown, hasLiveData: boolean, onRetry: (
  * retryable until the user changes something, so Extension Settings takes the
  * primary slot and Try Again steps down to second.
  */
+export function InvalidHeadersErrorView({ message }: { message: string }) {
+  const { t } = useTranslation();
+
+  const openSettings = useCallback(async () => {
+    await openExtensionPreferences();
+    await popToRoot();
+  }, []);
+
+  return (
+    <List.EmptyView
+      icon={Icon.ExclamationMark}
+      title={t("connection.invalidHeaders")}
+      description={message}
+      actions={
+        <ActionPanel>
+          <Action
+            title={t("connection.openSettings")}
+            icon={Icon.Gear}
+            shortcut={{
+              macOS: { modifiers: ["cmd", "shift"], key: "," },
+              Windows: { modifiers: ["ctrl", "shift"], key: "," },
+            }}
+            onAction={openSettings}
+          />
+        </ActionPanel>
+      }
+    />
+  );
+}
+
 export function AuthErrorView({ onRetry }: { onRetry: () => void }) {
   const { t } = useTranslation();
   const { apiUrl } = getPreferenceValues<Preferences>();
@@ -168,7 +202,7 @@ export function ConnectionErrorView({ error, onRetry }: ConnectionErrorViewProps
         ? // The title already says it isn't running; repeating the sentence
           // here just renders the same words twice.
           t("connection.notRunningDescription")
-        : t("connection.unreachableDescription", { apiUrl });
+        : t("connection.unreachableDescription", { apiUrl: sanitizeUrlForDisplay(apiUrl) });
 
   // NOT WifiDisabled for the stopped-container case: the network is fine and
   // the fix is to start a service, so a wifi glyph sends the user off to check

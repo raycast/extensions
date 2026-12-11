@@ -3,7 +3,9 @@ import { ApiResponse, Backup, Bookmark, GetBookmarksParams, Highlight, List, Tag
 import { ApiError, clearRejectedKey, describeApiError, isRejectedKey, markKeyRejected } from "../utils/apiError";
 import { getApiConfig } from "../utils/config";
 import { describeConnectionError, getConnectionErrorCode, isConnectionError } from "../utils/connection";
+import { isCustomHeadersError, mergeHeaders } from "../utils/headers";
 import { toErrorMessage } from "../utils/toast";
+import { buildFetchTarget, fetchWithSafeRedirects } from "../utils/url";
 
 const log = logger.child("[API]");
 
@@ -36,9 +38,13 @@ async function fetchWithAuthResult<T>(path: string, options: FetchOptions = {}):
   // to agree, or the two disagree about the same broken config.
   let apiUrl: string;
   let apiKey: string;
+  let customHeaders: Record<string, string>;
   try {
-    ({ apiUrl, apiKey } = await getApiConfig());
+    ({ apiUrl, apiKey, customHeaders } = await getApiConfig());
   } catch (error) {
+    if (isCustomHeadersError(error)) {
+      throw error;
+    }
     throw new ApiError(error instanceof Error ? error.message : "API configuration is not initialized", 401);
   }
   const method = options.method || "GET";
@@ -51,20 +57,23 @@ async function fetchWithAuthResult<T>(path: string, options: FetchOptions = {}):
     throw new ApiError("HTTP 401 — Unauthorized", 401);
   }
 
-  const url = new URL(path, apiUrl);
+  const { url } = buildFetchTarget(apiUrl, path);
   log.log(`${method} ${path}`);
   const done = log.time(`${method} ${path}`);
 
   let response: Response;
   try {
-    response = await fetch(url.toString(), {
+    response = await fetchWithSafeRedirects(url, {
       method,
-      headers: {
-        "Content-Type": "application/json",
-        "User-Agent": "Raycast Extension",
-        Authorization: `Bearer ${apiKey}`,
-        ...options.headers,
-      },
+      headers: mergeHeaders(
+        {
+          "Content-Type": "application/json",
+          "User-Agent": "Raycast Extension",
+        },
+        customHeaders,
+        { Authorization: `Bearer ${apiKey}` },
+        options.headers,
+      ),
       body: options.body ? JSON.stringify(options.body) : undefined,
     });
   } catch (error) {

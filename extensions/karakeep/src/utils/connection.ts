@@ -8,7 +8,9 @@
  * said no" from "there was no server".
  */
 import { clearRejectedKey, markKeyRejected } from "./apiError";
-import { getApiConfig } from "./config";
+import { getApiConfig, getCustomHeadersSafe } from "./config";
+import { isCustomHeadersError, mergeHeaders } from "./headers";
+import { buildFetchTarget, fetchWithSafeRedirects, sanitizeUrlForDisplay } from "./url";
 
 /** Node/undici cause codes that mean the request never reached a server. */
 const CONNECTION_ERROR_CODES = new Set([
@@ -61,7 +63,7 @@ export function isConnectionError(error: unknown): boolean {
  */
 export function describeConnectionError(error: unknown, apiUrl?: string): string {
   const code = getConnectionErrorCode(error);
-  const target = apiUrl ? ` at ${apiUrl}` : "";
+  const target = apiUrl ? ` at ${sanitizeUrlForDisplay(apiUrl)}` : "";
 
   switch (code) {
     case "ECONNREFUSED":
@@ -119,7 +121,14 @@ export async function isApiReachable(apiUrl: string, timeoutMs = 3_000): Promise
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    await fetch(new URL("/api/v1/bookmarks?limit=1", apiUrl).toString(), { signal: controller.signal });
+    const { url, basicAuthHeader } = buildFetchTarget(apiUrl, "/api/v1/bookmarks?limit=1");
+    const customHeaders = getCustomHeadersSafe();
+    const headers = mergeHeaders(basicAuthHeader ? { Authorization: basicAuthHeader } : undefined, customHeaders);
+    await fetch(url, {
+      headers: Object.keys(headers).length > 0 ? headers : undefined,
+      redirect: "manual",
+      signal: controller.signal,
+    });
     return true;
   } catch {
     return false;
@@ -129,7 +138,7 @@ export async function isApiReachable(apiUrl: string, timeoutMs = 3_000): Promise
 }
 
 /** What one probe request can tell us about the configured instance. */
-type ApiProbeResult = "ok" | "unauthorized" | "unreachable";
+type ApiProbeResult = "ok" | "unauthorized" | "unreachable" | "invalid-headers";
 
 /**
  * Is the server there, AND is our key good — in a single request.
@@ -155,17 +164,22 @@ export async function probeApi(apiUrl: string, timeoutMs = 3_000): Promise<ApiPr
   // user Karakeep isn't running — pointing them at Docker when the fix is to
   // paste a key into Settings. No key is a credential problem, not a network one.
   let apiKey: string;
+  let customHeaders: Record<string, string>;
   try {
-    ({ apiKey } = await getApiConfig());
-  } catch {
+    ({ apiKey, customHeaders } = await getApiConfig());
+  } catch (error) {
+    if (isCustomHeadersError(error)) {
+      return "invalid-headers";
+    }
     return "unauthorized";
   }
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const response = await fetch(new URL("/api/v1/users/me", apiUrl).toString(), {
-      headers: { Authorization: `Bearer ${apiKey}`, Accept: "application/json" },
+    const { url } = buildFetchTarget(apiUrl, "/api/v1/users/me");
+    const response = await fetchWithSafeRedirects(url, {
+      headers: mergeHeaders({ Accept: "application/json" }, customHeaders, { Authorization: `Bearer ${apiKey}` }),
       signal: controller.signal,
     });
 
@@ -220,9 +234,10 @@ export function getPortFromUrl(apiUrl: string): string | undefined {
  */
 export async function respondsAsKarakeep(timeoutMs = 5_000): Promise<boolean> {
   try {
-    const { apiUrl, apiKey } = await getApiConfig();
-    const response = await fetch(new URL("/api/v1/lists", apiUrl).toString(), {
-      headers: { Authorization: `Bearer ${apiKey}`, Accept: "application/json" },
+    const { apiUrl, apiKey, customHeaders } = await getApiConfig();
+    const { url } = buildFetchTarget(apiUrl, "/api/v1/lists");
+    const response = await fetchWithSafeRedirects(url, {
+      headers: mergeHeaders({ Accept: "application/json" }, customHeaders, { Authorization: `Bearer ${apiKey}` }),
       signal: AbortSignal.timeout(timeoutMs),
     });
     if (!response.ok) return false;

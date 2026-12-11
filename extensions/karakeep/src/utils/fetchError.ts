@@ -2,6 +2,7 @@ import { openExtensionPreferences } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { logger } from "@chrismessina/raycast-logger";
 import { isAuthError } from "./apiError";
+import { isCustomHeadersError } from "./headers";
 import { isConnectionError } from "./connection";
 import { getTranslator } from "../i18n/standalone";
 
@@ -39,6 +40,14 @@ export function handleFetchError(scope: FetchScope) {
     // tags on mount and has no guarded view to fall back on, so staying silent
     // here would leave the user staring at two empty dropdowns with no
     // explanation until they tried to submit.
+    if (isCustomHeadersError(error)) {
+      showFailureToast(error, {
+        title: t("connection.invalidHeaders"),
+        primaryAction: { title: t("connection.openSettings"), onAction: openExtensionPreferences },
+      });
+      return;
+    }
+
     if (isAuthError(error)) {
       showFailureToast(error, {
         title: t("connection.unauthorized"),

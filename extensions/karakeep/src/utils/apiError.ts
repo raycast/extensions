@@ -54,8 +54,12 @@ interface ZodIssue {
  * fallback, so redacting only there leaks the key into the toast and, worse,
  * into whatever the user pastes into a bug report from "Copy Error".
  */
-function redact(text: string): string {
-  return text.replace(/\bBearer\s+\S+/gi, "Bearer [redacted]").replace(/\bak1_\S+/gi, "[redacted]");
+export function redact(text: string): string {
+  return text
+    .replace(/\bBearer\s+\S+/gi, "Bearer [redacted]")
+    .replace(/\bBasic\s+\S+/gi, "Basic [redacted]")
+    .replace(/(https?:\/\/)[^/\s@]+@/gi, "$1[redacted]@")
+    .replace(/\bak1_\S+/gi, "[redacted]");
 }
 
 export function describeApiError(body: string, status: number): string {
