@@ -1,0 +1,304 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "kern",
+  "title": "Kern",
+  "description": "Add, find and finish your Kern tasks: type a sentence and Kern writes it up, with its dates, labels and priority, in your Kern account.",
+  "icon": "extension-icon.png",
+  "author": "kernapp",
+  "categories": [
+    "Productivity"
+  ],
+  "keywords": [
+    "tasks",
+    "todo",
+    "to-do",
+    "inbox",
+    "today"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "sign-in",
+      "title": "Sign in to Kern",
+      "subtitle": "Kern",
+      "description": "Sign in to your Kern account, or see which account Raycast uses and sign out.",
+      "mode": "view"
+    },
+    {
+      "name": "add-task",
+      "title": "Add Task",
+      "subtitle": "Kern",
+      "description": "Type what needs doing in a sentence. Kern writes it up with its dates, labels and priority and puts it in its Space, as on your phone.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "text",
+          "placeholder": "What needs doing?",
+          "type": "text",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "search-tasks",
+      "title": "Search Tasks",
+      "subtitle": "Kern",
+      "description": "Find any open task by its title, notes or what you said.",
+      "mode": "view"
+    },
+    {
+      "name": "today",
+      "title": "Today",
+      "subtitle": "Kern",
+      "description": "What you planned for today, earlier tasks first, in Kern's order.",
+      "mode": "view"
+    },
+    {
+      "name": "inbox",
+      "title": "No Space",
+      "subtitle": "Kern",
+      "keywords": [
+        "inbox"
+      ],
+      "description": "Tasks that don't have a Space yet.",
+      "mode": "view"
+    },
+    {
+      "name": "upcoming",
+      "title": "Upcoming",
+      "subtitle": "Kern",
+      "description": "Tasks with a date after today, day by day.",
+      "mode": "view"
+    },
+    {
+      "name": "todo",
+      "title": "To Do",
+      "subtitle": "Kern",
+      "description": "Everything on your list that you can pick up now, by Space.",
+      "mode": "view"
+    },
+    {
+      "name": "later",
+      "title": "Later",
+      "subtitle": "Kern",
+      "description": "Tasks set aside for later, by Space.",
+      "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "today-tasks",
+      "title": "Today",
+      "description": "Your next tasks for today, earlier ones first. Click one to complete it.",
+      "interval": "15m"
+    },
+    {
+      "name": "left-today",
+      "title": "Left Today",
+      "description": "How many tasks are left today, in a ring that fills as you finish them.",
+      "interval": "15m"
+    }
+  ],
+  "tools": [
+    {
+      "name": "list-tasks",
+      "title": "List Tasks",
+      "description": "Lists the tasks in one of Kern's lists: today, inbox (No Space: the tasks without a Space), upcoming, todo (To Do), later, or done (recently completed). Optionally only one Space."
+    },
+    {
+      "name": "search-tasks",
+      "title": "Search Tasks",
+      "description": "Finds Kern tasks by words in their title, notes or original wording, optionally limited to a Space, a label or finished tasks."
+    },
+    {
+      "name": "get-task",
+      "title": "Get Task",
+      "description": "Everything about one Kern task: notes, dates, labels, subtasks, reminders and its link."
+    },
+    {
+      "name": "add-task",
+      "title": "Add Task",
+      "description": "Adds tasks to Kern from what the user said, in their words. Kern's own AI writes them up (title, notes, dates, labels, priority, and several tasks when the words name several things) and puts each in the Space it fits, unless the user turned Move Automatically off."
+    },
+    {
+      "name": "update-task",
+      "title": "Update Task",
+      "description": "Changes one Kern task: complete, cancel or reopen it, set its When day or deadline or priority, move it to a Space, add or remove labels, or put it in Later."
+    }
+  ],
+  "ai": {
+    "instructions": "Kern is the user's to-do app. A task's \"when\" is the day it shows in Today; its \"deadline\" is the hard date; they are different. Later never has a when day: setting a when day makes a Later task To Do, and moving a dated task to Later clears its when day. Kern puts each new task in the Space it fits by itself (add-task says which; a task with no Space waits in the user's Recent list until they move it, as it does when they turned Move Automatically off); don't move a new task yourself unless the user asks. A task marked overdue is planned for a day that has passed: call it earlier, and say late or overdue only of a deadline that has passed. Refer to tasks by their number (#482) and give their link when you have it. Write plain text, no Markdown in task notes. Never invent a task number: search first when the user names a task by its words.",
+    "evals": [
+      {
+        "input": "@kern what's on my plate today?",
+        "mocks": {
+          "list-tasks": [
+            {
+              "number": 12,
+              "title": "Call the dentist",
+              "status": "todo",
+              "when": "2026-10-17",
+              "space": "Home"
+            },
+            {
+              "number": 31,
+              "title": "Send the invoice",
+              "status": "todo",
+              "deadline": "2026-10-17",
+              "space": "Work",
+              "overdue": true
+            }
+          ]
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "list-tasks",
+              "arguments": {
+                "view": "today"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@kern what are the notes on task 482?",
+        "mocks": {
+          "get-task": {
+            "number": 482,
+            "title": "Renew the passport",
+            "status": "todo",
+            "description": "Bring two photos and the old passport.",
+            "when_date": "2026-10-20",
+            "space": "Admin",
+            "url": "https://kern.do/@kxyz/482",
+            "children": [],
+            "reminders": []
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-task",
+              "arguments": {
+                "task": "482"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@kern remind me to buy oat milk tomorrow",
+        "mocks": {
+          "add-task": {
+            "added": [
+              {
+                "number": 940,
+                "title": "Buy oat milk",
+                "when": "2026-10-18",
+                "space": "Errands"
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "add-task"
+          }
+        ]
+      },
+      {
+        "input": "@kern move the dentist task to Friday",
+        "mocks": {
+          "search-tasks": [
+            {
+              "number": 12,
+              "title": "Call the dentist",
+              "status": "todo",
+              "when": "2026-10-17"
+            }
+          ],
+          "update-task": {
+            "number": 12,
+            "changed": [
+              "when"
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "search-tasks",
+              "arguments": {
+                "query": "dentist"
+              }
+            }
+          },
+          {
+            "callsTool": "update-task"
+          }
+        ]
+      },
+      {
+        "input": "@kern I finished the invoice task",
+        "mocks": {
+          "search-tasks": [
+            {
+              "number": 31,
+              "title": "Send the invoice",
+              "status": "todo"
+            }
+          ],
+          "update-task": {
+            "number": 31,
+            "changed": [
+              "status"
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "search-tasks",
+              "arguments": {
+                "query": "invoice"
+              }
+            }
+          },
+          {
+            "callsTool": {
+              "name": "update-task",
+              "arguments": {
+                "task": "31",
+                "status": "done"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "dependencies": {
+    "@raycast/api": "^2.16.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
