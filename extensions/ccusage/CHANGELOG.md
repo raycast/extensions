@@ -1,6 +1,6 @@
 # Claude Usage (ccusage) Changelog
 
-## [Add Token Usage widget] - {PR_MERGE_DATE}
+## [Add Token Usage widget] - 2026-12-11
 
 ### Added
 
