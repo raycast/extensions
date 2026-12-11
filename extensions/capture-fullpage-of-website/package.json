@@ -6,8 +6,10 @@
   "icon": "command-icon.png",
   "author": "Coun1er",
   "contributors": [
-    "j3lte",
     "ridemountainpig"
+  ],
+  "pastContributors": [
+    "j3lte"
   ],
   "categories": [
     "Web",

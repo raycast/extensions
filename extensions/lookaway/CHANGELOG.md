@@ -1,5 +1,9 @@
 # LookAway Raycast Extension Changelog
 
+## [1.0.3] - 2026-12-08
+
+- Fixed Start Long Break / Start Next Break reporting success while LookAway was stopped (commands were silent no-ops). The extension now starts LookAway first when needed so the break actually begins.
+
 ## [1.0.2] - 2025-08-19
 
 - Update domain name from lookaway.app to lookaway.com

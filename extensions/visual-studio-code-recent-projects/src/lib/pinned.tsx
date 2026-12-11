@@ -1,9 +1,24 @@
+import { Cache } from "@raycast/api";
 import { useCachedState } from "@raycast/utils";
 import { isDeepStrictEqual } from "util";
 import { layout } from "./preferences";
 import { EntryLike, PinnedMovement } from "./types";
 
 const GRID_COLUMNS = 6;
+const PINNED_KEY = "pinned";
+
+export function getPinnedEntries(): EntryLike[] {
+  // useCachedState stores plain JSON for these entries in the default Raycast cache.
+  const cached = new Cache().get(PINNED_KEY);
+  if (!cached) return [];
+
+  try {
+    const entries: unknown = JSON.parse(cached);
+    return Array.isArray(entries) ? entries : [];
+  } catch {
+    return [];
+  }
+}
 
 function getAllowedMovements(entries: EntryLike[], entry: EntryLike): PinnedMovement[] {
   const movements = new Array<PinnedMovement>();
@@ -42,7 +57,7 @@ function getAllowedMovements(entries: EntryLike[], entry: EntryLike): PinnedMove
 }
 
 export function usePinnedEntries() {
-  const [entries, setEntries] = useCachedState<EntryLike[]>("pinned", []);
+  const [entries, setEntries] = useCachedState<EntryLike[]>(PINNED_KEY, []);
   return {
     pinnedEntries: entries,
     pin: (entry: EntryLike) =>
