@@ -37,6 +37,15 @@ function parseStatus(name: string, path: string, output: string): Repo {
   };
 }
 
+// execFile errors start with "Command failed: <command>"; git's own explanation follows on the next lines.
+function scanError(e: unknown): string {
+  const lines = errorMessage(e)
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+  return (lines.length > 1 ? lines.slice(1) : lines).join(" ");
+}
+
 async function loadRepos(root: string): Promise<Repo[]> {
   const entries = await readdir(root, { withFileTypes: true });
   const dirs = entries
@@ -67,7 +76,7 @@ async function loadRepos(root: string): Promise<Repo[]> {
           ahead: 0,
           behind: 0,
           hasUpstream: false,
-          error: errorMessage(e).split("\n")[0],
+          error: scanError(e),
         };
         return failed;
       }
