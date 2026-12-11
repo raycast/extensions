@@ -1,6 +1,6 @@
 # Highseat Changelog
 
-## [All Sites and Menu Bar] - {PR_MERGE_DATE}
+## [All Sites and Menu Bar] - 2026-12-11
 
 - Live Visitors and Traffic widgets start with All Sites, every site added up
 - The menu bar can show All Sites, marks the site it shows, adds View Stats and shows each site's change against the day before
