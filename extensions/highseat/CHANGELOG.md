@@ -1,6 +1,6 @@
 # Highseat Changelog
 
-## [Widgets] - {PR_MERGE_DATE}
+## [Widgets] - 2026-12-11
 
 - Live Visitors, Traffic, Site Stats and Goals widgets for Raycast's root search
 
