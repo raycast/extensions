@@ -1,0 +1,23 @@
+{
+  "include": [
+    "src",
+    "raycast-env.d.ts"
+  ],
+  "compilerOptions": {
+    "lib": [
+      "ES2023"
+    ],
+    "target": "ES2022",
+    "module": "preserve",
+    "jsx": "react-jsx",
+    "types": [
+      "node"
+    ],
+    "strict": true,
+    "isolatedModules": true,
+    "erasableSyntaxOnly": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "skipLibCheck": true
+  }
+}

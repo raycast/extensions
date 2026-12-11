@@ -51,6 +51,14 @@ Smart Home Panel 2 monitoring uses the current public fields, but its HTTP contr
 
 Do not paste credentials into issues, chat messages, screenshots, source files, or commits. EcoFlow's device-list endpoint returns devices bound directly to the account, not devices shared by another account.
 
+## Widgets
+
+Add **Battery Levels** or **Device Watch** in Raycast's **Manage Widgets**. Open **Widget Settings** to choose rings, dials or numbers for Battery Levels, filter by part of a device name or serial, and toggle power details. The lowest reporting battery comes first. Hover over a reading for its full device name.
+
+Run **Choose Watched Device** to select one device for Device Watch. You can also enter its exact serial in settings. Choose battery charge, input and output power, or both, and toggle the charge ring. To remove a picker selection, use **Clear Watched Device** in the widget actions.
+
+![Device Watch showing battery charge, input and output](media/device-watch.png)
+
 ## Privacy and network access
 
 - Access and secret keys use Raycast password preferences.

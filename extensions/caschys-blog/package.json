@@ -58,6 +58,50 @@
       "description": "Maximum number of recent posts to load (default: 90)",
       "placeholder": "90",
       "default": "90"
+    },
+    {
+      "name": "headlineLayout",
+      "title": "Headlines Layout",
+      "description": "Choose how headlines appear in Root Search.",
+      "type": "dropdown",
+      "required": false,
+      "default": "rows",
+      "data": [
+        {
+          "value": "rows",
+          "title": "Rows"
+        },
+        {
+          "value": "tiles",
+          "title": "Tiles"
+        }
+      ]
+    },
+    {
+      "name": "headlineCategory",
+      "title": "Headlines Category",
+      "description": "Filter the recent feed by an exact category name. Leave blank for all.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "e.g. Hardware"
+    },
+    {
+      "name": "headlineShowDate",
+      "title": "Headline Details",
+      "description": "Show a calendar icon with the full publication date and time on hover.",
+      "type": "checkbox",
+      "label": "Show publication time or date",
+      "required": false,
+      "default": true
+    },
+    {
+      "name": "headlineShowCategory",
+      "title": "Headline Details",
+      "description": "Show categories in the metadata tooltip.",
+      "type": "checkbox",
+      "label": "Show category",
+      "required": false,
+      "default": true
     }
   ],
   "tools": [
@@ -189,7 +233,7 @@
     ]
   },
   "dependencies": {
-    "@raycast/api": "2.3.1",
+    "@raycast/api": "2.16.0",
     "@raycast/utils": "2.3.1",
     "react": "19.3.0",
     "xml2js": "^0.6.2"
@@ -218,5 +262,13 @@
   },
   "platforms": [
     "macOS"
+  ],
+  "widgets": [
+    {
+      "name": "headlines",
+      "title": "Latest Headlines",
+      "description": "Read the newest Caschys Blog headlines and open an article.",
+      "interval": "15m"
+    }
   ]
 }

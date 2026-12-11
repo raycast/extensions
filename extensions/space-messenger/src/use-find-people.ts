@@ -111,7 +111,7 @@ export function useFindPeople(session?: Session, preview?: ConnectionPreview, { 
     }
     return mergePeople(account, remembered, directory, query);
   }, [account, directory, query, remembered, showingSuggestions]);
-  const avatarImages = useAvatarImages(people, session, remembered, { lookupSavedContacts: !showingSuggestions });
+  const avatarImages = useAvatarImages(people, session, remembered);
   const readingSavedPeople = enabled && savedPeople === undefined && !preview?.conversations;
   const nameSearchRestricted = webex?.isNameSearchRestricted ?? false;
   const isLoading =

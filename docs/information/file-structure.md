@@ -28,8 +28,10 @@ extension
 │       └── references
 ├── src
 │   ├── command.tsx
-│   └── tools
-│       └── tool.ts
+│   ├── tools
+│   │   └── tool.ts
+│   └── widgets
+│       └── widget.tsx
 └── tsconfig.json
 ```
 
@@ -46,6 +48,10 @@ Put all your source files into the `src` folder. We recommend using TypeScript a
 An extension consists of at least an entry point file (e.g. `src/command.ts`) per command and a `package.json` manifest file holding metadata about the extension, its commands, tools, and skills. The format of the manifest file is very similar to [that of npm packages](https://docs.npmjs.com/cli/v7/configuring-npm/package-json). In addition to some of the standard properties, there are some [additional properties](./manifest.md), in particular, the `commands` properties which describes the entry points exposed by the extension.
 
 Each command has a property `name` that maps to its main entry point file in the `src` folder. For example, a command with the name `create` in the `package.json` file, maps to the file `src/create{.ts,.tsx,.js,.jsx}`.
+
+### Widgets
+
+Put widget entry points in `src/widgets`. Declare each widget in the `widgets` array in `package.json`; its `name` maps to a file in this folder. For example, a widget named `top-stories` maps to `src/widgets/top-stories.tsx`. See [Create Your First Widget](../widgets/create-your-first-widget.md) for a walkthrough.
 
 ### Tools
 

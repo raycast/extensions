@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Color, Detail, Icon, getPreferenceValues } from "@raycast/api";
-import { useFetch } from "@raycast/utils";
 import { useState } from "react";
 import { copyReportToClipboard, exportReportToFile } from "./export";
+import { useRates } from "./rates";
 import { useSubscriptions } from "./storage";
 import { Subscription } from "./types";
 import {
@@ -15,10 +15,6 @@ import {
 } from "./utils";
 
 type GroupBy = "category" | "cycle" | "list";
-
-interface RatesResponse {
-  rates: Record<string, number>;
-}
 
 function buildBar(pct: number, width = 12): string {
   const filled = Math.round((pct / 100) * width);
@@ -37,11 +33,7 @@ export default function AnalyticsCommand() {
   const lastMonth = month === 0 ? 11 : month - 1;
   const lastMonthYear = month === 0 ? year - 1 : year;
 
-  const { data: ratesData } = useFetch<RatesResponse>(
-    `https://api.frankfurter.app/latest?from=${prefs.primaryCurrency}`,
-    { keepPreviousData: true },
-  );
-  const rates = ratesData?.rates;
+  const { data: rates } = useRates(prefs.primaryCurrency);
 
   const active = subscriptions.filter((s) => s.status === "active");
   const paused = subscriptions.filter((s) => s.status === "paused");

@@ -2,6 +2,8 @@ import { Image, List } from "@raycast/api";
 import { formatMs } from "../helpers/formatMs";
 import { SimplifiedAlbumObject, SimplifiedTrackObject } from "../helpers/spotify.api";
 import { TrackActionPanel } from "./TrackActionPanel";
+import { QueuePosition } from "./PlayFromQueueAction";
+import { nowPlayingAccessory, NowPlayingState } from "./nowPlayingAccessory";
 
 type TrackListItemProps = {
   track: SimplifiedTrackObject;
@@ -10,6 +12,10 @@ type TrackListItemProps = {
   showGoToAlbum?: boolean;
   playingContext?: string;
   tracksToQueue?: SimplifiedTrackObject[];
+  queuePosition?: QueuePosition;
+  nowPlaying?: NowPlayingState;
+  // The list item's ID, for lists that track or set which item is selected.
+  id?: string;
 };
 
 export default function TrackListItem({
@@ -19,6 +25,9 @@ export default function TrackListItem({
   showGoToAlbum,
   playingContext,
   tracksToQueue,
+  queuePosition,
+  nowPlaying,
+  id,
 }: TrackListItemProps) {
   const title = track.name || "";
   const subtitle = track?.artists?.map((a) => a.name).join(", ");
@@ -32,10 +41,14 @@ export default function TrackListItem({
 
   return (
     <List.Item
+      id={id}
       icon={icon}
       title={title}
       subtitle={subtitle}
-      accessories={[{ text: track.duration_ms ? formatMs(track.duration_ms) : undefined }]}
+      accessories={[
+        ...(nowPlaying ? [nowPlayingAccessory(nowPlaying)] : []),
+        { text: track.duration_ms ? formatMs(track.duration_ms) : undefined },
+      ]}
       actions={
         <TrackActionPanel
           title={title}
@@ -45,6 +58,7 @@ export default function TrackListItem({
           showGoToAlbum={showGoToAlbum}
           playingContext={playingContext}
           tracksToQueue={tracksToQueue}
+          queuePosition={queuePosition}
         />
       }
     />
