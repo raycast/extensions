@@ -21,6 +21,108 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://backend.revyl.ai/api/v1/mcp",
   },
   {
+    name: "peekrank",
+    title: "PeekRank",
+    description:
+      "SEO and AI-visibility data for your assistant: Google rank tracking in 36 countries, each in its own language, checked weekly, with the last 12 months of positions loaded when you add a keyword; keyword research, domain overview, backlinks, competitor gaps and site audits; and whether ChatGPT, Gemini, Google AI Mode and Perplexity mention your brand, with share of voice and the sources they cite. 51 tools: free ones read what your workspace stores, billed ones show their price before they run, within spending limits the workspace owner sets. Official server run by PeekRank, in beta. Hosted Streamable HTTP server at https://app.peekrank.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration and client ID metadata documents), no API key to paste. A PeekRank account is required; the free plan includes $1 of data every month, then pay as you go from a prepaid balance.",
+    icon: "https://peekrank.io/icon-512.png",
+    homepage: "https://peekrank.io/product/api-mcp/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.peekrank.io/mcp"],
+    },
+    remoteUrl: "https://app.peekrank.io/mcp",
+  },
+  {
+    name: "skillfiles",
+    title: "Skillfiles",
+    description:
+      "A private library of reusable skills for coding agents, served over MCP with OAuth. Official server run by Skillfiles. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration); a Skillfiles account is required. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://skillfiles.dev/icon-512.png",
+    homepage: "https://skillfiles.dev",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.skillfiles.dev/mcp"],
+    },
+    remoteUrl: "https://app.skillfiles.dev/mcp",
+  },
+  {
+    name: "firmkit",
+    title: "Firmkit",
+    description:
+      "The company MCP: your AI starts and runs a company with you. Firmkit hosts the website and apps, your own domain, the company's email, Stripe payments, analytics and Git repos. Official server run by Firmkit. Hosted Streamable HTTP server with OAuth 2.1 sign-in (PKCE and dynamic client registration); you sign in with Google, no API key. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://firmkit.cc/logo-512.png",
+    homepage: "https://firmkit.cc/docs",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://firmkit.cc/mcp?ref=raycast"],
+    },
+    remoteUrl: "https://firmkit.cc/mcp?ref=raycast",
+  },
+  {
+    name: "impact-relay-search",
+    title: "Impact Relay Search",
+    description:
+      "Web and X search for your agent on an Impact Relay API key: web_search answers a question with cited pages, x_search searches current X posts and profiles, and research runs a team of Grok agents and returns a sourced report, with research_result to fetch a report that takes longer. 4 tools. Official server run by Impact Relay. Hosted Streamable HTTP server at https://api.impact-relay.com/mcp/search with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; Impact Relay API key (impact-relay.com/api-keys) as an `Authorization: Bearer` header. Tool calls are paid from the account balance; connecting, listing tools and checking a job are free. Replace YOUR_IMPACT_API_KEY; keep the Bearer prefix.",
+    icon: "https://impact-relay.com/icons/apple-touch-icon.png",
+    homepage: "https://impact-relay.com/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://api.impact-relay.com/mcp/search",
+        "--header",
+        "Authorization:${IMPACT_AUTH_HEADER}",
+      ],
+      env: {
+        IMPACT_AUTH_HEADER: "Bearer YOUR_IMPACT_API_KEY",
+      },
+    },
+    remoteUrl: "https://api.impact-relay.com/mcp/search",
+    headers: {
+      Authorization: "Bearer YOUR_IMPACT_API_KEY",
+    },
+  },
+  {
+    name: "impact-relay-studio",
+    title: "Impact Relay Creative Studio",
+    description:
+      "Generate images, edit images you provide and make short video clips with the image and video models on Impact Relay; results come back as download links, and media_result fetches a job that takes longer. 4 tools. Official server run by Impact Relay. Hosted Streamable HTTP server at https://api.impact-relay.com/mcp/studio with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; Impact Relay API key (impact-relay.com/api-keys) as an `Authorization: Bearer` header. Each image and each second of video is paid from the account balance at the model's price; connecting, listing tools and checking a job are free. Replace YOUR_IMPACT_API_KEY; keep the Bearer prefix.",
+    icon: "https://impact-relay.com/icons/apple-touch-icon.png",
+    homepage: "https://impact-relay.com/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://api.impact-relay.com/mcp/studio",
+        "--header",
+        "Authorization:${IMPACT_AUTH_HEADER}",
+      ],
+      env: {
+        IMPACT_AUTH_HEADER: "Bearer YOUR_IMPACT_API_KEY",
+      },
+    },
+    remoteUrl: "https://api.impact-relay.com/mcp/studio",
+    headers: {
+      Authorization: "Bearer YOUR_IMPACT_API_KEY",
+    },
+  },
+  {
+    name: "orla",
+    title: "Orla",
+    description:
+      "Orla Finance is a back-office and payments automation platform. It pays bills and contractors from the banks and crypto wallets a company already uses, under one set of approval rules, and hands the month to its accountant. This server lets your assistant read and record in Orla on your behalf: accounts, transactions, invoices, bills and reports; a bank statement booked after you confirm the rows; categories, splits and invoice drafts. It cannot move money: there is no payment, transfer or card tool. Raycast registers itself, so it connects read-only unless you allow changes on Orla's consent page, where you also pick the spaces it sees; card numbers and IBANs stay masked by default. Official server run by Orla. Hosted Streamable HTTP server at https://app.orla.finance/api/mcp/personal with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. An Orla account is required.",
+    icon: "https://www.orla.finance/icon.png",
+    homepage: "https://www.orla.finance/en/mcp?utm_source=directory&utm_medium=ai&utm_campaign=raycast",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.orla.finance/api/mcp/personal"],
+    },
+    remoteUrl: "https://app.orla.finance/api/mcp/personal",
+  },
+  {
     name: "lobstr-io",
     title: "lobstr.io",
     description:

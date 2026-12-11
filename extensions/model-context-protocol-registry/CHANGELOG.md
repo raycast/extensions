@@ -4,6 +4,26 @@
 
 - Add Revyl to the official registry: cloud iOS and Android devices, cloud browsers and cloud Macs that an agent starts, drives by screenshot and actions, tests and stops, plus Atlas maps of an app's screens and flows. Hosted Streamable HTTP server at https://backend.revyl.ai/api/v1/mcp with OAuth 2.1 sign-in or a Revyl API key as a Bearer header, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
+## [Add PeekRank MCP Server] - 2026-12-11
+
+- Add PeekRank to the official registry: SEO and AI-visibility data for your assistant, with Google rank tracking in 36 countries, keyword research, backlinks, competitor gaps, site audits and whether AI answers mention your brand. Hosted Streamable HTTP server at https://app.peekrank.io/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration and client ID metadata documents), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Skillfiles MCP Server] - 2026-12-11
+
+- Add Skillfiles to the official registry: a private library of reusable skills for coding agents, served over MCP. Hosted Streamable HTTP server at https://app.skillfiles.dev/mcp with OAuth 2.1 sign-in (dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Needs a Skillfiles account.
+
+## [Add Firmkit MCP Server] - 2026-12-11
+
+- Add Firmkit to the official registry: the company MCP, where your AI starts and runs a company with you (website and apps hosting, own domain, company email, Stripe payments, analytics and Git repos). Hosted Streamable HTTP server at https://firmkit.cc/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration, sign in with Google), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Impact Relay Search and Creative Studio MCP Servers] - 2026-12-11
+
+- Add Impact Relay Search and Impact Relay Creative Studio to the official registry: web and X search with sourced research reports, and image and video generation. 4 tools each. Hosted Streamable HTTP servers at https://api.impact-relay.com/mcp/search and https://api.impact-relay.com/mcp/studio with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; Impact Relay API key as an `Authorization: Bearer` header.
+
+## [Add Orla MCP Server] - 2026-12-11
+
+- Add Orla Finance to the official registry: a back-office and payments automation platform; this server reads and records in Orla on your behalf and cannot move money. Hosted Streamable HTTP server at https://app.orla.finance/api/mcp/personal with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Move HeyRole to remoteYes] - 2026-12-11
 
 - Update the hosted server URL, icon, and setup information for remoteYes (formerly HeyRole).
