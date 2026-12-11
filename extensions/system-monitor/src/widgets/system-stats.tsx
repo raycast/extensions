@@ -288,7 +288,8 @@ function hasReading({ cpu, memory, disk, battery }: Stats): boolean {
   return Boolean(cpu || memory || disk || battery);
 }
 
-function EmptyState({ stats, isOnlyGaugeBattery }: { stats: Stats; isOnlyGaugeBattery: boolean }) {
+function EmptyState({ stats, isOnlyGaugeBattery }: { stats?: Stats; isOnlyGaugeBattery: boolean }) {
+  if (!stats) return <Widget.EmptyState title="Reading stats" />;
   if (stats.failedReads.length)
     return <Widget.EmptyState title="Couldn't read stats" subtitle="Choose Refresh from the card menu to try again" />;
   if (isOnlyGaugeBattery)
@@ -323,7 +324,7 @@ export default function SystemStats() {
         </ActionPanel>
       }
     >
-      {stats && <EmptyState stats={stats} isOnlyGaugeBattery={showBattery && !showCpu && !showMemory && !showDisk} />}
+      <EmptyState stats={stats} isOnlyGaugeBattery={showBattery && !showCpu && !showMemory && !showDisk} />
       {isWaitingOrHasReading && showCpu && <CpuGauge cpu={stats?.cpu} />}
       {isWaitingOrHasReading && showMemory && <MemoryGauge memory={stats?.memory} isStale={isStale("memory")} />}
       {isWaitingOrHasReading && showDisk && <DiskGauge disk={stats?.disk} isStale={isStale("disk")} />}

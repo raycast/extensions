@@ -19,7 +19,7 @@ The 10-second background refresh updates CPU and storage without starting extern
 Add **System Monitor** from Manage Widgets in Raycast to see CPU, memory, disk and battery gauges in Root Search.
 
 - **CPU** shows the busy share of all cores. Hover for the user and system split and the 1-minute load average.
-- **Memory** uses the same accounting as the Memory tab, and its colour follows macOS memory pressure. Hover for compressed memory and swap.
+- **Memory** uses the same accounting as the Memory tab, and its color follows macOS memory pressure. Hover for compressed memory and swap.
 - **Disk** shows how full the startup disk is and how much space is free. macOS can reclaim purgeable space on top of that figure.
 - **Battery** shows the charge and the time left. Macs without a battery don't get this gauge.
 
