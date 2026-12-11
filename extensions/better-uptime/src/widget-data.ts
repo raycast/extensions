@@ -191,7 +191,7 @@ export function getOnCallRows(schedules: OnCallScheduleItem[], now: number, limi
   return [...current, ...upcoming].slice(0, limit);
 }
 
-// What the clock or calendar icon at the end of a row says when it's hovered
+// What the calendar icon at the end of a row says when it's hovered
 export function describeOnCallRow(row: OnCallRow, now: number) {
   if (!row.shift) return "Nobody is on call right now";
 

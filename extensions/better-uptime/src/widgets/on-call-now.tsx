@@ -101,7 +101,7 @@ export default function OnCallNowWidget() {
                   ]
                 : []),
               {
-                icon: row.isCurrent ? Icon.Clock : Icon.Calendar,
+                icon: Icon.Calendar,
                 // With several schedules, the tooltip also says which one the row is for
                 tooltip: hasSeveralSchedules
                   ? `${getScheduleName(row.schedule)}: ${describeOnCallRow(row, now)}`
