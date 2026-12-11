@@ -34,7 +34,11 @@ async function loadWalks() {
   const [site, history] = await Promise.all([
     todaysSite().then(
       (url) => ({ url, error: undefined }),
-      (error: unknown) => ({ url: undefined, error: error instanceof Error ? error : new Error(String(error)) }),
+      // Plain object, not an Error: useCachedPromise stores results as JSON, which drops an Error's message.
+      (error: unknown) => ({
+        url: undefined,
+        error: { message: error instanceof Error ? error.message : String(error) },
+      }),
     ),
     getWalkHistory(),
   ]);
