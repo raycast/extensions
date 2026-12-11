@@ -1,6 +1,6 @@
 # Quick Notes Changelog
 
-## [AI Tools, Widgets, Safer Sync and Notes Upgrades] - {PR_MERGE_DATE}
+## [AI Tools, Widgets, Safer Sync and Notes Upgrades] - 2026-12-11
 
 - Raycast AI can work with your notes: `@quick-notes` searches, reads, creates, appends to, updates, tags and deletes notes, and asks before it changes or deletes anything that exists
 - Mention a single note in AI Chat with `@`
