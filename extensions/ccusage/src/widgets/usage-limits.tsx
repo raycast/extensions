@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Color, Icon, launchCommand, LaunchType, Widget } from "@raycast/api";
-import { capitalize } from "es-toolkit";
+import { upperFirst } from "es-toolkit";
 import { useClaudeUsageLimits } from "../hooks/useClaudeUsageLimits";
 import { showRemainingUsage } from "../preferences";
 import { getLimitRows } from "../utils/limit-rows";
@@ -39,8 +39,12 @@ export default function UsageLimits() {
         return (
           <Widget.Gauges.Item
             key={row.key}
-            title={row.period ? `${row.label} ${capitalize(row.period)}` : row.label}
-            subtitle={row.resets_at ? `Resets in ${formatTimeRemaining(row.resets_at)}` : undefined}
+            title={row.label}
+            subtitle={upperFirst(
+              [row.period && `${row.period} limit`, row.resets_at && `resets in ${formatTimeRemaining(row.resets_at)}`]
+                .filter(Boolean)
+                .join(" · "),
+            )}
             value={remaining ? `${Math.round(percent)}% left` : undefined}
             fraction={Math.min(1, Math.max(0, percent / 100))}
             color={warningColor(row.utilization)}
