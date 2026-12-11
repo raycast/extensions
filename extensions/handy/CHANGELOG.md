@@ -1,6 +1,6 @@
 # Handy Changelog
 
-## [Fix custom model selection] - {PR_MERGE_DATE}
+## [Fix custom model selection] - 2026-12-11
 
 ### Fixed
 
