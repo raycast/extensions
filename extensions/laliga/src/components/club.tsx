@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Detail, Icon } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
+import { getClubUrl } from "../utils";
 import { formatDate } from "date-fns";
 import json2md from "json2md";
 import { Team } from "../types";
@@ -64,7 +65,7 @@ export default function ClubProfile(team: Team) {
       actions={
         <ActionPanel>
           <Action.Push title="Squad" icon={Icon.TwoPeople} target={<ClubSquad {...team} />} />
-          <Action.OpenInBrowser url={`https://www.laliga.com/en-GB/clubs/${team.slug}`} />
+          <Action.OpenInBrowser url={getClubUrl(team.slug)} />
         </ActionPanel>
       }
     />

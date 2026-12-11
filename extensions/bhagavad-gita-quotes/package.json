@@ -6,6 +6,9 @@
   "description": "Read and search Bhagavad Gita verses by chapter, with Sanskrit slokas, translations and optional AI explanations (requires Raycast AI).",
   "icon": "command-icon.png",
   "author": "swayam_mehta",
+  "contributors": [
+    "radouane-tamouss"
+  ],
   "license": "MIT",
   "commands": [
     {

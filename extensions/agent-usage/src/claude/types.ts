@@ -1,6 +1,8 @@
 export interface ClaudeRateWindow {
   percentageRemaining: number;
   resetsIn: string | null;
+  /** Absolute reset time (ISO), so consumers can count down from cached data. Absent in older caches. */
+  resetsAt?: string | null;
 }
 
 export interface ClaudeExtraUsage {

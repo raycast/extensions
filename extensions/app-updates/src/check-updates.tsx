@@ -1,32 +1,18 @@
-import { Action, ActionPanel, Color, Icon, LaunchType, List, launchCommand, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, Icon, LaunchProps, List, showToast, Toast } from "@raycast/api";
 import { execFile } from "child_process";
 import { promisify } from "util";
 import { useEffect, useState } from "react";
-import { scanSparkleUpdates } from "./utils/sparkle-scanner";
-import { scanCaskUpdates } from "./utils/cask-scanner";
-import { scanMasUpdates } from "./utils/mas-scanner";
+import { refreshMenuBar, scanAndStoreUpdates } from "./utils/scan-all";
 import { getBrewPath } from "./utils/brew-path";
+import { SOURCE_COLOR } from "./utils/source-style";
+import { CheckUpdatesContext, SOURCE_LABEL, SOURCE_ORDER, updateId } from "./utils/sources";
 import { storeUpdates } from "./utils/update-store";
 import { getToolStatus } from "./utils/tool-status";
-import type { AppUpdate, ToolStatus, UpdateSource } from "./utils/types";
+import type { AppUpdate, ToolStatus } from "./utils/types";
 
 const execFileAsync = promisify(execFile);
 
-const SOURCE_LABELS: Record<UpdateSource, { label: string; color: Color }> = {
-  sparkle: { label: "Sparkle", color: Color.Purple },
-  cask: { label: "Homebrew", color: Color.Orange },
-  mas: { label: "App Store", color: Color.Blue },
-};
-
-async function refreshMenuBar() {
-  try {
-    await launchCommand({ name: "menu-bar", type: LaunchType.Background });
-  } catch {
-    // Re-launch fails if the menu bar command is not enabled — safe to ignore.
-  }
-}
-
-export default function Command() {
+export default function Command(props: LaunchProps<{ launchContext: CheckUpdatesContext }>) {
   const [updates, setUpdates] = useState<AppUpdate[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [status, setStatus] = useState("Starting scan...");
@@ -41,21 +27,8 @@ export default function Command() {
 
       try {
         setTools(getToolStatus());
-        const allUpdates: AppUpdate[] = [];
-
-        setStatus("Checking Homebrew Cask & Mac App Store...");
-        const [caskUpdates, masUpdates] = await Promise.all([scanCaskUpdates(), scanMasUpdates()]);
-        allUpdates.push(...caskUpdates, ...masUpdates);
-
-        setStatus("Checking Sparkle feeds...");
-        const sparkleUpdates = await scanSparkleUpdates((current, total) => {
-          setStatus(`Checking Sparkle feeds... (${current}/${total})`);
-        });
-        allUpdates.push(...sparkleUpdates);
-
-        allUpdates.sort((a, b) => a.name.localeCompare(b.name));
+        const { updates: allUpdates } = await scanAndStoreUpdates(setStatus);
         setUpdates(allUpdates);
-        await storeUpdates(allUpdates);
         await refreshMenuBar();
 
         if (allUpdates.length === 0) {
@@ -81,35 +54,36 @@ export default function Command() {
     await refreshMenuBar();
   }
 
-  const grouped: Record<UpdateSource, AppUpdate[]> = {
-    cask: updates.filter((u) => u.source === "cask"),
-    sparkle: updates.filter((u) => u.source === "sparkle"),
-    mas: updates.filter((u) => u.source === "mas"),
-  };
+  const grouped = SOURCE_ORDER.map((source) => [source, updates.filter((u) => u.source === source)] as const);
 
   return (
-    <List isLoading={isLoading} searchBarPlaceholder="Filter apps...">
+    <List
+      isLoading={isLoading}
+      searchBarPlaceholder="Filter apps..."
+      selectedItemId={isLoading ? undefined : props.launchContext?.select}
+    >
       {isLoading ? (
         <List.EmptyView icon={Icon.MagnifyingGlass} title="Scanning..." description={status} />
       ) : updates.length === 0 ? (
         <List.EmptyView icon={Icon.CheckCircle} title="All Up to Date" description="No updates found." />
       ) : (
         <>
-          {(Object.entries(grouped) as [UpdateSource, AppUpdate[]][])
+          {grouped
             .filter(([, items]) => items.length > 0)
             .map(([source, items]) => (
-              <List.Section key={source} title={SOURCE_LABELS[source].label} subtitle={`${items.length} update(s)`}>
+              <List.Section key={source} title={SOURCE_LABEL[source]} subtitle={`${items.length} update(s)`}>
                 {items.map((app) => (
                   <List.Item
-                    key={`${source}-${app.name}`}
+                    key={updateId(app)}
+                    id={updateId(app)}
                     icon={app.appPath ? { fileIcon: app.appPath } : Icon.AppWindow}
                     title={app.name}
                     subtitle={`${app.currentVersion} → ${app.latestVersion}`}
                     accessories={[
                       {
                         tag: {
-                          value: SOURCE_LABELS[source].label,
-                          color: SOURCE_LABELS[source].color,
+                          value: SOURCE_LABEL[source],
+                          color: SOURCE_COLOR[source],
                         },
                       },
                     ]}

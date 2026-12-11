@@ -1,8 +1,6 @@
-import { baseUrl } from "../constants";
-import { MonitorsState } from "../interface";
-import { getResponseErrorMessage } from "../utils";
-import { getPreferenceValues } from "@raycast/api";
-import fetch from "node-fetch";
+import { fetchAllPages } from "../api";
+import { endpoints } from "../constants";
+import { MonitorItem } from "../interface";
 
 // Credentials and request details that shouldn't be sent to the AI
 const sensitiveAttributes = [
@@ -16,20 +14,10 @@ const sensitiveAttributes = [
 ];
 
 export default async function () {
-  const preferences = getPreferenceValues<Preferences>();
-  const response = await fetch(`${baseUrl}/monitors`, {
-    headers: { Authorization: `Bearer ${preferences.apiKey}` },
-  });
-
-  if (!response.ok) {
-    throw new Error(await getResponseErrorMessage(response));
-  }
-
-  const monitors = (await response.json()) as MonitorsState;
+  const monitors = await fetchAllPages<MonitorItem>(endpoints.monitors);
 
   return {
-    ...monitors,
-    data: monitors.data.map((monitor) => ({
+    data: monitors.map((monitor) => ({
       ...monitor,
       attributes: Object.fromEntries(
         Object.entries(monitor.attributes).filter(([key]) => !sensitiveAttributes.includes(key)),

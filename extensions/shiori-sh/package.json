@@ -91,9 +91,18 @@
       "interval": "5m"
     }
   ],
+  "widgets": [
+    {
+      "name": "unread-links",
+      "title": "Unread Links",
+      "description": "Shows your newest unread Shiori links",
+      "icon": "extension-icon.png",
+      "interval": "15m"
+    }
+  ],
   "dependencies": {
-    "@raycast/api": "^1.104.6",
-    "@raycast/utils": "^2.2.2"
+    "@raycast/api": "^2.16.0",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.1.1",

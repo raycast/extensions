@@ -37,17 +37,30 @@
       "mode": "view"
     }
   ],
+  "widgets": [
+    {
+      "name": "airline-of-the-day",
+      "title": "Airline of the Day",
+      "description": "Meet a new airline every day, with its symbol, codes and country.",
+      "interval": "6h"
+    },
+    {
+      "name": "whose-symbol-is-this",
+      "title": "Whose Symbol Is This?",
+      "description": "Guess the airline from its symbol's silhouette, then reveal it."
+    }
+  ],
   "dependencies": {
-    "@raycast/api": "^2.13.1",
+    "@raycast/api": "^2.16.1",
     "@raycast/utils": "^2.3.3",
-    "soaring-symbols": "^0.5.1"
+    "soaring-symbols": "^0.6.5"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
-    "@types/node": "^26.6.6",
-    "@types/react": "19.3.0",
-    "eslint": "^10.15.0",
-    "prettier": "^3.10.1"
+    "@types/node": "^26.6.12",
+    "@types/react": "19.3.3",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2"
   },
   "scripts": {
     "build": "ray build",

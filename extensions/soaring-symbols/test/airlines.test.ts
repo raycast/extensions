@@ -9,6 +9,7 @@ import {
   flagCarrierCountries,
   formerNames,
   getAssetTiles,
+  otherTails,
   tileKind,
   typeSections,
   previewSource,
@@ -86,7 +87,7 @@ describe("getAssetTiles and earlierMarks", () => {
       { since: 1984, assets: { logo: info(true, false), icon: info(true, true) } },
     ],
   };
-  const base = `https://cdn.jsdelivr.net/npm/soaring-symbols@${DATA_LINE}/dist/assets/korean-air`;
+  const base = `https://cdn.jsdelivr.net/npm/soaring-symbols@${DATA_LINE}/dist/airlines/korean-air`;
 
   it("lists the current files without a mark", () => {
     assert.deepEqual(
@@ -192,6 +193,88 @@ describe("getAssetTiles and earlierMarks", () => {
   });
 });
 
+describe("other tails", () => {
+  // No airline has other tails yet: a fixture with two, one with every file
+  const jetblue = {
+    ...airline,
+    name: "JetBlue",
+    slug: "jetblue",
+    assets: { logo: { color: true, mono: true }, tail: { color: true, mono: false } },
+    history: [{ since: 2000, assets: { logo: { color: true, mono: false } } }],
+    tails: [
+      { name: "Dots", slug: "dots", assets: { tail: { color: true, mono: true, dark: true, colors: ["#003876"] } } },
+      { name: "Blue Bonnets", slug: "blue-bonnets", assets: { tail: { color: true, mono: false, colors: [] } } },
+    ],
+  };
+  const base = `https://cdn.jsdelivr.net/npm/soaring-symbols@${DATA_LINE}/dist/airlines/jetblue`;
+
+  it("reads the optional field, empty for data without it", () => {
+    assert.deepEqual(
+      otherTails(jetblue).map((tail) => tail.slug),
+      ["dots", "blue-bonnets"],
+    );
+    assert.deepEqual(otherTails(airline), []);
+  });
+
+  it("lists each tail's files after the airline's own, from its folder", () => {
+    assert.deepEqual(
+      getAssetTiles(jetblue)
+        .slice(3)
+        .map(({ variant, url, fileName, mono, dark, section }) => [variant, url, fileName, mono, dark, section]),
+      [
+        [
+          "tail",
+          `${base}/tails/dots/tail.svg`,
+          "jetblue-dots-tail.svg",
+          false,
+          { url: `${base}/tails/dots/tail-dark.svg`, fileName: "jetblue-dots-tail-dark.svg" },
+          { key: "tails/dots", title: "Tail · Dots", name: "Dots" },
+        ],
+        [
+          "tail-mono",
+          `${base}/tails/dots/tail-mono.svg`,
+          "jetblue-dots-tail-mono.svg",
+          true,
+          undefined,
+          { key: "tails/dots", title: "Tail · Dots", name: "Dots" },
+        ],
+        [
+          "tail",
+          `${base}/tails/blue-bonnets/tail.svg`,
+          "jetblue-blue-bonnets-tail.svg",
+          false,
+          undefined,
+          { key: "tails/blue-bonnets", title: "Tail · Blue Bonnets", name: "Blue Bonnets" },
+        ],
+      ],
+    );
+  });
+
+  it("gives each tail a section of its own after the airline's tail", () => {
+    const sections = (dark: boolean) =>
+      typeSections(getAssetTiles(jetblue), { dark }).map(({ key, title, tiles }) => [
+        key,
+        title,
+        tiles.map((tile) => tileKind(tile.variant).title),
+      ]);
+    assert.deepEqual(sections(true), [
+      ["logo", "Logo", ["Color", "Monochrome"]],
+      ["tail", "Tail", ["Color"]],
+      ["tails/dots", "Tail · Dots", ["Color", "Monochrome", "Dark Background"]],
+      ["tails/blue-bonnets", "Tail · Blue Bonnets", ["Color"]],
+    ]);
+    assert.deepEqual(sections(false)[2], ["tails/dots", "Tail · Dots", ["Color", "Monochrome"]]);
+  });
+
+  it("leaves them out of older marks", () => {
+    const [older] = earlierMarks(jetblue);
+    assert.deepEqual(
+      getAssetTiles(jetblue, older).map((tile) => tile.fileName),
+      ["jetblue-2000-logo.svg"],
+    );
+  });
+});
+
 describe("exact release URLs", () => {
   const korean = { ...airline, name: "Korean Air", slug: "korean-air" };
   const cdn = "https://cdn.jsdelivr.net/npm/soaring-symbols";
@@ -211,11 +294,11 @@ describe("exact release URLs", () => {
 
   it("loads files from the release the list came from", () => {
     setDataVersion(release(1));
-    assert.equal(getAssetTiles(korean)[0].url, `${cdn}@${release(1)}/dist/assets/korean-air/logo.svg`);
+    assert.equal(getAssetTiles(korean)[0].url, `${cdn}@${release(1)}/dist/airlines/korean-air/logo.svg`);
     setDataVersion(earlierLine);
-    assert.equal(getAssetTiles(korean)[0].url, `${cdn}@${DATA_LINE}/dist/assets/korean-air/logo.svg`);
+    assert.equal(getAssetTiles(korean)[0].url, `${cdn}@${DATA_LINE}/dist/airlines/korean-air/logo.svg`);
     setDataVersion();
-    assert.equal(getAssetTiles(korean)[0].url, `${cdn}@${DATA_LINE}/dist/assets/korean-air/logo.svg`);
+    assert.equal(getAssetTiles(korean)[0].url, `${cdn}@${DATA_LINE}/dist/airlines/korean-air/logo.svg`);
   });
 });
 

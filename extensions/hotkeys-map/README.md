@@ -27,7 +27,10 @@ If you have **Raycast Pro**, you can optionally connect to Raycast's local **MCP
 
 1. In Raycast, open **Settings → MCP** (`raycast://settings/mcp`), enable the local MCP Server, and share the **Settings** extension.
 2. Copy your local Bearer token.
-3. In Raycast Hotkeys Map, open **Tools → MCP Sync**, paste the token (stored locally on your Mac only), and click **Sync Now**.
+3. In Raycast **Settings → Extensions → Raycast Hotkeys Map → Open Hotkeys Map**, paste it into **MCP Bearer Token**.
+4. Quit and reopen the Hotkeys Map viewer, then choose **Tools → MCP Sync → Sync Now**.
+
+If you previously configured a token in the viewer, set it again in Raycast preferences. To change or remove it, edit the preference, then quit and reopen the viewer.
 
 ## Native macOS Window
 
