@@ -39,7 +39,7 @@ export default function OnCallNowWidget() {
   return (
     <Widget.List
       layout="tiles"
-      isLoading={isLoading || (!schedules && !error)}
+      isLoading={isLoading}
       actions={
         <ActionPanel>
           <ActionOpenCommand title="Open On-Call Schedule" name="on-call-schedule" icon={Icon.Calendar} />

@@ -70,7 +70,7 @@ export default function OngoingIncidentsWidget() {
   return (
     <Widget.List
       layout="rows"
-      isLoading={isLoading || (!incidents && !error)}
+      isLoading={isLoading}
       actions={
         <ActionPanel>
           <ActionOpenCommand title="Open Incidents" name="incidents" />

@@ -62,7 +62,7 @@ export default function ResponseTimeWidget() {
 
   return (
     <Widget.Charts
-      isLoading={isLoading || (!charts && !error)}
+      isLoading={isLoading}
       actions={
         <ActionPanel>
           <ActionOpenCommand title="Open Monitors" name="monitors" />

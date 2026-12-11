@@ -52,8 +52,7 @@ export default function StatusWidget() {
 
   return (
     <Widget.Status
-      // Nothing is shown as loaded until the first status arrives
-      isLoading={isLoading || !summary}
+      isLoading={isLoading}
       title={summary?.title ?? "Better Stack"}
       subtitle={summary?.subtitle}
       actions={actions}
