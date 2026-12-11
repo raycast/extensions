@@ -65,8 +65,7 @@ async function loadPlayback(): Promise<State> {
   const response = await getPlaybackState();
   const observedAt = Date.now();
   const playback = response?.item ? (response as unknown as Playback) : undefined;
-  const trackId = playback?.currently_playing_type === "episode" ? undefined : playback?.item.id;
-  return { kind: "ready", playback, liked: trackId ? await isLiked(trackId) : undefined, observedAt };
+  return { kind: "ready", playback, observedAt };
 }
 
 // containsMySavedTracks caches for 30 s, and liking or unliking clears that cache
@@ -97,14 +96,45 @@ export default function NowPlaying() {
   const [state, setState] = useState<State>();
   const loading = useRef(false);
   const latest = useRef(0);
+  const pendingLikes = useRef(new Map<string, Promise<boolean | undefined>>());
+
+  function lookupLike(trackId: string) {
+    const pending = pendingLikes.current;
+    const existing = pending.get(trackId);
+    if (existing) return existing;
+    const request = isLiked(trackId).finally(() => pending.delete(trackId));
+    pending.set(trackId, request);
+    return request;
+  }
 
   async function refresh() {
     const run = ++latest.current;
     loading.current = true;
     try {
       const next = await load();
-      // a refresh started after this one, such as after a playback action, has newer data
-      if (run === latest.current) setState((prev) => (hasChanged(prev, next) ? next : prev));
+      if (run !== latest.current) return;
+
+      // Render playback and its controls without waiting for the optional library lookup.
+      setState((prev) => {
+        const nextState =
+          prev?.kind === "ready" && next.kind === "ready" && songKey(prev.playback) === songKey(next.playback)
+            ? { ...next, liked: prev.liked }
+            : next;
+        return hasChanged(prev, nextState) ? nextState : prev;
+      });
+
+      const playback = next.kind === "ready" ? next.playback : undefined;
+      const trackId = playback?.currently_playing_type === "episode" ? undefined : playback?.item.id;
+      if (!trackId) return;
+
+      void lookupLike(trackId).then((liked) => {
+        if (run !== latest.current) return;
+        setState((prev) =>
+          prev?.kind === "ready" && prev.playback?.item.id === trackId && prev.liked !== liked
+            ? { ...prev, liked }
+            : prev,
+        );
+      });
     } finally {
       if (run === latest.current) loading.current = false;
     }
@@ -125,7 +155,7 @@ export default function NowPlaying() {
   }
 
   const playback = state?.kind === "ready" ? state.playback : undefined;
-  const liked = state?.kind === "ready" && state.liked;
+  const liked = state?.kind === "ready" ? state.liked : undefined;
   const item = playback?.item;
   const isEpisode = playback?.currently_playing_type === "episode";
   const track = isEpisode ? undefined : (item as TrackObject | undefined);
@@ -140,7 +170,7 @@ export default function NowPlaying() {
     state?.kind === "ready" && item
       ? {
           // same hearts as the current-track command; episodes can't be liked, so they get none
-          title: `${item.name ?? "Unknown"}${track && showLikeStatus ? (liked ? " ♥" : " ♡") : ""}`,
+          title: `${item.name ?? "Unknown"}${track && showLikeStatus && liked !== undefined ? (liked ? " ♥" : " ♡") : ""}`,
           artist: episode ? episode.show.name : track?.artists?.map((artist) => artist.name).join(", "),
           artwork: (episode ? episode.images : track?.album?.images)?.[0]?.url,
           duration: item.duration_ms === undefined ? undefined : item.duration_ms / 1000,
@@ -187,6 +217,7 @@ export default function NowPlaying() {
           </>
         )}
         {track?.id &&
+          liked !== undefined &&
           (liked ? (
             <Action
               title="Remove from Liked Songs"
