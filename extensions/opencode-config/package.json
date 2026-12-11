@@ -1,0 +1,133 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "opencode-config",
+  "title": "OpenCode Config",
+  "description": "Edit global and project OpenCode settings with forms, switch config presets, and migrate outdated keys.",
+  "icon": "icon.png",
+  "author": "ootws",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Developer Tools"
+  ],
+  "keywords": [
+    "opencode",
+    "ai",
+    "agent",
+    "config",
+    "mcp"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "manage-config",
+      "title": "Manage OpenCode Config",
+      "subtitle": "OpenCode",
+      "description": "Browse and edit global, CLI and project OpenCode configuration.",
+      "mode": "view"
+    },
+    {
+      "name": "switch-preset",
+      "title": "Switch Config Preset",
+      "subtitle": "OpenCode",
+      "description": "Apply a saved or built-in config preset to the global, TUI or a project config, with a preview of the changes.",
+      "mode": "view"
+    },
+    {
+      "name": "open-project-config",
+      "title": "Open Project Config",
+      "subtitle": "OpenCode",
+      "description": "Browse your folders like in Finder and open a project's OpenCode config.",
+      "mode": "view"
+    },
+    {
+      "name": "config-doctor",
+      "title": "OpenCode Config Doctor",
+      "subtitle": "OpenCode",
+      "description": "Find outdated keys, invalid settings and plain-text secrets in your OpenCode config, and fix them.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "opencodePath",
+      "title": "OpenCode Binary",
+      "description": "Path to the opencode executable. Leave empty to look it up on PATH.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "/opt/homebrew/bin/opencode"
+    },
+    {
+      "name": "projectRoots",
+      "title": "Project Roots",
+      "description": "Comma-separated folders to scan for projects with OpenCode config.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "~/Projects, ~/Developer"
+    },
+    {
+      "name": "includeRecentProjects",
+      "title": "Projects",
+      "label": "Show Folders I've Used OpenCode In",
+      "description": "List the folders you've started OpenCode sessions in, read from OpenCode's session history.",
+      "type": "checkbox",
+      "required": false,
+      "default": true
+    },
+    {
+      "name": "scanDepth",
+      "title": "Scan Depth",
+      "description": "How many folder levels below each project root to search.",
+      "type": "dropdown",
+      "required": false,
+      "default": "3",
+      "data": [
+        {
+          "title": "1",
+          "value": "1"
+        },
+        {
+          "title": "2",
+          "value": "2"
+        },
+        {
+          "title": "3",
+          "value": "3"
+        },
+        {
+          "title": "4",
+          "value": "4"
+        },
+        {
+          "title": "5",
+          "value": "5"
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3",
+    "ajv": "^8.20.0",
+    "jsonc-parser": "^3.3.1",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.2",
+    "typescript": "~6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

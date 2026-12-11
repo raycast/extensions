@@ -3,6 +3,7 @@ import { useState } from "react";
 import { shortcuts } from "../../data/shortcuts";
 import { CurrencyRate } from "../../types";
 import {
+  formatRate,
   formatAmount,
   formatPlainAmount,
   getFlagImage,
@@ -53,15 +54,19 @@ export default function ConvertCurrency(props: { rate: CurrencyRate }) {
               title={`${formatAmount(amount, from)} → ${formattedResult}`}
               accessories={[
                 {
-                  text: `${rateType} ${conversion.rate}`,
-                  tooltip: `1 ${currencyA.code} = ${conversion.rate} ${currencyB.code}`,
+                  text: `${rateType} ${formatRate(conversion.rate)}`,
+                  tooltip: `1 ${currencyA.code} = ${formatRate(conversion.rate)} ${currencyB.code}`,
                 },
               ]}
               actions={
                 <ActionPanel>
                   <Action.CopyToClipboard title="Copy Result" content={formatPlainAmount(result, to)} />
                   <Action.CopyToClipboard title="Copy Amount with Currency" content={formattedResult} />
-                  <Action.CopyToClipboard title="Copy Rate" content={conversion.rate} shortcut={shortcuts.copyRate} />
+                  <Action.CopyToClipboard
+                    title="Copy Rate"
+                    content={formatRate(conversion.rate)}
+                    shortcut={shortcuts.copyRate}
+                  />
                 </ActionPanel>
               }
             />

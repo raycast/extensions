@@ -300,6 +300,21 @@ test("reads an alias's address, which pass-cli prints beside its content", () =>
   assert.deepEqual(detail.fields, { aliasAddress: "news.example@example.com" });
 });
 
+test("an item reads the same with the pinned field pass-cli 2.8.1 adds", () => {
+  // Since 2.8.1, `item list --show-secrets` and `item view` print `pinned` beside the item's content.
+  const login = viewed({
+    Login: { username: "jean", password: "secret", urls: ["https://example.com"], totp_uri: "otpauth://totp/example" },
+  });
+  for (const pinned of [true, false]) {
+    assert.deepEqual(
+      normalizeItem({ ...login, pinned }, "Personal", "vault-1"),
+      normalizeItem(login, "Personal", "vault-1"),
+    );
+    assert.deepEqual(normalizeItemDetail({ ...login, pinned }, "Personal"), normalizeItemDetail(login, "Personal"));
+  }
+  assert.equal(normalizeItemDetail({ ...login, pinned: true }, "Personal").password, "secret");
+});
+
 test("reads SSH keys and Wi-Fi networks, without taking a network's password for a login's", () => {
   const sshKey = normalizeItemDetail(
     viewed({

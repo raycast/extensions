@@ -4,6 +4,12 @@ export type GalleryDownloadOptions = {
   url: string;
   destination: string;
   cookiesFromBrowser?: string;
+  /** Cap how many files gallery-dl downloads in one run (`--range 1-<n>`). */
+  maxFiles?: number;
+  /** Polite pause between files (`--sleep`, e.g. `"1-3"`). */
+  sleep?: string;
+  /** Polite pause between API requests (`--sleep-request`, seconds). */
+  sleepRequest?: number;
   /** Idle-watchdog window in ms. Defaults to DEFAULT_IDLE_MS if omitted. */
   idleMs?: number;
   /** Aborting cancels the download mid-flight. */
@@ -14,6 +20,9 @@ export type GalleryDownloadOptions = {
 export function buildGalleryArgs(o: GalleryDownloadOptions): string[] {
   const args = ["-d", o.destination];
   if (o.cookiesFromBrowser) args.push("--cookies-from-browser", o.cookiesFromBrowser);
+  if (o.maxFiles && Number.isInteger(o.maxFiles) && o.maxFiles > 0) args.push("--range", `1-${o.maxFiles}`);
+  if (o.sleep) args.push("--sleep", o.sleep);
+  if (o.sleepRequest && o.sleepRequest > 0) args.push("--sleep-request", String(o.sleepRequest));
   args.push(o.url);
   return args;
 }
