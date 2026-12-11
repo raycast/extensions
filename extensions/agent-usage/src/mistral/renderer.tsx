@@ -35,9 +35,10 @@ export function formatMistralUsageText(usage: MistralUsage | null, error: Mistra
 export function renderMistralDetail(usage: MistralUsage | null, error: MistralError | null): React.ReactNode {
   if (error || !usage?.length) return renderErrorOrNoData(null, error);
   const mode = getPercentageDisplayMode();
+  const orderedUsage = [...usage].sort((a, b) => Number(b.name === "API") - Number(a.name === "API"));
   return (
     <List.Item.Detail.Metadata>
-      {usage.map(({ name, percentageRemaining, resetAt }) => (
+      {orderedUsage.map(({ name, percentageRemaining, resetAt }) => (
         <Fragment key={name}>
           <List.Item.Detail.Metadata.Label
             title={name}
@@ -59,7 +60,8 @@ export function getMistralAccessory(
   if (error) return { text: error.type === "not_configured" ? "Not Configured" : "Error", tooltip: error.message };
   if (!usage?.length) return getNoDataAccessory();
 
-  const allowance = usage[0];
+  // Prefer the API quota: Vibe plan usage through Raycast/CLI drains the API budget, not the Studio one.
+  const allowance = usage.find(({ name }) => name === "API") ?? usage[0];
   const mode = getPercentageDisplayMode();
   return {
     icon: generatePieIcon(allowance.percentageRemaining),

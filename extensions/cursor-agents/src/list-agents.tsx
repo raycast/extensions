@@ -92,7 +92,7 @@ function FollowupInstruction(props: { agent: Agent }) {
         </ActionPanel>
       }
     >
-      <Form.TextArea title="Prompt" placeholder="Give Cursor a follow-up instruction" {...itemProps.prompt} />
+      <Form.TextArea title="Prompt" placeholder="Give Grok Build a follow-up instruction" {...itemProps.prompt} />
     </Form>
   );
 }
@@ -186,7 +186,7 @@ function AgentListItem(props: {
             <Action.OpenInBrowser url={props.agent.target.url} />
             <Action.Open
               icon={{ source: "icon-mono.svg", tintColor: Color.PrimaryText }}
-              title="Open in Cursor"
+              title="Open in Grok Build"
               target={`cursor://anysphere.cursor-deeplink/background-agent?bcId=${encodeURIComponent(props.agent.id)}`}
             />
             {props.agent.target.prUrl && (

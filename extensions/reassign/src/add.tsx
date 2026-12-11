@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { BlockTiming, resolveBlockTiming, shiftWallMinutes, wallMinutes } from "./lib/block-timing";
 import { AiFillForm } from "./components/ai-fill-form";
+import { ShieldFields, type ShieldValue } from "./components/shield-fields";
 import type { BlockDraft } from "./lib/ai-draft";
 import {
   Action,
@@ -32,6 +33,7 @@ import {
 import { captureText, captureTextOp, captureToast } from "./lib/capture-text";
 import { batchFailure, needsSignIn } from "./lib/envelope";
 import { failToast, runMutation } from "./lib/feedback";
+import { crossShortcut } from "./lib/shortcuts";
 import {
   addDaysISO,
   textLimitError,
@@ -58,9 +60,13 @@ import {
   CalendarFormValues,
   CalendarWriteFields,
   calendarCreateFields,
+  calendarIcon,
+  calendarTitle,
+  copyTargets,
   useCalendars,
 } from "./components/calendar-fields";
 import { ScheduleContext } from "./lib/launch-context";
+import { groupAcceptsOf } from "./lib/schedule-model";
 import { type ParsedCapture, parseCapture } from "./lib/nl-parse";
 import {
   isEventKind,
@@ -102,6 +108,28 @@ function optionalFields(values: FormValues): {
   if (values.activityTypeId) out.activityTypeId = values.activityTypeId;
   if (isEventKind(values.kind)) out.kind = values.kind;
   return out;
+}
+
+// The Type value of a group. It is not an event kind: a group is a blocking layer with `isGroup`.
+export const GROUP_TYPE = "group";
+
+/**
+ * The create fields of a new group. The server refuses an area, an activity, a project and a home
+ * calendar on a group (reassign#2046). A shield that is off sends no `accepts`; one that is on with
+ * no picks sends {} and accepts any block (#2112). A copy with no style is "busy" (#2056).
+ */
+export function groupCreateFields(
+  notes: string,
+  shield: ShieldValue & { mirrorIds?: string[] },
+): Pick<CreateOp, "notes" | "isGroup" | "accepts" | "mirrorCalendarIds"> {
+  const accepts = shield.on ? groupAcceptsOf(shield.areaIds, shield.activityTypeIds) : undefined;
+  const mirrors = shield.mirrorIds ?? [];
+  return {
+    ...(notes.trim() ? { notes: notes.trim() } : {}),
+    isGroup: true,
+    ...(accepts ? { accepts } : {}),
+    ...(mirrors.length > 0 ? { mirrorCalendarIds: mirrors } : {}),
+  };
 }
 
 /** The timing inputs, with the native picker's full-day flag for each boundary. */
@@ -204,6 +232,13 @@ function Command(props: LaunchProps<{ arguments: Arguments.Add; launchContext?: 
   const [aiDestination, setAiDestination] = useState<"inbox" | "schedule" | null>(null);
   // The project and the priority ("" and "0" are none).
   const [refs, setRefs] = useState({ projectId: "", priority: "0" });
+  // The time shield and the copies of a new group. A shield that is on with empty lists accepts any block.
+  const [shield, setShield] = useState<ShieldValue & { mirrorIds?: string[] }>({
+    on: false,
+    areaIds: [],
+    activityTypeIds: [],
+  });
+  const isGroup = details.kind === GROUP_TYPE;
   const submitting = useRef(false);
   const saved = useRef(false);
   const timingEdited = useRef(false);
@@ -226,9 +261,10 @@ function Command(props: LaunchProps<{ arguments: Arguments.Add; launchContext?: 
   const hasStartTime = Boolean(start && !Form.DatePicker.isFullDay(start));
   const hasEndTime = Boolean(end && !Form.DatePicker.isFullDay(end));
   const showDuration = !(hasStartTime && hasEndTime);
-  const primaryIsInbox = !hasStartTime && !hasEndTime && (aiDestination === "inbox" || !duration.trim());
+  // A group needs a start and an end, so it has no Inbox and no Find a Time.
+  const primaryIsInbox = !isGroup && !hasStartTime && !hasEndTime && (aiDestination === "inbox" || !duration.trim());
   const timingFields = timingFieldsOf({ start, end, duration });
-  const findsTime = !hasStartTime && !hasEndTime && Boolean(duration.trim());
+  const findsTime = !isGroup && !hasStartTime && !hasEndTime && Boolean(duration.trim());
   const chosenRefs = refsOf(refs);
   // A project that the form cannot offer (archived, or not in the read) stays visible, so the user can clear it.
   const refProject = projects.find((p) => p.id === refs.projectId);
@@ -255,6 +291,7 @@ function Command(props: LaunchProps<{ arguments: Arguments.Add; launchContext?: 
     const timing = resolveBlockTiming(timingFields);
     if (timing.kind === "exact")
       timingPreview = `${todayISO(timing.start)} ${clockHM(timing.start)} → ${todayISO(timing.end)} ${clockHM(timing.end)} · ${humanDuration(timing.minutes)}`;
+    else if (isGroup) timingPreview = "Choose the start and the end of the group";
     else if (!primaryIsInbox && timing.kind === "flexible")
       timingPreview = `Find ${humanDuration(timing.minutes)} on ${timing.date ?? planningDate ?? todayISO(accountClock())}`;
   } catch (error) {
@@ -330,7 +367,8 @@ function Command(props: LaunchProps<{ arguments: Arguments.Add; launchContext?: 
   async function submitOnce(values: SubmitValues, action: (values: FormValues) => Promise<void>) {
     if (submitting.current || saved.current) return;
     // The server refuses the link, so stop here and point at the field.
-    if (projectError) {
+    // A group sends no project, and its form hides the field.
+    if (projectError && (values.kind ?? details.kind) !== GROUP_TYPE) {
       setShowDetails(true);
       await showToast({ style: Toast.Style.Failure, title: "Check the project", message: projectError });
       return;
@@ -347,6 +385,26 @@ function Command(props: LaunchProps<{ arguments: Arguments.Add; launchContext?: 
     const prepared = await prepareSubmit(values);
     if (!prepared) return;
     const { finalName, timing } = prepared;
+    if (values.kind === GROUP_TYPE) {
+      // A group holds the blocks inside its span, so it needs its own start and end.
+      if (timing.kind !== "exact") {
+        await showToast({
+          style: Toast.Style.Failure,
+          title: "A group needs a start and an end",
+          message:
+            timing.kind === "flexible"
+              ? "Choose the start and the end of the group. Find a Time does not place a group."
+              : "Choose the start and the end of the group.",
+        });
+        return;
+      }
+      const span = { start: toLocalDateTime(timing.start), end: toLocalDateTime(timing.end) };
+      const result = await runMutation("Scheduling…", `Added the group “${finalName}”`, () =>
+        writeEvents([createOp(finalName, span, groupCreateFields(values.notes, shield))]),
+      );
+      if (result.ok) await onSaved();
+      return;
+    }
     const extras = optionalFields(values);
     const calendar = calendarCreateFields(values);
     if (timing.kind === "exact") {
@@ -393,6 +451,14 @@ function Command(props: LaunchProps<{ arguments: Arguments.Add; launchContext?: 
    * the user edited (or the launcher set), and a detail that is not the default.
    */
   async function handleInbox(values: FormValues) {
+    if (values.kind === GROUP_TYPE) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "A group cannot go to the Inbox",
+        message: "Choose the start and the end of the group, or choose another type.",
+      });
+      return;
+    }
     const prepared = await prepareSubmit(values, { checkName: false });
     if (!prepared) return;
     const { timing } = prepared;
@@ -456,7 +522,6 @@ function Command(props: LaunchProps<{ arguments: Arguments.Add; launchContext?: 
   if (parsed?.hasRecurrence) {
     return (
       <Form
-        navigationTitle="Add Block"
         actions={
           <ActionPanel>
             <Action.OpenInBrowser title="Open Reassign" url={WEB_BASE} />
@@ -489,7 +554,6 @@ function Command(props: LaunchProps<{ arguments: Arguments.Add; launchContext?: 
   return (
     <Form
       isLoading={isLoading}
-      navigationTitle="Add Block"
       actions={
         <ActionPanel>
           {primaryIsInbox ? (
@@ -500,13 +564,13 @@ function Command(props: LaunchProps<{ arguments: Arguments.Add; launchContext?: 
           ) : (
             <>
               {scheduleAction}
-              {inboxAction}
+              {!isGroup && inboxAction}
             </>
           )}
           <Action.Push
             title="Fill with AI…"
             icon={Icon.Stars}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "a" }}
+            shortcut={crossShortcut({ modifiers: ["cmd", "shift"], key: "a" })}
             target={
               <AiFillForm
                 initialText={`${name}${hasNamedDate && planningDate ? ` on ${planningDate}` : ""}${hasStartTime && start ? ` at ${clockHM(start)}` : ""}${hasEndTime && end ? ` until ${todayISO(end)} ${clockHM(end)}` : duration ? ` for ${duration}` : ""}`}
@@ -554,78 +618,82 @@ function Command(props: LaunchProps<{ arguments: Arguments.Add; launchContext?: 
       )}
       <Form.Checkbox
         id="showDetails"
-        label="Show priority, project, area, calendar, and notes"
+        label={isGroup ? "Show the type, shield, and notes" : "Show priority, project, area, calendar, and notes"}
         value={showDetails}
         onChange={setShowDetails}
       />
       {showDetails && (
         <>
           <Form.Separator />
-          <Form.Dropdown
-            id="priority"
-            title="Priority"
-            value={refs.priority}
-            onChange={(priority) => setRefs((current) => ({ ...current, priority }))}
-          >
-            <Form.Dropdown.Item value="0" title="None" />
-            {PRIORITIES_DESC.map((value) => (
-              <Form.Dropdown.Item key={value} value={String(value)} title={PRIORITY_LABELS[value]} />
-            ))}
-          </Form.Dropdown>
-          <Form.Dropdown
-            id="projectId"
-            title="Project"
-            value={refs.projectId}
-            onChange={(projectId) => setRefs((current) => ({ ...current, projectId }))}
-            info="A project with an area also sets that area, unless you choose one."
-            error={projectError}
-          >
-            <Form.Dropdown.Item value="" title="None" />
-            {unlistedProject && (
-              <Form.Dropdown.Item
-                value={unlistedProject}
-                title={
-                  refProject
-                    ? `${refProject.name} (archived)`
-                    : taxonomy?.ok
-                      ? "Project from Reassign AI (not found)"
-                      : "Project from Reassign AI"
-                }
-              />
-            )}
-            {projects
-              .filter((p) => !p.archived)
-              .map((p) => (
-                <Form.Dropdown.Item key={p.id} value={p.id} title={p.name} />
-              ))}
-          </Form.Dropdown>
-          <Form.Dropdown
-            id="areaId"
-            title="Area"
-            value={details.areaId}
-            onChange={(areaId) => setDetails((current) => ({ ...current, areaId }))}
-          >
-            <Form.Dropdown.Item value="" title="Unassigned" />
-            {areas.map((area) => (
-              <Form.Dropdown.Item
-                key={area.id}
-                value={area.id}
-                title={area.name}
-                icon={{ source: Icon.Dot, tintColor: area.color }}
-              />
-            ))}
-          </Form.Dropdown>
-          <Form.Dropdown
-            id="activityTypeId"
-            title="Activity"
-            value={details.activityTypeId}
-            onChange={(activityTypeId) => setDetails((current) => ({ ...current, activityTypeId }))}
-          >
-            <Form.Dropdown.Item value="" title="None" />
-            {activityTypes.map((type) => (
-              <Form.Dropdown.Item key={type.id} value={type.id} title={type.name} />
-            ))}
-          </Form.Dropdown>
+          {!isGroup && (
+            <>
+              <Form.Dropdown
+                id="priority"
+                title="Priority"
+                value={refs.priority}
+                onChange={(priority) => setRefs((current) => ({ ...current, priority }))}
+              >
+                <Form.Dropdown.Item value="0" title="None" />
+                {PRIORITIES_DESC.map((value) => (
+                  <Form.Dropdown.Item key={value} value={String(value)} title={PRIORITY_LABELS[value]} />
+                ))}
+              </Form.Dropdown>
+              <Form.Dropdown
+                id="projectId"
+                title="Project"
+                value={refs.projectId}
+                onChange={(projectId) => setRefs((current) => ({ ...current, projectId }))}
+                info="A project with an area also sets that area, unless you choose one."
+                error={projectError}
+              >
+                <Form.Dropdown.Item value="" title="None" />
+                {unlistedProject && (
+                  <Form.Dropdown.Item
+                    value={unlistedProject}
+                    title={
+                      refProject
+                        ? `${refProject.name} (archived)`
+                        : taxonomy?.ok
+                          ? "Project from Reassign AI (not found)"
+                          : "Project from Reassign AI"
+                    }
+                  />
+                )}
+                {projects
+                  .filter((p) => !p.archived)
+                  .map((p) => (
+                    <Form.Dropdown.Item key={p.id} value={p.id} title={p.name} />
+                  ))}
+              </Form.Dropdown>
+              <Form.Dropdown
+                id="areaId"
+                title="Area"
+                value={details.areaId}
+                onChange={(areaId) => setDetails((current) => ({ ...current, areaId }))}
+              >
+                <Form.Dropdown.Item value="" title="Unassigned" />
+                {areas.map((area) => (
+                  <Form.Dropdown.Item
+                    key={area.id}
+                    value={area.id}
+                    title={area.name}
+                    icon={{ source: Icon.Dot, tintColor: area.color }}
+                  />
+                ))}
+              </Form.Dropdown>
+              <Form.Dropdown
+                id="activityTypeId"
+                title="Activity"
+                value={details.activityTypeId}
+                onChange={(activityTypeId) => setDetails((current) => ({ ...current, activityTypeId }))}
+              >
+                <Form.Dropdown.Item value="" title="None" />
+                {activityTypes.map((type) => (
+                  <Form.Dropdown.Item key={type.id} value={type.id} title={type.name} />
+                ))}
+              </Form.Dropdown>
+            </>
+          )}
           <Form.Dropdown
             id="kind"
             title="Type"
@@ -635,17 +703,49 @@ function Command(props: LaunchProps<{ arguments: Arguments.Add; launchContext?: 
             <Form.Dropdown.Item value="blocking" title="Blocking" />
             <Form.Dropdown.Item value="non_blocking" title="Non-blocking" />
             <Form.Dropdown.Item value="reference" title="Reference" />
+            <Form.Dropdown.Item value={GROUP_TYPE} title="Group" />
           </Form.Dropdown>
-          <CalendarFields
-            key={calendarRevision}
-            writable={calendars}
-            defaultId={defaultCalendarId}
-            allowDefault
-            calendarDefault={calendarValues.calendarId ?? CALENDAR_DEFAULT}
-            mirrorDefault={calendarValues.mirrorIds ?? []}
-            styleDefault={calendarValues.mirrorStyle}
-            onChange={setCalendarValues}
-          />
+          {isGroup && (
+            <>
+              <Form.Description text="A group holds the blocks inside its time. It takes no time itself, and it has no calendar of its own." />
+              <ShieldFields
+                areas={areas}
+                activityTypes={activityTypes}
+                value={shield}
+                onChange={(next) => setShield((current) => ({ ...current, ...next }))}
+              />
+              {copyTargets(calendars).length > 0 && (
+                <Form.TagPicker
+                  id="groupMirrorIds"
+                  title="Block Time On"
+                  value={shield.mirrorIds ?? []}
+                  onChange={(mirrorIds) => setShield((current) => ({ ...current, mirrorIds }))}
+                  info="Send a one-way copy of the group to these calendars. A copy shows as Busy."
+                >
+                  {copyTargets(calendars).map((calendar) => (
+                    <Form.TagPicker.Item
+                      key={calendar.id}
+                      value={calendar.id}
+                      title={calendarTitle(calendar)}
+                      icon={calendarIcon(calendar)}
+                    />
+                  ))}
+                </Form.TagPicker>
+              )}
+            </>
+          )}
+          {!isGroup && (
+            <CalendarFields
+              key={calendarRevision}
+              writable={calendars}
+              defaultId={defaultCalendarId}
+              allowDefault
+              calendarDefault={calendarValues.calendarId ?? CALENDAR_DEFAULT}
+              mirrorDefault={calendarValues.mirrorIds ?? []}
+              styleDefault={calendarValues.mirrorStyle}
+              onChange={setCalendarValues}
+            />
+          )}
           <Form.TextArea
             id="notes"
             title="Notes"
@@ -676,7 +776,7 @@ interface FlexibleArgs {
 
 type CreateFields = FlexibleArgs["fields"];
 
-// The project and the priority. reassign#1665 lets /schedule/plan take them, as a create does.
+// The project and the priority. A create op takes them, also the create of a picked slot.
 type AiRefs = { projectId?: string; priority?: Priority };
 
 /** The chosen project and priority as op fields; none is left out, never null. */

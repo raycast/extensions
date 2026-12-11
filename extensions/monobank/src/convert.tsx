@@ -7,6 +7,7 @@ import { loadRates } from "./services/rates";
 import { readJson } from "./services/storage";
 import { Currency, CurrencyRate } from "./types";
 import {
+  formatRate,
   ConversionStep,
   convertAmount,
   costOf,
@@ -200,15 +201,18 @@ function ResultItem(props: {
   const plain = formatPlainAmount(value, currency);
   const formatted = formatAmount(value, currency);
   // A single rate can be copied. Two steps through UAH have no one rate to copy.
-  const singleRate = steps.length === 1 ? steps[0].conversion.rate : undefined;
+  const singleRate = steps.length === 1 ? formatRate(steps[0].conversion.rate) : undefined;
 
   const accessories: List.Item.Accessory[] = steps.length
     ? [
         {
-          text: steps.map(({ conversion }) => `${conversion.rateType} ${conversion.rate}`).join(" · "),
+          text: steps.map(({ conversion }) => `${conversion.rateType} ${formatRate(conversion.rate)}`).join(" · "),
           tooltip:
             steps
-              .map(({ rate, conversion }) => `1 ${rate.currencyA.code} = ${conversion.rate} ${rate.currencyB.code}`)
+              .map(
+                ({ rate, conversion }) =>
+                  `1 ${rate.currencyA.code} = ${formatRate(conversion.rate)} ${rate.currencyB.code}`,
+              )
               .join(", ") + (steps.length > 1 ? " (via UAH)" : ""),
         },
       ]

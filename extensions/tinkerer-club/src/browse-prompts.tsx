@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Icon, List, Toast, showToast } from "@raycast/api";
+import { Action, ActionPanel, Icon, List, type LaunchProps, Toast, showToast } from "@raycast/api";
 import { useEffect, useMemo, useState } from "react";
 import { getApiClient } from "./api/preferences";
 import { PromptDetail } from "./components/prompt-detail";
@@ -10,10 +10,10 @@ import { PromptListInput, PromptView } from "./types/api";
 
 const PROMPT_LIST = { path: "prompt.list", type: "query" } as const;
 
-export default function BrowsePromptsCommand() {
+export default function BrowsePromptsCommand({ launchContext }: LaunchProps<{ launchContext: { view?: PromptView } }>) {
   const client = useMemo(() => getApiClient(), []);
   const [searchText, setSearchText] = useState("");
-  const [view, setView] = useState<PromptView>("EXPLORE");
+  const [view, setView] = useState<PromptView>(launchContext?.view === "SAVED" ? "SAVED" : "EXPLORE");
   const [prompts, setPrompts] = useState<PromptDisplay[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [failure, setFailure] = useState<string>();
