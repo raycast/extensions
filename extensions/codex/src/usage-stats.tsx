@@ -10,6 +10,11 @@ import { formatCompactTokens } from "./utils/format";
 import { openCodexApp } from "./utils/launch";
 import { revalidateWithToast } from "./utils/raycast";
 import { calculateRecentTokenUsage } from "./utils/token-usage";
+import {
+  creditBalance,
+  creditNumber,
+  readCredits,
+} from "./utils/usage-metrics";
 
 type RateLimitRow = {
   id: string;
@@ -34,6 +39,7 @@ export default function UsageStatsCommand() {
         <>
           <RateLimitsSection data={data} onRefresh={usageState.revalidate} />
           <ResetsSection data={data} onRefresh={usageState.revalidate} />
+          <CreditsSection data={data} onRefresh={usageState.revalidate} />
           <UsageSection data={data} onRefresh={usageState.revalidate} />
         </>
       ) : null}
@@ -165,6 +171,50 @@ function ResetsSection({
               },
             },
           ]}
+          actions={<UsageActions onRefresh={onRefresh} />}
+        />
+      )}
+    </List.Section>
+  );
+}
+
+function CreditsSection({
+  data,
+  onRefresh,
+}: {
+  data: CodexUsage;
+  onRefresh: () => Promise<CodexUsage | undefined>;
+}) {
+  const credits = readCredits(data.rateLimits);
+  if (!credits) return null;
+  const { balance, monthlySpend } = credits;
+
+  return (
+    <List.Section title="Credits">
+      {balance !== undefined && (
+        <List.Item
+          id="credit-balance"
+          title="Credits Left"
+          subtitle={creditBalance(balance)}
+          icon={Icon.Coins}
+          actions={<UsageActions onRefresh={onRefresh} />}
+        />
+      )}
+      {monthlySpend && (
+        <List.Item
+          id="monthly-credit-spend"
+          title="Credits Used This Month"
+          subtitle={
+            monthlySpend.limit === undefined
+              ? creditNumber.format(monthlySpend.used)
+              : `${creditNumber.format(monthlySpend.used)} / ${creditNumber.format(monthlySpend.limit)}`
+          }
+          icon={Icon.Coins}
+          accessories={
+            monthlySpend.resetsAt
+              ? [{ text: `Resets ${formatResetDate(monthlySpend.resetsAt)}` }]
+              : []
+          }
           actions={<UsageActions onRefresh={onRefresh} />}
         />
       )}
