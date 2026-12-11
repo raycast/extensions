@@ -224,6 +224,12 @@ async function loadAccountDay(
     await fetchFinished(account);
     return loadAccountDay(accountName, isNorthAmerica, account, true);
   }
+  // Another run may have finished a fetch between reading the cache above and claiming this one. Start over
+  // with what it saved, rather than asking Dexcom again.
+  if (lease && cache.get(key) !== stored) {
+    await releaseFetch(account, lease);
+    return loadAccountDay(accountName, isNorthAmerica, account, waited);
+  }
 
   try {
     const readings = await fetchDay(accountName, isNorthAmerica);
@@ -259,22 +265,19 @@ async function loadAccountDay(
   }
 }
 
-// The last `minutes` of an account's readings, oldest first, in mg/dL or mmol/L. The account and region are
+// The day of an account's readings Dexcom Share keeps, oldest first, in mg/dL or mmol/L. All of it, so the latest
+// reading still shows, marked stale, however long the sensor has been quiet. The account and region are
 // arguments so each account's readings are cached apart, and one account's are never shown for another.
 export async function fetchHistory(
   accountName: string,
   isNorthAmerica: boolean,
-  minutes: number,
   mmol: boolean,
 ): Promise<Reading[]> {
-  const since = Date.now() - minutes * MINUTE_MS;
-  return (await loadDay(accountName, isNorthAmerica))
-    .filter((r) => r.time >= since)
-    .map((r) => ({
-      time: r.time,
-      value: toUnit(r.mgdl, mmol),
-      trend: r.trend,
-    }));
+  return (await loadDay(accountName, isNorthAmerica)).map((r) => ({
+    time: r.time,
+    value: toUnit(r.mgdl, mmol),
+    trend: r.trend,
+  }));
 }
 
 function shareCode(error: unknown): string | undefined {

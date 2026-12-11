@@ -2,15 +2,12 @@ import { Action, ActionPanel, Widget, getPreferenceValues } from "@raycast/api";
 import { STALE_MS, ago, formatReading, staleReason } from "../lib/readings";
 import { useReadings } from "../lib/useReadings";
 
-// Only the latest reading is shown, so ask for a short window.
-const MINUTES = 30;
-
 export default function ReadingWidget() {
   const { unit = "mg/dL", showAge = true } =
     getPreferenceValues<Preferences.Widgets.Reading>();
   const mmol = unit === "mmol/L";
 
-  const { data, error, isLoading, revalidate } = useReadings(MINUTES, mmol);
+  const { data, error, isLoading, revalidate } = useReadings(mmol);
 
   const actions = (
     <ActionPanel>
@@ -37,7 +34,7 @@ export default function ReadingWidget() {
       )}
       <Widget.EmptyState
         title={error ? "Couldn't reach Dexcom" : "No recent reading"}
-        subtitle={error?.message ?? `Nothing in the last ${MINUTES} minutes`}
+        subtitle={error?.message ?? "Nothing from Dexcom in the last 24 hours"}
       />
     </Widget.Stats>
   );

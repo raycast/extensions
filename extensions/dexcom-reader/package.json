@@ -157,7 +157,7 @@
     {
       "name": "low",
       "title": "Low Threshold",
-      "description": "Readings below this are marked Low in the list and turn red in the chart. Enter it in either unit. (Default of 70 mg/dL or 3.9 mmol/L)",
+      "description": "Readings below this are marked Low in the list, and the chart is red while the latest reading is below it. Enter it in either unit. (Default of 70 mg/dL or 3.9 mmol/L)",
       "type": "textfield",
       "required": false,
       "default": "70",
@@ -166,7 +166,7 @@
     {
       "name": "high",
       "title": "High Threshold",
-      "description": "Readings above this are marked High in the list and turn yellow in the chart. Enter it in either unit. (Default of 180 mg/dL or 10 mmol/L)",
+      "description": "Readings above this are marked High in the list, and the chart is yellow while the latest reading is above it. Enter it in either unit. (Default of 180 mg/dL or 10 mmol/L)",
       "type": "textfield",
       "required": false,
       "default": "180",

@@ -69,9 +69,8 @@ export default function ReadingsHistoryWidget() {
   const lo = threshold(low, MGDL.defaultLow, mmol);
   const hi = threshold(high, MGDL.defaultHigh, mmol);
   const hours = parseInt(range ?? "") || DEFAULT_RANGE_HOURS;
-  const minutes = hours * 60;
 
-  const { data, error, isLoading, revalidate } = useReadings(minutes, mmol);
+  const { data, error, isLoading, revalidate } = useReadings(mmol);
 
   const actions = (
     <ActionPanel>
@@ -97,7 +96,7 @@ export default function ReadingsHistoryWidget() {
       )}
       <Widget.EmptyState
         title={error ? "Couldn't reach Dexcom" : "No readings"}
-        subtitle={error?.message ?? `Nothing in the last ${hours}h`}
+        subtitle={error?.message ?? "Nothing from Dexcom in the last 24 hours"}
       />
     </Widget.Charts>
   );
@@ -116,7 +115,8 @@ type GlucoseChartProps = {
   actions: Widget.Charts.Item.Props["actions"];
 };
 
-// The chart item, given at least one reading.
+// The chart item, given at least one reading from the last day. The title and age show the latest reading even
+// when it's older than the chart's range, which then draws no line.
 function GlucoseChart({
   readings: data,
   error,
@@ -130,8 +130,8 @@ function GlucoseChart({
   actions,
 }: GlucoseChartProps) {
   const latest = data[data.length - 1];
-  const minutes = hours * 60;
   const now = Date.now();
+  const start = now - hours * 60 * MINUTE_MS;
   const age = now - latest.time;
   const stale = age > STALE_MS || Boolean(error);
   const color =
@@ -141,7 +141,9 @@ function GlucoseChart({
         ? Color.Yellow
         : Color.Green;
 
-  const values = data.map((r) => r.value);
+  // Only the readings in range are drawn, and only they set the chart's height.
+  const shown = data.filter((r) => r.time >= start);
+  const values = shown.length > 0 ? shown.map((r) => r.value) : [latest.value];
   const chartBottom = Math.min(toUnit(MGDL.sensorMin, mmol), ...values);
   // Top of graph shouldn't always be maxed out at 400
   // The lowest possible graph height is the user's high threshold.
@@ -180,9 +182,9 @@ function GlucoseChart({
   }
 
   // Dots only when every reading fits, otherwise the line
-  const dots = style === "dots" ? asDots(data) : undefined;
+  const dots = style === "dots" ? asDots(shown) : undefined;
   const points =
-    dots && dots.length <= MAX_CHART_POINTS ? dots : withGaps(data);
+    dots && dots.length <= MAX_CHART_POINTS ? dots : withGaps(shown);
 
   return (
     <Widget.Charts.Item
@@ -191,7 +193,7 @@ function GlucoseChart({
       accessories={accessories}
       color={color}
       points={points}
-      start={now - minutes * MINUTE_MS}
+      start={start}
       end={now}
       min={chartBottom}
       max={chartTop}
