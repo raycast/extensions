@@ -8,6 +8,32 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "nomadpoint",
+    title: "NomadPoint",
+    description:
+      "Travel intelligence for your AI assistant: read and edit your own NomadPoint trips (journeys, stays, flights, accommodations, activities, budget and expenses), keep passports and visas, and get visa status and Schengen 90/180 day counts per traveller from 39,601 passport and country entry rules. Official server run by NomadPoint. Hosted Streamable HTTP server at https://nomadpoint.app/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with a free NomadPoint account, no API key in the configuration.",
+    icon: "https://nomadpoint.app/app-icon.png",
+    homepage: "https://nomadpoint.app",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://nomadpoint.app/mcp"],
+    },
+    remoteUrl: "https://nomadpoint.app/mcp",
+  },
+  {
+    name: "nomadpoint-travel-facts",
+    title: "NomadPoint Travel Facts",
+    description:
+      "Visa rules for any passport and destination from 39,601 passport and country pairs, Schengen 90/180 day counts that include entry and exit days across the whole area, and a trip plan link the traveller can save as a real itinerary. Official server run by NomadPoint. Hosted Streamable HTTP server at https://nomadpoint.app/mcp-public with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no account and no API key.",
+    icon: "https://nomadpoint.app/app-icon.png",
+    homepage: "https://nomadpoint.app",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://nomadpoint.app/mcp-public"],
+    },
+    remoteUrl: "https://nomadpoint.app/mcp-public",
+  },
+  {
     name: "neuro-home",
     title: "Neuro Home",
     description:
