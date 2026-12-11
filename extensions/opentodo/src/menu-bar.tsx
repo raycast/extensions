@@ -66,11 +66,12 @@ export default function MenuBarCommand() {
   const { config, updateConfig } = useMenuBarConfig();
   const cachedFocusedId = useMemo(() => getCachedFocusedTaskIdSync(), []);
   const { data: loadedFocusedId, mutate: mutateFocusedId } = usePromise(
-    getFocusedTaskId,
+    async () => (await getFocusedTaskId()) ?? null,
     [],
   );
-  const focusedTaskId = loadedFocusedId ?? cachedFocusedId;
-  const setFocusedId = (nextId: string | undefined) => {
+  const focusedTaskId =
+    loadedFocusedId === undefined ? cachedFocusedId : loadedFocusedId;
+  const setFocusedId = (nextId: string | null) => {
     void mutateFocusedId(Promise.resolve(nextId), {
       optimisticUpdate: () => nextId,
       shouldRevalidateAfter: false,
@@ -366,7 +367,7 @@ export default function MenuBarCommand() {
     const completedAt = Date.now();
     if (focusedTaskId === task.id) {
       void setFocusedTaskId(null);
-      setFocusedId(undefined);
+      setFocusedId(null);
     }
     await optimisticMutate(
       getOpenTodoClient().updateTask(task.id, { completed_at: completedAt }),
@@ -513,7 +514,7 @@ export default function MenuBarCommand() {
             icon={Icon.StarDisabled}
             onAction={async () => {
               await setFocusedTaskId(null);
-              setFocusedId(undefined);
+              setFocusedId(null);
             }}
           />
         </MenuBarExtra.Section>
