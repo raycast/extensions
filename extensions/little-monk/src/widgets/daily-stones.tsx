@@ -13,6 +13,9 @@ export default function DailyStonesWidget() {
     refreshIntervalMs: 60_000,
   });
   const stones = status === "ready" ? (snapshot?.stones ?? null) : null;
+  const scheduledTaskCount =
+    status === "ready" && snapshot ? new Set(snapshot.todayItems.map((item) => item.taskId)).size : 0;
+  const totalTasksToday = stones ? Math.max(scheduledTaskCount, stones.completedTaskCount) : 0;
 
   const offersClose = stones !== null && (stones.doingCount >= 2 || new Date().getHours() >= 18);
 
@@ -51,12 +54,12 @@ export default function DailyStonesWidget() {
       {stones ? (
         <>
           <Widget.Stats.Item
-            id="stones"
-            title="Doing stones"
-            value={`${stones.doingCount}/2`}
-            fraction={stones.doingCount / 2}
+            id="done"
+            title="Tasks done"
+            value={totalTasksToday > 0 ? `${stones.completedTaskCount}/${totalTasksToday}` : "0"}
+            fraction={totalTasksToday > 0 ? Math.min(1, stones.completedTaskCount / totalTasksToday) : undefined}
             color={Color.Orange}
-            tooltip="Two stones for doing (completed tasks or ended focus sessions). Close your day in Little Monk for the third stone."
+            tooltip="Tasks explicitly marked done for today."
           />
           <Widget.Stats.Item
             id="focus"
@@ -65,10 +68,12 @@ export default function DailyStonesWidget() {
             tooltip="Recorded active focus time today (ended sessions only)."
           />
           <Widget.Stats.Item
-            id="done"
-            title="Tasks done"
-            value={String(stones.completedTaskCount)}
-            tooltip="Tasks explicitly marked done for today."
+            id="stones"
+            title="Doing stones"
+            value={`${stones.doingCount}/2`}
+            fraction={stones.doingCount / 2}
+            color={Color.Orange}
+            tooltip="Two stones for doing (completed tasks or ended focus sessions). Close your day in Little Monk for the third stone."
           />
           <Widget.Stats.Item
             id="sessions"
