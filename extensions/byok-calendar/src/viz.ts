@@ -1247,7 +1247,7 @@ function projectTimedEventWallClockOnDay(
   const clampedEndMs = Math.min(dayEndMs, eMs);
   if (clampedEndMs <= clampedStartMs) return null;
   const sHr = spansBefore ? 0 : getWallClockHours(s);
-  let eHr = spansAfter ? 24 : getWallClockHours(e);
+  let eHr = eMs >= dayEndMs ? 24 : getWallClockHours(e);
   if (eHr <= sHr) {
     const durationHrs = Math.max(1 / 60, (clampedEndMs - clampedStartMs) / 3_600_000);
     eHr = Math.min(24, sHr + durationHrs);
