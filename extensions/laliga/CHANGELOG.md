@@ -39,7 +39,7 @@
 - Utilized a public service for standings and results, offering more flexibility and control over the `Ocp-Apim-Subscription-Key`.
 - Added the "Other Competitions" command to explore leagues beyond La Liga.
 
-## [Data Refinement] - 2023-02-09
+## [Data Refinement] - 2023-02-9
 
 - Updated standings to reflect the latest league positions.
 - Corrected stadium city names for accurate information.

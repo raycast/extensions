@@ -73,7 +73,7 @@ export default function Matchweek() {
             accessories={[{ text: status, tooltip: match.venue.name }]}
             actions={
               <ActionPanel>
-                <Action.OpenInBrowser title="Open Match Centre" url={getMatchUrl(match)} />
+                <Action.OpenInBrowser title="Open Match Center" url={getMatchUrl(match)} />
               </ActionPanel>
             }
           />

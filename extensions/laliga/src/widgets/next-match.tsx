@@ -19,7 +19,8 @@ import {
 const COUNTDOWN_HOURS = 24;
 
 // A match with no date has been postponed and has no kick-off to show yet.
-const isUpcoming = (match: Match) => Boolean(match.date) && !isFinished(match);
+// A canceled match can keep its date: it isn't one to count down to.
+const isUpcoming = (match: Match) => Boolean(match.date) && !isFinished(match) && match.status !== "Canceled";
 
 const getNextMatch = async (club: string): Promise<Match | null> => {
   const season = getCurrentSeason();
@@ -48,7 +49,7 @@ export default function NextMatch() {
   const actions = (
     <ActionPanel>
       <OpenCommandAction title="Open Fixtures & Results" icon={Icon.Calendar} command="result" />
-      {match && <Action.OpenInBrowser title="Open Match Centre" url={getMatchUrl(match)} />}
+      {match && <Action.OpenInBrowser title="Open Match Center" url={getMatchUrl(match)} />}
       <RefreshAction onRefresh={revalidate} />
     </ActionPanel>
   );
