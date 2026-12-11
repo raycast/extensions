@@ -4,9 +4,12 @@ import { useCachedPromise } from "@raycast/utils";
 import { listJobs, type Job } from "./lib/slurm";
 import { useActiveHosts, useSlurmUsers } from "./lib/session";
 import { fetchPerCluster } from "./lib/multi";
+import { usePoll } from "./lib/live";
+import { countByState, formatCounts } from "./lib/jobs";
+import { useJobsUsage } from "./lib/use-job-usage";
+import { useQueueSnapshots } from "./lib/use-queues";
 import { JobList } from "./lib/components/JobList";
 import { NoHostView } from "./lib/components/NoHostView";
-import { countByState, formatCounts } from "./lib/jobs";
 
 export default function ManageJobs() {
   const { hosts, isLoading: hostsLoading } = useActiveHosts();
@@ -22,18 +25,19 @@ export default function ManageJobs() {
   } = useCachedPromise(
     async (key: string) => {
       const pairs = JSON.parse(key) as Array<[string, string]>;
-      const list = pairs.map(([h]) => h).filter(Boolean);
-      return fetchPerCluster<Job[]>(list, (h) => listJobs(h, users[h] ?? ""));
+      return fetchPerCluster<Job[]>(pairs.map(([h]) => h).filter(Boolean), (h) => listJobs(h, users[h] ?? ""));
     },
     [usersKey],
     { execute: ready, keepPreviousData: true },
   );
 
-  useEffect(() => {
-    if (!ready) return;
-    const t = setInterval(() => revalidate(), 10_000);
-    return () => clearInterval(t);
-  }, [ready, usersKey, revalidate]);
+  usePoll(revalidate, 10_000, ready);
+
+  // Live GPU util / VRAM for running jobs (job-usage.ts).
+  const usage = useJobsUsage(results, users);
+  // Queue standing (position, est. start, fairshare) for clusters where you have
+  // something pending; failures never hide the job list.
+  const queues = useQueueSnapshots(results);
 
   // Aggregate command subtitle — derived in render so we can key the side
   // effect on the *string*, not on the upstream object refs which churn
@@ -48,20 +52,21 @@ export default function ManageJobs() {
     void updateCommandMetadata({ subtitle });
   }, [subtitle]);
 
-  if (!hostsLoading && hosts.length === 0) {
-    return <NoHostView />;
-  }
-
-  const isLoading = hostsLoading || usersLoading || jobsLoading;
+  if (!hostsLoading && hosts.length === 0) return <NoHostView />;
 
   return (
     <JobList
+      mode="mine"
       results={results}
-      isLoading={isLoading}
-      navigationTitle={hosts.length ? `My Jobs — ${hosts.join(", ")}` : "My Jobs"}
-      emptyDescription="No queued or running jobs on any active cluster."
+      users={users}
+      usage={usage}
+      queues={queues}
+      // Spinner only for the first load; background ticks update silently.
+      isLoading={hostsLoading || usersLoading || (jobsLoading && !results)}
       revalidate={revalidate}
       resetKey={usersKey}
+      navigationTitle="My Jobs"
+      emptyDescription="No queued or running jobs on any active cluster."
     />
   );
 }
