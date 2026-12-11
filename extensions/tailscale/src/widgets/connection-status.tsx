@@ -3,12 +3,14 @@ import { useWidgetStatus } from "../hooks/useWidgetStatus";
 import { type StatusResponse, MULLVAD_DEVICE_TAG, getDevices, sleep, tailscale } from "../shared";
 
 function select(status: StatusResponse) {
-  const devices = getDevices(status).filter((d) => !d.tags?.includes(MULLVAD_DEVICE_TAG));
+  const all = getDevices(status);
+  // mullvad exit nodes aren't tailnet devices, so they're left out of the counts but can still be the exit node
+  const devices = all.filter((d) => !d.tags?.includes(MULLVAD_DEVICE_TAG));
   return {
     // the tailscale machine name, as in the device lists, not the os computer name
     hostname: devices[0].name,
     ip: status.Self.TailscaleIPs[0],
-    exitNode: devices.find((d) => d.exitnode)?.name,
+    exitNode: all.find((d) => d.exitnode)?.name,
     tailnet: status.CurrentTailnet.Name,
     online: devices.filter((d) => d.online).length,
     total: devices.length,
