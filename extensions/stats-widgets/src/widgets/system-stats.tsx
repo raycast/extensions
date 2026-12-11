@@ -2,11 +2,10 @@ import { execFile } from "node:child_process";
 import { statfs } from "node:fs/promises";
 import { cpus, loadavg, totalmem } from "node:os";
 import { promisify } from "node:util";
-import { Action, ActionPanel, Color, getPreferenceValues, Icon, showToast, Toast, Widget } from "@raycast/api";
+import { Action, ActionPanel, Color, getPreferenceValues, Icon, Widget } from "@raycast/api";
 import { useEffect, useState } from "react";
 import {
   type Battery,
-  type CpuTimes,
   compressedMemoryBytes,
   cpuTimeShare,
   cpuUsage,
@@ -32,8 +31,10 @@ const DECIMAL_GIGABYTE = 1000 ** 3;
 type Cpu = { usage: number; user: number; system: number; loadAverage: number };
 type Memory = { used: number; compressed: number; pressure?: MemoryPressure };
 type Disk = { freeGigabytes: number; totalGigabytes: number };
-type Stats = { cpu?: Cpu; memory?: Memory; disk?: Disk; battery?: Battery };
+type CommandReadGauge = "memory" | "disk" | "battery";
+type Stats = { cpu?: Cpu; memory?: Memory; disk?: Disk; battery?: Battery; failedReads: CommandReadGauge[] };
 type ShownGauges = { cpu: boolean; memory: boolean; disk: boolean; battery: boolean };
+const NO_STATS: Stats = { failedReads: [] };
 
 async function readCommand(file: string, args: string[] = []): Promise<string> {
   const { stdout } = await execFileAsync(file, args, { timeout: READ_TIMEOUT_MS });
@@ -86,34 +87,53 @@ function readAtMostEvery<T>(intervalMs: number, read: () => Promise<T>): () => P
   };
 }
 
-function readCpu(previous: CpuTimes, current: CpuTimes): Cpu {
-  return {
-    usage: roundToStep(cpuUsage(previous, current), ONE_PERCENT),
-    user: roundToStep(cpuTimeShare(previous, current, "user"), ONE_PERCENT),
-    system: roundToStep(cpuTimeShare(previous, current, "sys"), ONE_PERCENT),
-    loadAverage: roundToStep(loadavg()[0], 0.1),
+function cpuSampler(): () => Cpu {
+  let previous = sumCpuTimes(cpus());
+  return () => {
+    const current = sumCpuTimes(cpus());
+    const cpu = {
+      usage: roundToStep(cpuUsage(previous, current), ONE_PERCENT),
+      user: roundToStep(cpuTimeShare(previous, current, "user"), ONE_PERCENT),
+      system: roundToStep(cpuTimeShare(previous, current, "sys"), ONE_PERCENT),
+      loadAverage: roundToStep(loadavg()[0], 0.1),
+    };
+    previous = current;
+    return cpu;
   };
 }
 
-function useStats(refreshMs: number, { cpu, memory, disk, battery }: ShownGauges): Stats | undefined {
+function useStats(refreshMs: number, { cpu, memory, disk, battery }: ShownGauges) {
   const [stats, setStats] = useState<Stats>();
+  const [refreshRequests, setRefreshRequests] = useState(0);
 
   useEffect(() => {
-    let previous = sumCpuTimes(cpus());
-    let lastRead: Stats = {};
+    if (!cpu && !memory && !disk && !battery) {
+      setStats(NO_STATS);
+      return;
+    }
+    const sampleCpu = cpu ? cpuSampler() : undefined;
+    let lastRead = NO_STATS;
     let isSampling = false;
     const readBatteryThrottled = readAtMostEvery(BATTERY_REFRESH_MS, readBattery);
     const sample = async () => {
-      const current = sumCpuTimes(cpus());
+      const failedReads: CommandReadGauge[] = [];
+      const readOrKeepLast = async <G extends CommandReadGauge>(gauge: G, read: () => Promise<Stats[G]>) => {
+        try {
+          return await read();
+        } catch {
+          failedReads.push(gauge);
+          return lastRead[gauge];
+        }
+      };
       lastRead = {
-        cpu: cpu ? readCpu(previous, current) : undefined,
-        memory: memory ? await readMemory().catch(() => lastRead.memory) : undefined,
-        disk: disk ? await readStartupDisk().catch(() => lastRead.disk) : undefined,
-        battery: battery ? await readBatteryThrottled().catch(() => lastRead.battery) : undefined,
+        cpu: sampleCpu?.(),
+        memory: memory ? await readOrKeepLast("memory", readMemory) : undefined,
+        disk: disk ? await readOrKeepLast("disk", readStartupDisk) : undefined,
+        battery: battery ? await readOrKeepLast("battery", readBatteryThrottled) : undefined,
+        failedReads,
       };
       const next = lastRead;
       setStats((shown) => (JSON.stringify(shown) === JSON.stringify(next) ? shown : next));
-      previous = current;
     };
     const sampleUnlessBusy = async () => {
       if (isSampling) return;
@@ -130,9 +150,9 @@ function useStats(refreshMs: number, { cpu, memory, disk, battery }: ShownGauges
       clearTimeout(firstSample);
       clearInterval(timer);
     };
-  }, [refreshMs, cpu, memory, disk, battery]);
+  }, [refreshMs, cpu, memory, disk, battery, refreshRequests]);
 
-  return stats;
+  return { stats, refresh: () => setRefreshRequests((count) => count + 1) };
 }
 
 const ACTIVITY_MONITOR_TABS = { CPU: 0, Memory: 1, Energy: 2, Disk: 3 };
@@ -144,16 +164,12 @@ const OPEN_ACTIVITY_MONITOR_ON_TAB_UNLESS_RUNNING = `
 `;
 
 async function openActivityMonitorTab(tab: ActivityMonitorTab) {
-  try {
-    await execFileAsync("/bin/sh", [
-      "-c",
-      OPEN_ACTIVITY_MONITOR_ON_TAB_UNLESS_RUNNING,
-      "sh",
-      String(ACTIVITY_MONITOR_TABS[tab]),
-    ]);
-  } catch (error) {
-    await showToast({ style: Toast.Style.Failure, title: "Could not open Activity Monitor", message: String(error) });
-  }
+  await execFileAsync("/bin/sh", [
+    "-c",
+    OPEN_ACTIVITY_MONITOR_ON_TAB_UNLESS_RUNNING,
+    "sh",
+    String(ACTIVITY_MONITOR_TABS[tab]),
+  ]);
 }
 
 function ActivityMonitorTabAction({ tab }: { tab: ActivityMonitorTab }) {
@@ -234,11 +250,12 @@ function memoryTooltip({ compressed, pressure }: Memory): string {
   return details.join(" · ");
 }
 
-function MemoryGauge({ memory }: { memory?: Memory }) {
+function MemoryGauge({ memory, isStale }: { memory?: Memory; isStale: boolean }) {
   const fraction = memory && memory.used / totalmem();
   return (
     <Widget.Gauges.Item
       id="memory"
+      isStale={isStale}
       actions={gaugeClickActions("Memory")}
       {...gaugeText("Memory", "RAM", fraction, memory && `${formatGigabytes(memory.used)} GB`)}
       tooltip={memory && memoryTooltip(memory)}
@@ -249,11 +266,12 @@ function MemoryGauge({ memory }: { memory?: Memory }) {
   );
 }
 
-function DiskGauge({ disk }: { disk?: Disk }) {
+function DiskGauge({ disk, isStale }: { disk?: Disk; isStale: boolean }) {
   const fraction = disk && 1 - disk.freeGigabytes / disk.totalGigabytes;
   return (
     <Widget.Gauges.Item
       id="disk"
+      isStale={isStale}
       actions={gaugeClickActions("Disk")}
       {...gaugeText("Disk", "DISK", fraction, disk && `${disk.freeGigabytes} GB free`)}
       tooltip={disk && `of ${disk.totalGigabytes} GB · purgeable space not counted as free`}
@@ -274,10 +292,11 @@ function batteryDialDetail({ timeRemaining, onAcPower }: Battery): string {
   return timeRemaining ?? (onAcPower ? "AC" : "");
 }
 
-function BatteryGauge({ battery }: { battery: Battery }) {
+function BatteryGauge({ battery, isStale }: { battery: Battery; isStale: boolean }) {
   return (
     <Widget.Gauges.Item
       id="battery"
+      isStale={isStale}
       actions={gaugeClickActions("Energy")}
       {...gaugeText("Battery", "BAT", battery.fraction, batterySubtitle(battery), batteryDialDetail(battery))}
       tooltip={battery.status}
@@ -288,16 +307,29 @@ function BatteryGauge({ battery }: { battery: Battery }) {
   );
 }
 
+function hasReading({ cpu, memory, disk, battery }: Stats): boolean {
+  return Boolean(cpu || memory || disk || battery);
+}
+
+function EmptyState({ stats, isOnlyGaugeBattery }: { stats?: Stats; isOnlyGaugeBattery: boolean }) {
+  if (stats?.failedReads.length)
+    return <Widget.EmptyState title="Couldn't read stats" subtitle="Choose Refresh from the card menu to try again" />;
+  if (isOnlyGaugeBattery)
+    return <Widget.EmptyState title="No battery found" subtitle="Enable another gauge in the widget settings" />;
+  return <Widget.EmptyState title="No stats selected" subtitle="Enable a gauge in the widget settings" />;
+}
+
 export default function SystemStats() {
   const { showCpu, showMemory, showDisk, showBattery, gaugeStyle, refreshSeconds } =
     getPreferenceValues<Preferences.Widgets.SystemStats>();
-  const stats = useStats(Number(refreshSeconds) * 1000, {
+  const { stats, refresh } = useStats(Number(refreshSeconds) * 1000, {
     cpu: showCpu,
     memory: showMemory,
     disk: showDisk,
     battery: showBattery,
   });
-  const isOnlyGaugeAMissingBattery = showBattery && !showCpu && !showMemory && !showDisk && stats && !stats.battery;
+  const isWaitingOrHasReading = !stats || hasReading(stats);
+  const isStale = (gauge: CommandReadGauge) => Boolean(stats?.failedReads.includes(gauge));
 
   return (
     <Widget.Gauges
@@ -314,18 +346,15 @@ export default function SystemStats() {
           <ActivityMonitorTabAction tab="Memory" />
           <ActivityMonitorTabAction tab="Disk" />
           <ActivityMonitorTabAction tab="Energy" />
+          <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={refresh} />
         </ActionPanel>
       }
     >
-      {isOnlyGaugeAMissingBattery ? (
-        <Widget.EmptyState title="No battery found" subtitle="Enable another gauge in the widget settings" />
-      ) : (
-        <Widget.EmptyState title="No stats selected" subtitle="Enable a gauge in the widget settings" />
-      )}
-      {showCpu && <CpuGauge cpu={stats?.cpu} />}
-      {showMemory && <MemoryGauge memory={stats?.memory} />}
-      {showDisk && <DiskGauge disk={stats?.disk} />}
-      {showBattery && stats?.battery && <BatteryGauge battery={stats.battery} />}
+      <EmptyState stats={stats} isOnlyGaugeBattery={showBattery && !showCpu && !showMemory && !showDisk} />
+      {isWaitingOrHasReading && showCpu && <CpuGauge cpu={stats?.cpu} />}
+      {isWaitingOrHasReading && showMemory && <MemoryGauge memory={stats?.memory} isStale={isStale("memory")} />}
+      {isWaitingOrHasReading && showDisk && <DiskGauge disk={stats?.disk} isStale={isStale("disk")} />}
+      {showBattery && stats?.battery && <BatteryGauge battery={stats.battery} isStale={isStale("battery")} />}
     </Widget.Gauges>
   );
 }

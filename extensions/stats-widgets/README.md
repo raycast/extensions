@@ -15,6 +15,8 @@ CPU and disk turn yellow at 60% and red at 85%.
 
 Click a gauge to open Activity Monitor. If Activity Monitor isn't running yet, it opens on the matching tab. The card's action menu has the same four actions.
 
+If a reading fails, its gauge dims and keeps the last value until the next successful read. Choose Refresh from the card menu to read everything again straight away.
+
 ## Settings
 
 - **CPU**, **Memory**, **Disk**, **Battery** turn each gauge on or off. The widget doesn't sample a hidden gauge.
@@ -25,12 +27,3 @@ Click a gauge to open Activity Monitor. If Activity Monitor isn't running yet, i
 ## Performance
 
 The widget samples only while Raycast shows it. A sample takes a few milliseconds, and the card redraws only when a displayed number changes. The battery reading refreshes at most every 30 seconds.
-
-## Development
-
-```sh
-npm install
-npm run dev
-npm test
-npm run lint
-```
