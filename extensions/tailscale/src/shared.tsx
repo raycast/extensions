@@ -179,8 +179,8 @@ export type Derp = {
   nodes: DerpNode[];
 };
 
-export function getStatus(peers = true) {
-  const resp = tailscale(`status --json --peers=${peers}`);
+export function getStatus(peers = true, timeout?: number) {
+  const resp = tailscale(`status --json --peers=${peers}`, timeout);
   const data = JSON.parse(resp) as StatusResponse;
   if (!data || !data.Self.Online) {
     throw new NotConnectedError();

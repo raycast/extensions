@@ -7,7 +7,8 @@ export type WidgetStatus<T> =
 
 function read<T>(select: (status: StatusResponse) => T): WidgetStatus<T> {
   try {
-    return { data: select(getStatus()) };
+    // a hung tailscaled would block the card until the widget's 30 s run limit
+    return { data: select(getStatus(true, 5_000)) };
   } catch (err) {
     return {
       error: getErrorDetails(err, "Couldn't read Tailscale status."),
