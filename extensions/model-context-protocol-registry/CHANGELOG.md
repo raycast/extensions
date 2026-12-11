@@ -1,5 +1,8 @@
 # Model Context Protocol Registry Changelog
 
+## [Add x402 Audit API MCP Server] - 2026-12-11
+
+- Add x402 Audit API to the official registry: deterministic static security audits for JSON, ABIs, repos and Solana tokens, paid per call in USDC on Base via x402. Hosted Streamable HTTP server at https://x402-mcp-bridge.mud-decimal-451.workers.dev/mcp, no sign-in to connect; initialize/tools/list are free and tools/call never executes without payment.
 ## [Add ReUI MCP Server] - 2026-12-11
 
 - Add ReUI to the official registry. The ReUI MCP server connects your coding agent to the live ReUI registry. The server runs over Streamable HTTP and works with any MCP-capable agent.
