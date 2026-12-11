@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "revyl",
+    title: "Revyl",
+    description:
+      "Cloud iOS and Android devices, cloud browsers and cloud Macs for your coding agent, official server run by Revyl. Start a device session, install a build, drive it by screenshot, tap, type and swipe, read its logs and network requests, run and write end-to-end tests, and browse Atlas maps of an app's screens and flows. Hosted Streamable HTTP server at https://backend.revyl.ai/api/v1/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), or a Revyl API key as a Bearer header; a Revyl account is required. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://github.com/RevylAI.png",
+    homepage: "https://docs.revyl.com/agents/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://backend.revyl.ai/api/v1/mcp"],
+    },
+    remoteUrl: "https://backend.revyl.ai/api/v1/mcp",
+  },
+  {
     name: "peekrank",
     title: "PeekRank",
     description:
