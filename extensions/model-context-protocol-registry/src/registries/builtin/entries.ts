@@ -7550,6 +7550,24 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
   {
+    name: "500toolbox",
+    title: "500Toolbox",
+    description:
+      "30 MCP tools for PDF, image, video, file conversion and developer tasks from 500Toolbox by Hami Tech. Free tier: 100 credits a month plus 200 welcome credits, then pay per successful call, with no subscription. Tool inputs are sent to api.500toolbox.com for processing.",
+    homepage: "https://www.500toolbox.com/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.500toolbox.com/api/v1/mcp", "--header", "Authorization:${TOOLBOX_AUTH_HEADER}"],
+      env: {
+        TOOLBOX_AUTH_HEADER: "Bearer YOUR_500TOOLBOX_API_KEY",
+      },
+    },
+    remoteUrl: "https://api.500toolbox.com/api/v1/mcp",
+    headers: {
+      Authorization: "Bearer YOUR_500TOOLBOX_API_KEY",
+    },
+  },
+  {
     name: "zeroai",
     title: "ZeroAi MCP",
     description:
