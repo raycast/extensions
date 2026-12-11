@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Freebeat MCP Server] - {PR_MERGE_DATE}
+## [Add Freebeat MCP Server] - 2026-12-11
 
 - Add Freebeat to the official registry: turn any song into a beat-synced music video, lyric video or dance video, and generate music, images and video. Hosted Streamable HTTP server at https://freebeat.ai/api/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
