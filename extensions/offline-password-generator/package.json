@@ -1,0 +1,124 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "offline-password-generator",
+  "title": "Offline Password Generator",
+  "description": "Generate random passwords, memorable passphrases, PINs, and developer secrets offline, with profiles, batches, and local strength checks.",
+  "icon": "icon.png",
+  "author": "nader_mandalawi",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Security"
+  ],
+  "license": "MIT",
+  "keywords": [
+    "password",
+    "passphrase",
+    "generator",
+    "security",
+    "token",
+    "uuid",
+    "secret"
+  ],
+  "commands": [
+    {
+      "name": "generate-password",
+      "title": "Offline Password Generator",
+      "subtitle": "Offline Password Generator",
+      "description": "Create a password, adjust its rules, and copy or paste it",
+      "mode": "view",
+      "icon": "icon.png"
+    },
+    {
+      "name": "quick-random-password",
+      "title": "Quick Random Password",
+      "subtitle": "Offline Password Generator",
+      "description": "Copy a random password without changing your selected type",
+      "mode": "no-view",
+      "icon": "quick-random.png"
+    },
+    {
+      "name": "quick-memorable-password",
+      "title": "Quick Memorable Password",
+      "subtitle": "Offline Password Generator",
+      "description": "Copy a memorable password without changing your selected type",
+      "mode": "no-view",
+      "icon": "quick-memorable-password.png"
+    },
+    {
+      "name": "quick-pin",
+      "title": "Quick PIN",
+      "subtitle": "Offline Password Generator",
+      "description": "Copy a PIN without changing your selected type",
+      "mode": "no-view",
+      "icon": "quick-pin.png"
+    },
+    {
+      "name": "check-password-strength",
+      "title": "Check Password Strength",
+      "subtitle": "Offline Password Generator",
+      "description": "Estimate how hard a password is to guess, entirely on this Mac",
+      "mode": "view",
+      "icon": "check-password-strength.png"
+    },
+    {
+      "name": "bulk-generate-passwords",
+      "title": "Bulk Generate Passwords",
+      "subtitle": "Offline Password Generator",
+      "description": "Generate a batch of passwords and copy the ones you need",
+      "mode": "view",
+      "icon": "bulk-generate-passwords.png"
+    },
+    {
+      "name": "manage-password-profiles",
+      "title": "Manage Password Profiles",
+      "subtitle": "Offline Password Generator",
+      "description": "Save, edit, and reuse password rules",
+      "mode": "view",
+      "icon": "manage-password-profiles.png"
+    },
+    {
+      "name": "generate-developer-secret",
+      "title": "Generate Developer Secret",
+      "subtitle": "Offline Password Generator",
+      "description": "Create a token, UUID, encryption key, or application secret on this Mac",
+      "mode": "view",
+      "icon": "generate-developer-secret.png"
+    },
+    {
+      "name": "generate-from-profile",
+      "title": "Generate from Profile",
+      "subtitle": "Offline Password Generator",
+      "description": "Generate a password from a profile without changing your current settings",
+      "mode": "view",
+      "icon": "generate-from-profile.png"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "2.14.1",
+    "@raycast/utils": "2.3.3",
+    "@zxcvbn-ts/core": "4.3.0",
+    "@zxcvbn-ts/language-common": "4.2.0",
+    "@zxcvbn-ts/language-en": "4.1.2"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "2.2.0",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "eslint": "10.15.0",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish",
+    "typecheck": "tsc --noEmit"
+  }
+}
