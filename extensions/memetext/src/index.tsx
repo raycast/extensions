@@ -12,7 +12,7 @@ export default function Command() {
     await Clipboard.copy(overlayText);
     await showToast({
       style: Toast.Style.Success,
-      title: "Overlay settings saved",
+      title: "Text copied to clipboard",
       message: `Copied "${line1}" / "${line2}" to clipboard`,
     });
   };
@@ -26,18 +26,21 @@ export default function Command() {
       }
     >
       <Form.TextField
+        id="line1"
         title="Line 1 (top)"
         placeholder="Top text"
         value={line1}
         onChange={setLine1}
       />
       <Form.TextField
+        id="line2"
         title="Line 2 (bottom)"
         placeholder="Bottom text"
         value={line2}
         onChange={setLine2}
       />
       <Form.Dropdown
+        id="fontSize"
         title="Font size"
         value={fontSize}
         onChange={setFontSize}
@@ -48,6 +51,7 @@ export default function Command() {
         <Form.Dropdown.Item title="XL (64px)" value="64" />
       </Form.Dropdown>
       <Form.Dropdown
+        id="color"
         title="Text color"
         value={color}
         onChange={setColor}
