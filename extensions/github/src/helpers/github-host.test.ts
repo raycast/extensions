@@ -39,9 +39,10 @@ test("derives GitHub Enterprise Cloud data residency endpoints", async () => {
   assert.equal(host.graphqlUrl, "https://api.octocorp.ghe.com/graphql");
 });
 
-test("rejects non-http schemes", async () => {
+test("rejects non-https schemes so tokens are never sent in clear text", async () => {
   const { resolveGitHubHost } = await load();
   assert.throws(() => resolveGitHubHost("ftp://ghe.example.com"));
+  assert.throws(() => resolveGitHubHost("http://ghe.example.com"));
 });
 
 test("rewrites notification API URLs to web URLs", async () => {

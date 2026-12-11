@@ -13,8 +13,8 @@ export function resolveGitHubHost(input?: string | null): GitHubHost {
   if (!trimmed) return defaultHost();
 
   const url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`);
-  if (url.protocol !== "https:" && url.protocol !== "http:") {
-    throw new Error("GitHub URL must start with https:// or http://");
+  if (url.protocol !== "https:") {
+    throw new Error("GitHub URL must use https://");
   }
   if (url.hostname === "github.com" || url.hostname === "www.github.com") return defaultHost();
 

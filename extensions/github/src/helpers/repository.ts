@@ -117,7 +117,11 @@ export async function cloneAndOpen(repository: ExtendedRepositoryFieldsFragment)
 }
 
 export function useHistory(searchText: string | undefined, searchFilter: string | null) {
-  const [history, setHistory] = useCachedState<ExtendedRepositoryFieldsFragment[]>("history", []);
+  const host = getGitHubHost();
+  const [history, setHistory] = useCachedState<ExtendedRepositoryFieldsFragment[]>(
+    host.isEnterprise ? `history:${host.hostname}` : "history",
+    [],
+  );
 
   function visitRepository(repository: ExtendedRepositoryFieldsFragment) {
     const nextRepositories = [repository, ...(history?.filter((item) => item.id !== repository.id) ?? [])].slice(
