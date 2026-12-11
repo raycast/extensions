@@ -54,6 +54,8 @@ The widget shows conversation titles from Claude Code, Codex, Antigravity, and O
 
 **Error** means the agent reported a failure. **Retrying** means OpenCode reported a retry. The widget shows **Check Status** after 30 minutes without an event from a working or retrying session, or after four hours without an update to an input request. Check the source app to see if the session is still active.
 
+Raycast shows one row per conversation. A subagent that is still working or needs attention can update its parent conversation’s status. Raycast checks local conversation history for Codex, Claude Code, Antigravity, OpenCode, Cursor, Grok Build, Qoder, and Gemini CLI. When Raycast cannot verify a source’s history, it hides expired input or working records and still shows recent activity.
+
 - [Raycast Widget API](https://developers.raycast.com/api-reference/widget)
 - [Claude Code hooks](https://code.claude.com/docs/en/hooks)
 - [Codex hooks](https://learn.chatgpt.com/docs/hooks)

@@ -9,7 +9,7 @@ const home = homedir();
 const uuidPattern = "[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}";
 export const uuid = new RegExp(`^${uuidPattern}$`, "i");
 const claudeSessionFile = new RegExp(`^(local_${uuidPattern})\\.json$`, "i");
-const claudeMetadata = join(
+export const claudeMetadata = join(
   home,
   "Library",
   "Application Support",
@@ -17,7 +17,19 @@ const claudeMetadata = join(
   "claude-code-sessions",
 );
 
-function sessionKey(provider: string, id: string) {
+export const antigravityFolders = [
+  "antigravity",
+  "antigravity-cli",
+  "antigravity-ide",
+];
+export const conversationRefreshInterval = 10_000;
+export const openCodeDatabase = join(
+  process.env.XDG_DATA_HOME || join(home, ".local", "share"),
+  "opencode",
+  "opencode.db",
+);
+
+export function sessionKey(provider: string, id: string) {
   return createHash("sha256")
     .update(JSON.stringify([provider, id]))
     .digest("hex");
@@ -137,17 +149,12 @@ async function antigravityTitles(folder: string) {
 }
 
 async function openCodeTitles() {
-  const database = join(
-    process.env.XDG_DATA_HOME || join(home, ".local", "share"),
-    "opencode",
-    "opencode.db",
-  );
   try {
     const entries = await executeSQL<{
       id: string;
       title: unknown;
     }>(
-      database,
+      openCodeDatabase,
       "SELECT id, title FROM session ORDER BY time_updated DESC LIMIT 1000",
     );
     return entries.flatMap(({ id, title }) => {
@@ -167,9 +174,7 @@ async function readSessionTitles() {
   const catalogs = await Promise.allSettled([
     claudeTitles(),
     codexTitles(),
-    antigravityTitles("antigravity"),
-    antigravityTitles("antigravity-cli"),
-    antigravityTitles("antigravity-ide"),
+    ...antigravityFolders.map(antigravityTitles),
     openCodeTitles(),
   ]);
   return new Map(

@@ -6,6 +6,9 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { useEffect, useMemo } from "react";
+import { withSavedCodexThreads } from "./codex-threads";
+import { filterOtherSessions } from "./saved-sessions";
+import { conversationRefreshInterval } from "./session-catalog";
 
 export const sources = {
   "claude-cli": "Claude Code",
@@ -136,6 +139,7 @@ function createSessionReader(maxAge: number) {
   let watcher: FSWatcher | undefined;
   let scanAt = 0;
   let refreshAt = 0;
+  let recheckThreads = false;
   let pending: Promise<Session[]> | undefined;
 
   function stop() {
@@ -183,6 +187,8 @@ function createSessionReader(maxAge: number) {
     startWatch();
     const now = Date.now();
     const changed = dirty;
+    const force = recheckThreads;
+    recheckThreads = false;
     dirty = new Set();
     try {
       if (now >= scanAt) {
@@ -221,7 +227,13 @@ function createSessionReader(maxAge: number) {
       if (timeout !== undefined && item.updatedAt + timeout >= now)
         refreshAt = Math.min(refreshAt, item.updatedAt + timeout + 1);
     }
-    return currentStates(records, now);
+    if (records.size)
+      refreshAt = Math.min(refreshAt, now + conversationRefreshInterval);
+    const savedSessions = await withSavedCodexThreads(
+      currentStates(records, now),
+      force,
+    );
+    return collapseThreads(await filterOtherSessions(savedSessions, force));
   }
 
   return {
@@ -233,6 +245,7 @@ function createSessionReader(maxAge: number) {
       dirty.size > 0 || Date.now() >= Math.min(scanAt, refreshAt),
     stop,
     rescan: () => {
+      recheckThreads = true;
       scanAt = 0;
     },
   };
@@ -268,6 +281,54 @@ export function byRecent(a: Session, b: Session) {
 
 export function byPriority(a: Session, b: Session) {
   return states[a.state].rank - states[b.state].rank || byRecent(a, b);
+}
+
+function collapseThreads(sessions: Session[]) {
+  const visible: Session[] = [];
+  const threads = new Map<string, Session[]>();
+  for (const session of sessions) {
+    const thread = session.parentId ?? session.id;
+    const rows = threads.get(thread);
+    if (!rows) {
+      threads.set(thread, [session]);
+    } else {
+      rows.push(session);
+    }
+  }
+
+  for (const rows of threads.values()) {
+    const parent = rows.find((session) => !session.parentId);
+    const ranked = rows.sort(byPriority);
+    if (!parent) {
+      const session = ranked[0];
+      visible.push({
+        ...session,
+        id: session.parentId ?? session.id,
+        parentId: undefined,
+        kind: undefined,
+      });
+      continue;
+    }
+    const needsAttention = ranked.find(
+      (session) =>
+        session.parentId &&
+        ["waiting", "error", "working", "retrying"].includes(session.state) &&
+        states[session.state].rank < states[parent.state].rank &&
+        (!["done", "closed", "interrupted", "idle"].includes(parent.state) ||
+          session.updatedAt > parent.updatedAt),
+    );
+    visible.push(
+      needsAttention
+        ? {
+            ...parent,
+            state: needsAttention.state,
+            attention: needsAttention.attention,
+            updatedAt: needsAttention.updatedAt,
+          }
+        : parent,
+    );
+  }
+  return visible;
 }
 
 export function useSessions(maxAge = day) {

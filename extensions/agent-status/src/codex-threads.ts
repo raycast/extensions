@@ -2,42 +2,89 @@ import { executeSQL } from "@raycast/utils";
 import { readdir, readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import {
+  conversationRefreshInterval,
+  sessionKey,
+  uuid,
+} from "./session-catalog";
+import type { Session } from "./status";
+
 const databasePattern = /^state_(\d+)\.sqlite$/;
-const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+let cached:
+  | {
+      root: string;
+      expires: number;
+      result: Promise<Map<string, string> | undefined>;
+    }
+  | undefined;
 
-export async function isSavedCodexThread(
-  id: string,
-): Promise<boolean | undefined> {
-  if (!uuid.test(id)) return false;
+async function databaseThreadIds(root: string) {
+  const names = await readdir(root);
+  const database = names
+    .flatMap((name) => {
+      const version = databasePattern.exec(name);
+      return version ? [{ name, version: Number(version[1]) }] : [];
+    })
+    .sort((a, b) => b.version - a.version)[0];
+  if (!database) return undefined;
+  const rows = await executeSQL<{ id: string }>(
+    join(root, database.name),
+    "SELECT id FROM threads",
+  );
+  return rows.map(({ id }) => id);
+}
+
+async function indexThreadIds(root: string) {
+  const content = await readFile(join(root, "session_index.jsonl"), "utf8");
+  return content.split("\n").flatMap((line) => {
+    if (!line.trim()) return [];
+    try {
+      const entry = JSON.parse(line);
+      return typeof entry?.id === "string" ? [entry.id] : [];
+    } catch {
+      // Codex can be appending a new entry while the view refreshes.
+      return [];
+    }
+  });
+}
+
+async function savedCodexThreads(root: string) {
+  const [database, index] = await Promise.all([
+    databaseThreadIds(root).catch(() => undefined),
+    indexThreadIds(root).catch(() => undefined),
+  ]);
+  if (!database && !index) return undefined;
+  const valid = [...(database ?? []), ...(index ?? [])].filter((id) =>
+    uuid.test(id),
+  );
+  return new Map(valid.map((id) => [sessionKey("codex", id), id]));
+}
+
+function readCodexThreads(force = false) {
   const root = process.env.CODEX_HOME || join(homedir(), ".codex");
-  try {
-    const names = await readdir(root);
-    const database = names
-      .flatMap((name) => {
-        const version = databasePattern.exec(name);
-        return version ? [{ name, version: Number(version[1]) }] : [];
-      })
-      .sort((a, b) => b.version - a.version)[0];
-    if (!database) return undefined;
+  if (!force && cached?.root === root && Date.now() < cached.expires)
+    return cached.result;
+  const result = savedCodexThreads(root);
+  cached = { root, expires: Date.now() + conversationRefreshInterval, result };
+  return result;
+}
 
-    const [row] = await executeSQL<{ found: number }>(
-      join(root, database.name),
-      `SELECT EXISTS(SELECT 1 FROM threads WHERE id = '${id}') AS found`,
-    );
-    if (row?.found === 1) return true;
-    if (row?.found !== 0) return undefined;
+export async function isSavedCodexThread(id: string) {
+  if (!uuid.test(id)) return false;
+  const threads = await readCodexThreads(true);
+  return threads?.has(sessionKey("codex", id));
+}
 
-    // A rollout can be listed before the state database has indexed it.
-    const index = await readFile(
-      join(root, "session_index.jsonl"),
-      "utf8",
-    ).catch((error: NodeJS.ErrnoException) => {
-      if (error.code === "ENOENT") return "";
-      throw error;
-    });
-    return new RegExp(`"id"\\s*:\\s*"${id}"`, "i").test(index);
-  } catch {
-    // A missing or unfamiliar store should leave the normal deep link available.
-    return undefined;
-  }
+export async function withSavedCodexThreads(
+  sessions: Session[],
+  force = false,
+) {
+  if (!sessions.some(({ surface }) => surface.startsWith("codex-")))
+    return sessions;
+  const threads = await readCodexThreads(force);
+  return sessions.flatMap((session) => {
+    if (!session.surface.startsWith("codex-")) return [session];
+    const sessionRef = threads?.get(session.parentId ?? session.id);
+    return sessionRef ? [{ ...session, sessionRef }] : [];
+  });
 }
