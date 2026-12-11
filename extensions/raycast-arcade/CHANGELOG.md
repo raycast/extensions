@@ -1,5 +1,9 @@
 # Raycast Arcade Changelog
 
+## [Game Widgets] - 2026-12-10
+
+- Add **Flappy**, **Snake**, **Tetris** and **Pac-Man** widgets, playable in root search: the card is the game, steered with ⌥ and the arrow keys, and Enter flaps, drops, pauses or restarts. Best scores are kept. Requires `@raycast/api` 2.16.0.
+
 ## [Fix Dino Crash] - 2026-12-03
 
 - Fix Chrome Dino crashing at around 1,000 points: at high speed the last cactus could scroll off and be removed before the next one spawned ([#27470](https://github.com/raycast/extensions/issues/27470))

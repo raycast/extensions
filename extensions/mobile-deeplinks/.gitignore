@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.DS_Store
+bun.lock
+raycast-env.d.ts
+*.log

@@ -30,10 +30,9 @@ export function useTrainingSession({
 
   const currentItem = queue[currentIndex];
   const isLastItem = currentIndex >= queue.length - 1;
-  const requeuedCount = queue.length - items.length;
   const progress = {
-    current: progressOffset + currentIndex + 1,
-    total: (progressTotal ?? items.length) + requeuedCount,
+    current: progressOffset + Math.min(currentIndex + 1, items.length),
+    total: progressTotal ?? items.length,
   };
 
   function addResult(result: GenericTrainingResultItem) {

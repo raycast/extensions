@@ -1,5 +1,5 @@
 import { showFailureToast } from "@raycast/utils";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { getSections } from "../components/AccountDropdown";
 import { STATEMENT_SELECTION_TTL, STORAGE_KEYS } from "../data/constants";
 import { AccountOrJar, AccountType } from "../types";
@@ -11,8 +11,11 @@ import { useRecentValue } from "./useRecentValue";
 /**
  * The account picked in the search bar of "Show Statement". ("Show Budgets" counts the budget accounts instead.)
  * `account` is `undefined` until it's known; render the dropdown only then, so it starts on it.
+ *
+ * `launchedAccountId` is the account the command was launched for (see `statement.tsx`). It's used instead of the
+ * saved choice until the user picks another account.
  */
-export function useStatementAccount() {
+export function useStatementAccount(launchedAccountId?: string) {
   const {
     data: clientInfo,
     isLoading: isLoadingAccounts,
@@ -27,6 +30,13 @@ export function useStatementAccount() {
     isLoading: isLoadingSelected,
   } = useRecentValue(STORAGE_KEYS.statementAccount, STATEMENT_SELECTION_TTL, isString);
   const pinned = usePinned<AccountOrJar>(STORAGE_KEYS.pinnedAccounts, getItemTitle);
+  const [launchedId, setLaunchedId] = useState(launchedAccountId);
+  const chosenId = launchedId ?? selectedId;
+
+  // Saved as the choice once the saved one is read: reading it saves it again, which would replace this one.
+  useEffect(() => {
+    if (launchedId && !isLoadingSelected) setSelectedId(launchedId);
+  }, [launchedId, isLoadingSelected]);
 
   useEffect(() => {
     if (isError && !tokenError) {
@@ -45,16 +55,19 @@ export function useStatementAccount() {
   function resolveAccount() {
     if (isLoadingSelected || pinned.isLoading || isLoadingCachedAccounts) return undefined;
 
-    const selected = allItems.find((item) => item.id === selectedId);
+    const selected = allItems.find((item) => item.id === chosenId);
     if (selected) return selected;
-    if (selectedId && isLoadingAccounts) return undefined;
+    if (chosenId && isLoadingAccounts) return undefined;
 
     return getDefaultItem(allItems, pinned.pinnedIds);
   }
 
   return {
     account: resolveAccount(),
-    setAccountId: setSelectedId,
+    setAccountId: (id: string) => {
+      setLaunchedId(undefined);
+      setSelectedId(id);
+    },
     sections: getSections({ cards, fops, jars, pinnedIds: pinned.pinnedIds }),
     isLoading: isLoadingAccounts || isLoadingSelected || pinned.isLoading,
     tokenError,

@@ -1,5 +1,10 @@
 # Changelog
 
+## [Power Flow and Hot Water widgets] - 2026-12-10
+
+- Add Power Flow and Hot Water to Root Search. Choose which inverter and tank readings each widget shows.
+- Switch between numbers and up to twelve five-minute readings. Trend lines restart after a gap.
+
 ## [Expanded Monitoring and Reliability] - 2026-09-16
 
 - Added connection state to the menu bar so an unreachable inverter is no longer shown as healthy.

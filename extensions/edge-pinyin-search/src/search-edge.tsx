@@ -22,27 +22,51 @@ const MAX_RENDER = 100;
 const FILTER_STATE_PATH = path.join(environment.supportPath, "filter-state.json");
 const TABS_CACHE_PATH = path.join(environment.supportPath, "tabs-cache.json");
 
-function readSavedFilter(profiles: EdgeProfileInfo[]): string {
-  try {
-    if (!fs.existsSync(FILTER_STATE_PATH)) return "all";
-    const data = JSON.parse(fs.readFileSync(FILTER_STATE_PATH, "utf8")) as { filterValue?: string };
-    const val = data.filterValue;
-    if (!val) return "all";
-    if (val === "all" || val === "tab" || val === "bookmark") return val;
-    if (val.startsWith("profile:")) {
-      const dir = val.slice("profile:".length);
-      if (profiles.some((p) => p.dir === dir)) return val;
-    }
-  } catch {
-    // Ignore corrupted state file
-  }
-  return "all";
+type SearchScope = "all" | "tab" | "bookmark";
+
+interface SavedFilterState {
+  scope: SearchScope;
+  profileDir: string; // "all" or Edge profile directory name (e.g. "Default", "Profile 1")
 }
 
-function saveFilter(val: string) {
+function readSavedFilter(profiles: EdgeProfileInfo[]): SavedFilterState {
+  const fallback: SavedFilterState = { scope: "all", profileDir: "all" };
+  try {
+    if (!fs.existsSync(FILTER_STATE_PATH)) return fallback;
+    const raw = JSON.parse(fs.readFileSync(FILTER_STATE_PATH, "utf8")) as {
+      scope?: string;
+      profileDir?: string;
+      filterValue?: string;
+    };
+    let scope: SearchScope = "all";
+    let profileDir = "all";
+
+    if (raw.scope === "all" || raw.scope === "tab" || raw.scope === "bookmark") {
+      scope = raw.scope;
+    }
+    if (typeof raw.profileDir === "string") {
+      if (raw.profileDir === "all" || profiles.some((p) => p.dir === raw.profileDir)) {
+        profileDir = raw.profileDir;
+      }
+    } else if (typeof raw.filterValue === "string") {
+      // Backward compatibility with previous single-value filter format
+      if (raw.filterValue === "all" || raw.filterValue === "tab" || raw.filterValue === "bookmark") {
+        scope = raw.filterValue;
+      } else if (raw.filterValue.startsWith("profile:")) {
+        const dir = raw.filterValue.slice("profile:".length);
+        if (profiles.some((p) => p.dir === dir)) profileDir = dir;
+      }
+    }
+    return { scope, profileDir };
+  } catch {
+    return fallback;
+  }
+}
+
+function saveFilter(state: SavedFilterState) {
   try {
     fs.mkdirSync(environment.supportPath, { recursive: true });
-    fs.writeFileSync(FILTER_STATE_PATH, JSON.stringify({ filterValue: val }), "utf8");
+    fs.writeFileSync(FILTER_STATE_PATH, JSON.stringify(state), "utf8");
   } catch {
     // Ignore write failures
   }
@@ -111,6 +135,18 @@ interface LoadedData {
   tabsError?: string;
 }
 
+const SCOPE_LABELS: Record<SearchScope, string> = {
+  all: "All",
+  tab: "Open Tabs",
+  bookmark: "Bookmarks",
+};
+
+const SCOPE_ICONS: Record<SearchScope, Icon> = {
+  all: Icon.MagnifyingGlass,
+  tab: Icon.Window,
+  bookmark: Icon.Bookmark,
+};
+
 export default function Command() {
   // Read bookmarks, cached tabs, cached favicons, and saved filter once on mount
   // to avoid duplicate startup reads and prevent Frame 0 icon/list flicker.
@@ -124,13 +160,43 @@ export default function Command() {
   }, []);
 
   const [searchText, setSearchText] = useState("");
-  const [filterValue, setFilterValue] = useState(initialData.savedFilter);
+  const [scope, setScope] = useState<SearchScope>(initialData.savedFilter.scope);
+  const [profileDir, setProfileDir] = useState<string>(initialData.savedFilter.profileDir);
+  const [dropdownTick, setDropdownTick] = useState(0);
   const isFirstLoadRef = useRef(true);
 
-  const handleFilterChange = useCallback((next: string) => {
-    setFilterValue(next);
-    saveFilter(next);
-  }, []);
+  const updateScope = useCallback(
+    (nextScope: SearchScope) => {
+      setScope(nextScope);
+      saveFilter({ scope: nextScope, profileDir });
+      setDropdownTick((t) => t + 1);
+    },
+    [profileDir],
+  );
+
+  const updateProfile = useCallback(
+    (nextProfileDir: string) => {
+      setProfileDir(nextProfileDir);
+      saveFilter({ scope, profileDir: nextProfileDir });
+      setDropdownTick((t) => t + 1);
+    },
+    [scope],
+  );
+
+  const handleDropdownChange = useCallback(
+    (next: string) => {
+      if (next.startsWith("set-scope:")) {
+        const val = next.slice("set-scope:".length);
+        if (val === "all" || val === "tab" || val === "bookmark") {
+          updateScope(val);
+        }
+      } else if (next.startsWith("set-profile:")) {
+        const val = next.slice("set-profile:".length);
+        updateProfile(val);
+      }
+    },
+    [updateScope, updateProfile],
+  );
 
   const {
     data,
@@ -179,27 +245,36 @@ export default function Command() {
   const activeFavicons = data?.favicons ?? initialData.cachedFavicons;
   const tabsError = data?.tabsError ?? (loadError ? loadError.message : undefined);
 
+  const effectiveProfileDir = useMemo(() => {
+    if (profileDir === "all") return "all";
+    return activeProfiles.some((p) => p.dir === profileDir) ? profileDir : "all";
+  }, [profileDir, activeProfiles]);
+
+  const activeProfileName = useMemo(() => {
+    if (effectiveProfileDir === "all") return null;
+    return activeProfiles.find((p) => p.dir === effectiveProfileDir)?.name ?? null;
+  }, [effectiveProfileDir, activeProfiles]);
+
   const { tabResults, bookmarkResults } = useMemo(() => {
     let source = activeItems;
-    let scope: "all" | "tab" | "bookmark" = "all";
-
-    if (filterValue === "tab" || filterValue === "bookmark") {
-      scope = filterValue;
-    } else if (filterValue.startsWith("profile:")) {
-      const targetDir = filterValue.slice("profile:".length);
-      source = activeItems.filter((it) => it.type === "tab" || it.profileDir === targetDir);
+    if (effectiveProfileDir !== "all") {
+      source = activeItems.filter((it) => it.type === "tab" || it.profileDir === effectiveProfileDir);
     }
 
     const matched = search(source, searchText, scope).slice(0, MAX_RENDER);
     const tabs = matched.filter((r) => r.item.type === "tab");
     const bms = matched.filter((r) => r.item.type === "bookmark");
     return { tabResults: tabs, bookmarkResults: bms };
-  }, [activeItems, searchText, filterValue]);
+  }, [activeItems, searchText, scope, effectiveProfileDir]);
 
-  const showProfileTag = activeProfiles.length > 1 && !filterValue.startsWith("profile:");
+  const showProfileTag = activeProfiles.length > 1 && effectiveProfileDir === "all";
   const showTabsErrorEmptyView =
     !isLoading && Boolean(tabsError) && tabResults.length === 0 && bookmarkResults.length === 0;
-  const showTabsErrorBanner = !isLoading && Boolean(tabsError) && filterValue !== "bookmark" && !showTabsErrorEmptyView;
+  const showTabsErrorBanner = !isLoading && Boolean(tabsError) && scope !== "bookmark" && !showTabsErrorEmptyView;
+
+  const currentDropdownValue = `active:${scope}|${effectiveProfileDir}|${dropdownTick}`;
+  const dropdownTitle =
+    scope === "tab" || !activeProfileName ? SCOPE_LABELS[scope] : `${SCOPE_LABELS[scope]} · ${activeProfileName}`;
 
   const handleFocusTab = async (item: SearchableItem) => {
     if (item.windowId == null || !item.tabId) return;
@@ -231,6 +306,48 @@ export default function Command() {
     }
   };
 
+  const filterActions = (
+    <ActionPanel.Section title="Filter">
+      <ActionPanel.Submenu title="Switch Scope" icon={Icon.Filter}>
+        <Action
+          title="All"
+          icon={scope === "all" ? Icon.CheckCircle : Icon.MagnifyingGlass}
+          shortcut={{ modifiers: ["cmd"], key: "1" }}
+          onAction={() => updateScope("all")}
+        />
+        <Action
+          title="Open Tabs"
+          icon={scope === "tab" ? Icon.CheckCircle : Icon.Window}
+          shortcut={{ modifiers: ["cmd"], key: "2" }}
+          onAction={() => updateScope("tab")}
+        />
+        <Action
+          title="Bookmarks"
+          icon={scope === "bookmark" ? Icon.CheckCircle : Icon.Bookmark}
+          shortcut={{ modifiers: ["cmd"], key: "3" }}
+          onAction={() => updateScope("bookmark")}
+        />
+      </ActionPanel.Submenu>
+      {activeProfiles.length > 1 && (
+        <ActionPanel.Submenu title="Switch Edge Profile" icon={Icon.Person}>
+          <Action
+            title="All Profiles"
+            icon={effectiveProfileDir === "all" ? Icon.CheckCircle : Icon.TwoPeople}
+            onAction={() => updateProfile("all")}
+          />
+          {activeProfiles.map((p) => (
+            <Action
+              key={p.dir}
+              title={p.name}
+              icon={effectiveProfileDir === p.dir ? Icon.CheckCircle : Icon.Person}
+              onAction={() => updateProfile(p.dir)}
+            />
+          ))}
+        </ActionPanel.Submenu>
+      )}
+    </ActionPanel.Section>
+  );
+
   return (
     <List
       isLoading={isLoading}
@@ -238,18 +355,42 @@ export default function Command() {
       onSearchTextChange={setSearchText}
       searchBarPlaceholder="Search Edge tabs and bookmarks"
       searchBarAccessory={
-        <List.Dropdown tooltip="Filter Scope" value={filterValue} onChange={handleFilterChange}>
-          <List.Dropdown.Item title="All" value="all" icon={Icon.MagnifyingGlass} />
-          <List.Dropdown.Item title="Open Tabs" value="tab" icon={Icon.Window} />
-          <List.Dropdown.Item title="Bookmarks" value="bookmark" icon={Icon.Bookmark} />
+        <List.Dropdown
+          tooltip="Filter Scope & Edge Profile"
+          value={currentDropdownValue}
+          onChange={handleDropdownChange}
+        >
+          <List.Dropdown.Item title={dropdownTitle} value={currentDropdownValue} icon={SCOPE_ICONS[scope]} />
+          <List.Dropdown.Section title="Scope">
+            <List.Dropdown.Item
+              title="All"
+              value="set-scope:all"
+              icon={scope === "all" ? Icon.CheckCircle : Icon.MagnifyingGlass}
+            />
+            <List.Dropdown.Item
+              title="Open Tabs"
+              value="set-scope:tab"
+              icon={scope === "tab" ? Icon.CheckCircle : Icon.Window}
+            />
+            <List.Dropdown.Item
+              title="Bookmarks"
+              value="set-scope:bookmark"
+              icon={scope === "bookmark" ? Icon.CheckCircle : Icon.Bookmark}
+            />
+          </List.Dropdown.Section>
           {activeProfiles.length > 1 && (
-            <List.Dropdown.Section title="Filter by Edge Profile">
+            <List.Dropdown.Section title="Edge Profile (Combinable)">
+              <List.Dropdown.Item
+                title="All Profiles"
+                value="set-profile:all"
+                icon={effectiveProfileDir === "all" ? Icon.CheckCircle : Icon.TwoPeople}
+              />
               {activeProfiles.map((p) => (
                 <List.Dropdown.Item
                   key={p.dir}
-                  title={`Profile: ${p.name}`}
-                  value={`profile:${p.dir}`}
-                  icon={Icon.Person}
+                  title={p.name}
+                  value={`set-profile:${p.dir}`}
+                  icon={effectiveProfileDir === p.dir ? Icon.CheckCircle : Icon.Person}
                 />
               ))}
             </List.Dropdown.Section>
@@ -265,6 +406,7 @@ export default function Command() {
           actions={
             <ActionPanel>
               <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              {filterActions}
             </ActionPanel>
           }
         />
@@ -274,6 +416,7 @@ export default function Command() {
             icon={Icon.MagnifyingGlass}
             title="No Matching Tabs or Bookmarks"
             description="Search by English, Chinese, full Pinyin, initials, or mixed prefixes"
+            actions={<ActionPanel>{filterActions}</ActionPanel>}
           />
         )
       )}
@@ -288,6 +431,7 @@ export default function Command() {
             actions={
               <ActionPanel>
                 <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+                {filterActions}
               </ActionPanel>
             }
           />
@@ -341,6 +485,7 @@ export default function Command() {
                     shortcut={Keyboard.Shortcut.Common.Refresh}
                     onAction={revalidate}
                   />
+                  {filterActions}
                 </ActionPanel>
               }
             />
@@ -388,6 +533,7 @@ export default function Command() {
                       shortcut={Keyboard.Shortcut.Common.Refresh}
                       onAction={revalidate}
                     />
+                    {filterActions}
                   </ActionPanel>
                 }
               />

@@ -1,5 +1,36 @@
 # HeyClaude Changelog
 
+## [Raycast 2 AI, Cross-Harness MCP Installer, and Safer Installs] - 2026-12-10
+
+- Mention HeyClaude entries in Raycast AI Chat: choose HeyClaude in the
+  composer's `@` menu, search the registry, and attach an entry's details,
+  safety and privacy notes, and full asset to the message.
+- Ask Raycast AI about the registry through HeyClaude's public, read-only MCP
+  server (`https://heyclau.de/api/mcp`), with instructions to link each
+  recommended entry and state its safety and privacy notes before an install.
+- Install MCP servers in Claude Code, Codex, Cursor, or Antigravity, with a
+  per-harness config view for each entry.
+- Show an entry's safety and privacy notes before an MCP install, and restrict
+  one-click installs of local stdio servers.
+- Keep existing Claude Code and Codex servers available and direct updates to
+  their respective apps. Serialize Cursor and Antigravity config updates and
+  create a private backup before changing an existing file.
+- Refuse MCP server and submission source URLs that carry credentials or use
+  cleartext remote transport; accept `0.0.0.0` loopback URLs.
+- Improve server-backed search with installable, source, platform, and trust
+  filters, token-aware matching, and sectioned results.
+- Show compact installability, source, trust, and safety/privacy badges with
+  tooltips, and improve icon fallbacks for entries without brand icons.
+- Add a Copy LLM Context URL action.
+- Show install and config snippet actions from feed flags, fetching the detail
+  payload when available and using the feed snippet when details are offline.
+- Verify feed manifest hashes before trusting cached payloads.
+- Add an optional Feed URL Override preference for preview and local testing.
+- Use Raycast's common shortcuts: `Add Favorite` moves to the Pin shortcut
+  (`⌘.`), `Copy Config` moves to `⌘⇧C`, and Open and Refresh follow the
+  platform bindings.
+- Update `@raycast/api` to 2.14.1 and `@raycast/utils` to 2.3.3.
+
 ## [Trending Resources, Recent Updates, and PR-first submissions] - 2026-06-07
 
 - Add the `Trending Resources` command for registry entries with public
