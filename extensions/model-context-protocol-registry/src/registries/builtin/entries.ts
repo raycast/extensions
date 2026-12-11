@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "the-seo-agent",
+    title: "The SEO Agent",
+    description:
+      "Connect your website's live SEO data to Raycast AI: inspect Google Search Console clicks, CTR gaps, page-2 striking-distance keywords, and decaying pages; run technical SEO and AI search (AEO) audits; check real monthly keyword search volume, difficulty, and intent; pull brand-aligned article briefs with verified internal links; save workspace drafts; and publish to WordPress, Webflow, Shopify, Ghost, Wix, or a custom webhook only after confirmation. 23 split read and write tools and zero delete tools. Official server run by The SEO Agent. Hosted Streamable HTTP server at https://www.theseoagent.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE S256, dynamic client registration, and client ID metadata documents), no API key in the configuration. A paid The SEO Agent account is required (starts at US$1 for a 3-day trial, then US$99/month; cancel anytime in one click).",
+    icon: "https://pub-7b7e113230d048bdbf14e823d5e6437b.r2.dev/connector-store-assets/b3357fe0-1d05-42f8-8203-0c00bf1d7129.png",
+    homepage: "https://www.theseoagent.ai/connect/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.theseoagent.ai/mcp"],
+    },
+    remoteUrl: "https://www.theseoagent.ai/mcp",
+  },
+  {
     name: "impact-relay-search",
     title: "Impact Relay Search",
     description:

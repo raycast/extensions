@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add The SEO Agent MCP Server] - {PR_MERGE_DATE}
+
+- Add The SEO Agent to the official registry: connect your website's live Google Search Console quick wins, technical SEO and AI search (AEO) audits, real monthly keyword volume, brand-aligned article briefs, workspace drafts, and confirmed CMS publishing (23 split read/write tools, zero delete tools). Hosted Streamable HTTP server at https://www.theseoagent.ai/mcp with OAuth 2.1 sign-in (PKCE S256, dynamic client registration, and CIMD), a direct HTTP connection in Raycast, and an `mcp-remote` fallback for other clients. A paid The SEO Agent account is required.
+
 ## [Add Impact Relay Search and Creative Studio MCP Servers] - 2026-12-11
 
 - Add Impact Relay Search and Impact Relay Creative Studio to the official registry: web and X search with sourced research reports, and image and video generation. 4 tools each. Hosted Streamable HTTP servers at https://api.impact-relay.com/mcp/search and https://api.impact-relay.com/mcp/studio with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; Impact Relay API key as an `Authorization: Bearer` header.
