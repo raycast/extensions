@@ -1,0 +1,671 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "markdown-tasks",
+  "title": "Markdown Tasks",
+  "description": "Create, search, and complete tasks in Markdown files, capture tasks with AI, and track them in lists, widgets, and the macOS menu bar.",
+  "icon": "extension_icon.png",
+  "author": "bailey_jennings",
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.22.2"
+  },
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "preferences": [
+    {
+      "name": "tasksFolder",
+      "placeholder": "~/Documents/Tasks",
+      "type": "directory",
+      "title": "Tasks Folder",
+      "required": true,
+      "description": "Folder holding your Markdown notes. Any local folder works: iCloud Drive, Dropbox, or an Obsidian vault. Subfolders are included."
+    },
+    {
+      "name": "inboxNotePath",
+      "placeholder": "Inbox.md",
+      "type": "textfield",
+      "required": false,
+      "default": "Inbox.md",
+      "description": "Note for tasks with no project, relative to the tasks folder. Created if it doesn't exist.",
+      "title": "Inbox Note"
+    },
+    {
+      "name": "taskHeading",
+      "placeholder": "Tasks",
+      "type": "textfield",
+      "required": false,
+      "default": "Tasks",
+      "description": "New tasks go under this heading. Created if missing.",
+      "title": "Heading"
+    },
+    {
+      "name": "taskPosition",
+      "type": "dropdown",
+      "required": false,
+      "default": "prepend",
+      "description": "Add new tasks to the top or bottom of the heading.",
+      "data": [
+        {
+          "title": "Top (newest first)",
+          "value": "prepend"
+        },
+        {
+          "title": "Bottom",
+          "value": "append"
+        }
+      ],
+      "title": "Insert Position"
+    },
+    {
+      "name": "projectProperty",
+      "placeholder": "type",
+      "type": "textfield",
+      "required": false,
+      "default": "type",
+      "description": "Frontmatter key that marks a note as a project.",
+      "title": "Project Property"
+    },
+    {
+      "name": "projectValue",
+      "placeholder": "project",
+      "type": "textfield",
+      "required": false,
+      "default": "project",
+      "description": "Value of the project property. Notes with status done/archived/cancelled are hidden.",
+      "title": "Project Value"
+    },
+    {
+      "name": "projectsFolder",
+      "type": "textfield",
+      "title": "Projects Folder",
+      "required": false,
+      "default": "Projects",
+      "placeholder": "Projects",
+      "description": "Where New Project creates notes, relative to the tasks folder. Leave empty for the top level."
+    },
+    {
+      "name": "taskCreationDate",
+      "type": "checkbox",
+      "label": "Append creation date to new tasks",
+      "required": false,
+      "default": false,
+      "description": "Adds the created date marker with today's date.",
+      "title": "Creation Date"
+    },
+    {
+      "name": "waitingFollowUp",
+      "type": "dropdown",
+      "required": false,
+      "default": "3",
+      "description": "Follow-up date for tasks marked #waiting when none is given. Weekend dates move to Monday.",
+      "data": [
+        {
+          "title": "In 2 days",
+          "value": "2"
+        },
+        {
+          "title": "In 3 days",
+          "value": "3"
+        },
+        {
+          "title": "In 1 week",
+          "value": "7"
+        },
+        {
+          "title": "None",
+          "value": "none"
+        }
+      ],
+      "title": "Default Follow-Up"
+    },
+    {
+      "name": "openWith",
+      "type": "dropdown",
+      "title": "Open Tasks In",
+      "required": false,
+      "default": "default",
+      "description": "App used by Show and Open actions. Obsidian needs the folder to be in a vault; Advanced URI (a community plugin) jumps to the task's line.",
+      "data": [
+        {
+          "title": "Default App",
+          "value": "default"
+        },
+        {
+          "title": "Obsidian",
+          "value": "obsidian"
+        },
+        {
+          "title": "Obsidian (Advanced URI, jump to line)",
+          "value": "obsidianAdvancedUri"
+        },
+        {
+          "title": "VS Code",
+          "value": "vscode"
+        },
+        {
+          "title": "Cursor",
+          "value": "cursor"
+        },
+        {
+          "title": "Zed",
+          "value": "zed"
+        }
+      ]
+    },
+    {
+      "name": "excludedFolders",
+      "type": "textfield",
+      "title": "Excluded Folders",
+      "placeholder": "Archive, Templates",
+      "required": false,
+      "description": "Folder names to skip, comma separated. .git, .obsidian and .trash are always skipped."
+    }
+  ],
+  "commands": [
+    {
+      "name": "captureTaskCommand",
+      "title": "Capture Task",
+      "description": "Things-style quick entry: add a task with start and due dates to a project note.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "text",
+          "placeholder": "Task",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "preferences": [
+        {
+          "name": "rememberProject",
+          "type": "checkbox",
+          "title": "Remember Project",
+          "label": "Default to last used project",
+          "required": false,
+          "default": false,
+          "description": "Otherwise the project defaults to Inbox."
+        }
+      ]
+    },
+    {
+      "name": "rambleCommand",
+      "title": "Ramble Tasks",
+      "description": "Type or dictate one or many tasks; AI picks projects and dates, applies your corrections, and you review before saving.",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "review",
+          "type": "dropdown",
+          "title": "Review Before Saving",
+          "required": false,
+          "default": "always",
+          "description": "Skip review saves a single task straight away when the AI is sure of its project. Several tasks, or anything flagged, still open review.",
+          "data": [
+            {
+              "title": "Always",
+              "value": "always"
+            },
+            {
+              "title": "Skip for a single clear task",
+              "value": "single"
+            }
+          ]
+        },
+        {
+          "name": "aiModel",
+          "type": "dropdown",
+          "title": "AI Model",
+          "required": false,
+          "default": "anthropic-claude-sonnet-5-5",
+          "description": "Model used to read tasks. Falls back to Raycast's default if this one isn't on your plan.",
+          "data": [
+            {
+              "title": "Claude Sonnet 5.5 (recommended)",
+              "value": "anthropic-claude-sonnet-5-5"
+            },
+            {
+              "title": "Claude Opus 5.5",
+              "value": "anthropic-claude-opus-5-5"
+            },
+            {
+              "title": "Claude Fable 5.1",
+              "value": "anthropic-claude-fable-5-1"
+            },
+            {
+              "title": "Claude Haiku 5.5 (fast)",
+              "value": "anthropic-claude-haiku-5-5"
+            },
+            {
+              "title": "Claude Sonnet 5",
+              "value": "anthropic-claude-sonnet-5"
+            },
+            {
+              "title": "GPT-6.1 Sol",
+              "value": "openai-gpt-6.1-sol"
+            },
+            {
+              "title": "GPT-6.1 Terra",
+              "value": "openai-gpt-6.1-terra"
+            },
+            {
+              "title": "GPT-6 Astra",
+              "value": "openai-gpt-6-astra"
+            },
+            {
+              "title": "GPT-6 Sol",
+              "value": "openai-gpt-6-sol"
+            },
+            {
+              "title": "GPT-6 Luna",
+              "value": "openai-gpt-6-luna"
+            },
+            {
+              "title": "GPT-5.6 Terra",
+              "value": "openai-gpt-5.6-terra"
+            },
+            {
+              "title": "GPT-5.6 Luna",
+              "value": "openai-gpt-5.6-luna"
+            },
+            {
+              "title": "GPT-5.5",
+              "value": "openai-gpt-5.5"
+            },
+            {
+              "title": "GPT-5.5 Instant",
+              "value": "openai-gpt-5.5-instant"
+            },
+            {
+              "title": "GPT-5.4 mini",
+              "value": "openai-gpt-5.4-mini"
+            },
+            {
+              "title": "Gemini 4 Argon",
+              "value": "google-gemini-4-argon"
+            },
+            {
+              "title": "Gemini 3.1 Pro",
+              "value": "google-gemini-3.1-pro"
+            },
+            {
+              "title": "Gemini 3.8 Flash",
+              "value": "google-gemini-3.8-flash"
+            },
+            {
+              "title": "Gemini 3.5 Flash Lite",
+              "value": "google-gemini-3.5-flash-lite"
+            },
+            {
+              "title": "Grok 4.7",
+              "value": "xai-grok-4.7"
+            },
+            {
+              "title": "Mistral Large",
+              "value": "mistral-mistral-large-latest"
+            },
+            {
+              "title": "Kimi K3.1 Pro",
+              "value": "gateway-moonshotai/kimi-k3.1-pro"
+            },
+            {
+              "title": "DeepSeek V4 Pro",
+              "value": "gateway-deepseek/deepseek-v4-pro-0813"
+            },
+            {
+              "title": "Qwen 3.8 Max",
+              "value": "gateway-alibaba/qwen3.8-max"
+            },
+            {
+              "title": "GLM-5.3",
+              "value": "gateway-zai/glm-5.3"
+            },
+            {
+              "title": "GPT-OSS 120b (Groq)",
+              "value": "groq-openai/gpt-oss-120b"
+            },
+            {
+              "title": "Raycast Default",
+              "value": "default"
+            }
+          ]
+        }
+      ],
+      "arguments": [
+        {
+          "name": "text",
+          "placeholder": "Task (optional)",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "viewTasksCommand",
+      "title": "View Tasks",
+      "description": "Browse tasks across your tasks folder: switch between Today, Upcoming, Anytime, Inbox or any project.",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "groupBy",
+          "type": "dropdown",
+          "title": "Group By",
+          "required": false,
+          "default": "project",
+          "description": "Group tasks by project/note (like Things) or by date bucket. Upcoming always groups by day.",
+          "data": [
+            {
+              "title": "Project",
+              "value": "project"
+            },
+            {
+              "title": "Date",
+              "value": "date"
+            }
+          ]
+        },
+        {
+          "name": "showCompletedToday",
+          "type": "checkbox",
+          "title": "Completed Today",
+          "label": "Show tasks completed today",
+          "default": true,
+          "required": false,
+          "description": "Shown in Today and when filtering by project."
+        }
+      ]
+    },
+    {
+      "name": "searchTasksCommand",
+      "title": "Search Tasks",
+      "description": "Search every task in your tasks folder by title, notes or project, like Things Quick Find.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "query",
+          "placeholder": "Search",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "showTodayTasksCommand",
+      "title": "Show Today",
+      "description": "Tasks starting or due today, plus overdue and completed today.",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "groupBy",
+          "type": "dropdown",
+          "title": "Group By",
+          "required": false,
+          "default": "project",
+          "description": "Group tasks by project/note (like Things) or by date bucket. Upcoming always groups by day.",
+          "data": [
+            {
+              "title": "Project",
+              "value": "project"
+            },
+            {
+              "title": "Date",
+              "value": "date"
+            }
+          ]
+        },
+        {
+          "name": "showCompletedToday",
+          "type": "checkbox",
+          "title": "Completed Today",
+          "label": "Show tasks completed today",
+          "default": true,
+          "required": false,
+          "description": "Shown in Today and when filtering by project."
+        }
+      ]
+    },
+    {
+      "name": "showUpcomingTasksCommand",
+      "title": "Show Upcoming",
+      "description": "Tasks with future start or due dates, by day.",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "groupBy",
+          "type": "dropdown",
+          "title": "Group By",
+          "required": false,
+          "default": "project",
+          "description": "Group tasks by project/note (like Things) or by date bucket. Upcoming always groups by day.",
+          "data": [
+            {
+              "title": "Project",
+              "value": "project"
+            },
+            {
+              "title": "Date",
+              "value": "date"
+            }
+          ]
+        },
+        {
+          "name": "showCompletedToday",
+          "type": "checkbox",
+          "title": "Completed Today",
+          "label": "Show tasks completed today",
+          "default": true,
+          "required": false,
+          "description": "Shown in Today and when filtering by project."
+        }
+      ]
+    },
+    {
+      "name": "showAnytimeTasksCommand",
+      "title": "Show Anytime",
+      "description": "Open tasks without a future date.",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "groupBy",
+          "type": "dropdown",
+          "title": "Group By",
+          "required": false,
+          "default": "project",
+          "description": "Group tasks by project/note (like Things) or by date bucket. Upcoming always groups by day.",
+          "data": [
+            {
+              "title": "Project",
+              "value": "project"
+            },
+            {
+              "title": "Date",
+              "value": "date"
+            }
+          ]
+        },
+        {
+          "name": "showCompletedToday",
+          "type": "checkbox",
+          "title": "Completed Today",
+          "label": "Show tasks completed today",
+          "default": true,
+          "required": false,
+          "description": "Shown in Today and when filtering by project."
+        }
+      ]
+    },
+    {
+      "name": "showWaitingTasksCommand",
+      "title": "Show Waiting for",
+      "description": "Open tasks tagged #waiting, by follow-up date.",
+      "mode": "view"
+    },
+    {
+      "name": "showInboxTasksCommand",
+      "title": "Show Inbox",
+      "description": "Undated tasks in the inbox note.",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "groupBy",
+          "type": "dropdown",
+          "title": "Group By",
+          "required": false,
+          "default": "project",
+          "description": "Group tasks by project/note (like Things) or by date bucket. Upcoming always groups by day.",
+          "data": [
+            {
+              "title": "Project",
+              "value": "project"
+            },
+            {
+              "title": "Date",
+              "value": "date"
+            }
+          ]
+        },
+        {
+          "name": "showCompletedToday",
+          "type": "checkbox",
+          "title": "Completed Today",
+          "label": "Show tasks completed today",
+          "default": true,
+          "required": false,
+          "description": "Shown in Today and when filtering by project."
+        }
+      ]
+    },
+    {
+      "name": "tasksMenuBar",
+      "title": "Tasks in Menu Bar",
+      "description": "Overdue and today's tasks from your tasks folder in the menu bar.",
+      "mode": "menu-bar",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "titleMode",
+          "type": "dropdown",
+          "title": "Menu Bar Title",
+          "required": false,
+          "default": "counts",
+          "description": "What to show next to the icon.",
+          "data": [
+            {
+              "title": "Counts",
+              "value": "counts"
+            },
+            {
+              "title": "First Task",
+              "value": "firstTask"
+            },
+            {
+              "title": "None",
+              "value": "none"
+            }
+          ]
+        },
+        {
+          "name": "iconMode",
+          "type": "dropdown",
+          "title": "Menu Bar Icon",
+          "required": false,
+          "default": "always",
+          "description": "When to show an icon.",
+          "data": [
+            {
+              "title": "Always",
+              "value": "always"
+            },
+            {
+              "title": "Status Only",
+              "value": "status"
+            },
+            {
+              "title": "Never",
+              "value": "never"
+            }
+          ]
+        },
+        {
+          "name": "showCompletedToday",
+          "type": "checkbox",
+          "title": "Sections",
+          "label": "Show Completed Today",
+          "default": true,
+          "required": false,
+          "description": "List tasks completed today."
+        },
+        {
+          "name": "hideWhenEmpty",
+          "type": "checkbox",
+          "label": "Hide when empty",
+          "default": false,
+          "required": false,
+          "description": "Hide the menu bar item when nothing is overdue, due or completed today."
+        },
+        {
+          "name": "shouldShowShortcuts",
+          "type": "checkbox",
+          "label": "Show list and project shortcuts",
+          "default": true,
+          "required": false,
+          "description": "Links to Inbox, Today, Upcoming, Anytime and your projects."
+        }
+      ]
+    }
+  ],
+  "widgets": [
+    {
+      "name": "todayTasks",
+      "title": "Today Tasks",
+      "description": "Overdue and today's tasks from your tasks folder",
+      "interval": "15m"
+    },
+    {
+      "name": "inboxTasks",
+      "title": "Inbox Tasks",
+      "description": "Undated tasks waiting in your inbox note",
+      "interval": "15m"
+    },
+    {
+      "name": "waitingTasks",
+      "title": "Waiting for",
+      "description": "Tasks tagged #waiting, with their follow-up dates",
+      "interval": "15m"
+    },
+    {
+      "name": "taskSummary",
+      "title": "Task Summary",
+      "description": "Counts of overdue, today, inbox and waiting tasks",
+      "interval": "15m"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.16.0",
+    "@raycast/utils": "^2.3.3",
+    "fast-glob": "^3.3.3",
+    "luxon": "^3.4.4",
+    "yaml": "^2.1.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/luxon": "^3.4.2",
+    "@types/node": "^22.14.1",
+    "@types/react": "19.3.0",
+    "eslint": "^9.22.0",
+    "prettier": "^2.8.8",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "help": "ray --help",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "ray publish"
+  }
+}
