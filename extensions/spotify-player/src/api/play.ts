@@ -193,7 +193,17 @@ export async function play({
               // If Spotify is not fully launched yet, this may throw an error,
               // so we catch it and retry (unless it's a permanent error)
               await startPlayback(
-                { id, type, contextUri, uris, positionMs, positionReadAt, advancePosition, expectedUpcoming, shouldPlay },
+                {
+                  id,
+                  type,
+                  contextUri,
+                  uris,
+                  positionMs,
+                  positionReadAt,
+                  advancePosition,
+                  expectedUpcoming,
+                  shouldPlay,
+                },
                 deviceId,
               );
             } catch (err) {
