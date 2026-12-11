@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add traceroot MCP Server] - {PR_MERGE_DATE}
+## [Add traceroot MCP Server] - 2026-12-11
 
 - Add traceroot to the official registry: read traces, sessions, detector findings, alerts, dashboards, datasets and evaluation runs of your AI agents, and run read-only SQL over a project. 25 tools, read-only for your data. Hosted Streamable HTTP server at https://mcp.traceroot.ai/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A traceroot account is required.
 
