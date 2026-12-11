@@ -1,6 +1,6 @@
 # GitHub Changelog
 
-## [Shorter Unread Notifications Menu] - {PR_MERGE_DATE}
+## [Shorter Unread Notifications Menu] - 2026-12-11
 
 - The Unread Notifications menu bar shows at most 10 notifications by default, with a "more" item that opens Notifications. Set the number with the new Max Notifications preference.
 - Status icons in the menu use the same colors as the Notifications command, and are fetched only for the notifications shown.
