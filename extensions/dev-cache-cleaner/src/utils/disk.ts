@@ -1,8 +1,9 @@
 import { execFileSync, execFile } from "child_process";
 import { promisify } from "util";
-import { existsSync, statSync, readdirSync } from "fs";
+import { existsSync, statSync, readdirSync, promises as fsPromises } from "fs";
 import { homedir } from "os";
 import { join } from "path";
+import type { DiskSpace } from "../types";
 
 /**
  * Get the size of a directory or file in bytes using `du`.
@@ -39,6 +40,16 @@ export async function getSizeAsync(path: string): Promise<number> {
   } catch {
     return 0;
   }
+}
+
+/**
+ * Free and total bytes of the volume holding the home folder, where the caches live. On APFS both
+ * are the container's, shared by its volumes; `free` can be lower than Finder's "available", which
+ * counts purgeable space too.
+ */
+export async function getDiskSpace(): Promise<DiskSpace> {
+  const { bsize, bavail, blocks } = await fsPromises.statfs(homedir());
+  return { free: bavail * bsize, total: blocks * bsize };
 }
 
 /**
