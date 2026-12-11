@@ -18,29 +18,36 @@ function siteName(url: string) {
 }
 
 /** One walk destination per local day, so refreshes don't keep asking The Forest for new sites. */
-async function todaysSite(): Promise<string | undefined> {
+async function todaysSite(): Promise<string> {
   const today = new Date().toLocaleDateString("en-CA");
   const stored = cache.get("todays-site");
   if (stored) {
     const { day, url } = JSON.parse(stored) as { day: string; url: string };
     if (day === today) return url;
   }
-  try {
-    const url = await resolveWalkDestination();
-    cache.set("todays-site", JSON.stringify({ day: today, url }));
-    return url;
-  } catch {
-    return undefined;
-  }
+  const url = await resolveWalkDestination();
+  cache.set("todays-site", JSON.stringify({ day: today, url }));
+  return url;
 }
 
 async function loadWalks() {
-  const [today, history] = await Promise.all([todaysSite(), getWalkHistory()]);
-  return { today, recent: history.filter((entry) => entry.url !== today).slice(0, RECENT) };
+  const [site, history] = await Promise.all([
+    todaysSite().then(
+      (url) => ({ url, error: undefined }),
+      (error: unknown) => ({ url: undefined, error: error instanceof Error ? error : new Error(String(error)) }),
+    ),
+    getWalkHistory(),
+  ]);
+  return {
+    today: site.url,
+    siteError: site.error,
+    recent: history.filter((entry) => entry.url !== site.url).slice(0, RECENT),
+  };
 }
 
 export default function ForestWalks() {
-  const { data, isLoading, revalidate } = useCachedPromise(loadWalks, []);
+  const { data, error, isLoading, revalidate } = useCachedPromise(loadWalks, [], { onError: () => undefined });
+  const failure = error ?? data?.siteError;
 
   return (
     <Widget.List
@@ -74,7 +81,7 @@ export default function ForestWalks() {
                 icon={Icon.Globe}
                 onAction={async () => {
                   const url = data.today as string;
-                  await recordWalk(url).catch(() => undefined);
+                  await recordWalk(url);
                   await open(url);
                   revalidate();
                 }}
@@ -99,7 +106,10 @@ export default function ForestWalks() {
           }
         />
       ))}
-      <Widget.EmptyState title="No walks yet" subtitle="Go for a walk to discover a site" />
+      <Widget.EmptyState
+        title={failure ? "Couldn’t Find Today’s Site" : "No walks yet"}
+        subtitle={failure ? failure.message : "Go for a walk to discover a site"}
+      />
     </Widget.List>
   );
 }
