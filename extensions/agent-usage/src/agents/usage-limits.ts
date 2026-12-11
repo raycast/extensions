@@ -231,12 +231,17 @@ const extractors: { [K in LimitAgentId]: Extractor<LimitUsageById[K]> } = {
   droid: (usage) => [
     limit("Standard", (1 - usage.standard.usedRatio) * 100, 0, timestamp(usage.endDate)),
     usage.premium.totalAllowance > 0
-      ? limit("Premium", (1 - usage.premium.usedRatio) * 100, 1, timestamp(usage.endDate))
+      ? limit("Premium", (1 - usage.premium.usedRatio) * 100, 2, timestamp(usage.endDate))
       : null,
   ],
   gemini: (usage, fetchedAt) => [
     limit("Pro", usage.proModel?.percentLeft, 0, resetAfter(usage.proModel?.resetsIn, fetchedAt)),
-    limit("Flash", usage.flashModel?.percentLeft, 1, resetAfter(usage.flashModel?.resetsIn, fetchedAt)),
+    limit(
+      "Flash",
+      usage.flashModel?.percentLeft,
+      usage.proModel ? 2 : 0,
+      resetAfter(usage.flashModel?.resetsIn, fetchedAt),
+    ),
   ],
   grok: (usage) => [limit(usage.windowLabel, usage.percentageRemaining, 0, timestamp(usage.resetsAt))],
   kimi: (usage) => [
@@ -265,7 +270,7 @@ const extractors: { [K in LimitAgentId]: Extractor<LimitUsageById[K]> } = {
         limit(
           allowance.name === "API" ? "API" : "Vibe",
           allowance.percentageRemaining,
-          index === 0 ? 0 : 1,
+          index === 0 ? 0 : 2,
           timestamp(allowance.resetAt),
         ),
       ),
@@ -303,7 +308,7 @@ export function getUsageLimits<K extends LimitAgentId>(
   return promoteBindingLimit(extract(usage, fetchedAt).filter((entry): entry is UsageLimit => entry !== null));
 }
 
-/** Makes the lowest of an account's main limits its only first-priority limit, since that one blocks use first. */
+/** Makes the lowest of an account's main limits its only first-priority limit, since that one blocks use first. Separate pools are priority 2 so they never compete. */
 function promoteBindingLimit(limits: UsageLimit[]): UsageLimit[] {
   const main = limits.filter((entry) => entry.priority < 2);
   if (main.length === 0) return limits;
