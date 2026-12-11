@@ -21,7 +21,7 @@ export function useClaudeUsage() {
     usage: data,
     error: error ? (error instanceof UsageError ? error : new UsageError("unknown", error.message)) : undefined,
     // Showing cached numbers after a failed refresh: fade them so they're not mistaken for live.
-    isStale: Boolean(error && data),
+    isStale: Boolean((error && data) || data?.isFallback),
     isLoading,
     revalidate,
   };

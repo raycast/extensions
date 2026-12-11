@@ -30,6 +30,8 @@ function emptyStateFor(error: UsageError | undefined, usage: Usage | undefined) 
       return <Widget.EmptyState title="Not signed in" subtitle={error.message} />;
     case "expired":
       return <Widget.EmptyState title="Login expired" subtitle={error.message} />;
+    case "rate-limited":
+      return <Widget.EmptyState title="Busy" subtitle={error.message} />;
     case "network":
       return <Widget.EmptyState title="Offline" subtitle={error.message} />;
     default:

@@ -11,6 +11,10 @@ Shows your Claude plan usage limits as [Raycast widgets](https://developers.rayc
 
 It reuses Claude Code's sign-in. The extension reads the OAuth token Claude Code stores in the macOS keychain (`Claude Code-credentials`, falling back to `~/.claude/.credentials.json`) and calls the same endpoint Claude Code's `/usage` uses (`GET https://api.anthropic.com/api/oauth/usage`). It's undocumented, so it may change.
 
+To keep API calls down, it first reads the copy of that response Claude Code saves in `~/.claude.json`. If that copy is under 5 minutes old it's used as is. If the API is rate-limiting or unreachable, a saved copy up to a day old is shown, faded, with its time in the tooltip.
+
+Limits are labelled from the response: `session` is **5-Hour**, `weekly_all` is **7-Day**, and a `weekly_scoped` row (a limit on one model or surface) uses the label the server sends, such as **7-Day Fable**. No model names are hardcoded, so new models show up without an update.
+
 The token is only read, never refreshed. Refreshing it here would rotate the refresh token and sign Claude Code out. If the token has expired, the card says so; run `claude` once and it refreshes on its own.
 
 The first time it runs, macOS may ask whether Raycast can read the `Claude Code-credentials` keychain item. Choose **Always Allow**.
