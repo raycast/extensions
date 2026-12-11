@@ -196,9 +196,9 @@ function getScheduleRows(schedules: OnCallScheduleItem[], now: number) {
 }
 
 // Rows are grouped by team, so that the shifts of different teams aren't interleaved. Within a team it's who is on
-// call now, then the upcoming shifts, soonest first. The limit is shared out evenly, so one team can't push the
-// others off the card.
-export function getOnCallRows(schedules: OnCallScheduleItem[], now: number, limit: number) {
+// call now, then the upcoming shifts, soonest first, up to `perTeam` rows. The overall limit is shared out evenly,
+// so one team can't push the others off the card.
+export function getOnCallRows(schedules: OnCallScheduleItem[], now: number, limit: number, perTeam = Infinity) {
   const teams = new Map<string, OnCallScheduleItem[]>();
   for (const schedule of schedules) {
     const key = schedule.attributes.team_id ?? schedule.attributes.team_name ?? "";
@@ -207,7 +207,7 @@ export function getOnCallRows(schedules: OnCallScheduleItem[], now: number, limi
 
   const groups = [...teams.values()]
     .sort((a, b) => (a[0].attributes.team_name ?? "").localeCompare(b[0].attributes.team_name ?? ""))
-    .map((teamSchedules) => getScheduleRows(teamSchedules, now));
+    .map((teamSchedules) => getScheduleRows(teamSchedules, now).slice(0, Math.max(0, perTeam)));
 
   // Hand out the rows one team at a time until the card is full
   const counts = groups.map(() => 0);

@@ -19,6 +19,8 @@ import {
 
 // A widget shows up to twelve items. The On-Call Schedule command lists everything.
 const WIDGET_ITEM_LIMIT = 12;
+// A column of the card holds three rows, so each team gets one column: who is on call now, next and after that
+const ROWS_PER_TEAM = 3;
 // How far ahead to look for the shifts that come after the current one
 const DAYS_AHEAD = 14;
 
@@ -52,7 +54,7 @@ export default function OnCallNowWidget() {
   const schedules = data?.schedules;
 
   const now = Date.now();
-  const rows = getOnCallRows(schedules ?? [], now, WIDGET_ITEM_LIMIT);
+  const rows = getOnCallRows(schedules ?? [], now, WIDGET_ITEM_LIMIT, ROWS_PER_TEAM);
   const hasSeveralSchedules = (schedules ?? []).length > 1;
   const showTeam = hasSeveralTeams(schedules ?? []);
 
