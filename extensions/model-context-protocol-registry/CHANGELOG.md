@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Impact Relay Search and Creative Studio MCP Servers] - {PR_MERGE_DATE}
+## [Add Impact Relay Search and Creative Studio MCP Servers] - 2026-12-11
 
 - Add Impact Relay Search and Impact Relay Creative Studio to the official registry: web and X search with sourced research reports, and image and video generation. 4 tools each. Hosted Streamable HTTP servers at https://api.impact-relay.com/mcp/search and https://api.impact-relay.com/mcp/studio with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; Impact Relay API key as an `Authorization: Bearer` header.
 
