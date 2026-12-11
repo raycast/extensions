@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Contrast MCP Server] - 2026-12-11
+
+- Add Contrast to the official registry: connect data to Lakeserve and query it with SQL. Set up a warehouse, connect sources, run ingestion, search the catalog, and run read-only SQL. Hosted Streamable HTTP server at https://contrastdb.com/api/mcp with OAuth 2.0 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Contrast account is required.
+
 ## [Add LinkedCamp MCP Server] - 2026-12-11
 
 - Add LinkedCamp to the official registry: LinkedIn and email outreach from your AI assistant — campaigns, unified inbox, leads and analytics. 133 tools. Hosted Streamable HTTP server at https://mcp.linkedcamp.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE) or an API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A LinkedCamp account on a plan with API access (Pro or Agency) and the Integrations permission is required.
