@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Cloche MCP Server] - {PR_MERGE_DATE}
+## [Add Cloche MCP Server] - 2026-12-11
 
 - Add Cloche to the official registry: publish a client-side app and share it with a link. Hosted Streamable HTTP server at https://mcp.cloche.dev/mcp with OAuth sign-in in the browser, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
