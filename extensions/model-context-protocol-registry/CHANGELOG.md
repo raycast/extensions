@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add KoalaFix MCP Server] - 2026-12-11
+
+- Add KoalaFix to the official registry: one shared memory for a team's AI agents, and a check-in before each edit. Hosted Streamable HTTP server at https://mcp.koalafix.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add ReUI MCP Server] - 2026-12-11
 
 - Add ReUI to the official registry. The ReUI MCP server connects your coding agent to the live ReUI registry. The server runs over Streamable HTTP and works with any MCP-capable agent.
