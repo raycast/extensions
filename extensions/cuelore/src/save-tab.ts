@@ -9,7 +9,7 @@ export default async function Command() {
     await showToast({
       style: Toast.Style.Failure,
       title: "No browser tab found",
-      message: "Open the page in Safari, Chrome, Arc, Edge or Brave.",
+      message: "Bring the page to the front in Safari, Chrome, Arc, Edge or Brave.",
     });
     return;
   }

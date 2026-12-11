@@ -30,19 +30,26 @@ export async function currentTab(): Promise<Tab | null> {
   const front = await runAppleScript(
     'tell application "System Events" to return name of first application process whose frontmost is true',
   ).catch(() => "");
-  const order = [front, ...Object.keys(scripts)].filter((name, i, all) => scripts[name] && all.indexOf(name) === i);
-  for (const app of order) {
-    try {
-      const running = await runAppleScript(`return application "${app}" is running`);
-      if (running !== "true") continue;
-      const output = await runAppleScript(scripts[app]);
-      const newline = output.indexOf("\n");
-      const url = (newline === -1 ? output : output.slice(0, newline)).trim();
-      const title = newline === -1 ? undefined : output.slice(newline + 1).trim() || undefined;
-      if (url.startsWith("http")) return { url, title };
-    } catch {
-      continue;
-    }
+  if (scripts[front]) return readTab(front);
+
+  // No browser in front: only guess when exactly one supported browser is running.
+  const running: string[] = [];
+  for (const app of Object.keys(scripts)) {
+    const isRunning = await runAppleScript(`return application "${app}" is running`).catch(() => "false");
+    if (isRunning === "true") running.push(app);
   }
+  if (running.length === 1) return readTab(running[0]);
   return null;
+}
+
+async function readTab(app: string): Promise<Tab | null> {
+  try {
+    const output = await runAppleScript(scripts[app]);
+    const newline = output.indexOf("\n");
+    const url = (newline === -1 ? output : output.slice(0, newline)).trim();
+    const title = newline === -1 ? undefined : output.slice(newline + 1).trim() || undefined;
+    return url.startsWith("http") ? { url, title } : null;
+  } catch {
+    return null;
+  }
 }
