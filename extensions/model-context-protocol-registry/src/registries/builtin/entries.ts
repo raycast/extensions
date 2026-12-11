@@ -7350,6 +7350,31 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://weeny.cloud/mcp",
   },
+  {
+    name: "dramapilot",
+    title: "DramaPilot",
+    description:
+      "Create short dramas with DramaPilot: go from a script to storyboards and a finished video. Official server run by DramaPilot. Hosted Streamable HTTP server at https://dramapilot.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Calls need your own DramaPilot API key from https://dramapilot.com, sent as a Bearer token; in Raycast, replace YOUR_DRAMAPILOT_API_KEY in the Authorization header. Each user's calls use that user's own credits.",
+    icon: "https://raw.githubusercontent.com/ppwawaw/dramapilot-mcp/main/icon-400.png",
+    homepage: "https://github.com/ppwawaw/dramapilot-mcp",
+    configuration: {
+      command: "npx",
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://dramapilot.com/api/mcp",
+        "--header",
+        "Authorization:${DRAMAPILOT_AUTH_HEADER}",
+      ],
+      env: {
+        DRAMAPILOT_AUTH_HEADER: "Bearer YOUR_DRAMAPILOT_API_KEY",
+      },
+    },
+    remoteUrl: "https://dramapilot.com/api/mcp",
+    headers: {
+      Authorization: "Bearer YOUR_DRAMAPILOT_API_KEY",
+    },
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
