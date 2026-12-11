@@ -120,8 +120,9 @@ const api = {
   },
 };
 let client;
-// Spotify app detection and AppleScript, which tests can replace. Signing in, which a test can withhold (`tokens`),
-// leave undone at the start of a run (`signedIn`) or hold back (`signingIn`), and the widget cards rendered so far.
+// Spotify app detection and AppleScript, which tests can replace. Signing in, which stores tokens unless
+// `signInFails` throws, and which a test can withhold (`tokens`), leave undone at the start of a run (`signedIn`) or
+// hold back (`signingIn`). And the widget cards rendered so far.
 const host = {
   spotifyInstalled: false,
   runSpotifyScript: async () => {},
@@ -129,6 +130,7 @@ const host = {
   tokens: { accessToken: "token" },
   signedIn: true,
   signingIn: undefined,
+  signInFails: undefined,
   cards: [],
 };
 const originalLoad = Module._load;
@@ -142,6 +144,8 @@ Module._load = function (name, parent, main) {
       },
       setSpotifyClient: async () => {
         await host.signingIn;
+        host.signInFails?.();
+        host.tokens ??= { accessToken: "token" };
         host.signedIn = true;
       },
       withSpotifyClient: (fn) => fn,
@@ -331,6 +335,7 @@ function resetStats() {
   host.tokens = { accessToken: "token" };
   host.signedIn = true;
   host.signingIn = undefined;
+  host.signInFails = undefined;
   host.cards = [];
   api.environment.launchType = undefined;
 }

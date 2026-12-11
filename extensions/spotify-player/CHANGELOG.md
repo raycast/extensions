@@ -3,14 +3,15 @@
 ## [Spotify Player Widget Works Without the App] - {PR_MERGE_DATE}
 
 - The **Spotify Player** widget reads playback through the Spotify Web API. It shows what's playing on any of your devices, even when the Spotify app on your Mac is closed, and it works on Windows.
-- With Spotify Premium, the widget's playback controls go through the Web API. On a free account, they go through the Spotify app on this computer instead. On Windows, skipping 15 seconds needs Premium.
-- The widget can skip forward or back 15 seconds, like or unlike the current song, copy its Spotify link, and open Now Playing.
+- With Spotify Premium, the widget's playback controls go through the Web API. On a free account, they go through the Spotify app on this computer instead, when it's installed. On Windows, skipping 15 seconds needs Premium.
+- The widget can skip forward or back 15 seconds, like or unlike the current song, copy its Spotify URL, and open Now Playing.
 - A heart after the song title shows whether you've liked it. Turn off the widget's **Show Like Status** setting to hide it.
 - When you're signed out, the widget says so and offers a Sign in action. When it can't reach Spotify, it shows the error and offers Refresh.
-- Next and Previous Track now use ⌥→ and ⌥← (Alt on Windows), instead of ⌘→ and ⌘← (Ctrl on Windows).
+- Moving to the next or previous song now uses ⌥→ and ⌥← (Alt on Windows), instead of ⌘→ and ⌘← (Ctrl on Windows).
 - Open Now Playing replaces the Open Spotify action.
 - Songs without Spotify artwork, such as local files, show a placeholder. The widget no longer looks up their artwork in the iTunes catalog.
-- While Raycast is hidden, the widget refreshes every 5 minutes instead of every minute.
+- While the card is on screen, the widget checks Spotify every 10 seconds instead of every 2, so a change made elsewhere can take up to 10 seconds to show. While Raycast is hidden, it refreshes every 5 minutes instead of every minute.
+- Liking or unliking a song no longer shows the old heart for up to 30 seconds when a check of it was already under way.
 
 ## [Play From the Queue Without Losing It] - 2026-12-11
 

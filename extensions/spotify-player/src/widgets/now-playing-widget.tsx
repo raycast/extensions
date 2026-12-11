@@ -4,19 +4,18 @@ import { useEffect } from "react";
 import { addToMySavedTracks } from "../api/addToMySavedTracks";
 import { containsMySavedTracks } from "../api/containsMySavedTrack";
 import { removeFromMySavedTracks } from "../api/removeFromMySavedTracks";
-import { getPlaybackState } from "../api/getPlaybackState";
+import { getCurrentlyPlayingUncached } from "../api/getCurrentlyPlaying";
 import { oauthClient } from "../api/oauth";
-import { setPlayerPaused } from "../api/playerState";
+import { getPlayerState, setPlayerPaused } from "../api/playerState";
 import { seek } from "../api/seek";
 import { skipToNext } from "../api/skipToNext";
 import { skipToPrevious } from "../api/skipToPrevious";
 import { delay } from "../helpers/delay";
 import { getErrorMessage } from "../helpers/getError";
-import { CurrentlyPlayingContextObject, EpisodeObject, TrackObject } from "../helpers/spotify.api";
+import { EpisodeObject, TrackObject } from "../helpers/spotify.api";
 import { setSpotifyClient } from "../helpers/withSpotifyClient";
 
-// the generated type tags item with "TrackObject" and "EpisodeObject", while spotify sends "track" and "episode"
-type Playback = Omit<CurrentlyPlayingContextObject, "item"> & { item: TrackObject | EpisodeObject };
+type Playback = NonNullable<Awaited<ReturnType<typeof getCurrentlyPlayingUncached>>>;
 
 type Snapshot =
   | { kind: "signedOut" }
@@ -29,14 +28,16 @@ const LOAD_TIMEOUT_MS = 20_000;
 const LIKED_TIMEOUT_MS = 3_000;
 // raycast advances the progress bar itself, and polling picks up changes made elsewhere
 const POLL_MS = 10_000;
-// spotify reports a change a moment after making it
+// spotify can report the old state for a moment after a change
 const SETTLE_MS = 500;
+// raycast stops a widget whose action runs past about 30 s
+const ACTION_TIMEOUT_MS = 25_000;
 
-function withDeadline<T>(promise: Promise<T>, ms: number): Promise<T> {
+function withDeadline<T>(promise: Promise<T>, ms: number, message = "Spotify took too long to respond"): Promise<T> {
   return Promise.race([
     promise,
     delay(ms).then((): never => {
-      throw new Error("Spotify took too long to respond");
+      throw new Error(message);
     }),
   ]);
 }
@@ -60,8 +61,8 @@ async function setUpClient() {
 }
 
 async function readPlayback() {
-  const response = await getPlaybackState();
-  return response?.item ? (response as unknown as Playback) : undefined;
+  const response = await getCurrentlyPlayingUncached();
+  return response?.item ? response : undefined;
 }
 
 // a failed check leaves the liked state unknown instead of failing the card
@@ -106,13 +107,13 @@ export default function SpotifyPlayerWidget() {
   const isEpisode = playback?.currently_playing_type === "episode";
   const track = isEpisode ? undefined : (item as TrackObject | undefined);
   const episode = isEpisode ? (item as EpisodeObject | undefined) : undefined;
-  // loadPlayback decides which songs have a liked state
+  // no Like action while the liked state is unknown: for episodes, local files, or after a failed check
   const likeId = liked === undefined ? undefined : item?.id;
 
   // rereads once spotify has caught up, without making the action wait for it
   async function send(request: () => Promise<unknown>) {
     try {
-      await request();
+      await withDeadline(request(), ACTION_TIMEOUT_MS, "Spotify hasn't answered yet. It may still go through.");
     } finally {
       void delay(SETTLE_MS).then(revalidate);
     }
@@ -121,9 +122,9 @@ export default function SpotifyPlayerWidget() {
   // counts from where spotify is now: the card's sample can be a poll old, or show a song that has since changed
   function skipBy(seconds: number) {
     return send(async () => {
-      const now = await readPlayback();
-      if (now?.item.uri !== item?.uri || now?.progress_ms == null) return;
-      await seek(Math.max(now.progress_ms / 1000 + seconds, 0), now.item.duration_ms);
+      const now = await getPlayerState();
+      if (!item || !now || now.uri !== item.uri || now.progressMs === undefined) return;
+      await seek(Math.max(now.progressMs / 1000 + seconds, 0), item.duration_ms);
     });
   }
 

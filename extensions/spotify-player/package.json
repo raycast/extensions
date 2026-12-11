@@ -768,7 +768,7 @@
       "name": "now-playing-widget",
       "title": "Spotify Player",
       "icon": "extension-icon.png",
-      "description": "Shows what's playing on any of your Spotify devices, with play, pause, skip, seek and like controls.",
+      "description": "Shows what's playing on your active Spotify device, with playback and like controls.",
       "interval": "5m",
       "preferences": [
         {
