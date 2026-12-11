@@ -448,6 +448,11 @@ export interface UpdatePlan {
   note: Note;
   /** The new title. Left out when the title stays. */
   title?: string;
+  /**
+   * The title that was passed, if any. Like `givenBody`: it is what the note will be called
+   * even when it is called that right now, since it may be renamed before the change is made.
+   */
+  givenTitle?: string;
   /** The new text. Left out when the text stays. */
   body?: string;
   /**
@@ -470,6 +475,9 @@ export const planUpdate = (data: Collection, input: UpdateInput): UpdatePlan => 
 
   // An empty title or text is how the AI says "leave it": a note is never emptied this way
   const title = cleanName(asText(input.title));
+  if (title !== "") {
+    plan.givenTitle = title;
+  }
   if (title !== "" && title !== note.title) {
     checkTitle(title);
     if (data.notes.some((other) => other !== note && other.title === title)) {
@@ -507,8 +515,8 @@ export const planUpdate = (data: Collection, input: UpdateInput): UpdatePlan => 
   return plan;
 };
 
-/** True when only tags are to change, or nothing at all: no other title, and no text was passed. */
-export const onlyTags = (plan: UpdatePlan): boolean => plan.title === undefined && plan.givenBody === undefined;
+/** True when only tags are to change, or nothing at all: no title and no text was passed. */
+export const onlyTags = (plan: UpdatePlan): boolean => plan.givenTitle === undefined && plan.givenBody === undefined;
 
 export interface Updated {
   /** The note as it is now. */

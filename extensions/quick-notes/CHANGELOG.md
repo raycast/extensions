@@ -26,7 +26,6 @@
 - Fix `Summarize with AI` asking the AI about a note that has no text
 - Fix the `Delete All Notes` shortcut for Windows in `README.md`
 - Update the Raycast API and the other dependencies to their latest versions, and remove `jotai` and `lodash`
-- Add tests, run with `npm test`
 
 ## [Enhancement] - 2026-08-28
 

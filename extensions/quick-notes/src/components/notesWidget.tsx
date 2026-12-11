@@ -1,6 +1,6 @@
 // What both widgets draw: pinned and recent notes in Root Search, as a list or cards. A widget only
 // reads; what it shows comes from `lib/widget.ts`, and notes change in the commands it opens.
-import { Action, ActionPanel, Color, getPreferenceValues, Icon, launchCommand, LaunchType, Widget } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, launchCommand, LaunchType, Widget } from "@raycast/api";
 import type { ReactNode } from "react";
 import { useStore } from "../hooks/useStore";
 import type { NoteLaunchContext } from "../lib/links";
@@ -33,9 +33,10 @@ const markers: Record<NonNullable<WidgetItem["marker"]>, Widget.Accessory> = {
   draft: { icon: { source: Icon.Pencil, tintColor: Color.SecondaryText }, tooltip: "Draft" },
 };
 
-export default function NotesWidget({ layout }: { layout: Layout }) {
+/** `show` is the widget's own "Notes to Show" setting, read by the widget with its generated type. */
+export default function NotesWidget({ layout, show }: { layout: Layout; show: string }) {
   const store = useStore();
-  const card = widgetCard(store, { layout, show: getPreferenceValues<{ show?: string }>().show });
+  const card = widgetCard(store, { layout, show });
 
   return (
     <Widget.List

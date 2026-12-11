@@ -1,7 +1,0 @@
-{
-  "extends": "../tsconfig.json",
-  "include": ["./**/*.ts", "../src/**/*", "../raycast-env.d.ts"],
-  "compilerOptions": {
-    "noEmit": true
-  }
-}

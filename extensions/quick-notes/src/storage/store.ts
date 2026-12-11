@@ -529,6 +529,12 @@ export const restoreBackup = (paths: StorePaths, name: string, now = new Date())
       }
       writeFileAtomic(paths.tags, tagsBackup.text);
     }
+    try {
+      // The copy just taken is the newest, so it is among the ones that stay
+      pruneBackups(paths, now);
+    } catch {
+      // The restore itself is done; old backups go the next time notes are saved
+    }
   });
 };
 

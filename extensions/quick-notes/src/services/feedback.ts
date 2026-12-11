@@ -1,12 +1,9 @@
-import { showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 
+/** Raycast's own failure toast (the error as its message, with its action to report or copy it), under `title`. */
 export const showFailure = async (title: string, error: unknown): Promise<void> => {
   console.error(`${title}:`, error);
-  await showToast({
-    style: Toast.Style.Failure,
-    title,
-    message: error instanceof Error ? error.message : String(error),
-  });
+  await showFailureToast(error, { title });
 };
 
 /** `1 note`, `2 notes`. */

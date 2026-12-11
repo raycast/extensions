@@ -2,7 +2,6 @@ import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useStore } from "../hooks/useStore";
 import type { Note } from "../lib/types";
-import { showFailure } from "../services/feedback";
 import { suggestTags, toggleSuggestedTag } from "../services/suggestions";
 import { getTintColor } from "../utils/utils";
 
@@ -16,7 +15,8 @@ export default function SuggestTags({ note }: { note: Note }) {
     isLoading,
     error,
   } = usePromise(suggestTags, [note.id], {
-    onError: (failure) => showFailure("No Tags Suggested", failure),
+    // The hook's own failure toast, which offers to try again
+    failureToastOptions: { title: "No Tags Suggested" },
   });
   const emptyBecause = isLoading
     ? current.title

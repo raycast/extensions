@@ -131,15 +131,15 @@ export const confirmUpdate = (input: UpdateInput): Promise<Confirmation> =>
         // Tags are added and taken off one by one, so nothing can get lost by it
         return undefined;
       }
-      // A text that was passed is asked about even when the note says the same right now: it
-      // is what gets written if the note says something else by the time the answer is in
+      // A title or text that was passed is asked about even when the note says the same right
+      // now: it is what gets written if the note says something else by the time the answer is in
       const text = plan.body ?? plan.givenBody;
       return {
         style: text === undefined ? Action.Style.Regular : Action.Style.Destructive,
         message: text === undefined ? RENAME : REPLACE_TEXT,
         info: [
           { name: "Note", value: plan.note.title },
-          { name: "New Title", value: plan.title },
+          { name: "New Title", value: plan.title ?? plan.givenTitle },
           { name: "New Text", value: text === undefined ? undefined : assistant.clipForConfirmation(text) },
           { name: "Tags Added", value: plan.addTags.join(", ") || undefined },
           { name: "Tags Removed", value: plan.removeTags.join(", ") || undefined },

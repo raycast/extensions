@@ -108,10 +108,10 @@ const reason = (error: unknown): string =>
 
 // Text that is not UTF-8 cannot be read without changing it: decoded and encoded again, it
 // comes back different
-const readText = (filePath: string, textOnly: boolean): string | undefined => {
+const readText = (filePath: string): string | undefined => {
   const bytes = fs.readFileSync(filePath);
   const text = bytes.toString("utf8");
-  return !textOnly || Buffer.from(text, "utf8").equals(bytes) ? text : undefined;
+  return Buffer.from(text, "utf8").equals(bytes) ? text : undefined;
 };
 
 interface Scan {
@@ -123,13 +123,10 @@ interface Scan {
 // Lists the Markdown files in the folder, reading the ones `choose` asks for once it has seen
 // the names. A file that cannot be read is still listed, so its name stays taken, but it is
 // never touched. The same goes for anything else that has such a name (a folder, say), which
-// no note is given. With `textOnly`, a file in another encoding counts as one that cannot be
-// read: brought into a note or rewritten, its text would not survive.
-const scanFolder = (
-  folder: string,
-  choose: (names: string[]) => (name: string) => boolean,
-  textOnly: boolean,
-): Scan => {
+// no note is given. A file in another encoding counts as one that cannot be read, whether
+// the folder is synced or a note is saved: brought into a note or rewritten, its text would
+// not survive.
+const scanFolder = (folder: string, choose: (names: string[]) => (name: string) => boolean): Scan => {
   const entries = fs.readdirSync(folder, { withFileTypes: true }).filter((entry) => entry.name.endsWith(".md"));
   const wanted = choose(entries.map((entry) => entry.name));
   const files: FolderFile[] = [];
@@ -151,7 +148,7 @@ const scanFolder = (
         files.push({ name, notAFile: true });
         continue;
       }
-      const content = readText(filePath, textOnly);
+      const content = readText(filePath);
       if (content === undefined) {
         files.push({ name });
         notText.push(name);
@@ -294,10 +291,8 @@ const runOnce = async (env: FolderEnv, options: RunOptions): Promise<Pass> => {
     JSON.stringify(notes) === plannedNotes && JSON.stringify(stateFor(sync, env.folder)) === plannedState;
   const outdated: Pass = { report, blocked: [], outdated: true, overtaken: false };
 
-  const { files, notText } = scanFolder(
-    env.folder,
-    (names) => filesToRead(options, store.notes, state, platform, names),
-    options.mode === "sync",
+  const { files, notText } = scanFolder(env.folder, (names) =>
+    filesToRead(options, store.notes, state, platform, names),
   );
   for (const name of notText) {
     report.problems.push(`"${name}" is not UTF-8 text, so it was left as it is`);
@@ -471,7 +466,18 @@ const runOnce = async (env: FolderEnv, options: RunOptions): Promise<Pass> => {
       }
     }
     for (const item of ready) {
-      if (!fs.existsSync(item.filePath) || (await moveToTrash(item.filePath))) {
+      let current: string | undefined;
+      try {
+        const content = readIfExists(item.filePath);
+        current = content === undefined ? undefined : hashText(content);
+      } catch {
+        // Cannot be looked at, so it is not known to be the file that was to go
+        current = "";
+      }
+      if (current !== undefined && current !== "" && current !== item.fileHash) {
+        // Put there while the others were being moved: somebody's own file, and it stays
+        settled.push({ file: item.file, fileHash: item.fileHash });
+      } else if (current === undefined || (current === item.fileHash && (await moveToTrash(item.filePath)))) {
         report.removed++;
         settled.push({ file: item.file, fileHash: item.fileHash });
       } else {
