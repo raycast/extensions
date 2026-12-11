@@ -1,5 +1,13 @@
 # The Downloader Changelog
 
+## [Adjustable Limits, Video Numbers and Gallery Videos] - {PR_MERGE_DATE}
+
+- **Adjustable download limits** — the hourly YouTube limit (guest and signed in), the playlist cap for videos and for audio, and the gallery cap are now numbers in preferences (**Limits: …**), with the same defaults as before; 0 means no limit, and text that isn't a whole number keeps the default. Raising them is at your own risk and not recommended: you are responsible for any consequences, and mass downloading isn't what the extension is for. **Advanced: Disable Download Limits** still turns everything off, cooldowns and pauses included. A playlist with no per-run cap stops at what is left of the hourly YouTube limit, in Download and in Fast Download.
+- **Video Numbers** — under a playlist's Videos picker, type the videos you want by their place in the playlist (`533-618`, `700`, `600-`), also ones the list doesn't show. Videos says what will download.
+- **Playlists resume** — a playlist downloaded again skips the videos already saved (also after Stop or a failure), and stops at once when the site rate-limits or asks for a bot check.
+- **Private videos** — a private or removed first video no longer makes the form treat the playlist as one video; private and removed videos are skipped and counted in the toast.
+- **Instagram reels and gallery videos** — reels download as video with yt-dlp. A Reddit, Imgur, Tumblr, Flickr, Pinterest or Instagram post that is a video offers Video (preselected) and Audio next to Image; a photo or an album stays Image only. yt-dlp uses the site's login from Cookies from Browser, as gallery-dl does.
+
 ## [Account-Safe Rate Limits and Documentation Updates] - 2026-12-08
 
 - **Automatic YouTube rate-limit protection** — automatically detects whether a YouTube download is running as a guest session, a signed-in account, or a YouTube Premium account (via **Video: Browser Cookies**), enforces a conservative rolling hourly limit (15 videos/hour guest, 30 videos/hour signed in), and pauses with a *"Try again in XX minutes"* message — plus an automatic protective cooldown if YouTube returns a rate-limit or bot-check error. This lowers the chance of a rate limit or an account block; it can't rule one out, and transcripts and Chat About Link aren't counted.

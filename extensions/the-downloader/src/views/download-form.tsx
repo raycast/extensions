@@ -1072,6 +1072,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       });
       return;
     }
+    // A whole playlist with no per-run cap still stops at the videos the hourly YouTube limit reserved.
+    if (list && !list.maxItems && picked.length === 0 && rateCheck.granted) list.maxItems = rateCheck.granted;
     const suffix = `${cut ? clipSuffix(cut) : ""}${dub ? languageSuffix(dub) : ""}`;
     const wanted = ft === "video" && !list && !cut ? parseSubtitleValue(values.subtitles) : undefined;
     // Only a track this link offered: the dropdown's value could be an earlier link's.
@@ -1095,8 +1097,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       list
         ? picked.length > 0
           ? `${plural(picked.length, noun)} picked`
-          : maxItems
-            ? `Up to ${plural(maxItems, noun)}`
+          : list.maxItems
+            ? `Up to ${plural(list.maxItems, noun)}`
             : "Whole playlist"
         : undefined,
     ]

@@ -6,10 +6,10 @@ import { Format, Video } from "../types.js";
 import { isYouTube } from "./detect.js";
 import {
   YOUTUBE_COOLDOWN_MS,
-  YOUTUBE_HOURLY_LIMIT,
   YOUTUBE_WINDOW_MS,
   YouTubeSessionKind,
   limitsEnabled,
+  youtubeHourlyLimit,
 } from "./limits.js";
 import { normalizeUrl } from "./url.js";
 
@@ -432,6 +432,8 @@ export type RateLimitCheck =
       allowed: true;
       session: YouTubeSessionKind;
       reservationId?: string;
+      /** Slots reserved: `count`, or fewer when `upTo` took only what was left. Unset when nothing was reserved. */
+      granted?: number;
       limit?: number;
       used?: number;
       remaining?: number;
@@ -443,9 +445,10 @@ export type RateLimitCheck =
       waitMinutes: number;
       title: string;
       message: string;
-      limit: number;
+      /** Unset when the hourly limit is off (0 in preferences) and only a cooldown refused. */
+      limit?: number;
       used: number;
-      remaining: number;
+      remaining?: number;
     };
 
 function evaluateBudget(
@@ -454,6 +457,7 @@ function evaluateBudget(
     url: string;
     cookiesFromBrowser?: string;
     count?: number;
+    upTo?: boolean;
     video?: Partial<Pick<Video, "formats" | "availability" | "age_limit">>;
     now: number;
   },
@@ -468,10 +472,10 @@ function evaluateBudget(
   const reservations = pruneReservations(state.reservations, now);
   state.reservations = reservations;
 
-  const limit = YOUTUBE_HOURLY_LIMIT[session];
+  const limit = youtubeHourlyLimit(session);
   const activeReserved = reservedCount(reservations, bucketKey);
   const used = timestamps.length + activeReserved;
-  const remaining = Math.max(0, limit - used);
+  const remaining = limit === undefined ? undefined : Math.max(0, limit - used);
 
   // 1. Active protective cooldown from a previous YouTube 429 / bot-check / CDN block.
   const cooldownUntil = cooldownEnd(state, Boolean(spec));
@@ -491,8 +495,13 @@ function evaluateBudget(
   }
   clearExpiredCooldowns(state, now);
 
+  // No hourly limit (0 in preferences): only the cooldown above applies, and nothing is reserved.
+  if (limit === undefined || remaining === undefined) return { allowed: true, session };
+
   // 2. Rolling 1-hour safety budget (including in-flight reservations).
-  const requested = Math.max(1, Math.floor(opts.count ?? 1));
+  const wanted = Math.max(1, Math.floor(Math.min(opts.count ?? 1, Number.MAX_SAFE_INTEGER)));
+  // `upTo` takes what is left of the hour (at least one, which is refused below when none is).
+  const requested = opts.upTo ? Math.max(1, Math.min(wanted, remaining)) : wanted;
   if (used + requested > limit) {
     const needed = Math.max(1, used + requested - limit);
     let waitMs: number;
@@ -542,6 +551,7 @@ function evaluateBudget(
     allowed: true,
     session,
     reservationId,
+    granted: requested,
     limit,
     used: used + requested,
     remaining: Math.max(0, limit - (used + requested)),
@@ -598,6 +608,8 @@ export function reserveYouTubeDownload(opts: {
   url: string;
   cookiesFromBrowser?: string;
   count?: number;
+  /** Reserve what is left of the hour when that is less than `count` (see `granted`), instead of refusing. */
+  upTo?: boolean;
   video?: Partial<Pick<Video, "formats" | "availability" | "age_limit">>;
   now?: number;
 }): Promise<RateLimitCheck> {

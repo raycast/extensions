@@ -719,10 +719,55 @@
       "required": false
     },
     {
+      "name": "limitYouTubeGuestPerHour",
+      "title": "Limits: YouTube Videos per Hour (Guest)",
+      "description": "Most YouTube videos per rolling hour without a signed-in browser. Default 15; 0 = no limit. At your own risk: you're responsible for any consequences (IP or account blocks, breaking a site's terms). Mass downloading isn't recommended.",
+      "placeholder": "15",
+      "type": "textfield",
+      "default": "15",
+      "required": false
+    },
+    {
+      "name": "limitYouTubeSignedInPerHour",
+      "title": "Limits: YouTube Videos per Hour (Signed In)",
+      "description": "Most YouTube videos per rolling hour when Browser Cookies carry a signed-in YouTube account (also Premium). Default 30; 0 = no limit. At your own risk: you're responsible for any consequences (IP or account blocks, breaking a site's terms). Mass downloading isn't recommended.",
+      "placeholder": "30",
+      "type": "textfield",
+      "default": "30",
+      "required": false
+    },
+    {
+      "name": "limitPlaylistVideos",
+      "title": "Limits: Playlist Videos per Run",
+      "description": "Most videos one playlist download saves. Default 10; 0 = no limit. At your own risk: you're responsible for any consequences (IP or account blocks, breaking a site's terms). Mass downloading isn't recommended.",
+      "placeholder": "10",
+      "type": "textfield",
+      "default": "10",
+      "required": false
+    },
+    {
+      "name": "limitPlaylistAudio",
+      "title": "Limits: Playlist Audio Tracks per Run",
+      "description": "Most audio tracks one playlist download saves. Default 5; 0 = no limit. At your own risk: you're responsible for any consequences (IP or account blocks, breaking a site's terms). Mass downloading isn't recommended.",
+      "placeholder": "5",
+      "type": "textfield",
+      "default": "5",
+      "required": false
+    },
+    {
+      "name": "limitGalleryFiles",
+      "title": "Limits: Gallery Files per Run",
+      "description": "Most files one image gallery download saves. Default 30; 0 = no limit. At your own risk: you're responsible for any consequences (IP or account blocks, breaking a site's terms). Mass downloading isn't recommended.",
+      "placeholder": "30",
+      "type": "textfield",
+      "default": "30",
+      "required": false
+    },
+    {
       "name": "disableDownloadLimits",
       "title": "Advanced: Disable Download Limits",
       "label": "Turn off built-in rate limits and caps (not recommended)",
-      "description": "Use at your own risk — not recommended. Turns off the hourly YouTube safety limit (15/hr guest, 30/hr signed in), protective cooldowns, playlist and gallery caps, channel restrictions, and polite delays. Turning this on can trigger IP rate limits or temporary YouTube account blocks across all your devices.",
+      "description": "Use at your own risk — not recommended. Turns off every limit above, the protective cooldowns after a YouTube block, polite delays and the refusal to download a whole channel. You're responsible for any consequences: IP rate limits, temporary YouTube account blocks across all your devices, or breaking a site's terms. Mass downloading isn't recommended.",
       "type": "checkbox",
       "default": false,
       "required": false

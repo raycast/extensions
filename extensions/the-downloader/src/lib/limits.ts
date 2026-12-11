@@ -7,8 +7,9 @@ import { getPreferenceValues } from "@raycast/api";
  * YouTube's rate limits (~300 videos/hr guest, ~2,000 videos/hr signed-in) and
  * protects signed-in accounts from temporary CDN blocks.
  *
- * Limits are on by default; users can opt out at their own risk through the
- * "Advanced: Disable Download Limits" preference.
+ * Limits are on by default. Users can change the numbers (0 = no limit) in the
+ * "Limits: …" preferences, or turn every limit, cooldown and pause off with
+ * "Advanced: Disable Download Limits" — at their own risk.
  */
 
 export type YouTubeSessionKind = "guest" | "account" | "premium";
@@ -74,14 +75,56 @@ export const GALLERY_SLEEP = {
   request: 1,
 } as const;
 
+/** The preferences that change a limit, each read by `readLimit` with the default above. */
+export type LimitPreference =
+  | "limitYouTubeGuestPerHour"
+  | "limitYouTubeSignedInPerHour"
+  | "limitPlaylistVideos"
+  | "limitPlaylistAudio"
+  | "limitGalleryFiles";
+
+function preferences(): Partial<ExtensionPreferences> {
+  try {
+    return getPreferenceValues<ExtensionPreferences>();
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * A limit typed in preferences: a whole number from 0 up, where 0 means no limit
+ * (`undefined`). Spaces, commas and underscores between digits are ignored
+ * ("1,000"). Empty or unreadable text ("abc", "-3", "2.5") keeps `fallback`, so a
+ * typo never removes a limit.
+ */
+export function parseLimit(raw: unknown, fallback: number): number | undefined {
+  const text = typeof raw === "number" ? String(raw) : typeof raw === "string" ? raw.replace(/[\s,_]/g, "") : "";
+  if (!/^\d+$/.test(text)) return fallback;
+  const n = Number(text);
+  if (!Number.isSafeInteger(n)) return fallback;
+  return n === 0 ? undefined : n;
+}
+
+function readLimit(name: LimitPreference, fallback: number): number | undefined {
+  return parseLimit(preferences()[name], fallback);
+}
+
 /** True when built-in download limits and rate-limit protection are active. */
 export function limitsEnabled(): boolean {
   if (!LIMITS_ENABLED) return false;
-  try {
-    return !getPreferenceValues<ExtensionPreferences>().disableDownloadLimits;
-  } catch {
-    return true;
-  }
+  return !preferences().disableDownloadLimits;
+}
+
+/**
+ * Most YouTube downloads per rolling hour for `session`, or `undefined` for no
+ * hourly limit (set to 0 in preferences, or every limit turned off). Premium
+ * shares the signed-in number.
+ */
+export function youtubeHourlyLimit(session: YouTubeSessionKind): number | undefined {
+  if (!limitsEnabled()) return undefined;
+  return session === "guest"
+    ? readLimit("limitYouTubeGuestPerHour", YOUTUBE_HOURLY_LIMIT.guest)
+    : readLimit("limitYouTubeSignedInPerHour", YOUTUBE_HOURLY_LIMIT[session]);
 }
 
 /** Whether downloading an entire channel (multiple tabs) in one run is allowed. */
@@ -89,15 +132,24 @@ export function allowChannelDownload(): boolean {
   return !limitsEnabled();
 }
 
-/** Most videos listed in the playlist picker for the current preference setting. */
+/**
+ * Most videos listed in the playlist picker: `PLAYLIST_PICK_LIMIT`, or more when a
+ * per-run playlist limit was raised above it (up to `PLAYLIST_PICK_LIMIT_UNLIMITED`,
+ * which is also the size with no per-run limit). Later videos go in Video Numbers.
+ */
 export function playlistPickLimit(): number {
-  return limitsEnabled() ? PLAYLIST_PICK_LIMIT : PLAYLIST_PICK_LIMIT_UNLIMITED;
+  const caps = [playlistMaxItems("video"), playlistMaxItems("audio")];
+  if (caps.some((cap) => cap === undefined)) return PLAYLIST_PICK_LIMIT_UNLIMITED;
+  const largest = Math.max(...(caps as number[]));
+  return Math.min(PLAYLIST_PICK_LIMIT_UNLIMITED, Math.max(PLAYLIST_PICK_LIMIT, largest));
 }
 
-/** Per-run playlist cap for `audio` vs `video`, or `undefined` when limits are off. */
+/** Per-run playlist cap for `audio` vs `video`, or `undefined` for no cap. */
 export function playlistMaxItems(mediaType: "video" | "audio"): number | undefined {
   if (!limitsEnabled()) return undefined;
-  return mediaType === "audio" ? PLAYLIST_AUDIO_MAX_ITEMS : PLAYLIST_MAX_ITEMS;
+  return mediaType === "audio"
+    ? readLimit("limitPlaylistAudio", PLAYLIST_AUDIO_MAX_ITEMS)
+    : readLimit("limitPlaylistVideos", PLAYLIST_MAX_ITEMS);
 }
 
 /** Polite playlist sleep options for yt-dlp, or `undefined` when limits are off. */
@@ -110,11 +162,15 @@ export function subtitleSleepSec(): number | undefined {
   return limitsEnabled() ? SUBTITLE_SLEEP_SEC : undefined;
 }
 
-/** Gallery cap and sleep options for gallery-dl, or `{}` when limits are off. */
+/**
+ * Gallery cap and sleep options for gallery-dl, or `{}` when limits are off. With
+ * the file limit set to 0 the pauses stay and only the cap goes.
+ */
 export function galleryLimits(): { maxFiles?: number; sleep?: string; sleepRequest?: number } {
   if (!limitsEnabled()) return {};
+  const maxFiles = readLimit("limitGalleryFiles", GALLERY_MAX_FILES);
   return {
-    maxFiles: GALLERY_MAX_FILES,
+    ...(maxFiles === undefined ? {} : { maxFiles }),
     sleep: GALLERY_SLEEP.download,
     sleepRequest: GALLERY_SLEEP.request,
   };

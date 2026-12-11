@@ -406,15 +406,18 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
   // too (an album, a showcase), and nothing here looks first: the cap goes to yt-dlp either way,
   // which leaves a single video alone.
   const knownList = isYouTubePlaylistUrl(url) || isYouTubeChannelTabUrl(url);
-  const maxItems = playlistMaxItems(config.videoMediaType === "audio" ? "audio" : "video");
+  const listCap = playlistMaxItems(config.videoMediaType === "audio" ? "audio" : "video");
+  // A list with no per-run cap takes what is left of the hourly YouTube limit (if one is set).
   const rateCheck = await reserveYouTubeDownload({
     url,
     cookiesFromBrowser: extras.cookiesFromBrowser,
-    count: knownList ? (maxItems ?? 1) : 1,
+    count: knownList ? (listCap ?? Number.MAX_SAFE_INTEGER) : 1,
+    upTo: knownList && listCap === undefined,
   });
   if (!rateCheck.allowed) {
     return showToast({ style: Toast.Style.Failure, title: rateCheck.title, message: rateCheck.message });
   }
+  const maxItems = knownList && listCap === undefined ? rateCheck.granted : listCap;
 
   const noun = config.videoMediaType === "audio" ? "file" : "video";
   const toast = await showToast({
