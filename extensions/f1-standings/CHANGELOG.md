@@ -1,6 +1,6 @@
 # F1 Standings Changelog
 
-## [Added widgets] - {PR_MERGE_DATE}
+## [Added widgets] - 2026-12-11
 
 - Add driver standings widget
 - Add constructor standings widget
