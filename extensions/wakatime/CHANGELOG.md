@@ -1,6 +1,6 @@
 # WakaTime Changelog
 
-## [Widgets, Coding Insights, Windows, and Raycast AI] - {PR_MERGE_DATE}
+## [Widgets, Coding Insights, Windows, and Raycast AI] - 2026-12-11
 
 - Add **Coding Today**, **Coding Trend**, and **Time Breakdown** to Root Search to track a daily goal, see your weekly trend, and compare languages, projects, or editors.
 - Sign in to WakaTime from Raycast. Existing personal tokens and custom server API keys still work.
