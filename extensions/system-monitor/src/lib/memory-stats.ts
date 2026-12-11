@@ -26,7 +26,8 @@ function parseVmStatPages(output: string, label: string): number {
   return match ? parseFloat(match[1]) : 0;
 }
 
-export async function getMemoryStats(): Promise<MemoryStats> {
+export async function getMemoryStats(commandTimeoutMs?: number): Promise<MemoryStats> {
+  const run = (file: string, args?: string[]) => execf(file, args, { timeoutMs: commandTimeoutMs });
   const [
     pHwPagesize,
     pMemTotal,
@@ -36,13 +37,13 @@ export async function getMemoryStats(): Promise<MemoryStats> {
     swapOutput,
     pressureOutput,
   ] = await Promise.all([
-    execf("/usr/sbin/sysctl", ["-n", "hw.pagesize"]),
-    execf("/usr/sbin/sysctl", ["-n", "hw.memsize"]),
-    execf("/usr/sbin/sysctl", ["-n", "vm.page_pageable_internal_count"]),
-    execf("/usr/sbin/sysctl", ["-n", "vm.page_purgeable_count"]),
-    execf("/usr/bin/vm_stat"),
-    execf("/usr/sbin/sysctl", ["-n", "vm.swapusage"]).catch(() => "total = 0.00M  used = 0.00M  free = 0.00M"),
-    execf("/usr/sbin/sysctl", ["-n", "kern.memorystatus_vm_pressure_level"]).catch(() => "0"),
+    run("/usr/sbin/sysctl", ["-n", "hw.pagesize"]),
+    run("/usr/sbin/sysctl", ["-n", "hw.memsize"]),
+    run("/usr/sbin/sysctl", ["-n", "vm.page_pageable_internal_count"]),
+    run("/usr/sbin/sysctl", ["-n", "vm.page_purgeable_count"]),
+    run("/usr/bin/vm_stat"),
+    run("/usr/sbin/sysctl", ["-n", "vm.swapusage"]).catch(() => "total = 0.00M  used = 0.00M  free = 0.00M"),
+    run("/usr/sbin/sysctl", ["-n", "kern.memorystatus_vm_pressure_level"]).catch(() => "0"),
   ]);
 
   const hwPagesize = parseFloat(pHwPagesize);

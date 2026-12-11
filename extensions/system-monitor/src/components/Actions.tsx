@@ -13,20 +13,27 @@ interface ActionsProps {
   children?: ReactNode;
 }
 
-export const Actions = ({ radioButtonNumber, children }: ActionsProps) => {
-  const handleRunAppleScript = async () => {
-    try {
-      await runAppleScript(openActivityMonitorAppleScript(radioButtonNumber ?? null));
-      await closeMainWindow();
-    } catch (error) {
+export async function openActivityMonitor(radioButtonNumber?: number) {
+  try {
+    const tabSelectionError = await runAppleScript(openActivityMonitorAppleScript(radioButtonNumber ?? null));
+    await closeMainWindow();
+    if (tabSelectionError) {
       await showToast({
-        title: "Failed to open Activity Monitor",
-        message: (error as Error).message,
+        title: "Opened Activity Monitor without selecting the tab",
+        message: tabSelectionError,
         style: Toast.Style.Failure,
       });
     }
-  };
+  } catch (error) {
+    await showToast({
+      title: "Failed to open Activity Monitor",
+      message: (error as Error).message,
+      style: Toast.Style.Failure,
+    });
+  }
+}
 
+export const Actions = ({ radioButtonNumber, children }: ActionsProps) => {
   const handleCopySystemReport = async () => {
     try {
       const report = await buildSystemReport();
@@ -46,7 +53,7 @@ export const Actions = ({ radioButtonNumber, children }: ActionsProps) => {
 
   return (
     <ActionPanel>
-      <Action icon={Icon.Bolt} title="Open Activity Monitor" onAction={handleRunAppleScript} />
+      <Action icon={Icon.Bolt} title="Open Activity Monitor" onAction={() => openActivityMonitor(radioButtonNumber)} />
       <Action icon={Icon.Gear} title="Open System Settings" onAction={() => open("x-apple.systempreferences:")} />
       <Action
         icon={Icon.Info}

@@ -1,5 +1,12 @@
 # System Monitor Changelog
 
+## [System Monitor Widget] - {PR_MERGE_DATE}
+
+- Add a System Monitor widget for Root Search with CPU, memory, disk and battery gauges, in ring or dial style
+- Click a gauge to open the matching Activity Monitor tab, the same action the System Monitor panes use
+- Toggle each gauge and set the refresh interval in the widget settings; the widget samples only while Raycast shows it
+- Update `@raycast/api` to 2.x, which widgets require
+
 ## [Fix Unit Rollover] - 2026-11-27
 
 - Show sizes and rates that round up to 1024 in the next unit ("1 MB/s" instead of "1024 KB/s")
