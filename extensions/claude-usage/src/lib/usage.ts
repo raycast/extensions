@@ -160,18 +160,25 @@ function severityFor(percent: number, reported: string | null | undefined, meter
 }
 
 function normalize(raw: RawUsage, plan: string | null, fetchedAt: string, isFallback = false): Usage {
-  const limits: Limit[] = (raw.limits ?? []).map((limit, index) => {
+  const ids = new Set<string>();
+  const limits: Limit[] = (raw.limits ?? []).flatMap((limit): Limit[] => {
     const percent = limit.percent_precise ?? limit.percent;
     const key = parseScope(limit.scope).key;
-    return {
-      // Index as a last resort so two unlabelled scoped rows never share an item id.
-      id: key ? `${limit.kind}:${key}` : limit.scope ? `${limit.kind}:${index}` : limit.kind,
-      title: titleFor(limit.kind, limit.scope),
-      percent,
-      resetsAt: limit.resets_at,
-      severity: severityFor(percent, limit.severity, raw.meter),
-      isActive: limit.is_active ?? false,
-    };
+    // Item ids must be stable, so a scoped row we can't identify is skipped, as is a repeat.
+    if (limit.scope && !key) return [];
+    const id = key ? `${limit.kind}:${key}` : limit.kind;
+    if (ids.has(id)) return [];
+    ids.add(id);
+    return [
+      {
+        id,
+        title: titleFor(limit.kind, limit.scope),
+        percent,
+        resetsAt: limit.resets_at,
+        severity: severityFor(percent, limit.severity, raw.meter),
+        isActive: limit.is_active ?? false,
+      },
+    ];
   });
 
   // The flat per-window fields are the older shape, and some accounts get both shapes at once (a
@@ -258,7 +265,8 @@ async function refreshThroughClaudeCode(claude: string): Promise<void> {
       ["-p", "/usage", "--no-session-persistence", "--strict-mcp-config", "--output-format", "json"],
       {
         cwd: tmpdir(),
-        timeout: 60_000,
+        // Raycast stops a widget run after 30s; leave time to show the saved reading instead.
+        timeout: 20_000,
         env: { ...process.env, PATH: `${process.env.PATH ?? ""}:/opt/homebrew/bin:/usr/local/bin` },
       },
     );
