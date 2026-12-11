@@ -90,18 +90,17 @@ export default function MyClub() {
     { ...widgetPromiseOptions, execute: hasClub },
   );
 
-  let emptyState = {
-    title: "Club Not in the Table",
-    subtitle: "Your favorite club isn't in this season's Bundesliga.",
-  };
-  if (!hasClub) {
-    emptyState = {
-      title: "Choose Your Club",
-      subtitle: "Set Favorite Club in the extension's settings.",
-    };
-  } else if (error) {
-    emptyState = { title: "Couldn't Load Your Club", subtitle: error.message };
-  }
+  const emptyState = !hasClub
+    ? {
+        title: "Choose Your Club",
+        subtitle: "Set Favorite Club in the extension's settings.",
+      }
+    : error
+      ? { title: "Couldn't Load Your Club", subtitle: error.message }
+      : {
+          title: "Club Not in the Table",
+          subtitle: "Your favorite club isn't in this season's Bundesliga.",
+        };
 
   return (
     <Widget.Stats

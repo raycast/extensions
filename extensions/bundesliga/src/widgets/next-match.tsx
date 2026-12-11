@@ -9,6 +9,7 @@ import { useCachedPromise } from "@raycast/utils";
 import { differenceInHours, format } from "date-fns";
 import { formatScore, getKickoffDate, getMatchUrl, isLive } from "../utils";
 import {
+  getLiveStatus,
   getNextMatch,
   OpenCommandAction,
   RefreshAction,
@@ -48,16 +49,24 @@ export default function NextMatch() {
     </ActionPanel>
   );
 
+  // No match yet, or none to show: stay on the Status template the card mostly uses, carrying the message.
   if (!match) {
+    const [title, subtitle] = isLoading
+      ? ["Next Match", undefined]
+      : error
+        ? ["Couldn't Load Fixtures", error.message]
+        : [
+            "No Upcoming Matches",
+            "The fixtures for next season aren't out yet.",
+          ];
+
     return (
-      <Widget.Timer isLoading={isLoading} title="" actions={actions}>
-        <Widget.EmptyState
-          title={error ? "Couldn't Load Fixtures" : "No Upcoming Matches"}
-          subtitle={
-            error?.message ?? "The fixtures for next season aren't out yet."
-          }
-        />
-      </Widget.Timer>
+      <Widget.Status
+        isLoading={isLoading}
+        title={title}
+        subtitle={subtitle}
+        actions={actions}
+      />
     );
   }
 
@@ -67,59 +76,45 @@ export default function NextMatch() {
   const fixture = `${home.nameShort} vs ${away.nameShort}`;
   const matchday = `Matchday ${match.matchday}`;
 
-  if (isLive(match) || (kickoff && kickoff <= now)) {
-    const status =
-      match.matchStatus === "HALF"
-        ? "Half-time"
-        : match.minuteOfPlay?.minute
-          ? `${match.minuteOfPlay.minute}'`
-          : "Kick-off";
-
+  if (
+    kickoff &&
+    !isLive(match) &&
+    kickoff > now &&
+    differenceInHours(kickoff, now) < COUNTDOWN_HOURS
+  ) {
     return (
-      <Widget.Status
+      <Widget.Timer
         isLoading={isLoading}
-        title={formatScore(match)}
-        subtitle={`${status} · ${matchday}`}
+        title={fixture}
+        subtitle={`${format(kickoff, "HH:mm")} · ${matchday}`}
+        endsAt={kickoff}
         actions={actions}
-      />
+      >
+        <Widget.EmptyState title="No Upcoming Matches" />
+      </Widget.Timer>
     );
   }
 
-  // The kick-off time isn't set yet: show the days the matchday is played.
-  if (!kickoff) {
+  let title = fixture;
+  let when: string;
+  if (isLive(match) || (kickoff && kickoff <= now)) {
+    title = formatScore(match);
+    when = getLiveStatus(match);
+  } else if (kickoff) {
+    when = format(kickoff, "EEE d MMM, HH:mm");
+  } else {
+    // The kick-off time isn't set yet: show the days the matchday is played.
     const start = new Date(match.matchdayRange.start);
     const end = new Date(match.matchdayRange.end);
-
-    return (
-      <Widget.Status
-        isLoading={isLoading}
-        title={fixture}
-        subtitle={`${format(start, "EEE d")} – ${format(end, "EEE d MMM")} · ${matchday}`}
-        actions={actions}
-      />
-    );
-  }
-
-  if (differenceInHours(kickoff, now) >= COUNTDOWN_HOURS) {
-    return (
-      <Widget.Status
-        isLoading={isLoading}
-        title={fixture}
-        subtitle={`${format(kickoff, "EEE d MMM, HH:mm")} · ${matchday}`}
-        actions={actions}
-      />
-    );
+    when = `${format(start, "EEE d")} – ${format(end, "EEE d MMM")}`;
   }
 
   return (
-    <Widget.Timer
+    <Widget.Status
       isLoading={isLoading}
-      title={fixture}
-      subtitle={`${format(kickoff, "HH:mm")} · ${matchday}`}
-      endsAt={kickoff}
+      title={title}
+      subtitle={`${when} · ${matchday}`}
       actions={actions}
-    >
-      <Widget.EmptyState title="No Upcoming Matches" />
-    </Widget.Timer>
+    />
   );
 }

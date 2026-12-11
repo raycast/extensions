@@ -8,7 +8,6 @@
   "license": "MIT",
   "categories": [
     "Data",
-    "Other",
     "Fun"
   ],
   "platforms": [
@@ -167,6 +166,7 @@
       "description": "Key identifier for the data to be displayed by the extension. Checkout the README for a step-by-step guide on how to obtain this value.",
       "required": false,
       "type": "textfield",
+      "placeholder": "ng-state",
       "default": "ng-state"
     },
     {
@@ -260,7 +260,6 @@
     "@raycast/api": "^2.16.1",
     "@raycast/utils": "^2.3.3",
     "axios": "^1.22.0",
-    "cheerio": "^1.2.0",
     "date-fns": "^4.4.0",
     "json2md": "^2.1.0",
     "lodash.groupby": "^4.6.0"
@@ -269,6 +268,7 @@
     "@raycast/eslint-config": "^2.2.0",
     "@types/json2md": "^1.5.4",
     "@types/lodash.groupby": "^4.6.9",
+    "@types/node": "^22.20.8",
     "@types/react": "^19.3.3",
     "eslint": "^10.16.0",
     "prettier": "^3.10.2"

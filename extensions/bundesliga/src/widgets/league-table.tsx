@@ -8,7 +8,6 @@ import {
 } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { getTable } from "../api";
-import { Entry } from "../types/firebase";
 import { BUNDESLIGA } from "../utils";
 import {
   OpenCommandAction,
@@ -19,8 +18,6 @@ import {
 // A card holds at most twelve items.
 const MAX_ROWS = 12;
 
-const getBundesligaTable = (): Promise<Entry[]> => getTable(BUNDESLIGA);
-
 export default function LeagueTable() {
   const { club } = getPreferenceValues<Preferences.Widgets.LeagueTable>();
 
@@ -29,7 +26,7 @@ export default function LeagueTable() {
     error,
     isLoading,
     revalidate,
-  } = useCachedPromise(getBundesligaTable, [], widgetPromiseOptions);
+  } = useCachedPromise(getTable, [BUNDESLIGA], widgetPromiseOptions);
 
   // Keep the favorite club on the card when it's below the rows that fit.
   let rows = entries.slice(0, MAX_ROWS);

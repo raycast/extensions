@@ -1,3 +1,4 @@
+import { Color, Icon, Image } from "@raycast/api";
 import { format } from "date-fns";
 import { currentSeasonName } from "../api";
 import { Matchday } from "../types/firebase";
@@ -42,7 +43,7 @@ export const TOTAL_MATCHDAYS = 34;
 export const LIVE_WINDOW_HOURS = 3;
 
 export const isFinished = (match: Matchday) =>
-  match.matchStatus === "FINAL_WHISTLE";
+  match.matchStatus.toLowerCase().includes("final");
 
 export const isLive = (match: Matchday) =>
   match.matchStatus.toLowerCase().includes("half");
@@ -51,6 +52,15 @@ export const isLive = (match: Matchday) =>
 export const getKickoffDate = (match: Matchday) =>
   match.plannedKickOff ? new Date(match.plannedKickOff) : undefined;
 
+export const getMatchStatusIcon = (match: Matchday): Image.ImageLike => {
+  if (isLive(match)) return { source: Icon.Livestream, tintColor: Color.Red };
+  if (isFinished(match)) {
+    return { source: Icon.CheckCircle, tintColor: Color.Green };
+  }
+
+  return getKickoffDate(match) ? Icon.Calendar : Icon.Clock;
+};
+
 // Such as "BVB 2–1 FCB"; a match just kicked off may have no score yet.
 export const formatScore = ({ teams, score }: Matchday) =>
   `${teams.home.threeLetterCode} ${score?.home.live ?? 0}–${score?.away.live ?? 0} ${teams.away.threeLetterCode}`;
@@ -58,5 +68,5 @@ export const formatScore = ({ teams, score }: Matchday) =>
 export const getMatchUrl = (match: Matchday) =>
   `https://www.bundesliga.com/en/${BUNDESLIGA}/matchday/${currentSeasonName()}/${match.matchday}/${match.slugs.slugLong}`;
 
-export const getClubUrl = (slug: string) =>
-  `https://www.bundesliga.com/en/${BUNDESLIGA}/clubs/${slug}`;
+export const getClubUrl = (slug: string, competition = BUNDESLIGA) =>
+  `https://www.bundesliga.com/en/${competition}/clubs/${slug}`;

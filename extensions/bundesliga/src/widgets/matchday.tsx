@@ -7,11 +7,13 @@ import {
   BUNDESLIGA,
   formatScore,
   getKickoffDate,
+  getMatchStatusIcon,
   getMatchUrl,
   isFinished,
   isLive,
 } from "../utils";
 import {
+  getLiveStatus,
   OpenCommandAction,
   RefreshAction,
   useMatchRefresh,
@@ -39,12 +41,7 @@ const describe = (match: Match) => {
     return {
       title: formatScore(match),
       status: {
-        value:
-          match.matchStatus === "HALF"
-            ? "HT"
-            : match.minuteOfPlay?.minute
-              ? `${match.minuteOfPlay.minute}'`
-              : "Live",
+        value: getLiveStatus(match, { short: true }),
         color: Color.Red,
       },
     };
@@ -56,14 +53,6 @@ const describe = (match: Match) => {
     title: `${home.threeLetterCode} v ${away.threeLetterCode}`,
     status: { value: kickoff ? format(kickoff, "EEE HH:mm") : "TBC" },
   };
-};
-
-const statusIcon = (match: Match) => {
-  if (isLive(match)) return { source: Icon.Livestream, tintColor: Color.Red };
-  if (isFinished(match))
-    return { source: Icon.CheckCircle, tintColor: Color.Green };
-
-  return getKickoffDate(match) ? Icon.Calendar : Icon.Clock;
 };
 
 export default function Matchday() {
@@ -99,7 +88,7 @@ export default function Matchday() {
             key={match.matchId}
             id={match.matchId}
             title={title}
-            icon={statusIcon(match)}
+            icon={getMatchStatusIcon(match)}
             accessories={[
               {
                 text: status,
