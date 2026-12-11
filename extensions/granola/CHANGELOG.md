@@ -1,6 +1,6 @@
 # Granola Changelog
 
-## [Widgets and Meeting Prep] - {PR_MERGE_DATE}
+## [Widgets and Meeting Prep] - 2026-12-11
 
 - Add the **Meeting Prep** command: who's in an upcoming meeting, how often and when you last met each of them, and earlier notes from the same series or with the same people. **Write Prep Brief** asks Granola AI for a short brief from those notes.
 - Add four widgets: **Next Meeting**, **Meeting Prep**, **Meetings This Week** and **Talk Time**.
