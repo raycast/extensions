@@ -1,0 +1,16 @@
+node_modules
+dist/
+.raycast/
+raycast-env.d.ts
+.DS_Store
+*.log
+
+# Editor / IDE
+.vscode/
+.idea/
+*.iml
+
+# Env / secrets / local
+.env
+.env.*
+*.local
