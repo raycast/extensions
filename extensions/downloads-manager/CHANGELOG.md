@@ -1,6 +1,6 @@
 # Downloads Manager Changelog
 
-## [Paste Downloads Sequentially] - {PR_MERGE_DATE}
+## [Paste Downloads Sequentially] - 2026-12-11
 
 - Added the `Paste Downloads Sequentially` command. Run it once to paste the latest downloaded file, again to paste the one before it, and so on. Folders are skipped. The sequence restarts from the latest download after a period of inactivity, set in the command's preferences.
 
