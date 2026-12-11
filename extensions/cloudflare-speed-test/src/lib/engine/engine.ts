@@ -55,6 +55,8 @@ export interface SpeedTestResult {
 
 const DEFAULT_BASE_URL = "https://speed.cloudflare.com/";
 const FINISH_REQUEST_DURATION_MS = 1000;
+// A probe still in flight when transfers end may finish, which keeps its connection warm, but may not stall the run.
+const LATE_PROBE_GRACE_MS = 1000;
 const LOADED_LATENCY_START_DELAY_MS = 20;
 const LOADED_LATENCY_THROTTLE_MS = 400;
 const PROGRESS_INTERVAL_MS = 100;
@@ -203,7 +205,9 @@ interface BandwidthBlock {
 
 async function measureBandwidth({ transfers, probes, direction, bytes, count, group, signal, emit }: BandwidthBlock) {
   const stopProbing = new AbortController();
-  const probing = probeUnderLoad(probes, direction, stopProbing.signal, signal, (ping) => {
+  const cancelProbe = new AbortController();
+  const probeSignal = signal ? AbortSignal.any([cancelProbe.signal, signal]) : cancelProbe.signal;
+  const probing = probeUnderLoad(probes, direction, stopProbing.signal, probeSignal, (ping) => {
     group.loadedLatency.push(ping);
     emit({ type: "latency", ping, during: direction });
   });
@@ -227,7 +231,9 @@ async function measureBandwidth({ transfers, probes, direction, bytes, count, gr
     }
   } finally {
     stopProbing.abort();
+    const grace = setTimeout(() => cancelProbe.abort(), LATE_PROBE_GRACE_MS);
     await probing;
+    clearTimeout(grace);
   }
   return minDuration;
 }
@@ -236,10 +242,10 @@ async function probeUnderLoad(
   probes: Connection,
   direction: Direction,
   stop: AbortSignal,
-  signal: AbortSignal | undefined,
+  signal: AbortSignal,
   onPing: (ping: number) => void,
 ) {
-  const throttle = signal ? AbortSignal.any([stop, signal]) : stop;
+  const throttle = AbortSignal.any([stop, signal]);
   try {
     await delay(LOADED_LATENCY_START_DELAY_MS, undefined, { signal: throttle });
     while (!stop.aborted) {

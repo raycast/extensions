@@ -110,10 +110,11 @@ export function monotonePath(points: Point[]): string {
 export interface BandwidthChartInput {
   samples: BandwidthSample[];
   summary: Summary;
+  ended?: boolean;
   live?: LiveTransfer;
 }
 
-export function bandwidthChart({ samples, summary, live }: BandwidthChartInput, theme: Theme): string {
+export function bandwidthChart({ samples, summary, ended, live }: BandwidthChartInput, theme: Theme): string {
   const values = [...samples.map((sample) => sample.bps), ...(live ? [live.bps] : [])];
   const maxMbps = niceCeiling(Math.max(1, ...values.map((bps) => bps / 1e6)));
   const defs: string[] = [];
@@ -137,11 +138,16 @@ export function bandwidthChart({ samples, summary, live }: BandwidthChartInput, 
     if (spans.length === 0) {
       parts.push(
         line(plot.left, plot.right, plot.bottom, plot.bottom, theme.grid),
-        text((plot.left + plot.right) / 2, (plot.top + plot.bottom) / 2 + 4, "Waiting for the first transfer", {
-          size: 11,
-          fill: theme.muted,
-          anchor: "middle",
-        }),
+        text(
+          (plot.left + plot.right) / 2,
+          (plot.top + plot.bottom) / 2 + 4,
+          ended ? "No transfers measured" : "Waiting for the first transfer",
+          {
+            size: 11,
+            fill: theme.muted,
+            anchor: "middle",
+          },
+        ),
       );
       return parts.join("");
     }
@@ -232,9 +238,10 @@ export function boxStats(samples: number[]): BoxStats | undefined {
 export interface LatencyChartInput {
   latency: LatencySamples;
   summary: Summary;
+  ended?: boolean;
 }
 
-export function latencyChart({ latency, summary }: LatencyChartInput, theme: Theme): string {
+export function latencyChart({ latency, summary, ended }: LatencyChartInput, theme: Theme): string {
   const rows: { label: string; samples: number[]; median?: number; color: string }[] = [
     { label: "Idle", samples: latency.idle, median: summary.latency, color: theme.muted },
     { label: "Downloading", samples: latency.download, median: summary.downLoadedLatency, color: theme.download },
@@ -269,7 +276,7 @@ export function latencyChart({ latency, summary }: LatencyChartInput, theme: The
       ...samples.map(
         (ms) => `<circle cx="${fixed(x(ms))}" cy="${dotsY}" r="${DOT_RADIUS}" fill="${color}" fill-opacity="0.6"/>`,
       ),
-      text(CHART_WIDTH, boxY + 4, quantity ? `${quantity.value} ${quantity.unit}` : "Pending", {
+      text(CHART_WIDTH, boxY + 4, quantity ? `${quantity.value} ${quantity.unit}` : ended ? "Unavailable" : "Pending", {
         size: 12,
         fill: quantity ? theme.ink : theme.muted,
         anchor: "end",

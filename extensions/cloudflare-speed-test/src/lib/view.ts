@@ -1,12 +1,12 @@
 import { PANEL_GAP, PANEL_WIDTH, bandwidthChart, latencyChart, markdownImage, type Theme } from "./charts";
 import { formatLatency, formatPercent, formatSpeed } from "./format";
 import { headingPair } from "./headings";
-import { describeSkipped, type Phase, type RunState } from "./run-state";
+import { describeSkipped, isRunning, type Phase, type RunState } from "./run-state";
 
 const RIGHT_COLUMN_PT = PANEL_WIDTH + PANEL_GAP;
 
 function placeholder(phase: Phase, measuring: boolean): string {
-  if (phase === "failed") {
+  if (phase === "failed" || phase === "finished") {
     return "Unavailable";
   }
   return measuring ? "Measuring" : "Pending";
@@ -45,11 +45,12 @@ export function notice(state: RunState): string | undefined {
 
 // Each frame gets distinct alt text so Raycast does not reuse a previously rendered image.
 export function buildMarkdown(state: RunState, theme: Theme, frame: number): string {
+  const ended = !isRunning(state);
   const bandwidthImage = bandwidthChart(
-    { samples: state.bandwidthSamples, summary: state.summary, live: state.live },
+    { samples: state.bandwidthSamples, summary: state.summary, live: state.live, ended },
     theme,
   );
-  const latencyImage = latencyChart({ latency: state.latency, summary: state.summary }, theme);
+  const latencyImage = latencyChart({ latency: state.latency, summary: state.summary, ended }, theme);
   return [
     bandwidthHeading(state),
     markdownImage(bandwidthImage, `Download and upload speed per request, frame ${frame}`),

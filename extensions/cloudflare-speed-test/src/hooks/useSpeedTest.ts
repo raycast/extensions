@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { usePromise } from "@raycast/utils";
+import { useRef, useState } from "react";
 import { runSpeedTest, type SpeedTestRunner } from "../lib/engine/engine";
 import { applyEvent, failRun, finishRun, initialRunState, isRunning, type RunState } from "../lib/run-state";
 
@@ -12,49 +13,46 @@ export interface SpeedTest extends RunState {
 }
 
 export function useSpeedTest(runner: SpeedTestRunner = runSpeedTest): SpeedTest {
-  const [runId, setRunId] = useState(0);
   const [{ state, frame }, setView] = useState({ state: initialRunState(), frame: 0 });
+  const abortable = useRef<AbortController>(null);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    const startedAt = performance.now();
-    let draft = initialRunState();
-    let pendingRender: NodeJS.Timeout | undefined;
+  // usePromise owns starting, restarting, cancelling and reporting errors; live progress is streamed into the view here.
+  const { revalidate } = usePromise(
+    async (run: SpeedTestRunner) => {
+      const signal = abortable.current?.signal;
+      const startedAt = performance.now();
+      let draft = initialRunState();
+      let pendingRender: NodeJS.Timeout | undefined;
 
-    const render = () => {
-      clearTimeout(pendingRender);
-      pendingRender = undefined;
-      setView((current) => ({ state: draft, frame: current.frame + 1 }));
-    };
-    const scheduleRender = () => {
-      pendingRender ??= setTimeout(render, RENDER_INTERVAL_MS);
-    };
-
-    render();
-    runner({
-      signal: controller.signal,
-      onEvent: (event, raw) => {
-        draft = applyEvent(draft, event, raw);
-        scheduleRender();
-      },
-    })
-      .then((result) => {
-        draft = finishRun(draft, result, performance.now() - startedAt);
-        render();
-      })
-      .catch((error) => {
-        if (controller.signal.aborted) {
-          return;
+      const render = () => {
+        clearTimeout(pendingRender);
+        pendingRender = undefined;
+        // A cancelled run must not draw over the one that replaced it.
+        if (!signal?.aborted) {
+          setView((current) => ({ state: draft, frame: current.frame + 1 }));
         }
+      };
+
+      render();
+      try {
+        const result = await run({
+          signal,
+          onEvent: (event, raw) => {
+            draft = applyEvent(draft, event, raw);
+            pendingRender ??= setTimeout(render, RENDER_INTERVAL_MS);
+          },
+        });
+        draft = finishRun(draft, result, performance.now() - startedAt);
+      } catch (error) {
         draft = failRun(draft, error);
+        throw error;
+      } finally {
         render();
-      });
+      }
+    },
+    [runner],
+    { abortable, failureToastOptions: { title: "Speed Test failed" } },
+  );
 
-    return () => {
-      controller.abort();
-      clearTimeout(pendingRender);
-    };
-  }, [runId, runner]);
-
-  return { ...state, frame, isRunning: isRunning(state), restart: () => setRunId((id) => id + 1) };
+  return { ...state, frame, isRunning: isRunning(state), restart: revalidate };
 }
