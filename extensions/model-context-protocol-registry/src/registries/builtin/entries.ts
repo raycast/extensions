@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "acrium",
+    title: "Acrium",
+    description:
+      "Plugs the AI you already use into Google Ads, nine social platforms, Shopify and inventory; phone calls on the Orbit plan. Hosted Streamable HTTP, OAuth 2.1. 14-day free trial, no card; then Launch $21.49/mo.",
+    icon: "https://acriumautomated.com/static/logos/brand/acrium-icon-dark-1024.png",
+    homepage: "https://acriumautomated.com/connect",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://acriumautomated.com/mcp"],
+    },
+    remoteUrl: "https://acriumautomated.com/mcp",
+  },
+  {
     name: "fontego",
     title: "Fontego",
     description:
