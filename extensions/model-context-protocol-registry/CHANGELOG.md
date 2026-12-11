@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add BellyFed MCP Server] - {PR_MERGE_DATE}
+## [Add BellyFed MCP Server] - 2026-12-11
 
 - Add BellyFed to the official registry: create and manage BellyFed trips, photos, posters, books, spending, prep lists, and food notes. Hosted Streamable HTTP server at https://mcp.bellyfed.com/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
