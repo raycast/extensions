@@ -61,6 +61,9 @@ export default function QuotaTrend() {
         <Widget.Charts.Item
           key={id}
           {...trend}
+          // percentages: a window going from 1% to 2% stays a low line, not a full-height one
+          min={0}
+          max={100}
           color={tone && BAND_COLOR[tone]}
           accessories={accessories.map(toAccessory)}
         />
