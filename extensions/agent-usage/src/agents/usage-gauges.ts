@@ -1,12 +1,13 @@
 import { formatClock, formatDuration } from "./format.ts";
 import type { CachedUsagePayload } from "./usage-cache.ts";
-import type { UsageLimit } from "./usage-limits.ts";
+import type { LimitAgentId, UsageLimit } from "./usage-limits.ts";
 
 /** A gauges card shows at most twelve items. */
 export const MAX_GAUGES = 12;
 
 /** One provider account's limits, read from the cache. */
 export interface LimitSource {
+  agentId: LimitAgentId;
   /** The Agent Usage list row to open, such as `codex` or `codex-account-1`. */
   rowId: string;
   title: string;

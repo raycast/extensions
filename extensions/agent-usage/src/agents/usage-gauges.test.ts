@@ -15,6 +15,7 @@ import type { LimitPriority } from "./usage-limits.ts";
 
 function source(rowId: string, priorities: LimitPriority[]): LimitSource {
   return {
+    agentId: "claude",
     rowId,
     title: rowId,
     limits: priorities.map((priority, index) => ({

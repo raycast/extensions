@@ -64,6 +64,7 @@ function singleSource<K extends LimitAgentId>(
   if (!reading) return [];
   return [
     {
+      agentId,
       rowId: agentId,
       title: name,
       limits: getUsageLimits(agentId, reading.usage, reading.fetchedAt),
@@ -82,6 +83,7 @@ function accountSources<K extends LimitAgentId>(
 ): LimitSource[] {
   const readings = pickAccountReadings(cached.latest, cached.lastSuccess);
   return readings.map((reading) => ({
+    agentId,
     rowId: `${agentId}-${reading.accountId}`,
     title: readings.length > 1 && reading.label !== "Default" ? `${name} ${reading.label}` : name,
     limits: getUsageLimits(agentId, reading.usage, reading.fetchedAt),
@@ -155,6 +157,27 @@ function readSources(order: readonly AgentId[]): { sources: LimitSource[]; enabl
   return { sources: enabled.flatMap((agentId) => providers[agentId].read(context)), enabledCount: enabled.length };
 }
 
+const providerIcons: Record<LimitAgentId, string> = {
+  amp: "amp-icon.svg",
+  antigravity: "antigravity-icon.svg",
+  claude: "claude-icon.svg",
+  clinepass: "clinepass-icon.svg",
+  codex: "codex-icon.svg",
+  copilot: "copilot-icon.svg",
+  cursor: "cursor-icon.svg",
+  droid: "droid-icon.svg",
+  gemini: "gemini-icon.png",
+  grok: "grok-icon.svg",
+  kimi: "kimi-icon.ico",
+  minimax: "minimax-icon.svg",
+  minimaxcn: "minimaxcn-icon.svg",
+  mistral: "mistral-icon.png",
+  "opencode-go": "opencode-go-icon.svg",
+  raycast: "raycast-icon.svg",
+  synthetic: "synthetic-icon.svg",
+  zai: "zai-icon.svg",
+};
+
 const warningColors = { critical: Color.Red, warning: Color.Yellow } as const;
 
 function openDetails(rowId?: string): Promise<void> {
@@ -198,7 +221,6 @@ export default function UsageLimits() {
   const mode = getPercentageDisplayMode();
   const now = Date.now();
   const gauges = selectGaugeLimits(snapshot.sources);
-  const showSourceName = new Set(gauges.map((gauge) => gauge.source.rowId)).size > 1;
 
   const emptyState =
     snapshot.enabledCount === 0
@@ -209,19 +231,23 @@ export default function UsageLimits() {
 
   const renderGauge = (gauge: GaugeLimit) => {
     const level = getWarningLevel(gauge.percentageRemaining);
+    const color = level ? warningColors[level] : undefined;
     const displayPercent = toDisplayPercent(gauge.percentageRemaining, mode);
-    const stale = formatStaleTooltip(gauge.source);
     return (
       <Widget.Gauges.Item
         key={`${gauge.source.rowId}:${gauge.label}`}
         id={`${gauge.source.rowId}:${gauge.label}`}
-        title={showSourceName ? `${gauge.source.title} ${gauge.label}` : gauge.label}
-        subtitle={formatResetsIn(gauge.resetsAt, now) ?? undefined}
+        title={`${gauge.source.title} ${gauge.label}`}
+        subtitle={gauge.label}
+        icon={{ source: providerIcons[gauge.source.agentId], tintColor: color ?? Color.PrimaryText }}
         value={mode === "remaining" ? `${Math.round(displayPercent)}% left` : undefined}
         fraction={displayPercent / 100}
-        color={level ? warningColors[level] : undefined}
+        color={color}
         isStale={gauge.source.isStale || gauge.source.refreshFailed}
-        tooltip={[showSourceName ? undefined : gauge.source.title, stale].filter(Boolean).join(". ") || undefined}
+        tooltip={
+          [formatResetsIn(gauge.resetsAt, now), formatStaleTooltip(gauge.source)].filter(Boolean).join(". ") ||
+          undefined
+        }
         actions={
           <ActionPanel>
             <Action

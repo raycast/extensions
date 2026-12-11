@@ -20,7 +20,7 @@ test("claude reports the 5-hour window first and per-model windows last", () => 
   assert.deepEqual(getUsageLimits("claude", claudeUsage, 0), [
     { label: "5-hour", percentageRemaining: 40, priority: 0, resetsAt: "2h 55m" },
     { label: "Weekly", percentageRemaining: 80, priority: 1, resetsAt: "2d 22h" },
-    { label: "Opus Weekly", percentageRemaining: 90, priority: 2, resetsAt: "3d" },
+    { label: "Opus", percentageRemaining: 90, priority: 2, resetsAt: "3d" },
   ]);
 });
 

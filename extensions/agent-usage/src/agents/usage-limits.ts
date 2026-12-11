@@ -137,7 +137,7 @@ function zaiEntry(label: string, entry: ZaiLimitEntry | null, priority: LimitPri
 
 const extractors: { [K in LimitAgentId]: Extractor<LimitUsageById[K]> } = {
   amp: (usage) => [
-    limit("Amp Free", usage.ampFree?.percentRemaining, 0),
+    limit("Free", usage.ampFree?.percentRemaining, 0),
     limit("Other", usage.subscription?.otherPercentRemaining, 0),
     limit("Orb", usage.subscription?.orbPercentRemaining, 1),
   ],
@@ -164,9 +164,7 @@ const extractors: { [K in LimitAgentId]: Extractor<LimitUsageById[K]> } = {
   claude: (usage) => [
     claudeWindow("5-hour", usage.fiveHour, 0),
     claudeWindow("Weekly", usage.sevenDay, usage.fiveHour ? 1 : 0),
-    ...Object.entries(usage.modelWindows ?? {}).map(([model, window]) =>
-      claudeWindow(`${capitalize(model)} Weekly`, window, 2),
-    ),
+    ...Object.entries(usage.modelWindows ?? {}).map(([model, window]) => claudeWindow(capitalize(model), window, 2)),
   ],
   clinepass: (usage) => [
     limit("5-hour", usage.fiveHourLimit.percentageRemaining, 0, timestamp(usage.fiveHourLimit.resetsAt)),
@@ -176,7 +174,7 @@ const extractors: { [K in LimitAgentId]: Extractor<LimitUsageById[K]> } = {
   codex: (usage, fetchedAt) => [
     codexWindow("5-hour", usage.fiveHourLimit, 0, fetchedAt),
     codexWindow("Weekly", usage.weeklyLimit, usage.fiveHourLimit ? 1 : 0, fetchedAt),
-    codexWindow("Code Review", usage.codeReviewLimit, 2, fetchedAt),
+    codexWindow("Review", usage.codeReviewLimit, 2, fetchedAt),
     ...(usage.additionalRateLimits ?? []).flatMap((additional) =>
       additional.windows.map((window) => {
         const length = windowLabel(window.limitWindowSeconds);
@@ -185,7 +183,7 @@ const extractors: { [K in LimitAgentId]: Extractor<LimitUsageById[K]> } = {
     ),
   ],
   copilot: (usage) => [
-    limit("AI Credits", usage.aiCreditsRemainingPercent ?? usage.premiumRemaining, 0, timestamp(usage.quotaResetDate)),
+    limit("Credits", usage.aiCreditsRemainingPercent ?? usage.premiumRemaining, 0, timestamp(usage.quotaResetDate)),
     limit("Chat", usage.chatRemaining, 2, timestamp(usage.quotaResetDate)),
   ],
   cursor: (usage) => [
@@ -227,7 +225,12 @@ const extractors: { [K in LimitAgentId]: Extractor<LimitUsageById[K]> } = {
     [...usage]
       .sort((a, b) => Number(b.name === "API") - Number(a.name === "API"))
       .map((allowance, index) =>
-        limit(allowance.name, allowance.percentageRemaining, index === 0 ? 0 : 1, timestamp(allowance.resetAt)),
+        limit(
+          allowance.name === "API" ? "API" : "Vibe",
+          allowance.percentageRemaining,
+          index === 0 ? 0 : 1,
+          timestamp(allowance.resetAt),
+        ),
       ),
   // the API's percent is the share used
   "opencode-go": (usage) => [
@@ -235,17 +238,17 @@ const extractors: { [K in LimitAgentId]: Extractor<LimitUsageById[K]> } = {
     limit("Weekly", 100 - usage.weekly.percent, 1, timestamp(usage.weekly.resetsAt)),
     limit("Monthly", 100 - usage.monthly.percent, 2, timestamp(usage.monthly.resetsAt)),
   ],
-  raycast: (usage) => [limit("AI Credits", usage.percentageRemaining, 0, timestamp(usage.nextCreditsAt))],
+  raycast: (usage) => [limit("Credits", usage.percentageRemaining, 0, timestamp(usage.nextCreditsAt))],
   synthetic: (usage) => [
     syntheticBucket("Requests", usage.subscription, 0),
     syntheticBucket("Search", usage.search.hourly, 2),
-    syntheticBucket("Tool Calls", usage.freeToolCalls, 2),
+    syntheticBucket("Tools", usage.freeToolCalls, 2),
   ],
   zai: (usage) => [
     zaiEntry("Tokens", usage.tokenLimit, 0),
-    zaiEntry("Weekly Tokens", usage.weeklyTokenLimit, 1),
-    zaiEntry("Tool Time", usage.timeLimit, 2),
-    zaiEntry("Weekly Tool Time", usage.weeklyTimeLimit, 2),
+    zaiEntry("Tokens 7d", usage.weeklyTokenLimit, 1),
+    zaiEntry("Tools", usage.timeLimit, 2),
+    zaiEntry("Tools 7d", usage.weeklyTimeLimit, 2),
   ],
 };
 
