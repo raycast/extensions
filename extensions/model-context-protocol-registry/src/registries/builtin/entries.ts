@@ -7692,6 +7692,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://weeny.cloud/mcp",
   },
+  {
+    name: "sinapsi-wiki",
+    title: "Sinapsi.wiki",
+    description:
+      "Verified public wikis for your AI assistant: answers cite the exact section they come from and show what has already been tested and failed. 13 public wikis, including prediction markets, GDPR damages case law, CTF cryptography, research mathematics, MCP engineering and AI search. Hosted Streamable HTTP server, no sign-in or API key for the public wikis.",
+    icon: "https://avatars.githubusercontent.com/u/367070357?v=4",
+    homepage: "https://sinapsi.wiki/docs/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://sinapsi.wiki/mcp/hub/"],
+    },
+    remoteUrl: "https://sinapsi.wiki/mcp/hub/",
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
