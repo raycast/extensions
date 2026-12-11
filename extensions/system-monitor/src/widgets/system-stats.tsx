@@ -98,6 +98,7 @@ function useStats(refreshMs: number, { cpu, memory, disk, battery }: ShownGauges
     }
     const sampleCpu = cpu ? cpuSampler() : undefined;
     let isSampling = false;
+    let isSuperseded = false;
     const readBatteryThrottled = readAtMostEvery(BATTERY_REFRESH_MS, readBattery);
     const sample = async () => {
       const failedReads: CommandReadGauge[] = [];
@@ -109,14 +110,15 @@ function useStats(refreshMs: number, { cpu, memory, disk, battery }: ShownGauges
           return lastRead.current[gauge];
         }
       };
-      lastRead.current = {
+      const next = {
         cpu: sampleCpu?.(),
         memory: memory ? await readOrKeepLast("memory", readMemory) : undefined,
         disk: disk ? await readOrKeepLast("disk", readStartupDisk) : undefined,
         battery: battery ? await readOrKeepLast("battery", readBatteryThrottled) : undefined,
         failedReads,
       };
-      const next = lastRead.current;
+      if (isSuperseded) return;
+      lastRead.current = next;
       setStats((shown) => (JSON.stringify(shown) === JSON.stringify(next) ? shown : next));
     };
     const sampleUnlessBusy = async () => {
@@ -131,6 +133,7 @@ function useStats(refreshMs: number, { cpu, memory, disk, battery }: ShownGauges
     const firstSample = setTimeout(sampleUnlessBusy, FIRST_CPU_SAMPLE_WINDOW_MS);
     const timer = setInterval(sampleUnlessBusy, refreshMs);
     return () => {
+      isSuperseded = true;
       clearTimeout(firstSample);
       clearInterval(timer);
     };
