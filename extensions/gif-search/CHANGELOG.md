@@ -1,5 +1,11 @@
 # GIF Search Changelog
 
+## [Trending GIFs Widget] - 2026-12-11
+
+- Add a Root Search widget with trending GIF previews from GIPHY or Klipy.
+- Copy GIF links, open source pages, and launch the full search from the widget.
+- Refresh every 15 minutes and keep cached results available when a provider is unreachable.
+
 ## [Find GIFs by description] - 2026-11-28
 
 - GIPHY and Klipy GIF searches now understand descriptions like "when the build finally passes" or "monday morning no coffee", not only literal words. Short searches work as before.
