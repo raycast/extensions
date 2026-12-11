@@ -6,8 +6,11 @@ import { applyAction, ApplyResult, execJson, execText } from "./yab";
  */
 const PAGE_BUDGET = 22000;
 
-/** A tab line longer than this (a data: URL, say) is cut, and the tab is marked `urlCut`. */
+/** A tab line or address longer than this (a data: URL, say) is cut, and the tab is marked `urlCut`. */
 const MAX_LINE_LENGTH = 4000;
+
+/** Titles and folder names are cut at this length. */
+const MAX_NAME_LENGTH = 300;
 
 export interface YabTab {
   /** Short id that `tab(id)` takes: the first 8 characters of the native id. */
@@ -90,23 +93,31 @@ for (; i < all.length; i++) {
   const t = all[i];
   const n = native[t.id] || {};
   const line = String(t.line || "");
-  const row = [
+  const address = String(n.url || "");
+  const make = (max) => [
     t.id,
     t.whose,
-    line.slice(0, ${MAX_LINE_LENGTH}),
-    line.length > ${MAX_LINE_LENGTH} ? 1 : 0,
+    line.slice(0, max),
+    line.length > max ? 1 : 0,
     n.id || "",
-    String(n.title || "").slice(0, 300),
-    n.url || "",
+    String(n.title || "").slice(0, ${MAX_NAME_LENGTH}),
+    address.slice(0, max),
     n.pinned ? 1 : 0,
     n.kept ? 1 : 0,
     n.active ? 1 : 0,
     n.inEverySpace ? 1 : 0,
     n.blank ? 1 : 0,
-    n.folderPath || n.folderName || "",
+    String(n.folderPath || n.folderName || "").slice(0, ${MAX_NAME_LENGTH}),
     n.lastUsed || "",
+    address.length > max ? 1 : 0,
   ];
-  const length = JSON.stringify(row).length + 1;
+  let row = make(${MAX_LINE_LENGTH});
+  let length = JSON.stringify(row).length + 1;
+  if (length > ${PAGE_BUDGET}) {
+    // Escaping can still swell a row past a whole page; such a tab is listed without its address.
+    row = make(0);
+    length = JSON.stringify(row).length + 1;
+  }
   if (rows.length && size + length > ${PAGE_BUDGET}) break;
   rows.push(row);
   size += length;
@@ -135,6 +146,7 @@ type TabRow = [
   blank: number,
   folder: string,
   lastUsed: string,
+  nativeUrlCut: number,
 ];
 
 interface TabsPage {
@@ -209,6 +221,8 @@ function toTab(row: TabRow): YabTab {
   const [shortId, owner, line, cut, nativeId, nativeTitle, nativeUrl, pinned, kept, active, inEverySpace, blank] = row;
   const parsed = parseTabLine(line);
   const url = parsed.url || nativeUrl;
+  // The address comes from the line when it has one, so that is the cut that matters.
+  const urlCut = parsed.url ? cut === 1 : row[14] === 1;
   return {
     shortId,
     nativeId,
@@ -224,7 +238,7 @@ function toTab(row: TabRow): YabTab {
     blank: blank === 1,
     folder: row[12],
     lastUsed: row[13] || undefined,
-    urlCut: cut === 1,
+    urlCut,
   };
 }
 
@@ -236,7 +250,8 @@ export async function fetchBrowserState(): Promise<BrowserState> {
   do {
     page = await execJson<TabsPage>(tabsScript(offset));
     tabs.push(...page.rows.map(toTab));
-    // A page always carries at least one row, so this only guards against a misbehaving answer.
+    // A page always carries at least one row, and a row is cut to fit a page, so this only guards
+    // against a misbehaving answer.
     if (page.next <= offset) break;
     offset = page.next;
   } while (offset < page.total);

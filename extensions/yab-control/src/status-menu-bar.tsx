@@ -43,9 +43,10 @@ export default function Command() {
   let icon: Image.ImageLike = { source: Icon.Compass, tintColor: Color.SecondaryText };
   let title: string | undefined;
   let summary = "Yab isn't running";
-  if (error && !data) {
+  if (error) {
+    // The rows below may be left from the last successful read, so no count is shown as current.
     icon = { source: Icon.Warning, tintColor: Color.Orange };
-    summary = shorten(errorMessage(error), 80);
+    summary = data ? "Couldn't refresh Yab's status" : shorten(errorMessage(error), 80);
   } else if (status?.running) {
     if (waitingCount > 0) {
       icon = { source: Icon.Person, tintColor: Color.Orange };
@@ -79,6 +80,8 @@ export default function Command() {
   return (
     <MenuBarExtra icon={icon} title={title} tooltip={`Yab: ${summary}`} isLoading={isLoading}>
       <MenuBarExtra.Item title={summary} />
+      {error && data ? <MenuBarExtra.Item title={shorten(errorMessage(error), 80)} /> : null}
+      {error && data ? <MenuBarExtra.Item title="Showing the last known tasks" /> : null}
       {needsYou.length > 0 && (
         <MenuBarExtra.Section title="Needs You">{needsYou.map(renderSession)}</MenuBarExtra.Section>
       )}

@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Form, Icon, LaunchProps, showToast, Toast, useNavigation } from "@raycast/api";
+import { useForm } from "@raycast/utils";
 import { useState } from "react";
 import { SessionDetail } from "./components/session";
 import { startTask, TaskAccess, TaskEffort, TaskPlan, validateTaskPrompt } from "./lib/agent";
@@ -19,15 +20,17 @@ interface TaskFormValues {
 
 export default function Command(props: LaunchProps<{ launchContext: { prompt?: string } }>) {
   const { push } = useNavigation();
-  const [promptError, setPromptError] = useState<string>();
   const [isStarting, setIsStarting] = useState(false);
 
+  // Only the task itself goes through the form's state. The other fields keep their last values
+  // between runs with `storeValue`, which a field tied to that state can't do.
+  const { handleSubmit, itemProps } = useForm<TaskFormValues>({
+    initialValues: { prompt: props.launchContext?.prompt ?? "" },
+    onSubmit: submit,
+    validation: { prompt: (value) => validateTaskPrompt(value ?? "") },
+  });
+
   async function submit(values: TaskFormValues) {
-    const problem = validateTaskPrompt(values.prompt);
-    if (problem) {
-      setPromptError(problem);
-      return;
-    }
     setIsStarting(true);
     const access: TaskAccess = values.access === "full" ? "full" : "browser";
     const toast = await showToast({ style: Toast.Style.Animated, title: "Starting Task…" });
@@ -57,7 +60,7 @@ export default function Command(props: LaunchProps<{ launchContext: { prompt?: s
       isLoading={isStarting}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Run Task" icon={Icon.Play} onSubmit={submit} />
+          <Action.SubmitForm title="Run Task" icon={Icon.Play} onSubmit={handleSubmit} />
           <Action
             title="Show Agent Sessions"
             icon={Icon.BulletPoints}
@@ -68,12 +71,9 @@ export default function Command(props: LaunchProps<{ launchContext: { prompt?: s
       }
     >
       <Form.TextArea
-        id="prompt"
         title="Task"
         placeholder="Find the unread message from Alex in Slack and summarize it"
-        defaultValue={props.launchContext?.prompt}
-        error={promptError}
-        onChange={() => promptError && setPromptError(undefined)}
+        {...itemProps.prompt}
       />
       <Form.Dropdown
         id="access"

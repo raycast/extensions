@@ -117,7 +117,7 @@ function RenameSpaceForm({ space, onRenamed }: { space: YabSpace; onRenamed: () 
         </ActionPanel>
       }
     >
-      <Form.TextField title="Name" {...itemProps.name} />
+      <Form.TextField title="Name" placeholder="Work" {...itemProps.name} />
     </Form>
   );
 }

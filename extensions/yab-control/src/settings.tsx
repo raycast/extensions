@@ -206,7 +206,12 @@ function SettingValueForm({ setting, onChange }: Pick<SettingItemProps, "setting
       }
     >
       <Form.Description title="Setting" text={setting.title} />
-      <Form.TextField title="Value" info={rangeHint(setting)} {...itemProps.value} />
+      <Form.TextField
+        title="Value"
+        placeholder={setting.kind === "number" ? "Enter a number" : "Not set"}
+        info={rangeHint(setting)}
+        {...itemProps.value}
+      />
     </Form>
   );
 }

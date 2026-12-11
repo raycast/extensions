@@ -293,9 +293,66 @@ export async function startTask(request: TaskRequest): Promise<string> {
   throw new YabError("Yab didn't report the task within 30 seconds. Look for it in Agent Sessions.");
 }
 
-/** Continues a session with the person's reply or a new instruction, logging the new turn. */
-export function continueSession(sessionId: string, message: string): void {
-  recordWriter(sessionId, spawnDetached(["session", "resume", sessionId, message], liveLogPath(sessionId)));
+/** How long a reply may take to show up in the session before it counts as unconfirmed. */
+const REPLY_CONFIRM_MS = 15_000;
+
+/**
+ * Continues a session with the person's reply or a new instruction, logging the new turn. Resolves
+ * once Yab reports that it is working in that session, and rejects when the reply didn't get there.
+ */
+export async function continueSession(sessionId: string, message: string): Promise<void> {
+  // Yab forgets its sessions when it restarts, and starts a new task for an id it doesn't know.
+  const sessions = await listSessions();
+  if (!sessions.some((session) => session.id === sessionId)) {
+    throw new YabError("Yab no longer has this session. Run the task again instead.");
+  }
+
+  // The turn is logged apart from the session's log until Yab takes it, so a reply that fails
+  // leaves the output already shown untouched.
+  const pendingLog = join(logsDirectory(), `reply-${Date.now()}-${process.pid}.log`);
+  const child = spawnDetached(["session", "resume", sessionId, message], pendingLog);
+  let exitCode: number | null | undefined;
+  let launchFailure: Error | undefined;
+  child.on("exit", (code) => (exitCode = code));
+  child.on("error", (error) => (launchFailure = error));
+
+  const follow = (id: string) => {
+    renameSync(pendingLog, liveLogPath(id));
+    recordWriter(id, child);
+  };
+
+  const deadline = Date.now() + REPLY_CONFIRM_MS;
+  while (Date.now() < deadline) {
+    if (launchFailure) {
+      rmSync(pendingLog, { force: true });
+      throw new YabError(`The yab command couldn't start: ${launchFailure.message}`);
+    }
+    const exited = exitCode !== undefined;
+    const text = readTextIfExists(pendingLog) ?? "";
+    const reported = parseTaskOutput(text).sessionId;
+    if (reported === sessionId) {
+      follow(sessionId);
+      return;
+    }
+    if (reported) {
+      follow(reported);
+      throw new YabError(
+        `Yab started a new session (${reported}) instead of continuing this one. Look for it in Agent Sessions.`,
+      );
+    }
+    if (exited) {
+      if (exitCode === 0) {
+        follow(sessionId);
+        return;
+      }
+      rmSync(pendingLog, { force: true });
+      throw new YabError(text.trim() || `The yab command exited with code ${exitCode}.`, exitCode ?? null, text);
+    }
+    await sleep(150);
+  }
+  // Still going with nothing to show for it: keep its output, but don't call the reply sent.
+  follow(sessionId);
+  throw new YabError("Yab didn't confirm the reply within 15 seconds. Check the session before sending it again.");
 }
 
 interface BriefResult {

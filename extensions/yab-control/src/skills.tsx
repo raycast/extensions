@@ -2,6 +2,7 @@ import { Action, ActionPanel, Icon, Keyboard, List, showInFinder } from "@raycas
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
 import { listSkills, showSkill, Skill, skillsPath } from "./lib/agent";
+import { bringYabForward } from "./lib/ui";
 import { errorMessage } from "./lib/yab";
 
 async function showSkillsFolder() {
@@ -91,6 +92,12 @@ export default function Command() {
         icon={error ? Icon.Warning : Icon.Stars}
         title={error ? "Couldn't Read Yab's Skills" : "No Skills Found"}
         description={error ? errorMessage(error) : undefined}
+        actions={
+          <ActionPanel>
+            <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            <Action title="Open Yab" icon={Icon.AppWindow} onAction={bringYabForward} />
+          </ActionPanel>
+        }
       />
       <List.Section title="Sites" subtitle={String(siteSkills.length)}>
         {siteSkills.map(renderItem)}

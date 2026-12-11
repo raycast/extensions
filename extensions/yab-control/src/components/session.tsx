@@ -75,7 +75,7 @@ export function SessionMessageForm({ session, kind, onSent }: MessageFormProps) 
       const sent = await withToast(
         { working: copy.working, done: copy.done, failed: "Yab Didn't Take the Message" },
         async () => {
-          if (kind === "reply") continueSession(session.id, message);
+          if (kind === "reply") await continueSession(session.id, message);
           else await sendToSession(kind, session.id, message);
         },
       );

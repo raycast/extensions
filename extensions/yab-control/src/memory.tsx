@@ -3,6 +3,7 @@ import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { join } from "node:path";
 import { useMemo, useState } from "react";
 import { listMemoryPages, MemoryMatch, memoryPath, searchMemory, showMemoryPage } from "./lib/agent";
+import { bringYabForward } from "./lib/ui";
 import { errorMessage } from "./lib/yab";
 
 /** The pages Yab's agent reads at the start of every task sit at the top level. */
@@ -70,6 +71,11 @@ export default function Command() {
   const found = isSearching ? (matches.data ?? []) : [];
   const error = pages.error ?? (isSearching ? matches.error : undefined);
 
+  function refresh() {
+    pages.revalidate();
+    if (isSearching) matches.revalidate();
+  }
+
   return (
     <List
       isLoading={pages.isLoading || (isSearching && matches.isLoading)}
@@ -81,6 +87,12 @@ export default function Command() {
         icon={error ? Icon.Warning : Icon.Book}
         title={error ? "Couldn't Read Yab's Memory" : query ? "Nothing Remembered About That" : "No Memory Pages"}
         description={error ? errorMessage(error) : undefined}
+        actions={
+          <ActionPanel>
+            <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={refresh} />
+            <Action title="Open Yab" icon={Icon.AppWindow} onAction={bringYabForward} />
+          </ActionPanel>
+        }
       />
       {found.length > 0 && (
         <List.Section title="Matches" subtitle={String(found.length)}>
@@ -123,7 +135,7 @@ function PageActions({ file, excerpt }: { file: string; excerpt?: string }) {
 }
 
 function MemoryPage({ file }: { file: string }) {
-  const { data, isLoading, error } = useCachedPromise(showMemoryPage, [file], {
+  const { data, isLoading, error, revalidate } = useCachedPromise(showMemoryPage, [file], {
     failureToastOptions: { title: "Couldn't Read the Page" },
   });
   const markdown = error ? `> ${errorMessage(error)}` : (data ?? "");
@@ -140,6 +152,12 @@ function MemoryPage({ file }: { file: string }) {
           ) : null}
           <Action.CopyToClipboard title="Copy Page Name" content={file} />
           <Action title="Show in Finder" icon={Icon.Finder} onAction={() => showPageInFinder(file)} />
+          <Action
+            title="Refresh"
+            icon={Icon.ArrowClockwise}
+            shortcut={Keyboard.Shortcut.Common.Refresh}
+            onAction={revalidate}
+          />
         </ActionPanel>
       }
     />

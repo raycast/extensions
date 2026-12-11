@@ -322,7 +322,7 @@ function RenameTabForm({ tab, onRenamed }: { tab: YabTab; onRenamed: () => void 
       }
     >
       <Form.Description title="Page" text={tab.host || tab.url || tab.title} />
-      <Form.TextField title="Name" {...itemProps.name} />
+      <Form.TextField title="Name" placeholder="Name shown on the tab" {...itemProps.name} />
     </Form>
   );
 }
