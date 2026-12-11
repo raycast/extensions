@@ -38,6 +38,24 @@ function sameUpcoming(fresh: readonly { uri?: string }[] | undefined, expected: 
   return items.length === expected.length && items.every((item, index) => item.uri === expected[index]?.uri);
 }
 
+// Leaves the rewrite alone when the queue changed since the list it was built from, for example because a song was
+// added in another app, so that the addition is not dropped. Returns false when a newer Play took over.
+async function upcomingStillMatches(
+  uris: string[],
+  expectedUpcoming: readonly { uri?: string }[],
+  shouldPlay?: () => boolean,
+) {
+  if (shouldPlay && !shouldPlay()) return false;
+  const { spotifyClient } = getSpotifyClient();
+  const latest = await spotifyClient.getMePlayerQueue();
+  if (shouldPlay && !shouldPlay()) return false;
+  const queuedUri = (latest?.currently_playing as { uri?: string } | undefined)?.uri;
+  if (!sameUpcoming(latest?.queue as { uri?: string }[] | undefined, expectedUpcoming) || queuedUri !== uris[0]) {
+    throw new Error("The queue changed. Refresh and try again.");
+  }
+  return true;
+}
+
 // The sampled position goes stale while queue checks, device lookup, or a rate-limit wait run.
 async function replayPosition({
   uris,
@@ -48,7 +66,13 @@ async function replayPosition({
   shouldPlay,
 }: PlayProps): Promise<number | undefined> {
   if (!positionMs || positionMs <= 0) return undefined;
-  if (!advancePosition || !positionReadAt) return Math.round(positionMs);
+  if (!advancePosition || !positionReadAt) {
+    // A paused move still waits for a device or a retry, so check the queue after a long wait before rewriting it.
+    if (expectedUpcoming && uris?.length && positionReadAt && Date.now() - positionReadAt >= POSITION_RECHECK_MS) {
+      if (!(await upcomingStillMatches(uris, expectedUpcoming, shouldPlay))) return undefined;
+    }
+    return Math.round(positionMs);
+  }
 
   let position = positionMs;
   let readAt = positionReadAt;
@@ -63,14 +87,7 @@ async function replayPosition({
     if (uri && uri !== uris[0]) throw new Error("The queue changed. Refresh and try again.");
     // The position lookup is another wait after the queue snapshot. Read the queue again before
     // replacing it, so a song added during that wait is not dropped.
-    if (expectedUpcoming) {
-      const latest = await spotifyClient.getMePlayerQueue();
-      if (shouldPlay && !shouldPlay()) return undefined;
-      const queuedUri = (latest?.currently_playing as { uri?: string } | undefined)?.uri;
-      if (!sameUpcoming(latest?.queue as { uri?: string }[] | undefined, expectedUpcoming) || queuedUri !== uris[0]) {
-        throw new Error("The queue changed. Refresh and try again.");
-      }
-    }
+    if (expectedUpcoming && !(await upcomingStillMatches(uris, expectedUpcoming, shouldPlay))) return undefined;
     if (typeof playing?.progress_ms === "number") position = playing.progress_ms;
     if (playing?.is_playing === false) return position > 0 ? Math.round(position) : undefined;
     readAt = playingReadAt;
