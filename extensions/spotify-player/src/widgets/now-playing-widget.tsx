@@ -38,6 +38,16 @@ function withDeadline<T>(promise: Promise<T>, ms: number): Promise<T> {
   ]);
 }
 
+// A cached playback snapshot can start the heart query before playback finishes authenticating.
+let pendingClientSetup: Promise<void> | undefined;
+
+function ensureSpotifyClient() {
+  pendingClientSetup ??= setSpotifyClient().finally(() => {
+    pendingClientSetup = undefined;
+  });
+  return pendingClientSetup;
+}
+
 async function hasTokens() {
   return Boolean((await oauthClient.getTokens())?.accessToken);
 }
@@ -47,7 +57,7 @@ async function loadPlayback(): Promise<Snapshot> {
   // without tokens, authorize() would open the sign-in view, which a widget run can't do
   if (!(await hasTokens())) return { signedOut: true };
   try {
-    await setSpotifyClient();
+    await ensureSpotifyClient();
   } catch (err) {
     // a revoked refresh token clears the tokens (api/oauth.ts), then authorize() falls back to the sign-in view
     // any other refresh failure keeps the tokens and shows as an error
@@ -72,9 +82,17 @@ export default function NowPlaying() {
   const episode = isEpisode ? (item as EpisodeObject | undefined) : undefined;
   const trackId = track?.id;
 
-  // episodes and local files can't be liked, so they have no liked state
+  // Episodes and local files can't be liked, so they have no liked state
   const likedQuery = useCachedPromise(
-    async (id: string) => (await withDeadline(containsMySavedTracks({ trackIds: [id] }), LIKED_TIMEOUT_MS))[0],
+    (id: string) =>
+      withDeadline(
+        (async () => {
+          if (!(await hasTokens())) return undefined;
+          await ensureSpotifyClient();
+          return (await containsMySavedTracks({ trackIds: [id] }))[0];
+        })(),
+        LIKED_TIMEOUT_MS,
+      ),
     [trackId ?? ""],
     { execute: Boolean(trackId), onError: () => {} },
   );
@@ -90,9 +108,8 @@ export default function NowPlaying() {
     return () => clearInterval(id);
   }, [playbackQuery.revalidate, likedQuery.revalidate, trackId]);
 
-  // the helpers fall back to the spotify app on this computer when spotify refuses a command, e.g. on a free account
-  // that's only right when the card shows that app, which spotify lists as a Computer, or when nothing is playing
-  const appFallback = !playback || playback.device?.type === "Computer";
+  // A Computer can be another Spotify Connect device; only allow local startup from an idle snapshot.
+  const appFallback = snapshot?.signedOut === false && !playback;
 
   // an action has about 30 s, and a refetch can take up to TIMEOUT_MS, so actions never wait for one
   async function control(request: () => Promise<unknown>) {

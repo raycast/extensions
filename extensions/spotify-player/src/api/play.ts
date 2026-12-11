@@ -40,7 +40,7 @@ export async function play({ id, type, contextUri, uris }: PlayProps = {}, { app
       await startPlayback({ id, type, contextUri, uris });
       return;
     } catch (err) {
-      if (!needsAnotherDevice(getErrorMessage(err))) throw err;
+      if (!appFallback || !needsAnotherDevice(getErrorMessage(err))) throw err;
     }
 
     // Spotify couldn't play on the active device, so a cached list showing which device is active may be out of date.
