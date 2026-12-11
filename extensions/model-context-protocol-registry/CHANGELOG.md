@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Tellfix MCP Server] - {PR_MERGE_DATE}
+## [Add Tellfix MCP Server] - 2026-12-11
 
 - Add Tellfix to the official registry: read, search and triage the bug reports and feature requests users send through the Tellfix widget, with screenshots, page, browser details and console errors; set status or priority, close duplicates and send reports to GitHub, Azure DevOps, Slack or a webhook. 7 tools, the two that make changes marked destructive. Hosted Streamable HTTP server at https://app.tellfix.app/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in or a Tellfix API token.
 
