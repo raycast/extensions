@@ -159,15 +159,23 @@ async function loadLast(): Promise<LastChange | null> {
   try {
     last = JSON.parse(raw) as LastChange;
   } catch {
-    await LocalStorage.removeItem(LAST_KEY);
     return null;
   }
-  if (Date.now() - last.at >= UNDO_WINDOW) {
-    // Expired: forget it, so nothing keeps offering an Undo that would do nothing.
-    await LocalStorage.removeItem(LAST_KEY);
-    return null;
+  // Reads never delete: an expired record is just ignored, and the next change overwrites it. Deleting here
+  // could remove a newer record another command saved in the meantime.
+  return Date.now() - last.at < UNDO_WINDOW ? last : null;
+}
+
+// Clears the Undo record only if it is still the one that was undone, never a newer one.
+async function forgetLast(at: number) {
+  const raw = await LocalStorage.getItem<string>(LAST_KEY);
+  if (!raw) return;
+  try {
+    if ((JSON.parse(raw) as LastChange).at !== at) return;
+  } catch {
+    // Unreadable record: safe to clear.
   }
-  return last;
+  await LocalStorage.removeItem(LAST_KEY);
 }
 
 // Adds a thought and remembers it, so a mistaken or duplicate thought can be undone.
@@ -183,7 +191,7 @@ async function undoLast(): Promise<boolean> {
   if (!change) return false;
   for (const before of change.befores ?? []) await restore(before);
   if (change.addedId) await remove(change.addedId);
-  await LocalStorage.removeItem(LAST_KEY);
+  await forgetLast(change.at);
   return true;
 }
 
