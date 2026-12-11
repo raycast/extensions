@@ -1,0 +1,30 @@
+import { Action, ActionPanel, getApplications, Icon, List } from "@raycast/api";
+import { existsSync } from "node:fs";
+import { databasePath } from "./paths";
+
+const NOT_INSTALLED = "OneClient Is Not Installed";
+const NEVER_OPENED = "Open OneClient Once";
+
+export async function requireOneClient() {
+  if (process.platform === "darwin") {
+    const apps = await getApplications();
+    if (!apps.some((app) => app.bundleId === "org.polyfrost.OneClient")) throw new Error(NOT_INSTALLED);
+  }
+  if (!existsSync(databasePath())) throw new Error(NEVER_OPENED);
+}
+
+export function errorDetails(error: Error) {
+  if (error.message === NOT_INSTALLED) return { title: NOT_INSTALLED, description: "Install it, then open it once." };
+  if (error.message === NEVER_OPENED) return { title: NEVER_OPENED, description: "It has not set up its files yet." };
+  return { title: "Could Not Read OneClient", description: error.message };
+}
+
+export const getOneClient = (
+  <ActionPanel>
+    <Action.OpenInBrowser title="Get OneClient" url="https://polyfrost.org/projects/oneclient" />
+  </ActionPanel>
+);
+
+export function OneClientError({ error }: { error: Error }) {
+  return <List.EmptyView icon={Icon.Warning} {...errorDetails(error)} actions={getOneClient} />;
+}
