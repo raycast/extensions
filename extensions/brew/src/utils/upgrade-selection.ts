@@ -396,3 +396,34 @@ export function restrictToSelection<T extends { name: string; isCask: boolean }>
   const included = new Set(selection.map(key));
   return packages.filter((pkg) => included.has(key(pkg)));
 }
+
+export type RunActionState =
+  | { kind: "run"; title: string }
+  | { kind: "none-left"; title: "Nothing Left to Upgrade" }
+  | { kind: "none-selected"; title: "Select Packages to Upgrade" };
+
+/**
+ * Resolve the primary batch-upgrade slot title and state in Show Upgrades.
+ *
+ * `pendingSelectedCount` and `pendingUpgradableCount` both exclude packages
+ * already upgraded in the current view so "Upgrade All" stays accurate for
+ * whatever remains pending. When selected rows all finished upgrading, the slot
+ * says "Nothing Left to Upgrade" instead of "Select Packages to Upgrade".
+ */
+export function resolveRunActionState(
+  pendingSelectedCount: number,
+  pendingUpgradableCount: number,
+  totalSelectedCount: number,
+): RunActionState {
+  if (pendingSelectedCount > 0) {
+    return {
+      kind: "run",
+      title:
+        pendingSelectedCount === pendingUpgradableCount ? "Upgrade All" : `Upgrade ${pendingSelectedCount} Selected`,
+    };
+  }
+  if (totalSelectedCount > 0) {
+    return { kind: "none-left", title: "Nothing Left to Upgrade" };
+  }
+  return { kind: "none-selected", title: "Select Packages to Upgrade" };
+}

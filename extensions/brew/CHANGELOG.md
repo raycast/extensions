@@ -1,5 +1,9 @@
 # Brew Changelog
 
+## [Run Upgrades in Terminal from Show Upgrades] - {PR_MERGE_DATE}
+
+- Added: in Show Upgrades, "Run Upgrade All / N Selected in Terminal" (`⌘⌥T`) runs the selected upgrades in your configured terminal app
+
 ## [Rex terminal] - 2026-12-11
 
 - New: Rex is a choice for the Terminal Application preference. Run in Terminal opens a new tab in the local Rex session that Rex shows. When Rex shows a session on a remote host, or no session, the command runs in a new session on this Mac

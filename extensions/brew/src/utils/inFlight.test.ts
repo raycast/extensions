@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   BUSY,
   REFRESH_WAIT_MS,
+  anyInFlightLabel,
   claimInFlight,
   inFlightKey,
   inFlightLabel,
@@ -120,5 +121,15 @@ describe("runClaimed", () => {
       ),
     ).toBe(true);
     expect(inFlightLabel("r6")).toBeUndefined();
+  });
+});
+
+describe("anyInFlightLabel", () => {
+  it("reports whether any package claim is active", () => {
+    expect(anyInFlightLabel()).toBeUndefined();
+    const release = claimInFlight(inFlightKey(false, "jq"), "Upgrading jq…");
+    expect(anyInFlightLabel()).toBe("Upgrading jq…");
+    release?.();
+    expect(anyInFlightLabel()).toBeUndefined();
   });
 });

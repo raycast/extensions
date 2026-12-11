@@ -14,7 +14,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Action, ActionPanel, Icon, Keyboard, launchCommand, LaunchType, showToast, Toast } from "@raycast/api";
 import {
+  brewPinnedIdentifiers,
+  brewUpgradePackagesCommand,
   ensureError,
+  markOutdatedSnapshotDirty,
+  pinnedBeforeUpgrade,
   showBrewFailureToast,
   upgradeKey,
   type OutdatedCask,
@@ -29,11 +33,13 @@ import {
   applyPinOverrides,
   confirmedPinOverrides,
   mergeSelectionState,
+  resolveRunActionState,
   selectedPackages,
   selectionKey,
   setAllSelection,
   shownPackages,
   toggleSelection,
+  type RunActionState,
   type SelectablePackage,
   type SelectionState,
 } from "./utils/upgrade-selection";
@@ -46,6 +52,10 @@ import { pin, unpin } from "./components/actions";
 import { OutdatedList, statusIcon } from "./components/outdatedList";
 import { UpgradePreview } from "./components/installPreview";
 import { STATUS_COLOR } from "./components/palette";
+import { useTerminalApp } from "./utils/terminal";
+import { ensureTrusted } from "./components/trust";
+import { packageKey } from "./components/busy";
+import { anyInFlightLabel, claimInFlight } from "./utils/inFlight";
 
 // Blue, not green: green CheckCircle is the engine's "upgraded" outcome icon,
 // and a selection that shares it makes the post-run list (kept open unless
@@ -66,6 +76,7 @@ function ShowUpgradesContent() {
   const [searchText, setSearchText] = useState("");
   const { isLoading, isRefreshing, data, error, revalidate, cancelRefresh } = useBrewOutdated();
   const upgrade = useBrewUpgrade();
+  const { terminalName, terminalIcon, runCommandInTerminal } = useTerminalApp();
 
   // The user's last full selection map; the review selection shown is this
   // merged with the freshest package list (new packages get the default,
@@ -142,7 +153,15 @@ function ShowUpgradesContent() {
     () => new Set(reviewPackages.filter((p) => p.pinned === true).map((p) => selectionKey(p.kind, p.name))),
     [reviewPackages],
   );
-  const upgradableCount = reviewPackages.length - lockedKeys.size;
+  const pendingUpgradableCount = useMemo(
+    () =>
+      reviewPackages.filter(
+        (p) =>
+          p.pinned !== true &&
+          upgrade.states.get(upgradeKey({ name: p.name, isCask: p.kind === "cask" }))?.status !== "upgraded",
+      ).length,
+    [reviewPackages, upgrade.states],
+  );
   // The run, Select All and Deselect All cover the rows the list shows: a
   // package the kind filter or the search hides stays as it is, so Upgrade All
   // never upgrades a package the user filtered away.
@@ -156,33 +175,87 @@ function ShowUpgradesContent() {
     [reviewPackages, filter, searchText],
   );
   const runPackages = useMemo(() => selectedPackages(shown, reviewSelection), [shown, reviewSelection]);
+  const pendingRunPackages = useMemo(
+    () =>
+      runPackages.filter(
+        (p) => upgrade.states.get(upgradeKey({ name: p.name, isCask: p.kind === "cask" }))?.status !== "upgraded",
+      ),
+    [runPackages, upgrade.states],
+  );
   const shownUpgradableCount = shown.filter((p) => p.pinned !== true).length;
   const allSelected = runPackages.length === shownUpgradableCount && shownUpgradableCount > 0;
-  const runTitle = runPackages.length === upgradableCount ? "Upgrade All" : `Upgrade ${runPackages.length} Selected`;
+  const runActionState = resolveRunActionState(pendingRunPackages.length, pendingUpgradableCount, runPackages.length);
   // The packages of the run under way, kept from its start: the filter may
   // change mid-run, and a row outside the run must not read "Pending".
   const [runKeys, setRunKeys] = useState<ReadonlySet<string>>(new Set());
   const startingRef = useRef(false);
+  // Claims and active flag held after launching an upgrade in Terminal until
+  // the user refreshes (or the view unmounts), so in-app upgrades do not race
+  // Homebrew's lock against the running terminal process.
+  const terminalClaimsRef = useRef<Array<() => void>>([]);
+  const terminalRunRef = useRef(false);
+  const [terminalRunActive, setTerminalRunActive] = useState(false);
+
+  const releaseTerminalClaims = useCallback(() => {
+    for (const release of terminalClaimsRef.current) {
+      release();
+    }
+    terminalClaimsRef.current = [];
+    terminalRunRef.current = false;
+    setTerminalRunActive(false);
+  }, []);
+
+  useEffect(() => releaseTerminalClaims, [releaseTerminalClaims]);
 
   const handleAction = useCallback(() => {
+    releaseTerminalClaims();
     // Show the refreshed results, rather than those fetched by the upgrade
     upgrade.reset();
     return revalidate();
-  }, [upgrade, revalidate]);
+  }, [releaseTerminalClaims, upgrade, revalidate]);
+
+  const showTerminalBusyToast = useCallback(async () => {
+    await showToast({
+      style: Toast.Style.Failure,
+      title: "Brew is Busy",
+      message: `Refresh the list after ${terminalName} finishes`,
+      primaryAction: {
+        title: "Refresh",
+        onAction: (toast) => {
+          void toast.hide();
+          void handleAction();
+        },
+      },
+    });
+  }, [terminalName, handleAction]);
 
   const startUpgrade = useCallback(async () => {
-    if (upgrade.isUpgrading) return;
+    if (upgrade.isUpgrading || startingRef.current) return;
+    if (terminalRunRef.current) {
+      await showTerminalBusyToast();
+      return;
+    }
+    const busy = anyInFlightLabel();
+    if (busy) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Brew is Busy",
+        message: busy,
+      });
+      return;
+    }
     // A package the last run already upgraded stays visible with its status,
     // but launching another run for it would only no-op after a pointless
     // brew update — the engine's own reconciliation would drop it anyway.
-    const packages: UpgradePackage[] = runPackages
-      .map((p) => ({ name: p.name, isCask: p.kind === "cask" }))
-      .filter((pkg) => upgrade.states.get(upgradeKey(pkg))?.status !== "upgraded");
+    const packages: UpgradePackage[] = pendingRunPackages.map((p) => ({ name: p.name, isCask: p.kind === "cask" }));
     if (packages.length === 0) {
       await showToast({
         style: Toast.Style.Failure,
-        title: "Nothing Selected",
-        message: "Select at least one package to upgrade",
+        title: runPackages.length > 0 ? "Nothing Left to Upgrade" : "Nothing Selected",
+        message:
+          runPackages.length > 0
+            ? "All selected packages have already been upgraded"
+            : "Select at least one package to upgrade",
       });
       return;
     }
@@ -190,7 +263,6 @@ function ShowUpgradesContent() {
     // second start in that window (say, after switching the filter) would
     // replace this run's keys though the hook rejects its run. Held until the
     // run ends, this makes the first start the only one.
-    if (startingRef.current) return;
     startingRef.current = true;
     try {
       // The run issues its own `brew update`, and Homebrew refuses concurrent
@@ -203,7 +275,121 @@ function ShowUpgradesContent() {
     } finally {
       startingRef.current = false;
     }
-  }, [upgrade, cancelRefresh, runPackages]);
+  }, [upgrade, cancelRefresh, pendingRunPackages, runPackages.length, showTerminalBusyToast]);
+
+  const startUpgradeInTerminal = useCallback(async () => {
+    if (upgrade.isUpgrading || startingRef.current) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Brew is Busy",
+        message: "An upgrade is already running",
+      });
+      return;
+    }
+    if (terminalRunRef.current) {
+      await showTerminalBusyToast();
+      return;
+    }
+    const busy = anyInFlightLabel();
+    if (busy) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Brew is Busy",
+        message: busy,
+      });
+      return;
+    }
+    const selectedKeys = new Set(pendingRunPackages.map((p) => selectionKey(p.kind, p.name)));
+    const base = applyPinOverridesToResults(data ?? upgrade.outdated, pinOverrides);
+    const candidateTargets: Array<OutdatedCask | OutdatedFormula> = [
+      ...(base?.formulae.filter((f) => f.pinned !== true && selectedKeys.has(selectionKey("formula", f.name))) ?? []),
+      ...(base?.casks.filter((c) => c.pinned !== true && selectedKeys.has(selectionKey("cask", c.name))) ?? []),
+    ];
+    if (candidateTargets.length === 0) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: runPackages.length > 0 ? "Nothing Left to Upgrade" : "Nothing Selected",
+        message:
+          runPackages.length > 0
+            ? "All selected packages have already been upgraded"
+            : "Select at least one package to upgrade",
+      });
+      return;
+    }
+    startingRef.current = true;
+    try {
+      let pins: { formulae: Set<string>; casks: Set<string> };
+      try {
+        pins = await brewPinnedIdentifiers();
+      } catch (err) {
+        await showBrewFailureToast("Upgrade in terminal failed", ensureError(err));
+        return;
+      }
+      const targets = candidateTargets.filter((pkg) => !pinnedBeforeUpgrade(pins, pkg, { allowUnpin: false }));
+      if (targets.length === 0) {
+        await showToast({
+          style: Toast.Style.Failure,
+          title: "Nothing to Upgrade",
+          message: "All selected packages are pinned",
+        });
+        revalidate();
+        return;
+      }
+      for (const pkg of targets) {
+        if (!(await ensureTrusted(pkg))) return;
+      }
+      await cancelRefresh();
+      const busyAfterAwait = anyInFlightLabel();
+      if (busyAfterAwait) {
+        await showToast({
+          style: Toast.Style.Failure,
+          title: "Brew is Busy",
+          message: busyAfterAwait,
+        });
+        return;
+      }
+      try {
+        await runCommandInTerminal(brewUpgradePackagesCommand(targets));
+      } catch (err) {
+        await showBrewFailureToast("Could not open terminal", ensureError(err));
+        return;
+      }
+      markOutdatedSnapshotDirty();
+      const label = `Upgrading in ${terminalName}…`;
+      terminalClaimsRef.current = targets
+        .map((pkg) => claimInFlight(packageKey(pkg), label))
+        .filter((release): release is () => void => release !== undefined);
+      terminalRunRef.current = true;
+      setTerminalRunActive(true);
+      await showToast({
+        style: Toast.Style.Success,
+        title: `Upgrading in ${terminalName}`,
+        message: "Refresh when finished to update the list",
+        primaryAction: {
+          title: "Refresh",
+          onAction: (toast) => {
+            void toast.hide();
+            void handleAction();
+          },
+        },
+      });
+    } finally {
+      startingRef.current = false;
+    }
+  }, [
+    pendingRunPackages,
+    runPackages.length,
+    upgrade.isUpgrading,
+    upgrade.outdated,
+    data,
+    pinOverrides,
+    cancelRefresh,
+    runCommandInTerminal,
+    terminalName,
+    handleAction,
+    showTerminalBusyToast,
+    revalidate,
+  ]);
 
   const toggle = useCallback((key: string) => setSelection(toggleSelection(reviewSelection, key)), [reviewSelection]);
 
@@ -280,11 +466,16 @@ function ShowUpgradesContent() {
           isCask={isCask}
           pinned={(pinOverrides.get(key) ?? item.pinned) === true}
           included={reviewSelection.get(key) === true}
-          runTitle={runPackages.length > 0 ? runTitle : undefined}
+          runActionState={runActionState}
+          terminalName={terminalName}
+          terminalIcon={terminalIcon}
+          terminalRunActive={terminalRunActive}
           allSelected={allSelected}
           onToggle={() => toggle(key)}
           onToggleAll={toggleAll}
           onStart={startUpgrade}
+          onRunInTerminal={startUpgradeInTerminal}
+          onTerminalBusy={showTerminalBusyToast}
           onPinChange={(pinned) => handlePinChange(item, isCask ? "cask" : "formula", pinned)}
           onUpgrade={(status) => upgrade.setPackageState({ name: item.name, isCask }, { status })}
           onAction={handleAction}
@@ -296,12 +487,16 @@ function ShowUpgradesContent() {
       listSource,
       pinOverrides,
       reviewSelection,
-      runTitle,
-      runPackages.length,
+      runActionState,
+      terminalName,
+      terminalIcon,
+      terminalRunActive,
       allSelected,
       toggle,
       toggleAll,
       startUpgrade,
+      startUpgradeInTerminal,
+      showTerminalBusyToast,
       handlePinChange,
       handleAction,
     ],
@@ -320,7 +515,7 @@ function ShowUpgradesContent() {
       actions={actions}
       onAction={handleAction}
       error={error}
-      onRetry={revalidate}
+      onRetry={handleAction}
       emptyActions={
         <ActionPanel>
           <Action title="Show Installed Packages" icon={Icon.List} onAction={showInstalled} />
@@ -388,11 +583,16 @@ function ReviewActionPanel(props: {
    * occupies the run slot with a prompt rather than dropping it — otherwise
    * Select All becomes the second action, and Raycast binds ⌘↩ to it.
    */
-  runTitle?: string;
+  runActionState: RunActionState;
+  terminalName: string;
+  terminalIcon: React.ComponentProps<typeof Action>["icon"];
+  terminalRunActive: boolean;
   allSelected: boolean;
   onToggle: () => void;
   onToggleAll: () => void;
   onStart: () => void;
+  onRunInTerminal: () => void;
+  onTerminalBusy: () => void;
   onPinChange: (pinned: boolean) => void;
   onUpgrade: (status: UpgradePackageStatus) => void;
   onAction: (result: boolean) => void;
@@ -402,11 +602,21 @@ function ReviewActionPanel(props: {
   // With nothing selected there is nothing to run, but the slot still has to
   // be occupied: dropping it would make Select All the second action, and
   // ⌘↩ after a deliberate deselect would silently reselect everything.
-  const runAction = props.runTitle ? (
-    <Action title={props.runTitle} icon={Icon.ArrowUpCircle} onAction={props.onStart} />
-  ) : (
-    <Action title="Select Packages to Upgrade" icon={Icon.CheckCircle} onAction={props.onStart} />
-  );
+  const runAction =
+    props.runActionState.kind === "run" ? (
+      <Action title={props.runActionState.title} icon={Icon.ArrowUpCircle} onAction={props.onStart} />
+    ) : (
+      <Action title={props.runActionState.title} icon={Icon.CheckCircle} onAction={props.onStart} />
+    );
+  const runInTerminalAction =
+    props.runActionState.kind === "run" ? (
+      <Action
+        title={`Run ${props.runActionState.title} in ${props.terminalName}`}
+        icon={props.terminalIcon}
+        shortcut={{ modifiers: ["cmd", "opt"], key: "t" }}
+        onAction={props.onRunInTerminal}
+      />
+    ) : null;
   // On demand only. `brew upgrade --dry-run` resolves a bottle manifest over
   // the network for every outdated package — tens of seconds on a full list —
   // so it must never run for the review list itself. Pushing the view is the
@@ -457,6 +667,7 @@ function ReviewActionPanel(props: {
             onAction={() => props.onPinChange(false)}
           />
           {runAction}
+          {runInTerminalAction}
           {previewAction}
         </ActionPanel.Section>
         {/* Pinned: no upgrade command either — brew refuses an explicitly
@@ -493,17 +704,26 @@ function ReviewActionPanel(props: {
     <ActionPanel>
       <ActionPanel.Section>
         {props.included ? (
-          <OutdatedUpgradeAction
-            outdated={props.outdated}
-            isCask={props.isCask}
-            pinned={props.pinned}
-            onUpgrade={props.onUpgrade}
-            onAction={props.onAction}
-          />
+          props.terminalRunActive ? (
+            <Action
+              title={`Upgrading in ${props.terminalName}…`}
+              icon={props.terminalIcon}
+              onAction={props.onTerminalBusy}
+            />
+          ) : (
+            <OutdatedUpgradeAction
+              outdated={props.outdated}
+              isCask={props.isCask}
+              pinned={props.pinned}
+              onUpgrade={props.onUpgrade}
+              onAction={props.onAction}
+            />
+          )
         ) : (
           toggleAction
         )}
         {runAction}
+        {runInTerminalAction}
         {previewOneAction}
         {previewAction}
       </ActionPanel.Section>
