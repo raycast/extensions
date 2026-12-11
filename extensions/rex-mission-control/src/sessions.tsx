@@ -354,7 +354,7 @@ export default function Command() {
               title={session.label}
               subtitle={showDetail ? undefined : host}
               icon={Icon.Terminal}
-              keywords={[session.host, ...session.tabs.flatMap((tab) => [tab.name, tab.program ?? ""])]
+              keywords={[session.host, ...session.tabs.flatMap((tab) => [tab.name, tab.program ?? "", tab.cwd ?? ""])]
                 .flatMap((words) => words.split(/\s+/))
                 .filter(Boolean)}
               accessories={[
