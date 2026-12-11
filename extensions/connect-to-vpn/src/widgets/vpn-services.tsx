@@ -35,13 +35,6 @@ export default function VpnServices() {
     getActionForService,
   } = useNetworkServices({ withFavorites: true });
 
-  // Each refresh marks the hook as loading again. Only the first load should hold the card back:
-  // a refresh swaps in every service at once, so the card is never saved half-loaded, and a card
-  // on screen should not show a spinner every time it checks.
-  const hasLoaded = useRef(false);
-  if (!isLoading) hasLoaded.current = true;
-  const isFirstLoad = isLoading && !hasLoaded.current;
-
   const services = [...favoriteServices, ...otherServices, ...(hideInvalidDevices ? [] : invalidServices)];
 
   // The timers below outlive each render, so they read the latest services through a ref
@@ -50,9 +43,9 @@ export default function VpnServices() {
     ? (settlingSince.current ?? Date.now())
     : undefined;
 
+  // refreshServices answers "busy" while a load or a VPN action is under way, so the checks can
+  // start with the first load rather than wait for it
   useEffect(() => {
-    if (isFirstLoad) return;
-
     let lastSignal: number | undefined;
     let lastRefresh = Date.now();
 
@@ -76,11 +69,11 @@ export default function VpnServices() {
     }, SIGNAL_POLL_MS);
 
     return () => clearInterval(timer);
-  }, [isFirstLoad]);
+  }, [refreshServices]);
 
   return (
     <Widget.List
-      isLoading={isFirstLoad}
+      isLoading={isLoading}
       layout={Widget.List.Layout.Rows}
       actions={
         <ActionPanel>
