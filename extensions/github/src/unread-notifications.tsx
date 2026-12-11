@@ -27,6 +27,7 @@ import {
   Notification,
 } from "./helpers/notifications";
 import { withGitHubClient } from "./helpers/withGithubClient";
+import { getGitHubHost } from "./helpers/github-host-preference";
 import { useViewer } from "./hooks/useViewer";
 
 const preferences = getPreferenceValues<Preferences.UnreadNotifications>();
@@ -149,7 +150,7 @@ function UnreadNotifications() {
         icon={getGitHubIcon()}
         title="Open GitHub Notifications"
         shortcut={Keyboard.Shortcut.Common.Open}
-        onAction={() => open("https://github.com/notifications")}
+        onAction={() => open(`${getGitHubHost().webUrl}/notifications`)}
       />
 
       <MenuBarExtra.Section>

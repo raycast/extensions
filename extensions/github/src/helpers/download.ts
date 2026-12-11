@@ -6,6 +6,8 @@ import { pipeline } from "stream/promises";
 
 import yauzl from "yauzl";
 
+import { getGitHubHost } from "./github-host-preference";
+
 export interface ParsedUrl {
   owner: string;
   repo: string;
@@ -96,7 +98,7 @@ export async function downloadGitHubContent(
 
   // 1. Check if Repository is accessible / private
   onProgress("Checking repository access...");
-  const repoCheck = await fetch(`https://api.github.com/repos/${owner}/${repo}`, { headers });
+  const repoCheck = await fetch(`${getGitHubHost().restApiUrl}/repos/${owner}/${repo}`, { headers });
   if (!repoCheck.ok) {
     if (repoCheck.status === 404) {
       throw new Error("Repository not found. Ensure you have the correct permissions.");
@@ -116,7 +118,7 @@ export async function downloadGitHubContent(
 
     onProgress(`Downloading file: ${fileName}...`);
 
-    const rawUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${targetPath}?ref=${ref}`;
+    const rawUrl = `${getGitHubHost().restApiUrl}/repos/${owner}/${repo}/contents/${targetPath}?ref=${ref}`;
     const fileHeaders = { ...headers, Accept: "application/vnd.github.v3.raw" };
 
     const response = await fetch(rawUrl, { headers: fileHeaders });
@@ -134,7 +136,7 @@ export async function downloadGitHubContent(
   // 3. Handle Directory/Root Download (Tree) via Zip
   onProgress("Downloading archive...");
 
-  const zipUrl = `https://api.github.com/repos/${owner}/${repo}/zipball/${ref}`;
+  const zipUrl = `${getGitHubHost().restApiUrl}/repos/${owner}/${repo}/zipball/${ref}`;
   const tempDir = os.tmpdir();
   const safeRepo = repo.replace(/[^a-zA-Z0-9._-]/g, "_");
   const tempFile = path.join(tempDir, `${safeRepo}-${Date.now()}.zip`);

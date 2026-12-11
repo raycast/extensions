@@ -18,6 +18,7 @@ import { getGitHubClient } from "./api/githubClient";
 import RepositoriesDropdown from "./components/RepositoryDropdown";
 import { branchesForQuery } from "./helpers/branch-search";
 import { getErrorMessage } from "./helpers/errors";
+import { getGitHubHost } from "./helpers/github-host-preference";
 import { withGitHubClient } from "./helpers/withGithubClient";
 import { useRepositoryBranches, useRepositoryBranchSearch } from "./hooks/useRepositoryBranches";
 
@@ -91,7 +92,7 @@ function CreateRelease() {
               />
               <Action.OpenInBrowser
                 title="Open Releases in Browser"
-                url={`https://github.com/${selectedRepository}/releases`}
+                url={`${getGitHubHost().webUrl}/${selectedRepository}/releases`}
               />
               <Action
                 title="Refresh Releases"
@@ -352,7 +353,7 @@ function ReleaseForm({ repository, onCreated }: ReleaseFormProps) {
         latestRelease ? (
           <Form.LinkAccessory text={`Latest release: ${latestRelease.tag_name}`} target={latestRelease.html_url} />
         ) : latestReleaseIsLoading ? undefined : (
-          <Form.LinkAccessory text="No releases yet" target={`https://github.com/${repository}/releases`} />
+          <Form.LinkAccessory text="No releases yet" target={`${getGitHubHost().webUrl}/${repository}/releases`} />
         )
       }
       actions={
@@ -367,7 +368,10 @@ function ReleaseForm({ repository, onCreated }: ReleaseFormProps) {
             }}
             onAction={generateNotes}
           />
-          <Action.OpenInBrowser title="Open Releases in Browser" url={`https://github.com/${repository}/releases`} />
+          <Action.OpenInBrowser
+            title="Open Releases in Browser"
+            url={`${getGitHubHost().webUrl}/${repository}/releases`}
+          />
         </ActionPanel>
       }
     >

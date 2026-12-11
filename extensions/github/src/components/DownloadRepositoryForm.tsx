@@ -7,6 +7,7 @@ import { useEffect } from "react";
 
 import { getGitHubClient } from "../api/githubClient";
 import { ExtendedRepositoryFieldsFragment } from "../generated/graphql";
+import { getGitHubHost } from "../helpers/github-host-preference";
 
 type DownloadRepositoryFormProps = {
   repository: ExtendedRepositoryFieldsFragment;
@@ -43,7 +44,7 @@ export default function DownloadRepositoryForm({ repository }: DownloadRepositor
         let response: Response;
 
         if (repository.isPrivate && token) {
-          const apiUrl = `https://api.github.com/repos/${repository.owner.login}/${repository.name}/zipball/${values.branch}`;
+          const apiUrl = `${getGitHubHost().restApiUrl}/repos/${repository.owner.login}/${repository.name}/zipball/${values.branch}`;
           response = await fetch(apiUrl, {
             headers: {
               Authorization: `token ${token}`,
@@ -139,7 +140,9 @@ export default function DownloadRepositoryForm({ repository }: DownloadRepositor
         storeValue
       />
       <Form.Dropdown {...itemProps.branch} title="Branch Name">
-        {branches?.map((b) => <Form.Dropdown.Item key={b} value={b} title={b} />)}
+        {branches?.map((b) => (
+          <Form.Dropdown.Item key={b} value={b} title={b} />
+        ))}
       </Form.Dropdown>
     </Form>
   );

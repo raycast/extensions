@@ -7,6 +7,8 @@ import { useState, useEffect } from "react";
 
 import { getGitHubClient } from "./api/githubClient";
 import { downloadGitHubContent } from "./helpers/download";
+import { isGitHubHostname } from "./helpers/github-host";
+import { getGitHubHost } from "./helpers/github-host-preference";
 import { withGitHubClient } from "./helpers/withGithubClient";
 
 function DownloadRepository() {
@@ -43,7 +45,7 @@ function DownloadRepository() {
   function isValidGitHubUrl(value: string): boolean {
     try {
       const urlObj = new URL(value);
-      return urlObj.hostname === "github.com";
+      return isGitHubHostname(getGitHubHost(), urlObj.hostname);
     } catch {
       return false;
     }
@@ -53,7 +55,8 @@ function DownloadRepository() {
     if (!value) return "GitHub URL is required";
     try {
       const urlObj = new URL(value);
-      if (urlObj.hostname !== "github.com") return "Must be a valid GitHub URL (github.com)";
+      if (!isGitHubHostname(getGitHubHost(), urlObj.hostname))
+        return `Must be a valid GitHub URL (${getGitHubHost().hostname})`;
 
       const parts = urlObj.pathname.split("/").filter(Boolean);
       if (parts.length < 2) return "Invalid repository URL (needs owner/repo)";

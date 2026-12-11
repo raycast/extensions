@@ -1,6 +1,7 @@
 import { Action, ActionPanel, Icon, List, openExtensionPreferences } from "@raycast/api";
 
 import { getErrorMessage } from "../helpers/errors";
+import { getGitHubHost } from "../helpers/github-host-preference";
 import { MissingPackagesScopeError, PACKAGES_SCOPE } from "../hooks/useMyPackages";
 
 type PackageListEmptyViewProps = {
@@ -20,7 +21,7 @@ export default function PackageListEmptyView({ isLoading, error }: PackageListEm
             <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
             <Action.OpenInBrowser
               title="Create a Personal Access Token"
-              url={`https://github.com/settings/tokens/new?description=Raycast&scopes=repo,read:org,read:user,project,notifications,${PACKAGES_SCOPE}`}
+              url={`${getGitHubHost().webUrl}/settings/tokens/new?description=Raycast&scopes=repo,read:org,read:user,project,notifications,${PACKAGES_SCOPE}`}
             />
           </ActionPanel>
         }

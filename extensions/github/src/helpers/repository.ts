@@ -9,6 +9,7 @@ import { useCachedState } from "@raycast/utils";
 import { ExtendedRepositoryFieldsFragment } from "../generated/graphql";
 
 import { getErrorMessage } from "./errors";
+import { getGitHubHost } from "./github-host-preference";
 import { matchesOwnerSearchFilter } from "./repository-filter";
 
 export const WEB_IDES: {
@@ -280,7 +281,8 @@ export const buildGhCloneCommandArgs = (
   const gitFlags = options?.gitFlags ?? [];
   const targetDir = options?.targetDir ?? "";
 
-  const cloneArgs = ["repo", "clone", repoNameWithOwner];
+  const host = getGitHubHost();
+  const cloneArgs = ["repo", "clone", host.isEnterprise ? `${host.webUrl}/${repoNameWithOwner}` : repoNameWithOwner];
   if (targetDir) {
     cloneArgs.push(targetDir);
   }
@@ -295,8 +297,7 @@ export const buildGhCloneCommandArgs = (
  * Result of checking the availability of the GitHub CLI on the user's machine.
  */
 export type GhAvailability =
-  | { available: true; executable: string }
-  | { available: false; reason: "not-installed" | "not-authenticated" };
+  { available: true; executable: string } | { available: false; reason: "not-installed" | "not-authenticated" };
 
 const execFileAsync = promisify(execFile);
 
@@ -399,8 +400,10 @@ export async function getGhAvailability(): Promise<GhAvailability> {
  * @param protocol {"https" | "ssh"} Git protocol
  * @returns {string} Formatted repository URL
  */
-export const formatRepositoryUrl = (repoNameWithOwner: string, protocol: "https" | "ssh"): string =>
-  protocol === "https" ? `https://github.com/${repoNameWithOwner}.git` : `git@github.com:${repoNameWithOwner}.git`;
+export const formatRepositoryUrl = (repoNameWithOwner: string, protocol: "https" | "ssh"): string => {
+  const { webUrl, hostname } = getGitHubHost();
+  return protocol === "https" ? `${webUrl}/${repoNameWithOwner}.git` : `git@${hostname}:${repoNameWithOwner}.git`;
+};
 
 /**
  * Rewrite relative links and images in a README so they render correctly in a

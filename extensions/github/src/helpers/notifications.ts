@@ -4,6 +4,8 @@ import { format } from "date-fns";
 
 import { getGitHubClient } from "../api/githubClient";
 import { Discussion } from "../generated/graphql";
+import { getGitHubHost } from "./github-host-preference";
+import { toWebUrl } from "./github-host";
 
 export type Notification =
   RestEndpointMethodTypes["activity"]["listNotificationsForAuthenticatedUser"]["response"]["data"][0];
@@ -15,7 +17,7 @@ function generateNotificationReferrerId(notificationId: string, userId: string) 
 }
 
 export function generateGitHubUrl(url: string, notificationId: string, userId?: string, comment = "") {
-  let newUrl: string = url.replace("api.github.com/repos", "github.com");
+  let newUrl = toWebUrl(getGitHubHost(), url);
 
   if (newUrl.indexOf("/pulls/") !== -1) {
     newUrl = newUrl.replace("/pulls/", "/pull/");

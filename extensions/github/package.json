@@ -1306,6 +1306,14 @@
       "title": "Repository List",
       "description": "Comma-separated list of repositories to include/exclude (e.g., 'owner/repo1, owner/repo2')",
       "placeholder": "owner/repo1, owner/repo2, owner/repo3"
+    },
+    {
+      "name": "githubUrl",
+      "type": "textfield",
+      "required": false,
+      "title": "GitHub URL",
+      "description": "Only for GitHub Enterprise. The URL of your instance, e.g. https://github.example.com. Leave empty to use github.com. A personal access token is required when this is set.",
+      "placeholder": "https://github.com"
     }
   ],
   "dependencies": {
@@ -1345,7 +1353,7 @@
     "lint": "ray lint",
     "publish": "npx @raycast/api@latest publish",
     "generate": "graphql-codegen --config codegen.ts",
-    "test": "node --no-warnings --test --experimental-strip-types src/helpers/pull-request-checks.test.ts src/helpers/repository-filter.test.ts src/helpers/mentions.test.ts src/api/viewerStats.test.ts",
+    "test": "node --no-warnings --test --experimental-strip-types src/helpers/pull-request-checks.test.ts src/helpers/repository-filter.test.ts src/helpers/mentions.test.ts src/api/viewerStats.test.ts src/helpers/github-host.test.ts",
     "update-schema": "node scripts/update-graphql-schema.mjs"
   },
   "platforms": [
