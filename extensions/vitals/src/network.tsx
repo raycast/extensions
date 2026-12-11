@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Color, Icon, List, showToast, Toast } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { tint } from "./lib/look";
 import { VitalsError } from "./lib/components";
 import { Network } from "./lib/types";
@@ -8,9 +8,35 @@ import { openVitals, vitals } from "./lib/vitals";
 
 export default function NetworkCommand() {
   const [asksPublic, setAsksPublic] = useState(false);
+  // The "Asking ipquery.io…" toast, settled when the answer comes: the address, or why there is none.
+  const asking = useRef<Toast | null>(null);
   const { data, isLoading, error, revalidate } = usePromise(
     (withPublic: boolean) => vitals<Network>(withPublic ? ["network", "--public"] : ["network"]),
     [asksPublic],
+    {
+      onData: (answer) => {
+        const toast = asking.current;
+        if (!toast) return;
+        asking.current = null;
+        if (answer.public_ip_address) {
+          toast.style = Toast.Style.Success;
+          toast.title = "Public IP address found";
+          toast.message = answer.public_ip_address;
+        } else {
+          toast.style = Toast.Style.Failure;
+          toast.title = "No public IP address";
+          toast.message = answer.public_ip_address_note;
+        }
+      },
+      onError: (failure) => {
+        const toast = asking.current;
+        if (!toast) return;
+        asking.current = null;
+        toast.style = Toast.Style.Failure;
+        toast.title = "Couldn't ask ipquery.io";
+        toast.message = failure.message;
+      },
+    },
   );
   if (error && !data) {
     return (
@@ -25,7 +51,7 @@ export default function NetworkCommand() {
       icon={Icon.Globe}
       shortcut={{ modifiers: ["cmd", "shift"], key: "i" }}
       onAction={async () => {
-        await showToast({ style: Toast.Style.Animated, title: "Asking ipquery.io…" });
+        asking.current = await showToast({ style: Toast.Style.Animated, title: "Asking ipquery.io…" });
         // Asked once already and it found nothing: ask again.
         if (asksPublic) revalidate();
         else setAsksPublic(true);

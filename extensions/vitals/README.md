@@ -4,6 +4,8 @@ What is using your Mac, app by app, from [Vitals](https://vitalsmac.com), the Ac
 
 Vitals counts every helper process under the app that started it, so Chrome is one row with one figure instead of dozens of "Google Chrome Helper" processes. This extension asks the running Vitals app through its `vitals` command and shows the answers in Raycast.
 
+**Vitals is a paid Mac app.** The free trial lasts 3 days with every feature, and needs no account or card. After that, Vitals is a one-time purchase per Mac, with no subscription. See [vitalsmac.com/pricing](https://vitalsmac.com/pricing). The extension itself is free, but it needs Vitals installed to show anything.
+
 ## Commands
 
 - **Top Apps**: the apps using the most CPU, memory, energy, disk or network, refreshed every few seconds. The order holds while you move through the list, so the row you pick stays put; ⌘R ranks it again. Quit, suspend or resume an app, or show it in Vitals. A quicklink can open it on one ranking: `raycast://extensions/attacomsian/vitals/top-apps?launchContext=%7B%22by%22%3A%22memory%22%7D`.
@@ -23,7 +25,7 @@ Nothing is quit without Vitals' verdict. When Vitals says it is safe, Raycast as
 
 ## Requirements
 
-- [Vitals](https://vitalsmac.com) 1.16.4 or later, running. It has a 3-day free trial.
+- [Vitals](https://vitalsmac.com) 1.16.4 or later, running: a paid app with a 3-day free trial ([pricing](https://vitalsmac.com/pricing)).
 - macOS 15 or later.
 - AI Plan Limits needs **Show Usage Limits of Your AI Plans** turned on in Vitals → Settings → Integrations. Setting the fans needs **Full System Metrics**.
 
