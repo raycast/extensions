@@ -3,10 +3,12 @@ import { Action, ActionPanel, Color, Icon, List, getPreferenceValues } from "@ra
 import { BrowserItemActions } from "./components/BrowserItemActions";
 import { FallbackSearchItem } from "./components/FallbackSearchItem";
 import { NotInstalledView } from "./components/NotInstalledView";
+import { PrivateTabQuickItem } from "./components/PrivateTabQuickItem";
 import { useOpenTabs, usePinnedSpaceLookup, useSearchInstalled } from "./hooks/useSearchBrowser";
 import { PRIVACY_AUTOMATION_URL } from "./lib/constants";
 import { getSiteIcon, getSpaceColor } from "./lib/data";
-import { getDomain, matchesQuery } from "./lib/utils";
+import { startNewPrivateTabWithFeedback } from "./lib/private-tab-action";
+import { getDomain, matchesPrivateTabIntent, matchesQuery } from "./lib/utils";
 
 export default function SearchTabsCommand() {
   const [searchText, setSearchText] = useState("");
@@ -97,6 +99,7 @@ export default function SearchTabsCommand() {
   }
 
   const spaces = data?.spaces ?? [];
+  const showPrivateQuickAction = matchesPrivateTabIntent(searchText);
   const hasResults = filteredTabs.length > 0 || filteredPins.length > 0 || filteredRemoteDevices.length > 0;
 
   return (
@@ -150,6 +153,12 @@ export default function SearchTabsCommand() {
               </ActionPanel>
             }
           />
+        </List.Section>
+      )}
+
+      {showPrivateQuickAction && !hasResults && (
+        <List.Section title="Quick Action">
+          <PrivateTabQuickItem />
         </List.Section>
       )}
 
@@ -228,6 +237,12 @@ export default function SearchTabsCommand() {
         </List.Section>
       ))}
 
+      {showPrivateQuickAction && hasResults && (
+        <List.Section title="Quick Action">
+          <PrivateTabQuickItem />
+        </List.Section>
+      )}
+
       {searchText.trim() && (
         <List.Section title={hasResults ? "Web" : "Search Web"}>
           <FallbackSearchItem query={searchText} browserSettings={data?.settings} />
@@ -238,7 +253,18 @@ export default function SearchTabsCommand() {
         <List.EmptyView
           icon={Icon.AppWindowList}
           title="No Open Tabs Found"
-          description="Open a page in Search Browser to see your tabs here. Private tabs are hidden for privacy."
+          description="Open a page in Search Browser or press ⌘⇧N to start a Private Tab. Private tabs are hidden for privacy."
+          actions={
+            <ActionPanel>
+              <Action
+                title="New Private Tab"
+                icon={{ source: Icon.EyeDisabled, tintColor: Color.Purple }}
+                shortcut={{ modifiers: ["cmd", "shift"], key: "n" }}
+                onAction={startNewPrivateTabWithFeedback}
+              />
+              <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
         />
       )}
     </List>

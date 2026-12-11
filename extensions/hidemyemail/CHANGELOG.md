@@ -1,5 +1,9 @@
 # HideMyEmail Changelog
 
+## [Fix stuck loading toast on email creation] - 2026-12-11
+
+- Hide the "Adding email..." toast after creating a new Hide My Email address and await copying it to the clipboard before showing the HUD
+
 ## [Fix iCloud sign-in] - 2026-11-21
 
 - Fixed two-factor sign-in: a correct code answered with HTTP 409 is no longer rejected

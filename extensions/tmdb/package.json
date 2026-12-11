@@ -6,13 +6,13 @@
   "icon": "command-icon.png",
   "author": "Aayush9029",
   "contributors": [
-    "j3lte",
     "joeynotjoe",
     "VBenny42"
   ],
   "pastContributors": [
     "thomaslombart",
-    "andreaselia"
+    "andreaselia",
+    "j3lte"
   ],
   "categories": [
     "Media",
@@ -106,5 +106,8 @@
   "overrides": {
     "axios": "^1.18.0",
     "brace-expansion": "5.0.9"
-  }
+  },
+  "platforms": [
+    "macOS"
+  ]
 }
