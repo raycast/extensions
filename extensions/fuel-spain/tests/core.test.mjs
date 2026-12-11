@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {parseDataset,rank,savings,distance} from '../src/core.ts';
+const base={'Municipio':'Mislata','Provincia':'VALENCIA','Dirección':'Calle ficticia','Rótulo':'Prueba','Tipo Venta':'P','Latitud':'39,47','Longitud (WGS84)':'-0,41','Precio Gasolina 95 E5':'1,500'};
+const dataset=parseDataset({Fecha:'01/01/2026',ResultadoConsulta:'OK',ListaEESSPrecio:[{...base,IDEESS:'1'},{...base,IDEESS:'2','Municipio':'Valencia','Longitud (WGS84)':'-0,40','Precio Gasolina 95 E5':'1,300'},{...base,IDEESS:'3','Precio Gasolina 95 E5':''},{...base,IDEESS:'4','Tipo Venta':'R','Precio Gasolina 95 E5':'0,900'},{...base,IDEESS:'5','Municipio':'Otro','Latitud':'40,00','Precio Gasolina 95 E5':'1,000'}]});
+const prefs={municipality:'Mislata',province:'Valencia',radius:'5',fuel:'g95',liters:'40'};
+test('decimal español, distancia, solo venta pública y orden por precio',()=>assert.deepEqual(rank(dataset,prefs,'g95').stations.map(s=>s.id),['2','1']));
+test('coordenadas opcionales y radio',()=>assert.deepEqual(rank(dataset,{...prefs,coordinates:'39.47, -0.41',radius:'0.3'},'g95').stations.map(s=>s.id),['1']));
+test('municipio o coordenadas inválidos',()=>{assert.throws(()=>rank(dataset,{...prefs,municipality:'No existe'},'g95'));assert.throws(()=>rank(dataset,{...prefs,coordinates:'foo'},'g95'));});
+test('respuesta vacía no válida',()=>assert.throws(()=>parseDataset({ListaEESSPrecio:[]})));
+test('ahorro neto y coste',()=>{const r=savings(40,1.5,1.3,10,7);assert.ok(Math.abs(r.net-7.09)<1e-8);assert.equal(r.cost,52);assert.throws(()=>savings(0,1.5,1.3));});
+test('distancia cero',()=>assert.equal(distance({lat:39,lon:-1},{lat:39,lon:-1}),0));
