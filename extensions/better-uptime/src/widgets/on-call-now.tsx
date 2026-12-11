@@ -74,19 +74,23 @@ export default function OnCallNowWidget() {
       {rows.map((row) => {
         const users = row.shift?.users ?? [];
         const isEveryoneOnHoliday = users.length > 0 && users.every((user) => user.on_holiday);
-        // A filled circle is on call now: green, orange when they're away, red when it's nobody. An outline is coming up.
-        const circle = !row.isCurrent
-          ? { source: Icon.Circle, tintColor: Color.SecondaryText }
-          : {
-              source: Icon.CircleFilled,
-              tintColor: users.length === 0 ? Color.Red : isEveryoneOnHoliday ? Color.Orange : Color.Green,
-            };
+        // The icon says when: a filled circle is on call now (green, orange when they're away, red when it's nobody),
+        // an arrow is up next on that schedule, and a clock is later
+        const when = {
+          current: {
+            tooltip: "On call now",
+            source: Icon.CircleFilled,
+            tintColor: users.length === 0 ? Color.Red : isEveryoneOnHoliday ? Color.Orange : Color.Green,
+          },
+          next: { tooltip: "Up next", source: Icon.ArrowRightCircle, tintColor: Color.Blue },
+          later: { tooltip: "Later", source: Icon.Clock, tintColor: Color.SecondaryText },
+        }[row.state];
 
         return (
           <Widget.List.Item
             key={row.id}
             id={row.id}
-            icon={{ value: circle, tooltip: row.isCurrent ? "On call now" : "Coming up" }}
+            icon={{ value: { source: when.source, tintColor: when.tintColor }, tooltip: when.tooltip }}
             title={users.length > 0 ? users.map(getUserLabel).join(", ") : "No One on Call"}
             // The times are a hover away, so the row stays short enough to read at any width
             accessories={[

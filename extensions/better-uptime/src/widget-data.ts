@@ -167,6 +167,8 @@ export interface OnCallRow {
   // Missing when nobody is on call for the schedule right now
   shift?: OnCallShift;
   isCurrent: boolean;
+  // "next" is the shift that follows the current one on its schedule, and "later" is everything after that
+  state: "current" | "next" | "later";
 }
 
 // The rows of the On Call Now widget, like a calendar: who's on call now for each schedule, then the shifts coming up, soonest first
@@ -176,14 +178,16 @@ export function getOnCallRows(schedules: OnCallScheduleItem[], now: number, limi
     schedule,
     shift: getCurrentShift(schedule, now),
     isCurrent: true,
+    state: "current",
   }));
   const upcoming = schedules
     .flatMap((schedule) =>
-      getUpcomingShifts(schedule, now).map<OnCallRow>((shift) => ({
+      getUpcomingShifts(schedule, now).map<OnCallRow>((shift, index) => ({
         id: `${schedule.id}-${shift.starts_at}`,
         schedule,
         shift,
         isCurrent: false,
+        state: index === 0 ? "next" : "later",
       })),
     )
     .sort((a, b) => new Date(a.shift?.starts_at ?? 0).getTime() - new Date(b.shift?.starts_at ?? 0).getTime());
