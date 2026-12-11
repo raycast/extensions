@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add WorkNext MCP Server] - {PR_MERGE_DATE}
+## [Add WorkNext MCP Server] - 2026-12-11
 
 - Add WorkNext to the official registry: what to work on next from your Gmail, Slack and Google Calendar, plus replies, meetings and Google Docs you approve. 16 tools. Hosted Streamable HTTP server at https://worknext.tech/mcp with OAuth 2.1 sign-in (dynamic client registration and client ID metadata documents), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
