@@ -1,19 +1,17 @@
-import { Action, ActionPanel, Alert, Color, confirmAlert, Icon, showToast, Toast, Widget } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Widget } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { apiFetch, fetchTeamLogos } from "../api";
 import { endpoints, incidentStatusMap } from "../constants";
 import { formatShortDuration, getDashboardListUrl, getDashboardUrl } from "../format";
-import { IncidentItem, IncidentsResponse } from "../interface";
+import { getIncidentName } from "../incident";
+import { updateIncident } from "../incident-actions";
+import { IncidentsResponse } from "../interface";
 import { getTeamIcon, hasSeveralTeams } from "../team";
 import { getErrorMessage } from "../utils";
 import { ActionOpenCommand, ActionRefresh, useRefreshWhileVisible, useTeamId } from "../widget-actions";
 
 // A widget shows up to twelve items
 const LIMIT = 12;
-
-function getIncidentName(incident: IncidentItem) {
-  return incident.attributes.name || incident.attributes.cause || `Incident ${incident.id}`;
-}
 
 export default function OngoingIncidentsWidget() {
   const teamId = useTeamId();
@@ -37,37 +35,6 @@ export default function OngoingIncidentsWidget() {
   const showTeam = hasSeveralTeams(incidents ?? []);
 
   useRefreshWhileVisible(revalidate, 60);
-
-  // Toasts and alerts are fine here, because these run from an action
-  async function update(incident: IncidentItem, action: "acknowledge" | "resolve") {
-    if (
-      action === "resolve" &&
-      !(await confirmAlert({
-        title: "Resolve Incident?",
-        message: `"${getIncidentName(incident)}" will be marked as resolved, and everyone who was alerted gets notified.`,
-        primaryAction: { title: "Resolve", style: Alert.ActionStyle.Default },
-      }))
-    ) {
-      return;
-    }
-
-    const toast = await showToast({
-      style: Toast.Style.Animated,
-      title: action === "resolve" ? "Resolving incident..." : "Acknowledging incident...",
-    });
-
-    try {
-      await apiFetch(`${endpoints.incidents}/${incident.id}/${action}`, { method: "POST" });
-
-      toast.style = Toast.Style.Success;
-      toast.title = action === "resolve" ? "Incident resolved" : "Incident acknowledged";
-      revalidate();
-    } catch (updateError) {
-      toast.style = Toast.Style.Failure;
-      toast.title = action === "resolve" ? "Unable to resolve incident" : "Unable to acknowledge incident";
-      toast.message = getErrorMessage(updateError);
-    }
-  }
 
   const now = Date.now();
 
@@ -129,9 +96,17 @@ export default function OngoingIncidentsWidget() {
                   url={getDashboardUrl("incidents", incident.id, attributes.team_id)}
                 />
                 {!isAcknowledged && (
-                  <Action title="Acknowledge" icon={Icon.Eye} onAction={() => update(incident, "acknowledge")} />
+                  <Action
+                    title="Acknowledge"
+                    icon={Icon.Eye}
+                    onAction={() => updateIncident(incident, "acknowledge", revalidate)}
+                  />
                 )}
-                <Action title="Resolve" icon={Icon.CheckCircle} onAction={() => update(incident, "resolve")} />
+                <Action
+                  title="Resolve"
+                  icon={Icon.CheckCircle}
+                  onAction={() => updateIncident(incident, "resolve", revalidate)}
+                />
                 {attributes.url && <Action.OpenInBrowser title="Open URL in Browser" url={attributes.url} />}
                 <Action.CopyToClipboard title="Copy Incident ID" content={incident.id} />
               </ActionPanel>

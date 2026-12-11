@@ -6,7 +6,6 @@ import { checkFrequencies, endpoints, hostTimeouts, httpTimeouts, monitorTypes, 
 import { formatDuration } from "./format";
 import { useMonitorGroups } from "./hooks";
 import {
-  allRegions,
   buildMonitorPayload,
   defaultPorts,
   hasDefaultPorts,
@@ -21,27 +20,9 @@ import {
   validateRequestBody,
   validateStatusCodes,
   validateUrl,
+  defaultMonitorValues,
 } from "./monitor-payload";
 import { getErrorMessage } from "./utils";
-
-const defaultValues: MonitorFormValues = {
-  monitor_type: "status",
-  url: "",
-  pronounceable_name: "",
-  required_keyword: "",
-  expected_status_codes: "",
-  port: "",
-  request_body: "",
-  check_frequency: "180",
-  http_timeout: "30",
-  host_timeout: "5000",
-  regions: allRegions,
-  monitor_group_id: "",
-  email: true,
-  sms: false,
-  call: false,
-  push: false,
-};
 
 type AddMonitorProps = Partial<LaunchProps<{ draftValues: MonitorFormValues }>> & {
   // Fills in the form, for example with the URL of a browser tab
@@ -56,7 +37,7 @@ export default function AddMonitorCommand({ initialValues, description, onCreate
   const { data: groups = [] } = useMonitorGroups();
 
   // The validation of a field depends on other fields, so it reads the latest values from here
-  const latestValues = useRef<MonitorFormValues>(defaultValues);
+  const latestValues = useRef<MonitorFormValues>(defaultMonitorValues);
 
   const { handleSubmit, itemProps, values } = useForm<MonitorFormValues>({
     async onSubmit(formValues) {
@@ -79,7 +60,7 @@ export default function AddMonitorCommand({ initialValues, description, onCreate
         toast.message = getErrorMessage(error);
       }
     },
-    initialValues: { ...defaultValues, ...initialValues, ...launchProps.draftValues },
+    initialValues: { ...defaultMonitorValues, ...initialValues, ...launchProps.draftValues },
     validation: {
       url: (value) => validateUrl(value, latestValues.current.monitor_type),
       required_keyword: (value) => validateKeyword(value, latestValues.current.monitor_type),
