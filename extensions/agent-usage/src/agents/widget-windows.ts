@@ -221,6 +221,21 @@ function zaiWindowMinutes(entry: ZaiLimitEntry): number | null {
 }
 
 /**
+ * z.ai's percentage is USED, not remaining. When the API omits it, derive it from
+ * the counts like the main command's `getRemainingNumericPercent` does.
+ */
+function zaiRemaining(entry: ZaiLimitEntry): number | undefined {
+  if (entry.percentage != null) return 100 - entry.percentage;
+  if (entry.remaining != null && entry.usage != null) {
+    const total = entry.remaining + entry.usage;
+    if (total > 0) return percentOf(entry.remaining, total);
+    // No usage on a zero quota means the quota is untouched.
+    if (entry.remaining === 0 && entry.usage === 0) return 100;
+  }
+  return undefined;
+}
+
+/**
  * z.ai reports percentage USED; only the token windows are time-based quotas.
  * The parser fills `tokenLimit` first, so a weekly-only plan lands there; classify
  * each window by its reported duration instead of by which field it's in.
@@ -230,16 +245,25 @@ export function getZaiWindows(usage: ZaiUsage): WidgetWindow[] {
     { entry: usage.tokenLimit, fallbackKey: "short" },
     { entry: usage.weeklyTokenLimit, fallbackKey: "week" },
   ].flatMap(({ entry, fallbackKey }): Candidate[] => {
-    if (!entry || entry.percentage == null) return [];
+    const remaining = entry ? zaiRemaining(entry) : undefined;
+    if (!entry || remaining === undefined) return [];
     const minutes = zaiWindowMinutes(entry);
     const key =
       minutes === null ? fallbackKey : minutes >= 28 * 1440 ? "month" : minutes >= 7 * 1440 ? "week" : "short";
     const label =
       key === "week" ? "Week" : key === "month" ? "Month" : minutes === null ? "Short" : formatMinutes(minutes);
-    return [{ key, label, remaining: 100 - entry.percentage, resetsAt: resetFromDate(entry.resetTime) }];
+    return [{ key, label, remaining, resetsAt: resetFromDate(entry.resetTime) }];
   });
-  // Keep one window per metric if two entries classify alike.
-  return windows(...candidates.filter((c, i) => candidates.findIndex((o) => o.key === c.key) === i));
+  // Two entries can classify into one metric (e.g. a 5h and a 1d window both "short");
+  // keep the one with the least remaining quota so Tightest Limit stays tightest.
+  const tightest = new Map<string, Candidate>();
+  for (const candidate of candidates) {
+    const current = tightest.get(candidate.key);
+    if (!current || (candidate.remaining ?? Infinity) < (current.remaining ?? Infinity)) {
+      tightest.set(candidate.key, candidate);
+    }
+  }
+  return windows(...tightest.values());
 }
 
 export function getKimiWindows(usage: KimiUsage): WidgetWindow[] {

@@ -9,7 +9,7 @@ import type { KimiUsage } from "../kimi/types.ts";
 import type { MinimaxCNUsage } from "../minimaxcn/types.ts";
 import type { MistralUsage } from "../mistral/types.ts";
 import type { OpencodegoUsage } from "../opencode-go/types.ts";
-import type { ZaiUsage } from "../zai/types.ts";
+import type { ZaiLimitEntry, ZaiUsage } from "../zai/types.ts";
 import { WIDGET_METRICS } from "./widget-metrics.ts";
 import {
   getClaudeWindows,
@@ -214,4 +214,47 @@ test("Claude prefers the absolute reset time and skips it for caches that predat
     { key: "5h", label: "5h", remaining: 50, resetsAt: Date.parse(resetsAt) },
     { key: "week", label: "Week", remaining: 70 },
   ]);
+});
+
+test("z.ai keeps the tightest quota when two windows share a slot", () => {
+  const entry = (windowDescription: string, remaining: number, resetTime: string | null = null) =>
+    ({
+      type: "TOKENS_LIMIT",
+      windowDescription,
+      usage: null,
+      currentValue: null,
+      remaining: null,
+      percentage: 100 - remaining,
+      usageDetails: [],
+      resetTime,
+    }) as unknown as ZaiLimitEntry;
+  const usage = (tokenLimit: unknown, weeklyTokenLimit: unknown) =>
+    ({ tokenLimit, weeklyTokenLimit, timeLimit: null, weeklyTimeLimit: null, planName: null }) as unknown as ZaiUsage;
+
+  // A daily window with 95% left must not hide a 5h window with 0% left.
+  assert.deepEqual(getZaiWindows(usage(entry("1 days", 95), entry("5 hours", 0, "2026-12-10T14:00:00.000Z"))), [
+    { key: "short", label: "5h", remaining: 0, resetsAt: Date.parse("2026-12-10T14:00:00.000Z") },
+  ]);
+});
+
+test("z.ai falls back to counts when the API omits the percentage", () => {
+  const counts = (remaining: number | null, usage: number | null) =>
+    ({
+      type: "TOKENS_LIMIT",
+      windowDescription: "5 hours",
+      usage,
+      currentValue: null,
+      remaining,
+      percentage: null,
+      usageDetails: [],
+      resetTime: null,
+    }) as unknown as ZaiLimitEntry;
+  const usage = (tokenLimit: unknown) =>
+    ({ tokenLimit, weeklyTokenLimit: null, timeLimit: null, weeklyTimeLimit: null, planName: null }) as ZaiUsage;
+
+  assert.deepEqual(getZaiWindows(usage(counts(30, 70))), [{ key: "short", label: "5h", remaining: 30 }]);
+  // An untouched zero quota is full, as in the main command.
+  assert.deepEqual(getZaiWindows(usage(counts(0, 0))), [{ key: "short", label: "5h", remaining: 100 }]);
+  // Neither field gives a reading.
+  assert.deepEqual(getZaiWindows(usage(counts(null, 10))), []);
 });
