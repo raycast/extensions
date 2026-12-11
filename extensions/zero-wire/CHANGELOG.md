@@ -1,5 +1,9 @@
 # Zero Wire Changelog
 
+## [Add Widget] - {PR_MERGE_DATE}
+
+- Add a Latest Briefings widget that lists current briefings, with unread saved briefings and followed technologies first.
+
 ## [Initial Version] - 2026-11-05
 
 - Search Zero Wire security briefings by title, CVE, or technology tag.

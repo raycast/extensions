@@ -1,5 +1,14 @@
 # Dev Cache Cleaner Changelog
 
+## [Reclaimable Space Widget] - 2026-12-11
+
+- Reclaimable Space widget: in Root Search, the space the last scan found, the part Clean Safe Caches removes, and the free space on your disk with a ring for how full it is
+- The widget reads the last scan and never scans on its own; a scan more than a day old shows a clock, with its age in the tooltip. Scan Caches and Clean Safe Caches are its actions
+- Clean Safe Caches now saves its fresh scan as the last scan the widget and the menu bar read, and after cleaning keeps what each cache left, measured again: a cache a tool only pruned stays with its new size
+- The Cache Status menu bar now scans again in the background once the last scan is a day old, so the menu bar and the widget stay current without opening Scan Caches
+- The menu bar's safe total now counts what Clean Safe Caches removes, as the widget does
+- Updated to `@raycast/api` 2.16.1
+
 ## [Raycast 2 Compatibility] - 2026-08-27
 
 - Updated to `@raycast/api` 2.x

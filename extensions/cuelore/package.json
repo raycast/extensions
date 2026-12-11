@@ -1,0 +1,84 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "cuelore",
+  "title": "Cuelore",
+  "description": "Search Cuelore and save links, images and tabs with a Cuelore account; saving beyond the free plan's 100 saves needs a paid plan.",
+  "icon": "icon.png",
+  "author": "Nowela",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Design Tools",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "search",
+      "title": "Search Cuelore",
+      "subtitle": "Cuelore",
+      "description": "Search your saved references by what they look like.",
+      "mode": "view"
+    },
+    {
+      "name": "save-tab",
+      "title": "Save Current Tab",
+      "subtitle": "Cuelore",
+      "description": "Save the page open in your browser.",
+      "mode": "no-view"
+    },
+    {
+      "name": "save-clipboard",
+      "title": "Save Clipboard",
+      "subtitle": "Cuelore",
+      "description": "Save the link or image on the clipboard.",
+      "mode": "no-view"
+    },
+    {
+      "name": "save",
+      "title": "Save to Cuelore",
+      "subtitle": "Cuelore",
+      "description": "Save a link with a note and a board.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiKey",
+      "type": "password",
+      "required": true,
+      "title": "API Key",
+      "description": "In Cuelore: Settings, Developer, Create key.",
+      "placeholder": "insp_…"
+    },
+    {
+      "name": "siteUrl",
+      "type": "textfield",
+      "required": false,
+      "default": "https://cuelore.com",
+      "title": "Address",
+      "description": "Only change this for a self-hosted Cuelore.",
+      "placeholder": "https://cuelore.com"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

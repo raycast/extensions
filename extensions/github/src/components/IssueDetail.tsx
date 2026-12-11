@@ -15,9 +15,11 @@ type IssueDetailProps = {
   initialIssue: IssueFieldsFragment;
   viewer?: UserFieldsFragment;
   mutateList?: RevalidateList;
+  /** Rendered as the command's root view, where Raycast already shows the command title. */
+  isRoot?: boolean;
 };
 
-export default function IssueDetail({ initialIssue, mutateList }: IssueDetailProps) {
+export default function IssueDetail({ initialIssue, mutateList, isRoot = false }: IssueDetailProps) {
   const { github } = getGitHubClient();
 
   const viewer = useViewer();
@@ -48,7 +50,7 @@ export default function IssueDetail({ initialIssue, mutateList }: IssueDetailPro
     <Detail
       isLoading={isLoading}
       markdown={markdown}
-      navigationTitle={`#${issue.number}`}
+      navigationTitle={isRoot ? undefined : `#${issue.number}`}
       metadata={
         <Detail.Metadata>
           <Detail.Metadata.Label title="Repository" text={issue.repository.nameWithOwner} />

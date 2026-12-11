@@ -1,10 +1,10 @@
 import type { Airline, Alliance, AllianceAssetType, AssetType, HistoricalMarks } from "soaring-symbols";
 
-// The npm release line the extension reads, served by jsDelivr. Every 0.5.x
+// The npm release line the extension reads, served by jsDelivr. Every 0.6.x
 // release (new airlines, fixed SVGs) arrives without a store update; a
-// breaking 0.6.0 never does. Move this, and the soaring-symbols dependency,
+// breaking 0.7.0 never does. Move this, and the soaring-symbols dependency,
 // to the next line in the same extension update.
-export const DATA_LINE = "0.5";
+export const DATA_LINE = "0.6";
 
 // Asks jsDelivr which release the line points at now, e.g. "0.2.4"
 export const RESOLVE_URL = `https://data.jsdelivr.com/v1/packages/npm/soaring-symbols/resolved?specifier=${DATA_LINE}`;
@@ -82,10 +82,22 @@ export const groupAirlines = (airlines: Airline[]) => {
   return { bySlug, parents, subsidiaries };
 };
 
-// The folder of the current marks, or with `mark` of the older ones
+// The folder of the current marks (airlines/ from 0.6, assets/ before), or with `mark` of the older ones
 // introduced in mark.since
-const assetUrl = (airline: Airline, file: string, mark?: HistoricalMarks) =>
-  dataFileUrl(`assets/${airline.slug}${mark ? `/history/${mark.since}` : ""}/${file}.svg`);
+export const assetUrl = (airline: Airline, file: string, mark?: HistoricalMarks) =>
+  dataFileUrl(`airlines/${airline.slug}${mark ? `/history/${mark.since}` : ""}/${file}.svg`);
+
+// Other tail designs an airline flies beside its usual tail (JetBlue's
+// patterns), in the airline's order, each in airlines/<slug>/tails/<tail
+// slug>/ with only the tail type. `tails` comes in a 0.6 patch release; the
+// type is spelled out until the bundled dependency has it.
+export interface OtherTail {
+  name: string;
+  slug: string;
+  assets: Partial<Record<string, { color?: boolean; mono?: boolean; dark?: boolean }>>;
+}
+type WithTails = Airline & { tails?: readonly OtherTail[] };
+export const otherTails = (airline: WithTails): readonly OtherTail[] => airline.tails ?? [];
 
 // Whether fetched JSON is a usable airline list: a non-empty array of
 // airlines that each have a slug and assets. Anything else, including an
@@ -108,6 +120,12 @@ export interface AssetTile {
    * data ships one (from 0.5.0), offered to copy and download.
    */
   dark?: { url: string; fileName: string };
+  /**
+   * The grid section the tile goes in when it isn't its type's own, e.g. one
+   * of the airline's other tails: `{ key: "tails/dots", title: "Tail · Dots",
+   * name: "Dots" }`, whose `name` the tile's title starts with.
+   */
+  section?: { key: string; title: string; name?: string };
 }
 
 // A tile for each file of the given types: the color version, with its
@@ -118,6 +136,7 @@ const tilesFor = (
   assets: Partial<Record<string, { color?: boolean; mono?: boolean; dark?: boolean }>>,
   url: (variant: string) => string,
   fileName: (variant: string) => string,
+  section?: AssetTile["section"],
 ): AssetTile[] =>
   types.flatMap((type) => {
     const info = assets[type];
@@ -130,19 +149,31 @@ const tilesFor = (
       fileName: fileName(variant),
       mono: variant !== type,
       ...(variant === type && dark ? { dark } : {}),
+      ...(section ? { section } : {}),
     }));
   });
 
 // A tile for each file the airline ships (a -mono one is always there for
-// single-color marks). With `mark`, the files of that older set from the
-// airline's history.
-export const getAssetTiles = (airline: Airline, mark?: HistoricalMarks): AssetTile[] =>
-  tilesFor(
+// single-color marks), the airline's other tails last, each in a section of
+// its own. With `mark`, the files of that older set from the airline's
+// history, which has no other tails.
+export const getAssetTiles = (airline: Airline, mark?: HistoricalMarks): AssetTile[] => [
+  ...tilesFor(
     ASSET_TYPES,
     mark?.assets ?? airline.assets,
     (variant) => assetUrl(airline, variant, mark),
     (variant) => [airline.slug, mark?.since, variant].filter(Boolean).join("-") + ".svg",
-  );
+  ),
+  ...(mark ? [] : otherTails(airline)).flatMap((tail) =>
+    tilesFor(
+      ["tail"],
+      tail.assets ?? {},
+      (variant) => dataFileUrl(`airlines/${airline.slug}/tails/${tail.slug}/${variant}.svg`),
+      (variant) => `${airline.slug}-${tail.slug}-${variant}.svg`,
+      { key: `tails/${tail.slug}`, title: `Tail · ${tail.name}`, name: tail.name },
+    ),
+  ),
+];
 
 // A tile's mark type and kind, from its variant: "logo-stacked-mono" is the
 // Logo Stacked type's Monochrome file
@@ -164,25 +195,38 @@ export const tileKind = (variant: string): { type: string; title: string } => {
 };
 
 // One section per mark type, in the order the tiles come in (logo, stacked
-// logo, icon, tail), as the website's rows: the color file, the monochrome
-// one and, with `dark`, the -dark.svg, each tile named by its kind. A type
-// with no files has no section.
+// logo, icon, tail, then each other tail), as the website's rows: the color
+// file, the monochrome one and, with `dark`, the -dark.svg, each tile named
+// by its kind. A type with no files has no section.
 export const typeSections = (
   tiles: AssetTile[],
   { dark = false } = {},
 ): { key: string; title: string; tiles: AssetTile[] }[] => {
   const withDark = tiles.flatMap((tile) =>
     dark && tile.dark
-      ? [tile, { variant: `${tile.variant}-dark`, url: tile.dark.url, fileName: tile.dark.fileName, mono: false }]
+      ? [
+          tile,
+          {
+            variant: `${tile.variant}-dark`,
+            url: tile.dark.url,
+            fileName: tile.dark.fileName,
+            mono: false,
+            ...(tile.section ? { section: tile.section } : {}),
+          },
+        ]
       : [tile],
   );
-  const types = [...new Set(withDark.map((tile) => tileKind(tile.variant).type))];
+  const sectionOf = (tile: AssetTile) => {
+    const type = tileKind(tile.variant).type;
+    return tile.section ?? { key: type, title: typeTitle(type) };
+  };
+  const sections = new Map(withDark.map((tile) => [sectionOf(tile).key, sectionOf(tile)]));
   const order = (tile: AssetTile) => ["Color", "Monochrome", "Dark Background"].indexOf(tileKind(tile.variant).title);
 
-  return types.map((type) => ({
-    key: type,
-    title: typeTitle(type),
-    tiles: withDark.filter((tile) => tileKind(tile.variant).type === type).sort((a, b) => order(a) - order(b)),
+  return [...sections.values()].map(({ key, title }) => ({
+    key,
+    title,
+    tiles: withDark.filter((tile) => sectionOf(tile).key === key).sort((a, b) => order(a) - order(b)),
   }));
 };
 

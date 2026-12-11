@@ -39,6 +39,14 @@
       "interval": "30s"
     }
   ],
+  "widgets": [
+    {
+      "name": "vpn-services",
+      "title": "VPN Services",
+      "description": "Your VPN services and whether each is connected, with a click to connect or disconnect",
+      "interval": "5m"
+    }
+  ],
   "preferences": [
     {
       "name": "hideInvalidDevices",
@@ -77,14 +85,14 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.4.0",
+    "@raycast/api": "^2.16.1",
     "proper-lockfile": "^4.1.2"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
     "@types/node": "22.19.17",
     "@types/proper-lockfile": "^4.1.4",
-    "@types/react": "19.0.10",
+    "@types/react": "19.3.0",
     "eslint": "^10.10.0",
     "prettier": "^3.9.6",
     "react-test-renderer": "19.0.0",

@@ -3,6 +3,9 @@
 # dependencies
 /node_modules
 
+# The Store builds with npm and package-lock.json; another package manager's lockfile stays local
+pnpm-lock.yaml
+
 # Raycast specific files
 raycast-env.d.ts
 .raycast-swift-build

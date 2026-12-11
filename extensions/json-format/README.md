@@ -16,4 +16,5 @@ Format JSON indents JSON with the indentation you choose. It also handles JSON t
 ## Preferences
 
 - **Indentation**: a tab (default), or 2, 4 or 8 spaces.
+- **Format like Prettier**: put the brackets of each object on their own lines and keep short arrays on one line, the way Prettier formats JSON. Off by default.
 - **Automatically paste the formatted JSON**: paste the result into the active app instead of only copying it.

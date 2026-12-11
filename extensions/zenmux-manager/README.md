@@ -35,6 +35,10 @@ The Model API Key and the Platform API Key are not interchangeable. Model calls 
 - **ZenMux Status**: Inline quota and PAYG balance in Raycast, refreshed every 2 minutes.
 - **Show ZenMux Usage**: Full account dashboard.
 
+## Widget
+
+On Raycast 2.16 or later, open **Manage Widgets** and add **ZenMux Usage**. It shows your 5-hour and 7-day remaining quota and PAYG balance. Press Enter on the widget to open the full usage dashboard.
+
 ## Raycast AI
 
 This extension includes AI tools that let Raycast AI answer questions about your current ZenMux account data and search curated ZenMux documentation. In Raycast AI, mention this extension and ask questions such as:

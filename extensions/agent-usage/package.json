@@ -33,7 +33,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@raycast/api": "^2.7.3",
+    "@raycast/api": "^2.16.0",
     "@raycast/utils": "^2.3.2",
     "undici": "^8.12.1",
     "zod": "^4.6.7"
@@ -41,7 +41,7 @@
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
     "@types/node": "22.20.5",
-    "@types/react": "19.0.10",
+    "@types/react": "^19.3.0",
     "eslint": "^9.39.5",
     "prettier": "^3.9.10",
     "typescript": "^5.9.3"
@@ -72,6 +72,817 @@
       "description": "Refresh cached usage for enabled providers in the background",
       "mode": "no-view",
       "interval": "1m"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "agent-usage-widget",
+      "title": "Agent Usage",
+      "description": "Up to three agents, each as its logo tinted by remaining quota inside a progress ring, with the percentage beside it",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "widgetAgent1",
+          "type": "dropdown",
+          "title": "Agent 1",
+          "description": "What this slot shows: an agent and which of its quotas to track (5-hour, weekly, API…). Tightest Limit follows the agent's most constrained quota. Auto picks the next visible agent; None hides the slot.",
+          "default": "auto",
+          "required": false,
+          "data": [
+            {
+              "title": "Auto (Next Visible Agent)",
+              "value": "auto"
+            },
+            {
+              "title": "None",
+              "value": "none"
+            },
+            {
+              "title": "AIHubMix",
+              "value": "aihubmix"
+            },
+            {
+              "title": "Amp · Tightest Limit",
+              "value": "amp"
+            },
+            {
+              "title": "Amp · Amp Free",
+              "value": "amp:free"
+            },
+            {
+              "title": "Amp · Subscription (Other)",
+              "value": "amp:other"
+            },
+            {
+              "title": "Amp · Subscription (Orb)",
+              "value": "amp:orb"
+            },
+            {
+              "title": "Antigravity",
+              "value": "antigravity"
+            },
+            {
+              "title": "Claude · Tightest Limit",
+              "value": "claude"
+            },
+            {
+              "title": "Claude · 5-Hour Window",
+              "value": "claude:5h"
+            },
+            {
+              "title": "Claude · Weekly Window",
+              "value": "claude:week"
+            },
+            {
+              "title": "ClinePass · Tightest Limit",
+              "value": "clinepass"
+            },
+            {
+              "title": "ClinePass · 5-Hour Window",
+              "value": "clinepass:5h"
+            },
+            {
+              "title": "ClinePass · Weekly Window",
+              "value": "clinepass:week"
+            },
+            {
+              "title": "ClinePass · Monthly Window",
+              "value": "clinepass:month"
+            },
+            {
+              "title": "Codex · Tightest Limit",
+              "value": "codex"
+            },
+            {
+              "title": "Codex · 5-Hour Window",
+              "value": "codex:5h"
+            },
+            {
+              "title": "Codex · Weekly Window",
+              "value": "codex:week"
+            },
+            {
+              "title": "Codex · Code Review",
+              "value": "codex:review"
+            },
+            {
+              "title": "Copilot · Tightest Limit",
+              "value": "copilot"
+            },
+            {
+              "title": "Copilot · AI Credits",
+              "value": "copilot:credits"
+            },
+            {
+              "title": "Copilot · Chat",
+              "value": "copilot:chat"
+            },
+            {
+              "title": "Cursor · Tightest Limit",
+              "value": "cursor"
+            },
+            {
+              "title": "Cursor · Total",
+              "value": "cursor:total"
+            },
+            {
+              "title": "Cursor · Auto",
+              "value": "cursor:auto"
+            },
+            {
+              "title": "Cursor · API",
+              "value": "cursor:api"
+            },
+            {
+              "title": "DeepSeek",
+              "value": "deepseek"
+            },
+            {
+              "title": "Droid · Tightest Limit",
+              "value": "droid"
+            },
+            {
+              "title": "Droid · Standard",
+              "value": "droid:standard"
+            },
+            {
+              "title": "Droid · Premium",
+              "value": "droid:premium"
+            },
+            {
+              "title": "Gemini · Tightest Limit",
+              "value": "gemini"
+            },
+            {
+              "title": "Gemini · Pro",
+              "value": "gemini:pro"
+            },
+            {
+              "title": "Gemini · Flash",
+              "value": "gemini:flash"
+            },
+            {
+              "title": "Grok · Tightest Limit",
+              "value": "grok"
+            },
+            {
+              "title": "Grok · Credit Window",
+              "value": "grok:credits"
+            },
+            {
+              "title": "Kimi · Tightest Limit",
+              "value": "kimi"
+            },
+            {
+              "title": "Kimi · Rate Window",
+              "value": "kimi:rate"
+            },
+            {
+              "title": "Kimi · Quota",
+              "value": "kimi:quota"
+            },
+            {
+              "title": "MiniMax · Tightest Limit",
+              "value": "minimax"
+            },
+            {
+              "title": "MiniMax · 5-Hour Window",
+              "value": "minimax:5h"
+            },
+            {
+              "title": "MiniMax · Weekly Window",
+              "value": "minimax:week"
+            },
+            {
+              "title": "MinimaxCN · Tightest Limit",
+              "value": "minimaxcn"
+            },
+            {
+              "title": "MinimaxCN · 5-Hour Window",
+              "value": "minimaxcn:5h"
+            },
+            {
+              "title": "MinimaxCN · Weekly Window",
+              "value": "minimaxcn:week"
+            },
+            {
+              "title": "Mistral · Tightest Limit",
+              "value": "mistral"
+            },
+            {
+              "title": "Mistral · API",
+              "value": "mistral:api"
+            },
+            {
+              "title": "Mistral · Vibe & Studio",
+              "value": "mistral:studio"
+            },
+            {
+              "title": "OpenCode Go · Tightest Limit",
+              "value": "opencode-go"
+            },
+            {
+              "title": "OpenCode Go · 5-Hour Window",
+              "value": "opencode-go:5h"
+            },
+            {
+              "title": "OpenCode Go · Weekly Window",
+              "value": "opencode-go:week"
+            },
+            {
+              "title": "OpenCode Go · Monthly Window",
+              "value": "opencode-go:month"
+            },
+            {
+              "title": "OpenRouter",
+              "value": "openrouter"
+            },
+            {
+              "title": "Raycast",
+              "value": "raycast"
+            },
+            {
+              "title": "Synthetic · Tightest Limit",
+              "value": "synthetic"
+            },
+            {
+              "title": "Synthetic · Subscription",
+              "value": "synthetic:subscription"
+            },
+            {
+              "title": "Synthetic · Search (Hourly)",
+              "value": "synthetic:search"
+            },
+            {
+              "title": "Synthetic · Free Tool Calls",
+              "value": "synthetic:tools"
+            },
+            {
+              "title": "z.ai · Tightest Limit",
+              "value": "zai"
+            },
+            {
+              "title": "z.ai · Short Window (5-Hour/Daily)",
+              "value": "zai:short"
+            },
+            {
+              "title": "z.ai · Weekly Window",
+              "value": "zai:week"
+            },
+            {
+              "title": "z.ai · Monthly Window",
+              "value": "zai:month"
+            }
+          ]
+        },
+        {
+          "name": "widgetAgent2",
+          "type": "dropdown",
+          "title": "Agent 2",
+          "description": "Agent and quota shown in slot 2. The same agent can appear in several slots with different quotas.",
+          "default": "auto",
+          "required": false,
+          "data": [
+            {
+              "title": "Auto (Next Visible Agent)",
+              "value": "auto"
+            },
+            {
+              "title": "None",
+              "value": "none"
+            },
+            {
+              "title": "AIHubMix",
+              "value": "aihubmix"
+            },
+            {
+              "title": "Amp · Tightest Limit",
+              "value": "amp"
+            },
+            {
+              "title": "Amp · Amp Free",
+              "value": "amp:free"
+            },
+            {
+              "title": "Amp · Subscription (Other)",
+              "value": "amp:other"
+            },
+            {
+              "title": "Amp · Subscription (Orb)",
+              "value": "amp:orb"
+            },
+            {
+              "title": "Antigravity",
+              "value": "antigravity"
+            },
+            {
+              "title": "Claude · Tightest Limit",
+              "value": "claude"
+            },
+            {
+              "title": "Claude · 5-Hour Window",
+              "value": "claude:5h"
+            },
+            {
+              "title": "Claude · Weekly Window",
+              "value": "claude:week"
+            },
+            {
+              "title": "ClinePass · Tightest Limit",
+              "value": "clinepass"
+            },
+            {
+              "title": "ClinePass · 5-Hour Window",
+              "value": "clinepass:5h"
+            },
+            {
+              "title": "ClinePass · Weekly Window",
+              "value": "clinepass:week"
+            },
+            {
+              "title": "ClinePass · Monthly Window",
+              "value": "clinepass:month"
+            },
+            {
+              "title": "Codex · Tightest Limit",
+              "value": "codex"
+            },
+            {
+              "title": "Codex · 5-Hour Window",
+              "value": "codex:5h"
+            },
+            {
+              "title": "Codex · Weekly Window",
+              "value": "codex:week"
+            },
+            {
+              "title": "Codex · Code Review",
+              "value": "codex:review"
+            },
+            {
+              "title": "Copilot · Tightest Limit",
+              "value": "copilot"
+            },
+            {
+              "title": "Copilot · AI Credits",
+              "value": "copilot:credits"
+            },
+            {
+              "title": "Copilot · Chat",
+              "value": "copilot:chat"
+            },
+            {
+              "title": "Cursor · Tightest Limit",
+              "value": "cursor"
+            },
+            {
+              "title": "Cursor · Total",
+              "value": "cursor:total"
+            },
+            {
+              "title": "Cursor · Auto",
+              "value": "cursor:auto"
+            },
+            {
+              "title": "Cursor · API",
+              "value": "cursor:api"
+            },
+            {
+              "title": "DeepSeek",
+              "value": "deepseek"
+            },
+            {
+              "title": "Droid · Tightest Limit",
+              "value": "droid"
+            },
+            {
+              "title": "Droid · Standard",
+              "value": "droid:standard"
+            },
+            {
+              "title": "Droid · Premium",
+              "value": "droid:premium"
+            },
+            {
+              "title": "Gemini · Tightest Limit",
+              "value": "gemini"
+            },
+            {
+              "title": "Gemini · Pro",
+              "value": "gemini:pro"
+            },
+            {
+              "title": "Gemini · Flash",
+              "value": "gemini:flash"
+            },
+            {
+              "title": "Grok · Tightest Limit",
+              "value": "grok"
+            },
+            {
+              "title": "Grok · Credit Window",
+              "value": "grok:credits"
+            },
+            {
+              "title": "Kimi · Tightest Limit",
+              "value": "kimi"
+            },
+            {
+              "title": "Kimi · Rate Window",
+              "value": "kimi:rate"
+            },
+            {
+              "title": "Kimi · Quota",
+              "value": "kimi:quota"
+            },
+            {
+              "title": "MiniMax · Tightest Limit",
+              "value": "minimax"
+            },
+            {
+              "title": "MiniMax · 5-Hour Window",
+              "value": "minimax:5h"
+            },
+            {
+              "title": "MiniMax · Weekly Window",
+              "value": "minimax:week"
+            },
+            {
+              "title": "MinimaxCN · Tightest Limit",
+              "value": "minimaxcn"
+            },
+            {
+              "title": "MinimaxCN · 5-Hour Window",
+              "value": "minimaxcn:5h"
+            },
+            {
+              "title": "MinimaxCN · Weekly Window",
+              "value": "minimaxcn:week"
+            },
+            {
+              "title": "Mistral · Tightest Limit",
+              "value": "mistral"
+            },
+            {
+              "title": "Mistral · API",
+              "value": "mistral:api"
+            },
+            {
+              "title": "Mistral · Vibe & Studio",
+              "value": "mistral:studio"
+            },
+            {
+              "title": "OpenCode Go · Tightest Limit",
+              "value": "opencode-go"
+            },
+            {
+              "title": "OpenCode Go · 5-Hour Window",
+              "value": "opencode-go:5h"
+            },
+            {
+              "title": "OpenCode Go · Weekly Window",
+              "value": "opencode-go:week"
+            },
+            {
+              "title": "OpenCode Go · Monthly Window",
+              "value": "opencode-go:month"
+            },
+            {
+              "title": "OpenRouter",
+              "value": "openrouter"
+            },
+            {
+              "title": "Raycast",
+              "value": "raycast"
+            },
+            {
+              "title": "Synthetic · Tightest Limit",
+              "value": "synthetic"
+            },
+            {
+              "title": "Synthetic · Subscription",
+              "value": "synthetic:subscription"
+            },
+            {
+              "title": "Synthetic · Search (Hourly)",
+              "value": "synthetic:search"
+            },
+            {
+              "title": "Synthetic · Free Tool Calls",
+              "value": "synthetic:tools"
+            },
+            {
+              "title": "z.ai · Tightest Limit",
+              "value": "zai"
+            },
+            {
+              "title": "z.ai · Short Window (5-Hour/Daily)",
+              "value": "zai:short"
+            },
+            {
+              "title": "z.ai · Weekly Window",
+              "value": "zai:week"
+            },
+            {
+              "title": "z.ai · Monthly Window",
+              "value": "zai:month"
+            }
+          ]
+        },
+        {
+          "name": "widgetAgent3",
+          "type": "dropdown",
+          "title": "Agent 3",
+          "description": "Agent and quota shown in slot 3. The same agent can appear in several slots with different quotas.",
+          "default": "auto",
+          "required": false,
+          "data": [
+            {
+              "title": "Auto (Next Visible Agent)",
+              "value": "auto"
+            },
+            {
+              "title": "None",
+              "value": "none"
+            },
+            {
+              "title": "AIHubMix",
+              "value": "aihubmix"
+            },
+            {
+              "title": "Amp · Tightest Limit",
+              "value": "amp"
+            },
+            {
+              "title": "Amp · Amp Free",
+              "value": "amp:free"
+            },
+            {
+              "title": "Amp · Subscription (Other)",
+              "value": "amp:other"
+            },
+            {
+              "title": "Amp · Subscription (Orb)",
+              "value": "amp:orb"
+            },
+            {
+              "title": "Antigravity",
+              "value": "antigravity"
+            },
+            {
+              "title": "Claude · Tightest Limit",
+              "value": "claude"
+            },
+            {
+              "title": "Claude · 5-Hour Window",
+              "value": "claude:5h"
+            },
+            {
+              "title": "Claude · Weekly Window",
+              "value": "claude:week"
+            },
+            {
+              "title": "ClinePass · Tightest Limit",
+              "value": "clinepass"
+            },
+            {
+              "title": "ClinePass · 5-Hour Window",
+              "value": "clinepass:5h"
+            },
+            {
+              "title": "ClinePass · Weekly Window",
+              "value": "clinepass:week"
+            },
+            {
+              "title": "ClinePass · Monthly Window",
+              "value": "clinepass:month"
+            },
+            {
+              "title": "Codex · Tightest Limit",
+              "value": "codex"
+            },
+            {
+              "title": "Codex · 5-Hour Window",
+              "value": "codex:5h"
+            },
+            {
+              "title": "Codex · Weekly Window",
+              "value": "codex:week"
+            },
+            {
+              "title": "Codex · Code Review",
+              "value": "codex:review"
+            },
+            {
+              "title": "Copilot · Tightest Limit",
+              "value": "copilot"
+            },
+            {
+              "title": "Copilot · AI Credits",
+              "value": "copilot:credits"
+            },
+            {
+              "title": "Copilot · Chat",
+              "value": "copilot:chat"
+            },
+            {
+              "title": "Cursor · Tightest Limit",
+              "value": "cursor"
+            },
+            {
+              "title": "Cursor · Total",
+              "value": "cursor:total"
+            },
+            {
+              "title": "Cursor · Auto",
+              "value": "cursor:auto"
+            },
+            {
+              "title": "Cursor · API",
+              "value": "cursor:api"
+            },
+            {
+              "title": "DeepSeek",
+              "value": "deepseek"
+            },
+            {
+              "title": "Droid · Tightest Limit",
+              "value": "droid"
+            },
+            {
+              "title": "Droid · Standard",
+              "value": "droid:standard"
+            },
+            {
+              "title": "Droid · Premium",
+              "value": "droid:premium"
+            },
+            {
+              "title": "Gemini · Tightest Limit",
+              "value": "gemini"
+            },
+            {
+              "title": "Gemini · Pro",
+              "value": "gemini:pro"
+            },
+            {
+              "title": "Gemini · Flash",
+              "value": "gemini:flash"
+            },
+            {
+              "title": "Grok · Tightest Limit",
+              "value": "grok"
+            },
+            {
+              "title": "Grok · Credit Window",
+              "value": "grok:credits"
+            },
+            {
+              "title": "Kimi · Tightest Limit",
+              "value": "kimi"
+            },
+            {
+              "title": "Kimi · Rate Window",
+              "value": "kimi:rate"
+            },
+            {
+              "title": "Kimi · Quota",
+              "value": "kimi:quota"
+            },
+            {
+              "title": "MiniMax · Tightest Limit",
+              "value": "minimax"
+            },
+            {
+              "title": "MiniMax · 5-Hour Window",
+              "value": "minimax:5h"
+            },
+            {
+              "title": "MiniMax · Weekly Window",
+              "value": "minimax:week"
+            },
+            {
+              "title": "MinimaxCN · Tightest Limit",
+              "value": "minimaxcn"
+            },
+            {
+              "title": "MinimaxCN · 5-Hour Window",
+              "value": "minimaxcn:5h"
+            },
+            {
+              "title": "MinimaxCN · Weekly Window",
+              "value": "minimaxcn:week"
+            },
+            {
+              "title": "Mistral · Tightest Limit",
+              "value": "mistral"
+            },
+            {
+              "title": "Mistral · API",
+              "value": "mistral:api"
+            },
+            {
+              "title": "Mistral · Vibe & Studio",
+              "value": "mistral:studio"
+            },
+            {
+              "title": "OpenCode Go · Tightest Limit",
+              "value": "opencode-go"
+            },
+            {
+              "title": "OpenCode Go · 5-Hour Window",
+              "value": "opencode-go:5h"
+            },
+            {
+              "title": "OpenCode Go · Weekly Window",
+              "value": "opencode-go:week"
+            },
+            {
+              "title": "OpenCode Go · Monthly Window",
+              "value": "opencode-go:month"
+            },
+            {
+              "title": "OpenRouter",
+              "value": "openrouter"
+            },
+            {
+              "title": "Raycast",
+              "value": "raycast"
+            },
+            {
+              "title": "Synthetic · Tightest Limit",
+              "value": "synthetic"
+            },
+            {
+              "title": "Synthetic · Subscription",
+              "value": "synthetic:subscription"
+            },
+            {
+              "title": "Synthetic · Search (Hourly)",
+              "value": "synthetic:search"
+            },
+            {
+              "title": "Synthetic · Free Tool Calls",
+              "value": "synthetic:tools"
+            },
+            {
+              "title": "z.ai · Tightest Limit",
+              "value": "zai"
+            },
+            {
+              "title": "z.ai · Short Window (5-Hour/Daily)",
+              "value": "zai:short"
+            },
+            {
+              "title": "z.ai · Weekly Window",
+              "value": "zai:week"
+            },
+            {
+              "title": "z.ai · Monthly Window",
+              "value": "zai:month"
+            }
+          ]
+        },
+        {
+          "name": "widgetFillMode",
+          "type": "dropdown",
+          "title": "Fill By",
+          "description": "Usage: the rings and numbers fill up as quota is consumed. Remaining: they start full and drain. Logos, rings and numbers turn yellow past 50% used and red past 80% used either way.",
+          "default": "extension",
+          "required": false,
+          "data": [
+            {
+              "title": "Follow Percentage Display Setting",
+              "value": "extension"
+            },
+            {
+              "title": "Usage (Fills Up)",
+              "value": "used"
+            },
+            {
+              "title": "Remaining (Drains)",
+              "value": "remaining"
+            }
+          ]
+        },
+        {
+          "name": "widgetShowName",
+          "type": "checkbox",
+          "title": "Details",
+          "label": "Show agent name",
+          "description": "Show the agent's name, and the quota when one is picked (e.g. Claude 5h), in grey next to its percentage.",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "widgetShowReset",
+          "type": "checkbox",
+          "label": "Show reset time",
+          "description": "Show when the quota resets, such as ↻ 2h 10m, when the agent reports it.",
+          "default": false,
+          "required": false
+        }
+      ]
     }
   ],
   "platforms": [

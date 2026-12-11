@@ -3,8 +3,9 @@
 A [Raycast](https://www.raycast.com/) extension for accessing [The Lot
 Radio](https://www.thelotradio.com/).
 
-This extension is very simple. It provides a single command for
-playing/pausing the live stream of The Lot Radio. Playback is through
-a backgrounded Quicktime session.
+It provides two commands:
 
-![](.github/assets/screenshot.png)
+- **Play or Pause the Lot Radio** toggles the live stream. Playback is
+  audio-only, through a backgrounded QuickTime Player session.
+- **View Today's Lineup** lists today's shows, with genres, descriptions
+  and links for each.
