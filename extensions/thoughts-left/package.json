@@ -1,0 +1,103 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "thoughts-left",
+  "title": "Thoughts Left",
+  "description": "Capture thoughts in Raycast, then let go, make a task or keep a note.",
+  "icon": "icon.png",
+  "author": "jai_srinivas",
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "dump",
+      "title": "Dump Thought",
+      "description": "Save a thought to your inbox without opening anything.",
+      "mode": "no-view",
+      "keywords": [
+        "brain dump",
+        "capture",
+        "note",
+        "idea"
+      ],
+      "arguments": [
+        {
+          "name": "text",
+          "placeholder": "What is on your mind?",
+          "type": "text",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "inbox",
+      "title": "Thoughts Inbox",
+      "description": "Sort your thoughts: let go, make a task or keep a note.",
+      "mode": "view",
+      "keywords": [
+        "sort",
+        "tasks",
+        "notes",
+        "let go"
+      ]
+    },
+    {
+      "name": "menubar",
+      "title": "Thoughts in Menu Bar",
+      "description": "See what is waiting and what to do today, from the menu bar.",
+      "mode": "menu-bar",
+      "interval": "5m"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.16.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "22.13.10",
+    "@types/react": "^19.3.0",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.2",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "widgets": [
+    {
+      "name": "thoughts",
+      "title": "Thoughts",
+      "description": "What is waiting in your inbox and what to do today, with one-click sorting.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "layout",
+          "title": "Layout",
+          "description": "Cards show one or two thoughts at a time; rows show more of the list.",
+          "type": "dropdown",
+          "required": false,
+          "default": "tiles",
+          "data": [
+            {
+              "title": "Cards",
+              "value": "tiles"
+            },
+            {
+              "title": "Rows",
+              "value": "rows"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
