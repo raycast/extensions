@@ -26,12 +26,13 @@ export interface UseSnapshotResult extends SnapshotLoadResult {
 }
 
 async function loadSnapshotState(): Promise<SnapshotLoadResult> {
-  const [nativePreferred, token] = await Promise.all([prefersNativeApp(), getStoredAccessToken()]);
-  if (!token) {
-    return { snapshot: null, status: "signed_out", errorMessage: null, useNativeApp: nativePreferred };
-  }
-
+  const nativePreferred = await prefersNativeApp();
   try {
+    const token = await getStoredAccessToken();
+    if (!token) {
+      return { snapshot: null, status: "signed_out", errorMessage: null, useNativeApp: nativePreferred };
+    }
+
     const fresh = await fetchSnapshot({ force: false, token });
     return { snapshot: fresh, status: "ready", errorMessage: null, useNativeApp: nativePreferred };
   } catch (error) {

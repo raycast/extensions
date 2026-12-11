@@ -107,8 +107,8 @@ export async function signIn(): Promise<string> {
   params.set("redirect_uri", authRequest.redirectURI);
 
   const tokenResponse = await exchangeToken(params);
-  clearSnapshotCache();
   await oauthClient.setTokens(tokenResponse);
+  clearSnapshotCache();
   return tokenResponse.access_token;
 }
 
