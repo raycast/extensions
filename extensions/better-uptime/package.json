@@ -35,6 +35,16 @@
       "mode": "view"
     },
     {
+      "name": "monitor-current-tab",
+      "title": "Monitor Current Tab",
+      "subtitle": "Better Stack",
+      "description": "Add a monitor for the page open in your browser.",
+      "keywords": [
+        "better uptime"
+      ],
+      "mode": "view"
+    },
+    {
       "name": "incidents",
       "title": "Show Incidents",
       "subtitle": "Better Stack",
@@ -73,6 +83,53 @@
         "better uptime"
       ],
       "mode": "view"
+    },
+    {
+      "name": "on-call-schedule",
+      "title": "On-Call Schedule",
+      "subtitle": "Better Stack",
+      "description": "See who's on call now and who's up next.",
+      "keywords": [
+        "better uptime",
+        "oncall"
+      ],
+      "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "status",
+      "title": "Status",
+      "description": "Whether your monitors and heartbeats are up, and which ones are down.",
+      "interval": "1m"
+    },
+    {
+      "name": "ongoing-incidents",
+      "title": "Ongoing Incidents",
+      "description": "Unresolved incidents, with actions to acknowledge and resolve them.",
+      "interval": "1m"
+    },
+    {
+      "name": "on-call-now",
+      "title": "On Call Now",
+      "description": "Who's on call for each schedule right now.",
+      "interval": "5m"
+    },
+    {
+      "name": "response-time",
+      "title": "Response Time",
+      "description": "Response times of up to four monitors over the last 24 hours.",
+      "interval": "10m",
+      "preferences": [
+        {
+          "name": "monitors",
+          "type": "textfield",
+          "required": false,
+          "title": "Monitors",
+          "placeholder": "Website, API",
+          "description": "Names, URLs or IDs of up to four monitors to chart, separated by commas. Leave empty to chart the first four monitors that are being checked, with any that are down first."
+        }
+      ]
     }
   ],
   "tools": [
@@ -582,8 +639,14 @@
                 "call": false,
                 "team_name": "Your team",
                 "response_url": null,
-                "acknowledged_by": "Andreas Elia",
-                "resolved_by": "Andreas Elia",
+                "acknowledged_by": {
+                  "name": "Andreas Elia",
+                  "email": null
+                },
+                "resolved_by": {
+                  "name": "Andreas Elia",
+                  "email": null
+                },
                 "response_options": null,
                 "regions": null,
                 "acknowledged_at": "2025-01-29T22:41:01.376Z",
@@ -845,18 +908,24 @@
       "required": true,
       "title": "Better Stack API Token",
       "description": "Find it in Better Stack under API tokens → Team-based tokens → Incidents API tokens."
+    },
+    {
+      "name": "teamId",
+      "type": "textfield",
+      "required": false,
+      "title": "Team ID",
+      "placeholder": "t123",
+      "description": "Only needed when your API token can access more than one team. Find it in Better Stack under Settings → Teams."
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.5.0",
-    "@raycast/utils": "^2.3.3",
-    "node-fetch": "^3.3.2"
+    "@raycast/api": "^2.16.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.0.4",
     "@types/node": "22.13.10",
-    "@types/node-fetch": "^2.6.12",
-    "@types/react": "19.0.10",
+    "@types/react": "19.3.0",
     "eslint": "^9.22.0",
     "prettier": "^3.5.3",
     "typescript": "^5.8.2"

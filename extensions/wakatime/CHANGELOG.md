@@ -1,5 +1,15 @@
 # WakaTime Changelog
 
+## [Widgets, Coding Insights, Windows, and Raycast AI] - 2026-12-11
+
+- Add **Coding Today**, **Coding Trend**, and **Time Breakdown** to Root Search to track a daily goal, see your weekly trend, and compare languages, projects, or editors.
+- Sign in to WakaTime from Raycast. Existing personal tokens and custom server API keys still work.
+- Explore daily activity, languages, projects, editors, categories, and operating systems in **Show Coding Insights** or open charts from **Show Summary**.
+- Use summaries, charts, and leaderboards on Windows.
+- Ask Raycast AI about your coding time, busiest days, and time spent by project or language.
+- Compare today with yesterday in your WakaTime timezone, including languages used on only one day.
+- Open Coding Insights or extension preferences from the macOS menu bar when a request fails.
+
 ## [Fixes Avatar Images] - 2026-04-20
 
 ### Fixed

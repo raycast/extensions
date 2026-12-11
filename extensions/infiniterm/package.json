@@ -82,6 +82,13 @@
       "subtitle": "Infiniterm",
       "description": "Open the Finder selection (or the front Finder window) on the workspace on screen.",
       "mode": "no-view"
+    },
+    {
+      "name": "join-host",
+      "title": "Join Host",
+      "subtitle": "Infiniterm",
+      "description": "Open a viewer window on the canvas running on another host: one you joined before, or a new one.",
+      "mode": "view"
     }
   ],
   "preferences": [

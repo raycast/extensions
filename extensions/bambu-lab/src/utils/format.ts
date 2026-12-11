@@ -8,6 +8,10 @@ export function formatTime(mins?: number): string {
   return `${h}h${m.toString().padStart(2, "0")}`;
 }
 
+export function formatTemperature(celsius = 0): string {
+  return `${Math.round(celsius * 10) / 10}°C`;
+}
+
 /**
  * Format bytes to a human-readable string (e.g., "1.5 MB")
  */

@@ -17,6 +17,7 @@ Search, save, and manage your [Shiori](https://www.shiori.sh) bookmarks directly
 - **Save Current Tab** — Save the page you're currently viewing in your browser with one command. Requires the [Raycast Browser Extension](https://raycast.com/browser-extension).
 - **Save from Clipboard** — Press `⌘N` inside Search Links to save whatever URL is on your clipboard.
 - **Menu Bar** — See your unread link count at a glance and jump to recent unread links without opening Raycast.
+- **Unread Links Widget** — Add the Unread Links widget to see your 12 newest unread links above Root Search. Click a link to open it in the browser, or use the card actions to open Search Links or reload. It uses the same API key as the commands and refreshes every 15 minutes.
 - **Mark Read / Unread** — Toggle read status with `⌘R`. Changes update the loaded list in place. A link leaves the current view when its new read status no longer matches the selected filter.
 - **Delete** — Remove links with a confirmation prompt.
 

@@ -1,17 +1,68 @@
-import { Action, ActionPanel, Color, confirmAlert, Icon, List, showToast, Toast } from "@raycast/api";
-import { useState } from "react";
+import { Action, ActionPanel, Color, confirmAlert, Icon, LaunchProps, List, showToast, Toast } from "@raycast/api";
+import { useEffect, useRef, useState } from "react";
 import { SyncFoldersForm } from "./components/SyncFoldersForm";
 import { DryRunView } from "./dry-run";
 import { useSyncFolders } from "./hooks";
-import { SyncFolders } from "./types";
+import { MySyncFoldersContext, SyncFolders } from "./types";
 import { lastSyncDate } from "./utils";
+import { checkSyncRequest } from "./utils/presets";
+import { takeSyncRequest } from "./utils/sync-folders-storage";
 
 type SyncFoldersType = { id: string; name: string };
 
-export default function Command() {
+const FILTER_TYPES: SyncFoldersType[] = [
+  { id: "all", name: "All" },
+  { id: "never_sync", name: "Never Synchronize" },
+  { id: "only_sync", name: "Only Synchronize" },
+];
+
+/**
+ * The filter for the list: All, "Never Synchronize" or "Only Synchronize". Defined outside
+ * `Command`, so a rerender does not remount it: a remount would put a launch-only default back.
+ *
+ * Opened on a preset (from the widget) it starts on All, so a saved filter cannot hide that preset,
+ * and leaves the saved choice alone.
+ */
+function SyncFoldersDropdown({ startOnAll, onChange }: { startOnAll: boolean; onChange: (value: string) => void }) {
+  return (
+    <List.Dropdown
+      tooltip="Filter Sync Folders"
+      storeValue={!startOnAll}
+      defaultValue={startOnAll ? "all" : undefined}
+      onChange={onChange}
+    >
+      {FILTER_TYPES.map((filterType) => (
+        <List.Dropdown.Item key={filterType.id} title={filterType.name} value={filterType.id} />
+      ))}
+    </List.Dropdown>
+  );
+}
+
+export default function Command(props: LaunchProps<{ launchContext: MySyncFoldersContext }>) {
   const { syncFolders, deleteSyncFolders: deleteSyncFolder, runSyncFolders, isLoading, mutate } = useSyncFolders();
 
   const [dropDownFilter, setDropDownFilter] = useState<string>();
+
+  const { select, sync } = props.launchContext ?? {};
+  const syncStarted = useRef(false);
+
+  // the Sync Presets widget asked for this sync: run it once the presets are loaded, if the user
+  // confirmed it there and the preset is still what they confirmed
+  useEffect(() => {
+    if (!sync || !select || isLoading || syncStarted.current) return;
+    syncStarted.current = true;
+    const preset = syncFolders?.find(({ id }) => id === select);
+    takeSyncRequest().then((request) => {
+      const check = checkSyncRequest(request, select, preset, Date.now());
+      if (check === "sync" && preset) runSyncFolders(preset);
+      else if (check === "changed")
+        showToast({
+          style: Toast.Style.Failure,
+          title: "Not synced",
+          message: "The preset changed after you confirmed the sync",
+        });
+    });
+  }, [isLoading]);
 
   /**
    * Executes the synchronization of folders based on the provided ID.
@@ -63,40 +114,14 @@ export default function Command() {
     }
   }
 
-  /**
-   * SyncFoldersDropdown component renders a dropdown list for filtering sync folders.
-   *
-   * This component uses a dropdown from the List component to allow users to filter
-   * sync folders based on predefined types. The available filter options are:
-   * - "All": Show all folders.
-   * - "Never Synchronize": Show folders that should never be synchronized.
-   * - "Only Synchronize": Show folders that should only be synchronized.
-   *
-   * @returns {JSX.Element} The rendered dropdown component.
-   */
-  function SyncFoldersDropdown() {
-    const filterTypes: SyncFoldersType[] = [
-      { id: "all", name: "All" },
-      { id: "never_sync", name: "Never Synchronize" },
-      { id: "only_sync", name: "Only Synchronize" },
-    ];
-
-    return (
-      <List.Dropdown tooltip="Filter Sync Folders" storeValue={true} onChange={setDropDownFilter}>
-        {filterTypes.map((filterType) => (
-          <List.Dropdown.Item key={filterType.id} title={filterType.name} value={filterType.id} />
-        ))}
-      </List.Dropdown>
-    );
-  }
-
   return (
     <List
       isShowingDetail={!!syncFolders && syncFolders.length > 0}
       isLoading={isLoading}
+      selectedItemId={isLoading ? undefined : select}
       navigationTitle="My Sync Folders"
       searchBarPlaceholder="Search your favorite Sync Folders"
-      searchBarAccessory={<SyncFoldersDropdown />}
+      searchBarAccessory={<SyncFoldersDropdown startOnAll={!!select} onChange={setDropDownFilter} />}
     >
       {syncFolders
         ?.filter((sync_folders) => {
@@ -129,6 +154,7 @@ export default function Command() {
           return (
             <List.Item
               key={id}
+              id={id}
               icon={{
                 source: icon ? Icon[icon as keyof typeof Icon] : Icon.Folder,
                 tintColor: delete_dest ? Color.Orange : Color.Green,
@@ -136,12 +162,7 @@ export default function Command() {
               title={name as string}
               actions={
                 <ActionPanel title="Start Sync">
-                  <Action.SubmitForm
-                    style={Action.Style.Regular}
-                    title={`Sync ${name}`}
-                    icon={Icon.Repeat}
-                    onSubmit={() => handleRunSyncFolders(id)}
-                  />
+                  <Action title={`Sync ${name}`} icon={Icon.Repeat} onAction={() => handleRunSyncFolders(id)} />
                   <Action.Push
                     title="Dry Run"
                     icon={Icon.Eye}

@@ -29,73 +29,6 @@ export function parseSlurmDateTime(s: string): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-export function formatSlurmDateTime(s: string): string {
-  const v = (s ?? "").trim();
-  if (!v || v === "Unknown" || v === "N/A" || v === "None") return "—";
-  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})$/.exec(v);
-  if (!m) return v;
-  const [, y, mo, d, hh, mm, ss] = m;
-  const date = new Date(Number(y), Number(mo) - 1, Number(d), Number(hh), Number(mm), Number(ss));
-  if (Number.isNaN(date.getTime())) return v;
-  const absolute = date.toLocaleString(undefined, {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  });
-  return `${absolute} (${relativeFromNow(date)})`;
-}
-
-// Compact datetime for metadata label values: "Tue 14:25" when it falls on
-// today, otherwise "Tue Jun 13, 14:25". Returns "—" for empty/sentinel values.
-export function formatShortDateTime(s: string): string {
-  const date = parseSlurmDateTime(s);
-  return date ? formatShortDateTimeFor(date) : "—";
-}
-
-function formatShortDateTimeFor(date: Date): string {
-  const now = new Date();
-  const sameDay =
-    date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth() && date.getDate() === now.getDate();
-  const time = date.toLocaleString("en-US", { hour: "2-digit", minute: "2-digit", hour12: false });
-  const weekday = date.toLocaleString("en-US", { weekday: "short" });
-  if (sameDay) return `${weekday} ${time}`;
-  const day = date.toLocaleString("en-US", { day: "numeric", month: "short" });
-  return `${weekday} ${day}, ${time}`;
-}
-
-export function relativeFromNow(date: Date): string {
-  const diffSec = Math.round((date.getTime() - Date.now()) / 1000);
-  const future = diffSec >= 0;
-  const abs = Math.abs(diffSec);
-  const phrase = phraseForSeconds(abs);
-  if (phrase === "just now") return phrase;
-  return future ? `in ${phrase}` : `${phrase} ago`;
-}
-
-function phraseForSeconds(sec: number): string {
-  if (sec < 60) return "just now";
-  if (sec < 3600) return `${Math.floor(sec / 60)}m`;
-  if (sec < 86_400) {
-    const h = Math.floor(sec / 3600);
-    const m = Math.floor((sec % 3600) / 60);
-    return m ? `${h}h ${m}m` : `${h}h`;
-  }
-  if (sec < 7 * 86_400) {
-    const d = Math.floor(sec / 86_400);
-    const h = Math.floor((sec % 86_400) / 3600);
-    return h ? `${d}d ${h}h` : `${d}d`;
-  }
-  if (sec < 365 * 86_400) {
-    return `${Math.floor(sec / (30 * 86_400))} mo`;
-  }
-  return `${Math.floor(sec / (365 * 86_400))} y`;
-}
-
 export function formatSlurmDuration(s: string): string {
   const v = (s ?? "").trim();
   if (!v) return "—";
@@ -158,59 +91,6 @@ export function progressBar(fraction: number, width = 12): string {
   return "█".repeat(filled) + "░".repeat(width - filled);
 }
 
-export type JobTimeInfo = {
-  elapsedSec: number | null;
-  limitSec: number | null; // null = UNLIMITED / unknown
-  remainingSec: number | null; // running + limited only
-  progress: number | null; // 0..1, limited + elapsed known
-  submitted: string; // formatted short datetime + relative
-  started: string;
-  ends: string; // actual EndTime, or projected (StartTime + TimeLimit) for running jobs
-};
-
-// Derive the time facts the detail view renders from scontrol fields. Pure
-// (takes `nowMs`) so the 1 Hz re-render keeps elapsed/remaining ticking. `state`
-// gates running-only figures (remaining, projected end).
-export function buildJobTime(fields: Record<string, string>, nowMs: number): JobTimeInfo {
-  const running = (fields.JobState ?? "").toUpperCase().startsWith("RUNNING");
-  const start = parseSlurmDateTime(fields.StartTime ?? "");
-  const end = parseSlurmDateTime(fields.EndTime ?? "");
-  const limitSec =
-    (fields.TimeLimit ?? "").trim().toUpperCase() === "UNLIMITED"
-      ? null
-      : parseSlurmDurationSeconds(fields.TimeLimit ?? "");
-
-  let elapsedSec: number | null = null;
-  if (start) {
-    if (running) elapsedSec = Math.max(0, Math.round((nowMs - start.getTime()) / 1000));
-    else if (end) elapsedSec = Math.max(0, Math.round((end.getTime() - start.getTime()) / 1000));
-  }
-
-  const remainingSec = running && limitSec != null && elapsedSec != null ? Math.max(0, limitSec - elapsedSec) : null;
-  const progress =
-    limitSec != null && limitSec > 0 && elapsedSec != null ? Math.max(0, Math.min(1, elapsedSec / limitSec)) : null;
-
-  // For a running job scontrol's EndTime is the projected end; fall back to
-  // StartTime + TimeLimit if it's missing.
-  const endsDate = end ?? (running && start && limitSec != null ? new Date(start.getTime() + limitSec * 1000) : null);
-
-  return {
-    elapsedSec,
-    limitSec,
-    remainingSec,
-    progress,
-    submitted: withRelative(fields.SubmitTime ?? ""),
-    started: withRelative(fields.StartTime ?? ""),
-    ends: endsDate ? `${formatShortDateTimeFor(endsDate)} · ${relativeFromNow(endsDate)}` : "—",
-  };
-}
-
-function withRelative(s: string): string {
-  const date = parseSlurmDateTime(s);
-  if (!date) return "—";
-  return `${formatShortDateTimeFor(date)} · ${relativeFromNow(date)}`;
-}
-
 export function formatBytesMB(mb: number): string {
   if (!Number.isFinite(mb) || mb <= 0) return "0 MB";
   if (mb >= 1024 * 1024) return `${(mb / (1024 * 1024)).toFixed(1)} TB`;
@@ -262,8 +142,11 @@ export function gpuCountFromGres(gres: string): number {
 export function gpuCountFromTres(tres: string): number {
   // AllocTRES/CfgTRES examples: "cpu=16,mem=128G,gres/gpu=2", "cpu=64,gres/gpu:a100=4"
   if (!tres || tres === "(null)") return 0;
-  const m = /gres\/gpu(?::[^=,]+)?=(\d+)/.exec(tres);
-  return m ? Number(m[1]) : 0;
+  const eqM = /gres\/gpu(?::[^=,]+)?=(\d+)/.exec(tres);
+  if (eqM) return Number(eqM[1]);
+  // Per-node gres form (squeue %b): "gres/gpu:A100:4", "gres/gpu:2g.10gb:1", "gres/gpu:1".
+  const colonM = /gres\/gpu:(?:[^:=,]+:)?(\d+)(?:$|,)/.exec(tres);
+  return colonM ? Number(colonM[1]) : 0;
 }
 
 export function memFromTres(tres: string): string | null {
@@ -297,6 +180,16 @@ export function gpuLabelFromTres(tres: string): string | null {
     if (!count) return null;
     return `${count} GPU`;
   }
+  // Per-node gres form (squeue %b / tres-per-node): "gres/gpu:A100:4",
+  // "gres/gpu:2g.10gb:1" (MIG), "gres/gpu:1" (untyped). Distinct from the typed
+  // AllocTRES form above in that the count follows a colon, not "=". This is the
+  // shape seen on pending jobs whose AllocTRES isn't populated yet.
+  const perNodeM = /gres\/gpu:(?:([^:=,]+):)?(\d+)(?:$|,)/.exec(tres);
+  if (perNodeM) {
+    const count = Number(perNodeM[2]);
+    if (!count) return null;
+    return perNodeM[1] ? `${count}×${prettifyGpuModel(perNodeM[1])}` : `${count} GPU`;
+  }
   // GRES format (legacy / squeue %b): "gpu:a100:2", "gpu:8".
   const gresM = /(?:^|,)gpu(?::([^:,(]+))?:(\d+)/.exec(tres);
   if (gresM) {
@@ -323,6 +216,12 @@ export function gpuInfoFromTres(tres: string): { count: number; type: string | n
     const count = Number(genericM[1]);
     return count ? { count, type: null } : null;
   }
+  // Per-node gres form (squeue %b): "gres/gpu:A100:4", "gres/gpu:2g.10gb:1", "gres/gpu:1".
+  const perNodeM = /gres\/gpu:(?:([^:=,]+):)?(\d+)(?:$|,)/.exec(tres);
+  if (perNodeM) {
+    const count = Number(perNodeM[2]);
+    return count ? { count, type: perNodeM[1] ?? null } : null;
+  }
   const gresM = /(?:^|,)gpu(?::([^:,(]+))?:(\d+)/.exec(tres);
   if (gresM) {
     const count = Number(gresM[2]);
@@ -341,6 +240,59 @@ export function prettifyGpuModel(raw: string): string {
     .join(" ");
 }
 
+// ---------- node display ----------
+
+// scontrol returns "MIXED+DRAIN" etc. Take the leading flag. No longer used by
+// nodeAccessories (row-ui.ts) — which now prints the full compound state on the rows that get a
+// state chip at all — but retained as part of the macOS port's golden-fixture
+// parity contract (scripts/export-fixtures.ts in the slurmbar repo).
+export function shortNodeState(state: string): string {
+  return state.split("+")[0].split(",")[0];
+}
+
+export function nodeStateColor(state: string): Color {
+  const s = state.toLowerCase();
+  if (s.includes("down") || s.includes("drain") || s.includes("fail")) return Color.Red;
+  if (s.includes("alloc")) return Color.Blue;
+  if (s.includes("mix")) return Color.Purple;
+  if (s.includes("idle")) return Color.Green;
+  if (s.includes("reserved") || s.includes("maint")) return Color.Orange;
+  return Color.SecondaryText;
+}
+
+export type NodeTag = { value: string; color: Color };
+
+// Node-state flags that say nothing the coloured circle beside the row doesn't
+// already say. Green/blue/purple map 1:1 onto idle/allocated/mixed, so spelling
+// those out spends row width on a duplicate signal. Everything *else* gets a
+// chip, because the colour is lossy exactly where it matters: red covers DOWN
+// and DRAINED and FAIL — "the node is dead" versus "an admin is draining it,
+// my jobs are still running" — and orange merges RESERVED with MAINT.
+// PLANNED is the backfill scheduler's marker on an otherwise-healthy node, so
+// it stays benign and a `mixed+planned` node reads clean.
+const BENIGN_NODE_STATES = /^(idle|alloc\w*|mix\w*|planned|completing)$/i;
+
+export function notableNodeState(state: string): boolean {
+  return state.split(/[+,]/).some((flag) => flag.trim() && !BENIGN_NODE_STATES.test(flag.trim()));
+}
+
+// Slurm durations to h:mm, dropping the seconds that no scheduling decision
+// turns on. Accepts every shape squeue emits — `MM:SS`, `HH:MM:SS`,
+// `D-HH:MM:SS` — and returns anything it doesn't recognise (`UNLIMITED`,
+// `INVALID`, `N/A`) untouched. Sub-hour values become `0:MM` rather than losing
+// their unit: stripping the seconds off `45:23` would otherwise print a bare
+// `45` that reads as 45 hours.
+export function shortDuration(raw: string): string {
+  const s = raw.trim();
+  const m = /^(?:(\d+)-)?(\d+):(\d+)(?::(\d+))?$/.exec(s);
+  if (!m) return s;
+  const [, days, first, second, third] = m;
+  const hasSeconds = third != null;
+  const hours = hasSeconds ? first : "0";
+  const mins = hasSeconds ? second : first;
+  return `${days ? `${days}-${hours.padStart(2, "0")}` : hours}:${mins.padStart(2, "0")}`;
+}
+
 export function gpuModelFromGres(gres: string, features: string): string {
   if (!gres || gres === "(null)") return "";
   const m = /(?:^|,)gpu:([^:,(]+):\d+/.exec(gres);
@@ -352,4 +304,234 @@ export function gpuModelFromGres(gres: string, features: string): string {
     if (featTokens.includes(g)) return g;
   }
   return "gpu";
+}
+
+// ---------- display conventions ----------
+//
+// One representation per kind of value, used by every view. The older helpers
+// above (formatSlurmDuration, formatDurationSeconds, formatBytesMB, shortDuration,
+// gpuLabelFromTres, …) keep their exact outputs because the macOS port's golden
+// fixtures pin them; new UI code should reach for these instead.
+//
+//   duration   formatDuration(8045)           → "2h 14m"   (two largest units, no seconds past 1 min)
+//              formatSlurmClock("7-00:00:00") → "7d"       ("UNLIMITED" → "∞", junk → "—")
+//   job clock  jobClock("2:14:35", "18:00:00", "RUNNING") → "2h 14m / 18h"; pending → "limit 6h"
+//   moments    formatWhen(date)               → "in 15h 46m · Tomorrow 08:13" / "2h ago · Today 14:25"
+//   memory     formatMem(262144)              → "256 GB"   (MB in, trailing ".0" dropped)
+//   VRAM       formatVram(1229, 96000)        → "1.2/94 GB"
+//   GPUs       formatGpuAlloc(tres)           → "4× H100" / "1 GPU" / "2 GPUs"
+//   percent    formatPct(87.4)                → "87%"
+
+// Compact duration: the two most significant units, so a value never takes more
+// than one glance — "3d 8h", "2h 14m", "45m", "12s". Seconds only appear below a
+// minute; nothing about a batch job turns on them.
+export function formatDuration(totalSec: number): string {
+  if (!Number.isFinite(totalSec) || totalSec < 0) return "—";
+  const sec = Math.floor(totalSec);
+  const d = Math.floor(sec / 86_400);
+  const h = Math.floor((sec % 86_400) / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  if (d) return h ? `${d}d ${h}h` : `${d}d`;
+  if (h) return m ? `${h}h ${m}m` : `${h}h`;
+  if (m) return `${m}m`;
+  return `${sec}s`;
+}
+
+// A raw Slurm duration (`MM:SS`, `HH:MM:SS`, `D-HH:MM:SS`) in the compact form.
+// `UNLIMITED` reads as "∞"; anything unparseable (`INVALID`, `N/A`, "") as "—".
+export function formatSlurmClock(raw: string | undefined): string {
+  const v = (raw ?? "").trim();
+  if (v.toUpperCase() === "UNLIMITED") return "∞";
+  const sec = v ? parseSlurmDurationSeconds(v) : null;
+  return sec == null ? "—" : formatDuration(sec);
+}
+
+// The "how far along is it" chip shared by every job row: elapsed against the
+// limit. A pending job has no elapsed time worth printing, so it shows the limit
+// it asked for instead.
+export function jobClock(elapsed: string, timeLimit: string, state: string): string {
+  if (state.toUpperCase().startsWith("PENDING")) return `limit ${formatSlurmClock(timeLimit)}`;
+  return `${formatSlurmClock(elapsed)} / ${formatSlurmClock(timeLimit)}`;
+}
+
+// "in 15h 46m" / "2h 14m ago" / "just now", with the same unit rules as
+// formatDuration so a relative time and a duration never disagree in style.
+export function formatRelative(date: Date, nowMs = Date.now()): string {
+  const diff = Math.round((date.getTime() - nowMs) / 1000);
+  if (Math.abs(diff) < 60) return "just now";
+  const phrase = formatDuration(Math.abs(diff));
+  return diff > 0 ? `in ${phrase}` : `${phrase} ago`;
+}
+
+// Absolute wall-clock time, 24 h, anchored to the nearest day name a person
+// would use: "Today 14:25", "Tomorrow 08:13", "Yesterday 23:02", "Thu Dec 11
+// 08:13", and only outside the current year "Dec 11 2025 08:13".
+export function formatAbsolute(date: Date, nowMs = Date.now()): string {
+  const time = date.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: false });
+  const now = new Date(nowMs);
+  const dayDiff = Math.round((startOfDay(date) - startOfDay(now)) / 86_400_000);
+  if (dayDiff === 0) return `Today ${time}`;
+  if (dayDiff === 1) return `Tomorrow ${time}`;
+  if (dayDiff === -1) return `Yesterday ${time}`;
+  const dayMonth = date.toLocaleDateString("en-US", { day: "numeric", month: "short" });
+  if (date.getFullYear() !== now.getFullYear()) return `${dayMonth} ${date.getFullYear()} ${time}`;
+  const weekday = date.toLocaleDateString("en-US", { weekday: "short" });
+  return `${weekday} ${dayMonth} ${time}`;
+}
+
+function startOfDay(d: Date): number {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+}
+
+// The one way a moment is shown: relative first (what you usually want), then
+// the absolute time to pin it down. "in 15h 46m · Tomorrow 08:13".
+export function formatWhen(date: Date | null, nowMs = Date.now()): string {
+  if (!date) return "—";
+  return `${formatRelative(date, nowMs)} · ${formatAbsolute(date, nowMs)}`;
+}
+
+// formatWhen for a raw Slurm timestamp ("2026-12-10T08:13:22"); "—" for the
+// sentinels scontrol prints when a time isn't known yet.
+export function formatSlurmWhen(raw: string | undefined, nowMs = Date.now()): string {
+  return formatWhen(parseSlurmDateTime(raw ?? ""), nowMs);
+}
+
+// Memory from a megabyte count: "512 MB", "1.5 GB", "256 GB", "2 TB". Slurm's
+// "M"/"G" are binary units, so 1024 steps — but labelled the way Slurm and every
+// scheduler doc label them.
+export function formatMem(mb: number): string {
+  if (!Number.isFinite(mb) || mb <= 0) return "—";
+  if (mb >= 1024 * 1024) return `${trimFixed(mb / (1024 * 1024))} TB`;
+  if (mb >= 1024) return `${trimFixed(mb / 1024)} GB`;
+  return `${Math.round(mb)} MB`;
+}
+
+// One decimal below 10, whole numbers above; never a trailing ".0".
+function trimFixed(v: number): string {
+  return v >= 10 ? String(Math.round(v)) : String(Number(v.toFixed(1)));
+}
+
+// The `mem=` term of a TRES string in megabytes ("mem=256G" → 262144).
+export function memMBFromTres(tres: string | undefined): number | null {
+  if (!tres || tres === "N/A" || tres === "(null)") return null;
+  const m = /(?:^|,)mem=(\d+(?:\.\d+)?)([TGMK]?)/i.exec(tres);
+  if (!m) return null;
+  const val = Number(m[1]);
+  const scale: Record<string, number> = { T: 1024 * 1024, G: 1024, M: 1, K: 1 / 1024, "": 1 };
+  return val * (scale[(m[2] ?? "").toUpperCase()] ?? 1);
+}
+
+export function formatMemTres(tres: string | undefined): string | null {
+  const mb = memMBFromTres(tres);
+  return mb ? formatMem(mb) : null;
+}
+
+// GPU memory in use against capacity, both in MiB: "1.2/94 GB". Compact on
+// purpose — it sits in list rows next to other chips.
+export function formatVram(usedMiB: number | null | undefined, totalMiB: number | null | undefined): string {
+  if (usedMiB == null || !totalMiB) return "—";
+  return `${trimFixed(usedMiB / 1024)}/${trimFixed(totalMiB / 1024)} GB`;
+}
+
+// A job's GPU allocation: "4× H100", "1× Rtx Pro 6000", or untyped "1 GPU" /
+// "2 GPUs". null when the job holds none.
+export function formatGpuAlloc(tres: string | undefined): string | null {
+  const info = gpuInfoFromTres(tres ?? "");
+  if (!info) return null;
+  if (info.type) return `${info.count}× ${prettifyGpuModel(info.type)}`;
+  return `${info.count} ${info.count === 1 ? "GPU" : "GPUs"}`;
+}
+
+// A node shape's GPUs, from the gres model token (gpuModelFromGres): "8× A100".
+export function formatGpuShape(count: number, model: string): string {
+  return !model || model === "gpu"
+    ? `${count} ${count === 1 ? "GPU" : "GPUs"}`
+    : `${count}× ${prettifyGpuModel(model)}`;
+}
+
+export function formatPct(v: number | null | undefined): string {
+  return v == null || !Number.isFinite(v) ? "—" : `${Math.round(v)}%`;
+}
+
+// Saturation tint shared by every live-utilization figure: green = headroom,
+// orange = busy, red = near saturation, grey = no reading.
+export function utilColor(pct: number | null | undefined): Color {
+  if (pct == null || !Number.isFinite(pct)) return Color.SecondaryText;
+  if (pct >= 90) return Color.Red;
+  if (pct >= 70) return Color.Orange;
+  return Color.Green;
+}
+
+// squeue's pending reason arrives parenthesised in the %R column ("(Priority)")
+// and scontrol's as a bare word, "None" when there is none. Normalise both.
+export function cleanReason(raw: string | undefined): string {
+  const v = (raw ?? "").trim().replace(/^\((.*)\)$/, "$1");
+  return v === "None" || v === "(null)" ? "" : v;
+}
+
+// Plain-language gloss for the pending reasons people actually hit. Unknown
+// reasons get no gloss; the raw code is always shown next to it anyway.
+const PENDING_REASONS: Record<string, string> = {
+  Priority: "Higher-priority jobs are queued ahead of it",
+  Resources: "Waiting for enough nodes / GPUs to free up",
+  Dependency: "Waiting for a job it depends on",
+  DependencyNeverSatisfied: "A dependency failed — this job will never start",
+  BeginTime: "Held until its requested start time",
+  JobHeldUser: "Held by you (scontrol release to start it)",
+  JobHeldAdmin: "Held by an administrator",
+  ReqNodeNotAvail: "A requested node is unavailable (down, drained or reserved)",
+  Reservation: "Waiting for its reservation to start",
+  PartitionTimeLimit: "Time limit exceeds the partition's maximum",
+  QOSMaxGRESPerUser: "You are at your QOS limit for GPUs",
+  QOSMaxCpuPerUserLimit: "You are at your QOS limit for CPUs",
+  QOSMaxJobsPerUserLimit: "You are at your QOS limit for running jobs",
+  AssocGrpGRES: "Your account is at its GPU limit",
+  AssocMaxJobsLimit: "Your account is at its running-job limit",
+};
+
+export function explainPendingReason(reason: string): string | null {
+  return PENDING_REASONS[reason] ?? null;
+}
+
+export type JobTiming = {
+  elapsedSec: number | null;
+  limitSec: number | null; // null = UNLIMITED / unknown
+  remainingSec: number | null; // running + limited only
+  progress: number | null; // 0..1, limited + elapsed known
+  submit: Date | null;
+  start: Date | null; // actual start, or the scheduler's estimate while pending
+  end: Date | null; // actual end, or the time-limit deadline while running
+};
+
+// The time facts the job detail renders, from `scontrol show job` fields. Pure
+// (takes `nowMs`) so a 1 Hz re-render keeps elapsed / remaining ticking.
+export function jobTiming(fields: Record<string, string>, nowMs: number): JobTiming {
+  const state = (fields.JobState ?? "").toUpperCase();
+  const running = state.startsWith("RUNNING");
+  const pending = state.startsWith("PENDING");
+  const start = parseSlurmDateTime(fields.StartTime ?? "");
+  const end = parseSlurmDateTime(fields.EndTime ?? "");
+  const rawLimit = (fields.TimeLimit ?? "").trim();
+  const limitSec = rawLimit.toUpperCase() === "UNLIMITED" || !rawLimit ? null : parseSlurmDurationSeconds(rawLimit);
+
+  let elapsedSec: number | null = null;
+  if (!pending && start) {
+    if (running) elapsedSec = Math.max(0, Math.round((nowMs - start.getTime()) / 1000));
+    else if (end) elapsedSec = Math.max(0, Math.round((end.getTime() - start.getTime()) / 1000));
+  }
+  if (elapsedSec == null && !pending && fields.RunTime) elapsedSec = parseSlurmDurationSeconds(fields.RunTime);
+
+  const remainingSec = running && limitSec != null && elapsedSec != null ? Math.max(0, limitSec - elapsedSec) : null;
+  const progress =
+    limitSec != null && limitSec > 0 && elapsedSec != null ? Math.max(0, Math.min(1, elapsedSec / limitSec)) : null;
+
+  return {
+    elapsedSec,
+    limitSec,
+    remainingSec,
+    progress,
+    submit: parseSlurmDateTime(fields.SubmitTime ?? ""),
+    start,
+    end: end ?? (running && start && limitSec != null ? new Date(start.getTime() + limitSec * 1000) : null),
+  };
 }
