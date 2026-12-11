@@ -1,0 +1,52 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "agent-status",
+  "title": "Agent Status",
+  "description": "See working sessions, input requests, and errors from local coding agents in a native Raycast widget.",
+  "icon": "agent-status.png",
+  "author": "hanson_wen",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "agent-sessions",
+      "title": "Agent Sessions",
+      "description": "Search tracked agent sessions and sort them by time or priority.",
+      "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "agent-status",
+      "title": "Agent Status",
+      "description": "See which agents are working, waiting for you, or finished.",
+      "interval": "30s"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "2.16.1",
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "check": "tsc --noEmit",
+    "hooks": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --experimental-strip-types setup-hooks.mjs",
+    "lint": "ray lint",
+    "publish": "ray publish"
+  },
+  "categories": [
+    "Developer Tools",
+    "Productivity"
+  ]
+}
