@@ -1,6 +1,6 @@
 # Lancetta Changelog
 
-## [Widgets] - {PR_MERGE_DATE}
+## [Widgets] - 2026-12-11
 
 - Agent Quota widget: each agent's 5-hour and 7-day windows as rings in Root Search, used or left as Lancetta shows them, with Lancetta's forecast in the tooltips
 - Quota Trend widget: each window as a line from its opening to now, with a warning icon when Lancetta's forecast says the pace runs out before the reset
