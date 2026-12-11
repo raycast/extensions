@@ -51,6 +51,11 @@ export default function DeepWorkWidget() {
           />
         )}
         <OpenLittleMonkAction title="Open Today" destination={{ kind: "today" }} useNativeApp={useNativeApp} />
+        <Action
+          title="Open Today in Raycast"
+          icon={Icon.List}
+          onAction={() => safeLaunchCommand("today", "Couldn't open Today")}
+        />
         <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={refresh} />
       </ActionPanel>
     ) : (
@@ -65,6 +70,11 @@ export default function DeepWorkWidget() {
           title="Add Task"
           icon={Icon.Plus}
           onAction={() => safeLaunchCommand("add-task", "Couldn't open Add Task")}
+        />
+        <Action
+          title="Open Today in Raycast"
+          icon={Icon.List}
+          onAction={() => safeLaunchCommand("today", "Couldn't open Today")}
         />
         <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={refresh} />
       </ActionPanel>

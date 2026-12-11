@@ -19,6 +19,7 @@ View today's plan, live deep work timer, daily stones, and saved quotes directly
 - **Today**: Search today's schedule and captured tasks, mark tasks done, or open items in Little Monk.
 - **Add Task**: Create a scheduled quick task (supports natural times like `today 3pm for 30 min`) or a captured task.
 - **Quick Capture**: Save a Note, Quote, Highlight, Link, or Idea to Captures.
+- **Saved Quotes**: Read, search, and copy your saved quotes and highlights directly in Raycast.
 - **Raycast AI (MCP)**: Connects to `https://app.littlemonk.app/mcp` so you can reference `@little-monk` in Raycast AI Chat.
 
 ## Opening Items

@@ -95,16 +95,16 @@ export default function TodayWidget() {
       <WidgetAuthOrErrorActions status={status} onSignIn={signInAndRefresh} onRefresh={refresh} />
     ) : (
       <ActionPanel>
-        <OpenLittleMonkAction title="Open Today" destination={{ kind: "today" }} useNativeApp={useNativeApp} />
+        <Action
+          title="Open Today in Raycast"
+          icon={Icon.List}
+          onAction={() => safeLaunchCommand("today", "Couldn't open Today")}
+        />
+        <OpenLittleMonkAction title="Open in Little Monk" destination={{ kind: "today" }} useNativeApp={useNativeApp} />
         <Action
           title="Add Task"
           icon={Icon.Plus}
           onAction={() => safeLaunchCommand("add-task", "Couldn't open Add Task")}
-        />
-        <Action
-          title="Open Full List"
-          icon={Icon.List}
-          onAction={() => safeLaunchCommand("today", "Couldn't open Today")}
         />
         <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={refresh} />
       </ActionPanel>
@@ -125,6 +125,11 @@ export default function TodayWidget() {
           accessories={item.accessoryText ? [{ text: item.accessoryText }] : undefined}
           actions={
             <ActionPanel>
+              <Action
+                title="View in Raycast"
+                icon={Icon.List}
+                onAction={() => safeLaunchCommand("today", "Couldn't open Today", { selectedId: item.id })}
+              />
               <OpenLittleMonkAction
                 title="Open in Little Monk"
                 destination={item.destination}

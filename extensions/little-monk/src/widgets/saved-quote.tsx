@@ -89,14 +89,19 @@ export default function SavedQuoteWidget() {
       subtitle={subtitle}
       actions={
         <ActionPanel>
+          <Action
+            title="Read Quote"
+            icon={Icon.QuotationMarks}
+            onAction={() => safeLaunchCommand("saved-quotes", "Couldn't open Saved Quotes", { selectedId: passage.id })}
+          />
+          <Action.CopyToClipboard title="Copy Quote" content={copyText} />
+          {passages.length > 1 ? <Action title="Next Saved Quote" icon={Icon.Shuffle} onAction={nextPassage} /> : null}
           <OpenLittleMonkAction
             title="Open in Captures"
             destination={{ kind: "saved-capture", id: passage.id }}
             useNativeApp={useNativeApp}
             icon={Icon.Book}
           />
-          <Action.CopyToClipboard title="Copy Quote" content={copyText} />
-          {passages.length > 1 ? <Action title="Next Saved Quote" icon={Icon.Shuffle} onAction={nextPassage} /> : null}
           <Action
             title="Quick Capture"
             icon={Icon.Plus}

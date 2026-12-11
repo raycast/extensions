@@ -1,12 +1,16 @@
 import { Action, ActionPanel, Icon, LaunchType, Widget, launchCommand } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { PRICING_URL } from "./config";
-import { resolveDestinationUrl, type LittleMonkDestination } from "./links";
+import { openLittleMonk, type LittleMonkDestination } from "./links";
 import type { SnapshotStatus } from "./use-snapshot";
 
-export async function safeLaunchCommand(name: string, label?: string): Promise<void> {
+export async function safeLaunchCommand(
+  name: string,
+  label?: string,
+  context?: Record<string, unknown>,
+): Promise<void> {
   try {
-    await launchCommand({ name, type: LaunchType.UserInitiated });
+    await launchCommand({ name, type: LaunchType.UserInitiated, context });
   } catch (error) {
     await showFailureToast(error, { title: label ?? `Couldn't open ${name}` });
   }
@@ -18,11 +22,19 @@ export function OpenLittleMonkAction(props: {
   useNativeApp: boolean;
   icon?: Icon;
 }) {
-  const url = resolveDestinationUrl(props.destination, props.useNativeApp);
-  if (props.useNativeApp) {
-    return <Action.Open title={props.title} target={url} icon={props.icon ?? Icon.AppWindow} />;
-  }
-  return <Action.OpenInBrowser title={props.title} url={url} icon={props.icon ?? Icon.Globe} />;
+  return (
+    <Action
+      title={props.title}
+      icon={props.icon ?? (props.useNativeApp ? Icon.AppWindow : Icon.Globe)}
+      onAction={async () => {
+        try {
+          await openLittleMonk(props.destination);
+        } catch (error) {
+          await showFailureToast(error, { title: "Couldn't open Little Monk" });
+        }
+      }}
+    />
+  );
 }
 
 export function WidgetAuthOrErrorActions(props: {

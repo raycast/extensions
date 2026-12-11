@@ -1,7 +1,12 @@
 import { Action, ActionPanel, Color, Icon, Widget } from "@raycast/api";
 import { formatDurationMinutes } from "../lib/format";
 import { useSnapshot } from "../lib/use-snapshot";
-import { OpenLittleMonkAction, WidgetAuthOrErrorActions, widgetEmptyStateForStatus } from "../lib/widget-helpers";
+import {
+  OpenLittleMonkAction,
+  WidgetAuthOrErrorActions,
+  safeLaunchCommand,
+  widgetEmptyStateForStatus,
+} from "../lib/widget-helpers";
 
 export default function DailyStonesWidget() {
   const { snapshot, status, errorMessage, isLoading, useNativeApp, refresh, signInAndRefresh } = useSnapshot({
@@ -16,6 +21,11 @@ export default function DailyStonesWidget() {
       <WidgetAuthOrErrorActions status={status} onSignIn={signInAndRefresh} onRefresh={refresh} />
     ) : (
       <ActionPanel>
+        <Action
+          title="View Today & Stones"
+          icon={Icon.List}
+          onAction={() => safeLaunchCommand("today", "Couldn't open Today", { selectedId: "stones:doing" })}
+        />
         <OpenLittleMonkAction
           title={offersClose ? "Close Your Day" : "Open Today"}
           destination={offersClose ? { kind: "close-day" } : { kind: "today" }}

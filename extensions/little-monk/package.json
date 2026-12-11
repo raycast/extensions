@@ -129,6 +129,13 @@
       "subtitle": "Little Monk",
       "description": "Save a note, quote, highlight, link, or idea to Little Monk Captures.",
       "mode": "view"
+    },
+    {
+      "name": "saved-quotes",
+      "title": "Saved Quotes",
+      "subtitle": "Little Monk",
+      "description": "Read and search your saved quotes and highlights from Little Monk Captures.",
+      "mode": "view"
     }
   ],
   "dependencies": {

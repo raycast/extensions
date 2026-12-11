@@ -1,5 +1,6 @@
-import { Action, ActionPanel, Color, Icon, Keyboard, List, Toast, showToast } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Keyboard, LaunchProps, List, Toast, showToast } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
+import { useEffect, useRef, useState } from "react";
 import { completeTask } from "./lib/api";
 import { PRICING_URL } from "./lib/config";
 import { computeDeepWorkTimer, formatDurationMinutes, formatShortTime } from "./lib/format";
@@ -7,10 +8,16 @@ import { clearStoredTokens } from "./lib/oauth";
 import { useSnapshot } from "./lib/use-snapshot";
 import { OpenLittleMonkAction, safeLaunchCommand } from "./lib/widget-helpers";
 
-export default function TodayCommand() {
+interface TodayLaunchContext {
+  selectedId?: string;
+}
+
+export default function TodayCommand(props: LaunchProps<{ launchContext?: TodayLaunchContext }>) {
   const { snapshot, status, errorMessage, isLoading, useNativeApp, refresh, signInAndRefresh } = useSnapshot({
     refreshIntervalMs: 0,
   });
+  const [selectedId, setSelectedId] = useState<string | undefined>(props.launchContext?.selectedId);
+  const appliedLaunchSelection = useRef(false);
 
   async function toggleDone(taskId: string, title: string, done: boolean) {
     try {
@@ -95,6 +102,14 @@ export default function TodayCommand() {
   const todayItems = snapshot?.todayItems ?? [];
   const capturedTasks = snapshot?.capturedTasks ?? [];
   const stones = snapshot?.stones;
+  const offersClose = stones !== undefined && (stones.doingCount >= 2 || new Date().getHours() >= 18);
+
+  useEffect(() => {
+    const requested = props.launchContext?.selectedId;
+    if (!requested || appliedLaunchSelection.current || !snapshot) return;
+    setSelectedId(requested);
+    appliedLaunchSelection.current = true;
+  }, [props.launchContext?.selectedId, snapshot]);
 
   const commonActions = (
     <ActionPanel.Section title="Little Monk">
@@ -113,6 +128,11 @@ export default function TodayCommand() {
         }}
         onAction={() => safeLaunchCommand("quick-capture", "Couldn't open Quick Capture")}
       />
+      <Action
+        title="Saved Quotes"
+        icon={Icon.QuotationMarks}
+        onAction={() => safeLaunchCommand("saved-quotes", "Couldn't open Saved Quotes")}
+      />
       <OpenLittleMonkAction title="Open Today" destination={{ kind: "today" }} useNativeApp={useNativeApp} />
       <Action
         title="Refresh"
@@ -127,6 +147,8 @@ export default function TodayCommand() {
   return (
     <List
       isLoading={isLoading}
+      selectedItemId={selectedId}
+      onSelectionChange={(id) => setSelectedId(id ?? undefined)}
       searchBarPlaceholder={
         stones
           ? `Search today (${stones.doingCount}/2 doing stones · ${formatDurationMinutes(stones.focusMinutesToday)} focus)`
@@ -273,7 +295,58 @@ export default function TodayCommand() {
         })}
       </List.Section>
 
-      {todayItems.length === 0 && capturedTasks.length === 0 && !running ? (
+      {stones ? (
+        <List.Section title="Daily Stones">
+          <List.Item
+            id="stones:doing"
+            title="Doing Stones"
+            subtitle="Two stones for doing; close your day in Little Monk for the third"
+            icon={{ source: Icon.CircleProgress, tintColor: Color.Orange }}
+            accessories={[
+              { tag: { value: `${stones.doingCount}/2`, color: Color.Orange } },
+              { text: `${formatDurationMinutes(stones.focusMinutesToday)} focus` },
+            ]}
+            actions={
+              <ActionPanel>
+                <OpenLittleMonkAction
+                  title={offersClose ? "Close Your Day" : "Open Today"}
+                  destination={offersClose ? { kind: "close-day" } : { kind: "today" }}
+                  useNativeApp={useNativeApp}
+                  icon={Icon.Sun}
+                />
+                <OpenLittleMonkAction
+                  title="Open Insights"
+                  destination={{ kind: "insights" }}
+                  useNativeApp={useNativeApp}
+                  icon={Icon.BarChart}
+                />
+                {commonActions}
+              </ActionPanel>
+            }
+          />
+          <List.Item
+            id="stones:summary"
+            title="Today's Progress"
+            subtitle={`${stones.completedTaskCount} tasks done · ${stones.endedSessionCount} sessions ended`}
+            icon={{ source: Icon.BarChart, tintColor: Color.SecondaryText }}
+            accessories={[{ text: formatDurationMinutes(stones.focusMinutesToday) }]}
+            actions={
+              <ActionPanel>
+                <OpenLittleMonkAction
+                  title="Open Insights"
+                  destination={{ kind: "insights" }}
+                  useNativeApp={useNativeApp}
+                  icon={Icon.BarChart}
+                />
+                <OpenLittleMonkAction title="Open Today" destination={{ kind: "today" }} useNativeApp={useNativeApp} />
+                {commonActions}
+              </ActionPanel>
+            }
+          />
+        </List.Section>
+      ) : null}
+
+      {todayItems.length === 0 && capturedTasks.length === 0 && !running && !stones ? (
         <List.EmptyView
           icon={Icon.CheckCircle}
           title="Nothing Planned Today"
