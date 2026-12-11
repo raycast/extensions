@@ -27,6 +27,9 @@ export default function ViewAirlineInfo(props: LaunchProps<{ launchContext: { se
     setAlliance,
     filtered: filteredAirlines,
   } = useAllianceFilter();
+  // Opened from a widget for one airline: start on every alliance and don't restore the saved filter, which could
+  // hide the airline, the same way a list opened for one alliance doesn't
+  const fromWidget = Boolean(props.launchContext?.search);
   const [searchText, setSearchText] = useState(props.launchContext?.search ?? "");
 
   // Parents and subsidiaries come from the whole list, whatever the filter
@@ -47,7 +50,15 @@ export default function ViewAirlineInfo(props: LaunchProps<{ launchContext: { se
       searchText={searchText}
       onSearchTextChange={setSearchText}
       searchBarPlaceholder="Search airlines by name, IATA, or ICAO..."
-      searchBarAccessory={<SearchBar type="list" alliances={alliances} selected={alliance} onSelect={setAlliance} />}
+      searchBarAccessory={
+        <SearchBar
+          type="list"
+          alliances={alliances}
+          selected={alliance}
+          onSelect={setAlliance}
+          storeValue={!fromWidget}
+        />
+      }
     >
       {filteredAirlines.map((airline: Airline) => {
         const flags = flagCarrierCountries(airline)

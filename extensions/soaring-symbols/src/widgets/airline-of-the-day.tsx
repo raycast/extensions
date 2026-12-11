@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Color, Widget } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
+import { useEffect, useState } from "react";
 import { previewSource } from "../utils/airlines";
 import { fetchAirlinesQuietly } from "../utils/fetch";
 import { airlineCodes, airlineOfTheDay, brandColor, CopyIconSVGAction, OpenAirlineInfoAction } from "../utils/widget";
@@ -11,7 +12,16 @@ export default function AirlineOfTheDay() {
     onError: () => undefined,
   });
 
-  const airline = airlineOfTheDay(airlines, new Date());
+  // A card can stay visible across midnight, when the next airline is due, and the manifest interval only runs while
+  // it's hidden: re-render at the next local midnight. Each run of the effect waits for the one after.
+  const [today, setToday] = useState(() => new Date());
+  useEffect(() => {
+    const midnight = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+    const timeout = setTimeout(() => setToday(new Date()), midnight.getTime() - Date.now());
+    return () => clearTimeout(timeout);
+  }, [today]);
+
+  const airline = airlineOfTheDay(airlines, today);
   const icon = airline ? previewSource(airline, "icon") : undefined;
 
   return (

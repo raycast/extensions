@@ -1,4 +1,5 @@
 import { Action, Clipboard, Icon, launchCommand, LaunchType, showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import type { Airline } from "soaring-symbols";
 import { countryName, previewUrl } from "./airlines";
 import { getSVGContent } from "./fetch";
@@ -72,7 +73,7 @@ export const CopyIconSVGAction = (props: { airline: Airline }) => {
           await Clipboard.copy(await getSVGContent(url));
           await showToast({ style: Toast.Style.Success, title: "SVG copied to clipboard" });
         } catch (error) {
-          await showToast({ style: Toast.Style.Failure, title: "Couldn't copy the SVG", message: String(error) });
+          await showFailureToast(error, { title: "Couldn't copy the SVG" });
         }
       }}
     />
