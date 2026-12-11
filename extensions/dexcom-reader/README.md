@@ -5,6 +5,7 @@ A Raycast extension that allows you to view your Dexcom glucose readings directl
 ## Features
 
 - View glucose readings of any patient using Dexcom CGM
+- Widgets for the latest reading and a chart of recent history
 
 ## Installation
 
@@ -16,6 +17,11 @@ A Raycast extension that allows you to view your Dexcom glucose readings directl
 ## Commands
 
 - `Glucose Readings`: View last 24h of glucose readings from Dexcom
+
+## Widgets
+
+- `Glucose History`: The latest reading and trend over a chart of the last 1, 3, 6, 12 or 24 hours. The chart is green in range, red below your low threshold and yellow above your high one, with a dashed line at the threshold you're nearest. It can draw a line or, for shorter ranges, a dot per reading.
+- `Current Glucose`: The latest reading and trend in large type.
 
 ## Known Issues
 

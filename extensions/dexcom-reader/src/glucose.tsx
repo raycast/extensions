@@ -1,5 +1,5 @@
 // fetchGlucoseData.tsx
-import { List, LocalStorage, getPreferenceValues } from "@raycast/api";
+import { Color, List, LocalStorage, getPreferenceValues } from "@raycast/api";
 import { useEffect, useState } from "react";
 import {
   usDexcomDataURL,
@@ -8,25 +8,37 @@ import {
 } from "./constants";
 import { GlucoseData, LoadingState } from "./types";
 import { showFailureToast } from "@raycast/utils";
-import { authenticateWithDexcom } from "./api/auth";
+import { authenticateWithDexcom, sessionKey } from "./api/auth";
 import { fetchGlucoseData } from "./api/fetchGlucoseData";
-import { AxiosResponse } from "axios";
+import { AxiosResponse, isAxiosError } from "axios";
 import { UpdateCredentialsAction } from "./actions";
+import { MGDL, threshold, toUnit } from "./lib/readings";
 
 export default function FetchGlucoseData() {
   const [glucoseData, setGlucoseData] = useState<GlucoseData[]>([]);
   const [loadingState, setLoadingState] = useState(LoadingState.Loading);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [retries, setRetries] = useState(0);
   const preferences = getPreferenceValues<Preferences>();
+  const mmol = preferences.unit === "mmol/L";
+  const lo = threshold(preferences.low, MGDL.defaultLow, mmol);
+  const hi = threshold(preferences.high, MGDL.defaultHigh, mmol);
+
+  // A colored tag for where a reading sits against the Low and High settings, like the chart widget's colors.
+  function rangeTag(value: number): List.Item.Accessory {
+    if (value < lo) return { tag: { value: "Low", color: Color.Red } };
+    if (value > hi) return { tag: { value: "High", color: Color.Yellow } };
+    return { tag: { value: "In range", color: Color.Green } };
+  }
 
   useEffect(() => {
     fetchData();
   }, []);
 
-  const fetchData = async () => {
+  const fetchData = async (attempt = 0) => {
     try {
-      let sessionId = await LocalStorage.getItem<string>("sessionId");
+      let sessionId = await LocalStorage.getItem<string>(
+        sessionKey(preferences.accountName, preferences.isNorthAmerica),
+      );
 
       if (!sessionId) {
         sessionId = await authenticateWithDexcom(
@@ -61,26 +73,27 @@ export default function FetchGlucoseData() {
 
       setGlucoseData(response.data);
       setLoadingState(LoadingState.Success);
-      setRetries(0); // Reset retries on success
     } catch (error) {
-      if (retries < 2) {
-        setRetries((prev) => prev + 1);
+      // Sign in again once, in case the session expired. Not when Dexcom is limiting requests,
+      // since that only adds more of them.
+      const rateLimited = isAxiosError(error) && error.response?.status === 429;
+      if (attempt === 0 && !rateLimited) {
         const sessionId = await authenticateWithDexcom(
           preferences.accountName,
           preferences.password,
           preferences.isNorthAmerica,
         );
-        LocalStorage.setItem("sessionId", sessionId!);
-        fetchData();
-      } else {
-        await showFailureToast({
-          title: "Error fetching glucose data",
-          message: String(error),
-        });
-        setLoadingState(LoadingState.Error);
-        setErrorMessage(String(error));
-        setRetries(0); // Reset retries after max attempts
+        if (sessionId) return fetchData(1);
       }
+      const message = rateLimited
+        ? "Dexcom is limiting requests. Try again in a few minutes."
+        : String(error);
+      await showFailureToast({
+        title: "Error fetching glucose data",
+        message,
+      });
+      setLoadingState(LoadingState.Error);
+      setErrorMessage(message);
     }
   };
 
@@ -101,7 +114,8 @@ export default function FetchGlucoseData() {
       {glucoseData.map((data) => (
         <List.Item
           key={data.DT}
-          title={`${data.Value} ${TREND_VALUE_MAPPING[data.Trend as keyof typeof TREND_VALUE_MAPPING]}`}
+          title={`${toUnit(data.Value, mmol)} ${TREND_VALUE_MAPPING[data.Trend as keyof typeof TREND_VALUE_MAPPING]}`}
+          accessories={[rangeTag(toUnit(data.Value, mmol))]}
           subtitle={new Date(
             parseInt(data.DT.match(/\d+/)?.[0] ?? "0", 10),
           ).toLocaleString()}
