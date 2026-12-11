@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Icon, List, Toast, openExtensionPreferences, showToast } from '@raycast/api';
+import { Action, ActionPanel, Alert, Icon, List, Toast, confirmAlert, openExtensionPreferences, showToast } from '@raycast/api';
 import { useState } from 'react';
 import { showFailureToast, usePromise } from '@raycast/utils';
 import {
@@ -8,7 +8,7 @@ import {
   removeFragrance,
   saveFragrance,
 } from './lib/api';
-import { getApiBaseUrl } from './lib/auth';
+import { NOTEBOXD_URL } from './lib/helpers';
 
 type FilterValue = 'CURRENT' | 'TRIED' | 'FINISHED' | 'WISHLIST';
 
@@ -35,7 +35,16 @@ export default function MyCabinetCommand() {
     }
   }
 
-  async function handleRemove(fragranceId: string) {
+  async function handleRemove(fragranceId: string, fragranceName: string) {
+    const confirmed = await confirmAlert({
+      title: `Remove ${fragranceName}?`,
+      message:
+        filter === 'WISHLIST'
+          ? 'This removes the fragrance from your Wishlist.'
+          : 'This removes the fragrance from your Cabinet.',
+      primaryAction: { title: 'Remove', style: Alert.ActionStyle.Destructive },
+    });
+    if (!confirmed) return;
     try {
       await removeFragrance({
         target: filter === 'WISHLIST' ? 'wishlist' : 'cabinet',
@@ -48,7 +57,7 @@ export default function MyCabinetCommand() {
     }
   }
 
-  const baseUrl = getApiBaseUrl();
+  const baseUrl = NOTEBOXD_URL;
 
   return (
     <List
@@ -130,7 +139,7 @@ export default function MyCabinetCommand() {
                   title={filter === 'WISHLIST' ? 'Remove from Wishlist' : 'Remove from Cabinet'}
                   icon={Icon.Trash}
                   style={Action.Style.Destructive}
-                  onAction={() => void handleRemove(row.fragranceId)}
+                  onAction={() => void handleRemove(row.fragranceId, row.fragrance.name)}
                 />
               </ActionPanel>
             }

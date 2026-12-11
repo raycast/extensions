@@ -17,8 +17,8 @@ import {
   saveFragrance,
   searchFragrances,
 } from './lib/api';
-import { getApiBaseUrl, isApiKeyMode, signOutNoteboxd } from './lib/auth';
-import { formatFragranceScore } from './lib/helpers';
+import { isApiKeyMode, signOutNoteboxd } from './lib/auth';
+import { formatFragranceScore, NOTEBOXD_URL } from './lib/helpers';
 
 export default function SearchFragrancesCommand() {
   const [query, setQuery] = useState('');
@@ -77,7 +77,7 @@ export default function SearchFragrancesCommand() {
     }
   }
 
-  const baseUrl = getApiBaseUrl();
+  const baseUrl = NOTEBOXD_URL;
 
   return (
     <List

@@ -35,15 +35,6 @@
       "title": "Personal API Key (Optional)",
       "description": "Optional nb_live_ personal API key fallback; leave blank to sign in via Noteboxd OAuth 2.1.",
       "placeholder": "nb_live_..."
-    },
-    {
-      "name": "apiBaseUrl",
-      "type": "textfield",
-      "required": false,
-      "default": "https://www.noteboxd.com",
-      "title": "Noteboxd URL",
-      "description": "Noteboxd server origin (https://www.noteboxd.com by default).",
-      "placeholder": "https://www.noteboxd.com"
     }
   ],
   "commands": [

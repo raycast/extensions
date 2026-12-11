@@ -4,7 +4,7 @@ import {
   buildTokenExchangeBody,
   EXTENSION_RESOURCE,
   EXTENSION_SCOPES,
-  normalizeBaseUrl,
+  NOTEBOXD_URL,
   RAYCAST_CLIENT_ID,
   resolveAuthHeader,
 } from './helpers';
@@ -19,11 +19,6 @@ const oauthClient = new OAuth.PKCEClient({
   providerIcon: 'command-icon.png',
   description: 'Connect your Noteboxd account to search, save bottles, and log Wearing Today.',
 });
-
-export function getApiBaseUrl(): string {
-  const prefs = getPreferenceValues<Preferences>();
-  return normalizeBaseUrl(prefs.apiBaseUrl);
-}
 
 interface TokenEndpointResponse {
   access_token?: string;
@@ -58,7 +53,7 @@ export async function authorizeNoteboxd(interactive = true): Promise<{
   baseUrl: string;
 }> {
   const prefs = getPreferenceValues<Preferences>();
-  const baseUrl = normalizeBaseUrl(prefs.apiBaseUrl);
+  const baseUrl = NOTEBOXD_URL;
 
   const apiKeyAuth = resolveAuthHeader({ apiKey: prefs.apiKey });
   if (apiKeyAuth) {
@@ -112,7 +107,7 @@ export async function authorizeNoteboxd(interactive = true): Promise<{
 }
 
 export async function signOutNoteboxd(): Promise<void> {
-  const baseUrl = getApiBaseUrl();
+  const baseUrl = NOTEBOXD_URL;
   const existing = await oauthClient.getTokens();
   if (existing?.accessToken) {
     await fetch(`${baseUrl}/api/auth/oauth2/revoke`, {

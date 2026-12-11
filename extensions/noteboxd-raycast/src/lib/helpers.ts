@@ -11,38 +11,9 @@ export const EXTENSION_SCOPES = [
   'read:collections',
   'write:collections',
   'write:wearing',
-  'write:reviews',
-  'write:likes',
-  'write:imports',
 ] as const;
 
-export const DEFAULT_NOTEBOXD_URL = 'https://www.noteboxd.com';
-
-export function isAllowedNoteboxdBaseUrl(rawUrl: string): boolean {
-  try {
-    const parsed = new URL(rawUrl);
-    if (parsed.protocol === 'https:') {
-      return (
-        parsed.hostname === 'www.noteboxd.com' ||
-        parsed.hostname === 'staging.noteboxd.com'
-      );
-    }
-    if (parsed.protocol === 'http:') {
-      return parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
-    }
-    return false;
-  } catch {
-    return false;
-  }
-}
-
-export function normalizeBaseUrl(rawUrl: string | undefined): string {
-  const candidate = (rawUrl ?? '').trim().replace(/\/$/, '');
-  if (candidate && isAllowedNoteboxdBaseUrl(candidate)) {
-    return candidate;
-  }
-  return DEFAULT_NOTEBOXD_URL;
-}
+export const NOTEBOXD_URL = 'https://www.noteboxd.com';
 
 export function resolveAuthHeader(params: {
   apiKey?: string | null;

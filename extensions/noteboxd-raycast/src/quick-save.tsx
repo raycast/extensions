@@ -184,7 +184,11 @@ export default function QuickSaveCommand() {
                   title="Sign Out"
                   icon={Icon.Logout}
                   style={Action.Style.Destructive}
-                  onAction={() => void signOutNoteboxd()}
+                  onAction={() =>
+                    void signOutNoteboxd()
+                      .then(() => showToast({ style: Toast.Style.Success, title: 'Signed out' }))
+                      .catch((err) => showFailureToast(err, { title: 'Could not sign out' }))
+                  }
                 />
               )}
             </ActionPanel>
