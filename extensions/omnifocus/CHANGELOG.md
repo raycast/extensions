@@ -1,6 +1,6 @@
 # OmniFocus Changelog
 
-## [Today widget] - {PR_MERGE_DATE}
+## [Today widget] - 2026-12-11
 
 ### Added
 
