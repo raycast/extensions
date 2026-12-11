@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Color, Icon, LaunchProps, List, showHUD } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, LaunchProps, List, popToRoot, showHUD } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { PRESETS, disable, durationLabel, enable, getStatus, refreshMenuBar } from "./lib/session";
@@ -20,7 +20,9 @@ export default function Command({ launchContext }: Readonly<LaunchProps<{ launch
         await rememberDuration(minutes);
         await refreshMenuBar();
       }
-      if (!suppressHUD) {
+      if (suppressHUD) {
+        await popToRoot();
+      } else {
         await showHUD(turnOnMessage(minutes));
       }
     } catch (error) {
@@ -32,7 +34,9 @@ export default function Command({ launchContext }: Readonly<LaunchProps<{ launch
   async function turnOff() {
     try {
       await disable();
-      if (!suppressHUD) {
+      if (suppressHUD) {
+        await popToRoot();
+      } else {
         await showHUD("Doorstopper is now disabled");
       }
     } catch (error) {
