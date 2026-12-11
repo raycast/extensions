@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Skillfiles MCP Server] - {PR_MERGE_DATE}
+## [Add Skillfiles MCP Server] - 2026-12-11
 
 - Add Skillfiles to the official registry: a private library of reusable skills for coding agents, served over MCP. Hosted Streamable HTTP server at https://app.skillfiles.dev/mcp with OAuth 2.1 sign-in (dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Needs a Skillfiles account.
 
