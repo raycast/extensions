@@ -1,6 +1,6 @@
 # uPic Changelog
 
-## [Local Service Direct Upload & Destination Routing] - {PR_MERGE_DATE}
+## [Local Service Direct Upload & Destination Routing] - 2026-12-11
 
 - Added streaming direct upload support via the `upic` CLI and uPic Local Service (no Apple Shortcut required when Local Service is enabled).
 - Added optional **Destination Name** preference and form field to route uploads to a specific uPic destination by name.
