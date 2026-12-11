@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add FlatInbox MCP Server] - {PR_MERGE_DATE}
+## [Add FlatInbox MCP Server] - 2026-12-11
 
 - Add FlatInbox: search and read your business email and its attachments, and draft replies. Hosted at https://flatinbox.com/mcp with OAuth sign-in.
 
