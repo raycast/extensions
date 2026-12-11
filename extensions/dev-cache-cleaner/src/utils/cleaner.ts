@@ -2,7 +2,7 @@ import { execFile } from "child_process";
 import { promisify } from "util";
 import { existsSync } from "fs";
 import type { ScanResult } from "../types";
-import { getSizeAsync } from "./disk";
+import { measureSize } from "./disk";
 
 const execFileAsync = promisify(execFile);
 
@@ -59,11 +59,16 @@ export async function cleanAllSafe(results: ScanResult[]): Promise<{ freed: numb
 /**
  * What each cleaned result left, by path: null once its path is gone, else the result with its
  * size measured again, since a tool's clean (`pnpm store prune`, `gem cleanup`) can keep part of
- * a cache, or all of it.
+ * a cache, or all of it. One `du` could not measure keeps the size it had: a failed measurement is
+ * not an empty cache.
  */
 export async function measureLeft(cleaned: ScanResult[]): Promise<Map<string, ScanResult | null>> {
   const left = await Promise.all(
-    cleaned.map(async (r) => (existsSync(r.path) ? { ...r, size: await getSizeAsync(r.path) } : null)),
+    cleaned.map(async (r) => {
+      if (!existsSync(r.path)) return null;
+      const size = await measureSize(r.path);
+      return size === undefined ? r : { ...r, size };
+    }),
   );
   return new Map(cleaned.map((r, i) => [r.path, left[i]]));
 }

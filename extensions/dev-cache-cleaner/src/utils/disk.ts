@@ -28,18 +28,25 @@ export function getSize(path: string): number {
 const execFileAsync = promisify(execFile);
 
 /**
+ * The bytes `du` counts under `path`, without blocking the event loop; undefined when `du` fails or
+ * times out, which says nothing about the path's size.
+ */
+export async function measureSize(path: string): Promise<number | undefined> {
+  try {
+    const { stdout } = await execFileAsync("du", ["-sk", path], { timeout: 30000 });
+    const kb = parseInt(String(stdout).trim().split("\t")[0], 10);
+    return isNaN(kb) ? undefined : kb * 1024;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * Async version of getSize that uses `du` without blocking the event loop.
  * Returns 0 if the path doesn't exist or on error.
  */
 export async function getSizeAsync(path: string): Promise<number> {
-  try {
-    const { stdout } = await execFileAsync("du", ["-sk", path], { timeout: 30000 });
-    const output = String(stdout).trim();
-    const kb = parseInt(output.split("\t")[0], 10);
-    return isNaN(kb) ? 0 : kb * 1024;
-  } catch {
-    return 0;
-  }
+  return (await measureSize(path)) ?? 0;
 }
 
 /**

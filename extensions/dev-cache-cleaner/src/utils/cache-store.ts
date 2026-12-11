@@ -10,7 +10,10 @@ const SCAN_LEASE_KEY = "scan-lease";
 const LEASE_SETTLE_MS = 250;
 
 async function getCachedResults(): Promise<ScanResult[] | null> {
-  const raw = await LocalStorage.getItem<string>(CACHE_KEY);
+  return parseResults(await LocalStorage.getItem<string>(CACHE_KEY));
+}
+
+function parseResults(raw: string | undefined): ScanResult[] | null {
   if (!raw) return null;
   try {
     const parsed: unknown = JSON.parse(raw);
@@ -50,13 +53,17 @@ export async function storeScan(results: ScanResult[], startedAt: number): Promi
 }
 
 /**
- * Rewrites the cached scan's results, keeping its timestamp: a read-modify-write, so a newer scan
- * stored meanwhile is updated rather than replaced.
+ * Rewrites the cached scan's results, keeping its timestamp. A scan stored after the read is left as
+ * it is, rather than replaced by older results under its newer timestamp; LocalStorage has no
+ * compare-and-set, so the check narrows the window to a single write.
  */
 export async function updateCachedResults(update: (results: ScanResult[]) => ScanResult[]): Promise<void> {
-  const results = await getCachedResults();
+  const raw = await LocalStorage.getItem<string>(CACHE_KEY);
+  const results = parseResults(raw);
   if (!results) return;
-  await LocalStorage.setItem(CACHE_KEY, JSON.stringify(update(results)));
+  const next = JSON.stringify(update(results));
+  if ((await LocalStorage.getItem<string>(CACHE_KEY)) !== raw) return;
+  await LocalStorage.setItem(CACHE_KEY, next);
 }
 
 /**
