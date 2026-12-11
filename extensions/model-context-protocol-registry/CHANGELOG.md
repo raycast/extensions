@@ -4,6 +4,30 @@
 
 - Add Revyl to the official registry: cloud iOS and Android devices, cloud browsers and cloud Macs that an agent starts, drives by screenshot and actions, tests and stops, plus Atlas maps of an app's screens and flows. Hosted Streamable HTTP server at https://backend.revyl.ai/api/v1/mcp with OAuth 2.1 sign-in or a Revyl API key as a Bearer header, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
+## [Move HeyRole to remoteYes] - 2026-12-11
+
+- Update the hosted server URL, icon, and setup information for remoteYes (formerly HeyRole).
+
+## [Add lobstr.io MCP Server] - 2026-12-11
+
+- Add lobstr.io to the official registry: web data API for AI agents, structured JSON records from websites (local businesses and their reviews, hotels, listings, products and prices, news, posts and profiles on X, company contacts) with the same fields every time. 5 tools. Hosted Streamable HTTP server at https://api.lobstr.io/v2/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration and client ID metadata documents), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; free plan with 100 credits a month.
+
+## [Add Freebeat MCP Server] - 2026-12-11
+
+- Add Freebeat to the official registry: turn any song into a beat-synced music video, lyric video or dance video, and generate music, images and video. Hosted Streamable HTTP server at https://freebeat.ai/api/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Cloche MCP Server] - 2026-12-11
+
+- Add Cloche to the official registry: publish a client-side app and share it with a link. Hosted Streamable HTTP server at https://mcp.cloche.dev/mcp with OAuth sign-in in the browser, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add WorkNext MCP Server] - 2026-12-11
+
+- Add WorkNext to the official registry: what to work on next from your Gmail, Slack and Google Calendar, plus replies, meetings and Google Docs you approve. 16 tools. Hosted Streamable HTTP server at https://worknext.tech/mcp with OAuth 2.1 sign-in (dynamic client registration and client ID metadata documents), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add GaugeDB MCP Server] - 2026-12-11
+
+- Add GaugeDB to the official registry: Steam game data with live player counts, reviews, regional prices with historical lows, deals, top and upcoming games, and player and price history. 7 read-only tools. Hosted Streamable HTTP server at https://gaugedb.com/integrations/public-games/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.
+
 ## [Add Trading Agent Data MCP Server] - 2026-12-10
 
 - Add Trading Agent Data to the official registry: company financials from official filings and public registers in 13 markets, with every figure dated by its filing date. Eight read-only tools. Hosted Streamable HTTP server at https://www.tradingagentapp.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; works without a key on a demo tier.

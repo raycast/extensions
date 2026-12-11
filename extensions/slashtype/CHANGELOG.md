@@ -1,5 +1,11 @@
 # Slashtype Changelog
 
+## [Placeholder Notice & Multi-Mac Sync] - 2026-12-11
+
+- Clarify Raycast placeholder support on import: `{clipboard}`, `{cursor}`, `{date}`, `{time}`, `{datetime}`, `{day}`, and `{uuid}` work automatically, while `{argument}` and `{selection}` type as plain text.
+- Add direct action to view multi-Mac and team sync plans from Search Snippets.
+- Expand Store categories and search keywords for Mac productivity, support replies, sales templates, and snippet migration.
+
 ## [Store Keywords] - 2026-12-09
 
 - Find Slashtype in the Store when you search for snippets, text expansion or text replacement.

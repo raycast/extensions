@@ -53,12 +53,20 @@
   ],
   "preferences": [
     {
-      "name": "shortcutName",
-      "title": "Apple Shortcut Name",
-      "description": "Leave empty to auto-detect “Upload with uPic” or “通过 uPic 上传”.",
+      "name": "destinationName",
+      "title": "Destination Name",
+      "description": "Optional uPic destination name used when upic CLI or Local Service is enabled (ignored when Apple Shortcut Override is set).",
       "type": "textfield",
       "required": false,
-      "placeholder": "Auto-detect"
+      "placeholder": "Use uPic default destination"
+    },
+    {
+      "name": "shortcutName",
+      "title": "Apple Shortcut Override",
+      "description": "Optional Apple Shortcut name. When set, uploads run through this Shortcut instead of upic CLI / Local Service and ignore Destination Name. Leave empty to use CLI / Local Service (with automatic Shortcut fallback when Local Service is off).",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "Leave empty for CLI / Local Service"
     },
     {
       "name": "copyFormat",

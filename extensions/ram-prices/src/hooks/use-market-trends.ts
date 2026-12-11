@@ -1,11 +1,13 @@
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { getMarketTrends } from "../data/get-market-trends";
 
-export function useMarketTrends() {
+export function useMarketTrends({ showErrorToast = true } = {}) {
   return useCachedPromise(getMarketTrends, [], {
     keepPreviousData: true,
     onError: async (error) => {
-      await showFailureToast(error, { title: "Could not load RAM market trends" });
+      if (showErrorToast) {
+        await showFailureToast(error, { title: "Could not load RAM market trends" });
+      }
     },
   });
 }

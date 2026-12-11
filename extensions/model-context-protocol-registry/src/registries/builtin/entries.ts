@@ -21,6 +21,71 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://backend.revyl.ai/api/v1/mcp",
   },
   {
+    name: "lobstr-io",
+    title: "lobstr.io",
+    description:
+      "Web data API for your AI agents: one call, JSON back in seconds, the same fields every time. Structured records from websites: local businesses and their reviews, hotels and stays, homes for sale and other listings, products and their prices, news, posts and profiles on X, the contacts on a company's website, and more each week. Find the operation that fits with its price, read its options and record fields, then run it one page at a time. 5 tools (find_operations, get_operation, run_operation, get_balance, send_feedback). Official server run by lobstr.io. Hosted Streamable HTTP server at https://api.lobstr.io/v2/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration and client ID metadata documents), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A lobstr.io account is required; the free plan has 100 credits a month with no card, and an empty page or a failed call costs nothing.",
+    icon: "https://www.lobstr.io/images/favicon-512x512.png",
+    homepage: "https://docs.lobstr.io/agents",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.lobstr.io/v2/mcp?login=1"],
+    },
+    remoteUrl: "https://api.lobstr.io/v2/mcp?login=1",
+  },
+  {
+    name: "freebeat",
+    title: "Freebeat Music Video Generator",
+    description:
+      "Turn any song into a beat-synced music video, lyric video or dance video from your AI assistant. Bring a song file or a Suno, Udio, YouTube, SoundCloud or TikTok link, or have Freebeat write the song; let the video director run on its own or co-create with it step by step. Also generates music, images and video. Every paid step shows its credit cost and waits for your OK. Official server run by Freebeat. Hosted Streamable HTTP server at https://freebeat.ai/api/mcp with OAuth sign-in (no API key), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A free Freebeat account is required; new accounts get 500 credits.",
+    icon: "https://raw.githubusercontent.com/freebeatfit/freebeat-plugin/main/assets/icon-512.png",
+    homepage: "https://freebeat.ai/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://freebeat.ai/api/mcp"],
+    },
+    remoteUrl: "https://freebeat.ai/api/mcp",
+  },
+  {
+    name: "cloche",
+    title: "Cloche",
+    description:
+      "Publish a client-side app with Cloche and share it with a link. Your agent can publish a new app or update one, check whether it is live, choose who can open it, and read and change the records an app keeps.",
+    icon: "https://raw.githubusercontent.com/cloche-it/plugin/main/assets/logo.png",
+    homepage: "https://cloche.dev",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.cloche.dev/mcp"],
+    },
+    remoteUrl: "https://mcp.cloche.dev/mcp",
+  },
+  {
+    name: "worknext",
+    title: "WorkNext",
+    description:
+      "What to work on next from your Gmail, Slack and Google Calendar. Reply, schedule and create Docs. WorkNext reads your Gmail, Slack and Google Calendar (read-only) and keeps your work in lists: replies you owe, things you are waiting on, promises you made, and meetings coming up. Every connection can show the lists, open one item with a short preview and its task note, mark items done, snooze them, set them waiting or change their priority, and add a line to a task note. When you allow it to act for you while connecting, it can also send a reply you approve in the same email thread or Slack conversation with a 10-second undo, send a new email or Slack DM to someone you name, save a Gmail draft, create a Google Doc, Sheet or Slides file, and answer, create, move or cancel meetings. Replies go only to people already in the conversation, and no tool returns whole messages. 16 tools. Official server run by HeyNews LLC. Hosted Streamable HTTP server at https://worknext.tech/mcp with OAuth 2.1 sign-in (dynamic client registration and client ID metadata documents), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A WorkNext account with an active trial or plan is required (3 days free, no card).",
+    icon: "https://worknext.tech/brand/worknext-mark-white-on-green-512.png",
+    homepage: "https://worknext.tech/ai-assistants",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://worknext.tech/mcp"],
+    },
+    remoteUrl: "https://worknext.tech/mcp",
+  },
+  {
+    name: "gaugedb",
+    title: "GaugeDB",
+    description:
+      "Steam game data: live player counts, reviews, regional prices with historical lows, deals, top and upcoming games, and player and price history. 7 read-only tools: search games, get a game's players, reviews, followers and regional price with 30-day, 90-day and all-time lows, compare 2 to 4 games, find current discounts in a country, list top games by current players and upcoming games by followers or release date, and read player or price history. Official server run by GaugeDB. Hosted Streamable HTTP server at https://gaugedb.com/integrations/public-games/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key. Free.",
+    icon: "https://gaugedb.com/favicon.svg",
+    homepage: "https://gaugedb.com/chatgpt",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://gaugedb.com/integrations/public-games/mcp"],
+    },
+    remoteUrl: "https://gaugedb.com/integrations/public-games/mcp",
+  },
+  {
     name: "trading-agent-data",
     title: "Trading Agent Data",
     description:
@@ -2425,17 +2490,17 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.gitranks.com/mcp",
   },
   {
-    name: "heyrole",
-    title: "HeyRole",
+    name: "remoteyes",
+    title: "remoteYes",
     description:
-      "Search remote jobs with filters and cursor pagination, read full postings, and get application links. 3 read-only tools. Hosted Streamable HTTP server; no account or API key required. Location eligibility comes from each posting; remote does not imply worldwide eligibility.",
-    icon: "https://heyrole.ai/brand/heyrole-mark-512.png",
-    homepage: "https://heyrole.ai/developers",
+      "Search remote jobs and hiring companies, read full postings, and get application links. Four read-only tools over Streamable HTTP; no account or API key required.",
+    icon: "https://remoteyes.io/brand/remoteyes-mark-512.png",
+    homepage: "https://remoteyes.io/developers",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://heyrole.ai/mcp"],
+      args: ["-y", "mcp-remote", "https://remoteyes.io/mcp"],
     },
-    remoteUrl: "https://heyrole.ai/mcp",
+    remoteUrl: "https://remoteyes.io/mcp",
   },
   {
     name: "docspring",

@@ -1,6 +1,9 @@
 export const notRunning = "not-running";
 export const noWindow = "no-window";
 export const gone = "gone";
+export const needsUpdate = "needs-update";
+export const refused = "refused";
+export const said = "said:";
 
 export type Tab = { spaceId: string; spaceName: string; id: string; title: string; url: string };
 export type Space = { id: string; name: string; current: boolean; tabs: Tab[] };
@@ -8,9 +11,10 @@ export type FrontTab = { title: string | null; url: string | null };
 
 // argv holds strings and JXA reads a number as a process id, which is how tests/live.ts reaches only its own twin.
 // Orb answers -1728 to its Spaces terms while it has no normal window open.
-const script = (body: string) => `function run(argv) {
+const script = (body: string, since = "") => `function run(argv) {
   const orb = Application(Number(argv[0]) || argv[0]);
   if (!orb.running()) return "${notRunning}";
+  ${since}
   const show = (target) => {
     orb.select(target);
     const front = orb.windows().find((w) => w.mode() === "normal");
@@ -21,7 +25,7 @@ const script = (body: string) => `function run(argv) {
   try {
     ${body}
   } catch (e) {
-    if (e.errorNumber === -1728) return "${noWindow}";
+    if (e.errorNumber === -1728) return /no window open/.test(e.message) ? "${noWindow}" : "${said}" + e.message;
     throw e;
   }
 }`;
@@ -52,6 +56,51 @@ export const frontTab = script(`const front = orb.windows().find((w) => w.mode()
     if (!front) return "${noWindow}";
     const tab = front.activeTab;
     return JSON.stringify({ title: tab.title(), url: tab.url() });`);
+
+// These use the scripting terms Orb 0.2.1 adds; an older Orb answers needs-update before any of them is sent.
+const newer = (body: string) =>
+  script(
+    body,
+    `const [major, minor, patch] = String(orb.version()).split(".").map(Number);
+  if (!(major > 0 || minor > 2 || (minor === 2 && patch >= 1))) return "${needsUpdate}";`,
+  );
+
+export const openAddress = newer(`const space = argv[2] ? orb.spaces.byId(argv[2]) : null;
+    if (space && !space.exists()) return "${gone}";
+    const selecting = argv[3] !== "background";
+    try {
+      orb.openAddress(argv[1], space ? { in: space, selecting } : { selecting });
+    } catch (e) {
+      if (e.errorNumber === -1700) return "${refused}";
+      throw e;
+    }
+    if (selecting) orb.activate();
+    return "ok";`);
+
+export const closeTab = newer(`const tab = argv[1] ? orb.spaces.byId(argv[1]).spaceTabs.byId(argv[2]) : orb.currentTab;
+    if (argv[1] && !tab.exists()) return "${gone}";
+    orb.close(tab);
+    return "ok";`);
+
+export const duplicateTab = newer(`orb.openAddress(orb.currentTab.url());
+    return "ok";`);
+
+export const cleanLink = newer(`const tab = orb.currentTab;
+    return JSON.stringify({ title: tab.name(), url: tab.cleanURL() });`);
+
+export const blockedCount = newer(`return JSON.stringify({ blocked: orb.currentTab.blockedCount() });`);
+export const frontPage = newer(`const tab = orb.currentTab;
+    return JSON.stringify({ id: tab.id(), title: tab.name(), url: tab.cleanURL(), blocked: tab.blockedCount() });`);
+
+const front = (command: string) =>
+  newer(`orb.${command}();
+    orb.activate();
+    return "ok";`);
+export const toggleTweak = newer(`orb.toggleTweak();
+    return "ok";`);
+export const editTweak = front("editTweak");
+export const zapElement = front("zapElement");
+export const showWhatOrbSends = front("showWhatOrbSends");
 
 type Listed = {
   current: string;
