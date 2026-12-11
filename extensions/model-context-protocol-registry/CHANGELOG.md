@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Move HeyRole to remoteYes] - {PR_MERGE_DATE}
+## [Move HeyRole to remoteYes] - 2026-12-11
 
 - Update the hosted server URL, icon, and setup information for remoteYes (formerly HeyRole).
 
