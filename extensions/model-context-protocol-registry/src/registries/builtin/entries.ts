@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "flowboost",
+    title: "Flowboost",
+    description:
+      "Analyse and manage Google Ads with Flowboost: ask Wolfy about performance and wasted spend, set up automations, schedule client reports and manage Shopping product labels across your accounts. Saving settings never makes anything live; going live is a separate approval. Official server run by Flowboost. Hosted Streamable HTTP server at https://app.flowboost.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE) and an `mcp-remote` fallback for other clients. A Flowboost account with a connected Google Ads account is required.",
+    icon: "https://app.flowboost.com/flowboost.png",
+    homepage: "https://app.flowboost.com/docs/getting-started/flowboost-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.flowboost.com/mcp"],
+    },
+    remoteUrl: "https://app.flowboost.com/mcp",
+  },
+  {
     name: "pod-preflight",
     title: "POD Preflight",
     description:
