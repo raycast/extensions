@@ -229,6 +229,12 @@ export function recordEvent(provider, name, payload) {
         typeof payload.agent_type === "string"
           ? payload.agent_type.replace(/[^\w .:-]/g, "").slice(0, 36)
           : "";
+      const title =
+        provider === "claude" &&
+        !subagent &&
+        typeof payload.session_title === "string"
+          ? payload.session_title.replace(/[\x00-\x1f\x7f]/g, " ").trim()
+          : "";
       mkdirSync(stateDir, { recursive: true, mode: 0o700 });
       const filename = join(stateDir, id + ".json");
       let prior;
@@ -274,6 +280,7 @@ export function recordEvent(provider, name, payload) {
             : {}),
           updatedAt: observedAt,
           project: project || prior?.project || "",
+          ...(title || prior?.title ? { title: title || prior.title } : {}),
           ...(subagent ? { parentId, kind: kind || "Subagent" } : {}),
         };
         const temporary = join(stateDir, "." + randomUUID());

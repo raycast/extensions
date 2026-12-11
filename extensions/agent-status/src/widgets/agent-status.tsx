@@ -1,8 +1,9 @@
 import { Action, ActionPanel, Icon, Widget } from "@raycast/api";
 import { OpenAgentSessions, SessionActions } from "../session-actions";
+import { useSessionTitles } from "../session-catalog";
 import {
   byPriority,
-  sessionTitle,
+  conversationTitle,
   sources,
   stateIcon,
   stateLabel,
@@ -12,6 +13,7 @@ import {
 
 export default function AgentStatusWidget() {
   const { sessions, loading, error, reload } = useSessions();
+  const titles = useSessionTitles();
   const visible = sessions
     .filter(({ state }) => state !== "closed")
     .sort(byPriority)
@@ -40,33 +42,42 @@ export default function AgentStatusWidget() {
             : "Open Agent Sessions to see tracked sessions"
         }
       />
-      {visible.map((session) => (
-        <Widget.List.Item
-          key={session.id}
-          id={session.id}
-          title={sessionTitle(session)}
-          subtitle={
-            session.project || session.kind
-              ? sources[session.surface]
-              : undefined
-          }
-          icon={stateIcon(session.state)}
-          accessories={[
-            {
-              text: {
-                value: stateLabel(session),
-                color: states[session.state].color,
+      {visible.map((session) => {
+        const title = conversationTitle(session, titles);
+        const source = sources[session.surface];
+        const icon = stateIcon(session.state);
+        return (
+          <Widget.List.Item
+            key={session.id}
+            id={session.id}
+            title={title || session.kind || source}
+            subtitle={!title && session.kind ? source : undefined}
+            icon={
+              title ? { value: icon, tooltip: `${source} · ${title}` } : icon
+            }
+            accessories={[
+              {
+                text: {
+                  value: stateLabel(session),
+                  color: states[session.state].color,
+                },
               },
-            },
-          ]}
-          actions={
-            <ActionPanel>
-              <SessionActions session={session} />
-              <OpenAgentSessions />
-            </ActionPanel>
-          }
-        />
-      ))}
+            ]}
+            actions={
+              <ActionPanel>
+                <SessionActions session={session} />
+                <OpenAgentSessions />
+                {title && (
+                  <Action.CopyToClipboard
+                    title="Copy Conversation Title"
+                    content={title}
+                  />
+                )}
+              </ActionPanel>
+            }
+          />
+        );
+      })}
     </Widget.List>
   );
 }

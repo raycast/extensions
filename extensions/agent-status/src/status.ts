@@ -86,6 +86,7 @@ export type Session = {
   updatedAt: number;
   sessionRef?: string;
   terminalRef?: string;
+  title?: string;
   parentId?: string;
   kind?: string;
   attention?: keyof typeof attentionLabels;
@@ -109,6 +110,7 @@ function isSession(value: unknown, filename: string): value is Session {
     Object.hasOwn(states, item.state) &&
     Object.hasOwn(sources, item.surface) &&
     typeof item.project === "string" &&
+    (item.title === undefined || typeof item.title === "string") &&
     Number.isFinite(item.updatedAt) &&
     (item.kind === undefined || typeof item.kind === "string") &&
     (item.attention === undefined ||
@@ -229,6 +231,17 @@ export function sessionTitle(item: Session) {
   return item.kind
     ? `${item.project || "Session"} · ${item.kind}`
     : item.project || sources[item.surface];
+}
+
+export function conversationTitle(
+  item: Session,
+  titles: ReadonlyMap<string, string>,
+) {
+  if (item.parentId) {
+    const parentTitle = titles.get(item.parentId);
+    if (parentTitle) return `${parentTitle} · ${item.kind || "Subagent"}`;
+  }
+  return item.title || titles.get(item.id);
 }
 
 export function stateIcon(state: Status) {

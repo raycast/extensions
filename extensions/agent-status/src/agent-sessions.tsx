@@ -6,6 +6,7 @@ import { useSessionTitles } from "./session-catalog";
 import {
   byPriority,
   byRecent,
+  conversationTitle,
   day,
   sessionTitle,
   sources,
@@ -23,7 +24,7 @@ export default function AgentSessions() {
   const visible = sessions
     .filter((item) => {
       const text = [
-        titles.get(item.id),
+        conversationTitle(item, titles),
         item.project,
         item.kind,
         sources[item.surface],
@@ -99,7 +100,7 @@ export default function AgentSessions() {
         subtitle={String(visible.length)}
       >
         {visible.map((item) => {
-          const name = titles.get(item.id) || sessionTitle(item);
+          const name = conversationTitle(item, titles) || sessionTitle(item);
           const source = sources[item.surface];
           const description = [
             item.project === name ? undefined : item.project,
@@ -111,7 +112,7 @@ export default function AgentSessions() {
             <List.Item
               key={item.id}
               id={item.id}
-              title={name}
+              title={{ value: name, tooltip: name }}
               subtitle={name === source ? undefined : description}
               icon={stateIcon(item.state)}
               accessories={[

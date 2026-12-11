@@ -27,12 +27,7 @@ function sessionKey(provider: string, id: string) {
 }
 
 function titleText(value: unknown) {
-  return typeof value === "string"
-    ? value
-        .trim()
-        .replace(/[\r\n]+/g, " ")
-        .slice(0, 180)
-    : "";
+  return typeof value === "string" ? value.replace(/[\r\n]+/g, " ").trim() : "";
 }
 
 async function filesIn(folder: string) {
@@ -155,6 +150,38 @@ async function antigravityTitles(folder: string) {
   }
 }
 
+async function openCodeTitles() {
+  const database = join(
+    process.env.XDG_DATA_HOME || join(home, ".local", "share"),
+    "opencode",
+    "opencode.db",
+  );
+  try {
+    const { stdout } = await run(
+      "/usr/bin/sqlite3",
+      [
+        "-readonly",
+        "-json",
+        database,
+        "SELECT id, title FROM session ORDER BY time_updated DESC LIMIT 1000",
+      ],
+      { timeout: 2_000 },
+    );
+    const entries = JSON.parse(stdout || "[]") as {
+      id: string;
+      title: unknown;
+    }[];
+    return entries.flatMap(({ id, title }) => {
+      const value = titleText(title);
+      return value && /^(?:ses|session)_[a-z0-9_-]{1,120}$/i.test(id)
+        ? [[sessionKey("opencode", id), value] as const]
+        : [];
+    });
+  } catch {
+    return [];
+  }
+}
+
 export function useSessionTitles() {
   const [titles, setTitles] = useState(new Map<string, string>());
   useEffect(() => {
@@ -167,6 +194,7 @@ export function useSessionTitles() {
         antigravityTitles("antigravity"),
         antigravityTitles("antigravity-cli"),
         antigravityTitles("antigravity-ide"),
+        openCodeTitles(),
       ]);
       if (!active) return;
       setTitles(

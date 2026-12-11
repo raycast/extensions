@@ -46,9 +46,11 @@ Start a new turn in a session to give older records their navigation references.
 
 ## Data and refresh
 
-Each hook runs briefly and replaces one local JSON status file. It stores a hashed session ID, project folder name, source, state, update time, and a category for input requests. It also keeps a local session reference for direct navigation or resume commands, and the iTerm2 session ID when available. The recorder does not store prompts, messages, tool arguments, or transcript paths. Raycast reads these files directly. The app has no network listener or background service.
+Each hook runs briefly and replaces one local JSON status file. It stores a hashed session ID, project folder name, source, state, update time, and a category for input requests. It also keeps a local session reference for direct navigation or resume commands, and the iTerm2 session ID when available. When Claude Code supplies a custom title in a hook, the recorder keeps the title in the same local file. The recorder does not store prompts, messages, tool arguments, or transcript paths. Raycast reads these files directly. The app has no network listener or background service.
 
-The widget checks for updates about every 1.5 seconds while visible. Raycast can refresh its hidden card every 30 seconds. The widget shows up to three sessions updated in the last 24 hours, with input requests, reported errors, and working sessions first. **Open Agent Sessions** in the card’s actions opens the complete list. Agent Sessions searches titles when available from local agent indexes, with project names as the fallback.
+The widget checks for status updates about every 1.5 seconds while visible. Raycast can refresh its hidden card every 30 seconds. The widget shows up to three sessions updated in the last 24 hours, with input requests, reported errors, and working sessions first.
+
+The widget shows conversation titles from Claude Code, Codex, Antigravity, and OpenCode when available. If a title is unavailable, the row shows the agent name. Hover over the status icon or choose **Copy Conversation Title** in the row’s actions to get the full title. **Open Agent Sessions** opens the searchable list, which also shows project names.
 
 **Error** means the agent reported a failure. **Retrying** means OpenCode reported a retry. The widget shows **Check Status** after 30 minutes without an event from a working or retrying session, or after four hours without an update to an input request. Check the source app to see if the session is still active.
 
