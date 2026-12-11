@@ -3361,7 +3361,7 @@
     ]
   },
   "dependencies": {
-    "@raycast/api": "^2.15.1",
+    "@raycast/api": "^2.16.1",
     "@raycast/utils": "^2.3.3",
     "cheerio": "^1.2.0",
     "date-fns": "^4.4.0",
@@ -3372,7 +3372,7 @@
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "@types/react": "19.3.3",
     "eslint": "^10.16.0",
     "eslint-plugin-react-hooks": "^7.1.1",
