@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add PeekRank MCP Server] - {PR_MERGE_DATE}
+## [Add PeekRank MCP Server] - 2026-12-11
 
 - Add PeekRank to the official registry: SEO and AI-visibility data for your assistant, with Google rank tracking in 36 countries, keyword research, backlinks, competitor gaps, site audits and whether AI answers mention your brand. Hosted Streamable HTTP server at https://app.peekrank.io/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration and client ID metadata documents), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
