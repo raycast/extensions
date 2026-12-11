@@ -72,16 +72,16 @@
           "type": "dropdown",
           "required": false,
           "title": "Grouping",
-          "description": "Show each limit window on its own row (fills all columns on wide cards), or pack all windows of each provider onto one row.",
-          "default": "all-windows",
+          "description": "Combine each provider's buckets onto one labeled row (e.g. Claude: 7d 27% · Fable 0%), or list every limit window on its own row.",
+          "default": "by-provider",
           "data": [
+            {
+              "title": "One Row per Provider / Model Group",
+              "value": "by-provider"
+            },
             {
               "title": "One Row per Limit Window",
               "value": "all-windows"
-            },
-            {
-              "title": "One Row per Provider",
-              "value": "by-provider"
             }
           ]
         },

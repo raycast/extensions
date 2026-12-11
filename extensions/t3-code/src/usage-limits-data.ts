@@ -980,3 +980,143 @@ export function formatShortReset(
   }
   return full.replace(/^in\s+/, "");
 }
+
+export type CompactRowBucket = {
+  id: string;
+  label: string;
+  usedPercent: number;
+  remainingPercent: number;
+  resetsAt?: string;
+  window: LimitWindowItem;
+};
+
+export type CompactRowGroup = {
+  key: string;
+  title: string;
+  checkedAt: string;
+  tightest: LimitWindowItem;
+  buckets: CompactRowBucket[];
+  sourceGroup: LimitProviderGroup;
+};
+
+function bucketBadgeLabel(
+  win: LimitWindowItem,
+  strippedPrefix?: boolean,
+): string {
+  if (strippedPrefix) {
+    if (win.kind === "session") {
+      return "5h";
+    }
+    if (win.kind === "weekly") {
+      return "7d";
+    }
+    if (win.kind === "monthly") {
+      return "30d";
+    }
+  }
+  if (/^cursor$/i.test(win.shortWindowLabel)) {
+    return "Cur";
+  }
+  return win.shortWindowLabel;
+}
+
+/** Splits provider groups into compact 1-row summaries where each bucket keeps its own
+ * short label and status color (e.g. `Claude | 7d 27%  Fable 0%  4d 8h`). Multi-family
+ * Antigravity accounts split into `Gemini` (`5h`, `7d`) and `AG Cl/GPT` (`5h`, `7d`) so
+ * every row stays readable with at most 2-3 labeled buckets. */
+export function buildCompactRowGroups(
+  groups: LimitProviderGroup[],
+  options: {
+    providerFilter?: string;
+    sortOrder?: "provider" | "lowest-remaining";
+  } = {},
+): CompactRowGroup[] {
+  const filteredGroups = filterAndSortGroups(groups, {
+    providerFilter: options.providerFilter,
+    sortOrder: "provider",
+  });
+
+  const rows: CompactRowGroup[] = [];
+
+  for (const group of filteredGroups) {
+    if (group.driver === "antigravity" && group.windows.length > 2) {
+      const gemini = group.windows.filter((w) =>
+        /^gemini\b/i.test(w.shortWindowLabel),
+      );
+      const thirdParty = group.windows.filter(
+        (w) => !/^gemini\b/i.test(w.shortWindowLabel),
+      );
+      if (gemini.length > 0 && thirdParty.length > 0) {
+        const geminiTightest = [...gemini].sort(
+          (a, b) => a.remainingPercent - b.remainingPercent,
+        )[0];
+        const tpTightest = [...thirdParty].sort(
+          (a, b) => a.remainingPercent - b.remainingPercent,
+        )[0];
+        const suffix =
+          group.name !== "Antigravity"
+            ? group.name.replace(/^Antigravity\s*/i, "").trim()
+            : "";
+        rows.push({
+          key: `${group.key}:gemini`,
+          title: suffix ? `Gemini ${suffix}` : "Gemini",
+          checkedAt: group.checkedAt,
+          tightest: geminiTightest,
+          buckets: gemini.map((w) => ({
+            id: w.id,
+            label: bucketBadgeLabel(w, true),
+            usedPercent: w.usedPercent,
+            remainingPercent: w.remainingPercent,
+            resetsAt: w.resetsAt,
+            window: w,
+          })),
+          sourceGroup: group,
+        });
+        rows.push({
+          key: `${group.key}:3p`,
+          title: suffix ? `AG Cl/GPT ${suffix}` : "AG Cl/GPT",
+          checkedAt: group.checkedAt,
+          tightest: tpTightest,
+          buckets: thirdParty.map((w) => ({
+            id: w.id,
+            label: bucketBadgeLabel(w, true),
+            usedPercent: w.usedPercent,
+            remainingPercent: w.remainingPercent,
+            resetsAt: w.resetsAt,
+            window: w,
+          })),
+          sourceGroup: group,
+        });
+        continue;
+      }
+    }
+
+    const tightest = tightestWindowOf(group);
+    if (!tightest) {
+      continue;
+    }
+    rows.push({
+      key: group.key,
+      title: group.shortName,
+      checkedAt: group.checkedAt,
+      tightest,
+      buckets: group.windows.map((w) => ({
+        id: w.id,
+        label: bucketBadgeLabel(w),
+        usedPercent: w.usedPercent,
+        remainingPercent: w.remainingPercent,
+        resetsAt: w.resetsAt,
+        window: w,
+      })),
+      sourceGroup: group,
+    });
+  }
+
+  if (options.sortOrder === "lowest-remaining") {
+    rows.sort(
+      (a, b) => a.tightest.remainingPercent - b.tightest.remainingPercent,
+    );
+  }
+
+  return rows;
+}

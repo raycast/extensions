@@ -1,5 +1,6 @@
 import { getPreferenceValues, Icon, Widget } from "@raycast/api";
 import {
+  buildCompactRowGroups,
   filterAndSortGroups,
   filterAndSortWindows,
   formatShortReset,
@@ -7,7 +8,6 @@ import {
   limitColor,
   progressIconFor,
   providerBucketSummary,
-  providerPercentStrip,
   tightestWindowOf,
 } from "../usage-limits-data";
 import {
@@ -26,7 +26,7 @@ export default function UsageLimitsListWidget() {
       ? Widget.List.Layout.Tiles
       : Widget.List.Layout.Rows;
   const showRemaining = prefs.displayMode !== "used";
-  const grouping = prefs.grouping ?? "all-windows";
+  const grouping = prefs.grouping ?? "by-provider";
   const sortOrder = prefs.sortOrder ?? "lowest-remaining";
   const showReset = prefs.showReset !== false;
   const providerFilter = prefs.providerFilter?.trim() ?? "";
@@ -44,7 +44,12 @@ export default function UsageLimitsListWidget() {
     providerFilter.length > 0,
   );
 
-  const groups = filterAndSortGroups(allGroups, {
+  const tileGroups = filterAndSortGroups(allGroups, {
+    providerFilter,
+    sortOrder,
+  }).slice(0, MAX_WIDGET_ITEMS);
+
+  const compactRows = buildCompactRowGroups(allGroups, {
     providerFilter,
     sortOrder,
   }).slice(0, MAX_WIDGET_ITEMS);
@@ -68,8 +73,8 @@ export default function UsageLimitsListWidget() {
         />
       }
     >
-      {grouping === "by-provider" || isTiles
-        ? groups.map((group) => {
+      {isTiles
+        ? tileGroups.map((group) => {
             const tightest = tightestWindowOf(group);
             if (!tightest) {
               return null;
@@ -84,9 +89,8 @@ export default function UsageLimitsListWidget() {
               : null;
             const tooltip = groupTooltip(group, showRemaining, now, warnings);
 
-            const accessories: Widget.Accessory[] = [];
-            if (isTiles) {
-              accessories.push({
+            const accessories: Widget.Accessory[] = [
+              {
                 text: {
                   value: showRemaining
                     ? `${tightestPct}% left`
@@ -94,21 +98,10 @@ export default function UsageLimitsListWidget() {
                   color,
                 },
                 tooltip,
-              });
-              if (reset) {
-                accessories.push({ text: reset, tooltip });
-              }
-            } else {
-              accessories.push({
-                text: {
-                  value: providerPercentStrip(group, showRemaining, 3),
-                  color,
-                },
-                tooltip,
-              });
-              if (reset && group.windows.length <= 2) {
-                accessories.push({ text: reset, tooltip });
-              }
+              },
+            ];
+            if (reset) {
+              accessories.push({ text: reset, tooltip });
             }
             if (stale) {
               accessories.push({ icon: Icon.Clock, tooltip });
@@ -122,51 +115,101 @@ export default function UsageLimitsListWidget() {
                   value: progressIconFor(tightestPct / 100, color),
                   tooltip,
                 }}
-                subtitle={isTiles ? group.name : undefined}
-                title={
-                  isTiles
-                    ? providerBucketSummary(group, showRemaining, 4)
-                    : group.name
-                }
+                subtitle={group.name}
+                title={providerBucketSummary(group, showRemaining, 4)}
                 accessories={accessories}
               />
             );
           })
-        : windows.map((win) => {
-            const pct = showRemaining ? win.remainingPercent : win.usedPercent;
-            const color = limitColor(win.usedPercent);
-            const stale = isReadingStale(win.checkedAt, now);
-            const reset = showReset
-              ? formatShortReset(win.resetsAt, now)
-              : null;
-            const tooltip = windowTooltip(win, now, warnings);
+        : grouping === "by-provider"
+          ? compactRows.map((row) => {
+              const tightestPct = showRemaining
+                ? row.tightest.remainingPercent
+                : row.tightest.usedPercent;
+              const tightestColor = limitColor(row.tightest.usedPercent);
+              const stale = isReadingStale(row.checkedAt, now);
+              const reset = showReset
+                ? formatShortReset(row.tightest.resetsAt, now)
+                : null;
+              const tooltip = groupTooltip(
+                row.sourceGroup,
+                showRemaining,
+                now,
+                warnings,
+              );
 
-            const accessories: Widget.Accessory[] = [
-              {
-                text: { value: `${pct}%`, color },
-                tooltip,
-              },
-            ];
-            if (reset) {
-              accessories.push({ text: reset, tooltip });
-            }
-            if (stale) {
-              accessories.push({ icon: Icon.Clock, tooltip });
-            }
+              const accessories: Widget.Accessory[] = row.buckets
+                .slice(0, 3)
+                .map((bucket) => {
+                  const pct = showRemaining
+                    ? bucket.remainingPercent
+                    : bucket.usedPercent;
+                  return {
+                    text: {
+                      value: `${bucket.label} ${pct}%`,
+                      color: limitColor(bucket.usedPercent),
+                    },
+                    tooltip: windowTooltip(bucket.window, now, warnings),
+                  };
+                });
 
-            return (
-              <Widget.List.Item
-                key={win.id}
-                id={win.id}
-                icon={{
-                  value: progressIconFor(pct / 100, color),
+              if (reset && row.buckets.length <= 2) {
+                accessories.push({ text: reset, tooltip });
+              }
+              if (stale) {
+                accessories.push({ icon: Icon.Clock, tooltip });
+              }
+
+              return (
+                <Widget.List.Item
+                  key={row.key}
+                  id={row.key}
+                  icon={{
+                    value: progressIconFor(tightestPct / 100, tightestColor),
+                    tooltip,
+                  }}
+                  title={row.title}
+                  accessories={accessories}
+                />
+              );
+            })
+          : windows.map((win) => {
+              const pct = showRemaining
+                ? win.remainingPercent
+                : win.usedPercent;
+              const color = limitColor(win.usedPercent);
+              const stale = isReadingStale(win.checkedAt, now);
+              const reset = showReset
+                ? formatShortReset(win.resetsAt, now)
+                : null;
+              const tooltip = windowTooltip(win, now, warnings);
+
+              const accessories: Widget.Accessory[] = [
+                {
+                  text: { value: `${pct}%`, color },
                   tooltip,
-                }}
-                title={win.ultraShortTitle}
-                accessories={accessories}
-              />
-            );
-          })}
+                },
+              ];
+              if (reset) {
+                accessories.push({ text: reset, tooltip });
+              }
+              if (stale) {
+                accessories.push({ icon: Icon.Clock, tooltip });
+              }
+
+              return (
+                <Widget.List.Item
+                  key={win.id}
+                  id={win.id}
+                  icon={{
+                    value: progressIconFor(pct / 100, color),
+                    tooltip,
+                  }}
+                  title={win.ultraShortTitle}
+                  accessories={accessories}
+                />
+              );
+            })}
       <Widget.EmptyState title={empty.title} subtitle={empty.subtitle} />
     </Widget.List>
   );
