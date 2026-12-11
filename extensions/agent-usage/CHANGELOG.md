@@ -1,5 +1,9 @@
 # Agent Usage Changelog
 
+## [Fix Antigravity "Port Error"] - 2026-12-11
+
+- Find the Antigravity Desktop 2.37 local API port, which no longer answers the request Agent Usage used to detect it, so Antigravity quotas load again instead of showing "Port Error"
+
 ## [Show Mistral API quota in the accessory] - 2026-12-07
 
 - Summarize the Mistral **API** allowance in the list accessory and menu bar instead of the Vibe & Studio block, which Raycast and CLI usage does not drain

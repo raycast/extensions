@@ -169,6 +169,21 @@
       "subtitle": "Things",
       "description": "Create a Things tag, optionally under a parent tag.",
       "mode": "view"
+    },
+    {
+      "name": "show-deadlines-list",
+      "title": "Show Deadlines List",
+      "subtitle": "Things",
+      "description": "Open to-dos that have a deadline, sorted by due date.",
+      "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "things-today",
+      "title": "Things Today",
+      "description": "See today's to-dos and projects from Things.",
+      "interval": "15m"
     }
   ],
   "tools": [
@@ -492,7 +507,7 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.104.20",
+    "@raycast/api": "^2.16.0",
     "@raycast/utils": "^2.2.7",
     "dayjs": "^1.11.21",
     "query-string": "^9.4.1"
@@ -500,6 +515,7 @@
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
     "@types/node": "^26.1.0",
+    "@types/react": "^19.3.3",
     "eslint": "^10.6.0",
     "typescript": "^6.0.3"
   },

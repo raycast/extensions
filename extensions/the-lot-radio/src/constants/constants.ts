@@ -1,1 +1,1 @@
-export const STREAM_URL = "https://livepeer.com/hls/85c28sa2o8wppm58/index.m3u8";
+export const STREAM_URL = "https://live-test.thelotradio.com/live/vaudio/index.m3u8";
