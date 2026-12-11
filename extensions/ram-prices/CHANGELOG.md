@@ -1,6 +1,6 @@
 # RAM Prices Changelog
 
-## [Add Widgets] - {PR_MERGE_DATE}
+## [Add Widgets] - 2026-12-11
 
 - Added the Latest RAM Prices widget to show average DDR4 and DDR5 prices per GB in Raycast Root Search.
 - Added the RAM Price History widget to chart the last 30 price observations for each generation and show the latest change.
