@@ -18,6 +18,10 @@ type SiteLike = Pick<Site, "id" | "name"> & Partial<Pick<Site, "read_only">>;
 export interface ActionOptions {
   /** Reload what the command shows, once the job is over. */
   onDone?: () => void;
+  /** ConstellaWP accepted the request: a form closes only then. */
+  onAccepted?: () => void;
+  /** ConstellaWP refused it, or couldn't be reached: a form stays open with what was typed. */
+  onRefused?: () => void;
 }
 
 async function startToast(title: string, site: SiteLike): Promise<Toast> {
@@ -81,6 +85,7 @@ export async function backUpSite(
   options?: ActionOptions,
 ): Promise<void> {
   if (site.read_only) {
+    options?.onRefused?.();
     await readOnlyToast(account, site);
     return;
   }
@@ -88,10 +93,14 @@ export async function backUpSite(
   const key = randomUUID();
   const run = async (): Promise<void> => {
     const toast = await startToast("Starting Backup…", site);
+    let accepted = false;
     try {
       const { job } = await startBackup(account, site.id, key, description?.trim() || undefined);
+      accepted = true;
+      options?.onAccepted?.();
       await followToEnd(account, job, toast, options);
     } catch (error) {
+      if (!accepted) options?.onRefused?.();
       await refused(error, account, toast, "back up sites", run, options);
     }
   };

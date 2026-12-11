@@ -72,6 +72,15 @@ export function isApiError(error: unknown): error is ApiError {
   return error instanceof ApiError;
 }
 
+/** The origin of the account's API: https://ca.constellawp.com */
+function accountOrigin(connection: ApiConnection): string {
+  return new URL(connection.host).origin;
+}
+
+function foreignLink(host: string): ApiError {
+  return new ApiError(0, "foreign_link", `The API pointed to another host (${host}). Request not sent.`);
+}
+
 /**
  * Build the URL of an API path, or check an absolute URL returned by the API
  * (a `links.next`). An absolute URL is followed only when it names the
@@ -79,23 +88,26 @@ export function isApiError(error: unknown): error is ApiError {
  * never sent anywhere else.
  */
 export function resolveUrl(connection: ApiConnection, pathOrUrl: string, query?: RequestOptions["query"]): URL {
-  const origin = new URL(connection.host);
+  const origin = new URL(accountOrigin(connection));
   let url: URL;
 
   if (pathOrUrl.startsWith("/")) {
-    url = new URL(`${API_PREFIX}${pathOrUrl}`, origin);
+    const queryStart = pathOrUrl.indexOf("?");
+    url = new URL(origin);
+    url.pathname = `${API_PREFIX}${queryStart === -1 ? pathOrUrl : pathOrUrl.slice(0, queryStart)}`;
+    url.search = queryStart === -1 ? "" : pathOrUrl.slice(queryStart);
   } else {
     const absolute = new URL(pathOrUrl);
-    if (absolute.hostname !== origin.hostname) {
-      throw new ApiError(
-        0,
-        "foreign_link",
-        `The API pointed to another host (${absolute.hostname}). Request not sent.`,
-      );
-    }
-    // Same host: keep the account's scheme and port, which a proxy may not report.
-    url = new URL(`${absolute.pathname}${absolute.search}`, origin);
+    if (absolute.hostname !== origin.hostname) throw foreignLink(absolute.hostname);
+    // Same host: keep the account's scheme and port, which a proxy may not
+    // report. Set the path on a copy of the origin, never parse it again: a
+    // path such as //other.example/page would be read as another host.
+    url = new URL(origin);
+    url.pathname = absolute.pathname;
+    url.search = absolute.search;
   }
+
+  if (url.origin !== origin.origin) throw foreignLink(url.host);
 
   // Fill in, never override: a `links.next` from Laravel drops the query it was
   // asked with (per_page, filters) unless the API appends it, so the caller
@@ -193,8 +205,22 @@ export async function request<T>(
 
   try {
     return (await response.json()) as T;
-  } catch {
-    throw new ApiError(response.status, "invalid_response", `${url.host} did not answer with JSON.`);
+  } catch (error) {
+    // Only a body that isn't JSON is an invalid answer. A body cut off by the
+    // timeout or the network is a failure to reach the API, so "Try Again"
+    // can send the request once more with the same Idempotency-Key.
+    if (options?.signal?.aborted) throw error;
+    if (timeout.aborted) {
+      throw new ApiError(
+        0,
+        "timeout",
+        `${url.host} did not finish answering within ${Math.round(timeoutMs / 1000)} seconds.`,
+      );
+    }
+    if (error instanceof SyntaxError) {
+      throw new ApiError(response.status, "invalid_response", `${url.host} did not answer with JSON.`);
+    }
+    throw new ApiError(0, "network_error", `The connection to ${url.host} broke before the answer arrived.`);
   }
 }
 

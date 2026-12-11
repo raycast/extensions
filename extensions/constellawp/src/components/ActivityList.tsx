@@ -4,7 +4,7 @@ import { useEffect, type ReactNode } from "react";
 import { canRetry, retryFailedJob } from "../actions";
 import type { Account } from "../accounts";
 import type { Job, Site } from "../api/types";
-import { fetchJobsPage } from "../data";
+import { fetchJob, fetchJobsPage } from "../data";
 import { describeError, showErrorToast } from "../errors";
 import { isRunning, jobIcon } from "../jobs";
 import { Shortcuts } from "../shortcuts";
@@ -13,8 +13,26 @@ import { formatDateTime } from "../site-status";
 /** Jobs read at once: running ones first, then the 30 most recent that ended. */
 const JOBS_READ = 50;
 const RECENT_SHOWN = 30;
-/** While a job runs, the list reloads at the API's pace, never faster than this. */
+/** While a job runs, the view reloads at the API's pace, never faster than this. */
 const MIN_RELOAD_SECONDS = 5;
+
+/**
+ * Reload while a job runs and the view is open, at the pace the API asks for.
+ * The next reload is planned each time a request settles, a failed one
+ * included, so one failure never stops the view from following the job.
+ */
+function useReloadWhileRunning(running: Job[], isLoading: boolean, revalidate: () => void) {
+  const seconds =
+    running.length === 0
+      ? 0
+      : Math.max(MIN_RELOAD_SECONDS, Math.min(...running.map((job) => job.poll_after_seconds ?? MIN_RELOAD_SECONDS)));
+
+  useEffect(() => {
+    if (seconds === 0 || isLoading) return;
+    const timer = setTimeout(revalidate, seconds * 1000);
+    return () => clearTimeout(timer);
+  }, [seconds, isLoading, revalidate]);
+}
 
 const STATUS_LABELS: Record<string, { value: string; color: Color }> = {
   queued: { value: "Queued", color: Color.SecondaryText },
@@ -82,6 +100,8 @@ function JobActions({ account, job, onReload }: { account: Account; job: Job; on
           title="Retry Job"
           icon={Icon.RotateClockwise}
           shortcut={Shortcuts.Retry}
+          // Retrying an update changes the site's files again.
+          style={job.type.startsWith("update") ? Action.Style.Destructive : Action.Style.Regular}
           onAction={() => retryFailedJob(account, job, { onDone: onReload })}
         />
       )}
@@ -91,10 +111,24 @@ function JobActions({ account, job, onReload }: { account: Account; job: Job; on
   );
 }
 
-function JobDetail({ account, job, onReload }: { account: Account; job: Job; onReload: () => void }) {
+/** One job, read again by its ID and followed while it runs. */
+function JobDetail({ account, job: opened, onReload }: { account: Account; job: Job; onReload: () => void }) {
+  const { data, isLoading, revalidate } = useCachedPromise(
+    (accountId: string, jobId: string) => fetchJob(account, jobId),
+    [account.id, opened.id],
+    { initialData: opened, onError: (failure) => showErrorToast(failure, account, "Couldn't Load Job") },
+  );
+  const job = data ?? opened;
+  useReloadWhileRunning(isRunning(job) ? [job] : [], isLoading, revalidate);
+
+  const reload = () => {
+    revalidate();
+    onReload();
+  };
   const status = STATUS_LABELS[job.status] ?? { value: job.status, color: Color.SecondaryText };
   return (
     <Detail
+      isLoading={isLoading}
       navigationTitle={`${job.type_label} · ${job.site_name ?? ""}`}
       markdown={jobMarkdown(job)}
       metadata={
@@ -121,7 +155,10 @@ function JobDetail({ account, job, onReload }: { account: Account; job: Job; onR
       }
       actions={
         <ActionPanel>
-          <JobActions account={account} job={job} onReload={onReload} />
+          <JobActions account={account} job={job} onReload={reload} />
+          <ActionPanel.Section>
+            <Action title="Reload Job" icon={Icon.ArrowClockwise} shortcut={Shortcuts.Reload} onAction={reload} />
+          </ActionPanel.Section>
         </ActionPanel>
       }
     />
@@ -150,16 +187,7 @@ export default function ActivityList({ account, site, searchBarAccessory, childr
   const running = jobs.filter(isRunning);
   const recent = jobs.filter((job) => !isRunning(job)).slice(0, RECENT_SHOWN);
 
-  // Reload while something runs and the command is open.
-  useEffect(() => {
-    if (running.length === 0) return;
-    const seconds = Math.max(
-      MIN_RELOAD_SECONDS,
-      Math.min(...running.map((job) => job.poll_after_seconds ?? MIN_RELOAD_SECONDS)),
-    );
-    const timer = setTimeout(revalidate, seconds * 1000);
-    return () => clearTimeout(timer);
-  }, [data]);
+  useReloadWhileRunning(running, isLoading, revalidate);
 
   const failure = error ? describeError(error) : undefined;
 

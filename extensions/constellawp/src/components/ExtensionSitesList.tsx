@@ -3,6 +3,7 @@ import { useCachedPromise } from "@raycast/utils";
 import type { Account } from "../accounts";
 import { fetchExtensionSites } from "../data";
 import { describeError, showErrorToast } from "../errors";
+import { Shortcuts } from "../shortcuts";
 import { displayDomain, siteDashboardUrl, siteUpdatesUrl } from "../urls";
 
 interface Props {
@@ -14,7 +15,7 @@ interface Props {
 
 /** Every site where a plugin or theme is installed, and whether it is up to date. */
 export default function ExtensionSitesList({ account, extension, name }: Props) {
-  const { data, isLoading, error } = useCachedPromise(
+  const { data, isLoading, error, revalidate } = useCachedPromise(
     // The account is part of the key: two accounts can share a plugin slug.
     (accountId: string, query: Props["extension"]) => fetchExtensionSites(account, query),
     [account.id, extension],
@@ -23,6 +24,9 @@ export default function ExtensionSitesList({ account, extension, name }: Props) 
 
   const failure = error ? describeError(error) : undefined;
   const outdated = data?.filter((row) => row.has_update).length ?? 0;
+  const reload = (
+    <Action title="Reload Sites" icon={Icon.ArrowClockwise} shortcut={Shortcuts.Reload} onAction={revalidate} />
+  );
 
   return (
     <List isLoading={isLoading} navigationTitle={`Sites with ${name}`} searchBarPlaceholder="Filter sites…">
@@ -30,6 +34,7 @@ export default function ExtensionSitesList({ account, extension, name }: Props) 
         icon={failure ? Icon.Warning : Icon.Plug}
         title={failure ? failure.title : "Not Installed Anywhere"}
         description={failure ? failure.message : `No site has ${name}.`}
+        actions={<ActionPanel>{reload}</ActionPanel>}
       />
       <List.Section title={name} subtitle={data ? `${data.length} sites, ${outdated} to update` : undefined}>
         {data?.map((row) => (
@@ -64,6 +69,7 @@ export default function ExtensionSitesList({ account, extension, name }: Props) 
                   url={siteDashboardUrl(account, row.site)}
                 />
                 <Action.OpenInBrowser title="Open Site" icon={Icon.Globe} url={row.site.url} />
+                <ActionPanel.Section>{reload}</ActionPanel.Section>
               </ActionPanel>
             }
           />

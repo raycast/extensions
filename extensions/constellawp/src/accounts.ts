@@ -8,9 +8,7 @@ import { isApiError } from "./api/client";
 import { getMe } from "./api/endpoints";
 import type { Me } from "./api/types";
 import { connectionFor } from "./connection";
-import { apiUrlOverride } from "./development";
-import { InvalidApiUrlError, InvalidTokenError, resolveHost } from "./host";
-import { isDemoMode, mockAccounts } from "./mock-data";
+import { InvalidTokenError, hostFromToken } from "./host";
 
 export const PREFERENCES_ACCOUNT_ID = "preferences";
 
@@ -41,7 +39,7 @@ export interface Account extends AccountProfile {
   /** `preferences`: the API Token preference. `manual`: added in Manage Accounts. */
   source: "preferences" | "manual";
   token: string;
-  /** API origin: the region written in the token (or, in development only, DEVELOPMENT_API_URL). */
+  /** API origin: the region written in the token. */
   host: string;
   /** Why this account cannot be used, for example a malformed token. */
   problem?: string;
@@ -94,7 +92,7 @@ async function saveStoredAccounts(accounts: StoredAccount[]): Promise<void> {
 }
 
 function describeProblem(error: unknown): string {
-  if (error instanceof InvalidTokenError || error instanceof InvalidApiUrlError) return error.message;
+  if (error instanceof InvalidTokenError) return error.message;
   return error instanceof Error ? error.message : String(error);
 }
 
@@ -112,7 +110,7 @@ async function preferencesAccount(token: string): Promise<Account> {
   };
 
   try {
-    account.host = resolveHost(token, apiUrlOverride());
+    account.host = hostFromToken(token);
   } catch (error) {
     account.problem = `API Token preference: ${describeProblem(error)}`;
   }
@@ -125,8 +123,6 @@ async function preferencesAccount(token: string): Promise<Account> {
  * refreshAccount() to ask /me again.
  */
 export async function loadAccounts(preferenceToken?: string): Promise<Account[]> {
-  if (isDemoMode()) return mockAccounts;
-
   const accounts: Account[] = [];
   if (preferenceToken) accounts.push(await preferencesAccount(preferenceToken));
   for (const stored of await getStoredAccounts()) {
@@ -136,13 +132,11 @@ export async function loadAccounts(preferenceToken?: string): Promise<Account[]>
 }
 
 export async function getDefaultAccountId(): Promise<string | undefined> {
-  if (isDemoMode()) return mockAccounts[0]?.id;
   return (await LocalStorage.getItem<string>(DEFAULT_ACCOUNT_KEY)) ?? undefined;
 }
 
 /** Chosen in Manage Accounts only. A command's dropdown never writes it. */
 export async function setDefaultAccountId(id: string): Promise<void> {
-  if (isDemoMode()) return;
   await LocalStorage.setItem(DEFAULT_ACCOUNT_KEY, id);
 }
 
@@ -157,7 +151,7 @@ export function pickDefaultAccount(accounts: Account[], defaultId?: string): Acc
 
 /** Check a token against /me and return its host and profile. Throws on any refusal. */
 async function checkToken(token: string): Promise<{ host: string; profile: AccountProfile }> {
-  const host = resolveHost(token, apiUrlOverride());
+  const host = hostFromToken(token);
   try {
     const me = await getMe(connectionFor({ host, token }));
     return { host, profile: profileFromMe(me) };
@@ -224,7 +218,7 @@ async function saveProfile(account: Account, profile: AccountProfile): Promise<v
  * token, without erasing the old one, then rethrows.
  */
 export async function refreshAccount(account: Account): Promise<Account> {
-  if (isDemoMode() || account.problem) return account;
+  if (account.problem) return account;
 
   try {
     const profile = profileFromMe(await getMe(connectionFor(account)));
@@ -238,7 +232,7 @@ export async function refreshAccount(account: Account): Promise<Account> {
 
 /** Flag an account whose token the API refused, so Manage Accounts says so. */
 export async function markNeedsReconnect(account: Account): Promise<void> {
-  if (isDemoMode() || account.needsReconnect) return;
+  if (account.needsReconnect) return;
   await saveProfile(account, { ...profileOf(account), needsReconnect: true });
 }
 

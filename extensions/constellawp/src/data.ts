@@ -1,5 +1,4 @@
-// Reads and actions used by the commands, for one account. Demo mode answers
-// here, so src/api never knows about it.
+// Reads and actions used by the commands, for one account.
 
 import type { Account } from "./accounts";
 import type { Page } from "./api/client";
@@ -21,19 +20,6 @@ import type {
   Vulnerability,
 } from "./api/types";
 import { connectionFor } from "./connection";
-import {
-  isDemoMode,
-  mockBackups,
-  mockExtensionSites,
-  mockInventory,
-  mockJob,
-  mockJobs,
-  mockOverview,
-  mockSites,
-  mockSiteUpdates,
-  mockStartJob,
-  mockVulnerabilities,
-} from "./mock-data";
 
 // ── Sites as the screens expect them ─────────────────────────────────────
 
@@ -91,30 +77,23 @@ export function normalizeSite(
 // ── Reads ────────────────────────────────────────────────────────────────
 
 export async function fetchSites(account: Account, filters?: SiteFilters, signal?: AbortSignal): Promise<Site[]> {
-  if (isDemoMode()) {
-    return mockSites.filter((site) => !filters?.has_updates || site.pending_updates.total > 0);
-  }
   const sites = await api.getSites(connectionFor(account), filters, signal);
   return sites.map((site) => normalizeSite(site, account));
 }
 
 export async function fetchSite(account: Account, siteId: string, signal?: AbortSignal): Promise<Site> {
-  if (isDemoMode()) return mockSites.find((site) => site.id === siteId) ?? mockSites[0];
   return normalizeSite(await api.getSite(connectionFor(account), siteId, signal), account);
 }
 
 export async function fetchOverview(account: Account, signal?: AbortSignal): Promise<Overview> {
-  if (isDemoMode()) return mockOverview();
   return api.getOverview(connectionFor(account), signal);
 }
 
 export async function fetchSiteUpdates(account: Account, siteId: string, signal?: AbortSignal): Promise<SiteUpdates> {
-  if (isDemoMode()) return mockSiteUpdates(siteId);
   return api.getSiteUpdates(connectionFor(account), siteId, signal);
 }
 
 export async function fetchInventory(account: Account, siteId: string, signal?: AbortSignal): Promise<Inventory> {
-  if (isDemoMode()) return mockInventory(siteId);
   return api.getSiteInventory(connectionFor(account), siteId, signal);
 }
 
@@ -123,7 +102,6 @@ export async function fetchExtensionSites(
   extension: { plugin: string } | { theme: string },
   signal?: AbortSignal,
 ): Promise<ExtensionRow[]> {
-  if (isDemoMode()) return mockExtensionSites("plugin" in extension ? extension.plugin : extension.theme);
   return api.getExtensionSites(connectionFor(account), extension, signal);
 }
 
@@ -133,7 +111,6 @@ export async function fetchBackupsPage(
   next?: string | null,
   signal?: AbortSignal,
 ): Promise<Page<Backup>> {
-  if (isDemoMode()) return { data: mockBackups(siteId), next: null };
   return api.getBackupsPage(connectionFor(account), siteId, next, signal);
 }
 
@@ -143,12 +120,10 @@ export async function fetchJobsPage(
   next?: string | null,
   signal?: AbortSignal,
 ): Promise<Page<Job>> {
-  if (isDemoMode()) return { data: mockJobs(filters?.site), next: null };
   return api.getJobsPage(connectionFor(account), filters, next, signal);
 }
 
 export async function fetchJob(account: Account, jobId: string, signal?: AbortSignal): Promise<Job> {
-  if (isDemoMode()) return mockJob(jobId);
   return api.getJob(connectionFor(account), jobId, signal);
 }
 
@@ -158,12 +133,6 @@ export async function fetchVulnerabilitiesPage(
   next?: string | null,
   signal?: AbortSignal,
 ): Promise<Page<Vulnerability>> {
-  if (isDemoMode()) {
-    return {
-      data: mockVulnerabilities.filter((finding) => !filters?.site || finding.site.id === filters.site),
-      next: null,
-    };
-  }
   return api.getVulnerabilitiesPage(connectionFor(account), filters, next, signal);
 }
 
@@ -175,7 +144,6 @@ export async function startBackup(
   idempotencyKey: string,
   description?: string,
 ): Promise<JobAccepted> {
-  if (isDemoMode()) return { job: mockStartJob(siteId, "backup") };
   return api.createBackup(connectionFor(account), siteId, idempotencyKey, description);
 }
 
@@ -185,38 +153,17 @@ export async function startUpdates(
   idempotencyKey: string,
   body: UpdateRequest,
 ): Promise<UpdatesAccepted> {
-  if (isDemoMode()) {
-    const backupJob = body.backup_first ? mockStartJob(siteId, "backup", { label: "Pre-update backup" }) : null;
-    const type = body.all
-      ? "update_all"
-      : body.core
-        ? "update_core"
-        : body.themes?.length
-          ? "update_themes"
-          : "update_plugins";
-    return { job: mockStartJob(siteId, type, { after: backupJob?.id }), backup_job: backupJob };
-  }
   return api.runUpdates(connectionFor(account), siteId, idempotencyKey, body);
 }
 
 export async function startAgentUpdate(account: Account, siteId: string, idempotencyKey: string): Promise<JobAccepted> {
-  if (isDemoMode()) {
-    return { job: mockStartJob(siteId, "update_plugins", { agentUpdate: true, label: "Agent update" }) };
-  }
   return api.updateAgent(connectionFor(account), siteId, idempotencyKey);
 }
 
 export async function startRefresh(account: Account, siteId: string, idempotencyKey: string): Promise<SiteRefreshed> {
-  if (isDemoMode()) {
-    return {
-      site: mockSites.find((site) => site.id === siteId) ?? mockSites[0],
-      inventory_job: mockStartJob(siteId, "inventory"),
-    };
-  }
   return api.refreshSite(connectionFor(account), siteId, idempotencyKey, true);
 }
 
 export async function startRetry(account: Account, job: Job, idempotencyKey: string): Promise<JobAccepted> {
-  if (isDemoMode()) return { job: mockStartJob(job.site_id, job.type as Parameters<typeof mockStartJob>[1]) };
   return api.retryJob(connectionFor(account), job.id, idempotencyKey);
 }

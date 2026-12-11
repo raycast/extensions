@@ -1,6 +1,7 @@
-import { LaunchType, Toast, launchCommand, open, openExtensionPreferences, showToast } from "@raycast/api";
+import { Toast, open, openExtensionPreferences, showToast } from "@raycast/api";
 import { markNeedsReconnect, type Account } from "./accounts";
 import { isApiError, type ApiError } from "./api/client";
+import { openCommand } from "./launch";
 import { apiTokensUrl, billingUrl, storageUrl } from "./urls";
 
 /** What an action was trying to do, to word a refusal: "This token can't run updates." */
@@ -68,7 +69,7 @@ export function describeError(error: unknown, verb?: ActionVerb): { title: strin
 
 function openAccountSettings(account: Account): Promise<void> {
   if (account.source === "preferences") return openExtensionPreferences();
-  return launchCommand({ name: "manage-accounts", type: LaunchType.UserInitiated });
+  return openCommand("manage-accounts");
 }
 
 function isTokenProblem(error: ApiError): boolean {

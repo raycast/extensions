@@ -12,7 +12,7 @@
 // visitors is the red line, and an agent that went quiet is only orange:
 // its silence no longer proves an outage.
 
-import { Color, Icon, LaunchType, MenuBarExtra, launchCommand, open, openExtensionPreferences } from "@raycast/api";
+import { Color, Icon, MenuBarExtra, open, openExtensionPreferences } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { can } from "./accounts";
 import type { HealthState, Overview } from "./api/types";
@@ -20,19 +20,16 @@ import { withConstellaWP } from "./auth";
 import { fetchOverview } from "./data";
 import { describeError } from "./errors";
 import { useAccounts } from "./hooks/useAccounts";
+import { openCommand as launch, type CommandName } from "./launch";
 import { plural, timeAgo } from "./site-status";
 import { dashboardUrl } from "./urls";
-
-type Target = "search-sites" | "pending-updates" | "activity" | "vulnerabilities";
 
 /** The ConstellaWP mark, black on a light menu bar and white on a dark one. */
 const LOGO = { light: "menu-bar-icon-light.svg", dark: "menu-bar-icon-dark.svg" };
 
-function openCommand(name: Target, filter?: string) {
-  return () =>
-    launchCommand({ name, type: LaunchType.UserInitiated, context: filter ? { filter } : undefined }).catch(
-      () => undefined,
-    );
+/** A menu item's action: open a command, with a filter when there is one. */
+function openCommand(name: Exclude<CommandName, "manage-accounts">, filter?: string) {
+  return () => launch(name, filter ? { filter } : undefined);
 }
 
 /** health.state, or, from a ConstellaWP that doesn't send it yet, orange when attention > 0. */

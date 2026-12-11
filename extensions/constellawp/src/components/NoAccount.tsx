@@ -1,22 +1,16 @@
-import { Action, ActionPanel, Icon, LaunchType, List, launchCommand, openExtensionPreferences } from "@raycast/api";
+import { Action, ActionPanel, Icon, List, openExtensionPreferences } from "@raycast/api";
 import type { Account } from "../accounts";
-import { apiUrlOverride } from "../development";
-import { DEFAULT_REGION, normalizeApiUrl } from "../host";
+import { DEFAULT_REGION } from "../host";
+import { openCommand } from "../launch";
 import { apiTokensUrl } from "../urls";
 
-/** Where to create a first token: the development instance, or the default cell. */
+/** Where to create a first token: the API Tokens page of the default region. */
 export function newTokenUrl(): string {
-  const override = apiUrlOverride();
-  try {
-    if (override) return apiTokensUrl({ host: normalizeApiUrl(override) });
-  } catch {
-    // An invalid override is reported on the account itself.
-  }
   return apiTokensUrl({ host: `https://${DEFAULT_REGION}.constellawp.com` });
 }
 
 function manageAccounts() {
-  return launchCommand({ name: "manage-accounts", type: LaunchType.UserInitiated });
+  return openCommand("manage-accounts");
 }
 
 const CONNECT_HELP =

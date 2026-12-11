@@ -13,7 +13,7 @@ import {
   showToast,
   useNavigation,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { useForm, usePromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import {
   addAccount,
@@ -27,9 +27,8 @@ import {
   type Account,
 } from "./accounts";
 import { preferenceToken, withConstellaWP } from "./auth";
-import { apiUrlOverride } from "./development";
 import { showErrorToast } from "./errors";
-import { InvalidApiUrlError, InvalidTokenError, regionLabel, resolveHost } from "./host";
+import { InvalidTokenError, hostFromToken, regionLabel } from "./host";
 import { newTokenUrl } from "./components/NoAccount";
 import { Shortcuts } from "./shortcuts";
 import { apiTokensUrl } from "./urls";
@@ -49,43 +48,44 @@ const PRESET_LABELS: Record<string, { value: string; color: Color }> = {
 function hostPreview(token: string): { host?: string; error?: string } {
   if (token.trim() === "") return {};
   try {
-    return { host: resolveHost(token, apiUrlOverride()) };
+    return { host: hostFromToken(token) };
   } catch (error) {
-    if (error instanceof InvalidTokenError || error instanceof InvalidApiUrlError) return { error: error.message };
+    if (error instanceof InvalidTokenError) return { error: error.message };
     throw error;
   }
 }
 
+interface TokenValues {
+  token: string;
+}
+
 function TokenForm({ account, onSaved }: { account?: Account; onSaved: () => void }) {
   const { pop } = useNavigation();
-  const [token, setToken] = useState("");
-  const [tokenError, setTokenError] = useState<string | undefined>();
   const [isSaving, setIsSaving] = useState(false);
-  const preview = hostPreview(token);
-
-  async function handleSubmit(values: { token: string }) {
-    const check = hostPreview(values.token);
-    if (values.token.trim() === "" || check.error) {
-      setTokenError(check.error ?? "Paste an API token.");
-      return;
-    }
-
-    setIsSaving(true);
-    const toast = await showToast({ style: Toast.Style.Animated, title: "Checking token…" });
-    try {
-      const saved = account ? await replaceAccountToken(account.id, values.token) : await addAccount(values.token);
-      toast.style = Toast.Style.Success;
-      toast.title = account ? "Token replaced" : "Account added";
-      toast.message = saved.name;
-      onSaved();
-      pop();
-    } catch (error) {
-      toast.style = Toast.Style.Failure;
-      toast.title = account ? "Couldn't replace the token" : "Couldn't add the account";
-      toast.message = error instanceof Error ? error.message : String(error);
-      setIsSaving(false);
-    }
-  }
+  const { handleSubmit, itemProps, values } = useForm<TokenValues>({
+    initialValues: { token: "" },
+    validation: {
+      token: (value) => (!value || value.trim() === "" ? "Paste an API token." : hostPreview(value).error),
+    },
+    onSubmit: async ({ token }) => {
+      setIsSaving(true);
+      const toast = await showToast({ style: Toast.Style.Animated, title: "Checking token…" });
+      try {
+        const saved = account ? await replaceAccountToken(account.id, token) : await addAccount(token);
+        toast.style = Toast.Style.Success;
+        toast.title = account ? "Token replaced" : "Account added";
+        toast.message = saved.name;
+        onSaved();
+        pop();
+      } catch (error) {
+        toast.style = Toast.Style.Failure;
+        toast.title = account ? "Couldn't replace the token" : "Couldn't add the account";
+        toast.message = error instanceof Error ? error.message : String(error);
+        setIsSaving(false);
+      }
+    },
+  });
+  const preview = hostPreview(values.token ?? "");
 
   return (
     <Form
@@ -109,19 +109,7 @@ function TokenForm({ account, onSaved }: { account?: Account; onSaved: () => voi
             : "The token is checked with ConstellaWP, which also gives the account its name."
         }
       />
-      <Form.PasswordField
-        id="token"
-        title="API Token"
-        placeholder="12|cwp_…"
-        info={TOKEN_HELP}
-        value={token}
-        error={tokenError}
-        onChange={(value) => {
-          setToken(value);
-          setTokenError(undefined);
-        }}
-        onBlur={() => setTokenError(hostPreview(token).error)}
-      />
+      <Form.PasswordField title="API Token" placeholder="12|cwp_…" info={TOKEN_HELP} {...itemProps.token} />
       {preview.host && <Form.Description title="Connects To" text={whereLabel(preview.host)} />}
     </Form>
   );
@@ -135,7 +123,7 @@ function hostname(origin: string): string {
   }
 }
 
-/** "Canada · ca.constellawp.com", or the host alone for a development instance. */
+/** "Canada · ca.constellawp.com", or the host alone when it isn't a region's. */
 function whereLabel(origin: string): string {
   const region = regionLabel(origin);
   const host = hostname(origin);

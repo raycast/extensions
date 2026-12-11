@@ -1,7 +1,8 @@
-import { Action, ActionPanel, Icon, LaunchType, launchCommand } from "@raycast/api";
+import { Action, ActionPanel, Icon } from "@raycast/api";
 import { backUpSite, refreshSiteNow, updateAgentOnSite } from "../actions";
 import { can, type Account } from "../accounts";
 import type { Site } from "../api/types";
+import { openCommand } from "../launch";
 import { Shortcuts } from "../shortcuts";
 import { siteDashboardUrl, wpAdminUrl } from "../urls";
 import ActivityList from "./ActivityList";
@@ -115,6 +116,7 @@ export default function SiteActions({ account, site, sites, onReload, inDetail =
           <Action
             title="Update Agent…"
             icon={Icon.ArrowUpCircle}
+            style={Action.Style.Destructive}
             onAction={() => updateAgentOnSite(account, site, done)}
           />
         )}
@@ -148,11 +150,7 @@ export default function SiteActions({ account, site, sites, onReload, inDetail =
           onAction={onReload}
         />
         {!inDetail && (
-          <Action
-            title="Manage Accounts"
-            icon={Icon.Person}
-            onAction={() => launchCommand({ name: "manage-accounts", type: LaunchType.UserInitiated })}
-          />
+          <Action title="Manage Accounts" icon={Icon.Person} onAction={() => openCommand("manage-accounts")} />
         )}
       </ActionPanel.Section>
     </ActionPanel>

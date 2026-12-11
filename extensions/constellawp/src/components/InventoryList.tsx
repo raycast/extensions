@@ -150,15 +150,16 @@ export default function InventoryList({ account, site, onChange }: Props) {
           failure ? failure.message : `ConstellaWP hasn't listed the plugins and themes of ${site.name} yet.`
         }
         actions={
-          can(account, "sites:sync") ? (
-            <ActionPanel>
+          <ActionPanel>
+            {can(account, "sites:sync") && (
               <Action
                 title="Refresh Site"
                 icon={Icon.ArrowClockwise}
                 onAction={() => refreshSiteNow(account, site, { onDone: afterChange })}
               />
-            </ActionPanel>
-          ) : undefined
+            )}
+            <Action title="Reload List" icon={Icon.ArrowClockwise} onAction={revalidate} />
+          </ActionPanel>
         }
       />
       {data && data.plugins.length > 0 && section("plugin", data.plugins)}

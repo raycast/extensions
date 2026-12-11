@@ -41,7 +41,7 @@ export function useAccounts(): UseAccounts {
   );
 
   const [selectedId, setSelectedId] = useCachedState<string | undefined>("selected-account", undefined, {
-    cacheNamespace: environment.commandName,
+    cacheNamespace: environment.entryPointName,
   });
 
   const accounts = data?.accounts ?? [];

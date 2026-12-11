@@ -2,6 +2,15 @@
 
 Check your WordPress fleet from Raycast: search your sites, see what needs updating and what is vulnerable, run backups and updates, follow them to the end, and jump to the right page of the ConstellaWP dashboard or of WordPress.
 
+## Plans and pricing
+
+ConstellaWP is a paid service, with a free plan:
+
+- **Free** covers one site, and its API tokens only read: the extension shows the site, its updates, backups, activity and vulnerabilities, but can't act on it.
+- **Solo** or **Team** is needed to run backups, updates, refreshes and agent updates from Raycast.
+
+See the plans and their prices on the [ConstellaWP pricing page](https://constellawp.com/pricing/).
+
 ## Setup
 
 1. Sign in to ConstellaWP.
@@ -10,11 +19,12 @@ Check your WordPress fleet from Raycast: search your sites, see what needs updat
    - **Read only** to look: sites, updates, backups, activity and vulnerabilities.
 
    Copy the token right away: ConstellaWP shows it only once.
+
 3. In Raycast, open the preferences of the ConstellaWP extension and paste the token in **API Token**.
 
 The token looks like `12|cwp_ca_…`. The extension reads from it which ConstellaWP region your organization lives in, and only ever sends it there.
 
-A token never does more than your own account may. On the Free plan, tokens read but don't act: backups and updates need Solo or Team. Create one token per device or app, so you can revoke the one you lose without touching the others. Actions a token can't run are not shown.
+A token never does more than your own account and your plan allow. Create one token per device or app, so you can revoke the one you lose without touching the others. Actions a token can't run are not shown.
 
 ## Commands
 

@@ -133,6 +133,11 @@ export default function VulnerabilitiesList({ account, site, searchBarAccessory,
                 ? failure.message
                 : "No open vulnerability is known in the plugins, themes and WordPress versions installed."
           }
+          actions={
+            <ActionPanel>
+              <Action title="Reload Vulnerabilities" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
         />
       )}
       {SEVERITIES.map((severity) => {

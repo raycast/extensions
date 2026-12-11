@@ -14,19 +14,10 @@ export const DEFAULT_REGION = "ca";
 
 const TOKEN_PATTERN = /^(?:\d+\|)?cwp_(?:([a-z]{2})_)?[A-Za-z0-9]+$/;
 
-const LOCAL_HOSTNAMES = new Set(["localhost", "127.0.0.1", "[::1]"]);
-
 export class InvalidTokenError extends Error {
   constructor(message = "This is not a ConstellaWP API token. It looks like 12|cwp_ followed by letters and digits.") {
     super(message);
     this.name = "InvalidTokenError";
-  }
-}
-
-export class InvalidApiUrlError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "InvalidApiUrlError";
   }
 }
 
@@ -54,8 +45,7 @@ const REGION_NAMES: Record<string, string> = {
 
 /**
  * The region an API origin belongs to, such as "Canada" for
- * https://ca.constellawp.com, or its host name for any other address (a
- * development instance).
+ * https://ca.constellawp.com, or its host name for any other address.
  */
 export function regionLabel(origin: string): string {
   let host: string;
@@ -71,37 +61,4 @@ export function regionLabel(origin: string): string {
 
 export function isValidToken(token: string): boolean {
   return TOKEN_PATTERN.test(token.trim());
-}
-
-/**
- * Check a development API URL and reduce it to its origin. HTTPS is required,
- * except on this computer (localhost).
- */
-export function normalizeApiUrl(value: string): string {
-  let url: URL;
-  try {
-    url = new URL(value.trim());
-  } catch {
-    throw new InvalidApiUrlError(`“${value.trim()}” is not a valid URL.`);
-  }
-
-  const isLocal = LOCAL_HOSTNAMES.has(url.hostname) || url.hostname.endsWith(".localhost");
-  if (url.protocol !== "https:" && !(url.protocol === "http:" && isLocal)) {
-    throw new InvalidApiUrlError("The API URL must start with https:// (http:// is accepted for localhost only).");
-  }
-
-  return url.origin;
-}
-
-/**
- * The host to call for a token: the cell named by the token, or the
- * development address when one is set (src/development.ts).
- */
-export function resolveHost(token: string, apiUrlOverride?: string): string {
-  if (apiUrlOverride && apiUrlOverride.trim() !== "") {
-    // Still refuse what is not a ConstellaWP token, override or not.
-    regionFromToken(token);
-    return normalizeApiUrl(apiUrlOverride);
-  }
-  return hostFromToken(token);
 }
