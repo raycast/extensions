@@ -3,6 +3,7 @@ import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useEffect, useRef } from "react";
 
 import { getGitHubClient, githubOAuthService } from "../api/githubClient";
+import { buildMyPullRequestsWidgetQuery } from "../helpers/repository-filter";
 
 import { authorizeWidget, signInWidget, WidgetSetupRequired } from "./authorize-widget";
 
@@ -20,7 +21,8 @@ async function openMyPullRequests(context?: { widgetNodeId: string }) {
 }
 
 export function GitHubItemsWidget() {
-  const { widgetPullRequestView, widgetIncludeDrafts } =
+  // Repository Filter Mode and Repository List are extension preferences, included on the widget type.
+  const { widgetPullRequestView, widgetIncludeDrafts, repositoryFilterMode, repositoryList } =
     getPreferenceValues<Preferences.Widgets.MyPullRequestsWidget>();
   const abortable = useRef<AbortController>(null);
   const {
@@ -29,19 +31,18 @@ export function GitHubItemsWidget() {
     isLoading,
     revalidate,
   } = useCachedPromise(
-    async (view: PullRequestView, includeDrafts: boolean) => {
+    async (view: PullRequestView, includeDrafts: boolean, filterMode: string, repositories: string) => {
       const signal = abortable.current?.signal;
       await authorizeWidget(githubOAuthService, signal);
       const { octokit } = getGitHubClient();
       const { data: viewer } = await octokit.rest.users.getAuthenticated({ request: { signal } });
-      const qualifier = {
-        assigned: "assignee",
-        authored: "author",
-        review: "review-requested",
-      }[view];
-      const query = ["is:pr", "is:open", `${qualifier}:${viewer.login}`, !includeDrafts ? "draft:false" : ""]
-        .filter(Boolean)
-        .join(" ");
+      const query = buildMyPullRequestsWidgetQuery({
+        view,
+        login: viewer.login,
+        includeDrafts,
+        filterMode,
+        repositoryList: repositories,
+      });
       const { data } = await octokit.rest.search.issuesAndPullRequests({
         q: query,
         sort: "updated",
@@ -57,7 +58,7 @@ export function GitHubItemsWidget() {
         state: item.state,
       }));
     },
-    [widgetPullRequestView, widgetIncludeDrafts],
+    [widgetPullRequestView, widgetIncludeDrafts, repositoryFilterMode, repositoryList ?? ""],
     {
       abortable,
       keepPreviousData: true,

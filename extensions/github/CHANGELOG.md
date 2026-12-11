@@ -1,5 +1,9 @@
 # GitHub Changelog
 
+## [My Pull Requests Widget Repository Filter] - {PR_MERGE_DATE}
+
+- The My Pull Requests widget respects Repository Filter Mode and Repository List, the same preferences the My Pull Requests command and menu bar already use.
+
 ## [Shorter Unread Notifications Menu] - 2026-12-11
 
 - The Unread Notifications menu bar shows at most 10 notifications by default, with a "more" item that opens Notifications. Set the number with the new Max Notifications preference.
