@@ -1,5 +1,5 @@
 import { getPreferenceValues } from "@raycast/api";
-import { apiUrl } from "./constants";
+import { apiUrl, teamsUrl } from "./constants";
 import { getResponseErrorMessage } from "./utils";
 
 // The API returns 50 results per page by default and accepts up to 250
@@ -63,4 +63,34 @@ export async function fetchAllPages<T>(path: string) {
   }
 
   return items;
+}
+
+interface Team {
+  id: string;
+  attributes: { name: string; logo_url: string | null };
+}
+
+// The logo of each team, by team ID like "t123". Teams without a logo are left out.
+// A team-based token can't list teams, so any failure just means no logos.
+export async function fetchTeamLogos() {
+  const logos: Record<string, string> = {};
+
+  try {
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      const response = await fetch(`${teamsUrl}?per_page=${PAGE_SIZE}&page=${page}`, { headers: getAuthHeaders() });
+      if (!response.ok) break;
+
+      const result = (await response.json()) as Page<Team>;
+      for (const team of result.data) {
+        // Only https images are shown
+        if (team.attributes.logo_url?.startsWith("https://")) logos[team.id] = team.attributes.logo_url;
+      }
+
+      if (!result.pagination?.next) break;
+    }
+  } catch {
+    // The widget falls back to a generic icon
+  }
+
+  return logos;
 }
