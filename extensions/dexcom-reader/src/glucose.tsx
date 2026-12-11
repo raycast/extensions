@@ -63,7 +63,7 @@ export default function FetchGlucoseData() {
       // rejected password counts towards Dexcom's lockout, and when it's limiting requests it only adds more.
       if (!retried && isSessionError(error)) {
         await forgetSession(accountName, isNorthAmerica);
-        return fetchData(true);
+        return await fetchData(true);
       }
       setGlucoseData([]);
       setError(describeShareError(error));
