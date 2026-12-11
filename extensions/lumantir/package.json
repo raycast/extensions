@@ -1,0 +1,96 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "lumantir",
+  "title": "Lumantir",
+  "description": "View world risk, watch regions, and explore forecasts and what-if scenarios with Lumantir. Requires a Lumantir account and API key.",
+  "icon": "icon.png",
+  "author": "lumantir",
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "News",
+    "Data"
+  ],
+  "keywords": [
+    "world",
+    "live",
+    "risk",
+    "forecast",
+    "briefing",
+    "geopolitics",
+    "shipping"
+  ],
+  "commands": [
+    {
+      "name": "now",
+      "title": "World Now",
+      "subtitle": "Lumantir",
+      "description": "The world right now: risk from 1 to 5, the day's headline, what to watch and the next calls.",
+      "mode": "view"
+    },
+    {
+      "name": "watch",
+      "title": "Watch Region",
+      "subtitle": "Lumantir",
+      "description": "A region in one screen: tension, conflict, sky, sea and the last 24 hours.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "region",
+          "placeholder": "Hormuz, Black Sea, Taiwan",
+          "type": "text",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "ask",
+      "title": "Ask World",
+      "subtitle": "Lumantir",
+      "description": "Ask in plain words: \"what if Hormuz closes\", \"should I worry about oil\", \"red sea\".",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "question",
+          "placeholder": "What If Hormuz Closes",
+          "type": "text",
+          "required": true
+        }
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiKey",
+      "title": "API Key",
+      "description": "Your lum_... key. Get it at https://lumantir.com/en/agent/",
+      "type": "password",
+      "required": true,
+      "placeholder": "lum_..."
+    }
+  ],
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"Publish to the Raycast Store with npm run publish, not to npm.\" && exit 1",
+    "publish": "npx @raycast/api@latest publish",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.3.3",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2",
+    "typescript": "^6.0.3"
+  }
+}
