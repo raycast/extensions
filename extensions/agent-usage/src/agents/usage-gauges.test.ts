@@ -48,6 +48,7 @@ test("a failed refresh falls back to the last success", () => {
   assert.deepEqual(pickReading(failure, success), { usage: "ok", fetchedAt: 1, refreshFailed: true });
   assert.deepEqual(pickReading(success, success), { usage: "ok", fetchedAt: 1, refreshFailed: false });
   assert.equal(pickReading(failure, undefined), null);
+  assert.equal(pickReading({ ...failure, authHash: "new login" }, success), null);
 });
 
 test("account readings fall back per account", () => {
@@ -80,7 +81,5 @@ test("only low remaining quota gets a warning", () => {
 test("formatResetsIn handles timestamps and provider text", () => {
   assert.equal(formatResetsIn(3_600_000 + 1_000, 1_000), "Resets in 1h");
   assert.equal(formatResetsIn(0, 1_000), "Resets now");
-  assert.equal(formatResetsIn("2h 5m", 0), "Resets in 2h 5m");
-  assert.equal(formatResetsIn("unknown", 0), null);
   assert.equal(formatResetsIn(null, 0), null);
 });

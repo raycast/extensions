@@ -24,11 +24,16 @@ import { getRemainingPercentOrNull, parseDate } from "./format.ts";
 export type LimitPriority = 0 | 1 | 2;
 
 export interface UsageLimit {
+  /** Unique within a provider account. */
+  key: string;
+  /** Short window name shown beside the gauge. */
   label: string;
+  /** Full name for the tooltip, when the label alone is ambiguous. */
+  name?: string;
   percentageRemaining: number;
   priority: LimitPriority;
-  /** Epoch millis of the reset, or the provider's own relative text when it doesn't report a timestamp. */
-  resetsAt: number | string | null;
+  /** Epoch millis of the reset. */
+  resetsAt: number | null;
 }
 
 /** Usage types of the providers that report limits. Balance-only providers are left out. */
@@ -61,10 +66,29 @@ function limit(
   label: string,
   percentageRemaining: number | null | undefined,
   priority: LimitPriority,
-  resetsAt: number | string | null = null,
+  resetsAt: number | null = null,
+  identity: { key?: string; name?: string } = {},
 ): UsageLimit | null {
   if (typeof percentageRemaining !== "number" || !Number.isFinite(percentageRemaining)) return null;
-  return { label, percentageRemaining: Math.min(100, Math.max(0, percentageRemaining)), priority, resetsAt };
+  return {
+    key: identity.key ?? label,
+    label,
+    ...(identity.name ? { name: identity.name } : {}),
+    percentageRemaining: Math.min(100, Math.max(0, percentageRemaining)),
+    priority,
+    resetsAt,
+  };
+}
+
+/** Converts a duration such as "2h 30m" or "now", measured at fetch time, to epoch millis. */
+export function resetAfter(text: string | null | undefined, fetchedAt: number): number | null {
+  if (!text) return null;
+  if (text === "now") return fetchedAt;
+  const units: Record<string, number> = { d: 86_400, h: 3_600, m: 60, s: 1 };
+  const parts = [...text.matchAll(/(\d+)\s*([dhms])/g)];
+  if (parts.length === 0) return null;
+  const seconds = parts.reduce((total, [, amount, unit]) => total + Number(amount) * units[unit], 0);
+  return fetchedAt + seconds * 1000;
 }
 
 function timestamp(value: string | number | null | undefined): number | null {
@@ -83,8 +107,13 @@ export function windowLabel(seconds: number): string | null {
   return `${days}-day`;
 }
 
-function claudeWindow(label: string, window: ClaudeRateWindow | null | undefined, priority: LimitPriority) {
-  return limit(label, window?.percentageRemaining, priority, window?.resetsIn ?? null);
+function claudeWindow(
+  label: string,
+  window: ClaudeRateWindow | null | undefined,
+  priority: LimitPriority,
+  fetchedAt: number,
+) {
+  return limit(label, window?.percentageRemaining, priority, resetAfter(window?.resetsIn, fetchedAt));
 }
 
 function codexWindow(
@@ -141,12 +170,18 @@ const extractors: { [K in LimitAgentId]: Extractor<LimitUsageById[K]> } = {
     limit("Other", usage.subscription?.otherPercentRemaining, 0),
     limit("Orb", usage.subscription?.orbPercentRemaining, 1),
   ],
-  antigravity: (usage) => {
+  antigravity: (usage, fetchedAt) => {
     const groups = usage.quotaGroups ?? [];
     if (groups.length > 0) {
       return groups.flatMap((group) =>
         group.buckets.map((bucket) =>
-          limit(bucket.displayName, bucket.percentLeft, 1, timestamp(bucket.resetAt) ?? bucket.resetsIn),
+          limit(
+            bucket.displayName,
+            bucket.percentLeft,
+            1,
+            timestamp(bucket.resetAt) ?? resetAfter(bucket.resetsIn, fetchedAt),
+            { key: `${group.displayName}:${bucket.bucketId}`, name: `${group.displayName} ${bucket.displayName}` },
+          ),
         ),
       );
     }
@@ -156,15 +191,17 @@ const extractors: { [K in LimitAgentId]: Extractor<LimitUsageById[K]> } = {
             model.label,
             model.percentLeft,
             index === 0 ? 0 : index === 1 ? 1 : 2,
-            timestamp(model.resetAt) ?? model.resetsIn,
+            timestamp(model.resetAt) ?? resetAfter(model.resetsIn, fetchedAt),
           )
         : null,
     );
   },
-  claude: (usage) => [
-    claudeWindow("5-hour", usage.fiveHour, 0),
-    claudeWindow("Weekly", usage.sevenDay, usage.fiveHour ? 1 : 0),
-    ...Object.entries(usage.modelWindows ?? {}).map(([model, window]) => claudeWindow(capitalize(model), window, 2)),
+  claude: (usage, fetchedAt) => [
+    claudeWindow("5-hour", usage.fiveHour, 0, fetchedAt),
+    claudeWindow("Weekly", usage.sevenDay, 1, fetchedAt),
+    ...Object.entries(usage.modelWindows ?? {}).map(([model, window]) =>
+      claudeWindow(capitalize(model), window, 2, fetchedAt),
+    ),
   ],
   clinepass: (usage) => [
     limit("5-hour", usage.fiveHourLimit.percentageRemaining, 0, timestamp(usage.fiveHourLimit.resetsAt)),
@@ -197,9 +234,9 @@ const extractors: { [K in LimitAgentId]: Extractor<LimitUsageById[K]> } = {
       ? limit("Premium", (1 - usage.premium.usedRatio) * 100, 1, timestamp(usage.endDate))
       : null,
   ],
-  gemini: (usage) => [
-    limit("Pro", usage.proModel?.percentLeft, 0, usage.proModel?.resetsIn ?? null),
-    limit("Flash", usage.flashModel?.percentLeft, usage.proModel ? 1 : 0, usage.flashModel?.resetsIn ?? null),
+  gemini: (usage, fetchedAt) => [
+    limit("Pro", usage.proModel?.percentLeft, 0, resetAfter(usage.proModel?.resetsIn, fetchedAt)),
+    limit("Flash", usage.flashModel?.percentLeft, 1, resetAfter(usage.flashModel?.resetsIn, fetchedAt)),
   ],
   grok: (usage) => [limit(usage.windowLabel, usage.percentageRemaining, 0, timestamp(usage.resetsAt))],
   kimi: (usage) => [
@@ -263,5 +300,17 @@ export function getUsageLimits<K extends LimitAgentId>(
   fetchedAt: number,
 ): UsageLimit[] {
   const extract: Extractor<LimitUsageById[K]> = extractors[agentId];
-  return extract(usage, fetchedAt).filter((entry): entry is UsageLimit => entry !== null);
+  return promoteBindingLimit(extract(usage, fetchedAt).filter((entry): entry is UsageLimit => entry !== null));
+}
+
+/** Makes the lowest of an account's main limits its only first-priority limit, since that one blocks use first. */
+function promoteBindingLimit(limits: UsageLimit[]): UsageLimit[] {
+  const main = limits.filter((entry) => entry.priority < 2);
+  if (main.length === 0) return limits;
+  const binding = main.reduce((lowest, entry) =>
+    entry.percentageRemaining < lowest.percentageRemaining ? entry : lowest,
+  );
+  return limits.map((entry) =>
+    entry === binding ? { ...entry, priority: 0 } : entry.priority === 0 ? { ...entry, priority: 1 } : entry,
+  );
 }

@@ -235,9 +235,9 @@ export default function UsageLimits() {
     const displayPercent = toDisplayPercent(gauge.percentageRemaining, mode);
     return (
       <Widget.Gauges.Item
-        key={`${gauge.source.rowId}:${gauge.label}`}
-        id={`${gauge.source.rowId}:${gauge.label}`}
-        title={`${gauge.source.title} ${gauge.label}`}
+        key={`${gauge.source.rowId}:${gauge.key}`}
+        id={`${gauge.source.rowId}:${gauge.key}`}
+        title={`${gauge.source.title} ${gauge.name ?? gauge.label}`}
         subtitle={gauge.label}
         icon={{ source: providerIcons[gauge.source.agentId], tintColor: color ?? Color.PrimaryText }}
         value={mode === "remaining" ? `${Math.round(displayPercent)}% left` : undefined}

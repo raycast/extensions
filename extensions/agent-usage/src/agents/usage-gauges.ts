@@ -35,10 +35,18 @@ export function pickReading<TUsage>(
   if (latest && latest.usage !== null && latest.error === null) {
     return { usage: latest.usage, fetchedAt: latest.timestamp, refreshFailed: false };
   }
-  if (lastSuccess && lastSuccess.usage !== null) {
+  if (lastSuccess && lastSuccess.usage !== null && sameCredentials(latest, lastSuccess)) {
     return { usage: lastSuccess.usage, fetchedAt: lastSuccess.timestamp, refreshFailed: latest !== undefined };
   }
   return null;
+}
+
+/** Reuse a last success only when it came from the same credentials as the latest payload. */
+function sameCredentials(
+  latest: CachedUsagePayload<unknown, unknown> | undefined,
+  lastSuccess: CachedUsagePayload<unknown, unknown>,
+): boolean {
+  return latest === undefined || latest.authHash === lastSuccess.authHash;
 }
 
 interface CachedAccountRow<TUsage> {
@@ -65,7 +73,7 @@ export function pickAccountReadings<TUsage>(
       return [{ accountId: row.accountId, label: row.label, usage: row.usage, fetchedAt, refreshFailed: false }];
     }
     const success = lastSuccess?.usage?.find((candidate) => candidate.accountId === row.accountId);
-    if (!success || success.usage === null || !lastSuccess) return [];
+    if (!success || success.usage === null || !lastSuccess || !sameCredentials(latest, lastSuccess)) return [];
     return [
       {
         accountId: row.accountId,
@@ -104,8 +112,7 @@ export function getWarningLevel(percentageRemaining: number): WarningLevel | nul
   return null;
 }
 
-export function formatResetsIn(resetsAt: number | string | null, now: number): string | null {
-  if (typeof resetsAt === "string") return resetsAt && resetsAt !== "unknown" ? `Resets in ${resetsAt}` : null;
+export function formatResetsIn(resetsAt: number | null, now: number): string | null {
   if (resetsAt === null) return null;
   const seconds = Math.round((resetsAt - now) / 1000);
   return seconds <= 0 ? "Resets now" : `Resets in ${formatDuration(seconds)}`;
