@@ -1,6 +1,6 @@
 # Unroll Prayer Times Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-11
 
 - Widgets: Next Prayer, Prayer Times and Ramadan Countdown
 - Commands: Show Prayer Times, Next Prayer, Show Next Prayer in Menu Bar, Show Monthly Timetable and Find Qibla
