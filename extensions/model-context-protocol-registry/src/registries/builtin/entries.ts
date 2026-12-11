@@ -8,6 +8,56 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "impact-relay-search",
+    title: "Impact Relay Search",
+    description:
+      "Web and X search for your agent on an Impact Relay API key: web_search answers a question with cited pages, x_search searches current X posts and profiles, and research runs a team of Grok agents and returns a sourced report, with research_result to fetch a report that takes longer. 4 tools. Official server run by Impact Relay. Hosted Streamable HTTP server at https://api.impact-relay.com/mcp/search with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; Impact Relay API key (impact-relay.com/api-keys) as an `Authorization: Bearer` header. Tool calls are paid from the account balance; connecting, listing tools and checking a job are free. Replace YOUR_IMPACT_API_KEY; keep the Bearer prefix.",
+    icon: "https://impact-relay.com/icons/apple-touch-icon.png",
+    homepage: "https://impact-relay.com/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://api.impact-relay.com/mcp/search",
+        "--header",
+        "Authorization:${IMPACT_AUTH_HEADER}",
+      ],
+      env: {
+        IMPACT_AUTH_HEADER: "Bearer YOUR_IMPACT_API_KEY",
+      },
+    },
+    remoteUrl: "https://api.impact-relay.com/mcp/search",
+    headers: {
+      Authorization: "Bearer YOUR_IMPACT_API_KEY",
+    },
+  },
+  {
+    name: "impact-relay-studio",
+    title: "Impact Relay Creative Studio",
+    description:
+      "Generate images, edit images you provide and make short video clips with the image and video models on Impact Relay; results come back as download links, and media_result fetches a job that takes longer. 4 tools. Official server run by Impact Relay. Hosted Streamable HTTP server at https://api.impact-relay.com/mcp/studio with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; Impact Relay API key (impact-relay.com/api-keys) as an `Authorization: Bearer` header. Each image and each second of video is paid from the account balance at the model's price; connecting, listing tools and checking a job are free. Replace YOUR_IMPACT_API_KEY; keep the Bearer prefix.",
+    icon: "https://impact-relay.com/icons/apple-touch-icon.png",
+    homepage: "https://impact-relay.com/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://api.impact-relay.com/mcp/studio",
+        "--header",
+        "Authorization:${IMPACT_AUTH_HEADER}",
+      ],
+      env: {
+        IMPACT_AUTH_HEADER: "Bearer YOUR_IMPACT_API_KEY",
+      },
+    },
+    remoteUrl: "https://api.impact-relay.com/mcp/studio",
+    headers: {
+      Authorization: "Bearer YOUR_IMPACT_API_KEY",
+    },
+  },
+  {
     name: "orla",
     title: "Orla",
     description:

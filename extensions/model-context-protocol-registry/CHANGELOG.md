@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Impact Relay Search and Creative Studio MCP Servers] - 2026-12-11
+
+- Add Impact Relay Search and Impact Relay Creative Studio to the official registry: web and X search with sourced research reports, and image and video generation. 4 tools each. Hosted Streamable HTTP servers at https://api.impact-relay.com/mcp/search and https://api.impact-relay.com/mcp/studio with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; Impact Relay API key as an `Authorization: Bearer` header.
+
 ## [Add Orla MCP Server] - 2026-12-11
 
 - Add Orla Finance to the official registry: a back-office and payments automation platform; this server reads and records in Orla on your behalf and cannot move money. Hosted Streamable HTTP server at https://app.orla.finance/api/mcp/personal with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
