@@ -8,7 +8,7 @@ import { getBootVolumeStorageWithoutSubprocess } from "../lib/disk-info";
 import { colorForMemoryPressure } from "../lib/memory-pressure";
 import { getMemoryStats } from "../lib/memory-stats";
 import { cpuTimeShare, cpuUsage, roundToStep, sumCpuTimes } from "../lib/widget-stats";
-import { getBatteryData, hasBattery } from "../Power/PowerUtils";
+import { detectBattery, getBatteryData } from "../Power/PowerUtils";
 import { convertMinutesToHours, formatMegabytesAsGigabytes } from "../utils";
 
 const FIRST_CPU_SAMPLE_WINDOW_MS = 500;
@@ -51,8 +51,9 @@ async function readStartupDisk(): Promise<Disk> {
 }
 
 async function readBattery(): Promise<Battery | undefined> {
-  if (!(await hasBattery())) return undefined;
-  const { batteryLevel, isCharging, isOnAcPower, timeRemaining, condition, cycleCount } = await getBatteryData();
+  if (!(await detectBattery(READ_TIMEOUT_MS))) return undefined;
+  const { batteryLevel, isCharging, isOnAcPower, timeRemaining, condition, cycleCount } =
+    await getBatteryData(READ_TIMEOUT_MS);
   const percent = parseBatteryLevelPercent(batteryLevel);
   if (percent === null) throw new Error(`Unexpected battery level: ${batteryLevel}`);
   const hasTimeRemaining = timeRemaining > 0 && timeRemaining < TIME_REMAINING_STILL_CALCULATING;
@@ -287,8 +288,8 @@ function hasReading({ cpu, memory, disk, battery }: Stats): boolean {
   return Boolean(cpu || memory || disk || battery);
 }
 
-function EmptyState({ stats, isOnlyGaugeBattery }: { stats?: Stats; isOnlyGaugeBattery: boolean }) {
-  if (stats?.failedReads.length)
+function EmptyState({ stats, isOnlyGaugeBattery }: { stats: Stats; isOnlyGaugeBattery: boolean }) {
+  if (stats.failedReads.length)
     return <Widget.EmptyState title="Couldn't read stats" subtitle="Choose Refresh from the card menu to try again" />;
   if (isOnlyGaugeBattery)
     return <Widget.EmptyState title="No battery found" subtitle="Enable another gauge in the widget settings" />;
@@ -322,7 +323,7 @@ export default function SystemStats() {
         </ActionPanel>
       }
     >
-      <EmptyState stats={stats} isOnlyGaugeBattery={showBattery && !showCpu && !showMemory && !showDisk} />
+      {stats && <EmptyState stats={stats} isOnlyGaugeBattery={showBattery && !showCpu && !showMemory && !showDisk} />}
       {isWaitingOrHasReading && showCpu && <CpuGauge cpu={stats?.cpu} />}
       {isWaitingOrHasReading && showMemory && <MemoryGauge memory={stats?.memory} isStale={isStale("memory")} />}
       {isWaitingOrHasReading && showDisk && <DiskGauge disk={stats?.disk} isStale={isStale("disk")} />}
