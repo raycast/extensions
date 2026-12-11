@@ -3,7 +3,7 @@ import { statfs } from "node:fs/promises";
 import { cpus, loadavg, totalmem } from "node:os";
 import { promisify } from "node:util";
 import { Action, ActionPanel, Color, getPreferenceValues, Icon, Widget } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   type Battery,
   compressedMemoryBytes,
@@ -105,6 +105,7 @@ function cpuSampler(): () => Cpu {
 function useStats(refreshMs: number, { cpu, memory, disk, battery }: ShownGauges) {
   const [stats, setStats] = useState<Stats>();
   const [refreshRequests, setRefreshRequests] = useState(0);
+  const lastRead = useRef(NO_STATS);
 
   useEffect(() => {
     if (!cpu && !memory && !disk && !battery) {
@@ -112,7 +113,6 @@ function useStats(refreshMs: number, { cpu, memory, disk, battery }: ShownGauges
       return;
     }
     const sampleCpu = cpu ? cpuSampler() : undefined;
-    let lastRead = NO_STATS;
     let isSampling = false;
     const readBatteryThrottled = readAtMostEvery(BATTERY_REFRESH_MS, readBattery);
     const sample = async () => {
@@ -122,17 +122,17 @@ function useStats(refreshMs: number, { cpu, memory, disk, battery }: ShownGauges
           return await read();
         } catch {
           failedReads.push(gauge);
-          return lastRead[gauge];
+          return lastRead.current[gauge];
         }
       };
-      lastRead = {
+      lastRead.current = {
         cpu: sampleCpu?.(),
         memory: memory ? await readOrKeepLast("memory", readMemory) : undefined,
         disk: disk ? await readOrKeepLast("disk", readStartupDisk) : undefined,
         battery: battery ? await readOrKeepLast("battery", readBatteryThrottled) : undefined,
         failedReads,
       };
-      const next = lastRead;
+      const next = lastRead.current;
       setStats((shown) => (JSON.stringify(shown) === JSON.stringify(next) ? shown : next));
     };
     const sampleUnlessBusy = async () => {
