@@ -1,6 +1,6 @@
 # Changelog
 
-## [Article Widget] - {PR_MERGE_DATE}
+## [Article Widget] - 2026-12-11
 
 - Add a Techgedöns widget with an unread overview that lists only unread latest articles without publication dates.
 - Open articles, update read and favorite status, copy links, and launch the main article lists directly from the widget.
