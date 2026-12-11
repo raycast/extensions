@@ -1,6 +1,6 @@
 # Copy Notion Markdown Link Changelog
 
-## [Omit workspace name from link title] - {PR_MERGE_DATE}
+## [Omit workspace name from link title] - 2026-12-11
 
 - Exclude the trailing Notion workspace name from the copied Markdown link title by default.
 - Add an Include Workspace Name preference to keep the workspace name in the link text.
