@@ -17,26 +17,25 @@ import {
   SeasonConfig,
 } from "../types/firebase";
 
-const { apikey } = getPreferenceValues();
+const { apikey, appstateid } = getPreferenceValues();
 const cache = new Cache();
 
 const headers = {
   "x-api-key": apikey,
+  "User-Agent":
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36",
 };
 
+// Reads the data the page embeds in its app state. Throws when the page has none, as when the Application State ID is
+// wrong, so the caller reports it.
 function load(html: string, keyContains: string) {
   const $ = cheerio.load(html);
-  const state = $("#serverApp-state").html();
-
-  let data;
-  if (state) {
-    try {
-      data = JSON.parse(state.replace(/&q;/g, '"').replace(/&s;/g, "'"));
-    } catch (e) {
-      showFailureToast(e);
-      data = {};
-    }
+  const state = $(`#${appstateid}`).html();
+  if (!state) {
+    throw new Error(`No "${appstateid}" data on the page`);
   }
+
+  const data = JSON.parse(state.replace(/&q;/g, '"').replace(/&s;/g, "'"));
 
   const keys = Object.keys(data).filter((k) => k.includes(keyContains));
 
@@ -135,49 +134,45 @@ export const getPerson = async (slug: string): Promise<Player | undefined> => {
   }
 };
 
+// Seasons start in August, and the site lists the new season's fixtures from July: needs no request.
+export const currentSeasonName = (): string => {
+  const now = new Date();
+  const year = now.getMonth() >= 6 ? now.getFullYear() : now.getFullYear() - 1;
+
+  return `${year}-${year + 1}`;
+};
+
 export const getTable = async (competition: string): Promise<Entry[]> => {
   const config: AxiosRequestConfig = {
     method: "get",
     url: `https://www.bundesliga.com/en/${competition}/table`,
+    headers,
   };
 
-  try {
-    const resp = await axios(config);
-    const data = load(resp.data, "liveTable");
+  const resp = await axios(config);
+  const data = load(resp.data, "liveTable");
 
-    return data.entries || [];
-  } catch (e) {
-    showFailureToast(e);
-
-    return [];
-  }
+  return data.entries || [];
 };
 
 export const getFixtures = async (
   competition: string,
   matchday?: number,
 ): Promise<Matchday[]> => {
-  const season = await getSeason();
-
   const url = matchday
-    ? `https://www.bundesliga.com/en/${competition}/matchday/${season?.season.name}/${matchday}`
+    ? `https://www.bundesliga.com/en/${competition}/matchday/${currentSeasonName()}/${matchday}`
     : `https://www.bundesliga.com/en/${competition}/matchday`;
 
   const config: AxiosRequestConfig = {
     method: "get",
     url,
+    headers,
   };
 
-  try {
-    const resp = await axios(config);
-    const data = load(resp.data, "matchesmatchday");
+  const resp = await axios(config);
+  const data = load(resp.data, "matchesmatchday");
 
-    return data || [];
-  } catch (e) {
-    showFailureToast(e);
-
-    return [];
-  }
+  return Array.isArray(data) ? data : [];
 };
 
 export const getMatch = async (
@@ -186,6 +181,7 @@ export const getMatch = async (
   const config: AxiosRequestConfig = {
     method: "get",
     url,
+    headers,
   };
 
   try {
