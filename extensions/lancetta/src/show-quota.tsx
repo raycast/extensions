@@ -16,6 +16,7 @@ import { getProgressIcon, showFailureToast, useCachedState, usePromise } from "@
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { ERROR_IN_VIEW, LancettaMissingView, OpenLancettaAction, RefreshAction } from "./lib/actions";
 import { chartMarkdownImage, chartSVG, svgImage } from "./lib/chart";
+import { BAND_COLOR } from "./lib/colors";
 import { DIAL_SIZE, dialSVG } from "./lib/dial";
 import { HistoryWindow, loadHistory, Point, previousSeries, WindowKey, windowSeries } from "./lib/history";
 import { lancettaShowsRemaining, statusLine, tintOf, TROUBLESHOOTING_URL } from "./lib/lancetta";
@@ -34,13 +35,13 @@ import {
   nowSeconds,
   planName,
   Problem,
-  runOutAdvice,
+  refusalOf,
+  shownPercent,
   Snapshot,
   SNAPSHOT_PATH,
   Window,
 } from "./lib/snapshot";
-
-const BAND_COLOR = { low: Color.Green, mid: Color.Yellow, high: Color.Red } as const;
+import { runOutAt } from "./lib/windows";
 
 const TONE: Record<string, { icon: Image.ImageLike; label: string }> = {
   warning: { icon: { source: Icon.ExclamationMark, tintColor: Color.Red }, label: "Warning" },
@@ -286,9 +287,7 @@ function AgentSection(props: {
     .filter(Boolean)
     .join(" · ");
   const credits = reading.resetCreditsAvailable ?? 0;
-  const refusal = reading.blockedBucket
-    ? `The ${reading.blockedBucket} limit said no`
-    : "Ordinary usage is not allowed now";
+  const refusal = refusalOf(reading);
 
   return (
     <List.Section title={agent.agent} subtitle={subtitle}>
@@ -354,8 +353,7 @@ function windowDetail(agent: Agent, key: WindowKey, window: Window, label: strin
   const opensAt = window.resetsAt - span;
   const tint = tintOf(agent.agent);
   const dark = environment.appearance === "dark";
-  const stop = key.kind === "model" ? undefined : runOutAdvice(charts.advice, agent.agent, key.kind);
-  const stopAt = stop?.at && stop.at > now && stop.at < window.resetsAt ? stop.at : null;
+  const stopAt = key.kind === "model" ? null : runOutAt(charts.advice, agent.agent, key.kind, window, now);
   // the clock draws no readings, so only a week reads the history
   // with Lancetta closed past the reset the snapshot still holds the old window: draw it up to its end
   const drawnTo = Math.min(now, window.resetsAt);
@@ -477,7 +475,7 @@ function WindowItem(props: {
     );
   }
   const color = BAND_COLOR[band(used)];
-  const shown = showLeft ? `${Math.round(100 - used)}% left` : `${Math.round(used)}% used`;
+  const shown = shownPercent(used, showLeft);
   return (
     <List.Item
       keywords={keywords}

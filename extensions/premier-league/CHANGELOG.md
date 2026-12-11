@@ -1,5 +1,13 @@
 # Premier League Changelog
 
+## [Matchday Widgets] - 2026-12-11
+
+- Add the Next Match widget: it counts down to the next Premier League match, of every club or the one you choose, and shows the score live while it's played.
+- Add the League Table widget: the current table in Root Search, with your favorite club highlighted and kept on the card.
+- Add the Matchweek widget: every match of the current matchweek, with live scores, kick-off times and full-time results.
+- Add the My Club widget: your favorite club's position, points, next match and recent form.
+- Add a Favorite Club preference that League Table and My Club follow.
+
 ## [English-Only Commentary] - 2026-11-15
 
 - Fix Match Commentary listing every event three times, in English, Spanish and Arabic. The feed now carries all three for recent matches, so commentary is requested in English only.

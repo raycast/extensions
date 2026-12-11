@@ -1,5 +1,29 @@
 # GitHub Changelog
 
+## [Shorter Unread Notifications Menu] - 2026-12-11
+
+- The Unread Notifications menu bar shows at most 10 notifications by default, with a "more" item that opens Notifications. Set the number with the new Max Notifications preference.
+- Status icons in the menu use the same colors as the Notifications command, and are fetched only for the notifications shown.
+
+## [My Pull Requests Widget] - 2026-12-10
+
+- Add a **My Pull Requests** widget that lists the pull requests you created, are assigned to, or need to review. You can choose whether it includes drafts.
+- Select a pull request in the widget to open it in Raycast. If you're signed out, you can sign in from the widget.
+
+## [Pull Request Checkout from Forks, Safer Commands and Updated Dependencies] - 2026-12-09
+
+- Check Out Pull Request now works for pull requests from forks, and lets you pick the tool: Git (the default, using your existing git credentials) checks out the pull request's current commit on a detached HEAD; the GitHub CLI creates a local branch.
+- Git and `open` commands no longer go through a shell, so a branch name or folder path containing shell characters or spaces can't break them or run commands.
+- Check Out Pull Request failures offer Copy Error.
+- Clone and Open is now ⌘⌥O, so it no longer shares ⌘⌥C with Copy Name with Owner.
+- Open in Web IDE no longer lists Glitch, which stopped hosting projects and now redirects to its blog.
+- Replit opens at replit.com instead of the old repl.it address.
+- Update to Raycast API 2.15 and @raycast/utils 2.3, and drop `node-fetch`; resolves 43 of 51 dependency audit findings, including both critical ones.
+
+## [Fix Notification Links] - 2026-12-08
+
+- Notifications: Open the repository's web page instead of a GitHub API URL for notifications without a subject link, and open repository invitations and Dependabot alerts on their own pages (#16096).
+
 ## [Consistent GitHub Icon Size] - 2026-11-21
 
 - The extension icon now matches GitHub Gist in light and dark appearances.

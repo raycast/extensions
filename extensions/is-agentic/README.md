@@ -44,3 +44,9 @@ npx tsc --noEmit
 npm run build
 npx ray evals
 ```
+
+## Widgets
+
+### Readiness Scores
+
+Keep the agent-readiness scores of websites you checked recently in view above Raycast's root search. Select a website to open its full report.

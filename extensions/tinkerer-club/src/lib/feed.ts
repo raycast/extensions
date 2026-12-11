@@ -107,13 +107,18 @@ function parseImageUrls(record: JsonObject, baseUrl: string): string[] {
   ];
 }
 
+export function reportedAuthorName(record: JsonValue): string | undefined {
+  if (!isJsonObject(record)) return;
+  const source = [record.author, record.user, record.member].find(isJsonObject) ?? record;
+  return (
+    optionalString(source, ["name", "displayName", "username"]) ?? optionalString(record, ["authorName", "username"])
+  );
+}
+
 function parseAuthor(record: JsonObject, baseUrl: string): ClubAuthor {
   const nested = [record.author, record.user, record.member].find(isJsonObject);
   const source = nested ?? record;
-  const name =
-    optionalString(source, ["name", "displayName", "username"]) ??
-    optionalString(record, ["authorName", "username"]) ??
-    "Tinkerer";
+  const name = reportedAuthorName(record) ?? "Tinkerer";
   const id = optionalString(source, ["id", "userId"]);
   const username = optionalString(source, ["username", "handle"]);
   const avatarUrl = resolveUrl(optionalString(source, ["avatarUrl", "avatarImageUrl", "avatar", "imageUrl"]), baseUrl);
@@ -167,6 +172,14 @@ function collection(value: JsonValue, keys: readonly string[]): JsonValue[] {
     if (Array.isArray(candidate)) return candidate;
   }
   return [];
+}
+
+export function reportedCommentCount(value: JsonValue): number | undefined {
+  const payload = unwrapPayload(value);
+  const post = isJsonObject(payload) && isJsonObject(payload.post) ? payload.post : payload;
+  if (!isJsonObject(post)) return undefined;
+
+  return optionalNumber(post, ["commentCount", "commentsCount", "replyCount"]);
 }
 
 export function parseFeedPage(value: JsonValue, baseUrl: string): FeedPage {
