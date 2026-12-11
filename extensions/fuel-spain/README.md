@@ -24,8 +24,4 @@ Reported prices and opening hours may differ from actual conditions; discounts a
 
 The extension downloads the nationwide station list from the ministry and filters it locally. It does not send configured coordinates to the ministry. Opening directions passes the selected station destination to Apple Maps. No analytics are included.
 
-## Development
-
-Run `npm install`, `npm run dev`, `npm run lint`, `npm run test`, and `npm run build`. The tests use fictional data. Keep `package-lock.json` with the source when submitting to Raycast Store.
-
 Code license: MIT. The underlying government data retains its own license.

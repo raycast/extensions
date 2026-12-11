@@ -1,14 +1,13 @@
+import { showFailureToast } from "@raycast/utils";
 import {
   Action,
   ActionPanel,
   Detail,
   Form,
   getPreferenceValues,
-  showToast,
-  Toast,
   useNavigation,
 } from "@raycast/api";
-import { euro, number, savings, type Preferences } from "./core";
+import { euro, number, savings } from "./core";
 type Values = {
   liters: string;
   reference: string;
@@ -34,11 +33,7 @@ export function Calculator({ target }: { target?: number }) {
         />,
       );
     } catch (e) {
-      void showToast({
-        style: Toast.Style.Failure,
-        title: "Check Your Inputs",
-        message: String(e instanceof Error ? e.message : e),
-      });
+      void showFailureToast(e, { title: "Check Your Inputs" });
     }
   }
   return (
@@ -51,6 +46,7 @@ export function Calculator({ target }: { target?: number }) {
     >
       <Form.TextField
         id="liters"
+        placeholder="40"
         title="Liters"
         defaultValue={prefs.liters || "40"}
       />
@@ -61,17 +57,20 @@ export function Calculator({ target }: { target?: number }) {
       />
       <Form.TextField
         id="target"
+        placeholder="1,300"
         title="Alternative Price (€/L)"
         defaultValue={target?.toFixed(3).replace(".", ",") || ""}
       />
       <Form.Separator />
       <Form.TextField
         id="extraKm"
+        placeholder="0"
         title="Total Extra Distance (km)"
         defaultValue="0"
       />
       <Form.TextField
         id="consumption"
+        placeholder="7"
         title="Fuel Consumption (L/100 km)"
         defaultValue="7"
       />

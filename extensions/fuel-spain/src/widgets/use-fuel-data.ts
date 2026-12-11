@@ -1,11 +1,11 @@
 import { getPreferenceValues } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { fuels, rank, type Preferences } from "../core";
+import { fuels, resolveFuel, rank } from "../core";
 import { getData } from "../data";
 
 export function useFuelData() {
   const prefs = getPreferenceValues<Preferences>();
-  const fuel = prefs.fuel || "g95";
+  const fuel = resolveFuel(prefs.fuel);
   const { data, isLoading, error } = usePromise(async () => {
     const response = await getData();
     const result = rank(response.data, prefs, fuel);

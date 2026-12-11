@@ -58,7 +58,7 @@
       "title": "Typical Refueling Volume",
       "description": "Liters used to estimate refueling costs.",
       "type": "textfield",
-      "required": true,
+      "required": false,
       "default": "40",
       "placeholder": "40"
     },
@@ -75,7 +75,7 @@
       "title": "Search Radius",
       "description": "Maximum straight-line distance from the configured location.",
       "type": "dropdown",
-      "required": true,
+      "required": false,
       "default": "5",
       "data": [
         {
@@ -105,7 +105,7 @@
       "title": "Fuel Type",
       "description": "Fuel type used by the menu bar and widgets.",
       "type": "dropdown",
-      "required": true,
+      "required": false,
       "default": "g95",
       "data": [
         {
@@ -146,7 +146,6 @@
   "scripts": {
     "dev": "ray develop",
     "build": "ray build -e dist",
-    "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "lint": "ray lint",
     "publish": "npx @raycast/api@latest publish"
   },

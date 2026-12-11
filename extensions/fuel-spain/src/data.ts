@@ -20,10 +20,13 @@ export async function getData(
   }
   if (!force && cached && Date.now() - cached.fetchedAt < 15 * 60 * 1000)
     return { data: cached, stale: false };
+  // Leave time for cache fallback and widget rendering before Raycast's deadline.
+  const deadline = AbortSignal.timeout(20000);
   for (const endpoint of endpoints) {
+    if (deadline.aborted) break;
     try {
       const response = await fetch(endpoint, {
-        signal: AbortSignal.timeout(15000),
+        signal: AbortSignal.any([deadline, AbortSignal.timeout(10000)]),
         headers: { Accept: "application/json" },
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);

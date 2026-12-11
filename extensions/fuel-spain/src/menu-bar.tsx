@@ -7,9 +7,9 @@ import {
   open,
   openExtensionPreferences,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { usePromise, showFailureToast } from "@raycast/utils";
 import { getData } from "./data";
-import { euro, fuels, mapsUrl, rank, type Preferences } from "./core";
+import { euro, fuels, resolveFuel, mapsUrl, rank } from "./core";
 export default function Command() {
   const prefs = getPreferenceValues<Preferences>();
   const { data, isLoading, error } = usePromise(() => getData(), []);
@@ -17,7 +17,7 @@ export default function Command() {
     message = error?.message;
   if (data) {
     try {
-      result = rank(data.data, prefs, prefs.fuel || "g95");
+      result = rank(data.data, prefs, resolveFuel(prefs.fuel));
     } catch (e) {
       message = e instanceof Error ? e.message : String(e);
     }
@@ -31,7 +31,7 @@ export default function Command() {
         best ? `${data?.stale ? "~ " : ""}${euro(best.price, 3)}` : undefined
       }
       isLoading={isLoading}
-      tooltip={`Fuel Spain · ${fuels[prefs.fuel || "g95"][0]}`}
+      tooltip={`Fuel Spain · ${fuels[resolveFuel(prefs.fuel)][0]}`}
     >
       <MenuBarExtra.Section title={result?.origin || prefs.municipality}>
         {message ? (
@@ -60,9 +60,18 @@ export default function Command() {
       >
         <MenuBarExtra.Item
           title="View All Fuel Stations"
-          onAction={() =>
-            launchCommand({ name: "search", type: LaunchType.UserInitiated })
-          }
+          onAction={async () => {
+            try {
+              await launchCommand({
+                name: "search",
+                type: LaunchType.UserInitiated,
+              });
+            } catch (error) {
+              await showFailureToast(error, {
+                title: "Unable to Open Fuel Station Search",
+              });
+            }
+          }}
         />
         <MenuBarExtra.Item
           title="Configure Fuel Spain"

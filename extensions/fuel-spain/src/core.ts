@@ -6,6 +6,11 @@ export const fuels = {
   glp: ["LPG", "Precio Gases licuados del petróleo"],
 } as const;
 export type Fuel = keyof typeof fuels;
+export function resolveFuel(value: unknown): Fuel {
+  return typeof value === "string" && Object.hasOwn(fuels, value)
+    ? (value as Fuel)
+    : "g95";
+}
 export type Point = { lat: number; lon: number };
 export type Station = Point & {
   id: string;
@@ -18,14 +23,6 @@ export type Station = Point & {
   publicSale: boolean;
 };
 export type Dataset = { date: string; stations: Station[]; fetchedAt: number };
-export type Preferences = {
-  municipality: string;
-  province: string;
-  radius: string;
-  fuel: Fuel;
-  liters: string;
-  coordinates?: string;
-};
 export type RankedStation = Station & { price: number; distance: number };
 export const normalize = (s: string) =>
   s
@@ -130,7 +127,7 @@ export function rank(data: Dataset, prefs: Preferences, fuel: Fuel) {
       lon: local.reduce((sum, s) => sum + s.lon, 0) / local.length,
     };
   }
-  const radius = number(prefs.radius);
+  const radius = number(prefs.radius || "5");
   if (!(radius > 0 && radius <= 100))
     throw new Error("The radius must be greater than 0 and at most 100 km.");
   const stations = data.stations

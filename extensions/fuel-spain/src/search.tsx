@@ -14,16 +14,16 @@ import { Calculator } from "./calculator";
 import {
   euro,
   fuels,
+  resolveFuel,
   mapsUrl,
   normalize,
   number,
   rank,
   type Fuel,
-  type Preferences,
 } from "./core";
 export default function Command() {
   const prefs = getPreferenceValues<Preferences>();
-  const [fuel, setFuel] = useState<Fuel>(prefs.fuel || "g95");
+  const [fuel, setFuel] = useState<Fuel>(resolveFuel(prefs.fuel));
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<"price" | "distance">("price");
   const [detail, setDetail] = useState(false);
@@ -111,7 +111,7 @@ export default function Command() {
         actions={actions}
       />
       <List.Section
-        title={`${data?.stale ? "Offline · cached data · " : ""}${result?.ranked?.origin || prefs.municipality} · ${prefs.radius} km`}
+        title={`${data?.stale ? "Offline · cached data · " : ""}${result?.ranked?.origin || prefs.municipality} · ${prefs.radius || "5"} km`}
         subtitle={`${visible.length > 200 ? `200 of ${visible.length}` : visible.length} stations · ${data?.data.date || ""}`}
       >
         {visible.slice(0, 200).map((s) => (
