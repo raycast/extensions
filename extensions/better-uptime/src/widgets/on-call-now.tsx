@@ -86,7 +86,6 @@ export default function OnCallNowWidget() {
             id={row.id}
             icon={{ value: circle, tooltip: row.isCurrent ? "On call now" : "Coming up" }}
             title={users.length > 0 ? users.map(getUserLabel).join(", ") : "No One on Call"}
-            subtitle={hasSeveralSchedules ? getScheduleName(row.schedule) : undefined}
             // The times are a hover away, so the row stays short enough to read at any width
             accessories={[
               ...(row.shift?.override
@@ -97,7 +96,13 @@ export default function OnCallNowWidget() {
                     },
                   ]
                 : []),
-              { icon: row.isCurrent ? Icon.Clock : Icon.Calendar, tooltip: describeOnCallRow(row, now) },
+              {
+                icon: row.isCurrent ? Icon.Clock : Icon.Calendar,
+                // With several schedules, the tooltip also says which one the row is for
+                tooltip: hasSeveralSchedules
+                  ? `${getScheduleName(row.schedule)}: ${describeOnCallRow(row, now)}`
+                  : describeOnCallRow(row, now),
+              },
             ]}
             actions={
               <ActionPanel>
