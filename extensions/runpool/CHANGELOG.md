@@ -1,6 +1,6 @@
 # RunPool Changelog
 
-## [Runner Pools widget] - {PR_MERGE_DATE}
+## [Runner Pools widget] - 2026-12-11
 
 - Add a Runner Pools widget for root search, showing jobs waiting for a runner first, then busy and idle runners, with paused pools left out of the busy fraction
 - Fade the waiting count, or show it as unknown, when GitHub cannot be asked, rather than reporting that nothing is waiting
