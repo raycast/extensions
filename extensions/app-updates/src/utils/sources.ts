@@ -9,9 +9,12 @@ export const SOURCE_LABEL: Record<UpdateSource, string> = {
   mas: "App Store",
 };
 
-/** An update's row id in Check Updates: the widget passes it back to open the command on that row. */
+/**
+ * An update's row id in Check Updates: the widget passes it back to open the command on that row.
+ * The app's path when there is one, so two copies of an app (/Applications and ~/Applications) get two ids.
+ */
 export function updateId(update: AppUpdate): string {
-  return `${update.source}-${update.name}`;
+  return `${update.source}-${update.appPath ?? update.name}`;
 }
 
 /** One scan's answer per source; null for a source that could not be asked (offline, brew failing). */

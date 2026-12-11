@@ -163,6 +163,10 @@ describe("updateId", () => {
   test("the id Check Updates gives the same row", () => {
     assert.equal(updateId(app("visual-studio-code", "cask")), "cask-visual-studio-code");
   });
+  test("two copies of an app get two ids", () => {
+    const copy = (appPath: string) => ({ ...app("Kaleidoscope", "sparkle"), appPath });
+    assert.notEqual(updateId(copy("/Applications/Kaleidoscope.app")), updateId(copy("/Users/me/Applications/Kaleidoscope.app")));
+  });
 });
 
 describe("withinBudget", () => {
