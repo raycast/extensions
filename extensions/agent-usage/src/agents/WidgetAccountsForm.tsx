@@ -1,4 +1,5 @@
-import { Action, ActionPanel, Detail, Form, LocalStorage, popToRoot, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, Detail, Form, LocalStorage, popToRoot } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useState } from "react";
 
 import { parseWidgetAccountSelections, WIDGET_ACCOUNTS_KEY } from "./widget-config.ts";
@@ -13,7 +14,6 @@ export function WidgetAccountsForm({ fields }: { fields: WidgetAccountField[] })
   if (fields.length === 0) {
     return (
       <Detail
-        navigationTitle="Choose Widget Accounts"
         markdown={
           "## No accounts to choose from\n\n" +
           "Use **Choose Widget Agents** in the widget's ⌘K menu to select a provider with accounts. " +
@@ -35,7 +35,7 @@ export function WidgetAccountsForm({ fields }: { fields: WidgetAccountField[] })
       await LocalStorage.setItem(WIDGET_ACCOUNTS_KEY, JSON.stringify(selections));
       await popToRoot({ clearSearchBar: true });
     } catch (error) {
-      await showToast({ style: Toast.Style.Failure, title: "Couldn't save widget accounts", message: String(error) });
+      await showFailureToast(error, { title: "Couldn't save widget accounts" });
     } finally {
       setIsSaving(false);
     }
@@ -43,7 +43,6 @@ export function WidgetAccountsForm({ fields }: { fields: WidgetAccountField[] })
 
   return (
     <Form
-      navigationTitle="Choose Widget Accounts"
       isLoading={isSaving}
       actions={
         <ActionPanel>
