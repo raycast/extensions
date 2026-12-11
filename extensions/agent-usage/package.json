@@ -33,7 +33,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@raycast/api": "^2.7.3",
+    "@raycast/api": "^2.16.1",
     "@raycast/utils": "^2.3.2",
     "undici": "^8.12.1",
     "zod": "^4.6.7"
@@ -41,7 +41,7 @@
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
     "@types/node": "22.20.5",
-    "@types/react": "19.0.10",
+    "@types/react": "^19.3.0",
     "eslint": "^9.39.5",
     "prettier": "^3.9.10",
     "typescript": "^5.9.3"
@@ -71,6 +71,14 @@
       "title": "Refresh Agent Usage",
       "description": "Refresh cached usage for enabled providers in the background",
       "mode": "no-view",
+      "interval": "1m"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "usage-limits",
+      "title": "Usage Limits",
+      "description": "Show each enabled provider's usage limits as gauges, read from the cached usage",
       "interval": "1m"
     }
   ],

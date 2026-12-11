@@ -41,6 +41,16 @@ function readDisplayPayload<TUsage, TError>(key: string): CachedUsagePayload<TUs
   return readPayload<TUsage, TError>(`${key}-display`) ?? readPayload<TUsage, TError>(key);
 }
 
+/** A provider's cached results, read without fetching: the latest attempt (which may have failed) and the last success. */
+export interface CachedUsage<TUsage, TError> {
+  latest?: CachedUsagePayload<TUsage, TError>;
+  lastSuccess?: CachedUsagePayload<TUsage, TError>;
+}
+
+function readCachedUsage<TUsage, TError>(key: string): CachedUsage<TUsage, TError> {
+  return { latest: readPayload<TUsage, TError>(`${key}-display`), lastSuccess: readPayload<TUsage, TError>(key) };
+}
+
 type ErrorLike = { type: string; message: string };
 
 type FetchResult<TUsage, TError> = { usage: TUsage | null; error: TError | null };
@@ -164,11 +174,11 @@ export function createUsageHook<TUsage, TError extends ErrorLike>(options: {
     };
   }
 
-  return Object.assign(useUsage, { refresh: load });
+  return Object.assign(useUsage, { refresh: load, readCached: () => readCachedUsage<TUsage, TError>(agentId) });
 }
 
 /** Account row shape persisted to the cache — same as the live row minus the token. */
-type PersistedAccountRow<TUsage, TError> = {
+export type PersistedAccountRow<TUsage, TError> = {
   accountId: string;
   label: string;
   usage: TUsage | null;
@@ -316,5 +326,8 @@ export function createAccountsHook<
     };
   }
 
-  return Object.assign(useAccounts, { refresh: load });
+  return Object.assign(useAccounts, {
+    refresh: load,
+    readCached: () => readCachedUsage<PersistedAccountRow<TUsage, TError>[], TError>(cacheKey),
+  });
 }

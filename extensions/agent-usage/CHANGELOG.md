@@ -1,5 +1,12 @@
 # Agent Usage Changelog
 
+## [Add Usage Limits widget] - {PR_MERGE_DATE}
+
+- Add a **Usage Limits** widget that shows each enabled provider's limits as gauges, such as Claude and Codex 5-hour and weekly windows
+- List every provider's binding limit first so narrow cards still cover each provider, up to twelve gauges
+- Follow the Percentage Display preference, color only limits running low, and fade readings that are out of date or whose last refresh failed
+- Read the cached usage that Refresh Agent Usage keeps current, with actions to refresh or open a provider's details
+
 ## [Fix Antigravity "Port Error"] - 2026-12-11
 
 - Find the Antigravity Desktop 2.37 local API port, which no longer answers the request Agent Usage used to detect it, so Antigravity quotas load again instead of showing "Port Error"

@@ -12,6 +12,7 @@ Track usage across your AI coding agents in one place.
 - **Quick Overview** - See remaining quotas and usage at a glance with ASCII progress bars
 - **Detailed Breakdown** - Expand each agent for full usage details
 - **Menu Bar** - Quick overview with Claude and Codex rate-limit submenus; other agents support click-to-navigate
+- **Usage Limits Widget** - Gauges for each enabled provider's limits, read from the cached usage that Refresh Agent Usage keeps current
 - **Zero Config** - Most agents are auto-detected from local credentials
 - **OpenCode Integration** - Auto-detect credentials from OpenCode for supported providers, with visual indicator showing which account is currently active in OpenCode
 - **Refresh & Copy** - Quickly refresh data or copy usage details to clipboard
