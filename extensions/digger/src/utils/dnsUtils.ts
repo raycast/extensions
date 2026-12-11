@@ -1,4 +1,5 @@
 import * as dns from "dns";
+import { isIP } from "node:net";
 import * as tls from "tls";
 import { promisify } from "util";
 import { DNSData, DNSRecordKind } from "../types";
@@ -39,7 +40,7 @@ export async function performDNSLookup(hostname: string): Promise<DNSData> {
   // rejections that cannot arrive here — `hostname` comes from `new URL()`, and a
   // name malformed enough to trip them fails the main fetch anyway, so the user
   // already has a top-level error. ECANCELLED is the ONE code that would be
-  // mislabelled, since cancellation is not failure; it is unreachable today
+  // mislabeled, since cancellation is not failure; it is unreachable today
   // because this function takes no signal and never constructs a dns.Resolver.
   // Give it one, and add ECANCELLED here at the same time.
   const BENIGN = new Set([
@@ -149,12 +150,13 @@ export interface CertificateInfo {
 }
 
 export async function getTLSCertificateInfo(hostname: string, port = LIMITS.TLS_PORT): Promise<CertificateInfo | null> {
+  const host = hostname.replace(/^\[|\]$/g, "");
   return new Promise((resolve, reject) => {
     const socket = tls.connect(
       {
-        host: hostname,
+        host,
         port,
-        servername: hostname,
+        servername: isIP(host) ? undefined : host,
         rejectUnauthorized: false,
       },
       () => {

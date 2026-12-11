@@ -1,28 +1,46 @@
-import { getPreferenceValues } from "@raycast/api";
 import {
   Activity,
   ActivityResponse,
   BatchDeleteResponse,
   CreateActivityInput,
   DeleteResponse,
+  HealthMetricsResponse,
   ListActivitiesParams,
   ListActivitiesResponse,
   PairResponse,
+  TrainingStatus,
   UnpairResponse,
 } from "./types";
+import {
+  authorize,
+  connectionIdForToken,
+  getConnectionId,
+  resetAuthorization,
+} from "./oauth";
 
 const BASE_URL = "https://shapecalendar.com/api/v1";
+const REQUEST_TIMEOUT_MS = 30_000;
 
-function getToken(): string {
-  const { apiToken } = getPreferenceValues<Preferences>();
-  return apiToken;
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+async function request<T>(
+  path: string,
+  options: RequestInit = {},
+  retryOnUnauthorized = true,
+): Promise<T> {
+  const token = await authorize();
   const response = await fetch(`${BASE_URL}${path}`, {
+    signal: AbortSignal.timeout(options.method ? REQUEST_TIMEOUT_MS : 20_000),
     ...options,
     headers: {
-      Authorization: `Bearer ${getToken()}`,
+      Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
       ...options.headers,
     },
@@ -30,9 +48,10 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
   if (!response.ok) {
     if (response.status === 401) {
-      throw new Error(
-        "Invalid API token. Check your Shape Calendar API token in extension preferences.",
-      );
+      // Token was revoked (e.g. from Shape settings) — sign in again.
+      await resetAuthorization(token);
+      if (retryOnUnauthorized) return request<T>(path, options, false);
+      throw new Error("Could not sign in to Shape Calendar. Please try again.");
     }
     if (response.status === 429) {
       throw new Error(
@@ -42,16 +61,21 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     const body = (await response.json().catch(() => ({}))) as {
       error?: string;
     };
-    throw new Error(
+    throw new ApiError(
       body.error || `Request failed with status ${response.status}`,
+      response.status,
     );
   }
 
+  if ((await getConnectionId()) !== connectionIdForToken(token)) {
+    throw new Error("Shape connection changed. Refresh to continue.");
+  }
   return response.json() as Promise<T>;
 }
 
 export async function getActivities(
   params: ListActivitiesParams = {},
+  signal?: AbortSignal,
 ): Promise<ListActivitiesResponse> {
   const searchParams = new URLSearchParams();
   if (params.from) searchParams.set("from", params.from);
@@ -65,6 +89,7 @@ export async function getActivities(
   const query = searchParams.toString();
   return request<ListActivitiesResponse>(
     `/activities${query ? `?${query}` : ""}`,
+    signal ? { signal } : {},
   );
 }
 
@@ -143,4 +168,74 @@ export async function unpairActivity(
     method: "POST",
     body: JSON.stringify({ activityId }),
   });
+}
+
+export type ActivityDetailsParams = {
+  channels?: string[];
+  points?: number;
+  includeLaps?: boolean;
+  includeZones?: boolean;
+};
+
+export async function getActivityDetails(
+  id: string,
+  params: ActivityDetailsParams = {},
+): Promise<Record<string, unknown>> {
+  const searchParams = new URLSearchParams();
+  if (params.channels?.length) {
+    searchParams.set("channels", params.channels.join(","));
+  }
+  if (params.points) searchParams.set("points", String(params.points));
+  if (params.includeLaps === false) searchParams.set("includeLaps", "false");
+  if (params.includeZones === false) searchParams.set("includeZones", "false");
+
+  const query = searchParams.toString();
+  return request<Record<string, unknown>>(
+    `/activities/${id}/details${query ? `?${query}` : ""}`,
+  );
+}
+
+export type HealthMetricsParams = {
+  from?: string;
+  to?: string;
+  source?: "garmin" | "apple";
+  metrics?: string[];
+};
+
+export async function getHealthMetrics(
+  params: HealthMetricsParams = {},
+): Promise<HealthMetricsResponse> {
+  const searchParams = new URLSearchParams();
+  if (params.from) searchParams.set("from", params.from);
+  if (params.to) searchParams.set("to", params.to);
+  if (params.source) searchParams.set("source", params.source);
+  if (params.metrics?.length) {
+    searchParams.set("metrics", params.metrics.join(","));
+  }
+
+  const query = searchParams.toString();
+  return request<HealthMetricsResponse>(
+    `/health-metrics${query ? `?${query}` : ""}`,
+  );
+}
+
+export async function getWidgetTrainingStatus(): Promise<
+  Pick<
+    TrainingStatus,
+    "date" | "load" | "loadUnavailable" | "readiness" | "readinessUnavailable"
+  >
+> {
+  // Excluding other blocks also skips the optional coach queries on the server.
+  return request("/training-status?include=readiness,load");
+}
+
+export async function getTrainingStatus(
+  params: { from?: string; to?: string } = {},
+): Promise<TrainingStatus> {
+  const searchParams = new URLSearchParams();
+  if (params.from) searchParams.set("from", params.from);
+  if (params.to) searchParams.set("to", params.to);
+
+  const query = searchParams.toString();
+  return request<TrainingStatus>(`/training-status${query ? `?${query}` : ""}`);
 }

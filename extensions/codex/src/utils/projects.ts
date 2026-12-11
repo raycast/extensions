@@ -1,21 +1,22 @@
 import { readdir, stat } from "node:fs/promises";
 import nodePath from "node:path";
 import {
-  threadListLookbackDays,
   threadListMaxResults,
   type CodexThread,
   listThreads,
 } from "./app-server";
-import { getErrorMessage, getProjectName, tildeifyPath } from "./format";
+import {
+  formatCount,
+  getErrorMessage,
+  getProjectName,
+  tildeifyPath,
+} from "./format";
 import { expandTildePath } from "./shell";
-
-type WorkingDirectoryRecordSource = "recent" | "projects-folder";
 
 export type WorkingDirectoryRecord = {
   cwd: string;
   count: number;
   updatedAt: number;
-  source: WorkingDirectoryRecordSource;
 };
 
 export type WorkingDirectoryOption = {
@@ -24,7 +25,6 @@ export type WorkingDirectoryOption = {
   count: number;
   updatedAt: number;
   keywords: string[];
-  sources: WorkingDirectoryRecordSource[];
 };
 
 export type ProjectsFolderScan = {
@@ -41,7 +41,6 @@ export function buildWorkingDirectoryOptionsFromThreads(
       cwd: thread.cwd,
       count: 1,
       updatedAt: thread.updatedAt,
-      source: "recent",
     })),
     selectedCwd,
   );
@@ -76,16 +75,7 @@ function buildProjectOptions(
   records: WorkingDirectoryRecord[],
   selectedCwd: string | null,
 ): WorkingDirectoryOption[] {
-  const projectsByCwd = new Map<
-    string,
-    {
-      cwd: string;
-      count: number;
-      updatedAt: number;
-      sources: Set<WorkingDirectoryRecordSource>;
-    }
-  >();
-  const cwdsByBasename = new Map<string, Set<string>>();
+  const projectsByCwd = new Map<string, WorkingDirectoryRecord>();
 
   for (const record of records) {
     const normalizedCwd = normalizeOptionalPath(record.cwd);
@@ -93,16 +83,10 @@ function buildProjectOptions(
       continue;
     }
 
-    const basename = getProjectName(normalizedCwd);
-    const cwds = cwdsByBasename.get(basename) ?? new Set<string>();
-    cwds.add(normalizedCwd);
-    cwdsByBasename.set(basename, cwds);
-
     const project = projectsByCwd.get(normalizedCwd);
     if (project) {
       project.count += record.count;
       project.updatedAt = Math.max(project.updatedAt, record.updatedAt);
-      project.sources.add(record.source);
       continue;
     }
 
@@ -110,37 +94,34 @@ function buildProjectOptions(
       cwd: normalizedCwd,
       count: record.count,
       updatedAt: record.updatedAt,
-      sources: new Set([record.source]),
     });
   }
 
   const normalizedSelectedCwd = normalizeOptionalPath(selectedCwd);
   if (normalizedSelectedCwd && !projectsByCwd.has(normalizedSelectedCwd)) {
-    const basename = getProjectName(normalizedSelectedCwd);
-    const cwds = cwdsByBasename.get(basename) ?? new Set<string>();
-    cwds.add(normalizedSelectedCwd);
-    cwdsByBasename.set(basename, cwds);
-
     projectsByCwd.set(normalizedSelectedCwd, {
       cwd: normalizedSelectedCwd,
       count: 0,
       updatedAt: 0,
-      sources: new Set(["recent"]),
     });
+  }
+
+  const basenameCounts = new Map<string, number>();
+  for (const cwd of projectsByCwd.keys()) {
+    const basename = getProjectName(cwd);
+    basenameCounts.set(basename, (basenameCounts.get(basename) ?? 0) + 1);
   }
 
   return Array.from(projectsByCwd.values())
     .map((project) => {
       const basename = getProjectName(project.cwd);
-      const shouldDisambiguate = (cwdsByBasename.get(basename)?.size ?? 0) > 1;
+      const shouldDisambiguate = (basenameCounts.get(basename) ?? 0) > 1;
       const pathLabel = tildeifyPath(project.cwd);
       const titlePrefix = shouldDisambiguate
         ? `${basename} - ${pathLabel}`
         : basename;
       const threadCount =
-        project.count > 0
-          ? ` (${project.count} ${project.count === 1 ? "thread" : "threads"})`
-          : "";
+        project.count > 0 ? ` (${formatCount(project.count, "thread")})` : "";
 
       return {
         cwd: project.cwd,
@@ -148,7 +129,6 @@ function buildProjectOptions(
         count: project.count,
         updatedAt: project.updatedAt,
         keywords: [basename, pathLabel, project.cwd],
-        sources: Array.from(project.sources).sort(),
       };
     })
     .sort(
@@ -163,23 +143,14 @@ export async function loadRecentWorkingDirectoryRecords(): Promise<
   WorkingDirectoryRecord[]
 > {
   const [activeThreads, archivedThreads] = await Promise.all([
-    listThreads({
-      archived: false,
-      maxResults: threadListMaxResults,
-      windowDays: threadListLookbackDays,
-    }),
-    listThreads({
-      archived: true,
-      maxResults: threadListMaxResults,
-      windowDays: threadListLookbackDays,
-    }),
+    listThreads({ archived: false, maxResults: threadListMaxResults }),
+    listThreads({ archived: true, maxResults: threadListMaxResults }),
   ]);
 
   return [...activeThreads, ...archivedThreads].map((thread) => ({
     cwd: thread.cwd,
     count: 1,
     updatedAt: thread.updatedAt,
-    source: "recent",
   }));
 }
 
@@ -215,7 +186,6 @@ export async function loadProjectsFolderRecords(
               cwd,
               count: 0,
               updatedAt: Math.floor(stats.mtimeMs / 1000),
-              source: "projects-folder" as const,
             };
           }),
       )

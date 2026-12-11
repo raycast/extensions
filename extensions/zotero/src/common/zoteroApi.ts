@@ -5,21 +5,14 @@ import { USER_LIBRARY_NAME } from "./library";
 import type { CollectionRef } from "./collections";
 import { collectionId } from "./collections";
 import * as utils from "./utils";
+import { resolveHome } from "./paths";
+export { resolveHome };
 import { existsSync, readFileSync, rmSync } from "fs";
 import { execFileSync } from "child_process";
 import { rankResults } from "./search";
+import { loadInteractions } from "./interactions";
 import initSqlJs, { Database as SqlJsDatabase } from "sql.js";
 import path = require("path");
-
-export interface Preferences {
-  zotero_path: string;
-  use_bibtex?: boolean;
-  bibtex_search?: boolean;
-  bibtex_path?: string;
-  csl_style?: string;
-  cache_period?: string;
-  quote_pdf_path?: boolean;
-}
 
 // citekey is populated (and thus searchable) when the user either exports
 // BibTeX or explicitly opts into bibtex-key search.
@@ -46,6 +39,9 @@ export interface RefData {
   tags?: string[];
   notes?: string[];
   attachment?: Attachment;
+  // All pdf attachments of the reference, primary (oldest) first. Absent in
+  // caches built before multi-attachment support.
+  attachments?: Attachment[];
   // Human-readable collection names (for display).
   collection?: string[];
   // Library-qualified collection ids (`collectionId(library, key)`), used for
@@ -84,6 +80,8 @@ SELECT  items.itemID AS id,
 -- Ignore notes and attachments
 WHERE items.itemTypeID not IN ?
 AND deletedItems.dateDeleted IS NULL
+-- Skip items of subscribed RSS feeds
+AND items.libraryID NOT IN (SELECT libraryID FROM libraries WHERE type = 'feed')
 `;
 
 const TAGS_SQL = `
@@ -176,6 +174,7 @@ SELECT  libraries.libraryID AS id,
     FROM libraries
     LEFT JOIN groups
         ON libraries.libraryID = groups.libraryID
+WHERE libraries.type <> 'feed'
 `;
 
 const COLLECTIONS_SQL = `
@@ -195,19 +194,12 @@ WHERE itemNotes.parentItemID = :id
 `;
 
 const cachePath = utils.cachePath("zotero.json");
-const CACHE_VERSION = 7;
+const CACHE_VERSION = 9;
 
 // LocalStorage key holding the JSON array of group libraryIDs the user opted
 // into searching. The personal library is always searched; group libraries are
 // opt-in (default none) so a paper shared to a group no longer double-lists.
 const INCLUDED_GROUPS_KEY = "included_group_libraries";
-
-export function resolveHome(filepath: string): string {
-  if (filepath[0] === "~") {
-    return path.join(process.env.HOME, filepath.slice(1));
-  }
-  return filepath;
-}
 
 function stripNoteHtml(note?: string): string {
   if (!note) {
@@ -229,24 +221,31 @@ function stripNoteHtml(note?: string): string {
 // limit on large libraries ("Worker terminated due to reaching memory limit:
 // JS heap out of memory"). Copying just these tables into a slim database keeps
 // the in-memory footprint to a few MB. See issue #29250.
-const SLIM_TABLES = [
-  "itemTypes",
-  "items",
-  "deletedItems",
-  "tags",
-  "itemTags",
-  "itemData",
-  "fields",
-  "itemDataValues",
-  "itemAttachments",
-  "creators",
-  "itemCreators",
-  "creatorTypes",
-  "collections",
-  "collectionItems",
-  "itemNotes",
-  "libraries",
-  "groups",
+//
+// Subscribed RSS feeds live in the same database as libraries of type 'feed',
+// and can hold hundreds of thousands of items, which on their own push the slim
+// copy past the memory limit. They are not references, so only rows of personal
+// and group libraries are copied. Tables are listed in dependency order: each
+// filter only reads tables copied before it. See issue #34222.
+const ITEMS_ONLY = 'WHERE itemID IN (SELECT itemID FROM main."items")';
+const SLIM_TABLES: [string, string][] = [
+  ["itemTypes", ""],
+  ["libraries", "WHERE type <> 'feed'"],
+  ["groups", ""],
+  ["items", 'WHERE libraryID IN (SELECT libraryID FROM main."libraries")'],
+  ["deletedItems", ITEMS_ONLY],
+  ["itemTags", ITEMS_ONLY],
+  ["tags", 'WHERE tagID IN (SELECT tagID FROM main."itemTags")'],
+  ["itemData", ITEMS_ONLY],
+  ["fields", ""],
+  ["itemDataValues", 'WHERE valueID IN (SELECT valueID FROM main."itemData")'],
+  ["itemAttachments", ITEMS_ONLY],
+  ["itemCreators", ITEMS_ONLY],
+  ["creators", 'WHERE creatorID IN (SELECT creatorID FROM main."itemCreators")'],
+  ["creatorTypes", ""],
+  ["collections", 'WHERE libraryID IN (SELECT libraryID FROM main."libraries")'],
+  ["collectionItems", ITEMS_ONLY],
+  ["itemNotes", ITEMS_ONLY],
 ];
 
 // CREATE TABLE ... AS SELECT copies rows but not indexes, so re-create the
@@ -277,11 +276,11 @@ const SLIM_INDEXES = [
 // sqlite3 missing) so the caller can fall back. Both paths are extension-owned
 // (never user-controlled), so the single-quote escaping below is only
 // defence-in-depth.
-function buildSlimDb(sourcePath: string, slimPath: string): Buffer | null {
+export function buildSlimDb(sourcePath: string, slimPath: string): Buffer | null {
   try {
     const script = [
       `ATTACH '${sourcePath.replace(/'/g, "''")}' AS src;`,
-      ...SLIM_TABLES.map((t) => `CREATE TABLE "${t}" AS SELECT * FROM src."${t}";`),
+      ...SLIM_TABLES.map(([t, where]) => `CREATE TABLE "${t}" AS SELECT * FROM src."${t}" ${where};`),
       ...SLIM_INDEXES.map((s) => `${s};`),
     ].join("\n");
     execFileSync("/usr/bin/sqlite3", [slimPath, script], { timeout: 30000 });
@@ -519,13 +518,18 @@ async function getDataImpl(): Promise<RefData[]> {
     const st4 = db.prepare(ATTACHMENTS_SQL);
     st4.bind({ ":id": row.id });
 
-    if (st4.step()) {
-      const at = st4.getAsObject();
+    const atts: Attachment[] = [];
+    while (st4.step()) {
+      const at = st4.getAsObject() as unknown as Attachment;
       if (at.key) {
-        row.attachment = at;
+        atts.push(at);
       }
     }
     st4.free();
+    if (atts.length > 0) {
+      row.attachment = atts[0];
+      row.attachments = atts;
+    }
 
     const stNotes = db.prepare(NOTES_SQL);
     stNotes.bind({ ":id": row.id });
@@ -725,5 +729,6 @@ export const searchResources = async (q: string, collection?: string): Promise<R
     collections,
     libraries: [...allowedLibraries],
     limit: MAX_RENDER_RESULTS,
+    interactions: preferences.order_by_opens ? await loadInteractions() : undefined,
   });
 };

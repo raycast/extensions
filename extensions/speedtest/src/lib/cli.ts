@@ -1,12 +1,64 @@
 import { environment } from "@raycast/api";
-import axios from "axios";
+import { runPowerShellScript } from "@raycast/utils";
 import fs from "fs";
 import afs from "fs/promises";
 import path from "path";
+import { Readable, Transform } from "stream";
+import { pipeline } from "stream/promises";
+import type { ReadableStream as NodeReadableStream } from "stream/web";
 import { extract as extractTar } from "tar";
-import extractZip from "extract-zip";
 
 import { sha256FileHash } from "./utils";
+
+const maxArchiveBytes = 10 * 1024 * 1024;
+const EXTRACT_TIMEOUT_MS = 60_000;
+
+function powershellSingleQuote(value: string): string {
+  return `'${value.replace(/'/g, "''")}'`;
+}
+
+/**
+ * Unzip with PowerShell. extract-zip depends on yauzl 2.x, which can stall on
+ * Node 26 for larger deflate entries and leave an incomplete speedtest.exe
+ * (see yauzl#176 / #177). Native Expand-Archive avoids that hang on Windows.
+ */
+async function extractZipWindows(zipPath: string, dir: string): Promise<void> {
+  const command = [
+    "Expand-Archive",
+    "-LiteralPath",
+    powershellSingleQuote(zipPath),
+    "-DestinationPath",
+    powershellSingleQuote(dir),
+    "-Force",
+  ].join(" ");
+  await runPowerShellScript(`$ErrorActionPreference = 'Stop'; ${command}`, { timeout: EXTRACT_TIMEOUT_MS });
+}
+
+async function downloadCliArchive(url: string, dest: string) {
+  const response = await fetch(url);
+  if (!response.ok || !response.body) {
+    throw new Error("Could not install speedtest cli");
+  }
+
+  const contentLength = Number(response.headers.get("content-length"));
+  if (contentLength > maxArchiveBytes) {
+    throw new Error("Could not install speedtest cli");
+  }
+
+  let received = 0;
+  const limit = new Transform({
+    transform(chunk: Buffer, _encoding, callback) {
+      received += chunk.length;
+      if (received > maxArchiveBytes) {
+        callback(new Error("archive too large"));
+        return;
+      }
+      callback(null, chunk);
+    },
+  });
+
+  await pipeline(Readable.fromWeb(response.body as NodeReadableStream), limit, fs.createWriteStream(dest));
+}
 
 const cliVersion = "1.2.0";
 const cliFileInfo =
@@ -16,7 +68,7 @@ const cliFileInfo =
         sha256: "13e3d888b845d301a556419e31f14ab9bff57e3f06089ef2fd3bdc9ba6841efa",
         name: "speedtest.exe",
         extract(file: string, dest: string) {
-          return extractZip(file, { dir: dest });
+          return extractZipWindows(file, dest);
         },
       }
     : {
@@ -36,49 +88,46 @@ export function speedtestCLIFilepath(): string {
   return path.join(speedtestCLIDirectory(), cliFileInfo.name);
 }
 
-export async function ensureCLI() {
+let pendingInstall: Promise<string> | undefined;
+
+export async function ensureCLI(): Promise<string> {
   const cli = speedtestCLIFilepath();
   if (fs.existsSync(cli)) {
     return cli;
-  } else {
-    const binaryURL = `https://install.speedtest.net/app/cli/ookla-speedtest-${cliVersion}-${cliFileInfo.pkg}`;
-    const dir = path.join(environment.supportPath, "cli");
-    const tempDir = path.join(environment.supportPath, ".tmp");
-    try {
-      const response = await axios.get(binaryURL, { responseType: "stream" });
-      await afs.mkdir(tempDir, { recursive: true });
-      const filePath = path.join(tempDir, cliFileInfo.pkg);
-      const writer = fs.createWriteStream(filePath);
-      response.data.pipe(writer);
+  }
 
-      await new Promise((resolve, reject) => {
-        writer.on("finish", resolve);
-        writer.on("error", reject);
-      });
-    } catch (error) {
-      throw Error("Could not install speedtest cli");
+  pendingInstall ??= installCLI(cli).finally(() => {
+    pendingInstall = undefined;
+  });
+  return pendingInstall;
+}
+
+async function installCLI(cli: string): Promise<string> {
+  const binaryURL = `https://install.speedtest.net/app/cli/ookla-speedtest-${cliVersion}-${cliFileInfo.pkg}`;
+  await afs.mkdir(environment.supportPath, { recursive: true });
+  const tempDir = await afs.mkdtemp(path.join(environment.supportPath, ".speedtest-"));
+  try {
+    const archive = path.join(tempDir, cliFileInfo.pkg);
+    await downloadCliArchive(binaryURL, archive);
+    if ((await sha256FileHash(archive)) !== cliFileInfo.sha256) {
+      throw new Error("hash of archive is wrong");
     }
+
+    const extractDir = path.join(tempDir, "extract");
+    await afs.mkdir(extractDir);
+    await cliFileInfo.extract(archive, extractDir);
+    const extractedCli = path.join(extractDir, cliFileInfo.name);
+    await afs.chmod(extractedCli, 0o755);
+    await afs.mkdir(speedtestCLIDirectory(), { recursive: true });
     try {
-      const archive = path.join(tempDir, cliFileInfo.pkg);
-      const archiveHash = await sha256FileHash(archive);
-      if (archiveHash === cliFileInfo.sha256) {
-        await afs.mkdir(dir, { recursive: true });
-        await cliFileInfo.extract(archive, dir);
-      } else {
-        throw Error("hash of archive is wrong");
+      await afs.rename(extractedCli, cli);
+    } catch (error) {
+      if (!fs.existsSync(cli)) {
+        throw error;
       }
-    } catch (error) {
-      throw new Error("Could not extract tgz content of speedtest cli");
-    } finally {
-      await afs.rm(tempDir, { recursive: true });
     }
-    try {
-      await afs.chmod(cli, "755");
-    } catch (error) {
-      await afs.rm(cli);
-      throw Error("Could not chmod speedtest cli");
-    }
-
     return cli;
+  } finally {
+    await afs.rm(tempDir, { recursive: true, force: true });
   }
 }

@@ -2,7 +2,11 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "brew",
   "title": "Brew",
-  "description": "Search and install Homebrew formulae",
+  "description": "Search, install, upgrade and uninstall Homebrew formulae and casks on your Mac, manage services and taps, run brew doctor and check vulnerabilities.",
+  "categories": [
+    "Developer Tools",
+    "System"
+  ],
   "author": "nhojb",
   "contributors": [
     "Aayush9029",
@@ -13,13 +17,17 @@
     "pernielsentikaer",
     "stelo",
     "vyacheslav",
-    "j3lte",
     "alexandercato",
     "ViGeng",
     "ridemountainpig",
     "chrismessina",
     "clins1994",
-    "alexi.build"
+    "alexi.build",
+    "beru",
+    "raulg"
+  ],
+  "pastContributors": [
+    "j3lte"
   ],
   "license": "MIT",
   "icon": "icon.png",
@@ -29,7 +37,8 @@
       "title": "Show Installed",
       "subtitle": "Brew",
       "description": "List installed brew formulae & casks",
-      "mode": "view"
+      "mode": "view",
+      "keywords": ["list", "homebrew"]
     },
     {
       "name": "search",
@@ -37,6 +46,7 @@
       "subtitle": "Brew",
       "description": "Search brew formulae & casks",
       "mode": "view",
+      "keywords": ["homebrew"],
       "arguments": [
         {
           "name": "search",
@@ -53,7 +63,7 @@
           "required": false,
           "title": "Search View",
           "label": "Show metadata panel in search results",
-          "description": "Display a metadata panel next to the search results list showing details for the selected package."
+          "description": "Show the selected package's details beside the search results."
         }
       ]
     },
@@ -63,23 +73,77 @@
       "subtitle": "Brew",
       "description": "Review available upgrades, choose which to apply, and run it",
       "mode": "view",
+      "keywords": ["outdated", "homebrew"]
+    },
+    {
+      "name": "show-vulnerabilities",
+      "title": "Show Vulnerabilities",
+      "subtitle": "Brew",
+      "description": "Check installed formulae for known vulnerabilities (Homebrew 7)",
+      "mode": "view",
       "keywords": [
-        "outdated"
+        "security",
+        "vulns",
+        "vulnerabilities",
+        "cve",
+        "osv",
+        "homebrew"
       ]
     },
     {
+      "name": "run-doctor",
+      "title": "Run Doctor",
+      "subtitle": "Brew",
+      "description": "Check your Homebrew installation for problems and fix them",
+      "mode": "view",
+      "keywords": [
+        "doctor",
+        "diagnose",
+        "health",
+        "check",
+        "problems",
+        "homebrew"
+      ]
+    },
+    {
+      "name": "adopt-apps",
+      "title": "Adopt Apps",
+      "subtitle": "Brew",
+      "description": "Find applications already on your Mac that Homebrew can manage, and adopt them into a cask.",
+      "mode": "view",
+      "keywords": ["homebrew"]
+    },
+    {
       "name": "upgrade",
-      "title": "Upgrade",
+      "title": "Upgrade All",
       "subtitle": "Brew",
       "description": "Upgrade brew formulae & casks",
-      "mode": "view"
+      "mode": "view",
+      "keywords": ["homebrew"]
     },
     {
       "name": "manage-services",
       "title": "Manage Services",
       "subtitle": "Brew",
       "description": "Start, stop & restart Homebrew services",
-      "mode": "view"
+      "mode": "view",
+      "keywords": ["homebrew"]
+    },
+    {
+      "name": "manage-taps",
+      "title": "Manage Taps",
+      "subtitle": "Brew",
+      "description": "Add, trust & remove third-party Homebrew taps, and explore what they provide",
+      "mode": "view",
+      "keywords": ["untap", "trust", "homebrew"],
+      "arguments": [
+        {
+          "name": "tap",
+          "placeholder": "user/repo",
+          "type": "text",
+          "required": false
+        }
+      ]
     },
     {
       "name": "services-menu",
@@ -87,7 +151,8 @@
       "subtitle": "Brew",
       "description": "Control Homebrew services from the menu bar",
       "mode": "menu-bar",
-      "interval": "1m"
+      "interval": "1m",
+      "keywords": ["homebrew"]
     },
     {
       "name": "clean-up",
@@ -95,6 +160,7 @@
       "subtitle": "Brew",
       "description": "Clean files and packages from the cache that are older than 120 days",
       "mode": "no-view",
+      "keywords": ["cleanup", "homebrew"],
       "preferences": [
         {
           "name": "withoutThreshold",
@@ -103,7 +169,7 @@
           "default": false,
           "required": false,
           "label": "Include --prune=all when cleaning",
-          "description": "Include --prune=all when cleaning files & packages from cache.\nThis option bypasses the 120 days threshold."
+          "description": "Remove every cached download (--prune=all), not only those over 120 days old."
         }
       ]
     },
@@ -113,6 +179,7 @@
       "subtitle": "Brew",
       "description": "Clear the cached Formulae, Casks, and installed packages files",
       "mode": "no-view",
+      "keywords": ["homebrew"],
       "disabledByDefault": true
     }
   ],
@@ -167,6 +234,14 @@
       "description": "The terminal application/emulator to use when using any Run in Terminal action."
     },
     {
+      "name": "runInTerminalByDefault",
+      "type": "checkbox",
+      "required": false,
+      "default": false,
+      "label": "Install and uninstall in the terminal application",
+      "description": "Install and uninstall run in your terminal. ⌘I still installs in Raycast."
+    },
+    {
       "name": "greedyUpgrades",
       "type": "checkbox",
       "required": false,
@@ -181,28 +256,29 @@
       "required": false,
       "title": "Uninstall",
       "label": "Remove all files associated with a cask",
-      "description": "Run cask uninstall with the --zap option for a more complete uninstallation of files associated with cask.\nWARNING: This may remove files shared with other applications."
+      "description": "Also remove a cask's support files (--zap). Some may be shared with other apps."
     },
     {
       "default": false,
-      "description": "Homebrew 5.0 enables parallel downloads by default. Enable this option to disable concurrent downloads if you experience issues.",
+      "description": "Download one package at a time. Turn on if parallel downloads fail.",
       "label": "Disable concurrent downloads",
       "name": "disableDownloadConcurrency",
       "required": false,
-      "title": "Homebrew 5.0 Options",
+      "title": "Homebrew Options",
       "type": "checkbox"
     },
     {
-      "default": false,
-      "description": "Use Homebrew's internal JSON API.",
-      "label": "Use internal API (experimental)",
-      "name": "useInternalApi",
+      "default": true,
+      "description": "List pinned packages first in Show Installed and Show Upgrades.",
+      "label": "Show pinned items at the top of lists",
+      "title": "Lists",
+      "name": "pinnedFirst",
       "required": false,
       "type": "checkbox"
     },
     {
       "default": false,
-      "description": "Close the Raycast window after performing actions like install, uninstall, or upgrade.",
+      "description": "Close Raycast after an install, uninstall or upgrade.",
       "label": "Close immediately after action",
       "name": "closeAfterAction",
       "required": false,
@@ -221,21 +297,20 @@
   ],
   "dependencies": {
     "@chrismessina/raycast-logger": "^1.4.0",
-    "@raycast/api": "^2.1.0",
+    "@raycast/api": "^2.12.1",
     "@raycast/utils": "^2.3.0",
-    "@types/stream-json": "^1.7.8",
-    "stream-chain": "^3.4.0",
-    "stream-json": "^1.9.1"
+    "stream-chain": "^4.2.5",
+    "stream-json": "^3.9.0"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.1.1",
-    "@types/node": "^25.3.0",
-    "@types/react": "^19.2.14",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
     "eslint": "^10.0.1",
     "prettier": "^3.8.1",
     "react": "^19.2.4",
     "typescript": "^5.9.3",
-    "vitest": "^3.2.4"
+    "vitest": "^4.1.11"
   },
   "scripts": {
     "build": "ray build -e dist",
@@ -251,6 +326,6 @@
     "macOS"
   ],
   "overrides": {
-    "brace-expansion": "5.0.9"
+    "brace-expansion": "5.0.12"
   }
 }

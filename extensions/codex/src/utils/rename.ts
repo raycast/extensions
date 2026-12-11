@@ -3,6 +3,7 @@ import {
   type SetThreadNameResult,
   setThreadName,
 } from "./app-server";
+import { withConcurrency } from "./concurrency";
 import { generateCodexThreadTitle } from "./summary";
 import { getErrorMessage, getThreadDisplayTitle } from "./format";
 
@@ -16,32 +17,12 @@ export type AutoRenameResult = {
   error?: string;
 };
 
-// Run at most `limit` workers in parallel, preserving input-index order in results.
-async function withConcurrency<T, R>(
-  items: T[],
-  limit: number,
-  worker: (item: T) => Promise<R>,
-): Promise<R[]> {
-  const results = new Array<R>(items.length);
-  let next = 0;
-  async function loop() {
-    while (true) {
-      const i = next++;
-      if (i >= items.length) return;
-      results[i] = await worker(items[i]);
-    }
-  }
-  await Promise.all(
-    Array.from({ length: Math.min(limit, items.length) }, loop),
-  );
-  return results;
-}
-
 const renameConcurrency = 3;
 
 export async function autoRenameCodexThreads({
   archived,
   onProgress,
+  signal,
   threads,
 }: {
   archived: boolean;
@@ -51,70 +32,64 @@ export async function autoRenameCodexThreads({
     thread: CodexThread;
     title: string;
   }) => void;
+  signal?: AbortSignal;
   threads: CodexThread[];
 }): Promise<AutoRenameResult[]> {
-  // Tracks how many threads have completed so far for ordered progress reporting.
   let completed = 0;
 
   return withConcurrency(threads, renameConcurrency, async (thread) => {
+    signal?.throwIfAborted();
     const previousTitle = getThreadDisplayTitle(thread);
+    let result: AutoRenameResult;
 
     try {
-      const nextTitle = (await generateCodexThreadTitle(thread)).trim();
+      const nextTitle = (await generateCodexThreadTitle(thread, signal)).trim();
+      signal?.throwIfAborted();
 
       if (areEquivalentThreadNames(previousTitle, nextTitle)) {
-        const completedCount = (completed += 1);
-        onProgress?.({
-          completedCount,
-          total: threads.length,
-          thread,
-          title: previousTitle,
-        });
-        return {
+        result = {
           id: thread.id,
           previousTitle,
           nextTitle,
           status: "skipped",
-        } satisfies AutoRenameResult;
+        };
+      } else {
+        const renameResult = await setThreadName(thread.id, nextTitle, {
+          archived,
+        });
+        result = {
+          id: thread.id,
+          previousTitle,
+          nextTitle,
+          status: "renamed",
+          renameStrategy: renameResult.strategy,
+          directError:
+            renameResult.strategy === "archivedFallback"
+              ? renameResult.directError
+              : undefined,
+        };
       }
-
-      const renameResult = await setThreadName(thread.id, nextTitle, {
-        archived,
-      });
-      const completedCount = (completed += 1);
-      onProgress?.({
-        completedCount,
-        total: threads.length,
-        thread,
-        title: nextTitle,
-      });
-      return {
-        id: thread.id,
-        previousTitle,
-        nextTitle,
-        status: "renamed",
-        renameStrategy: renameResult.strategy,
-        directError:
-          renameResult.strategy === "archivedFallback"
-            ? renameResult.directError
-            : undefined,
-      } satisfies AutoRenameResult;
     } catch (error) {
-      const completedCount = (completed += 1);
-      onProgress?.({
-        completedCount,
-        total: threads.length,
-        thread,
-        title: previousTitle,
-      });
-      return {
+      signal?.throwIfAborted();
+      result = {
         id: thread.id,
         previousTitle,
         nextTitle: null,
         status: "failed",
         error: getErrorMessage(error),
-      } satisfies AutoRenameResult;
+      };
     }
+
+    onProgress?.({
+      completedCount: ++completed,
+      total: threads.length,
+      thread,
+      title:
+        result.status === "renamed"
+          ? (result.nextTitle ?? previousTitle)
+          : previousTitle,
+    });
+    return result;
   });
 }
 

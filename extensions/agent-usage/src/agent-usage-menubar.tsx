@@ -2,6 +2,7 @@ import {
   getPreferenceValues,
   Icon,
   LaunchType,
+  LocalStorage,
   MenuBarExtra,
   launchCommand,
   openCommandPreferences,
@@ -9,15 +10,27 @@ import {
   Keyboard,
 } from "@raycast/api";
 import type { Image } from "@raycast/api";
-import { useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { formatClock, latestTimestamp } from "./agents/format.ts";
-import { sortByDefaultAgentOrder } from "./agents/order.ts";
+import { formatClock, latestTimestamp, withCredentialStatus } from "./agents/format.ts";
+import {
+  getClaudeMenuBarRateLimits,
+  getCodexMenuBarRateLimits,
+  getMenuBarRateLimitContent,
+} from "./agents/menubar-rate-limits.ts";
+import type { MenuBarRateLimits } from "./agents/menubar-rate-limits.ts";
+import {
+  AGENT_ORDER_KEY,
+  DEFAULT_AGENT_ORDER,
+  isDefaultAgentId,
+  parseStoredAgentOrder,
+  sortByAgentOrder,
+} from "./agents/order.ts";
 import {
   useAihubmixUsage,
   useAmpUsage,
   useAntigravityUsage,
-  useClaudeUsage,
+  useClaudeAccounts,
   useClinePassAccounts,
   useCodexAccounts,
   useCopilotAccounts,
@@ -29,12 +42,15 @@ import {
   useKimiAccounts,
   useMiniMaxUsage,
   useMinimaxCNUsage,
+  useMistralUsage,
   useOpencodegoUsage,
+  useOpenRouterUsage,
+  useRaycastUsage,
   useSyntheticAccounts,
   useZaiAccounts,
 } from "./agents/provider-hooks.ts";
 import type { AgentId, Accessory, AgentVisibilityPreferences } from "./agents/types.ts";
-import { getThemeIcon } from "./agents/ui.tsx";
+import { getPercentageDisplayMode, getThemeIcon } from "./agents/ui.tsx";
 import { getAihubmixAccessory } from "./aihubmix/renderer.tsx";
 import { getAmpAccessory } from "./amp/renderer.tsx";
 import { getAntigravityAccessory } from "./antigravity/renderer.tsx";
@@ -50,7 +66,10 @@ import { getGrokAccessory } from "./grok/renderer.tsx";
 import { getKimiAccessory } from "./kimi/renderer.tsx";
 import { getMiniMaxAccessory } from "./minimax/renderer.tsx";
 import { getMinimaxCNAccessory } from "./minimaxcn/renderer.tsx";
+import { getMistralAccessory } from "./mistral/renderer.tsx";
 import { getOpencodegoAccessory } from "./opencode-go/renderer.tsx";
+import { getOpenRouterAccessory } from "./openrouter/renderer.tsx";
+import { getRaycastAccessory } from "./raycast/renderer.tsx";
 import { getSyntheticAccessory } from "./synthetic/renderer.tsx";
 import { getZaiAccessory } from "./zai/renderer.tsx";
 
@@ -63,6 +82,8 @@ interface MenuBarAgent {
   accessory: Accessory;
   revalidate: () => Promise<void>;
   lastFetchedAt?: number;
+  rateLimits?: MenuBarRateLimits;
+  rateLimitError?: string | null;
   /** True if this account's token matches the one configured in OpenCode */
   isOpenCodeActive?: boolean;
 }
@@ -82,6 +103,21 @@ function getMenuItemTooltip(usageTooltip?: string): string {
 
 export default function MenuBarCommand() {
   const prefs = getPreferenceValues<AgentVisibilityPreferences>();
+  const percentageDisplayMode = getPercentageDisplayMode();
+  const [agentOrder, setAgentOrder] = useState<readonly AgentId[]>(DEFAULT_AGENT_ORDER);
+  const refreshLock = useRef(false);
+  const [refreshingTarget, setRefreshingTarget] = useState<"claude" | "codex" | "all" | null>(null);
+  const [completedRefresh, setCompletedRefresh] = useState<"claude" | "codex" | null>(null);
+
+  const loadAgentOrder = useCallback(async () => {
+    const stored = await LocalStorage.getItem<string>(AGENT_ORDER_KEY);
+    const parsed = parseStoredAgentOrder(stored, isDefaultAgentId, DEFAULT_AGENT_ORDER);
+    setAgentOrder(parsed ?? DEFAULT_AGENT_ORDER);
+  }, []);
+
+  useEffect(() => {
+    void loadAgentOrder();
+  }, [loadAgentOrder]);
 
   const isAihubmixVisible = Boolean(prefs.showAihubmix);
   const isAmpVisible = Boolean(prefs.showAmp);
@@ -100,11 +136,14 @@ export default function MenuBarCommand() {
   const isZaiVisible = Boolean(prefs.showZai);
   const isMinimaxVisible = Boolean(prefs.showMinimax);
   const isMinimaxCNVisible = Boolean(prefs.showMinimaxCN);
+  const isMistralVisible = Boolean(prefs.showMistral);
   const isOpencodeGoVisible = Boolean(prefs.showOpencodeGo);
+  const isOpenRouterVisible = Boolean(prefs.showOpenRouter);
+  const isRaycastVisible = Boolean(prefs.showRaycast);
 
   const aihubmixState = useAihubmixUsage(isAihubmixVisible);
   const ampState = useAmpUsage(isAmpVisible);
-  const claudeState = useClaudeUsage(isClaudeVisible);
+  const claudeState = useClaudeAccounts(isClaudeVisible);
   const clinePassState = useClinePassAccounts(isClinePassVisible);
   const codexState = useCodexAccounts(isCodexVisible);
   const copilotState = useCopilotAccounts(isCopilotVisible);
@@ -119,7 +158,10 @@ export default function MenuBarCommand() {
   const zaiState = useZaiAccounts(isZaiVisible);
   const minimaxState = useMiniMaxUsage(isMinimaxVisible);
   const minimaxcnState = useMinimaxCNUsage(isMinimaxCNVisible);
+  const mistralState = useMistralUsage(isMistralVisible);
   const opencodegoState = useOpencodegoUsage(isOpencodeGoVisible);
+  const openrouterState = useOpenRouterUsage(isOpenRouterVisible);
+  const raycastState = useRaycastUsage(isRaycastVisible);
 
   // Single-account agents - memoized to prevent unnecessary re-renders
   const singleAgents = useMemo<MenuBarAgent[]>(
@@ -140,19 +182,12 @@ export default function MenuBarCommand() {
         icon: getThemeIcon("amp-icon.svg"),
         visible: isAmpVisible,
         isLoading: ampState.isLoading,
-        accessory: getAmpAccessory(ampState.usage, ampState.error, ampState.isLoading),
+        accessory: withCredentialStatus(
+          getAmpAccessory(ampState.usage, ampState.error, ampState.isLoading),
+          ampState.credentialStatus,
+        ),
         revalidate: ampState.revalidate,
         lastFetchedAt: ampState.lastFetchedAt,
-      },
-      {
-        id: "claude",
-        name: "Claude",
-        icon: getThemeIcon("claude-icon.svg"),
-        visible: isClaudeVisible,
-        isLoading: claudeState.isLoading,
-        accessory: getClaudeAccessory(claudeState.usage, claudeState.error, claudeState.isLoading),
-        revalidate: claudeState.revalidate,
-        lastFetchedAt: claudeState.lastFetchedAt,
       },
       {
         id: "cursor",
@@ -200,7 +235,10 @@ export default function MenuBarCommand() {
         icon: getThemeIcon("grok-icon.svg"),
         visible: isGrokVisible,
         isLoading: grokState.isLoading,
-        accessory: getGrokAccessory(grokState.usage, grokState.error, grokState.isLoading),
+        accessory: withCredentialStatus(
+          getGrokAccessory(grokState.usage, grokState.error, grokState.isLoading),
+          grokState.credentialStatus,
+        ),
         revalidate: grokState.revalidate,
         lastFetchedAt: grokState.lastFetchedAt,
       },
@@ -210,7 +248,10 @@ export default function MenuBarCommand() {
         icon: getThemeIcon("antigravity-icon.svg"),
         visible: isAntigravityVisible,
         isLoading: antigravityState.isLoading,
-        accessory: getAntigravityAccessory(antigravityState.usage, antigravityState.error, antigravityState.isLoading),
+        accessory: withCredentialStatus(
+          getAntigravityAccessory(antigravityState.usage, antigravityState.error, antigravityState.isLoading),
+          antigravityState.credentialStatus,
+        ),
         revalidate: antigravityState.revalidate,
         lastFetchedAt: antigravityState.lastFetchedAt,
       },
@@ -235,6 +276,16 @@ export default function MenuBarCommand() {
         lastFetchedAt: minimaxcnState.lastFetchedAt,
       },
       {
+        id: "mistral",
+        name: "Mistral",
+        icon: getThemeIcon("mistral-icon.png"),
+        visible: isMistralVisible,
+        isLoading: mistralState.isLoading,
+        accessory: getMistralAccessory(mistralState.usage, mistralState.error, mistralState.isLoading),
+        revalidate: mistralState.revalidate,
+        lastFetchedAt: mistralState.lastFetchedAt,
+      },
+      {
         id: "opencode-go",
         name: "OpenCode Go",
         icon: getThemeIcon("opencode-go-icon.svg"),
@@ -244,11 +295,30 @@ export default function MenuBarCommand() {
         revalidate: opencodegoState.revalidate,
         lastFetchedAt: opencodegoState.lastFetchedAt,
       },
+      {
+        id: "openrouter",
+        name: "OpenRouter",
+        icon: getThemeIcon("openrouter-icon.svg"),
+        visible: isOpenRouterVisible,
+        isLoading: openrouterState.isLoading,
+        accessory: getOpenRouterAccessory(openrouterState.usage, openrouterState.error, openrouterState.isLoading),
+        revalidate: openrouterState.revalidate,
+        lastFetchedAt: openrouterState.lastFetchedAt,
+      },
+      {
+        id: "raycast",
+        name: "Raycast",
+        icon: getThemeIcon("raycast-icon.svg"),
+        visible: isRaycastVisible,
+        isLoading: raycastState.isLoading,
+        accessory: getRaycastAccessory(raycastState.usage, raycastState.error, raycastState.isLoading),
+        revalidate: raycastState.revalidate,
+        lastFetchedAt: raycastState.lastFetchedAt,
+      },
     ],
     [
       isAihubmixVisible,
       isAmpVisible,
-      isClaudeVisible,
       isCursorVisible,
       isDeepSeekVisible,
       isDroidVisible,
@@ -265,11 +335,7 @@ export default function MenuBarCommand() {
       ampState.error,
       ampState.revalidate,
       ampState.lastFetchedAt,
-      claudeState.isLoading,
-      claudeState.usage,
-      claudeState.error,
-      claudeState.revalidate,
-      claudeState.lastFetchedAt,
+      ampState.credentialStatus,
       cursorState.isLoading,
       cursorState.usage,
       cursorState.error,
@@ -295,22 +361,42 @@ export default function MenuBarCommand() {
       grokState.error,
       grokState.revalidate,
       grokState.lastFetchedAt,
+      grokState.credentialStatus,
       antigravityState.isLoading,
       antigravityState.usage,
       antigravityState.error,
       antigravityState.revalidate,
       antigravityState.lastFetchedAt,
+      antigravityState.credentialStatus,
       minimaxState.isLoading,
       minimaxState.usage,
       minimaxState.error,
       minimaxState.revalidate,
       minimaxState.lastFetchedAt,
+      isMistralVisible,
+      mistralState.isLoading,
+      mistralState.usage,
+      mistralState.error,
+      mistralState.revalidate,
+      mistralState.lastFetchedAt,
       isOpencodeGoVisible,
       opencodegoState.isLoading,
       opencodegoState.usage,
       opencodegoState.error,
       opencodegoState.revalidate,
       opencodegoState.lastFetchedAt,
+      isOpenRouterVisible,
+      openrouterState.isLoading,
+      openrouterState.usage,
+      openrouterState.error,
+      openrouterState.revalidate,
+      openrouterState.lastFetchedAt,
+      isRaycastVisible,
+      raycastState.isLoading,
+      raycastState.usage,
+      raycastState.error,
+      raycastState.revalidate,
+      raycastState.lastFetchedAt,
     ],
   );
 
@@ -342,6 +428,36 @@ export default function MenuBarCommand() {
     }));
   }, [isClinePassVisible, clinePassState]);
 
+  const claudeAgents = useMemo<MenuBarAgent[]>(() => {
+    if (!isClaudeVisible) return [];
+    if (claudeState.isLoading) {
+      return [
+        {
+          id: "claude" as AgentId,
+          name: "Claude",
+          icon: getThemeIcon("claude-icon.svg"),
+          visible: true,
+          isLoading: true,
+          accessory: getClaudeAccessory(null, null, true),
+          rateLimits: getClaudeMenuBarRateLimits(null),
+          revalidate: claudeState.revalidate,
+        },
+      ];
+    }
+    return claudeState.accounts.map((account) => ({
+      id: `claude-${account.accountId}` as AgentId,
+      name: account.label !== "Default" ? `Claude • ${account.label}` : "Claude",
+      icon: getThemeIcon("claude-icon.svg"),
+      visible: true,
+      isLoading: account.isLoading,
+      accessory: getClaudeAccessory(account.usage, account.error, account.isLoading),
+      rateLimits: getClaudeMenuBarRateLimits(account.usage),
+      rateLimitError: account.error?.message ?? null,
+      revalidate: account.revalidate,
+      lastFetchedAt: account.lastFetchedAt,
+    }));
+  }, [isClaudeVisible, claudeState]);
+
   const codexAgents = useMemo<MenuBarAgent[]>(() => {
     if (!isCodexVisible) return [];
     if (codexState.isLoading) {
@@ -353,6 +469,7 @@ export default function MenuBarCommand() {
           visible: true,
           isLoading: true,
           accessory: getCodexAccessory(null, null, true),
+          rateLimits: getCodexMenuBarRateLimits(null),
           revalidate: codexState.revalidate,
         },
       ];
@@ -367,6 +484,8 @@ export default function MenuBarCommand() {
       visible: true,
       isLoading: account.isLoading,
       accessory: getCodexAccessory(account.usage, account.error, account.isLoading),
+      rateLimits: getCodexMenuBarRateLimits(account.usage),
+      rateLimitError: account.error?.message ?? null,
       revalidate: account.revalidate,
       isOpenCodeActive: account.isOpenCodeActive,
       lastFetchedAt: account.lastFetchedAt,
@@ -486,9 +605,10 @@ export default function MenuBarCommand() {
 
   const visibleAgents = useMemo(
     () =>
-      sortByDefaultAgentOrder(
+      sortByAgentOrder(
         [
           ...singleAgents,
+          ...claudeAgents,
           ...clinePassAgents,
           ...codexAgents,
           ...copilotAgents,
@@ -496,14 +616,65 @@ export default function MenuBarCommand() {
           ...syntheticAgents,
           ...zaiAgents,
         ].filter((a) => a.visible),
+        agentOrder,
       ),
-    [singleAgents, clinePassAgents, codexAgents, copilotAgents, kimiAgents, syntheticAgents, zaiAgents],
+    [
+      singleAgents,
+      claudeAgents,
+      clinePassAgents,
+      codexAgents,
+      copilotAgents,
+      kimiAgents,
+      syntheticAgents,
+      zaiAgents,
+      agentOrder,
+    ],
   );
   const isLoading = visibleAgents.some((agent) => agent.isLoading);
 
+  // Provider hooks resolve API failures as account errors. Inspect the updated
+  // rows after React commits the refresh instead of treating resolution as success.
+  useEffect(() => {
+    if (!completedRefresh) return;
+    const agents = completedRefresh === "claude" ? claudeAgents : codexAgents;
+    const name = completedRefresh === "claude" ? "Claude" : "Codex";
+    const failed = agents.length === 0 || agents.some((agent) => agent.rateLimitError);
+    void showHUD(failed ? `${name} refresh failed — Open Details` : `${name} usage refreshed`);
+    setCompletedRefresh(null);
+  }, [completedRefresh, claudeAgents, codexAgents]);
+
+  const handleRateLimitRefresh = async (agent: MenuBarAgent, provider: "claude" | "codex"): Promise<void> => {
+    if (refreshLock.current) return;
+    refreshLock.current = true;
+    setRefreshingTarget(provider);
+    try {
+      await showHUD(`Refreshing ${provider === "claude" ? "Claude" : "Codex"} usage…`);
+      await agent.revalidate();
+      setCompletedRefresh(provider);
+    } catch (error) {
+      console.error("Failed to refresh rate limits", error);
+      await showHUD("Usage refresh failed — try again");
+    } finally {
+      refreshLock.current = false;
+      setRefreshingTarget(null);
+    }
+  };
+
   const handleRefresh = async () => {
-    await Promise.all(visibleAgents.map((a) => a.revalidate()));
-    await showHUD("Agent Usage Refreshed");
+    if (refreshLock.current) return;
+    refreshLock.current = true;
+    setRefreshingTarget("all");
+    try {
+      await loadAgentOrder();
+      await Promise.all([...new Set(visibleAgents.map((agent) => agent.revalidate))].map((refresh) => refresh()));
+      await showHUD("Agent Usage Refreshed");
+    } catch (error) {
+      console.error("Failed to refresh agent usage", error);
+      await showHUD("Usage refresh failed — try again");
+    } finally {
+      refreshLock.current = false;
+      setRefreshingTarget(null);
+    }
   };
 
   // Show the clock time of the most recent fetch. A clock time is a fact that
@@ -511,34 +682,77 @@ export default function MenuBarCommand() {
   // and idles until the next background refresh). Em-dash until the first fetch
   // lands or while a refresh is mid-flight.
   const latestFetchedAt = latestTimestamp(visibleAgents.map((agent) => agent.lastFetchedAt));
-  const updatedAt = !isLoading && latestFetchedAt ? formatClock(latestFetchedAt) : "—";
+  const updatedAt = !isLoading && !refreshingTarget && latestFetchedAt ? formatClock(latestFetchedAt) : "—";
   const refreshTitle = `Refresh All (Updated ${updatedAt})`;
 
   return (
-    <MenuBarExtra icon="extension-icon.png" isLoading={isLoading} tooltip="Agent Usage">
+    <MenuBarExtra icon="extension-icon.png" isLoading={isLoading || refreshingTarget !== null} tooltip="Agent Usage">
       <MenuBarExtra.Section>
-        {visibleAgents.map((agent) => (
-          <MenuBarExtra.Item
-            key={agent.id}
-            icon={agent.icon}
-            title={getMenuItemTitle(agent.name, agent.accessory.text, agent.isLoading, agent.isOpenCodeActive)}
-            tooltip={getMenuItemTooltip(agent.accessory.tooltip)}
-            onAction={() =>
-              launchCommand({
-                name: "agent-usage",
-                type: LaunchType.UserInitiated,
-                context: { selectedAgentId: agent.id },
-              })
-            }
-          />
-        ))}
+        {visibleAgents.map((agent) => {
+          const title = getMenuItemTitle(agent.name, agent.accessory.text, agent.isLoading, agent.isOpenCodeActive);
+          const openDetails = () =>
+            launchCommand({
+              name: "agent-usage",
+              type: LaunchType.UserInitiated,
+              context: { selectedAgentId: agent.id },
+            });
+
+          if (agent.rateLimits !== undefined) {
+            const provider = agent.id === "claude" || agent.id.startsWith("claude-") ? "claude" : "codex";
+            const refreshUsage = () => handleRateLimitRefresh(agent, provider);
+            const content = getMenuBarRateLimitContent(
+              agent.rateLimits,
+              percentageDisplayMode,
+              agent.isLoading || refreshingTarget === provider || refreshingTarget === "all",
+              agent.rateLimitError ?? null,
+            );
+            return (
+              <MenuBarExtra.Submenu key={agent.id} icon={agent.icon} title={title}>
+                <MenuBarExtra.Section title={content.title}>
+                  {content.rows.map((row) => (
+                    <MenuBarExtra.Item
+                      key={row}
+                      title={row}
+                      tooltip={
+                        content.status === "ready"
+                          ? "Click to refresh usage for all accounts of this provider"
+                          : undefined
+                      }
+                      onAction={content.status === "ready" && !refreshingTarget ? refreshUsage : undefined}
+                    />
+                  ))}
+                </MenuBarExtra.Section>
+                <MenuBarExtra.Section>
+                  {(content.status === "error" || content.status === "empty") && (
+                    <MenuBarExtra.Item
+                      title="Refresh Usage"
+                      icon={Icon.ArrowClockwise}
+                      onAction={!refreshingTarget ? refreshUsage : undefined}
+                    />
+                  )}
+                  <MenuBarExtra.Item title="Open Details" icon={Icon.List} onAction={openDetails} />
+                </MenuBarExtra.Section>
+              </MenuBarExtra.Submenu>
+            );
+          }
+
+          return (
+            <MenuBarExtra.Item
+              key={agent.id}
+              icon={agent.icon}
+              title={title}
+              tooltip={getMenuItemTooltip(agent.accessory.tooltip)}
+              onAction={openDetails}
+            />
+          );
+        })}
       </MenuBarExtra.Section>
       <MenuBarExtra.Section>
         <MenuBarExtra.Item
           title={refreshTitle}
           icon={Icon.ArrowClockwise}
           shortcut={Keyboard.Shortcut.Common.Refresh}
-          onAction={handleRefresh}
+          onAction={!refreshingTarget ? handleRefresh : undefined}
         />
         <MenuBarExtra.Item
           title="Open Agent Usage"

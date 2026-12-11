@@ -1,5 +1,50 @@
 # Claude Usage (ccusage) Changelog
 
+## [Add Token Usage widget] - 2026-12-11
+
+### Added
+
+- Token Usage widget that charts Claude Code total tokens, cost, input, output, and cache tokens over a chosen period (7, 14, 30, or 90 days, default 7), with each chart's total for the period
+
+### Changed
+
+- Token counts show billions and trillions as `B` and `T`
+- Updated to `@raycast/api` 2.16
+
+## [Fix Today's Usage showing an earlier day] - 2026-12-03
+
+### Fixed
+
+- Today's Usage no longer shows the last day you used Claude Code as today when there is no usage yet today ([#25159](https://github.com/raycast/extensions/issues/25159))
+
+## [Support plans without a 5-hour limit] - 2026-11-04
+
+### Fixed
+
+- Usage limits load again on plans that no longer have a 5-hour limit. The 5-hour rows are hidden, and the menu bar title, pie icon, time remaining, and `{usageLimit}` placeholder fall back to the 7-day limit.
+- A limit window or `limits` entry that is missing or in an unexpected format no longer blocks the others from showing.
+- When no limit window can be read, the error shows the actual problem and the response's structure (keys and types only) instead of always suggesting `claude login`.
+
+## [Fix loading and add section preferences] - 2026-10-18
+
+### Fixed
+
+- Share summary and session requests across views to avoid duplicate scans and timeouts on large histories.
+- Cache compact session results while preserving model totals from the full history. Reuse fresh reports across launches and keep cached data visible when a refresh fails.
+- Show completed summaries while session details are still loading, and distinguish loading from empty results.
+
+### Added
+
+- Main-command preferences to show or hide each section. Reports and refresh timers run only when a visible section needs them.
+- A This Month section after This Week, with monthly totals and comparisons.
+
+## [Fix npx failure with missing npm prefix and surface CLI errors] - 2026-09-07
+
+### Fixed
+
+- Only set `npm_config_prefix` to `~/.npm-global` when that directory exists — pointing npm at a missing prefix made npx fail with ENOENT on nvm/Homebrew installs, breaking every command
+- Report the actual failure reason (spawn error, exit code, signal, or timeout, with stderr) when the ccusage CLI fails, instead of a misleading "No output received"
+
 ## [Fable support and per-model limits] - 2026-08-29
 
 ### Added

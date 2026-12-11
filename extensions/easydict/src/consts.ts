@@ -13,7 +13,7 @@ export const userAgent =
 
 export const networkTimeout = 15000;
 
-export const EASYDICT_VERSION = "3.1.0";
+export const EASYDICT_VERSION = "3.7.0";
 
 const GITHUB_REPO = "https://github.com/tisfeng/Raycast-Easydict";
 
@@ -28,37 +28,29 @@ export const RELEASE_MARKDOWN = `
 
 ### ✨ New Features
 
-- Added favorite words: save translation results and browse/manage them in the favorites list.
-  - Thanks for @[TTsWorld](https://github.com/TTsWorld)
+- Added **Search Selected Text**, which reads the selection before Raycast opens and then starts a fresh search. Pressing its hotkey on a new selection replaces a search that is still open, where re-invoking **Search Word** only brings the previous search back. With nothing selected, it reopens the last search and restores any manually chosen target language (kept for 30 minutes; cleared when you clear the search bar, or with **Clear Query Cache** when caching is enabled).
+  - Thanks to [@d3faulter](https://github.com/d3faulter)!
+- In **Manage Providers**, built-in dictionary and translation providers can be enabled or disabled. Changes made there override the Extension Settings checkbox for queries (marked with \`*\`); toggling back to match Extension Settings or choosing **Follow Extension Settings** clears the override, while API keys and other options stay in Extension Settings.
+  - Thanks to [@RUSRUSHB](https://github.com/RUSRUSHB)!
 
-### 🔧 Maintenance
+### 🐞 Bug Fixes
 
-- Updated dependencies.
+- Updated \`@deeplx/core\` to fix DeepLX Translate failures.
+- Fixed Baidu Translate language codes for Slovak, Malay, Slovenian, Hindi, Khmer, and Lao, and stopped sending unsupported Mongolian queries to Baidu.
 
 ---
 
 <details>
-<summary>Recent Updates [v3.0.0]</summary>
+<summary>Recent Updates [v3.6.0]</summary>
 
 ### ⚠️ Behavioral Changes
 
-- Removed built-in proxy detection; enable Raycast system proxy if needed.
-- **Play Text** renamed to **Read Text** with updated shortcuts (\`Cmd+R\` / \`Cmd+Shift+R\`).
+- Removed Tencent Cloud TMT translation and language detection. To translate with Tencent, add the **Tencent TokenHub** preset in **Manage Providers** and enter a separate TokenHub API key. The preset defaults to \`hy-mt2-lite\`. Previously saved Tencent translations remain available in **Favorite Words**.
 
 ### ✨ New Features
 
-- Windows platform support with native TTS and cross-platform audio.
-- DeepL Traditional Chinese, hide language emoji option, independent Tencent/Volcano detection toggles.
-
-### 💎 Improvements
-
-- Full architecture and audio system refactor; streamlined project structure and dependencies.
-- Optimized OpenAI translation prompts, Youdao dictionary formatting, and Linguee HTML parsing.
-- Improved documentation, auto-generated docs, and build tooling.
-
-### 🐞 Bug Fixes
-
-- Fixed background resume text flash, Bing recursion/race conditions, audio playback conflicts, DeepLX failures, Georgian language support, and Apple Translate single-quote escaping.
+- Added **Wiktionary Dictionary**, a free dictionary that fills gaps such as English ↔ Danish. It shows available target-language translations for English words and labels English definitions when they serve as a fallback. Results can include IPA pronunciation, recorded audio, word forms, and usage examples. The setup screen now shows all three built-in dictionary switches. Wiktionary is off by default and can be enabled in the extension settings.
+  - Thanks to [@d3faulter](https://github.com/d3faulter)!
 
 </details>
 
@@ -68,37 +60,29 @@ export const RELEASE_MARKDOWN = `
 
 ### ✨ 新特性
 
-- 新增收藏单词功能，支持保存翻译结果并在收藏列表中查看和管理。
-  - 感谢 @[TTsWorld](https://github.com/TTsWorld)
+- 新增 **Search Selected Text** 命令，会在 Raycast 获取焦点前读取选中文本并发起全新查询。在窗口未关闭时通过快捷键查询新选区，可直接替换当前结果（直接再次唤起 **Search Word** 通常只会回到上一次界面）。若当前未选中任何文本，则会重新打开上一次查询并恢复当时手动选择的目标语言（保留 30 分钟，清空搜索框时立即清除；开启查询缓存时也会随 **Clear Query Cache** 一并清除）。
+  - 感谢 [@d3faulter](https://github.com/d3faulter)！
+- 支持在 **Manage Providers** 中直接启用或停用内置词典与翻译服务。在此修改的状态会覆盖扩展设置中的对应开关（标签旁显示 \`*\`）；切换回与扩展设置一致或选择 **Follow Extension Settings** 即可清除覆盖，API Key 及其他选项仍保留在扩展设置中。
+  - 感谢 [@RUSRUSHB](https://github.com/RUSRUSHB)！
 
-### 🔧 维护
+### 🐞 修复
 
-- 更新项目依赖项。
+- 更新 \`@deeplx/core\`，修复 DeepLX 翻译失效的问题。
+- 修正百度翻译对斯洛伐克语、马来语、斯洛文尼亚语、印地语、高棉语和老挝语的语种代码，并停止向百度发送不支持的蒙古语查询。
 
 ---
 
 <details>
-<summary>最近更新 [v3.0.0]</summary>
+<summary>最近更新 [v3.6.0]</summary>
 
 ### ⚠️ 行为变更
 
-- 移除内置系统代理检测，如需代理请开启 Raycast 的系统代理设置。
-- **Play Text** 重命名为 **Read Text**，快捷键调整为 \`Cmd+R\` / \`Cmd+Shift+R\`。
+- 移除了腾讯云机器翻译（TMT）的文本翻译和语种识别。若要使用腾讯翻译，请在 **Manage Providers** 添加 **Tencent TokenHub** 预设，并填写独立的 TokenHub API Key。默认模型为 \`hy-mt2-lite\`。此前保存的腾讯翻译仍可在 **Favorite Words** 中查看。
 
 ### ✨ 新特性
 
-- Windows 平台支持（含原生 TTS 与跨平台音频）。
-- DeepL 繁体中文目标语言、隐藏语言 emoji 选项、腾讯/火山检测独立开关。
-
-### 💎 改进
-
-- 底层架构与音频系统全面重构，项目结构优化，移除冗余依赖。
-- 优化 OpenAI 翻译提示词、有道词典格式、Linguee HTML 解析。
-- 改进文档、自动文档生成与构建工具链。
-
-### 🐞 修复
-
-- 修复后台恢复时搜索文本闪现、必应翻译递归/竞态、音频播放冲突、DeepLX 翻译失败、格鲁吉亚语支持、Apple Translate 单引号转义等问题。
+- 新增 **Wiktionary Dictionary**，无需 API 密钥，可补充英语与丹麦语等语言对的词典查询。查英语单词时会显示可用的目标语言译文，并为作为回退的英文释义加上标注。词条可包含国际音标、发音录音、词形变化和用法示例。设置界面现在会显示三个内置词典的开关。Wiktionary 默认关闭，可在扩展设置中启用。
+  - 感谢 [@d3faulter](https://github.com/d3faulter)！
 
 </details>
 

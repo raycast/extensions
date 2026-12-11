@@ -8,27 +8,27 @@ export interface Artifact {
   requiredFiles: readonly string[];
 }
 
-export const PASS_CLI_VERSION = "2.3.3";
+export const PASS_CLI_VERSION = "2.8.1";
 const BASE_URL = `https://proton.me/download/pass-cli/${PASS_CLI_VERSION}`;
 
 const ARTIFACTS: Record<string, Artifact> = {
   "darwin-arm64": {
     url: `${BASE_URL}/pass-cli-macos-aarch64`,
-    sha256: "3281587ac9c50ae2f1604ba75e9d1d39b6debb221b65a6cc56f64d626ede3dbc",
+    sha256: "dd601161729ab9df322168da17da8e17d348a5cd8d4d681d938fe36a4dff938b",
     kind: "raw",
     binaryName: "pass-cli",
     requiredFiles: ["pass-cli"],
   },
   "darwin-x64": {
     url: `${BASE_URL}/pass-cli-macos-x86_64`,
-    sha256: "275f6159f63d152ecdd9d4e2969ef515291619005e0d30ab762daee26081621c",
+    sha256: "c5961c822ea34aecc1d4a2443a3f905d4b7197a7196f4df00b75b24605b4b5ee",
     kind: "raw",
     binaryName: "pass-cli",
     requiredFiles: ["pass-cli"],
   },
   "win32-x64": {
     url: `${BASE_URL}/pass-cli-windows-x86_64.zip`,
-    sha256: "4169c7644e3475f294d265e2f1262476573e41d372b905187222c52f1c6dbca5",
+    sha256: "69887d1338788cfa522381b31d0770e57d96dcbe541eaa61c3831914ed2fbd67",
     kind: "zip",
     binaryName: "pass-cli.exe",
     requiredFiles: ["pass-cli.exe", "libcrypto-3-x64.dll"],

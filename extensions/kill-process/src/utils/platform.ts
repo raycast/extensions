@@ -11,7 +11,15 @@ type ProcessAction = "kill" | "restart";
 export type CommandSpec = {
   executable: string;
   args: string[];
+  env?: Record<string, string>;
 };
+
+/**
+ * Raycast starts extensions without a locale, and in the C locale macOS `ps` escapes non-ASCII
+ * bytes (`企业微信` prints as `M-dM-<M^AM-dM-8M^Z...`). A UTF-8 locale keeps names readable;
+ * en_US also keeps the decimal point in `pcpu` (fr_FR prints `27,0`).
+ */
+const MAC_PS_ENV = { LC_ALL: "en_US.UTF-8" };
 
 /**
  * Encode a PowerShell script to Base64 for safe execution via -EncodedCommand
@@ -25,91 +33,16 @@ function quotePosixShellArgument(value: string): string {
   return `'${value.replace(/'/g, "'\\''")}'`;
 }
 
-function escapePowerShellSingleQuotedString(value: string): string {
-  return value.replace(/'/g, "''");
-}
-
 /**
- * Windows PowerShell script to quickly list all processes
- * Returns: pid, name, cpu (placeholder 0), mem (KB), path
- * Note: CPU is set to 0 here; actual CPU usage comes from getProcessPerformanceCommand()
+ * Command that lists all processes on macOS. Windows reads its process list together with
+ * CPU times and window state in one PowerShell run, see windows-snapshot.ts.
  */
-const WINDOWS_PROCESS_LIST_SCRIPT = `
-$result = Get-Process | Where-Object { $_.Id -ne 0 } | ForEach-Object {
-  [PSCustomObject]@{
-    pid = $_.Id
-    name = $_.ProcessName
-    cpu = 0
-    mem = [math]::Round($_.WorkingSet64 / 1KB, 0)
-    path = if ($_.Path) { $_.Path } else { '' }
-  }
-}
-$result | ConvertTo-Json -Compress
-`;
-
-/**
- * Windows PowerShell script to fetch CPU usage via WMI performance counters
- * This is slower but provides accurate real-time CPU percentage
- * Returns: pid, cpu (percentage normalized by core count)
- */
-const WINDOWS_CPU_PERFORMANCE_SCRIPT = `
-$cpuCores = (Get-CimInstance Win32_ComputerSystem).NumberOfLogicalProcessors
-$processes = Get-CimInstance Win32_PerfFormattedData_PerfProc_Process | Where-Object { $_.IDProcess -ne 0 -and $_.Name -ne '_Total' -and $_.Name -ne 'Idle' }
-$result = $processes | ForEach-Object {
-  [PSCustomObject]@{
-    pid = $_.IDProcess
-    cpu = [math]::Round($_.PercentProcessorTime / $cpuCores, 1)
-  }
-}
-$result | ConvertTo-Json -Compress
-`;
-
-/**
- * Get command to list all processes
- * - Windows: Uses Get-Process (fast, but CPU is placeholder)
- * - macOS: Uses ps command
- */
-export function getProcessListCommand(): string {
-  if (isWindows) {
-    return `powershell -NoLogo -NoProfile -EncodedCommand ${encodePowerShellCommand(WINDOWS_PROCESS_LIST_SCRIPT)}`;
-  }
-  return "ps -eo pid,ppid,pcpu,rss,comm";
-}
-
 export function getProcessListCommandSpec(): CommandSpec {
-  if (isWindows) {
-    return {
-      executable: "powershell",
-      args: ["-NoLogo", "-NoProfile", "-EncodedCommand", encodePowerShellCommand(WINDOWS_PROCESS_LIST_SCRIPT)],
-    };
-  }
-
   return {
     executable: "ps",
     args: ["-eo", "pid,ppid,pcpu,rss,comm"],
+    env: MAC_PS_ENV,
   };
-}
-
-/**
- * Get command to fetch CPU performance data (Windows only)
- * Uses WMI which is slower but provides accurate real-time CPU usage
- */
-export function getProcessPerformanceCommand(): string {
-  if (isWindows) {
-    return `powershell -NoLogo -NoProfile -EncodedCommand ${encodePowerShellCommand(WINDOWS_CPU_PERFORMANCE_SCRIPT)}`;
-  }
-  return "ps -eo pid,ppid,pcpu,rss,comm";
-}
-
-export function getProcessPerformanceCommandSpec(): CommandSpec {
-  if (isWindows) {
-    return {
-      executable: "powershell",
-      args: ["-NoLogo", "-NoProfile", "-EncodedCommand", encodePowerShellCommand(WINDOWS_CPU_PERFORMANCE_SCRIPT)],
-    };
-  }
-
-  return getProcessListCommandSpec();
 }
 
 /**
@@ -145,22 +78,13 @@ kill_tree ${pid}
 }
 
 /**
- * Get command to kill all processes matching a name.
+ * macOS command that kills all processes with a name. Windows does this in kill.ts, where
+ * the name is compared literally and the result is verified.
  *
  * It shell-escapes the process name quotes to avoid breakage with names
  * containing quotes or special characters (e.g. "Foo's Bar").
  */
 export function getKillAllCommand(processName: string, force = false): string {
-  if (isWindows) {
-    // Use PowerShell Stop-Process by name which accepts the process name without needing the
-    // .exe suffix and handles common name matching (e.g. names from Get-Process).
-    // Escape single quotes for a safe single-quoted PowerShell string.
-    const psName = processName.replace(/'/g, "''");
-    const psScript = `Get-Process -Name '${psName}' -ErrorAction SilentlyContinue | Stop-Process ${
-      force ? "-Force" : ""
-    }`;
-    return `powershell -NoLogo -NoProfile -EncodedCommand ${encodePowerShellCommand(psScript)}`;
-  }
   const escaped = processName.replace(/'/g, "'\\''");
   return force ? `PROC_NAME='${escaped}' zsh -c 'sudo killall "$PROC_NAME"'` : `killall '${escaped}'`;
 }
@@ -213,23 +137,6 @@ export function getRestartCommand(process: Process): string | null {
     return `nohup ${quotePosixShellArgument(launchPath)} >/dev/null 2>&1 &`;
   }
 
-  if (isWindows) {
-    const escapedPath = escapePowerShellSingleQuotedString(launchPath);
-    const script = `
-$path = '${escapedPath}'
-if (-not (Test-Path -LiteralPath $path)) {
-  throw "Launch path not found: $path"
-}
-$workingDirectory = Split-Path -LiteralPath $path -Parent
-if ([string]::IsNullOrWhiteSpace($workingDirectory)) {
-  Start-Process -FilePath $path
-} else {
-  Start-Process -FilePath $path -WorkingDirectory $workingDirectory
-}
-`;
-    return `powershell -NoLogo -NoProfile -EncodedCommand ${encodePowerShellCommand(script)}`;
-  }
-
   return null;
 }
 
@@ -273,46 +180,12 @@ export function parseProcessLine(line: string): Partial<Process> | null {
 }
 
 /**
- * Parse Windows process list JSON output
+ * Win32_Process reports some paths in extended-length form. The UNC prefix has to be
+ * turned back into a leading double backslash rather than stripped, or the path stops
+ * pointing anywhere and Restart kills a process it cannot relaunch.
  */
-export function parseWindowsProcesses(output: string): Partial<Process>[] {
-  try {
-    const data = JSON.parse(output);
-    const processes = Array.isArray(data) ? data : [data];
-
-    return processes.map((proc: { pid: number; name: string; cpu: number; mem: number; path: string }) => ({
-      id: proc.pid,
-      pid: 0,
-      cpu: proc.cpu,
-      mem: proc.mem,
-      path: proc.path || "",
-      processName: proc.name || "",
-    }));
-  } catch {
-    console.error("Failed to parse Windows process output");
-    return [];
-  }
-}
-
-/**
- * Parse Windows CPU performance data JSON output
- * Returns map of process ID to CPU percentage
- */
-export function parseWindowsPerformanceData(output: string): Map<number, number> {
-  const cpuMap = new Map<number, number>();
-  try {
-    const data = JSON.parse(output);
-    const processes = Array.isArray(data) ? data : [data];
-
-    for (const proc of processes) {
-      if (proc?.pid) {
-        cpuMap.set(proc.pid, proc.cpu ?? 0);
-      }
-    }
-  } catch {
-    console.error("Failed to parse Windows performance output");
-  }
-  return cpuMap;
+export function normalizeWindowsPath(path: string): string {
+  return path.replace(/^\\\\\?\\UNC\\/i, "\\\\").replace(/^\\\\\?\\(?=[A-Za-z]:\\)/, "");
 }
 
 /**
@@ -363,7 +236,7 @@ export function getFileIcon(process: Process): Image.ImageLike {
   }
 
   if (isWindows) {
-    if (process.type === "app") {
+    if (process.type === "app" || process.type === "aggregatedApp") {
       return { fileIcon: process.path };
     }
     return "🖥️";

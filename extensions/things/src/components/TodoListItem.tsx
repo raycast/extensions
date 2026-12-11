@@ -32,6 +32,7 @@ type TodoListItemProps = {
   todo: Todo;
   refreshTodos: () => Promise<void>;
   commandListName: CommandListName;
+  loadTodos?: () => Promise<Todo[]>;
   displayActivationDates?: boolean;
   tags?: string[];
   lists?: TList[];
@@ -41,6 +42,7 @@ export default function TodoListItem({
   todo,
   refreshTodos,
   commandListName,
+  loadTodos,
   displayActivationDates,
   tags,
   lists,
@@ -58,7 +60,9 @@ export default function TodoListItem({
   const accessories: List.Item.Accessory[] = [];
 
   if (todo.tags) {
-    accessories.push({ icon: Icon.Tag, text: todo.tags });
+    for (const tag of todo.tags.split(', ').filter(Boolean)) {
+      accessories.push({ tag, tooltip: `Tags: ${todo.tags}` });
+    }
   }
 
   if (todo.activationDate && displayActivationDates) {
@@ -87,6 +91,7 @@ export default function TodoListItem({
           todo={todo}
           refreshTodos={refreshTodos}
           commandListName={commandListName}
+          loadTodos={loadTodos}
           lists={lists}
           tags={tags}
         />

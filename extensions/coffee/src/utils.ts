@@ -1,120 +1,243 @@
-import { getPreferenceValues, launchCommand, LaunchType, LocalStorage, showHUD } from "@raycast/api";
-import { execSync, spawn } from "node:child_process";
+import { getPreferenceValues, launchCommand, LaunchType, LocalStorage, showHUD, showToast, Toast } from "@raycast/api";
 import { Schedule } from "./interfaces";
-import { windowsIsCaffeinateRunning, windowsStartCaffeinate, windowsStopCaffeinate } from "./windowsApi";
+import {
+  windowsGetCaffeinationState,
+  windowsStartCaffeinate,
+  windowsStopCaffeinate,
+  windowsStopCaffeinateIfMatches,
+} from "./windowsApi";
+import { parseCaffeinateTimeout } from "./duration";
+import { getUserStopDecision } from "./userStopPolicy";
+import {
+  CaffeinationReason,
+  CaffeinationState,
+  calendarEnd,
+  conditionalStopResult,
+  ConditionalStopResult,
+  getMacCaffeinationState,
+  LegacySession,
+  parsePrevention,
+  parseReason,
+  SessionPrevention,
+  startMacCaffeinate,
+  stateAfter,
+  stopMacCaffeinate,
+  stopMacCaffeinateIfMatches,
+  stopMacLegacyCaffeinate,
+} from "./caffeination";
 
-export type { Schedule };
+export type { Schedule, CaffeinationReason, CaffeinationState, LegacySession, SessionPrevention };
 
 type Updates = {
   menubar: boolean;
   status: boolean;
 };
 
-export type CaffeinationReason =
-  | { kind: "while"; appName: string }
-  | { kind: "for"; endsAt: string }
-  | { kind: "until"; until: string }
-  | { kind: "schedule"; day: string; from: string; to: string };
-
 const CAFFEINATION_REASON_KEY = "caffeinationReason";
 
-async function setCaffeinationReason(reason?: CaffeinationReason) {
-  if (!reason) {
-    await LocalStorage.removeItem(CAFFEINATION_REASON_KEY);
-    return;
-  }
-  await LocalStorage.setItem(CAFFEINATION_REASON_KEY, JSON.stringify(reason));
+type WindowsSessionInfo = Pick<CaffeinationState, "reason" | "prevention">;
+
+async function setWindowsSessionInfo(sessionId: string, info: WindowsSessionInfo) {
+  await LocalStorage.setItem(CAFFEINATION_REASON_KEY, JSON.stringify({ sessionId, ...info }));
 }
 
-export async function getCaffeinationReason(): Promise<CaffeinationReason | undefined> {
+async function getWindowsSessionInfo(sessionId: string | null): Promise<WindowsSessionInfo> {
+  const raw = await LocalStorage.getItem<string>(CAFFEINATION_REASON_KEY);
+  if (!raw || !sessionId) return {};
   try {
-    const raw = await LocalStorage.getItem<string>(CAFFEINATION_REASON_KEY);
-    if (!raw) return undefined;
-    const reason = JSON.parse(raw) as CaffeinationReason;
-    const validWhile = reason.kind === "while" && typeof reason.appName === "string";
-    const validFor = reason.kind === "for" && typeof reason.endsAt === "string";
-    const validUntil = reason.kind === "until" && typeof reason.until === "string";
-    const validSchedule =
-      reason.kind === "schedule" &&
-      typeof reason.day === "string" &&
-      typeof reason.from === "string" &&
-      typeof reason.to === "string";
-    return validWhile || validFor || validUntil || validSchedule ? reason : undefined;
+    const value: unknown = JSON.parse(raw);
+    if (!value || typeof value !== "object" || !("sessionId" in value) || value.sessionId !== sessionId) return {};
+    return {
+      reason: "reason" in value ? parseReason(value.reason) : undefined,
+      prevention: "prevention" in value ? parsePrevention(value.prevention) : undefined,
+    };
   } catch {
-    return undefined;
+    return {};
   }
 }
 
+export async function getCaffeinationState(): Promise<CaffeinationState> {
+  if (process.platform !== "win32") return getMacCaffeinationState();
+  const state = await windowsGetCaffeinationState();
+  return { ...state, ...(state.isManaged ? await getWindowsSessionInfo(state.sessionId) : {}) };
+}
+
+/**
+ * Show a failure toast, or a HUD when Raycast refuses toasts. The menu bar command is
+ * often loaded in the background (its interval, or the relaunch after every start/stop),
+ * and its item actions then run in that background launch, where showToast throws
+ * "Toast API is not available when command is launched in background".
+ * `hud` replaces the default "title: message" text when the toast's action would be lost.
+ * Never throws: it runs last in catch blocks, where an escaping error breaks the menu.
+ */
+export async function showFailure(options: Toast.Options, hud?: string) {
+  try {
+    await showToast(options);
+    return;
+  } catch (error) {
+    console.error(error);
+  }
+  try {
+    await showHUD(hud ?? (options.message ? `${options.title}: ${options.message}` : options.title));
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+/** Apply the same schedule policy before any user-requested stop or optimistic update. */
+export async function prepareUserStop() {
+  const decision = getUserStopDecision(
+    await getSchedule(),
+    getPreferenceValues<Preferences>().decaffeinatePausesSchedules,
+  );
+  if (!decision.allowed) {
+    await showFailure(
+      {
+        style: Toast.Style.Failure,
+        title: "Caffeination schedule running",
+        message: "Pause to decaffeinate",
+        primaryAction: {
+          title: "Open Schedules",
+          onAction: () => launchCommand({ name: "addSchedule", type: LaunchType.UserInitiated }),
+        },
+      },
+      "Caffeination schedule running: pause it in Schedule Caffeination to decaffeinate",
+    );
+  }
+  return decision;
+}
+
+export function stoppedCaffeinationMessage(state: CaffeinationState, schedulePaused = false): string {
+  const message = schedulePaused ? "Coffee caffeination stopped (schedule paused)" : "Coffee caffeination stopped";
+  return state.externalCount ? `${message}; external caffeination remains active` : message;
+}
+
+/** Returns the new session ID and what it prevents, if the session is still running. */
 export async function startCaffeinate(
   updates: Updates,
   hudMessage?: string,
   additionalArgs?: string,
   reason?: CaffeinationReason,
-) {
+): Promise<Pick<CaffeinationState, "sessionId" | "prevention">> {
+  const extraArgs = additionalArgs?.split(/\s+/).filter(Boolean) ?? [];
+  const timeout = parseCaffeinateTimeout(extraArgs);
+  let session: Pick<CaffeinationState, "sessionId" | "prevention">;
+  if (process.platform === "win32") {
+    const started = await windowsStartCaffeinate(additionalArgs, timeout === null ? undefined : calendarEnd(reason));
+    await setWindowsSessionInfo(started.sessionId, { reason, prevention: started.prevention });
+    session = started;
+  } else {
+    const { preventDisplay, allowScreenSaver } = getPreferenceValues<Preferences>();
+    const { sessionId, prevention } = await startMacCaffeinate(generateArgs(timeout !== null, extraArgs), reason, {
+      allowScreenSaver: preventDisplay && allowScreenSaver,
+    });
+    session = { sessionId, prevention };
+  }
+
+  // showHUD closes the window and Raycast 2 unloads view commands, so spawn
+  // and persist must finish first. Don't await menu-bar/status refreshes
+  // before the HUD — they run in their own processes once launchCommand is called.
+  const refresh = update(updates);
   if (hudMessage) {
     await showHUD(hudMessage);
   }
-  await stopCaffeinate({ menubar: false, status: false });
-
-  if (process.platform === "win32") {
-    await windowsStartCaffeinate(additionalArgs);
-  } else {
-    const args = ["-u", ...generateArgs(additionalArgs).split(/\s+/).filter(Boolean)];
-    const child = spawn("/usr/bin/caffeinate", args, { detached: true, stdio: "ignore" });
-    child.unref();
-  }
-
-  await setCaffeinationReason(reason);
-  await update(updates, true);
+  await refresh;
+  return session;
 }
 
 export async function stopCaffeinate(
   updates: Updates,
-  hudMessage?: string,
+  showFeedback = false,
   options?: { pauseRunningSchedule?: boolean },
 ) {
-  if (hudMessage) {
-    await showHUD(hudMessage);
-  }
-  let pausedSchedule: Schedule | undefined;
-  if (options?.pauseRunningSchedule) {
-    const schedule = await getSchedule();
-    if (schedule && isTodaysSchedule(schedule) && schedule.IsRunning) {
-      pausedSchedule = schedule;
-      await changeScheduleState("decaffeinate", schedule);
-    }
-  }
+  const pausedSchedule = options?.pauseRunningSchedule ? await pauseRunningSchedule() : undefined;
+  let state: CaffeinationState | undefined;
   try {
     if (process.platform === "win32") {
       await windowsStopCaffeinate();
     } else {
-      execSync("/usr/bin/killall caffeinate || true");
+      state = await stopMacCaffeinate();
     }
   } catch (e) {
-    if (pausedSchedule) {
-      pausedSchedule.IsManuallyDecafed = false;
-      pausedSchedule.IsRunning = true;
-      await LocalStorage.setItem(pausedSchedule.day, JSON.stringify(pausedSchedule));
-    }
+    if (pausedSchedule) await restorePausedSchedule(pausedSchedule);
     throw e;
   }
-  await setCaffeinationReason(undefined);
-  await update(updates, false);
+  state ??= await stateAfter(getCaffeinationState);
+  // Windows reasons are tied to worker identity. Leave them in place so a
+  // concurrent replacement cannot lose its metadata during this stop's cleanup.
+  if (process.platform !== "win32") await LocalStorage.removeItem(CAFFEINATION_REASON_KEY);
+
+  const refresh = update(updates);
+  if (showFeedback) {
+    await showHUD(stoppedCaffeinationMessage(state, Boolean(pausedSchedule)));
+  }
+  await refresh;
+  return state;
 }
 
-async function update(updates: Updates, caffeinated: boolean) {
+async function pauseRunningSchedule(): Promise<Schedule | undefined> {
+  const schedule = await getSchedule();
+  if (!schedule || !isTodaysSchedule(schedule) || !schedule.IsRunning) return undefined;
+  await changeScheduleState("decaffeinate", schedule);
+  return schedule;
+}
+
+async function restorePausedSchedule(schedule: Schedule) {
+  schedule.IsManuallyDecafed = false;
+  schedule.IsRunning = true;
+  await LocalStorage.setItem(schedule.day, JSON.stringify(schedule));
+}
+
+/** Stop a session started by Coffee before this version tracked ownership (macOS only). */
+export async function stopLegacyCaffeinate(
+  updates: Updates,
+  legacy: LegacySession,
+  options?: { pauseRunningSchedule?: boolean },
+) {
+  const pausedSchedule = options?.pauseRunningSchedule ? await pauseRunningSchedule() : undefined;
+  let state: CaffeinationState;
+  try {
+    state = await stopMacLegacyCaffeinate(legacy);
+  } catch (e) {
+    if (pausedSchedule) await restorePausedSchedule(pausedSchedule);
+    throw e;
+  }
+  await update(updates);
+  return state;
+}
+
+/** Schedule expiry must not stop a session that replaced the one it observed. */
+export async function stopCaffeinateIfMatches(
+  updates: Updates,
+  expectedSessionId: string,
+): Promise<ConditionalStopResult> {
+  let result: ConditionalStopResult;
+  if (process.platform === "win32") {
+    const state = await getCaffeinationState();
+    if (state.sessionId !== expectedSessionId || state.reason?.kind !== "schedule") return { stopped: false, state };
+    const stopped = await windowsStopCaffeinateIfMatches(expectedSessionId);
+    result = await conditionalStopResult(stopped, getCaffeinationState);
+  } else {
+    result = await stopMacCaffeinateIfMatches(expectedSessionId);
+  }
+  // The conditional path deliberately does not clear shared Windows reason
+  // metadata: a replacement may already have saved its own bound reason.
+  if (result.stopped) await update(updates);
+  return result;
+}
+
+async function update(updates: Updates) {
+  const tasks: Promise<void>[] = [];
   if (updates.menubar) {
-    await tryLaunchCommand("index", { caffeinated });
+    tasks.push(tryLaunchCommand("index", {}));
   }
   if (updates.status) {
-    await tryLaunchCommand("status", { caffeinated, skipScheduleMonitorHeartbeat: true });
+    tasks.push(tryLaunchCommand("status", { skipScheduleMonitorHeartbeat: true }));
   }
+  await Promise.all(tasks);
 }
 
-async function tryLaunchCommand(
-  commandName: string,
-  context: { caffeinated: boolean; skipScheduleMonitorHeartbeat?: boolean },
-) {
+async function tryLaunchCommand(commandName: string, context: { skipScheduleMonitorHeartbeat?: boolean }) {
   try {
     await launchCommand({ name: commandName, type: LaunchType.Background, context });
   } catch {
@@ -122,35 +245,53 @@ async function tryLaunchCommand(
   }
 }
 
-function generateArgs(additionalArgs?: string) {
+function generateArgs(timed: boolean, extraArgs: string[]) {
   const preferences = getPreferenceValues<Preferences>();
   const flags = [];
 
   if (preferences.preventDisplay) flags.push("d");
   if (preferences.preventDisk) flags.push("m");
   if (preferences.preventSystem) flags.push("i");
+  if (preferences.preventSleepOnAC) flags.push("s");
 
-  const parts = [];
-  if (flags.length > 0) parts.push(`-${flags.join("")}`);
-  if (additionalArgs) parts.push(additionalArgs);
+  const args = [];
+  // With -t, caffeinate holds -u for the whole session, and -u keeps the display awake.
+  // Without -t, caffeinate drops -u after 5 s and -m with it, but given no flag at all it asserts -i.
+  if (timed ? preferences.preventDisplay : flags.length === 0) args.push("-u");
+  if (flags.length > 0) args.push(`-${flags.join("")}`);
+  args.push(...extraArgs);
 
-  return parts.join(" ");
+  return args;
 }
 
 export function deviceName(): "PC" | "Mac" {
   return process.platform === "win32" ? "PC" : "Mac";
 }
 
-export async function isCaffeinateRunning(): Promise<boolean> {
+/** Why Coffee's session isn't keeping the computer awake, or undefined if it is. */
+export function sleepCaveat({ display, system, systemOnAC }: SessionPrevention): string | undefined {
+  const bothOff = "because Prevent display sleep and Prevent system sleep are off for this session";
   if (process.platform === "win32") {
-    return await windowsIsCaffeinateRunning();
+    if (system) return undefined;
+    // Per Microsoft's System Sleep Criteria, Windows idle-sleeps unless ES_SYSTEM_REQUIRED is held.
+    return `it isn't keeping your PC awake ${display ? "because Prevent system sleep is off for this session" : bothOff}`;
   }
-  try {
-    execSync("pgrep caffeinate");
-    return true;
-  } catch {
-    return false;
-  }
+  // While the display can't idle-sleep, neither can the Mac.
+  if (display || system) return undefined;
+  return systemOnAC
+    ? `it keeps your Mac awake only on AC power ${bothOff}`
+    : `it isn't keeping your Mac awake ${bothOff}`;
+}
+
+/** AI tool reply for a session that lasts `period`, such as "for 2h". */
+export function caffeinationReply(period: string, prevention?: SessionPrevention): string {
+  const caveat = prevention && sleepCaveat(prevention);
+  if (caveat) return `Coffee is active ${period}, but ${caveat}`;
+  return prevention ? `${deviceName()} will stay awake ${period}` : `Coffee is active ${period}`;
+}
+
+export async function isCoffeeRunning(): Promise<boolean> {
+  return (await getCaffeinationState()).isManaged;
 }
 
 export function numberToDayString(dayIndex: number): string {
@@ -158,22 +299,21 @@ export function numberToDayString(dayIndex: number): string {
   return daysOfWeek[dayIndex];
 }
 
-export async function getSchedule() {
+export async function getSchedule(): Promise<Schedule | undefined> {
   const currentDate = new Date();
   const currentDayString = numberToDayString(currentDate.getDay()).toLowerCase();
 
-  const getSchedule: string | undefined = await LocalStorage.getItem(currentDayString);
-  if (getSchedule === undefined) return undefined;
-
-  const schedule: Schedule = JSON.parse(getSchedule);
-  return schedule;
+  const stored = await LocalStorage.getItem(currentDayString);
+  return parseSchedule(stored);
 }
 
-export function parseSchedule(value: string | number | boolean): Schedule | undefined {
+export function parseSchedule(value: unknown): Schedule | undefined {
   if (typeof value !== "string") return undefined;
 
   try {
-    const schedule = JSON.parse(value) as Partial<Schedule>;
+    const parsed: unknown = JSON.parse(value);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return undefined;
+    const schedule = parsed as Record<string, unknown>;
     if (
       typeof schedule.day === "string" &&
       typeof schedule.from === "string" &&
@@ -181,7 +321,13 @@ export function parseSchedule(value: string | number | boolean): Schedule | unde
       typeof schedule.IsManuallyDecafed === "boolean" &&
       typeof schedule.IsRunning === "boolean"
     ) {
-      return schedule as Schedule;
+      return {
+        day: schedule.day,
+        from: schedule.from,
+        to: schedule.to,
+        IsManuallyDecafed: schedule.IsManuallyDecafed,
+        IsRunning: schedule.IsRunning,
+      };
     }
   } catch {
     // Ignore unrelated local storage values.
@@ -190,7 +336,19 @@ export function parseSchedule(value: string | number | boolean): Schedule | unde
   return undefined;
 }
 
-export async function changeScheduleState(operation: string, schedule: Schedule) {
+export function schedulesEqual(a: Schedule | undefined, b: Schedule | undefined): boolean {
+  if (a === undefined || b === undefined) return a === b;
+
+  return (
+    a.day === b.day &&
+    a.from === b.from &&
+    a.to === b.to &&
+    a.IsManuallyDecafed === b.IsManuallyDecafed &&
+    a.IsRunning === b.IsRunning
+  );
+}
+
+export async function changeScheduleState(operation: "caffeinate" | "decaffeinate", schedule: Schedule) {
   switch (operation) {
     case "caffeinate": {
       schedule.IsManuallyDecafed = false;
@@ -199,11 +357,9 @@ export async function changeScheduleState(operation: string, schedule: Schedule)
       break;
     }
     case "decaffeinate": {
-      if (schedule.IsRunning === true || isNotTodaysSchedule(schedule)) {
-        schedule.IsManuallyDecafed = true;
-        schedule.IsRunning = false;
-        await LocalStorage.setItem(schedule.day, JSON.stringify(schedule));
-      }
+      schedule.IsManuallyDecafed = true;
+      schedule.IsRunning = false;
+      await LocalStorage.setItem(schedule.day, JSON.stringify(schedule));
       break;
     }
 

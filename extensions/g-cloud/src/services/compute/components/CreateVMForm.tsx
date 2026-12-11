@@ -365,7 +365,10 @@ export default function CreateVMForm({ projectId, gcloudPath, onVMCreated }: Cre
             title={advancedMode ? "Simple Mode" : "Advanced Mode"}
             icon={advancedMode ? Icon.List : Icon.Cog}
             onAction={() => setAdvancedMode(!advancedMode)}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "a" }}
+            shortcut={{
+              macOS: { modifiers: ["cmd", "shift"], key: "a" },
+              Windows: { modifiers: ["ctrl", "shift"], key: "a" },
+            }}
           />
         </ActionPanel>
       }

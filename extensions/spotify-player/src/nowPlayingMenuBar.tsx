@@ -22,7 +22,6 @@ import { skipToPrevious } from "./api/skipToPrevious";
 import { startRadio } from "./api/startRadio";
 import { removeFromMySavedTracks } from "./api/removeFromMySavedTracks";
 import { addToMySavedTracks } from "./api/addToMySavedTracks";
-import { transferMyPlayback } from "./api/transferMyPlayback";
 import { useCurrentlyPlaying } from "./hooks/useCurrentlyPlaying";
 import { useMyDevices } from "./hooks/useMyDevices";
 import { isSpotifyInstalled } from "./helpers/isSpotifyInstalled";
@@ -31,8 +30,6 @@ import { EpisodeObject, TrackObject } from "./helpers/spotify.api";
 import { useMyPlaylists } from "./hooks/useMyPlaylists";
 import { addToPlaylist } from "./api/addToPlaylist";
 import { removeFromPlaylist } from "./api/removeFromPlaylist";
-import addTrackToPlaylistCache from "./helpers/addTrackToPlaylistCache";
-import removeTrackFromPlaylistCache from "./helpers/removeTrackFromPlaylistCache";
 import { useContainsMyLikedTracks } from "./hooks/useContainsMyLikedTracks";
 import { usePlaylistsContainingTrack } from "./hooks/usePlaylistsContainingTrack";
 import { useMe } from "./hooks/useMe";
@@ -54,13 +51,18 @@ function NowPlayingMenuBarCommand({ launchType }: LaunchProps) {
   // Determine if we should fetch from API based on spotify app state
   const isSpotifyActive = spotifyAppData?.state !== "NOT_RUNNING" && spotifyAppData?.state !== "NOT_PLAYING";
   const uriChanged = isSpotifyActive && uriFromSpotify !== spotifyAppData?.uri;
+  // Raycast can't find the Spotify app (not installed, or installed outside the usual locations), so only the API can
+  // tell what's playing.
+  const isSpotifyAppMissing = !spotifyAppDataIsLoading && !spotifyAppData;
 
   const { currentlyPlayingData, currentlyPlayingIsLoading, currentlyPlayingRevalidate } = useCurrentlyPlaying({
-    options: { execute: isSpotifyActive && (uriChanged || !!uriFromSpotify) },
+    options: { execute: isSpotifyActive && (uriChanged || !!uriFromSpotify || isSpotifyAppMissing) },
   });
 
   // The hooks below will only execute when the Menu Bar is opened
-  const { myDevicesData } = useMyDevices({ options: { execute: launchType === LaunchType.UserInitiated } });
+  const { myDevicesData, myDevicesIsLoading, myDevicesConnect } = useMyDevices({
+    options: { execute: launchType === LaunchType.UserInitiated },
+  });
   const { myPlaylistsData } = useMyPlaylists({ options: { execute: launchType === LaunchType.UserInitiated } });
   const { meData } = useMe({ options: { execute: launchType === LaunchType.UserInitiated } });
   const { containsMySavedTracksData, containsMySavedTracksRevalidate } = useContainsMyLikedTracks({
@@ -99,7 +101,8 @@ function NowPlayingMenuBarCommand({ launchType }: LaunchProps) {
     return <OpenSpotify isLoading={false} />;
   }
 
-  const isPlaying = spotifyAppData?.state === "PLAYING";
+  const isPlaying = isSpotifyAppMissing ? !!currentlyPlayingData?.is_playing : spotifyAppData?.state === "PLAYING";
+  const revalidatePlayback = isSpotifyAppMissing ? currentlyPlayingRevalidate : spotifyAppDataRevalidate;
   const trackAlreadyLiked = containsMySavedTracksData?.[0];
   const isTrack = currentlyPlayingData?.currently_playing_type !== "episode";
 
@@ -254,7 +257,8 @@ function NowPlayingMenuBarCommand({ launchType }: LaunchProps) {
 
   return (
     <MenuBarExtra
-      isLoading={spotifyAppDataIsLoading || currentlyPlayingIsLoading || currentlyPlayingIsLoading}
+      // Until the device list arrives too, so Raycast doesn't unload the command before showing it.
+      isLoading={spotifyAppDataIsLoading || currentlyPlayingIsLoading || myDevicesIsLoading}
       icon={
         iconType === "cover-image" && coverImageUrl
           ? { source: coverImageUrl, mask: Image.Mask.RoundedRectangle }
@@ -270,7 +274,7 @@ function NowPlayingMenuBarCommand({ launchType }: LaunchProps) {
           onAction={async () => {
             try {
               await pause();
-              await spotifyAppDataRevalidate();
+              await revalidatePlayback();
             } catch (err) {
               const error = getErrorMessage(err);
               showHUD(error);
@@ -285,7 +289,7 @@ function NowPlayingMenuBarCommand({ launchType }: LaunchProps) {
           onAction={async () => {
             try {
               await play();
-              await spotifyAppDataRevalidate();
+              await revalidatePlayback();
             } catch (err) {
               const error = getErrorMessage(err);
               showHUD(error);
@@ -314,14 +318,12 @@ function NowPlayingMenuBarCommand({ launchType }: LaunchProps) {
                       playlistId: playlist.id as string,
                       trackUris: [{ uri: uri as string }],
                     });
-                    await removeTrackFromPlaylistCache(playlist.id as string, uri as string);
                     showHUD(`Removed from ${playlist.name}`);
                   } else {
                     await addToPlaylist({
                       playlistId: playlist.id as string,
                       trackUris: [uri as string],
                     });
-                    await addTrackToPlaylistCache(playlist.id as string, { uri } as TrackObject);
                     showHUD(`Added to ${playlist.name}`);
                   }
                 } catch (err) {
@@ -349,10 +351,10 @@ function NowPlayingMenuBarCommand({ launchType }: LaunchProps) {
                 onAction={async () => {
                   if (device.id) {
                     try {
-                      await transferMyPlayback(device.id, isPlaying ? true : false);
+                      await myDevicesConnect(device.id, isPlaying ? true : false);
                     } catch (err) {
-                      const error = getErrorMessage(err);
-                      showHUD(error);
+                      await showHUD(getErrorMessage(err));
+                      return;
                     }
                   }
                   await showHUD(`Connected to ${device.name}`);

@@ -1,5 +1,73 @@
 # Linear Changelog
 
+## [My Issues Widget] - {PR_MERGE_DATE}
+
+- Add a **My Issues** widget that lists the issues assigned to you or created by you. You can filter it by status and sort it by priority or recent activity.
+- Select an issue in the widget to open it in Raycast. If you're signed out, you can sign in from the widget.
+
+## [Group Menu Bar Notifications] - 2026-11-17
+
+- Add **Group notifications like Linear** to the menu bar preferences. When enabled, related notifications appear as one entry and are marked read together.
+
+## [Project Mentions and Mention Icons in AI Chat] - 2026-11-13
+
+- Add a **Projects** mention search in AI Chat. An empty search lists the active projects you lead or are a member of first, then other recently updated active projects. Typing searches every project by name. Each project shows its own icon and color.
+- Mentioning a project gives AI its status, lead, teams, members, and milestones.
+- **Issues** mentions show the issue title with its identifier beside it and its status icon in the state color.
+- **Users** mentions show just the name, with initials for people without an avatar.
+
+## [Primary Action Preference] - 2026-10-29
+
+- Add a **Primary Action** preference to choose whether pressing Enter on an issue, project, document, or view shows its details or opens it in Linear.
+- Add an **Open View in Linear** action to **Search Custom Views**.
+
+## [Fix Search Documents Crash] - 2026-10-29
+
+- Fix **Search Documents** crashing for documents that have no creator.
+
+## [User and Issue Mentions in AI Chat] - 2026-10-28
+
+- Add **Users** and **Issues** mention searches in AI Chat, with active user search and full-text issue search.
+- Show recently updated issues for an empty search and load current profiles or issue details when sending mentions.
+
+## [Fix Issue Template Description Prefill] - 2026-10-24
+
+- Fix issue description not being pre-filled when selecting an issue template whose description is stored on the template object rather than nested under `templateData`.
+
+## [Added new screenshots] - 2026-10-13
+
+## [Simplify AI Tools] - 2026-10-07
+
+- Remove 17 older AI tools that overlapped with the newer `list-*`, `get-*`, and `save-*` tools, so Raycast AI picks the right tool more reliably.
+- **List Cycles**, **List Issue Statuses**, and **List Milestones** now work without a team or project and list across the workspace. **List Cycles** takes a team name, key, or ID.
+- **Get Status Updates** no longer requires `type`, and **Save Milestone** updates a milestone by ID without its project.
+- **Add Label** and **Remove Label** accept label names, and **Save Comment** can attach local files.
+- **Get Notifications** returns compact, paginated results and can return only unread notifications.
+- **List Issues** matches a status name such as "In Progress" across all teams when no team is given, instead of failing.
+- Fix **List Projects** and **List Releases** failing with "Argument Validation Error" when filtering by a status or stage name instead of an ID.
+- Clarify AI instructions and tool descriptions for choosing between the issue list, search, and filter tools.
+- Fix publishing failing while extracting the **Get Notifications** tool schema with Ray CLI 2.7.0.
+
+## [Fix AI Tool Errors] - 2026-10-02
+
+- Fix AI tools failing with "POST body missing, invalid Content-Type, or JSON object has no keys". For tools such as **Save Issue**, the change had already been saved, so retrying created duplicates.
+- AI tools now return plain, explicitly shaped data instead of Linear SDK objects. Related entities like assignees, teams, states, and labels are returned as compact references.
+- **List Projects** now includes members and milestones when `includeMembers` or `includeMilestones` is set, even without listing them in `fields`.
+
+## [Fix Preferred Team in Create Issue for Myself] - 2026-09-28
+
+- Fix **Create Issue for Myself** ignoring the Preferred Team in workspaces with more than 50 teams. The team is now looked up by key directly instead of searching the first page of teams, and the key is matched case-insensitively.
+- When no Preferred Team is set (or it isn't found), fall back to the first team you are a member of.
+
+## [Plan and Review Work Skill] - 2026-09-24
+
+- Update to Raycast API 2.5.0 for public bundled-skill support.
+- Added a skill for turning specs into tasks, triaging issues, and reporting cycle status with linked evidence and clear scope.
+
+## [Favorites Crash Fix] - 2026-09-14
+
+- Fix the Favorites command crashing when a favorite is a workspace-level label (no team); both workspace and team labels now open through the favorite's Linear-provided URL.
+
 ## [AI Comment Reliability] - 2026-09-02
 
 - Prevent AI comment tools from retrying successful writes and creating duplicate comments.

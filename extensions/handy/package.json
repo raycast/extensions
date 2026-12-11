@@ -2,11 +2,12 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "handy",
   "title": "Handy",
-  "description": "Control Handy speech-to-text: transcription history, dictionary, model selection, and recording",
+  "description": "Control Handy: record speech, copy or paste transcripts, search history, manage your dictionary, and switch models, languages, or microphones.",
   "icon": "handy.png",
   "author": "mattiacolombomc",
   "contributors": [
-    "kud"
+    "kud",
+    "gondaliya_jenish"
   ],
   "license": "MIT",
   "platforms": [
@@ -76,6 +77,13 @@
       "mode": "view"
     },
     {
+      "name": "select-microphone",
+      "title": "Select Microphone",
+      "subtitle": "Handy",
+      "description": "Switch the audio input device Handy records from",
+      "mode": "view"
+    },
+    {
       "name": "open-recordings-folder",
       "title": "Open Recordings Folder",
       "subtitle": "Handy",
@@ -116,9 +124,9 @@
     "publish": "npx @raycast/api@latest publish"
   },
   "overrides": {
-    "brace-expansion@1": "1.1.18",
-    "brace-expansion@2": "2.1.4",
-    "brace-expansion@5": "5.0.9",
-    "js-yaml@4": "4.3.1"
+    "brace-expansion@1": "1.1.21",
+    "brace-expansion@2": "2.1.7",
+    "brace-expansion@5": "5.0.12",
+    "js-yaml@4": "4.3.2"
   }
 }

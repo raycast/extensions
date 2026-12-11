@@ -1,5 +1,26 @@
 # Google Workspace Changelog
 
+## [Search Google Directory] - 2026-12-10
+
+- Add an opt-in `Search Google Directory` command to search colleagues and admin-shared external contacts in your Google Workspace directory.
+- Paste a person's primary email, or copy their email, name, or phone numbers; pin people and see recently used ones first.
+- Uses a separate Google sign-in that only requests read-only directory access.
+
+## [Fix Missing Drive Access] - 2026-12-08
+
+- Ask to sign in again when Google Drive access wasn't granted, instead of failing with "Request had insufficient authentication scopes" ([#31134](https://github.com/raycast/extensions/issues/31134), [#30135](https://github.com/raycast/extensions/issues/30135)).
+
+## [Improve README] - 2026-11-17
+
+- Rewrite the README to explain what each command does.
+
+## [Drive Links & Downloads] - 2026-09-23
+
+- Paste a Google Drive, Docs, Sheets or Slides link in `Search Google Drive` to find the file or folder it points to.
+- Add a `Download Google Drive File` command to download a file by searching for it or pasting its link.
+- Download Google Docs as Markdown or Word, Sheets as Excel, Slides as PowerPoint, Drawings as PNG, and folders as a ZIP archive.
+- Add a `download-file` AI tool.
+
 ## [Bug Fix] - 2026-05-22
 
 - Prevent Google Drive search from crashing when the Drive API response does not include a files list.

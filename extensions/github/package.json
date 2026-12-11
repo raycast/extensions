@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "github",
   "title": "GitHub",
-  "description": "Work with issues, pull requests, manage workflows, search repositories and stay on top of notifications",
+  "description": "Search GitHub repositories, create and merge pull requests, manage issues and Actions workflows, and track your GitHub notifications.",
   "icon": "icon.png",
   "access": "public",
   "author": "thomaslombart",
@@ -27,7 +27,6 @@
     "dennis_zoma",
     "litomore",
     "dmitrii_mitrofanov",
-    "j3lte",
     "stelo",
     "vlasischar",
     "javalangruntimeexception",
@@ -48,11 +47,17 @@
     "SandeepBaskaran",
     "0xdhrv",
     "ernest0n",
-    "raycast_0ukl"
+    "raycast_0ukl",
+    "olafvanmidden",
+    "Berenger",
+    "Robot-Inventor",
+    "ViGeng",
+    "chrismessina"
   ],
   "pastContributors": [
     "Lemon",
-    "ppy"
+    "ppy",
+    "j3lte"
   ],
   "categories": [
     "Developer Tools",
@@ -184,12 +189,36 @@
       "name": "create-issue",
       "title": "Create Issue",
       "description": "Create an issue in one of your GitHub repositories.",
-      "mode": "view"
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "openInBrowserAfterCreate",
+          "type": "checkbox",
+          "required": false,
+          "default": false,
+          "title": "After Creating",
+          "label": "Open issue in browser",
+          "description": "If checked, newly created issues will be opened in your default browser."
+        }
+      ]
     },
     {
       "name": "create-branch",
       "title": "Create Branch",
       "description": "Create a branch in one of your GitHub repositories",
+      "mode": "view",
+      "disabledByDefault": true
+    },
+    {
+      "name": "create-release",
+      "title": "Create Release",
+      "description": "Create a release in one of your GitHub repositories.",
+      "mode": "view"
+    },
+    {
+      "name": "create-repository",
+      "title": "Create Repository",
+      "description": "Create a repository on your GitHub account or in one of your organizations",
       "mode": "view",
       "disabledByDefault": true
     },
@@ -256,9 +285,30 @@
       "mode": "view"
     },
     {
+      "name": "my-packages",
+      "title": "My Packages",
+      "description": "List packages you published to GitHub Packages",
+      "mode": "view",
+      "keywords": [
+        "container",
+        "npm",
+        "maven",
+        "docker",
+        "nuget",
+        "rubygems",
+        "registry"
+      ]
+    },
+    {
       "name": "workflow-runs",
       "title": "Workflow Runs",
       "description": "Manage workflow runs for a selected GitHub repository.",
+      "mode": "view"
+    },
+    {
+      "name": "dispatch-workflow",
+      "title": "Dispatch Workflow",
+      "description": "Trigger a workflow_dispatch workflow in one of your GitHub repositories.",
       "mode": "view"
     },
     {
@@ -549,6 +599,40 @@
       ]
     },
     {
+      "name": "my-packages-menu",
+      "title": "My Packages Menu Bar",
+      "description": "Display My Packages in the Menu Bar",
+      "mode": "menu-bar",
+      "interval": "30m",
+      "preferences": [
+        {
+          "name": "titlePackage",
+          "description": "Show this package's name and total download count in the menu bar title. Leave empty to show the number of packages instead. GitHub publishes download counts only on public package pages, so a private package shows just its name.",
+          "type": "textfield",
+          "required": false,
+          "title": "Menu Bar Title",
+          "placeholder": "package-name"
+        },
+        {
+          "name": "showtext",
+          "description": "Show packages count with menu bar icon. Ignored when a package name is set above.",
+          "type": "checkbox",
+          "required": false,
+          "label": "Show Count",
+          "title": "Appearance",
+          "default": true
+        },
+        {
+          "name": "maxitems",
+          "description": "Maximum packages shown per package type.",
+          "type": "textfield",
+          "required": false,
+          "title": "Max Packages per Package Type",
+          "placeholder": "10"
+        }
+      ]
+    },
+    {
       "name": "download-repository",
       "title": "Download Repository as ZIP",
       "subtitle": "GitHub",
@@ -556,7 +640,32 @@
       "mode": "view"
     }
   ],
+  "resourceProvider": "read-resource",
   "tools": [
+    {
+      "name": "search-issue-mentions",
+      "title": "Issues",
+      "description": "Search issues to mention in AI Chat, listing open issues you're involved in by default.",
+      "functionalities": [
+        "AI mention search"
+      ]
+    },
+    {
+      "name": "search-pull-request-mentions",
+      "title": "Pull Requests",
+      "description": "Search pull requests to mention in AI Chat, listing open pull requests you're involved in by default.",
+      "functionalities": [
+        "AI mention search"
+      ]
+    },
+    {
+      "name": "search-repository-mentions",
+      "title": "Repositories",
+      "description": "Search repositories to mention in AI Chat, listing your most recently pushed repositories by default.",
+      "functionalities": [
+        "AI mention search"
+      ]
+    },
     {
       "name": "get-notifications",
       "title": "Get Notifications",
@@ -636,11 +745,53 @@
       "name": "get-pull-request-diff",
       "title": "Get Pull Request Diff",
       "description": "Get the files changed in a pull request along with their patches"
+    },
+    {
+      "name": "create-repository",
+      "title": "Create Repository",
+      "description": "Create a repository on the user's account or in one of their organizations"
     }
   ],
   "ai": {
+    "skills": [
+      {
+        "name": "github-pull-request-review",
+        "title": "Review Pull Requests"
+      }
+    ],
     "instructions": "- Always format pull requests and issues as markdown links: [pull-request-title](https://github.com/:org/:repo/pull/:number) and [issue-title](https://github.com/:org/:repo/issues/:number).\\n- IMPORTANT: Use repo name from user input ONLY when it is in format `owner/repo`. Otherwise always search for repos using `search-repositories` tool as a first step and use the best match. When user ask for any action with issue, always use `search-issues` to get the actual `issueId`. When user ask for any action with pull request, always use `search-pull-requests` to get the actual `pullRequestId`",
     "evals": [
+      {
+        "input": "@github create a repository called raycast-playground",
+        "mocks": {
+          "create-repository": {
+            "fullName": "octocat/raycast-playground",
+            "url": "https://github.com/octocat/raycast-playground",
+            "cloneUrl": "https://github.com/octocat/raycast-playground.git",
+            "private": true
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "create-repository",
+              "arguments": {
+                "name": "raycast-playground"
+              }
+            }
+          },
+          {
+            "not": {
+              "callsTool": {
+                "name": "create-repository",
+                "arguments": {
+                  "private": false
+                }
+              }
+            }
+          }
+        ]
+      },
       {
         "input": "@github what's in my inbox?",
         "mocks": {
@@ -1036,7 +1187,7 @@
       "type": "password",
       "required": false,
       "title": "GitHub Token",
-      "description": "Your GitHub's personal access token. Required scopes: notifications repo project read:org read:user.",
+      "description": "Your GitHub's personal access token. Required scopes: notifications repo project read:org read:user. Add read:packages to use the My Packages commands.",
       "link": "https://github.com/settings/tokens",
       "placeholder": "Enter your personal access token"
     },
@@ -1150,34 +1301,34 @@
     }
   ],
   "dependencies": {
-    "@octokit/rest": "^21.0.1",
-    "@raycast/api": "^1.104.17",
-    "@raycast/utils": "^1.16.0",
+    "@octokit/rest": "^21.1.1",
+    "@raycast/api": "^2.16.0",
+    "@raycast/utils": "^2.3.3",
     "date-fns": "^3.6.0",
     "graphql-request": "^6.1.0",
     "lodash": "^4.17.23",
-    "node-fetch": "^3.3.2",
-    "yauzl": "^3.2.0"
+    "yaml": "^2.9.1",
+    "yauzl": "^3.4.0"
   },
   "devDependencies": {
-    "@graphql-codegen/add": "^7.0.0",
-    "@graphql-codegen/cli": "^7.0.0",
-    "@graphql-codegen/typescript": "^6.0.1",
-    "@graphql-codegen/typescript-graphql-request": "^7.0.1",
-    "@graphql-codegen/typescript-operations": "^6.0.2",
-    "@parcel/watcher": "^2.4.1",
-    "@raycast/eslint-config": "^2.1.1",
-    "@types/lodash": "^4.17.5",
-    "@types/node": "^22.1.0",
-    "@types/react": "^19.0.10",
+    "@graphql-codegen/add": "^7.1.1",
+    "@graphql-codegen/cli": "^7.4.6",
+    "@graphql-codegen/typescript": "^6.1.2",
+    "@graphql-codegen/typescript-graphql-request": "^7.1.0",
+    "@graphql-codegen/typescript-operations": "^6.2.0",
+    "@parcel/watcher": "^2.6.0",
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/lodash": "^4.17.28",
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
     "@types/yauzl": "^2.10.3",
     "concurrently": "^8.2.2",
-    "eslint": "^8.57.0",
-    "eslint-plugin-import": "^2.29.1",
-    "graphql": "^16.8.2",
-    "prettier": "^3.3.2",
-    "react": "^18.3.1",
-    "typescript": "^5.4.5"
+    "eslint": "^9.39.5",
+    "eslint-plugin-import": "^2.32.0",
+    "graphql": "^16.15.0",
+    "prettier": "^3.3.3",
+    "react": "19.3.1",
+    "typescript": "^5.9.3"
   },
   "scripts": {
     "build": "ray build -e dist",
@@ -1186,11 +1337,52 @@
     "lint": "ray lint",
     "publish": "npx @raycast/api@latest publish",
     "generate": "graphql-codegen --config codegen.ts",
-    "test": "node --no-warnings --test --experimental-strip-types src/helpers/pull-request-checks.test.ts src/api/viewerStats.test.ts",
+    "test": "node --no-warnings --test --experimental-strip-types src/helpers/pull-request-checks.test.ts src/helpers/repository-filter.test.ts src/helpers/mentions.test.ts src/api/viewerStats.test.ts",
     "update-schema": "node scripts/update-graphql-schema.mjs"
   },
   "platforms": [
     "macOS",
     "Windows"
+  ],
+  "widgets": [
+    {
+      "name": "my-pull-requests-widget",
+      "title": "My Pull Requests",
+      "description": "Your pull requests or reviews waiting for you.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "widgetPullRequestView",
+          "title": "Show Pull Requests",
+          "type": "dropdown",
+          "required": false,
+          "default": "authored",
+          "data": [
+            {
+              "title": "Created by Me",
+              "value": "authored"
+            },
+            {
+              "title": "Assigned to Me",
+              "value": "assigned"
+            },
+            {
+              "title": "Review Requested",
+              "value": "review"
+            }
+          ],
+          "description": "Choose pull requests you created, are assigned to, or need to review."
+        },
+        {
+          "name": "widgetIncludeDrafts",
+          "title": "Drafts",
+          "label": "Include draft pull requests",
+          "type": "checkbox",
+          "required": false,
+          "default": true,
+          "description": "Include draft pull requests in the widget."
+        }
+      ]
+    }
   ]
 }

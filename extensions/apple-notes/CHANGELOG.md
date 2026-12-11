@@ -1,5 +1,14 @@
 # Apple Notes Changelog
 
+## [Large Library Fix] - 2026-12-07
+
+- Fix "Search Notes" running out of memory with large note libraries by memoizing and indexing note data and only querying shared-note invitations (#29078)
+
+## [Meeting Notes to Actions Skill] - 2026-09-24
+
+- Update to Raycast API 2.5.0 for public bundled-skill support.
+- Extract decisions and action items from meeting notes and save requested summaries with source links.
+
 ## [AI Extension Improvements] - 2026-09-01
 
 - Add `delete-note`, `restore-note`, `move-note`, `append-to-note`, and `list-folders` AI tools

@@ -2,7 +2,6 @@ import { Octokit } from "@octokit/rest";
 import { getPreferenceValues } from "@raycast/api";
 import { OAuthService } from "@raycast/utils";
 import { GraphQLClient } from "graphql-request";
-import fetch from "node-fetch";
 
 import { getSdk } from "../generated/graphql";
 
@@ -17,12 +16,12 @@ function onAuthorize({ token, type }: { token: string; type: string }) {
 
   authToken = token;
   github = getSdk(new GraphQLClient("https://api.github.com/graphql", { headers: { authorization } }));
-  octokit = new Octokit({ auth: token, request: { fetch } });
+  octokit = new Octokit({ auth: token });
 }
 
 export const githubOAuthService = OAuthService.github({
   personalAccessToken: preferences.personalAccessToken,
-  scope: "notifications repo project read:org read:user",
+  scope: "notifications repo project read:org read:user read:packages",
   onAuthorize,
 });
 

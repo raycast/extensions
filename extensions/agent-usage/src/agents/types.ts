@@ -18,7 +18,10 @@ export type AgentId =
   | "zai"
   | "minimax"
   | "minimaxcn"
-  | "opencode-go";
+  | "mistral"
+  | "opencode-go"
+  | "openrouter"
+  | "raycast";
 
 export interface AgentDefinition {
   id: AgentId;
@@ -30,6 +33,7 @@ export interface AgentDefinition {
 }
 
 export interface UsageState<TUsage, TError> {
+  credentialStatus?: "unverified";
   isLoading: boolean;
   usage: TUsage | null;
   error: TError | null;
@@ -59,7 +63,10 @@ export interface AgentVisibilityPreferences {
   showKimi: boolean;
   showMinimax: boolean;
   showMinimaxCN: boolean;
+  showMistral: boolean;
   showOpencodeGo: boolean;
+  showOpenRouter: boolean;
+  showRaycast: boolean;
   showSynthetic: boolean;
   showZai: boolean;
 }

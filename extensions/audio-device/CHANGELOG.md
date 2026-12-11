@@ -1,5 +1,37 @@
 # Audio Device Changelog
 
+## [Fix Switching Devices on macOS] - 2026-12-03
+
+- Fix "Failed setting … as output device" when choosing a device on macOS, a regression from the previous release.
+- Set Input Device and Set Output Device no longer crash when a Quicklink or deeplink passes the device ID as a number, for example `context={"deviceId":103}`, as Quicklinks created by earlier versions do.
+
+## [Fix missing input volumes with some USB devices] - 2026-12-02
+
+- Fix a crash that hid the volume of every input device, and stopped pinned input volumes, when a connected device (such as the Insta360 Link 2C) reports an infinite volume.
+
+## [Fix Bluetooth device visibility] - 2026-12-01
+
+- Show Bluetooth headphones and speakers connected to the Mac in Set Input Device and Set Output Device before CoreAudio registers them. Selecting one connects its audio profile and switches to it.
+- Keep saved defaults, hidden devices, and pinned volumes tied to the same Bluetooth address when a device reconnects.
+
+## [Adjust Volume in Output Device List] - 2026-11-21
+
+- You can use Turn up Volume and Turn Down Volume in the output device list to adjust the selected device by 5 percentage points with Cmd+= and Cmd+- on macOS or Ctrl+= and Ctrl+- on Windows.
+- Existing pinned volume targets follow these adjustments.
+- Windows output devices expose their volume levels so these controls are available for supported devices.
+
+## [Add Ask AI Raycast Command] - 2026-10-05
+
+- Add Ask AI tools to list audio devices, switch the active input or output device, and get or set volume.
+
+## [Fix] - 2026-09-30
+
+- Find devices whose names contain an apostrophe in Use Combo, Favourite and Toggle Favourites, whether the name uses a straight (') or typographic (’) apostrophe.
+
+## [Update] - 2026-09-23
+
+- Added an optional `volume` argument to the Set Output Volume and Set Input Volume commands, so a volume can be set silently from a hotkey or deeplink (e.g. `raycast://extensions/benvp/audio-device/set-volume?arguments=%7B%22volume%22%3A%2220%22%7D`)
+
 ## [Fix] - 2026-08-21
 
 - Reduce background device enforcement refreshes from every 10 seconds to every minute.

@@ -3,14 +3,16 @@
   "name": "fotmob",
   "title": "Fotmob",
   "version": "1.0.0",
-  "description": "Football match schedule, result, table",
+  "description": "View FotMob football live scores, match schedules and results, league tables, and team and player details, and follow favorite teams.",
   "icon": "command-icon.png",
   "author": "iamlas",
   "contributors": [
-    "j3lte",
     "Antitoxic9639",
     "guztaver",
     "pernielsentikaer"
+  ],
+  "pastContributors": [
+    "j3lte"
   ],
   "categories": [
     "News",
@@ -151,6 +153,6 @@
   ],
   "overrides": {
     "brace-expansion": "5.0.9",
-    "js-yaml@4": "4.3.1"
+    "js-yaml@4": "4.3.2"
   }
 }

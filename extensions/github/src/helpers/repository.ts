@@ -1,4 +1,4 @@
-import { execFile, execFileSync, execSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { promisify } from "node:util";
@@ -9,6 +9,7 @@ import { useCachedState } from "@raycast/utils";
 import { ExtendedRepositoryFieldsFragment } from "../generated/graphql";
 
 import { getErrorMessage } from "./errors";
+import { matchesOwnerSearchFilter } from "./repository-filter";
 
 export const WEB_IDES: {
   title: string;
@@ -20,13 +21,16 @@ export const WEB_IDES: {
     title: "github.dev",
     baseUrl: "https://github.dev/",
     icon: { source: "github-dev.svg", tintColor: Color.PrimaryText },
-    shortcut: { modifiers: ["cmd"], key: "o" },
+    shortcut: Keyboard.Shortcut.Common.Open,
   },
   {
     title: "VS Code for the Web",
     baseUrl: "https://vscode.dev/github/",
     icon: { source: "vscode.svg", tintColor: Color.PrimaryText },
-    shortcut: { modifiers: ["cmd"], key: "v" },
+    shortcut: {
+      macOS: { modifiers: ["cmd"], key: "v" },
+      Windows: { modifiers: ["ctrl"], key: "v" },
+    },
   },
   {
     title: "CodeSandbox",
@@ -35,7 +39,7 @@ export const WEB_IDES: {
   },
   {
     title: "Replit",
-    baseUrl: `https://repl.it/github/`,
+    baseUrl: `https://replit.com/github/`,
     icon: { source: "replit.svg", tintColor: Color.PrimaryText },
   },
   {
@@ -44,21 +48,22 @@ export const WEB_IDES: {
     icon: { source: "gitpod.svg", tintColor: Color.PrimaryText },
   },
   {
-    title: "Glitch",
-    baseUrl: "https://glitch.com/edit/#!/import/github/",
-    icon: { source: "glitch.svg", tintColor: Color.PrimaryText },
-  },
-  {
     title: "Sourcegraph",
     baseUrl: `https://sourcegraph.com/github.com/`,
     icon: { source: "sourcegraph.svg", tintColor: Color.PrimaryText },
-    shortcut: { modifiers: ["cmd"], key: "s" },
+    shortcut: {
+      macOS: { modifiers: ["cmd"], key: "s" },
+      Windows: { modifiers: ["ctrl"], key: "s" },
+    },
   },
   {
     title: "DeepWiki",
     baseUrl: "https://deepwiki.com/",
     icon: { source: "deepwiki.png" },
-    shortcut: { modifiers: ["cmd"], key: "d" },
+    shortcut: {
+      macOS: { modifiers: ["cmd"], key: "d" },
+      Windows: { modifiers: ["ctrl"], key: "d" },
+    },
   },
   {
     title: "VS Code Remote Repositories",
@@ -71,9 +76,10 @@ const VISITED_REPOSITORIES_LENGTH = 25;
 
 export async function cloneAndOpen(repository: ExtendedRepositoryFieldsFragment) {
   const { application, baseClonePath, repositoryCloneProtocol } = getPreferenceValues<Preferences.SearchRepositories>();
-  const applicationPath = application?.path.replaceAll(" ", "\\ ");
   const clonePath = `${baseClonePath}/${repository.name}`;
-  const openCommand = `open -a ${applicationPath} ${clonePath}`;
+  // Arguments, not a shell string: paths with spaces work and nothing is interpreted by a shell.
+  const expandedClonePath = clonePath.replace(/^~/, homedir());
+  const openArgs = application ? ["-a", application.path, expandedClonePath] : [expandedClonePath];
 
   const toast = await showToast({
     title: `Opening ${repository.name}`,
@@ -96,7 +102,7 @@ export async function cloneAndOpen(repository: ExtendedRepositoryFieldsFragment)
   }
 
   try {
-    execSync(openCommand, { cwd: baseClonePath });
+    execFileSync("open", openArgs);
   } catch (error) {
     toast.style = Toast.Style.Failure;
     toast.title = "Error while opening the repository";
@@ -145,9 +151,7 @@ export function useHistory(searchText: string | undefined, searchFilter: string 
   }
 
   if (searchFilter) {
-    // Converting query filter string to regexp:
-    const repositoryFilter = `${searchFilter.replaceAll(/org:|user:/g, "").replaceAll(" ", "|")}/.*`;
-    data = data.filter((r) => r.nameWithOwner.match(repositoryFilter));
+    data = data.filter((r) => matchesOwnerSearchFilter(r.nameWithOwner, searchFilter));
   }
 
   return { data, visitRepository, updateRepository, removeRepository };
@@ -395,7 +399,7 @@ export async function getGhAvailability(): Promise<GhAvailability> {
  * @param protocol {"https" | "ssh"} Git protocol
  * @returns {string} Formatted repository URL
  */
-const formatRepositoryUrl = (repoNameWithOwner: string, protocol: "https" | "ssh"): string =>
+export const formatRepositoryUrl = (repoNameWithOwner: string, protocol: "https" | "ssh"): string =>
   protocol === "https" ? `https://github.com/${repoNameWithOwner}.git` : `git@github.com:${repoNameWithOwner}.git`;
 
 /**

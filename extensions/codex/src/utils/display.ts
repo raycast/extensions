@@ -1,55 +1,143 @@
-import { Color, Icon } from "@raycast/api";
-import type { CodexThreadSource, CodexThreadStatus } from "./app-server";
+import { Color, Icon, type Image, List } from "@raycast/api";
+import type { CodexThread } from "./app-server";
+import { formatTimestampSeconds } from "./format";
+import { getSystemSubagentKind } from "./threads";
+
+export const agentColor = Color.Magenta;
+export const maintenanceColor = Color.Orange;
+export const automationColor = "#8B8CF5";
+
+const capitalize = (value: string) =>
+  value.charAt(0).toUpperCase() + value.slice(1);
+
+const modelFamilyColors: Record<string, Color.ColorLike> = {
+  astra: "#C99BE8",
+  luna: "#9FB4E6",
+  sol: "#F0B45A",
+  terra: "#6FBF8C",
+};
+
+// Only xhigh reads wrong when simply capitalized.
+const effortLabels: Record<string, string> = { xhigh: "XHigh" };
+
+export function getModelTag(
+  model: string,
+  reasoningEffort: string | null,
+): { text: string; color: Color.ColorLike } {
+  const [, version, family] =
+    /^gpt-(\d+(?:\.\d+)*)-([a-z]+)$/.exec(model) ?? [];
+  const familyColor = Object.hasOwn(modelFamilyColors, family)
+    ? modelFamilyColors[family]
+    : undefined;
+  const name = familyColor ? `${version} ${capitalize(family)}` : model;
+  const effort = reasoningEffort
+    ? (effortLabels[reasoningEffort] ?? capitalize(reasoningEffort))
+    : null;
+
+  return {
+    text: effort ? `${name} ${effort}` : name,
+    color: familyColor ?? Color.SecondaryText,
+  };
+}
+export const subagentIcon = {
+  source: { light: "subagent-light.svg", dark: "subagent-dark.svg" },
+};
+export const automationIcon = {
+  source: { light: "automation-light.svg", dark: "automation-dark.svg" },
+};
 
 export type CodexSourceDescriptor = {
-  icon: Icon;
+  icon: Image.Source;
   label: string;
   keywords: string[];
   tooltip: string;
-};
-
-export type CodexStatusDescriptor = {
-  label?: string;
-  tintColor: Color.ColorLike;
-  tooltip: string;
+  color: Color.ColorLike;
 };
 
 const staticSourceDescriptors = {
   cli: {
-    icon: Icon.Terminal,
+    icon: { light: "cli-light.svg", dark: "cli-dark.svg" },
     label: "CLI",
     keywords: ["cli"],
     tooltip: "Source: CLI",
+    color: Color.Green,
   },
-  vscode: {
-    icon: Icon.ComputerChip,
+  desktop: {
+    icon: { light: "codex-app-light.svg", dark: "codex-app-dark.svg" },
     label: "Codex App",
     keywords: ["codex", "codex app", "chatgpt"],
     tooltip: "Source: Codex App",
+    color: Color.Blue,
+  },
+  editor: {
+    icon: Icon.Code,
+    label: "VS Code",
+    keywords: ["vs code", "vscode"],
+    tooltip: "Source: VS Code",
+    color: Color.Blue,
   },
   exec: {
-    icon: Icon.Terminal,
-    label: "Exec",
-    keywords: ["exec"],
-    tooltip: "Source: Exec",
+    icon: { light: "headless-light.svg", dark: "headless-dark.svg" },
+    label: "Headless",
+    keywords: ["exec", "headless"],
+    tooltip: "Source: Headless",
+    color: Color.Purple,
   },
   appServer: {
     icon: Icon.AppWindow,
     label: "App Server",
     keywords: ["app server", "appserver"],
     tooltip: "Source: App Server",
+    color: Color.Blue,
   },
   unknown: {
     icon: Icon.ComputerChip,
     label: "Unknown",
     keywords: ["unknown"],
     tooltip: "Source: Unknown",
+    color: Color.SecondaryText,
   },
 } as const satisfies Record<string, CodexSourceDescriptor>;
 
-export function getCodexSourceDescriptor(
-  source: CodexThreadSource,
-): CodexSourceDescriptor {
+const maintenanceSourceDescriptors: Record<
+  "review" | "compact" | "memory_consolidation",
+  Pick<CodexSourceDescriptor, "label" | "keywords" | "tooltip">
+> = {
+  review: {
+    label: "Review",
+    keywords: ["review", "code review"],
+    tooltip: "Source: Codex code review",
+  },
+  compact: {
+    label: "Compaction",
+    keywords: ["compact", "compaction"],
+    tooltip: "Source: Codex conversation compaction",
+  },
+  memory_consolidation: {
+    label: "Memory",
+    keywords: ["memory", "memory consolidation"],
+    tooltip: "Source: Codex memory consolidation",
+  },
+};
+
+export function getCodexSourceDescriptor({
+  source,
+  originator,
+}: Pick<CodexThread, "source" | "originator">): CodexSourceDescriptor {
+  // Codex uses the vscode source for several clients, including the terminal.
+  if (source === "vscode") {
+    switch (originator) {
+      case "codex-tui":
+        return staticSourceDescriptors.cli;
+      case "Codex Desktop":
+        return staticSourceDescriptors.desktop;
+      case "codex_vscode":
+        return staticSourceDescriptors.editor;
+      default:
+        return staticSourceDescriptors.unknown;
+    }
+  }
+
   if (typeof source === "string") {
     return staticSourceDescriptors[source] ?? staticSourceDescriptors.unknown;
   }
@@ -60,6 +148,7 @@ export function getCodexSourceDescriptor(
       label: `Custom: ${source.custom}`,
       keywords: ["custom", source.custom],
       tooltip: `Source: ${source.custom}`,
+      color: Color.SecondaryText,
     };
   }
 
@@ -67,65 +156,78 @@ export function getCodexSourceDescriptor(
 
   if (typeof subAgent === "string") {
     return {
-      icon: Icon.Livestream,
-      label: "Subagent",
-      keywords: ["sub-agent", "subagent", subAgent],
-      tooltip: "Source: Subagent",
+      ...maintenanceSourceDescriptors[subAgent],
+      icon: Icon.Gear,
+      color: maintenanceColor,
     };
   }
 
   if ("thread_spawn" in subAgent) {
     return {
-      icon: Icon.Livestream,
+      icon: subagentIcon.source,
       label: "Subagent",
       keywords: ["sub-agent", "subagent", "thread spawn"],
-      tooltip: "Source: Spawned Subagent",
+      tooltip: "Source: Subagent",
+      color: agentColor,
+    };
+  }
+
+  const systemKind = getSystemSubagentKind(source);
+  if (systemKind === "guardian") {
+    return {
+      icon: { light: "guardian-light.svg", dark: "guardian-dark.svg" },
+      label: "Guardian",
+      keywords: ["guardian", "auto review", "approval"],
+      tooltip: "Source: Codex Guardian approval review",
+      color: Color.Yellow,
+    };
+  }
+  if (systemKind === "automation") {
+    return {
+      icon: automationIcon.source,
+      label: "Automation",
+      keywords: ["automation", "agent job", "scheduled"],
+      tooltip: "Source: Codex automation",
+      color: automationColor,
     };
   }
 
   return {
-    icon: Icon.Livestream,
+    icon: subagentIcon.source,
     label: "Subagent",
     keywords: ["sub-agent", "subagent", subAgent.other],
     tooltip: `Source: Subagent (${subAgent.other})`,
+    color: agentColor,
   };
 }
 
-const nonActiveStatusDescriptors: Record<
-  "systemError" | "notLoaded" | "idle",
-  CodexStatusDescriptor
-> = {
-  systemError: {
-    label: "Error",
-    tintColor: Color.Red,
-    tooltip: "System error",
-  },
-  notLoaded: { tintColor: Color.SecondaryText, tooltip: "Not loaded" },
-  idle: { tintColor: Color.SecondaryText, tooltip: "Idle" },
-};
+export function getThreadIconAccessory(thread: CodexThread): {
+  value: Image.ImageLike;
+  tooltip: string;
+} {
+  const { icon, color, tooltip } = getCodexSourceDescriptor(thread);
+  return { value: { source: icon, tintColor: color }, tooltip };
+}
 
-export function getCodexStatusDescriptor(
-  status: CodexThreadStatus,
-): CodexStatusDescriptor {
-  if (status.type !== "active") {
-    return nonActiveStatusDescriptors[status.type];
+export function getBranchSubtitle(
+  thread: CodexThread,
+): { value: string; tooltip: string } | undefined {
+  const branch = thread.gitInfo?.branch?.trim();
+  if (!branch) {
+    return undefined;
   }
 
-  if (status.activeFlags.includes("waitingOnApproval")) {
-    return {
-      label: "Approval",
-      tintColor: Color.Orange,
-      tooltip: "Waiting on approval",
-    };
-  }
+  return {
+    value: `${branch === "main" ? "⌂" : "⑂"} ${branch}`,
+    tooltip: `Git branch: ${branch}`,
+  };
+}
 
-  if (status.activeFlags.includes("waitingOnUserInput")) {
-    return {
-      label: "Input",
-      tintColor: Color.Blue,
-      tooltip: "Waiting on user input",
-    };
-  }
-
-  return { label: "Active", tintColor: Color.Green, tooltip: "Active" };
+export function getUpdatedAtAccessory(
+  thread: CodexThread,
+): List.Item.Accessory {
+  return {
+    date: new Date(thread.updatedAt * 1000),
+    tooltip: `Updated ${formatTimestampSeconds(thread.updatedAt)}`,
+  };
 }

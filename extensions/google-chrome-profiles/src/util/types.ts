@@ -1,4 +1,4 @@
-import { getPreferenceValues } from "@raycast/api";
+import { getPreferenceValues, PopToRootType, showHUD } from "@raycast/api";
 
 export type GoogleChromeLocalState = {
   profile: {
@@ -38,6 +38,10 @@ export type GoogleChromeInfoCacheProfile = {
    * The email of the user Google account, eg: `steve.jobs@gmail.com`.
    */
   user_name?: string;
+  /**
+   * When the profile was last active, in seconds since the epoch.
+   */
+  active_time?: number;
 };
 
 export type Profile = {
@@ -45,6 +49,10 @@ export type Profile = {
    * The profile name given in Google Chrome.
    */
   name: string;
+  /**
+   * When the profile was last active, in seconds since the epoch.
+   */
+  activeTime?: number;
   /**
    * The folder name where the Chrome profile is stored.
    */
@@ -74,7 +82,7 @@ export type Profile = {
     /**
      * The GA user profile picture URL.
      */
-    pictureURL: string;
+    pictureURL?: string;
   };
 };
 
@@ -125,9 +133,29 @@ export const BROWSERS: Record<string, BrowserConfig> = {
     dataPath: "Library/Application Support/Google/Chrome Canary",
     appPath: "/Applications/Google Chrome Canary.app",
   },
+  brave: {
+    appName: "Brave Browser",
+    dataPath: "Library/Application Support/BraveSoftware/Brave-Browser",
+    appPath: "/Applications/Brave Browser.app",
+  },
+  // Standalone Brave Origin (com.brave.Browser.origin), not the Origin
+  // upgrade applied to a regular Brave install, which keeps Brave's paths.
+  "brave-origin": {
+    appName: "Brave Origin",
+    dataPath: "Library/Application Support/BraveSoftware/Brave-Origin",
+    appPath: "/Applications/Brave Origin.app",
+  },
 };
 
 export function getSelectedBrowser(): BrowserConfig {
   const { browser } = getPreferenceValues<ExtensionPreferences>();
   return BROWSERS[browser] ?? BROWSERS["chrome"];
+}
+
+// Raycast otherwise reopens on the pushed profile view after its window closes.
+export function showDoneHUD(title: string) {
+  const { popToRootAfterOpen } = getPreferenceValues<ExtensionPreferences>();
+  return showHUD(title, {
+    popToRootType: popToRootAfterOpen ? PopToRootType.Immediate : PopToRootType.Default,
+  });
 }

@@ -1,15 +1,21 @@
 import React, { useEffect, useState } from "react";
 import { Detail, showToast, Toast, useNavigation } from "@raycast/api";
 import { FormulaActionPanel } from "./actionPanels";
-import { Formula, brewPrefix, brewFetchFormulaInfo, uiLogger, ensureError } from "../utils";
+import {
+  Formula,
+  brewPrefix,
+  brewFetchFormulaInfo,
+  uiLogger,
+  ensureError,
+  copyLogsAction,
+  packageStatus,
+} from "../utils";
 import { DetailMetadata, formulaMetadataRows } from "./packageMetadata";
 import { usePackageDetail } from "../hooks/usePackageDetail";
 
-/**
- * Check if a formula has minimal data (from fast list) vs full data.
- */
+/** Whether this formula looks like a summary record and should be refetched. */
 function hasMinimalData(formula: Formula): boolean {
-  // Minimal formulae have missing or empty homepage, tap, or desc
+  // A summary record has missing or empty homepage, tap, or desc
   return !formula.homepage || !formula.tap || !formula.desc;
 }
 
@@ -21,7 +27,7 @@ export function FormulaInfo(props: {
   const { pop } = useNavigation();
   // Fetched once here and shared by both metadata blocks below. Always executed:
   // unlike a list row, this view exists only because the user opened it.
-  const packageDetail = usePackageDetail(props.formula.name, false, true);
+  const packageDetail = usePackageDetail(props.formula, true);
   const [formula, setFormula] = useState<Formula>(props.formula);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -60,6 +66,10 @@ export function FormulaInfo(props: {
           if (props.formula.installed?.length > 0) {
             fullFormula.installed = props.formula.installed;
           }
+          // Local `brew info --json=v2` always reports `requirements: []`, so
+          // the refetch would otherwise erase the "Can't Install" verdict the
+          // list computed from the API index.
+          fullFormula.requirements = props.formula.requirements ?? fullFormula.requirements;
           setFormula(fullFormula);
           uiLogger.log("Formula info loaded", {
             name: fullFormula.name,
@@ -70,6 +80,10 @@ export function FormulaInfo(props: {
         } else {
           toast.style = Toast.Style.Failure;
           toast.title = "Failed to load formula info";
+          toast.primaryAction = copyLogsAction(
+            `Failed to load formula info\n\nFormula: ${props.formula.name}\nbrew info --json=v2 returned no record.`,
+            { hideToast: true },
+          );
         }
       } catch (err) {
         clearTimeout(timeoutId);
@@ -81,6 +95,14 @@ export function FormulaInfo(props: {
         });
         toast.style = Toast.Style.Failure;
         toast.title = isTimeout ? "Formula info load timed out" : "Failed to load formula info";
+        toast.primaryAction = copyLogsAction(
+          [
+            isTimeout ? "Formula info load timed out" : "Failed to load formula info",
+            `Formula: ${props.formula.name}`,
+            `Error: ${ensureError(err).name}: ${ensureError(err).message}`,
+          ].join("\n"),
+          { hideToast: true },
+        );
       } finally {
         setIsLoading(false);
       }
@@ -92,7 +114,7 @@ export function FormulaInfo(props: {
   return (
     <Detail
       isLoading={isLoading}
-      markdown={formatInfo(formula)}
+      markdown={formatInfo(formula, packageStatus(packageDetail.data)?.detail)}
       metadata={
         <DetailMetadata
           rows={formulaMetadataRows(formula, {
@@ -111,7 +133,7 @@ export function FormulaInfo(props: {
           isInstalled={props.isInstalled}
           onAction={(result) => {
             pop();
-            props.onAction(result);
+            return props.onAction(result);
           }}
         />
       }
@@ -121,10 +143,12 @@ export function FormulaInfo(props: {
 
 /// Private
 
-function formatInfo(formula: Formula): string {
+function formatInfo(formula: Formula, status: string | undefined): string {
   return `
 # ${formula.name}
 ${formula.desc}
+
+${status ? `> ${status}` : ""}
 
 ${formatCaveats(formula)}
   `;

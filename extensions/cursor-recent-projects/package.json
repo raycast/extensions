@@ -1,8 +1,8 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "cursor-recent-projects",
-  "title": "Cursor",
-  "description": "Control Cursor directly from Raycast - Search and open recent projects, handle extensions and commands.",
+  "title": "Grok Build",
+  "description": "Search and open recent projects in the Grok Build AI code editor, open Finder items in Grok Build and install or manage Grok Build extensions.",
   "icon": "cursor-icon.png",
   "author": "degouville",
   "contributors": [
@@ -11,7 +11,11 @@
     "litomore",
     "michalzuch",
     "NirRosh",
-    "alexi.build"
+    "alexi.build",
+    "iloveitaly",
+    "tahashariff",
+    "Hadi04",
+    "radouane-tamouss"
   ],
   "categories": [
     "Applications",
@@ -20,6 +24,8 @@
   ],
   "keywords": [
     "cursor",
+    "grok build",
+    "grok",
     "vscode",
     "claude",
     "sonnet",
@@ -32,41 +38,71 @@
     {
       "name": "index",
       "title": "Search Recent Projects",
-      "subtitle": "Cursor",
-      "description": "Search and open recent projects from Cursor.",
+      "subtitle": "Grok Build",
+      "description": "Search and open recent projects from Grok Build.",
+      "keywords": [
+        "cursor",
+        "grok build",
+        "grok"
+      ],
       "mode": "view"
     },
     {
       "name": "open-with-cursor",
-      "title": "Open with Cursor",
-      "subtitle": "Cursor",
-      "description": "Opens the currently selected Finder item with Cursor.",
+      "title": "Open with Grok Build",
+      "subtitle": "Grok Build",
+      "description": "Opens the currently selected Finder or File Explorer item with Grok Build.",
+      "keywords": [
+        "cursor",
+        "grok build",
+        "grok"
+      ],
       "mode": "no-view"
     },
     {
       "name": "open-new-window",
       "title": "Open New Window",
-      "subtitle": "Cursor",
-      "description": "Opens a new Cursor window.",
+      "subtitle": "Grok Build",
+      "description": "Opens a new Grok Build window.",
+      "keywords": [
+        "cursor",
+        "grok build",
+        "grok"
+      ],
       "mode": "no-view"
     },
     {
       "name": "extensions",
       "title": "Show Installed Extensions",
-      "description": "Manage Installed Extensions",
+      "description": "Manage installed extensions.",
+      "keywords": [
+        "cursor",
+        "grok build",
+        "grok"
+      ],
       "mode": "view"
     },
     {
       "name": "install-extension",
       "title": "Install Extension",
-      "description": "Install Extensions from the Cursor Marketplace",
+      "description": "Install extensions from the Grok Build Marketplace.",
+      "keywords": [
+        "cursor",
+        "grok build",
+        "grok"
+      ],
       "mode": "view"
     },
     {
       "name": "active-workspaces",
       "title": "Show Active Workspaces",
-      "subtitle": "Cursor",
-      "description": "Show currently active Cursor windows and workspaces",
+      "subtitle": "Grok Build",
+      "description": "Show currently active Grok Build windows and workspaces.",
+      "keywords": [
+        "cursor",
+        "grok build",
+        "grok"
+      ],
       "mode": "view"
     }
   ],
@@ -103,14 +139,17 @@
       "type": "checkbox",
       "title": "Usability",
       "required": false,
-      "label": "Close Other Cursor Windows",
+      "label": "Close Other Grok Build Windows",
       "default": false,
-      "description": "Close other Cursor windows when opening a project"
+      "description": "Close other Grok Build windows when opening a project."
     },
     {
       "name": "terminalApp",
       "type": "appPicker",
-      "default": "com.apple.Terminal",
+      "default": {
+        "macOS": "com.apple.Terminal",
+        "Windows": "Terminal"
+      },
       "required": false,
       "title": "Terminal App",
       "description": "Select which Terminal App to use when opening with a terminal"
@@ -135,8 +174,8 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.83.1",
-    "@raycast/utils": "^1.17.0",
+    "@raycast/api": "^2.9.0",
+    "@raycast/utils": "^2.3.3",
     "lodash.get": "^4.4.2",
     "raycast-cross-extension": "^0.2.3",
     "run-applescript": "^6.1.0",
@@ -145,8 +184,8 @@
   "devDependencies": {
     "@raycast/eslint-config": "1.0.5",
     "@types/lodash.get": "^4.4.9",
-    "@types/node": "20.12.7",
-    "@types/react": "18.2.79",
+    "@types/node": "22.19.17",
+    "@types/react": "19.0.10",
     "@types/sql.js": "^1.4.9",
     "eslint": "^8.57.1",
     "eslint-plugin-react": "^7.36.1",
@@ -161,6 +200,7 @@
     "publish": "npx @raycast/api@latest publish"
   },
   "platforms": [
-    "macOS"
+    "macOS",
+    "Windows"
   ]
 }
