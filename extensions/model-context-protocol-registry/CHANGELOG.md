@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add PocketBase Cloud MCP Server] - {PR_MERGE_DATE}
+## [Add PocketBase Cloud MCP Server] - 2026-12-11
 
 - Add PocketBase Cloud to the official registry: create PocketBase instances, deploy websites and services, and manage collections, records, API rules and backups, with changes landing on a preview first. Hosted Streamable HTTP server at https://mcp.pocketbasecloud.com/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
