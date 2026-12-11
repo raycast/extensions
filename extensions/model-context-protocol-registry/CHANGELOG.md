@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Contrast MCP Server] - {PR_MERGE_DATE}
+## [Add Contrast MCP Server] - 2026-12-11
 
 - Add Contrast to the official registry: connect data to Lakeserve and query it with SQL. Set up a warehouse, connect sources, run ingestion, search the catalog, and run read-only SQL. Hosted Streamable HTTP server at https://contrastdb.com/api/mcp with OAuth 2.0 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Contrast account is required.
 
