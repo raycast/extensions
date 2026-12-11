@@ -1,5 +1,11 @@
 # Changelog
 
+## [Less Menu Shuffle. More Pipeline Clarity. 🚀] - 2026-12-10
+
+- ⭐ **Your favorites. Ready from the first click.** Saved repository ordering is ready when the menu opens—no brief reshuffle while favorites load.
+- 🛟 **Favorites hiccup? Your PRs stay within reach.** If saved favorites cannot be loaded, repositories remain accessible with a clear error.
+- ✅ **Approve the gate. Follow the run.** Personal approval checkmarks clear on the next successful refresh after a gate resolves. Each later gate gets a fresh start.
+
 ## [Your DevOps Control Tower, Upgraded 🚀] - 2026-12-10
 
 - ⭐ **Your repos. Front and center.** Favorite repositories and bring their active PRs to the top. Manage favorites in a searchable window that stays open while you organize.

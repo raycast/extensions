@@ -21,6 +21,101 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.zernio.com/mcp",
   },
   {
+    name: "trading-agent-data",
+    title: "Trading Agent Data",
+    description:
+      "Company financials from official filings and public registers in 13 markets, about 4.27 million companies, with every figure dated by its filing date so an agent can ask what was known as of a given date. Markets: the company registers of France, Belgium, Denmark, Sweden, Estonia, Latvia and Slovakia; US SEC EDGAR; Japan EDINET; Korea OpenDART; Taiwan TWSE; New Zealand registered charities; and Australian Taxation Office tax figures. 8 read-only tools: search_companies, get_latest_fundamentals, get_fundamentals_history, get_coverage, get_data_dictionary, get_company_status, compare_companies and get_group_structure. Official server run by WU Capital Limited. Hosted Streamable HTTP server at https://www.tradingagentapp.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; it works without a key on a demo tier, and a license key sent as a Bearer token adds full history and as_of queries.",
+    icon: "https://www.tradingagentapp.com/icon-app.svg",
+    homepage: "https://www.tradingagentapp.com/developers",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.tradingagentapp.com/api/mcp"],
+    },
+    remoteUrl: "https://www.tradingagentapp.com/api/mcp",
+  },
+  {
+    name: "doesitquantum",
+    title: "Does It Quantum",
+    description:
+      "Look up documented post-quantum support for software and cloud services. Read the key exchange and signature assessments separately, follow their sources, and generate visual support cards. Hosted Streamable HTTP, with anonymous read-only access.",
+    icon: "https://doesitquantum.com/favicon.svg",
+    homepage: "https://doesitquantum.com/mcp/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.doesitquantum.com/mcp"],
+    },
+    remoteUrl: "https://mcp.doesitquantum.com/mcp",
+  },
+  {
+    name: "warpsearch",
+    title: "WarpSearch",
+    description:
+      "Serverless search engine and vector database: full-text (BM25), vector, hybrid, geospatial and faceted search. Create collections, define schemas, index documents, run queries, filter results and aggregate data. Use it for RAG and agent retrieval, knowledge bases, product search, site search and log analytics. Queries in SQL, the native query language, or Elasticsearch, OpenSearch and Solr-compatible APIs. Official server run by WarpSearch. Hosted Streamable HTTP server at https://api.warpsearch.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Calls need a WarpSearch API key sent as a Bearer token; in Raycast, replace YOUR_WARPSEARCH_API_KEY in the Authorization header. Without a key, the server offers only sign-up: your agent can register you and you approve by email. Free tier available.",
+    icon: "https://warpsearch.io/assets/icons/logo-180.png",
+    homepage: "https://warpsearch.io/docs/agents",
+    configuration: {
+      command: "npx",
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://api.warpsearch.io/mcp",
+        "--header",
+        "Authorization:${WARPSEARCH_AUTH_HEADER}",
+      ],
+      env: {
+        WARPSEARCH_AUTH_HEADER: "Bearer YOUR_WARPSEARCH_API_KEY",
+      },
+    },
+    remoteUrl: "https://api.warpsearch.io/mcp",
+    headers: {
+      Authorization: "Bearer YOUR_WARPSEARCH_API_KEY",
+    },
+  },
+  {
+    name: "realtimer",
+    title: "Realtimer",
+    description:
+      "Read your saved Realtimer calls from your AI app: search past calls, open full transcripts and AI summaries, and ask for a follow-up email or the next steps agreed. Realtimer is a desktop app for Mac and Windows that answers the other person's questions from your own files during Zoom, Google Meet, Teams and WhatsApp calls; on Pro, every call is saved with a title, an AI summary and a transcript with timestamps. Two read-only tools, list_calls and get_call: nothing can be changed or deleted, and nothing is sent on your behalf. Official server run by Realtimer. Hosted Streamable HTTP server at https://realtimer.ai/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with dynamic client registration, no API key. Saved calls need Realtimer Pro (7-day free trial).",
+    icon: "https://realtimer.ai/logo.png",
+    homepage: "https://realtimer.ai/help/claude/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://realtimer.ai/api/mcp"],
+    },
+    remoteUrl: "https://realtimer.ai/api/mcp",
+  },
+  {
+    name: "feedmcp",
+    title: "FeedMCP",
+    description:
+      "Read-only public social media, creator marketing, ad library, and search trend data for your AI agent across 21 global and Chinese platforms (193 endpoints): Xiaohongshu (RedNote, including PGY creator rates and keyword metrics), Douyin (including Xingtu creator data and Ocean Engine trend index), WeChat Official Accounts (articles, full text, reads and engagement), WeChat Channels, WeChat Search, Weibo, Bilibili, Zhihu, Kuaishou, TikTok, YouTube (with transcripts), Instagram, X, Reddit, LinkedIn, Threads, Pinterest, Telegram, Facebook, and Meta and Google ad libraries. Four tools: find, describe, call, and account. find and describe work without an account so an agent can inspect endpoints and prices first. Pay per call from $0.0003 with failed calls free ($0.10 free trial credit, no card). Hosted Streamable HTTP server at https://api.feedmcp.com/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration) or Bearer API key. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy.",
+    icon: "https://raw.githubusercontent.com/FeedMCP/codex-feedmcp/main/plugins/feedmcp/assets/logo.png",
+    homepage: "https://feedmcp.com/mcp/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.feedmcp.com/mcp"],
+    },
+    remoteUrl: "https://api.feedmcp.com/mcp",
+  },
+  {
+    name: "craftcamp-web-intel",
+    title: "CraftCamp Web Intelligence",
+    description:
+      "Ten hosted pure-HTTP web intelligence MCP servers on Apify ($0 Actor start fee, pay per result only, $5/mo free Apify credit; published by CraftCamp1 under Apify publisher salmon_chaparral): multi-ATS career jobs (Greenhouse, Lever, Ashby, Workable, SmartRecruiters), B2B domain contacts and DNS MX/SPF/DMARC hygiene, Shopify store and 130+ app detector, llms.txt and AI crawler SEO/GEO auditor, Apple App Store and Google Play reviews and charts, Google News/RSS/Markdown, Polymarket and Kalshi odds and orderbooks, SEC EDGAR 10-K/XBRL/Form 4/Form D, Substack and Apple Podcasts, and Chrome/VS Code/WordPress extensions. Hosted Streamable HTTP server with Apify OAuth 2.1 or Bearer API token. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://apify-image-uploads-prod.s3.us-east-1.amazonaws.com/fou3LW1wuNgE3g2fd-actor-aD85ep1wmsQuhOzfv-SuWpghrccg-icon.png",
+    homepage: "https://craftcamp1.github.io/apify-mcp-servers/",
+    configuration: {
+      command: "npx",
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://mcp.apify.com/?tools=salmon_chaparral/ats-career-jobs-mcp,salmon_chaparral/domain-contact-tech-enricher,salmon_chaparral/shopify-store-intel,salmon_chaparral/seo-llms-auditor,salmon_chaparral/mobile-app-store-intel,salmon_chaparral/news-rss-article-mcp,salmon_chaparral/prediction-markets-mcp,salmon_chaparral/sec-edgar-filings-mcp,salmon_chaparral/substack-podcast-intel,salmon_chaparral/extension-plugin-intel",
+      ],
+    },
+    remoteUrl:
+      "https://mcp.apify.com/?tools=salmon_chaparral/ats-career-jobs-mcp,salmon_chaparral/domain-contact-tech-enricher,salmon_chaparral/shopify-store-intel,salmon_chaparral/seo-llms-auditor,salmon_chaparral/mobile-app-store-intel,salmon_chaparral/news-rss-article-mcp,salmon_chaparral/prediction-markets-mcp,salmon_chaparral/sec-edgar-filings-mcp,salmon_chaparral/substack-podcast-intel,salmon_chaparral/extension-plugin-intel",
+  },
+  {
     name: "neattrim",
     title: "Neattrim",
     description:
@@ -6369,7 +6464,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     title: "HappyHorse",
     description:
       "Generate and edit videos using prompts, images or reference media, then retrieve the finished clips. Sign in with an Ace Data Cloud account. Usage is billed to that account.",
-    icon: "https://cdn.acedata.cloud/2841e8c719.png",
+    icon: "https://img.alicdn.com/imgextra/i1/O1CN01HtmeRD1ubFJYSMwQf_!!6000000006055-2-tps-160-160.png",
     homepage: "https://github.com/AceDataCloud/HappyHorseMCP",
     configuration: {
       command: "npx",

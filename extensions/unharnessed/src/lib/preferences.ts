@@ -1,4 +1,4 @@
-import { getPreferenceValues } from "@raycast/api";
+import { type Application, getPreferenceValues } from "@raycast/api";
 import path from "path";
 import { expandPath, isWindows } from "@/lib/platform";
 
@@ -15,6 +15,8 @@ export interface Settings {
   goalTokenBudget: number;
   defaultThinking?: ThinkingLevel;
   terminal: TerminalChoice;
+  /** The Editor preference, when set; projects open in VS Code otherwise. */
+  editor?: Application;
   /** The Sessions Folder preference, when set. */
   sessionsDirOverride?: string;
 }
@@ -58,6 +60,7 @@ export function getSettings(): Settings {
     goalTokenBudget: parsePositiveInteger(prefs.goalTokenBudget) ?? DEFAULT_GOAL_TOKEN_BUDGET,
     defaultThinking: THINKING_LEVELS.includes(thinking as ThinkingLevel) ? (thinking as ThinkingLevel) : undefined,
     terminal: terminalFor(prefs.terminal),
+    editor: prefs.editor,
     sessionsDirOverride: prefs.sessionsDir?.trim() ? path.resolve(expandPath(prefs.sessionsDir)) : undefined,
   };
 }

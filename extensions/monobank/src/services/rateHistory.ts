@@ -60,21 +60,46 @@ export async function recordRates(rates: CurrencyRate[], at = Date.now()) {
   }
 }
 
+/** Every day of the history, oldest first. Empty when there's none or it can't be read. */
+export async function getRateSnapshots(): Promise<RatesSnapshot[]> {
+  try {
+    const history = await readHistory();
+    // "YYYY-MM-DD" sorts by date.
+    return Object.keys(history?.days ?? {})
+      .sort()
+      .map((day) => ({ day, rates: history!.days[day] }));
+  } catch (error) {
+    console.error(error);
+    return [];
+  }
+}
+
+/** The newest of `snapshots` (oldest first) from before `beforeDay` ("YYYY-MM-DD"). */
+export function findPreviousSnapshot(snapshots: RatesSnapshot[], beforeDay: string) {
+  return snapshots.filter((snapshot) => snapshot.day < beforeDay).pop();
+}
+
 /**
  * The newest snapshot from before `beforeDay` ("YYYY-MM-DD"), usually yesterday's. Pass the day of the rates
  * being shown, so rates cached yesterday are compared with the day before, not with themselves.
  */
 export async function getPreviousSnapshot(beforeDay: string): Promise<RatesSnapshot | undefined> {
-  try {
-    const history = await readHistory();
-    const day = Object.keys(history?.days ?? {})
-      .filter((day) => day < beforeDay)
-      .sort()
-      .pop();
+  return findPreviousSnapshot(await getRateSnapshots(), beforeDay);
+}
 
-    return day ? { day, rates: history!.days[day] } : undefined;
-  } catch (error) {
-    console.error(error);
-    return undefined;
-  }
+/** Noon of a local day ("YYYY-MM-DD"), in unix milliseconds: where a day's snapshot is placed on a chart. */
+function toDayTime(day: string) {
+  const [year, month, date] = day.split("-").map(Number);
+  return new Date(year, month - 1, date, 12).getTime();
+}
+
+/**
+ * One value of a rate on each day of `snapshots` that has it, oldest first, for a chart. `field` is which value:
+ * see `getChangeField`.
+ */
+export function getRatePoints(snapshots: RatesSnapshot[], rateId: string, field: keyof RateSnapshot) {
+  return snapshots.flatMap((snapshot) => {
+    const value = snapshot.rates[rateId]?.[field];
+    return value === undefined ? [] : [{ time: toDayTime(snapshot.day), value }];
+  });
 }
