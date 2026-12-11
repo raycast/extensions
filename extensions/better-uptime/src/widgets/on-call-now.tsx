@@ -88,10 +88,10 @@ export default function OnCallNowWidget() {
             id={row.id}
             icon={{ value: circle, tooltip: row.isCurrent ? "On call now" : "Coming up" }}
             title={users.length > 0 ? users.map(getUserLabel).join(", ") : "No One on Call"}
-            // Only when the schedules belong to different teams, to tell the rows apart
-            subtitle={showTeam ? row.schedule.attributes.team_name : undefined}
             // The times are a hover away, so the row stays short enough to read at any width
             accessories={[
+              // The team sits at the end of the row, and only when the schedules belong to different teams
+              ...(showTeam && row.schedule.attributes.team_name ? [{ text: row.schedule.attributes.team_name }] : []),
               ...(row.shift?.override
                 ? [
                     {
