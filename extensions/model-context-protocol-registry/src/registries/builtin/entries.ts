@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "domandata",
+    title: "Domandata",
+    description:
+      "Build, preview, deploy and export academic research surveys from your AI assistant: survey experiments with random assignment, conjoint and MaxDiff, branching and Flow logic, quotas, translations, quality rules, version history and comments, plus CSV, SPSS and Stata exports with a codebook. 36 tools, with read and edit tools for each area of the survey editor; permanent deletions, publishing and reading respondent data each require an explicit confirm flag. Official server run by Domandata. Hosted Streamable HTTP server at https://www.domandata.net/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in with your Domandata account, no API key. A free account works.",
+    icon: "https://www.domandata.net/icons/domandata-icon-512.png",
+    homepage: "https://www.domandata.net/help/connect-ai-assistants-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.domandata.net/mcp"],
+    },
+    remoteUrl: "https://www.domandata.net/mcp",
+  },
+  {
     name: "gaugedb",
     title: "GaugeDB",
     description:
