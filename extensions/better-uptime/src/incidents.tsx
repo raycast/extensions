@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Color, List, useNavigation } from "@raycast/api";
-import { ActionCopyScreenshotUrl, ActionDeleteIncident } from "./actions";
+import { ActionCopyScreenshotUrl, ActionDeleteIncident, ActionOpenInBetterStack } from "./actions";
 import { getApiUrl, getAuthHeaders } from "./api";
 import { IncidentItem, IncidentsResponse } from "./interface";
 import { useFetch } from "@raycast/utils";
@@ -207,6 +207,7 @@ function Incident({ item, onDeleted }: { item: IncidentItem; onDeleted: () => vo
       }
       actions={
         <ActionPanel>
+          <ActionOpenInBetterStack resource="incidents" item={item} />
           {item.attributes.url && <Action.OpenInBrowser title="Open URL in Browser" url={item.attributes.url} />}
           {item.attributes.screenshot_url && (
             <>

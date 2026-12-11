@@ -21,6 +21,7 @@ export interface MonitorItemAttributes {
   monitor_group_id: string | number | null;
   http_method: string | null;
   regions: string[] | null;
+  team_id?: string;
   port?: string | null;
   required_keyword?: string | null;
   expected_status_codes?: number[] | null;
@@ -57,6 +58,7 @@ export interface IncidentItemAttributes {
   status: string;
   // Whether the incident belongs to another team that escalated it to this one
   shared?: boolean;
+  team_id?: string;
   team_name: string;
   response_content: string | null;
   response_options: string | null;
@@ -102,6 +104,7 @@ export interface HeartbeatItemAttributes {
   paused?: boolean;
   paused_at?: string | null;
   heartbeat_group_id: string | number | null;
+  team_id?: string;
 }
 
 export interface HeartbeatsState {

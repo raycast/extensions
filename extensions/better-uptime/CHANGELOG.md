@@ -7,6 +7,7 @@
 - Add a Monitor Current Tab command to add a monitor for the page open in your browser
 - Add more monitor types to Add Monitor (expected status code, keyword, TCP, UDP, SMTP, POP3, IMAP and DNS), along with groups, regions and request timeouts
 - Add actions to pause and resume monitors and heartbeats
+- Add an Open in Better Stack action to monitors, heartbeats and incidents
 - Add a status filter to monitors and heartbeats, and show the ones that are down first
 - Show all monitors and heartbeats instead of only the first 50, including in Raycast AI
 - Show monitors and heartbeats right away from the last time they loaded, while they refresh

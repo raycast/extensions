@@ -99,3 +99,5 @@ export const regions = [
   { value: "as", title: "Asia" },
   { value: "au", title: "Australia" },
 ];
+
+export const dashboardUrl = "https://incidents.betterstack.com";

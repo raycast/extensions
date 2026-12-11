@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Color, Icon, Keyboard, List, useNavigation } from "@raycast/api";
 import { useState } from "react";
-import { ActionDeleteHeartbeat, ActionToggleHeartbeatPause } from "./actions";
+import { ActionDeleteHeartbeat, ActionOpenInBetterStack, ActionToggleHeartbeatPause } from "./actions";
 import AddHeartbeatCommand from "./add-heartbeat";
 import { statusMap, statusOrder } from "./constants";
 import { formatDuration } from "./format";
@@ -172,6 +172,7 @@ function Heartbeat({
           <ActionPanel.Section>
             {/* Opening the URL would send a heartbeat, so it can only be copied */}
             <Action.CopyToClipboard title="Copy Heartbeat URL" content={attributes.url} />
+            <ActionOpenInBetterStack resource="heartbeats" item={item} />
             <Action.CopyToClipboard title="Copy Heartbeat ID" content={item.id} />
           </ActionPanel.Section>
           <ActionPanel.Section>

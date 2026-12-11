@@ -1,6 +1,7 @@
 import { Action, Alert, Clipboard, Color, confirmAlert, Icon, Keyboard, showToast, Toast } from "@raycast/api";
 import { apiFetch } from "./api";
 import { endpoints } from "./constants";
+import { getDashboardUrl } from "./format";
 import { MutateHeartbeats, MutateMonitors } from "./hooks";
 import { HeartbeatItem, IncidentItem, MonitorItem } from "./interface";
 import { getErrorMessage } from "./utils";
@@ -15,6 +16,23 @@ export function ActionCopyScreenshotUrl({ url }: { url: string }) {
 
         showToast({ title: "Copied", message: "Screenshot URL copied to clipboard" });
       }}
+    />
+  );
+}
+
+export function ActionOpenInBetterStack({
+  resource,
+  item,
+}: {
+  resource: "monitors" | "heartbeats" | "incidents";
+  item: MonitorItem | HeartbeatItem | IncidentItem;
+}) {
+  return (
+    <Action.OpenInBrowser
+      title="Open in Better Stack"
+      icon="command-icon.png"
+      url={getDashboardUrl(resource, item.id, item.attributes.team_id)}
+      shortcut={Keyboard.Shortcut.Common.Open}
     />
   );
 }

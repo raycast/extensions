@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Color, Icon, Keyboard, List, useNavigation } from "@raycast/api";
 import { useState } from "react";
-import { ActionDeleteMonitor, ActionToggleMonitorPause, getMonitorName } from "./actions";
+import { ActionDeleteMonitor, ActionOpenInBetterStack, ActionToggleMonitorPause, getMonitorName } from "./actions";
 import AddMonitorCommand from "./add-monitor";
 import { monitorTypeTitles, statusMap, statusOrder } from "./constants";
 import { formatDuration, isHttpUrl } from "./format";
@@ -194,6 +194,7 @@ function Monitor({ item, mutate, onChanged }: { item: MonitorItem; mutate: Mutat
         <ActionPanel>
           <ActionPanel.Section>
             {isHttp && attributes.url && <Action.OpenInBrowser title="Open URL in Browser" url={attributes.url} />}
+            <ActionOpenInBetterStack resource="monitors" item={item} />
             {attributes.url && (
               <Action.CopyToClipboard
                 title={isHttp ? "Copy URL" : "Copy Host"}

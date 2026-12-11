@@ -1,3 +1,5 @@
+import { dashboardUrl } from "./constants";
+
 const units = [
   { seconds: 86400, name: "day" },
   { seconds: 3600, name: "hour" },
@@ -36,4 +38,9 @@ export function normalizeUrl(value: string) {
   } catch {
     return value.trim().replace(/\/$/, "");
   }
+}
+
+// Links to an item in the Better Stack dashboard. Team "0" stands for the team you're signed in to.
+export function getDashboardUrl(resource: "monitors" | "heartbeats" | "incidents", id: string, teamId?: string | null) {
+  return `${dashboardUrl}/team/${encodeURIComponent(teamId || "0")}/${resource}/${encodeURIComponent(id)}`;
 }
