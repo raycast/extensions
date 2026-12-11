@@ -100,6 +100,7 @@ const api = {
   showHUD: async () => {},
   popToRoot: async () => {},
   launchCommand: async () => {},
+  open: async () => {},
   LocalStorage: {
     getItem: async (k) => local.get(k),
     setItem: async (k, v) => {
