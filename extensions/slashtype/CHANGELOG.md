@@ -1,6 +1,6 @@
 # Slashtype Changelog
 
-## [Import Limit Next Step] - {PR_MERGE_DATE}
+## [Import Limit Next Step] - 2026-12-11
 
 - When an import does not fit in the free library, say how many snippets were left out and how to bring them in, with Get the Personal Library as the first action.
 
