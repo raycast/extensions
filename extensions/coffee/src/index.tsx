@@ -23,19 +23,11 @@ import {
   getCaffeinationState,
   stopLegacyCaffeinate,
   CaffeinationState,
+  DURATION_PRESETS,
+  EMPTY_STATE,
 } from "./utils";
 import { maybeAutoCaffeinate } from "./status";
 import { useMenuVisibility } from "./hooks/useMenuVisibility";
-
-const DURATION_PRESETS: { label: string; seconds: number }[] = [
-  { label: "10 Minutes", seconds: 10 * 60 },
-  { label: "30 Minutes", seconds: 30 * 60 },
-  { label: "1 Hour", seconds: 1 * 3600 },
-  { label: "2 Hours", seconds: 2 * 3600 },
-  { label: "4 Hours", seconds: 4 * 3600 },
-  { label: "8 Hours", seconds: 8 * 3600 },
-  { label: "12 Hours", seconds: 12 * 3600 },
-];
 
 function useCaffeinateInfo() {
   // Raycast relaunches the menu bar command on every click; the cached result
@@ -48,15 +40,6 @@ function useCaffeinateInfo() {
   }, [revalidate]);
   return result;
 }
-
-const EMPTY_STATE: CaffeinationState = {
-  isRunning: false,
-  isManaged: false,
-  sessionId: null,
-  externalCount: process.platform === "win32" ? null : 0,
-  totalSeconds: null,
-  startTime: null,
-};
 
 // A stop whose follow-up read failed reports no count, but the processes it didn't stop still run.
 function withUntouched(stopped: CaffeinationState, untouched: number | null): CaffeinationState {
@@ -232,6 +215,18 @@ export default function Command(props: LaunchProps) {
     }
   };
 
+  const handleShowBlockers = async () => {
+    try {
+      await launchCommand({ name: "showSleepBlockers", type: LaunchType.UserInitiated });
+    } catch (error) {
+      await showFailure({
+        style: Toast.Style.Failure,
+        title: "Failed to open Show Sleep Blockers",
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
+  };
+
   if (!isVisible) {
     return null;
   }
@@ -265,6 +260,7 @@ export default function Command(props: LaunchProps) {
               <MenuBarExtra.Item
                 title="External caffeination"
                 subtitle={externalCount > 0 ? externalSummary : "None"}
+                onAction={handleShowBlockers}
               />
             ))}
           <MenuBarExtra.Item
