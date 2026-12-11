@@ -14,6 +14,17 @@ This is a [Raycast](https://raycast.com/) extension that allows you to monitor y
 
 The 10-second background refresh updates CPU and storage without starting external programs. Memory uses the same macOS accounting as the Memory tab and updates when you open the menu. Between openings, the menu-bar title keeps the last Memory value. Network, temperature, and battery work the same way. These values remain unavailable until the first user-opened collection.
 
+## Widget
+
+Add **System Monitor** from Manage Widgets in Raycast to see CPU, memory, disk and battery gauges in Root Search.
+
+- **CPU** shows the busy share of all cores. Hover for the user and system split and the 1-minute load average.
+- **Memory** uses the same accounting as the Memory tab, and its colour follows macOS memory pressure. Hover for compressed memory and swap.
+- **Disk** shows how full the startup disk is and how much space is free. macOS can reclaim purgeable space on top of that figure.
+- **Battery** shows the charge and the time left. Macs without a battery don't get this gauge.
+
+Click a gauge to open the matching Activity Monitor tab. The widget settings turn each gauge on or off, switch between rings and dials, and set the refresh interval. The widget samples only while Raycast shows it, and it doesn't sample a hidden gauge. If a reading fails, its gauge dims and keeps the last value until the next successful read.
+
 ## Disk I/O
 
 ❕ The I/O rate on the boot volume's pane comes from `iostat`, which reports **combined** read and write throughput — macOS does not split the two.

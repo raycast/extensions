@@ -9,8 +9,12 @@ const COMMAND_TIMEOUT_MS = 30_000;
 
 /** Shell-free command execution. Uses execFile() instead of exec() to spawn
  *  binaries directly without /bin/sh, preventing zombie process accumulation. */
-export const execf = async (file: string, args: string[] = [], maxBuffer?: number): Promise<string> => {
-  const { stdout } = await execFileP(file, args, { timeout: COMMAND_TIMEOUT_MS, ...(maxBuffer ? { maxBuffer } : {}) });
+export const execf = async (
+  file: string,
+  args: string[] = [],
+  { maxBuffer, timeoutMs = COMMAND_TIMEOUT_MS }: { maxBuffer?: number; timeoutMs?: number } = {},
+): Promise<string> => {
+  const { stdout } = await execFileP(file, args, { timeout: timeoutMs, ...(maxBuffer ? { maxBuffer } : {}) });
   return String(stdout).trim();
 };
 
