@@ -1,6 +1,6 @@
 # Yab Control Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-11
 
 - Search Tabs: switch to, pin, rename, move to another space and close tabs.
 - Switch Space: switch to, rename and create spaces.
