@@ -426,7 +426,7 @@ function shortWindowLabelOf(
   }
   const cleaned = label
     .replace(/\bGemini Models\b/i, "Gemini")
-    .replace(/\bClaude and GPT models\b/i, "Cl/GPT")
+    .replace(/\bClaude and GPT models\b/i, "Claude/GPT")
     .replace(/\bCursor Models\b/i, "Cursor")
     .replace(/\bOther Models\b/i, "Other")
     .replace(/\b5-hour\b/i, "5h")
@@ -1074,7 +1074,7 @@ export function buildCompactRowGroups(
         });
         rows.push({
           key: `${group.key}:3p`,
-          title: suffix ? `AG Cl/GPT ${suffix}` : "AG Cl/GPT",
+          title: suffix ? `AG Claude/GPT ${suffix}` : "AG Claude/GPT",
           checkedAt: group.checkedAt,
           tightest: tpTightest,
           buckets: thirdParty.map((w) => ({
