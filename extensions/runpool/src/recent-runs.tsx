@@ -6,9 +6,12 @@ import { useRequirements } from "./hooks/useRequirements";
 import {
   configuredRepositories,
   enrichWorkflowRuns,
+  requestedLabels,
   runStatus,
   runSubtitle,
   SourceFailure,
+  waitedFor,
+  waitingJobs,
   WorkflowRun,
   WorkflowRunPager,
 } from "./lib/github";
@@ -182,6 +185,68 @@ export default function Command() {
     return <Requirements missing={state.error.reason === "missing" ? "gh" : "gh-auth"} onRecheck={retry} />;
   }
 
+  // Partitioned rather than filtered twice, so a run appears exactly once and
+  // the order inside each section is the recency order the pager produced.
+  const waiting: WorkflowRun[] = [];
+  const rest: WorkflowRun[] = [];
+  for (const run of state.runs) (waitingJobs(run).length > 0 ? waiting : rest).push(run);
+
+  function row(run: WorkflowRun, isWaiting: boolean) {
+    const pullRequest = run.pullRequests?.[0];
+    const [owner, repository] = run.repository.split("/");
+    // A waiting row answers a different question from a historical one. How
+    // long it has waited and which labels it is asking for are the two facts
+    // that say whether a pool can ever serve it; the runner column is blank by
+    // definition, and repeating "Runner not assigned" on every row of a
+    // section that means exactly that is noise.
+    const held = isWaiting ? waitingJobs(run) : [];
+    const accessories = isWaiting
+      ? [
+          ...(requestedLabels(held) ? [{ text: requestedLabels(held) as string, icon: Icon.Tag }] : []),
+          ...(waitedFor(run) ? [{ text: `waiting ${waitedFor(run)}` }] : []),
+          { tag: { value: `${held.length} job(s)`, color: Color.Orange } },
+        ]
+      : [
+          ...(runnerText(run) ? [{ text: runnerText(run) as string }] : []),
+          ...(timeAgo(run.createdAt) ? [{ text: timeAgo(run.createdAt) as string }] : []),
+          { tag: { value: runStatus(run), color: statusColor(run) } },
+        ];
+    return (
+      <List.Item
+        key={run.key}
+        icon={{ source: githubAvatar(owner), fallback: Icon.TwoPeople, mask: Image.Mask.RoundedRectangle }}
+        title={`${repository ?? run.repository} / ${run.workflow}`}
+        subtitle={runSubtitle(run)}
+        accessories={accessories}
+        actions={
+          <ActionPanel>
+            <Action.Push
+              title="Show Jobs"
+              icon={Icon.List}
+              target={<WorkflowRunDetail run={run} pools={state.pools} />}
+            />
+            <Action.OpenInBrowser title="Open Run on GitHub" icon={Icon.ArrowNe} url={run.url} />
+            {pullRequest && (
+              <Action.OpenInBrowser
+                title="Open Pull Request"
+                icon={Icon.TwoPeople}
+                url={pullRequest.html_url}
+                shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
+              />
+            )}
+            <Action.OpenInBrowser
+              title="Open Repository"
+              icon={Icon.Book}
+              url={`https://github.com/${run.repository}`}
+            />
+            <Action.CopyToClipboard title="Copy Run URL" content={run.url} />
+            <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={retry} />
+          </ActionPanel>
+        }
+      />
+    );
+  }
+
   const warning = state.failures.length
     ? `Could not read ${state.failures.map((failure) => failure.repository).join(", ")}`
     : undefined;
@@ -198,50 +263,14 @@ export default function Command() {
           <List.Item icon={Icon.Warning} title={warning} />
         </List.Section>
       )}
-      {state.runs.map((run) => {
-        const pullRequest = run.pullRequests?.[0];
-        const runner = runnerText(run);
-        const ago = timeAgo(run.createdAt);
-        const [owner, repository] = run.repository.split("/");
-        return (
-          <List.Item
-            key={run.key}
-            icon={{ source: githubAvatar(owner), fallback: Icon.TwoPeople, mask: Image.Mask.RoundedRectangle }}
-            title={`${repository ?? run.repository} / ${run.workflow}`}
-            subtitle={runSubtitle(run)}
-            accessories={[
-              ...(runner ? [{ text: runner }] : []),
-              ...(ago ? [{ text: ago }] : []),
-              { tag: { value: runStatus(run), color: statusColor(run) } },
-            ]}
-            actions={
-              <ActionPanel>
-                <Action.Push
-                  title="Show Jobs"
-                  icon={Icon.List}
-                  target={<WorkflowRunDetail run={run} pools={state.pools} />}
-                />
-                <Action.OpenInBrowser title="Open Run on GitHub" icon={Icon.ArrowNe} url={run.url} />
-                {pullRequest && (
-                  <Action.OpenInBrowser
-                    title="Open Pull Request"
-                    icon={Icon.TwoPeople}
-                    url={pullRequest.html_url}
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
-                  />
-                )}
-                <Action.OpenInBrowser
-                  title="Open Repository"
-                  icon={Icon.Book}
-                  url={`https://github.com/${run.repository}`}
-                />
-                <Action.CopyToClipboard title="Copy Run URL" content={run.url} />
-                <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={retry} />
-              </ActionPanel>
-            }
-          />
-        );
-      })}
+      {waiting.length > 0 && (
+        <List.Section title="Waiting" subtitle={`${waiting.length} run(s) with a job nothing has picked up`}>
+          {waiting.map((run) => row(run, true))}
+        </List.Section>
+      )}
+      <List.Section title={waiting.length > 0 ? "Recent" : undefined}>
+        {rest.map((run) => row(run, false))}
+      </List.Section>
 
       {!state.loading && state.error !== undefined && (
         <List.EmptyView

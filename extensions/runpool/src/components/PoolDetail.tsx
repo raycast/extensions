@@ -18,7 +18,7 @@ export function PoolDetail({ pool }: { pool: Pool }) {
   const repos = pool.scope === "org" ? pool.watch : [pool.target];
 
   return (
-    <List navigationTitle={`${pool.name} — ${repos.length} ${repos.length === 1 ? "repository" : "repositories"}`}>
+    <List navigationTitle={`${pool.name} (${repos.length} ${repos.length === 1 ? "repository" : "repositories"})`}>
       <List.Section
         title={pool.scope === "org" ? `Organisation pool: ${pool.target}` : "Repository pool"}
         subtitle={
