@@ -1,9 +1,10 @@
 import { Action, ActionPanel, Icon, LaunchType, Widget, launchCommand } from "@raycast/api";
+import { addMinutes, differenceInMinutes, intervalToDuration } from "date-fns";
 import { REFRESH_INTERVAL, REVALIDATE_INTERVAL } from "../../constants";
 import { useInterval } from "../../hooks/use-interval";
 import { useRerender } from "../../hooks/use-rerender";
 import type { Schedule } from "../../types/schedules";
-import { formatTimeRange } from "../../utils/format-time";
+import { formatDuration, formatTime, formatTimeRange } from "../../utils/format-time";
 
 interface SchedulesWidgetProps {
   command: string;
@@ -24,13 +25,21 @@ function SchedulesWidgetSection({ schedule, now }: SchedulesWidgetSectionProps) 
   }
 
   const mode = schedule.detail ? `${game.mode.name} (${schedule.detail})` : game.mode.name;
+  const minutesRemaining = differenceInMinutes(game.to, now, { roundingMethod: "ceil" });
+  const duration = intervalToDuration({ start: now, end: addMinutes(now, minutesRemaining) });
 
   return (
     <>
       <Widget.List.Item
+        icon={{
+          value: game.mode.icon,
+          tooltip: `${mode} · ${game.rule.name} · ${formatTimeRange(game.from, game.to)}`,
+        }}
         title={game.rule.name}
         subtitle={schedule.detail}
-        icon={{ value: game.rule.icon, tooltip: `${mode} · ${formatTimeRange(game.from, game.to)}` }}
+        accessories={[
+          { text: formatDuration(duration, { style: "narrow" }), tooltip: `Ends at ${formatTime(game.to)}` },
+        ]}
       />
       {game.stages.map((stage) => (
         <Widget.List.Item key={stage.name} title={stage.name} />
