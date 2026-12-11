@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add FlatInbox MCP Server] - 2026-12-11
+
+- Add FlatInbox: search and read your business email and its attachments, and draft replies. Hosted at https://flatinbox.com/mcp with OAuth sign-in.
+
 ## [Add Kamai MCP Server] - 2026-12-11
 
 - Add Kamai to the official registry: Upload PDF plans; get rooms, areas, walls, doors, windows and plumbing fixtures. Measured takeoff tables and a marked-up PDF of each plan.
