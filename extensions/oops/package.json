@@ -1,8 +1,8 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "oops",
-  "title": "Oops",
-  "description": "Fix text typed in the wrong keyboard layout (e.g. ghbdtn → привет): copy the converted text and switch the keyboard. Supports all 262 macOS keyboard layouts.",
+  "title": "Oops – Typed in the Wrong Layout?",
+  "description": "Fix text typed in the wrong keyboard layout and switch to the right one. Works with all 262 macOS layouts.",
   "icon": "extension-icon.png",
   "author": "farzin_firoozi",
   "license": "MIT",
@@ -17,14 +17,13 @@
     {
       "name": "fix-it",
       "title": "Fix It",
-      "subtitle": "Oops",
-      "description": "Convert the selected text (or clipboard) to the other layout, copy it and switch the keyboard.",
+      "description": "Convert text typed in the wrong layout, copy the result and switch the keyboard.",
       "mode": "no-view",
       "arguments": [
         {
           "name": "text",
           "type": "text",
-          "placeholder": "Text (optional)",
+          "placeholder": "Text",
           "required": false
         }
       ],
@@ -40,14 +39,13 @@
     {
       "name": "fix-it-as",
       "title": "Fix It as",
-      "subtitle": "Oops",
-      "description": "Pick the layout to convert to, with a live preview of the text in each layout.",
+      "description": "Choose the target layout from a live preview of your text in each layout.",
       "mode": "view",
       "arguments": [
         {
           "name": "text",
           "type": "text",
-          "placeholder": "Text (optional)",
+          "placeholder": "Text",
           "required": false
         }
       ],
@@ -62,7 +60,6 @@
     {
       "name": "fix-it-settings",
       "title": "Fix It Settings",
-      "subtitle": "Oops",
       "description": "Open the Oops settings to give Fix It a keyboard shortcut.",
       "mode": "no-view",
       "keywords": [
