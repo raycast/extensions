@@ -1,6 +1,14 @@
 # Spotify Player Changelog
 
-## [Spotify Player Widget] - {PR_MERGE_DATE}
+## [Play From the Queue Without Losing It] - 2026-12-11
+
+- Playing a song from **Queue** skips forward to it, as the Spotify app does, instead of replacing the queue with that one song. The songs after it and the playlist or album you were in keep playing. Spotify's API has no way to jump to a queue position, so the skips are sent together, and a jump that stops before or goes past the song says so.
+- Pressing Play on another song while a jump is still running shows "Still skipping ahead..." and doesn't skip, so two jumps can't add up and go too far.
+- **Queue** shows what's playing in a **Now Playing** section above **Next Up**, with animated bars while it plays and still bars while it's paused. Its main action is Pause, or Play when paused, which resumes the same song and keeps the queue.
+- The Now Playing row stays in sync when you pause, resume or change songs in another app or device. Pausing or resuming when Spotify is already in that state no longer fails with "Restriction violated".
+- After a jump or a reload, the selection stays on the song it was on and scrolls to it as the queue moves up.
+
+## [Spotify Player Widget] - 2026-12-11
 
 - Add a **Spotify Player** widget that shows the current track with its artwork, and lets you play, pause and change tracks without leaving Raycast. It reads playback from the Spotify app, so it works on macOS only.
 

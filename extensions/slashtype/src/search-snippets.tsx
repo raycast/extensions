@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Icon, Keyboard, List, openExtensionPreferences } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useState } from "react";
-import { asCodeBlock, LIBRARY_PAGE, MAC_DOWNLOAD, slashtype, SlashtypeError, type Snippet } from "./api";
+import { asCodeBlock, LIBRARY_PAGE, MAC_DOWNLOAD, PLAN_PAGE, slashtype, SlashtypeError, type Snippet } from "./api";
 import { Connect } from "./connect";
 import CreateSnippet from "./create-snippet";
 import ImportRaycastSnippets from "./import-raycast-snippets";
@@ -103,6 +103,7 @@ export default function Command() {
                   shortcut={Keyboard.Shortcut.Common.Open}
                 />
                 <Action.OpenInBrowser title="Download Slashtype for Mac" icon={Icon.Download} url={MAC_DOWNLOAD} />
+                <Action.OpenInBrowser title="Sync Across Macs & Teams" icon={Icon.Globe} url={PLAN_PAGE} />
                 <Action
                   title="Reload"
                   icon={Icon.ArrowClockwise}

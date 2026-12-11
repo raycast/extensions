@@ -9,18 +9,12 @@ import {
   showHUD,
 } from "@raycast/api";
 import { useEffect, useState } from "react";
-import { scanSparkleUpdates } from "./utils/sparkle-scanner";
-import { scanCaskUpdates } from "./utils/cask-scanner";
-import { scanMasUpdates } from "./utils/mas-scanner";
-import { getStoredUpdatesSync, storeUpdates } from "./utils/update-store";
+import { scanAndStoreUpdates } from "./utils/scan-all";
+import { SOURCE_ICON } from "./utils/source-style";
+import { updateId } from "./utils/sources";
+import { getStoredUpdatesSync } from "./utils/update-store";
 import { getToolStatus } from "./utils/tool-status";
-import type { AppUpdate, ToolStatus, UpdateSource } from "./utils/types";
-
-const SOURCE_ICONS: Record<UpdateSource, Icon> = {
-  sparkle: Icon.Globe,
-  cask: Icon.Hammer,
-  mas: Icon.AppWindowGrid2x2,
-};
+import type { AppUpdate, ToolStatus } from "./utils/types";
 
 export default function Command() {
   // Initialize synchronously from Cache so the first render has real data
@@ -33,17 +27,8 @@ export default function Command() {
     try {
       setTools(getToolStatus());
 
-      const allUpdates: AppUpdate[] = [];
-
-      const [caskUpdates, masUpdates] = await Promise.all([scanCaskUpdates(), scanMasUpdates()]);
-      allUpdates.push(...caskUpdates, ...masUpdates);
-
-      const sparkleUpdates = await scanSparkleUpdates();
-      allUpdates.push(...sparkleUpdates);
-
-      allUpdates.sort((a, b) => a.name.localeCompare(b.name));
+      const { updates: allUpdates } = await scanAndStoreUpdates();
       setUpdates(allUpdates);
-      await storeUpdates(allUpdates);
     } catch (error) {
       console.error("[MenuBar] Scan failed:", error);
     } finally {
@@ -69,8 +54,8 @@ export default function Command() {
 
       {updates.map((app) => (
         <MenuBarExtra.Item
-          key={`${app.source}-${app.name}`}
-          icon={SOURCE_ICONS[app.source]}
+          key={updateId(app)}
+          icon={SOURCE_ICON[app.source]}
           title={app.name}
           subtitle={`${app.currentVersion} → ${app.latestVersion}`}
           onAction={() => {

@@ -1,5 +1,9 @@
 # Things Changelog
 
+## [Things Today Widget Titles] - 2026-12-11
+
+- The Things Today widget shows full to-do titles. Hover a to-do's icon to see the first line of its notes.
+
 ## [Things Today Widget] - 2026-12-10
 
 - Added the Things Today widget to Manage Widgets. See today's to-dos and projects in Root Search, with note previews and color-coded deadline flags.
