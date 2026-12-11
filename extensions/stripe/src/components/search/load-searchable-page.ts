@@ -7,10 +7,6 @@ import {
   type SearchPlan,
 } from "@src/lib/search";
 
-/**
- * Loads one page of a searchable read view (see `useSearchableList`).
- */
-
 /** How many list or search pages one load may read to find a match when results are filtered client-side. */
 export const MAX_FILTERED_PAGES = 4;
 

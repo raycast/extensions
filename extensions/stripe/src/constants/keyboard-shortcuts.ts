@@ -83,9 +83,6 @@ export const SHORTCUTS = {
     Windows: { modifiers: ["ctrl", "shift"], key: "," },
   },
 
-  /**
-   * Edit action
-   */
   EDIT: Keyboard.Shortcut.Common.Edit,
 
   /**

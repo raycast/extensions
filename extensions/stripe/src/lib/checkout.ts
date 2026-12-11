@@ -1,9 +1,5 @@
 import type { Card } from "@src/data/cards";
 
-/**
- * Pure helpers for Fill Checkout.
- */
-
 /** ZIP / postal code typed into the checkout form. */
 export const DEFAULT_ZIP = "12345";
 

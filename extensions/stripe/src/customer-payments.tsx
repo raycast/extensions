@@ -17,7 +17,6 @@ import { getStripeId } from "@src/lib/mappers/shared";
 import { STRIPE_PAGE_SIZE } from "@src/lib/pagination";
 import { handleStripeError, parseStripeError } from "@src/utils/error-handling";
 
-/** A loaded charge and the scope (profile, environment, key) it was loaded from. */
 type ChargeRow = { charge: Stripe.Charge; scope: StripeScope };
 
 /**

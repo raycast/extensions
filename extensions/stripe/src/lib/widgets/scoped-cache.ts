@@ -69,8 +69,6 @@ export class ErrorScopes {
   }
 }
 
-// --------------------------------------------------------------------------------------------- shape checks
-
 export const isArrayOf =
   <T>(isItem: (item: unknown) => boolean) =>
   (value: unknown): value is T[] =>

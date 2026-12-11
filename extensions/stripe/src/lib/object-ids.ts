@@ -74,7 +74,6 @@ const CLIENT_SECRET_PATTERN = /_secret_/i;
 /** The object id at the start of a client secret, e.g. the Payment Intent id of "pi_..._secret_...". */
 const CLIENT_SECRET_BASE = /^((?:pi|seti)_[A-Za-z0-9]+)_secret_/;
 
-/** What kind of secret the search bar input looks like. */
 export type SecretKind = "api_key" | "client_secret";
 
 const detectSecret = (value: string): SecretKind | null => {
@@ -105,7 +104,6 @@ const envFromId = (id: string): "test" | "live" | undefined => {
 
 const EMAIL_PATTERN = /^[^\s@"'<>]+@[^\s@"'<>]+\.[^\s@"'<>]+$/;
 
-/** True for something shaped like an email address. */
 export const isEmail = (value: string): boolean => EMAIL_PATTERN.test(value);
 
 export type ParsedSearchInput =

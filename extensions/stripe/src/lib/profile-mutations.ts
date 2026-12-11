@@ -54,8 +54,6 @@ export const deleteProfileFromState = (state: ProfileState, id: string): Profile
   return { profiles, activeProfileId: resolveActiveProfileId(profiles, state.activeProfileId) };
 };
 
-// ------------------------------------------------------------------ persistence
-
 /** The scope the provider keeps in memory and in storage: profiles, active profile id and environment. */
 export type PersistedScope = ProfileState & { environment: Environment };
 

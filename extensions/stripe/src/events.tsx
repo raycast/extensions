@@ -101,18 +101,6 @@ const EventDetail = ({ event }: { event: EventViewModel }) => (
   />
 );
 
-/**
- * Events View - Displays recent Stripe events organized by category, loaded page by page.
- *
- * Features:
- * - Action Required section highlighting critical events needing attention
- * - Categorized events: Payments, Customers, Subscriptions, Payouts, Disputes, etc.
- * - Human-friendly event descriptions with technical names
- * - Event metadata and object details
- * - Quick navigation to related objects in Stripe Dashboard
- *
- * Useful for monitoring webhook activity, debugging integrations, and tracking account events.
- */
 type EventFilter = EventCategory | "all";
 
 const FILTER_ORDER: EventCategory[] = [

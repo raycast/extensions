@@ -8,7 +8,6 @@ export type BalanceFundsSource = {
   source_types?: { bank_account?: number; card?: number; fpx?: number };
 };
 
-/** The fields of a `Stripe.Balance` the Balance view reads. Any `Stripe.Balance` satisfies it. */
 export type BalanceSource = {
   available: BalanceFundsSource[];
   pending: BalanceFundsSource[];

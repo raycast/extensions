@@ -4,7 +4,6 @@ import { getStripeId, humanize } from "@src/lib/mappers/shared";
 import { STRIPE_DATE_TIME_ZONE } from "@src/lib/widgets/time";
 import { DATE_LOCALE } from "@src/constants/formatting";
 
-/** The fields of a `Stripe.BalanceTransaction` the view reads. Any `Stripe.BalanceTransaction` satisfies it. */
 export type BalanceTransactionSource = Pick<
   Stripe.BalanceTransaction,
   | "id"

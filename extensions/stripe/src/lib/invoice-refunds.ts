@@ -20,7 +20,6 @@ export type InvoiceRefundPlan =
     }
   | { ok: false; reason: string };
 
-/** The subset of the Stripe client this needs. */
 export type InvoiceRefundClient = {
   invoices: Pick<Stripe["invoices"], "retrieve">;
   paymentIntents: Pick<Stripe["paymentIntents"], "retrieve">;

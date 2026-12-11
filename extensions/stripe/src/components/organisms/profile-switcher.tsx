@@ -6,7 +6,6 @@ import { SHORTCUTS } from "@src/constants/keyboard-shortcuts";
 import { environmentLabel, environmentsWithKeys } from "@src/lib/account-switch";
 import type { Environment } from "@src/types";
 
-/** Opens the Manage Stripe Accounts command. */
 export const openManageAccounts = async () => {
   try {
     await launchCommand({ name: "manage-profiles", type: LaunchType.UserInitiated });

@@ -1,11 +1,6 @@
 import type { Environment, PreferenceKeyFingerprints, StripeProfile } from "@src/types";
 import { getKeyFingerprint } from "@src/lib/key-fingerprint";
 
-/**
- * Pure profile logic: parsing stored profiles, syncing the default profile with the extension preferences,
- * and resolving the active profile and environment.
- */
-
 export const DEFAULT_PROFILE_ID = "default";
 export const DEFAULT_PROFILE_NAME = "Default Account";
 export const DEFAULT_PROFILE_COLOR = "#635BFF";
@@ -196,7 +191,6 @@ export const getProfileKey = (
   environment: Environment,
 ): string | undefined => (environment === "test" ? profile?.testApiKey : profile?.liveApiKey);
 
-/** Whether the profile has a (non-blank) key for `environment`. */
 export const hasKeyFor = (profile: EnvironmentProfile | null | undefined, environment: Environment): boolean =>
   !!normalizeApiKey(getProfileKey(profile, environment));
 

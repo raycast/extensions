@@ -25,8 +25,6 @@ import { formatRecurringTotal, getRecurringTotal } from "@src/lib/subscriptions"
  * every view keeps a client-side filter to fall back on.
  */
 
-// ------------------------------------------------------------------ query language
-
 /** Escapes a value for use inside double quotes: backslashes and double quotes get a backslash. */
 export const escapeSearchValue = (value: string): string => value.replace(/["\\]/g, "\\$&");
 
@@ -88,7 +86,6 @@ export const isRawSearchQuery = (text: string, fields: readonly string[]): boole
   });
 };
 
-/** The Search API fields of the view's object types. */
 const searchFieldsFor = (objectTypes: StripeObjectInfo["type"][]): string[] =>
   objectTypes.flatMap((type) => SEARCH_QUERY_FIELDS[type] ?? []);
 
@@ -110,8 +107,6 @@ export const customerTextQuery = (text: string): string | null => {
   if (clean.length < MIN_SUBSTRING_LENGTH) return null;
   return `${searchClause("name", clean, "~")} OR ${searchClause("email", clean, "~")}`;
 };
-
-// ------------------------------------------------------------------ free-text heuristics
 
 const CURRENCY_CODES: Set<string> | null = (() => {
   try {
@@ -251,8 +246,6 @@ const idOf = (value: unknown): string | undefined =>
 const metadataValues = (metadata: unknown): string[] =>
   isRecord(metadata) ? Object.entries(metadata).flatMap(([key, value]) => [key, String(value)]) : [];
 
-// ------------------------------------------------------------------ charges
-
 type StatusFilterDef<T> = { value: string; title: string; clauses: string[]; matches: (item: T) => boolean };
 
 type ChargeFilterSource = Pick<Stripe.Charge, "status" | "refunded" | "disputed">;
@@ -317,8 +310,6 @@ export const chargeSearchFields = (
   ...metadataValues(charge.metadata),
 ];
 
-// ------------------------------------------------------------------ payment intents
-
 type PaymentIntentFilterSource = Pick<Stripe.PaymentIntent, "status">;
 
 const statusFilter = (
@@ -359,11 +350,8 @@ export const paymentIntentSearchFields = (
   ...metadataValues(pi.metadata),
 ];
 
-/** The filter definition for `value`, or the first ("All") one. */
 export const findStatusFilter = <T>(filters: StatusFilterDef<T>[], value: string): StatusFilterDef<T> =>
   filters.find((filter) => filter.value === value) ?? filters[0];
-
-// ------------------------------------------------------------------ events
 
 /**
  * Event type wildcards per Events-view category, for `events.list({ type })`. Derived from the category prefixes in
@@ -394,7 +382,6 @@ export const EVENT_CATEGORY_FILTER_TITLES: Record<EventCategory, string> = {
   other: "Other",
 };
 
-/** True when an event belongs to `category` ("all" matches everything). */
 export const eventMatchesCategory = (eventType: string, category: EventCategory | "all"): boolean =>
   category === "all" || getEventCategory(eventType) === category;
 
@@ -438,8 +425,6 @@ export const mergeEventStreams = <T extends { id: string; created: number }>(
   emitted.sort((a, b) => b.created - a.created);
   return { data: emitted, cursor, hasMore: Object.values(cursor).some((stream) => !stream.done) };
 };
-
-// ------------------------------------------------------------------ retrieved objects (Search Stripe)
 
 export type ObjectSummary = {
   title: string;

@@ -4,7 +4,7 @@ import { redactSecrets } from "@src/lib/redact-secrets";
 
 /**
  * Pure checks for API keys entered in the profile form, and classification of the errors Stripe returns when a key
- * is checked or used for a write. No Raycast or Stripe imports.
+ * is checked or used for a write.
  *
  * Every message here is static or passed through {@link redactSecrets}: a key never ends up in a field error, a toast
  * or a log.
@@ -70,8 +70,6 @@ export const validateApiKeyInput = (raw: string | undefined | null, slot: Enviro
   return { ok: true, key };
 };
 
-// ------------------------------------------------------------------ Stripe errors
-
 /** How a Stripe call failed, from the error's `type` / `statusCode` (duck typed, so no Stripe import). */
 export type StripeErrorKind = "authentication" | "permission" | "connection" | "rate-limit" | "other";
 
@@ -96,8 +94,6 @@ export const safeErrorMessage = (error: unknown, fallback = "Something went wron
   const redacted = redactSecrets(message).trim();
   return redacted || fallback;
 };
-
-// ------------------------------------------------------------------ account check
 
 /** The fields of `GET /v1/account` the profile form uses. */
 export type AccountLike = {
@@ -153,8 +149,6 @@ export const checkKeyAccount = async (retrieveAccount: () => Promise<AccountLike
  */
 export const suggestReadOnly = (keys: Array<string | undefined | null>): boolean =>
   keys.some((key) => isRestrictedKey(key?.trim()));
-
-// ------------------------------------------------------------------ account id
 
 export type AccountIdResolution = {
   /** The account id to save, or `undefined` to clear it. */

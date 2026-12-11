@@ -11,15 +11,13 @@ import type { WidgetTarget } from "@src/lib/widgets/target";
 import { formatDayMonth, getLocalTimeZone, wallClock } from "@src/lib/widgets/time";
 
 /**
- * The Recent Payments widget: the latest charges of one account, newest first, one request per refresh. No Raycast
- * imports here.
+ * The Recent Payments widget: the latest charges of one account, newest first, one request per refresh.
  *
  * Status comes from the Charges command's mapper (`toChargeViewModel`), so the widget and the command agree on what is
  * refunded, disputed or failed. The customer is the expanded Customer's name or email when the key may read customers,
  * else what the charge itself carries (billing name, billing email, receipt email), else a short description.
  */
 
-/** The fields of a `Stripe.Charge` the widget reads. Any `Stripe.Charge` satisfies it. */
 export type RecentChargeSource = ChargeSource & Pick<Stripe.Charge, "receipt_email">;
 
 /** Payments the card shows: few enough that every row has room for its amount and time. */
@@ -194,8 +192,6 @@ const isRecentPayment = (value: unknown): boolean =>
 export const isRecentPayments = (value: unknown): value is RecentPayments =>
   hasFields(value, { payments: "object" }) &&
   isArrayOf<RecentPayment>(isRecentPayment)((value as { payments: unknown }).payments);
-
-// --------------------------------------------------------------------------------------------- view
 
 /**
  * "5m", "2h", "Mon", "Dec 3": when a payment was made, short enough for the end of a row. Calendar days count in

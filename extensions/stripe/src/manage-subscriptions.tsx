@@ -19,7 +19,6 @@ import { STRIPE_PAGE_SIZE } from "@src/lib/pagination";
 import { convertTimestampToDate, getSubscriptionStatusColor } from "@src/utils";
 import { handleStripeError, parseStripeError } from "@src/utils/error-handling";
 
-/** A loaded subscription and the scope (profile, environment, key) it was loaded from. */
 type SubscriptionRow = { subscription: Stripe.Subscription; scope: StripeScope };
 
 /**

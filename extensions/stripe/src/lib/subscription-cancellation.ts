@@ -1,9 +1,5 @@
 import type Stripe from "stripe";
 
-/**
- * Cancellation state of a subscription and the update params to undo a scheduled cancellation.
- */
-
 export type CancellationState =
   /** Can be canceled. */
   | { kind: "active" }

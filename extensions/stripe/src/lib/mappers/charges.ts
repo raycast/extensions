@@ -7,7 +7,6 @@ type ChargeCard = Pick<
   "brand" | "last4" | "exp_month" | "exp_year" | "country"
 >;
 
-/** The fields of a `Stripe.Charge` the Charges view reads. Any `Stripe.Charge` satisfies it. */
 export type ChargeSource = Pick<
   Stripe.Charge,
   | "id"

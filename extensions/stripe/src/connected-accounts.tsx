@@ -13,7 +13,6 @@ import {
 import { ListContainer, withProfileContext, ProfileSwitcherActions } from "@src/components";
 import { SHORTCUTS } from "@src/constants/keyboard-shortcuts";
 
-/** Green check = fully enabled, yellow = charges only, orange = limited. */
 const STATUS_ICONS: Record<AccountStatus, { source: Icon; tintColor: Color }> = {
   enabled: { source: Icon.CheckCircle, tintColor: Color.Green },
   charges_only: { source: Icon.Circle, tintColor: Color.Yellow },

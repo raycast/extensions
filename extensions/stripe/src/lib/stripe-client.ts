@@ -23,5 +23,4 @@ export const createStripeClient = (
     appInfo: { name: "Raycast Stripe Extension", url: "https://www.raycast.com/pradeepb28/stripe" },
   });
 
-/** A client for a widget refresh: {@link WIDGET_CLIENT_OPTIONS}. */
 export const createWidgetStripeClient = (apiKey: string): Stripe => createStripeClient(apiKey, WIDGET_CLIENT_OPTIONS);

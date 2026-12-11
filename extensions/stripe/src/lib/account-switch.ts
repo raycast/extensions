@@ -1,10 +1,6 @@
 import type { Environment, StripeProfile } from "@src/types";
 import { getProfileKey, isEnvironment, maskApiKey, normalizeApiKey } from "@src/lib/profiles";
 
-/**
- * Pure logic for showing and switching the active account (profile) and environment.
- */
-
 /** Display order of environments: Live first, so real money is never hidden below the fold. */
 export const ENVIRONMENT_ORDER: readonly Environment[] = ["live", "test"];
 
@@ -88,8 +84,7 @@ export const truncateText = (value: string, max: number): string =>
  * (`Payments · jane@example.com`) the context alone, then the first part alone; the first part truncated; the account
  * and environment alone; the account name truncated. The environment always stays: Live is real money.
  *
- * Views written before the title was built here put the account in their own title (`Charges - Acme (Live)`); that
- * suffix is stripped so the account and environment appear once.
+ * A trailing account suffix in `base` (`Charges - Acme (Live)`) is stripped so the account and environment appear once.
  */
 export const buildNavigationTitle = (
   base: string | undefined,

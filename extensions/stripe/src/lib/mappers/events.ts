@@ -2,7 +2,6 @@ import type Stripe from "stripe";
 import { formatAmount } from "@src/lib/money";
 import { humanize, isRecord, metadataEntries } from "@src/lib/mappers/shared";
 
-/** The fields of a `Stripe.Event` the Events view reads. Any `Stripe.Event` satisfies it. */
 export type EventSource = Pick<Stripe.Event, "id" | "type" | "created" | "livemode"> & {
   request?: { id: string | null } | null;
   /** The event payload. Its shape depends on the event type, so it is read with type guards. */

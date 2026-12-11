@@ -1,7 +1,6 @@
 import type Stripe from "stripe";
 import { formatAddress, humanize } from "@src/lib/mappers/shared";
 
-/** The fields of a `Stripe.Account` the Connected Accounts view reads. Any `Stripe.Account` satisfies it. */
 export type AccountSource = Pick<
   Stripe.Account,
   | "id"

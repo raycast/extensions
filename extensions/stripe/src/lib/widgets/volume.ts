@@ -57,7 +57,6 @@ export type VolumeSummary = {
   chargesTruncated: boolean;
   /** Refunds hit the page cap: refunded is a lower bound. */
   refundsTruncated: boolean;
-  /** The period the numbers are for. */
   period: WidgetPeriod;
   /** Start of the period the numbers are for, unix seconds. */
   since: number;

@@ -1,9 +1,5 @@
 import type { Environment } from "@src/types";
 
-/**
- * Stripe Dashboard links for widgets.
- */
-
 const BASE_URL = "https://dashboard.stripe.com";
 const ACCOUNT_ID = /^acct_[A-Za-z0-9]+$/;
 

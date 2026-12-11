@@ -39,6 +39,5 @@ export const useScopeRef = () => {
   return { scope, scopeRef };
 };
 
-/** True when two scopes point at the same account, environment and key. */
 export const isSameScope = (a: StripeScope, b: StripeScope): boolean =>
   a.profileId === b.profileId && a.environment === b.environment && a.keyFingerprint === b.keyFingerprint;

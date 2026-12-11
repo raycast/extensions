@@ -2,7 +2,6 @@ import type Stripe from "stripe";
 import { formatAmount } from "@src/lib/money";
 import { getStripeId, metadataEntries } from "@src/lib/mappers/shared";
 
-/** The fields of a `Stripe.PaymentIntent` the Payment Intents view reads. Any `Stripe.PaymentIntent` satisfies it. */
 export type PaymentIntentSource = Pick<
   Stripe.PaymentIntent,
   | "id"

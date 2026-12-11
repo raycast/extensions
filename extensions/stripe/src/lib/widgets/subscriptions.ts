@@ -67,7 +67,6 @@ export type SubscriptionEventCounts = {
 
 /** What the Subscriptions card shows. Kept small: it is cached between refreshes. */
 export type SubscriptionsSummary = {
-  /** The period the numbers are for. */
   period: WidgetPeriod;
   /** Start of the period the numbers are for, unix seconds. */
   since: number;
@@ -267,8 +266,6 @@ export const isSubscriptionsSummaryFor =
   (period: WidgetPeriod) =>
   (value: unknown): value is SubscriptionsSummary =>
     isSubscriptionsSummary(value) && value.period === period;
-
-// --------------------------------------------------------------------------------------------- view
 
 const MINUS = "−";
 

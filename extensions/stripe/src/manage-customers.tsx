@@ -13,7 +13,6 @@ import { STRIPE_PAGE_SIZE } from "@src/lib/pagination";
 import { handleStripeError, parseStripeError } from "@src/utils/error-handling";
 import type Stripe from "stripe";
 
-/** A loaded customer and the scope (profile, environment, key) it was loaded from. */
 type CustomerRow = { customer: Stripe.Customer; scope: StripeScope };
 
 /**

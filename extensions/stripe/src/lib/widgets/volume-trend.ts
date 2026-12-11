@@ -151,8 +151,6 @@ export const isVolumeTrendSummaryFor =
     isArrayOf(isCurrencyTrend)((value as VolumeTrendSummary).currencies) &&
     (value as VolumeTrendSummary).currencies.every((c) => c.daily.length === trendDayCount(days));
 
-// --------------------------------------------------------------------------------------------- view
-
 /** An accessory's text and hover text. `tone` colors a change: up, down or none. */
 export type TrendAccessory = { text: string; tooltip: string; tone?: "up" | "down" };
 
