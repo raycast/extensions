@@ -1,33 +1,34 @@
-import { statfs } from "node:fs/promises";
 import { cpus, loadavg } from "node:os";
 import { Action, ActionPanel, Color, getPreferenceValues, Icon, Widget } from "@raycast/api";
 import { useEffect, useRef, useState } from "react";
 import { openActivityMonitor } from "../components/Actions";
 import { colorForPressurePercent } from "../components/MetadataLabel";
-import { execf } from "../lib/exec";
+import { parseBatteryLevelPercent } from "../lib/battery-level";
+import { getBootVolumeStorageWithoutSubprocess } from "../lib/disk-info";
 import { colorForMemoryPressure } from "../lib/memory-pressure";
 import { getMemoryStats } from "../lib/memory-stats";
-import {
-  type Battery,
-  cpuTimeShare,
-  cpuUsage,
-  isCharging,
-  parseBattery,
-  roundToStep,
-  sumCpuTimes,
-} from "../lib/widget-stats";
-import { formatMegabytesAsGigabytes } from "../utils";
+import { cpuTimeShare, cpuUsage, roundToStep, sumCpuTimes } from "../lib/widget-stats";
+import { getBatteryData, hasBattery } from "../Power/PowerUtils";
+import { convertMinutesToHours, formatMegabytesAsGigabytes } from "../utils";
 
 const FIRST_CPU_SAMPLE_WINDOW_MS = 500;
 const BATTERY_REFRESH_MS = 30_000;
 const READ_TIMEOUT_MS = 2000;
 const ONE_PERCENT = 0.01;
 const TENTH_OF_A_GIGABYTE_IN_MEGABYTES = 102.4;
-const GIGABYTE = 1024 ** 3;
+const TIME_REMAINING_STILL_CALCULATING = 65535;
 
 type Cpu = { usage: number; user: number; system: number; loadAverage: number };
 type Memory = { used: number; total: number; compressed: number; swapUsed: number; pressureLevel: string };
 type Disk = { freeGigabytes: number; totalGigabytes: number };
+type Battery = {
+  fraction: number;
+  isCharging: boolean;
+  onAcPower: boolean;
+  timeRemaining?: string;
+  condition: string;
+  cycleCount: string;
+};
 type CommandReadGauge = "memory" | "disk" | "battery";
 type Stats = { cpu?: Cpu; memory?: Memory; disk?: Disk; battery?: Battery; failedReads: CommandReadGauge[] };
 type ShownGauges = { cpu: boolean; memory: boolean; disk: boolean; battery: boolean };
@@ -45,15 +46,24 @@ async function readMemory(): Promise<Memory> {
 }
 
 async function readStartupDisk(): Promise<Disk> {
-  const { blocks, bavail, bsize } = await statfs("/");
-  return {
-    freeGigabytes: Math.round((bavail * bsize) / GIGABYTE),
-    totalGigabytes: Math.round((blocks * bsize) / GIGABYTE),
-  };
+  const { totalAvailableStorage, totalSize } = await getBootVolumeStorageWithoutSubprocess();
+  return { freeGigabytes: Math.round(Number(totalAvailableStorage)), totalGigabytes: Math.round(Number(totalSize)) };
 }
 
 async function readBattery(): Promise<Battery | undefined> {
-  return parseBattery(await execf("/usr/bin/pmset", ["-g", "batt"], { timeoutMs: READ_TIMEOUT_MS }));
+  if (!(await hasBattery())) return undefined;
+  const { batteryLevel, isCharging, isOnAcPower, timeRemaining, condition, cycleCount } = await getBatteryData();
+  const percent = parseBatteryLevelPercent(batteryLevel);
+  if (percent === null) throw new Error(`Unexpected battery level: ${batteryLevel}`);
+  const hasTimeRemaining = timeRemaining > 0 && timeRemaining < TIME_REMAINING_STILL_CALCULATING;
+  return {
+    fraction: percent / 100,
+    isCharging,
+    onAcPower: isOnAcPower,
+    timeRemaining: hasTimeRemaining ? convertMinutesToHours(timeRemaining) : undefined,
+    condition,
+    cycleCount,
+  };
 }
 
 function readAtMostEvery<T>(intervalMs: number, read: () => Promise<T>): () => Promise<T> {
@@ -249,8 +259,8 @@ function DiskGauge({ disk, isStale }: { disk?: Disk; isStale: boolean }) {
 }
 
 function batterySubtitle(battery: Battery): string {
-  const { timeRemaining, onAcPower } = battery;
-  if (timeRemaining) return isCharging(battery) ? `${timeRemaining} until full` : `${timeRemaining} left`;
+  const { timeRemaining, onAcPower, isCharging } = battery;
+  if (timeRemaining) return isCharging ? `${timeRemaining} until full` : `${timeRemaining} left`;
   return onAcPower ? "Plugged in" : "On battery";
 }
 
@@ -265,8 +275,8 @@ function BatteryGauge({ battery, isStale }: { battery: Battery; isStale: boolean
       isStale={isStale}
       actions={gaugeClickActions("Energy")}
       {...gaugeText("Battery", "BAT", battery.fraction, batterySubtitle(battery), batteryDialDetail(battery))}
-      tooltip={battery.status}
-      icon={isCharging(battery) ? Icon.BatteryCharging : Icon.Battery}
+      tooltip={`Condition ${battery.condition.toLowerCase()} · ${battery.cycleCount} cycles`}
+      icon={battery.isCharging ? Icon.BatteryCharging : Icon.Battery}
       fraction={battery.fraction}
       color={chargeColor(battery.fraction)}
     />

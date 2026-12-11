@@ -24,24 +24,6 @@ export function cpuUsage(previous: CpuTimes, current: CpuTimes): number {
   return 1 - cpuTimeShare(previous, current, "idle");
 }
 
-export type Battery = { fraction: number; status: string; timeRemaining?: string; onAcPower: boolean };
-
-export function parseBattery(pmsetOutput: string): Battery | undefined {
-  const match = pmsetOutput.match(/InternalBattery.*?(\d+)%; ([^;]+);(?: (\d+:\d+) remaining)?/);
-  if (!match) return undefined;
-  const [, percent, status, timeRemaining] = match;
-  return {
-    fraction: Number(percent) / 100,
-    status,
-    timeRemaining: timeRemaining === "0:00" ? undefined : timeRemaining,
-    onAcPower: pmsetOutput.includes("'AC Power'"),
-  };
-}
-
-export function isCharging({ status }: Battery): boolean {
-  return status === "charging" || status === "finishing charge";
-}
-
 export function roundToStep(value: number, step: number): number {
   return Math.round(value / step) * step;
 }
