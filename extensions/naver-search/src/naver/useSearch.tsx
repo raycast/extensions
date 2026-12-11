@@ -1,12 +1,14 @@
 import { getPreferenceValues, LocalStorage, showToast, Toast } from "@raycast/api";
-import { AbortError } from "node-fetch";
-import { useState, useRef, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getAutoSearchResults, getSearchHistory, getStaticResult } from "./handleResults";
-import { SearchResult, HISTORY_KEY, Preferences } from "./types";
-import { SearchTypeDict } from "./types";
+import { HISTORY_KEY, NaverSearchPreferences, SearchResult, SearchType, SearchTypeDict } from "./types";
 
-export function useSearch(searchType = "GENERAL") {
-  const { rememberSearchHistory } = getPreferenceValues<Preferences>();
+function isAbortError(error: unknown, signal: AbortSignal): boolean {
+  return signal.aborted || (error instanceof Error && error.name === "AbortError");
+}
+
+export function useSearch(searchType: SearchType = "GENERAL") {
+  const { rememberSearchHistory } = getPreferenceValues<NaverSearchPreferences>();
   const [isLoading, setIsLoading] = useState(true);
   const [history, setHistory] = useState<SearchResult[]>([]);
   const [staticResults, setStaticResults] = useState<SearchResult[]>([]);
@@ -14,84 +16,115 @@ export function useSearch(searchType = "GENERAL") {
   const [autoResults, setAutoResults] = useState<SearchResult[]>([]);
   const [results, setResults] = useState<SearchResult[]>([]);
   const [searchText, setSearchText] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
   const cancelRef = useRef<AbortController | null>(null);
   const isDict = SearchTypeDict[searchType].isDict;
 
   useEffect(() => {
-    getHistory();
+    let active = true;
+
+    async function loadHistory() {
+      const newHistory = await getSearchHistory();
+      if (active) {
+        setHistory(newHistory);
+        setIsLoading(false);
+      }
+    }
+
+    loadHistory();
 
     return () => {
+      active = false;
       cancelRef.current?.abort();
     };
   }, []);
 
-  // Static result and filter history
   useEffect(() => {
     setStaticResults(getStaticResult(searchText, searchType));
-  }, [searchText]);
+  }, [searchText, searchType]);
 
-  // Static result and filter history
   useEffect(() => {
-    const lowerSearchText = searchText.toLowerCase();
-    setHistoryResults(history.filter((item) => item.query.toLowerCase().includes(lowerSearchText)));
+    const lowerSearchText = searchText.trim().toLowerCase();
+    setHistoryResults(
+      history.filter(
+        (item) =>
+          item.query.toLowerCase().includes(lowerSearchText) ||
+          (item.reading?.toLowerCase().includes(lowerSearchText) ?? false) ||
+          (item.meaning?.toLowerCase().includes(lowerSearchText) ?? false),
+      ),
+    );
   }, [searchText, history]);
 
-  // Autosuggestions
   useEffect(() => {
-    const fetchQuery = async () => {
-      cancelRef.current?.abort();
-      cancelRef.current = new AbortController();
+    const trimmed = searchText.trim();
+    cancelRef.current?.abort();
 
+    if (!trimmed) {
+      cancelRef.current = null;
+      setAutoResults([]);
+      setError(null);
+      setIsLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    cancelRef.current = controller;
+
+    async function fetchQuery() {
       try {
+        setError(null);
         setIsLoading(true);
-
-        if (searchText) {
-          const autoSearchResult = await getAutoSearchResults(searchText, searchType, cancelRef.current.signal);
+        const autoSearchResult = await getAutoSearchResults(trimmed, searchType, controller.signal);
+        if (!controller.signal.aborted) {
           setAutoResults(autoSearchResult);
-        } else {
-          setAutoResults([]);
+          setError(null);
+          setIsLoading(false);
         }
-
-        setIsLoading(false);
-      } catch (error) {
-        if (error instanceof AbortError) {
+      } catch (err) {
+        if (isAbortError(err, controller.signal)) {
           return;
         }
 
-        console.error("Search error", error);
-        showToast(Toast.Style.Failure, "Could not perform search", String(error));
+        const message = err instanceof Error ? err.message : String(err);
+        console.error("Search error", err);
+        setAutoResults([]);
+        setError(message);
+        setIsLoading(false);
+        await showToast({
+          style: Toast.Style.Failure,
+          title: "Could not perform search",
+          message,
+        });
       }
-    };
+    }
 
     fetchQuery();
-  }, [searchText]);
 
-  // Combine all results
+    return () => {
+      controller.abort();
+    };
+  }, [searchText, searchType, retryCount]);
+
   useEffect(() => {
     const combinedResults = isDict
       ? [...autoResults, ...staticResults, ...historyResults]
       : [...staticResults, ...historyResults, ...autoResults];
     const filteredResults = combinedResults.filter(
-      (value, index, self) => index === self.findIndex((t) => t.id === value.id)
+      (value, index, self) => index === self.findIndex((t) => t.id === value.id),
     );
 
     setResults(filteredResults);
-  }, [staticResults, historyResults, autoResults]);
-
-  async function getHistory() {
-    const newHistory = await getSearchHistory();
-    setIsLoading(false);
-    setHistory(newHistory);
-  }
+  }, [isDict, staticResults, historyResults, autoResults]);
 
   async function addHistory(result: SearchResult) {
     const newHistory = [...history];
 
-    if (newHistory.some((item) => item.query === result.query)) {
+    if (newHistory.some((item) => item.query === result.query && item.url === result.url)) {
       return;
     }
 
-    newHistory?.unshift({
+    newHistory.unshift({
       ...result,
       isHistory: true,
     });
@@ -107,32 +140,48 @@ export function useSearch(searchType = "GENERAL") {
     await LocalStorage.removeItem(HISTORY_KEY);
 
     setHistory([]);
-    showToast(Toast.Style.Success, "Cleared search history");
+    await showToast({
+      style: Toast.Style.Success,
+      title: "Cleared search history",
+    });
   }
 
   async function deleteHistoryItem(result: SearchResult) {
     const newHistory = [...history];
-    const index = newHistory.findIndex((item) => item.query === result.query);
+    const index = newHistory.findIndex((item) => item.query === result.query && item.url === result.url);
+    const fallbackIndex = index >= 0 ? index : newHistory.findIndex((item) => item.query === result.query);
 
-    if (index < 0) {
+    if (fallbackIndex < 0) {
       return;
     }
 
-    newHistory?.splice(index, 1);
+    newHistory.splice(fallbackIndex, 1);
 
     await LocalStorage.setItem(HISTORY_KEY, JSON.stringify(newHistory));
 
     setHistory(newHistory);
-    showToast(Toast.Style.Success, "Removed from history");
+    await showToast({
+      style: Toast.Style.Success,
+      title: "Removed from history",
+    });
   }
 
-  async function search(query: string) {
+  function search(query: string) {
     setSearchText(query);
+  }
+
+  function retry() {
+    setRetryCount((count) => count + 1);
   }
 
   return {
     isLoading,
+    error,
+    retry,
     results,
+    autoResults,
+    staticResults,
+    historyResults,
     searchText,
     search,
     history,

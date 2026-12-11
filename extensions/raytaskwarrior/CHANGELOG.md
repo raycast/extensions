@@ -1,5 +1,9 @@
 # RayTaskwarrior Changelog
 
+## [In-Progress Task Indicator] - 2026-12-11
+
+- Show an icon and "In Progress" tag in List Active Tasks for tasks that are started or tagged with `next`
+
 ## [Project picker] - 2026-11-25
 
 - Search and select existing projects in Add Task Advanced.

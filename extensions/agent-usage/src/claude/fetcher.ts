@@ -690,6 +690,7 @@ export async function fetchClaudeUsage(
         modelWindows[modelName] = {
           percentageRemaining: clampPercent(100 - window.utilization),
           resetsIn: formatResetsIn(window.resets_at),
+          resetsAt: window.resets_at ?? null,
         };
       }
     }
@@ -705,6 +706,7 @@ export async function fetchClaudeUsage(
         modelWindows[key] = {
           percentageRemaining: clampPercent(100 - limit.percent),
           resetsIn: formatResetsIn(limit.resets_at),
+          resetsAt: limit.resets_at ?? null,
         };
       }
     }
@@ -726,6 +728,7 @@ export async function fetchClaudeUsage(
           ? {
               percentageRemaining: clampPercent(100 - fiveHour.utilization),
               resetsIn: formatResetsIn(fiveHour.resets_at),
+              resetsAt: fiveHour.resets_at ?? null,
             }
           : null,
       sevenDay:
@@ -733,6 +736,7 @@ export async function fetchClaudeUsage(
           ? {
               percentageRemaining: clampPercent(100 - sevenDay.utilization),
               resetsIn: formatResetsIn(sevenDay.resets_at),
+              resetsAt: sevenDay.resets_at ?? null,
             }
           : null,
       modelWindows,

@@ -1,6 +1,6 @@
 # Browser Bookmarks
 
-Integrate bookmarks from Brave, ChatGPT Atlas, Chrome, Edge, Firefox, Safari, Arc, Ardia, Sidekick, Vivaldi, Prisma Access, Perplexity Comet, Dia, DuckDuckGo, Ghost Browser, Helium, or Search.
+Integrate bookmarks from Brave, ChatGPT Atlas, Chrome, Edge, Firefox, Safari, Arc, Ardia, Sidekick, Vivaldi, Prisma Access, Perplexity Comet, Dia, DuckDuckGo, Ghost Browser, Helium, Orion, or Search.
 
 ## Configuration
 
@@ -34,6 +34,7 @@ If you have multiple profiles, you can select the one you want from the enabled 
 - Edge: `⌘` + `⇧` + `E`
 - Firefox: `⌘` + `⇧` + `F`
 - Helium: `⌘` + `⇧` + `H`
+- Orion: `⌘` + `⇧` + `K`
 - Arc: `⌘` + `⇧` + `A`
 - Ardia: `⌘` + `⇧` + `R`
 - Vivaldi / Vivaldi Snapshot: `⌘` + `⇧` + `V`

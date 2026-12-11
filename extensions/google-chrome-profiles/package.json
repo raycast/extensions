@@ -6,7 +6,6 @@
   "icon": "command-icon.png",
   "author": "frouo",
   "contributors": [
-    "erics118",
     "jschmidtcordeiro",
     "NirRosh",
     "josh_carty",
@@ -16,6 +15,9 @@
     "masamallow",
     "danlane",
     "alexi.build"
+  ],
+  "pastContributors": [
+    "erics118"
   ],
   "license": "MIT",
   "commands": [

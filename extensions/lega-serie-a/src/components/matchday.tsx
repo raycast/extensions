@@ -1,125 +1,97 @@
-import {
-  Action,
-  ActionPanel,
-  Color,
-  getPreferenceValues,
-  Icon,
-  Image,
-  List,
-} from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
+import { Action, ActionPanel, Color, Icon, Image, List } from "@raycast/api";
 import { formatDate } from "date-fns";
 import { JSX } from "react";
-import { Broadcaster, Match } from "../types";
-
-const { language } = getPreferenceValues();
+import { Match } from "../types";
+import { matchClock, matchUrl } from "../utils";
 
 interface PropsType {
   date: string;
   fixtures: Match[];
+  // The site's path for the competition, for match links: "serie-a" or "coppa-italia".
+  competition?: string;
   actionPanel?: JSX.Element;
 }
 
+const score = (match: Match) =>
+  `${match.home.shortName} ${match.providerHomeScore ?? 0} - ${match.providerAwayScore ?? 0} ${match.away.shortName}`;
+
 export default function Matchday(props: PropsType) {
-  const { date, fixtures, actionPanel } = props;
+  const { date, fixtures, competition, actionPanel } = props;
 
   return (
-    <List.Section title={date.endsWith("2099") ? "To be defined" : date}>
+    <List.Section title={date}>
       {fixtures.map((match) => {
-        const accessories: List.Item.Accessory[] =
-          match.venue_name === "default" ? [] : [{ text: match.venue_name }];
+        const accessories: List.Item.Accessory[] = match.stadiumName
+          ? [{ text: match.stadiumName }]
+          : [];
 
-        let broadcasters: Broadcaster[];
-        try {
-          if (match.broadcasters) {
-            broadcasters = JSON.parse(match.broadcasters);
-            if (match.match_status === 0) {
-              broadcasters.forEach((broadcaster) => {
-                accessories.push({
-                  icon: {
-                    source: encodeURI(broadcaster.image),
-                  },
-                  tooltip: broadcaster.name,
-                });
-              });
-            }
-          }
-        } catch (e) {
-          showFailureToast(e);
+        const broadcasters = Object.entries(match.editorial?.broadcasters ?? {})
+          .filter(
+            ([key, name]) => key.startsWith("broadcasterNational") && name,
+          )
+          .map(([, name]) => name);
+        if (match.status === "UPCOMING" && broadcasters.length) {
+          accessories.push({
+            icon: Icon.Video,
+            tooltip: broadcasters.join(", "),
+          });
         }
 
-        let weather;
-        try {
-          if (match.weather) {
-            weather = JSON.parse(match.weather);
-            accessories.push({
-              icon: {
-                source: {
-                  light: weather.icon_day.image_day,
-                  dark: weather.icon_day.image_night,
-                },
-              },
-              tooltip: weather.icon_description,
-            });
-          }
-        } catch (e) {
-          showFailureToast(e);
-        }
-
-        const tbc = !match.match_hm || match.match_hm === "00:00:00";
+        const tbc = match.isUnknownKickOffTime;
 
         let icon: Image.ImageLike = Icon.Clock;
-        if (match.match_status === 1) {
+        let title = tbc ? "TBC" : formatDate(match.matchDateUtc, "HH:mm");
+        if (match.status === "LIVE") {
           icon = { source: Icon.Livestream, tintColor: Color.Red };
-
           accessories.unshift({
-            tag: {
-              value: match.live_timing,
-              color: Color.Red,
-            },
+            tag: { value: matchClock(match), color: Color.Red },
           });
-        } else if (match.match_status === 2) {
+        } else if (match.status === "FINISHED") {
           icon = { source: Icon.CheckCircle, tintColor: Color.Green };
+        } else if (match.status !== "UPCOMING") {
+          // Postponed, canceled, suspended or abandoned.
+          icon = { source: Icon.XMarkCircle, tintColor: Color.Orange };
+          title = match.status.charAt(0) + match.status.slice(1).toLowerCase();
         } else if (!tbc) {
           icon = Icon.Calendar;
         }
 
+        const started = match.status === "LIVE" || match.status === "FINISHED";
+
         return (
           <List.Item
-            key={match.match_id}
-            title={tbc ? "TBC" : formatDate(match.date_time, "HH:mm")}
+            key={match.matchId}
+            title={title}
             subtitle={
-              match.match_status === 2
-                ? `${match.home_team_name} ${match.home_goal} - ${match.away_goal} ${match.away_team_name}`
-                : match.match_name
+              started
+                ? score(match)
+                : `${match.home.shortName} - ${match.away.shortName}`
             }
             icon={icon}
             accessories={accessories}
             keywords={[
-              match.home_team_name,
-              match.home_team_short_name,
-              match.away_team_name,
-              match.away_team_short_name,
+              match.home.shortName,
+              match.home.officialName,
+              match.away.shortName,
+              match.away.officialName,
             ]}
             actions={
               <ActionPanel>
-                {match.highlight && (
+                {match.editorial?.highlightsUrl && (
                   <Action.OpenInBrowser
                     title="Highlights"
                     icon={Icon.Highlight}
-                    url={`https://www.legaseriea.it/${language}${match.highlight}`}
+                    url={match.editorial.highlightsUrl}
                   />
                 )}
-                {match.match_status === 0 && (
+                {match.status === "UPCOMING" && match.editorial?.ticketsUrl && (
                   <Action.OpenInBrowser
                     title="Buy Ticket"
                     icon={Icon.Wallet}
-                    url={match.ticket_url || match.home_team_ticket_url}
+                    url={match.editorial.ticketsUrl}
                   />
                 )}
-                <Action.OpenInBrowser
-                  url={`https://www.legaseriea.it/${language}${match.slug}`}
-                />
+                <Action.OpenInBrowser url={matchUrl(match, competition)} />
                 {actionPanel}
               </ActionPanel>
             }

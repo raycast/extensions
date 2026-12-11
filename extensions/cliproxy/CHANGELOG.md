@@ -1,5 +1,17 @@
 # CLIProxyAPI Changelog
 
+## [Provider Quota Widget] - 2026-12-11
+
+- Show remaining weekly or five-hour quota for selected providers in Raycast’s widget row.
+- Show upcoming resets with a compact date and account breakdown on hover.
+- Share recent quota readings across the widget, Accounts view, and background history collector.
+
+## [Improve Quota Labels and Chart Continuity] - 2026-12-09
+
+- Shorten quota window labels (`7d`, `5h`, and compact Antigravity labels like `Claude/GPT 7d`) so inline limits and headers fit cleanly.
+- Order `7d` above `5h` across Details, Limits, and Overview while keeping model groups together (with Gemini limits at the top).
+- Connect missing-data gaps linearly in Forecast charts and draw Drain Rate at `0` for hours without observations, including before history is available.
+
 ## [Fix Author Attribution] - 2026-10-29
 
 - Correct the author to Richard Voigtmann’s Raycast account.

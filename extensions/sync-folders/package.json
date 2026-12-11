@@ -63,14 +63,22 @@
       "mode": "view"
     }
   ],
+  "widgets": [
+    {
+      "name": "sync-presets",
+      "title": "Sync Presets",
+      "description": "Your sync presets with their last sync, the ones that need attention first, each ready to sync again",
+      "interval": "1h"
+    }
+  ],
   "dependencies": {
-    "@raycast/api": "^2.1.0",
+    "@raycast/api": "^2.16.1",
     "@raycast/utils": "^2.3.0"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.1.1",
     "@types/node": "^25.6.0",
-    "@types/react": "19.2.14",
+    "@types/react": "19.3.0",
     "eslint": "^10.3.0",
     "prettier": "^3.8.3",
     "typescript": "^6.0.3"

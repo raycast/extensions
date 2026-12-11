@@ -5,14 +5,15 @@ import {
   Color,
   confirmAlert,
   Icon,
-  Image,
   Keyboard,
+  type LaunchProps,
   List,
   openExtensionPreferences,
   showToast,
   Toast,
 } from "@raycast/api";
 import { getProgressIcon, useCachedPromise, useCachedState } from "@raycast/utils";
+import { useRef } from "react";
 import {
   ApiError,
   AuthFile,
@@ -27,10 +28,13 @@ import {
   setAuthFileDisabled,
 } from "./api";
 import { canUseReset, percentLeft, QuotaAccount, QuotaResult, spendReset, supportsQuota } from "./quota";
-import { fetchAllQuotas } from "./history";
+import { fetchAllQuotas, type QuotaRefresh } from "./history";
 import { UsageView } from "./usageView";
-import { providerInfo, providerTitle } from "./providers";
+import { providerIcon } from "./providerIcon";
+import { providerTitle } from "./providers";
 import { providerOverviewMarkdown, quotaChartMarkdown, remainingHex } from "./quotaChart";
+import { displayWindowLabel, orderWindows, shortWindowLabel } from "./windowLabels";
+import { WidgetProviderPicker } from "./widgets/providerPicker";
 
 /**
  * "details": list + detail pane per account. "limits": one line per account with every limit inline.
@@ -46,11 +50,17 @@ const VIEWS: { value: View; title: string; icon: Icon }[] = [
   { value: "drain", title: "Drain Rate", icon: Icon.Waveform },
 ];
 
-export default function Command() {
+export default function Command({
+  launchContext,
+}: LaunchProps<{ launchContext: { chooseWidgetProviders?: boolean } }>) {
   // Remount when the server or key changes, so no kept data or in-flight result from the old connection carries over.
   // Callbacks still held from the old render pass its connection, which the API then refuses.
   const connection = connectionId();
-  return <Accounts key={connection} connection={connection} />;
+  return launchContext?.chooseWidgetProviders ? (
+    <WidgetProviderPicker key={connection} />
+  ) : (
+    <Accounts key={connection} connection={connection} />
+  );
 }
 
 function Accounts({ connection }: { connection: ConnectionId }) {
@@ -85,13 +95,20 @@ function Accounts({ connection }: { connection: ConnectionId }) {
         quota_plugin_id,
       }),
     );
-  const quotas = useCachedPromise(fetchAllQuotas, [connection, quotaAccounts], {
-    execute: quotaAccounts.length > 0,
-    keepPreviousData: true,
-  });
+  const manualReload = useRef<QuotaRefresh>(false);
+  const quotas = useCachedPromise(
+    (connection: ConnectionId, accounts: QuotaAccount[]) => {
+      const force = manualReload.current;
+      manualReload.current = false;
+      return fetchAllQuotas(connection, accounts, force);
+    },
+    [connection, quotaAccounts],
+    { execute: quotaAccounts.length > 0, keepPreviousData: true },
+  );
 
-  const reloadAll = () => {
+  const reloadAll = (force: QuotaRefresh = true) => {
     files.revalidate();
+    manualReload.current = force;
     quotas.revalidate();
   };
 
@@ -225,7 +242,7 @@ type ListActions = {
   nextView: (typeof VIEWS)[number];
   switchView: () => void;
   setView: (view: View) => void;
-  reloadAll: () => void;
+  reloadAll: (force?: QuotaRefresh) => void;
   refreshAll: () => void;
   reloadFiles: () => void;
 };
@@ -241,14 +258,14 @@ function AccountItem(props: AccountProps & { actions: ListActions }) {
   const refresh = () =>
     withToast(`Refreshing ${accountTitle(file)}…`, async () => {
       await refreshAuthFile(actions.connection, file);
-      actions.reloadAll();
+      actions.reloadAll({ authIndex: file.auth_index });
       return "Account refreshed";
     });
 
   const toggleDisabled = () =>
     withToast(file.disabled ? "Enabling account…" : "Disabling account…", async () => {
       await setAuthFileDisabled(actions.connection, file, !file.disabled);
-      actions.reloadAll();
+      actions.reloadAll(false);
       return file.disabled ? "Account enabled" : "Account disabled";
     });
 
@@ -280,7 +297,7 @@ function AccountItem(props: AccountProps & { actions: ListActions }) {
     if (!confirmed) return;
     await withToast("Resetting rate limits…", async () => {
       const message = await spendReset(actions.connection, file);
-      actions.reloadAll();
+      actions.reloadAll({ authIndex: file.auth_index });
       return message;
     });
   };
@@ -355,7 +372,7 @@ function CommonActions({ actions }: { actions: ListActions }) {
         title="Reload Quota"
         icon={Icon.Gauge}
         shortcut={{ modifiers: ["cmd", "shift"], key: "r" }}
-        onAction={actions.reloadAll}
+        onAction={() => actions.reloadAll()}
       />
       <ViewActions actions={actions} />
       <OpenManagementCenterAction />
@@ -447,14 +464,15 @@ function ProviderItem(props: {
   );
 }
 
-/** "Week 55%, 5h 66%" for the overview's per-account rows. */
+/** "7d 55%, 5h 66%" for the overview's per-account rows. */
 function accountLimitsSummary(file: AuthFile, result: QuotaResult | undefined): string {
   if (file.disabled) return "Disabled";
-  const windows = result?.quota?.windows ?? [];
+  const windows = orderWindows(result?.quota?.windows ?? []);
   if (windows.length === 0) return result?.error ? "Quota unavailable" : (result?.quota?.note ?? "Quota not reported");
+  const allLabels = windows.map((w) => w.label);
   const parts = windows.map((w) => {
     const left = percentLeft(w);
-    return `${shortLabel(w.label)} ${left === null ? "?" : `${Math.round(left)}%`}`;
+    return `${shortWindowLabel(w.label, allLabels)} ${left === null ? "?" : `${Math.round(left)}%`}`;
   });
   return parts.join(", ") + (result?.error ? " (stale)" : "");
 }
@@ -578,7 +596,8 @@ function limitAccessories(
     accessories.push({ icon: Icon.RotateAntiClockwise, tooltip: "Rate-limit reset available" });
   }
 
-  const windows = result?.quota?.windows ?? [];
+  const windows = orderWindows(result?.quota?.windows ?? []);
+  const allLabels = windows.map((w) => w.label);
   for (const window of windows) {
     const raw = percentLeft(window);
     if (raw === null) continue;
@@ -586,8 +605,8 @@ function limitAccessories(
     const reset = window.resetsAt ? `, resets ${relative(window.resetsAt)}` : "";
     accessories.push({
       icon: getProgressIcon(left / 100, remainingHex(left)),
-      text: `${shortLabel(window.label)} ${left}%`,
-      tooltip: `${window.label}: ${left}% left${reset}`,
+      text: `${shortWindowLabel(window.label, allLabels)} ${left}%`,
+      tooltip: `${displayWindowLabel(window.label)}: ${left}% left${reset}`,
     });
   }
 
@@ -602,29 +621,16 @@ function limitAccessories(
   return accessories;
 }
 
-/** e.g. "4 accounts · W 123% / 300%": remaining weekly capacity summed across accounts with data. */
+/** e.g. "4 accounts · 7d 123% / 300%": remaining weekly capacity summed across accounts with data. */
 function sectionSubtitle(accounts: AuthFile[], quotas: Record<string, QuotaResult> | undefined): string {
   const count = `${accounts.length} ${accounts.length === 1 ? "account" : "accounts"}`;
   const weekly = accounts
-    .map((f) => quotas?.[f.auth_index]?.quota?.windows.find((w) => w.label === "Weekly"))
+    .map((f) => quotas?.[f.auth_index]?.quota?.windows.find((w) => displayWindowLabel(w.label) === "7d"))
     .map((w) => (w ? percentLeft(w) : null))
     .filter((v): v is number => v !== null);
   if (weekly.length === 0) return count;
   const left = Math.round(weekly.reduce((sum, value) => sum + value, 0));
-  return `${count} · W ${left}% / ${weekly.length * 100}%`;
-}
-
-/** Bundled Management Center logos; monochrome marks follow Raycast’s text color. */
-function providerIcon(provider: string): Image.ImageLike {
-  const info = providerInfo(provider);
-  return info.logo ? { source: info.logo, ...(info.monochrome ? { tintColor: Color.PrimaryText } : {}) } : Icon.Person;
-}
-
-function shortLabel(label: string): string {
-  if (label === "5-Hour") return "5h";
-  if (label === "Weekly") return "Week";
-  if (label === "Monthly") return "Month";
-  return label.replace(/^Weekly /, "");
+  return `${count} · 7d ${left}% / ${weekly.length * 100}%`;
 }
 
 function accountTitle(file: AuthFile | undefined): string | undefined {

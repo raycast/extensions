@@ -5,7 +5,7 @@ import { WiiMAPIError } from "./errors";
 
 export const SSDP_MULTICAST = "239.255.255.250";
 export const SSDP_PORT = 1900;
-export const DISCOVERY_TIMEOUT_MS = 5000;
+export const DISCOVERY_TIMEOUT_MS = 10000;
 
 // Use ssdp:all so WiiM devices include their schemas-wiimu-com service type,
 // which is the most reliable identifier for a WiiM device.
@@ -110,6 +110,16 @@ export function broadcastDiscover(): Promise<WiiMDevice> {
 
     socket.bind(0, localIP ?? undefined, () => {
       socket.setBroadcast(true);
+      if (localIP) {
+        try {
+          // Force the M-SEARCH multicast out of the LAN interface. Without this,
+          // the OS may route multicast via the default route (e.g. an active VPN),
+          // so the search never reaches the local network.
+          socket.setMulticastInterface(localIP);
+        } catch {
+          /* fall back to default multicast routing */
+        }
+      }
       const packet = Buffer.from(SSDP_MSEARCH);
       socket.send(packet, 0, packet.length, SSDP_PORT, SSDP_MULTICAST, (err) => {
         if (err) {
@@ -175,6 +185,16 @@ export function broadcastDiscoverAll(): Promise<WiiMDevice[]> {
 
     socket.bind(0, localIP ?? undefined, () => {
       socket.setBroadcast(true);
+      if (localIP) {
+        try {
+          // Force the M-SEARCH multicast out of the LAN interface. Without this,
+          // the OS may route multicast via the default route (e.g. an active VPN),
+          // so the search never reaches the local network.
+          socket.setMulticastInterface(localIP);
+        } catch {
+          /* fall back to default multicast routing */
+        }
+      }
       const packet = Buffer.from(SSDP_MSEARCH);
       socket.send(packet, 0, packet.length, SSDP_PORT, SSDP_MULTICAST, (err) => {
         if (err) {

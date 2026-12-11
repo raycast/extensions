@@ -1,5 +1,11 @@
 # ZenMux Manager Changelog
 
+## [ZenMux Usage Widget] - 2026-12-11
+
+- Add the ZenMux Usage widget to Root Search with remaining 5-hour and 7-day quota and PAYG balance.
+- Open the full usage dashboard from the widget or refresh the readings from its action panel.
+- Identify cached readings after a refresh fails.
+
 ## [AI Models] - 2026-09-24
 
 - Provide ZenMux chat models to Raycast AI Chat, Quick AI, and AI Commands.

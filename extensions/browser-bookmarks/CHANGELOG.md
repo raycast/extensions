@@ -1,5 +1,9 @@
 # Browser Bookmarks Changelog
 
+## [Support for Orion] - 2026-12-11
+
+- Added bookmark and profile support for Orion and Orion RC on macOS
+
 ## [Faster Search with Many Bookmarks] - 2026-12-07
 
 - Stopped rebuilding, re-sorting and re-caching every bookmark on each keystroke, which made searching slow with many bookmarks (#11833)
