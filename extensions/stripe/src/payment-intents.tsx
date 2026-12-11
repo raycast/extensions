@@ -218,7 +218,7 @@ const PaymentIntents = () => {
                   ? "No Matching Payment Intents"
                   : "No Payment Intents"
           }
-          description={
+          description={`${
             error
               ? "Check your connection and API key, then try again."
               : plan.kind === "secret"
@@ -232,7 +232,7 @@ const PaymentIntents = () => {
                         ? "None of the loaded payment intents match. Search older ones to keep looking."
                         : "New payment intents can take a minute to appear in search."
                       : "No payment intents in this account yet."
-          }
+          }\n\n${accountScope}`}
           actions={
             <ActionPanel>
               {isFiltered && pagination?.hasMore && !error && (

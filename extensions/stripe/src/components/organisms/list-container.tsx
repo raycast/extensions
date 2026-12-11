@@ -150,7 +150,8 @@ function AccountEnvironmentDropdown() {
             {environments.map((env) => (
               <List.Dropdown.Item
                 key={env}
-                title={itemTitle(env, available.includes(env))}
+                // The closed dropdown shows only the selected item, so it carries the account name too.
+                title={`${profile.name} · ${itemTitle(env, available.includes(env))}`}
                 value={encodeAccountScope(profile.id, env)}
                 icon={ENV_ICON[env]}
                 keywords={[profile.name, env]}

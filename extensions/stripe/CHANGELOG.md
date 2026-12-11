@@ -6,7 +6,7 @@
 
 - Widgets: Volume (gross volume, payments, refunds, failures for today, this week or this month), Balance (available, incoming, the next pending or in-transit payout), All Accounts (balance and gross volume for the chosen period), Volume Trend (gross volume per day over 7, 14 or 30 days, against the period before), Recent Payments (the last 3 payments: amount, status and time, with the customer in the tooltip; a failed attempt that was then paid is left out) and Subscriptions (new, canceled and canceling subscriptions). Read-only.
 - Search Stripe command: paste an ID, a Dashboard link, an email or a name. Includes a customer detail view.
-- Switch Stripe Account command, and a combined Account and Environment dropdown in every list.
+- Switch Stripe Account command, and a combined Account and Environment dropdown in lists without a status or category filter.
 - Status filters and Stripe search on Charges and Payment Intents; category filter on Events.
 - API keys are checked when saved, and the account ID is filled in.
 - Read-only accounts hide refunds, cancellations and creation actions.

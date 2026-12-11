@@ -243,9 +243,7 @@ const Events = () => {
                 ? "No Events"
                 : `No ${EVENT_CATEGORY_FILTER_TITLES[category]} Events`
           }
-          description={
-            error ? "Check your connection and API key, then try again." : "Stripe keeps events for 30 days."
-          }
+          description={`${error ? "Check your connection and API key, then try again." : "Stripe keeps events for 30 days."}\n\n${accountScope}`}
           actions={
             <ActionPanel>
               <Action title="Reload" icon={Icon.ArrowClockwise} onAction={revalidate} />

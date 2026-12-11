@@ -13,7 +13,7 @@ Keys are checked when you save them.
 
 ## Switching account and environment
 
-Every list has an account and environment dropdown in the search bar. You can also use these shortcuts:
+Most lists have an account and environment dropdown in the search bar. In View Charges, View Payment Intents and View Events that dropdown filters by status or category instead, so use these shortcuts there. They work in the other lists too:
 
 | Action             | macOS | Windows        |
 | ------------------ | ----- | -------------- |
@@ -24,22 +24,22 @@ Or run **Switch Stripe Account**. Switching account keeps the current environmen
 
 ## Commands
 
-| Command                                               | What it does                                                           |
-| ----------------------------------------------------- | ---------------------------------------------------------------------- |
-| Search Stripe                                         | Find any object by ID or Dashboard link, or customers by email or name |
-| View Charges                                          | Recent charges, with full and partial refunds                          |
-| View Payment Intents                                  | Recent payment intents                                                 |
-| View Balance                                          | Available and incoming balance                                         |
-| View Balance Transactions                             | Recent balance transactions                                            |
-| View Events                                           | Recent events, grouped by category                                     |
-| View Connected Accounts                               | Connected accounts                                                     |
-| Manage Customers & Subscriptions                      | Customers, their payments and subscriptions                            |
-| Create Coupon / Create Coupon (Quick)                 | Create a discount coupon                                               |
-| Create Payment Link                                   | Create a payment link for a product                                    |
-| Fill Checkout                                         | Types a test card into a checkout form on macOS; copies it elsewhere   |
-| Create New Invoice / Payment / Product / Subscription | Open that page in the Stripe Dashboard                                 |
-| Manage Stripe Accounts                                | Add, edit and remove accounts                                          |
-| Switch Stripe Account                                 | Change the active account and environment                              |
+| Command                                               | What it does                                                                |
+| ----------------------------------------------------- | --------------------------------------------------------------------------- |
+| Search Stripe                                         | Find any object by ID or Dashboard link, or customers by email or name      |
+| View Charges                                          | Recent charges, filtered by status or searched                              |
+| View Payment Intents                                  | Recent payment intents                                                      |
+| View Balance                                          | Available and incoming balance                                              |
+| View Balance Transactions                             | Recent balance transactions                                                 |
+| View Events                                           | Recent events, grouped by category                                          |
+| View Connected Accounts                               | Connected accounts                                                          |
+| Manage Customers & Subscriptions                      | Customers, their payments (with full and partial refunds) and subscriptions |
+| Create Coupon / Create Coupon (Quick)                 | Create a discount coupon                                                    |
+| Create Payment Link                                   | Create a payment link for a product                                         |
+| Fill Checkout                                         | Types a test card into a checkout form on macOS; copies it elsewhere        |
+| Create New Invoice / Payment / Product / Subscription | Open that page in the Stripe Dashboard                                      |
+| Manage Stripe Accounts                                | Add, edit and remove accounts                                               |
+| Switch Stripe Account                                 | Change the active account and environment                                   |
 
 Every action that changes data asks for confirmation and names the account and environment it acts on.
 

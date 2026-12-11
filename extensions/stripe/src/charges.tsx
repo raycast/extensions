@@ -196,7 +196,7 @@ const Charges = () => {
                   ? "No Matching Charges"
                   : "No Charges"
           }
-          description={
+          description={`${
             error
               ? "Check your connection and API key, then try again."
               : plan.kind === "secret"
@@ -210,7 +210,7 @@ const Charges = () => {
                         ? "None of the loaded charges match. Search older ones to keep looking."
                         : "New charges can take a minute to appear in search."
                       : "No charges in this account yet."
-          }
+          }\n\n${accountScope}`}
           actions={
             <ActionPanel>
               {isFiltered && pagination?.hasMore && !error && (
