@@ -77,7 +77,6 @@ export default function Matchday(props: PropsType) {
             ]}
             actions={
               <ActionPanel>
-                <Action.OpenInBrowser url={matchUrl(match, competition)} />
                 {match.editorial?.highlightsUrl && (
                   <Action.OpenInBrowser
                     title="Highlights"
@@ -92,6 +91,7 @@ export default function Matchday(props: PropsType) {
                     url={match.editorial.ticketsUrl}
                   />
                 )}
+                <Action.OpenInBrowser url={matchUrl(match, competition)} />
                 {actionPanel}
               </ActionPanel>
             }

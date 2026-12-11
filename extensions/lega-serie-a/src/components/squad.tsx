@@ -3,10 +3,16 @@ import { usePromise } from "@raycast/utils";
 import groupBy from "lodash.groupby";
 import { getSquad } from "../api";
 import { Team } from "../types";
+import ErrorView from "./error_view";
 import Player from "./player";
 
 export default function ClubSquad(props: { club: Team }) {
-  const { data: players, isLoading } = usePromise(getSquad, [props.club]);
+  const {
+    data: players,
+    isLoading,
+    error,
+    revalidate,
+  } = usePromise(getSquad, [props.club]);
 
   // Goalkeepers first, through to forwards: the role is "1" to "4".
   const positions = Object.entries(groupBy(players, (p) => p.role)).sort(
@@ -19,6 +25,14 @@ export default function ClubSquad(props: { club: Team }) {
       navigationTitle={`Squad | ${props.club.shortName} | Club`}
       isLoading={isLoading}
     >
+      {error && (
+        <ErrorView
+          type="grid"
+          title="Couldn't Load the Squad"
+          error={error}
+          onRetry={revalidate}
+        />
+      )}
       {positions.map(([role, members]) => (
         <Grid.Section title={members[0].roleLabel} key={role}>
           {members.map((member) => (
