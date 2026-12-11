@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add cloudmail MCP Server] - 2026-12-11
+
+- Add cloudmail to the official registry: send and receive email on your own domain from your AI assistant, with sends held for approval. Local stdio server from npm (`@cloudmail/email-mcp-server`) configured with `CLOUDMAIL_URL` and `CLOUDMAIL_TOKEN`.
+
 ## [Add Butter MCP Server] - 2026-12-11
 
 - Add Butter to the official registry: post and schedule video variants across many TikTok, Instagram, Threads and X accounts, with analytics and automations. Hosted Streamable HTTP server at https://mcp.hellobutter.io/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
