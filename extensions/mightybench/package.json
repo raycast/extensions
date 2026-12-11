@@ -1,0 +1,67 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "mightybench",
+  "title": "MightyBench",
+  "description": "Compress, convert and extract text from files selected in Finder with MightyBench's on-device tools.",
+  "icon": "icon.png",
+  "author": "sidhant_sinha",
+  "categories": [
+    "Productivity",
+    "Media"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "run-tool",
+      "title": "Run MightyBench Tool",
+      "subtitle": "MightyBench",
+      "description": "Pick a MightyBench tool for the files selected in Finder, or for the text on your clipboard.",
+      "mode": "view"
+    },
+    {
+      "name": "compress-selection",
+      "title": "Compress Selected Files",
+      "subtitle": "MightyBench",
+      "description": "Compress the videos, images and PDFs selected in Finder with MightyBench's default settings.",
+      "mode": "no-view"
+    },
+    {
+      "name": "extract-text",
+      "title": "Extract Text from Selected Files",
+      "subtitle": "MightyBench",
+      "description": "Read the text in the images and PDFs selected in Finder, on your Mac, and copy it.",
+      "mode": "no-view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "appPath",
+      "title": "MightyBench App",
+      "description": "Only needed when MightyBench isn't in Applications.",
+      "type": "appPicker",
+      "required": false
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/node": "^22.13.10",
+    "@types/react": "^19.0.10",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
