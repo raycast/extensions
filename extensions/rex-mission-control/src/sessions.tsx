@@ -11,12 +11,15 @@ import {
   openExtensionPreferences,
 } from "@raycast/api";
 import { showFailureToast, useCachedState } from "@raycast/utils";
+import { useState } from "react";
 import { programIcon } from "./lib/icons";
-import { Session, State, STATES, statusTitle, Tab, tilde } from "./lib/model";
+import { Session, State, STATES, Status, statusTitle, Tab, tilde } from "./lib/model";
 import { reveal } from "./lib/open";
 import { call, openRexApp } from "./lib/rex";
 import { useSessions } from "./lib/sessions";
 import { SessionForm } from "./session-form";
+
+const order = Object.keys(STATES);
 
 const LOOKS: Record<State, { icon: Icon; color: Color }> = {
   blocked: { icon: Icon.ExclamationMark, color: Color.Orange },
@@ -25,7 +28,11 @@ const LOOKS: Record<State, { icon: Icon; color: Color }> = {
   done: { icon: Icon.CheckCircle, color: Color.Green },
 };
 
+// Rex shows nothing for a tab that is idle, so the list doesn't either; only the filter names it
+const IDLE = "state:idle";
+
 function matches(filter: string, session: Session, tab?: Tab) {
+  if (filter === IDLE) return !!tab && !tab.status;
   if (filter.startsWith("state:")) return tab?.status?.state === filter.slice(6);
   if (filter.startsWith("host:")) return session.host === filter.slice(5);
   return true;
@@ -47,8 +54,9 @@ async function close(what: string, name: string, session: Session, method: strin
 }
 
 export default function Command() {
-  const { command } = getPreferenceValues<Preferences>();
+  const { command, showTabsByDefault, showStatusIcon, showStatusText } = getPreferenceValues<Preferences.Sessions>();
   const run = command?.trim() || undefined;
+  const [showTabs, setShowTabs] = useState(showTabsByDefault);
   const { hosts, isLoading, retry } = useSessions();
   const [chosen, setFilter] = useCachedState("filter", "all");
   const [showDetail, setShowDetail] = useCachedState("detail", false);
@@ -60,6 +68,16 @@ export default function Command() {
   // A host that was filtered on last time may be gone
   const filter = chosen.startsWith("host:") && ![...remote, ""].includes(chosen.slice(5)) ? "all" : chosen;
   const count = (state: State) => sessions.flatMap((s) => s.tabs).filter((t) => t.status?.state === state).length;
+  const idle = sessions.flatMap((s) => s.tabs).filter((t) => !t.status).length;
+
+  const look = (status: Status) => ({ ...LOOKS[status.state], title: statusTitle(status) });
+  // With the details showing there is only room for the icon
+  const badge = (status: Status, compact: boolean): List.Item.Accessory[] => {
+    const { icon, color, title } = look(status);
+    const tinted = showStatusIcon ? { source: icon, tintColor: color } : undefined;
+    if (compact || !showStatusText) return tinted ? [{ icon: tinted, tooltip: title }] : [];
+    return [{ tag: { value: title, color }, icon: showStatusIcon ? icon : undefined }];
+  };
 
   const actions = (session?: Session, tab?: Tab) => {
     const where = session?.host ? `${session.label} on ${session.host}` : session?.label;
@@ -171,6 +189,12 @@ export default function Command() {
             onAction={retry}
           />
           <Action
+            title={showTabs ? "Hide Tabs" : "Show Tabs"}
+            icon={Icon.AppWindowList}
+            shortcut={{ modifiers: ["cmd", "shift"], key: "t" }}
+            onAction={() => setShowTabs(!showTabs)}
+          />
+          <Action
             title={showDetail ? "Hide Details" : "Show Details"}
             icon={Icon.Sidebar}
             shortcut={{ modifiers: ["cmd", "shift"], key: "i" }}
@@ -183,7 +207,7 @@ export default function Command() {
   };
 
   const item = (session: Session, tab: Tab) => {
-    const status = tab.status && { ...LOOKS[tab.status.state], title: statusTitle(tab.status), ...tab.status };
+    const status = tab.status && { ...look(tab.status), ...tab.status };
     const folder = tab.cwd && tilde(tab.cwd, tab.home);
     const updated = status?.updated ? new Date(status.updated) : undefined;
     return (
@@ -196,14 +220,10 @@ export default function Command() {
           .flatMap((words) => words?.split(/\s+/) ?? [])
           .filter(Boolean)}
         accessories={
-          !status
-            ? undefined
-            : showDetail
-              ? [{ icon: { source: status.icon, tintColor: status.color }, tooltip: status.title }]
-              : [
-                  ...(updated ? [{ date: updated, tooltip: `Reported ${updated.toLocaleString()}` }] : []),
-                  { tag: { value: status.title, color: status.color }, icon: status.icon },
-                ]
+          tab.status && [
+            ...(updated && !showDetail ? [{ date: updated, tooltip: `Reported ${updated.toLocaleString()}` }] : []),
+            ...badge(tab.status, showDetail),
+          ]
         }
         detail={
           <List.Item.Detail
@@ -280,6 +300,11 @@ export default function Command() {
                 icon={{ source: LOOKS[state].icon, tintColor: LOOKS[state].color }}
               />
             ))}
+            <List.Dropdown.Item
+              title={idle > 0 ? `Idle (${idle})` : "Idle"}
+              value={IDLE}
+              icon={{ source: Icon.Circle, tintColor: Color.SecondaryText }}
+            />
           </List.Dropdown.Section>
           {remote.length > 0 && (
             <List.Dropdown.Section title="Host">
@@ -297,30 +322,76 @@ export default function Command() {
         title={isLoading ? "Looking for Sessions…" : filter === "all" ? "No Sessions" : "Nothing Matches This Filter"}
         actions={actions()}
       />
-      {sessions.map((session) => {
-        const tabs = session.tabs.filter((tab) => matches(filter, session, tab));
-        // A session whose last tab was moved away still has to be reachable
-        const empty = session.tabs.length === 0 && matches(filter, session);
-        return (
-          (tabs.length > 0 || empty) && (
-            <List.Section
+      {!showTabs &&
+        sessions.map((session) => {
+          const tabs = session.tabs.filter((tab) => matches(filter, session, tab));
+          if (tabs.length === 0 && !(session.tabs.length === 0 && matches(filter, session))) return null;
+          // The tab that most needs you speaks for the session
+          const pressing = tabs
+            .flatMap((tab) => tab.status ?? [])
+            .sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state))[0];
+          const host = session.host || (remote.length > 0 ? "This Mac" : undefined);
+          const tabCount = `${session.tabs.length} ${session.tabs.length === 1 ? "tab" : "tabs"}`;
+          return (
+            <List.Item
               key={`${session.host}:${session.id}`}
               title={session.label}
-              subtitle={session.host || (remote.length > 0 ? "This Mac" : undefined)}
-            >
-              {tabs.map((tab) => item(session, tab))}
-              {empty && (
-                <List.Item
-                  title="No Tabs"
-                  icon={{ source: Icon.Minus, tintColor: Color.SecondaryText }}
-                  keywords={[session.label, session.host]}
-                  actions={actions(session)}
+              subtitle={showDetail ? undefined : host}
+              icon={Icon.Terminal}
+              keywords={[session.host, ...session.tabs.flatMap((tab) => [tab.name, tab.program ?? ""])]
+                .flatMap((words) => words.split(/\s+/))
+                .filter(Boolean)}
+              accessories={[
+                ...(showDetail ? [] : [{ text: tabCount }]),
+                ...(pressing ? badge(pressing, showDetail) : []),
+              ]}
+              detail={
+                <List.Item.Detail
+                  metadata={
+                    <List.Item.Detail.Metadata>
+                      {pressing && (
+                        <List.Item.Detail.Metadata.TagList title="Status">
+                          <List.Item.Detail.Metadata.TagList.Item
+                            text={look(pressing).title}
+                            color={look(pressing).color}
+                          />
+                        </List.Item.Detail.Metadata.TagList>
+                      )}
+                      <List.Item.Detail.Metadata.Label title="Host" text={session.host || "This Mac"} />
+                      <List.Item.Detail.Metadata.Label title="Tabs" text={String(session.tabs.length)} />
+                    </List.Item.Detail.Metadata>
+                  }
                 />
-              )}
-            </List.Section>
-          )
-        );
-      })}
+              }
+              actions={actions(session)}
+            />
+          );
+        })}
+      {showTabs &&
+        sessions.map((session) => {
+          const tabs = session.tabs.filter((tab) => matches(filter, session, tab));
+          // A session whose last tab was moved away still has to be reachable
+          const empty = session.tabs.length === 0 && matches(filter, session);
+          return (
+            (tabs.length > 0 || empty) && (
+              <List.Section
+                key={`${session.host}:${session.id}`}
+                title={session.label}
+                subtitle={session.host || (remote.length > 0 ? "This Mac" : undefined)}
+              >
+                {tabs.map((tab) => item(session, tab))}
+                {empty && (
+                  <List.Item
+                    title="No Tabs"
+                    icon={{ source: Icon.Minus, tintColor: Color.SecondaryText }}
+                    keywords={[session.label, session.host]}
+                    actions={actions(session)}
+                  />
+                )}
+              </List.Section>
+            )
+          );
+        })}
       {!filter.startsWith("state:") && (
         <List.Section title="Not Connected">
           {down.map(({ host, error }) => (

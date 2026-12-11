@@ -43,7 +43,35 @@
       "name": "sessions",
       "title": "Rex Sessions",
       "description": "See every session and tab with its status, go to the one that needs you, and manage sessions on this Mac and other hosts.",
-      "mode": "view"
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "showTabsByDefault",
+          "title": "Default View",
+          "description": "Show each session's tabs when Rex Sessions opens.",
+          "type": "checkbox",
+          "label": "Toggle Tabs",
+          "default": false,
+          "required": false
+        },
+        {
+          "name": "showStatusIcon",
+          "title": "Status",
+          "description": "Show the status icon on each row.",
+          "type": "checkbox",
+          "label": "Icon",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "showStatusText",
+          "description": "Show the status text on each row.",
+          "type": "checkbox",
+          "label": "Text",
+          "default": true,
+          "required": false
+        }
+      ]
     },
     {
       "name": "projects",
