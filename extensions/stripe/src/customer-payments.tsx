@@ -1,5 +1,5 @@
 import { useScopedPush } from "@src/hooks/use-scoped-push";
-import { Action, ActionPanel, Color, Icon, Keyboard, List, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, List, showToast, Toast } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import type Stripe from "stripe";
 import { ProfileSwitcherActions, withProfileContext } from "@src/components";
@@ -231,27 +231,21 @@ export function CustomerPaymentsList({ customerId, customerLabel }: CustomerPaym
                       ? `${dashboardUrl}/payments/${paymentIntentId}`
                       : `${dashboardUrl}/payments?query=${charge.id}`
                   }
-                  shortcut={Keyboard.Shortcut.Common.Open}
                 />
+                {charge.receipt_url && (
+                  <Action.OpenInBrowser title="View Receipt" icon={Icon.Receipt} url={charge.receipt_url} />
+                )}
                 <ActionPanel.Section>
                   <Action.CopyToClipboard
                     title="Copy Charge ID"
                     content={charge.id}
-                    shortcut={Keyboard.Shortcut.Common.Copy}
+                    shortcut={SHORTCUTS.COPY_PRIMARY}
                   />
                   {charge.receipt_email && (
                     <Action.CopyToClipboard
                       title="Copy Receipt Email"
                       content={charge.receipt_email}
                       shortcut={SHORTCUTS.COPY_EMAIL}
-                    />
-                  )}
-                  {charge.receipt_url && (
-                    <Action.OpenInBrowser
-                      title="View Receipt"
-                      icon={Icon.Receipt}
-                      url={charge.receipt_url}
-                      shortcut={SHORTCUTS.VIEW_RECEIPT}
                     />
                   )}
                 </ActionPanel.Section>

@@ -249,6 +249,15 @@ export const volumeTrendCharts = (
           ...notes,
         ].join(" · "),
       },
+      ...(change === undefined && previousTotal === 0 && recentTotal !== undefined && recentTotal > 0
+        ? {
+            change: {
+              text: "New",
+              tooltip: `No gross volume in the ${days} days before (${previousRange}), so no change to show`,
+              tone: "up" as const,
+            },
+          }
+        : {}),
       ...(change !== undefined && previousTotal !== undefined && recentTotal !== undefined
         ? {
             change: {

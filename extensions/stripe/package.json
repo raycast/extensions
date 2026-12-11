@@ -181,15 +181,11 @@
     "stripe": "^23.3.0"
   },
   "devDependencies": {
-    "@iconify-json/lucide": "^1.2.165",
     "@raycast/eslint-config": "^2.2.0",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",
-    "@types/react-dom": "19.3.0",
     "eslint": "^9.39.5",
-    "jsdom": "^27.4.0",
     "prettier": "^3.10.2",
-    "react-dom": "19.3.1",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
   },
@@ -200,8 +196,7 @@
     "publish": "npx @raycast/api@latest publish",
     "lint": "ray lint",
     "test": "vitest run",
-    "type-check": "tsc --noEmit",
-    "preview": "node preview/cli.mjs"
+    "type-check": "tsc --noEmit"
   },
   "overrides": {
     "brace-expansion": "5.0.9",
@@ -424,7 +419,7 @@
     {
       "name": "recent-payments",
       "title": "Recent Payments",
-      "description": "The latest payments of one Stripe account with amount, customer and status.",
+      "description": "The latest payments of one Stripe account with amount, status and time; hover for the customer.",
       "interval": "5m",
       "preferences": [
         {

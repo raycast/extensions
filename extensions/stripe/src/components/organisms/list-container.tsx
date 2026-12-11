@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { List, Action, ActionPanel, Color, Icon, Image, environment, openExtensionPreferences } from "@raycast/api";
 import { useProfileContext } from "@src/hooks";
 import { SHORTCUTS } from "@src/constants/keyboard-shortcuts";
@@ -70,9 +71,28 @@ const itemTitle = (env: Environment, hasKey: boolean) =>
 
 const shortcutHint = (key: string) => (process.platform === "win32" ? `Ctrl+Shift+${key}` : `⌘⇧${key}`);
 
+/**
+ * Raycast calls a dropdown's `onChange` once when it first renders, sometimes with the first item instead of `value`.
+ * For this dropdown the first item is the first account's Live environment, so that call would switch (and store) Live
+ * every time a list opens. This returns true only for changes the user makes: the first call that arrives within
+ * {@link INITIAL_CHANGE_WINDOW_MS} of mounting is the initial one and is ignored.
+ */
+const INITIAL_CHANGE_WINDOW_MS = 1000;
+
+const useIsUserChange = () => {
+  const mountedAt = useRef(Date.now());
+  const seenFirst = useRef(false);
+  return () => {
+    if (seenFirst.current) return true;
+    seenFirst.current = true;
+    return Date.now() - mountedAt.current > INITIAL_CHANGE_WINDOW_MS;
+  };
+};
+
 function AccountEnvironmentDropdown() {
   const { activeProfile, activeEnvironment, profiles, setActiveEnvironment } = useProfileContext();
   const switchTo = useAccountSwitch();
+  const isUserChange = useIsUserChange();
 
   if (profiles.length <= 1 || !activeProfile) {
     const environments = activeProfile
@@ -84,6 +104,7 @@ function AccountEnvironmentDropdown() {
         tooltip={activeProfile ? "Account and Environment" : "Environment"}
         value={activeEnvironment}
         onChange={(value) => {
+          if (!isUserChange()) return;
           if (!isEnvironment(value) || value === activeEnvironment) return;
           // Through the switch hook, so a pinned (pushed) view returns to the root like every other switch.
           if (activeProfile) void switchTo(activeProfile.id, value);
@@ -112,6 +133,7 @@ function AccountEnvironmentDropdown() {
       tooltip="Account and Environment"
       value={encodeAccountScope(activeProfile.id, activeEnvironment)}
       onChange={(value) => {
+        if (!isUserChange()) return;
         const scope = decodeAccountScope(value);
         if (!scope) return;
         if (scope.profileId === activeProfile.id && scope.environment === activeEnvironment) return;

@@ -151,7 +151,7 @@ export const describeTargetProblem = (
     case "no-profiles":
       return { title: "No Stripe Account", subtitle: "Add one in Manage Stripe Accounts" };
     case "account-not-found":
-      return { title: "Account Not Found", subtitle: `"${result.accountName}": check the widget's Account setting` };
+      return { title: "Account Not Found", subtitle: `Check the Account setting: "${result.accountName}"` };
     case "ambiguous-name":
       return {
         title: "Duplicate Name",

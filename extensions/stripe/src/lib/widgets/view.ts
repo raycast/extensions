@@ -56,6 +56,7 @@ export const MAX_FULL_STAT_LENGTH = 9;
  * "CHF 129.9"), else compact with a K/M suffix.
  */
 export const formatStatAmount = (amount: number, currency: string): string => {
+  if (amount === 0) return formatAmount(0, currency, { trimZeroFraction: true });
   const full = formatAmount(amount, currency);
   if (full.length <= MAX_FULL_STAT_LENGTH || Math.abs(toMajorUnits(amount, currency)) < 1000) return full;
   return formatAmount(amount, currency, { compact: true });
@@ -89,8 +90,12 @@ const currencyStats = (options: {
   orderNote: string;
   link: StatView["link"];
   empty: string;
+  /** With no totals, show this currency at zero ("CHF · Today", "CHF 0") instead of `empty` under the bare noun. */
+  emptyCurrency?: string;
 }): StatView[] => {
-  const { id, noun, suffix, note, totals, truncated, description, orderNote, link, empty } = options;
+  const { id, noun, suffix, note, truncated, description, orderNote, link, empty, emptyCurrency } = options;
+  const totals =
+    options.totals.length === 0 && emptyCurrency ? [{ currency: emptyCurrency, amount: 0 }] : options.totals;
   const title = (what: string, first: boolean) =>
     // The first title drops the noun so the period always fits: "CHF · Today", not "CHF Gross · To…".
     first && note
@@ -161,6 +166,7 @@ export const volumeStats = (summary: VolumeSummary, earlierPeriod?: string): Sta
       ),
       link: payments,
       empty: "0",
+      emptyCurrency: summary.defaultCurrency,
     }),
     {
       id: "succeeded",
@@ -338,7 +344,9 @@ export const allAccountsStats = (
     const firstGross = grossTotals[0];
     const grossValue = firstGross
       ? `${formatStatAmount(firstGross.amount, firstGross.currency)}${plus(grossTruncated)}`
-      : "0";
+      : firstAvailable
+        ? formatStatAmount(0, firstAvailable.currency)
+        : "0";
     const currencies = new Set([...availableTotals, ...grossTotals].map((t) => t.currency));
     const availableText = `Available: ${available.all || "none"}`;
     const grossText = `Gross ${phrase}: ${gross.all || "none"}${grossTruncated ? " (at least)" : ""}`;
@@ -351,7 +359,8 @@ export const allAccountsStats = (
     const balance: AccountStat = {
       ...shared,
       id: entry.profileId,
-      title: name,
+      // Like the volume stat, what it is first: a cut title loses the end of the account name.
+      title: `Available · ${name}`,
       value: firstAvailable ? formatStatAmount(firstAvailable.amount, firstAvailable.currency) : "0",
       // Without a stat of its own, the gross volume is in the balance's tooltip, and so is its staleness.
       detail: [availableText, ...(paired ? [] : [grossText]), ...notes].join(" · "),

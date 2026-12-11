@@ -17,7 +17,7 @@ export type PaymentIntentSource = Pick<
   | "customer"
   | "payment_method"
   | "metadata"
-> & { last_payment_error?: { message?: string } | null };
+> & { last_payment_error?: { message?: string } | null; receipt_email?: string | null };
 
 export type PaymentIntentGroup = "action_required" | "processing" | "succeeded" | "canceled" | "other";
 
@@ -78,7 +78,7 @@ export const toPaymentIntentViewModel = (paymentIntent: PaymentIntentSource): Pa
   return {
     id: paymentIntent.id,
     title: formatAmount(paymentIntent.amount, currency),
-    subtitle: paymentIntent.description || statusLabel,
+    subtitle: paymentIntent.description || paymentIntent.receipt_email || "",
     status: paymentIntent.status,
     statusLabel,
     group: getGroup(paymentIntent.status),

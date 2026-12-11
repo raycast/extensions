@@ -20,6 +20,24 @@ const formatPrice = (price: Stripe.Price): string => {
   return `${amount}${interval}`;
 };
 
+/** Pages of 100 active prices read per load: enough for most catalogues, bounded so a huge one stays fast. */
+const MAX_PRICE_PAGES = 3;
+/** Prices offered per product, newest first (the first is "the default" in the list). */
+const MAX_PRICES_PER_PRODUCT = 10;
+
+/** Active prices grouped under their active products, in the order Stripe listed them (newest first). */
+const groupPricesByProduct = (prices: Stripe.Price[]): { product: Stripe.Product; prices: Stripe.Price[] }[] => {
+  const byProduct = new Map<string, { product: Stripe.Product; prices: Stripe.Price[] }>();
+  for (const price of prices) {
+    const product = price.product;
+    if (typeof product === "string" || ("deleted" in product && product.deleted) || !product.active) continue;
+    const entry = byProduct.get(product.id) ?? { product: product as Stripe.Product, prices: [] };
+    if (entry.prices.length < MAX_PRICES_PER_PRODUCT) entry.prices.push(price);
+    byProduct.set(product.id, entry);
+  }
+  return [...byProduct.values()];
+};
+
 /**
  * Form values for creating a payment link.
  */
@@ -249,7 +267,7 @@ function ProductListItem({
           {canCreate && prices.length > 0 && (
             <>
               <Action
-                title="Create with Default Price"
+                title="Create Payment Link…"
                 icon={Icon.Link}
                 onAction={() => onSelectPrice(product, defaultPrice)}
               />
@@ -258,7 +276,7 @@ function ProductListItem({
                   {prices.map((price) => (
                     <Action
                       key={price.id}
-                      title={`Use ${formatPrice(price)}`}
+                      title={`Use ${formatPrice(price)}…`}
                       icon={Icon.Coins}
                       onAction={() => onSelectPrice(product, price)}
                     />
@@ -298,23 +316,22 @@ function ProductSelector() {
         throw new Error(`Stripe ${scope.environment} API key is not configured`);
       }
 
-      // Fetch active products
-      const products = await stripe.products.list({
-        active: true,
-        limit: 100,
-      });
-
-      // Fetch prices for each product
-      const productsWithPrices = await Promise.all(
-        products.data.map(async (product) => {
-          const prices = await stripe.prices.list({
-            product: product.id,
-            active: true,
-            limit: 10,
-          });
-          return { product, prices: prices.data };
-        }),
-      );
+      // One sequential list of active prices with their products, instead of a request per product: a burst of
+      // parallel price requests hits Stripe's rate limit on accounts with many products.
+      const prices: Stripe.Price[] = [];
+      let startingAfter: string | undefined;
+      for (let page = 0; page < MAX_PRICE_PAGES; page++) {
+        const result = await stripe.prices.list({
+          active: true,
+          limit: 100,
+          expand: ["data.product"],
+          ...(startingAfter ? { starting_after: startingAfter } : {}),
+        });
+        prices.push(...result.data);
+        if (!result.has_more || result.data.length === 0) break;
+        startingAfter = result.data[result.data.length - 1].id;
+      }
+      const productsWithPrices = groupPricesByProduct(prices);
 
       return { scope, products: productsWithPrices };
     },

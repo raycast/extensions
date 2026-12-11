@@ -282,7 +282,7 @@ const SearchStripe = () => {
           <List.EmptyView
             icon={Icon.MagnifyingGlass}
             title="Search Stripe"
-            description={`Paste an ID (pi_, ch_, cus_, …) or a Dashboard link, or type an email or name.\n\nSearching ${where}.`}
+            description={`Paste an ID (pi_, ch_, cus_) or a Dashboard link, or type an email or name. Searching ${where}.`}
             actions={
               <ActionPanel>
                 <ProfileSwitcherActions />
