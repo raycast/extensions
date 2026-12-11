@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add cloudmail MCP Server] - {PR_MERGE_DATE}
+## [Add cloudmail MCP Server] - 2026-12-11
 
 - Add cloudmail to the official registry: send and receive email on your own domain from your AI assistant, with sends held for approval. Local stdio server from npm (`@cloudmail/email-mcp-server`) configured with `CLOUDMAIL_URL` and `CLOUDMAIL_TOKEN`.
 
