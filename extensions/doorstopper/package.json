@@ -68,6 +68,14 @@
       "mode": "view"
     }
   ],
+  "widgets": [
+    {
+      "name": "doorstopper-status",
+      "title": "Doorstopper Status",
+      "description": "Shows the current status of Doorstopper",
+      "interval": "10s"
+    }
+  ],
   "preferences": [
     {
       "name": "icon",
@@ -174,15 +182,15 @@
     "pull": "npx @raycast/api@latest pull-contributions"
   },
   "dependencies": {
-    "@raycast/api": "^2.7.3",
-    "@raycast/utils": "^2.3.2"
+    "@raycast/api": "^2.16.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
-    "@types/node": "^22.20.5",
-    "@types/react": "^19.3.0",
-    "eslint": "^9.39.5",
-    "prettier": "^3.9.10",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2",
     "typescript": "^6.0.3"
   },
   "platforms": [
@@ -193,5 +201,8 @@
   ],
   "engines": {
     "node": ">=22.22.2"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
   }
 }

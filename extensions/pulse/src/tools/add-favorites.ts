@@ -36,7 +36,7 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
   };
 };
 
-/** Adds symbols to the end of the person's Pulse favorites, which the menu bar and Search Symbol show first. */
+/** Adds symbols to the end of the person's Pulse favorites, which the menu bar and Search Quotes show first. */
 export default async function tool(input: Input) {
   const { toAdd, already, unknown } = await plan(input);
   // A ticker the catalog does not list is kept only once its source has priced it.

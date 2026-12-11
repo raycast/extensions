@@ -12,8 +12,17 @@ Copy the current Notion page as a Markdown link in the format `[title](url)`.
 
 - Works with both normal and fullscreen Notion windows
 - Automatically extracts page title and URL
+- Copies the page title without the trailing workspace name
 - Escapes special characters in titles
 - Preserves clipboard content on failure
+
+## Preferences
+
+**Include Workspace Name** is off by default.
+
+Notion's window title is the page title, then ` | `, then the workspace name. Copied links use the page title only. Turn this preference on to keep the workspace name in the link text.
+
+The page title itself is preserved. A full-width pipe (`｜`) is not a separator, and an earlier `|` in the title stays. A window title with no ` | ` suffix is copied unchanged.
 
 ## Usage
 
