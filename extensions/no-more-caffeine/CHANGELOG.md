@@ -1,6 +1,6 @@
 # No More Caffeine Changelog
 
-## [Caffeine Timeline, What If, and History] - {PR_MERGE_DATE}
+## [Caffeine Timeline, What If, and History] - 2026-12-11
 
 - Keep intake entries beyond 48 hours and exclude future drinks from current estimates and daily totals.
 - See estimated caffeine now and at bedtime on a 24-hour SVG timeline. The curve accounts for gradual absorption, marks logged drinks and bedtime, and shows your configured threshold.
