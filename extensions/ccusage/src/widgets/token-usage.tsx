@@ -12,12 +12,8 @@ const HOUR = 3_600_000;
 
 const periodStart = (period: number) => startOfDay(subDays(new Date(), period - 1)).getTime();
 
-// a widget run fails after 30 s, and the cli itself is allowed 120 s
-const loadBlocks = (period: number) =>
-  Promise.race([
-    getHourlyBlocks(new Date(periodStart(period))),
-    new Promise<never>((_, reject) => setTimeout(() => reject(new Error("ccusage took longer than 25 s")), 25_000)),
-  ]);
+// a widget run fails after 30 s, so the cli is stopped at 25 s instead of its usual 120 s
+const loadBlocks = (period: number) => getHourlyBlocks(new Date(periodStart(period)), 25_000);
 
 // ccusage's totalTokens includes cache tokens, so input, output and cache add up to it
 const charts: {
