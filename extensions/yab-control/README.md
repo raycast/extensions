@@ -58,7 +58,8 @@ Path" in the extension's settings if yours lives elsewhere.
 - **Routines can't be paused or resumed from here.** Yab accepts that only from its own agent, so pause a
   routine in Yab. A paused routine is still shown as paused.
 - **Images in agent output are shown as text.** An answer, a memory page or a skill can contain an image
-  address written by a web page the agent read, and showing the image would contact that address.
+  address written by a web page the agent read, and showing the image would contact that address. Code
+  that contains image syntax gains a backslash for the same reason.
 - **Tab icons** come from a favicon service, which receives each tab's hostname. Turn off "Show website
   icons" in the extension's settings to keep hostnames on this Mac.
 - Mail and files are not included: they need "Mail tools in other apps" turned on in Yab.
