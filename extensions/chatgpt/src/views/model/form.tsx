@@ -6,7 +6,7 @@ import { parse } from "csv-parse/sync";
 import { useCallback, useState } from "react";
 import { useModel } from "../../hooks/useModel";
 import { ModelField } from "./model-field";
-import { validateTemperature } from "../../utils/model-validation";
+import { preservedTemperature } from "../../utils/model-validation";
 
 export const ModelForm = (props: { model?: Model; name?: string; onSaved?: (model: Model) => void }) => {
   const { model } = props;
@@ -21,6 +21,7 @@ export const ModelForm = (props: { model?: Model; name?: string; onSaved?: (mode
         id: model?.id ?? uuidv4(),
         created_at: model?.created_at ?? new Date().toISOString(),
         updated_at: new Date().toISOString(),
+        temperature: preservedTemperature(model?.temperature),
       };
       try {
         if (model) await models.update(updatedModel);
@@ -34,7 +35,6 @@ export const ModelForm = (props: { model?: Model; name?: string; onSaved?: (mode
     validation: {
       name: FormValidation.Required,
       option: FormValidation.Required,
-      temperature: validateTemperature,
     },
     initialValues: {
       name: model?.name ?? props.name ?? "",
