@@ -13,7 +13,14 @@ function issues(entry: HistoryEntry): string {
 }
 
 export default function ReadinessScores() {
-  const { data: history = [], isLoading, revalidate } = useCachedPromise(getHistory, []);
+  const {
+    data: history = [],
+    error,
+    isLoading,
+    revalidate,
+  } = useCachedPromise(getHistory, [], {
+    onError: () => undefined,
+  });
 
   return (
     <Widget.List
@@ -58,7 +65,10 @@ export default function ReadinessScores() {
           }
         />
       ))}
-      <Widget.EmptyState title="No reports yet" subtitle="Websites you check appear here with their scores" />
+      <Widget.EmptyState
+        title={error ? "Couldn’t Load Reports" : "No reports yet"}
+        subtitle={error ? error.message : "Websites you check appear here with their scores"}
+      />
     </Widget.List>
   );
 }
