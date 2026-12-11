@@ -8,10 +8,10 @@ import { CAPTURE_KINDS, type CaptureKind } from "./lib/types";
 interface CaptureFormValues {
   kind: string;
   title?: string;
-  text: string;
-  author: string;
-  source: string;
-  tags: string;
+  text?: string;
+  author?: string;
+  source?: string;
+  tags?: string;
 }
 
 function isValidHttpUrl(raw: string): boolean {
@@ -53,10 +53,12 @@ export default function QuickCaptureCommand() {
     },
     async onSubmit(formValues) {
       const kind = (formValues.kind || "Note") as CaptureKind;
+      const showsTitle = kind === "Idea" || kind === "Link";
+      const showsAttribution = kind === "Quote" || kind === "Highlight";
       const text = (formValues.text ?? "").trim();
-      const title = (formValues.title ?? "").trim();
-      const author = (formValues.author ?? "").trim();
-      const source = (formValues.source ?? "").trim();
+      const title = showsTitle ? (formValues.title ?? "").trim() : "";
+      const author = showsAttribution ? (formValues.author ?? "").trim() : "";
+      const source = showsAttribution ? (formValues.source ?? "").trim() : "";
       const tags = (formValues.tags ?? "")
         .split(",")
         .map((t) => t.trim())
@@ -102,6 +104,18 @@ export default function QuickCaptureCommand() {
   });
 
   const kind = (values.kind || "Note") as CaptureKind;
+  const showsAttribution = kind === "Quote" || kind === "Highlight";
+
+  const textFieldTitle =
+    kind === "Quote" ? "Quote" : kind === "Highlight" ? "Passage" : kind === "Idea" ? "Notes" : "Note";
+  const textFieldPlaceholder =
+    kind === "Quote"
+      ? "The exact words..."
+      : kind === "Highlight"
+        ? "The passage you marked..."
+        : kind === "Idea"
+          ? "Optional context or why this matters"
+          : "A thought, a question, something to return to...";
 
   return (
     <Form
@@ -138,28 +152,26 @@ export default function QuickCaptureCommand() {
         ))}
       </Form.Dropdown>
 
-      {kind === "Idea" || kind === "Link" ? (
-        <Form.TextField
-          title="Title"
-          placeholder={kind === "Idea" ? "Short title for this idea (required)" : "Optional description for this link"}
-          {...itemProps.title}
-        />
+      {kind === "Idea" ? (
+        <Form.TextField title="Title" placeholder="One clear thought (required)" {...itemProps.title} />
       ) : null}
 
-      <Form.TextArea
-        title={kind === "Link" ? "URL" : "Words"}
-        placeholder={
-          kind === "Link"
-            ? "https://..."
-            : kind === "Quote"
-              ? "Paste the quote verbatim"
-              : "Write what you want to keep"
-        }
-        {...itemProps.text}
-      />
+      {kind === "Link" ? (
+        <>
+          <Form.TextField title="URL" placeholder="https://..." {...itemProps.text} />
+          <Form.TextField title="Title" placeholder="What is this link about? (optional)" {...itemProps.title} />
+        </>
+      ) : (
+        <Form.TextArea title={textFieldTitle} placeholder={textFieldPlaceholder} {...itemProps.text} />
+      )}
 
-      <Form.TextField title="Author" placeholder="Optional author or creator" {...itemProps.author} />
-      <Form.TextField title="Source" placeholder="Optional book, article, or conversation" {...itemProps.source} />
+      {showsAttribution ? (
+        <>
+          <Form.TextField title="Author" placeholder="Author (optional)" {...itemProps.author} />
+          <Form.TextField title="Source" placeholder="Book, article, or page (optional)" {...itemProps.source} />
+        </>
+      ) : null}
+
       <Form.TextField title="Tags" placeholder="Comma-separated, e.g. focus, reading" {...itemProps.tags} />
     </Form>
   );
