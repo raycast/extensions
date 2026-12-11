@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "gaugedb",
+    title: "GaugeDB",
+    description:
+      "Steam game data: live player counts, reviews, regional prices with historical lows, deals, top and upcoming games, and player and price history. 7 read-only tools: search games, get a game's players, reviews, followers and regional price with 30-day, 90-day and all-time lows, compare 2 to 4 games, find current discounts in a country, list top games by current players and upcoming games by followers or release date, and read player or price history. Official server run by GaugeDB. Hosted Streamable HTTP server at https://gaugedb.com/integrations/public-games/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key. Free.",
+    icon: "https://gaugedb.com/favicon.svg",
+    homepage: "https://gaugedb.com/chatgpt",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://gaugedb.com/integrations/public-games/mcp"],
+    },
+    remoteUrl: "https://gaugedb.com/integrations/public-games/mcp",
+  },
+  {
     name: "trading-agent-data",
     title: "Trading Agent Data",
     description:
