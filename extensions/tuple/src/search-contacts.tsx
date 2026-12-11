@@ -1,4 +1,5 @@
-import { Action, ActionPanel, Color, Icon, Image, List, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Image, LaunchProps, List, showToast, Toast } from "@raycast/api";
+import { useEffect, useRef } from "react";
 import { showFailureToast } from "@raycast/utils";
 import { TupleErrorEmptyView } from "./lib/empty-state";
 import { useTupleJson } from "./lib/hooks";
@@ -12,7 +13,12 @@ import {
 import { setFavorite } from "./lib/tuple";
 import { Contact, contactCallAction, Machine, machineCallAction } from "./lib/types";
 
-export default function SearchContacts() {
+/** `{ "callEmail": "..." }` calls that contact once contacts load, as the Pair Now widget does. */
+interface LaunchContext {
+  callEmail?: string;
+}
+
+export default function SearchContacts(props: LaunchProps<{ launchContext?: LaunchContext }>) {
   const contactsQuery = useTupleJson<Contact[]>(["contacts", "list"], {
     failureTitle: "Could Not Load Contacts",
   });
@@ -26,6 +32,16 @@ export default function SearchContacts() {
     contactsQuery.revalidate();
     machinesQuery.revalidate();
   };
+
+  const pendingCall = useRef(props.launchContext?.callEmail);
+  useEffect(() => {
+    if (!contactsQuery.data || !pendingCall.current) return;
+    const contact = contactsQuery.data.find((candidate) => candidate.email === pendingCall.current);
+    pendingCall.current = undefined;
+    if (contact && contactCallAction(contact) === "start") {
+      startCallWithFeedback(contact.email, contact.short_name).then(revalidate);
+    }
+  }, [contactsQuery.data]);
 
   const contacts = contactsQuery.data ?? [];
   const machines = [...(machinesQuery.data ?? [])].sort((a, b) => machineName(a).localeCompare(machineName(b)));

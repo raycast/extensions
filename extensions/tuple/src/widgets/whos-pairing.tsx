@@ -2,7 +2,7 @@ import { Action, ActionPanel, Color, Icon, Image, Widget } from "@raycast/api";
 import { joinCallWithFeedback, joinRoomWithFeedback } from "../lib/call-actions";
 import { useTupleJson } from "../lib/hooks";
 import { OngoingCall } from "../lib/types";
-import { errorCard, firstLoad, launch, useAvatars, useRefreshWhileVisible } from "../lib/widget";
+import { errorCard, launch, useAvatars, useRefreshWhileVisible } from "../lib/widget";
 
 export default function WhosPairing() {
   const calls = useTupleJson<OngoingCall[] | null>(["call", "list"]);
@@ -10,13 +10,13 @@ export default function WhosPairing() {
   useRefreshWhileVisible(calls.revalidate, 15_000);
   const failure = calls.error ? errorCard(calls.error, calls.revalidate) : undefined;
   // Your own call first, then calls you can join.
-  const ongoing = [...(calls.data ?? [])].sort(
-    (a, b) => Number(b.current) - Number(a.current) || Number(b.joinable) - Number(a.joinable),
-  );
+  const ongoing = [...(calls.data ?? [])]
+    .sort((a, b) => Number(b.current) - Number(a.current) || Number(b.joinable) - Number(a.joinable))
+    .slice(0, 12);
 
   return (
     <Widget.List
-      isLoading={firstLoad(calls) || avatars.isLoading}
+      isLoading={calls.isLoading || avatars.isLoading}
       layout={Widget.List.Layout.Rows}
       actions={
         failure?.actions ?? (

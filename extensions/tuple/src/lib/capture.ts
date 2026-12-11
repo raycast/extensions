@@ -23,7 +23,7 @@ export function formatCapture(records: CaptureRecord[], icons = false, transcrip
           names.get(record.data.user_id ?? 0) ||
           nestedString(record.data, "speaker") ||
           `user:${record.data.user_id ?? "unknown"}`;
-        return `${icons ? "💬 " : ""}[${clock}] ${speaker}: ${record.data.text}`;
+        return `${icons ? "💬 " : ""}[${clock}] ${speaker}: ${record.data.text.trim()}`;
       }
       return `${icons ? `${captureIcon(record)} ` : ""}[${clock}] ${formatCaptureEvent(record, names)}`;
     })

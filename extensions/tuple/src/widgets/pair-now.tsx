@@ -1,8 +1,8 @@
 import { Action, ActionPanel, Color, Icon, Image, Widget } from "@raycast/api";
-import { byName, joinCallWithFeedback, startCallWithFeedback } from "../lib/call-actions";
+import { byName, joinCallWithFeedback } from "../lib/call-actions";
 import { useTupleJson } from "../lib/hooks";
 import { Contact, contactCallAction } from "../lib/types";
-import { errorCard, firstLoad, launch, useRefreshWhileVisible } from "../lib/widget";
+import { errorCard, launch, useRefreshWhileVisible } from "../lib/widget";
 
 export default function PairNow() {
   const contacts = useTupleJson<Contact[] | null>(["contacts", "list"]);
@@ -10,11 +10,12 @@ export default function PairNow() {
   const failure = contacts.error ? errorCard(contacts.error, contacts.revalidate) : undefined;
   const favorites = (contacts.data ?? [])
     .filter((contact) => contact.favorited)
-    .sort((a, b) => presence(a).rank - presence(b).rank || byName(a, b));
+    .sort((a, b) => presence(a).rank - presence(b).rank || byName(a, b))
+    .slice(0, 12);
 
   return (
     <Widget.Gauges
-      isLoading={firstLoad(contacts)}
+      isLoading={contacts.isLoading}
       actions={
         failure?.actions ?? (
           <ActionPanel>
@@ -50,7 +51,8 @@ function ContactRing({ contact, onChange }: { contact: Contact; onChange: () => 
             <Action
               title={`Call ${contact.short_name}`}
               icon={Icon.Phone}
-              onAction={() => startCallWithFeedback(contact.email, contact.short_name).then(onChange)}
+              // Ringing can outlast a widget action, so Search Contacts places the call.
+              onAction={() => launch("search-contacts", { callEmail: contact.email })}
             />
           )}
           {callAction === "join" && (

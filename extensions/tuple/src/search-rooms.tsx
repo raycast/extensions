@@ -33,6 +33,8 @@ export default function SearchRooms() {
       </List.Section>
       {error ? (
         <TupleErrorEmptyView error={error} onRetry={revalidate} />
+      ) : personal.length + team.length > 0 ? (
+        <List.EmptyView icon={Icon.MagnifyingGlass} title="No Matching Rooms" description="Try another room name." />
       ) : (
         <List.EmptyView
           icon={Icon.Window}

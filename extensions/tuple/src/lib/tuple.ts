@@ -100,9 +100,15 @@ export function classifyError(error: unknown): TupleError {
     already_on_call: TupleErrorKind.AlreadyInCall,
     capability_unavailable: TupleErrorKind.CapabilityUnavailable,
   };
+  // The CLI reports an unreachable app socket without a `kind`, so recognize Go's dial error.
+  const socketDown =
+    !payload?.kind &&
+    /dial unix \S+: connect: (connection refused|no such file or directory)/.test(payload?.error ?? "");
   return new TupleError(
-    kinds[payload?.kind ?? ""] ?? TupleErrorKind.Unknown,
-    payload?.error || "The tuple command failed. Check that Tuple supports the canonical CLI.",
+    socketDown ? TupleErrorKind.DaemonDown : (kinds[payload?.kind ?? ""] ?? TupleErrorKind.Unknown),
+    socketDown
+      ? "Tuple isn’t running. Open Tuple, then try again."
+      : payload?.error || "The tuple command failed. Check that Tuple supports the canonical CLI.",
     detail,
     payload,
   );

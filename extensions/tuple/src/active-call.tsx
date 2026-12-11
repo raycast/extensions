@@ -1,4 +1,4 @@
-import { Clipboard, Color, Icon, Image, MenuBarExtra, showHUD } from "@raycast/api";
+import { Clipboard, Color, Icon, Image, MenuBarExtra, open, showHUD } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { captureContext } from "./lib/ai";
 import { useTupleJson } from "./lib/hooks";
@@ -11,6 +11,7 @@ import {
   startCapture,
   stopCapture,
   stopWebcam,
+  TUPLE_DEEP_LINKS,
   unmuteCall,
 } from "./lib/tuple";
 import { callPeople, CallViewParticipant, Contact, memberSummary, TupleErrorKind } from "./lib/types";
@@ -30,6 +31,9 @@ export default function ActiveCallMenuBar() {
     return (
       <MenuBarExtra isLoading={call.isLoading} icon={{ source: Icon.Warning, tintColor: Color.Red }} tooltip="Tuple">
         <MenuBarExtra.Item title={realError.message} />
+        {realError.kind === TupleErrorKind.DaemonDown && (
+          <MenuBarExtra.Item title="Open Tuple" icon={Icon.Window} onAction={() => open(TUPLE_DEEP_LINKS.open)} />
+        )}
         <MenuBarExtra.Item title="Refresh" icon={Icon.ArrowClockwise} onAction={call.revalidate} />
       </MenuBarExtra>
     );

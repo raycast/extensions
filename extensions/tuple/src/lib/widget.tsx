@@ -15,7 +15,7 @@ export function useAvatars() {
     const url = email ? urls.get(email) : undefined;
     return url ? { source: url, mask: Image.Mask.Circle, fallback: Icon.PersonCircle } : Icon.PersonCircle;
   };
-  return { avatar, isLoading: firstLoad(contacts) };
+  return { avatar, isLoading: contacts.isLoading };
 }
 
 /**
@@ -29,14 +29,6 @@ export function useRefreshWhileVisible(revalidate: () => void, intervalMs: numbe
     const timer = setInterval(() => latest.current(), intervalMs);
     return () => clearInterval(timer);
   }, [intervalMs]);
-}
-
-/**
- * Loading only until the first result or error. Polling revalidations keep the last complete card
- * instead of putting it back into a loading state every few seconds.
- */
-export function firstLoad(query: { isLoading: boolean; data?: unknown; error?: Error }): boolean {
-  return query.isLoading && query.data === undefined && query.error === undefined;
 }
 
 /** The empty state and card actions for a failed read, with the same copy the commands show. */

@@ -48,7 +48,7 @@ interface LaunchContext {
 
 export default function SearchCalls(props: LaunchProps<{ launchContext?: LaunchContext }>) {
   const callId = launchCallId(props.launchContext);
-  return callId ? <CaptureDetail callId={callId} /> : <CallBrowser />;
+  return callId ? <CaptureDetail callId={callId} root /> : <CallBrowser />;
 }
 
 function CallBrowser() {
@@ -355,7 +355,18 @@ async function deleteWithConfirm(callId: string, title: string, onChange: () => 
   }
 }
 
-function CaptureDetail({ callId, call, onChange }: { callId: string; call?: StoredCall; onChange?: () => void }) {
+function CaptureDetail({
+  callId,
+  call,
+  onChange,
+  root = false,
+}: {
+  callId: string;
+  call?: StoredCall;
+  onChange?: () => void;
+  /** Opened directly at launch, where Raycast already shows the command's title. */
+  root?: boolean;
+}) {
   const metadata = usePromise(getCall, [callId], { onError: () => {} });
   const [applied, setApplied] = useState<CallDraft>();
   const storedTitle = applied?.title ?? metadata.data?.title?.trim() ?? call?.title?.trim() ?? "";
@@ -391,7 +402,7 @@ function CaptureDetail({ callId, call, onChange }: { callId: string; call?: Stor
   return (
     <Detail
       isLoading={isLoading || metadata.isLoading}
-      navigationTitle={title}
+      navigationTitle={root ? undefined : title}
       markdown={buildCaptureMarkdown(title, summary, data)}
       actions={
         <ActionPanel>

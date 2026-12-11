@@ -12,7 +12,7 @@ import {
   unmuteCall,
 } from "../lib/tuple";
 import { ActiveCall, callPeople, memberSummary } from "../lib/types";
-import { errorCard, firstLoad, launch, useRefreshWhileVisible } from "../lib/widget";
+import { errorCard, launch, useRefreshWhileVisible } from "../lib/widget";
 
 async function loadActiveCall(): Promise<ActiveCall | null> {
   try {
@@ -26,12 +26,11 @@ async function loadActiveCall(): Promise<ActiveCall | null> {
 export default function CurrentCall() {
   const call = usePromise(loadActiveCall, [], { onError: () => {} });
   useRefreshWhileVisible(call.revalidate, 5_000);
-  const isLoading = firstLoad(call);
 
   if (call.error) {
     const { emptyState, actions } = errorCard(call.error, call.revalidate);
     return (
-      <Widget.Timer isLoading={isLoading} title="Current Call" actions={actions}>
+      <Widget.Timer isLoading={call.isLoading} title="Current Call" actions={actions}>
         {emptyState}
       </Widget.Timer>
     );
@@ -41,7 +40,7 @@ export default function CurrentCall() {
   if (!active) {
     return (
       <Widget.Timer
-        isLoading={isLoading}
+        isLoading={call.isLoading}
         title="Current Call"
         actions={
           <ActionPanel>
@@ -61,7 +60,7 @@ export default function CurrentCall() {
 
   return (
     <Widget.Timer
-      isLoading={isLoading}
+      isLoading={call.isLoading}
       title={title}
       subtitle={subtitle}
       startedAt={toValidDate(active.started_at)}

@@ -69,7 +69,8 @@ while shown, and in the background while Raycast is hidden.
 - **Recent Calls** — Your latest recorded calls. Click one to open its Capture, or copy its
   transcript or AI context, export it, or generate a title and summary for a call that has neither.
 - **Pair Now** — Your favorite contacts as avatar rings colored by presence, with whoever you can
-  call first. Click one to start a call, or join the call they're on when it has room.
+  call first. Click one to call them through Search Contacts, or join the call they're on when it
+  has room.
 - **Who's Pairing** — Ongoing calls across your team, with room names and how full each is. Join
   a call that has room.
 

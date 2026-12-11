@@ -11,7 +11,7 @@ import {
 } from "../lib/calls";
 import { useTupleJson } from "../lib/hooks";
 import { StoredCall } from "../lib/types";
-import { errorCard, firstLoad, launch, useAvatars, useRefreshWhileVisible } from "../lib/widget";
+import { errorCard, launch, useAvatars, useRefreshWhileVisible } from "../lib/widget";
 
 export default function RecentCalls() {
   const calls = useTupleJson<StoredCall[] | null>(["capture", "list", "--limit", "12"]);
@@ -24,7 +24,7 @@ export default function RecentCalls() {
 
   return (
     <Widget.List
-      isLoading={firstLoad(calls) || avatars.isLoading}
+      isLoading={calls.isLoading || avatars.isLoading}
       layout={Widget.List.Layout.Rows}
       actions={failure?.actions ?? <ActionPanel>{openSearch}</ActionPanel>}
     >

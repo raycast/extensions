@@ -153,6 +153,17 @@ test("stderr structured failures win over stdout and prose is never classified",
     tuple.classifyError({ stderr: '{"kind":"transcription_unavailable","error":"empty"}' }).kind,
     TupleErrorKind.CaptureUnavailable,
   );
+  for (const reason of ["connection refused", "no such file or directory"]) {
+    const quit = tuple.classifyError({
+      stderr: JSON.stringify({ error: `Get "http://tuple/contacts": dial unix /tmp/tuple.sock: connect: ${reason}` }),
+    });
+    assert.equal(quit.kind, TupleErrorKind.DaemonDown);
+    assert.equal(quit.message, "Tuple isn’t running. Open Tuple, then try again.");
+  }
+  assert.equal(
+    tuple.classifyError({ stderr: "dial unix /tmp/tuple.sock: connect: connection refused" }).kind,
+    TupleErrorKind.Unknown,
+  );
   const unavailable = tuple.classifyError({ stderr: '{"kind":"not_connected","error":"Connection suspended","error_code":409}' });
   assert.equal(unavailable.kind, TupleErrorKind.Unknown);
   assert.equal(unavailable.cliKind, "not_connected");
@@ -285,6 +296,24 @@ test("compact Capture retains chat, annotations, and known speaker names", async
   assert.ok(text.includes("Riley Chen messaged the agent: Check the deploy."));
   assert.ok(text.includes("Agent replied: The canary is healthy."));
   assert.ok(text.includes("user:8 annotated: 2% threshold"));
+});
+
+test("Copy Transcript keeps only speech, with one space after each speaker", async () => {
+  const rows = [
+    { type: "user_joined", data: { user: { id: 7, full_name: "Riley Chen" } } },
+    { type: "transcription_finished", data: { user_id: 7, start: "2026-11-09T12:00:05Z", text: " Use the canary." } },
+    { type: "screen_share_started", category: "content", data: { user_id: 7 } },
+    { type: "transcription_finished", data: { user_id: 8, speaker: "Jordan Alvarez", text: "Roll back at 2%. " } },
+    { type: "agent_message", data: { message: "The canary is healthy." } },
+  ].map((record, index) => ({ id: index + 1, time: "2026-11-09T12:00:00Z", ...record }));
+  const clock = (instant) => new Date(instant).toLocaleTimeString(undefined, { hour12: false });
+  fake(`process.stdout.write(${JSON.stringify(rows.map(JSON.stringify).join("\n"))});`);
+  assert.deepEqual((await tuple.getTranscript("call-id")).split("\n"), [
+    `[${clock("2026-11-09T12:00:05Z")}] Riley Chen: Use the canary.`,
+    `[${clock("2026-11-09T12:00:00Z")}] Jordan Alvarez: Roll back at 2%.`,
+  ]);
+  fake(`process.stdout.write(${JSON.stringify(JSON.stringify(rows[0]))});`);
+  assert.equal(await tuple.getTranscript("call-id"), "");
 });
 
 test("export default and explicit transcript selection use destination files", async () => {
