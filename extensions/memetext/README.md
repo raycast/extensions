@@ -1,25 +1,7 @@
-# MemeText — Raycast Extension
+# MemeText
 
-Compose two lines of meme text and copy them to the clipboard.
+Compose up to two lines of meme text in Raycast and copy them to the clipboard as plain text.
 
-## Features
-
-- Enter top and bottom text lines
-- Customize font size (Small, Medium, Large, XL)
-- Choose text color (White, Black, Yellow, Red)
-- Copy the composed text to clipboard for pasting anywhere
-
-## Usage
-
-1. Run the "Add Text Overlay" command from Raycast
-2. Enter your two lines of text
-3. Customize font size and color
-4. Click "Copy Text" to copy to clipboard
-
-## Links
-
-- [MemeWhip - Free Meme Video Maker](https://memewhip.com)
-
-## Credits
-
-Built by [MemeWhip](https://memewhip.com) — no signup, no uploads.
+1. Run **Compose Meme Text**.
+2. Enter text in either or both fields.
+3. Select **Copy Text**, then paste the text where you need it.
