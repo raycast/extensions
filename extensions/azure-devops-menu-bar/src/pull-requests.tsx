@@ -3,6 +3,9 @@ import { useState } from "react";
 import { groupReviewsByRepository, matchesReviewVisibility, requiredChecksUnavailable } from "./azure/reviews.ts";
 import { reviewBadges, voteState } from "./review-votes.ts";
 import FavoriteRepositories from "./favorite-repositories.tsx";
+import { useFavoriteRepositories } from "./hooks/use-favorite-repositories.ts";
+import { useMonitor } from "./hooks/use-monitor.ts";
+import { useReviewVisibility } from "./hooks/use-visibility.ts";
 import {
   ageFacet,
   branchName,
@@ -13,9 +16,6 @@ import {
   matchesSearch,
   reviewLabel,
   useFilters,
-  useFavoriteRepositories,
-  useMonitor,
-  useReviewVisibility,
 } from "./ui.tsx";
 
 export default function PullRequests(props: LaunchProps<{ launchContext: { view?: string } }>) {

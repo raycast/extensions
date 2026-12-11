@@ -11,7 +11,7 @@ import {
   runTokens,
   statusIcon,
 } from "@/lib/format";
-import { notify, openInVSCode } from "@/lib/handoff";
+import { editorName, notify, openInEditor } from "@/lib/handoff";
 import { isWindows } from "@/lib/platform";
 import { listRuns } from "@/lib/runs/store";
 import type { RunView } from "@/lib/runs/types";
@@ -114,10 +114,10 @@ export default function RunsMenuBar() {
       alternate={
         <MenuBarExtra.Item
           icon={Icon.Code}
-          title={`Open ${projectName(run)} in VS Code`}
+          title={`Open ${projectName(run)} in ${editorName()}`}
           onAction={() =>
-            openInVSCode(run.meta.cwd).catch((error) =>
-              showFailureHUD(`Could not open ${projectName(run)} in VS Code`, error),
+            openInEditor(run.meta.cwd).catch((error) =>
+              showFailureHUD(`Could not open ${projectName(run)} in ${editorName()}`, error),
             )
           }
         />

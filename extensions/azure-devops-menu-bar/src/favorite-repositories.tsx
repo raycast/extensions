@@ -1,9 +1,9 @@
 import { Action, ActionPanel, getPreferenceValues, Icon, Keyboard, List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { Azure } from "./azure/http.ts";
-import { repositoryInventory } from "./azure/reviews.ts";
+import { repositoryInventory } from "./azure/repositories.ts";
 import { configure } from "./config.ts";
-import { useFavoriteRepositories } from "./ui.tsx";
+import { useFavoriteRepositories } from "./hooks/use-favorite-repositories.ts";
 
 export default function FavoriteRepositories() {
   const { favorites, loading, ready, problem, toggle, reload } = useFavoriteRepositories();

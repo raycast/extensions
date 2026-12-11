@@ -115,8 +115,15 @@ export async function openTranscript(sessionFile: string, output: string): Promi
   await open(output);
 }
 
-/** Opens a folder in VS Code through its URL handler (works on macOS and Windows). */
-export async function openInVSCode(folder: string): Promise<void> {
+/** The app projects open in: the Editor preference, else VS Code. */
+export function editorName(): string {
+  return getSettings().editor?.name ?? "VS Code";
+}
+
+/** Opens a folder in the Editor preference's app, else in VS Code through its URL handler (macOS and Windows). */
+export async function openInEditor(folder: string): Promise<void> {
+  const editor = getSettings().editor;
+  if (editor) return open(folder, editor);
   const segments = folder.replace(/\\/g, "/").split("/").filter(Boolean);
   // Encode each segment ("#" and "?" included), keeping a Windows drive's colon.
   const encoded = segments.map((segment, index) =>

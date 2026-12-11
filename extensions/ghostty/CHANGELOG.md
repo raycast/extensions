@@ -1,5 +1,9 @@
 # Ghostty Changelog
 
+## [Fix Search Ghostty Tabs showing no results] - 2026-12-11
+
+- Fixed "Search Ghostty Tabs" showing "No tabs found" when many surfaces are open. Reading every property one surface at a time took over 10 seconds with ~50 surfaces, which passed the AppleScript timeout; each property is now read for all surfaces in one Apple Event (about 0.3 s for 52 surfaces)
+
 ## [Enhanced Search Ghostty Tabs] - 2026-11-07
 
 - Search now lists every surface (split panes included), not just tabs

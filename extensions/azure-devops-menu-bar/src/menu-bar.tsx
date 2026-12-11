@@ -9,17 +9,26 @@ import {
   openExtensionPreferences,
 } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
-import { actionStates, pipelineMenuRows } from "./azure/pipelines.ts";
+import { actionStates, pipelineMenuRows } from "./pipeline-state.ts";
 import { groupReviewsByRepository, matchesReviewVisibility } from "./azure/reviews.ts";
 import { newReviewBadge, reviewBadges } from "./review-votes.ts";
-import { statusIcon, useFavoriteRepositories, usePipelineVisibility, useReviewVisibility, useMonitor } from "./ui.tsx";
+import { useFavoriteRepositories } from "./hooks/use-favorite-repositories.ts";
+import { useMonitor } from "./hooks/use-monitor.ts";
+import { usePipelineVisibility, useReviewVisibility } from "./hooks/use-visibility.ts";
+import { statusIcon } from "./ui.tsx";
 
 export default function MenuBar() {
   const background = environment.launchType === LaunchType.Background;
   const { snapshot, loading, problem, openReview } = useMonitor(background ? "background" : "menu");
   const { visibility, toggles } = useReviewVisibility();
   const { includeApproved, toggle: pipelineToggle } = usePipelineVisibility();
-  const { favorites, loading: favoritesLoading, problem: favoritesProblem } = useFavoriteRepositories();
+  const {
+    favorites,
+    initialized: favoritesInitialized,
+    loading: favoritesLoading,
+    problem: favoritesProblem,
+  } = useFavoriteRepositories();
+  const showRepositories = favoritesInitialized || (!favoritesLoading && Boolean(favoritesProblem));
   const requests = snapshot?.rows.filter((row) => actionStates.has(row.state) && row.kind !== "Pipeline") ?? [];
   const pipelines = pipelineMenuRows(snapshot?.rows ?? [], includeApproved);
   const reviews = snapshot?.reviews.filter((pr) => matchesReviewVisibility(pr, visibility)) ?? [];
@@ -118,18 +127,22 @@ export default function MenuBar() {
           title="Manage Favorites…"
           onAction={() => browse("pull-requests", "Favorite Repositories", "favorites")}
         />
-        {first.map(repositoryItem)}
+        {showRepositories && first.map(repositoryItem)}
       </MenuBarExtra.Section>
-      {second.length > 0 && <MenuBarExtra.Section>{second.map(repositoryItem)}</MenuBarExtra.Section>}
-      <MenuBarExtra.Section title="Settings and Capabilities">
-        {snapshot?.notes.map((note) => (
-          <MenuBarExtra.Item key={note} title={note} />
-        ))}
-        {snapshot && (
-          <MenuBarExtra.Item title="Open Project in Azure DevOps" onAction={() => open(snapshot.projectUrl)} />
-        )}
-        <MenuBarExtra.Item icon={Icon.Gear} title="Open Extension Preferences" onAction={openExtensionPreferences} />
-      </MenuBarExtra.Section>
+      {showRepositories && second.length > 0 && (
+        <MenuBarExtra.Section>{second.map(repositoryItem)}</MenuBarExtra.Section>
+      )}
+      {showRepositories && (
+        <MenuBarExtra.Section title="Settings and Capabilities">
+          {snapshot?.notes.map((note) => (
+            <MenuBarExtra.Item key={note} title={note} />
+          ))}
+          {snapshot && (
+            <MenuBarExtra.Item title="Open Project in Azure DevOps" onAction={() => open(snapshot.projectUrl)} />
+          )}
+          <MenuBarExtra.Item icon={Icon.Gear} title="Open Extension Preferences" onAction={openExtensionPreferences} />
+        </MenuBarExtra.Section>
+      )}
     </MenuBarExtra>
   );
 }

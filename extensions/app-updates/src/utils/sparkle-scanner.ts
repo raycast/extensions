@@ -155,13 +155,7 @@ async function fetchAppcast(url: string): Promise<string | null> {
 
 const BATCH_SIZE = 5;
 
-async function checkApp(app: AppInfo): Promise<AppUpdate | null> {
-  const xml = await fetchAppcast(app.feedUrl);
-  if (!xml) {
-    console.log(`[Sparkle] Failed to fetch appcast for ${app.name}: ${app.feedUrl}`);
-    return null;
-  }
-
+function updateFromAppcast(app: AppInfo, xml: string): AppUpdate | null {
   const latest = extractLatestVersion(xml);
   if (!latest) {
     console.log(`[Sparkle] Failed to parse version from appcast for ${app.name}`);
@@ -181,9 +175,30 @@ async function checkApp(app: AppInfo): Promise<AppUpdate | null> {
   };
 }
 
-export async function scanSparkleUpdates(onProgress?: (current: number, total: number) => void): Promise<AppUpdate[]> {
+/**
+ * The Sparkle apps with a newer version in their feed; null when there were feeds to ask and none
+ * answered (offline), so a caller keeps what it knew instead of reading silence as up to date.
+ */
+export async function scanSparkleUpdates(
+  onProgress?: (current: number, total: number) => void,
+): Promise<AppUpdate[] | null> {
   const apps = await getSparkleApps();
 
-  const results = await mapInBatches(apps, BATCH_SIZE, checkApp, onProgress);
+  let answered = 0;
+  const results = await mapInBatches(
+    apps,
+    BATCH_SIZE,
+    async (app) => {
+      const xml = await fetchAppcast(app.feedUrl);
+      if (!xml) {
+        console.log(`[Sparkle] Failed to fetch appcast for ${app.name}: ${app.feedUrl}`);
+        return null;
+      }
+      answered++;
+      return updateFromAppcast(app, xml);
+    },
+    onProgress,
+  );
+  if (apps.length > 0 && answered === 0) return null;
   return results.filter((update): update is AppUpdate => update !== null);
 }
