@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "cloche",
+    title: "Cloche",
+    description:
+      "Publish a client-side app with Cloche and share it with a link. Your agent can publish a new app or update one, check whether it is live, choose who can open it, and read and change the records an app keeps.",
+    icon: "https://raw.githubusercontent.com/cloche-it/plugin/main/assets/logo.png",
+    homepage: "https://cloche.dev",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.cloche.dev/mcp"],
+    },
+    remoteUrl: "https://mcp.cloche.dev/mcp",
+  },
+  {
     name: "worknext",
     title: "WorkNext",
     description:
