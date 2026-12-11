@@ -9,6 +9,8 @@ import { PlayAction } from "./PlayAction";
 import { PlayFromQueueAction, QueuePosition } from "./PlayFromQueueAction";
 import { AddToSavedTracksAction } from "./AddToSavedTracksAction";
 import { ShowContent } from "../shortcuts/shortcuts";
+import { SearchPlayback } from "../api/playSearchTrack";
+import { QueueMoveActions } from "./QueueMoveActions";
 
 type TrackActionPanelProps = {
   title: string;
@@ -18,6 +20,8 @@ type TrackActionPanelProps = {
   showGoToAlbum?: boolean;
   playingContext?: string;
   tracksToQueue?: SimplifiedTrackObject[];
+  searchPlayback?: SearchPlayback;
+  queueMove?: { index: number; count: number; onMove: (from: number, to: number) => void };
   queuePosition?: QueuePosition;
 };
 
@@ -29,6 +33,8 @@ export function TrackActionPanel({
   showGoToAlbum,
   playingContext,
   tracksToQueue,
+  searchPlayback,
+  queueMove,
   queuePosition,
 }: TrackActionPanelProps) {
   return (
@@ -41,6 +47,8 @@ export function TrackActionPanel({
           type="track"
           playingContext={playingContext}
           tracksToQueue={tracksToQueue}
+          searchPlayback={searchPlayback}
+          albumId={album?.id}
         />
       )}
       {album && showGoToAlbum && (
@@ -52,6 +60,7 @@ export function TrackActionPanel({
         />
       )}
       <StartRadioAction trackId={track.id} />
+      {queueMove && <QueueMoveActions index={queueMove.index} count={queueMove.count} onMove={queueMove.onMove} />}
       {showAddToSaved && <AddToSavedTracksAction trackId={track.id} />}
       {track.uri && <AddToQueueAction uri={track.uri} title={title} />}
       {track.uri && <AddToPlaylistAction uri={track.uri} />}

@@ -2,6 +2,7 @@ import { Image, List } from "@raycast/api";
 import { formatMs } from "../helpers/formatMs";
 import { SimplifiedAlbumObject, SimplifiedTrackObject } from "../helpers/spotify.api";
 import { TrackActionPanel } from "./TrackActionPanel";
+import { SearchPlayback } from "../api/playSearchTrack";
 import { QueuePosition } from "./PlayFromQueueAction";
 import { nowPlayingAccessory, NowPlayingState } from "./nowPlayingAccessory";
 
@@ -12,6 +13,8 @@ type TrackListItemProps = {
   showGoToAlbum?: boolean;
   playingContext?: string;
   tracksToQueue?: SimplifiedTrackObject[];
+  searchPlayback?: SearchPlayback;
+  queueMove?: { index: number; count: number; onMove: (from: number, to: number) => void };
   queuePosition?: QueuePosition;
   nowPlaying?: NowPlayingState;
   // The list item's ID, for lists that track or set which item is selected.
@@ -25,6 +28,8 @@ export default function TrackListItem({
   showGoToAlbum,
   playingContext,
   tracksToQueue,
+  searchPlayback,
+  queueMove,
   queuePosition,
   nowPlaying,
   id,
@@ -58,6 +63,8 @@ export default function TrackListItem({
           showGoToAlbum={showGoToAlbum}
           playingContext={playingContext}
           tracksToQueue={tracksToQueue}
+          searchPlayback={searchPlayback}
+          queueMove={queueMove}
           queuePosition={queuePosition}
         />
       }

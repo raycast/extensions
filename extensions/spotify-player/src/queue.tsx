@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
+import { Action, ActionPanel, Icon, Keyboard, List, showToast, Toast } from "@raycast/api";
 import { View } from "./components/View";
 import TrackListItem from "./components/TrackListItem";
 import EpisodeListItem from "./components/EpisodeListItem";
@@ -11,26 +11,45 @@ import { QueueItem } from "./api/getQueue";
 import { PlayerState } from "./api/playerState";
 import { getErrorMessage } from "./helpers/getError";
 import { queueEntryOf, QueueNumbering, queueRowId, renumberQueue } from "./helpers/queueEntries";
+import { commitQueueOrder, moveItem } from "./api/queueOrder";
+import { isJumping } from "./api/skipToQueueItem";
 
 // How far back the playing song's progress has to go between two checks to count as starting over.
 const RESTART_MS = 3000;
 
-// Play skips forward to an upcoming item instead of replacing the queue with it.
+type QueueMove = { index: number; count: number; onMove: (from: number, to: number) => void };
+
+// Play skips forward to an upcoming item instead of replacing the queue with it. Upcoming items can also be moved.
 function QueueListItem({
   id,
   item,
   queuePosition,
+  queueMove,
   nowPlaying,
 }: {
   id: string;
   item: QueueItem;
   queuePosition: QueuePosition;
+  queueMove?: QueueMove;
   nowPlaying?: NowPlayingState;
 }) {
   return item.type == "episode" ? (
-    <EpisodeListItem id={id} episode={item} queuePosition={queuePosition} nowPlaying={nowPlaying} />
+    <EpisodeListItem
+      id={id}
+      episode={item}
+      queuePosition={queuePosition}
+      queueMove={queueMove}
+      nowPlaying={nowPlaying}
+    />
   ) : (
-    <TrackListItem id={id} track={item} album={item.album} queuePosition={queuePosition} nowPlaying={nowPlaying} />
+    <TrackListItem
+      id={id}
+      track={item}
+      album={item.album}
+      queuePosition={queuePosition}
+      queueMove={queueMove}
+      nowPlaying={nowPlaying}
+    />
   );
 }
 
@@ -38,7 +57,7 @@ function Queue() {
   const { queueData, queueError, queueIsLoading, queueRevalidate } = useQueue();
   const { playerState, playerRevalidate, setPaused } = usePlayerState();
 
-  // After a jump or a pause, reload both the queue and the playback state.
+  // After a jump, a move or a pause, reload both the queue and the playback state.
   const reload = () => {
     queueRevalidate();
     playerRevalidate();
@@ -77,6 +96,48 @@ function Queue() {
   // row ID, since the row ID changes when the entry moves.
   const [selection, setSelection] = useState<string>();
 
+  const current = queueData?.current;
+  const upcoming = queueData?.queue ?? [];
+
+  // A move rewrites the queue, so only one runs at a time and none runs while a jump counts its skips.
+  const moving = useRef(false);
+  async function onMove(from: number, to: number) {
+    if (moving.current || from === to) return;
+    if (isJumping()) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Still skipping ahead…",
+        message: "Try again once the jump finishes.",
+      });
+      return;
+    }
+    moving.current = true;
+    const toast = await showToast({ style: Toast.Style.Animated, title: "Updating queue" });
+    try {
+      const result = await commitQueueOrder(upcoming, moveItem(upcoming, from, to));
+      if (!result) {
+        toast.style = Toast.Style.Failure;
+        toast.title = "Queue changed";
+        toast.message = "Refresh and try again.";
+      } else if (result.pauseFailed) {
+        toast.style = Toast.Style.Failure;
+        toast.title = "Queue updated";
+        toast.message = "Spotify kept playing.";
+      } else {
+        toast.style = Toast.Style.Success;
+        toast.title = "Queue updated";
+      }
+      reload();
+    } catch (error) {
+      reload();
+      toast.style = Toast.Style.Failure;
+      toast.title = "Couldn't reorder queue";
+      toast.message = getErrorMessage(error);
+    } finally {
+      moving.current = false;
+    }
+  }
+
   if (queueError) {
     return (
       <List isLoading={queueIsLoading}>
@@ -97,9 +158,6 @@ function Queue() {
       </List>
     );
   }
-
-  const current = queueData?.current;
-  const upcoming = queueData?.queue ?? [];
 
   if (!current && upcoming.length == 0) {
     return (
@@ -156,6 +214,7 @@ function Queue() {
             item={item}
             key={queueEntryOf(upcomingIds[i])}
             queuePosition={{ index: i, onPlay: reload, listed: numbering.uris }}
+            queueMove={{ index: i, count: upcoming.length, onMove }}
           />
         ))}
       </List.Section>

@@ -8,13 +8,21 @@ import { nowPlayingAccessory, NowPlayingState } from "./nowPlayingAccessory";
 type EpisodeListItemProps = {
   episode: SimplifiedEpisodeObject;
   show?: ShowBase;
+  queueMove?: { index: number; count: number; onMove: (from: number, to: number) => void };
   queuePosition?: QueuePosition;
   nowPlaying?: NowPlayingState;
   // The list item's ID, for lists that track or set which item is selected.
   id?: string;
 };
 
-export default function EpisodeListItem({ episode, show, queuePosition, nowPlaying, id }: EpisodeListItemProps) {
+export default function EpisodeListItem({
+  episode,
+  show,
+  queueMove,
+  queuePosition,
+  nowPlaying,
+  id,
+}: EpisodeListItemProps) {
   const title = episode.name || "";
 
   let icon: Image.ImageLike | undefined = undefined;
@@ -37,7 +45,9 @@ export default function EpisodeListItem({ episode, show, queuePosition, nowPlayi
         ...(nowPlaying ? [nowPlayingAccessory(nowPlaying)] : []),
         { text: episode.duration_ms ? formatMs(episode.duration_ms) : undefined },
       ]}
-      actions={<EpisodeActionPanel title={title} episode={episode} queuePosition={queuePosition} />}
+      actions={
+        <EpisodeActionPanel title={title} episode={episode} queueMove={queueMove} queuePosition={queuePosition} />
+      }
     />
   );
 }

@@ -1,5 +1,11 @@
 # Spotify Player Changelog
 
+## [Queue Order and Search Playback] - {PR_MERGE_DATE}
+
+- **Queue** can place a song above or below another with Move up, Move Down, Move to Next, and Move to End. The current song continues from the position it has reached while Spotify answers, and a paused player stays paused. A newer Play is not paused by an older move. A song added while that answer is still in flight stays in the queue.
+- **Search** plays the selected song followed by Spotify recommendations unless **Continue with Recommendations** is turned off. If Spotify returns no recommendations and the song is on an album, the rest of that album plays.
+- Keep multi-song playback errors visible instead of falling back to desktop playback that would lose the requested songs.
+
 ## [Play From the Queue Without Losing It] - 2026-12-11
 
 - Playing a song from **Queue** skips forward to it, as the Spotify app does, instead of replacing the queue with that one song. The songs after it and the playlist or album you were in keep playing. Spotify's API has no way to jump to a queue position, so the skips are sent together, and a jump that stops before or goes past the song says so.
