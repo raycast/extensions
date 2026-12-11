@@ -6,12 +6,11 @@ import {
   confirmAlert,
   Form,
   Icon,
+  Keyboard,
   List,
-  showToast,
-  Toast,
   useNavigation,
 } from "@raycast/api";
-import { useForm, usePromise } from "@raycast/utils";
+import { showFailureToast, useForm, usePromise } from "@raycast/utils";
 import { type ReactElement, type ReactNode, useRef } from "react";
 import { getAMSPreviewRows } from "./utils/ams";
 import { getAMSPaletteAccessory } from "./utils/ams-palette";
@@ -61,11 +60,7 @@ function PrinterForm({ printer, onSaved }: { printer?: Printer; onSaved: () => v
         onSaved();
         pop();
       } catch (error) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Could Not Save Printer",
-          message: error instanceof Error ? error.message : undefined,
-        });
+        await showFailureToast(error, { title: "Could Not Save Printer" });
       } finally {
         isSaving.current = false;
       }
@@ -86,6 +81,7 @@ function PrinterForm({ printer, onSaved }: { printer?: Printer; onSaved: () => v
       <Form.TextField title="Serial Number" placeholder="00M00A1B2C3D" {...itemProps.serialNumber} />
       <Form.PasswordField
         title="Access Code"
+        placeholder="12345678"
         info="Find this code in the printer's LAN Mode settings."
         {...itemProps.accessCode}
       />
@@ -181,19 +177,7 @@ function PrinterRow({ printer, showStatusPreview, renderActions }: PrinterRowPro
             ]
           : []
       }
-      actions={
-        <ActionPanel>
-          {renderActions(status, refreshStatus)}
-          {showStatusPreview && (
-            <Action
-              title="Refresh Printer Status"
-              icon={Icon.ArrowClockwise}
-              shortcut={{ modifiers: ["cmd"], key: "r" }}
-              onAction={refreshStatus}
-            />
-          )}
-        </ActionPanel>
-      }
+      actions={<ActionPanel>{renderActions(status, refreshStatus)}</ActionPanel>}
     />
   );
 }
@@ -223,13 +207,13 @@ export function PrinterList({
     <Action.Push
       title="Add Printer"
       icon={Icon.Plus}
-      shortcut={{ modifiers: ["cmd"], key: "n" }}
+      shortcut={Keyboard.Shortcut.Common.New}
       target={<PrinterForm onSaved={revalidate} />}
     />
   );
 
   return (
-    <List isLoading={isLoading} navigationTitle="Printers" searchBarPlaceholder="Search printers…">
+    <List isLoading={isLoading} searchBarPlaceholder="Search printers…">
       {error ? (
         <List.EmptyView
           title="Could Not Load Printers"
@@ -254,6 +238,14 @@ export function PrinterList({
           renderActions={(status, refreshStatus) => (
             <>
               <Action.Push title={actionTitle} icon={actionIcon} target={renderPrinter(printer, refreshStatus)} />
+              {showStatusPreview && (
+                <Action
+                  title="Refresh Printer Status"
+                  icon={Icon.ArrowClockwise}
+                  shortcut={Keyboard.Shortcut.Common.Refresh}
+                  onAction={refreshStatus}
+                />
+              )}
               {renderStatusActions?.(printer, status, refreshStatus)}
               {addPrinter}
               <Action.Push
@@ -277,8 +269,8 @@ export function PrinterList({
                   try {
                     await removePrinter(printer.id);
                     revalidate();
-                  } catch {
-                    await showToast({ style: Toast.Style.Failure, title: "Could Not Remove Printer" });
+                  } catch (error) {
+                    await showFailureToast(error, { title: "Could Not Remove Printer" });
                   }
                 }}
               />

@@ -1,12 +1,18 @@
-import { Action, ActionPanel, environment, Icon, LocalStorage, Widget } from "@raycast/api";
+import { Action, ActionPanel, environment, getPreferenceValues, Icon, LocalStorage, Widget } from "@raycast/api";
 import { getAMSPreviewRows, getAMSTintColor, type AMSPreviewRow } from "./utils/ams";
 import { getAMSPaletteAccessory } from "./utils/ams-palette";
 import { getPrinterState, getTemperatures, hasActiveJob } from "./utils/printer-status";
 import { readAndCachePrinterStatus } from "./utils/printer-status-cache";
-import { getProgress, getWidgetPreferences, openManagePrinter, usePrinterWidget } from "./utils/printer-widget";
+import { getProgress, openManagePrinter, usePrinterWidget } from "./utils/printer-widget";
 import { getPrinters } from "./utils/printers";
 
-const SELECTION_KEY = `widget-printer:${environment.commandName}`;
+type SinglePrinterPreferences =
+  | Preferences.Widgets.SinglePrinter1
+  | Preferences.Widgets.SinglePrinter2
+  | Preferences.Widgets.SinglePrinter3
+  | Preferences.Widgets.SinglePrinter4;
+
+const SELECTION_KEY = `widget-printer:${environment.entryPointName}`;
 const MAX_WIDGET_ROWS = 12;
 const ROWS_PER_WIDGET_COLUMN = 3;
 const MAX_INLINE_AMS_COLORS = 4;
@@ -26,17 +32,18 @@ async function loadPrinter() {
   const [printers, selectedId] = await Promise.all([getPrinters(), LocalStorage.getItem<string>(SELECTION_KEY)]);
   const choices = printers.map(({ id, name, ipAddress }) => ({ id, name, ipAddress }));
   const selected = printers.find(({ id }) => id === selectedId);
+  const { showAms } = getPreferenceValues<SinglePrinterPreferences>();
   const printer = selected && {
     id: selected.id,
     name: selected.name,
-    status: await readAndCachePrinterStatus(selected, { waitForFullReport: getWidgetPreferences().showAms }),
+    status: await readAndCachePrinterStatus(selected, { waitForFullReport: showAms }),
   };
   return { choices, selectedId, printer };
 }
 
 export default function SinglePrinterWidget() {
   const { data, error, isLoading, revalidate } = usePrinterWidget(loadPrinter);
-  const prefs = getWidgetPreferences();
+  const prefs = getPreferenceValues<SinglePrinterPreferences>();
   const printer = data?.printer;
   const choices = data?.choices ?? [];
   const status = printer?.status;

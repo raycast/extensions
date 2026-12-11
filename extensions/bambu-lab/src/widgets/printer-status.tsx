@@ -1,7 +1,7 @@
-import { Action, ActionPanel, Icon, Widget } from "@raycast/api";
+import { Action, ActionPanel, getPreferenceValues, Icon, Widget } from "@raycast/api";
 import { getPrinterState, getTemperatures } from "../utils/printer-status";
 import { readAndCachePrinterStatus } from "../utils/printer-status-cache";
-import { getProgress, getWidgetPreferences, openManagePrinter, usePrinterWidget } from "../utils/printer-widget";
+import { getProgress, openManagePrinter, usePrinterWidget } from "../utils/printer-widget";
 import { getPrinters } from "../utils/printers";
 
 const MAX_WIDGET_ITEMS = 12;
@@ -19,7 +19,7 @@ async function loadPrinters() {
 
 export default function PrinterStatusWidget() {
   const { data, error, isLoading, revalidate } = usePrinterWidget(loadPrinters);
-  const prefs = getWidgetPreferences();
+  const prefs = getPreferenceValues<Preferences.Widgets.PrinterStatus>();
 
   return (
     <Widget.List

@@ -40,6 +40,8 @@ If you configured a printer in an earlier version, it appears in the list as **B
 
 ## Printer Status Widgets
 
+![Raycast showing the printer overview and two single-printer widgets](docs/printer-widgets.png)
+
 In Raycast 2.16 or later, open **Manage Widgets** to add a printer card.
 
 - **Bambu Lab Printer Status** shows up to 12 printers in one card. Select a printer to open its controls.

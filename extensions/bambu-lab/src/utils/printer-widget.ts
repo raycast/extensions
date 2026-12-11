@@ -1,4 +1,4 @@
-import { getPreferenceValues, LaunchType, launchCommand, Widget } from "@raycast/api";
+import { LaunchType, launchCommand, Widget } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useEffect } from "react";
 import { formatTime } from "./format";
@@ -7,30 +7,9 @@ import { PrinterStatus } from "./types";
 
 const VISIBLE_REFRESH_MS = 30_000;
 
-interface WidgetPreferences {
-  showProgress?: boolean;
-  showRemainingTime?: boolean;
-  showTemperatures?: boolean;
-  showJob?: boolean;
-  showLayers?: boolean;
-  showAms?: boolean;
-}
-
-export function getWidgetPreferences() {
-  const prefs = getPreferenceValues<WidgetPreferences>();
-  return {
-    showProgress: prefs.showProgress ?? true,
-    showRemainingTime: prefs.showRemainingTime ?? true,
-    showTemperatures: prefs.showTemperatures ?? true,
-    showJob: prefs.showJob ?? true,
-    showLayers: prefs.showLayers ?? true,
-    showAms: prefs.showAms ?? true,
-  };
-}
-
 export function getProgress(
   status: PrinterStatus | undefined,
-  { showProgress, showRemainingTime }: ReturnType<typeof getWidgetPreferences>,
+  { showProgress, showRemainingTime }: Pick<Preferences.Widgets.PrinterStatus, "showProgress" | "showRemainingTime">,
 ): Widget.Accessory[] {
   if (!status || !hasActiveJob(status)) return [];
 

@@ -1,6 +1,7 @@
 import { Cache } from "@raycast/api";
 import { createHash } from "node:crypto";
 import { readPrinterStatus, type ReadPrinterStatusOptions } from "./mqtt";
+import { hasActiveJob } from "./printer-status";
 import type { AMSReport, PrinterConnection, PrinterStatus } from "./types";
 
 export const PRINTER_STATUS_CACHE_TTL_MS = 30_000;
@@ -58,8 +59,28 @@ function getPreviewAMS(ams?: AMSReport | null): AMSReport | null {
 }
 
 export async function readAndCachePrinterStatus(printer: PrinterConnection, options?: ReadPrinterStatusOptions) {
-  const status = await readPrinterStatus(printer, options);
-  if (!status) return undefined;
+  const report = await readPrinterStatus(printer, options);
+  if (!report) return undefined;
+
+  const previous = report.msg === 1 ? getCachedPrinterPreview(printer)?.status : undefined;
+  const previousAMS = report.ams !== null && !Array.isArray(report.ams?.ams) ? previous?.ams : undefined;
+  const newJob =
+    previous &&
+    hasActiveJob(report) &&
+    (!hasActiveJob(previous) ||
+      (previous.subtask_name && report.subtask_name && previous.subtask_name !== report.subtask_name));
+  const status = {
+    ...previous,
+    ...(newJob && {
+      mc_percent: undefined,
+      mc_remaining_time: undefined,
+      layer_num: undefined,
+      total_layer_num: undefined,
+      subtask_name: undefined,
+    }),
+    ...report,
+    ams: previousAMS ?? report.ams,
+  };
 
   const {
     gcode_state,
@@ -70,11 +91,9 @@ export async function readAndCachePrinterStatus(printer: PrinterConnection, opti
     subtask_name,
     nozzle_temper,
     bed_temper,
+    lights_report,
     ams,
   } = status;
-  const previous = status.msg === 1 ? getCachedPrinterPreview(printer)?.status : undefined;
-  const previousAMS = ams !== null && !Array.isArray(ams?.ams) ? previous?.ams : undefined;
-  const lights_report = status.lights_report ?? previous?.lights_report;
   const preview: CachedPrinterPreview = {
     status: {
       gcode_state,
@@ -86,7 +105,7 @@ export async function readAndCachePrinterStatus(printer: PrinterConnection, opti
       nozzle_temper,
       bed_temper,
       lights_report,
-      ams: previousAMS ?? getPreviewAMS(ams),
+      ams: getPreviewAMS(ams),
     },
     savedAt: Date.now(),
   };
@@ -97,5 +116,5 @@ export async function readAndCachePrinterStatus(printer: PrinterConnection, opti
     // A cache write failure does not invalidate the live status.
   }
 
-  return { ...status, lights_report, ams: previousAMS ?? ams };
+  return status;
 }

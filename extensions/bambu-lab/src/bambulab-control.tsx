@@ -1,4 +1,16 @@
-import { ActionPanel, Action, Icon, List, showToast, Toast, confirmAlert, Alert, LaunchProps } from "@raycast/api";
+import {
+  ActionPanel,
+  Action,
+  Icon,
+  Keyboard,
+  List,
+  showToast,
+  Toast,
+  confirmAlert,
+  Alert,
+  LaunchProps,
+} from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import type { MqttClient } from "mqtt";
 import { setTimeout as delay } from "node:timers/promises";
 import { useState, useSyncExternalStore } from "react";
@@ -38,11 +50,7 @@ function PrinterActions({ printer, status, client, onStatusChanged }: PrinterAct
       onStatusChanged?.();
       await showToast({ style: Toast.Style.Success, title });
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could Not Send Printer Command",
-        message: error instanceof Error ? error.message : undefined,
-      });
+      await showFailureToast(error, { title: "Could Not Send Printer Command" });
     }
   }
 
@@ -143,23 +151,26 @@ function AMSView({ printer, onStatusChanged }: { printer: Printer; onStatusChang
     },
   });
 
-  const actions = (
-    <ActionPanel>
-      <Action
-        title="Refresh AMS Status"
-        icon={Icon.ArrowClockwise}
-        shortcut={{ modifiers: ["cmd"], key: "r" }}
-        onAction={async () => {
-          if (!client?.connected) {
-            await showToast({ style: Toast.Style.Failure, title: "Printer Disconnected" });
-            return;
-          }
-          requestFullStatus(client, printer.serialNumber);
-        }}
-      />
-      <PrinterActions printer={printer} status={status} client={client} onStatusChanged={onStatusChanged} />
-    </ActionPanel>
-  );
+  function renderActions(copyTitle: string, copyContent: string) {
+    return (
+      <ActionPanel>
+        <Action
+          title="Refresh AMS Status"
+          icon={Icon.ArrowClockwise}
+          shortcut={Keyboard.Shortcut.Common.Refresh}
+          onAction={async () => {
+            if (!client?.connected) {
+              await showToast({ style: Toast.Style.Failure, title: "Printer Disconnected" });
+              return;
+            }
+            requestFullStatus(client, printer.serialNumber);
+          }}
+        />
+        <Action.CopyToClipboard title={copyTitle} content={copyContent} />
+        <PrinterActions printer={printer} status={status} client={client} onStatusChanged={onStatusChanged} />
+      </ActionPanel>
+    );
+  }
 
   let emptyTitle = "No AMS Data";
   let emptyDescription = "The printer has not reported AMS data yet.";
@@ -177,10 +188,15 @@ function AMSView({ printer, onStatusChanged }: { printer: Printer; onStatusChang
   return (
     <List
       isLoading={isConnecting}
-      navigationTitle={`${printer.name} · AMS Content`}
+      navigationTitle={onStatusChanged ? `${printer.name} · AMS Content` : undefined}
       searchBarPlaceholder="Search slots or materials…"
     >
-      <List.EmptyView icon={Icon.Circle} title={emptyTitle} description={emptyDescription} actions={actions} />
+      <List.EmptyView
+        icon={Icon.Circle}
+        title={emptyTitle}
+        description={emptyDescription}
+        actions={renderActions("Copy Printer Name", printer.name)}
+      />
       {groups.map(({ name, slots }) => (
         <List.Section key={name} title={name}>
           {slots.map(({ name, material, color, remaining }) => (
@@ -195,7 +211,7 @@ function AMSView({ printer, onStatusChanged }: { printer: Printer; onStatusChang
                 ...(color ? [{ tag: { value: color, color }, tooltip: "Filament Color" }] : []),
                 ...(remaining ? [{ text: remaining, tooltip: "Filament Remaining" }] : []),
               ]}
-              actions={actions}
+              actions={color ? renderActions("Copy Filament Color", color) : renderActions("Copy Slot Name", name)}
             />
           ))}
         </List.Section>

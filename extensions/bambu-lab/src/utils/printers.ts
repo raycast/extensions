@@ -23,7 +23,7 @@ export async function getPrinters(): Promise<Printer[]> {
 
   // Read existing preferences until the legacy printer is edited or removed.
   if (items[LEGACY_PRINTER_KEY] === undefined) {
-    const legacy = getPreferenceValues<Partial<Omit<PrinterSettings, "name">>>();
+    const legacy = getPreferenceValues<Preferences>();
     const ipAddress = legacy.ipAddress?.trim();
     const accessCode = legacy.accessCode?.trim();
     const serialNumber = legacy.serialNumber?.trim();
