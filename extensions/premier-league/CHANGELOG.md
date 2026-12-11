@@ -1,6 +1,6 @@
 # Premier League Changelog
 
-## [Matchday Widgets] - {PR_MERGE_DATE}
+## [Matchday Widgets] - 2026-12-11
 
 - Add the Next Match widget: it counts down to the next Premier League match, of every club or the one you choose, and shows the score live while it's played.
 - Add the League Table widget: the current table in Root Search, with your favorite club highlighted and kept on the card.
