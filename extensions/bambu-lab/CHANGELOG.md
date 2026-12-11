@@ -1,6 +1,6 @@
 # Bambu Lab Controller Changelog
 
-## [Multi-Printer Support and Status Widget] - {PR_MERGE_DATE}
+## [Multi-Printer Support and Status Widget] - 2026-12-11
 
 - Add, edit, and remove printers from the shared list in **Manage Printer** and **Print File**. Each printer has its own connection settings and AMS default.
 - Existing single-printer configurations appear in the list as **Bambu Lab Printer**.
