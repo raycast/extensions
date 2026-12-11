@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "devkin",
   "title": "DevKin",
-  "description": "Open a specific DevKin feature tab — JSON / Byte / Length / Base / Base64 / JWT / SQL / Text Diff / Text / Markdown / HTML / QR / Regex / Time — straight from Raycast.",
+  "description": "Open JSON, Base64, JWT, SQL, regex, time, and other developer tools in the installed DevKin app.",
   "icon": "icon.png",
   "author": "lsh2613",
   "license": "MIT",
