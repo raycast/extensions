@@ -1,6 +1,6 @@
 # Agent Usage Changelog
 
-## [Fix Antigravity "Port Error"] - {PR_MERGE_DATE}
+## [Fix Antigravity "Port Error"] - 2026-12-11
 
 - Find the Antigravity Desktop 2.37 local API port, which no longer answers the request Agent Usage used to detect it, so Antigravity quotas load again instead of showing "Port Error"
 
