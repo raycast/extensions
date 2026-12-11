@@ -1,6 +1,6 @@
 # Naver Search Changelog
 
-## [Windows Support & Dictionary UX Improvements] - {PR_MERGE_DATE}
+## [Windows Support & Dictionary UX Improvements] - 2026-12-11
 
 * Added Windows support alongside macOS (`platforms: ["macOS", "Windows"]`) and updated keyboard shortcuts for both platforms.
 * Improved Naver Korean, Korean-English, and Sino-Korean (Hanja) Dictionary commands:
