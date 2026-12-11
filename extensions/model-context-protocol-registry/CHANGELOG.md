@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Zebracat MCP Server] - {PR_MERGE_DATE}
+
+- Add Zebracat to the official registry: plan and make short AI videos with voiceover, music and captions, shown with their price before anything is generated. Hosted Streamable HTTP server at https://mcp.zebracat.ai/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add KoalaFix MCP Server] - 2026-12-11
 
 - Add KoalaFix to the official registry: one shared memory for a team's AI agents, and a check-in before each edit. Hosted Streamable HTTP server at https://mcp.koalafix.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
