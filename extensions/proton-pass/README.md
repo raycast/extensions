@@ -30,6 +30,8 @@ This uses web login: `pass-cli` prints a URL, you complete authentication in you
 
 You can also log in from Raycast, with the Login command or Login with Browser on the Not Logged In screen. The login keeps going if Raycast closes while you're in the browser, and the extension picks it up when you come back. After a login done elsewhere, such as in the terminal, Check Again (⌘R) picks up the new session. To log out, use Logout in the Login command.
 
+pass-cli can lock its session after a while unused, until you enter a lock code. The Login command manages that lock. Create Lock adds one to a session without one. Change Lock Delay sets how long the session may stay unused, from 30 seconds to 15 minutes, the most pass-cli allows. Change Lock Code replaces the code, and Remove Lock removes the lock. If you forgot the code, log out, then log in again. On Windows, these actions give the commands to run in PowerShell.
+
 ### 3. Verify
 
 Test that the CLI is working:
@@ -48,7 +50,7 @@ The item details show what each type of item holds: a login's username, email, p
 
 ## Preferences
 
-- **CLI Path**: Path to your own `pass-cli` executable, version 2.5.1 or later. With the default, `pass-cli`, the extension uses the version installed on your Mac or downloads version 2.7.1.
+- **CLI Path**: Path to your own `pass-cli` executable, version 2.5.1 or later. With the default, `pass-cli`, the extension uses the version installed on your Mac or downloads version 2.8.1.
 - **Primary Action**: What Enter does on an item: view its details (default), copy or paste the password, fill the login, copy or paste the TOTP code, or open the website. Pasting and filling are for macOS; on Windows, they copy instead. If an item lacks what the selected action needs, it opens its details. A note shows its note.
 - **Fill Login**: Press Return after the password, to submit the login form (off by default)
 - **Transient Clipboard**: Keep copied secrets (passwords, TOTP codes, notes, card numbers and codes, private keys, government ID numbers and hidden fields) out of clipboard history

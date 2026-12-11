@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { environment, LaunchType, LocalStorage, OAuth } from "@raycast/api";
 
 const ORIGIN = "https://shapecalendar.com";
@@ -60,6 +61,19 @@ async function getClientId(): Promise<string> {
     }
   }
   return registerClient();
+}
+
+// Shape tokens never rotate or expire. A hash identifies this connection without
+// persisting the credential; reconnecting gets a separate widget cache namespace.
+export function connectionIdForToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+export async function getConnectionId(): Promise<string | undefined> {
+  const tokens = await client.getTokens();
+  return tokens?.accessToken
+    ? connectionIdForToken(tokens.accessToken)
+    : undefined;
 }
 
 export async function hasAccessToken(): Promise<boolean> {

@@ -1,5 +1,16 @@
 # Hugeicons UI Changelog
 
+## [Bookmarked Icons Widget] - 2026-12-10
+
+### Added
+
+- Bookmarked Icons widget: your bookmarked icons on the Raycast widget row, newest first, with click-to-copy (SVG by default, or JSX, PNG, download, or View All Styles), Vue and Svelte copies, and a choice of Favorites, All Bookmarks or one folder, as tiles or rows
+- Browse Hugeicons can open straight into one icon’s View All Styles screen (used by the widget)
+
+### Changed
+
+- Updated `@raycast/api` to 2.16.0 for widget support
+
 ## [1.1.0] - 2026-04-27
 
 ### Added

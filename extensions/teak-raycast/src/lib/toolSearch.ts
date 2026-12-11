@@ -2,7 +2,7 @@ import type { CardSearchInput } from "./api";
 import { searchQualifier } from "./searchFilters";
 import { newShuffleSeed } from "./shuffleSeed";
 
-// A folder id as Convex writes it; anything else is a folder's name.
+// A folder id; anything else is a folder's name.
 const FOLDER_ID = /^[0-9a-z]{31,37}$/;
 
 export interface SearchToolInput {

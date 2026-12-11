@@ -4,7 +4,7 @@ See what's next on your Google Calendar and create events without opening a brow
 
 ## Commands
 
-- **List Events**: Your upcoming events.
+- **List Events**: Your upcoming events. Pick a calendar from the dropdown, or choose **All Calendars** to see events from every visible calendar in one list.
 - **Create Event**: Create an event with a title, time, guests and more.
 - **Create Quick Event**: Type a sentence like "Lunch with Sam tomorrow at 1pm" and it becomes an event.
 - **List Calendars**: All your calendars.
