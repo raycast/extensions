@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Agent360 Browser MCP Server] - 2026-12-11
+
+- Add Agent360 Browser MCP to the official registry: work in your signed-in Chrome, and ask you on screen for a 2FA code, a CAPTCHA or a decision before carrying on. Local stdio server `@agent360/browser-mcp` from npm through `npx`, together with a Chrome extension.
+
 ## [Add Wunderlust MCP Server] - 2026-12-11
 
 - Add Wunderlust to the official registry: search hand-picked sites, UI components, motion and 3D tools and AI tools, with the idea worth exploring and the caveats of each. Hosted Streamable HTTP server at https://wunderlust.xyz/api/mcp, no sign-in

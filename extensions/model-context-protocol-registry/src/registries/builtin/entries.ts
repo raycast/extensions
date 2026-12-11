@@ -8,6 +8,18 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "agent360-browser-mcp",
+    title: "Agent360 Browser MCP",
+    description:
+      "Lets your AI work in the Chrome you are already signed into. When it reaches a 2FA code, a CAPTCHA or a choice only you can make, it asks on your own screen, then carries on in the same signed-in Chrome. Up to 20 agents at once, each in its own color-coded tab group. Local stdio server `@agent360/browser-mcp` (MIT) from npm through `npx`; needs Node.js 20 or newer and the Agent360 Browser MCP extension from the Chrome Web Store. The server talks to the extension over 127.0.0.1, with no API key to set up.",
+    icon: "https://browsermcp.dev/logo.svg",
+    homepage: "https://browsermcp.dev",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@agent360/browser-mcp@latest"],
+    },
+  },
+  {
     name: "wunderlust",
     title: "Wunderlust",
     description:
