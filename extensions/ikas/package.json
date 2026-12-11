@@ -1,0 +1,209 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "ikas",
+  "title": "ikas",
+  "description": "Search orders, products and customers in your ikas store and track today's sales from the menu bar with this unofficial integration.",
+  "icon": "icon.png",
+  "author": "merttopuz",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity",
+    "Finance"
+  ],
+  "keywords": [
+    "e-commerce",
+    "ikas",
+    "orders",
+    "products",
+    "customers",
+    "inventory",
+    "stock",
+    "shipping",
+    "sales",
+    "report",
+    "shop",
+    "store"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "search-orders",
+      "title": "Search Orders",
+      "subtitle": "ikas",
+      "description": "Find an order by number, customer name or email and copy its tracking number, address or phone.",
+      "mode": "view"
+    },
+    {
+      "name": "search-products",
+      "title": "Search Products",
+      "subtitle": "ikas",
+      "description": "See the price of a product and its variants, and its stock at each stock location.",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "lowStockThreshold",
+          "type": "textfield",
+          "required": false,
+          "title": "Low Stock Limit",
+          "description": "Products with this many or fewer in stock show in the Low Stock filter.",
+          "default": "5",
+          "placeholder": "5"
+        }
+      ]
+    },
+    {
+      "name": "search-customers",
+      "title": "Search Customers",
+      "subtitle": "ikas",
+      "description": "Find a customer by name, email or phone and see their order count, spending and orders.",
+      "mode": "view"
+    },
+    {
+      "name": "sales-report",
+      "title": "Sales Report",
+      "subtitle": "ikas",
+      "description": "Revenue, order count and average order for today, this week and this month, compared with the period before. This month's top sellers.",
+      "mode": "view"
+    },
+    {
+      "name": "today",
+      "title": "Today's Sales",
+      "subtitle": "ikas",
+      "description": "Shows today's order count and revenue in the menu bar, with the latest orders and those waiting for shipment.",
+      "mode": "menu-bar",
+      "interval": "10m",
+      "preferences": [
+        {
+          "name": "notifyNewOrders",
+          "type": "checkbox",
+          "required": false,
+          "title": "Notifications",
+          "label": "Notify me of new orders",
+          "default": true,
+          "description": "Announces new orders each time the menu bar refreshes."
+        },
+        {
+          "name": "notifyRequests",
+          "type": "checkbox",
+          "required": false,
+          "label": "Notify me of cancellation and return requests",
+          "default": true,
+          "description": "Announces new cancellation or return requests."
+        }
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "showCustomer",
+      "type": "checkbox",
+      "required": false,
+      "label": "Customer",
+      "default": true,
+      "description": "Show in the order details panel.",
+      "title": "Order Details Panel"
+    },
+    {
+      "name": "showTotal",
+      "type": "checkbox",
+      "required": false,
+      "label": "Total",
+      "default": true,
+      "description": "Show in the order details panel."
+    },
+    {
+      "name": "showItems",
+      "type": "checkbox",
+      "required": false,
+      "label": "Items",
+      "default": true,
+      "description": "Show in the order details panel."
+    },
+    {
+      "name": "showStatus",
+      "type": "checkbox",
+      "required": false,
+      "label": "Status",
+      "default": true,
+      "description": "Show in the order details panel."
+    },
+    {
+      "name": "showPayment",
+      "type": "checkbox",
+      "required": false,
+      "label": "Payment",
+      "default": true,
+      "description": "Show in the order details panel."
+    },
+    {
+      "name": "showOrdered",
+      "type": "checkbox",
+      "required": false,
+      "label": "Order Date",
+      "default": true,
+      "description": "Show in the order details panel."
+    },
+    {
+      "name": "showPhone",
+      "type": "checkbox",
+      "required": false,
+      "label": "Phone",
+      "default": false,
+      "description": "Show in the order details panel."
+    },
+    {
+      "name": "showEmail",
+      "type": "checkbox",
+      "required": false,
+      "label": "Email",
+      "default": false,
+      "description": "Show in the order details panel."
+    },
+    {
+      "name": "showCity",
+      "type": "checkbox",
+      "required": false,
+      "label": "City",
+      "default": false,
+      "description": "Show in the order details panel."
+    },
+    {
+      "name": "showTracking",
+      "type": "checkbox",
+      "required": false,
+      "label": "Tracking",
+      "default": false,
+      "description": "Show in the order details panel."
+    },
+    {
+      "name": "showSalesChannel",
+      "type": "checkbox",
+      "required": false,
+      "label": "Sales Channel",
+      "default": false,
+      "description": "Show in the order details panel."
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.39.0",
+    "prettier": "^3.10.2",
+    "typescript": "^5.9.0"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

@@ -1,17 +1,32 @@
 import { useMemo } from "react";
 import { compareDesc, formatDistance } from "date-fns";
-import { Action, ActionPanel, Icon, List, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, Icon, List } from "@raycast/api";
 
-import { useActivityChange, useProjects, useSummary } from "../hooks";
-import { cumulateSummaryDuration, getDuration } from "../utils";
+import { useProjects, useSummary } from "../hooks";
+import { getDuration } from "../utils";
+import { compareActivity, breakdown, type InsightRange } from "../utils/insights";
+import { InsightViews } from "./InsightViews";
 
 export const RangeStatsList: React.FC<ShowDetailProps & { isPro: boolean }> = (props) => {
   const { data: summary } = useSummary(props.isPro);
 
+  if (!summary) return null;
+  const today = summary.find(([range]) => range === "Today")?.[1];
+  const yesterday = summary.find(([range]) => range === "Yesterday")?.[1];
+
   return (
-    <List.Section title="Stats Summary">
-      {summary?.map(([key, { result: range }]) => <RangeStatsItem key={key} title={key} range={range} {...props} />)}
-    </List.Section>
+    <>
+      {today?.ok && yesterday?.ok && <ActivityChange today={today.result} yesterday={yesterday.result} {...props} />}
+      <List.Section title="Stats Summary">
+        {summary.map(([key, response]) =>
+          response.ok ? (
+            <RangeStatsItem key={key} title={key} range={response.result} {...props} />
+          ) : (
+            <List.Item key={key} title={key} icon={Icon.Warning} subtitle={response.error} />
+          ),
+        )}
+      </List.Section>
+    </>
   );
 };
 
@@ -26,7 +41,9 @@ const RangeStatsItem: React.FC<SummaryItemProps> = ({ range, setShowDetail, show
         "---",
         ...keys.flatMap((key) => [
           `### ${key[0].toUpperCase()}${key.slice(1)}`,
-          ...cumulateSummaryDuration(range, key).map(([name, seconds]) => `- ${name} (**${getDuration(seconds)}**)`),
+          ...breakdown(range, key)
+            .slice(0, 5)
+            .map(({ name, seconds }) => `- ${name} (**${getDuration(seconds)}**)`),
         ]),
       ].join("\n\n"),
     [range, title],
@@ -47,6 +64,11 @@ const RangeStatsItem: React.FC<SummaryItemProps> = ({ range, setShowDetail, show
             icon={Icon.Sidebar}
             onAction={() => setShowDetail(!showDetail)}
             title={showDetail ? "Hide Details" : "Show Details"}
+          />
+          <Action.Push
+            title="Show Coding Insights"
+            icon={Icon.BarChart}
+            target={<InsightViews summary={range} range={title} />}
           />
         </ActionPanel>
       }
@@ -87,35 +109,46 @@ export const ProjectsStatsList: React.FC = () => {
   );
 };
 
-export const ActivityChange: React.FC<ShowDetailProps> = ({ showDetail, setShowDetail }) => {
-  const { data: activityChange, isLoading, error } = useActivityChange();
-
-  const md = useMemo(() => {
-    if (!activityChange) return [];
-    const { overall, languages } = activityChange;
-
-    return [
-      `## You've logged ${overall.quantifier} time today than you did yesterday!`,
-      `### A ${overall.duration} ${overall.quantifier === "more" ? "increase" : "decrease"}${
-        overall.percent ? ` and ${overall.percent} change` : ""
-      }!!`,
-      `#### Languages`,
-      ...languages.map(([language, stat]) => `- ${language} - ${stat.duration} ${stat.quantifier}`),
-    ];
-  }, [activityChange]);
-
-  if (error) {
-    showToast(Toast.Style.Failure, "Error in Activity", error.message);
-    return null;
-  }
-
-  if (isLoading) return <List.Item title="Loading Activity Changes" icon={Icon.Heartbeat} />;
+function ActivityChange({
+  today,
+  yesterday,
+  showDetail,
+  setShowDetail,
+}: ShowDetailProps & {
+  today: WakaTime.Summary;
+  yesterday: WakaTime.Summary;
+}) {
+  const { seconds, percent, languages } = compareActivity(today, yesterday);
+  const direction = seconds > 0 ? "more" : "less";
+  const title =
+    seconds === 0
+      ? Math.floor(today.cumulative_total.seconds) > 0
+        ? "Same coding time as yesterday"
+        : "No activity today or yesterday"
+      : `${getDuration(Math.abs(seconds))} ${direction} than yesterday`;
+  const markdown = [
+    `## ${title}`,
+    `Today: **${getDuration(today.cumulative_total.seconds)}** · Yesterday: **${getDuration(yesterday.cumulative_total.seconds)}**`,
+    ...(languages.length
+      ? [
+          "### Language changes",
+          ...languages.map(
+            ({ name, seconds }) =>
+              `- ${name.replace(/[\\*_[\]`<>~]/g, "\\$&").replace(/[\r\n]/g, " ")} · ${getDuration(Math.abs(seconds))} ${seconds > 0 ? "more" : "less"}`,
+          ),
+        ]
+      : []),
+  ].join("\n\n");
 
   return (
     <List.Item
-      detail={<List.Item.Detail markdown={md.join("\n\n")} />}
-      title={activityChange?.title ?? "Activity Change"}
-      accessories={showDetail ? null : activityChange?.accessories}
+      detail={showDetail ? <List.Item.Detail markdown={markdown} /> : undefined}
+      title={title}
+      accessories={
+        showDetail || percent === undefined
+          ? undefined
+          : [{ text: `${percent > 0 ? "+" : ""}${percent}%`, icon: Icon.Heartbeat }]
+      }
       actions={
         <ActionPanel>
           <Action
@@ -127,10 +160,10 @@ export const ActivityChange: React.FC<ShowDetailProps> = ({ showDetail, setShowD
       }
     />
   );
-};
+}
 
 interface SummaryItemProps extends ShowDetailProps {
-  title: string;
+  title: InsightRange;
   range: WakaTime.Summary;
   showDetail: boolean;
   setShowDetail: React.Dispatch<React.SetStateAction<boolean>>;

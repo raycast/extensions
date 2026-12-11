@@ -1,5 +1,9 @@
 # Sourcetree Changelog
 
+## [Fix Folder Tree Recursion Crash] - 2026-12-11
+
+- Guard `getFolderTree` against cyclic or missing parent references in Sourcetree's bookmarks plist to prevent `Maximum call stack size exceeded`
+
 ## [Enhancements] - 2026-01-06
 
 - Modernize extension to use latest Raycast configuration

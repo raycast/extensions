@@ -21,7 +21,10 @@
     "tabs",
     "bookmarks",
     "history",
-    "webkit"
+    "webkit",
+    "private",
+    "incognito",
+    "safe"
   ],
   "license": "MIT",
   "preferences": [
@@ -143,7 +146,7 @@
       "name": "open-url",
       "title": "Open URL",
       "subtitle": "Search Browser",
-      "description": "Open a URL or web search in Search Browser. Uses a clipboard URL if no argument is given.",
+      "description": "Open a URL or web search in Search Browser (normal or private/incognito tab). Uses a clipboard URL if no argument is given.",
       "mode": "no-view",
       "arguments": [
         {
@@ -151,6 +154,22 @@
           "placeholder": "URL or Search Query",
           "type": "text",
           "required": false
+        },
+        {
+          "name": "mode",
+          "placeholder": "Tab Mode (Optional)",
+          "type": "dropdown",
+          "required": false,
+          "data": [
+            {
+              "title": "Normal Tab",
+              "value": "normal"
+            },
+            {
+              "title": "Private / Incognito Tab",
+              "value": "private"
+            }
+          ]
         }
       ]
     },
@@ -180,8 +199,26 @@
       "name": "new-private-tab",
       "title": "New Private Tab",
       "subtitle": "Search Browser",
-      "description": "Open a new private tab in Search Browser",
-      "mode": "no-view"
+      "description": "Open a new private (incognito / safe) tab in Search Browser, optionally with a URL or search query",
+      "keywords": [
+        "incognito",
+        "private",
+        "safe",
+        "safe tab",
+        "anonymous",
+        "stealth",
+        "private browsing",
+        "incognito tab"
+      ],
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "query",
+          "placeholder": "URL or Search Query (Optional)",
+          "type": "text",
+          "required": false
+        }
+      ]
     },
     {
       "name": "copy-current-tab",
@@ -222,11 +259,11 @@
     {
       "name": "open-url",
       "title": "Open URL",
-      "description": "Open an HTTP(S) URL or web search query in Search Browser."
+      "description": "Open an HTTP(S) URL or web search query in Search Browser, optionally in a private (incognito) tab."
     }
   ],
   "ai": {
-    "instructions": "Search Browser's AppleScript dictionary is read-only and intentionally excludes private tabs. History and bookmarks are read from local JSON files on disk. Use open-url only for HTTP/HTTPS URLs or web search queries.",
+    "instructions": "Search Browser's AppleScript dictionary is read-only and intentionally excludes private tabs. History and bookmarks are read from local JSON files on disk. Use open-url only for HTTP/HTTPS URLs or web search queries, and set privateTab to true only when the user asks for an incognito tab, private tab, safe tab, or private browsing.",
     "evals": [
       {
         "input": "@search-browser what tabs do I have open?",
@@ -349,6 +386,51 @@
               "name": "open-url",
               "arguments": {
                 "urlOrQuery": "https://searchbrowser.app/"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@search-browser open https://searchbrowser.app/ in an incognito tab",
+        "mocks": {
+          "open-url": {
+            "opened": true,
+            "url": "https://searchbrowser.app/",
+            "isSearch": false,
+            "privateTab": true
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "open-url",
+              "arguments": {
+                "urlOrQuery": "https://searchbrowser.app/",
+                "privateTab": true
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@search-browser search for flight deals in a private tab",
+        "mocks": {
+          "open-url": {
+            "opened": true,
+            "url": "https://www.google.com/search?q=flight%20deals",
+            "isSearch": true,
+            "privateTab": true,
+            "engine": "Google"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "open-url",
+              "arguments": {
+                "urlOrQuery": "flight deals",
+                "privateTab": true
               }
             }
           }

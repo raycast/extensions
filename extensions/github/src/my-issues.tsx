@@ -1,10 +1,11 @@
-import { getPreferenceValues, List } from "@raycast/api";
+import { getPreferenceValues, List, LaunchProps } from "@raycast/api";
 import { useCachedState } from "@raycast/utils";
 import { useState } from "react";
 
 import IssueListEmptyView from "./components/IssueListEmptyView";
 import IssueListItem from "./components/IssueListItem";
 import RepositoriesDropdown from "./components/RepositoryDropdown";
+import WidgetItemDetail from "./components/WidgetItemDetail";
 import { ISSUE_DEFAULT_SORT_QUERY } from "./helpers/issue";
 import { withGitHubClient } from "./helpers/withGithubClient";
 import { useMyIssues } from "./hooks/useMyIssues";
@@ -55,4 +56,8 @@ function MyIssues() {
   );
 }
 
-export default withGitHubClient(MyIssues);
+function Command({ launchContext }: LaunchProps<{ launchContext: { widgetNodeId?: string } }>) {
+  return launchContext?.widgetNodeId ? <WidgetItemDetail nodeId={launchContext.widgetNodeId} /> : <MyIssues />;
+}
+
+export default withGitHubClient(Command);

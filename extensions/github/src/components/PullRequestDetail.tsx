@@ -16,9 +16,11 @@ type PullRequestDetailProps = {
   initialPullRequest: PullRequestFieldsFragment;
   viewer?: UserFieldsFragment;
   mutateList?: RevalidateList;
+  /** Rendered as the command's root view, where Raycast already shows the command title. */
+  isRoot?: boolean;
 };
 
-export default function PullRequestDetail({ initialPullRequest, mutateList }: PullRequestDetailProps) {
+export default function PullRequestDetail({ initialPullRequest, mutateList, isRoot = false }: PullRequestDetailProps) {
   const { github } = getGitHubClient();
 
   const viewer = useViewer();
@@ -50,7 +52,7 @@ export default function PullRequestDetail({ initialPullRequest, mutateList }: Pu
     <Detail
       isLoading={isLoading}
       markdown={markdown}
-      navigationTitle={`#${pullRequest.number}`}
+      navigationTitle={isRoot ? undefined : `#${pullRequest.number}`}
       metadata={
         <Detail.Metadata>
           <Detail.Metadata.Label title="Repository" text={pullRequest.repository.nameWithOwner} />

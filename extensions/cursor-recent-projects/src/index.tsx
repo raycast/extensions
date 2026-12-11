@@ -156,7 +156,7 @@ function LocalItem(props: { entry: EntryLike; uri: string; pinned?: boolean } & 
   }, [path, name]);
 
   const getTitle = (revert = false) => {
-    return `Open in Cursor ${closeOtherWindows !== revert ? "and Close Other" : ""}`;
+    return `Open in Grok Build ${closeOtherWindows !== revert ? "and Close Other" : ""}`;
   };
 
   const { openProject } = useProject();
@@ -184,7 +184,7 @@ function LocalItem(props: { entry: EntryLike; uri: string; pinned?: boolean } & 
 
   return (
     <ListOrGridItem
-      id={props.pinned ? path : undefined}
+      id={path}
       title={name}
       subtitle={displaySubtitle}
       icon={{ fileIcon: path }}
@@ -242,7 +242,7 @@ function RemoteItem(
   const uri = props.uri.replace("vscode-remote://", "cursor://vscode-remote/");
 
   const getTitle = (revert = false) => {
-    return `Open in Cursor ${closeOtherWindows !== revert ? "and Close Other" : ""}`;
+    return `Open in Grok Build ${closeOtherWindows !== revert ? "and Close Other" : ""}`;
   };
 
   const getUrl = (uri: string, revert = false) => {
@@ -263,13 +263,13 @@ function RemoteItem(
         fallbackUrl: getUrl(uri, revert),
       });
     } catch (error) {
-      await showFailureToast(error, { title: "Failed to open in Cursor" });
+      await showFailureToast(error, { title: "Failed to open in Grok Build" });
     }
   };
 
   return (
     <ListOrGridItem
-      id={props.pinned ? remotePath : undefined}
+      id={props.uri}
       title={remotePath}
       subtitle={props.subtitle || "/"}
       icon="remote.svg"

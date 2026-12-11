@@ -1,5 +1,15 @@
 # Apple Reminders Changelog
 
+## [Reminders Widget] - 2026-12-11
+
+- Add a **Reminders** widget for Root Search to view and complete upcoming, overdue, or high-priority reminders at a glance.
+- Support filtering by view (`Today & Overdue`, `Scheduled`, `High Priority`, `All Incomplete`) or list name, and optionally displaying list names.
+- Support completing reminders directly, opening reminders in Apple Reminders, and pressing `⌘↵` to open **My Reminders** in the Today view.
+
+## [Fix Overdue With Time of Day Grouping] - 2026-12-07
+
+- Fix reminders due late the previous day disappearing from My Reminders west of UTC, and reminders due earlier today showing in both Overdue and Today east of UTC, when Time of Day Grouping is on.
+
 ## [List Mentions in AI Chat] - 2026-11-18
 
 - Add a **Lists** mention search to find your Apple Reminders lists by name and mention them in AI Chat. Lists show their icon in the list's color, and the account is named when your lists come from more than one.
