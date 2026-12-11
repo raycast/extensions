@@ -63,8 +63,17 @@ const CREDENTIAL_ERRORS = [
 ];
 const LOCKOUT_ERRORS = ["SSO_AuthenticateMaxAttemptsExceeed"];
 const LOCKOUT_WAIT_MS = 30 * MINUTE_MS;
+// While one widget run asks Dexcom, the others wait for its answer instead of asking too. A run that never
+// finishes stops holding the others back after this long.
+const FETCH_LEASE_MS = 30_000;
+const FETCH_POLL_MS = 500;
+// Two runs can both find no fetch under way; after each claims it, whichever wrote last holds it.
+const CLAIM_SETTLE_MS = 100;
 
 const cache = new Cache();
+
+// The fetch under way in this run, per account, so a second call shares it.
+const inFlight = new Map<string, Promise<DayReading[]>>();
 
 type DayReading = { time: number; mgdl: number; trend: string };
 type CachedDay = {
@@ -74,8 +83,10 @@ type CachedDay = {
   waitReason?: string;
 };
 
-async function readShare(sessionId: string): Promise<GlucoseData[]> {
-  const { isNorthAmerica } = getPreferenceValues<Preferences>();
+async function readShare(
+  sessionId: string,
+  isNorthAmerica: boolean,
+): Promise<GlucoseData[]> {
   const { data } = await axios.post(
     isNorthAmerica ? usDexcomDataURL : dexcomDataURL,
     { sessionId, minutes: DAY_MINUTES, maxCount: DAY_READINGS },
@@ -84,19 +95,21 @@ async function readShare(sessionId: string): Promise<GlucoseData[]> {
 }
 
 // Fetches the whole day from Dexcom Share, signing in again only if the session has expired.
-async function fetchDay(): Promise<DayReading[]> {
-  const { accountName, password, isNorthAmerica } =
-    getPreferenceValues<Preferences>();
+async function fetchDay(
+  accountName: string,
+  isNorthAmerica: boolean,
+): Promise<DayReading[]> {
+  const { password } = getPreferenceValues<Preferences>();
   const signIn = () => signInToShare(accountName, password, isNorthAmerica);
   const saved = await LocalStorage.getItem<string>(
     sessionKey(accountName, isNorthAmerica),
   );
   let raw: GlucoseData[];
   try {
-    raw = await readShare(saved ?? (await signIn()));
+    raw = await readShare(saved ?? (await signIn()), isNorthAmerica);
   } catch (error) {
     if (!saved || !SESSION_ERRORS.includes(shareCode(error) ?? "")) throw error;
-    raw = await readShare(await signIn());
+    raw = await readShare(await signIn(), isNorthAmerica);
   }
   return raw
     .map((r) => ({
@@ -107,11 +120,62 @@ async function fetchDay(): Promise<DayReading[]> {
     .sort((a, b) => a.time - b.time);
 }
 
-// The day's readings, from the cache unless a new reading is due.
-async function loadDay(): Promise<DayReading[]> {
-  const { accountName, password, isNorthAmerica } =
-    getPreferenceValues<Preferences>();
+const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+function leaseExpired(lease: string | undefined): boolean {
+  return !lease || Number(lease.split(":")[0]) <= Date.now();
+}
+
+// Claims the next fetch for an account across widget runs, or returns undefined if another run holds it.
+async function claimFetch(account: string): Promise<string | undefined> {
+  const key = `fetching:${account}`;
+  if (!leaseExpired(await LocalStorage.getItem<string>(key))) return undefined;
+  const lease = `${Date.now() + FETCH_LEASE_MS}:${Math.random()}`;
+  await LocalStorage.setItem(key, lease);
+  await sleep(CLAIM_SETTLE_MS);
+  return (await LocalStorage.getItem<string>(key)) === lease
+    ? lease
+    : undefined;
+}
+
+async function releaseFetch(account: string, lease: string) {
+  const key = `fetching:${account}`;
+  if ((await LocalStorage.getItem<string>(key)) === lease) {
+    await LocalStorage.removeItem(key);
+  }
+}
+
+// Waits until the run holding an account's fetch finishes, or its lease runs out.
+async function fetchFinished(account: string) {
+  const key = `fetching:${account}`;
+  while (!leaseExpired(await LocalStorage.getItem<string>(key))) {
+    await sleep(FETCH_POLL_MS);
+  }
+}
+
+// The day's readings for an account, sharing a fetch already under way in this run.
+function loadDay(
+  accountName: string,
+  isNorthAmerica: boolean,
+): Promise<DayReading[]> {
   const account = `${isNorthAmerica ? "us" : "ous"}:${accountName}`;
+  const pending = inFlight.get(account);
+  if (pending) return pending;
+  const load = loadAccountDay(accountName, isNorthAmerica, account).finally(
+    () => inFlight.delete(account),
+  );
+  inFlight.set(account, load);
+  return load;
+}
+
+// The day's readings, from the cache unless a new reading is due.
+async function loadAccountDay(
+  accountName: string,
+  isNorthAmerica: boolean,
+  account: string,
+  waited = false,
+): Promise<DayReading[]> {
+  const { password } = getPreferenceValues<Preferences>();
   const key = `day:${account}`;
   const rejectedKey = `rejected:${account}`;
   // Only a hash of the settings is kept, to notice when they change.
@@ -153,8 +217,16 @@ async function loadDay(): Promise<DayReading[]> {
     );
   };
 
+  // Another widget run is already asking Dexcom: use its answer once it lands. If its lease ran out without
+  // one, this run asks itself rather than waiting again.
+  const lease = await claimFetch(account);
+  if (!lease && !waited) {
+    await fetchFinished(account);
+    return loadAccountDay(accountName, isNorthAmerica, account, true);
+  }
+
   try {
-    const readings = await fetchDay();
+    const readings = await fetchDay(accountName, isNorthAmerica);
     cache.set(key, JSON.stringify({ fetchedAt: now, readings }));
     cache.remove(rejectedKey);
     return readings;
@@ -182,16 +254,21 @@ async function loadDay(): Promise<DayReading[]> {
       throw wait(RATE_LIMIT_WAIT_MS, "Dexcom didn't return a session");
     }
     throw shareError(error);
+  } finally {
+    if (lease) await releaseFetch(account, lease);
   }
 }
 
-// The last `minutes` of readings, oldest first, in mg/dL or mmol/L.
+// The last `minutes` of an account's readings, oldest first, in mg/dL or mmol/L. The account and region are
+// arguments so each account's readings are cached apart, and one account's are never shown for another.
 export async function fetchHistory(
+  accountName: string,
+  isNorthAmerica: boolean,
   minutes: number,
   mmol: boolean,
 ): Promise<Reading[]> {
   const since = Date.now() - minutes * MINUTE_MS;
-  return (await loadDay())
+  return (await loadDay(accountName, isNorthAmerica))
     .filter((r) => r.time >= since)
     .map((r) => ({
       time: r.time,

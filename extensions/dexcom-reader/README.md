@@ -20,7 +20,7 @@ A Raycast extension that allows you to view your Dexcom glucose readings directl
 
 ## Widgets
 
-- `Glucose History`: The latest reading and trend over a chart of the last 1, 3, 6, 12 or 24 hours. The chart is green in range, red below your low threshold and yellow above your high one, with a dashed line at the threshold you're nearest. It can draw a line or, for shorter ranges, a dot per reading.
+- `Glucose History`: The latest reading and trend over a chart of the last 1, 3, 6, 12 or 24 hours. The chart is green in range, red below your low threshold and yellow above your high one, with a dashed line at your low threshold, or at your high one if the latest reading reaches it. It can draw a line or, for shorter ranges, a dot per reading.
 - `Current Glucose`: The latest reading and trend in large type.
 
 ## Known Issues

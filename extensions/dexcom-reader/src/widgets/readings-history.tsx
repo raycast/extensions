@@ -6,19 +6,18 @@ import {
   Widget,
   getPreferenceValues,
 } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
 import {
   MGDL,
   MINUTE_MS,
   Reading,
   STALE_MS,
   ago,
-  fetchHistory,
   formatReading,
   staleReason,
   threshold,
   toUnit,
 } from "../lib/readings";
+import { useReadings } from "../lib/useReadings";
 
 // Readings come approx every five minutes. Draw a gap if two readings in a row are missing
 const GAP_MS = 12 * MINUTE_MS;
@@ -54,17 +53,7 @@ const TERTIARY_TEXT: Color.Dynamic = {
   adjustContrast: false,
 };
 
-// This widget's own settings: how many hours the chart shows, and which labels to show beside the reading.
-type RangePrefs = {
-  range?: string;
-  style?: string;
-  showAge?: boolean;
-  showRange?: boolean;
-};
 const DEFAULT_RANGE_HOURS = 3;
-
-// Extension-wide settings for the unit and thresholds.
-type UnitPrefs = { unit?: string; low?: string; high?: string };
 
 export default function ReadingsHistoryWidget() {
   const {
@@ -75,17 +64,14 @@ export default function ReadingsHistoryWidget() {
     style = "line",
     showAge = true,
     showRange = true,
-  } = getPreferenceValues<UnitPrefs & RangePrefs>();
+  } = getPreferenceValues<Preferences.Widgets.ReadingsHistory>();
   const mmol = unit === "mmol/L";
   const lo = threshold(low, MGDL.defaultLow, mmol);
   const hi = threshold(high, MGDL.defaultHigh, mmol);
   const hours = parseInt(range ?? "") || DEFAULT_RANGE_HOURS;
   const minutes = hours * 60;
 
-  const { data, error, isLoading, revalidate } = useCachedPromise(
-    fetchHistory,
-    [minutes, mmol],
-  );
+  const { data, error, isLoading, revalidate } = useReadings(minutes, mmol);
 
   const actions = (
     <ActionPanel>
@@ -93,19 +79,58 @@ export default function ReadingsHistoryWidget() {
     </ActionPanel>
   );
 
-  const latest = data?.[data.length - 1];
-
-  if (!latest) {
-    return (
-      <Widget.Charts isLoading={isLoading} actions={actions}>
-        <Widget.EmptyState
-          title={error ? "Couldn't reach Dexcom" : "No readings"}
-          subtitle={error?.message}
+  return (
+    <Widget.Charts isLoading={isLoading} actions={actions}>
+      {data && data.length > 0 && (
+        <GlucoseChart
+          readings={data}
+          error={error}
+          mmol={mmol}
+          lo={lo}
+          hi={hi}
+          hours={hours}
+          style={style}
+          showAge={showAge}
+          showRange={showRange}
+          actions={actions}
         />
-      </Widget.Charts>
-    );
-  }
+      )}
+      <Widget.EmptyState
+        title={error ? "Couldn't reach Dexcom" : "No readings"}
+        subtitle={error?.message ?? `Nothing in the last ${hours}h`}
+      />
+    </Widget.Charts>
+  );
+}
 
+type GlucoseChartProps = {
+  readings: Reading[];
+  error: Error | undefined;
+  mmol: boolean;
+  lo: number;
+  hi: number;
+  hours: number;
+  style: string;
+  showAge: boolean;
+  showRange: boolean;
+  actions: Widget.Charts.Item.Props["actions"];
+};
+
+// The chart item, given at least one reading.
+function GlucoseChart({
+  readings: data,
+  error,
+  mmol,
+  lo,
+  hi,
+  hours,
+  style,
+  showAge,
+  showRange,
+  actions,
+}: GlucoseChartProps) {
+  const latest = data[data.length - 1];
+  const minutes = hours * 60;
   const now = Date.now();
   const age = now - latest.time;
   const stale = age > STALE_MS || Boolean(error);
@@ -160,21 +185,19 @@ export default function ReadingsHistoryWidget() {
     dots && dots.length <= MAX_CHART_POINTS ? dots : withGaps(data);
 
   return (
-    <Widget.Charts isLoading={isLoading} actions={actions}>
-      <Widget.Charts.Item
-        id="glucose"
-        title={formatReading(latest)}
-        accessories={accessories}
-        color={color}
-        points={points}
-        start={now - minutes * MINUTE_MS}
-        end={now}
-        min={chartBottom}
-        max={chartTop}
-        // Show the user's low threshold, unless above the high threshold
-        referenceLine={latest.value < hi ? lo : hi}
-        actions={actions}
-      />
-    </Widget.Charts>
+    <Widget.Charts.Item
+      id="glucose"
+      title={formatReading(latest)}
+      accessories={accessories}
+      color={color}
+      points={points}
+      start={now - minutes * MINUTE_MS}
+      end={now}
+      min={chartBottom}
+      max={chartTop}
+      // Show the user's low threshold, unless above the high threshold
+      referenceLine={latest.value < hi ? lo : hi}
+      actions={actions}
+    />
   );
 }

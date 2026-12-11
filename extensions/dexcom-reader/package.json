@@ -160,7 +160,8 @@
       "description": "Readings below this are marked Low in the list and turn red in the chart. Enter it in either unit. (Default of 70 mg/dL or 3.9 mmol/L)",
       "type": "textfield",
       "required": false,
-      "default": "70"
+      "default": "70",
+      "placeholder": "70"
     },
     {
       "name": "high",
@@ -168,7 +169,8 @@
       "description": "Readings above this are marked High in the list and turn yellow in the chart. Enter it in either unit. (Default of 180 mg/dL or 10 mmol/L)",
       "type": "textfield",
       "required": false,
-      "default": "180"
+      "default": "180",
+      "placeholder": "180"
     }
   ],
   "dependencies": {
