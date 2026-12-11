@@ -96,7 +96,10 @@ export function Timetable({ pushed = false }: { pushed?: boolean }) {
           }
         />
       ) : (
-        <List.Section title={title} subtitle={data ? `${data.days.length} days` : undefined}>
+        <List.Section
+          title={data ? `${title} in ${data.place.name}` : title}
+          subtitle={data ? `${data.days.length} days` : undefined}
+        >
           {data?.days.map((day) => {
             const isToday = day.dateKey === todayKey;
             const ramadan = day.hijri.month === RAMADAN;
