@@ -12,6 +12,7 @@
 - Showed each club's stadium, with its city, address, capacity and opening year, in Club Details.
 - Showed the minute of matches in progress, and marked postponed or canceled matches.
 - Removed the International Matches command: Lega Serie A no longer publishes Italian clubs' European matches.
+- Showed what went wrong, with a way to try again, when Tables, Fixtures & Results, Coppa Italia or Clubs can't load, instead of an endless spinner or an empty table.
 - Removed the API Key preference, which the new data no longer needs.
 - Updated the description to match what the extension shows.
 

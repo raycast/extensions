@@ -2,6 +2,7 @@ import { Action, ActionPanel, Grid, Icon } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { competitionIds, getSeasons, getTeams } from "./api";
 import ClubDetails from "./components/club";
+import ErrorView from "./components/error_view";
 import { mediaUrl } from "./utils";
 
 // This season's Serie A clubs.
@@ -12,10 +13,23 @@ const getClubs = async () => {
 };
 
 export default function Club() {
-  const { data: clubs, isLoading } = usePromise(getClubs, []);
+  const {
+    data: clubs,
+    error,
+    isLoading,
+    revalidate,
+  } = usePromise(getClubs, []);
 
   return (
     <Grid throttle isLoading={isLoading} inset={Grid.Inset.Small}>
+      {error && (
+        <ErrorView
+          type="grid"
+          title="Couldn't Load the Clubs"
+          error={error}
+          onRetry={revalidate}
+        />
+      )}
       {clubs?.map((club) => {
         return (
           <Grid.Item

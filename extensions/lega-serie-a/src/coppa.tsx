@@ -4,6 +4,7 @@ import { formatDate } from "date-fns";
 import groupBy from "lodash.groupby";
 import { useState } from "react";
 import { competitionIds, getMatchdays, getMatches, getSeasons } from "./api";
+import ErrorView from "./components/error_view";
 import Matchday from "./components/matchday";
 
 // The current edition's rounds, from the preliminary round to the final.
@@ -19,7 +20,7 @@ const getRounds = async () => {
 export default function Fixture() {
   const [roundId, setRoundId] = useState<string>();
 
-  const { data } = usePromise(getRounds, [], {
+  const rounds = usePromise(getRounds, [], {
     // Open on the first round still to be played, or the final once it has been.
     onData: ({ rounds }) => {
       setRoundId(
@@ -31,13 +32,13 @@ export default function Fixture() {
     },
   });
 
-  const { data: matches, isLoading } = usePromise(
-    async (seasonId?: string, round?: string) =>
-      seasonId && round ? getMatches(seasonId, round) : [],
-    [data?.seasonId, roundId],
+  const matches = usePromise(
+    getMatches,
+    [rounds.data?.seasonId ?? "", roundId ?? ""],
+    { execute: Boolean(rounds.data && roundId) },
   );
 
-  const matchday = groupBy(matches, (m) =>
+  const matchday = groupBy(matches.data, (m) =>
     m.isUnknownKickOffTime && m.status === "UPCOMING"
       ? "To be defined"
       : formatDate(m.matchDateUtc, "eeee, dd MMM yyyy"),
@@ -46,14 +47,14 @@ export default function Fixture() {
   return (
     <List
       throttle
-      isLoading={isLoading || !data}
+      isLoading={rounds.isLoading || matches.isLoading}
       searchBarAccessory={
         <List.Dropdown
           tooltip="Filter by Round"
           value={roundId}
           onChange={setRoundId}
         >
-          {data?.rounds.map((round) => (
+          {rounds.data?.rounds.map((round) => (
             <List.Dropdown.Item
               key={round.matchSetId}
               value={round.matchSetId}
@@ -63,6 +64,21 @@ export default function Fixture() {
         </List.Dropdown>
       }
     >
+      {rounds.error ? (
+        <ErrorView
+          title="Couldn't Load the Rounds"
+          error={rounds.error}
+          onRetry={rounds.revalidate}
+        />
+      ) : (
+        matches.error && (
+          <ErrorView
+            title="Couldn't Load the Matches"
+            error={matches.error}
+            onRetry={matches.revalidate}
+          />
+        )
+      )}
       {Object.entries(matchday).map(([date, fixtures]) => {
         return (
           <Matchday

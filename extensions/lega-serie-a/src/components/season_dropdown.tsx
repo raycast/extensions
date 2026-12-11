@@ -1,19 +1,18 @@
 import { Grid, List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { competitionIds, getSeasons } from "../api";
+import { Season } from "../types";
 
-// Lists the competition's seasons, newest first. The dropdown reports the newest one on its own once they load, so a
-// command can start with no season and fetch once it has one.
+// The competition's seasons, newest first. The command owns the request, so it can show its loading and error state.
+export const useSeasons = (competitionId: string = competitionIds.serieA) =>
+  usePromise(getSeasons, [competitionId]);
+
 export default function SeasonDropdown(props: {
   type?: string;
-  competitionId?: string;
+  seasons: Season[] | undefined;
   selected?: string;
   onSelect: (seasonId: string) => void;
 }) {
-  const { data: seasons } = usePromise(getSeasons, [
-    props.competitionId ?? competitionIds.serieA,
-  ]);
-
   const DropdownComponent =
     props.type === "grid" ? Grid.Dropdown : List.Dropdown;
 
@@ -23,7 +22,7 @@ export default function SeasonDropdown(props: {
       value={props.selected}
       onChange={props.onSelect}
     >
-      {seasons?.map((season) => (
+      {props.seasons?.map((season) => (
         <DropdownComponent.Item
           key={season.seasonId}
           value={season.seasonId}
