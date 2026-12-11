@@ -118,13 +118,13 @@ function buildSpec(slot: WidgetSlot, agent: WidgetAgentReading, options: WidgetD
     options.showReset && resetsIn ? `↻ ${resetsIn}` : undefined,
   ].filter(Boolean);
 
-  const suffix = mode === "used" ? "used" : "left";
   const tooltipLines = [
     reading.unavailable ? `${name}: not reported for this account` : `${name}: ${value}`,
     resetsIn ? (resetsIn === "now" ? "Resets now" : `Resets in ${resetsIn}`) : undefined,
+    // `formatWidgetPercent` already names the mode, so don't repeat it here.
     ...agent.windows
       .filter((w) => w.key !== reading.key)
-      .map((w) => `${w.label}: ${formatWidgetPercent(w.remaining, mode)} ${suffix}`),
+      .map((w) => `${w.label}: ${formatWidgetPercent(w.remaining, mode)}`),
     agent.windows.length === 0 ? agent.detail : undefined,
     agent.hiddenInList ? `Hidden in Agent Usage — turn on "Show ${agent.name}" to open its details` : undefined,
   ].filter(Boolean);

@@ -12,7 +12,7 @@ Track usage across your AI coding agents in one place.
 - **Quick Overview** - See remaining quotas and usage at a glance with ASCII progress bars
 - **Detailed Breakdown** - Expand each agent for full usage details
 - **Menu Bar** - Quick overview with Claude and Codex rate-limit submenus; other agents support click-to-navigate
-- **Root Search Widget** - Up to three agents in Root Search, each as its symbol filling with quota inside a progress ring
+- **Root Search Widget** - Up to three agents in Root Search, each as its tinted logo inside a progress ring that fills with quota
 - **Zero Config** - Most agents are auto-detected from local credentials
 - **OpenCode Integration** - Auto-detect credentials from OpenCode for supported providers, with visual indicator showing which account is currently active in OpenCode
 - **Refresh & Copy** - Quickly refresh data or copy usage details to clipboard

@@ -68,7 +68,7 @@ test("a headline slot shows the tightest limit with the name as grey subtitle", 
   assert.deepEqual(gauge.icon, { source: WIDGET_ICONS.claude, tintColor: WIDGET_RED });
   assert.equal(gauge.subtitle, "Claude");
   assert.match(gauge.tooltip, /Resets in 3d 4h/);
-  assert.match(gauge.tooltip, /5h: 20% used/);
+  assert.match(gauge.tooltip, /5h: 20% used$/m);
 });
 
 test("each slot can track a different metric of the same agent", () => {
@@ -132,7 +132,7 @@ test("a selected quota that isn't reported shows as unavailable instead of anoth
   assert.equal(gauge.color, WIDGET_OUTLINE_COLOR);
   assert.equal(gauge.subtitle, "Droid Premium");
   assert.match(gauge.tooltip, /Droid Premium: not reported for this account/);
-  assert.match(gauge.tooltip, /Standard: 25% used/);
+  assert.match(gauge.tooltip, /Standard: 25% used$/m);
 });
 
 test("a selected quota on an agent without usage shows the provider's state", () => {
@@ -217,4 +217,12 @@ test("providers hidden in Agent Usage have no details row to open", () => {
   assert.equal(gauge.detailsId, undefined);
   assert.equal(gauge.value, "85% used");
   assert.match(gauge.tooltip, /Hidden in Agent Usage — turn on "Show Claude"/);
+});
+
+test("tooltip window rows name the mode once", () => {
+  const gauge = buildWidgetGauges([{ agentId: "claude", metric: "5h" }], readings, base)[0];
+  assert.doesNotMatch(gauge.tooltip, /\b(used|left)\s+\1\b/);
+  for (const line of gauge.tooltip.split("\n")) {
+    assert.doesNotMatch(line, /% (?:used|left)\b.*% (?:used|left)\b/, line);
+  }
 });
