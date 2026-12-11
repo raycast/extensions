@@ -1051,7 +1051,17 @@ function EditEventForm({
             icon={Icon.Star}
             target={
               <DefaultCalendarPicker
-                onSelected={(cal) => {
+                onCalendarsLoaded={(loadedCalendars) => {
+                  setCalendars(loadedCalendars);
+                  setCalendarsLoaded(true);
+                  setCalendarError(null);
+                  onCalendarsReloaded(loadedCalendars, null, true);
+                }}
+                onSelected={(cal, loadedCalendars) => {
+                  setCalendars(loadedCalendars);
+                  setCalendarsLoaded(true);
+                  setCalendarError(null);
+                  onCalendarsReloaded(loadedCalendars, null, true);
                   if (cal) {
                     updateDraft((prev) => ({ ...prev, calendarId: cal.id }));
                   }
@@ -2337,9 +2347,19 @@ function ConfirmEventView({
               icon={Icon.Star}
               target={
                 <DefaultCalendarPicker
-                  onSelected={(cal) => {
+                  onCalendarsLoaded={(loadedCalendars) => {
+                    handleCalendarsSync(loadedCalendars, null, true);
+                    if (canFetchSchedule) {
+                      void revalidateSchedule();
+                    }
+                  }}
+                  onSelected={(cal, loadedCalendars) => {
+                    handleCalendarsSync(loadedCalendars, null, true);
                     if (cal) {
                       setDraft((prev) => ({ ...prev, calendarId: cal.id }));
+                    }
+                    if (canFetchSchedule) {
+                      void revalidateSchedule();
                     }
                   }}
                 />
@@ -2367,11 +2387,17 @@ function ConfirmEventView({
 // =========================================================================
 // PUSHED ROUTE: PARSE WITH ANIMATION -> IN-PLACE CONFIRMATION
 // =========================================================================
+interface LiveCalendarState {
+  calendars: CalendarInfo[];
+  loaded: boolean;
+  error: string | null;
+  inFlight: Promise<CalendarInfo[]> | null;
+}
+
 interface ParseAndConfirmRouteProps {
   promptText: string;
-  calendars: CalendarInfo[];
-  calendarsLoaded: boolean;
-  calendarError: string | null;
+  calendarStateRef: MutableRefObject<LiveCalendarState>;
+  ensureCalendarsLoaded: () => Promise<void>;
   prefs: Preferences;
   modelLabel: string;
   saveLockRef: MutableRefObject<WorkflowSaveLock>;
@@ -2382,9 +2408,8 @@ interface ParseAndConfirmRouteProps {
 
 function ParseAndConfirmRoute({
   promptText,
-  calendars,
-  calendarsLoaded,
-  calendarError,
+  calendarStateRef,
+  ensureCalendarsLoaded,
   prefs,
   modelLabel,
   saveLockRef,
@@ -2393,14 +2418,19 @@ function ParseAndConfirmRoute({
   onResetForNewEvent,
 }: ParseAndConfirmRouteProps) {
   const { pop } = useNavigation();
-  const [resolvedDraft, setResolvedDraft] = useState<EventDraft | null>(null);
+  const [resolvedResult, setResolvedResult] = useState<{
+    draft: EventDraft;
+    calendars: CalendarInfo[];
+    calendarsLoaded: boolean;
+    calendarError: string | null;
+  } | null>(null);
   const hasResolvedRef = useRef<boolean>(false);
   const cancelledRef = useRef<boolean>(false);
   const activeAbortRef = useRef<AbortController | null>(null);
   const activeToastRef = useRef<Toast | null>(null);
 
-  const latestPropsRef = useRef({ calendars, modelLabel, pop, prefs });
-  latestPropsRef.current = { calendars, modelLabel, pop, prefs };
+  const latestPropsRef = useRef({ ensureCalendarsLoaded, modelLabel, pop, prefs });
+  latestPropsRef.current = { ensureCalendarsLoaded, modelLabel, pop, prefs };
 
   useEffect(() => {
     if (hasResolvedRef.current) return;
@@ -2414,7 +2444,7 @@ function ParseAndConfirmRoute({
 
     async function run() {
       const {
-        calendars: activeCalendars,
+        ensureCalendarsLoaded: activeEnsureCalendarsLoaded,
         modelLabel: activeModelLabel,
         pop: activePop,
         prefs: activePrefs,
@@ -2432,6 +2462,16 @@ function ParseAndConfirmRoute({
       activeToastRef.current = toast;
 
       try {
+        if (!calendarStateRef.current.loaded) {
+          await activeEnsureCalendarsLoaded();
+          if (isCancelled()) {
+            void toast.hide();
+            activeToastRef.current = null;
+            return;
+          }
+        }
+
+        const activeCalendars = calendarStateRef.current.calendars;
         const parsed = await parseNaturalLanguageEvent(
           promptText,
           activePrefs,
@@ -2442,7 +2482,7 @@ function ParseAndConfirmRoute({
         if (isCancelled()) {
           return;
         }
-        const draft = await buildDraftFromParsed(parsed, promptText, activeCalendars);
+        const draft = await buildDraftFromParsed(parsed, promptText, calendarStateRef.current.calendars);
         if (isCancelled()) {
           return;
         }
@@ -2451,7 +2491,12 @@ function ParseAndConfirmRoute({
         toast.message = formatParseReadyToastMessage(draft);
         activeToastRef.current = null;
         hasResolvedRef.current = true;
-        setResolvedDraft(draft);
+        setResolvedResult({
+          draft,
+          calendars: calendarStateRef.current.calendars,
+          calendarsLoaded: calendarStateRef.current.loaded,
+          calendarError: calendarStateRef.current.error,
+        });
       } catch (err) {
         if (isCancelled()) {
           return;
@@ -2479,15 +2524,15 @@ function ParseAndConfirmRoute({
       void activeToastRef.current?.hide();
       activeToastRef.current = null;
     };
-  }, [promptText]);
+  }, [calendarStateRef, promptText]);
 
-  if (resolvedDraft) {
+  if (resolvedResult) {
     return (
       <ConfirmEventView
-        initialDraft={resolvedDraft}
-        calendars={calendars}
-        calendarsLoaded={calendarsLoaded}
-        calendarError={calendarError}
+        initialDraft={resolvedResult.draft}
+        calendars={resolvedResult.calendars}
+        calendarsLoaded={resolvedResult.calendarsLoaded}
+        calendarError={resolvedResult.calendarError}
         prefs={prefs}
         modelLabel={modelLabel}
         isRoot={false}
@@ -2545,9 +2590,12 @@ export function EventWorkflow({ initialPrompt, autoGrabSelection = false }: Even
   const [calendarsLoaded, setCalendarsLoaded] = useState<boolean>(false);
   const [calendarError, setCalendarError] = useState<string | null>(null);
 
-  const calendarsRef = useRef<CalendarInfo[]>([]);
-  const calendarsLoadedRef = useRef<boolean>(false);
-  const calendarErrorRef = useRef<string | null>(null);
+  const calendarStateRef = useRef<LiveCalendarState>({
+    calendars: [],
+    loaded: false,
+    error: null,
+    inFlight: null,
+  });
   const parseRequestIdRef = useRef<number>(0);
   const activeAbortRef = useRef<AbortController | null>(null);
   const activeToastRef = useRef<Toast | null>(null);
@@ -2555,9 +2603,9 @@ export function EventWorkflow({ initialPrompt, autoGrabSelection = false }: Even
   const saveLockRef = useRef<WorkflowSaveLock>({ inFlight: false, committed: false });
 
   const syncCalendars = useCallback((loaded: CalendarInfo[], err: string | null, isLoaded: boolean) => {
-    calendarsRef.current = loaded;
-    calendarsLoadedRef.current = isLoaded;
-    calendarErrorRef.current = err;
+    calendarStateRef.current.calendars = loaded;
+    calendarStateRef.current.loaded = isLoaded;
+    calendarStateRef.current.error = err;
     setCalendars(loaded);
     setCalendarsLoaded(isLoaded);
     setCalendarError(err);
@@ -2565,28 +2613,52 @@ export function EventWorkflow({ initialPrompt, autoGrabSelection = false }: Even
 
   const reloadCalendars = useCallback(
     async (showSuccessToast = false): Promise<CalendarInfo[]> => {
-      try {
-        const loaded = await listCalendars();
-        syncCalendars(loaded, null, true);
-        if (showSuccessToast) {
-          await showToast({
-            style: Toast.Style.Success,
-            title: `Loaded ${loaded.length} ${loaded.length === 1 ? "calendar" : "calendars"}`,
+      if (!showSuccessToast && calendarStateRef.current.inFlight) {
+        return calendarStateRef.current.inFlight;
+      }
+
+      const runLoad = (async () => {
+        try {
+          const loaded = await listCalendars();
+          syncCalendars(loaded, null, true);
+          if (showSuccessToast) {
+            await showToast({
+              style: Toast.Style.Success,
+              title: `Loaded ${loaded.length} ${loaded.length === 1 ? "calendar" : "calendars"}`,
+            });
+          }
+          return loaded;
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          const isTimeout = err instanceof EventKitError && err.code === "PERMISSION_TIMEOUT";
+          syncCalendars(calendarStateRef.current.calendars, msg, true);
+          await showFailureToast(err, {
+            title: isTimeout ? "Calendar permission timed out" : "Calendar access needed",
           });
+          return calendarStateRef.current.calendars;
         }
-        return loaded;
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        const isTimeout = err instanceof EventKitError && err.code === "PERMISSION_TIMEOUT";
-        syncCalendars(calendarsRef.current, msg, true);
-        await showFailureToast(err, {
-          title: isTimeout ? "Calendar permission timed out" : "Calendar access needed",
-        });
-        return calendarsRef.current;
+      })();
+
+      calendarStateRef.current.inFlight = runLoad;
+      try {
+        return await runLoad;
+      } finally {
+        if (calendarStateRef.current.inFlight === runLoad) {
+          calendarStateRef.current.inFlight = null;
+        }
       }
     },
     [syncCalendars],
   );
+
+  const ensureCalendarsLoaded = useCallback(async (): Promise<void> => {
+    if (calendarStateRef.current.loaded) return;
+    if (calendarStateRef.current.inFlight) {
+      await calendarStateRef.current.inFlight;
+      return;
+    }
+    await reloadCalendars(false);
+  }, [reloadCalendars]);
 
   const handleResetForNewEvent = useCallback(() => {
     parseRequestIdRef.current += 1;
@@ -2617,13 +2689,11 @@ export function EventWorkflow({ initialPrompt, autoGrabSelection = false }: Even
       setPromptText(cleaned);
 
       if (!renderAsRoot) {
-        const cals = availableCalendars ?? calendarsRef.current;
         push(
           <ParseAndConfirmRoute
             promptText={cleaned}
-            calendars={cals}
-            calendarsLoaded={calendarsLoadedRef.current}
-            calendarError={calendarErrorRef.current}
+            calendarStateRef={calendarStateRef}
+            ensureCalendarsLoaded={ensureCalendarsLoaded}
             prefs={prefs}
             modelLabel={modelLabel}
             saveLockRef={saveLockRef}
@@ -2649,7 +2719,13 @@ export function EventWorkflow({ initialPrompt, autoGrabSelection = false }: Even
       activeToastRef.current = toast;
 
       try {
-        const cals = availableCalendars ?? calendarsRef.current;
+        if (!availableCalendars && !calendarStateRef.current.loaded) {
+          await ensureCalendarsLoaded();
+          if (reqId !== parseRequestIdRef.current || controller.signal.aborted) {
+            return;
+          }
+        }
+        const cals = availableCalendars ?? calendarStateRef.current.calendars;
         const parsed = await parseNaturalLanguageEvent(cleaned, prefs, cals, new Date(), controller.signal);
 
         if (reqId !== parseRequestIdRef.current || controller.signal.aborted) {
@@ -2692,7 +2768,7 @@ export function EventWorkflow({ initialPrompt, autoGrabSelection = false }: Even
         }
       }
     },
-    [handleResetForNewEvent, modelLabel, prefs, push, syncCalendars],
+    [ensureCalendarsLoaded, handleResetForNewEvent, modelLabel, prefs, push, syncCalendars],
   );
 
   const reloadCalendarsRef = useRef(reloadCalendars);
@@ -2855,7 +2931,16 @@ export function EventWorkflow({ initialPrompt, autoGrabSelection = false }: Even
             shortcut={{ modifiers: ["cmd", "shift"], key: "s" }}
             onAction={() => void handleLoadSelection()}
           />
-          <Action.Push title="Set Default Calendar" icon={Icon.Star} target={<DefaultCalendarPicker />} />
+          <Action.Push
+            title="Set Default Calendar"
+            icon={Icon.Star}
+            target={
+              <DefaultCalendarPicker
+                onCalendarsLoaded={(loadedCalendars) => syncCalendars(loadedCalendars, null, true)}
+                onSelected={(_cal, loadedCalendars) => syncCalendars(loadedCalendars, null, true)}
+              />
+            }
+          />
           <Action
             title="Retry Calendar Access"
             icon={Icon.ArrowClockwise}

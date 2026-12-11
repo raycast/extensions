@@ -710,15 +710,23 @@ function getLocalDayDurationHours(dayDate: Date): number {
   return Math.max(1, (dayEnd.getTime() - dayStart.getTime()) / 3_600_000);
 }
 
+function getWallClockHours(date: Date): number {
+  return date.getHours() + date.getMinutes() / 60 + date.getSeconds() / 3600 + date.getMilliseconds() / 3_600_000;
+}
+
+function formatWallClockHourLabel(hour: number, compact: boolean): string {
+  const mod = ((Math.round(hour) % 24) + 24) % 24;
+  if (compact) {
+    return mod === 0 ? "12a" : mod < 12 ? `${mod}a` : mod === 12 ? "12p" : `${mod - 12}p`;
+  }
+  return mod === 0 ? "12 AM" : mod < 12 ? `${mod} AM` : mod === 12 ? "12 PM" : `${mod - 12} PM`;
+}
+
 function formatAxisHourLabel(dayDate: Date, elapsedHr: number, compact: boolean): string {
   const dayStart = startOfLocalDay(dayDate);
   const dayHrs = getLocalDayDurationHours(dayDate);
   if (Math.abs(dayHrs - 24) < 0.01) {
-    const mod = ((Math.round(elapsedHr) % 24) + 24) % 24;
-    if (compact) {
-      return mod === 0 ? "12a" : mod < 12 ? `${mod}a` : mod === 12 ? "12p" : `${mod - 12}p`;
-    }
-    return mod === 0 ? "12 AM" : mod < 12 ? `${mod} AM` : mod === 12 ? "12 PM" : `${mod - 12} PM`;
+    return formatWallClockHourLabel(elapsedHr, compact);
   }
   const tickDate = new Date(dayStart.getTime() + elapsedHr * 3_600_000);
   const h = tickDate.getHours();
@@ -730,6 +738,42 @@ function formatAxisHourLabel(dayDate: Date, elapsedHr: number, compact: boolean)
   }
   const base = h === 0 ? "12 AM" : h < 12 ? `${h} AM` : h === 12 ? "12 PM" : `${h - 12} PM`;
   return isRepeatedFoldHour ? `${base}*` : base;
+}
+
+function computeWeekWallClockTimeAxis(
+  startDate: Date,
+  endDate: Date,
+  previous?: TimeAxisWindow | null,
+  defaultSpan = 8,
+): TimeAxisWindow {
+  const dayStart = startOfLocalDay(startDate);
+  const proj = projectTimedEventWallClockOnDay(startDate, endDate, dayStart);
+  const evStartHr = proj ? proj.sHr : getWallClockHours(startDate);
+  const rawEndHr = proj ? proj.eHr : 24;
+  const evEndHr = Math.min(24, Math.max(evStartHr + 0.5, rawEndHr));
+  const neededSpan = Math.min(24, Math.max(defaultSpan, Math.ceil(evEndHr) - Math.floor(evStartHr) + 2));
+
+  if (previous) {
+    const clampedPrevStart = Math.max(0, Math.min(24 - defaultSpan, previous.startHour));
+    const clampedPrevEnd = Math.min(24, Math.max(clampedPrevStart + defaultSpan, previous.endHour));
+    const prevSpan = Math.max(defaultSpan, clampedPrevEnd - clampedPrevStart);
+    if (evStartHr >= clampedPrevStart && evEndHr <= clampedPrevEnd) {
+      return { startHour: clampedPrevStart, endHour: clampedPrevEnd };
+    }
+
+    const span = Math.max(prevSpan, neededSpan);
+    if (evStartHr < clampedPrevStart) {
+      const startHour = Math.max(0, Math.min(24 - span, Math.floor(evStartHr) - 1));
+      return { startHour, endHour: Math.min(24, startHour + span) };
+    }
+    const endHour = Math.min(24, Math.max(span, Math.ceil(evEndHr) + 1));
+    return { startHour: Math.max(0, endHour - span), endHour };
+  }
+
+  const centered = Math.floor((evStartHr + evEndHr) / 2 - neededSpan / 2);
+  const snapped = Math.round(centered / 2) * 2;
+  const startHour = Math.max(0, Math.min(24 - neededSpan, snapped));
+  return { startHour, endHour: Math.min(24, startHour + neededSpan) };
 }
 
 export function computeStableTimeAxis(
@@ -1182,6 +1226,32 @@ function projectTimedEventOntoDay(
   const sHr = (Math.max(dayStartMs, sMs) - dayStartMs) / 3_600_000;
   const eHr = (Math.min(dayEndMs, eMs) - dayStartMs) / 3_600_000;
   if (eHr <= sHr) return null;
+  return { sHr, eHr, spansBefore, spansAfter };
+}
+
+function projectTimedEventWallClockOnDay(
+  s: Date,
+  e: Date,
+  dayDate: Date,
+): { sHr: number; eHr: number; spansBefore: boolean; spansAfter: boolean } | null {
+  const dayStart = startOfLocalDay(dayDate);
+  const dayEnd = addDays(dayStart, 1);
+  const dayStartMs = dayStart.getTime();
+  const dayEndMs = dayEnd.getTime();
+  const sMs = s.getTime();
+  const eMs = e.getTime();
+  if (eMs <= dayStartMs || sMs >= dayEndMs) return null;
+  const spansBefore = sMs < dayStartMs;
+  const spansAfter = eMs > dayEndMs;
+  const clampedStartMs = Math.max(dayStartMs, sMs);
+  const clampedEndMs = Math.min(dayEndMs, eMs);
+  if (clampedEndMs <= clampedStartMs) return null;
+  const sHr = spansBefore ? 0 : getWallClockHours(s);
+  let eHr = spansAfter ? 24 : getWallClockHours(e);
+  if (eHr <= sHr) {
+    const durationHrs = Math.max(1 / 60, (clampedEndMs - clampedStartMs) / 3_600_000);
+    eHr = Math.min(24, sHr + durationHrs);
+  }
   return { sHr, eHr, spansBefore, spansAfter };
 }
 
@@ -2244,7 +2314,7 @@ function layoutWeekTimedGhosts(params: {
       if (ev.isAllDay) continue;
       const s = parseDateInput(ev.startDate, false);
       const e = parseDateInput(ev.endDate, false);
-      const proj = projectTimedEventOntoDay(s, e, dayDate);
+      const proj = projectTimedEventWallClockOnDay(s, e, dayDate);
       if (!proj) continue;
       if (proj.eHr <= winStart || proj.sHr >= winEnd) continue;
 
@@ -2358,9 +2428,9 @@ function computeClampedWeekTargetRect(
   const plotBottom = gridTop + usableH;
   const rowH = usableH / winSpan;
   const dayStart = startOfLocalDay(dayDate);
-  const proj = projectTimedEventOntoDay(visualStart, visualEnd, dayStart);
-  const evStartHr = proj ? proj.sHr : getElapsedHoursOnDay(visualStart, dayStart);
-  const evEndHr = proj ? proj.eHr : Math.max(evStartHr + 1 / 60, getElapsedHoursOnDay(visualEnd, dayStart));
+  const proj = projectTimedEventWallClockOnDay(visualStart, visualEnd, dayStart);
+  const evStartHr = proj ? proj.sHr : getWallClockHours(visualStart);
+  const evEndHr = proj ? proj.eHr : Math.max(evStartHr + 1 / 60, getWallClockHours(visualEnd));
   const rawFy = Math.max(gridTop, gridTop + (evStartHr - winStart) * rowH);
   const naturalH = Math.max(12, (evEndHr - evStartHr) * rowH);
   const desiredH = Math.min(usableH, Math.max(22, naturalH));
@@ -2413,7 +2483,7 @@ function renderWeekTimedSvg(input: VizInput, p: Palette, now: Date): string {
   const ws = input.weekSlide ?? null;
   const visualStart = ws ? ws.visualStartDate : input.startDate;
   const visualEnd = ws ? ws.visualEndDate : input.endDate;
-  const axis = computeStableTimeAxis(input.startDate, input.endDate, input.timeAxis, 8);
+  const axis = computeWeekWallClockTimeAxis(input.startDate, input.endDate, input.timeAxis, 8);
   const winStart = axis.startHour;
   const winSpan = Math.max(4, axis.endHour - axis.startHour);
   const rowH = usableH / winSpan;
@@ -2466,7 +2536,7 @@ function renderWeekTimedSvg(input: VizInput, p: Palette, now: Date): string {
   for (let i = 0; i <= winSpan; i++) {
     const hr = winStart + i;
     const y = gridTop + i * rowH;
-    const lbl = formatAxisHourLabel(input.startDate, hr, true);
+    const lbl = formatWallClockHourLabel(hr, true);
     hours += `<text x="${leftPad - 8}" y="${y + 4}" text-anchor="end" fill="${p.text3}" font-size="9.5">${escapeXml(lbl)}</text>`;
     hours += `<line x1="${leftPad}" y1="${y}" x2="${W - rightPad}" y2="${y}" stroke="${p.gridLineSoft}"/>`;
   }
@@ -2614,19 +2684,28 @@ function renderWeekDayZoomSvg(
   const rowH = usableH / winSpan;
   const yAtHr = (hr: number) => gridTop + Math.max(0, Math.min(winSpan, hr - winStart)) * rowH;
 
+  const weekAxis = computeWeekWallClockTimeAxis(zoom.visualStartDate, zoom.visualEndDate, input.timeAxis, 8);
+  const weekWinStart = weekAxis.startHour;
+  const weekWinSpan = Math.max(4, weekAxis.endHour - weekAxis.startHour);
+  const weekRowH = usableH / weekWinSpan;
+
   const shortHrOp = clamp01((0.55 - zoomT) / 0.25);
   const longHrOp = clamp01((zoomT - 0.42) / 0.25);
   let hours = "";
+  const fontSize = (9.5 + zoomT).toFixed(1);
+  if (shortHrOp > 0.01) {
+    for (let i = 0; i <= weekWinSpan; i++) {
+      const hr = weekWinStart + i;
+      const y = gridTop + i * weekRowH;
+      const shortLbl = formatWallClockHourLabel(hr, true);
+      hours += `<text x="${hourLabelX.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="${p.text3}" fill-opacity="${shortHrOp.toFixed(3)}" font-size="${fontSize}">${escapeXml(shortLbl)}</text>`;
+    }
+  }
   for (let i = 0; i <= winSpan; i++) {
     const hr = winStart + i;
     const y = gridTop + i * rowH;
-    const shortLbl = formatAxisHourLabel(focusDate, hr, true);
-    const longLbl = formatAxisHourLabel(focusDate, hr, false);
-    const fontSize = (9.5 + zoomT).toFixed(1);
-    if (shortHrOp > 0.01) {
-      hours += `<text x="${hourLabelX.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="${p.text3}" fill-opacity="${shortHrOp.toFixed(3)}" font-size="${fontSize}">${escapeXml(shortLbl)}</text>`;
-    }
     if (longHrOp > 0.01) {
+      const longLbl = formatAxisHourLabel(focusDate, hr, false);
       hours += `<text x="${hourLabelX.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="${p.text3}" fill-opacity="${longHrOp.toFixed(3)}" font-size="${fontSize}">${escapeXml(longLbl)}</text>`;
     }
     hours += `<line x1="${chartLeft.toFixed(1)}" y1="${y.toFixed(1)}" x2="${W - rightPad}" y2="${y.toFixed(1)}" stroke="${p.gridLineSoft}"/>`;
@@ -2678,8 +2757,8 @@ function renderWeekDayZoomSvg(
     zoom.visualStartDate,
     zoom.visualEndDate,
     focusDate,
-    winStart,
-    winSpan,
+    weekWinStart,
+    weekWinSpan,
     100,
     usableH,
   );
@@ -2699,11 +2778,11 @@ function renderWeekDayZoomSvg(
   const weekGhosts = layoutWeekTimedGhosts({
     existingEvents: input.existingEvents,
     days,
-    winStart,
-    winSpan,
+    winStart: weekWinStart,
+    winSpan: weekWinSpan,
     gridTop: 100,
     usableH,
-    yAt: (hr) => 100 + (hr - winStart) * rowH,
+    yAt: (hr) => 100 + (hr - weekWinStart) * weekRowH,
     colX: (idx) => weekLeft + idx * weekColW,
     colW: weekColW,
   });
@@ -3854,7 +3933,7 @@ function renderWeekMonthMorphSvg(
     const hdrY = 66;
     const gridTop = 100;
     const usableH = 208;
-    const axis = computeStableTimeAxis(morph.visualStartDate, morph.visualEndDate, input.timeAxis, 8);
+    const axis = computeWeekWallClockTimeAxis(morph.visualStartDate, morph.visualEndDate, input.timeAxis, 8);
     const winStart = axis.startHour;
     const winSpan = Math.max(4, axis.endHour - axis.startHour);
     const rowH = usableH / winSpan;
@@ -3904,7 +3983,7 @@ function renderWeekMonthMorphSvg(
       for (let i = 0; i <= winSpan; i++) {
         const hr = winStart + i;
         const y = gridTop + i * rowH;
-        const lbl = formatAxisHourLabel(weekDate, hr, true);
+        const lbl = formatWallClockHourLabel(hr, true);
         hours += `<text x="${leftPad - 8}" y="${y + 4}" text-anchor="end" fill="${p.text3}" font-size="9.5">${escapeXml(lbl)}</text>`;
         hours += `<line x1="${leftPad}" y1="${y}" x2="${W - rightPad}" y2="${y}" stroke="${p.gridLineSoft}"/>`;
       }

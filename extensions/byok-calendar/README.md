@@ -15,17 +15,17 @@ Instead of dropping you into a wall of form fields, **Create Calendar Event** la
 ### 7-Day Week View
 Upcoming events within the next 7 days appear on a rolling Today-first stationary hour grid alongside your existing schedule, so nudging times glides the event smoothly along the axis without reorienting.
 
-![7-Day Week View](metadata/byok-calendar-1.png)
+![7-Day Week View](media/byok-calendar-1.png)
 
 ### Multi-Day & Target Month Views
 Multi-day spans and dates further out automatically switch to a full month layout with range pills and an existing-event heads-up.
 
-![Multi-Day Span View](metadata/byok-calendar-2.png)
+![Multi-Day Span View](media/byok-calendar-2.png)
 
 ### Today Timeline
 Same-day events render on a focused timeline with a live `NOW` marker, relative countdown, and nearby events for the day.
 
-![Today Timeline View](metadata/byok-calendar-3.png)
+![Today Timeline View](media/byok-calendar-3.png)
 
 > Also adapts automatically for **Conflict Warnings** (hatched overlap + one-key snap to the next free slot), **Timezone Conversions**, **Overnight Midnight Bridges**, **Ambiguous Relative Dates**, and **12-Month Horizons**.
 

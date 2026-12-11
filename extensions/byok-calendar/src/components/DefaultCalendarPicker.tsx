@@ -11,7 +11,7 @@ import {
   useNavigation,
 } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { resolveCalendarSelection } from "../date-utils";
 import { getSavedDefaultCalendar, saveDefaultCalendar } from "../default-calendar";
 import { EventKitError, listCalendars } from "../eventkit";
@@ -19,16 +19,25 @@ import { CalendarInfo } from "../types";
 
 export interface DefaultCalendarPickerProps {
   isRoot?: boolean;
-  onSelected?: (calendar: CalendarInfo | null) => void;
+  onSelected?: (calendar: CalendarInfo | null, calendars: CalendarInfo[]) => void;
+  onCalendarsLoaded?: (calendars: CalendarInfo[]) => void;
 }
 
-export function DefaultCalendarPicker({ isRoot = false, onSelected }: DefaultCalendarPickerProps) {
+export function DefaultCalendarPicker({ isRoot = false, onSelected, onCalendarsLoaded }: DefaultCalendarPickerProps) {
   const { pop } = useNavigation();
+  const onCalendarsLoadedRef = useRef(onCalendarsLoaded);
+  onCalendarsLoadedRef.current = onCalendarsLoaded;
 
   const { data, isLoading, error, revalidate } = usePromise(async () => {
     const [calendars, savedDefault] = await Promise.all([listCalendars(), getSavedDefaultCalendar()]);
     return { calendars, savedDefault };
   }, []);
+
+  useEffect(() => {
+    if (data) {
+      onCalendarsLoadedRef.current?.(data.calendars);
+    }
+  }, [data]);
 
   const calendars = useMemo(() => data?.calendars ?? [], [data]);
   const savedDefault = data?.savedDefault;
@@ -63,7 +72,7 @@ export function DefaultCalendarPicker({ isRoot = false, onSelected }: DefaultCal
         title: "Default calendar updated",
         message: label,
       });
-      onSelected?.(cal);
+      onSelected?.(cal, calendars);
       if (isRoot) {
         await revalidate();
       } else {
@@ -87,7 +96,7 @@ export function DefaultCalendarPicker({ isRoot = false, onSelected }: DefaultCal
             : sysDefault.title
           : undefined,
       });
-      onSelected?.(sysDefault);
+      onSelected?.(sysDefault, calendars);
       if (isRoot) {
         await revalidate();
       } else {
