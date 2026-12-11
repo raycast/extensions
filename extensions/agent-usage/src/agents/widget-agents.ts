@@ -71,9 +71,11 @@ export interface WidgetAgentReading {
   windows: WidgetWindow[];
   /** Account shown by a multi-account provider; its Agent Usage row id is `${agentId}-${accountId}`. */
   accountId?: string;
+  accountLabel?: string;
+  accountDisplayName?: string;
 }
 
-type Loader = (force: boolean) => Promise<WidgetAgentReading>;
+type Loader = (force: boolean) => Promise<WidgetAgentReading[]>;
 
 interface WidgetAgentEntry {
   name: string;
@@ -89,7 +91,10 @@ type SingleRefresh<TUsage, TError> = (
 type AccountsRefresh<TUsage, TError> = (
   force?: boolean,
   background?: boolean,
-) => Promise<{ usage: { accountId: string; usage: TUsage | null; error: TError | null }[] | null; timestamp: number }>;
+) => Promise<{
+  usage: { accountId: string; label: string; usage: TUsage | null; error: TError | null }[] | null;
+  timestamp: number;
+}>;
 
 function single<TUsage, TError>(
   refresh: SingleRefresh<TUsage, TError>,
@@ -98,28 +103,33 @@ function single<TUsage, TError>(
 ): Loader {
   return async (force) => {
     const payload = await refresh(force, true);
-    return {
-      accessory: getAccessory(payload.usage, payload.error, false),
-      // Anchor relative countdowns to when the (possibly cached) usage was fetched.
-      windows: payload.usage && !payload.error && getWindows ? getWindows(payload.usage, payload.timestamp) : [],
-    };
+    return [
+      {
+        accessory: getAccessory(payload.usage, payload.error, false),
+        // Anchor relative countdowns to when the (possibly cached) usage was fetched.
+        windows: payload.usage && !payload.error && getWindows ? getWindows(payload.usage, payload.timestamp) : [],
+      },
+    ];
   };
 }
 
-/** Multi-account providers: the widget shows the first (default) account. */
-function firstAccount<TUsage, TError>(
+function accounts<TUsage, TError>(
   refresh: AccountsRefresh<TUsage, TError>,
   getAccessory: (usage: TUsage | null, error: TError | null, isLoading: boolean) => Accessory,
-  getWindows?: WidgetWindowsOf<TUsage>,
+  getWindows: WidgetWindowsOf<TUsage>,
+  getAccountDisplayName?: (usage: TUsage) => string | undefined,
 ): Loader {
   return async (force) => {
     const payload = await refresh(force, true);
-    const row = payload.usage?.[0];
-    return {
-      accessory: getAccessory(row?.usage ?? null, row?.error ?? null, false),
-      windows: row?.usage && !row.error && getWindows ? getWindows(row.usage, payload.timestamp) : [],
-      accountId: row?.accountId,
-    };
+    if (!payload.usage?.length) return [{ accessory: getAccessory(null, null, false), windows: [] }];
+    return payload.usage.map((row) => ({
+      accessory: getAccessory(row.usage, row.error, false),
+      windows: row.usage && !row.error ? getWindows(row.usage, payload.timestamp) : [],
+      accountId: row.accountId,
+      // The hooks supply a placeholder row when no accounts are configured.
+      accountLabel: row.accountId === "none" ? undefined : row.label,
+      accountDisplayName: row.usage ? getAccountDisplayName?.(row.usage) : undefined,
+    }));
   };
 }
 
@@ -142,22 +152,22 @@ export const WIDGET_AGENTS: Record<AgentId, WidgetAgentEntry> = {
   claude: {
     name: WIDGET_AGENT_NAMES["claude"],
     visibilityKey: "showClaude",
-    load: firstAccount(useClaudeAccounts.refresh, getClaudeAccessory, getClaudeWindows),
+    load: accounts(useClaudeAccounts.refresh, getClaudeAccessory, getClaudeWindows),
   },
   clinepass: {
     name: WIDGET_AGENT_NAMES["clinepass"],
     visibilityKey: "showClinePass",
-    load: firstAccount(useClinePassAccounts.refresh, getClinePassAccessory, getClinePassWindows),
+    load: accounts(useClinePassAccounts.refresh, getClinePassAccessory, getClinePassWindows, (usage) => usage.account),
   },
   codex: {
     name: WIDGET_AGENT_NAMES["codex"],
     visibilityKey: "showCodex",
-    load: firstAccount(useCodexAccounts.refresh, getCodexAccessory, getCodexWindows),
+    load: accounts(useCodexAccounts.refresh, getCodexAccessory, getCodexWindows, (usage) => usage.displayName),
   },
   copilot: {
     name: WIDGET_AGENT_NAMES["copilot"],
     visibilityKey: "showCopilot",
-    load: firstAccount(useCopilotAccounts.refresh, getCopilotAccessory, getCopilotWindows),
+    load: accounts(useCopilotAccounts.refresh, getCopilotAccessory, getCopilotWindows),
   },
   cursor: {
     name: WIDGET_AGENT_NAMES["cursor"],
@@ -187,7 +197,7 @@ export const WIDGET_AGENTS: Record<AgentId, WidgetAgentEntry> = {
   kimi: {
     name: WIDGET_AGENT_NAMES["kimi"],
     visibilityKey: "showKimi",
-    load: firstAccount(useKimiAccounts.refresh, getKimiAccessory, getKimiWindows),
+    load: accounts(useKimiAccounts.refresh, getKimiAccessory, getKimiWindows),
   },
   minimax: {
     name: WIDGET_AGENT_NAMES["minimax"],
@@ -222,12 +232,12 @@ export const WIDGET_AGENTS: Record<AgentId, WidgetAgentEntry> = {
   synthetic: {
     name: WIDGET_AGENT_NAMES["synthetic"],
     visibilityKey: "showSynthetic",
-    load: firstAccount(useSyntheticAccounts.refresh, getSyntheticAccessory, getSyntheticWindows),
+    load: accounts(useSyntheticAccounts.refresh, getSyntheticAccessory, getSyntheticWindows),
   },
   zai: {
     name: WIDGET_AGENT_NAMES["zai"],
     visibilityKey: "showZai",
-    load: firstAccount(useZaiAccounts.refresh, getZaiAccessory, getZaiWindows),
+    load: accounts(useZaiAccounts.refresh, getZaiAccessory, getZaiWindows),
   },
 };
 

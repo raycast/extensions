@@ -38,8 +38,9 @@ export interface WidgetAgentReading {
   text: string;
   windows: WidgetWindow[];
   detail?: string;
+  accountLabel?: string;
   /** Agent Usage row to select when opening details (`${agentId}-${accountId}` for multi-account providers). */
-  rowId?: string;
+  rowId?: string | null;
   /** The provider is turned off in Agent Usage, so it has no row to open. */
   hiddenInList?: boolean;
 }
@@ -111,7 +112,10 @@ function buildSpec(slot: WidgetSlot, agent: WidgetAgentReading, options: WidgetD
     : remaining === null
       ? agent.text || "—"
       : formatWidgetPercent(remaining, mode);
-  const name = reading.label ? `${agent.name} ${reading.label}` : agent.name;
+  const metricName = reading.label ? `${agent.name} ${reading.label}` : agent.name;
+  const name = agent.accountLabel ? `${metricName} · ${agent.accountLabel}` : metricName;
+  const accountRow = agent.rowId ?? (slot.accountId && `${slot.agentId}-${slot.accountId}`);
+  const metricId = slot.metric === HEADLINE_METRIC ? slot.agentId : `${slot.agentId}-${slot.metric}`;
 
   const subtitleParts = [
     options.showName ? name : undefined,
@@ -130,10 +134,10 @@ function buildSpec(slot: WidgetSlot, agent: WidgetAgentReading, options: WidgetD
   ].filter(Boolean);
 
   return {
-    id: slot.metric === HEADLINE_METRIC ? slot.agentId : `${slot.agentId}-${slot.metric}`,
+    id: accountRow && accountRow !== slot.agentId ? JSON.stringify([accountRow, slot.metric]) : metricId,
     agentId: slot.agentId,
     // A hidden provider has no row in Agent Usage; selecting it would land on an unrelated one.
-    ...(agent.hiddenInList ? {} : { detailsId: agent.rowId ?? slot.agentId }),
+    ...(agent.hiddenInList || agent.rowId === null ? {} : { detailsId: agent.rowId ?? slot.agentId }),
     title: name,
     ...(subtitleParts.length ? { subtitle: subtitleParts.join(" · ") } : {}),
     value,
@@ -146,11 +150,44 @@ function buildSpec(slot: WidgetSlot, agent: WidgetAgentReading, options: WidgetD
 
 export function buildWidgetGauges(
   slots: readonly WidgetSlot[],
-  readings: ReadonlyMap<AgentId, WidgetAgentReading>,
+  readings: ReadonlyMap<string, WidgetAgentReading>,
   options: WidgetDisplayOptions,
 ): WidgetGaugeSpec[] {
-  return slots.flatMap((slot) => {
-    const agent = readings.get(slot.agentId);
-    return agent ? [buildSpec(slot, agent, options)] : [];
+  const pinned = slots.map((slot) => {
+    const first = readings.get(slot.agentId);
+    if (!first || !slot.accountId) return undefined;
+    const agent = readings.get(`${slot.agentId}-${slot.accountId}`) ?? {
+      id: first.id,
+      name: first.name,
+      hiddenInList: first.hiddenInList,
+      rowId: null,
+      remaining: null,
+      text: "Account not found",
+      windows: [],
+      detail: "Pick an account using Choose Widget Accounts.",
+    };
+    return buildSpec(slot, agent, options);
+  });
+  // Reserve explicit account/quota pairs even when their slots come later.
+  const reserved = new Set(pinned.flatMap((gauge) => (gauge ? [gauge.id] : [])));
+  const shown = new Set<string>();
+  return slots.flatMap((slot, index) => {
+    const selected = pinned[index];
+    if (selected) {
+      if (shown.has(selected.id)) return [];
+      shown.add(selected.id);
+      return [selected];
+    }
+
+    const first = readings.get(slot.agentId);
+    if (!first) return [];
+    for (const agent of [first, ...readings.values()]) {
+      if (agent.id !== slot.agentId) continue;
+      const gauge = buildSpec(slot, agent, options);
+      if (reserved.has(gauge.id) || shown.has(gauge.id)) continue;
+      shown.add(gauge.id);
+      return [gauge];
+    }
+    return [];
   });
 }

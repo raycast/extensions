@@ -1,5 +1,9 @@
 # Agent Usage Changelog
 
+## [Track multiple accounts in the Agent Usage widget] - {PR_MERGE_DATE}
+
+- Pick the same provider and quota in multiple widget slots to show a different account in each slot. Use **Choose Widget Accounts** in the widget's action menu to pick specific accounts.
+
 ## [Add Agent Usage widget] - 2026-12-11
 
 - Add an **Agent Usage** widget for Root Search: each agent's logo, tinted and inside a progress ring that fills and turns yellow and red as usage grows, with a percentage that says whether it shows what is left or used, and the agent name beside it

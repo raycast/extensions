@@ -51,6 +51,8 @@ import {
 } from "./agents/provider-hooks.ts";
 import type { Accessory, AgentDefinition, AgentId, AgentVisibilityPreferences, UsageState } from "./agents/types.ts";
 import { getListIcon } from "./agents/ui.tsx";
+import { WidgetAccountsForm } from "./agents/WidgetAccountsForm.tsx";
+import type { WidgetAccountField } from "./agents/widget-config.ts";
 import { formatAihubmixUsageText, getAihubmixAccessory, renderAihubmixDetail } from "./aihubmix/renderer.tsx";
 import type { AihubmixError, AihubmixUsage } from "./aihubmix/types.ts";
 import { formatAmpUsageText, getAmpAccessory, renderAmpDetail } from "./amp/renderer.tsx";
@@ -100,7 +102,7 @@ import { formatZaiUsageText, getZaiAccessory, renderZaiDetail } from "./zai/rend
 import type { ZaiError, ZaiUsage } from "./zai/types.ts";
 
 type ErrorLike = { type: string; message: string };
-type CommandLaunchContext = { selectedAgentId?: string };
+type CommandLaunchContext = { selectedAgentId?: string; widgetAccountFields?: WidgetAccountField[] };
 
 interface AgentRegistryEntry<TUsage, TError extends ErrorLike> extends AgentDefinition {
   useUsage: (enabled?: boolean) => UsageState<TUsage, TError>;
@@ -538,6 +540,11 @@ function getProviderName(agentId: MultiAccountAgentId): string {
 }
 
 export default function Command(props: LaunchProps<{ launchContext: CommandLaunchContext }>) {
+  const { widgetAccountFields } = props.launchContext ?? {};
+  return widgetAccountFields ? <WidgetAccountsForm fields={widgetAccountFields} /> : <AgentUsage {...props} />;
+}
+
+function AgentUsage(props: LaunchProps<{ launchContext: CommandLaunchContext }>) {
   const prefs = getPreferenceValues<AgentVisibilityPreferences>();
   const { push } = useNavigation();
 

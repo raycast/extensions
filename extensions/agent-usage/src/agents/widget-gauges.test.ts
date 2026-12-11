@@ -3,6 +3,7 @@ import fs from "node:fs";
 import test from "node:test";
 
 import type { AgentId } from "./types.ts";
+import { parseWidgetAccountSelections, resolveWidgetSlots } from "./widget-config.ts";
 import { buildWidgetGauges } from "./widget-gauges.ts";
 import type { WidgetAgentReading, WidgetDisplayOptions } from "./widget-gauges.ts";
 import { WIDGET_ICONS } from "./widget-icon.ts";
@@ -156,6 +157,93 @@ test("gauges open the Agent Usage row of the account they show", () => {
   assert.equal(gauge.detailsId, "claude-work");
   const [single] = buildWidgetGauges([{ agentId: "openrouter", metric: "headline" }], readings, base);
   assert.equal(single.detailsId, "openrouter");
+});
+
+test("the same quota can show separate accounts and keep their details links", () => {
+  const saved = parseWidgetAccountSelections(
+    '[{"agentId":"claude","accountId":"work"},{"agentId":"claude","accountId":"personal"}]',
+  );
+  const slots = resolveWidgetSlots(["claude:5h", "claude:5h"], ["claude"], () => true, saved);
+  const work = { ...claude, rowId: "claude-work", accountLabel: "Renamed" };
+  const personal = {
+    ...claude,
+    rowId: "claude-personal",
+    accountLabel: "Personal",
+    windows: [{ key: "5h", label: "5h", remaining: 75 }],
+  };
+  const accounts = new Map([
+    ["claude", personal],
+    ["claude-personal", personal],
+    ["claude-work", work],
+  ]);
+  const gauges = buildWidgetGauges(slots, accounts, base);
+  assert.deepEqual(
+    gauges.map(({ detailsId, value, subtitle }) => [detailsId, value, subtitle]),
+    [
+      ["claude-work", "20% used", "Claude 5h · Renamed"],
+      ["claude-personal", "25% used", "Claude 5h · Personal"],
+    ],
+  );
+  assert.equal(new Set(gauges.map((g) => g.id)).size, 2);
+  accounts.delete("claude-work");
+  const [missing] = buildWidgetGauges(slots, accounts, base);
+  assert.equal(missing.value, "Account not found");
+  assert.equal(missing.detailsId, undefined);
+});
+
+test("repeated Copilot slots use the first two accounts and leave the Claude slot in place", () => {
+  const [work, personal, other] = ["work", "personal", "other"].map((account, index): WidgetAgentReading => ({
+    id: "copilot",
+    name: "Copilot",
+    rowId: `copilot-${account}`,
+    accountLabel: account,
+    remaining: 90 - index * 10,
+    text: "",
+    windows: [],
+  }));
+  const accounts = new Map([
+    ["claude", claude],
+    ["copilot", work],
+    ["copilot-work", work],
+    ["copilot-personal", personal],
+    ["copilot-other", other],
+  ]);
+  const values = ["copilot", "copilot", "claude"];
+  const order = ["copilot", "claude"] as const;
+  const slots = resolveWidgetSlots(values, order, () => true);
+  const gauges = buildWidgetGauges(slots, accounts, base);
+  assert.deepEqual(
+    gauges.map(({ detailsId, value }) => [detailsId, value]),
+    [
+      ["copilot-work", "10% used"],
+      ["copilot-personal", "20% used"],
+      ["claude", "85% used"],
+    ],
+  );
+
+  const pinned = resolveWidgetSlots(values, order, () => true, [undefined, { agentId: "copilot", accountId: "work" }]);
+  assert.deepEqual(
+    buildWidgetGauges(pinned, accounts, base).map(({ detailsId }) => detailsId),
+    ["copilot-personal", "copilot-work", "claude"],
+  );
+
+  accounts.delete("copilot-personal");
+  accounts.delete("copilot-other");
+  assert.deepEqual(
+    buildWidgetGauges(slots, accounts, base).map(({ detailsId }) => detailsId),
+    ["copilot-work", "claude"],
+  );
+});
+
+test("changing a slot's provider or switching to Auto ignores the saved account", () => {
+  const account = { agentId: "copilot", accountId: "work" } as const;
+  assert.deepEqual(
+    resolveWidgetSlots(["codex", "auto"], ["codex", "copilot"], () => true, [account, account]),
+    [
+      { agentId: "codex", metric: "headline" },
+      { agentId: "copilot", metric: "headline" },
+    ],
+  );
 });
 
 test("agents without a percentage show their text without a fraction", () => {
