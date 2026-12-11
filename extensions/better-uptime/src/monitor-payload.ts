@@ -55,11 +55,19 @@ export function toMonitorUrl(value: string) {
 
 // Every other monitor takes a bare host, so "https://raycast.com/pricing" becomes "raycast.com"
 export function toMonitorHost(value: string) {
-  return value
+  const host = value
     .trim()
     .replace(/^[a-z][a-z0-9+.-]*:\/\//i, "")
-    .replace(/[/?#].*$/, "")
-    .replace(/:\d+$/, "");
+    .replace(/[/?#].*$/, "");
+
+  // An IPv6 address in brackets, with or without a port, like "[2001:db8::1]:443"
+  const bracketed = host.match(/^\[([^\]]+)\](?::\d+)?$/);
+  if (bracketed) return bracketed[1];
+
+  // A bare IPv6 address has several colons, so its last part isn't a port
+  if ((host.match(/:/g) ?? []).length > 1) return host;
+
+  return host.replace(/:\d+$/, "");
 }
 
 export function parseList(value: string) {

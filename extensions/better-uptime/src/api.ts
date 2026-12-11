@@ -1,5 +1,4 @@
 import { getPreferenceValues } from "@raycast/api";
-import fetch from "node-fetch";
 import { apiUrl } from "./constants";
 import { getResponseErrorMessage } from "./utils";
 

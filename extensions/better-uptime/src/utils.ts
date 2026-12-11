@@ -1,4 +1,3 @@
-import type { Response } from "node-fetch";
 import { IncidentItem } from "./interface";
 
 export function ucfirst(text: string) {

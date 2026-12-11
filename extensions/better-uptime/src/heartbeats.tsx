@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Icon, Keyboard, List, useNavigation } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Keyboard, List, useNavigation } from "@raycast/api";
 import { useState } from "react";
 import { ActionDeleteHeartbeat, ActionToggleHeartbeatPause } from "./actions";
 import AddHeartbeatCommand from "./add-heartbeat";
@@ -7,10 +7,10 @@ import { formatDuration } from "./format";
 import { groupItems, sortByStatus } from "./groups";
 import { MutateHeartbeats, useHeartbeatGroups, useHeartbeats } from "./hooks";
 import { HeartbeatItem } from "./interface";
-import { formatDateTime, ucfirst } from "./utils";
+import { formatDateTime, getErrorMessage, ucfirst } from "./utils";
 
 export default function HeartbeatsCommand() {
-  const { data: heartbeats = [], isLoading: isLoadingHeartbeats, mutate, revalidate } = useHeartbeats();
+  const { data: heartbeats = [], isLoading: isLoadingHeartbeats, error, mutate, revalidate } = useHeartbeats();
   const { data: groups, isLoading: isLoadingGroups } = useHeartbeatGroups();
   const [status, setStatus] = useState("all");
 
@@ -48,11 +48,24 @@ export default function HeartbeatsCommand() {
         </ActionPanel>
       }
     >
-      <List.EmptyView
-        icon={Icon.Heartbeat}
-        title={status === "all" ? "No Heartbeats" : `No ${ucfirst(status)} Heartbeats`}
-        description={status === "all" ? "Press Enter to add your first heartbeat." : "Try another status."}
-      />
+      {error ? (
+        <List.EmptyView
+          icon={{ source: Icon.Warning, tintColor: Color.Red }}
+          title="Couldn't Load Heartbeats"
+          description={getErrorMessage(error)}
+          actions={
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <List.EmptyView
+          icon={Icon.Heartbeat}
+          title={status === "all" ? "No Heartbeats" : `No ${ucfirst(status)} Heartbeats`}
+          description={status === "all" ? "Press Enter to add your first heartbeat." : "Try another status."}
+        />
+      )}
 
       {sections.map((section) => (
         <List.Section

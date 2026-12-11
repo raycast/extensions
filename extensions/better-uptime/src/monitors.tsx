@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Icon, Keyboard, List, useNavigation } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Keyboard, List, useNavigation } from "@raycast/api";
 import { useState } from "react";
 import { ActionDeleteMonitor, ActionToggleMonitorPause, getMonitorName } from "./actions";
 import AddMonitorCommand from "./add-monitor";
@@ -7,10 +7,10 @@ import { formatDuration, isHttpUrl } from "./format";
 import { groupItems, sortByStatus } from "./groups";
 import { MutateMonitors, useMonitorGroups, useMonitors } from "./hooks";
 import { MonitorItem } from "./interface";
-import { formatDateTime, ucfirst } from "./utils";
+import { formatDateTime, getErrorMessage, ucfirst } from "./utils";
 
 export default function MonitorsCommand() {
-  const { data: monitors = [], isLoading: isLoadingMonitors, mutate, revalidate } = useMonitors();
+  const { data: monitors = [], isLoading: isLoadingMonitors, error, mutate, revalidate } = useMonitors();
   const { data: groups, isLoading: isLoadingGroups } = useMonitorGroups();
   const [status, setStatus] = useState("all");
 
@@ -42,11 +42,24 @@ export default function MonitorsCommand() {
         </ActionPanel>
       }
     >
-      <List.EmptyView
-        icon={Icon.Globe}
-        title={status === "all" ? "No Monitors" : `No ${ucfirst(status)} Monitors`}
-        description={status === "all" ? "Press Enter to add your first monitor." : "Try another status."}
-      />
+      {error ? (
+        <List.EmptyView
+          icon={{ source: Icon.Warning, tintColor: Color.Red }}
+          title="Couldn't Load Monitors"
+          description={getErrorMessage(error)}
+          actions={
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <List.EmptyView
+          icon={Icon.Globe}
+          title={status === "all" ? "No Monitors" : `No ${ucfirst(status)} Monitors`}
+          description={status === "all" ? "Press Enter to add your first monitor." : "Try another status."}
+        />
+      )}
 
       {sections.map((section) => (
         <List.Section

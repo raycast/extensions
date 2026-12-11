@@ -3,6 +3,7 @@ import { usePromise } from "@raycast/utils";
 import AddMonitorCommand from "./add-monitor";
 import { isHttpUrl, normalizeUrl } from "./format";
 import { useMonitors } from "./hooks";
+import { getErrorMessage } from "./utils";
 
 export default function MonitorCurrentTabCommand() {
   if (!environment.canAccess(BrowserExtension)) {
@@ -26,11 +27,39 @@ export default function MonitorCurrentTabCommand() {
 }
 
 function CurrentTab() {
-  const { data: tabs = [], isLoading: isLoadingTabs } = usePromise(async () => {
-    const allTabs = await BrowserExtension.getTabs();
-    return allTabs.filter((tab) => isHttpUrl(tab.url));
-  });
+  const {
+    data: tabs = [],
+    isLoading: isLoadingTabs,
+    error,
+    revalidate,
+  } = usePromise(
+    async () => {
+      const allTabs = await BrowserExtension.getTabs();
+      return allTabs.filter((tab) => isHttpUrl(tab.url));
+    },
+    [],
+    // The error is shown in the view instead of a toast
+    { onError: () => {} },
+  );
+  // Monitors only mark tabs that are already monitored, so the command still works when they can't be loaded
   const { data: monitors = [], isLoading: isLoadingMonitors } = useMonitors();
+
+  if (error) {
+    return (
+      <List>
+        <List.EmptyView
+          icon={{ source: Icon.Warning, tintColor: Color.Red }}
+          title="Couldn't Read Your Browser Tabs"
+          description={getErrorMessage(error)}
+          actions={
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      </List>
+    );
+  }
 
   const monitoredUrls = new Set(monitors.map((monitor) => normalizeUrl(monitor.attributes.url ?? "")));
   const isMonitored = (url: string) => monitoredUrls.has(normalizeUrl(url));
