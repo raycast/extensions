@@ -1,6 +1,6 @@
 # CLIProxyAPI Changelog
 
-## [Provider Quota Widget] - {PR_MERGE_DATE}
+## [Provider Quota Widget] - 2026-12-11
 
 - Show remaining weekly or five-hour quota for selected providers in Raycast’s widget row.
 - Show upcoming resets with a compact date and account breakdown on hover.
