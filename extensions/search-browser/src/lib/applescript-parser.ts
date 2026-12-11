@@ -180,7 +180,9 @@ export function extractAppleScriptErrorMessage(error: unknown): string {
  */
 export function isAutomationPermissionError(error: unknown): boolean {
   const message = extractAppleScriptErrorMessage(error);
-  return /\(-1743\)|not authorized to send apple events|not permitted to send apple events/i.test(message);
+  return /\(-1743\)|not authorized to send apple events|not permitted to send apple events|Privacy & Security → Automation/i.test(
+    message
+  );
 }
 
 /**

@@ -14,6 +14,10 @@ Read and search Techgedöns from Raycast. The extension uses the public RSS feed
 - **Search Techgedöns** - Searches all published articles in the public Techgedöns.de blog archive, optionally starting with a query entered directly in Raycast root search.
 - **Techgedöns Menu Bar** - Optionally shows the unread count, configurable latest articles, and favorites in the macOS menu bar.
 
+## Widget
+
+- **Techgedöns Articles** - Shows only unread latest articles with their topics and favorite status directly in Raycast. Articles can be opened, marked as read, saved for later, and copied from the widget.
+
 ## Additional Features
 
 - `@Techgedöns` AI extension for searching the archive, retrieving the latest posts, loading complete articles, and accessing personal unread or favorite lists in Raycast AI

@@ -6,8 +6,10 @@
   "icon": "placeholder-icon.png",
   "author": "koinzhang",
   "contributors": [
-    "j3lte",
     "xmok"
+  ],
+  "pastContributors": [
+    "j3lte"
   ],
   "platforms": [
     "macOS",

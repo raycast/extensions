@@ -146,6 +146,7 @@ export async function signOut(): Promise<void> {
     // useCachedPromise persists to the default Cache namespace. Clear it, so
     // the next account does not see this account's blocks or calendar ids.
     new Cache().clear();
+    // Older versions stored notification keys with event ids. Remove them.
     const stored = await LocalStorage.allItems();
     for (const key of Object.keys(stored)) {
       if (key.startsWith("notified:")) await LocalStorage.removeItem(key);

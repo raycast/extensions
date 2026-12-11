@@ -5,7 +5,7 @@ This policy covers Space Messenger, the Raycast extension for browsing Webex spa
 ## Data the extension uses
 
 - **Account and people.** The extension reads your account ID, name, and email to identify your account. It sends your directory searches to Webex and shows the names, email addresses, profile photos, presence, and other profile fields Webex makes available to you.
-- **Spaces and messages.** The extension reads your spaces, their participants, and message history. When you open a people search or compose command, it can check recent direct messages to suggest people you have messaged. It sends message text and the recipient to Webex when you submit a message.
+- **Spaces and messages.** The extension reads your spaces, their participants, and message history. When enabled in Raycast command preferences, its five-minute background refresh checks one message page in up to six direct spaces among your 50 most recently active spaces to suggest people you have messaged. The people search or compose command can also check recent direct messages while open. It sends message text and the recipient to Webex when you submit a message.
 - **Sign-in.** Webex handles sign-in in your browser. The extension uses Raycast’s OAuth proxy to exchange authorization codes and refresh tokens. Raycast stores the OAuth tokens. Development builds can also store a personal access token in Raycast’s encrypted local storage when you provide one.
 
 ## Storage and sharing

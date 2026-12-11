@@ -45,8 +45,8 @@ export interface CliSessionDeps {
   now: () => number;
 }
 
-function loginRequired(instance: ArgoInstance, host: string, why: string): AuthError {
-  return new AuthError(`${why} Run: argocd login ${host} --sso --grpc-web`, instance.id, host);
+function loginRequired(instance: ArgoInstance, host: string, why: string, expired = false): AuthError {
+  return new AuthError(`${why} Run: argocd login ${host} --sso --grpc-web`, instance.id, host, expired);
 }
 
 export function createCliTokenReader(deps: CliSessionDeps): (instance: ArgoInstance) => Promise<string> {
@@ -84,6 +84,7 @@ export function createCliTokenReader(deps: CliSessionDeps): (instance: ArgoInsta
         instance,
         host,
         `The argocd CLI session for ${host} has expired and carries no refresh token.`,
+        true,
       );
     }
 
@@ -98,7 +99,7 @@ export function createCliTokenReader(deps: CliSessionDeps): (instance: ArgoInsta
         // The refresh token in the config is spent, so only a new login fixes it, and the
         // cached renewal derived from it is worthless.
         await deps.clearCachedSession(instance.id);
-        throw loginRequired(instance, host, `The argocd CLI session for ${host} was revoked or expired.`);
+        throw loginRequired(instance, host, `The argocd CLI session for ${host} was revoked or expired.`, true);
       }
       throw error;
     }
