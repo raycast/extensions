@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Acrium MCP Server] - {PR_MERGE_DATE}
+## [Add Acrium MCP Server] - 2026-12-11
 
 - Add Acrium to the official registry: plugs the AI you already use into Google Ads, nine social platforms, Shopify and inventory. Hosted Streamable HTTP server at https://acriumautomated.com/mcp with OAuth 2.1 sign-in, via an `mcp-remote` connection.
 
