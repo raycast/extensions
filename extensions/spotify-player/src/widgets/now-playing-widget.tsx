@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Icon, LaunchType, Widget, getPreferenceValues, launchCommand } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { addToMySavedTracks } from "../api/addToMySavedTracks";
 import { containsMySavedTracks } from "../api/containsMySavedTrack";
 import { removeFromMySavedTracks } from "../api/removeFromMySavedTracks";
@@ -68,7 +68,8 @@ async function loadPlayback(): Promise<State> {
 
 // every new render expires the previous card's actions, so keep the old state unless playback really changed
 function hasChanged(prev: State | undefined, next: State) {
-  if (prev?.kind !== "ready" || next.kind !== "ready") return prev?.kind !== next.kind || next.kind === "error";
+  if (prev?.kind === "error" && next.kind === "error") return prev.message !== next.message;
+  if (prev?.kind !== "ready" || next.kind !== "ready") return prev?.kind !== next.kind;
   const [a, b] = [prev.playback, next.playback];
   if (a?.item.id !== b?.item.id || a?.is_playing !== b?.is_playing || prev.liked !== next.liked) return true;
   if (!a || !b) return false;
@@ -78,15 +79,22 @@ function hasChanged(prev: State | undefined, next: State) {
 
 export default function NowPlaying() {
   const [state, setState] = useState<State>();
+  const loading = useRef(false);
 
   async function refresh() {
-    const next = await load();
-    setState((prev) => (hasChanged(prev, next) ? next : prev));
+    loading.current = true;
+    try {
+      const next = await load();
+      setState((prev) => (hasChanged(prev, next) ? next : prev));
+    } finally {
+      loading.current = false;
+    }
   }
 
   useEffect(() => {
     refresh();
-    const id = setInterval(refresh, POLL_MS);
+    // a load can take longer than one poll, so a poll skips while one is still running
+    const id = setInterval(() => !loading.current && refresh(), POLL_MS);
     return () => clearInterval(id);
   }, []);
 
@@ -104,6 +112,9 @@ export default function NowPlaying() {
   const track = isEpisode ? undefined : (item as TrackObject | undefined);
   const episode = isEpisode ? (item as EpisodeObject | undefined) : undefined;
   const positionSeconds = (playback?.progress_ms ?? 0) / 1000;
+  // the kept sample goes stale while playing, since hasChanged ignores normal progress
+  const currentSeconds = () =>
+    positionSeconds + (state?.kind === "ready" && playback?.is_playing ? (Date.now() - state.observedAt) / 1000 : 0);
   const { showLikeStatus } = getPreferenceValues<Preferences.Widgets.NowPlayingWidget>();
 
   const media =
@@ -145,12 +156,12 @@ export default function NowPlaying() {
             <Action
               title="Skip Forward 15 Seconds"
               icon={Icon.Forward}
-              onAction={() => control(() => seek(positionSeconds + 15, item.duration_ms))}
+              onAction={() => control(() => seek(currentSeconds() + 15, item.duration_ms))}
             />
             <Action
               title="Skip Back 15 Seconds"
               icon={Icon.Rewind}
-              onAction={() => control(() => seek(Math.max(positionSeconds - 15, 0), item.duration_ms))}
+              onAction={() => control(() => seek(Math.max(currentSeconds() - 15, 0), item.duration_ms))}
             />
           </>
         )}
@@ -184,8 +195,8 @@ export default function NowPlaying() {
     <Widget.Media
       isLoading={!state}
       media={media}
-      onNext={() => control(skipToNext)}
-      onPrevious={() => control(skipToPrevious)}
+      onNext={item ? () => control(skipToNext) : undefined}
+      onPrevious={item ? () => control(skipToPrevious) : undefined}
       actions={actions}
     >
       <Widget.EmptyState
