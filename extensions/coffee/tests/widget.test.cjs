@@ -261,6 +261,23 @@ test("the timer style counts down a timed session and keeps the same text as its
   assert.equal(empty.props.subtitle, tree.props.subtitle);
 });
 
+test("a clock change while a duration runs moves the end on the card along", async () => {
+  const h = await widget({ style: "timer", coffee: true });
+  await h
+    .actions()
+    .find(({ title }) => title === "10 Minutes")
+    .onAction();
+  const { endsAt } = h.render().props;
+  for (const wallMs of [2 * HOUR, -2 * HOUR]) {
+    h.clock.wallMs = wallMs;
+    h.state.data = await h.load("utils.ts").getCaffeinationState();
+    const { props } = h.render();
+    assert.equal(props.endsAt, endsAt + wallMs);
+    assert.ok(props.subtitle.endsWith(time(endsAt + wallMs)));
+    assert.equal(props.duration, 600 * 1000);
+  }
+});
+
 test("the timer style counts up an open-ended session and times nothing otherwise", async () => {
   const running = await widget({ style: "timer", coffee: true });
   const timer = running.render();

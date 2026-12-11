@@ -94,10 +94,6 @@ function createHarness(options = {}) {
       queueMicrotask(() => (power.error ? callback(power.error, "", "") : callback(null, power.assertions, "")));
       return;
     }
-    if (executable === "/usr/bin/osascript") {
-      queueMicrotask(() => callback(null, `${power.quit(args.at(-1))}\n`, ""));
-      return;
-    }
     assert.equal(executable, "/bin/ps");
     const pidIndex = args.indexOf("-p");
     // exitedAfterScan rows appear in full scans but are gone when inspected by PID.
@@ -158,11 +154,24 @@ function createHarness(options = {}) {
     windowsStopCaffeinate: mock.fn(async () => {}),
     windowsStopCaffeinateIfMatches: mock.fn(async () => false),
   };
-  const dependencies = { "@raycast/api": api, "node:child_process": processes, "./windowsApi": windows };
+  const raycastUtils = {
+    runAppleScript: async (script, args, { language }) => {
+      assert.match(script, /NSRunningApplication/);
+      assert.equal(language, "JavaScript");
+      return power.quit(...args);
+    },
+  };
+  const dependencies = {
+    "@raycast/api": api,
+    "@raycast/utils": raycastUtils,
+    "node:child_process": processes,
+    "./windowsApi": windows,
+  };
   const context = { process: fakeProcess, Date: ShiftedDate };
   const load = (filename, extra = {}) => loadSource(filename, { ...dependencies, ...extra }, context);
   return {
     api,
+    raycastUtils,
     processes,
     ps,
     clock,

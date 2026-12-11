@@ -1,3 +1,4 @@
+import { runAppleScript } from "@raycast/utils";
 import { execFile } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 import {
@@ -39,9 +40,8 @@ export interface ProcessInfo {
  */
 export interface StopTarget {
   kind: "caffeinate" | "app" | "process";
+  /** For "app", the app's main process, which can differ from the helper that keeps the Mac awake. */
   process: ProcessIdentity;
-  /** The app to quit, for "app" only. */
-  appPath?: string;
 }
 
 export interface SleepBlocker {
@@ -104,14 +104,12 @@ const WAIT_OPTION = /^\S*caffeinate(?:\s+-(?:[dimsu]+|[dimsu]*t\s*\d+))*\s+-[dim
 const SYSTEM_SERVICE = /^\/(?:System\/(?!(?:Cryptexes\/App\/System\/)?Applications\/)|usr\/(?:libexec|sbin)\/|sbin\/)/;
 
 // Like choosing Quit in the app's menu: it can still ask about unsaved changes.
-const QUIT_APP = `function run([path]) {
+// Two copies of an app share a path, so only the PID tells them apart.
+const QUIT_APP = `function run([pid]) {
   ObjC.import("AppKit");
-  const apps = $.NSWorkspace.sharedWorkspace.runningApplications;
-  for (let i = 0; i < apps.count; i++) {
-    const app = apps.objectAtIndex(i);
-    if (ObjC.unwrap(app.bundleURL.path) === path) return app.terminate ? "requested" : "refused";
-  }
-  return "missing";
+  const app = $.NSRunningApplication.runningApplicationWithProcessIdentifier(Number(pid));
+  if (app.isNil()) return "missing";
+  return app.terminate ? "requested" : "refused";
 }`;
 
 /** Reads the assertions that stop the Mac or its display from sleeping out of `pmset -g assertions`. */
@@ -155,11 +153,11 @@ export function parseAssertions(output: string): Assertion[] {
   return assertions;
 }
 
-function run(executable: string, args: string[]): Promise<string> {
+function runPmset(): Promise<string> {
   return new Promise((resolve, reject) => {
     execFile(
-      executable,
-      args,
+      "/usr/bin/pmset",
+      ["-g", "assertions"],
       {
         encoding: "utf8",
         env: { ...process.env, LC_ALL: "C" },
@@ -244,13 +242,24 @@ function isSystemActivity(assertions: Assertion[]): boolean {
   );
 }
 
+/** The topmost process of the app that this one belongs to: Chrome itself for one of its helpers. */
+function getMainPid({ pid, appPath }: ProcessInfo, table: Map<number, ProcessRow>): number {
+  let mainPid = pid;
+  for (const ancestor of getAncestors(pid, table)) {
+    if (ancestor.appPath !== appPath) break;
+    mainPid = ancestor.pid;
+  }
+  return mainPid;
+}
+
 function getStopTarget(
   { holder, owner, caffeinate, category, isCoffee }: SleepBlocker,
   table: Map<number, ProcessRow>,
 ): StopTarget | undefined {
   if (isCoffee || category === "system") return undefined;
   const target = caffeinate ? holder : owner;
-  const row = table.get(target.pid);
+  const isInApp = !caffeinate && target.appPath !== undefined;
+  const row = table.get(isInApp ? getMainPid(target, table) : target.pid);
   // Another user's process, including root's, can't be signalled.
   if (!row || row.uid !== process.getuid?.()) return undefined;
   const { pid, uid, createdAt, executable } = row;
@@ -260,9 +269,9 @@ function getStopTarget(
   // Stopping Raycast would stop this command too.
   const own = [describeProcess(process.pid, table), ...getAncestors(process.pid, table)];
   if (own.some(({ pid, appPath }) => pid === target.pid || (appPath && appPath === target.appPath))) return undefined;
-  return target.appPath
-    ? { kind: "app", process: identity, appPath: target.appPath }
-    : { kind: "process", process: identity };
+  // launchd starts an app's XPC services, so nothing leads from them to the app, and they can't be asked to quit.
+  const isApp = isInApp && !executable.includes(".xpc/");
+  return { kind: isApp ? "app" : "process", process: identity };
 }
 
 async function endProcess(target: ProcessIdentity): Promise<void> {
@@ -285,8 +294,13 @@ async function endProcess(target: ProcessIdentity): Promise<void> {
  * which it may do later or not at all, and to "stopped" once the process is gone.
  */
 export async function stopSleepBlocker(target: StopTarget): Promise<"requested" | "stopped"> {
-  if (target.kind === "app" && target.appPath) {
-    const result = (await run("/usr/bin/osascript", ["-l", "JavaScript", "-e", QUIT_APP, target.appPath])).trim();
+  if (target.kind === "app") {
+    // The app can quit or restart while the user decides, and macOS reuses PIDs.
+    if (!sameProcess(target.process, await getProcessIdentity(target.process.pid))) return "stopped";
+    const result = await runAppleScript(QUIT_APP, [String(target.process.pid)], {
+      language: "JavaScript",
+      timeout: COMMAND_TIMEOUT_MS,
+    });
     if (result === "requested") return "requested";
     if (result !== "missing") throw new Error("The app can't quit right now.");
     // Background helpers in a bundle aren't apps to macOS.
@@ -298,7 +312,7 @@ export async function stopSleepBlocker(target: StopTarget): Promise<"requested" 
 /** Every process that keeps the Mac or its display awake. macOS only. */
 export async function getSleepBlockers(): Promise<SleepBlocker[]> {
   const coffeePid = managedPid(await getMacCaffeinationState());
-  const [output, table] = await Promise.all([run("/usr/bin/pmset", ["-g", "assertions"]), readProcessTable()]);
+  const [output, table] = await Promise.all([runPmset(), readProcessTable()]);
   // A daemon such as coreaudiod can hold assertions for several apps at once.
   const groups = new Map<string, Assertion[]>();
   for (const assertion of parseAssertions(output)) {

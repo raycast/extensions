@@ -156,6 +156,50 @@ test("a duration ends on time after the Mac sleeps, whatever the wall clock says
   assert.ok(h.table.has(900));
 });
 
+test("a clock change moves the start and end shown for a duration, but not its identity", async () => {
+  const h = createHarness();
+  const utils = h.load("utils.ts");
+  const endsAt = Date.now() + 600_000;
+  await utils.startCaffeinate(quiet, undefined, "-t 600", { kind: "for", endsAt: new Date(endsAt).toISOString() });
+  const saved = h.storage.get(key);
+  const before = await utils.getCaffeinationState();
+  // The last shift is drift between the two clocks, not a change.
+  for (const [wallMs, shiftMs] of [
+    [3_600_000, 3_600_000],
+    [-3_600_000, -3_600_000],
+    [300, 0],
+  ]) {
+    h.clock.wallMs = wallMs;
+    const state = await utils.getCaffeinationState();
+    assert.equal(state.startTime, before.startTime + shiftMs);
+    assert.equal(Date.parse(state.reason.endsAt), endsAt + shiftMs);
+    assert.equal(state.sessionId, before.sessionId);
+    assert.equal(h.storage.get(key), saved);
+  }
+});
+
+test("a clock change doesn't move sessions that end at a time of day", async () => {
+  for (const reason of [
+    { kind: "until", until: new Date(Date.now() + 7_200_000).toISOString() },
+    {
+      kind: "schedule",
+      day: "monday",
+      from: "09:00",
+      to: "17:00",
+      endsAt: new Date(Date.now() + 7_200_000).toISOString(),
+    },
+  ]) {
+    const h = createHarness();
+    const utils = h.load("utils.ts");
+    await utils.startCaffeinate(quiet, undefined, "-t 7200", reason);
+    const { startTime } = await utils.getCaffeinationState();
+    h.clock.wallMs = 3_600_000;
+    const state = await utils.getCaffeinationState();
+    assert.equal(state.startTime, startTime);
+    assert.deepEqual({ ...state.reason }, reason);
+  }
+});
+
 for (const [name, reason, saveWithoutMonotonicStart] of [
   ["Caffeinate Until", () => ({ kind: "until", until: new Date(Date.now() + 600_000).toISOString() }), false],
   ["a schedule", () => ({ kind: "schedule", day: "monday", from: "09:00", to: "17:00" }), false],

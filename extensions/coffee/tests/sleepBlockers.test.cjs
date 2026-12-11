@@ -373,8 +373,66 @@ test("an app is asked to quit, and signalled only when macOS doesn't list it as 
     const stopping = h.load("sleepBlockers.ts").stopSleepBlocker(stop);
     if (answer === "refused") await assert.rejects(stopping, /can't quit/);
     else assert.equal(await stopping, answer === "missing" ? "stopped" : "requested");
-    assert.deepEqual([...h.power.quit.mock.calls[0].arguments], [UNSAVED]);
+    assert.deepEqual([...h.power.quit.mock.calls[0].arguments], ["84"]);
     assert.equal(h.fakeProcess.kill.mock.callCount(), signals);
+  }
+});
+
+const CHROME = "/Applications/Google Chrome.app/Contents";
+const CHROME_HELPER = `${CHROME}/Frameworks/Helpers/Google Chrome Helper.app/Contents/MacOS/Google Chrome Helper`;
+
+test("a blocker inside an app quits the app's main process, in the copy it belongs to", async () => {
+  const h = createHarness();
+  const blockers = await scan(
+    pmset(
+      entry(410, "Google Chrome Helper", "NoDisplaySleepAssertion", "video"),
+      entry(510, "Google Chrome Helper", "NoDisplaySleepAssertion", "video"),
+    ),
+    [
+      // The first copy was started from a terminal, which isn't part of the app.
+      [30, 1, "/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal"],
+      [400, 30, `${CHROME}/MacOS/Google Chrome`],
+      [405, 400, CHROME_HELPER],
+      [410, 405, CHROME_HELPER],
+      [500, 1, `${CHROME}/MacOS/Google Chrome`],
+      [510, 500, CHROME_HELPER],
+    ],
+    h,
+  );
+  assert.deepEqual(
+    blockers.map(({ holder, stop }) => [holder.pid, stop.kind, stop.process.pid]),
+    [
+      [410, "app", 400],
+      [510, "app", 500],
+    ],
+  );
+  assert.equal(await h.load("sleepBlockers.ts").stopSleepBlocker(blockers[1].stop), "requested");
+  assert.deepEqual(plain(h.power.quit.mock.calls.map(({ arguments: args }) => args)), [["500"]]);
+  assert.equal(h.fakeProcess.kill.mock.callCount(), 0);
+});
+
+test("an app's XPC service, which launchd starts, is offered as a process rather than as the app", async () => {
+  const [{ stop }] = await scan(pmset(entry(90, "Render", "PreventUserIdleSystemSleep", "render")), [
+    [84, 1, `${UNSAVED}/Contents/MacOS/Editor`],
+    [90, 1, `${UNSAVED}/Contents/XPCServices/Render.xpc/Contents/MacOS/Render`],
+  ]);
+  assert.deepEqual([stop.kind, stop.process.pid], ["process", 90]);
+});
+
+test("an app that exits or restarts before the user confirms is neither asked to quit nor signalled", async () => {
+  for (const replacement of [undefined, { createdAt: "Wed Oct 21 11:00:00 2026" }]) {
+    const h = createHarness();
+    const executable = `${UNSAVED}/Contents/MacOS/Editor`;
+    const [{ stop }] = await scan(
+      pmset(entry(84, "Editor", "PreventUserIdleSystemSleep", "busy")),
+      [[84, 1, executable]],
+      h,
+    );
+    h.table.delete(84);
+    if (replacement) h.addProcess(84, { executable, ...replacement });
+    assert.equal(await h.load("sleepBlockers.ts").stopSleepBlocker(stop), "stopped");
+    assert.equal(h.power.quit.mock.callCount(), 0);
+    assert.equal(h.fakeProcess.kill.mock.callCount(), 0);
   }
 });
 
@@ -402,7 +460,7 @@ function command({ platform, h = createHarness({ platform }), ...result } = {}) 
         Color: {},
         Icon: {},
       },
-      "@raycast/utils": { useCachedPromise },
+      "@raycast/utils": { ...h.raycastUtils, useCachedPromise },
     })
     .default();
   const find = (node, type) => {

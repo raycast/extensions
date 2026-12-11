@@ -28,6 +28,7 @@ export interface CaffeinationState {
   // Windows only observes Coffee's worker; it cannot report an external count.
   externalCount: number | null;
   totalSeconds: number | null;
+  // By the current clock: on macOS, a clock change moves it and a duration's end along.
   startTime: number | null;
   reason?: CaffeinationReason;
   // Unknown for sessions started before Coffee saved what they prevent.
@@ -201,14 +202,25 @@ function monotonicNowMs(): number {
   return Number(process.hrtime.bigint() / 1_000_000n);
 }
 
-function hasEnded({ durationSeconds, monotonicStartMs, reason, startedAt }: ManagedSession): boolean {
-  if (durationSeconds === null) return false;
+/** How long a session has run, whatever the clock says. Undefined for one that follows the clock. */
+function monotonicElapsedMs({ monotonicStartMs, reason }: ManagedSession): number | undefined {
   // Until and schedule sessions end at a time of day, and older records have no monotonic start.
-  const elapsedMs =
-    reason?.kind === "until" || reason?.kind === "schedule" || monotonicStartMs === undefined
-      ? Date.now() - startedAt
-      : monotonicNowMs() - monotonicStartMs;
-  return elapsedMs >= durationSeconds * 1000;
+  if (reason?.kind === "until" || reason?.kind === "schedule" || monotonicStartMs === undefined) return undefined;
+  return monotonicNowMs() - monotonicStartMs;
+}
+
+function hasEnded(session: ManagedSession): boolean {
+  if (session.durationSeconds === null) return false;
+  const elapsedMs = monotonicElapsedMs(session) ?? Date.now() - session.startedAt;
+  return elapsedMs >= session.durationSeconds * 1000;
+}
+
+/** How far the clock has been changed since the session started. */
+function clockShiftMs(session: ManagedSession): number {
+  const elapsedMs = monotonicElapsedMs(session);
+  if (elapsedMs === undefined) return 0;
+  // Whole seconds, so that drift between the two clocks doesn't move the end on every check.
+  return Math.round((Date.now() - session.startedAt - elapsedMs) / 1000) * 1000;
 }
 
 export function sameProcess(left: ProcessIdentity, right?: ProcessIdentity): boolean {
@@ -384,14 +396,19 @@ function describeState(
   externalCount: number | null,
   legacySession?: LegacySession,
 ): CaffeinationState {
+  const shiftMs = session ? clockShiftMs(session) : 0;
+  const reason = session?.reason;
   return {
     sessionId: session ? sessionId(session) : null,
     isRunning: Boolean(session) || Boolean(externalCount),
     isManaged: Boolean(session),
     externalCount,
     totalSeconds: session?.durationSeconds ?? null,
-    startTime: session?.startedAt ?? null,
-    reason: session?.reason,
+    startTime: session ? session.startedAt + shiftMs : null,
+    reason:
+      reason?.kind === "for" && shiftMs !== 0
+        ? { ...reason, endsAt: new Date(Date.parse(reason.endsAt) + shiftMs).toISOString() }
+        : reason,
     prevention: session?.prevention,
     ...(legacySession && { legacySession }),
   };
