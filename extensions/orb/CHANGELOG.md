@@ -1,6 +1,6 @@
 # Orb Changelog
 
-## [Orb 0.2.1 Commands] - {PR_MERGE_DATE}
+## [Orb 0.2.1 Commands] - 2026-12-11
 
 - Open in Space, Copy Clean Link, Close Current Tab, Duplicate Current Tab.
 - Show Blocked Count.
