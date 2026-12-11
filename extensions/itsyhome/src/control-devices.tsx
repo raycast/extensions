@@ -190,9 +190,7 @@ export default function ControlDevicesCommand() {
                 ? "info"
                 : isLock
                   ? "lock"
-                  : isGarageOrBlinds
-                    ? "toggle"
-                    : "toggle";
+                  : "toggle";
 
               return (
                 <List.Item
