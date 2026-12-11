@@ -1,0 +1,28 @@
+# Slashtype
+
+[Slashtype](https://slashtype.co/?utm_source=raycast) keeps your text snippets in one cloud library and types them on every Mac you use: type `/addr` in any app and it becomes your address. This extension brings that library into Raycast, and brings your Raycast snippets into it.
+
+## Commands
+
+- **Search Snippets**: search your library by keyword, name or text, then paste or copy a snippet.
+- **Create Snippet**: add a snippet to your library. Every Mac you connected types it after its next sync.
+- **Import Raycast Snippets**: run Raycast's own Export Snippets command, then choose the file it saved. Every snippet with a keyword comes into your library; a keyword your library already has is left as it is.
+
+## Setup
+
+1. Open any Slashtype command in Raycast and press Return to **Connect in Browser**. Raycast shows a code and opens slashtype.co.
+2. Make your free library there (or sign in), check that the page shows the same code, and choose **Connect Raycast**. The command goes on by itself. There is no key to copy.
+
+Prefer a key? Make one on your library's [Raycast & Alfred page](https://slashtype.co/app/keys?app=raycast&utm_source=raycast) and paste it in the extension's preferences.
+
+To type your snippets in every app, also install Slashtype on each Mac: [download it](https://slashtype.co/download/Slashtype.dmg?utm_source=raycast) (notarized by Apple) or run this once in Terminal. Then allow it under System Settings > Privacy & Security > Accessibility:
+
+```
+curl -fsSL https://slashtype.co/install/raycast | sh
+```
+
+## Privacy
+
+The key can read your snippets and add new ones. It cannot change or delete a snippet, and it works until you turn it off on your Raycast & Alfred page. Slashtype emails you whenever a key is made. The extension talks only to slashtype.co, over HTTPS, and keeps the key in Raycast's preferences, or in Raycast's own storage for this extension when you connect in the browser. How Slashtype protects your snippets: [slashtype.co/security](https://slashtype.co/security?utm_source=raycast).
+
+A free library holds up to 20 snippets on one Mac. The Personal library has no snippet limit and syncs across up to 5 Macs ($39 once for life, or $24/year). The Team library shares one library across up to 25 team Macs for one flat price ($240/year or $29/month).

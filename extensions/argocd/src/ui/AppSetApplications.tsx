@@ -14,6 +14,7 @@ import { loginToInstance } from "./loginToInstance";
 import { readPreferences } from "./preferences";
 import { loadRecentKeys } from "./storage";
 import { useApplications } from "./useApplications";
+import { useAutoLogin } from "./useAutoLogin";
 
 interface Props {
   instance: ArgoInstance;
@@ -25,6 +26,7 @@ export function AppSetApplications({ instance, namespace, appSetName }: Props) {
   const [instances] = useState<ArgoInstance[]>([instance]);
   const [recentKeys, setRecentKeys] = useState<string[]>([]);
   const { states, loading, refresh } = useApplications(instances);
+  useAutoLogin(states, refresh);
   const { maxResults } = readPreferences();
 
   useEffect(() => {

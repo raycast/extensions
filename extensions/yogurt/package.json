@@ -1,0 +1,144 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "yogurt",
+  "title": "Yogurt",
+  "description": "Search your meeting notes, ask questions across meetings, and control recording in Yogurt.",
+  "keywords": [
+    "meeting notes",
+    "notetaker",
+    "transcription",
+    "transcripts",
+    "recording",
+    "calendar",
+    "local ai"
+  ],
+  "icon": "icon.png",
+  "author": "brownrout",
+  "license": "MIT",
+  "private": true,
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "commands": [
+    {
+      "name": "search-meetings",
+      "title": "Search Meetings",
+      "subtitle": "Yogurt",
+      "description": "Find meetings by title, notes or transcript.",
+      "mode": "view"
+    },
+    {
+      "name": "recent-meetings",
+      "title": "Recent Meetings",
+      "subtitle": "Yogurt",
+      "description": "Read notes and copy transcripts from your latest meetings.",
+      "mode": "view"
+    },
+    {
+      "name": "upcoming-meetings",
+      "title": "Upcoming Meetings",
+      "subtitle": "Yogurt",
+      "description": "See today's and tomorrow's calendar meetings and start recording.",
+      "mode": "view"
+    },
+    {
+      "name": "start-recording",
+      "title": "Start Recording",
+      "subtitle": "Yogurt",
+      "description": "Start recording a meeting in Yogurt.",
+      "mode": "no-view"
+    },
+    {
+      "name": "stop-recording",
+      "title": "Stop Recording",
+      "subtitle": "Yogurt",
+      "description": "Stop recording and let Yogurt finish the notes.",
+      "mode": "no-view"
+    },
+    {
+      "name": "pause-recording",
+      "title": "Pause Recording",
+      "subtitle": "Yogurt",
+      "description": "Pause the current recording.",
+      "mode": "no-view"
+    },
+    {
+      "name": "resume-recording",
+      "title": "Resume Recording",
+      "subtitle": "Yogurt",
+      "description": "Resume a paused recording.",
+      "mode": "no-view"
+    },
+    {
+      "name": "ask-yogurt",
+      "title": "Ask Yogurt",
+      "subtitle": "Yogurt",
+      "description": "Ask a question across your meetings and see the meetings behind the answer.",
+      "mode": "view"
+    }
+  ],
+  "tools": [
+    {
+      "name": "search",
+      "title": "Search Meetings",
+      "description": "Find words across meeting titles, notes, and transcripts. Returns meeting IDs and snippets."
+    },
+    {
+      "name": "get-meeting",
+      "title": "Get Meeting",
+      "description": "Read one meeting's title, date, attendees, notes, and summary by ID."
+    },
+    {
+      "name": "get-transcript",
+      "title": "Get Transcript",
+      "description": "Read a meeting transcript with speakers and timestamps by ID."
+    },
+    {
+      "name": "ask",
+      "title": "Ask Yogurt",
+      "description": "Have Yogurt answer a question across meetings locally, with numbered meeting sources."
+    },
+    {
+      "name": "list-meetings",
+      "title": "List Meetings",
+      "description": "List meetings newest first, optionally before an ISO date."
+    },
+    {
+      "name": "upcoming-meetings",
+      "title": "Upcoming Meetings",
+      "description": "List calendar meetings for the rest of today and tomorrow."
+    },
+    {
+      "name": "start-recording",
+      "title": "Start Recording",
+      "description": "Record the microphone and call audio after the person confirms. Use only when explicitly requested."
+    },
+    {
+      "name": "stop-recording",
+      "title": "Stop Recording",
+      "description": "Stop the current recording after the person confirms. Use only when explicitly requested."
+    }
+  ],
+  "scripts": {
+    "build": "ray build -e dist -o dist",
+    "lint": "ray lint",
+    "typecheck": "tsc --noEmit",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@raycast/api": "2.14.1",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "2.2.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^9.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "^5.9.0"
+  }
+}
