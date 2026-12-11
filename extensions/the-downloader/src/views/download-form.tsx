@@ -9,6 +9,7 @@ import {
   Icon,
   Keyboard,
   Toast,
+  environment,
   getPreferenceValues,
   open,
   openExtensionPreferences,
