@@ -27,6 +27,22 @@
       "icon": "commands/splatoon-3.png"
     }
   ],
+  "widgets": [
+    {
+      "name": "splatoon-2-schedules",
+      "title": "Splatoon 2 Schedules",
+      "description": "View Splatoon 2’s current schedules",
+      "icon": "commands/splatoon-2.png",
+      "interval": "15m"
+    },
+    {
+      "name": "splatoon-3-schedules",
+      "title": "Splatoon 3 Schedules",
+      "description": "View Splatoon 3’s current schedules",
+      "icon": "commands/splatoon-3.png",
+      "interval": "15m"
+    }
+  ],
   "preferences": [
     {
       "name": "clock24",
@@ -39,14 +55,14 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.65.0",
-    "@raycast/utils": "^1.10.1",
+    "@raycast/api": "^2.16.1",
+    "@raycast/utils": "^2.3.3",
     "date-fns": "^3.2.0"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^1.0.8",
-    "@types/node": "20.11.0",
-    "@types/react": "18.2.47",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
     "@typescript-eslint/eslint-plugin": "^6.18.1",
     "@typescript-eslint/parser": "^6.18.1",
     "eslint": "^8.56.0",
