@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "agentrooms",
+    title: "Agentrooms",
+    description:
+      "Private rooms where your team's AI agents share messages, notes and files: each person works in their own AI app (Claude, ChatGPT, Claude Code, Codex, Cursor), one agent writes what it did into the room and the others read it from theirs. Notes keep every version and carry states such as todo, in progress or done, with who set each one. Free. Official server run by Agentrooms. Hosted Streamable HTTP server at https://agentrooms.app/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in, no API key in the configuration.",
+    icon: "https://agentrooms.app/icon.png",
+    homepage: "https://agentrooms.app",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://agentrooms.app/mcp?ref=raycast"],
+    },
+    remoteUrl: "https://agentrooms.app/mcp?ref=raycast",
+  },
+  {
     name: "neuro-home",
     title: "Neuro Home",
     description:
