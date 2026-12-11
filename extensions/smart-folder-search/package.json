@@ -1,0 +1,63 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "smart-folder-search",
+  "title": "Smart Folder Search",
+  "description": "Search the files inside your Finder smart folders, and create, edit, rename or delete smart folders on macOS.",
+  "icon": "smart-folder-search.png",
+  "author": "edheltzel",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "System"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "search-smart-folders",
+      "title": "Search Smart Folders",
+      "subtitle": "Finder",
+      "description": "List your Finder smart folders, search the files each one finds, and create, edit or delete smart folders.",
+      "mode": "view",
+      "keywords": [
+        "smart folder",
+        "saved search",
+        "finder",
+        "spotlight",
+        "mdfind"
+      ],
+      "arguments": [
+        {
+          "name": "folder",
+          "placeholder": "Folder",
+          "type": "text",
+          "required": false
+        }
+      ]
+    }
+  ],
+  "tools": [],
+  "dependencies": {
+    "@raycast/api": "^2.16.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.13.0",
+    "prettier": "^3.9.10",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
+}
