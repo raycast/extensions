@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Butter MCP Server] - 2026-12-11
+
+- Add Butter to the official registry: post and schedule video variants across many TikTok, Instagram, Threads and X accounts, with analytics and automations. Hosted Streamable HTTP server at https://mcp.hellobutter.io/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add BellyFed MCP Server] - 2026-12-11
 
 - Add BellyFed to the official registry: create and manage BellyFed trips, photos, posters, books, spending, prep lists, and food notes. Hosted Streamable HTTP server at https://mcp.bellyfed.com/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
