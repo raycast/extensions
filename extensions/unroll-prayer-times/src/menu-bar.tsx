@@ -9,6 +9,8 @@ import {
   open,
 } from "@raycast/api";
 
+import { showFailureToast } from "@raycast/utils";
+
 import { NAMES, UNROLL_URL, eventIcon } from "./lib/brand";
 import { errorText, usePrayerData } from "./lib/data";
 import { clock, countdown, longDate } from "./lib/format";
@@ -16,6 +18,17 @@ import { whereNow } from "./lib/schedule";
 import { EVENTS, hijriLabel } from "./lib/times";
 import { dayText } from "./lib/text";
 
+/** Opens another command of the extension, and says so when it cannot (turned off in Raycast's settings). */
+async function launch(name: "prayer-times" | "monthly-timetable") {
+  try {
+    await launchCommand({ name, type: LaunchType.UserInitiated });
+  } catch (error) {
+    await showFailureToast(error, {
+      title: "Couldn't open the command",
+      message: "Check that it is turned on in Raycast's settings",
+    });
+  }
+}
 export default function MenuBar() {
   const { menuBarStyle } = getPreferenceValues<Preferences.MenuBar>();
   const { data, isLoading, error } = usePrayerData();
@@ -64,15 +77,11 @@ export default function MenuBar() {
         </MenuBarExtra.Section>
       )}
       <MenuBarExtra.Section>
-        <MenuBarExtra.Item
-          title="Show Prayer Times"
-          icon={Icon.List}
-          onAction={() => launchCommand({ name: "prayer-times", type: LaunchType.UserInitiated })}
-        />
+        <MenuBarExtra.Item title="Show Prayer Times" icon={Icon.List} onAction={() => launch("prayer-times")} />
         <MenuBarExtra.Item
           title="Show Monthly Timetable"
           icon={Icon.Calendar}
-          onAction={() => launchCommand({ name: "monthly-timetable", type: LaunchType.UserInitiated })}
+          onAction={() => launch("monthly-timetable")}
         />
         {day && data && (
           <MenuBarExtra.Item

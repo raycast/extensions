@@ -9,6 +9,8 @@ import { whereNow } from "../lib/schedule";
 import { ramadanStart } from "../lib/times";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** For a Ramadan timer that has no time to count to yet. */
+const TIMES_EMPTY = { title: "No times yet", subtitle: "They load when you're online" };
 
 const daysBetween = (fromKey: string, toKey: string) =>
   Math.round((Date.parse(`${toKey}T00:00:00Z`) - Date.parse(`${fromKey}T00:00:00Z`)) / DAY_MS);
@@ -78,7 +80,9 @@ export default function RamadanWidget() {
           }
           color={fasting ? COLORS.maghrib : COLORS.fajr}
           actions={actions}
-        />
+        >
+          <Widget.EmptyState title={TIMES_EMPTY.title} subtitle={TIMES_EMPTY.subtitle} />
+        </Widget.Timer>
       );
     }
     if (tomorrow?.hijri.month === RAMADAN) {
@@ -91,7 +95,9 @@ export default function RamadanWidget() {
           duration={new Date(tomorrow.times.fajr).getTime() - maghrib.getTime()}
           color={COLORS.fajr}
           actions={actions}
-        />
+        >
+          <Widget.EmptyState title={TIMES_EMPTY.title} subtitle={TIMES_EMPTY.subtitle} />
+        </Widget.Timer>
       );
     }
     return (
@@ -118,7 +124,7 @@ export default function RamadanWidget() {
   const days = today && start.data ? daysBetween(today.dateKey, start.data) : undefined;
 
   return (
-    <Widget.Stats isLoading={isLoading || (start.isLoading && !start.data)} actions={actions}>
+    <Widget.Stats isLoading={isLoading || start.isLoading} actions={actions}>
       <Widget.EmptyState title={empty.title} subtitle={empty.subtitle} />
       {days !== undefined && start.data && (
         <Widget.Stats.Item

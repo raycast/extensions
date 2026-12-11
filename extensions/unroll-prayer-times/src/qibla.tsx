@@ -2,6 +2,7 @@ import { Action, ActionPanel, Detail, Icon, environment, getPreferenceValues } f
 import { usePromise } from "@raycast/utils";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 import { CommonActions } from "./lib/actions";
 import { errorText } from "./lib/data";
@@ -61,7 +62,7 @@ function markdown(place: Place, bearing: number): string {
 
 From ${place.name}, the Kaaba lies ${deg}° clockwise from true north.
 
-![Qibla compass](${encodeURI(`file://${file}`)}?raycast-height=260)`;
+![Qibla compass](${pathToFileURL(file).href}?raycast-height=260)`;
 }
 
 export default function Qibla() {

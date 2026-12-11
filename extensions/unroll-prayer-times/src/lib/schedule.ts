@@ -11,9 +11,15 @@ export function moments(days: Day[]): Moment[] {
     .sort((a, b) => a.at.getTime() - b.at.getTime());
 }
 
-/** YYYY-MM-DD at `now` on the place's own clock. */
+/**
+ * YYYY-MM-DD at `now` on the place's own clock. The UTC offset is the one of the last time that began before `now`,
+ * so a daylight-saving change inside the loaded days cannot move today. (Clocks change at night, after midnight and
+ * before Fajr, so that time is always on the right side of midnight.)
+ */
 export function placeDateKey(days: Day[], now: Date): string {
-  const offset = days.length ? offsetOf(days[Math.floor(days.length / 2)].times.dhuhr) : "+00:00";
+  const all = moments(days);
+  const before = all.filter((m) => m.at.getTime() <= now.getTime()).pop() ?? all[0];
+  const offset = before ? offsetOf(before.iso) : "+00:00";
   const sign = offset.startsWith("-") ? -1 : 1;
   const [h, m] = offset.slice(1).split(":").map(Number);
   return new Date(now.getTime() + sign * (h * 60 + m) * 60000).toISOString().slice(0, 10);

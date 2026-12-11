@@ -45,7 +45,16 @@ function monthCsv(days: Day[]): string {
   return [header, ...rows].join("\n");
 }
 
+/** The command: Raycast shows the command's own title above it. */
 export default function MonthlyTimetable() {
+  return <Timetable />;
+}
+
+/**
+ * The months. `pushed` when opened from Show Prayer Times, where the place goes in the title, since that is the
+ * only place it would show.
+ */
+export function Timetable({ pushed = false }: { pushed?: boolean }) {
   const options = monthOptions();
   const [month, setMonth] = useState(options[0].value);
   const [year, m] = month.split("-").map(Number);
@@ -64,7 +73,7 @@ export default function MonthlyTimetable() {
   return (
     <List
       isLoading={isLoading}
-      navigationTitle={data ? `Prayer Times in ${data.place.name}` : undefined}
+      navigationTitle={pushed && data ? `Prayer Times in ${data.place.name}` : undefined}
       searchBarPlaceholder="Filter days, like Friday or Ramadan"
       selectedItemId={todayKey}
       searchBarAccessory={

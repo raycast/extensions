@@ -1,4 +1,5 @@
-import { showHUD, showToast, Toast } from "@raycast/api";
+import { showHUD } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 
 import { NAMES } from "./lib/brand";
 import { errorText, loadPrayerData } from "./lib/data";
@@ -19,6 +20,6 @@ export default async function NextPrayer() {
     await showHUD(`${fajrEnds}${NAMES[next.name]} in ${left(next.at)}, at ${clock(next.iso)}`);
   } catch (error) {
     const text = errorText(error instanceof Error ? error : undefined);
-    await showToast({ style: Toast.Style.Failure, title: text.title, message: text.subtitle });
+    await showFailureToast(error, { title: text.title, message: text.subtitle });
   }
 }

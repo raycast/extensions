@@ -59,8 +59,9 @@ export function useNow(days: Day[] | undefined, everyMs?: number): Date {
   useEffect(() => {
     const timers: NodeJS.Timeout[] = [];
     if (nextAt) {
-      const wait = nextAt - Date.now() + 500;
-      if (wait > 0 && wait < 2 ** 31 - 1) timers.push(setTimeout(() => setNow(new Date()), wait));
+      // If that time began while the data loaded, catch up at once, then wait for the one after it.
+      const wait = Math.max(0, nextAt - Date.now() + 500);
+      if (wait < 2 ** 31 - 1) timers.push(setTimeout(() => setNow(new Date()), wait));
     }
     if (everyMs) timers.push(setInterval(() => setNow(new Date()), everyMs));
     return () => timers.forEach((t) => clearTimeout(t));

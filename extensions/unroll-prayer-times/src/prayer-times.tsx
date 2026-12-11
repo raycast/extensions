@@ -8,7 +8,7 @@ import { METHOD_NAMES } from "./lib/methods";
 import { whereNow, type Now } from "./lib/schedule";
 import { EVENTS, hijriLabel, type Day, type EventName } from "./lib/times";
 import { dayText } from "./lib/text";
-import MonthlyTimetable from "./monthly-timetable";
+import { Timetable } from "./monthly-timetable";
 import Qibla from "./qibla";
 
 export default function PrayerTimes() {
@@ -82,7 +82,7 @@ export default function PrayerTimes() {
                 <Action.Push
                   title="Show Monthly Timetable"
                   icon={Icon.Calendar}
-                  target={<MonthlyTimetable />}
+                  target={<Timetable pushed />}
                   shortcut={{ macOS: { modifiers: ["cmd"], key: "m" }, Windows: { modifiers: ["ctrl"], key: "m" } }}
                 />
                 <Action.Push
