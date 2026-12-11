@@ -34,15 +34,20 @@ const MAX_DAYS = 31;
 export function parseDate(value: string, endOfDay = false) {
   const dateOnly = value.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
 
+  const invalid = new Error(`"${value}" isn't a date. Use a date like 2026-12-24 or an ISO 8601 timestamp.`);
+
   if (dateOnly) {
     const [, year, month, day] = dateOnly.map(Number);
-    return new Date(year, month - 1, day + (endOfDay ? 1 : 0));
+    const date = new Date(year, month - 1, day);
+
+    // The Date constructor turns February 30 into March 2, so check that the day exists
+    if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) throw invalid;
+
+    return endOfDay ? new Date(year, month - 1, day + 1) : date;
   }
 
   const date = new Date(value.trim());
-  if (Number.isNaN(date.getTime())) {
-    throw new Error(`"${value}" isn't a date. Use a date like 2026-12-24 or an ISO 8601 timestamp.`);
-  }
+  if (Number.isNaN(date.getTime())) throw invalid;
 
   return date;
 }
