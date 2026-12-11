@@ -1,12 +1,12 @@
 import { Action, ActionPanel, Icon, LaunchType, Widget, getPreferenceValues, launchCommand } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useEffect, useState } from "react";
-import { getWidgetTrending, TrendingProvider } from "../lib/widgetTrending";
+import { getWidgetTrending } from "../lib/widgetTrending";
 import { save } from "../lib/localGifs";
 import { IGif } from "../models/gif";
 
 export default function TrendingGifs() {
-  const { provider } = getPreferenceValues<{ provider: TrendingProvider }>();
+  const { provider } = getPreferenceValues<Preferences.Widgets.TrendingGifs>();
   const { data, isLoading, error, revalidate } = useCachedPromise(getWidgetTrending, [provider], {
     // Automatic widget runs cannot show feedback UI.
     onError: () => {},
