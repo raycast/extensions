@@ -5,6 +5,9 @@
   "description": "Save web articles to your Obsidian vault as Markdown notes with tags and comments, and summarize them with the AI provider you choose.",
   "icon": "command-icon.png",
   "author": "trevware",
+  "contributors": [
+    "SnakemanDX"
+  ],
   "categories": [
     "Productivity",
     "Applications",
