@@ -5,24 +5,24 @@ import { join } from "node:path";
 import { PASS_CLI_VERSION, resolveArtifact } from "./artifact";
 import { PassCliError } from "../types";
 
-test("resolves pinned pass-cli 2.7.1 artifacts", () => {
+test("resolves pinned pass-cli 2.8.1 artifacts", () => {
   assert.deepEqual(resolveArtifact("darwin", "arm64"), {
-    url: "https://proton.me/download/pass-cli/2.7.1/pass-cli-macos-aarch64",
-    sha256: "0f5f749372c77f279f92463c56c3dda777fc3157e5f90ef49ade17bca7e46ba3",
+    url: "https://proton.me/download/pass-cli/2.8.1/pass-cli-macos-aarch64",
+    sha256: "dd601161729ab9df322168da17da8e17d348a5cd8d4d681d938fe36a4dff938b",
     kind: "raw",
     binaryName: "pass-cli",
     requiredFiles: ["pass-cli"],
   });
   assert.deepEqual(resolveArtifact("darwin", "x64"), {
-    url: "https://proton.me/download/pass-cli/2.7.1/pass-cli-macos-x86_64",
-    sha256: "ea3a6a133292230008e577ebcdf1a0a604177fd9107fdee287c8ed84ef164cd9",
+    url: "https://proton.me/download/pass-cli/2.8.1/pass-cli-macos-x86_64",
+    sha256: "c5961c822ea34aecc1d4a2443a3f905d4b7197a7196f4df00b75b24605b4b5ee",
     kind: "raw",
     binaryName: "pass-cli",
     requiredFiles: ["pass-cli"],
   });
   assert.deepEqual(resolveArtifact("win32", "x64"), {
-    url: "https://proton.me/download/pass-cli/2.7.1/pass-cli-windows-x86_64.zip",
-    sha256: "d803bea784ee55abe6091fd4e493d8c3cfefaef48748b03760be73401fa3838a",
+    url: "https://proton.me/download/pass-cli/2.8.1/pass-cli-windows-x86_64.zip",
+    sha256: "69887d1338788cfa522381b31d0770e57d96dcbe541eaa61c3831914ed2fbd67",
     kind: "zip",
     binaryName: "pass-cli.exe",
     requiredFiles: ["pass-cli.exe", "libcrypto-3-x64.dll"],

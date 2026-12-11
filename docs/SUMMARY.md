@@ -22,6 +22,12 @@
 - [Follow Best Practices for AI Extensions](ai/follow-best-practices-for-ai-extensions.md)
 - [Provide AI Models](ai/provide-ai-models.md)
 
+## Widgets
+
+- [Getting Started](widgets/getting-started.md)
+- [Create Your First Widget](widgets/create-your-first-widget.md)
+- [Lifecycle](widgets/lifecycle.md)
+
 ## Teams
 
 - [Getting Started](teams/getting-started.md)
@@ -85,6 +91,7 @@
   - [Navigation](api-reference/user-interface/navigation.md)
 - [Raycast Window & Search Bar](api-reference/window-and-search-bar.md)
 - [Tool](api-reference/tool.md)
+- [Widget](api-reference/widget.md)
 - [Window Management](api-reference/window-management.md)
 
 ## Misc

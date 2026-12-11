@@ -1,5 +1,22 @@
 # Better Stack Changelog
 
+## [Monitors and heartbeats update] - {PR_MERGE_DATE}
+
+- Move to the latest Better Stack API for monitors, heartbeats, their groups and incidents
+- Add an optional Team ID preference for API tokens that can access more than one team
+- Add a Monitor Current Tab command to add a monitor for the page open in your browser
+- Add more monitor types to Add Monitor (expected status code, keyword, TCP, UDP, SMTP, POP3, IMAP and DNS), along with groups, regions and request timeouts
+- Add actions to pause and resume monitors and heartbeats
+- Add an Open in Better Stack action to monitors, heartbeats and incidents
+- Add a status filter to monitors and heartbeats, and show the ones that are down first
+- Show all monitors and heartbeats instead of only the first 50, including in Raycast AI
+- Show monitors and heartbeats right away from the last time they loaded, while they refresh
+- Show heartbeat periods and check frequencies as durations like "3 hours"
+- Add Add and Refresh actions to the monitor and heartbeat lists, and keep drafts in Add Monitor
+- Check the period and grace in Add Heartbeat before sending them
+- Stop offering Open URL in Browser for monitors that check a host instead of a URL
+- Show the API's error message when Raycast AI can't load heartbeats or incidents
+
 ## [Rebrand to Better Stack] - 2026-10-27
 
 - Rename the extension from Better Uptime to Better Stack and use Better Stack's icon

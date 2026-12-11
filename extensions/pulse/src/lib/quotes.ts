@@ -59,6 +59,18 @@ const cleanText = (value: unknown) =>
 
 const currencyOf = (value: unknown) => (typeof value === "string" && /^[A-Z]{3}$/.test(value) ? value : null);
 
+/**
+ * London prices most lines in pence and says so with `GBp` (some feeds write `GBX`); every price
+ * leaving this file is in pounds, as in the Mac app. Checked before upper-casing: `GBp` is not `GBP`.
+ */
+export function currencyScale(value: unknown): { currency: string | null; divisor: number } {
+  if (value === "GBp" || value === "GBX" || value === "GBx") return { currency: "GBP", divisor: 100 };
+  return { currency: currencyOf(value), divisor: 1 };
+}
+
+/** Spark leaves the currency out, so London, quoted in pence or pounds line by line, is priced from its chart. */
+const needsChart = (symbol: string) => /\.L$/i.test(symbol);
+
 // Yahoo throttles by IP. After a 429 every Yahoo request waits out the cooldown;
 // crypto never waits on Yahoo.
 let yahooBlockedUntil = 0;
@@ -151,11 +163,14 @@ export function decodeYahooChart(symbol: string, body: unknown, now: number): Qu
   if (!positive(meta.regularMarketPrice) || !positive(meta.regularMarketTime)) {
     throw new QuoteError("Yahoo Finance returned an incomplete quote.");
   }
-  const close = positive(meta.previousClose)
+  const { currency, divisor } = currencyScale(meta.currency);
+  const price = meta.regularMarketPrice / divisor;
+  const rawClose = positive(meta.previousClose)
     ? meta.previousClose
     : positive(meta.chartPreviousClose)
       ? meta.chartPreviousClose
       : null;
+  const close = rawClose === null ? null : rawClose / divisor;
   const times = Array.isArray(result?.timestamp) ? result.timestamp : [];
   const bars = result?.indicators?.quote?.[0] ?? {};
   const closes = Array.isArray(bars.close) ? bars.close : [];
@@ -163,9 +178,10 @@ export function decodeYahooChart(symbol: string, body: unknown, now: number): Qu
   const series: Point[] = [];
   times.forEach((time, index) => {
     const price = closes[index];
-    if (positive(time) && positive(price)) series.push({ time: time * 1000, price });
+    if (positive(time) && positive(price)) series.push({ time: time * 1000, price: price / divisor });
   });
-  const firstOpen = opens.find(positive) ?? null;
+  const open = opens.find(positive);
+  const firstOpen = open === undefined ? null : open / divisor;
   const prices = series.map((point) => point.price);
   const current = meta.currentTradingPeriod ?? {};
   const within = (range: [number, number] | null) => range !== null && now >= range[0] && now < range[1];
@@ -182,16 +198,24 @@ export function decodeYahooChart(symbol: string, body: unknown, now: number): Qu
   return {
     symbol,
     name: cleanText(meta.longName) ?? cleanText(meta.shortName),
-    price: meta.regularMarketPrice,
-    changePercent: close ? ((meta.regularMarketPrice - close) / close) * 100 : null,
-    currency: currencyOf(meta.currency),
+    price,
+    changePercent: close ? ((price - close) / close) * 100 : null,
+    currency,
     fetchedAt: now,
     timestamp: meta.regularMarketTime * 1000,
     // Yahoo gives the delay in minutes.
     delaySeconds: typeof delay === "number" && Number.isFinite(delay) && delay >= 0 ? delay * 60 : null,
     open: firstOpen,
-    high: positive(meta.regularMarketDayHigh) ? meta.regularMarketDayHigh : prices.length ? Math.max(...prices) : null,
-    low: positive(meta.regularMarketDayLow) ? meta.regularMarketDayLow : prices.length ? Math.min(...prices) : null,
+    high: positive(meta.regularMarketDayHigh)
+      ? meta.regularMarketDayHigh / divisor
+      : prices.length
+        ? Math.max(...prices)
+        : null,
+    low: positive(meta.regularMarketDayLow)
+      ? meta.regularMarketDayLow / divisor
+      : prices.length
+        ? Math.min(...prices)
+        : null,
     previousClose: close,
     session,
     series,
@@ -246,8 +270,27 @@ export function decodeSpark(symbols: string[], body: unknown, now: number): Reco
   return rows;
 }
 
-export async function fetchSparkQuotes(symbols: string[]): Promise<Record<string, RowQuote>> {
+/** London lines one chart at a time; a line that fails is left out, and when all fail and nothing else was asked, the call fails. */
+async function fetchCharts(symbols: string[], alone: boolean): Promise<Quote[]> {
+  const answers = await Promise.allSettled(symbols.map(fetchYahooQuote));
+  if (alone && answers.length && answers.every((answer) => answer.status === "rejected")) {
+    throw (answers[0] as PromiseRejectedResult).reason;
+  }
+  return answers.flatMap((answer) => (answer.status === "fulfilled" ? [answer.value] : []));
+}
+
+export async function fetchSparkQuotes(all: string[]): Promise<Record<string, RowQuote>> {
   const rows: Record<string, RowQuote> = {};
+  const symbols = all.filter((symbol) => !needsChart(symbol));
+  for (const quote of await fetchCharts(all.filter(needsChart), symbols.length === 0)) {
+    rows[quote.symbol] = {
+      symbol: quote.symbol,
+      price: quote.price,
+      changePercent: quote.changePercent,
+      currency: quote.currency,
+      fetchedAt: quote.fetchedAt,
+    };
+  }
   for (let start = 0; start < symbols.length; start += SPARK_BATCH) {
     const batch = symbols.slice(start, start + SPARK_BATCH);
     Object.assign(rows, decodeSpark(batch, await yahooGet(sparkUrl(batch)), Date.now()));
@@ -315,13 +358,7 @@ export async function fetchBinanceQuote(pair: string): Promise<Quote> {
   const now = Date.now();
   const raw = ticker as BinanceTicker;
   const row = decodeTicker(pair, raw, now);
-  const series: Point[] = [];
-  for (const bar of Array.isArray(klines) ? klines : []) {
-    if (!Array.isArray(bar)) continue;
-    const time = Number(bar[6]);
-    const price = number(bar[4]);
-    if (positive(time) && price !== null) series.push({ time, price });
-  }
+  const series = decodeKlines(klines);
   const time = number(raw.closeTime) ?? now;
   return {
     symbol: pair,
@@ -375,4 +412,134 @@ export async function fetchRows(symbols: string[]): Promise<{ quotes: Record<str
     throw new QuoteError(`${failed.join(" and ")} did not answer.`);
   }
   return { quotes, failed };
+}
+
+/** A widget chart: the row's numbers plus today's line and what it is measured against. */
+export interface Line extends RowQuote {
+  previousClose: number | null;
+  /** Oldest first. */
+  series: Point[];
+  /** The span the chart covers: the day's regular session, or the last 24 hours. */
+  window: [number, number] | null;
+}
+
+/** Spark answers with the day's 5-minute closes and their times alongside the last price. */
+export function decodeSparkLines(symbols: string[], body: unknown, now: number): Record<string, Line> {
+  const rows = decodeSpark(symbols, body, now);
+  const answers = (body ?? {}) as Record<
+    string,
+    {
+      timestamp?: unknown[];
+      close?: unknown[];
+      start?: unknown;
+      end?: unknown;
+      previousClose?: unknown;
+      chartPreviousClose?: unknown;
+    }
+  >;
+  const lines: Record<string, Line> = {};
+  for (const [symbol, row] of Object.entries(rows)) {
+    const answer = answers[symbol];
+    const times = Array.isArray(answer.timestamp) ? answer.timestamp : [];
+    const closes = Array.isArray(answer.close) ? answer.close : [];
+    const series: Point[] = [];
+    times.forEach((time, index) => {
+      const price = closes[index];
+      if (positive(time) && positive(price)) series.push({ time: time * 1000, price });
+    });
+    lines[symbol] = {
+      ...row,
+      previousClose: positive(answer.previousClose)
+        ? answer.previousClose
+        : positive(answer.chartPreviousClose)
+          ? answer.chartPreviousClose
+          : null,
+      series,
+      window: span(answer),
+    };
+  }
+  return lines;
+}
+
+async function fetchSparkLines(all: string[]): Promise<Record<string, Line>> {
+  const lines: Record<string, Line> = {};
+  const symbols = all.filter((symbol) => !needsChart(symbol));
+  for (const quote of await fetchCharts(all.filter(needsChart), symbols.length === 0)) {
+    lines[quote.symbol] = {
+      symbol: quote.symbol,
+      price: quote.price,
+      changePercent: quote.changePercent,
+      currency: quote.currency,
+      fetchedAt: quote.fetchedAt,
+      previousClose: quote.previousClose,
+      series: quote.series,
+      window: quote.window,
+    };
+  }
+  for (let start = 0; start < symbols.length; start += SPARK_BATCH) {
+    const batch = symbols.slice(start, start + SPARK_BATCH);
+    Object.assign(lines, decodeSparkLines(batch, await yahooGet(sparkUrl(batch)), Date.now()));
+  }
+  return lines;
+}
+
+/** A pair's last 24 hours in 15-minute bars, oldest first. */
+export function decodeKlines(klines: unknown): Point[] {
+  const series: Point[] = [];
+  for (const bar of Array.isArray(klines) ? klines : []) {
+    if (!Array.isArray(bar)) continue;
+    const time = Number(bar[6]);
+    const price = number(bar[4]);
+    if (positive(time) && price !== null) series.push({ time, price });
+  }
+  return series;
+}
+
+async function fetchBinanceLines(pairs: string[]): Promise<Record<string, Line>> {
+  if (pairs.length === 0) return {};
+  const lines: Record<string, Line> = {};
+  const answers = await Promise.allSettled(
+    pairs.map(async (pair) => {
+      const code = encodeURIComponent(pair.replace("/", ""));
+      const [ticker, klines] = await Promise.all([
+        binanceGet(`${BINANCE}/ticker/24hr?symbol=${code}`),
+        binanceGet(`${BINANCE}/klines?symbol=${code}&interval=15m&limit=96`),
+      ]);
+      const now = Date.now();
+      const row = decodeTicker(pair, ticker as BinanceTicker, now);
+      lines[pair] = {
+        ...row,
+        // The price 24 hours ago, which the change is measured against.
+        previousClose: number((ticker as BinanceTicker).prevClosePrice),
+        series: decodeKlines(klines),
+        window: [now - 24 * 60 * 60_000, now],
+      };
+    }),
+  );
+  if (answers.every((answer) => answer.status === "rejected")) {
+    throw (answers[0] as PromiseRejectedResult).reason;
+  }
+  return lines;
+}
+
+/**
+ * Widget charts for stocks and pairs together. A source that fails is named in `failed`;
+ * when nothing could be priced at all, the whole call fails.
+ */
+export async function fetchLines(symbols: string[]): Promise<{ lines: Record<string, Line>; failed: string[] }> {
+  const crypto = symbols.filter(isCryptoPair);
+  const stocks = symbols.filter((symbol) => !isCryptoPair(symbol));
+  const [stockLines, cryptoLines] = await Promise.allSettled([fetchSparkLines(stocks), fetchBinanceLines(crypto)]);
+  const failed = [
+    ...(stockLines.status === "rejected" ? ["Yahoo Finance"] : []),
+    ...(cryptoLines.status === "rejected" ? ["Binance"] : []),
+  ];
+  const lines = {
+    ...(stockLines.status === "fulfilled" ? stockLines.value : {}),
+    ...(cryptoLines.status === "fulfilled" ? cryptoLines.value : {}),
+  } as Record<string, Line>;
+  if (failed.length && Object.keys(lines).length === 0) {
+    throw new QuoteError(`${failed.join(" and ")} did not answer.`);
+  }
+  return { lines, failed };
 }

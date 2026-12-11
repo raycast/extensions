@@ -4,12 +4,12 @@ import type { ConnectionPreview, Session } from "./auth";
 import { useAvatarImages } from "./avatars";
 import { isAccountEmail, isAccountPerson, spaceName } from "./presentation";
 import { ReadCache } from "./read-cache";
-import { readSavedConversations, SavedConversations } from "./saved-conversations";
+import { DirectContact, readSavedConversations, SavedConversations } from "./saved-conversations";
 import { findOtherMember } from "./space-members";
 import { usePages } from "./use-pages";
 import type { Membership, Person, Space } from "./webex";
 
-const noPeople: Person[] = [];
+const noPeople: DirectContact[] = [];
 type RoomMembers = ReadonlyMap<string, Membership | null>;
 type MemberResults = { session: Session; ids: string[]; members: RoomMembers };
 
@@ -163,6 +163,7 @@ function useSpaceMembers(
 
   const directPeople = [...new Map([...peopleByRoom.values()].map((person) => [person.id, person])).values()];
   const avatars = useAvatarImages(directPeople, session, savedPeople, { lookupProfiles: true });
+  const spaceAvatars = useAvatarImages(spaces, undefined, noPeople, { lookupProfiles: false });
   let checkingMembership = false;
   const visibleSpaces = spaces.filter((space) => {
     if (!account || space.type !== "direct" || !spaceMatchesAccount(space, account)) return true;
@@ -171,7 +172,7 @@ function useSpaceMembers(
     if (member === undefined && isLoading) checkingMembership = true;
     return false;
   });
-  return { peopleByRoom, avatars, visibleSpaces, checkingMembership };
+  return { peopleByRoom, avatars, spaceAvatars, visibleSpaces, checkingMembership };
 }
 
 export function useBrowseSpaces(session?: Session, preview?: ConnectionPreview) {
@@ -193,6 +194,7 @@ export function useBrowseSpaces(session?: Session, preview?: ConnectionPreview) 
     visibleSpaces: spaces,
     peopleByRoom,
     avatars,
+    spaceAvatars,
     checkingMembership,
   } = useSpaceMembers(candidates, session, account, saved);
   const connecting = !session && preview?.spaces !== undefined;
@@ -204,6 +206,7 @@ export function useBrowseSpaces(session?: Session, preview?: ConnectionPreview) 
     spaces,
     peopleByRoom,
     avatars,
+    spaceAvatars,
     isLoading,
     connecting,
     hasSearched: !!query,

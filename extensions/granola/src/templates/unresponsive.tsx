@@ -6,17 +6,23 @@ import { logGranolaError } from "../utils/errorUtils";
 interface UnresponsiveProps {
   context?: string;
   error?: Error;
+  /** Loads again; offered first when given. */
+  onRetry?: () => void;
+  /** A retry is loading. */
+  isLoading?: boolean;
 }
 
-export default function Unresponsive({ context = "unknown", error }: UnresponsiveProps) {
+export default function Unresponsive({ context = "unknown", error, onRetry, isLoading }: UnresponsiveProps) {
   useEffect(() => {
     logGranolaError("Unresponsive screen shown", error ?? new Error("Granola service unreachable"), { context });
   }, [context, error]);
 
   return (
     <Detail
+      isLoading={isLoading}
       actions={
         <ActionPanel>
+          {onRetry ? <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={onRetry} /> : null}
           <Action
             title="Copy Diagnostics"
             icon={Icon.Clipboard}

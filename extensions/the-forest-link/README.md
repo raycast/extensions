@@ -47,3 +47,9 @@ Tests cover normalization, form validation/submission, AI confirmation, and the 
 - Consider favorites if the walk history proves useful and people want permanent curation.
 - Add Raycast AI tools only if they preserve the site's intentionally algorithm-free discovery experience.
 - Revisit submission handling if The Forest publishes a documented API contract.
+
+## Widgets
+
+### Forest Walks
+
+Keep a website from The Forest to visit today, and your most recent walks, in view above Raycast's root search. The site of the day is resolved once per day. Opening it saves it to your walk history.

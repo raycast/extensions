@@ -1,4 +1,4 @@
-import { appendFileSync } from "node:fs";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 
 const mode = process.argv[2];
 const args = process.argv.slice(3);
@@ -52,7 +52,7 @@ const PROMPT_DELAY_MS = 100;
  * Like pass-cli, which reads the code with rpassword: from the terminal only, with echo off unless `echo`. The code
  * must come once the prompt shows: typed before, it would show on screen.
  */
-function promptForCode({ echo = false } = {}) {
+function promptForCode({ echo = false, prompt = "Enter lock code: " } = {}) {
   if (!process.stdin.isTTY) {
     console.error(
       "Error: Error reading lock code\n\nCaused by:\n    0: Error prompting for password\n    1: Device not configured (os error 6)",
@@ -63,18 +63,23 @@ function promptForCode({ echo = false } = {}) {
   let prompted = false;
   let typed = "";
   return new Promise((resolve) => {
-    process.stdin.on("data", (chunk) => {
+    process.stdin.on("data", function read(chunk) {
       if (!prompted) {
         console.error("Error: the code came before the prompt");
         process.exit(1);
       }
       typed += chunk.toString("utf8");
       const end = typed.search(/[\r\n]/);
-      if (end >= 0) resolve(typed.slice(0, end));
+      if (end < 0) return;
+      // Like rpassword, which shows the typing again once the code is read.
+      process.stdin.off("data", read);
+      if (!echo) process.stdin.setRawMode(false);
+      process.stdout.write("\r\n");
+      resolve(typed.slice(0, end));
     });
     setTimeout(() => {
       prompted = true;
-      process.stdout.write("Enter lock code: ");
+      process.stdout.write(prompt);
     }, PROMPT_DELAY_MS);
   });
 }
@@ -261,7 +266,72 @@ async function sessionState(state) {
   }
 }
 
+function failLock(error, ...causes) {
+  console.error([`Error: ${error}`, ...(causes.length ? ["", "Caused by:", ...causes] : [])].join("\n"));
+  process.exit(1);
+}
+
+/**
+ * The session lock's commands, as pass-cli 2.7.1's commands/session/*.rs, on the session kept in the JSON file that
+ * FAKE_PASS_CLI_STATE names: its lock's `code` and `seconds`, if it has one, and whether it's `locked`. What goes wrong
+ * on purpose: `removeFails` and `createFails`, "refused" (nothing done), "answer-lost" (done, but pass-cli fails
+ * anyway) or "hang" (done, but pass-cli never ends), and `checkFails`, for the lock check.
+ */
+async function sessionLock() {
+  const state = JSON.parse(readFileSync(process.env.FAKE_PASS_CLI_STATE, "utf8"));
+  const save = (changes) => writeFileSync(process.env.FAKE_PASS_CLI_STATE, JSON.stringify({ ...state, ...changes }));
+  const offline = ["    0: Error sending request", "    1: network is unreachable"];
+  const wrong = "    Could not perform operation. Reason: InvalidValue";
+  const hang = () => new Promise(() => setInterval(() => {}, 1_000));
+  const [group, command, ...options] = args;
+  if (process.env.FAKE_PASS_CLI_LOG)
+    appendFileSync(process.env.FAKE_PASS_CLI_LOG, `${JSON.stringify({ args, env: process.env })}\n`);
+  if (state.ended) {
+    for (const line of INVALIDATED) console.error(line);
+    process.exit(1);
+  }
+  if (args.join(" ") === "info --output json") {
+    const lock = { session_has_lock: state.code !== undefined, session_lock_after_seconds: state.seconds ?? null };
+    console.log(JSON.stringify({ release_track: "stable", id: "user-1", ...lock }));
+  } else if (group === "session" && command === "unlock" && !options.length) {
+    if (state.checkFails && !process.stdin.isTTY) failLock("Error checking session lock", ...offline);
+    if (state.code === undefined) failLock("Session has no lock");
+    if (!state.locked) return console.log("Session is not locked");
+    if ((await promptForCode()) !== state.code) failLock("Error unlocking session", wrong);
+    save({ locked: false });
+    console.log("Session unlocked successfully");
+  } else if (group === "session" && command === "remove-lock" && !options.length) {
+    if (state.code === undefined) failLock("Session has no lock");
+    const code = await promptForCode();
+    if (state.removeFails === "refused") failLock("Error removing session lock", ...offline);
+    if (code !== state.code) failLock("Error removing session lock", wrong);
+    save({ code: undefined, seconds: undefined });
+    if (state.removeFails === "answer-lost") failLock("Error persisting session");
+    if (state.removeFails === "hang") await hang();
+    console.log("Session lock removed successfully");
+  } else if (group === "session" && command === "create-lock") {
+    if (state.code !== undefined) failLock("Session already has a lock");
+    const code = await promptForCode();
+    if ((await promptForCode({ prompt: "Re-enter lock code: " })) !== code) failLock("Lock codes do not match");
+    const seconds = options[0] === "--idle-timeout" && options.length === 2 ? Number(options[1]) : NaN;
+    if (!(seconds >= 30)) failLock("Lock time must be at least 30 seconds");
+    if (seconds > 900) failLock("Lock time must be at most 900 seconds");
+    if (state.createFails === "refused") failLock("Error locking session", ...offline);
+    save({ code, seconds });
+    if (state.createFails === "answer-lost") failLock("Error persisting session");
+    if (state.createFails === "hang") await hang();
+    console.log("Session locked successfully");
+  } else {
+    console.error(`Unexpected arguments for ${mode}`);
+    process.exit(3);
+  }
+  process.exit(0);
+}
+
 switch (mode) {
+  case "session-lock":
+    await sessionLock();
+    break;
   case "session:locked":
   case "session:unlocked":
   case "session:no-lock":
@@ -283,7 +353,6 @@ switch (mode) {
   case "unlock": {
     const code = await promptForCode();
     if (code !== LOCK_CODE) wrongCode();
-    process.stdout.write("\r\n");
     console.log("Session unlocked successfully");
     process.exit(0);
     break;
