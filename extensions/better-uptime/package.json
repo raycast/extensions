@@ -592,8 +592,14 @@
                 "call": false,
                 "team_name": "Your team",
                 "response_url": null,
-                "acknowledged_by": { "name": "Andreas Elia", "email": null },
-                "resolved_by": { "name": "Andreas Elia", "email": null },
+                "acknowledged_by": {
+                  "name": "Andreas Elia",
+                  "email": null
+                },
+                "resolved_by": {
+                  "name": "Andreas Elia",
+                  "email": null
+                },
                 "response_options": null,
                 "regions": null,
                 "acknowledged_at": "2025-01-29T22:41:01.376Z",
@@ -874,7 +880,7 @@
     "@raycast/eslint-config": "^2.0.4",
     "@types/node": "22.13.10",
     "@types/node-fetch": "^2.6.12",
-    "@types/react": "19.0.10",
+    "@types/react": "19.3.0",
     "eslint": "^9.22.0",
     "prettier": "^3.5.3",
     "typescript": "^5.8.2"
