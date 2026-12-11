@@ -1,0 +1,57 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "aivideowatch",
+  "title": "AIVideoWatch",
+  "description": "Compare AI video models, search platform pricing, and estimate clip costs with live rates from AIVideoWatch.",
+  "icon": "command-icon.png",
+  "author": "watchingyourback1",
+  "categories": [
+    "Developer Tools",
+    "Data"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "commands": [
+    {
+      "name": "compare-models",
+      "title": "Compare AI Video Models",
+      "subtitle": "AIVideoWatch",
+      "description": "Compare live verified $/sec pricing across active AI video models including Seedance 2.5 and HappyWan (Wan 4.0).",
+      "mode": "view"
+    },
+    {
+      "name": "search-platforms",
+      "title": "Search AI Video Platforms",
+      "subtitle": "AIVideoWatch",
+      "description": "Search and audit active AI video platforms by Value Score, 1080p $/sec, API rate, and entry-tier lock flags.",
+      "mode": "view"
+    },
+    {
+      "name": "clip-calculator",
+      "title": "Clip Cost Calculator",
+      "subtitle": "AIVideoWatch",
+      "description": "Estimate exact USD clip and batch budgets across verified providers for any model, duration, and resolution.",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.93.0",
+    "@raycast/utils": "^1.19.1",
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "typescript": "^5.7.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "typecheck": "tsc --noEmit"
+  }
+}
