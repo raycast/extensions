@@ -151,11 +151,11 @@
     {
       "name": "get-on-call",
       "title": "Get On-Call",
-      "description": "Check who is on call right now and who is on call next, for every on-call schedule."
+      "description": "Check who is on call for every on-call schedule: right now, next, or on specific days and weeks, past or future."
     }
   ],
   "ai": {
-    "instructions": "Use get-on-call for any question about who is on call, on-call schedules, shifts, rotations or overrides. Times from the tools are in UTC; when you mention one, convert it to the user's time zone or say that it's UTC.",
+    "instructions": "Use get-on-call for any question about who is on call, on-call schedules, shifts, rotations or overrides. Call it with no arguments for who is on call now or next; it uses the current time itself, so never guess today's date. Only pass `from` and `to` when the user names a specific day, week or period. Times from the tools are in UTC; when you mention one, convert it to the user's time zone (get-on-call returns it as `user_time_zone`) or say that it's UTC.",
     "evals": [
       {
         "input": "@better-uptime Is the Raycast monitor up?",
@@ -920,6 +920,11 @@
         "mocks": {
           "get-on-call": {
             "current_time": "2026-12-11T15:00:00.000Z",
+            "user_time_zone": "UTC",
+            "range": {
+              "from": "2026-12-11T15:00:00.000Z",
+              "to": "2026-12-18T15:00:00.000Z"
+            },
             "schedules": [
               {
                 "id": "101",
@@ -938,7 +943,19 @@
                     }
                   ]
                 },
-                "upcoming_shifts": [
+                "shifts": [
+                  {
+                    "starts_at": "2026-12-08T09:00:00.000Z",
+                    "ends_at": "2026-12-15T09:00:00.000Z",
+                    "is_override": false,
+                    "people": [
+                      {
+                        "name": "Ada Lovelace",
+                        "email": "ada@example.com",
+                        "on_holiday": false
+                      }
+                    ]
+                  },
                   {
                     "starts_at": "2026-12-15T09:00:00.000Z",
                     "ends_at": "2026-12-22T09:00:00.000Z",
@@ -959,7 +976,7 @@
                 "is_default_schedule": false,
                 "team_name": "Raycast",
                 "on_call_now": null,
-                "upcoming_shifts": [
+                "shifts": [
                   {
                     "starts_at": "2026-12-12T09:00:00.000Z",
                     "ends_at": "2026-12-13T09:00:00.000Z",
@@ -993,6 +1010,11 @@
         "mocks": {
           "get-on-call": {
             "current_time": "2026-12-11T15:00:00.000Z",
+            "user_time_zone": "UTC",
+            "range": {
+              "from": "2026-12-11T15:00:00.000Z",
+              "to": "2026-12-18T15:00:00.000Z"
+            },
             "schedules": [
               {
                 "id": "101",
@@ -1011,7 +1033,19 @@
                     }
                   ]
                 },
-                "upcoming_shifts": [
+                "shifts": [
+                  {
+                    "starts_at": "2026-12-08T09:00:00.000Z",
+                    "ends_at": "2026-12-15T09:00:00.000Z",
+                    "is_override": false,
+                    "people": [
+                      {
+                        "name": "Ada Lovelace",
+                        "email": "ada@example.com",
+                        "on_holiday": false
+                      }
+                    ]
+                  },
                   {
                     "starts_at": "2026-12-15T09:00:00.000Z",
                     "ends_at": "2026-12-22T09:00:00.000Z",
@@ -1032,11 +1066,61 @@
                 "is_default_schedule": false,
                 "team_name": "Raycast",
                 "on_call_now": null,
-                "upcoming_shifts": [
+                "shifts": [
                   {
                     "starts_at": "2026-12-12T09:00:00.000Z",
                     "ends_at": "2026-12-13T09:00:00.000Z",
                     "is_override": true,
+                    "people": [
+                      {
+                        "name": "Alan Turing",
+                        "email": "alan@example.com",
+                        "on_holiday": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "input": "@better-uptime Who's on call on 2026-12-24?",
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-on-call",
+              "arguments": {
+                "from": {
+                  "includes": "2026-12-24"
+                }
+              }
+            }
+          },
+          {
+            "meetsCriteria": "Says that Alan Turing is on call on that day"
+          }
+        ],
+        "mocks": {
+          "get-on-call": {
+            "current_time": "2026-12-11T15:00:00.000Z",
+            "user_time_zone": "UTC",
+            "range": {
+              "from": "2026-12-24T00:00:00.000Z",
+              "to": "2026-12-25T00:00:00.000Z"
+            },
+            "schedules": [
+              {
+                "id": "101",
+                "name": "Primary Schedule",
+                "is_default_schedule": true,
+                "team_name": "Raycast",
+                "shifts": [
+                  {
+                    "starts_at": "2026-12-22T09:00:00.000Z",
+                    "ends_at": "2026-12-29T09:00:00.000Z",
+                    "is_override": false,
                     "people": [
                       {
                         "name": "Alan Turing",

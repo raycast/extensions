@@ -1,5 +1,10 @@
 # Better Stack Changelog
 
+## [On-call dates in Raycast AI] - {PR_MERGE_DATE}
+
+- Raycast AI can now answer who's on call on specific days and weeks, including past ones
+- Tell Raycast AI your time zone, so it can show shift times in it
+
 ## [On-call in Raycast AI and widget rows] - {PR_MERGE_DATE}
 
 - Add a tool so Raycast AI can answer who's on call now and who's up next
