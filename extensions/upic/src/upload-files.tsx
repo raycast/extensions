@@ -63,8 +63,8 @@ export default function Command() {
       try {
         const urls = await uploadFilesWithUPic(regularFiles, {
           scriptPath: prefs.scriptPath,
-          destinationName: values.destinationName || prefs.destinationName,
-          shortcutName: values.shortcutName || prefs.shortcutName,
+          destinationName: values.destinationName,
+          shortcutName: values.shortcutName,
         });
         const copyFormat: CopyFormat =
           values.copyFormat === "markdown" ? "markdown" : "url";
@@ -112,8 +112,8 @@ export default function Command() {
         {...itemProps.destinationName}
       />
       <Form.TextField
-        title="Shortcut Name (Optional)"
-        placeholder="Fallback only when Local Service is off"
+        title="Apple Shortcut Override"
+        placeholder="Optional (overrides CLI / Local Service and Destination Name)"
         {...itemProps.shortcutName}
       />
     </Form>

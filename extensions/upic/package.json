@@ -55,18 +55,18 @@
     {
       "name": "destinationName",
       "title": "Destination Name",
-      "description": "Optional uPic destination name (used directly when upic CLI or Local Service is enabled).",
+      "description": "Optional uPic destination name used when upic CLI or Local Service is enabled (ignored when Apple Shortcut Override is set).",
       "type": "textfield",
       "required": false,
       "placeholder": "Use uPic default destination"
     },
     {
       "name": "shortcutName",
-      "title": "Apple Shortcut Name (Optional Fallback)",
-      "description": "Optional fallback when uPic Local Service is disabled. Leave empty to auto-detect.",
+      "title": "Apple Shortcut Override",
+      "description": "Optional Apple Shortcut name. When set, uploads run through this Shortcut instead of upic CLI / Local Service and ignore Destination Name. Leave empty to use CLI / Local Service (with automatic Shortcut fallback when Local Service is off).",
       "type": "textfield",
       "required": false,
-      "placeholder": "Auto-detect"
+      "placeholder": "Leave empty for CLI / Local Service"
     },
     {
       "name": "copyFormat",

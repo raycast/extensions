@@ -2,9 +2,9 @@
 
 ## [Local Service Direct Upload & Destination Routing] - {PR_MERGE_DATE}
 
-- Added direct upload support via the `upic` CLI and uPic Local Service (no Apple Shortcut required when Local Service is enabled).
+- Added streaming direct upload support via the `upic` CLI and uPic Local Service (no Apple Shortcut required when Local Service is enabled).
 - Added optional **Destination Name** preference and form field to route uploads to a specific uPic destination by name.
-- Kept Apple Shortcuts fallback (`upic-upload.sh`) when Local Service is disabled.
+- Clarified **Apple Shortcut Override** behavior and preserved automatic Apple Shortcuts fallback (`upic-upload.sh`) when Local Service is disabled.
 
 ## [Initial Version] - 2026-12-07
 

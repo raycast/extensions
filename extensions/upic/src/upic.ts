@@ -126,6 +126,12 @@ function checkLocalServiceHealth(
 ): Promise<boolean> {
   if (!info.enabled || !info.port || !info.token) return Promise.resolve(false);
   return new Promise((resolve) => {
+    let settled = false;
+    const finish = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      resolve(ok);
+    };
     const req = http.request(
       {
         hostname: info.host || "127.0.0.1",
@@ -135,30 +141,34 @@ function checkLocalServiceHealth(
         timeout: 1200,
       },
       (res) => {
+        res.on("error", () => finish(false));
         res.resume();
-        resolve(res.statusCode === 200);
+        finish(res.statusCode === 200);
       },
     );
-    req.on("error", () => resolve(false));
+    req.on("error", () => finish(false));
     req.on("timeout", () => {
       req.destroy();
-      resolve(false);
+      finish(false);
     });
     req.end();
   });
 }
 
-function uploadFileViaLocalService(
+async function uploadFileViaLocalService(
   filePath: string,
   service: LocalServiceDescriptor,
   destinationName?: string,
 ): Promise<string> {
-  const bytes = fs.readFileSync(filePath);
+  const stat = await fs.promises.stat(filePath);
+  if (!stat.isFile()) {
+    throw new Error(`Not a regular file: ${filePath}`);
+  }
   const filename = path.basename(filePath);
   const headers: Record<string, string | number> = {
     Authorization: `Bearer ${service.token}`,
     "Content-Type": "application/octet-stream",
-    "Content-Length": bytes.length,
+    "Content-Length": stat.size,
     "X-UPic-Client": "raycast-upic",
     "X-UPic-Filename": encodeURIComponent(filename),
     "X-UPic-Source-Path": encodeURIComponent(filePath),
@@ -169,6 +179,20 @@ function uploadFileViaLocalService(
     headers["X-UPic-Destination"] = encodeURIComponent(dest);
   }
   return new Promise((resolve, reject) => {
+    let settled = false;
+    let fileStream: fs.ReadStream | null = null;
+    const fail = (err: Error) => {
+      if (settled) return;
+      settled = true;
+      fileStream?.destroy();
+      reject(err);
+    };
+    const succeed = (url: string) => {
+      if (settled) return;
+      settled = true;
+      resolve(url);
+    };
+
     const req = http.request(
       {
         hostname: service.host || "127.0.0.1",
@@ -180,6 +204,21 @@ function uploadFileViaLocalService(
       },
       (res) => {
         const chunks: Buffer[] = [];
+        res.on("error", (err) => fail(err));
+        res.on("aborted", () =>
+          fail(
+            new Error("uPic local service interrupted the upload response."),
+          ),
+        );
+        res.on("close", () => {
+          if (!settled && !res.complete) {
+            fail(
+              new Error(
+                "uPic local service closed the connection before completing the response.",
+              ),
+            );
+          }
+        });
         res.on("data", (c: Buffer) => chunks.push(c));
         res.on("end", () => {
           const text = Buffer.concat(chunks).toString("utf8");
@@ -202,10 +241,10 @@ function uploadFileViaLocalService(
               first?.status === "succeeded" &&
               (first.url || first.formattedLink)
             ) {
-              resolve(first.url || first.formattedLink || "");
+              succeed(first.url || first.formattedLink || "");
               return;
             }
-            reject(
+            fail(
               new Error(
                 first?.errorMessage ||
                   env.result?.message ||
@@ -214,7 +253,7 @@ function uploadFileViaLocalService(
               ),
             );
           } catch {
-            reject(
+            fail(
               new Error(
                 text || `uPic local service returned HTTP ${res.statusCode}`,
               ),
@@ -223,12 +262,19 @@ function uploadFileViaLocalService(
         });
       },
     );
-    req.on("error", reject);
-    req.on("timeout", () =>
-      req.destroy(new Error("uPic local upload timed out.")),
-    );
-    req.write(bytes);
-    req.end();
+    req.on("error", (err) => fail(err));
+    req.on("timeout", () => {
+      const timeoutErr = new Error("uPic local upload timed out.");
+      req.destroy(timeoutErr);
+      fail(timeoutErr);
+    });
+
+    fileStream = fs.createReadStream(filePath);
+    fileStream.on("error", (err) => {
+      req.destroy(err);
+      fail(err);
+    });
+    fileStream.pipe(req);
   });
 }
 
