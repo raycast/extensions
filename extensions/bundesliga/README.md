@@ -2,7 +2,7 @@
   <h1 align="center">Bundesliga</h1>
 </p>
 
-Stay up-to-date with the latest news, fixtures, results, and standings from the Bundesliga.
+Check Bundesliga tables, fixtures and results, and look up club profiles, squads and recent form for German football.
 
 ![Example](./metadata/bundesliga-1.png)
 

@@ -1,4 +1,5 @@
-import { Cache, getPreferenceValues } from "@raycast/api";
+import { getPreferenceValues } from "@raycast/api";
+import { withCache } from "@raycast/utils";
 import axios, { AxiosRequestConfig, AxiosResponse } from "axios";
 import {
   Broadcast,
@@ -44,24 +45,18 @@ function load(html: string, keyContains: string) {
   return data[keys[keys.length - 1]];
 }
 
-const cache = new Cache();
 // Widgets shown together, and their polling while a match is on, ask for the same pages within moments of each other:
 // reuse a page's data for this long instead of downloading it again.
 const PAGE_TTL_MS = 45 * 1000;
 
-const getPageData = async <T>(url: string, keyContains: string): Promise<T> => {
-  const cached = cache.get(url);
-  if (cached) {
-    const { at, data } = JSON.parse(cached);
-    if (Date.now() - at < PAGE_TTL_MS) return data;
-  }
+const getPageData = withCache(
+  async (url: string, keyContains: string) => {
+    const resp = await axios({ method: "get", url, headers });
 
-  const resp = await axios({ method: "get", url, headers });
-  const data = load(resp.data, keyContains);
-  cache.set(url, JSON.stringify({ at: Date.now(), data }));
-
-  return data;
-};
+    return load(resp.data, keyContains);
+  },
+  { maxAge: PAGE_TTL_MS },
+);
 
 // The club list takes the DFL season id (such as DFL-SEA-0001KA), which the date can't give, so it reads the config;
 // the pages use the season's name, which currentSeasonName works out without a request.
@@ -125,7 +120,7 @@ export const currentSeasonName = (): string => {
 };
 
 export const getTable = async (competition: string): Promise<Entry[]> => {
-  const table = await getPageData<{ entries: Entry[] }>(
+  const table: { entries: Entry[] } = await getPageData(
     `https://www.bundesliga.com/en/${competition}/table`,
     "liveTable",
   );
