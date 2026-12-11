@@ -27,6 +27,8 @@ export default function WeeklyBreakdown() {
         <Widget.EmptyState title="Couldn't load usage" subtitle={error.message} />
       ) : usage && !hasWeeklyLimit(usage) ? (
         <Widget.EmptyState title="No 7-day limit" subtitle={noLimitsMessage(usage, "a 7-day limit to break down")} />
+      ) : usage && !usage.hasBreakdown ? (
+        <Widget.EmptyState title="Breakdown unavailable" subtitle="Claude didn't report where your 7-day usage went" />
       ) : (
         <Widget.EmptyState title="No usage this week" subtitle="Nothing has counted toward your 7-day limit yet" />
       )}

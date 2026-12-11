@@ -26,14 +26,10 @@ function emptyStateFor(error: UsageError | undefined, usage: Usage | undefined) 
     return <Widget.EmptyState title="No usage limits" subtitle={subtitle} />;
   }
   switch (error.kind) {
+    case "not-installed":
+      return <Widget.EmptyState title="Claude Code not found" subtitle={error.message} />;
     case "not-signed-in":
       return <Widget.EmptyState title="Not signed in" subtitle={error.message} />;
-    case "expired":
-      return <Widget.EmptyState title="Login expired" subtitle={error.message} />;
-    case "rate-limited":
-      return <Widget.EmptyState title="Busy" subtitle={error.message} />;
-    case "network":
-      return <Widget.EmptyState title="Offline" subtitle={error.message} />;
     default:
       return <Widget.EmptyState title="Couldn't load usage" subtitle={error.message} />;
   }
@@ -79,6 +75,7 @@ export default function ClaudeUsage() {
     const { key, resetsIn, tooltipParts, ...item } = shared(limits[0]);
     return (
       <Widget.Stats isLoading={isLoading} actions={cardActions}>
+        {emptyStateFor(error, usage)}
         <Widget.Stats.Item key={key} {...item} tooltip={[resetsIn, ...tooltipParts].filter(Boolean).join(" · ")} />
       </Widget.Stats>
     );

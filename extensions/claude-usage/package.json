@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "claude-usage",
   "title": "Claude Usage",
-  "description": "See your Claude plan usage limits (session and weekly) as widgets in Root Search",
+  "description": "See your Claude plan's 5-hour and 7-day usage limits as widgets in Root Search. Requires Claude Code, signed in.",
   "icon": "icon.png",
   "author": "dnn",
   "platforms": [

@@ -1,29 +1,37 @@
 import { execFile } from "node:child_process";
-import { readFile } from "node:fs/promises";
-import { homedir } from "node:os";
+import { existsSync } from "node:fs";
+import { mkdir, readFile, rmdir, stat, writeFile } from "node:fs/promises";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
 
 /**
- * Claude Code stores its claude.ai OAuth login in the macOS keychain under this service name
- * (or, on some setups, in ~/.claude/.credentials.json). We only ever *read* it: refreshing the
- * token here would rotate the refresh token out from under Claude Code.
+ * The extension never touches credentials. Claude Code saves its last usage response in
+ * ~/.claude.json (`cachedUsageUtilization`); we read that, and when it's old we ask Claude Code to
+ * refresh it by running its `/usage` command, which costs nothing and makes no model request.
  */
-const KEYCHAIN_SERVICE = "Claude Code-credentials";
-const CREDENTIALS_FILE = join(homedir(), ".claude", ".credentials.json");
-const USAGE_URL = "https://api.anthropic.com/api/oauth/usage";
-/** Claude Code saves its last usage response here (`cachedUsageUtilization`) whenever it fetches one. */
 const CLAUDE_CODE_STATE_FILE = join(homedir(), ".claude.json");
-/** A saved response younger than this is used as is, without calling the API. */
-const FRESH_CACHE_MS = 5 * 60_000;
-/** When the API is unavailable or rate-limiting, a saved response up to this old is shown, faded. */
-const FALLBACK_CACHE_MS = 24 * 60 * 60_000;
+/** A saved reading younger than this is shown as is; older, we ask Claude Code for a new one. */
+const FRESH_MS = 5 * 60_000;
+/** Ask Claude Code at most this often, since it may keep its last reading for a while anyway. */
+const MIN_REFRESH_INTERVAL_MS = 5 * 60_000;
+/** Readings older than this are faded as out of date. */
+const STALE_MS = 15 * 60_000;
+/** Shared by both widgets so only one refresh runs at a time. */
+const REFRESH_LOCK = join(tmpdir(), "raycast-claude-usage-refresh.lock");
+const LAST_REFRESH_STAMP = join(tmpdir(), "raycast-claude-usage-last-refresh");
+const CLAUDE_BINARIES = [
+  join(homedir(), ".local", "bin", "claude"),
+  join(homedir(), ".claude", "local", "claude"),
+  "/opt/homebrew/bin/claude",
+  "/usr/local/bin/claude",
+];
 
 export const USAGE_PAGE_URL = "https://claude.ai/settings/usage";
 
-export type ErrorKind = "not-signed-in" | "expired" | "network" | "rate-limited" | "unknown";
+export type ErrorKind = "not-installed" | "not-signed-in" | "unknown";
 
 export class UsageError extends Error {
   constructor(
@@ -79,48 +87,14 @@ export type BreakdownRow = { key: string; title: string; percentOfLimit: number;
 
 export type Usage = {
   fetchedAt: string;
-  /** True when the numbers are an older saved copy shown because the API couldn't be reached. */
+  /** True when the reading is old enough to fade, because refreshes haven't gone through. */
   isFallback: boolean;
   plan: string | null;
   limits: Limit[];
   breakdown: BreakdownRow[];
+  /** False when the response had no breakdown at all, as opposed to an empty one. */
+  hasBreakdown: boolean;
 };
-
-type Credentials = { accessToken: string; expiresAt?: number; subscriptionType?: string };
-
-async function readCredentials(): Promise<Credentials> {
-  let raw: string | undefined;
-  try {
-    const { stdout } = await execFileAsync("/usr/bin/security", [
-      "find-generic-password",
-      "-s",
-      KEYCHAIN_SERVICE,
-      "-w",
-    ]);
-    raw = stdout.trim();
-  } catch {
-    try {
-      raw = await readFile(CREDENTIALS_FILE, "utf8");
-    } catch {
-      raw = undefined;
-    }
-  }
-  if (!raw) {
-    throw new UsageError("not-signed-in", "Sign in to Claude Code (run `claude`) to see usage");
-  }
-
-  let parsed: { claudeAiOauth?: Credentials };
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    throw new UsageError("not-signed-in", "Couldn't read Claude Code credentials");
-  }
-  const creds = parsed.claudeAiOauth;
-  if (!creds?.accessToken) {
-    throw new UsageError("not-signed-in", "Claude Code isn't signed in with a Claude account");
-  }
-  return creds;
-}
 
 /**
  * Rows are classified by `kind`: `session` (the 5-hour window), `weekly_all` (the 7-day window) and
@@ -132,22 +106,35 @@ const KIND_TITLES: Record<string, string> = {
   weekly_all: "7-Day",
 };
 
-function scopeKey(scope: RawScope | undefined): string | null {
-  if (!scope) return null;
-  if (typeof scope === "string") return scope;
-  for (const field of ["id", "key", "model", "name", "display_name", "label"]) {
-    if (typeof scope[field] === "string") return scope[field] as string;
+type ScopeParts = { key: string | null; label: string | null };
+
+function pick(value: unknown, fields: string[]): string | null {
+  if (typeof value === "string") return value;
+  if (!value || typeof value !== "object") return null;
+  for (const field of fields) {
+    const found = (value as Record<string, unknown>)[field];
+    if (typeof found === "string" && found) return found;
   }
   return null;
 }
 
-function scopeLabel(scope: RawScope | undefined): string | null {
-  if (!scope) return null;
-  if (typeof scope === "string") return humanize(scope);
-  for (const field of ["display_name", "display_label", "label", "name", "model"]) {
-    if (typeof scope[field] === "string") return scope[field] as string;
-  }
-  return null;
+/**
+ * A scoped row's `scope` names a model (`model: { id, display_name }`) and/or a surface
+ * (`surface: "..."`). Older or simpler responses may send a plain string.
+ */
+function parseScope(scope: RawScope | undefined): ScopeParts {
+  if (!scope) return { key: null, label: null };
+  if (typeof scope === "string") return { key: scope, label: humanize(scope) };
+  const model = scope.model;
+  const modelKey = pick(model, ["id", "name", "display_name"]);
+  const modelLabel = pick(model, ["display_name", "name", "id"]);
+  const surface = pick(scope.surface, ["id", "name", "display_name"]);
+  const surfaceLabel = pick(scope.surface, ["display_name", "name", "id"]);
+  const fallbackKey = pick(scope, ["id", "key", "name", "display_name", "label"]);
+  const fallbackLabel = pick(scope, ["display_name", "display_label", "label", "name"]);
+  const key = [modelKey, surface].filter(Boolean).join("/") || fallbackKey;
+  const labelParts = [modelLabel, surfaceLabel && humanize(surfaceLabel)].filter(Boolean);
+  return { key, label: labelParts.length ? labelParts.join(" · ") : fallbackLabel };
 }
 
 function humanize(text: string): string {
@@ -160,7 +147,7 @@ function humanize(text: string): string {
 
 function titleFor(kind: string, scope: RawScope | undefined): string {
   if (KIND_TITLES[kind]) return KIND_TITLES[kind];
-  const label = scopeLabel(scope);
+  const label = parseScope(scope).label;
   if (kind.startsWith("weekly")) return label ? `7-Day ${label}` : "7-Day (other)";
   return label ? `${humanize(kind)} ${label}` : humanize(kind);
 }
@@ -173,42 +160,40 @@ function severityFor(percent: number, reported: string | null | undefined, meter
 }
 
 function normalize(raw: RawUsage, plan: string | null, fetchedAt: string, isFallback = false): Usage {
-  let limits: Limit[];
+  const limits: Limit[] = (raw.limits ?? []).map((limit, index) => {
+    const percent = limit.percent_precise ?? limit.percent;
+    const key = parseScope(limit.scope).key;
+    return {
+      // Index as a last resort so two unlabelled scoped rows never share an item id.
+      id: key ? `${limit.kind}:${key}` : limit.scope ? `${limit.kind}:${index}` : limit.kind,
+      title: titleFor(limit.kind, limit.scope),
+      percent,
+      resetsAt: limit.resets_at,
+      severity: severityFor(percent, limit.severity, raw.meter),
+      isActive: limit.is_active ?? false,
+    };
+  });
 
-  if (raw.limits && raw.limits.length > 0) {
-    limits = raw.limits.map((limit) => {
-      const percent = limit.percent_precise ?? limit.percent;
-      return {
-        id: scopeKey(limit.scope) ? `${limit.kind}:${scopeKey(limit.scope)}` : limit.kind,
-        title: titleFor(limit.kind, limit.scope),
-        percent,
-        resetsAt: limit.resets_at,
-        severity: severityFor(percent, limit.severity, raw.meter),
-        isActive: limit.is_active ?? false,
-      };
+  // The flat per-window fields are the older shape, and some accounts get both shapes at once (a
+  // model's 7-day limit only in `seven_day_opus`, say). Add any window `limits` doesn't already carry.
+  const flat: [string, string, RawWindow | undefined][] = [
+    ["session", "5-Hour", raw.five_hour],
+    ["weekly_all", "7-Day", raw.seven_day],
+    ["weekly_scoped:opus", "7-Day Opus", raw.seven_day_opus],
+    ["weekly_scoped:sonnet", "7-Day Sonnet", raw.seven_day_sonnet],
+  ];
+  const seen = new Set(limits.map((limit) => limit.title.toLowerCase()));
+  for (const [id, title, window] of flat) {
+    if (window?.utilization == null || seen.has(title.toLowerCase())) continue;
+    const percent = window.utilization_precise ?? window.utilization;
+    limits.push({
+      id,
+      title,
+      percent,
+      resetsAt: window.resets_at,
+      severity: severityFor(percent, null, raw.meter),
+      isActive: false,
     });
-  } else {
-    // Older response shape: one field per window. These are the API's own field names, kept only for
-    // responses without `limits`; current responses list every limit, any model's included, in `limits`.
-    const windows: [string, string, RawWindow | undefined][] = [
-      ["session", "5-Hour", raw.five_hour],
-      ["weekly_all", "7-Day", raw.seven_day],
-      ["weekly_opus", "7-Day Opus", raw.seven_day_opus],
-      ["weekly_sonnet", "7-Day Sonnet", raw.seven_day_sonnet],
-    ];
-    limits = windows
-      .filter((entry): entry is [string, string, NonNullable<RawWindow>] => entry[2]?.utilization != null)
-      .map(([id, title, window]) => {
-        const percent = window.utilization_precise ?? window.utilization ?? 0;
-        return {
-          id,
-          title,
-          percent,
-          resetsAt: window.resets_at,
-          severity: severityFor(percent, null, raw.meter),
-          isActive: false,
-        };
-      });
   }
 
   // Session first, then weekly, then anything model- or product-scoped.
@@ -224,70 +209,88 @@ function normalize(raw: RawUsage, plan: string | null, fetchedAt: string, isFall
     }))
     .sort((a, b) => b.shareOfUsage - a.shareOfUsage);
 
-  return { fetchedAt, isFallback, plan, limits, breakdown };
+  return { fetchedAt, isFallback, plan, limits, breakdown, hasBreakdown: Boolean(raw.seven_day_breakdown) };
 }
 
-type SavedUsage = { raw: RawUsage; fetchedAtMs: number };
+type SavedUsage = { raw: RawUsage | null; fetchedAtMs: number; plan: string | null; signedIn: boolean };
 
-/** Claude Code's last usage response for the signed-in account, if it saved one. */
-async function readSavedUsage(): Promise<SavedUsage | null> {
+async function readSavedUsage(): Promise<SavedUsage> {
+  let state: {
+    oauthAccount?: { accountUuid?: string; organizationType?: string } | null;
+    cachedUsageUtilization?: { utilization?: RawUsage; fetchedAtMs?: number; accountUuid?: string } | null;
+  };
   try {
-    const state = JSON.parse(await readFile(CLAUDE_CODE_STATE_FILE, "utf8"));
-    const saved = state?.cachedUsageUtilization;
-    if (!saved?.utilization || typeof saved.fetchedAtMs !== "number") return null;
-    // Don't show another account's numbers after switching logins.
-    const account = state?.oauthAccount?.accountUuid;
-    if (account && saved.accountUuid && account !== saved.accountUuid) return null;
-    return { raw: saved.utilization as RawUsage, fetchedAtMs: saved.fetchedAtMs };
+    state = JSON.parse(await readFile(CLAUDE_CODE_STATE_FILE, "utf8"));
   } catch {
-    return null;
+    return { raw: null, fetchedAtMs: 0, plan: null, signedIn: false };
+  }
+  const account = state.oauthAccount;
+  const saved = state.cachedUsageUtilization;
+  const plan = account?.organizationType?.replace(/^claude_/, "") ?? null;
+  // Don't show another account's numbers after switching logins.
+  const sameAccount = !account?.accountUuid || !saved?.accountUuid || saved.accountUuid === account.accountUuid;
+  if (!saved?.utilization || typeof saved.fetchedAtMs !== "number" || !sameAccount) {
+    return { raw: null, fetchedAtMs: 0, plan, signedIn: Boolean(account) };
+  }
+  return { raw: saved.utilization, fetchedAtMs: saved.fetchedAtMs, plan, signedIn: Boolean(account) };
+}
+
+function findClaude(): string | null {
+  return CLAUDE_BINARIES.find((path) => existsSync(path)) ?? null;
+}
+
+/** Runs Claude Code's `/usage`, which fetches usage with Claude Code's own sign-in and saves it. */
+async function refreshThroughClaudeCode(claude: string): Promise<void> {
+  const last = await stat(LAST_REFRESH_STAMP).catch(() => null);
+  if (last && Date.now() - last.mtimeMs < MIN_REFRESH_INTERVAL_MS) return;
+  try {
+    await mkdir(REFRESH_LOCK);
+  } catch {
+    // Another widget is refreshing. Break a lock left behind by a crash.
+    const lock = await stat(REFRESH_LOCK).catch(() => null);
+    if (lock && Date.now() - lock.mtimeMs > 2 * 60_000) await rmdir(REFRESH_LOCK).catch(() => undefined);
+    return;
+  }
+  try {
+    await writeFile(LAST_REFRESH_STAMP, "");
+    await execFileAsync(
+      claude,
+      ["-p", "/usage", "--no-session-persistence", "--strict-mcp-config", "--output-format", "json"],
+      {
+        cwd: tmpdir(),
+        timeout: 60_000,
+        env: { ...process.env, PATH: `${process.env.PATH ?? ""}:/opt/homebrew/bin:/usr/local/bin` },
+      },
+    );
+  } finally {
+    await rmdir(REFRESH_LOCK).catch(() => undefined);
   }
 }
 
 export async function fetchUsage(): Promise<Usage> {
-  const creds = await readCredentials();
-  const plan = creds.subscriptionType ?? null;
-  const saved = await readSavedUsage();
-  const savedAge = saved ? Date.now() - saved.fetchedAtMs : Infinity;
+  let saved = await readSavedUsage();
+  const age = () => Date.now() - saved.fetchedAtMs;
 
-  // Claude Code refreshes this while you use it, so a recent copy saves an API call.
-  if (saved && savedAge < FRESH_CACHE_MS) {
-    return normalize(saved.raw, plan, new Date(saved.fetchedAtMs).toISOString());
-  }
-
-  const fallback = (error: UsageError): Usage => {
-    if (saved && savedAge < FALLBACK_CACHE_MS) {
-      return normalize(saved.raw, plan, new Date(saved.fetchedAtMs).toISOString(), true);
+  if (!saved.raw || age() >= FRESH_MS) {
+    const claude = findClaude();
+    if (!claude && !saved.raw) {
+      throw new UsageError("not-installed", "Install Claude Code and sign in to see usage");
     }
-    throw error;
-  };
-
-  let response: Response;
-  try {
-    response = await fetch(USAGE_URL, {
-      headers: {
-        Authorization: `Bearer ${creds.accessToken}`,
-        "anthropic-beta": "oauth-2025-04-20",
-        "Content-Type": "application/json",
-      },
-      signal: AbortSignal.timeout(15_000),
-    });
-  } catch {
-    return fallback(new UsageError("network", "Couldn't reach Claude. Check your connection."));
+    if (claude) {
+      try {
+        await refreshThroughClaudeCode(claude);
+      } catch {
+        // Fall through to whatever Claude Code has saved.
+      }
+      saved = await readSavedUsage();
+    }
   }
 
-  if (response.status === 401 || response.status === 403) {
-    throw new UsageError("expired", "Claude login expired. Run `claude` once to refresh it.");
+  if (!saved.raw) {
+    if (!saved.signedIn) throw new UsageError("not-signed-in", "Sign in to Claude Code (run `claude`) to see usage");
+    throw new UsageError("unknown", "Claude Code hasn't fetched your usage yet. Try again shortly.");
   }
-  if (response.status === 429) {
-    return fallback(new UsageError("rate-limited", "Claude is limiting usage checks. Trying again shortly."));
-  }
-  if (!response.ok) {
-    return fallback(new UsageError("unknown", `Claude returned ${response.status}`));
-  }
-
-  const raw = (await response.json()) as RawUsage;
-  return normalize(raw, plan, new Date().toISOString());
+  return normalize(saved.raw, saved.plan, new Date(saved.fetchedAtMs).toISOString(), age() >= STALE_MS);
 }
 
 export function formatResetsIn(resetsAt: string | null, now = Date.now()): string | undefined {
