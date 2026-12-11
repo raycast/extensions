@@ -42,10 +42,6 @@ export class NotInstalledError extends Error {
   }
 }
 
-interface Preferences {
-  appPath?: { path: string; bundleId?: string };
-}
-
 /** The MightyBench binary: the app chosen in preferences, the one Raycast knows by bundle ID, or the usual places. */
 export async function findBinary(): Promise<string> {
   const candidates: string[] = [];
@@ -71,9 +67,11 @@ function run(
     const child = spawn(binary, ["cli", ...args], { stdio: ["pipe", "pipe", "pipe"] });
     let stdout = "";
     let stderr = "";
-    child.stdout.on("data", (d) => (stdout += d));
-    child.stderr.on("data", (d) => (stderr += d));
+    child.stdout.setEncoding("utf8").on("data", (d) => (stdout += d));
+    child.stderr.setEncoding("utf8").on("data", (d) => (stderr += d));
     child.on("error", reject);
+    // MightyBench may exit before reading all of the text; the result still comes from its output.
+    child.stdin.on("error", () => {});
     child.on("close", (code) => resolve({ stdout, stderr, code: code ?? 1 }));
     if (stdin !== undefined) child.stdin.write(stdin);
     child.stdin.end();

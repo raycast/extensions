@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "mightybench",
   "title": "MightyBench",
-  "description": "Compress, convert and extract text from files selected in Finder with MightyBench's on-device tools.",
+  "description": "Compress, convert and extract text from files selected in Finder with the MightyBench Mac app, which is paid and must be installed and activated separately.",
   "icon": "icon.png",
   "author": "sidhant_sinha",
   "categories": [

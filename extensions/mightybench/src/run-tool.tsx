@@ -1,4 +1,13 @@
-import { Action, ActionPanel, Clipboard, getSelectedFinderItems, Icon, Keyboard, List } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Clipboard,
+  getSelectedFinderItems,
+  Icon,
+  Keyboard,
+  List,
+  openExtensionPreferences,
+} from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { basename } from "node:path";
 import {
@@ -33,7 +42,7 @@ async function load(): Promise<Context> {
 }
 
 export default function Command() {
-  const { data, isLoading, error } = usePromise(load);
+  const { data, isLoading, error, revalidate } = usePromise(load);
 
   if (error) {
     const missing = error instanceof NotInstalledError;
@@ -45,7 +54,11 @@ export default function Command() {
           description={missing ? "Get MightyBench for your Mac, then try again." : error.message}
           actions={
             <ActionPanel>
+              {!missing && <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />}
               <Action.OpenInBrowser title="Get MightyBench" url={WEBSITE} />
+              {!missing && (
+                <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+              )}
             </ActionPanel>
           }
         />
@@ -129,7 +142,7 @@ function ToolItem({ tool, input }: { tool: MBTool; input: Input }) {
 /** The same run as a Terminal command, for scripts. Uses the `mightybench` command MightyBench can install. */
 function terminalCommand(tool: MBTool, input: Input): string {
   if (input.files) return `mightybench ${tool.name} ${input.files.map(shellQuote).join(" ")}`;
-  return `pbpaste | mightybench ${tool.name} -`;
+  return `printf '%s' ${shellQuote(input.text ?? "")} | mightybench ${tool.name} -`;
 }
 
 function shellQuote(s: string): string {

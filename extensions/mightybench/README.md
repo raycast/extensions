@@ -12,7 +12,7 @@ In Run MightyBench Tool, ⌘O opens the files in MightyBench instead, to change 
 
 ## Requirements
 
-- [MightyBench](https://mightybench.com), activated. The extension runs the tools through MightyBench's built-in command line, so no account or internet connection is needed.
+- The [MightyBench](https://mightybench.com) Mac app, installed and activated. It is a paid app (one-time purchase) and is not included in this extension. The extension runs the tools through MightyBench's built-in command line, so no account or internet connection is needed.
 - If MightyBench isn't in Applications, choose it in the extension's preferences.
 
 Saved files go where MightyBench saves them (Settings › Output). Keep Raycast open until a long job finishes: the extension waits for it.
