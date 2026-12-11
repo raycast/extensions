@@ -1,5 +1,9 @@
 # Slashtype Changelog
 
+## [Import Limit Next Step] - 2026-12-11
+
+- When an import does not fit in the free library, say how many snippets were left out and how to bring them in, with Get the Personal Library as the first action.
+
 ## [Placeholder Notice & Multi-Mac Sync] - 2026-12-11
 
 - Clarify Raycast placeholder support on import: `{clipboard}`, `{cursor}`, `{date}`, `{time}`, `{datetime}`, `{day}`, and `{uuid}` work automatically, while `{argument}` and `{selection}` type as plain text.
