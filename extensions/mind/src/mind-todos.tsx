@@ -1,4 +1,14 @@
-import { Action, ActionPanel, Color, Icon, Keyboard, List, showToast, Toast } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Color,
+  Icon,
+  Keyboard,
+  List,
+  openExtensionPreferences,
+  showToast,
+  Toast,
+} from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { useMemo, useState } from "react";
 import { baseUrl, listOpenTodos, Todo, transitionTodo } from "./api";
@@ -27,8 +37,8 @@ function todoMarkdown(todo: Todo): string {
 
 export default function Command() {
   const [showDetail, setShowDetail] = useState(false);
-  const { data, isLoading, mutate, revalidate } = usePromise(listOpenTodos, [], {
-    onError: (err) => showFailureToast(err, { title: "Could not load MIND to-dos" }),
+  const { data, isLoading, error, mutate, revalidate } = usePromise(listOpenTodos, [], {
+    failureToastOptions: { title: "Could not load MIND to-dos" },
   });
 
   const grouped = useMemo(() => {
@@ -54,7 +64,7 @@ export default function Command() {
     try {
       await mutate(transitionTodo(todo.todo_id, verb), {
         optimisticUpdate(current) {
-          if (!current) return current;
+          if (!current) return [];
           return verb === "complete"
             ? current.filter((t) => t.todo_id !== todo.todo_id)
             : current.map((t) => (t.todo_id === todo.todo_id ? { ...t, status: "in_progress" } : t));
@@ -71,7 +81,20 @@ export default function Command() {
 
   return (
     <List isLoading={isLoading} isShowingDetail={showDetail} searchBarPlaceholder="Filter open to-dos...">
-      {!isLoading && grouped.length === 0 ? (
+      {!isLoading && error ? (
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Could not load MIND to-dos"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+            </ActionPanel>
+          }
+        />
+      ) : null}
+      {!isLoading && !error && grouped.length === 0 ? (
         <List.EmptyView icon={Icon.CheckCircle} title="No open to-dos" description="Everything in MIND is done." />
       ) : null}
       {grouped.map(([project, todos]) => (
@@ -94,12 +117,7 @@ export default function Command() {
                 <ActionPanel>
                   <Action title="Complete" icon={Icon.CheckCircle} onAction={() => move(todo, "complete")} />
                   {todo.status !== "in_progress" ? (
-                    <Action
-                      title="Start"
-                      icon={Icon.Play}
-                      shortcut={Keyboard.Shortcut.Common.Duplicate}
-                      onAction={() => move(todo, "start")}
-                    />
+                    <Action title="Start" icon={Icon.Play} onAction={() => move(todo, "start")} />
                   ) : null}
                   <Action
                     title={showDetail ? "Hide Details" : "Show Details"}

@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Detail, Icon, Keyboard, LaunchProps, List, openExtensionPreferences } from "@raycast/api";
-import { showFailureToast, usePromise } from "@raycast/utils";
+import { usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { askMind, baseUrl, MindApiError, QueryResponse } from "./api";
 
@@ -12,9 +12,9 @@ function toMarkdown(question: string, result: QueryResponse): string {
   return parts.join("\n");
 }
 
-function Answer({ question }: { question: string }) {
+function Answer({ question, navigationTitle }: { question: string; navigationTitle?: string }) {
   const { data, isLoading, error, revalidate } = usePromise(askMind, [question], {
-    onError: (err) => showFailureToast(err, { title: "MIND could not answer" }),
+    failureToastOptions: { title: "MIND could not answer" },
   });
 
   const markdown = error
@@ -26,7 +26,7 @@ function Answer({ question }: { question: string }) {
   return (
     <Detail
       isLoading={isLoading}
-      navigationTitle="Ask MIND"
+      navigationTitle={navigationTitle}
       markdown={markdown}
       metadata={
         data ? (
@@ -77,12 +77,7 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.AskMin
   }
 
   return (
-    <List
-      searchBarPlaceholder="Ask MIND anything..."
-      searchText={question}
-      onSearchTextChange={setQuestion}
-      navigationTitle="Ask MIND"
-    >
+    <List searchBarPlaceholder="Ask MIND anything..." searchText={question} onSearchTextChange={setQuestion}>
       <List.EmptyView
         icon={{ source: "extension-icon.png" }}
         title={question.trim() ? `Ask "${question.trim()}"` : "Ask your MIND"}
@@ -94,7 +89,11 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.AskMin
         actions={
           question.trim() ? (
             <ActionPanel>
-              <Action.Push title="Ask MIND" icon={Icon.Stars} target={<Answer question={question.trim()} />} />
+              <Action.Push
+                title="Ask MIND"
+                icon={Icon.Stars}
+                target={<Answer question={question.trim()} navigationTitle="Ask MIND" />}
+              />
             </ActionPanel>
           ) : undefined
         }

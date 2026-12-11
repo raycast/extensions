@@ -34,7 +34,6 @@ export default function Command() {
 
   return (
     <Form
-      navigationTitle="Remember in MIND"
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Save to MIND" icon={Icon.SaveDocument} onSubmit={handleSubmit} />
