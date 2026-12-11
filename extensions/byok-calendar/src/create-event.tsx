@@ -1,10 +1,6 @@
 import { LaunchProps } from "@raycast/api";
 import { EventWorkflow } from "./components/EventWorkflow";
 
-interface CreateEventArguments {
-  input?: string;
-}
-
-export default function Command(props: LaunchProps<{ arguments: CreateEventArguments }>) {
+export default function Command(props: LaunchProps<{ arguments: Arguments.CreateEvent }>) {
   return <EventWorkflow initialPrompt={props.arguments.input} />;
 }

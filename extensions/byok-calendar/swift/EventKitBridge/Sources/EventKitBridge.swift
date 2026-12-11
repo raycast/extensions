@@ -38,6 +38,8 @@ struct CreateEventResponse: Codable {
 struct ListEventsRequest: Codable {
   let startDate: String
   let endDate: String
+  let focusStartDate: String?
+  let focusEndDate: String?
 }
 
 struct ExistingEventDTO: Codable {
@@ -48,6 +50,18 @@ struct ExistingEventDTO: Codable {
   let isAllDay: Bool
   let calendarTitle: String
   let calendarColor: String
+  let availability: String
+}
+
+struct ListEventsResponse: Codable {
+  let events: [ExistingEventDTO]
+  let windowStart: String
+  let windowEnd: String
+  let effectiveWindowEnd: String
+  let truncated: Bool
+  let windowClamped: Bool
+  let focusCovered: Bool
+  let totalMatched: Int
 }
 
 struct BridgeError: LocalizedError {
@@ -404,7 +418,63 @@ private func resolveCalendar(store: EKEventStore, calendarId: String?, calendarN
   )
 }
 
-@raycast func listEvents(payload: ListEventsRequest) throws -> [ExistingEventDTO] {
+private func availabilityString(_ availability: EKEventAvailability) -> String {
+  switch availability {
+  case .busy:
+    return "busy"
+  case .free:
+    return "free"
+  case .tentative:
+    return "tentative"
+  case .unavailable:
+    return "unavailable"
+  case .notSupported:
+    return "notSupported"
+  @unknown default:
+    return "notSupported"
+  }
+}
+
+private func mapEventToDTO(_ event: EKEvent, gregorian: Calendar) -> ExistingEventDTO {
+  let formattedStart: String
+  let formattedEnd: String
+  if event.isAllDay {
+    let startDay = gregorian.startOfDay(for: event.startDate)
+    var rawEnd = event.endDate ?? startDay
+    if rawEnd > startDay {
+      let endComps = gregorian.dateComponents([.hour, .minute, .second], from: rawEnd)
+      if endComps.hour == 0 && endComps.minute == 0 && endComps.second == 0 {
+        rawEnd = rawEnd.addingTimeInterval(-1)
+      }
+    }
+    let endDay = max(startDay, gregorian.startOfDay(for: rawEnd))
+    formattedStart = formatLocalDateOnly(startDay)
+    formattedEnd = formatLocalDateOnly(endDay)
+  } else {
+    formattedStart = formatISO(event.startDate)
+    formattedEnd = formatISO(event.endDate ?? event.startDate)
+  }
+
+  return ExistingEventDTO(
+    id: event.eventIdentifier ?? UUID().uuidString,
+    title: event.title ?? "Busy",
+    startDate: formattedStart,
+    endDate: formattedEnd,
+    isAllDay: event.isAllDay,
+    calendarTitle: event.calendar?.title ?? "Calendar",
+    calendarColor: hexColor(from: event.calendar?.cgColor),
+    availability: availabilityString(event.availability)
+  )
+}
+
+private func eventDedupKey(_ event: EKEvent) -> String {
+  let id = event.eventIdentifier ?? ""
+  let startTs = Int64((event.startDate.timeIntervalSince1970 * 1000).rounded())
+  let endTs = Int64(((event.endDate ?? event.startDate).timeIntervalSince1970 * 1000).rounded())
+  return "\(id)|\(startTs)|\(endTs)|\(event.isAllDay ? 1 : 0)|\(event.title ?? "")"
+}
+
+@raycast func listEvents(payload: ListEventsRequest) throws -> ListEventsResponse {
   let store = try ensureAuthorizedStore()
 
   guard let startDate = parseDateTime(payload.startDate),
@@ -415,11 +485,12 @@ private func resolveCalendar(store: EKEventStore, calendarId: String?, calendarN
 
   let maxWindowSeconds: TimeInterval = 120 * 86_400
   let clampedEnd = min(endDate, startDate.addingTimeInterval(maxWindowSeconds))
+  let windowClamped = endDate > clampedEnd
 
   let predicate = store.predicateForEvents(withStart: startDate, end: clampedEnd, calendars: nil)
   let gregorian = gregorianLocalCalendar()
 
-  let events = store.events(matching: predicate)
+  let matchedDisplay = store.events(matching: predicate)
     .filter { $0.status != .canceled }
     .sorted { a, b in
       if a.startDate != b.startDate {
@@ -427,36 +498,80 @@ private func resolveCalendar(store: EKEventStore, calendarId: String?, calendarN
       }
       return (a.title ?? "") < (b.title ?? "")
     }
-    .prefix(200)
 
-  return events.map { event in
-    let formattedStart: String
-    let formattedEnd: String
-    if event.isAllDay {
-      let startDay = gregorian.startOfDay(for: event.startDate)
-      var rawEnd = event.endDate ?? startDay
-      if rawEnd > startDay {
-        let endComps = gregorian.dateComponents([.hour, .minute, .second], from: rawEnd)
-        if endComps.hour == 0 && endComps.minute == 0 && endComps.second == 0 {
-          rawEnd = rawEnd.addingTimeInterval(-1)
-        }
-      }
-      let endDay = max(startDay, gregorian.startOfDay(for: rawEnd))
-      formattedStart = formatLocalDateOnly(startDay)
-      formattedEnd = formatLocalDateOnly(endDay)
+  let displayCap = 200
+  let totalMatched = matchedDisplay.count
+  let truncated = totalMatched > displayCap
+  var selectedEvents = Array(matchedDisplay.prefix(displayCap))
+
+  var focusCovered = !truncated && !windowClamped
+
+  if let focusStartStr = payload.focusStartDate,
+     let focusEndStr = payload.focusEndDate,
+     let focusStart = parseDateTime(focusStartStr),
+     let focusEnd = parseDateTime(focusEndStr),
+     focusEnd >= focusStart {
+    let displayCoversFocus = !truncated && !windowClamped && focusStart >= startDate && focusEnd <= clampedEnd
+    if displayCoversFocus {
+      focusCovered = true
     } else {
-      formattedStart = formatISO(event.startDate)
-      formattedEnd = formatISO(event.endDate ?? event.startDate)
-    }
+      let maxChunks = 20
+      let maxFocusEvents = 2000
+      let chunkSpan: TimeInterval = 120 * 86_400
+      var seenKeys = Set(selectedEvents.map { eventDedupKey($0) })
+      var cursor = focusStart
+      var chunksQueried = 0
+      var focusEventsCount = 0
+      var complete = true
 
-    return ExistingEventDTO(
-      id: event.eventIdentifier ?? UUID().uuidString,
-      title: event.title ?? "Busy",
-      startDate: formattedStart,
-      endDate: formattedEnd,
-      isAllDay: event.isAllDay,
-      calendarTitle: event.calendar?.title ?? "Calendar",
-      calendarColor: hexColor(from: event.calendar?.cgColor)
-    )
+      while cursor <= focusEnd && chunksQueried < maxChunks {
+        let nextCursor = min(focusEnd, cursor.addingTimeInterval(chunkSpan))
+        let queryEnd = nextCursor == cursor ? cursor.addingTimeInterval(1) : nextCursor
+        let focusPredicate = store.predicateForEvents(withStart: cursor, end: queryEnd, calendars: nil)
+        let chunkEvents = store.events(matching: focusPredicate).filter { $0.status != .canceled }
+        for event in chunkEvents {
+          let key = eventDedupKey(event)
+          if !seenKeys.contains(key) {
+            if focusEventsCount >= maxFocusEvents {
+              complete = false
+              break
+            }
+            seenKeys.insert(key)
+            selectedEvents.append(event)
+            focusEventsCount += 1
+          }
+        }
+        if !complete {
+          break
+        }
+        chunksQueried += 1
+        if nextCursor >= focusEnd {
+          break
+        }
+        cursor = nextCursor
+      }
+      if cursor < focusEnd && chunksQueried >= maxChunks {
+        complete = false
+      }
+      selectedEvents.sort { a, b in
+        if a.startDate != b.startDate {
+          return a.startDate < b.startDate
+        }
+        return (a.title ?? "") < (b.title ?? "")
+      }
+      focusCovered = complete
+    }
   }
+
+  let dtos = selectedEvents.map { mapEventToDTO($0, gregorian: gregorian) }
+  return ListEventsResponse(
+    events: dtos,
+    windowStart: formatISO(startDate),
+    windowEnd: formatISO(endDate),
+    effectiveWindowEnd: formatISO(clampedEnd),
+    truncated: truncated,
+    windowClamped: windowClamped,
+    focusCovered: focusCovered,
+    totalMatched: totalMatched
+  )
 }

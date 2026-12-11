@@ -1,14 +1,10 @@
 import { getPreferenceValues, LaunchProps, openExtensionPreferences, showHUD, showToast, Toast } from "@raycast/api";
 import { formatEventSummary, parseDateInput, resolveCalendarSelection } from "./date-utils";
+import { getSavedDefaultCalendar } from "./default-calendar";
 import { createCalendarEvent, listCalendars } from "./eventkit";
 import { getEffectiveModel, parseNaturalLanguageEvent } from "./llm";
-import { ExtensionPreferences } from "./types";
 
-interface QuickCreateArguments {
-  input: string;
-}
-
-export default async function Command(props: LaunchProps<{ arguments: QuickCreateArguments }>) {
+export default async function Command(props: LaunchProps<{ arguments: Arguments.QuickCreate }>) {
   const input = props.arguments.input?.trim();
   if (!input) {
     await showToast({
@@ -18,23 +14,29 @@ export default async function Command(props: LaunchProps<{ arguments: QuickCreat
     return;
   }
 
-  const prefs = getPreferenceValues<ExtensionPreferences>();
+  const prefs = getPreferenceValues<Preferences>();
+  const provider = prefs.provider ?? "openai";
   const toast = await showToast({
     style: Toast.Style.Animated,
     title: "Creating calendar event…",
-    message: `${prefs.provider} · ${getEffectiveModel(prefs)}`,
+    message: `${provider} · ${getEffectiveModel(prefs)}`,
   });
 
   let created;
   try {
-    const calendars = await listCalendars();
+    const [calendars, savedDefault] = await Promise.all([listCalendars(), getSavedDefaultCalendar()]);
     const parsed = await parseNaturalLanguageEvent(input, prefs, calendars);
-    const selection = resolveCalendarSelection(calendars, parsed.suggestedCalendar, prefs.defaultCalendar);
+    const selection = resolveCalendarSelection(
+      calendars,
+      parsed.suggestedCalendar,
+      savedDefault.calendarLabel,
+      savedDefault.calendarId,
+    );
 
     if (selection.ambiguousMatches && selection.ambiguousMatches.length > 0) {
       const names = selection.ambiguousMatches.map((c) => `${c.title} (${c.source})`).join(", ");
       throw new Error(
-        `Calendar "${selection.query}" is ambiguous (${names}). Set Default Calendar to "Title (Source)" in Preferences or use Create Calendar Event.`,
+        `Calendar "${selection.query}" is ambiguous (${names}). Run "Set Default Calendar" or use Create Calendar Event.`,
       );
     }
 

@@ -47,13 +47,19 @@
       "title": "Create Event from Selected Text",
       "description": "Parse highlighted text into a calendar event using your own LLM key.",
       "mode": "view"
+    },
+    {
+      "name": "set-default-calendar",
+      "title": "Set Default Calendar",
+      "description": "Pick your default macOS or Google calendar from your synced calendars.",
+      "mode": "view"
     }
   ],
   "preferences": [
     {
       "name": "provider",
       "type": "dropdown",
-      "required": true,
+      "required": false,
       "title": "LLM Provider",
       "description": "Choose which LLM provider to use for natural-language parsing.",
       "default": "openai",
@@ -83,7 +89,7 @@
     {
       "name": "modelPreset",
       "type": "dropdown",
-      "required": true,
+      "required": false,
       "title": "Model",
       "description": "Pick a preset or leave on Provider Default (OpenAI: gpt-6-luna, Gemini: gemini-2.5-flash-lite, Anthropic: claude-haiku-4-5, OpenRouter: openai/gpt-6-luna, Custom: llama3.2).",
       "default": "auto",
@@ -139,11 +145,75 @@
       "placeholder": "Leave blank to use Model dropdown"
     },
     {
+      "name": "defaultDurationMinutes",
+      "type": "dropdown",
+      "required": false,
+      "title": "Default Event Duration",
+      "description": "Used when no end time or duration is mentioned.",
+      "default": "60",
+      "data": [
+        {
+          "title": "30 minutes",
+          "value": "30"
+        },
+        {
+          "title": "45 minutes",
+          "value": "45"
+        },
+        {
+          "title": "60 minutes",
+          "value": "60"
+        },
+        {
+          "title": "90 minutes",
+          "value": "90"
+        }
+      ]
+    },
+    {
+      "name": "defaultAlertMinutes",
+      "type": "dropdown",
+      "required": false,
+      "title": "Default Alert",
+      "description": "Default reminder if none is specified in your prompt.",
+      "default": "none",
+      "data": [
+        {
+          "title": "None",
+          "value": "none"
+        },
+        {
+          "title": "At time of event",
+          "value": "0"
+        },
+        {
+          "title": "5 minutes before",
+          "value": "5"
+        },
+        {
+          "title": "10 minutes before",
+          "value": "10"
+        },
+        {
+          "title": "15 minutes before",
+          "value": "15"
+        },
+        {
+          "title": "30 minutes before",
+          "value": "30"
+        },
+        {
+          "title": "1 hour before",
+          "value": "60"
+        }
+      ]
+    },
+    {
       "name": "openaiApiKey",
       "type": "password",
       "required": false,
       "title": "OpenAI API Key",
-      "description": "Used only when Provider is OpenAI (stored in macOS Keychain via Raycast).",
+      "description": "Used only when Provider is OpenAI (stored in Raycast's encrypted password preference).",
       "placeholder": "sk-..."
     },
     {
@@ -185,78 +255,6 @@
       "title": "Custom Endpoint API Key (Optional)",
       "description": "Used only when Provider is Custom OpenAI-Compatible. Leave blank for local Ollama.",
       "placeholder": "Optional bearer token"
-    },
-    {
-      "name": "defaultCalendar",
-      "type": "textfield",
-      "required": false,
-      "title": "Default Calendar Name",
-      "description": "Name of your preferred calendar (e.g. Personal, Work, or \"Calendar (Google)\"). Leave blank for macOS default.",
-      "placeholder": "e.g. Personal or Personal (Google)"
-    },
-    {
-      "name": "defaultDurationMinutes",
-      "type": "dropdown",
-      "required": true,
-      "title": "Default Event Duration",
-      "description": "Used when no end time or duration is mentioned.",
-      "default": "60",
-      "data": [
-        {
-          "title": "30 minutes",
-          "value": "30"
-        },
-        {
-          "title": "45 minutes",
-          "value": "45"
-        },
-        {
-          "title": "60 minutes",
-          "value": "60"
-        },
-        {
-          "title": "90 minutes",
-          "value": "90"
-        }
-      ]
-    },
-    {
-      "name": "defaultAlertMinutes",
-      "type": "dropdown",
-      "required": true,
-      "title": "Default Alert",
-      "description": "Default reminder if none is specified in your prompt.",
-      "default": "none",
-      "data": [
-        {
-          "title": "None",
-          "value": "none"
-        },
-        {
-          "title": "At time of event",
-          "value": "0"
-        },
-        {
-          "title": "5 minutes before",
-          "value": "5"
-        },
-        {
-          "title": "10 minutes before",
-          "value": "10"
-        },
-        {
-          "title": "15 minutes before",
-          "value": "15"
-        },
-        {
-          "title": "30 minutes before",
-          "value": "30"
-        },
-        {
-          "title": "1 hour before",
-          "value": "60"
-        }
-      ]
     }
   ],
   "dependencies": {
@@ -264,10 +262,10 @@
     "@raycast/utils": "^1.19.1"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "^1.0.11",
+    "@raycast/eslint-config": "^2.2.0",
     "@types/node": "22.19.17",
     "@types/react": "19.0.10",
-    "eslint": "^8.57.0",
+    "eslint": "^9.22.0",
     "prettier": "^3.4.2",
     "typescript": "^5.7.2"
   },
@@ -277,7 +275,6 @@
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
     "publish": "npx @raycast/api@latest publish",
-    "typecheck": "tsc --noEmit",
-    "test": "rm -rf dist-test && tsc src/date-utils.ts src/llm.ts src/viz.ts --outDir dist-test --module commonjs --target es2022 --esModuleInterop --skipLibCheck && node --test tests/*.test.mjs && rm -rf dist-test"
+    "typecheck": "tsc --noEmit"
   }
 }

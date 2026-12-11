@@ -13,7 +13,7 @@ Events are written natively through macOS **EventKit**, so any Google, iCloud, o
 Instead of dropping you into a wall of form fields, **Create Calendar Event** lands directly on a zero-input visual preview tailored to the event — with real calendar context, conflict detection, and one-keystroke adjustments.
 
 ### 7-Day Week View
-Events within the current week appear on a stationary hour grid alongside your existing schedule, so nudging times glides the event smoothly along the axis without reorienting.
+Upcoming events within the next 7 days appear on a rolling Today-first stationary hour grid alongside your existing schedule, so nudging times glides the event smoothly along the axis without reorienting.
 
 ![7-Day Week View](metadata/byok-calendar-1.png)
 
@@ -38,6 +38,7 @@ Same-day events render on a focused timeline with a live `NOW` marker, relative 
 | **Create Calendar Event** | Type natural language (or pass it inline as an argument) to preview on an adaptive calendar visual, nudge with arrow shortcuts or clickable **Quick Adjust** pills, and press `↵` to save. |
 | **Quick Create Calendar Event** | One-shot no-view command for instant creation straight from Raycast root search (pairs great with a short alias like `qe`). |
 | **Create Event from Selected Text** | Parses highlighted text from any app into the visual confirmation view. If nothing is selected, prefills clipboard text into the prompt box for review before sending. |
+| **Set Default Calendar** | Pick your default macOS or Google calendar from a live list of synced calendars. Switching calendars inside any preview (`⌘ L`, sidebar pill, or Edit Form) also persists automatically. |
 
 ---
 
@@ -47,14 +48,12 @@ Every adjustment is available both via keyboard and as clickable **Quick Adjust*
 
 | Shortcut | Day / Week / Conflict | Month / Multi-Day / Horizon |
 | --- | --- | --- |
-| `↵` | Save event to calendar | Save event to calendar |
+| `↵` | Save event to calendar | Open Day View *(timed)* · Save *(all-day / multi-day)* |
+| `⌘ ↵` | — | Save event directly |
 | `⌥ ←` / `⌥ →` | Move ±1 day *(or snap alternate date)* | Move ±1 day *(or snap alternate date)* |
 | `⌥ ↑` / `⌥ ↓` | Shift ±30 minutes *(stationary axis)* | Move ±1 week |
-| `⌘ ↑` / `⌘ ↓` | Jump ±1 week *(morphs into Month)* | Jump ±3 months *(morphs into Horizon)* |
-| `⌘ ←` / `⌘ →` | Step ±1 day | Jump ±1 month |
-| `⌘ ⇧ ←` / `⌘ ⇧ →` | Shrink / extend multi-day span (±1d) | Shrink / extend multi-day span (±1d) |
-| `⌘ ⇧ ↑` / `⌘ ⇧ ↓` | Shorten / extend duration (±15m) | — |
-| `⌘ S` | Snap to next free slot *(on conflict)* | — |
+| `⌘ S` | Snap to next free slot *(on conflict)* | Snap to next free slot *(on conflict)* |
+| `⌘ D` | Change duration | Change duration *(timed)* |
 | `⌘ L` | Switch target calendar | Switch target calendar |
 | `⌘ ⇧ A` | Toggle All-Day / Timed | Toggle All-Day / Timed |
 | `⌘ E` | Open full Edit Form | Open full Edit Form |
@@ -77,7 +76,7 @@ Open **Raycast Settings → Extensions → BYOK Natural Language Calendar** and 
 | **OpenRouter** | `openai/gpt-6-luna` | Supports OpenAI, Gemini, Claude & custom slugs |
 | **Custom (Ollama, Groq, etc.)** | `llama3.2` | Local `http://localhost` or any `https://` OpenAI-compatible API |
 
-You can also choose any model preset from the dropdown, supply a **Custom Model Override**, and set a **Default Calendar Name** (e.g. `Personal` or `Calendar (Google)` if you have matching names across accounts).
+You can also choose any model preset from the dropdown or supply a **Custom Model Override**. To change your default calendar, run **Set Default Calendar** or switch calendars inside any event preview (`⌘ L`, clicking the Calendar pill, or the Edit Form) — your choice persists automatically across all commands.
 
 ### 3. Grant Calendar access
 On first run, macOS will prompt to allow Raycast to access Calendars. If you grant permission later in **System Settings → Privacy & Security → Calendars**, press `⌘ ⇧ C` inside the extension to reload calendars immediately.
@@ -86,6 +85,6 @@ On first run, macOS will prompt to allow Raycast to access Calendars. If you gra
 
 ## Privacy & Security
 
-- **Scoped Keychain storage:** Each LLM provider has its own Raycast password field so switching providers never sends one provider's key to another endpoint.
+- **Scoped password preferences:** Each LLM provider has its own Raycast password preference (stored in Raycast's local encrypted database) so switching providers never sends one provider's key to another endpoint.
 - **Transport safety:** Custom non-localhost base URLs require `https://`.
 - **No silent clipboard uploads:** **Create Event from Selected Text** never sends clipboard text to an LLM without showing it in the prompt box for confirmation first.
