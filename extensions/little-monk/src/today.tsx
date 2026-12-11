@@ -19,6 +19,13 @@ export default function TodayCommand(props: LaunchProps<{ launchContext?: TodayL
   const [selectedId, setSelectedId] = useState<string | undefined>(props.launchContext?.selectedId);
   const appliedLaunchSelection = useRef(false);
 
+  useEffect(() => {
+    const requested = props.launchContext?.selectedId;
+    if (!requested || appliedLaunchSelection.current || !snapshot) return;
+    setSelectedId(requested);
+    appliedLaunchSelection.current = true;
+  }, [props.launchContext?.selectedId, snapshot]);
+
   async function toggleDone(taskId: string, title: string, done: boolean) {
     try {
       await completeTask(taskId, done);
@@ -103,13 +110,6 @@ export default function TodayCommand(props: LaunchProps<{ launchContext?: TodayL
   const capturedTasks = snapshot?.capturedTasks ?? [];
   const stones = snapshot?.stones;
   const offersClose = stones !== undefined && (stones.doingCount >= 2 || new Date().getHours() >= 18);
-
-  useEffect(() => {
-    const requested = props.launchContext?.selectedId;
-    if (!requested || appliedLaunchSelection.current || !snapshot) return;
-    setSelectedId(requested);
-    appliedLaunchSelection.current = true;
-  }, [props.launchContext?.selectedId, snapshot]);
 
   const commonActions = (
     <ActionPanel.Section title="Little Monk">
