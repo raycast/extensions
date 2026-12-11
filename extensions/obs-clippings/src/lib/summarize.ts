@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { AI, environment } from "@raycast/api";
 import { codexComplete, listCodexModels } from "./codex";
+import { sleep, waitForRaycastAISlot } from "./rate-limit";
 
 export type ProviderId = "raycast" | "anthropic" | "openai" | "codex";
 
@@ -36,11 +37,15 @@ const DEFAULT_MAX_INPUT_TOKENS: Record<ProviderId, number> = {
   codex: 100_000,
 };
 
-// Room for the instructions and the per-part framing text in each request.
+// Room for the per-part framing text in each request, and for the token estimate being off.
 const PROMPT_OVERHEAD_TOKENS = 500;
-const MIN_INPUT_TOKENS = 1_000;
+// Below this, parts are too small to summarize usefully, so the setting is rejected instead.
+const MIN_CHUNK_TOKENS = 250;
 const MAX_REDUCE_ROUNDS = 4;
 const REQUEST_TIMEOUT_MS = 5 * 60_000;
+// Retries for a Raycast AI request refused by its rate limit, waiting 20, 40, then 60 seconds.
+const RATE_LIMIT_RETRIES = 3;
+const RATE_LIMIT_RETRY_MS = 20_000;
 
 // Models that accept `output_config.effort` and the server-side refusal fallback.
 const ANTHROPIC_MODELS_WITH_EFFORT_AND_FALLBACK = new Set([
@@ -99,21 +104,36 @@ export async function summarize(
   config: SummarizerConfig,
   onProgress?: (message: string) => void,
 ): Promise<string> {
-  const complete = createCompleter(config);
   const maxInput = config.maxInputTokens ?? DEFAULT_MAX_INPUT_TOKENS[config.provider];
-  const budget = Math.max(MIN_INPUT_TOKENS, maxInput - estimateTokens(config.prompt) - PROMPT_OVERHEAD_TOKENS);
+  const reserved = estimateTokens(config.prompt) + PROMPT_OVERHEAD_TOKENS;
+  // What is left of the limit for article text. It is never raised above the limit the user set.
+  const budget = maxInput - reserved;
+  if (budget < MIN_CHUNK_TOKENS) {
+    throw new Error(
+      `Max Input Tokens is ${maxInput}, which leaves too little room for the article: ` +
+        `the instructions need about ${reserved} tokens. Set it to at least ${reserved + MIN_CHUNK_TOKENS}.`,
+    );
+  }
+
+  // The step being worked on. A provider can show its own message while it waits, then restore this one.
+  let step = "";
+  const report = (message: string) => {
+    step = message;
+    onProgress?.(message);
+  };
+  const complete = createCompleter(config, (message) => onProgress?.(message ?? step));
 
   let input = text;
   for (let round = 0; round < MAX_REDUCE_ROUNDS; round++) {
     const chunks = splitIntoChunks(input, budget);
     if (chunks.length === 1) {
-      onProgress?.("Summarizing the article…");
+      report("Summarizing the article…");
       return (await complete(config.prompt, chunks[0])).trim();
     }
 
     const partSummaries: string[] = [];
     for (const [index, chunk] of chunks.entries()) {
-      onProgress?.(`Summarizing part ${index + 1} of ${chunks.length}…`);
+      report(`Summarizing part ${index + 1} of ${chunks.length}…`);
       partSummaries.push(
         await complete(
           `You are reading part ${index + 1} of ${chunks.length} of a longer article. ` +
@@ -128,10 +148,13 @@ export async function summarize(
   throw new Error("The article is too long to summarize within the Max Input Tokens setting.");
 }
 
-function createCompleter(config: SummarizerConfig): Complete {
+/** Shows a message while a provider waits, or restores the current step's message when called without one. */
+type Notify = (message?: string) => void;
+
+function createCompleter(config: SummarizerConfig, notify: Notify): Complete {
   switch (config.provider) {
     case "raycast":
-      return raycastCompleter(config.model);
+      return raycastCompleter(config.model, notify);
     case "anthropic":
       return anthropicCompleter(config);
     case "openai":
@@ -152,17 +175,39 @@ function isRaycastModel(model: string | undefined): model is AI.Model {
   return !!model && (Object.values(AI.Model) as string[]).includes(model);
 }
 
-function raycastCompleter(model?: string): Complete {
+// Raycast doesn't document the error a rate-limited request fails with, so this goes by its message.
+function isRateLimitError(error: unknown): boolean {
+  return /rate.?limit|too many requests|\b429\b/i.test(error instanceof Error ? error.message : String(error));
+}
+
+/**
+ * Raycast AI limits requests per minute and per hour, and a long article takes one request per part.
+ * Requests are paced to stay within the limit, and one the limit still refuses is retried,
+ * so the parts already summarized aren't thrown away.
+ */
+function raycastCompleter(model: string | undefined, notify: Notify): Complete {
   if (!environment.canAccess(AI)) {
     throw new Error(
       "Raycast AI needs a Raycast Pro subscription. Choose Anthropic, Codex or an OpenAI-compatible endpoint in the extension preferences.",
     );
   }
-  return (instructions, input) =>
-    AI.ask(`${instructions}\n\n${input}`, {
-      creativity: "low",
-      ...(isRaycastModel(model) ? { model } : {}),
-    });
+  return async (instructions, input) => {
+    for (let attempt = 0; ; attempt++) {
+      await waitForRaycastAISlot((seconds) => notify(`Waiting ${seconds} s for Raycast AI's request limit…`));
+      notify();
+      try {
+        return await AI.ask(`${instructions}\n\n${input}`, {
+          creativity: "low",
+          ...(isRaycastModel(model) ? { model } : {}),
+        });
+      } catch (error) {
+        if (!isRateLimitError(error) || attempt >= RATE_LIMIT_RETRIES) throw error;
+        const delay = RATE_LIMIT_RETRY_MS * (attempt + 1);
+        notify(`Raycast AI is rate limited. Trying again in ${delay / 1000} s…`);
+        await sleep(delay);
+      }
+    }
+  };
 }
 
 function anthropicCompleter(config: SummarizerConfig): Complete {

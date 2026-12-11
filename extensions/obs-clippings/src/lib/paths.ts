@@ -8,10 +8,15 @@ const INVALID_CHARS = /[<>:"/\\|?*\u0000-\u001F]/;
 // Device names Windows reserves regardless of extension ("CON", "nul.md", "COM1.txt"...).
 const RESERVED_NAMES = /^(CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|COM[0-9¹²³]|LPT[0-9¹²³])$/i;
 
-// Leaves room for the vault path and a " (999).md" suffix within the 255-character name limit.
+// Leaves room for the vault path within Windows' 260-character path limit.
 const MAX_NAME_LENGTH = 200;
 
 const MAX_COLLISION_SUFFIX = 999;
+
+// A file name can take 255 bytes of UTF-8 on macOS and Linux, and 255 UTF-16 units on Windows.
+// A name never has more UTF-16 units than UTF-8 bytes, so the byte count covers both.
+// The longest suffix a clipping can get is taken off first.
+const MAX_NAME_BYTES = 255 - Buffer.byteLength(` (${MAX_COLLISION_SUFFIX}).md`, "utf8");
 
 /**
  * Returns a reason the name can't be used as a file or folder name, or undefined if it's fine.
@@ -22,6 +27,10 @@ export function validateFileName(name: string): string | undefined {
   if (INVALID_CHARS.test(name)) return "Name can't contain < > : \" / \\ | ? * or control characters.";
   if (/[. ]$/.test(name)) return "Name can't end with a dot or a space.";
   if (name.length > MAX_NAME_LENGTH) return `Name is longer than ${MAX_NAME_LENGTH} characters.`;
+  const bytes = Buffer.byteLength(name, "utf8");
+  if (bytes > MAX_NAME_BYTES) {
+    return `Name is too long: it takes ${bytes} bytes and a file name allows ${MAX_NAME_BYTES}. Accented and non-Latin characters take 2 to 4 bytes each.`;
+  }
 
   // Windows ignores everything after the first dot (and trailing spaces before it) when matching device names.
   const stem = name.split(".")[0].trimEnd();
@@ -60,7 +69,8 @@ export function resolveClippingFolder(vaultRoot: string, segments: string[]): st
   const root = path.resolve(vaultRoot);
   const folder = path.join(root, ...segments);
   const relative = path.relative(root, folder);
-  if (relative.startsWith("..") || path.isAbsolute(relative)) {
+  // Only the parent segment itself leaves the root; a folder such as "..notes" doesn't.
+  if (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
     throw new Error("Sub-folder resolves outside the vault clipping location.");
   }
   return folder;

@@ -1,10 +1,12 @@
-import { spawn } from "node:child_process";
-import { existsSync, promises as fs } from "node:fs";
+import { execFile, spawn, type ChildProcess } from "node:child_process";
+import { existsSync, promises as fs, readFileSync, realpathSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
 const RUN_TIMEOUT_MS = 5 * 60_000;
 const LIST_TIMEOUT_MS = 30_000;
+// How long to wait for Codex to go away after a timeout before reporting the timeout anyway.
+const KILL_GRACE_MS = 5_000;
 
 // Codex features that give the model tools. Summarizing needs none, and the article text is untrusted
 // web content, so every way for it to run commands, open apps or drive a browser is switched off.
@@ -12,36 +14,130 @@ const DISABLED_FEATURES = ["shell_tool", "unified_exec", "apps", "browser_use", 
 
 const MODEL_SLUG = /^[\w.:/-]+$/;
 
-/** Finds the Codex CLI. Raycast doesn't always inherit the shell's PATH, so common install locations are checked too. */
+const NOT_FOUND = "Couldn't find the Codex CLI. Install it, or set Codex Path in the extension preferences.";
+
+/**
+ * npm installs Codex on Windows as a `codex.cmd` script that starts the real `codex.exe`.
+ * Scripts can only run through a shell, which would turn the arguments into shell text,
+ * so this finds the executable the script starts.
+ */
+function nativeCodexForShim(shim: string): string | undefined {
+  const shimDir = path.dirname(shim);
+  const packageDirs = [path.join(shimDir, "node_modules", "@openai", "codex")];
+  try {
+    // The script names the package's entry point relative to its own folder (%dp0% or %~dp0).
+    const entry = /%(?:~dp0|dp0%)\\?([^"\r\n]*?)\\bin\\codex\.js/i.exec(readFileSync(shim, "utf8"));
+    if (entry) packageDirs.unshift(path.resolve(shimDir, entry[1]));
+  } catch {
+    // Not a readable script; the standard npm layout above is still tried.
+  }
+
+  const x64 = ["win32-x64", "x86_64-pc-windows-msvc"];
+  const arm64 = ["win32-arm64", "aarch64-pc-windows-msvc"];
+  const platforms = process.arch === "arm64" ? [arm64, x64] : [x64, arm64];
+
+  for (const packageDir of packageDirs) {
+    let realDir = packageDir;
+    try {
+      realDir = realpathSync(packageDir);
+    } catch {
+      // Keep the path as given.
+    }
+    for (const [name, triple] of platforms) {
+      const candidates = [
+        // The platform package, nested under @openai/codex or installed beside it.
+        path.join(packageDir, "node_modules", "@openai", `codex-${name}`, "vendor", triple, "bin", "codex.exe"),
+        path.join(realDir, "..", `codex-${name}`, "vendor", triple, "bin", "codex.exe"),
+        // Older releases shipped the executable inside @openai/codex itself.
+        path.join(packageDir, "vendor", triple, "bin", "codex.exe"),
+        path.join(packageDir, "vendor", triple, "codex", "codex.exe"),
+      ];
+      const found = candidates.find((candidate) => existsSync(candidate));
+      if (found) return found;
+    }
+  }
+  return undefined;
+}
+
+/** Looks a command up the way Windows does, but only accepts an executable or an npm script that leads to one. */
+function findOnWindowsPath(name: string): string | undefined {
+  for (const dir of (process.env.PATH ?? "").split(path.delimiter).filter(Boolean)) {
+    const exe = path.join(dir, `${name}.exe`);
+    if (existsSync(exe)) return exe;
+    const shim = path.join(dir, `${name}.cmd`);
+    if (existsSync(shim)) {
+      const native = nativeCodexForShim(shim);
+      if (native) return native;
+    }
+  }
+  return undefined;
+}
+
+function resolveWindowsCodex(configured?: string): string {
+  const home = os.homedir();
+  const value = configured?.trim().replace(/^"(.*)"$/, "$1");
+
+  if (value) {
+    if (/\.exe$/i.test(value)) return value;
+    // A bare command name, as typed in a terminal.
+    if (!/[\\/]/.test(value)) {
+      const found = findOnWindowsPath(value.replace(/\.(cmd|bat|ps1)$/i, ""));
+      if (found) return found;
+      throw new Error(NOT_FOUND);
+    }
+    if (!path.extname(value) && existsSync(`${value}.exe`)) return `${value}.exe`;
+    // A script such as npm's codex.cmd, or the extensionless file beside it.
+    const shim = /\.(cmd|bat|ps1)$/i.test(value) ? value : `${value}.cmd`;
+    const native = nativeCodexForShim(shim);
+    if (native) return native;
+    throw new Error(
+      `Codex Path points to a script (${path.basename(value)}), and the codex.exe it starts wasn't found. Set Codex Path to codex.exe itself.`,
+    );
+  }
+
+  const npmDir = path.join(process.env.APPDATA ?? path.join(home, "AppData", "Roaming"), "npm");
+  const candidates = [
+    nativeCodexForShim(path.join(npmDir, "codex.cmd")),
+    path.join(home, "scoop", "shims", "codex.exe"),
+    path.join(
+      process.env.LOCALAPPDATA ?? path.join(home, "AppData", "Local"),
+      "Microsoft",
+      "WinGet",
+      "Links",
+      "codex.exe",
+    ),
+    path.join(home, ".local", "bin", "codex.exe"),
+  ];
+  const found = candidates.find((candidate) => candidate && existsSync(candidate)) ?? findOnWindowsPath("codex");
+  if (!found) throw new Error(NOT_FOUND);
+  return found;
+}
+
+/**
+ * Finds the Codex CLI. Raycast doesn't always inherit the shell's PATH, so common install locations are checked too.
+ * On Windows the result is always an .exe, so it can be started without a shell.
+ */
 export function resolveCodexCommand(configured?: string): string {
+  if (process.platform === "win32") return resolveWindowsCodex(configured);
   if (configured?.trim()) return configured.trim();
 
   const home = os.homedir();
-  const candidates =
-    process.platform === "win32"
-      ? [
-          path.join(process.env.APPDATA ?? path.join(home, "AppData", "Roaming"), "npm", "codex.cmd"),
-          path.join(home, "scoop", "shims", "codex.exe"),
-          path.join(
-            process.env.LOCALAPPDATA ?? path.join(home, "AppData", "Local"),
-            "Microsoft",
-            "WinGet",
-            "Links",
-            "codex.exe",
-          ),
-        ]
-      : [
-          "/opt/homebrew/bin/codex",
-          "/usr/local/bin/codex",
-          path.join(home, ".local", "bin", "codex"),
-          path.join(home, ".npm-global", "bin", "codex"),
-        ];
+  const candidates = [
+    "/opt/homebrew/bin/codex",
+    "/usr/local/bin/codex",
+    path.join(home, ".local", "bin", "codex"),
+    path.join(home, ".npm-global", "bin", "codex"),
+  ];
   return candidates.find((candidate) => existsSync(candidate)) ?? "codex";
 }
 
-/** Quotes an argument for cmd.exe, which runs .cmd shims such as the npm-installed codex.cmd. */
-function quoteForCmd(arg: string): string {
-  return /^[\w.:/\\=-]+$/.test(arg) ? arg : `"${arg.replace(/"/g, '""')}"`;
+/** Stops the process and anything it started. On Windows `child.kill()` would leave its children running. */
+function killTree(child: ChildProcess) {
+  if (process.platform === "win32" && child.pid) {
+    execFile("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true }, () => undefined);
+  } else {
+    child.kill("SIGKILL");
+  }
 }
 
 function runCodex(
@@ -49,37 +145,42 @@ function runCodex(
   args: string[],
   options: { stdin?: string; cwd: string; timeoutMs: number },
 ): Promise<{ stdout: string; stderr: string }> {
-  // .cmd and .bat files can only be started through the shell on Windows.
-  const viaShell = process.platform === "win32" && !/\.exe$/i.test(command);
-  const child = viaShell
-    ? spawn([command, ...args].map(quoteForCmd).join(" "), { cwd: options.cwd, shell: true, windowsHide: true })
-    : spawn(command, args, { cwd: options.cwd, windowsHide: true });
-
   return new Promise((resolve, reject) => {
+    // Always an argument array and never a shell: the arguments include file paths.
+    const child = spawn(command, args, { cwd: options.cwd, windowsHide: true });
+
     let stdout = "";
     let stderr = "";
+    let timedOut = false;
+    let giveUp: NodeJS.Timeout | undefined;
+    const timeoutError = () => new Error(`Codex didn't finish within ${Math.round(options.timeoutMs / 1000)} seconds.`);
+
     const timer = setTimeout(() => {
-      child.kill();
-      reject(new Error(`Codex didn't finish within ${Math.round(options.timeoutMs / 1000)} seconds.`));
+      timedOut = true;
+      killTree(child);
+      // The promise settles on "close", once the process is gone, so the caller can remove its folder.
+      // If the process can't be stopped, don't keep the caller waiting.
+      giveUp = setTimeout(() => reject(timeoutError()), KILL_GRACE_MS);
     }, options.timeoutMs);
 
     child.stdout.on("data", (chunk) => (stdout += chunk));
     child.stderr.on("data", (chunk) => (stderr += chunk));
+    // Codex may exit before reading all of its input, for example when it isn't signed in.
+    // Without a listener that EPIPE would be thrown; "close" reports why Codex exited instead.
+    child.stdin.on("error", () => undefined);
     child.on("error", (error: NodeJS.ErrnoException) => {
       clearTimeout(timer);
-      reject(
-        error.code === "ENOENT"
-          ? new Error("Couldn't find the Codex CLI. Install it, or set Codex Path in the extension preferences.")
-          : error,
-      );
+      clearTimeout(giveUp);
+      reject(error.code === "ENOENT" ? new Error(NOT_FOUND) : error);
     });
     child.on("close", (code) => {
       clearTimeout(timer);
-      if (code === 0) {
+      clearTimeout(giveUp);
+      if (timedOut) {
+        reject(timeoutError());
+      } else if (code === 0) {
         resolve({ stdout, stderr });
-      } else if (viaShell && code === 1 && /not recognized/i.test(stderr)) {
-        reject(new Error("Couldn't find the Codex CLI. Install it, or set Codex Path in the extension preferences."));
-      } else if (/log ?in|auth/i.test(stderr) && /not|required|expired/i.test(stderr)) {
+      } else if (/log(ged)? ?in|sign(ed)? ?in|auth/i.test(stderr) && /not|required|expired|again/i.test(stderr)) {
         reject(new Error("Codex isn't signed in. Run `codex login` in a terminal."));
       } else {
         const lastLine = stderr.trim().split(/\r?\n/).filter(Boolean).pop() ?? "";
