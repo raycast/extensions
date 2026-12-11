@@ -1,0 +1,131 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "clapback",
+  "title": "Clapback",
+  "description": "Turn a screenshot or copied image into memes that reply to it, then copy or paste one.",
+  "icon": "extension-icon.png",
+  "author": "nazihkalo",
+  "categories": [
+    "Fun",
+    "Media"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "meme-from-screenshot",
+      "title": "Make Meme from Screenshot",
+      "subtitle": "Clapback",
+      "description": "Select part of the screen, then pick a meme that replies to it.",
+      "mode": "no-view"
+    },
+    {
+      "name": "meme-from-clipboard",
+      "title": "Make Meme from Clipboard",
+      "subtitle": "Clapback",
+      "description": "Pick a meme that replies to the image on the clipboard.",
+      "mode": "view"
+    },
+    {
+      "name": "set-license-key",
+      "title": "Set License Key",
+      "subtitle": "Clapback",
+      "description": "Unlock unlimited memes with your Clapback for Raycast license key.",
+      "mode": "view"
+    },
+    {
+      "name": "manage-subscription",
+      "title": "Manage Subscription",
+      "subtitle": "Clapback",
+      "description": "Cancel, change your card, or see receipts for Clapback for Raycast.",
+      "mode": "no-view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "appKey",
+      "title": "Developer Key",
+      "description": "Only for Clapback's developer: the Worker's APP_SHARED_SECRET. Leave empty.",
+      "type": "password",
+      "required": false,
+      "placeholder": "Leave empty"
+    },
+    {
+      "name": "apiUrl",
+      "title": "API URL",
+      "description": "Where the Clapback Worker runs.",
+      "type": "textfield",
+      "required": false,
+      "default": "https://clapback.meme",
+      "placeholder": "https://clapback.meme"
+    },
+    {
+      "name": "font",
+      "title": "Caption Font",
+      "description": "Like the app's setting: Auto picks per template.",
+      "type": "dropdown",
+      "required": false,
+      "default": "auto",
+      "data": [
+        {
+          "title": "Auto",
+          "value": "auto"
+        },
+        {
+          "title": "Impact",
+          "value": "impact"
+        },
+        {
+          "title": "TikTok",
+          "value": "clean"
+        }
+      ]
+    },
+    {
+      "name": "layout",
+      "title": "Caption Layout",
+      "description": "Text on the picture, or one caption in a white strip above it.",
+      "type": "dropdown",
+      "required": false,
+      "default": "boxes",
+      "data": [
+        {
+          "title": "On the picture",
+          "value": "boxes"
+        },
+        {
+          "title": "Caption bar",
+          "value": "bar"
+        }
+      ]
+    },
+    {
+      "name": "watermark",
+      "label": "Add the clapback.meme credit",
+      "description": "The small credit in the corner of each meme.",
+      "type": "checkbox",
+      "required": false,
+      "default": false
+    }
+  ],
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.16.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.3",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.2",
+    "typescript": "^6.0.3"
+  },
+  "platforms": [
+    "macOS"
+  ]
+}
