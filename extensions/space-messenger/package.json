@@ -7,7 +7,8 @@
   "author": "mariooc14",
   "license": "MIT",
   "platforms": [
-    "macOS"
+    "macOS",
+    "Windows"
   ],
   "categories": [
     "Communication"
@@ -33,6 +34,14 @@
       "subtitle": "Webex",
       "description": "Find a Webex contact and compose a direct message.",
       "mode": "view"
+    },
+    {
+      "name": "refresh-recent-contacts",
+      "title": "Refresh Recent Contacts",
+      "subtitle": "Webex",
+      "description": "Refreshes recent direct contacts in the background.",
+      "mode": "no-view",
+      "interval": "5m"
     },
     {
       "name": "manage-connection",

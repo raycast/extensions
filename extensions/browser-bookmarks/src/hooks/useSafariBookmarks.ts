@@ -3,6 +3,7 @@ import { promisify } from "util";
 
 import { useCachedPromise } from "@raycast/utils";
 import { bplistParser, readFile } from "simple-plist";
+import { useMemo } from "react";
 
 import { BROWSERS_BUNDLE_ID } from "./useAvailableBrowsers";
 
@@ -104,22 +105,31 @@ function getFolders(bookmark: BookmarkFolder | BookmarkItem, hierarchy = ""): Fo
 }
 
 export default function useSafariBookmarks(enabled: boolean) {
+  // Only the flattened lists are cached: caching the whole plist would serialize every Reading List preview too.
   const { data, isLoading, mutate, error } = useCachedPromise(
-    (enabled) => {
-      return enabled ? (readPlist(PLIST_PATH) as Promise<BookmarkFolder>) : Promise.resolve();
+    async (enabled) => {
+      if (!enabled) {
+        return;
+      }
+
+      const root = (await readPlist(PLIST_PATH)) as BookmarkFolder;
+      return { bookmarks: getBookmarks(root), folders: getFolders(root) };
     },
     [enabled],
   );
-  const bookmarks = data ? getBookmarks(data) : [];
-  const folders = data ? getFolders(data) : [];
+
+  const bookmarks = useMemo(
+    () => (data?.bookmarks ?? []).map((bookmark) => ({ ...bookmark, browser: BROWSERS_BUNDLE_ID.safari })),
+    [data],
+  );
+  const folders = useMemo(
+    () => (data?.folders ?? []).map((folder) => ({ ...folder, browser: BROWSERS_BUNDLE_ID.safari })),
+    [data],
+  );
 
   return {
-    bookmarks: bookmarks.map((bookmark) => {
-      return { ...bookmark, browser: BROWSERS_BUNDLE_ID.safari };
-    }),
-    folders: folders.map((folder) => {
-      return { ...folder, browser: BROWSERS_BUNDLE_ID.safari };
-    }),
+    bookmarks,
+    folders,
     isLoading,
     mutate,
     error,

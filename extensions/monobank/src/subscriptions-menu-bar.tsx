@@ -1,13 +1,4 @@
-import {
-  Clipboard,
-  Icon,
-  LaunchType,
-  MenuBarExtra,
-  getPreferenceValues,
-  launchCommand,
-  openExtensionPreferences,
-  showHUD,
-} from "@raycast/api";
+import { Clipboard, Icon, MenuBarExtra, getPreferenceValues, openExtensionPreferences, showHUD } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { Fragment } from "react";
 import { getTokenError, getTokenFingerprint } from "./api/monobank";
@@ -16,17 +7,11 @@ import MenuBarFooter, {
   OpenCommandItem,
   openCommand,
   relaunchCommand,
+  syncStatements,
 } from "./components/MenuBarFooter";
-import { RATES_TTL } from "./data/constants";
 import { shortcuts } from "./data/shortcuts";
-import { fetchClientInfo } from "./services/clientInfo";
-import { getDisplayNames } from "./services/format";
-import { loadRates } from "./services/rates";
-import { getHistoryCutoff } from "./services/statement";
-import { detectStoredSubscriptions, getHistoryStart } from "./services/subscriptions";
-import { Currency, CurrencyRate, Subscription } from "./types";
+import { MenuSubscription, loadMenuSubscriptions } from "./services/subscriptions";
 import {
-  costOf,
   formatAmount,
   formatCadence,
   formatDate,
@@ -34,93 +19,9 @@ import {
   formatNextDate,
   formatPerPerson,
   formatPlainAmount,
-  getMonthlyTotal,
   getSubscriptionMenuBarTitle,
-  getSubscriptionTitle,
   isUpcoming,
 } from "./utils";
-
-/** A subscription with only what the menu shows, so the cached data stays small (no charges or accounts). */
-interface MenuSubscription {
-  key: string;
-  title: string;
-  cadence: Subscription["cadence"];
-  status: Subscription["status"];
-  amount: number;
-  currency: Currency;
-  /** `amount` in UAH at monobank's rates, when it's charged in another currency and the rates are known. */
-  amountUah?: number;
-  /** How many people share it, when it's a family subscription. */
-  seats?: number;
-  nextDate: number;
-  accountId: string;
-  accountName?: string;
-  icon: Icon;
-}
-
-/** History that starts more than a day after where "Sync Statements" loads it to is still loading. */
-const HISTORY_SLACK = 86_400;
-
-/**
- * The visible subscriptions of the token identified by `scope`, found in the stored statements, with their monthly
- * total in UAH. Makes no statement requests. The scope is part of the arguments, so Raycast's cache of one token's
- * subscriptions is never shown for another token.
- */
-async function loadMenuSubscriptions(scope: string) {
-  const now = Date.now();
-  const loaded = await fetchClientInfo();
-  const { subscriptions, statements } = await detectStoredSubscriptions(loaded, now);
-  const visible = subscriptions.filter((subscription) => !subscription.hidden);
-  const names = getDisplayNames(loaded.items);
-
-  let rates: CurrencyRate[] = [];
-  let monthlyTotal: number | undefined;
-  try {
-    ({ rates } = await loadRates(RATES_TTL));
-    monthlyTotal = getMonthlyTotal(
-      visible.filter((subscription) => subscription.status === "active"),
-      rates,
-    );
-  } catch (error) {
-    // Rates only add the totals.
-    console.error(error);
-  }
-
-  const synced = statements.filter(({ statement }) => statement.syncedAt > 0);
-  const cutoff = getHistoryCutoff(now);
-  const starts = synced.map(({ statement }) => ({
-    start: getHistoryStart(statement),
-    target: Math.max(cutoff, statement.historyFrom ?? 0),
-  }));
-  const knownStarts = starts.map(({ start }) => start).filter((start): start is number => start !== undefined);
-
-  return {
-    subscriptions: visible.map((subscription): MenuSubscription => ({
-      key: subscription.key,
-      title: getSubscriptionTitle(subscription),
-      cadence: subscription.cadence,
-      status: subscription.status,
-      amount: subscription.amount,
-      currency: subscription.currency,
-      amountUah:
-        subscription.currency.code === "UAH"
-          ? undefined
-          : costOf(rates, subscription.amount, subscription.currency.code, "UAH")?.result,
-      seats: subscription.seats,
-      nextDate: subscription.nextDate,
-      accountId: subscription.account.id,
-      accountName: names.get(subscription.account.id),
-      icon: subscription.category.icon,
-    })),
-    monthlyTotal,
-    hasHistory: synced.some(({ statement }) => statement.items.length > 0),
-    historySince: knownStarts.length ? Math.max(...knownStarts) : undefined,
-    isPartial: starts.some(({ start, target }) => start === undefined || start > target + HISTORY_SLACK),
-    oldestSyncedAt: synced.length ? Math.min(...synced.map(({ statement }) => statement.syncedAt)) : undefined,
-    stale: loaded.stale,
-    scope,
-  };
-}
 
 function openSubscription(key: string) {
   return openCommand("subscriptions", { selectedKey: key });
@@ -129,16 +30,6 @@ function openSubscription(key: string) {
 async function copy(text: string) {
   await Clipboard.copy(text);
   await showHUD("Copied to Clipboard");
-}
-
-async function syncStatements() {
-  try {
-    await launchCommand({ name: "sync-statements", type: LaunchType.Background });
-    await showHUD("Syncing statements in the background");
-  } catch (error) {
-    console.error(error);
-    await showHUD('Enable the "Sync Statements" command to load your history');
-  }
 }
 
 export default function Command() {

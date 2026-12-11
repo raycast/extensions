@@ -21,3 +21,9 @@ Enter any word to check whether it has been discovered before. The command shows
 ### Word Stats
 
 View overall Word Research stats, including total discoveries, total indexed words, and the current top searched words leaderboard.
+
+## Widgets
+
+### Top Word
+
+Keep the top searched word, total discoveries, and total indexed words in view above Raycast's root search. Select the card to open Word Stats.

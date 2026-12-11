@@ -1,8 +1,17 @@
 import { Action, ActionPanel, Detail, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
-import { useForm } from "@raycast/utils";
+import { useForm, usePromise } from "@raycast/utils";
 import { readFile, stat } from "node:fs/promises";
 import { basename } from "node:path";
-import { INSTALL_COMMAND, LIBRARY_PAGE, PLAN_PAGE, slashtype, type ImportResult } from "./api";
+import {
+  currentKey,
+  INSTALL_COMMAND,
+  LIBRARY_PAGE,
+  MAC_DOWNLOAD,
+  PLAN_PAGE,
+  slashtype,
+  type ImportResult,
+} from "./api";
+import { Connect } from "./connect";
 
 const MAX_BYTES = 1_000_000;
 
@@ -19,7 +28,9 @@ function report(result: ImportResult): string {
       `- ${plural(result.existing, "keyword was", "keywords were")} already in your library and left as they are.`,
     );
   if (result.leftOut)
-    lines.push(`- ${plural(result.leftOut, "snippet did", "snippets did")} not fit in a free library.`);
+    lines.push(
+      `- **${plural(result.leftOut, "snippet did", "snippets did")} not fit in the free library** (20 snippets on 1 Mac). The Personal library holds all of them, unlimited, on up to 5 Macs, for $39 once or $3 a month: choose **Get the Personal Library** below, then import this file again. Keywords already in your library stay as they are.`,
+    );
   if (result.noKeyword)
     lines.push(
       `- ${plural(result.noKeyword, "snippet has", "snippets have")} no keyword, so Slashtype cannot type ${result.noKeyword === 1 ? "it" : "them"}.`,
@@ -34,13 +45,13 @@ function report(result: ImportResult): string {
     );
   if (result.placeholders)
     lines.push(
-      `- ${plural(result.placeholders, "snippet holds", "snippets hold")} a Raycast placeholder such as {clipboard}, which types as plain text.`,
+      `- ${plural(result.placeholders, "snippet holds", "snippets hold")} a Raycast placeholder Slashtype does not fill (such as {argument} or {selection}), which types as plain text. {clipboard}, {cursor}, {date}, {time}, {datetime}, {day} and {uuid} keep working.`,
     );
   lines.push(
     "",
     "## Type them in every app",
     "",
-    "Run this once in Terminal on each Mac, then allow Slashtype under System Settings > Privacy & Security > Accessibility:",
+    `Install Slashtype on each Mac: [download it](${MAC_DOWNLOAD}) (notarized by Apple), or run this once in Terminal. Then allow Slashtype under System Settings > Privacy & Security > Accessibility:`,
     "",
     "```",
     INSTALL_COMMAND,
@@ -57,16 +68,19 @@ function Result({ result }: { result: ImportResult }) {
       markdown={report(result)}
       actions={
         <ActionPanel>
+          {result.leftOut > 0 && (
+            <Action.OpenInBrowser title="Get the Personal Library" icon={Icon.Star} url={PLAN_PAGE} />
+          )}
+          <Action.OpenInBrowser title="Download Slashtype for Mac" icon={Icon.Download} url={MAC_DOWNLOAD} />
           <Action.CopyToClipboard title="Copy Install Command" content={INSTALL_COMMAND} />
           <Action.OpenInBrowser title="Open Library" url={LIBRARY_PAGE} />
-          {result.leftOut > 0 && <Action.OpenInBrowser title="See the Personal Library" url={PLAN_PAGE} />}
         </ActionPanel>
       }
     />
   );
 }
 
-export default function Command(props: { onImported?: () => void }) {
+function ImportForm(props: { onImported?: () => void }) {
   const { push } = useNavigation();
   const { handleSubmit, itemProps } = useForm<Values>({
     async onSubmit(values) {
@@ -119,4 +133,11 @@ export default function Command(props: { onImported?: () => void }) {
       />
     </Form>
   );
+}
+
+export default function Command(props: { onImported?: () => void }) {
+  const { data: key, isLoading, revalidate } = usePromise(currentKey, []);
+  if (isLoading) return <Form isLoading />;
+  if (!key) return <Connect onConnected={revalidate} />;
+  return <ImportForm {...props} />;
 }

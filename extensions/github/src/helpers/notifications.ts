@@ -63,9 +63,14 @@ export async function getGitHubURL(notification: Notification, userId?: string) 
       notification.id,
       userId,
     );
+  } else if (notification.subject.type === "RepositoryInvitation") {
+    return `${notification.repository.html_url}/invitations`;
+  } else if (notification.subject.type === "RepositoryVulnerabilityAlert") {
+    return generateGitHubUrl(`${notification.repository.html_url}/security/dependabot`, notification.id, userId);
   }
 
-  return notification.url;
+  // `notification.url` points to the REST API, so fall back to the repository page instead
+  return generateGitHubUrl(notification.repository.html_url, notification.id, userId);
 }
 
 export async function getNotificationIcon(notification: Notification): Promise<{ value: Image; tooltip: string }> {

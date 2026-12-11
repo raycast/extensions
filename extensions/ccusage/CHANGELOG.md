@@ -1,5 +1,22 @@
 # Claude Usage (ccusage) Changelog
 
+## [Add Usage Limits widget] - 2026-12-11
+
+### Added
+
+- Usage Limits widget that shows the 5-hour, 7-day, and per-model limits as gauges, with the time until each resets. It follows the Usage Display Mode preference and turns yellow at 70% and red at 90% used.
+
+## [Add Token Usage widget] - 2026-12-11
+
+### Added
+
+- Token Usage widget that charts Claude Code total tokens, cost, input, output, and cache tokens over a chosen period (7, 14, 30, or 90 days, default 7), with each chart's total for the period
+
+### Changed
+
+- Token counts show billions and trillions as `B` and `T`
+- Updated to `@raycast/api` 2.16
+
 ## [Fix Today's Usage showing an earlier day] - 2026-12-03
 
 ### Fixed

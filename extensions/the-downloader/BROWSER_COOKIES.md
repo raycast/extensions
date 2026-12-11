@@ -4,7 +4,7 @@ Some image galleries require you to be logged in — private subreddits, Patreon
 
 ## Videos
 
-Videos don't use your browser's cookies unless you turn on **Video: Browser Cookies**. With it on, yt-dlp gets the same browser for age-restricted, private or members-only videos. It is off by default because a site can limit an account that downloads a lot — turn it on when a video asks you to sign in. The AI tools never use your cookies.
+Videos don't use your browser's cookies unless you turn on **Video: Browser Cookies**. With it on, yt-dlp gets the same browser for videos that need your login. It is off by default because a site can limit an account that downloads a lot — turn it on when a video asks you to sign in. The AI tools never use your cookies.
 
 ## Pick your browser
 

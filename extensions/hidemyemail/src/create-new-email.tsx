@@ -47,7 +47,7 @@ export default function Command() {
   }
 
   async function handleCopy(address: string) {
-    Clipboard.copy(address);
+    await Clipboard.copy(address);
     await showHUD("🔗 Email Added & Copied", {
       clearRootSearch: false,
       popToRootType: PopToRootType.Immediate,
@@ -58,6 +58,7 @@ export default function Command() {
     const toast = await showToast({ style: Toast.Style.Animated, title: "Adding email..." });
     try {
       await service?.hideMyEmail.addAddress(address, metaData);
+      await toast.hide();
       await handleCopy(address);
     } catch (error) {
       toast.style = Toast.Style.Failure;

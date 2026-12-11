@@ -11,7 +11,8 @@ type CaskOutdated = {
   current_version: string;
 };
 
-export async function scanCaskUpdates(): Promise<AppUpdate[]> {
+/** The casks with an update; null when brew could not answer, so a caller keeps what it knew. */
+export async function scanCaskUpdates(): Promise<AppUpdate[] | null> {
   const brewPath = await getBrewPath();
   if (!brewPath) return [];
 
@@ -32,6 +33,6 @@ export async function scanCaskUpdates(): Promise<AppUpdate[]> {
       source: "cask" as const,
     }));
   } catch {
-    return [];
+    return null;
   }
 }
