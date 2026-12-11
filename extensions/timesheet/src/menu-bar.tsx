@@ -5,13 +5,12 @@ import {
   Icon,
   LaunchType,
   MenuBarExtra,
-  Toast,
   launchCommand,
   open,
-  showToast,
+  showHUD,
   Keyboard,
 } from "@raycast/api";
-import { showFailureToast, useCachedPromise } from "@raycast/utils";
+import { useCachedPromise } from "@raycast/utils";
 import {
   formatDurationHM,
   formatDurationHuman,
@@ -61,56 +60,59 @@ export default function MenuBar() {
     tasks.revalidate();
   }
 
+  // Menu bar commands run in the background, where toasts are not available,
+  // so every click reports back through a HUD.
+  async function showFailureHUD(title: string, error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    await showHUD(`${title}: ${message}`);
+  }
+
   // A disabled target command rejects instead of opening, so say so.
   async function openCommand(name: string) {
     try {
       await launchCommand({ name, type: LaunchType.UserInitiated });
     } catch (error) {
-      showFailureToast(error, { title: "Could not open the command" });
+      await showFailureHUD("Could not open the command", error);
     }
   }
 
   async function handleStartTimer(project: Project) {
     try {
       await startTimer(project.id);
-      await showToast({
-        style: Toast.Style.Success,
-        title: "Timer started",
-        message: project.title,
-      });
+      await showHUD(`Timer started: ${project.title}`);
       revalidateAll();
     } catch (error) {
-      showFailureToast(error, { title: "Failed to start timer" });
+      await showFailureHUD("Failed to start timer", error);
     }
   }
 
   async function handleStopTimer() {
     try {
       await stopTimer();
-      await showToast({ style: Toast.Style.Success, title: "Timer stopped" });
+      await showHUD("Timer stopped");
       revalidateAll();
     } catch (error) {
-      showFailureToast(error, { title: "Failed to stop timer" });
+      await showFailureHUD("Failed to stop timer", error);
     }
   }
 
   async function handlePauseTimer() {
     try {
       await pauseTimer();
-      await showToast({ style: Toast.Style.Success, title: "Timer paused" });
+      await showHUD("Timer paused");
       revalidateAll();
     } catch (error) {
-      showFailureToast(error, { title: "Failed to pause timer" });
+      await showFailureHUD("Failed to pause timer", error);
     }
   }
 
   async function handleResumeTimer() {
     try {
       await resumeTimer();
-      await showToast({ style: Toast.Style.Success, title: "Timer resumed" });
+      await showHUD("Timer resumed");
       revalidateAll();
     } catch (error) {
-      showFailureToast(error, { title: "Failed to resume timer" });
+      await showFailureHUD("Failed to resume timer", error);
     }
   }
 

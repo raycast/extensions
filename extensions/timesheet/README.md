@@ -23,13 +23,6 @@ offer menu bar commands on Windows.
 - 🤖 **AI Extension** - Control your timer in plain language from Raycast AI, mention
   projects and todos with `@`, and reach the rest of Timesheet through its MCP server
 
-## Installation
-
-1. Open Raycast
-2. Search for "Store"
-3. Search for "Timesheet"
-4. Click Install
-
 ## Setup
 
 Run any Timesheet command and sign in with your Timesheet account when Raycast asks.
