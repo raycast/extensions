@@ -1,6 +1,6 @@
 # RayTaskwarrior Changelog
 
-## [In-Progress Task Indicator] - {PR_MERGE_DATE}
+## [In-Progress Task Indicator] - 2026-12-11
 
 - Show an icon and "In Progress" tag in List Active Tasks for tasks that are started or tagged with `next`
 
