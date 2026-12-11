@@ -113,6 +113,26 @@ export function SiteItemActions(props: SiteActionsProps) {
   )
 }
 
+/** The actions of a card's All Sites item: every site in View Sites, with the dashboard second. */
+export function AllSitesItemActions() {
+  return (
+    <ActionPanel>
+      <Action
+        title="View Sites"
+        icon={Icon.List}
+        onAction={async () => {
+          try {
+            await launchCommand({ name: "view-sites", type: LaunchType.UserInitiated })
+          } catch (error) {
+            await showFailureToast(error, { title: "Could not open View Sites" })
+          }
+        }}
+      />
+      <Action.OpenInBrowser title="Open Dashboard" url={APP_URL} />
+    </ActionPanel>
+  )
+}
+
 interface WidgetActionsProps {
   connected: boolean | undefined
   /** The site the card shows, when it shows one: its first action opens the site in `command`. */
