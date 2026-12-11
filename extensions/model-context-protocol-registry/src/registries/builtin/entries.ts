@@ -7537,6 +7537,18 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
   {
+    name: "govisit-tools",
+    title: "GoVisit Tools",
+    description:
+      "Read-only travel tools for searching destinations and places, exploring public profiles and published content, and checking availability where supported. Hosted Streamable HTTP MCP server; no sign-in or API key. Availability varies by provider and itinerary.",
+    homepage: "https://govisit.ai/en/docs/developers/mcp/overview",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://govisit.ai/mcp"],
+    },
+    remoteUrl: "https://govisit.ai/mcp",
+  },
+  {
     name: "zeroai",
     title: "ZeroAi MCP",
     description:
