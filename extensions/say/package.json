@@ -7,8 +7,10 @@
   "icon": "say-icon.png",
   "author": "litomore",
   "contributors": [
-    "j3lte",
     "shanto462"
+  ],
+  "pastContributors": [
+    "j3lte"
   ],
   "categories": [
     "Communication",

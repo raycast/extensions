@@ -759,9 +759,37 @@ export default function Command(props: LaunchProps<{ launchContext: CommandLaunc
   const [selectedItemId, setSelectedItemId] = useState<string | undefined>(() =>
     getRequestedSelectedRowId(requestedSelectedAgentId),
   );
+  // A widget action can request an account row that only exists once that provider's
+  // accounts load. Keep the target pending so the fallback below doesn't steal it.
+  const pendingRowId = useRef(getRequestedSelectedRowId(requestedSelectedAgentId));
+
+  const isLoading =
+    allRows.some((row) => row.view.isLoading) ||
+    [claudeState, clinePassState, codexState, copilotState, kimiState, syntheticState, zaiState].some(
+      (state) => state.isLoading,
+    );
 
   useEffect(() => {
     if (!orderLoaded) return;
+
+    const selectableRows = allRows.map((row) =>
+      row.kind === "agent"
+        ? { agentId: row.view.id, rowId: row.view.id }
+        : { agentId: row.view.agentId, rowId: row.view.rowId },
+    );
+    const allIds = selectableRows.map((row) => row.rowId);
+
+    const target = pendingRowId.current;
+    if (target) {
+      if (allIds.includes(target)) {
+        pendingRowId.current = undefined;
+        setSelectedItemId(target);
+        return;
+      }
+      // Still waiting on the provider that owns the requested row: don't fall back yet.
+      if (isLoading) return;
+      pendingRowId.current = undefined;
+    }
 
     if (allRows.length === 0) {
       if (selectedItemId !== undefined) {
@@ -770,21 +798,9 @@ export default function Command(props: LaunchProps<{ launchContext: CommandLaunc
       return;
     }
 
-    const selectableRows = allRows.map((row) =>
-      row.kind === "agent"
-        ? { agentId: row.view.id, rowId: row.view.id }
-        : { agentId: row.view.agentId, rowId: row.view.rowId },
-    );
-    const allIds = selectableRows.map((row) => row.rowId);
     if (selectedItemId && allIds.includes(selectedItemId)) return;
     setSelectedItemId(getInitialSelectedRowId(selectableRows, hasStoredAgentOrder ? agentOrder : undefined));
-  }, [selectedItemId, allRows, agentOrder, hasStoredAgentOrder, orderLoaded]);
-
-  const isLoading =
-    allRows.some((row) => row.view.isLoading) ||
-    [claudeState, clinePassState, codexState, copilotState, kimiState, syntheticState, zaiState].some(
-      (state) => state.isLoading,
-    );
+  }, [selectedItemId, allRows, agentOrder, hasStoredAgentOrder, orderLoaded, isLoading]);
 
   const hasPromptedGeminiReauth = useRef(false);
 

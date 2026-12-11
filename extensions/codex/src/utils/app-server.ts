@@ -64,6 +64,7 @@ type ThreadListParams = {
   modelProviders?: string[] | null;
   sourceKinds?: Array<(typeof allThreadSourceKinds)[number]> | null;
   archived?: boolean | null;
+  currentAccountOnly?: boolean;
   cwd?: string | string[] | null;
   useStateDbOnly?: boolean;
   searchTerm?: string | null;
@@ -1037,6 +1038,36 @@ export async function readCodexUsage(
       session.request("account/usage/read", null),
     ]);
     return { rateLimits, tokenUsage };
+  }, signal);
+}
+
+export async function readWidgetUsageSnapshot(signal?: AbortSignal) {
+  return withCodexAppServerSession(async (session, { codexHome }) => {
+    const [rateLimits, threads] = await Promise.allSettled([
+      session.request("account/rateLimits/read", null),
+      session.request("thread/list", {
+        archived: false,
+        currentAccountOnly: true,
+        limit: 6,
+        sortKey: "updated_at",
+        sortDirection: "desc",
+        sourceKinds: ["cli", "vscode", "appServer", "exec"],
+        useStateDbOnly: true,
+      }),
+    ]);
+    signal?.throwIfAborted();
+    if (rateLimits.status === "rejected" && threads.status === "rejected")
+      throw rateLimits.reason;
+
+    return {
+      codexHome,
+      rateLimits:
+        rateLimits.status === "fulfilled" ? rateLimits.value : undefined,
+      threads:
+        threads.status === "fulfilled" && Array.isArray(threads.value?.data)
+          ? threads.value.data
+          : [],
+    };
   }, signal);
 }
 

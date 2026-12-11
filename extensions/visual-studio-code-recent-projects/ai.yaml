@@ -1,0 +1,184 @@
+instructions: |
+  Resolve project names with the recent or pinned project tools before using a project URI.
+  If several projects match an open request, ask which one to open.
+  Use the exact extension ID from the user or the matching extension lookup before taking an extension action.
+  If several extensions match an action request, ask which one to use.
+
+evals:
+  - input: "@visual-studio-code Show my recent projects."
+    mocks:
+      list-recent-projects:
+        - name: sample-project
+          uri: file:///Projects/sample-project
+    expected:
+      - callsTool: list-recent-projects
+      - includes: sample-project
+
+  - input: "@visual-studio-code What version of Prettier do I have installed?"
+    mocks:
+      list-installed-extensions:
+        - id: esbenp.prettier-vscode
+          name: Prettier - Code formatter
+          version: 11.0.0
+    expected:
+      - callsTool: list-installed-extensions
+      - includes: "11.0.0"
+
+  - input: "@visual-studio-code Which projects have I pinned?"
+    mocks:
+      list-pinned-projects:
+        - name: sample-project
+          uri: file:///Projects/sample-project
+    expected:
+      - callsTool: list-pinned-projects
+      - includes: sample-project
+
+  - input: "@visual-studio-code Open the sample-project from my recent projects."
+    mocks:
+      list-pinned-projects: []
+      list-recent-projects:
+        - name: sample-project
+          uri: file:///Projects/sample-project
+      open-recent-project:
+        opened: true
+        name: sample-project
+        editor: Code
+    expected:
+      - callsTool: list-recent-projects
+      - callsTool:
+          name: open-recent-project
+          arguments:
+            uri: file:///Projects/sample-project
+
+  - input: "@visual-studio-code Open the API project from my recent projects."
+    usedAsExample: false
+    mocks:
+      list-recent-projects:
+        - name: api-server
+          uri: file:///Projects/api-server
+        - name: api-client
+          uri: file:///Projects/api-client
+    expected:
+      - callsTool: list-recent-projects
+      - not:
+          callsTool: open-recent-project
+      - includes: api-server
+      - includes: api-client
+      - meetsCriteria: Asks the user which of the two recent projects to open.
+
+  - input: "@visual-studio-code What Git branch is the pinned sample-project on?"
+    mocks:
+      list-pinned-projects:
+        - name: sample-project
+          uri: file:///Projects/sample-project
+      get-project-branch:
+        name: sample-project
+        branch: sample-feature
+        detached: false
+    expected:
+      - callsTool: list-pinned-projects
+      - callsTool:
+          name: get-project-branch
+          arguments:
+            uri: file:///Projects/sample-project
+      - includes: sample-feature
+
+  - input: "@visual-studio-code Find Python extensions in the marketplace."
+    mocks:
+      search-marketplace:
+        - id: ms-python.python
+          name: Python
+          publisher: Microsoft
+          description: Python language support.
+          url: https://marketplace.visualstudio.com/items?itemName=ms-python.python
+    expected:
+      - callsTool:
+          name: search-marketplace
+          arguments:
+            query:
+              includes: Python
+      - includes: Microsoft
+      - includes: Python
+
+  - input: "@visual-studio-code Open the marketplace page for esbenp.prettier-vscode in my browser."
+    mocks:
+      open-extension-in-browser:
+        opened: true
+        id: esbenp.prettier-vscode
+        url: https://marketplace.visualstudio.com/items?itemName=esbenp.prettier-vscode
+    expected:
+      - callsTool:
+          name: open-extension-in-browser
+          arguments:
+            extensionID: esbenp.prettier-vscode
+
+  - input: "@visual-studio-code Install the Microsoft Python extension from the marketplace."
+    mocks:
+      search-marketplace:
+        - id: contoso.python-tools
+          name: Python Tools
+          publisher: Contoso
+        - id: ms-python.python
+          name: Python
+          publisher: Microsoft
+      install-extension:
+        installed: true
+        id: ms-python.python
+        editor: Code
+    expected:
+      - callsTool: search-marketplace
+      - callsTool:
+          name: install-extension
+          arguments:
+            extensionID: ms-python.python
+      - not:
+          callsTool:
+            name: install-extension
+            arguments:
+              extensionID: contoso.python-tools
+
+  - input: "@visual-studio-code Uninstall the Prettier extension."
+    mocks:
+      list-installed-extensions:
+        - id: esbenp.prettier-vscode
+          name: Prettier - Code formatter
+          version: 11.0.0
+      uninstall-extension:
+        uninstalled: true
+        id: esbenp.prettier-vscode
+        editor: Code
+    expected:
+      - callsTool: list-installed-extensions
+      - callsTool:
+          name: uninstall-extension
+          arguments:
+            extensionID: esbenp.prettier-vscode
+
+  - input: "@visual-studio-code Uninstall the Markdown Tools extension."
+    usedAsExample: false
+    mocks:
+      list-installed-extensions:
+        - id: contoso.markdown-tools
+          name: Markdown Tools
+          version: 1.2.0
+        - id: fabrikam.markdown-tools
+          name: Markdown Tools
+          version: 2.1.0
+    expected:
+      - callsTool: list-installed-extensions
+      - not:
+          callsTool: uninstall-extension
+      - meetsCriteria: Presents both installed Markdown Tools extensions as distinguishable choices and asks which one to uninstall.
+
+  - input: "@visual-studio-code What's the Command Palette command to sort lines?"
+    mocks:
+      search-editor-commands:
+        - command: editor.action.sortLinesAscending
+          title: Sort Lines Ascending
+    expected:
+      - callsTool:
+          name: search-editor-commands
+          arguments:
+            query:
+              matches: '^\s*(?:(?:[sS][oO][rR][tT]|[lL][iI][nN][eE][sS]|[aA][sS][cC][eE][nN][dD][iI][nN][gG]|(?:[eE][dD][iI][tT][oO][rR]\.[aA][cC][tT][iI][oO][nN]\.)?[sS][oO][rR][tT][lL][iI][nN][eE][sS][aA][sS][cC][eE][nN][dD][iI][nN][gG])(?:\s+|$))+$'
+      - includes: Sort Lines Ascending

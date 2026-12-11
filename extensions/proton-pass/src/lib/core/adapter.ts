@@ -8,6 +8,7 @@ import {
 } from "../pass-cli-normalize";
 import { Folder, Item, ItemDetail, PassCliError, PasswordOptions, Vault, VaultRole } from "../types";
 import { CommandDescriptor, ExecCliOptions, execCli, normalizeCliExecutionError } from "./exec";
+import { changeLockCode, changeLockDelay, createLock, LockChange, removeSessionLock } from "./session-lock";
 import { canCheckLockState, checkLockState, unlockSession, UnlockOutcome } from "./unlock";
 
 export function passwordArgs(options: PasswordOptions): string[] {
@@ -46,6 +47,12 @@ export function sessionInfoArgs(): string[] {
 export interface SessionCheck {
   state: "open" | "locked" | "ended";
   hasLock: boolean;
+}
+
+/** The session's lock, if it has one. */
+export interface SessionLock {
+  hasLock: boolean;
+  lockAfterSeconds?: number;
 }
 
 /** `session_has_lock`, in pass-cli's info since 2.2.2. */
@@ -159,6 +166,16 @@ export interface PassCliAdapter {
    */
   checkSession(onLockCode?: (lockAfterSeconds?: number) => void): Promise<SessionCheck>;
   logout(force: boolean): Promise<void>;
+  /** Whether the session has a lock, locked or not, and how long it may stay unused before Proton locks it. */
+  sessionLock(): Promise<SessionLock>;
+  /** Changes the lock's delay: see changeLockDelay. */
+  changeLockDelay(code: string, seconds: number): Promise<LockChange>;
+  /** Changes the lock's code, keeping its delay: see changeLockCode. */
+  changeLockCode(code: string, newCode: string, seconds: number): Promise<LockChange>;
+  /** Creates the session's lock: see createLock. */
+  createLock(code: string, seconds: number): Promise<void>;
+  /** Removes the session's lock: see removeSessionLock. */
+  removeLock(code: string): Promise<void>;
   /** Unlocks a locked session with its lock code: see unlockSession. */
   unlock(code: string): Promise<UnlockOutcome>;
   listVaults(): Promise<Vault[]>;
@@ -228,6 +245,15 @@ export function createPassCliAdapter(
     logout: async (force) => {
       await run(logoutArgs(force));
     },
+    sessionLock: async () => {
+      const info = await run(sessionInfoArgs());
+      return hasLockCode(info) ? { hasLock: true, lockAfterSeconds: lockAfterSeconds(info) } : { hasLock: false };
+    },
+    changeLockDelay: (code, seconds) => changeLockDelay(command, code, seconds, { env: execOptions.env }),
+    changeLockCode: (code, newCode, seconds) =>
+      changeLockCode(command, code, newCode, seconds, { env: execOptions.env }),
+    createLock: (code, seconds) => createLock(command, code, seconds, { env: execOptions.env }),
+    removeLock: (code) => removeSessionLock(command, code, { env: execOptions.env }),
     unlock: (code) => unlockSession(command, code, { env: execOptions.env }),
     checkAuth: async () => {
       try {

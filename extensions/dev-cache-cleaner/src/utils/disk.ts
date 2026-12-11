@@ -1,8 +1,9 @@
 import { execFileSync, execFile } from "child_process";
 import { promisify } from "util";
-import { existsSync, statSync, readdirSync } from "fs";
+import { existsSync, statSync, readdirSync, promises as fsPromises } from "fs";
 import { homedir } from "os";
 import { join } from "path";
+import type { DiskSpace } from "../types";
 
 /**
  * Get the size of a directory or file in bytes using `du`.
@@ -27,18 +28,35 @@ export function getSize(path: string): number {
 const execFileAsync = promisify(execFile);
 
 /**
+ * The bytes `du` counts under `path`, without blocking the event loop; undefined when `du` fails or
+ * times out, which says nothing about the path's size.
+ */
+export async function measureSize(path: string): Promise<number | undefined> {
+  try {
+    const { stdout } = await execFileAsync("du", ["-sk", path], { timeout: 30000 });
+    const kb = parseInt(String(stdout).trim().split("\t")[0], 10);
+    return isNaN(kb) ? undefined : kb * 1024;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * Async version of getSize that uses `du` without blocking the event loop.
  * Returns 0 if the path doesn't exist or on error.
  */
 export async function getSizeAsync(path: string): Promise<number> {
-  try {
-    const { stdout } = await execFileAsync("du", ["-sk", path], { timeout: 30000 });
-    const output = String(stdout).trim();
-    const kb = parseInt(output.split("\t")[0], 10);
-    return isNaN(kb) ? 0 : kb * 1024;
-  } catch {
-    return 0;
-  }
+  return (await measureSize(path)) ?? 0;
+}
+
+/**
+ * Free and total bytes of the volume holding the home folder, where the caches live. On APFS both
+ * are the container's, shared by its volumes; `free` can be lower than Finder's "available", which
+ * counts purgeable space too.
+ */
+export async function getDiskSpace(): Promise<DiskSpace> {
+  const { bsize, bavail, blocks } = await fsPromises.statfs(homedir());
+  return { free: bavail * bsize, total: blocks * bsize };
 }
 
 /**

@@ -1,5 +1,10 @@
 import TagsList from "./components/manageTagsList";
+import StoreGate from "./components/storeGate";
 
 export default function Command() {
-  return <TagsList />;
+  return (
+    <StoreGate>
+      <TagsList />
+    </StoreGate>
+  );
 }

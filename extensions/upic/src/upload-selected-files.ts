@@ -48,6 +48,7 @@ export default async function Command() {
   try {
     const urls = await uploadFilesWithUPic(selectedPaths, {
       scriptPath: prefs.scriptPath,
+      destinationName: prefs.destinationName,
       shortcutName: prefs.shortcutName,
     });
     const output = formatUploadedLinks(
