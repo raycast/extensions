@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Color, Icon, Widget } from "@raycast/api";
+import { useCachedState } from "@raycast/utils";
 import { useState } from "react";
 import {
   getPokemonImage,
@@ -10,19 +11,31 @@ import {
   getRandomPokemon,
   language,
   OpenInPokedexAction,
+  pokedex,
 } from "../utils/widget";
 
 // One ring, with the Pokémon drawn inside it: a larger picture than a list tile's icon. The ring fills on the reveal.
 export default function WhosThatPokemon() {
-  const [pokemon, setPokemon] = useState(getRandomPokemon);
-  const [revealed, setRevealed] = useState(false);
+  // Raycast stops a hidden widget and starts it again on the next show, so the question lives in the cache: reopening
+  // Root Search shows the same Pokémon, revealed or not, until Reveal, Skip or Next changes it.
+  const [initial] = useState(() => ({
+    id: getRandomPokemon().id,
+    revealed: false,
+  }));
+  const [{ id, revealed }, setQuestion] = useCachedState(
+    "whos-that-pokemon",
+    initial,
+    // Write at once: the widget may be stopped moments after an action.
+    { cacheWriteDebounce: 0 },
+  );
 
+  const pokemon = pokedex.find((p) => p.id === id) ?? pokedex[0];
   const image = getPokemonImage(pokemon.id);
   const name = localeName(pokemon, language);
-  const next = () => {
-    setPokemon(getRandomPokemon());
-    setRevealed(false);
-  };
+  const setRevealed = (value: boolean) =>
+    setQuestion((question) => ({ ...question, revealed: value }));
+  const next = () =>
+    setQuestion({ id: getRandomPokemon().id, revealed: false });
 
   return (
     <Widget.Gauges
