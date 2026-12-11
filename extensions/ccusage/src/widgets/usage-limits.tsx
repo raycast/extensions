@@ -14,10 +14,10 @@ export default function UsageLimits() {
     useClaudeUsageLimits();
   const remaining = showRemainingUsage();
 
-  const emptyState = !isUsageLimitsAvailable
-    ? { title: "Not signed in to Claude Code", subtitle: "Run claude login to see your usage limits" }
-    : isRateLimited
-      ? { title: "Rate limited by Anthropic", subtitle: "Usage limits will load after the backoff" }
+  const emptyState = isRateLimited
+    ? { title: "Rate limited by Anthropic", subtitle: "Usage limits will load after the backoff" }
+    : !isUsageLimitsAvailable
+      ? { title: "Not signed in to Claude Code", subtitle: "Run claude login to see your usage limits" }
       : { title: "Couldn't load usage limits", subtitle: error?.message };
 
   return (
