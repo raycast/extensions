@@ -12,7 +12,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     title: "MuslimSalat Prayer Times",
     description:
       "Islamic prayer times for any city from the local mosque's own timetable, the next prayer and how long to wait, Qibla direction, Ramadan dates with suhoor and iftar times, the Hijri date, and calendar feed links with alarms before each prayer. Official server run by MuslimSalat. Hosted Streamable HTTP server at https://mcp.muslimsalat.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; all tools are read-only, free, and need no account or API key.",
-    icon: "https://muslimsalat.com/static/apple-touch-icon.png",
+    icon: "https://muslimsalat.com/static/icon-512.png",
     homepage: "https://mcp.muslimsalat.com/docs",
     configuration: {
       command: "npx",
@@ -25,7 +25,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     title: "Global Quran",
     description:
       "Read the Quran in Arabic and about 95 translations in 41 languages: any ayah, surah, mushaf page or juz in several editions side by side, plus reciters and audio links for any ayah or surah. Official server run by Global Quran. Hosted Streamable HTTP server at https://mcp.globalquran.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; all tools are read-only, free, and need no account or API key.",
-    icon: "https://globalquran.com/img/icons/apple-touch-icon.png",
+    icon: "https://globalquran.com/img/icons/icon-512.png",
     homepage: "https://docs.globalquran.com/mcp",
     configuration: {
       command: "npx",
