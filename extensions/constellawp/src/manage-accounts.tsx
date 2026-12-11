@@ -13,7 +13,7 @@ import {
   showToast,
   useNavigation,
 } from "@raycast/api";
-import { useForm, usePromise } from "@raycast/utils";
+import { showFailureToast, useForm, usePromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import {
   addAccount,
@@ -151,7 +151,7 @@ function statusAccessories(account: Account, isDefault: boolean): List.Item.Acce
 
 function ManageAccounts() {
   const token = preferenceToken();
-  const { data, isLoading, revalidate } = usePromise(
+  const { data, isLoading, error, revalidate } = usePromise(
     async (preference: string | undefined) => ({
       accounts: await loadAccounts(preference),
       defaultId: await getDefaultAccountId(),
@@ -188,8 +188,12 @@ function ManageAccounts() {
   }
 
   async function makeDefault(account: Account) {
-    await setDefaultAccountId(account.id);
-    await showToast({ style: Toast.Style.Success, title: "Default account", message: account.name });
+    try {
+      await setDefaultAccountId(account.id);
+      await showToast({ style: Toast.Style.Success, title: "Default account", message: account.name });
+    } catch (error) {
+      await showFailureToast(error, { title: "Couldn't set the default account" });
+    }
     revalidate();
   }
 
@@ -200,8 +204,12 @@ function ManageAccounts() {
       primaryAction: { title: "Remove Account", style: Alert.ActionStyle.Destructive },
     });
     if (!confirmed) return;
-    await deleteAccount(account.id);
-    await showToast({ style: Toast.Style.Success, title: "Account removed", message: account.name });
+    try {
+      await deleteAccount(account.id);
+      await showToast({ style: Toast.Style.Success, title: "Account removed", message: account.name });
+    } catch (error) {
+      await showFailureToast(error, { title: "Couldn't remove the account" });
+    }
     revalidate();
   }
 
@@ -217,11 +225,23 @@ function ManageAccounts() {
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search accounts…">
       <List.EmptyView
-        icon={Icon.Person}
-        title="No Accounts"
-        description={`Paste an API token in the extension preferences, or add an account here. ${TOKEN_HELP}`}
+        icon={error ? Icon.Warning : Icon.Person}
+        title={error ? "Couldn't Load Accounts" : "No Accounts"}
+        description={
+          error
+            ? error.message
+            : `Paste an API token in the extension preferences, or add an account here. ${TOKEN_HELP}`
+        }
         actions={
           <ActionPanel>
+            {error && (
+              <Action
+                title="Reload Accounts"
+                icon={Icon.ArrowClockwise}
+                shortcut={Shortcuts.Reload}
+                onAction={revalidate}
+              />
+            )}
             {addAction}
             <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
           </ActionPanel>

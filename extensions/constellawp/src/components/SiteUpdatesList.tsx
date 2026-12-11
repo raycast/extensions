@@ -224,6 +224,12 @@ export default function SiteUpdatesList({ account, site, onChange }: Props) {
                 onAction={() => refreshSiteNow(account, site, { onDone: revalidate })}
               />
             )}
+            <Action
+              title="Reload Updates"
+              icon={Icon.ArrowClockwise}
+              shortcut={Shortcuts.Reload}
+              onAction={revalidate}
+            />
             <Action.OpenInBrowser
               title="Open Updates in ConstellaWP"
               icon={Icon.AppWindow}
