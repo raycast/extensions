@@ -62,14 +62,127 @@
       "mode": "view"
     }
   ],
+  "widgets": [
+    {
+      "name": "upcoming-events",
+      "title": "Upcoming Events",
+      "description": "Shows active Arc Raiders events and the ones starting next",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "map",
+          "title": "Map",
+          "description": "Only show events on this map",
+          "type": "dropdown",
+          "required": false,
+          "default": "all",
+          "data": [
+            {
+              "title": "All Maps",
+              "value": "all"
+            },
+            {
+              "title": "Dam",
+              "value": "Dam"
+            },
+            {
+              "title": "Spaceport",
+              "value": "Spaceport"
+            },
+            {
+              "title": "Buried City",
+              "value": "Buried City"
+            },
+            {
+              "title": "Blue Gate",
+              "value": "Blue Gate"
+            },
+            {
+              "title": "Stella Montis",
+              "value": "Stella Montis"
+            },
+            {
+              "title": "Riven Tides",
+              "value": "Riven Tides"
+            },
+            {
+              "title": "Pendola Pass",
+              "value": "Pendola Pass"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "next-event",
+      "title": "Next Event",
+      "description": "Counts down to the next Arc Raiders event, or to the end of the one running now",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "map",
+          "title": "Map",
+          "description": "Only count down to events on this map",
+          "type": "dropdown",
+          "required": false,
+          "default": "all",
+          "data": [
+            {
+              "title": "All Maps",
+              "value": "all"
+            },
+            {
+              "title": "Dam",
+              "value": "Dam"
+            },
+            {
+              "title": "Spaceport",
+              "value": "Spaceport"
+            },
+            {
+              "title": "Buried City",
+              "value": "Buried City"
+            },
+            {
+              "title": "Blue Gate",
+              "value": "Blue Gate"
+            },
+            {
+              "title": "Stella Montis",
+              "value": "Stella Montis"
+            },
+            {
+              "title": "Riven Tides",
+              "value": "Riven Tides"
+            },
+            {
+              "title": "Pendola Pass",
+              "value": "Pendola Pass"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ermal-offers",
+      "title": "Ermal's Offers",
+      "description": "Shows Ermal's time-limited barter offers and when they end",
+      "interval": "30m"
+    },
+    {
+      "name": "blueprint-progress",
+      "title": "Blueprint Progress",
+      "description": "Shows how many blueprints you've collected, overall and by rarity"
+    }
+  ],
   "dependencies": {
-    "@raycast/api": "^2.7.1",
-    "@raycast/utils": "^2.3.2"
+    "@raycast/api": "^2.16.0",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
-    "@types/node": "22.13.9",
-    "@types/react": "19.0.10",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
     "eslint": "^9.22.0",
     "prettier": "^3.9.9",
     "typescript": "^5.8.2"

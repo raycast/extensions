@@ -17,6 +17,8 @@ Search your Safari tabs, bookmarks, history and Reading List from anywhere, and 
 - **Add to Reading List**: Save the current tab to your Reading List.
 - **Copy URL to Clipboard**: Copy the current tab's URL.
 - **Copy Title as Link to Clipboard**: Copy the current tab as a Markdown link, `[title](url)`.
+- **Copy All Tab URLs to Clipboard**: Copy the URLs of every tab in the current window, one per line.
+- **Copy All Tabs as Links to Clipboard**: Copy every tab in the current window as a Markdown list of links.
 - **Duplicate Tab**: Duplicate the current tab.
 - **Close Other Tabs**: Close every tab except the current one.
 - **New Window** and **New Private Window**: Open a new Safari window.

@@ -24,6 +24,26 @@ export const awardMap: Record<string, string> = {
 
 export const TOTAL_MATCHWEEKS = 38;
 
+// A match that kicked off this long ago may still be in progress.
+export const LIVE_WINDOW_HOURS = 3;
+
+export type MatchResult = "W" | "D" | "L";
+
+export const resultColor: Record<MatchResult, Color> = {
+  W: Color.Green,
+  D: Color.SecondaryText,
+  L: Color.Red,
+};
+
+export const getMatchResult = (match: Fixture, teamId: string): MatchResult => {
+  const { homeTeam, awayTeam } = match;
+  if (homeTeam.score === awayTeam.score) return "D";
+
+  const homeWon = homeTeam.score > awayTeam.score;
+
+  return homeWon === (homeTeam.id === teamId) ? "W" : "L";
+};
+
 export const livePeriods = ["FirstHalf", "SecondHalf", "HalfTime"];
 
 export const isFinished = (match: Fixture): boolean =>
@@ -106,6 +126,16 @@ export const getProfileImg = (optaId: string | undefined) => {
 export const getClubLogo = (optaId: string) => {
   return `https://resources.premierleague.com/premierleague25/badges/${optaId}.png`;
 };
+
+export const getClubUrl = (id: string, name: string) =>
+  `https://www.premierleague.com/en/clubs/${id}/${name.replace(/ /g, "-")}/overview`;
+
+export const getMatchUrl = (matchId: string, tab?: string) =>
+  `https://www.premierleague.com/en/match/${matchId}${tab ? `?tab=${tab}` : ""}`;
+
+// Such as "ARS 2–1 CHE"; a match just kicked off may have no score yet.
+export const formatScore = ({ homeTeam, awayTeam }: Fixture) =>
+  `${homeTeam.abbr} ${homeTeam.score ?? 0}–${awayTeam.score ?? 0} ${awayTeam.abbr}`;
 
 export const positions = ["Goalkeeper", "Defender", "Midfielder", "Forward"];
 

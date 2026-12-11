@@ -2,7 +2,7 @@
   <h1 align="center">Pokédex</h1>
 </p>
 
-Explore the world of Pokémon with stunning visuals and detailed information in Raycast.
+Explore the Pokédex: Pokémon stats, abilities, moves, evolution chains and encounters, plus a type chart, weaknesses, natures and items.
 
 ![Example](./metadata/pokedex-2.png)
 
@@ -17,6 +17,11 @@ Explore the world of Pokémon with stunning visuals and detailed information in 
 * **Abilities:** Look up ability descriptions and effects.
 * **Items:** Browse and filter Pokémon items by pocket, view item effects, and item prices.
 * **Weaknesses:** Analyze type effectiveness for any Pokémon or type combination.
+
+### Widgets
+
+* **Pokémon of the Day:** A new Pokémon every day in Root Search, with its artwork, number and types.
+* **Who's That Pokémon?:** Guess the Pokémon from its silhouette, then reveal it or skip to the next one.
 
 ### Customization
 

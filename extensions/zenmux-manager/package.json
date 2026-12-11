@@ -13,13 +13,13 @@
     "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1"
   },
   "dependencies": {
-    "@raycast/api": "2.5.0",
+    "@raycast/api": "2.16.0",
     "@raycast/utils": "^2.2.1"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.0.4",
     "@types/node": "22.19.17",
-    "@types/react": "19.0.10",
+    "@types/react": "19.3.0",
     "eslint": "^9.22.0",
     "prettier": "^3.5.3",
     "typescript": "^5.8.2"
@@ -96,6 +96,13 @@
       "title": "Show ZenMux Usage",
       "description": "Monitor ZenMux subscription quota and PAYG credit balance.",
       "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "zenmux-usage",
+      "title": "ZenMux Usage",
+      "description": "See your remaining subscription quota and PAYG balance in Root Search."
     }
   ],
   "tools": [

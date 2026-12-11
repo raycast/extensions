@@ -62,6 +62,32 @@
       ]
     }
   ],
+  "widgets": [
+    {
+      "name": "live-visitors",
+      "title": "Live Visitors",
+      "description": "See how many visitors are on each of your sites right now.",
+      "interval": "5m"
+    },
+    {
+      "name": "traffic",
+      "title": "Traffic",
+      "description": "Chart each site's visitors per hour over the last 24 hours, with the change against the 24 hours before.",
+      "interval": "15m"
+    },
+    {
+      "name": "site-stats",
+      "title": "Site Stats",
+      "description": "See today's visitors, pageviews, bounce rate, session time and revenue for the site you last picked.",
+      "interval": "15m"
+    },
+    {
+      "name": "goals",
+      "title": "Goals",
+      "description": "See each goal's conversion rate over the last 7 days as a ring, for the site you last picked.",
+      "interval": "30m"
+    }
+  ],
   "tools": [
     {
       "name": "get-stats",
@@ -1704,7 +1730,7 @@
     ]
   },
   "dependencies": {
-    "@raycast/api": "^2.11.1",
+    "@raycast/api": "^2.16.1",
     "@raycast/utils": "^2.3.3",
     "highseat": "^0.9.0"
   },
