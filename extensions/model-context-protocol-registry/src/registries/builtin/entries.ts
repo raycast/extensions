@@ -7546,6 +7546,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://weeny.cloud/mcp",
   },
+  {
+    name: "x402-audit-api",
+    title: "x402 Audit API",
+    description:
+      "Hosted Streamable HTTP MCP server for deterministic static security audits: JSON and Solidity/EVM ABI audits, repo and file scans for prompt-injection and secrets, Solana token authority and liquidity checks, EVM address token risk, and market pulse data. No sign-in to connect: initialize and tools/list are free, and tools/call never executes without payment (HTTP 402 x402 challenge, USDC on Base; per-call prices in the docs).",
+    icon: "https://avatars.githubusercontent.com/u/178750777?v=4",
+    homepage: "https://x402-audit-api.mud-decimal-451.workers.dev/skill.md",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://x402-mcp-bridge.mud-decimal-451.workers.dev/mcp"],
+    },
+    remoteUrl: "https://x402-mcp-bridge.mud-decimal-451.workers.dev/mcp",
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
