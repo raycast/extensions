@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "reui",
+    title: "ReUI",
+    description:
+      'The ReUI MCP server connects your coding agent to the live ReUI registry. Through one endpoint your agent searches the full library with scored, intent-based matching, reads real component APIs, and gets exact shadcn CLI install commands - so it ships real ReUI instead of guessing. The server runs over Streamable HTTP and works with any MCP-capable agent. It is free with a ReUI account: the first connection opens a "Sign in with ReUI" approval in your browser, and a free account is created in that flow if you do not have one.',
+    icon: "https://reui.io/brand/logo-default.png",
+    homepage: "https://reui.io/docs/mcp?utm_source=raycast&utm_medium=directory&utm_campaign=reui-dec26",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.reui.io"],
+    },
+    remoteUrl: "https://mcp.reui.io",
+  },
+  {
     name: "agent360-browser-mcp",
     title: "Agent360 Browser MCP",
     description:

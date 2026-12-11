@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add ReUI MCP Server] - 2026-12-11
+
+- Add ReUI to the official registry. The ReUI MCP server connects your coding agent to the live ReUI registry. The server runs over Streamable HTTP and works with any MCP-capable agent.
+
 ## [Add Agent360 Browser MCP Server] - 2026-12-11
 
 - Add Agent360 Browser MCP to the official registry: work in your signed-in Chrome, and ask you on screen for a 2FA code, a CAPTCHA or a decision before carrying on. Local stdio server `@agent360/browser-mcp` from npm through `npx`, together with a Chrome extension.
