@@ -10,7 +10,14 @@ async function isDevkinInstalled(): Promise<boolean> {
 }
 
 export async function openDevkin(slug: string, title: string): Promise<void> {
-  if (!(await isDevkinInstalled())) {
+  let installed: boolean;
+  try {
+    installed = await isDevkinInstalled();
+  } catch {
+    await showHUD("Could not check whether DevKin is installed. Try again.");
+    return;
+  }
+  if (!installed) {
     await showHUD(NOT_INSTALLED);
     return;
   }
