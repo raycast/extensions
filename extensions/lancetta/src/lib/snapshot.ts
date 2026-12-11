@@ -189,4 +189,12 @@ export function band(usedPercent: number): "low" | "mid" | "high" {
   return "high";
 }
 
+/** `42% used` or `58% left`: a window's percentage, as what is used or what is left. */
+export const shownPercent = (usedPercent: number, showLeft: boolean) =>
+  showLeft ? `${Math.round(100 - usedPercent)}% left` : `${Math.round(usedPercent)}% used`;
+
+/** Why the account refuses requests: the limit that said no, when Lancetta names one. */
+export const refusalOf = (reading: Reading) =>
+  reading.blockedBucket ? `The ${reading.blockedBucket} limit said no` : "Ordinary usage is not allowed now";
+
 export const planName = (plan: string | null) => (plan ? plan.charAt(0).toUpperCase() + plan.slice(1) : null);

@@ -1,17 +1,15 @@
 import { LocalStorage, showHUD, showToast, Toast } from "@raycast/api";
 import { useLocalStorage } from "@raycast/utils";
 import { SyncFolders, SyncFoldersFormValues } from "../types";
-import { addSyncHistory, createMD5HashFromStrings, executeRsync } from "../utils";
-
-const SYNC_FOLDER_STORAGE_KEY = "my-sync-folders";
+import { addSyncHistory, createPreset, editPreset, executeRsync, parseSyncFolders } from "../utils";
+import { SYNC_FOLDER_STORAGE_KEY } from "../utils/sync-folders-storage";
 
 export function useSyncFolders() {
   const { value, setValue, isLoading } = useLocalStorage<SyncFolders[]>(SYNC_FOLDER_STORAGE_KEY, []);
 
   const mutate = async () => {
-    const item = await LocalStorage.getItem<string>(SYNC_FOLDER_STORAGE_KEY);
-    const parsed = JSON.parse(item ?? "[]");
-    setValue(parsed as SyncFolders[]);
+    // the same Date reviver as useLocalStorage's own read, so `last_sync` stays a Date
+    setValue(parseSyncFolders(await LocalStorage.getItem<string>(SYNC_FOLDER_STORAGE_KEY)));
   };
 
   /**
@@ -25,27 +23,7 @@ export function useSyncFolders() {
    * @param {boolean} newSyncFolderFormValue.delete_dest - Flag indicating whether to delete the destination folder.
    */
   function setSyncFolders(newSyncFolderFormValue: SyncFoldersFormValues) {
-    const { name, icon, source_folder, dest_folder, delete_dest, exclude_patterns } = newSyncFolderFormValue;
-
-    const id = createMD5HashFromStrings(
-      icon,
-      name,
-      source_folder[0],
-      dest_folder[0],
-      delete_dest ? "delete_dest" : "no_delete_dest",
-    );
-
-    const newSyncFolder: SyncFolders = {
-      id,
-      icon,
-      name,
-      source_folder: source_folder[0],
-      dest_folder: dest_folder[0],
-      delete_dest,
-      exclude_patterns,
-    };
-
-    setValue([...(value ?? []), newSyncFolder]);
+    setValue([...(value ?? []), createPreset(newSyncFolderFormValue)]);
   }
 
   /**
@@ -65,46 +43,17 @@ export function useSyncFolders() {
   }
 
   /**
-   * Updates a sync folders entry in the state with new values.
+   * Updates a sync folders entry with the form's values; it keeps its id and its last sync.
    *
    * @param id - The unique identifier of the sync folder to update.
    * @param newSyncFolderFormValue - The new values for the sync folder.
-   * @param newSyncFolderFormValue.icon - The new icon for the sync folder.
-   * @param newSyncFolderFormValue.name - The new name of the sync folder.
-   * @param newSyncFolderFormValue.source_folder - The new source folder path.
-   * @param newSyncFolderFormValue.dest_folder - The new destination folder path.
-   * @param newSyncFolderFormValue.delete_dest - Flag indicating whether to delete the destination folder.
-   * @param newSyncFolderFormValue.last_sync - The last synchronization timestamp.
    */
   function updateSyncFolders(id: string, newSyncFolderFormValue: SyncFoldersFormValues) {
-    const { name, icon, source_folder, dest_folder, delete_dest, exclude_patterns, last_sync } = newSyncFolderFormValue;
-
     const syncFolderIndex = value?.findIndex((syncFolder) => syncFolder.id === id);
 
     if (syncFolderIndex !== undefined && syncFolderIndex >= 0 && value) {
-      const newId = createMD5HashFromStrings(
-        icon,
-        name,
-        source_folder[0],
-        dest_folder[0],
-        delete_dest ? "delete_dest" : "no_delete_dest",
-      );
-
-      const newSyncFolder: SyncFolders = {
-        id: newId,
-        icon,
-        name,
-        source_folder: source_folder[0],
-        dest_folder: dest_folder[0],
-        delete_dest,
-        exclude_patterns,
-        last_sync,
-      };
-
-      value[syncFolderIndex] = newSyncFolder;
-
       const newValue = [...value];
-
+      newValue[syncFolderIndex] = editPreset(value[syncFolderIndex], newSyncFolderFormValue);
       setValue(newValue);
     }
   }

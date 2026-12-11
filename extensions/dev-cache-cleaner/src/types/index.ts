@@ -28,6 +28,18 @@ export interface ScanResult {
   icon: string;
 }
 
+/** The last scan as the commands store it, and when it ran (undefined when its timestamp is unreadable). */
+export interface CachedScan {
+  results: ScanResult[];
+  scannedAt?: number;
+}
+
+/** Free and total bytes of a volume. */
+export interface DiskSpace {
+  free: number;
+  total: number;
+}
+
 export const CATEGORY_META: Record<ScanCategory, { title: string; icon: string }> = {
   "package-caches": { title: "Package Manager Caches", icon: "box" },
   "build-artifacts": { title: "Build Artifacts & Dependencies", icon: "hammer" },

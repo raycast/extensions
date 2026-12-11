@@ -1,5 +1,12 @@
 # App Updates Changelog
 
+## [Apps to Update Widget] - 2026-12-11
+
+- Apps to Update widget: your apps with an update available, from Homebrew Cask, Sparkle and the Mac App Store, listed in Root Search
+- The widget scans again only when the list is more than 15 minutes old, and keeps an offline scan from reading as "all apps up to date"
+- Opening an app from the widget selects it in Check Updates
+- Updated to `@raycast/api` 2.16.1
+
 ## [Bounded Sparkle Scanning] - 2026-09-08
 
 - Limit how many `defaults` processes the Sparkle scan spawns at once: reading the `Info.plist` of every app in `/Applications` used to fan out one process per installed app, which could stall the extension host on machines with a large number of apps

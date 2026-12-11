@@ -47,9 +47,11 @@ const turndownService = new TurndownService({
 });
 turndownService.remove(["script", "style", "noscript"]);
 
-export async function fetchArticles(limit: number): Promise<Article[]> {
+export async function fetchArticles(limit: number, signal?: AbortSignal): Promise<Article[]> {
   const pageCount = Math.ceil(limit / ARTICLES_PER_FEED_PAGE);
-  const pages = await Promise.all(Array.from({ length: pageCount }, (_, index) => fetchArticleFeedPage(index + 1)));
+  const pages = await Promise.all(
+    Array.from({ length: pageCount }, (_, index) => fetchArticleFeedPage(index + 1, signal)),
+  );
   const uniqueArticles = new Map<string, Article>();
 
   for (const article of pages.flat()) {
@@ -63,9 +65,9 @@ export async function fetchArticles(limit: number): Promise<Article[]> {
     .slice(0, limit);
 }
 
-export async function fetchArticleFeedPage(page: number): Promise<Article[]> {
+export async function fetchArticleFeedPage(page: number, signal?: AbortSignal): Promise<Article[]> {
   const url = page === 1 ? FEED_URL : `${FEED_URL}?paged=${page}`;
-  return fetchFeedUrl(url, page > 1);
+  return fetchFeedUrl(url, page > 1, signal);
 }
 
 export async function fetchArticleSearchPage(query: string, page: number): Promise<Article[]> {
@@ -84,11 +86,12 @@ export async function fetchArticleSearchPage(query: string, page: number): Promi
   return fetchFeedUrl(url.toString(), page > 1);
 }
 
-async function fetchFeedUrl(url: string, allowMissingPage: boolean): Promise<Article[]> {
+async function fetchFeedUrl(url: string, allowMissingPage: boolean, signal?: AbortSignal): Promise<Article[]> {
   const response = await fetch(url, {
     headers: {
       Accept: "application/rss+xml, application/xml;q=0.9, text/xml;q=0.8",
     },
+    signal,
   });
 
   if (allowMissingPage && response.status === 404) {

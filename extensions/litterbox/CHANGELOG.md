@@ -1,5 +1,9 @@
 # Litterbox Changelog
 
+## [Add Widget] - {PR_MERGE_DATE}
+
+- Add an **Active Uploads** widget that lists uploads that are still live above Raycast's root search, soonest to expire first.
+
 ## [Finder Uploads and Safer History] - 2026-10-13
 
 - Add Upload Selected Finder Files on macOS, with an editable file selection and expiry before uploading.
