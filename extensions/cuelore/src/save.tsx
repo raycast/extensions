@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Clipboard, Form, popToRoot } from "@raycast/api";
 import { useCachedPromise, usePromise } from "@raycast/utils";
+import { useState } from "react";
 import { boards, isUrl, save } from "./api";
 import { currentTab } from "./browser";
 import { saving } from "./notify";
@@ -15,7 +16,18 @@ export default function Command() {
   });
   const { data: names = [] } = useCachedPromise(boards, [], { keepPreviousData: true });
 
+  const [urlError, setUrlError] = useState<string | undefined>();
+
+  function checkUrl(value?: string): string | undefined {
+    return isUrl(value) ? undefined : "Enter a link that starts with https://";
+  }
+
   async function submit(values: Values) {
+    const error = checkUrl(values.url);
+    if (error) {
+      setUrlError(error);
+      return;
+    }
     const saved = await saving(() => save({ url: values.url.trim(), note: values.note, board: values.board }));
     if (saved) await popToRoot();
   }
@@ -35,6 +47,9 @@ export default function Command() {
         placeholder="https://…"
         defaultValue={suggested}
         key={suggested ?? "loading"}
+        error={urlError}
+        onChange={() => urlError && setUrlError(undefined)}
+        onBlur={(event) => setUrlError(event.target.value ? checkUrl(event.target.value) : undefined)}
         autoFocus
       />
       <Form.TextArea id="note" title="Note" placeholder="Why it is worth keeping (optional)" />
