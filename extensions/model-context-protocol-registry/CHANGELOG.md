@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Move HeyRole to remoteYes] - 2026-12-11
+
+- Update the hosted server URL, icon, and setup information for remoteYes (formerly HeyRole).
+
 ## [Add lobstr.io MCP Server] - 2026-12-11
 
 - Add lobstr.io to the official registry: web data API for AI agents, structured JSON records from websites (local businesses and their reviews, hotels, listings, products and prices, news, posts and profiles on X, company contacts) with the same fields every time. 5 tools. Hosted Streamable HTTP server at https://api.lobstr.io/v2/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration and client ID metadata documents), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; free plan with 100 credits a month.

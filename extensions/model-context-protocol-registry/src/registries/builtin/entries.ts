@@ -2477,17 +2477,17 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.gitranks.com/mcp",
   },
   {
-    name: "heyrole",
-    title: "HeyRole",
+    name: "remoteyes",
+    title: "remoteYes",
     description:
-      "Search remote jobs with filters and cursor pagination, read full postings, and get application links. 3 read-only tools. Hosted Streamable HTTP server; no account or API key required. Location eligibility comes from each posting; remote does not imply worldwide eligibility.",
-    icon: "https://heyrole.ai/brand/heyrole-mark-512.png",
-    homepage: "https://heyrole.ai/developers",
+      "Search remote jobs and hiring companies, read full postings, and get application links. Four read-only tools over Streamable HTTP; no account or API key required.",
+    icon: "https://remoteyes.io/brand/remoteyes-mark-512.png",
+    homepage: "https://remoteyes.io/developers",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://heyrole.ai/mcp"],
+      args: ["-y", "mcp-remote", "https://remoteyes.io/mcp"],
     },
-    remoteUrl: "https://heyrole.ai/mcp",
+    remoteUrl: "https://remoteyes.io/mcp",
   },
   {
     name: "docspring",
