@@ -4,7 +4,8 @@ import { getErrorMessage } from "../helpers/getError";
 import { runSpotifyScript, SpotifyScriptType } from "../helpers/script";
 import { getSpotifyClient } from "../helpers/withSpotifyClient";
 
-export async function skipToPrevious() {
+// appFallback: false keeps a refused command from acting on the Spotify app on this computer instead
+export async function skipToPrevious({ appFallback = true } = {}) {
   const { spotifyClient } = getSpotifyClient();
 
   try {
@@ -15,8 +16,9 @@ export async function skipToPrevious() {
     const error = getErrorMessage(err);
 
     if (
-      error?.toLocaleLowerCase().includes("restricted device") ||
-      error?.toLocaleLowerCase().includes("premium required")
+      appFallback &&
+      (error?.toLocaleLowerCase().includes("restricted device") ||
+        error?.toLocaleLowerCase().includes("premium required"))
     ) {
       await runSpotifyScript(SpotifyScriptType.PreviousTrack);
       return;

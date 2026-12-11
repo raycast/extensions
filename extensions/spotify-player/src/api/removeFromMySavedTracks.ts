@@ -1,6 +1,7 @@
 import { invalidateCache } from "../helpers/apiCache";
 import { getErrorMessage } from "../helpers/getError";
 import { getSpotifyClient } from "../helpers/withSpotifyClient";
+import { invalidateSavedTrackStatus } from "./containsMySavedTrack";
 
 type RemoveFromMySavedTracksProps = {
   trackIds: string[];
@@ -13,7 +14,7 @@ export async function removeFromMySavedTracks({ trackIds }: RemoveFromMySavedTra
     const response = await spotifyClient.deleteMeTracks(trackIds.join());
     invalidateCache("api:library:tracks");
     invalidateCache("api:currently-playing");
-    invalidateCache(`api:liked:${trackIds.join(",")}`);
+    invalidateSavedTrackStatus(trackIds);
     return response;
   } catch (err) {
     const error = getErrorMessage(err);
