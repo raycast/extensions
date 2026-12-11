@@ -5,7 +5,14 @@ import test from "node:test";
 import type { AgentId } from "./types.ts";
 import { buildWidgetGauges } from "./widget-gauges.ts";
 import type { WidgetAgentReading, WidgetDisplayOptions } from "./widget-gauges.ts";
-import { WIDGET_GREEN, WIDGET_OUTLINE_COLOR, WIDGET_RED, WIDGET_YELLOW } from "./widget-icon.ts";
+import { WIDGET_ICONS } from "./widget-icon.ts";
+
+/** Stand-ins for Raycast's Color values, which only exist inside the app. */
+const COLORS = { SecondaryText: "secondary", Yellow: "yellow", Red: "red", Green: "green" };
+const WIDGET_GREEN = COLORS.Green;
+const WIDGET_YELLOW = COLORS.Yellow;
+const WIDGET_RED = COLORS.Red;
+const WIDGET_OUTLINE_COLOR = COLORS.SecondaryText;
 import { buildWidgetAgentDropdownData } from "./widget-metrics.ts";
 
 const NOW = Date.UTC(2026, 11, 10, 12, 0, 0);
@@ -49,14 +56,16 @@ const readings = new Map<AgentId, WidgetAgentReading>([
   ["openrouter", openrouter],
 ]);
 
-const base: WidgetDisplayOptions = { mode: "used", showName: true, showReset: false, now: NOW };
+const base: WidgetDisplayOptions = { mode: "used", showName: true, showReset: false, now: NOW, colors: COLORS };
 
 test("a headline slot shows the tightest limit with the name as grey subtitle", () => {
   const [gauge] = buildWidgetGauges([{ agentId: "claude", metric: "headline" }], readings, base);
   assert.equal(gauge.id, "claude");
-  assert.equal(gauge.value, "85%");
+  assert.equal(gauge.value, "85% used");
   assert.equal(gauge.fraction, 0.85);
   assert.equal(gauge.color, WIDGET_RED);
+  // The logo is always drawn in the gauge's own color, never in a static brand color.
+  assert.deepEqual(gauge.icon, { source: WIDGET_ICONS.claude, tintColor: WIDGET_RED });
   assert.equal(gauge.subtitle, "Claude");
   assert.match(gauge.tooltip, /Resets in 3d 4h/);
   assert.match(gauge.tooltip, /5h: 20% used/);
@@ -74,8 +83,8 @@ test("each slot can track a different metric of the same agent", () => {
   assert.deepEqual(
     gauges.map((g) => [g.id, g.value, g.subtitle, g.color]),
     [
-      ["claude-5h", "80%", "Claude 5h · ↻ 2h 10m", WIDGET_GREEN],
-      ["claude-week", "15%", "Claude Week · ↻ 3d 4h", WIDGET_RED],
+      ["claude-5h", "80% left", "Claude 5h · ↻ 2h 10m", WIDGET_GREEN],
+      ["claude-week", "15% left", "Claude Week · ↻ 3d 4h", WIDGET_RED],
     ],
   );
 });
@@ -97,14 +106,14 @@ test("the tightest limit is the lowest window, even when the accessory prefers a
     mode: "remaining",
     showReset: true,
   });
-  assert.equal(gauge.value, "0%");
+  assert.equal(gauge.value, "0% left");
   assert.equal(gauge.color, WIDGET_RED);
   assert.equal(gauge.subtitle, "Gemini · ↻ 1h");
 });
 
 test("the tightest limit uses the lowest window when the accessory has no percentage", () => {
   const [gauge] = buildWidgetGauges([{ agentId: "cursor", metric: "headline" }], readings, base);
-  assert.equal(gauge.value, "60%");
+  assert.equal(gauge.value, "60% used");
   assert.equal(gauge.color, WIDGET_YELLOW);
 });
 
@@ -158,6 +167,7 @@ test("agents without a percentage show their text without a fraction", () => {
   assert.equal(gauge.fraction, undefined);
   assert.equal(gauge.subtitle, undefined);
   assert.equal(gauge.color, WIDGET_OUTLINE_COLOR);
+  assert.deepEqual(gauge.icon, { source: WIDGET_ICONS.openrouter, tintColor: WIDGET_OUTLINE_COLOR });
   assert.match(gauge.tooltip, /Credits: \$4\.20/);
 });
 
@@ -205,6 +215,6 @@ test("providers hidden in Agent Usage have no details row to open", () => {
   ]);
   const [gauge] = buildWidgetGauges([{ agentId: "claude", metric: "headline" }], hidden, base);
   assert.equal(gauge.detailsId, undefined);
-  assert.equal(gauge.value, "85%");
+  assert.equal(gauge.value, "85% used");
   assert.match(gauge.tooltip, /Hidden in Agent Usage — turn on "Show Claude"/);
 });

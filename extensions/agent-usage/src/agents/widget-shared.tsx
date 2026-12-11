@@ -19,21 +19,25 @@ import { getPercentageDisplayMode } from "./ui.tsx";
 import { WIDGET_AGENTS, isAgentVisible } from "./widget-agents.ts";
 import { resolveWidgetFillMode, resolveWidgetSlots } from "./widget-config.ts";
 import { buildWidgetGauges } from "./widget-gauges.ts";
-import type { WidgetAgentReading, WidgetDisplayOptions, WidgetGaugeSpec } from "./widget-gauges.ts";
+import type { WidgetAgentReading, WidgetColorTokens, WidgetDisplayOptions, WidgetGaugeSpec } from "./widget-gauges.ts";
 import { parseAccessoryRemainingPercent } from "./widget-icon.ts";
 
 const LIVE_REFRESH_MS = 60_000;
 
-function readDisplayOptions(prefs: Preferences.Widgets.AgentUsageWidget): WidgetDisplayOptions {
+function readDisplayOptions(
+  prefs: Preferences.Widgets.AgentUsageWidget,
+  colors: WidgetColorTokens,
+): WidgetDisplayOptions {
   return {
     mode: resolveWidgetFillMode(prefs.widgetFillMode, getPercentageDisplayMode()),
     showName: prefs.widgetShowName !== false,
     showReset: prefs.widgetShowReset === true,
     now: Date.now(),
+    colors,
   };
 }
 
-async function loadGauges(force: boolean): Promise<WidgetGaugeSpec[]> {
+async function loadGauges(force: boolean, colors: WidgetColorTokens): Promise<WidgetGaugeSpec[]> {
   const prefs = getPreferenceValues<Preferences.Widgets.AgentUsageWidget>();
   const rawOrder = await LocalStorage.getItem<string>(AGENT_ORDER_KEY);
   const order = parseStoredAgentOrder(rawOrder, isDefaultAgentId, DEFAULT_AGENT_ORDER) ?? DEFAULT_AGENT_ORDER;
@@ -76,11 +80,15 @@ async function loadGauges(force: boolean): Promise<WidgetGaugeSpec[]> {
     }),
   );
 
-  return buildWidgetGauges(slots, new Map(readings.map((reading) => [reading.id, reading])), readDisplayOptions(prefs));
+  return buildWidgetGauges(
+    slots,
+    new Map(readings.map((reading) => [reading.id, reading])),
+    readDisplayOptions(prefs, colors),
+  );
 }
 
 /** Cached provider reads, live refresh while visible, forced refresh on demand. */
-export function useWidgetGauges(): {
+export function useWidgetGauges(colors: WidgetColorTokens): {
   gauges: WidgetGaugeSpec[] | undefined;
   isLoading: boolean;
   error: Error | undefined;
@@ -91,7 +99,7 @@ export function useWidgetGauges(): {
     async () => {
       const force = forceRef.current;
       forceRef.current = false;
-      return loadGauges(force);
+      return loadGauges(force, colors);
     },
     [],
     // Widgets can't show toasts on their own; the empty state reports failures.

@@ -33,16 +33,16 @@ to update every visible provider.
 
 ### Agent Usage Widget
 
-Add **Agent Usage** from **Manage Widgets** to see up to three agents in Root Search. Each agent's symbol fills with
-its quota inside a progress ring that turns yellow past 50% used and red past 80% used, with the percentage and the
-agent name beside it.
+Add **Agent Usage** from **Manage Widgets** to see up to three agents in Root Search. Each agent's logo is drawn in
+its progress ring's color, and the ring, logo and percentage turn yellow past 50% used and red past 80% used, with the
+agent name beside it. The percentage says what it measures, such as **57% left** or **43% used**.
 
 Configure it from the widget's own settings (**Configure Widget** in the card's actions):
 
 - **Agent 1–3** - Pick an agent and the quota to track: its tightest limit, a 5-hour, weekly or monthly window, or a
   provider-specific quota such as Mistral API vs Vibe & Studio, Gemini Pro vs Flash, or Cursor Auto vs API. The same
   agent can fill several slots. **Auto** picks the next visible agent; **None** hides the slot.
-- **Fill By** - Fill up with usage or drain with remaining quota, or follow **Percentage Display**.
+- **Fill By** - Fill the rings up with usage or drain them with remaining quota, or follow **Percentage Display**.
 - **Show agent name** / **Show reset time** - Text shown next to each percentage.
 
 Click an agent to open its details. The widget refreshes every 5 minutes in the background and every minute while

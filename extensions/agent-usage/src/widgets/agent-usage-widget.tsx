@@ -1,15 +1,24 @@
-import { Widget } from "@raycast/api";
+import { Color, Widget } from "@raycast/api";
 
 import { WIDGET_AGENTS } from "../agents/widget-agents.ts";
+import type { WidgetColorTokens } from "../agents/widget-gauges.ts";
 import { cardActions, gaugeActions, useWidgetGauges } from "../agents/widget-shared.tsx";
 
+/** The widget draws Raycast's own palette, so the ring, icon and reading match the rest of the app. */
+const WIDGET_COLORS: WidgetColorTokens = {
+  SecondaryText: Color.SecondaryText,
+  Green: Color.Green,
+  Yellow: Color.Yellow,
+  Red: Color.Red,
+};
+
 /**
- * Each agent's symbol fills with its quota inside a progress ring in the
- * warning color, with the percentage and (optionally) the agent name and reset
- * time beside it. What's shown is set in the widget's own preferences.
+ * Each agent's logo, tinted by how much quota it has, inside a progress ring,
+ * with the percentage and (optionally) the agent name and reset time beside it.
+ * What's shown is set in the widget's own preferences.
  */
 export default function AgentUsageWidget() {
-  const { gauges, isLoading, error, refresh } = useWidgetGauges();
+  const { gauges, isLoading, error, refresh } = useWidgetGauges(WIDGET_COLORS);
 
   return (
     <Widget.Gauges isLoading={isLoading} variant={Widget.Gauges.Variant.Ring} actions={cardActions(refresh)}>

@@ -78,7 +78,7 @@
     {
       "name": "agent-usage-widget",
       "title": "Agent Usage",
-      "description": "Up to three agents, each as its symbol filling with quota inside a progress ring, with the percentage beside it",
+      "description": "Up to three agents, each as its logo tinted by remaining quota inside a progress ring, with the percentage beside it",
       "interval": "5m",
       "preferences": [
         {
@@ -847,7 +847,7 @@
           "name": "widgetFillMode",
           "type": "dropdown",
           "title": "Fill By",
-          "description": "Usage: symbols and lines fill up as quota is consumed. Remaining: they start full and drain. Colors turn yellow past 50% used and red past 80% used either way.",
+          "description": "Usage: the rings and numbers fill up as quota is consumed. Remaining: they start full and drain. Logos, rings and numbers turn yellow past 50% used and red past 80% used either way.",
           "default": "extension",
           "required": false,
           "data": [

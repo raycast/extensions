@@ -2,21 +2,23 @@
  * Turns agent readings into `Widget.Gauges.Item` specs for the widget's
  * slots. Pure — no @raycast/api — so it runs under `node --test`.
  */
+import type { Color } from "@raycast/api";
+
 import { formatDuration } from "./format.ts";
 import type { PercentageDisplayMode } from "./percentage-display.ts";
 import type { AgentId } from "./types.ts";
 import type { WidgetSlot } from "./widget-config.ts";
-import { WIDGET_GLYPHS } from "./widget-glyphs.ts";
-import {
-  WIDGET_OUTLINE_COLOR,
-  buildWidgetIconSvg,
-  formatWidgetPercent,
-  getWidgetFillFraction,
-  getWidgetUsageColor,
-  toSvgDataUri,
-} from "./widget-icon.ts";
+import { WIDGET_ICONS, formatWidgetPercent, getWidgetFillFraction, getWidgetUsageColor } from "./widget-icon.ts";
 import { HEADLINE_METRIC, WIDGET_METRICS } from "./widget-metrics.ts";
 import type { WidgetWindow } from "./widget-windows.ts";
+
+/** Raycast colors for the gauges, passed in so this module stays importable outside Raycast. */
+export interface WidgetColorTokens {
+  SecondaryText: Color.ColorLike;
+  Green: Color.ColorLike;
+  Yellow: Color.ColorLike;
+  Red: Color.ColorLike;
+}
 
 export interface WidgetDisplayOptions {
   mode: PercentageDisplayMode;
@@ -24,6 +26,7 @@ export interface WidgetDisplayOptions {
   showReset: boolean;
   /** Draw time (ms since epoch); reset countdowns are computed against it. */
   now: number;
+  colors: WidgetColorTokens;
 }
 
 export interface WidgetAgentReading {
@@ -50,8 +53,10 @@ export interface WidgetGaugeSpec {
   subtitle?: string;
   value: string;
   fraction?: number;
-  color: string;
-  icon: string;
+  /** Ring and reading color; also the icon's tint. */
+  color: Color.ColorLike;
+  /** Provider logo asset, tinted with `color`. */
+  icon: { source: string; tintColor: Color.ColorLike };
   tooltip: string;
 }
 
@@ -100,7 +105,7 @@ function buildSpec(slot: WidgetSlot, agent: WidgetAgentReading, options: WidgetD
   const resetsIn = formatWidgetCountdown(reading.resetsAt, options.now);
   const remaining = reading.remaining;
   const fraction = remaining === null ? null : getWidgetFillFraction(remaining, mode);
-  const color = remaining === null ? WIDGET_OUTLINE_COLOR : getWidgetUsageColor(remaining);
+  const color = getWidgetUsageColor(remaining, options.colors);
   const value = reading.unavailable
     ? "N/A"
     : remaining === null
@@ -115,9 +120,7 @@ function buildSpec(slot: WidgetSlot, agent: WidgetAgentReading, options: WidgetD
 
   const suffix = mode === "used" ? "used" : "left";
   const tooltipLines = [
-    reading.unavailable
-      ? `${name}: not reported for this account`
-      : `${name}: ${value}${remaining === null ? "" : ` ${suffix}`}`,
+    reading.unavailable ? `${name}: not reported for this account` : `${name}: ${value}`,
     resetsIn ? (resetsIn === "now" ? "Resets now" : `Resets in ${resetsIn}`) : undefined,
     ...agent.windows
       .filter((w) => w.key !== reading.key)
@@ -136,7 +139,7 @@ function buildSpec(slot: WidgetSlot, agent: WidgetAgentReading, options: WidgetD
     value,
     ...(fraction === null ? {} : { fraction }),
     color,
-    icon: toSvgDataUri(buildWidgetIconSvg(WIDGET_GLYPHS[slot.agentId], fraction, color)),
+    icon: { source: WIDGET_ICONS[slot.agentId], tintColor: color },
     tooltip: tooltipLines.join("\n"),
   };
 }

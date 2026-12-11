@@ -1,21 +1,20 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import test from "node:test";
 
-import { parseWidgetSlot, resolveWidgetFillMode, resolveWidgetSlots } from "./widget-config.ts";
-import { WIDGET_GLYPHS } from "./widget-glyphs.ts";
+import { getWidgetUsageLevel } from "./widget-colors.ts";
 import { DEFAULT_AGENT_ORDER } from "./order.ts";
+import { parseWidgetSlot, resolveWidgetFillMode, resolveWidgetSlots } from "./widget-config.ts";
 import {
-  WIDGET_GREEN,
-  WIDGET_OUTLINE_COLOR,
-  WIDGET_RED,
-  WIDGET_YELLOW,
-  buildWidgetIconSvg,
+  WIDGET_ICONS,
   formatWidgetPercent,
   getWidgetFillFraction,
   getWidgetUsageColor,
   parseAccessoryRemainingPercent,
-  toSvgDataUri,
 } from "./widget-icon.ts";
+
+/** Stand-ins for Raycast's Color values, which only exist inside the app. */
+const COLORS = { SecondaryText: "secondary", Yellow: "yellow", Red: "red", Green: "green" };
 
 test("parseAccessoryRemainingPercent reads percent texts and flips used mode", () => {
   assert.equal(parseAccessoryRemainingPercent("42%", "remaining"), 42);
@@ -36,42 +35,37 @@ test("fill fraction fills up in used mode and drains in remaining mode", () => {
   assert.equal(getWidgetFillFraction(-5, "used"), 1);
 });
 
-test("formatWidgetPercent follows the widget mode", () => {
-  assert.equal(formatWidgetPercent(57.6, "remaining"), "58%");
-  assert.equal(formatWidgetPercent(57.6, "used"), "42%");
+test("formatWidgetPercent follows the widget mode and names the value", () => {
+  assert.equal(formatWidgetPercent(57.6, "remaining"), "58% left");
+  assert.equal(formatWidgetPercent(57.6, "used"), "42% used");
+  assert.equal(formatWidgetPercent(0, "used"), "100% used");
 });
 
 test("usage color goes green → yellow → red as quota is consumed", () => {
-  assert.equal(getWidgetUsageColor(80), WIDGET_GREEN);
-  assert.equal(getWidgetUsageColor(50), WIDGET_YELLOW);
-  assert.equal(getWidgetUsageColor(21), WIDGET_YELLOW);
-  assert.equal(getWidgetUsageColor(20), WIDGET_RED);
-  assert.equal(getWidgetUsageColor(0), WIDGET_RED);
+  assert.equal(getWidgetUsageColor(80, COLORS), COLORS.Green);
+  assert.equal(getWidgetUsageColor(51, COLORS), COLORS.Green);
+  assert.equal(getWidgetUsageColor(50, COLORS), COLORS.Yellow);
+  assert.equal(getWidgetUsageColor(21, COLORS), COLORS.Yellow);
+  assert.equal(getWidgetUsageColor(20, COLORS), COLORS.Red);
+  assert.equal(getWidgetUsageColor(0, COLORS), COLORS.Red);
+  // Without a reading the icon stays neutral instead of claiming green.
+  assert.equal(getWidgetUsageColor(null, COLORS), COLORS.SecondaryText);
 });
 
-test("buildWidgetIconSvg draws an outline and a clipped fill level", () => {
-  const glyph = { viewBox: "0 4 24 16", paths: [{ d: "M0 4h24v16H0z" }, { d: "M2 6h4v4H2z" }] };
-  const svg = buildWidgetIconSvg(glyph, 0.25, WIDGET_RED);
-  // 25% of a 16-unit-tall drawing starting at y=4 → level at y=16.
-  assert.match(svg, /<clipPath id="level"><rect [^>]*y="16"/);
-  assert.match(svg, new RegExp(`fill="${WIDGET_RED}"`));
-  assert.match(svg, new RegExp(`stroke="${WIDGET_OUTLINE_COLOR}"`));
-  assert.equal((svg.match(/<path /g) ?? []).length, glyph.paths.length * 2);
+test("warning levels match the cut-offs the extension uses elsewhere", () => {
+  assert.equal(getWidgetUsageLevel(100), "green");
+  assert.equal(getWidgetUsageLevel(51), "green");
+  assert.equal(getWidgetUsageLevel(50), "yellow");
+  assert.equal(getWidgetUsageLevel(21), "yellow");
+  assert.equal(getWidgetUsageLevel(20), "red");
 });
 
-test("buildWidgetIconSvg draws only the outline without a reading or when empty", () => {
-  for (const fraction of [null, 0]) {
-    const svg = buildWidgetIconSvg(WIDGET_GLYPHS.claude, fraction, WIDGET_GREEN);
-    assert.doesNotMatch(svg, /clipPath/);
-    assert.equal((svg.match(/<path /g) ?? []).length, WIDGET_GLYPHS.claude.paths.length);
-  }
-});
-
-test("every agent has a glyph and data URIs are base64 SVG", () => {
+test("every agent has a provider icon asset", () => {
   for (const id of DEFAULT_AGENT_ORDER) {
-    assert.ok(WIDGET_GLYPHS[id].paths.length > 0, id);
+    const source = WIDGET_ICONS[id];
+    assert.ok(source, `no icon for ${id}`);
+    assert.ok(existsSync(new URL(`../../assets/${source}`, import.meta.url)), `missing asset ${source} for ${id}`);
   }
-  assert.match(toSvgDataUri("<svg/>"), /^data:image\/svg\+xml;base64,/);
 });
 
 test("auto slots fill from visible agents in order and skip explicitly chosen agents", () => {
