@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add PostFast MCP Server] - {PR_MERGE_DATE}
+## [Add PostFast MCP Server] - 2026-12-11
 
 - Add PostFast to the official registry: schedule and publish social media posts, including video, to 11 networks, hold posts for approval, read and answer comments, and read post analytics. Local stdio server `postfast-mcp` (MIT) through `npx`, configured with a `POSTFAST_API_KEY` environment variable.
 
