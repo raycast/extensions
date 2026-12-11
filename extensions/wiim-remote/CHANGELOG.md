@@ -1,6 +1,6 @@
 # WiiM Changelog
 
-## [New Additions] - {PR_MERGE_DATE}
+## [New Additions] - 2026-12-11
 
 - Add stop command
 - Add widget support
