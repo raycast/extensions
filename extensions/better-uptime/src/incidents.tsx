@@ -1,13 +1,13 @@
-import { Action, ActionPanel, Color, getPreferenceValues, List, useNavigation } from "@raycast/api";
+import { Action, ActionPanel, Color, List, useNavigation } from "@raycast/api";
 import { ActionCopyScreenshotUrl, ActionDeleteIncident } from "./actions";
-import { IncidentItem, Preferences, IncidentsResponse } from "./interface";
+import { getApiUrl, getAuthHeaders } from "./api";
+import { IncidentItem, IncidentsResponse } from "./interface";
 import { useFetch } from "@raycast/utils";
-import { baseUrl, incidentStatusMap } from "./constants";
+import { endpoints, incidentStatusMap } from "./constants";
 import AddIncidentCommand from "./add-incident";
 import { formatDateTime, getIncidentDuration } from "./utils";
 
 export default function IncidentsCommand() {
-  const preferences = getPreferenceValues<Preferences>();
   const { push } = useNavigation();
 
   const {
@@ -16,9 +16,9 @@ export default function IncidentsCommand() {
     revalidate: revalidateUnresolvedIncidents,
     pagination: unresolvedPagination,
   } = useFetch<IncidentsResponse, undefined, IncidentItem[]>(
-    (options) => `${baseUrl}/incidents?resolved=false&page=${options.page + 1}`,
+    (options) => getApiUrl(`${endpoints.incidents}?resolved=false&page=${options.page + 1}`),
     {
-      headers: { Authorization: `Bearer ${preferences.apiKey}` },
+      headers: getAuthHeaders(),
       mapResult(result) {
         return {
           data: result.data,
@@ -35,9 +35,9 @@ export default function IncidentsCommand() {
     revalidate: revalidateResolvedIncidents,
     pagination: resolvedPagination,
   } = useFetch<IncidentsResponse, undefined, IncidentItem[]>(
-    (options) => `${baseUrl}/incidents?resolved=true&page=${options.page + 1}`,
+    (options) => getApiUrl(`${endpoints.incidents}?resolved=true&page=${options.page + 1}`),
     {
-      headers: { Authorization: `Bearer ${preferences.apiKey}` },
+      headers: getAuthHeaders(),
       mapResult(result) {
         return {
           data: result.data,
@@ -92,10 +92,13 @@ export default function IncidentsCommand() {
 }
 
 function Incident({ item, onDeleted }: { item: IncidentItem; onDeleted: () => void }) {
+  // Incidents that weren't raised by a monitor can have no name
+  const name = item.attributes.name || item.attributes.cause || `Incident ${item.id}`;
+
   return (
     <List.Item
       icon={incidentStatusMap[item.attributes.status] || incidentStatusMap.Unconfirmed}
-      title={item.attributes.name}
+      title={name}
       detail={
         <List.Item.Detail
           metadata={
@@ -107,8 +110,8 @@ function Incident({ item, onDeleted }: { item: IncidentItem; onDeleted: () => vo
                   value: `ID: ${item.id}`,
                 }}
               />
-              <List.Item.Detail.Metadata.Label title="Name" text={item.attributes.name} />
-              <List.Item.Detail.Metadata.Label title="Cause" text={item.attributes.cause} />
+              <List.Item.Detail.Metadata.Label title="Name" text={name} />
+              {item.attributes.cause && <List.Item.Detail.Metadata.Label title="Cause" text={item.attributes.cause} />}
               <List.Item.Detail.Metadata.Label title="Status" text={item.attributes.status} />
 
               {item.attributes.url && (
@@ -140,7 +143,10 @@ function Incident({ item, onDeleted }: { item: IncidentItem; onDeleted: () => vo
                     text={formatDateTime(item.attributes.acknowledged_at)}
                   />
                   {item.attributes.acknowledged_by && (
-                    <List.Item.Detail.Metadata.Label title="Acknowledged By" text={item.attributes.acknowledged_by} />
+                    <List.Item.Detail.Metadata.Label
+                      title="Acknowledged By"
+                      text={item.attributes.acknowledged_by.name}
+                    />
                   )}
                 </>
               )}
@@ -152,7 +158,7 @@ function Incident({ item, onDeleted }: { item: IncidentItem; onDeleted: () => vo
                     text={formatDateTime(item.attributes.resolved_at)}
                   />
                   {item.attributes.resolved_by && (
-                    <List.Item.Detail.Metadata.Label title="Resolved By" text={item.attributes.resolved_by} />
+                    <List.Item.Detail.Metadata.Label title="Resolved By" text={item.attributes.resolved_by.name} />
                   )}
                 </>
               )}

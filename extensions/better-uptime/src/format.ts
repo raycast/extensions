@@ -1,0 +1,39 @@
+const units = [
+  { seconds: 86400, name: "day" },
+  { seconds: 3600, name: "hour" },
+  { seconds: 60, name: "minute" },
+  { seconds: 1, name: "second" },
+];
+
+// 45 → "45 seconds", 180 → "3 minutes", 5400 → "1 hour 30 minutes"
+export function formatDuration(totalSeconds: number) {
+  if (!Number.isFinite(totalSeconds) || totalSeconds <= 0) return "0 seconds";
+
+  const parts: string[] = [];
+  let remaining = Math.round(totalSeconds);
+
+  for (const { seconds, name } of units) {
+    const count = Math.floor(remaining / seconds);
+    if (count === 0) continue;
+
+    parts.push(`${count} ${name}${count === 1 ? "" : "s"}`);
+    remaining -= count * seconds;
+  }
+
+  return parts.slice(0, 2).join(" ");
+}
+
+export function isHttpUrl(value: string | null | undefined) {
+  return /^https?:\/\//i.test(value ?? "");
+}
+
+// Used to tell whether two URLs point at the same page: ignores letter case in the host, the fragment and a trailing slash
+export function normalizeUrl(value: string) {
+  try {
+    const url = new URL(value);
+    url.hash = "";
+    return url.toString().replace(/\/$/, "");
+  } catch {
+    return value.trim().replace(/\/$/, "");
+  }
+}

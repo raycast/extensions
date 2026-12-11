@@ -1,0 +1,67 @@
+import { getPreferenceValues } from "@raycast/api";
+import fetch from "node-fetch";
+import { apiUrl } from "./constants";
+import { getResponseErrorMessage } from "./utils";
+
+// The API returns 50 results per page by default and accepts up to 250
+const PAGE_SIZE = 250;
+// A safety net so a misbehaving response can't keep us requesting pages forever
+const MAX_PAGES = 40;
+
+interface Page<T> {
+  data: T[];
+  pagination?: { next?: string | null };
+}
+
+interface RequestOptions {
+  method?: "GET" | "POST" | "PATCH" | "DELETE";
+  body?: unknown;
+}
+
+// Tokens that can access several teams have to say which team a request is for
+export function getApiUrl(path: string) {
+  const { teamId } = getPreferenceValues<Preferences>();
+  const url = new URL(`${apiUrl}${path}`);
+
+  if (teamId?.trim()) url.searchParams.set("team_id", teamId.trim());
+
+  return url.toString();
+}
+
+export function getAuthHeaders() {
+  const { apiKey } = getPreferenceValues<Preferences>();
+  return { Authorization: `Bearer ${apiKey}` };
+}
+
+export async function apiFetch<T = unknown>(path: string, { method = "GET", body }: RequestOptions = {}) {
+  const response = await fetch(getApiUrl(path), {
+    method,
+    headers: {
+      ...getAuthHeaders(),
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    throw new Error(await getResponseErrorMessage(response));
+  }
+
+  // Deletes answer with an empty body
+  const text = await response.text();
+  return (text ? JSON.parse(text) : undefined) as T;
+}
+
+export async function fetchAllPages<T>(path: string) {
+  const items: T[] = [];
+  const separator = path.includes("?") ? "&" : "?";
+
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const result = await apiFetch<Page<T>>(`${path}${separator}per_page=${PAGE_SIZE}&page=${page}`);
+    items.push(...result.data);
+
+    if (!result.pagination?.next) break;
+  }
+
+  return items;
+}
