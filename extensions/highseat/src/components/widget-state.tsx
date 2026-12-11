@@ -1,15 +1,19 @@
 import { Action, ActionPanel, Icon, launchCommand, LaunchType, Widget } from "@raycast/api"
 import { showFailureToast, useCachedPromise } from "@raycast/utils"
 import { useEffect } from "react"
-import { APP_URL, highseat, isConnected } from "../lib/highseat"
+import { APP_URL, hasUsableConnection, highseat } from "../lib/highseat"
 import type { Site, SiteLaunchContext } from "./site-picker"
 
 type Fetcher<Args extends unknown[], Data> = (...args: Args) => Promise<Data>
 
+/** A card keeps its first twelve items and leaves the rest out, so a widget picks them itself. */
+export const MAX_WIDGET_ITEMS = 12
+
 /**
- * A widget's data, read only once a connection exists. A widget refreshes in the background, where
- * a sign-in would open the browser unasked, so without a connection it answers `connected: false`
- * and the card offers {@link ConnectAction} instead.
+ * A widget's data, read only while the connection works without a sign-in. A widget refreshes in
+ * the background, where a sign-in would open the browser unasked, so without a connection, or with
+ * one whose refresh was refused, it answers `connected: false` and the card offers
+ * {@link ConnectAction} instead.
  */
 export function useWidgetData<Args extends unknown[], Data>(
   key: string,
@@ -19,7 +23,7 @@ export function useWidgetData<Args extends unknown[], Data>(
 ) {
   const { data, isLoading, error, revalidate } = useCachedPromise(
     async (_key: string, ...rest: Args) => {
-      if (!(await isConnected())) return { connected: false as const }
+      if (!(await hasUsableConnection())) return { connected: false as const }
       return { connected: true as const, value: await fetcher(...rest) }
     },
     [key, ...args],

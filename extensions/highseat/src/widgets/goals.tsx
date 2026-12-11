@@ -1,7 +1,13 @@
 import { Color, Widget } from "@raycast/api"
 import { useCachedState } from "@raycast/utils"
 import { findSelectedSite } from "../components/site-picker"
-import { SiteItemActions, useWidgetData, WidgetActions, WidgetEmptyState } from "../components/widget-state"
+import {
+  MAX_WIDGET_ITEMS,
+  SiteItemActions,
+  useWidgetData,
+  WidgetActions,
+  WidgetEmptyState,
+} from "../components/widget-state"
 import { formatCount, formatPercent } from "../lib/format"
 import { api } from "../lib/highseat"
 
@@ -19,7 +25,8 @@ async function fetchGoals(siteId: string | undefined) {
     path: { site: site.id },
     query: { period: PERIOD },
   })
-  return { site, goals }
+  // The API answers the most reached goals first, so the cap keeps those.
+  return { site, goals: goals.slice(0, MAX_WIDGET_ITEMS) }
 }
 
 export default function GoalsWidget() {

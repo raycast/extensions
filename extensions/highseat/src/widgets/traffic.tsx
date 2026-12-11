@@ -1,17 +1,20 @@
 import { Color, Widget } from "@raycast/api"
-import { SiteItemActions, useWidgetData, WidgetActions, WidgetEmptyState } from "../components/widget-state"
+import {
+  MAX_WIDGET_ITEMS,
+  SiteItemActions,
+  useWidgetData,
+  WidgetActions,
+  WidgetEmptyState,
+} from "../components/widget-state"
 import { formatChange, formatCount } from "../lib/format"
 import { api } from "../lib/highseat"
 import { getChangeColor } from "../lib/overview"
-
-/** A charts card shows at most twelve charts, so later sites are never read. */
-const MAX_SITES = 12
 
 async function fetchTraffic() {
   const { data: sites } = await api.get("/sites/overview")
 
   return Promise.all(
-    sites.slice(0, MAX_SITES).map(async site => {
+    sites.slice(0, MAX_WIDGET_ITEMS).map(async site => {
       const { data } = await api.get("/sites/{site}/timeseries", {
         path: { site: site.id },
         query: { period: "24h", granularity: "hour", compare: "off" },

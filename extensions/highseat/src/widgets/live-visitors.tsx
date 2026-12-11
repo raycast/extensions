@@ -1,5 +1,11 @@
 import { Widget } from "@raycast/api"
-import { SiteItemActions, useWidgetData, WidgetActions, WidgetEmptyState } from "../components/widget-state"
+import {
+  MAX_WIDGET_ITEMS,
+  SiteItemActions,
+  useWidgetData,
+  WidgetActions,
+  WidgetEmptyState,
+} from "../components/widget-state"
 import { formatCount } from "../lib/format"
 import { api } from "../lib/highseat"
 
@@ -8,7 +14,8 @@ const REFRESH_SECONDS = 60
 
 async function fetchOverviews() {
   const { data } = await api.get("/sites/overview")
-  return data
+  // The first sites in the person's dashboard order, as Traffic shows them.
+  return data.slice(0, MAX_WIDGET_ITEMS)
 }
 
 export default function LiveVisitorsWidget() {
