@@ -1,5 +1,5 @@
 # Subspace Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-11
 
 - Search Hosts, Quick Connect, Add Host and Sessions in Menu Bar commands.
