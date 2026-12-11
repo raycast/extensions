@@ -1,0 +1,212 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "whatismyiper",
+  "title": "WhatIsMyIPer",
+  "description": "See your public IPv4 and IPv6 address and look up any IP, ASN, DNS record or WHOIS entry, with Tor, Private Relay and VPN list checks.",
+  "icon": "extension-icon.png",
+  "author": "asylbek_pdflines",
+  "categories": [
+    "Developer Tools",
+    "Web"
+  ],
+  "keywords": [
+    "ip",
+    "my ip",
+    "ip address",
+    "public ip",
+    "ipv6",
+    "geolocation",
+    "asn",
+    "dns",
+    "whois",
+    "rdap",
+    "vpn",
+    "tor"
+  ],
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "my-ip",
+      "title": "My IP Address",
+      "subtitle": "WhatIsMyIPer",
+      "description": "Show your public IPv4 and IPv6 address with location, network and privacy list checks.",
+      "mode": "view"
+    },
+    {
+      "name": "copy-ip",
+      "title": "Copy IP Address",
+      "subtitle": "WhatIsMyIPer",
+      "description": "Copy your public IP address to the clipboard.",
+      "mode": "no-view"
+    },
+    {
+      "name": "lookup-ip",
+      "title": "IP Lookup",
+      "subtitle": "WhatIsMyIPer",
+      "description": "Look up the location, network, reverse DNS and Tor, Private Relay and VPN list matches of an IP address or host name.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "query",
+          "placeholder": "IP or host",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "lookup-asn",
+      "title": "ASN Lookup",
+      "subtitle": "WhatIsMyIPer",
+      "description": "Show the name, country, address counts and announced prefixes of an autonomous system.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "asn",
+          "placeholder": "AS13335",
+          "type": "text",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "lookup-dns",
+      "title": "DNS Lookup",
+      "subtitle": "WhatIsMyIPer",
+      "description": "Query A, AAAA, MX, TXT, NS and other DNS records through Cloudflare, Google or Quad9.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "name",
+          "placeholder": "example.com",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "type",
+          "placeholder": "Type",
+          "type": "dropdown",
+          "required": false,
+          "data": [
+            {
+              "title": "A",
+              "value": "A"
+            },
+            {
+              "title": "AAAA",
+              "value": "AAAA"
+            },
+            {
+              "title": "CNAME",
+              "value": "CNAME"
+            },
+            {
+              "title": "MX",
+              "value": "MX"
+            },
+            {
+              "title": "TXT",
+              "value": "TXT"
+            },
+            {
+              "title": "NS",
+              "value": "NS"
+            },
+            {
+              "title": "SOA",
+              "value": "SOA"
+            },
+            {
+              "title": "CAA",
+              "value": "CAA"
+            },
+            {
+              "title": "SRV",
+              "value": "SRV"
+            },
+            {
+              "title": "PTR",
+              "value": "PTR"
+            },
+            {
+              "title": "DS",
+              "value": "DS"
+            },
+            {
+              "title": "DNSKEY",
+              "value": "DNSKEY"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "lookup-whois",
+      "title": "WHOIS Lookup",
+      "subtitle": "WhatIsMyIPer",
+      "description": "Show the registry, network name and abuse contact for an IP address or ASN from RDAP.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "query",
+          "placeholder": "IP or ASN",
+          "type": "text",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "menu-bar",
+      "title": "Show IP in Menu Bar",
+      "subtitle": "WhatIsMyIPer",
+      "description": "Keep your public IP address in the menu bar and copy it with one click.",
+      "mode": "menu-bar",
+      "interval": "10m",
+      "preferences": [
+        {
+          "name": "showAddress",
+          "title": "Menu Bar Title",
+          "label": "Show the IP address next to the icon",
+          "description": "Show your IP address in the menu bar, not just the icon.",
+          "type": "checkbox",
+          "default": true,
+          "required": false
+        }
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiKey",
+      "title": "API Key",
+      "description": "Optional. A free key from whatismyiper.com/api raises the limit from 60 requests a minute to 50,000 a month.",
+      "type": "password",
+      "required": false,
+      "placeholder": "Free key from whatismyiper.com/api"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.0.0",
+    "prettier": "^3.10.2",
+    "typescript": "~6.0.0"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
