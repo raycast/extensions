@@ -1,6 +1,6 @@
 # Bhagavad Gita Quotes Changelog
 
-## [Update API URLs] - {PR_MERGE_DATE}
+## [Update API URLs] - 2026-12-11
 
 - Update Vedic Scriptures API endpoints to `/bhagavad-gita/` and `/bhagavad-gita/<chapter>/<verse>/`
 
