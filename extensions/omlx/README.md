@@ -26,7 +26,7 @@ Browse loaded, available, and helper models. Load, eject, pin, favorite, or dele
 
 ### Download Model
 
-Search HuggingFace and ModelScope for models to download. Filter to MLX-only models. Browse trending and popular models.
+Search Hugging Face and ModelScope for models to download. The source menu defaults to Hugging Face MLX; choose GGUF or All Formats to broaden the search or browse trending and popular models. GGUF downloads require oMLX 0.7.1 or later and let you pick a quantization before downloading. To run a GGUF, set up [Splash in oMLX](https://github.com/jundot/omlx/blob/v0.8.5/docs/Splash.md#gguf-models).
 
 ### Manage Downloads
 
@@ -47,6 +47,12 @@ Start, stop, or restart the oMLX server.
 ### Open Web Dashboard
 
 Open the oMLX web dashboard in your browser.
+
+## Changelog
+
+- **GGUF downloads:** Search Hugging Face by format and download just the GGUF variant you choose, along with its companion files.
+
+See the [full changelog](CHANGELOG.md) for earlier changes.
 
 ## Development
 
