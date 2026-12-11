@@ -34,6 +34,20 @@ async function hasTokens() {
 
 // reads through the web api only, so it sees playback on any device, without the mac app
 async function load(): Promise<State> {
+  // the deadline covers the token refresh too
+  try {
+    return await Promise.race([
+      loadSignedIn(),
+      delay(TIMEOUT_MS).then((): never => {
+        throw new Error("Spotify took too long to respond");
+      }),
+    ]);
+  } catch (err) {
+    return { kind: "error", message: getErrorMessage(err) };
+  }
+}
+
+async function loadSignedIn(): Promise<State> {
   // without tokens, authorize() would open the sign-in view, which a widget run can't do
   if (!(await hasTokens())) return { kind: "signedOut" };
   try {
@@ -44,16 +58,7 @@ async function load(): Promise<State> {
     if (!(await hasTokens())) return { kind: "signedOut" };
     return { kind: "error", message: getErrorMessage(err) };
   }
-  try {
-    return await Promise.race([
-      loadPlayback(),
-      delay(TIMEOUT_MS).then((): never => {
-        throw new Error("Spotify took too long to respond");
-      }),
-    ]);
-  } catch (err) {
-    return { kind: "error", message: getErrorMessage(err) };
-  }
+  return loadPlayback();
 }
 
 async function loadPlayback(): Promise<State> {
@@ -61,17 +66,28 @@ async function loadPlayback(): Promise<State> {
   const observedAt = Date.now();
   const playback = response?.item ? (response as unknown as Playback) : undefined;
   const trackId = playback?.currently_playing_type === "episode" ? undefined : playback?.item.id;
-  // containsMySavedTracks caches for 30 s, and liking or unliking clears that cache
-  const liked = trackId ? (await containsMySavedTracks({ trackIds: [trackId] }))[0] : undefined;
-  return { kind: "ready", playback, liked, observedAt };
+  return { kind: "ready", playback, liked: trackId ? await isLiked(trackId) : undefined, observedAt };
 }
+
+// containsMySavedTracks caches for 30 s, and liking or unliking clears that cache
+// a failed check leaves the liked state unknown instead of hiding playback
+async function isLiked(trackId: string) {
+  try {
+    return (await containsMySavedTracks({ trackIds: [trackId] }))[0];
+  } catch {
+    return undefined;
+  }
+}
+
+// local files have no id, so their uri tells songs apart
+const songKey = (playback?: Playback) => playback?.item.uri ?? playback?.item.id;
 
 // every new render expires the previous card's actions, so keep the old state unless playback really changed
 function hasChanged(prev: State | undefined, next: State) {
   if (prev?.kind === "error" && next.kind === "error") return prev.message !== next.message;
   if (prev?.kind !== "ready" || next.kind !== "ready") return prev?.kind !== next.kind;
   const [a, b] = [prev.playback, next.playback];
-  if (a?.item.id !== b?.item.id || a?.is_playing !== b?.is_playing || prev.liked !== next.liked) return true;
+  if (songKey(a) !== songKey(b) || a?.is_playing !== b?.is_playing || prev.liked !== next.liked) return true;
   if (!a || !b) return false;
   const expected = (a.progress_ms ?? 0) + (a.is_playing ? next.observedAt - prev.observedAt : 0);
   return Math.abs(expected - (b.progress_ms ?? 0)) > 2000;
@@ -80,14 +96,17 @@ function hasChanged(prev: State | undefined, next: State) {
 export default function NowPlaying() {
   const [state, setState] = useState<State>();
   const loading = useRef(false);
+  const latest = useRef(0);
 
   async function refresh() {
+    const run = ++latest.current;
     loading.current = true;
     try {
       const next = await load();
-      setState((prev) => (hasChanged(prev, next) ? next : prev));
+      // a refresh started after this one, such as after a playback action, has newer data
+      if (run === latest.current) setState((prev) => (hasChanged(prev, next) ? next : prev));
     } finally {
-      loading.current = false;
+      if (run === latest.current) loading.current = false;
     }
   }
 
@@ -149,6 +168,8 @@ export default function NowPlaying() {
         <Action
           title={playback?.is_playing ? "Pause" : "Play"}
           icon={playback?.is_playing ? Icon.Pause : Icon.Play}
+          // the same shortcut as the media template's own Play/Pause action
+          shortcut={{ macOS: { modifiers: ["cmd"], key: "p" }, Windows: { modifiers: ["ctrl"], key: "p" } }}
           onAction={() => control(playback?.is_playing ? pause : play)}
         />
         {item && (

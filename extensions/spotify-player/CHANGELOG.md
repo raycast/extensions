@@ -7,7 +7,7 @@
 - The widget's **Show Like Status** setting hides the heart.
 - When you're signed out, the widget says so and offers a Sign in action.
 
-## [Spotify Player Widget] - {PR_MERGE_DATE}
+## [Spotify Player Widget] - 2026-12-10
 
 - Add a **Spotify Player** widget that shows the current track with its artwork, and lets you play, pause and change tracks without leaving Raycast. It reads playback from the Spotify app, so it works on macOS only.
 
