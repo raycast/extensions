@@ -1,5 +1,11 @@
 # OmniFocus Changelog
 
+## [Today widget] - 2026-12-11
+
+### Added
+
+- Today widget: your tasks for today in Raycast's Root Search, matching OmniFocus's Forecast (tasks due, planned or tagged for today, and overdue tasks), plus your flagged tasks. Click a task to open it in OmniFocus, or complete it from its actions. Its settings can show only today's, flagged or inbox tasks, leave out long-overdue tasks, and include tasks due soon. It never opens OmniFocus or changes its window on its own
+
 ## [Raycast API 2] - 2026-12-06
 
 ### Changed

@@ -120,9 +120,19 @@ export function request(method: Method, path: string, options: object) {
   return (api[method] as unknown as Call)(path, { ...options, idempotencyKey })
 }
 
-/** Whether a person has connected, without starting a sign-in. */
-export async function isConnected() {
-  return Boolean(await client.getTokens())
+/**
+ * Whether a call can run without a sign-in: stored tokens that are current, or that refresh. A
+ * refresh the server refuses leaves them expired, and then only a sign-in helps, which a widget or
+ * the menu bar may start only from an action.
+ */
+export async function hasUsableConnection() {
+  if (!(await client.getTokens())) return false
+
+  refreshing ??= refreshExpiredTokens().finally(() => (refreshing = undefined))
+  await refreshing
+
+  const tokens = await client.getTokens()
+  return Boolean(tokens && !tokens.isExpired())
 }
 
 /** Forgets the connection, so the next call opens the picker again. */

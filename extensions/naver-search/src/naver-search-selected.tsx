@@ -9,14 +9,20 @@ import {
   Toast,
 } from "@raycast/api";
 import { getStaticResult } from "./naver/handleResults";
-import { Preferences } from "./naver/types";
+import { NaverSearchPreferences } from "./naver/types";
 
 export default async function Command() {
-  const { useClipboardFallback } = getPreferenceValues<Preferences>();
+  const { useClipboardFallback } = getPreferenceValues<NaverSearchPreferences>();
 
   const getSelectedTextOrFallbackToClipboard = async () => {
     try {
-      return await getSelectedText();
+      const selected = await getSelectedText();
+      if (selected.trim()) {
+        return selected;
+      }
+      if (!useClipboardFallback) {
+        throw new Error("No text selected.");
+      }
     } catch {
       if (!useClipboardFallback) {
         throw new Error("No text selected.");
@@ -30,7 +36,7 @@ export default async function Command() {
       throw new Error("No text selected and clipboard is empty.");
     }
 
-    if (!textInClipboard) {
+    if (!textInClipboard?.trim()) {
       throw new Error("No text selected and clipboard is empty.");
     }
 
@@ -40,7 +46,9 @@ export default async function Command() {
   try {
     const textToSearch = await getSelectedTextOrFallbackToClipboard();
     const results = getStaticResult(textToSearch, "GENERAL");
-    if (!results.length) throw new Error("No search results found");
+    if (!results.length) {
+      throw new Error("No search results found.");
+    }
     const searchResult = results[0];
 
     await open(searchResult.url);
@@ -49,7 +57,7 @@ export default async function Command() {
   } catch (error) {
     await showToast({
       style: Toast.Style.Failure,
-      title: String(error),
+      title: error instanceof Error ? error.message : String(error),
     });
   }
 }

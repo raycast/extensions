@@ -278,7 +278,7 @@ jobs:
             git commit --message "$commit_msg"
 
             if ! git push "https://${GITHUB_TOKEN}@github.com/$PR_HEAD_REPO.git" "HEAD:refs/heads/$PR_HEAD_BRANCH"; then
-              echo "::error::Couldn't push to $PR_HEAD_REPO:$PR_HEAD_BRANCH. Check the Git error above."
+              echo "::error::Couldn't push to $PR_HEAD_REPO:$PR_HEAD_BRANCH. Either the author pushed new commits while this run was going (run the merge again), or the PR comes from an organization-owned fork, which never accepts maintainer edits (ask the author to apply these changes or to open the PR from a personal fork)."
               exit 1
             fi
             echo "Pushed changes."
@@ -288,10 +288,25 @@ jobs:
             echo "changes_pushed=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Sleep for 30 seconds
+      # The merge below passes --match-head-commit, so GitHub has to report the pushed commit as the
+      # PR head first. Poll for that instead of sleeping a fixed time.
+      - name: Wait for GitHub to register the push
         if: steps.commit_changes.outputs.changes_pushed == 'true'
-        run: sleep 30
-        shell: bash
+        env:
+          PR_NUMBER: ${{ inputs.pr_number }}
+        run: |
+          set -euo pipefail
+          want=$(git rev-parse HEAD)
+          for i in $(seq 1 45); do
+            pr=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json headRefOid,mergeable)
+            if [[ $(jq -r .headRefOid <<< "$pr") == "$want" && $(jq -r .mergeable <<< "$pr") != "UNKNOWN" ]]; then
+              echo "PR head is $want after $i checks"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::GitHub didn't register $want as the PR head within 90s. Run the merge again."
+          exit 1
 
       # --repo stops gh from switching the local checkout to main and pulling it after the merge,
       # which took up to 13 minutes on this repo while holding the merge queue.
