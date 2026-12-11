@@ -147,7 +147,7 @@ export async function focusFigmaAndCopyLink(): Promise<void> {
       message.includes("not allowed") ||
       message.includes("assistive access") ||
       message.includes("accessibility") ||
-      message.includes("System Events")
+      message.includes("Not authorized to send Apple events")
     ) {
       throw new AccessibilityPermissionError();
     }
@@ -177,7 +177,7 @@ export async function sendCopyLinkKeystroke(): Promise<void> {
       message.includes("not allowed") ||
       message.includes("assistive access") ||
       message.includes("accessibility") ||
-      message.includes("System Events")
+      message.includes("Not authorized to send Apple events")
     ) {
       throw new AccessibilityPermissionError();
     }

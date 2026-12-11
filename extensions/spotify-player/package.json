@@ -560,7 +560,7 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.104.1",
+    "@raycast/api": "^2.16.0",
     "@raycast/utils": "^2.2.2",
     "@types/async-retry": "^1.4.9",
     "@types/node-fetch": "^2.6.13",
@@ -571,7 +571,7 @@
   "devDependencies": {
     "@raycast/eslint-config": "^2.0.4",
     "@types/node": "^22.17.2",
-    "@types/react": "^19.1.10",
+    "@types/react": "^19.3.0",
     "eslint": "^9.33.0",
     "prettier": "^3.6.2",
     "react-test-renderer": "19.0.0",
@@ -761,5 +761,14 @@
   "platforms": [
     "macOS",
     "Windows"
+  ],
+  "widgets": [
+    {
+      "name": "now-playing-widget",
+      "title": "Spotify Player",
+      "icon": "extension-icon.png",
+      "description": "Your current Spotify track, artwork, and playback controls. Play, pause, or change tracks without leaving the launcher.",
+      "interval": "1m"
+    }
   ]
 }

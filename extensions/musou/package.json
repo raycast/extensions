@@ -1,0 +1,186 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "musou",
+  "title": "Musou",
+  "description": "Control the installed Musou Mac app to focus windows, isolate videos, black out screens, and send local alerts.",
+  "icon": "extension-icon.png",
+  "author": "RichRozza",
+  "categories": [
+    "System",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "keywords": [
+    "focus",
+    "blackout",
+    "oled",
+    "dim",
+    "monitor",
+    "clamshell",
+    "video",
+    "hazeover",
+    "distraction",
+    "screen",
+    "cinema",
+    "display"
+  ],
+  "commands": [
+    {
+      "name": "control-musou",
+      "title": "Control Musou",
+      "subtitle": "Musou",
+      "description": "Browse and run Musou blackout, focus, and video actions from one view.",
+      "keywords": [
+        "focus",
+        "blackout",
+        "oled",
+        "dim",
+        "monitor",
+        "display",
+        "cinema",
+        "status"
+      ],
+      "mode": "view"
+    },
+    {
+      "name": "toggle-work-focus",
+      "title": "Toggle Work Focus",
+      "subtitle": "Musou",
+      "description": "Turn everything outside your active window pure black inside your current Space.",
+      "keywords": [
+        "focus",
+        "distraction",
+        "dim",
+        "window",
+        "hazeover",
+        "blackout",
+        "spotlight"
+      ],
+      "mode": "no-view"
+    },
+    {
+      "name": "black-out-screens",
+      "title": "Black Out Screens",
+      "subtitle": "Musou",
+      "description": "Immediately drop all covered Mac displays to pure #000000 black.",
+      "keywords": [
+        "blackout",
+        "screen",
+        "monitor",
+        "oled",
+        "clamshell",
+        "display",
+        "dim",
+        "dark"
+      ],
+      "mode": "no-view"
+    },
+    {
+      "name": "toggle-pin-active-window",
+      "title": "Toggle Pin Active Window",
+      "subtitle": "Musou",
+      "description": "Keep your current window lit beside your active work during Work Focus.",
+      "keywords": [
+        "pin",
+        "window",
+        "keep",
+        "focus",
+        "reference"
+      ],
+      "mode": "no-view"
+    },
+    {
+      "name": "only-the-video-mode",
+      "title": "Enable Video Mode",
+      "subtitle": "Musou",
+      "description": "Black out browser clutter and sidebars around your playing video.",
+      "keywords": [
+        "video",
+        "cinema",
+        "youtube",
+        "twitch",
+        "movie",
+        "browser",
+        "blackout"
+      ],
+      "mode": "no-view"
+    },
+    {
+      "name": "wake-screens",
+      "title": "Wake Screens",
+      "subtitle": "Musou",
+      "description": "Instantly restore your desktop and lift any active Musou blackout.",
+      "keywords": [
+        "wake",
+        "restore",
+        "unblackout",
+        "unhide",
+        "screen",
+        "monitor",
+        "display"
+      ],
+      "mode": "no-view"
+    },
+    {
+      "name": "send-agent-alert",
+      "title": "Send Agent Alert",
+      "subtitle": "Musou",
+      "description": "Send a local oledctl alert so an AI agent or script can gently wake Musou.",
+      "keywords": [
+        "alert",
+        "notify",
+        "oledctl",
+        "agent",
+        "build",
+        "wake",
+        "cli"
+      ],
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "message",
+          "placeholder": "Build Finished or Agent Ready",
+          "type": "text",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "open-musou-settings",
+      "title": "Open Musou Settings",
+      "subtitle": "Musou",
+      "description": "Open Musou preferences to configure displays, effects, shortcuts, and alerts.",
+      "keywords": [
+        "settings",
+        "preferences",
+        "config",
+        "shortcuts",
+        "effects",
+        "displays"
+      ],
+      "mode": "no-view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.93.0",
+    "@raycast/utils": "^1.19.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.0",
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^9.18.0",
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "ray publish"
+  }
+}

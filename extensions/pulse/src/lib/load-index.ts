@@ -1,5 +1,5 @@
 // The catalog and pair directory on disk, refreshed in the background once a day.
-// Shared by Search Symbol and the AI tools, which run in the same support directory.
+// Shared by Search Quotes and the AI tools, which run in the same support directory.
 import { environment } from "@raycast/api";
 import { CatalogStore } from "./catalog";
 import { SymbolIndex } from "./search";
