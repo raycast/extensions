@@ -59,7 +59,15 @@ for (const type of [List, Grid]) {
 }
 const MenuBarExtra = component("MenuBarExtra");
 for (const name of ["Item", "Section", "Submenu"]) MenuBarExtra[name] = component(`MenuBarExtra.${name}`);
-const preferences = { "Default-View": "all", duplicateSongCheck: true };
+const Widget = { EmptyState: component("Widget.EmptyState") };
+// Records each card React commits, since Raycast saves the first one that isn't loading.
+Widget.Media = function Media(props) {
+  React.useLayoutEffect(() => {
+    host.cards.push({ isLoading: props.isLoading, title: props.media?.title });
+  });
+  return React.createElement("Widget.Media", props, props.children, props.actions);
+};
+const preferences = { "Default-View": "all", duplicateSongCheck: true, showLikeStatus: true };
 const toasts = [];
 const api = {
   Action,
@@ -74,12 +82,13 @@ const api = {
   Detail,
   Grid,
   MenuBarExtra,
+  Widget,
   Cache,
   Icon: new Proxy({}, { get: (_, k) => k }),
   Image: { Mask: {} },
   Color: {},
   Keyboard: { Shortcut: { Common: { Refresh: {} } } },
-  LaunchType: { UserInitiated: "user" },
+  LaunchType: { UserInitiated: "user", Background: "background" },
   Toast: { Style: { Success: "success", Failure: "failure", Animated: "animated" } },
   environment: {
     commandName: "yourLibrary",
@@ -107,17 +116,33 @@ const api = {
   },
 };
 let client;
-// Spotify app detection and AppleScript, which tests can replace.
-const host = { spotifyInstalled: false, runSpotifyScript: async () => {}, spotifyAppData: async () => undefined };
+// Spotify app detection and AppleScript, which tests can replace. Signing in, which a test can withhold (`tokens`),
+// leave undone at the start of a run (`signedIn`) or hold back (`signingIn`), and the widget cards rendered so far.
+const host = {
+  spotifyInstalled: false,
+  runSpotifyScript: async () => {},
+  spotifyAppData: async () => undefined,
+  tokens: { accessToken: "token" },
+  signedIn: true,
+  signingIn: undefined,
+  cards: [],
+};
 const originalLoad = Module._load;
 Module._load = function (name, parent, main) {
   if (name === "@raycast/api") return api;
   if (name.includes("withSpotifyClient"))
     return {
-      getSpotifyClient: () => ({ spotifyClient: client }),
-      setSpotifyClient: async () => {},
+      getSpotifyClient: () => {
+        if (!host.signedIn) throw new Error("getSpotifyClient must be used when authenticated");
+        return { spotifyClient: client };
+      },
+      setSpotifyClient: async () => {
+        await host.signingIn;
+        host.signedIn = true;
+      },
       withSpotifyClient: (fn) => fn,
     };
+  if (name.endsWith("/oauth")) return { oauthClient: { getTokens: async () => host.tokens } };
   // Counts lookups of installed apps, so tests can check when they happen.
   if (name.includes("isSpotifyInstalled"))
     return {
@@ -299,6 +324,11 @@ function resetStats() {
   local.clear();
   host.spotifyInstalled = false;
   host.runSpotifyScript = async () => {};
+  host.tokens = { accessToken: "token" };
+  host.signedIn = true;
+  host.signingIn = undefined;
+  host.cards = [];
+  api.environment.launchType = undefined;
 }
 global.IS_REACT_ACT_ENVIRONMENT = true;
 module.exports = { React, api, stats, sample, fixture, track, resetStats, preferences, toasts, host };

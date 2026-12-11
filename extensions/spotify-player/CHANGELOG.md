@@ -2,11 +2,15 @@
 
 ## [Spotify Player Widget Works Without the App] - {PR_MERGE_DATE}
 
-- The **Spotify Player** widget reads playback through the Spotify Web API, so it shows what's playing on any of your devices, even when the Spotify app on your Mac is closed, and works on Windows too.
-- Controlling another device from the widget needs Spotify Premium. On a free account, the controls only work on the Spotify app on this computer.
-- The widget can skip forward or back 15 seconds, like or unlike the current song, with a heart after its title, copy the song URL, and open Now Playing.
-- The widget's **Show Like Status** setting hides the heart.
-- When you're signed out, the widget says so and offers a Sign in action.
+- The **Spotify Player** widget reads playback through the Spotify Web API. It shows what's playing on any of your devices, even when the Spotify app on your Mac is closed, and it works on Windows.
+- With Spotify Premium, the widget's playback controls go through the Web API. On a free account, they go through the Spotify app on this computer instead. On Windows, skipping 15 seconds needs Premium.
+- The widget can skip forward or back 15 seconds, like or unlike the current song, copy its Spotify link, and open Now Playing.
+- A heart after the song title shows whether you've liked it. Turn off the widget's **Show Like Status** setting to hide it.
+- When you're signed out, the widget says so and offers a Sign in action. When it can't reach Spotify, it shows the error and offers Refresh.
+- Next and Previous Track now use ⌥→ and ⌥← (Alt on Windows), instead of ⌘→ and ⌘← (Ctrl on Windows).
+- Open Now Playing replaces the Open Spotify action.
+- Songs without Spotify artwork, such as local files, show a placeholder. The widget no longer looks up their artwork in the iTunes catalog.
+- While Raycast is hidden, the widget refreshes every 5 minutes instead of every minute.
 
 ## [Spotify Player Widget] - 2026-12-10
 

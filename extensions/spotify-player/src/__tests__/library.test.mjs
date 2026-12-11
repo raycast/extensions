@@ -1460,3 +1460,227 @@ test("menu bar Play and Pause refresh Web API state when the app is missing", as
     await unmount(renderer);
   }
 });
+
+// Playback as the Spotify Player widget reads it. A read reports the state as it was when sent, after waiting for
+// `state.hold` (one read) and `state.slow` ms (every read), and fails if `state.readFails` was set then. A liked check
+// waits for `state.holdLiked`. Seeks are listed with the playback commands this returns.
+function widgetSpotify(client, state) {
+  const sent = player(client, state);
+  state.liked ??= new Set();
+  client.getMePlayer = async () => {
+    const result = state.track && {
+      is_playing: state.playing,
+      progress_ms: state.progress ?? 0,
+      item: track(state.track),
+      currently_playing_type: "track",
+    };
+    const { hold, readFails } = state;
+    state.hold = undefined;
+    state.readFails = false;
+    await hold;
+    if (state.slow) await new Promise((resolve) => setTimeout(resolve, state.slow));
+    if (readFails) throw new Error("Service unavailable");
+    return result;
+  };
+  client.getMeTracksContains = async (ids) => {
+    const result = ids.split(",").map((id) => state.liked.has(id));
+    const hold = state.holdLiked;
+    state.holdLiked = undefined;
+    await hold;
+    return result;
+  };
+  client.putMeTracks = async (ids) => ids.split(",").forEach((id) => state.liked.add(id));
+  client.deleteMeTracks = async (ids) => ids.split(",").forEach((id) => state.liked.delete(id));
+  client.putMePlayerSeek = async (ms) => {
+    sent.push(`seek ${ms}`);
+    state.progress = ms;
+  };
+  return sent;
+}
+
+// Runs a test the way Raycast runs widgets, with time under the test's control.
+function widgetTest(name, fn) {
+  test(name, async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+    resetStats();
+    api.environment.launchType = api.LaunchType.Background;
+    await fn(t);
+  });
+}
+
+// Unmounts when the test ends, even if it fails, so a widget left running can't act in later tests.
+async function openWidget(t) {
+  const renderer = await mount(React.createElement(loadSource("../widgets/now-playing-widget.tsx").default));
+  let open = true;
+  const close = async () => {
+    if (open) await unmount(renderer);
+    open = false;
+  };
+  t.after(close);
+  const card = () => renderer.root.findByType("Widget.Media").props;
+  return {
+    renderer,
+    close,
+    card,
+    title: () => card().media?.title,
+    empty: () => renderer.root.findByType("Widget.EmptyState").props.title,
+    actions: () => renderer.root.findAll((node) => node.type === "Action").map((action) => action.props.title),
+    wait: async (ms) => {
+      await act(async () => t.mock.timers.tick(ms));
+      await settle();
+    },
+  };
+}
+
+// The cards Raycast would save: those rendered once loading finished.
+const completeCards = () => host.cards.filter((card) => !card.isLoading).map((card) => card.title);
+
+widgetTest("the widget finishes loading even when each read takes longer than its poll interval", async (t) => {
+  widgetSpotify(fixture(), { playing: true, track: "A", slow: 15_000 });
+  const widget = await openWidget(t);
+  await widget.wait(15_000);
+  await widget.wait(10_000);
+  assert.ok(completeCards().includes("Song A ♡"), completeCards().join(", "));
+});
+
+widgetTest("a new song is never saved with the previous song's heart", async (t) => {
+  const state = { playing: true, track: "A", liked: new Set(["A"]) };
+  widgetSpotify(fixture(), state);
+  const widget = await openWidget(t);
+  assert.equal(widget.title(), "Song A ♥");
+  state.track = "B";
+  const [check, finishCheck] = held();
+  state.holdLiked = check;
+  host.cards = [];
+  await widget.wait(10_000);
+  await act(async () => finishCheck());
+  await settle();
+  const saved = completeCards();
+  assert.ok(saved.length > 0);
+  assert.ok(
+    saved.every((title) => title === "Song B ♡"),
+    saved.join(", "),
+  );
+});
+
+widgetTest("a read sent before Pause doesn't leave the card showing Pause", async (t) => {
+  const state = { playing: true, track: "A" };
+  const client = fixture();
+  const sent = widgetSpotify(client, state);
+  const widget = await openWidget(t);
+  const [read, finishRead] = held();
+  state.hold = read;
+  await widget.wait(10_000);
+  const [pauseHeld, finishPause] = held();
+  const pauseNow = client.putMePlayerPause;
+  client.putMePlayerPause = (...args) => pauseHeld.then(() => pauseNow(...args));
+  const pause = await start(widget.renderer, "Pause");
+  // The read from before the press arrives while Pause is still on its way.
+  await act(async () => finishRead());
+  await settle();
+  await act(async () => finishPause());
+  await act(() => pause.done);
+  await widget.wait(500);
+  assert.deepEqual(sent, ["pause"]);
+  assert.ok(findAction(widget.renderer, "Play"));
+  assert.equal(widget.card().media.isPlaying, false);
+});
+
+widgetTest("a slow Pause isn't reported as failed, and the card shows it once Spotify has it", async (t) => {
+  const state = { playing: true, track: "A" };
+  const client = fixture();
+  widgetSpotify(client, state);
+  const pauseNow = client.putMePlayerPause;
+  client.putMePlayerPause = (...args) =>
+    new Promise((resolve) => setTimeout(resolve, 25_000)).then(() => pauseNow(...args));
+  const widget = await openWidget(t);
+  const pause = await start(widget.renderer, "Pause");
+  let failure;
+  pause.done.catch((error) => (failure = error));
+  await widget.wait(25_000);
+  await act(() => pause.done.catch(() => {}));
+  await widget.wait(500);
+  assert.equal(failure, undefined);
+  assert.equal(state.playing, false);
+  assert.ok(findAction(widget.renderer, "Play"));
+});
+
+widgetTest("liking and unliking a song shows its new heart", async (t) => {
+  const state = { playing: true, track: "A" };
+  widgetSpotify(fixture(), state);
+  const widget = await openWidget(t);
+  assert.equal(widget.title(), "Song A ♡");
+  await press(widget.renderer, "Like Song");
+  await widget.wait(500);
+  assert.equal(widget.title(), "Song A ♥");
+  await press(widget.renderer, "Remove from Liked Songs");
+  await widget.wait(500);
+  assert.equal(widget.title(), "Song A ♡");
+});
+
+widgetTest("a failed refresh after signing in shows the error, with Refresh first", async (t) => {
+  host.tokens = undefined;
+  const state = { playing: true, track: "A" };
+  widgetSpotify(fixture(), state);
+  const toastCount = toasts.length;
+  const widget = await openWidget(t);
+  assert.equal(widget.empty(), "Signed out");
+  host.tokens = { accessToken: "token" };
+  state.readFails = true;
+  await press(widget.renderer, "Sign in to Spotify");
+  assert.equal(widget.empty(), "Couldn't reach Spotify");
+  assert.equal(widget.actions()[0], "Refresh");
+  assert.equal(toasts.length, toastCount);
+});
+
+widgetTest("a failed refresh shows the error instead of the old song, and the next poll recovers", async (t) => {
+  const state = { playing: true, track: "A" };
+  widgetSpotify(fixture(), state);
+  const widget = await openWidget(t);
+  assert.equal(widget.title(), "Song A ♡");
+  state.readFails = true;
+  await widget.wait(10_000);
+  assert.equal(widget.card().media, undefined);
+  assert.equal(widget.empty(), "Couldn't reach Spotify");
+  await widget.wait(10_000);
+  assert.equal(widget.title(), "Song A ♡");
+});
+
+widgetTest("skipping 15 seconds counts from where Spotify is now", async (t) => {
+  const state = { playing: false, track: "A", progress: 30_000 };
+  const sent = widgetSpotify(fixture(), state);
+  const widget = await openWidget(t);
+  // Moved on from another device since the card was drawn.
+  state.progress = 200_000;
+  await press(widget.renderer, "Skip Forward 15 Seconds");
+  await press(widget.renderer, "Skip Back 15 Seconds");
+  assert.deepEqual(sent, ["seek 215000", "seek 200000"]);
+});
+
+widgetTest("skipping 15 seconds does nothing once the song on the card has changed", async (t) => {
+  const state = { playing: true, track: "A", progress: 30_000 };
+  const sent = widgetSpotify(fixture(), state);
+  const widget = await openWidget(t);
+  state.track = "B";
+  await press(widget.renderer, "Skip Forward 15 Seconds");
+  assert.deepEqual(sent, []);
+});
+
+widgetTest("a run that starts from a saved card checks the heart once signed in", async (t) => {
+  const state = { playing: true, track: "A" };
+  widgetSpotify(fixture(), state);
+  let widget = await openWidget(t);
+  assert.equal(widget.title(), "Song A ♡");
+  await widget.close();
+  // Liked from another device before the next run, by which time the check has expired.
+  state.liked.add("A");
+  new api.Cache().remove("api:liked:A");
+  host.signedIn = false;
+  const [signingIn, finishSigningIn] = held();
+  host.signingIn = signingIn;
+  host.cards = [];
+  widget = await openWidget(t);
+  await act(async () => finishSigningIn());
+  await settle();
+  assert.deepEqual([...new Set(completeCards())], ["Song A ♥"]);
+});

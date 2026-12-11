@@ -18,16 +18,19 @@ import { setSpotifyClient } from "../helpers/withSpotifyClient";
 // the generated type tags item with "TrackObject" and "EpisodeObject", while spotify sends "track" and "episode"
 type Playback = Omit<CurrentlyPlayingContextObject, "item"> & { item: TrackObject | EpisodeObject };
 
-type Snapshot = { signedOut: true } | { signedOut: false; playback?: Playback; observedAt: number };
+type Snapshot =
+  | { kind: "signedOut" }
+  | { kind: "idle" }
+  | { kind: "playing"; playback: Playback; liked?: boolean; observedAt: number };
 
 // a widget run fails after 30 s, and a 429 makes the client wait out Retry-After
-const TIMEOUT_MS = 20_000;
-// the card waits for the heart before it's saved, so this is short
+const LOAD_TIMEOUT_MS = 20_000;
+// the card waits for the heart, which shouldn't hold up a new song for long
 const LIKED_TIMEOUT_MS = 3_000;
-// raycast advances the progress bar between polls, so polling only catches track and state changes
+// raycast advances the progress bar itself, and polling picks up changes made elsewhere
 const POLL_MS = 10_000;
-// raycast stops a widget whose action runs past about 30 s
-const ACTION_TIMEOUT_MS = 20_000;
+// spotify reports a change a moment after making it
+const SETTLE_MS = 500;
 
 function withDeadline<T>(promise: Promise<T>, ms: number): Promise<T> {
   return Promise.race([
@@ -42,116 +45,101 @@ async function hasTokens() {
   return Boolean((await oauthClient.getTokens())?.accessToken);
 }
 
-// reads through the web api only, so it sees playback on any device, without the mac app
-async function loadPlayback(): Promise<Snapshot> {
-  // without tokens, authorize() would open the sign-in view, which a widget run can't do
-  if (!(await hasTokens())) return { signedOut: true };
+// returns false when signed out
+async function setUpClient() {
+  // without tokens, authorize() would open the sign-in view, which a widget run can't show
+  if (!(await hasTokens())) return false;
   try {
     await setSpotifyClient();
   } catch (err) {
-    // a revoked refresh token clears the tokens (api/oauth.ts), then authorize() falls back to the sign-in view
-    // any other refresh failure keeps the tokens and shows as an error
-    if (!(await hasTokens())) return { signedOut: true };
+    // a revoked refresh token clears the tokens (api/oauth.ts), and any other failure keeps them
+    if (!(await hasTokens())) return false;
     throw err;
   }
-  const response = await getPlaybackState();
-  const playback = response?.item ? (response as unknown as Playback) : undefined;
-  return { signedOut: false, playback, observedAt: Date.now() };
+  return true;
 }
 
-export default function NowPlaying() {
-  const { showLikeStatus } = getPreferenceValues<Preferences.Widgets.NowPlayingWidget>();
+async function readPlayback() {
+  const response = await getPlaybackState();
+  return response?.item ? (response as unknown as Playback) : undefined;
+}
 
-  // a widget can't show toasts while it runs, so errors show on the card instead
-  const playbackQuery = useCachedPromise(() => withDeadline(loadPlayback(), TIMEOUT_MS), [], { onError: () => {} });
-  const snapshot = playbackQuery.data;
-  const playback = snapshot?.signedOut === false ? snapshot.playback : undefined;
+// a failed check leaves the liked state unknown instead of failing the card
+async function isLiked(trackId: string) {
+  try {
+    const [liked] = await withDeadline(containsMySavedTracks({ trackIds: [trackId] }), LIKED_TIMEOUT_MS);
+    return liked;
+  } catch {
+    return undefined;
+  }
+}
+
+// one load reads the song and its liked state together, so the card never pairs a song with another's heart
+async function loadPlayback(): Promise<Snapshot> {
+  if (!(await setUpClient())) return { kind: "signedOut" };
+  const playback = await readPlayback();
+  if (!playback) return { kind: "idle" };
+  const observedAt = Date.now();
+  // local files have no id, and episodes get no heart
+  const trackId = playback.currently_playing_type === "episode" ? undefined : playback.item.id;
+  return { kind: "playing", playback, liked: trackId ? await isLiked(trackId) : undefined, observedAt };
+}
+
+export default function SpotifyPlayerWidget() {
+  const { showLikeStatus } = getPreferenceValues<Preferences.Widgets.NowPlayingWidget>();
+  const { data, error, isLoading, revalidate } = useCachedPromise(() => withDeadline(loadPlayback(), LOAD_TIMEOUT_MS));
+
+  // the next poll waits for the current load, so a slow load is never cut off by the next poll
+  useEffect(() => {
+    if (isLoading) return;
+    const id = setTimeout(revalidate, POLL_MS);
+    return () => clearTimeout(id);
+  }, [isLoading, revalidate]);
+
+  // a failed load shows its error, not the last playback it read
+  const card: Snapshot | { kind: "error"; message: string } = error
+    ? { kind: "error", message: getErrorMessage(error) }
+    : (data ?? { kind: "idle" });
+  const playback = card.kind === "playing" ? card.playback : undefined;
+  const liked = card.kind === "playing" ? card.liked : undefined;
   const item = playback?.item;
   const isEpisode = playback?.currently_playing_type === "episode";
   const track = isEpisode ? undefined : (item as TrackObject | undefined);
   const episode = isEpisode ? (item as EpisodeObject | undefined) : undefined;
-  const trackId = track?.id;
+  // loadPlayback decides which songs have a liked state
+  const likeId = liked === undefined ? undefined : item?.id;
 
-  // episodes and local files can't be liked, so they have no liked state
-  const likedQuery = useCachedPromise(
-    async (id: string) => (await withDeadline(containsMySavedTracks({ trackIds: [id] }), LIKED_TIMEOUT_MS))[0],
-    [trackId ?? ""],
-    { execute: Boolean(trackId), onError: () => {} },
-  );
-  const liked = trackId ? likedQuery.data : undefined;
-
-  function refresh() {
-    playbackQuery.revalidate();
-    if (trackId) likedQuery.revalidate();
+  // rereads once spotify has caught up, without making the action wait for it
+  async function send(request: () => Promise<unknown>) {
+    try {
+      await request();
+    } finally {
+      void delay(SETTLE_MS).then(revalidate);
+    }
   }
 
-  useEffect(() => {
-    const id = setInterval(refresh, POLL_MS);
-    return () => clearInterval(id);
-  }, [playbackQuery.revalidate, likedQuery.revalidate, trackId]);
-
-  // the helpers fall back to the spotify app on this computer when spotify refuses a command, e.g. on a free account
-  // that's only right when the card shows that app, which spotify lists as a Computer, or when nothing is playing
-  const appFallback = !playback || playback.device?.type === "Computer";
-
-  // an action has about 30 s, and a refetch can take up to TIMEOUT_MS, so actions never wait for one
-  async function control(request: () => Promise<unknown>) {
-    await withDeadline(request(), ACTION_TIMEOUT_MS);
-    // spotify reports the new state a moment after a playback request
-    void delay(500).then(refresh);
-  }
-
-  const positionSeconds = (playback?.progress_ms ?? 0) / 1000;
-  // the sample is up to one poll old while playing
-  const currentSeconds = () =>
-    positionSeconds +
-    (snapshot?.signedOut === false && playback?.is_playing ? (Date.now() - snapshot.observedAt) / 1000 : 0);
-
-  async function togglePlayback() {
-    const playing = !playback?.is_playing;
-    const now = Date.now();
-    const progress = Math.round(currentSeconds() * 1000);
-    // spotify briefly reports the old state after a change, so refetch only to replace a read the update cancelled,
-    // or to pick up what started playing when nothing was
-    const refetch = playbackQuery.isLoading || !playback;
-    await playbackQuery.mutate(withDeadline(setPlaying(playing, { appFallback }), ACTION_TIMEOUT_MS), {
-      optimisticUpdate: (data) =>
-        data?.signedOut === false && data.playback
-          ? { ...data, playback: { ...data.playback, is_playing: playing, progress_ms: progress }, observedAt: now }
-          : data,
-      shouldRevalidateAfter: false,
+  // counts from where spotify is now: the card's sample can be a poll old, or show a song that has since changed
+  function skipBy(seconds: number) {
+    return send(async () => {
+      const now = await readPlayback();
+      if (now?.item.uri !== item?.uri || now?.progress_ms == null) return;
+      await seek(Math.max(now.progress_ms / 1000 + seconds, 0), now.item.duration_ms);
     });
-    if (refetch) void playbackQuery.revalidate();
-  }
-
-  async function setLiked(id: string, value: boolean) {
-    // the optimistic update cancels a check from before the change, so refetch to replace it
-    const refetch = likedQuery.isLoading;
-    const change = (value ? addToMySavedTracks : removeFromMySavedTracks)({ trackIds: [id] });
-    await likedQuery.mutate(withDeadline(change, ACTION_TIMEOUT_MS), {
-      optimisticUpdate: () => value,
-      shouldRevalidateAfter: false,
-    });
-    if (refetch) void likedQuery.revalidate();
   }
 
   const media =
-    snapshot?.signedOut === false && item
+    card.kind === "playing" && item
       ? {
-          // same hearts as the current-track command; episodes can't be liked, so they get none
-          title: `${item.name ?? "Unknown"}${track && showLikeStatus && liked !== undefined ? (liked ? " ♥" : " ♡") : ""}`,
+          title: `${item.name ?? "Unknown"}${showLikeStatus && liked !== undefined ? (liked ? " ♥" : " ♡") : ""}`,
           artist: episode ? episode.show.name : track?.artists?.map((artist) => artist.name).join(", "),
           artwork: (episode ? episode.images : track?.album?.images)?.[0]?.url,
           duration: item.duration_ms === undefined ? undefined : item.duration_ms / 1000,
-          position: positionSeconds,
-          observedAt: snapshot.observedAt,
-          isPlaying: playback?.is_playing ?? false,
+          position: (card.playback.progress_ms ?? 0) / 1000,
+          observedAt: card.observedAt,
+          isPlaying: card.playback.is_playing ?? false,
           appIcon: "spotify-icon.svg",
         }
       : undefined;
-
-  // a failed refresh keeps showing the last playback it read
-  const failed = playbackQuery.error !== undefined && !playback;
 
   const openNowPlaying = (
     <Action
@@ -160,78 +148,77 @@ export default function NowPlaying() {
       onAction={() => launchCommand({ name: "nowPlaying", type: LaunchType.UserInitiated })}
     />
   );
-  const refreshAction = <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={refresh} />;
+  const refresh = <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />;
 
-  const actions = failed ? (
-    <ActionPanel>
-      {refreshAction}
-      {openNowPlaying}
-    </ActionPanel>
-  ) : snapshot?.signedOut ? (
-    <ActionPanel>
-      <Action
-        title="Sign in to Spotify"
-        icon={Icon.Person}
-        onAction={async () => {
-          await setSpotifyClient();
-          await playbackQuery.revalidate();
-        }}
-      />
-    </ActionPanel>
-  ) : (
-    <ActionPanel>
-      <Action
-        title={playback?.is_playing ? "Pause" : "Play"}
-        icon={playback?.is_playing ? Icon.Pause : Icon.Play}
-        // the same shortcut as the media template's own Play/Pause action
-        shortcut={{ macOS: { modifiers: ["cmd"], key: "p" }, Windows: { modifiers: ["ctrl"], key: "p" } }}
-        onAction={togglePlayback}
-      />
-      {item && (
-        <>
-          <Action
-            title="Skip Forward 15 Seconds"
-            icon={Icon.Forward}
-            onAction={() => control(() => seek(currentSeconds() + 15, item.duration_ms, { appFallback }))}
-          />
-          <Action
-            title="Skip Back 15 Seconds"
-            icon={Icon.Rewind}
-            onAction={() => control(() => seek(Math.max(currentSeconds() - 15, 0), item.duration_ms, { appFallback }))}
-          />
-        </>
-      )}
-      {trackId &&
-        liked !== undefined &&
-        (liked ? (
-          <Action title="Remove from Liked Songs" icon={Icon.HeartDisabled} onAction={() => setLiked(trackId, false)} />
-        ) : (
-          <Action title="Like Song" icon={Icon.Heart} onAction={() => setLiked(trackId, true)} />
-        ))}
-      {item?.external_urls?.spotify && (
-        <Action.CopyToClipboard title="Copy Song URL" content={item.external_urls.spotify} />
-      )}
-      {openNowPlaying}
-      {refreshAction}
-    </ActionPanel>
-  );
+  const actions =
+    card.kind === "error" ? (
+      <ActionPanel>
+        {refresh}
+        {openNowPlaying}
+      </ActionPanel>
+    ) : card.kind === "signedOut" ? (
+      <ActionPanel>
+        <Action
+          title="Sign in to Spotify"
+          icon={Icon.Person}
+          onAction={async () => {
+            await setSpotifyClient();
+            await revalidate();
+          }}
+        />
+      </ActionPanel>
+    ) : (
+      <ActionPanel>
+        <Action
+          title={playback?.is_playing ? "Pause" : "Play"}
+          icon={playback?.is_playing ? Icon.Pause : Icon.Play}
+          // the same shortcut as the media template's own Play/Pause action
+          shortcut={{ macOS: { modifiers: ["cmd"], key: "p" }, Windows: { modifiers: ["ctrl"], key: "p" } }}
+          onAction={() => send(() => setPlaying(!playback?.is_playing))}
+        />
+        {item && (
+          <>
+            <Action title="Skip Forward 15 Seconds" icon={Icon.Forward} onAction={() => skipBy(15)} />
+            <Action title="Skip Back 15 Seconds" icon={Icon.Rewind} onAction={() => skipBy(-15)} />
+          </>
+        )}
+        {likeId &&
+          (liked ? (
+            <Action
+              title="Remove from Liked Songs"
+              icon={Icon.HeartDisabled}
+              onAction={() => send(() => removeFromMySavedTracks({ trackIds: [likeId] }))}
+            />
+          ) : (
+            <Action
+              title="Like Song"
+              icon={Icon.Heart}
+              onAction={() => send(() => addToMySavedTracks({ trackIds: [likeId] }))}
+            />
+          ))}
+        {item?.external_urls?.spotify && (
+          <Action.CopyToClipboard title="Copy Spotify URL" content={item.external_urls.spotify} />
+        )}
+        {openNowPlaying}
+        {refresh}
+      </ActionPanel>
+    );
 
   return (
     <Widget.Media
-      // the card is saved once this is false, so it waits for the heart it shows
-      isLoading={playbackQuery.isLoading || (showLikeStatus && Boolean(trackId) && likedQuery.isLoading)}
+      isLoading={isLoading}
       media={media}
-      onNext={item ? () => control(() => skipToNext({ appFallback })) : undefined}
-      onPrevious={item ? () => control(() => skipToPrevious({ appFallback })) : undefined}
+      onNext={item ? () => send(skipToNext) : undefined}
+      onPrevious={item ? () => send(skipToPrevious) : undefined}
       actions={actions}
     >
       <Widget.EmptyState
-        title={snapshot?.signedOut ? "Signed out" : failed ? "Couldn't reach Spotify" : "Spotify"}
+        title={card.kind === "signedOut" ? "Signed out" : card.kind === "error" ? "Couldn't reach Spotify" : "Spotify"}
         subtitle={
-          snapshot?.signedOut
+          card.kind === "signedOut"
             ? "Sign in to see what's playing"
-            : failed
-              ? getErrorMessage(playbackQuery.error)
+            : card.kind === "error"
+              ? card.message
               : "Nothing playing"
         }
       />

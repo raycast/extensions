@@ -8,12 +8,7 @@ import { getSpotifyClient } from "../helpers/withSpotifyClient";
  * Seek to a position (in seconds) in the current track.
  * Pass `durationMs` to avoid an extra API call to check track duration.
  */
-// appFallback: false keeps a refused command from acting on the Spotify app on this computer instead
-export async function seek(
-  position: number,
-  durationMs?: number,
-  { appFallback = true } = {},
-): Promise<"next" | "position" | "error"> {
+export async function seek(position: number, durationMs?: number): Promise<"next" | "position" | "error"> {
   const { spotifyClient } = getSpotifyClient();
   let playNext = false;
 
@@ -39,9 +34,8 @@ export async function seek(
     const error = getErrorMessage(err);
 
     if (
-      appFallback &&
-      (error?.toLocaleLowerCase().includes("restricted device") ||
-        error?.toLocaleLowerCase().includes("premium required"))
+      error?.toLocaleLowerCase().includes("restricted device") ||
+      error?.toLocaleLowerCase().includes("premium required")
     ) {
       if (playNext) {
         await runSpotifyScript(SpotifyScriptType.NextTrack);

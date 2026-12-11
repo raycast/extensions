@@ -26,8 +26,7 @@ const uriForType: Record<ContextTypes, string> = {
   episode: "spotify:episode:",
 };
 
-// appFallback: false keeps a refused command from moving playback to the Spotify app on this computer
-export async function play({ id, type, contextUri, uris }: PlayProps = {}, { appFallback = true } = {}) {
+export async function play({ id, type, contextUri, uris }: PlayProps = {}) {
   // After the moves to another device asked for so far, so it plays where they leave playback.
   await transfersSettled();
   let isSpotifyInstalled = false;
@@ -105,7 +104,6 @@ export async function play({ id, type, contextUri, uris }: PlayProps = {}, { app
 
     // On Windows, opening a URI again does not play it. Surface a failed startup instead of reporting success.
     if (
-      appFallback &&
       isSpotifyInstalled &&
       needsAnotherDevice(error) &&
       !(startedWindowsPlayback && isMissingPlaybackDevice(error))
