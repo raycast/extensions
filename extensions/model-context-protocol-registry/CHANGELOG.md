@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add CutFile Preflight MCP Server] - {PR_MERGE_DATE}
+## [Add CutFile Preflight MCP Server] - 2026-12-11
 
 - Add CutFile Preflight to the official registry: checks SVG cut files for Cricut Design Space and ZIP packages for Etsy digital downloads, with every rule sourced and dated. Hosted Streamable HTTP server at https://cutfile-preflight.vercel.app/mcp, no sign-in and no API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
