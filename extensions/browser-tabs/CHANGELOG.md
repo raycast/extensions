@@ -1,5 +1,9 @@
 # Browser Tabs Changelog
 
+## [Fix Opening Dia Tabs] - {PR_MERGE_DATE}
+
+- Switch to the existing Dia tab instead of falling back to opening its URL again: Dia focuses tabs with `focus`, not Arc's `select` ([#34236](https://github.com/raycast/extensions/issues/34236))
+
 ## [Fix Arc and Dia Tab Switching] - 2026-12-06
 
 - Scope Arc/Dia tab lookup to the tab's window ID and fall back to opening the URL when AppleScript tab selection fails ([#34236](https://github.com/raycast/extensions/issues/34236))
