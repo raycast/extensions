@@ -1,0 +1,128 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "standards",
+  "title": "Standards",
+  "description": "Use your Standards account to ask AI, create pages, search records, browse meetings and open mail or drive.",
+  "icon": "standards-icon.png",
+  "author": "Arthurm",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity",
+    "Web"
+  ],
+  "commands": [
+    {
+      "name": "ask-ai",
+      "title": "Ask Standards AI",
+      "subtitle": "Standards",
+      "description": "Ask the Standards AI a question; the conversation opens in Standards.",
+      "mode": "view",
+      "icon": "cmd-v5-ask-ai.png"
+    },
+    {
+      "name": "search",
+      "title": "Search Records",
+      "subtitle": "Standards",
+      "description": "Search every object of your workspace (contacts, deals, companies…) and open the record.",
+      "mode": "view",
+      "icon": "cmd-v5-search.png"
+    },
+    {
+      "name": "new-page",
+      "title": "Create Page",
+      "subtitle": "Standards",
+      "description": "Create a page (record) in any object and open it in Standards.",
+      "mode": "view",
+      "icon": "cmd-v5-new-page.png"
+    },
+    {
+      "name": "emails",
+      "title": "Open Mail",
+      "subtitle": "Standards",
+      "description": "Open your mail in Standards.",
+      "mode": "no-view",
+      "icon": "cmd-v5-emails.png"
+    },
+    {
+      "name": "open-meetings",
+      "title": "Browse Meetings",
+      "subtitle": "Standards",
+      "description": "Browse your upcoming and past meetings.",
+      "mode": "view",
+      "icon": "cmd-v5-open-meetings.png"
+    },
+    {
+      "name": "open-drive",
+      "title": "Open Drive",
+      "subtitle": "Standards",
+      "description": "Open your drive in Standards.",
+      "mode": "no-view",
+      "icon": "cmd-v5-open-drive.png"
+    },
+    {
+      "name": "home",
+      "title": "Open Standards",
+      "subtitle": "Standards",
+      "description": "Open Standards.",
+      "mode": "no-view",
+      "icon": "cmd-v5-home.png"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiKey",
+      "type": "password",
+      "required": true,
+      "title": "API Key",
+      "description": "Standards API key (stndrds_...). Create one in the app's “Connect your AI” screen.",
+      "placeholder": "stndrds_..."
+    },
+    {
+      "name": "apiUrl",
+      "type": "textfield",
+      "required": false,
+      "default": "https://api.standards.new/v1",
+      "title": "API URL",
+      "description": "Base URL of the Standards API, without trailing slash.",
+      "placeholder": "https://api.standards.new/v1"
+    },
+    {
+      "name": "appUrl",
+      "type": "textfield",
+      "required": false,
+      "default": "https://app.standards.new",
+      "title": "App URL",
+      "description": "Where you open Standards in your browser.",
+      "placeholder": "https://app.standards.new"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3",
+    "@standards/client": "1.0.0-alpha.556"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.2",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "dev": "ray develop",
+    "build": "ray build",
+    "lint": "ray lint"
+  },
+  "keywords": [
+    "standards",
+    "crm",
+    "ai",
+    "search",
+    "mail",
+    "meetings"
+  ]
+}
