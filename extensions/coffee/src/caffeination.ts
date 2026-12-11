@@ -48,7 +48,7 @@ export interface ConditionalStopResult {
   state: CaffeinationState;
 }
 
-interface ProcessIdentity {
+export interface ProcessIdentity {
   pid: number;
   uid: number;
   createdAt: string;
@@ -132,7 +132,7 @@ function preventionFromArgs(args: string[], timed: boolean): SessionPrevention {
 }
 
 /** Resolves "" only when the one selected PID no longer exists. */
-function runPs(args: string[], env: NodeJS.ProcessEnv, pidSelected: boolean): Promise<string> {
+export function runPs(args: string[], env: NodeJS.ProcessEnv, pidSelected: boolean): Promise<string> {
   return new Promise((resolve, reject) => {
     execFile(
       "/bin/ps",
@@ -176,12 +176,12 @@ async function listProcesses(pid?: number): Promise<ProcessIdentity[]> {
   return processes;
 }
 
-async function getProcessArgs(pid: number): Promise<string | undefined> {
+export async function getProcessArgs(pid: number): Promise<string | undefined> {
   const output = await runPs(["-ww", "-p", String(pid), "-o", "args="], { ...process.env, LC_ALL: "C" }, true);
   return output.trim() || undefined;
 }
 
-async function getProcessIdentity(pid: number): Promise<ProcessIdentity | undefined> {
+export async function getProcessIdentity(pid: number): Promise<ProcessIdentity | undefined> {
   const processes = await listProcesses(pid);
   if (processes.some((entry) => entry.pid !== pid)) throw new Error("Unexpected process in macOS PID inspection");
   return processes[0];
@@ -189,6 +189,11 @@ async function getProcessIdentity(pid: number): Promise<ProcessIdentity | undefi
 
 function sessionId(session: ManagedSession): string {
   return JSON.stringify([session.pid, session.uid, session.createdAt, session.executable, session.startedAt]);
+}
+
+/** The PID of Coffee's own macOS session, read back from the ID that sessionId() builds. */
+export function managedPid(state: CaffeinationState): number | undefined {
+  return state.sessionId === null ? undefined : (JSON.parse(state.sessionId) as [number])[0];
 }
 
 // On macOS, libuv reads hrtime from mach_continuous_time, which counts time asleep.
@@ -206,7 +211,7 @@ function hasEnded({ durationSeconds, monotonicStartMs, reason, startedAt }: Mana
   return elapsedMs >= durationSeconds * 1000;
 }
 
-function sameProcess(left: ProcessIdentity, right?: ProcessIdentity): boolean {
+export function sameProcess(left: ProcessIdentity, right?: ProcessIdentity): boolean {
   return Boolean(
     right &&
     left.pid === right.pid &&
