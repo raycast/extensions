@@ -51,7 +51,7 @@
           "description": "Show each session's tabs when Rex Sessions opens.",
           "type": "checkbox",
           "label": "Toggle Tabs",
-          "default": false,
+          "default": true,
           "required": false
         },
         {

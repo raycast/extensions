@@ -10,7 +10,7 @@
 - Never start a Rex server in the background; say so when Rex isn't running.
 - Rex Activity is now part of Rex Sessions: a hotkey or alias set on Rex Activity needs to be reassigned to Rex Sessions.
 - Changed shortcuts: `⌃X` now closes the selected tab and Close Session is `⌃⇧X`. Rename Session is `⌘E` (was `⌘⇧E`). Copy Session Name is `⌘⇧C` (was `⌘⇧.`, now Copy Tab Name only) and Copy Folder is `⌘⇧,` (was Copy Path on `⌃⌘C`). `⌘↵` on a tab is New Tab (was Refresh, still on `⌘R`). Copy Process is gone.
-- Toggle Tabs (`⌘⇧T`) now shows one row per session with the status of its most pressing tab, and the Default View and Status preferences apply to Rex Sessions.
+- Rex Sessions can show one row per session, from the filter's View section or Toggle Tabs (`⌘⇧T`), each with the status of its most pressing tab, and the Default View and Status preferences apply to Rex Sessions.
 - The status filter has Idle, for tabs with nothing to report. Like Rex, the list shows no badge for them.
 - macOS only.
 

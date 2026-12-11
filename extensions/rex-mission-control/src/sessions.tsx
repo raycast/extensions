@@ -289,8 +289,12 @@ export default function Command() {
       isShowingDetail={showDetail}
       searchBarPlaceholder="Search tabs and sessions"
       searchBarAccessory={
-        <List.Dropdown tooltip="Filter" value={filter} onChange={setFilter}>
-          <List.Dropdown.Item title="All Tabs" value="all" icon={Icon.List} />
+        <List.Dropdown
+          tooltip="Filter"
+          value={filter}
+          onChange={(value) => (value.startsWith("view:") ? setShowTabs(value === "view:tabs") : setFilter(value))}
+        >
+          <List.Dropdown.Item title={showTabs ? "All Tabs" : "All Sessions"} value="all" icon={Icon.List} />
           <List.Dropdown.Section title="Status">
             {(Object.keys(STATES) as State[]).map((state) => (
               <List.Dropdown.Item
@@ -304,6 +308,18 @@ export default function Command() {
               title={idle > 0 ? `Idle (${idle})` : "Idle"}
               value={IDLE}
               icon={{ source: Icon.Circle, tintColor: Color.SecondaryText }}
+            />
+          </List.Dropdown.Section>
+          <List.Dropdown.Section title="View">
+            <List.Dropdown.Item
+              title="Sessions and Tabs"
+              value="view:tabs"
+              icon={showTabs ? Icon.CheckCircle : Icon.Circle}
+            />
+            <List.Dropdown.Item
+              title="Sessions Only"
+              value="view:sessions"
+              icon={showTabs ? Icon.Circle : Icon.CheckCircle}
             />
           </List.Dropdown.Section>
           {remote.length > 0 && (
