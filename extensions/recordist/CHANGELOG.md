@@ -1,6 +1,6 @@
 # Recordist Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-11
 
 - Search Meetings: find a meeting by what was said, with its summary, decisions and action items, the transcript, and
   copy actions.
