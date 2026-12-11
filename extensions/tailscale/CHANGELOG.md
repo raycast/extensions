@@ -1,6 +1,6 @@
 # Tailscale Changelog
 
-## [Widgets] - {PR_MERGE_DATE}
+## [Widgets] - 2026-12-11
 
 - Added a Tailscale Status widget that shows whether Tailscale is connected or disconnected, with optional hostname, IP, exit node, tailnet name, online device count and health warning count. Its actions are Connect, Disconnect, Copy IP Address, Copy Hostname and Open My Devices
 - Added a Tailscale Devices widget that lists the tailnet's other devices in rows, online ones first, each with a status dot and its Tailscale IP. Each device has Copy IP Address and Copy MagicDNS Name actions
