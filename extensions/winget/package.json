@@ -103,6 +103,15 @@
           "value": "10080"
         }
       ]
+    },
+    {
+      "name": "elevateUpgradeAll",
+      "type": "checkbox",
+      "required": false,
+      "default": false,
+      "title": "Upgrade All",
+      "label": "Run Upgrade All as Administrator",
+      "description": "Request UAC elevation once for the entire Upgrade All batch instead of prompting per package. Note: upgrading per-user packages as Administrator may affect per-user install scopes."
     }
   ],
   "dependencies": {
