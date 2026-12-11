@@ -76,18 +76,30 @@ export const getGameWeeks = async (str: string): Promise<number> => {
   return currentGameWeek.gameWeekNumber;
 };
 
+// The season and the game weeks the widgets look at: the current one and, when the calendar has it, the next.
+export const getUpcomingGameWeeks = async (competition = LIGUE_1) => {
+  const { currentGameWeek, nextGameWeek } =
+    await getNearestGameWeeks(competition);
+
+  return {
+    season: `${currentSeasonYear()}_${competition}`,
+    current: currentGameWeek.gameWeekNumber,
+    next: nextGameWeek?.gameWeekNumber,
+  };
+};
+
 // The current game week's matches while any is still to finish, then the next game week's: what the widgets show.
 export const getUpcomingMatches = async (
   competition = LIGUE_1,
 ): Promise<Match[]> => {
-  const season = `${currentSeasonYear()}_${competition}`;
-  const { currentGameWeek, nextGameWeek } =
-    await getNearestGameWeeks(competition);
+  const { season, current, next } = await getUpcomingGameWeeks(competition);
 
-  const current = await getMatches(season, currentGameWeek.gameWeekNumber);
-  if (!nextGameWeek || current.some((m) => !isFinished(m))) return current;
+  const matches = await getMatches(season, current);
+  if (next === undefined || matches.some((m) => !isFinished(m))) {
+    return matches;
+  }
 
-  const next = await getMatches(season, nextGameWeek.gameWeekNumber);
+  const following = await getMatches(season, next);
 
-  return next.length ? next : current;
+  return following.length ? following : matches;
 };

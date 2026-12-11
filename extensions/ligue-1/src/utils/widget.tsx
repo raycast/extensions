@@ -1,6 +1,6 @@
 import { Action, Icon, launchCommand, LaunchType } from "@raycast/api";
 import { useEffect } from "react";
-import { getUpcomingMatches } from "../api";
+import { getMatches, getUpcomingGameWeeks } from "../api";
 import { Match } from "../types";
 import { clubNumber, isFinished } from ".";
 
@@ -41,13 +41,20 @@ export const byImportance = (matches: Match[]) => {
   );
 };
 
-// The next match of the club, or of the league with ANY_CLUB: one in play first, then the next to kick off.
+// The next match of the club, or of the league with ANY_CLUB: one in play first, then the next to kick off. A club
+// can finish its game week while others still play theirs, so its own next match is looked for in the next game week
+// then, apart from the week the league-wide widgets show.
 export const getNextMatch = async (club: string): Promise<Match | null> => {
-  const mine = byImportance(await getUpcomingMatches()).filter((m) =>
-    playsIn(m, club),
-  );
+  const { season, current, next } = await getUpcomingGameWeeks();
+  const find = (matches: Match[]) =>
+    byImportance(matches)
+      .filter((m) => playsIn(m, club))
+      .find((m) => !isFinished(m));
 
-  return mine.find((m) => !isFinished(m)) ?? null;
+  const found = find(await getMatches(season, current));
+  if (found || next === undefined) return found ?? null;
+
+  return find(await getMatches(season, next)) ?? null;
 };
 
 // Such as "PSG 2–1 OM"; a match just kicked off may have no score yet.
