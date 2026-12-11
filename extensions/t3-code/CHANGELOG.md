@@ -1,5 +1,16 @@
 # T3 Code Changelog
 
+## [AI Usage Limits and Widgets] - {PR_MERGE_DATE}
+
+- Added **AI Usage Limits** command showing live remaining/used percentages, reset countdowns, pace indicators, and reset credits across all AI providers configured in T3 Code (including native providers, built-in CLI Proxy (`cliproxy`) hubs, HTTP quota sources, and `Additional Servers`).
+- Added four Raycast Root Search widgets powered by `@raycast/api` 2.x:
+  - **AI Limits List** (`Rows` compact multi-column view or `Tiles` provider cards, grouped per provider or per limit window).
+  - **AI Limits Gauges** (circular rings or dials).
+  - **AI Limits Rings** (concentric rings with large quota percentages).
+  - **AI Limits Status** (compact one-line summary of the tightest quotas and next reset).
+- Added automatic detection for `T3 Code (Beta).app` alongside `T3 Code (Alpha).app` and `T3 Code (Nightly).app`.
+- Added a `Local Antigravity CLI Fallback` preference (can be toggled in extension settings) for local servers when an authenticated Antigravity instance reports no windows.
+
 ## [Threads from other machines] - 2026-11-23
 
 - Waiting T3 Threads and Search T3 Threads also list threads from the servers in the new `Additional Servers` preference, one `<origin> <token>` pair per entry. Each thread shows its machine, and opening it uses that machine's environment ID.

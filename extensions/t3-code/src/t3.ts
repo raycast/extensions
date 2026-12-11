@@ -217,12 +217,13 @@ const descriptors = new Map<string, Promise<EnvironmentDescriptor>>();
 function serverDescriptor(
   origin: string,
   token?: string,
+  signal?: AbortSignal,
 ): Promise<EnvironmentDescriptor> {
   let descriptor = descriptors.get(origin);
   if (!descriptor) {
     descriptor = request<EnvironmentDescriptor>(
       "/.well-known/t3/environment",
-      undefined,
+      signal ? { signal } : undefined,
       false,
       origin,
       token,
@@ -240,9 +241,11 @@ function serverDescriptor(
 async function serverProtocolVersion(
   origin: string,
   token?: string,
+  signal?: AbortSignal,
 ): Promise<number> {
   return (
-    (await serverDescriptor(origin, token)).orchestrationProtocolVersion ?? 1
+    (await serverDescriptor(origin, token, signal))
+      .orchestrationProtocolVersion ?? 1
   );
 }
 
@@ -267,7 +270,9 @@ async function request<T>(
   const origin = knownOrigin ?? (await resolveOrigin());
   assertTokenSafeOrigin(origin);
   const token = knownToken ?? preferences().token;
-  const version = versioned ? await serverProtocolVersion(origin, token) : 1;
+  const version = versioned
+    ? await serverProtocolVersion(origin, token, init?.signal ?? undefined)
+    : 1;
   let response: Response;
   try {
     response = await fetch(`${origin}${path}`, {
@@ -679,7 +684,8 @@ export function threadTitle(prompt: string): string {
 // The preference used to default to this, which matches neither release bundle, so a
 // stored copy counts as unset unless an app with that exact name is installed.
 const LEGACY_APP_NAME = "T3 Code";
-const STABLE_APP = "T3 Code (Alpha)";
+const FALLBACK_STABLE_APP = "T3 Code (Alpha)";
+const STABLE_APPS = ["T3 Code (Beta)", "T3 Code (Alpha)"];
 const NIGHTLY_APP = "T3 Code (Nightly)";
 // Same pattern T3 uses to brand a build as Nightly. Preview builds share the branding.
 const NIGHTLY_VERSION = /^[^-+]+-(?:nightly|preview)\.\d{8}\.\d+$/;
@@ -696,6 +702,15 @@ async function isInstalled(name: string): Promise<boolean> {
   return false;
 }
 
+async function installedStableApp(): Promise<string | undefined> {
+  for (const candidate of STABLE_APPS) {
+    if (await isInstalled(candidate)) {
+      return candidate;
+    }
+  }
+  return undefined;
+}
+
 /** The app bundle is named after its release channel, so a fixed name only fits one
  * of them. The preference wins; otherwise follow the running server's version, and
  * with no server running use whichever app is installed, stable first. */
@@ -707,17 +722,21 @@ async function appName(): Promise<string> {
   ) {
     return configured;
   }
+  const stable = await installedStableApp();
   try {
     const { serverVersion } = await serverDescriptor(await resolveOrigin());
     if (serverVersion) {
-      return NIGHTLY_VERSION.test(serverVersion) ? NIGHTLY_APP : STABLE_APP;
+      return NIGHTLY_VERSION.test(serverVersion)
+        ? NIGHTLY_APP
+        : (stable ?? FALLBACK_STABLE_APP);
     }
   } catch {
     // the server is not running, so look at what is installed
   }
-  return (await isInstalled(STABLE_APP)) || !(await isInstalled(NIGHTLY_APP))
-    ? STABLE_APP
-    : NIGHTLY_APP;
+  return (
+    stable ??
+    ((await isInstalled(NIGHTLY_APP)) ? NIGHTLY_APP : FALLBACK_STABLE_APP)
+  );
 }
 
 /** The URL handler belongs to the desktop app, which may differ from a custom server. */
@@ -1107,14 +1126,20 @@ async function inlineAttachment(attachment: AttachmentFile) {
   };
 }
 
-async function openServerRpc(): Promise<RpcConnection> {
-  const origin = await resolveOrigin();
-  const version = await serverProtocolVersion(origin);
+async function openServerRpc(
+  server?: Server,
+  signal?: AbortSignal,
+  timeoutMs?: number,
+): Promise<RpcConnection> {
+  const origin = server?.origin ?? (await resolveOrigin());
+  const token = server?.token;
+  const version = await serverProtocolVersion(origin, token, signal);
   const { ticket } = await request<{ ticket: string }>(
     "/api/auth/websocket-ticket",
-    { method: "POST" },
+    { method: "POST", signal },
     true,
     origin,
+    token,
   );
   const url = new URL(origin);
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
@@ -1124,7 +1149,7 @@ async function openServerRpc(): Promise<RpcConnection> {
     wsTicket: ticket,
   }).toString();
   try {
-    return await openRpc(url.toString());
+    return await openRpc(url.toString(), timeoutMs);
   } catch (error) {
     throw new T3Error(
       "unreachable",
@@ -1226,4 +1251,431 @@ export async function launchThread(input: {
 
 export async function hasOriginRemote(workspaceRoot: string): Promise<boolean> {
   return hasOrigin(workspaceRoot);
+}
+
+export type ServerProviderUsageWindow = {
+  id: string;
+  kind: "session" | "weekly" | "monthly" | "other";
+  label: string;
+  modelIds?: string[];
+  providerIds?: string[];
+  usedPercent: number;
+  resetsAt?: string;
+  windowDurationMins?: number;
+};
+
+export type ServerProviderResetCreditOption = {
+  creditId: string;
+  label: string;
+  description: string;
+  availableCount: number;
+  expiresAt?: string;
+};
+
+export type ServerProviderResetCredits = {
+  availableCount: number;
+  nextExpiresAt?: string;
+  nextCreditId?: string;
+  options?: ServerProviderResetCreditOption[];
+};
+
+export type ServerProviderUsageLimits = {
+  checkedAt: string;
+  windows: ServerProviderUsageWindow[];
+  zeroSpendCap?: boolean;
+  credentialFingerprint?: string;
+  resetCredits?: ServerProviderResetCredits;
+  externalUsage?: { label: string; url: string };
+  needsUsageAccess?: true;
+  unavailable?: {
+    reason: "unsupported" | "probeFailed";
+    message?: string;
+  };
+};
+
+export type ServerProviderSnapshot = {
+  instanceId: string;
+  driver: string;
+  displayName?: string;
+  accentColor?: string;
+  enabled: boolean;
+  installed: boolean;
+  availability?: "available" | "unavailable";
+  status: string;
+  auth: {
+    status: string;
+    label?: string;
+    email?: string;
+    workspaceId?: string;
+  };
+  usageLimits?: ServerProviderUsageLimits;
+};
+
+export type UsageLimitSourceAccount = {
+  id: string;
+  driver: string;
+  email?: string;
+  plan?: string;
+  workspaceId?: string;
+  usageLimits: ServerProviderUsageLimits;
+};
+
+export type HttpQuotaAccount = {
+  id: string;
+  label: string;
+  providerInstanceId?: string;
+  windows: ServerProviderUsageWindow[];
+};
+
+export type UsageLimitSourceSnapshot = {
+  id: string;
+  kind: "cliproxy" | "http";
+  label: string;
+  origin?: string;
+  endpoint?: string;
+  checkedAt: string;
+  accounts: UsageLimitSourceAccount[];
+  quotaAccounts?: HttpQuotaAccount[];
+  error?: string;
+};
+
+export type ServerUsageSnapshot = {
+  environmentId: string;
+  environmentLabel: string;
+  serverOrigin: string;
+  providers: ServerProviderSnapshot[];
+  usageLimitSources: UsageLimitSourceSnapshot[];
+  fetchedAt: number;
+};
+
+const DEFAULT_USAGE_BUDGET_MS = 14_000;
+const LIMITS_REFRESH_CAP_MS = 6_000;
+const USAGE_SOURCES_SETTLE_MS = 500;
+const AGY_USAGE_TIMEOUT_MS = 5_000;
+
+type AgyUsageOutput = {
+  status?: string;
+  command?: {
+    name?: string;
+    data?: {
+      groups?: {
+        name?: string;
+        buckets?: {
+          id?: string;
+          name?: string;
+          window?: string;
+          remaining_fraction?: number;
+          reset_time?: string;
+        }[];
+      }[];
+    };
+  };
+};
+
+const AGY_WINDOWS: Record<
+  string,
+  { kind: ServerProviderUsageWindow["kind"]; label: string; mins: number }
+> = {
+  "5h": { kind: "session", label: "5-hour", mins: 5 * 60 },
+  weekly: { kind: "weekly", label: "Weekly", mins: 7 * 24 * 60 },
+};
+
+async function findAgyBinary(): Promise<string | null> {
+  const candidates = [
+    join(homedir(), ".local", "bin", "agy"),
+    "/opt/homebrew/bin/agy",
+    "/usr/local/bin/agy",
+  ];
+  for (const candidate of candidates) {
+    try {
+      await access(candidate);
+      return candidate;
+    } catch {
+      // try next path
+    }
+  }
+  return null;
+}
+
+/** Opt-in fallback when a local T3 Code server reports a single enabled Antigravity
+ * provider without windows and without `needsUsageAccess`, while the local `agy` CLI
+ * is signed in separately. */
+async function probeLocalAntigravityLimits(
+  timeoutMs: number,
+): Promise<ServerProviderUsageLimits | null> {
+  const bin = await findAgyBinary();
+  if (!bin || timeoutMs < 500) {
+    return null;
+  }
+  try {
+    const { stdout } = await run(bin, ["usage", "--json"], {
+      timeout: Math.min(AGY_USAGE_TIMEOUT_MS, timeoutMs),
+      maxBuffer: 256 * 1024,
+    });
+    const parsed = JSON.parse(stdout.trim()) as AgyUsageOutput;
+    if (parsed.status !== "SUCCESS" || parsed.command?.name !== "usage") {
+      return null;
+    }
+    const windows: ServerProviderUsageWindow[] = [];
+    for (const group of parsed.command.data?.groups ?? []) {
+      const groupName = group.name?.trim() || "Antigravity";
+      for (const bucket of group.buckets ?? []) {
+        if (
+          !bucket.id ||
+          typeof bucket.remaining_fraction !== "number" ||
+          !Number.isFinite(bucket.remaining_fraction)
+        ) {
+          continue;
+        }
+        const meta = AGY_WINDOWS[bucket.window ?? ""];
+        const resetMs = bucket.reset_time ? Date.parse(bucket.reset_time) : NaN;
+        const resetsAt =
+          Number.isFinite(resetMs) && resetMs > 0
+            ? new Date(resetMs).toISOString()
+            : undefined;
+        windows.push({
+          id: bucket.id,
+          kind: meta?.kind ?? "other",
+          label: `${groupName} · ${meta?.label ?? (bucket.name?.trim() || "Quota")}`,
+          usedPercent: Math.max(
+            0,
+            Math.min(100, (1 - bucket.remaining_fraction) * 100),
+          ),
+          ...(resetsAt ? { resetsAt } : {}),
+          ...(meta ? { windowDurationMins: meta.mins } : {}),
+        });
+      }
+    }
+    if (windows.length === 0) {
+      return null;
+    }
+    return {
+      checkedAt: new Date().toISOString(),
+      windows,
+    };
+  } catch {
+    return null;
+  }
+}
+
+type ServerConfigPayload = {
+  environment?: { environmentId?: string; label?: string };
+  providers?: ServerProviderSnapshot[];
+  usageLimitSources?: UsageLimitSourceSnapshot[];
+};
+
+type ConfigStreamEvent =
+  | { type: "snapshot"; config: ServerConfigPayload }
+  | {
+      type: "usageLimitSourcesUpdated";
+      payload: { sources: UsageLimitSourceSnapshot[] };
+    }
+  | { type: string };
+
+function isTransportError(error: unknown): boolean {
+  const msg = errorMessage(error).toLowerCase();
+  return (
+    msg.includes("websocket is closed") ||
+    msg.includes("closed mid-request") ||
+    msg.includes("closed before it opened") ||
+    msg.includes("could not open the t3 code websocket") ||
+    msg.includes("timed out opening")
+  );
+}
+
+/** Reads provider usage limits (and CLI Proxy / HTTP quota sources) from one T3 Code
+ * server over WebSocket RPC within an end-to-end deadline so background widgets stay
+ * comfortably inside Raycast's 30-second execution limit. */
+export async function fetchServerUsageSnapshot(
+  server?: Server,
+  options: { refresh?: boolean; fresh?: boolean; budgetMs?: number } = {},
+): Promise<ServerUsageSnapshot> {
+  const target: Server = server ?? {
+    origin: await resolveOrigin(),
+    token: preferences().token,
+  };
+  const deadline = Date.now() + (options.budgetMs ?? DEFAULT_USAGE_BUDGET_MS);
+  const remainingMs = () => Math.max(250, deadline - Date.now());
+
+  const rpc = await openServerRpc(
+    target,
+    AbortSignal.timeout(remainingMs()),
+    Math.min(8_000, remainingMs()),
+  );
+  try {
+    if (options.refresh !== false && remainingMs() > 2_500) {
+      await rpc
+        .call(
+          "server.refreshProviders",
+          { limitsOnly: true, fresh: Boolean(options.fresh) },
+          Math.min(LIMITS_REFRESH_CAP_MS, remainingMs() - 1_500),
+          { interruptOnTimeout: true },
+        )
+        .catch(() => undefined);
+    }
+
+    let config: ServerConfigPayload | undefined;
+    let usageLimitSources: UsageLimitSourceSnapshot[] | undefined;
+
+    try {
+      await new Promise<void>((resolve, reject) => {
+        let settleTimer: ReturnType<typeof setTimeout> | undefined;
+        let finished = false;
+        const clearTimer = () => {
+          if (settleTimer) {
+            clearTimeout(settleTimer);
+            settleTimer = undefined;
+          }
+        };
+        rpc
+          .stream<ConfigStreamEvent>(
+            "subscribeServerConfig",
+            {
+              usageLimitSources: true,
+              omitKeybindings: true,
+              workspaceSnapshotsOnDemand: true,
+            },
+            (events, stop) => {
+              for (const event of events) {
+                if (event.type === "snapshot" && "config" in event) {
+                  config = event.config;
+                  if (event.config.usageLimitSources !== undefined) {
+                    usageLimitSources = event.config.usageLimitSources;
+                    clearTimer();
+                    finished = true;
+                    stop();
+                    return;
+                  }
+                  if (!settleTimer) {
+                    settleTimer = setTimeout(() => {
+                      finished = true;
+                      stop();
+                    }, USAGE_SOURCES_SETTLE_MS);
+                  }
+                } else if (
+                  event.type === "usageLimitSourcesUpdated" &&
+                  "payload" in event
+                ) {
+                  usageLimitSources = event.payload.sources;
+                  if (config) {
+                    clearTimer();
+                    finished = true;
+                    stop();
+                    return;
+                  }
+                }
+              }
+            },
+            remainingMs(),
+          )
+          .then(() => {
+            clearTimer();
+            resolve();
+          })
+          .catch((error) => {
+            clearTimer();
+            if (finished && config) {
+              resolve();
+            } else {
+              reject(error);
+            }
+          });
+      });
+    } catch (streamError) {
+      if (isTransportError(streamError)) {
+        throw new T3Error("unreachable", errorMessage(streamError));
+      }
+      // Older servers may not support subscribeServerConfig with usageLimitSources; fall
+      // back to unary server.getConfig only when we did not already receive a snapshot.
+      if (!config) {
+        try {
+          config = await rpc.call<ServerConfigPayload>(
+            "server.getConfig",
+            {},
+            remainingMs(),
+            { interruptOnTimeout: true },
+          );
+        } catch (fallbackError) {
+          if (isTransportError(fallbackError)) {
+            throw new T3Error("unreachable", errorMessage(fallbackError));
+          }
+          throw fallbackError;
+        }
+      }
+    }
+
+    if (!config) {
+      config = await rpc.call<ServerConfigPayload>(
+        "server.getConfig",
+        {},
+        remainingMs(),
+        { interruptOnTimeout: true },
+      );
+    }
+
+    const providers = config.providers ?? [];
+    let resolvedSources = usageLimitSources ?? config.usageLimitSources ?? [];
+    const allowLocalAgy = preferences().localAntigravityCli !== false;
+    const isLocal = LOOPBACK_HOSTS.has(new URL(target.origin).hostname);
+    if (allowLocalAgy && isLocal && remainingMs() > 1_000) {
+      const enabledAntigravity = providers.filter(
+        (provider) =>
+          provider.driver === "antigravity" &&
+          provider.enabled &&
+          provider.installed &&
+          provider.availability !== "unavailable" &&
+          provider.auth.status === "authenticated",
+      );
+      const hasAnyAntigravityWindows =
+        enabledAntigravity.some(
+          (provider) => (provider.usageLimits?.windows.length ?? 0) > 0,
+        ) ||
+        resolvedSources.some((source) =>
+          source.accounts.some(
+            (account) =>
+              account.driver === "antigravity" &&
+              account.usageLimits.windows.length > 0,
+          ),
+        );
+      // Keep local `agy` CLI quotas as a separate, clearly labeled source rather than
+      // attributing them to a T3 Code provider's account identity.
+      if (
+        enabledAntigravity.length === 1 &&
+        !enabledAntigravity[0].usageLimits?.needsUsageAccess &&
+        !hasAnyAntigravityWindows
+      ) {
+        const localAgyLimits = await probeLocalAntigravityLimits(remainingMs());
+        if (localAgyLimits) {
+          resolvedSources = [
+            ...resolvedSources,
+            {
+              id: "local-agy-cli",
+              kind: "cliproxy",
+              label: "Local agy CLI",
+              checkedAt: localAgyLimits.checkedAt,
+              accounts: [
+                {
+                  id: "local-agy",
+                  driver: "antigravity",
+                  usageLimits: localAgyLimits,
+                },
+              ],
+            },
+          ];
+        }
+      }
+    }
+
+    return {
+      environmentId: config.environment?.environmentId ?? target.origin,
+      environmentLabel:
+        config.environment?.label ?? new URL(target.origin).hostname,
+      serverOrigin: target.origin,
+      providers,
+      usageLimitSources: resolvedSources,
+      fetchedAt: Date.now(),
+    };
+  } finally {
+    rpc.close();
+  }
 }

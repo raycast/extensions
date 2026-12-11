@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "t3-code",
   "title": "T3 Code",
-  "description": "Start T3 Code coding agent sessions with a prompt, search threads, and jump to threads waiting on your input.",
+  "description": "Start T3 Code coding agent sessions, search threads, and monitor AI usage limits with Raycast Root Search widgets.",
   "icon": "icon.png",
   "author": "skilux",
   "contributors": [
@@ -33,6 +33,326 @@
       "subtitle": "T3 Code",
       "description": "Search every live thread and open it in T3 Code.",
       "mode": "view"
+    },
+    {
+      "name": "usage-limits",
+      "title": "AI Usage Limits",
+      "subtitle": "T3 Code",
+      "description": "Inspect AI rate limits and reset timers across all providers configured in T3 Code.",
+      "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "usage-limits-list",
+      "title": "AI Limits List",
+      "description": "Show AI provider quotas and reset timers from T3 Code in compact rows or provider cards.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "layout",
+          "type": "dropdown",
+          "required": false,
+          "title": "Layout",
+          "description": "Choose compact multi-column rows for maximum density or side-by-side provider cards.",
+          "default": "rows",
+          "data": [
+            {
+              "title": "Rows (Compact)",
+              "value": "rows"
+            },
+            {
+              "title": "Tiles (Provider Cards)",
+              "value": "tiles"
+            }
+          ]
+        },
+        {
+          "name": "grouping",
+          "type": "dropdown",
+          "required": false,
+          "title": "Grouping",
+          "description": "Combine each provider's buckets onto one labeled row (e.g. Claude: 7d 27% · Fable 0%), or list every limit window on its own row.",
+          "default": "by-provider",
+          "data": [
+            {
+              "title": "One Row per Provider / Model Group",
+              "value": "by-provider"
+            },
+            {
+              "title": "One Row per Limit Window",
+              "value": "all-windows"
+            }
+          ]
+        },
+        {
+          "name": "displayMode",
+          "type": "dropdown",
+          "required": false,
+          "title": "Display Mode",
+          "description": "Show percentage remaining (like T3 Code) or percentage used.",
+          "default": "remaining",
+          "data": [
+            {
+              "title": "Remaining (% left)",
+              "value": "remaining"
+            },
+            {
+              "title": "Used (% used)",
+              "value": "used"
+            }
+          ]
+        },
+        {
+          "name": "sortOrder",
+          "type": "dropdown",
+          "required": false,
+          "title": "Sort Order",
+          "description": "Show the tightest limits first or follow T3 Code provider order.",
+          "default": "lowest-remaining",
+          "data": [
+            {
+              "title": "Lowest Remaining First",
+              "value": "lowest-remaining"
+            },
+            {
+              "title": "Provider Order",
+              "value": "provider"
+            }
+          ]
+        },
+        {
+          "name": "showReset",
+          "type": "checkbox",
+          "required": false,
+          "title": "Reset Countdown",
+          "description": "Show the reset timer next to each limit row when space allows.",
+          "label": "Show reset timer on rows",
+          "default": true
+        },
+        {
+          "name": "providerFilter",
+          "type": "textfield",
+          "required": false,
+          "title": "Provider Filter",
+          "default": "",
+          "description": "Optional comma-separated provider or window names to include (empty shows all).",
+          "placeholder": "claude, antigravity, grok, codex"
+        }
+      ]
+    },
+    {
+      "name": "usage-limits-gauges",
+      "title": "AI Limits Gauges",
+      "description": "Display AI provider quotas from T3 Code as circular rings or dials.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "grouping",
+          "type": "dropdown",
+          "required": false,
+          "title": "Grouping",
+          "description": "Show one gauge per provider (tightest limit) or a separate gauge for every window.",
+          "default": "by-provider",
+          "data": [
+            {
+              "title": "One Gauge per Provider",
+              "value": "by-provider"
+            },
+            {
+              "title": "All Limit Windows",
+              "value": "all-windows"
+            }
+          ]
+        },
+        {
+          "name": "gaugeVariant",
+          "type": "dropdown",
+          "required": false,
+          "title": "Gauge Style",
+          "description": "Choose between rings and dials.",
+          "default": "ring",
+          "data": [
+            {
+              "title": "Rings",
+              "value": "ring"
+            },
+            {
+              "title": "Dials",
+              "value": "dial"
+            }
+          ]
+        },
+        {
+          "name": "displayMode",
+          "type": "dropdown",
+          "required": false,
+          "title": "Display Mode",
+          "description": "Show percentage remaining (like T3 Code) or percentage used.",
+          "default": "remaining",
+          "data": [
+            {
+              "title": "Remaining (% left)",
+              "value": "remaining"
+            },
+            {
+              "title": "Used (% used)",
+              "value": "used"
+            }
+          ]
+        },
+        {
+          "name": "sortOrder",
+          "type": "dropdown",
+          "required": false,
+          "title": "Sort Order",
+          "description": "Show the tightest limits first or follow T3 Code provider order.",
+          "default": "lowest-remaining",
+          "data": [
+            {
+              "title": "Lowest Remaining First",
+              "value": "lowest-remaining"
+            },
+            {
+              "title": "Provider Order",
+              "value": "provider"
+            }
+          ]
+        },
+        {
+          "name": "providerFilter",
+          "type": "textfield",
+          "required": false,
+          "title": "Provider Filter",
+          "default": "",
+          "description": "Optional comma-separated provider or window names to include (empty shows all).",
+          "placeholder": "claude, antigravity, grok, codex"
+        }
+      ]
+    },
+    {
+      "name": "usage-limits-rings",
+      "title": "AI Limits Rings",
+      "description": "Show concentric rings with large quota percentages for all AI providers in T3 Code.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "grouping",
+          "type": "dropdown",
+          "required": false,
+          "title": "Grouping",
+          "description": "Show one ring per provider (tightest limit) or every individual window.",
+          "default": "by-provider",
+          "data": [
+            {
+              "title": "One Ring per Provider",
+              "value": "by-provider"
+            },
+            {
+              "title": "All Limit Windows",
+              "value": "all-windows"
+            }
+          ]
+        },
+        {
+          "name": "colorMode",
+          "type": "dropdown",
+          "required": false,
+          "title": "Ring Colors",
+          "description": "Color each ring by AI provider or by remaining-quota status.",
+          "default": "provider",
+          "data": [
+            {
+              "title": "By Provider",
+              "value": "provider"
+            },
+            {
+              "title": "By Quota Status (Green / Yellow / Red)",
+              "value": "status"
+            }
+          ]
+        },
+        {
+          "name": "displayMode",
+          "type": "dropdown",
+          "required": false,
+          "title": "Display Mode",
+          "description": "Show percentage remaining or percentage used.",
+          "default": "remaining",
+          "data": [
+            {
+              "title": "Remaining (% left)",
+              "value": "remaining"
+            },
+            {
+              "title": "Used (% used)",
+              "value": "used"
+            }
+          ]
+        },
+        {
+          "name": "sortOrder",
+          "type": "dropdown",
+          "required": false,
+          "title": "Sort Order",
+          "description": "Show the tightest limits first or follow T3 Code provider order.",
+          "default": "lowest-remaining",
+          "data": [
+            {
+              "title": "Lowest Remaining First",
+              "value": "lowest-remaining"
+            },
+            {
+              "title": "Provider Order",
+              "value": "provider"
+            }
+          ]
+        },
+        {
+          "name": "providerFilter",
+          "type": "textfield",
+          "required": false,
+          "title": "Provider Filter",
+          "default": "",
+          "description": "Optional comma-separated provider or window names to include (empty shows all).",
+          "placeholder": "claude, antigravity, grok, codex"
+        }
+      ]
+    },
+    {
+      "name": "usage-limits-status",
+      "title": "AI Limits Status",
+      "description": "Compact one-line summary of the tightest AI provider quotas and next reset time in T3 Code.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "displayMode",
+          "type": "dropdown",
+          "required": false,
+          "title": "Display Mode",
+          "description": "Show percentage remaining or percentage used.",
+          "default": "remaining",
+          "data": [
+            {
+              "title": "Remaining (% left)",
+              "value": "remaining"
+            },
+            {
+              "title": "Used (% used)",
+              "value": "used"
+            }
+          ]
+        },
+        {
+          "name": "providerFilter",
+          "type": "textfield",
+          "required": false,
+          "title": "Provider Filter",
+          "default": "",
+          "description": "Optional comma-separated provider names to include (empty shows all).",
+          "placeholder": "claude, antigravity, grok, codex"
+        }
+      ]
     }
   ],
   "preferences": [
@@ -67,13 +387,22 @@
       "type": "textfield",
       "required": false,
       "title": "App Name",
-      "description": "macOS application name used to launch and focus T3 Code. Leave empty to pick T3 Code (Alpha) or T3 Code (Nightly) from the running server.",
-      "placeholder": "T3 Code (Alpha)"
+      "description": "macOS application name used to launch and focus T3 Code. Leave empty to pick T3 Code (Beta), T3 Code (Alpha), or T3 Code (Nightly) from the running server.",
+      "placeholder": "T3 Code (Beta)"
+    },
+    {
+      "name": "localAntigravityCli",
+      "type": "checkbox",
+      "required": false,
+      "title": "Local Antigravity CLI Fallback",
+      "label": "Read local agy CLI when T3 Code reports no Antigravity windows",
+      "description": "Fallback for local loopback servers: runs `agy usage --json` when a single authenticated local Antigravity provider has no windows and does not require usage access in T3 Code.",
+      "default": true
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.104.0",
-    "@raycast/utils": "^2.2.1"
+    "@raycast/api": "^2.16.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
@@ -91,7 +420,7 @@
     "publish": "npx @raycast/api@latest publish"
   },
   "allowScripts": {
-    "esbuild@0.27.7": true
+    "esbuild@0.28.2": true
   },
   "platforms": [
     "macOS"
