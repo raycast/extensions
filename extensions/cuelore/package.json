@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "cuelore",
   "title": "Cuelore",
-  "description": "Save links, images and the current tab to your Cuelore design library, and search it.",
+  "description": "Search your Cuelore design library and save links, images and tabs to it. Needs a Cuelore account; past the free plan's 100 saves, saving needs a paid plan.",
   "icon": "icon.png",
   "author": "Nowela",
   "platforms": [
