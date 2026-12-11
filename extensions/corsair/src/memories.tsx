@@ -2,6 +2,7 @@ import {
   Action,
   ActionPanel,
   Alert,
+  Clipboard,
   Detail,
   Form,
   Icon,
@@ -66,6 +67,19 @@ function MemoryForm({ memory, text, onSaved }: { memory?: Memory; text?: string;
       />
     </Form>
   );
+}
+
+/** Search shows the part of a memory that matched, so copying loads the whole text first. */
+async function copyMemory(memory: Memory) {
+  const toast = await showToast({ style: Toast.Style.Animated, title: "Copying memory" });
+  try {
+    await Clipboard.copy((await memoryText(memory.id)) || memory.text);
+    toast.style = Toast.Style.Success;
+    toast.title = "Copied memory";
+  } catch (err) {
+    toast.hide();
+    await showError(err, "Couldn't copy the memory");
+  }
 }
 
 /** Search shows the part of a memory that matched, so editing loads the whole text first. */
@@ -155,10 +169,11 @@ function SearchMemories(props: LaunchProps) {
                   shortcut={Keyboard.Shortcut.Common.Edit}
                   target={<EditMemory memory={memory} onSaved={revalidate} />}
                 />
-                <Action.CopyToClipboard
+                <Action
                   title="Copy Memory"
-                  content={memory.text}
+                  icon={Icon.Clipboard}
                   shortcut={Keyboard.Shortcut.Common.Copy}
+                  onAction={() => copyMemory(memory)}
                 />
                 {newMemory}
                 <Action

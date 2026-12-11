@@ -102,9 +102,14 @@ export function servedTools(): Promise<Set<string>> {
   return served;
 }
 
-/** Fails with NeedsRepoError when the link doesn't serve `name`, before anything is sent. */
+/**
+ * Fails with NeedsRepoError when the link doesn't serve `name`, before anything is sent. A "no" isn't kept, so
+ * Try Again asks the server afresh: the person may have gained a repo since.
+ */
 export async function requireRepoTool(name: string) {
-  if (!(await servedTools()).has(name)) throw new NeedsRepoError();
+  if ((await servedTools()).has(name)) return;
+  served = undefined;
+  throw new NeedsRepoError();
 }
 
 /**
