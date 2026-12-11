@@ -2,7 +2,7 @@ import type { WidgetName } from "@src/lib/widgets/constants";
 
 /**
  * The envelope widgets cache their data in, and the checks that decide whether a cached envelope or an error belongs to
- * the card asking for it. No Raycast imports here.
+ * the card asking for it.
  *
  * Raycast's cache is shared by every entry point of the extension, and `useCachedPromise` keys it by the hash of the
  * function's source text plus its arguments. Widgets share one data hook (the same function text), so the widget name

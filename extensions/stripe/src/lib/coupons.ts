@@ -1,6 +1,6 @@
 /**
  * Strict parsers for coupon form input. Nothing is rounded or coerced: "1e3", "0x10" and "12.345" are errors,
- * not numbers. No Raycast imports.
+ * not numbers.
  */
 
 export type ParseResult<T> = { ok: true; value: T } | { ok: false; error: string };

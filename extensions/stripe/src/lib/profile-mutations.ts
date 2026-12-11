@@ -3,7 +3,7 @@ import { hasAnyApiKey, resolveActiveProfileId } from "@src/lib/profiles";
 
 /**
  * Pure state transitions for the profile list and the active profile id, so the provider can apply the profiles and
- * the active id in one step (no render where the active profile is missing). No Raycast imports.
+ * the active id in one step (no render where the active profile is missing).
  */
 
 export type ProfileState = {

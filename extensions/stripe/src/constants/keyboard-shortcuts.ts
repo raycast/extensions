@@ -119,7 +119,7 @@ export const SHORTCUTS = {
   },
 
   /**
-   * Switch environment. (⌘⇧E collided with COPY_EMAIL.)
+   * Switch environment. Not ⌘⇧E, which is COPY_EMAIL.
    */
   SWITCH_ENVIRONMENT: {
     macOS: { modifiers: ["cmd", "shift"], key: "m" },
@@ -127,7 +127,7 @@ export const SHORTCUTS = {
   },
 
   /**
-   * Switch profile. (⌘⇧A collided with COPY_AMOUNT.)
+   * Switch profile. Not ⌘⇧A, which is COPY_AMOUNT.
    */
   SWITCH_PROFILE: {
     macOS: { modifiers: ["cmd", "shift"], key: "p" },

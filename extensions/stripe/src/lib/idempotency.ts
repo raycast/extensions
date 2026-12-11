@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 /**
  * Idempotency keys for Stripe create calls. Generate one per user submission and pass it as the
  * `idempotencyKey` request option, so a retried request never creates a second object or refund.
- * No Raycast imports.
  */
 
 const SCOPE_PATTERN = /^[a-z0-9-]+$/;

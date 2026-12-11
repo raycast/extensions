@@ -8,7 +8,7 @@ import {
 } from "@src/lib/search";
 
 /**
- * Loads one page of a searchable read view (see `useSearchableList`). No Raycast imports.
+ * Loads one page of a searchable read view (see `useSearchableList`).
  */
 
 /** How many list or search pages one load may read to find a match when results are filtered client-side. */

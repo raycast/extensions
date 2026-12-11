@@ -7,7 +7,7 @@ import { WIDGET_MAX_ITEMS } from "@src/lib/widgets/constants";
 import { hasFields, isArrayOf } from "@src/lib/widgets/scoped-cache";
 
 /**
- * The Balance widget's numbers. No Raycast imports here.
+ * The Balance widget's numbers.
  *
  * - Available / incoming: Stripe's `available` and `pending` balance per currency, as returned (incoming can be
  *   negative). Stripe's Dashboard calls the pending balance "Incoming". The account's default currency first, then by

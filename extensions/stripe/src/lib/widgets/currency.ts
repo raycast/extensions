@@ -5,7 +5,6 @@ import { formatAmount, type FormatAmountOptions } from "@src/lib/money";
  * either: without exchange rates there is no "largest" across currencies. Totals are grouped by currency and ordered
  * by the account's default currency first (Stripe's Dashboard reports in it), then by a rule the card states in its
  * tooltip: number of payments (Volume) or currency code (Balance).
- * No Raycast imports here.
  */
 
 /** A total in one currency, in minor units. `currency` is lower case, as Stripe returns it. */

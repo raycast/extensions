@@ -1,7 +1,7 @@
 import type { Card } from "@src/data/cards";
 
 /**
- * Pure helpers for Fill Checkout. No Raycast imports.
+ * Pure helpers for Fill Checkout.
  */
 
 /** ZIP / postal code typed into the checkout form. */

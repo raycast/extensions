@@ -3,7 +3,6 @@ import { getStripeId } from "@src/lib/mappers/shared";
 
 /**
  * Helpers for Stripe's expandable `customer` field, which can be an id, a Customer or a DeletedCustomer.
- * No Raycast imports.
  */
 
 export type CustomerField = string | Stripe.Customer | Stripe.DeletedCustomer | null | undefined;

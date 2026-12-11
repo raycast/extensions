@@ -1,7 +1,7 @@
 import type { Environment } from "@src/types";
 
 /**
- * Stripe Dashboard links for widgets. No Raycast imports here.
+ * Stripe Dashboard links for widgets.
  */
 
 const BASE_URL = "https://dashboard.stripe.com";

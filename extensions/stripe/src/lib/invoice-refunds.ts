@@ -4,7 +4,6 @@ import { getInvoicePaymentRefundableAmount } from "@src/lib/refunds";
 
 /**
  * Works out what "refund the last payment" of an invoice would actually refund, before asking the user.
- * No Raycast imports.
  */
 
 export type InvoiceRefundPlan =

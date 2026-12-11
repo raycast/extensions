@@ -1,6 +1,6 @@
 /**
  * Removes anything that looks like a Stripe secret, restricted or publishable key (masked or not) or a webhook
- * signing secret from text before it reaches a toast, the clipboard or a log. No Raycast imports.
+ * signing secret from text before it reaches a toast, the clipboard or a log.
  *
  * The lookbehind (instead of `\b`) also catches keys glued to a word with an underscore, e.g. a secret key directly after "api_key_".
  * Object ids such as `ch_`, `pi_` or `cus_` are left alone.

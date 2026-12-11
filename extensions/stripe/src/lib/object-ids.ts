@@ -1,6 +1,6 @@
 /**
  * Recognizes what a user pasted into a search bar: a Stripe object id, a Stripe Dashboard URL, an email, or plain
- * text. No Raycast imports.
+ * text.
  */
 
 export type StripeObjectType =

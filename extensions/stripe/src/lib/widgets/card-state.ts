@@ -7,7 +7,7 @@ import {
 } from "@src/lib/widgets/target";
 
 /**
- * What a single-account widget card shows, from its target and its data hook. No Raycast imports here.
+ * What a single-account widget card shows, from its target and its data hook.
  */
 
 export type CardState<T> =

@@ -7,7 +7,7 @@ import { formatRecurringTotal, getRecurringTotal } from "@src/lib/subscriptions"
 
 /**
  * Builders for Stripe's Search API (https://docs.stripe.com/search#search-query-language) and the client-side
- * filters the read views fall back to. No Raycast imports.
+ * filters the read views fall back to.
  *
  * Search query language, as used here:
  * - a clause is `field:"value"` (exact) or `field~"value"` (substring, at least 3 characters, only on some

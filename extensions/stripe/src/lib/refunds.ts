@@ -2,7 +2,6 @@ import { formatAmount, parseMajorAmount } from "@src/lib/money";
 
 /**
  * Refund amount helpers. All amounts are integers in the currency's minor unit.
- * No Raycast imports.
  */
 
 /** Refund reasons accepted by `refunds.create`. */

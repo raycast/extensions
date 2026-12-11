@@ -3,7 +3,7 @@ import { getKeyFingerprint } from "@src/lib/key-fingerprint";
 
 /**
  * Pure profile logic: parsing stored profiles, syncing the default profile with the extension preferences,
- * and resolving the active profile and environment. No Raycast imports.
+ * and resolving the active profile and environment.
  */
 
 export const DEFAULT_PROFILE_ID = "default";

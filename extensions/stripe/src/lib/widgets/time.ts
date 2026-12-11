@@ -1,7 +1,6 @@
 /**
  * Date helpers for widgets. Stripe filters take unix seconds; "today", "this week" and "this month" are the user's
  * local calendar periods.
- * No Raycast imports here.
  */
 
 /** The runtime's time zone, e.g. "Europe/Zurich". */

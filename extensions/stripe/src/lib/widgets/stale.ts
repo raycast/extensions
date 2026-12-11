@@ -2,7 +2,7 @@ import { STALE_AFTER_INTERVALS, WIDGET_INTERVALS, type WidgetName } from "@src/l
 import { formatUpdatedAt } from "@src/lib/widgets/time";
 
 /**
- * Stale marking for widget items. No Raycast imports here.
+ * Stale marking for widget items.
  */
 
 /** Whether data loaded at `updatedAt` (unix ms) is out of date: older than two refresh intervals, or the last refresh failed. */

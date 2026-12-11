@@ -8,7 +8,7 @@ import type { StatView } from "@src/lib/widgets/view";
 import { PERIOD_LABELS } from "@src/lib/widgets/volume";
 
 /**
- * The Subscriptions widget's numbers. No Raycast imports here.
+ * The Subscriptions widget's numbers.
  *
  * Counts only, for the period to date (local time, see `startOfPeriod`); no MRR, which Stripe's API doesn't report:
  * - New: subscriptions created since the start of the period (`subscriptions.list`, `status: "all"`), except those

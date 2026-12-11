@@ -1,5 +1,5 @@
-import { Action, ActionPanel, Detail, Icon, LaunchType, launchCommand, openExtensionPreferences } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
+import { Action, ActionPanel, Detail, Icon, openExtensionPreferences } from "@raycast/api";
+import { openManageAccounts } from "./profile-switcher";
 
 const INSTRUCTION = `
 # Stripe API Keys Required
@@ -30,14 +30,6 @@ Toggle between Test/Live modes in the extension dropdown.
 - Never share your Secret keys
 `;
 
-const openManageProfiles = async () => {
-  try {
-    await launchCommand({ name: "manage-profiles", type: LaunchType.UserInitiated });
-  } catch (error) {
-    await showFailureToast(error, { title: "Failed to open Manage Stripe Accounts" });
-  }
-};
-
 export function StripeGuide() {
   return (
     <Detail
@@ -45,7 +37,7 @@ export function StripeGuide() {
       actions={
         <ActionPanel>
           <Action icon={Icon.Gear} title="Open Extension Preferences" onAction={openExtensionPreferences} />
-          <Action icon={Icon.PersonLines} title="Manage Stripe Accounts" onAction={openManageProfiles} />
+          <Action icon={Icon.PersonLines} title="Manage Stripe Accounts" onAction={openManageAccounts} />
           <Action.OpenInBrowser title="Get API Keys" url="https://dashboard.stripe.com/apikeys" icon={Icon.Key} />
         </ActionPanel>
       }

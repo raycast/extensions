@@ -5,7 +5,7 @@ import { environmentLabel, formatAccountScope } from "@src/lib/account-switch";
 
 /**
  * Which account and environment a widget reads, from its preferences and the extension's stored profiles.
- * No Raycast imports here; `useWidgetTarget` feeds it from LocalStorage.
+ * `useWidgetTarget` feeds it from LocalStorage.
  */
 
 /**

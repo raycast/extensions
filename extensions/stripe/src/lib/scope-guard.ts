@@ -1,6 +1,5 @@
 /**
  * Guards async Stripe reads against a profile, environment or key switch while the request is in flight.
- * No Raycast imports.
  *
  * `@raycast/utils` updates its callbacks during render but aborts the running request only in a later effect,
  * so a response can resolve after the scope changed and be written to the new scope's cache. Throwing an error

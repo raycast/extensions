@@ -2,7 +2,7 @@ import type { Environment, StripeProfile } from "@src/types";
 import { getProfileKey, isEnvironment, maskApiKey, normalizeApiKey } from "@src/lib/profiles";
 
 /**
- * Pure logic for showing and switching the active account (profile) and environment. No Raycast imports.
+ * Pure logic for showing and switching the active account (profile) and environment.
  */
 
 /** Display order of environments: Live first, so real money is never hidden below the fold. */

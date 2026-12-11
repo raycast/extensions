@@ -1,7 +1,7 @@
 import type Stripe from "stripe";
 
 /**
- * The key's own Stripe account, for its default currency. No Raycast imports here.
+ * The key's own Stripe account, for its default currency.
  */
 
 export type AccountCurrencyClient = {

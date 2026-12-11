@@ -1,6 +1,5 @@
 /**
  * Cursor pagination helpers for Stripe list endpoints, shaped for Raycast's `useCachedPromise` pagination.
- * No Raycast imports.
  */
 
 /** Items requested per page. Stripe's default is 10; never treat one page as "everything". */

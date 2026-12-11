@@ -5,7 +5,6 @@ import { getStripeId } from "@src/lib/mappers/shared";
 /**
  * Subscription and invoice helpers for API version 2026-11-18 and later, where `Invoice.charge` is gone
  * (payments live in `Invoice.payments`) and billing periods live on subscription items.
- * No Raycast imports.
  */
 
 /** End of the current billing period: the earliest `current_period_end` across items, or null. */

@@ -3,7 +3,6 @@
  * decimals. Never divide by 100 directly: use these.
  *
  * Exponents follow Stripe's docs (https://docs.stripe.com/currencies#zero-decimal and #three-decimal).
- * No Raycast imports, so it is shared by commands, widgets and AI tools.
  */
 
 /** Currencies Stripe treats as having no minor unit: the amount is in whole units. */
