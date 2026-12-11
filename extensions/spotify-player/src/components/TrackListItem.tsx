@@ -3,6 +3,8 @@ import { formatMs } from "../helpers/formatMs";
 import { SimplifiedAlbumObject, SimplifiedTrackObject } from "../helpers/spotify.api";
 import { TrackActionPanel } from "./TrackActionPanel";
 import { SearchPlayback } from "../api/playSearchTrack";
+import { QueuePosition } from "./PlayFromQueueAction";
+import { nowPlayingAccessory, NowPlayingState } from "./nowPlayingAccessory";
 
 type TrackListItemProps = {
   track: SimplifiedTrackObject;
@@ -13,6 +15,10 @@ type TrackListItemProps = {
   tracksToQueue?: SimplifiedTrackObject[];
   searchPlayback?: SearchPlayback;
   queueMove?: { index: number; count: number; onMove: (from: number, to: number) => void };
+  queuePosition?: QueuePosition;
+  nowPlaying?: NowPlayingState;
+  // The list item's ID, for lists that track or set which item is selected.
+  id?: string;
 };
 
 export default function TrackListItem({
@@ -24,6 +30,9 @@ export default function TrackListItem({
   tracksToQueue,
   searchPlayback,
   queueMove,
+  queuePosition,
+  nowPlaying,
+  id,
 }: TrackListItemProps) {
   const title = track.name || "";
   const subtitle = track?.artists?.map((a) => a.name).join(", ");
@@ -37,10 +46,14 @@ export default function TrackListItem({
 
   return (
     <List.Item
+      id={id}
       icon={icon}
       title={title}
       subtitle={subtitle}
-      accessories={[{ text: track.duration_ms ? formatMs(track.duration_ms) : undefined }]}
+      accessories={[
+        ...(nowPlaying ? [nowPlayingAccessory(nowPlaying)] : []),
+        { text: track.duration_ms ? formatMs(track.duration_ms) : undefined },
+      ]}
       actions={
         <TrackActionPanel
           title={title}
@@ -52,6 +65,7 @@ export default function TrackListItem({
           tracksToQueue={tracksToQueue}
           searchPlayback={searchPlayback}
           queueMove={queueMove}
+          queuePosition={queuePosition}
         />
       }
     />

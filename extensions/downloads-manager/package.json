@@ -17,7 +17,8 @@
     "dhaydl",
     "hugodemenez",
     "danieltsam",
-    "ray.dhruv"
+    "ray.dhruv",
+    "NormC"
   ],
   "categories": [
     "Productivity",
@@ -128,6 +129,40 @@
       "title": "Paste Latest Download",
       "description": "Pastes the last downloaded file or folder to the foremost active app",
       "mode": "no-view"
+    },
+    {
+      "name": "paste-downloads-sequentially",
+      "title": "Paste Downloads Sequentially",
+      "description": "Pastes the latest downloaded file, then the next most recent each time you run it again. Folders are skipped",
+      "mode": "no-view",
+      "preferences": [
+        {
+          "type": "dropdown",
+          "name": "pasteSequenceResetSeconds",
+          "title": "Restart Sequence After",
+          "description": "Start again from the latest download after this long without pasting",
+          "required": false,
+          "default": "60",
+          "data": [
+            {
+              "title": "15 Seconds",
+              "value": "15"
+            },
+            {
+              "title": "1 Minute",
+              "value": "60"
+            },
+            {
+              "title": "5 Minutes",
+              "value": "300"
+            },
+            {
+              "title": "Never",
+              "value": "0"
+            }
+          ]
+        }
+      ]
     },
     {
       "name": "show-latest-download",

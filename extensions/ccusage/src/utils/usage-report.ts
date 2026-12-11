@@ -1,8 +1,11 @@
 import { execFile } from "child_process";
 import { Cache } from "@raycast/api";
+import { format } from "date-fns";
 import { z } from "zod";
 import { getCustomNpxPath, getUsageCommandConfiguration, preferences } from "../preferences";
 import {
+  Block,
+  BlocksCommandResponseSchema,
   SummaryUsageReport,
   SummaryUsageReportSchema,
   SessionUsageCommandResponseSchema,
@@ -50,7 +53,7 @@ export function getReportRefreshDelay(kind: ReportKind): number {
   return Math.max(100, oldest + getReportRefreshInterval() - Date.now());
 }
 
-function runReport(args: string[]): Promise<unknown> {
+function runReport(args: string[], timeout = 120_000): Promise<unknown> {
   const direct = preferences.useDirectCcusageCommand;
   const command = direct ? "ccusage" : (getCustomNpxPath() ?? "npx");
   const commandArgs = direct ? args : ["--yes", "ccusage@latest", ...args];
@@ -62,7 +65,7 @@ function runReport(args: string[]): Promise<unknown> {
       {
         ...getExecOptions(),
         // Large histories can take longer than 30 seconds even without contention.
-        timeout: 120_000,
+        timeout,
         maxBuffer: 80 * 1024 * 1024,
       },
       (error, stdout, stderr) => {
@@ -178,6 +181,21 @@ async function loadSessionReport(): Promise<SessionUsageReport> {
     recentSessions: getRecentSessions(parsed.data.sessions, 5),
     topModels: getTopModels(calculateModelUsage(parsed.data.sessions), 5),
   };
+}
+
+// one block per clock hour with activity, so callers can bucket usage finer than a day
+export async function getHourlyBlocks(since: Date, timeout?: number): Promise<Block[]> {
+  const raw = await runReport(
+    ["blocks", "--json", "--session-length", "1", "--since", format(since, "yyyyMMdd")],
+    timeout,
+  );
+  const parsed = BlocksCommandResponseSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new Error(
+      describeParseFailure("Invalid blocks report", JSON.stringify(raw), parsed.error, getCcusageVersionSync()),
+    );
+  }
+  return parsed.data.blocks.filter((block) => !block.isGap);
 }
 
 export function getSessionReport(force = false): Promise<SessionUsageReport> {

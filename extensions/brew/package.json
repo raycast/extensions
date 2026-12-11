@@ -219,6 +219,10 @@
           "value": "kitty"
         },
         {
+          "title": "Rex",
+          "value": "rex"
+        },
+        {
           "title": "Terminal",
           "value": "terminal"
         },

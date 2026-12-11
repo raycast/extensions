@@ -1,5 +1,9 @@
 # Changelog
 
+## [Fix Live Repository Search] - 2026-12-10
+
+- Enable debouncing in Raycast's Node runtime so typing or changing filters triggers repository searches instead of leaving the command stuck on "Searching GitHub…"
+
 ## [Filters, Friendlier Errors and Fresh Icons] - 2026-12-09
 
 - Filter by language, owner, stars and forks from the Actions panel; picks appear as qualifiers in the search bar and are remembered between launches
