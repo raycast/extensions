@@ -1,0 +1,37 @@
+import { useEffect, useState } from "react";
+import { type ErrorDetails, type StatusResponse, NotConnectedError, getErrorDetails, getStatus } from "../shared";
+
+export type WidgetStatus<T> =
+  | { data: T; error?: undefined }
+  | { data?: undefined; error: ErrorDetails; offline: boolean };
+
+function read<T>(select: (status: StatusResponse) => T): WidgetStatus<T> {
+  try {
+    return { data: select(getStatus()) };
+  } catch (err) {
+    return {
+      error: getErrorDetails(err, "Couldn't read Tailscale status."),
+      offline: err instanceof NotConnectedError,
+    };
+  }
+}
+
+// polls `tailscale status` while the card is visible, keeping only what `select` picks
+// a new render expires the previous card's actions, so state changes only when the selection does
+export function useWidgetStatus<T>(select: (status: StatusResponse) => T) {
+  const [state, setState] = useState<WidgetStatus<T>>();
+
+  function refresh() {
+    const next = read(select);
+    setState((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+  }
+
+  useEffect(() => {
+    refresh();
+    // matches the menu bar command's 10s interval
+    const id = setInterval(refresh, 10_000);
+    return () => clearInterval(id);
+  }, []);
+
+  return { state, refresh };
+}

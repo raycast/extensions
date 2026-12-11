@@ -342,9 +342,9 @@ export async function tailscaleAsync(args: string[]): Promise<{ stdout: string; 
 /**
  * tailscale runs a command against the Tailscale CLI.
  */
-export function tailscale(parameters: string): string {
+export function tailscale(parameters: string, timeout?: number): string {
   try {
-    return execSync(`${tailscalePath} ${parameters}`, { maxBuffer: execMaxBuffersBytes }).toString().trim();
+    return execSync(`${tailscalePath} ${parameters}`, { maxBuffer: execMaxBuffersBytes, timeout }).toString().trim();
   } catch (err) {
     if (err instanceof Error) {
       if (err.message.includes("No such file or directory")) {
