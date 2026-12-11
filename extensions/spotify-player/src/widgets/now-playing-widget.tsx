@@ -6,12 +6,12 @@ import { containsMySavedTracks } from "../api/containsMySavedTrack";
 import { removeFromMySavedTracks } from "../api/removeFromMySavedTracks";
 import { getPlaybackState } from "../api/getPlaybackState";
 import { oauthClient } from "../api/oauth";
+import { setPlayerPaused } from "../api/playerState";
 import { seek } from "../api/seek";
 import { skipToNext } from "../api/skipToNext";
 import { skipToPrevious } from "../api/skipToPrevious";
 import { delay } from "../helpers/delay";
 import { getErrorMessage } from "../helpers/getError";
-import { setPlaying } from "../helpers/setPlaying";
 import { CurrentlyPlayingContextObject, EpisodeObject, TrackObject } from "../helpers/spotify.api";
 import { setSpotifyClient } from "../helpers/withSpotifyClient";
 
@@ -174,7 +174,7 @@ export default function SpotifyPlayerWidget() {
           icon={playback?.is_playing ? Icon.Pause : Icon.Play}
           // the same shortcut as the media template's own Play/Pause action
           shortcut={{ macOS: { modifiers: ["cmd"], key: "p" }, Windows: { modifiers: ["ctrl"], key: "p" } }}
-          onAction={() => send(() => setPlaying(!playback?.is_playing))}
+          onAction={() => send(() => setPlayerPaused(Boolean(playback?.is_playing)))}
         />
         {item && (
           <>
