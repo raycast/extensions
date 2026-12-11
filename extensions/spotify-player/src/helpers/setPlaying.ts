@@ -2,9 +2,11 @@ import { getPlaybackState } from "../api/getPlaybackState";
 import { pause } from "../api/pause";
 import { play } from "../api/play";
 
-async function sendPlaying(playing: boolean) {
+type Options = { appFallback?: boolean };
+
+async function sendPlaying(playing: boolean, options: Options) {
   try {
-    await (playing ? play() : pause());
+    await (playing ? play({}, options) : pause(options));
   } catch (err) {
     // Spotify rejects the command if playback is already in that state, e.g. after a change on another device.
     const state = await getPlaybackState().catch(() => undefined);
@@ -17,8 +19,8 @@ async function sendPlaying(playing: boolean) {
 // they were pressed.
 let previousCommand = Promise.resolve();
 
-export function setPlaying(playing: boolean) {
-  const command = previousCommand.then(() => sendPlaying(playing));
+export function setPlaying(playing: boolean, options: Options = {}) {
+  const command = previousCommand.then(() => sendPlaying(playing, options));
   previousCommand = command.catch(() => undefined);
   return command;
 }

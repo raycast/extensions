@@ -26,6 +26,8 @@ const TIMEOUT_MS = 20_000;
 const LIKED_TIMEOUT_MS = 3_000;
 // raycast advances the progress bar between polls, so polling only catches track and state changes
 const POLL_MS = 10_000;
+// raycast stops a widget whose action runs past about 30 s
+const ACTION_TIMEOUT_MS = 20_000;
 
 function withDeadline<T>(promise: Promise<T>, ms: number): Promise<T> {
   return Promise.race([
@@ -88,11 +90,15 @@ export default function NowPlaying() {
     return () => clearInterval(id);
   }, [playbackQuery.revalidate, likedQuery.revalidate, trackId]);
 
-  // spotify reports the new state a moment after a playback request
+  // the helpers fall back to the spotify app on this computer when spotify refuses a command, e.g. on a free account
+  // that's only right when the card shows that app, which spotify lists as a Computer, or when nothing is playing
+  const appFallback = !playback || playback.device?.type === "Computer";
+
+  // an action has about 30 s, and a refetch can take up to TIMEOUT_MS, so actions never wait for one
   async function control(request: () => Promise<unknown>) {
-    await request();
-    await delay(500);
-    await playbackQuery.revalidate();
+    await withDeadline(request(), ACTION_TIMEOUT_MS);
+    // spotify reports the new state a moment after a playback request
+    void delay(500).then(refresh);
   }
 
   const positionSeconds = (playback?.progress_ms ?? 0) / 1000;
@@ -101,27 +107,32 @@ export default function NowPlaying() {
     positionSeconds +
     (snapshot?.signedOut === false && playback?.is_playing ? (Date.now() - snapshot.observedAt) / 1000 : 0);
 
-  function togglePlayback() {
+  async function togglePlayback() {
     const playing = !playback?.is_playing;
     const now = Date.now();
     const progress = Math.round(currentSeconds() * 1000);
-    return playbackQuery.mutate(setPlaying(playing), {
+    // spotify briefly reports the old state after a change, so refetch only to replace a read the update cancelled,
+    // or to pick up what started playing when nothing was
+    const refetch = playbackQuery.isLoading || !playback;
+    await playbackQuery.mutate(withDeadline(setPlaying(playing, { appFallback }), ACTION_TIMEOUT_MS), {
       optimisticUpdate: (data) =>
         data?.signedOut === false && data.playback
           ? { ...data, playback: { ...data.playback, is_playing: playing, progress_ms: progress }, observedAt: now }
           : data,
-      // spotify briefly reports the old state after a change, so refetch only to replace a read the update cancelled,
-      // or to pick up what started playing when nothing was
-      shouldRevalidateAfter: playbackQuery.isLoading || !playback,
+      shouldRevalidateAfter: false,
     });
+    if (refetch) void playbackQuery.revalidate();
   }
 
-  function setLiked(id: string, value: boolean) {
-    return likedQuery.mutate((value ? addToMySavedTracks : removeFromMySavedTracks)({ trackIds: [id] }), {
+  async function setLiked(id: string, value: boolean) {
+    // the optimistic update cancels a check from before the change, so refetch to replace it
+    const refetch = likedQuery.isLoading;
+    const change = (value ? addToMySavedTracks : removeFromMySavedTracks)({ trackIds: [id] });
+    await likedQuery.mutate(withDeadline(change, ACTION_TIMEOUT_MS), {
       optimisticUpdate: () => value,
-      // the optimistic update cancels a check from before the change, so refetch to replace it
-      shouldRevalidateAfter: likedQuery.isLoading,
+      shouldRevalidateAfter: false,
     });
+    if (refetch) void likedQuery.revalidate();
   }
 
   const media =
@@ -139,7 +150,24 @@ export default function NowPlaying() {
         }
       : undefined;
 
-  const actions = snapshot?.signedOut ? (
+  // a failed refresh keeps showing the last playback it read
+  const failed = playbackQuery.error !== undefined && !playback;
+
+  const openNowPlaying = (
+    <Action
+      title="Open Now Playing"
+      icon={Icon.Music}
+      onAction={() => launchCommand({ name: "nowPlaying", type: LaunchType.UserInitiated })}
+    />
+  );
+  const refreshAction = <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={refresh} />;
+
+  const actions = failed ? (
+    <ActionPanel>
+      {refreshAction}
+      {openNowPlaying}
+    </ActionPanel>
+  ) : snapshot?.signedOut ? (
     <ActionPanel>
       <Action
         title="Sign in to Spotify"
@@ -164,12 +192,12 @@ export default function NowPlaying() {
           <Action
             title="Skip Forward 15 Seconds"
             icon={Icon.Forward}
-            onAction={() => control(() => seek(currentSeconds() + 15, item.duration_ms))}
+            onAction={() => control(() => seek(currentSeconds() + 15, item.duration_ms, { appFallback }))}
           />
           <Action
             title="Skip Back 15 Seconds"
             icon={Icon.Rewind}
-            onAction={() => control(() => seek(Math.max(currentSeconds() - 15, 0), item.duration_ms))}
+            onAction={() => control(() => seek(Math.max(currentSeconds() - 15, 0), item.duration_ms, { appFallback }))}
           />
         </>
       )}
@@ -183,25 +211,18 @@ export default function NowPlaying() {
       {item?.external_urls?.spotify && (
         <Action.CopyToClipboard title="Copy Song URL" content={item.external_urls.spotify} />
       )}
-      <Action
-        title="Open Now Playing"
-        icon={Icon.Music}
-        onAction={() => launchCommand({ name: "nowPlaying", type: LaunchType.UserInitiated })}
-      />
-      <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={refresh} />
+      {openNowPlaying}
+      {refreshAction}
     </ActionPanel>
   );
-
-  // a failed refresh keeps showing the last playback it read
-  const failed = playbackQuery.error !== undefined && !playback;
 
   return (
     <Widget.Media
       // the card is saved once this is false, so it waits for the heart it shows
       isLoading={playbackQuery.isLoading || (showLikeStatus && Boolean(trackId) && likedQuery.isLoading)}
       media={media}
-      onNext={item ? () => control(skipToNext) : undefined}
-      onPrevious={item ? () => control(skipToPrevious) : undefined}
+      onNext={item ? () => control(() => skipToNext({ appFallback })) : undefined}
+      onPrevious={item ? () => control(() => skipToPrevious({ appFallback })) : undefined}
       actions={actions}
     >
       <Widget.EmptyState
