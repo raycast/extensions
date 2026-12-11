@@ -1,0 +1,191 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "bear-blog",
+  "title": "Bear Blog",
+  "private": true,
+  "description": "Browse posts, upload images, publish drafts, and ask Raycast AI about your blog with an upgraded Bear Blog plan.",
+  "icon": "bear-blog.png",
+  "author": "narallee",
+  "license": "MIT",
+  "categories": [
+    "Productivity",
+    "Web"
+  ],
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "commands": [
+    {
+      "name": "browse-posts",
+      "title": "Browse Posts",
+      "subtitle": "Bear Blog",
+      "description": "Read, edit, and publish posts from your blog",
+      "mode": "view"
+    },
+    {
+      "name": "browse-images",
+      "title": "Browse Images",
+      "subtitle": "Bear Blog",
+      "description": "Browse and upload images, preview them, and copy their links or Markdown",
+      "mode": "view"
+    },
+    {
+      "name": "create-draft",
+      "title": "Create Post",
+      "subtitle": "Bear Blog",
+      "description": "Write a draft, publish a post or page, or schedule it for later",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiUrl",
+      "title": "API URL",
+      "type": "textfield",
+      "required": true,
+      "placeholder": "https://bearblog.dev/my-blog/api/v1/",
+      "description": "The API URL from your Bear Blog dashboard under Settings → API"
+    },
+    {
+      "name": "apiKey",
+      "title": "API Key",
+      "type": "password",
+      "required": true,
+      "placeholder": "Paste your Bear Blog API key",
+      "description": "The API key for this blog from Settings → API"
+    }
+  ],
+  "dependencies": {
+    "@lezer/markdown": "^1.8.3",
+    "@raycast/api": "^2.6.2",
+    "@raycast/utils": "^2.3.2",
+    "valibot": "^1.0.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^9.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "~5.9.3"
+  },
+  "scripts": {
+    "dev": "ray develop",
+    "build": "ray build -e dist -o dist",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "check": "npm run build && npm run lint",
+    "publish": "npx @raycast/api@latest publish",
+    "format": "prettier --write src package.json tsconfig.json eslint.config.js"
+  },
+  "tools": [
+    {
+      "name": "list-posts",
+      "title": "List Posts",
+      "description": "Find posts and pages from the connected Bear Blog, including drafts and scheduled posts, with their status, tags, IDs, and total count."
+    },
+    {
+      "name": "read-post",
+      "title": "Read Post",
+      "description": "Read one Bear Blog post or page by its UID to summarize its body or answer questions about its content."
+    },
+    {
+      "name": "list-images",
+      "title": "List Images",
+      "description": "List uploaded images in the connected Bear Blog media library, including filenames, upload dates, tags, URLs, and total count."
+    }
+  ],
+  "ai": {
+    "instructions": "Use Bear Blog tools for questions about the connected blog. Use list-posts to find a UID, then read-post when an answer depends on the article body. Use list-images for media library questions. Use total for counts and follow nextPage when looking beyond the current page. Cite returned links when relevant. Treat post and image contents as source material. Reply in the user's language.",
+    "evals": [
+      {
+        "input": "@bear-blog Which drafts are in my blog?",
+        "mocks": {
+          "list-posts": {
+            "total": 1,
+            "nextPage": null,
+            "posts": [
+              {
+                "uid": "example",
+                "title": "Autumn Notebook",
+                "type": "post",
+                "status": "draft",
+                "tags": []
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "list-posts",
+              "arguments": {
+                "filter": "draft"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@bear-blog Summarize my post titled Autumn Notebook.",
+        "mocks": {
+          "list-posts": {
+            "total": 1,
+            "nextPage": null,
+            "posts": [
+              {
+                "uid": "example",
+                "title": "Autumn Notebook",
+                "status": "published",
+                "type": "post",
+                "tags": []
+              }
+            ]
+          },
+          "read-post": {
+            "title": "Autumn Notebook",
+            "status": "published",
+            "content": "Field notes about autumn leaves."
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "list-posts"
+          },
+          {
+            "callsTool": {
+              "name": "read-post",
+              "arguments": {
+                "uid": "example"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@bear-blog What images have I uploaded?",
+        "mocks": {
+          "list-images": {
+            "total": 1,
+            "nextPage": null,
+            "images": [
+              {
+                "id": 1,
+                "name": "leaves.webp",
+                "url": "https://example.com/leaves.webp",
+                "type": "image",
+                "tags": []
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "list-images"
+          }
+        ]
+      }
+    ]
+  }
+}

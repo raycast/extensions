@@ -1,6 +1,6 @@
 import { TinkererApiClient } from "./client";
-import { FeedComment, FeedPage, parseComments, parseFeedPage } from "../lib/feed";
-import { isJsonObject, unwrapPayload } from "../lib/json";
+import { FeedComment, FeedPage, parseComments, parseFeedPage, reportedCommentCount } from "../lib/feed";
+import { unwrapPayload } from "../lib/json";
 import {
   AddCommentInput,
   CommentReactionInput,
@@ -11,18 +11,6 @@ import {
   RemovePostReactionInput,
   TimelineInput,
 } from "../types/api";
-
-function reportedCommentCount(value: JsonValue): number | undefined {
-  const payload = unwrapPayload(value);
-  const post = isJsonObject(payload) && isJsonObject(payload.post) ? payload.post : payload;
-  if (!isJsonObject(post)) return undefined;
-
-  for (const key of ["commentCount", "commentsCount", "replyCount"] as const) {
-    const count = post[key];
-    if (typeof count === "number" && Number.isFinite(count)) return count;
-  }
-  return undefined;
-}
 
 export class TinkererCommunity {
   constructor(readonly client: TinkererApiClient) {}

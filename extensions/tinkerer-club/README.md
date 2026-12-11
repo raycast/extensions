@@ -19,6 +19,14 @@ Browse Tinkerer Club from Raycast: read the feed and articles, inspect comments,
 - Use confirmed AI actions to comment or react when you explicitly request the change.
 - Browse the live API catalog through an advanced command that is disabled by default.
 
+## Widgets
+
+Add **Club Discussions** or **Saved Prompts** in Raycast's **Manage Widgets**. Each has a **Widget Settings** action and a choice of tiles or rows. In Club Discussions you can show only threads with replies, show the author on hover, and display positive reply counts.
+
+Saved Prompts reads your member account's saved collection. **Copy Prompt** fetches the full text for the selected item. **Open Saved Prompts** opens the same collection in the extension. Both widgets pause when Screenshot Demo Mode is enabled.
+
+![Saved Prompts with an empty saved collection](media/saved-prompts.png)
+
 ## Requirements
 
 - macOS with [Raycast](https://www.raycast.com/) installed

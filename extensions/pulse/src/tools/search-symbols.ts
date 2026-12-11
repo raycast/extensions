@@ -5,22 +5,23 @@ import { describeInstrument, toolLanguage } from "../lib/tool-support";
 
 type Input = {
   /**
-   * A ticker or a name to look for. Tickers: AAPL, 0700.HK, 600519.SS, 7203.T, 005930.KS, 2330.TW, ^GSPC, BTC/USDT.
+   * A ticker or a name to look for. Tickers: AAPL, 0700.HK, 600519.SS, 7203.T, 005930.KS, 2330.TW, VOD.L, SAP.DE, ^GSPC, GC=F, USDCNY=X, BTC/USDT.
    * Names may be in English, Simplified or Traditional Chinese, Japanese or Korean: Apple, 腾讯, 台積電, トヨタ, 삼성.
-   * Search one company, index or coin at a time.
+   * Search one company, index, metal, currency pair or coin at a time.
    */
   query: string;
   /**
    * Only search one market. Omit it to search every market.
-   * "cn" is China A-shares (Shanghai and Shenzhen), "kr" is KOSPI and KOSDAQ, "tw" is TWSE and TPEx.
+   * "cn" is China A-shares (Shanghai and Shenzhen), "kr" is KOSPI and KOSDAQ, "tw" is TWSE and TPEx,
+   * "eu" is London, Xetra, Paris, Amsterdam and SIX Swiss, "metal" is COMEX and NYMEX metal futures.
    */
-  market?: "us" | "hk" | "cn" | "jp" | "kr" | "tw" | "index" | "crypto";
+  market?: "us" | "hk" | "cn" | "jp" | "kr" | "tw" | "eu" | "index" | "metal" | "fx" | "crypto";
   /** How many results to return, from 1 to 20. Defaults to 8. */
   limit?: number;
 };
 
 /**
- * Finds stocks, ETFs, indices and Binance Spot crypto pairs by ticker or by name, and returns
+ * Finds stocks, ETFs, indices, metal futures, currency pairs and Binance Spot crypto pairs by ticker or by name, and returns
  * the exact symbols the other Pulse tools take.
  */
 export default async function tool(input: Input) {
@@ -36,7 +37,8 @@ export default async function tool(input: Input) {
   const unlisted =
     typed &&
     (markets.length === 0 || markets.includes(typed.market)) &&
-    /[./^=]/.test(query) &&
+    // Typed tickers need their punctuation; a currency pair like USDVND is one without it.
+    (/[./^=]/.test(query) || typed.kind === "fx") &&
     !hits.some((hit) => hit.symbol === typed.symbol) &&
     hits.length < limit;
   const results = [...hits, ...(unlisted && typed ? [typed] : [])].map(describeInstrument);
@@ -44,6 +46,6 @@ export default async function tool(input: Input) {
     results,
     note: results.length
       ? undefined
-      : "No listing matched. Pulse covers the US, Hong Kong, China A-shares, Japan, Korea and Taiwan, major indices and Binance Spot pairs.",
+      : "No listing matched. Pulse covers the US, Hong Kong, China A-shares, Japan, Korea, Taiwan and the main European exchanges, major indices, COMEX and NYMEX metals, currency pairs and Binance Spot pairs.",
   };
 }

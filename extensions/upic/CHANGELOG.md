@@ -1,5 +1,11 @@
 # uPic Changelog
 
+## [Local Service Direct Upload & Destination Routing] - 2026-12-11
+
+- Added streaming direct upload support via the `upic` CLI and uPic Local Service (no Apple Shortcut required when Local Service is enabled).
+- Added optional **Destination Name** preference and form field to route uploads to a specific uPic destination by name.
+- Clarified **Apple Shortcut Override** behavior and preserved automatic Apple Shortcuts fallback (`upic-upload.sh`) when Local Service is disabled.
+
 ## [Initial Version] - 2026-12-07
 
 - Added **Upload Selected Files** command to upload Finder selection through uPic and copy links.
