@@ -20,24 +20,16 @@ import {
 // How far ahead to show shifts. The API allows up to 31 days.
 const DAYS_AHEAD = 14;
 
-// The team is only there so that each team's schedules are cached separately
-async function loadSchedules(...[daysAhead]: [daysAhead: number, teamId: string]) {
+async function loadSchedules(teamId: string) {
   const from = new Date();
-  const to = new Date(from.getTime() + daysAhead * 24 * 60 * 60 * 1000);
+  const to = new Date(from.getTime() + DAYS_AHEAD * 24 * 60 * 60 * 1000);
   const range = `from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`;
 
-  return sortSchedules(await fetchAllPages<OnCallScheduleItem>(`${endpoints.onCallSchedules}?${range}`));
+  return sortSchedules(await fetchAllPages<OnCallScheduleItem>(`${endpoints.onCallSchedules}?${range}`, teamId));
 }
 
 export default function OnCallScheduleCommand() {
-  const {
-    data: schedules = [],
-    error,
-    isLoading,
-    revalidate,
-  } = useCachedPromise(loadSchedules, [DAYS_AHEAD, getTeamId()], {
-    keepPreviousData: true,
-  });
+  const { data: schedules = [], error, isLoading, revalidate } = useCachedPromise(loadSchedules, [getTeamId()]);
   const [scheduleId, setScheduleId] = useState("all");
 
   const now = Date.now();

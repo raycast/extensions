@@ -1,7 +1,8 @@
+import { useState } from "react";
 import { Action, ActionPanel, Color, List, useNavigation } from "@raycast/api";
 import { ActionCopyScreenshotUrl, ActionDeleteIncident, ActionOpenInBetterStack } from "./actions";
 import { getApiUrl, getAuthHeaders } from "./api";
-import { hasSeveralTeams } from "./team";
+import { getTeamId, hasSeveralTeams } from "./team";
 import { IncidentItem, IncidentsResponse } from "./interface";
 import { useFetch } from "@raycast/utils";
 import { endpoints, incidentStatusMap } from "./constants";
@@ -10,6 +11,8 @@ import { formatDateTime, getIncidentDuration } from "./utils";
 
 export default function IncidentsCommand() {
   const { push } = useNavigation();
+  // Read once, so every page that is loaded later belongs to the same team
+  const [teamId] = useState(getTeamId);
 
   const {
     isLoading: isLoadingUnresolvedIncidents,
@@ -17,7 +20,7 @@ export default function IncidentsCommand() {
     revalidate: revalidateUnresolvedIncidents,
     pagination: unresolvedPagination,
   } = useFetch<IncidentsResponse, undefined, IncidentItem[]>(
-    (options) => getApiUrl(`${endpoints.incidents}?resolved=false&page=${options.page + 1}`),
+    (options) => getApiUrl(`${endpoints.incidents}?resolved=false&page=${options.page + 1}`, teamId),
     {
       headers: getAuthHeaders(),
       mapResult(result) {
@@ -36,7 +39,7 @@ export default function IncidentsCommand() {
     revalidate: revalidateResolvedIncidents,
     pagination: resolvedPagination,
   } = useFetch<IncidentsResponse, undefined, IncidentItem[]>(
-    (options) => getApiUrl(`${endpoints.incidents}?resolved=true&page=${options.page + 1}`),
+    (options) => getApiUrl(`${endpoints.incidents}?resolved=true&page=${options.page + 1}`, teamId),
     {
       headers: getAuthHeaders(),
       mapResult(result) {

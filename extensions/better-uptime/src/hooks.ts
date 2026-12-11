@@ -5,47 +5,34 @@ import { getTeamId } from "./team";
 import { HeartbeatGroupItem, HeartbeatItem, MonitorGroupItem, MonitorItem } from "./interface";
 
 // Each list is cached, so it shows up right away the next time and refreshes in the background.
-// The team is part of what it's cached by, so switching team never shows another team's list.
-
-type TeamArgs = [path: string, teamId: string];
+// The team is part of what it's cached by and is passed to every request, so a list is always one team's.
+// Previous data isn't kept when the team changes, for the same reason.
 
 export function useMonitors() {
   return useCachedPromise(
-    (...[path]: TeamArgs) => fetchAllPages<MonitorItem>(path),
+    (path: string, teamId: string) => fetchAllPages<MonitorItem>(path, teamId),
     [endpoints.monitors, getTeamId()],
-    {
-      keepPreviousData: true,
-    },
   );
 }
 
 export function useMonitorGroups() {
   return useCachedPromise(
-    (...[path]: TeamArgs) => fetchAllPages<MonitorGroupItem>(path),
+    (path: string, teamId: string) => fetchAllPages<MonitorGroupItem>(path, teamId),
     [endpoints.monitorGroups, getTeamId()],
-    {
-      keepPreviousData: true,
-    },
   );
 }
 
 export function useHeartbeats() {
   return useCachedPromise(
-    (...[path]: TeamArgs) => fetchAllPages<HeartbeatItem>(path),
+    (path: string, teamId: string) => fetchAllPages<HeartbeatItem>(path, teamId),
     [endpoints.heartbeats, getTeamId()],
-    {
-      keepPreviousData: true,
-    },
   );
 }
 
 export function useHeartbeatGroups() {
   return useCachedPromise(
-    (...[path]: TeamArgs) => fetchAllPages<HeartbeatGroupItem>(path),
+    (path: string, teamId: string) => fetchAllPages<HeartbeatGroupItem>(path, teamId),
     [endpoints.heartbeatGroups, getTeamId()],
-    {
-      keepPreviousData: true,
-    },
   );
 }
 

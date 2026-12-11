@@ -24,13 +24,14 @@ const ROWS_PER_TEAM = 3;
 // How far ahead to look for the shifts that come after the current one
 const DAYS_AHEAD = 14;
 
-// The team is only there so that each team's schedules are cached separately
-async function loadSchedules(...[daysAhead]: [daysAhead: number, teamId: string]) {
+async function loadSchedules(teamId: string) {
   const from = new Date();
-  const to = new Date(from.getTime() + daysAhead * 24 * 60 * 60 * 1000);
+  const to = new Date(from.getTime() + DAYS_AHEAD * 24 * 60 * 60 * 1000);
   const range = `from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`;
 
-  const schedules = sortSchedules(await fetchAllPages<OnCallScheduleItem>(`${endpoints.onCallSchedules}?${range}`));
+  const schedules = sortSchedules(
+    await fetchAllPages<OnCallScheduleItem>(`${endpoints.onCallSchedules}?${range}`, teamId),
+  );
   // Team logos are only shown, and so only loaded, when the schedules belong to different teams
   const teamLogos = hasSeveralTeams(schedules) ? await fetchTeamLogos() : {};
 
@@ -41,9 +42,10 @@ export default function OnCallNowWidget() {
   const teamId = useTeamId();
   const { data, error, isLoading, revalidate } = useCachedPromise(
     loadSchedules,
-    [DAYS_AHEAD, teamId],
-    // Widgets can't show toasts while they load, so the error goes on the card
-    { keepPreviousData: true, onError: () => {} },
+    [teamId],
+    // Widgets can't show toasts while they load, so the error goes on the card.
+    // Previous data isn't kept when the team changes, so the card never shows another team's content.
+    { onError: () => {} },
   );
 
   useRefreshWhileVisible(revalidate, 300);

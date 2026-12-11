@@ -18,19 +18,20 @@ function getIncidentName(incident: IncidentItem) {
 export default function OngoingIncidentsWidget() {
   const teamId = useTeamId();
   const { data, error, isLoading, revalidate } = useCachedPromise(
-    // The team is only there so that each team's incidents are cached separately
-    async (...[limit]: [limit: number, teamId: string]) => {
+    async (team: string) => {
       const result = await apiFetch<IncidentsResponse>(
-        `${endpoints.incidents}?resolved=false&sort=-started_at&per_page=${limit}`,
+        `${endpoints.incidents}?resolved=false&sort=-started_at&per_page=${LIMIT}`,
+        { teamId: team },
       );
       // Team logos are only shown, and so only loaded, when the incidents belong to different teams
       const teamLogos = hasSeveralTeams(result.data) ? await fetchTeamLogos() : {};
 
       return { incidents: result.data, teamLogos };
     },
-    [LIMIT, teamId],
-    // Widgets can't show toasts while they load, so the error goes on the card
-    { keepPreviousData: true, onError: () => {} },
+    [teamId],
+    // Widgets can't show toasts while they load, so the error goes on the card.
+    // Previous data isn't kept when the team changes, so the card never shows another team's content.
+    { onError: () => {} },
   );
   const incidents = data?.incidents;
   const showTeam = hasSeveralTeams(incidents ?? []);

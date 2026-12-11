@@ -18,11 +18,14 @@ interface Page<T> {
 interface RequestOptions {
   method?: "GET" | "POST" | "PATCH" | "DELETE";
   body?: unknown;
+  // The team to limit the request to. Defaults to the selected team.
+  teamId?: string;
 }
 
-// Tokens that can access several teams can be limited to one, picked with Switch Team or set in the preferences
-export function getApiUrl(path: string) {
-  const teamId = getTeamId();
+// Tokens that can access several teams can be limited to one, picked with Switch Team or set in the preferences.
+// Anything that makes several requests reads the selected team once and passes it to each of them, so that a switch
+// made halfway through can't mix two teams' results.
+export function getApiUrl(path: string, teamId = getTeamId()) {
   const url = new URL(`${apiUrl}${path}`);
 
   if (teamId) url.searchParams.set("team_id", teamId);
@@ -35,8 +38,8 @@ export function getAuthHeaders() {
   return { Authorization: `Bearer ${apiKey}` };
 }
 
-export async function apiFetch<T = unknown>(path: string, { method = "GET", body }: RequestOptions = {}) {
-  const response = await fetch(getApiUrl(path), {
+export async function apiFetch<T = unknown>(path: string, { method = "GET", body, teamId }: RequestOptions = {}) {
+  const response = await fetch(getApiUrl(path, teamId), {
     method,
     headers: {
       ...getAuthHeaders(),
@@ -54,12 +57,12 @@ export async function apiFetch<T = unknown>(path: string, { method = "GET", body
   return (text ? JSON.parse(text) : undefined) as T;
 }
 
-export async function fetchAllPages<T>(path: string) {
+export async function fetchAllPages<T>(path: string, teamId = getTeamId()) {
   const items: T[] = [];
   const separator = path.includes("?") ? "&" : "?";
 
   for (let page = 1; page <= MAX_PAGES; page++) {
-    const result = await apiFetch<Page<T>>(`${path}${separator}per_page=${PAGE_SIZE}&page=${page}`);
+    const result = await apiFetch<Page<T>>(`${path}${separator}per_page=${PAGE_SIZE}&page=${page}`, { teamId });
     items.push(...result.data);
 
     if (!result.pagination?.next) break;
