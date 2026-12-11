@@ -8,6 +8,7 @@
 
 ### Changed
 
+- Token counts show billions and trillions as `B` and `T`
 - Updated to `@raycast/api` 2.16
 
 ## [Fix Today's Usage showing an earlier day] - 2026-12-03
