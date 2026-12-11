@@ -172,7 +172,7 @@ export interface OnCallRow {
 }
 
 // The rows of the On Call Now widget, like a calendar: who's on call now for each schedule, then the shifts coming up, soonest first
-export function getOnCallRows(schedules: OnCallScheduleItem[], now: number, limit: number) {
+function getScheduleRows(schedules: OnCallScheduleItem[], now: number) {
   const current = schedules.map<OnCallRow>((schedule) => ({
     id: `${schedule.id}-now`,
     schedule,
@@ -192,7 +192,36 @@ export function getOnCallRows(schedules: OnCallScheduleItem[], now: number, limi
     )
     .sort((a, b) => new Date(a.shift?.starts_at ?? 0).getTime() - new Date(b.shift?.starts_at ?? 0).getTime());
 
-  return [...current, ...upcoming].slice(0, limit);
+  return [...current, ...upcoming];
+}
+
+// Rows are grouped by team, so that the shifts of different teams aren't interleaved. Within a team it's who is on
+// call now, then the upcoming shifts, soonest first. The limit is shared out evenly, so one team can't push the
+// others off the card.
+export function getOnCallRows(schedules: OnCallScheduleItem[], now: number, limit: number) {
+  const teams = new Map<string, OnCallScheduleItem[]>();
+  for (const schedule of schedules) {
+    const key = schedule.attributes.team_id ?? schedule.attributes.team_name ?? "";
+    teams.set(key, [...(teams.get(key) ?? []), schedule]);
+  }
+
+  const groups = [...teams.values()]
+    .sort((a, b) => (a[0].attributes.team_name ?? "").localeCompare(b[0].attributes.team_name ?? ""))
+    .map((teamSchedules) => getScheduleRows(teamSchedules, now));
+
+  // Hand out the rows one team at a time until the card is full
+  const counts = groups.map(() => 0);
+  let remaining = Math.max(0, limit);
+  while (remaining > 0 && groups.some((rows, index) => counts[index] < rows.length)) {
+    for (let index = 0; index < groups.length && remaining > 0; index++) {
+      if (counts[index] < groups[index].length) {
+        counts[index]++;
+        remaining--;
+      }
+    }
+  }
+
+  return groups.flatMap((rows, index) => rows.slice(0, counts[index]));
 }
 
 // What the calendar icon at the end of a row says when it's hovered

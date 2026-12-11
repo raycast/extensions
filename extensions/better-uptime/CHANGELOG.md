@@ -5,6 +5,7 @@
 - Raycast AI can now answer who's on call on specific days and weeks, including past ones
 - Tell Raycast AI your time zone, so it can show shift times in it
 - Show each team's logo at the end of a row in the On Call Now widget instead of its name, with the name in the tooltip
+- Group the On Call Now widget's rows by team when your token covers several teams
 
 ## [On-call in Raycast AI and widget rows] - {PR_MERGE_DATE}
 
