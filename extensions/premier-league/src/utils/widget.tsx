@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { Fixture } from "../types";
 import { getKickoffDate, isFinished, LIVE_WINDOW_HOURS } from ".";
 
-// The value of the Favourite Club preference that follows no club.
+// The value of the Favorite Club preference that follows no club.
 export const ANY_CLUB = "all";
 
 /**
@@ -41,8 +41,18 @@ export const useMatchRefresh = (matches: Fixture[], revalidate: () => void) => {
     const next = Math.min(...kickoffs.filter((k) => k > now));
     if (!Number.isFinite(next) || next - now > KICKOFF_WAIT_MS) return;
 
-    const timeout = setTimeout(revalidate, next - now);
-    return () => clearTimeout(timeout);
+    let interval: NodeJS.Timeout | undefined;
+    const timeout = setTimeout(() => {
+      revalidate();
+      // The feed often still says PreMatch at kick-off, which leaves the key unchanged and this effect in place, so
+      // start polling here instead of waiting for the response to change it.
+      interval = setInterval(revalidate, LIVE_REFRESH_MS);
+    }, next - now);
+
+    return () => {
+      clearTimeout(timeout);
+      clearInterval(interval);
+    };
   }, [key]);
 };
 

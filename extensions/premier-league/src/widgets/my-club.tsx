@@ -93,12 +93,12 @@ export default function MyClub() {
 
   let emptyState = {
     title: "Club Not in the Table",
-    subtitle: "Your favourite club isn't in this season's Premier League.",
+    subtitle: "Your favorite club isn't in this season's Premier League.",
   };
   if (!hasClub) {
     emptyState = {
       title: "Choose Your Club",
-      subtitle: "Set Favourite Club in the extension's settings.",
+      subtitle: "Set Favorite Club in the extension's settings.",
     };
   } else if (error) {
     emptyState = { title: "Couldn't Load Your Club", subtitle: error.message };

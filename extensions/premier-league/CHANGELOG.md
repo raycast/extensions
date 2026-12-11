@@ -3,10 +3,10 @@
 ## [Matchday Widgets] - {PR_MERGE_DATE}
 
 - Add the Next Match widget: it counts down to the next Premier League match, of every club or the one you choose, and shows the score live while it's played.
-- Add the League Table widget: the current table in Root Search, with your favourite club highlighted and kept on the card.
+- Add the League Table widget: the current table in Root Search, with your favorite club highlighted and kept on the card.
 - Add the Matchweek widget: every match of the current matchweek, with live scores, kick-off times and full-time results.
-- Add the My Club widget: your favourite club's position, points, next match and recent form.
-- Add a Favourite Club preference that League Table and My Club follow.
+- Add the My Club widget: your favorite club's position, points, next match and recent form.
+- Add a Favorite Club preference that League Table and My Club follow.
 
 ## [English-Only Commentary] - 2026-11-15
 

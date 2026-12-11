@@ -114,6 +114,8 @@ export default function NextMatch() {
       subtitle={`${format(kickoff, "HH:mm")} · ${match.ground}`}
       endsAt={kickoff}
       actions={actions}
-    />
+    >
+      <Widget.EmptyState title="No Upcoming Matches" />
+    </Widget.Timer>
   );
 }

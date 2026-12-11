@@ -35,11 +35,11 @@ export default function LeagueTable() {
     revalidate,
   } = useCachedPromise(getTable, [], widgetPromiseOptions);
 
-  // Keep the favourite club on the card when it's below the rows that fit.
+  // Keep the favorite club on the card when it's below the rows that fit.
   let rows = entries.slice(0, MAX_ROWS);
-  const favourite = entries.find((e) => e.team.id === club);
-  if (favourite && !rows.includes(favourite)) {
-    rows = [...rows.slice(0, MAX_ROWS - 1), favourite];
+  const favorite = entries.find((e) => e.team.id === club);
+  if (favorite && !rows.includes(favorite)) {
+    rows = [...rows.slice(0, MAX_ROWS - 1), favorite];
   }
 
   return (

@@ -164,7 +164,7 @@
     {
       "name": "league-table",
       "title": "League Table",
-      "description": "Keep the current Premier League table in sight, with your favourite club highlighted.",
+      "description": "Keep the current Premier League table in sight, with your favorite club highlighted.",
       "interval": "1h"
     },
     {
@@ -176,7 +176,7 @@
     {
       "name": "my-club",
       "title": "My Club",
-      "description": "See your favourite club's position, points, next match and recent form at a glance.",
+      "description": "See your favorite club's position, points, next match and recent form at a glance.",
       "interval": "1h"
     }
   ],
@@ -201,7 +201,7 @@
     },
     {
       "name": "club",
-      "title": "Favourite Club",
+      "title": "Favorite Club",
       "description": "The club the League Table and My Club widgets follow.",
       "required": false,
       "type": "dropdown",
