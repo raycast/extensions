@@ -1,4 +1,4 @@
-/** notrilo:// links the Notrilo Mac app handles (apps/desktop/src/lib/deeplinks.ts). */
+/** notrilo:// links the Notrilo desktop app (Mac and Windows) handles (apps/desktop/src/lib/deeplinks.ts). */
 export const recordLink = () => "notrilo://record";
 export const noteLink = (meetingId: string) => `notrilo://notes/${encodeURIComponent(meetingId)}`;
 export const askLink = () => "notrilo://ask";

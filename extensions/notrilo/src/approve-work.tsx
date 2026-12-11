@@ -57,7 +57,7 @@ export default function Command() {
   }
 
   return (
-    <List isLoading={isLoading} isShowingDetail>
+    <List isLoading={isLoading} isShowingDetail searchBarPlaceholder="Filter Waiting Work">
       {!isLoading && (data ?? []).length === 0 ? (
         <List.EmptyView
           icon={Icon.CheckCircle}

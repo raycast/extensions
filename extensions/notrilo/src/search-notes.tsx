@@ -10,6 +10,17 @@ const KIND: Record<string, string> = {
   decision: "Decision",
   action_item: "Action item",
   task: "Action item",
+  slide: "Slide",
+  summary: "Summary",
+  chapter: "Chapter",
+  page: "Page",
+};
+
+/** A kind the map does not know is shown as plain words, never as the raw key. */
+export const kindLabel = (kind: string): string => {
+  if (KIND[kind]) return KIND[kind];
+  const words = kind.replace(/[_-]+/g, " ").trim();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : "Note";
 };
 
 export default function Command() {
@@ -40,7 +51,7 @@ export default function Command() {
             title={hit.title || "Untitled"}
             subtitle={(hit.snippet ?? "").replace(/\[\[|\]\]/g, "")}
             accessories={[
-              { tag: KIND[hit.kind] ?? hit.kind },
+              { tag: kindLabel(hit.kind) },
               ...(hit.occurredAt ? [{ date: new Date(hit.occurredAt) }] : []),
             ]}
             actions={

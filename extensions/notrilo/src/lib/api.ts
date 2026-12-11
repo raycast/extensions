@@ -89,6 +89,7 @@ export interface Answer {
   answer: string;
   noAnswer: boolean;
   citations: Citation[];
+  sources?: { kind: string; title: string; meetingId: string | null; quote?: string }[];
 }
 
 export const askNotri = (s: Settings, question: string, signal?: AbortSignal, f?: typeof fetch) =>

@@ -23,7 +23,12 @@ export function answerMarkdown(question: string, a: Answer): string {
     .slice(0, 5)
     .map((c) => `> ${c.quote}\n>\n> at ${formatTime(c.startMs)}`)
     .join("\n\n");
-  return `# ${question}\n\n${a.answer}${quotes ? `\n\n---\n\n${quotes}` : ""}`;
+  const sources = (a.sources ?? [])
+    .slice(0, 5)
+    .map((x) => `> ${x.quote ?? x.title}\n>\n> from ${x.title}`)
+    .join("\n\n");
+  const cited = [quotes, sources].filter(Boolean).join("\n\n");
+  return `# ${question}\n\n${a.answer}${cited ? `\n\n---\n\n${cited}` : ""}`;
 }
 
 function Answered({ question }: { question: string }) {
@@ -41,7 +46,8 @@ function Answered({ question }: { question: string }) {
       />
     );
   }
-  const first = data?.citations.find((c) => c.meetingId)?.meetingId;
+  const first =
+    data?.citations.find((c) => c.meetingId)?.meetingId ?? data?.sources?.find((c) => c.meetingId)?.meetingId;
   return (
     <Detail
       isLoading={isLoading}
