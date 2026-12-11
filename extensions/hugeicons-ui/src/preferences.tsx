@@ -129,7 +129,7 @@ export default function Command() {
   const currentQuickActionName = getQuickActionName(selectedQuickAction);
 
   return (
-    <List navigationTitle="Hugeicons UI Preferences">
+    <List>
       <List.Section title="Display">
         <List.Item
           icon={Icon.AppWindowGrid3x3}

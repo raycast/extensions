@@ -293,6 +293,55 @@ export async function getCreatedIssues() {
   return data?.viewer.createdIssues.nodes;
 }
 
+type WidgetIssueOptions = Pick<
+  Preferences.Widgets.MyIssuesWidget,
+  "widgetIssueView" | "widgetIssueStatus" | "widgetIssueSort"
+>;
+
+/**
+ * The My Issues widget's issues. The status filter runs on the server, so a status with few issues isn't
+ * crowded out by more recently updated ones.
+ */
+export async function getWidgetIssues(
+  { widgetIssueView, widgetIssueStatus, widgetIssueSort }: WidgetIssueOptions,
+  limit: number,
+) {
+  const { graphQLClient } = getLinearClient();
+  const filter = {
+    [widgetIssueView === "created" ? "creator" : "assignee"]: { isMe: { eq: true } },
+    ...(widgetIssueStatus !== "all" && { state: { type: { eq: widgetIssueStatus } } }),
+    ...(preferences.shouldHideRedundantIssues && { completedAt: { null: true }, canceledAt: { null: true } }),
+  };
+  const query = async (first: number, priority?: number) => {
+    const { data } = await graphQLClient.rawRequest<
+      { issues: { nodes: IssueResult[] } },
+      { filter: Record<string, unknown>; first: number }
+    >(
+      `
+        query($filter: IssueFilter!, $first: Int) {
+          issues(first: $first, orderBy: updatedAt, filter: $filter) {
+            nodes {
+              ${IssueFragment}
+            }
+          }
+        }
+      `,
+      { filter: priority === undefined ? filter : { ...filter, priority: { eq: priority } }, first },
+    );
+    return data?.issues.nodes ?? [];
+  };
+
+  if (widgetIssueSort !== "priority") return query(limit);
+  // Linear only orders issues by date, so take the most recently updated issues of each priority in turn:
+  // Urgent, High, Medium and Low, then No priority.
+  const issues: IssueResult[] = [];
+  for (const priority of [1, 2, 3, 4, 0]) {
+    if (issues.length >= limit) break;
+    issues.push(...(await query(limit - issues.length, priority)));
+  }
+  return issues;
+}
+
 export async function getSubscribedIssues() {
   const { graphQLClient } = getLinearClient();
 

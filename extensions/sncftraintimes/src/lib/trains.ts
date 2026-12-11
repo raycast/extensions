@@ -58,7 +58,7 @@ export function formatClock(date: Date): string {
   return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+export const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 
 function addDays(date: Date, days: number): Date {
   const next = new Date(date);

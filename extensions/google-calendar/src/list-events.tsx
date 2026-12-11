@@ -5,11 +5,29 @@ import { formatRecurrence } from "./lib/utils";
 import useCalendars from "./hooks/useCalendars";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import EventActions from "./components/EventActions";
+import { ListedEvent } from "./lib/all-calendars";
 import CalendarSelector from "./components/CalendarSelector";
-import { isBirthdaysView, resolvePickerCalendarId } from "./lib/event-types";
+import {
+  isAllCalendarsView,
+  isBirthdaysView,
+  isContactsBirthdaysCalendar,
+  resolvePickerCalendarId,
+} from "./lib/event-types";
 
-function getAccessories(event: calendar_v3.Schema$Event, showLocation: boolean) {
+function getAccessories(
+  event: calendar_v3.Schema$Event,
+  showLocation: boolean,
+  sourceCalendar?: calendar_v3.Schema$CalendarListEntry,
+) {
   const accessories = new Array<List.Item.Accessory>();
+
+  if (sourceCalendar) {
+    const name = sourceCalendar.summaryOverride ?? sourceCalendar.summary ?? "(Untitled Calendar)";
+    accessories.push({
+      icon: { source: Icon.CircleFilled, tintColor: sourceCalendar.backgroundColor ?? Color.SecondaryText },
+      tooltip: `Calendar: ${name}`,
+    });
+  }
 
   if (showLocation && event.location) {
     accessories.push({
@@ -130,13 +148,28 @@ function Command(props: LaunchProps) {
     resolvePickerCalendarId(calendarId) ?? null,
   );
   const [isMounted, setIsMounted] = useState(false);
-  const { data, isLoading, error: eventsError, pagination, revalidate } = useEvents(selectedCalendarId);
   const {
     data: calendars,
     isLoading: calendarsIsLoading,
     error: calendarsError,
     revalidate: revalidateCalendars,
   } = useCalendars();
+  const isAllCalendars = isAllCalendarsView(selectedCalendarId);
+  const visibleCalendarIds = useMemo(
+    () => calendars.selected.map((calendar) => calendar.id).filter((id) => !isContactsBirthdaysCalendar(id)),
+    [calendars],
+  );
+  const calendarsById = useMemo(
+    () => new Map([...calendars.selected, ...calendars.unselected].map((calendar) => [calendar.id, calendar])),
+    [calendars],
+  );
+  const {
+    data,
+    isLoading,
+    error: eventsError,
+    pagination,
+    revalidate,
+  } = useEvents(selectedCalendarId, visibleCalendarIds, !calendarsIsLoading);
 
   // Cached Promise hooks return data and pagination before the native List mounts; populating the List too
   // early can report selection state while the React fiber has no alternate and trigger an invalid state update.
@@ -153,6 +186,10 @@ function Command(props: LaunchProps) {
   const selectedCalendar = useMemo(() => {
     const allCalendars = [...(calendars?.selected ?? []), ...(calendars?.unselected ?? [])];
     const primaryCalendar = allCalendars.find((calendar) => calendar.primary);
+    if (isAllCalendarsView(selectedCalendarId)) {
+      // Each event carries its own calendar in this view.
+      return null;
+    }
     if (isBirthdaysView(selectedCalendarId)) {
       return primaryCalendar ?? { id: "primary" };
     }
@@ -176,7 +213,7 @@ function Command(props: LaunchProps) {
         acc[section].push(event);
         return acc;
       },
-      {} as Record<string, calendar_v3.Schema$Event[]>,
+      {} as Record<string, ListedEvent[]>,
     ) ?? {};
 
   const getSectionTime = (section: string) => {
@@ -251,7 +288,11 @@ function Command(props: LaunchProps) {
       {isMounted && !isLoading && !calendarsIsLoading && sectionOrder.length === 0 && !loadError && (
         <List.EmptyView
           title="No Events"
-          description="No upcoming events found in this calendar."
+          description={
+            isAllCalendars
+              ? "No upcoming events found in your visible calendars."
+              : "No upcoming events found in this calendar."
+          }
           icon={Icon.Calendar}
         />
       )}
@@ -262,25 +303,30 @@ function Command(props: LaunchProps) {
 
             return (
               <List.Section key={section} title={section}>
-                {events.map((event) => (
-                  <List.Item
-                    key={event.id}
-                    icon={getIcon(event)}
-                    title={event.summary ?? "Untitled Event"}
-                    subtitle={formatEventTime(event, section)}
-                    accessories={getAccessories(event, showLocation)}
-                    actions={
-                      <EventActions
-                        event={event}
-                        calendar={selectedCalendar}
-                        revalidate={() => {
-                          revalidate();
-                          revalidateCalendars();
-                        }}
-                      />
-                    }
-                  />
-                ))}
+                {events.map((event) => {
+                  const sourceCalendar = event.calendarId
+                    ? (calendarsById.get(event.calendarId) ?? { id: event.calendarId })
+                    : undefined;
+                  return (
+                    <List.Item
+                      key={event.calendarId ? `${event.calendarId}-${event.id}` : event.id}
+                      icon={getIcon(event)}
+                      title={event.summary ?? "Untitled Event"}
+                      subtitle={formatEventTime(event, section)}
+                      accessories={getAccessories(event, showLocation, sourceCalendar)}
+                      actions={
+                        <EventActions
+                          event={event}
+                          calendar={sourceCalendar ?? selectedCalendar}
+                          revalidate={() => {
+                            revalidate();
+                            revalidateCalendars();
+                          }}
+                        />
+                      }
+                    />
+                  );
+                })}
               </List.Section>
             );
           })

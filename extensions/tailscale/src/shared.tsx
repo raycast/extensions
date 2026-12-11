@@ -179,8 +179,8 @@ export type Derp = {
   nodes: DerpNode[];
 };
 
-export function getStatus(peers = true) {
-  const resp = tailscale(`status --json --peers=${peers}`);
+export function getStatus(peers = true, timeout?: number) {
+  const resp = tailscale(`status --json --peers=${peers}`, timeout);
   const data = JSON.parse(resp) as StatusResponse;
   if (!data || !data.Self.Online) {
     throw new NotConnectedError();
@@ -342,9 +342,9 @@ export async function tailscaleAsync(args: string[]): Promise<{ stdout: string; 
 /**
  * tailscale runs a command against the Tailscale CLI.
  */
-export function tailscale(parameters: string): string {
+export function tailscale(parameters: string, timeout?: number): string {
   try {
-    return execSync(`${tailscalePath} ${parameters}`, { maxBuffer: execMaxBuffersBytes }).toString().trim();
+    return execSync(`${tailscalePath} ${parameters}`, { maxBuffer: execMaxBuffersBytes, timeout }).toString().trim();
   } catch (err) {
     if (err instanceof Error) {
       if (err.message.includes("No such file or directory")) {

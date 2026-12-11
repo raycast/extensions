@@ -1,12 +1,13 @@
 import type { ReactElement } from "react";
 import { inputLabel } from "../lib/classify";
+import { isRaycastAI } from "../lib/models";
 import { runInBackground } from "./background";
 import { type ResultProps, ResultView } from "./result";
 
 export interface StartRun extends ResultProps {
   /** Run detached and save to `outputFolder`; a preview (dryRun) never does. */
   background: boolean;
-  outputFolder?: string;
+  outputFolder: string;
 }
 
 /**
@@ -17,7 +18,8 @@ export interface StartRun extends ResultProps {
 export async function startRun(push: (el: ReactElement) => void, given: StartRun, onRun: () => void): Promise<void> {
   // Here, so every way into a run labels a link with what it is, not only the views that remember to.
   const r = { ...given, inputLabel: inputLabel(given.inputLabel, given.spec.input) };
-  if (r.background && !r.spec.dryRun) {
+  // A Raycast AI run stays in Raycast: the background wrapper is a shell process with no AI.ask.
+  if (r.background && !r.spec.dryRun && !isRaycastAI(r.spec)) {
     if (await runInBackground(r.fabricPath, r.spec, r.inputLabel, r.outputFolder)) onRun();
     return;
   }

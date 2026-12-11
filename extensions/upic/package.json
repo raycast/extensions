@@ -1,0 +1,117 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "upic",
+  "title": "uPic",
+  "description": "Upload selected Finder files, local files, clipboard images, screenshots, or remote URLs through uPic.",
+  "icon": "command-icon.png",
+  "author": "Svend",
+  "categories": [
+    "Productivity",
+    "Media",
+    "Developer Tools"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "upload-selected-files",
+      "title": "Upload Selected Files",
+      "subtitle": "uPic",
+      "description": "Upload the currently selected Finder files through uPic and copy the links",
+      "mode": "no-view"
+    },
+    {
+      "name": "upload-files",
+      "title": "Upload Files",
+      "subtitle": "uPic",
+      "description": "Pick one or more local files to upload through uPic",
+      "mode": "view"
+    },
+    {
+      "name": "upload-clipboard",
+      "title": "Upload Clipboard",
+      "subtitle": "uPic",
+      "description": "Upload the current clipboard image, file, or URL through uPic",
+      "mode": "no-view"
+    },
+    {
+      "name": "screenshot-upload",
+      "title": "Screenshot & Upload",
+      "subtitle": "uPic",
+      "description": "Capture a screenshot and upload it through uPic",
+      "mode": "no-view"
+    },
+    {
+      "name": "rehost-url",
+      "title": "Re-Host Image URL",
+      "subtitle": "uPic",
+      "description": "Download a public HTTP/HTTPS URL and upload it to your uPic destination",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "destinationName",
+      "title": "Destination Name",
+      "description": "Optional uPic destination name used when upic CLI or Local Service is enabled (ignored when Apple Shortcut Override is set).",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "Use uPic default destination"
+    },
+    {
+      "name": "shortcutName",
+      "title": "Apple Shortcut Override",
+      "description": "Optional Apple Shortcut name. When set, uploads run through this Shortcut instead of upic CLI / Local Service and ignore Destination Name. Leave empty to use CLI / Local Service (with automatic Shortcut fallback when Local Service is off).",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "Leave empty for CLI / Local Service"
+    },
+    {
+      "name": "copyFormat",
+      "title": "Copied Link Format",
+      "description": "Format copied to the clipboard when uploading files.",
+      "type": "dropdown",
+      "required": false,
+      "default": "url",
+      "data": [
+        {
+          "title": "URL",
+          "value": "url"
+        },
+        {
+          "title": "Markdown",
+          "value": "markdown"
+        }
+      ]
+    },
+    {
+      "name": "scriptPath",
+      "title": "Custom Upload Script Path",
+      "description": "Leave empty to use /Applications/uPic.app/Contents/Resources/upic-upload.sh.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "/Applications/uPic.app/Contents/Resources/upic-upload.sh"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.93.0",
+    "@raycast/utils": "^1.19.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.5",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^9.0.0",
+    "prettier": "^3.4.0",
+    "typescript": "^5.7.0"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
