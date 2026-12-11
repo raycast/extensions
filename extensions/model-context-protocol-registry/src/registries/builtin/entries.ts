@@ -7479,6 +7479,21 @@ export const COMMUNITY_ENTRIES: RegistryEntry[] = [
     },
   },
   {
+    name: "cocoindex-code",
+    title: "CocoIndex Code",
+    description:
+      "Semantic code search over a local repository for coding agents. tree-sitter splits the code into syntax-aware (AST-based) chunks, the chunks are embedded into a local sqlite-vec index, and re-indexing is incremental. One tool, search: a natural-language query or a code snippet in, matching chunks with file paths, line ranges and scores out, with language and path filters and paging. Embeddings come from a local model by default (the full extra: about 1 GB of dependencies, no API key, code stays on your machine) or from a cloud provider through LiteLLM, which then receives code chunks. Local stdio server from PyPI through uvx, so it needs uv; set COCOINDEX_CODE_ROOT_PATH to the repository to index. The first start downloads the dependencies and indexes the repository, so it can take a few minutes. The package also provides the ccc CLI, and the project ships an agent skill. Sends anonymous usage telemetry through CocoIndex, without code, file paths, queries or results (opt out with COCOINDEX_DISABLE_USAGE_TRACKING=1). Apache-2.0, maintained by CocoIndex.",
+    icon: "https://avatars.githubusercontent.com/u/190812870?s=200&v=4",
+    homepage: "https://github.com/cocoindex-io/cocoindex-code",
+    configuration: {
+      command: "uvx",
+      args: ["--with", "cocoindex-code[full]", "cocoindex-code", "serve"],
+      env: {
+        COCOINDEX_CODE_ROOT_PATH: "/absolute/path/to/your/repository",
+      },
+    },
+  },
+  {
     name: "contracko",
     title: "Contracko",
     description:
