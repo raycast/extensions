@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Color, Icon, LaunchType, Widget, launchCommand, open } from "@raycast/api";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCachedPromise } from "@raycast/utils";
+import { useCallback, useMemo, useRef } from "react";
 import { readCachedArticles, refreshArticleCache } from "../article-cache";
 import { readArticleArchive, setArticleFavoriteStatus, setArticleReadStatusForArticle } from "../article-archive";
 import { Article } from "../articles";
@@ -7,92 +8,49 @@ import { strings, translateCategory } from "../strings";
 
 const MAX_WIDGET_ITEMS = 12;
 const MAX_ARTICLE_ITEMS = MAX_WIDGET_ITEMS - 1;
+const WIDGET_FEED_TIMEOUT_MS = 8_000;
 
 type WidgetArticle = Article & {
   isFavorite: boolean;
   isRead: boolean;
 };
 
-type WidgetState = {
+type WidgetData = {
   articles: WidgetArticle[];
   archiveArticleCount: number;
-  error?: string;
-  isLoading: boolean;
   isStale: boolean;
 };
 
-const initialState: WidgetState = {
+const initialData: WidgetData = {
   articles: [],
   archiveArticleCount: 0,
-  isLoading: true,
   isStale: false,
 };
 
 export default function ArticleOverviewWidget() {
-  const [state, setState] = useState<WidgetState>(initialState);
+  const abortable = useRef<AbortController>(null);
+  const { data, error, isLoading, mutate, revalidate } = useCachedPromise(
+    async () => loadWidgetData(abortable.current?.signal),
+    [],
+    {
+      abortable,
+      initialData,
+      onError: () => undefined,
+    },
+  );
 
-  const loadArticles = useCallback(async () => {
-    setState((currentState) => ({ ...currentState, error: undefined, isLoading: true }));
-
-    try {
-      const cachedArticles = readCachedArticles(MAX_ARTICLE_ITEMS) ?? [];
-      let articles: Article[];
-      let isStale = false;
-
-      try {
-        articles = await refreshArticleCache(MAX_ARTICLE_ITEMS);
-      } catch (error) {
-        if (cachedArticles.length === 0) {
-          throw error;
-        }
-
-        articles = cachedArticles;
-        isStale = true;
-      }
-
-      const archivedArticles = await readArticleArchive();
-      const archivedArticlesById = new Map(archivedArticles.map((article) => [article.id, article]));
-      const unreadArticles = articles
-        .map((article) => {
-          const archivedArticle = archivedArticlesById.get(article.id);
-          return {
-            ...article,
-            isFavorite: archivedArticle?.isFavorite ?? false,
-            isRead: archivedArticle?.isRead ?? false,
-          };
-        })
-        .filter((article) => !article.isRead);
-
-      setState({
-        articles: unreadArticles,
-        archiveArticleCount: archivedArticles.length,
-        isLoading: false,
-        isStale,
-      });
-    } catch (error) {
-      setState({
-        ...initialState,
-        error: getErrorMessage(error),
-        isLoading: false,
-      });
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadArticles();
-  }, [loadArticles]);
-
-  const unreadCount = useMemo(() => state.articles.filter((article) => !article.isRead).length, [state.articles]);
-  const favoriteCount = useMemo(() => state.articles.filter((article) => article.isFavorite).length, [state.articles]);
+  const unreadCount = data.articles.length;
+  const favoriteCount = useMemo(() => data.articles.filter((article) => article.isFavorite).length, [data.articles]);
+  const isStale = data.isStale || Boolean(error && data.articles.length > 0);
 
   const updateArticle = useCallback(
-    (articleId: string, update: Partial<Pick<WidgetArticle, "isFavorite" | "isRead">>) => {
-      setState((currentState) => ({
-        ...currentState,
-        articles: currentState.articles
+    (currentData: WidgetData, articleId: string, update: Partial<Pick<WidgetArticle, "isFavorite" | "isRead">>) => {
+      return {
+        ...currentData,
+        articles: currentData.articles
           .map((article) => (article.id === articleId ? { ...article, ...update } : article))
           .filter((article) => !article.isRead),
-      }));
+      };
     },
     [],
   );
@@ -100,55 +58,60 @@ export default function ArticleOverviewWidget() {
   const openArticle = useCallback(
     async (article: WidgetArticle) => {
       if (!article.isRead) {
-        await setArticleReadStatusForArticle(article, true);
-        updateArticle(article.id, { isRead: true });
+        await mutate(setArticleReadStatusForArticle(article, true), {
+          optimisticUpdate: (currentData) => updateArticle(currentData, article.id, { isRead: true }),
+          shouldRevalidateAfter: false,
+        });
       }
 
       await open(article.url);
     },
-    [updateArticle],
+    [mutate, updateArticle],
   );
 
   const setReadStatus = useCallback(
     async (article: WidgetArticle, isRead: boolean) => {
-      await setArticleReadStatusForArticle(article, isRead);
-      updateArticle(article.id, { isRead });
+      await mutate(setArticleReadStatusForArticle(article, isRead), {
+        optimisticUpdate: (currentData) => updateArticle(currentData, article.id, { isRead }),
+        shouldRevalidateAfter: false,
+      });
     },
-    [updateArticle],
+    [mutate, updateArticle],
   );
 
   const setFavoriteStatus = useCallback(
     async (article: WidgetArticle, isFavorite: boolean) => {
-      await setArticleFavoriteStatus(article, isFavorite);
-      updateArticle(article.id, { isFavorite });
+      await mutate(setArticleFavoriteStatus(article, isFavorite), {
+        optimisticUpdate: (currentData) => updateArticle(currentData, article.id, { isFavorite }),
+        shouldRevalidateAfter: false,
+      });
     },
-    [updateArticle],
+    [mutate, updateArticle],
   );
 
-  const emptyStateTitle = state.error ? "Couldn’t Load Articles" : "No Unread Articles";
-  const emptyStateSubtitle = state.error ? strings.checkConnection : strings.noUnreadArticles;
+  const emptyStateTitle = error ? "Couldn’t Load Articles" : "No Unread Articles";
+  const emptyStateSubtitle = error ? strings.checkConnection : strings.noUnreadArticles;
 
   return (
     <Widget.List
       layout={Widget.List.Layout.Rows}
-      isLoading={state.isLoading}
+      isLoading={isLoading}
       actions={
         <ActionPanel>
           <Action title={strings.latestArticles} icon={Icon.List} onAction={() => launchView("latest-articles")} />
           <Action title={strings.allArticles} icon={Icon.Tray} onAction={() => launchView("all-articles")} />
-          <Action title={strings.reload} icon={Icon.RotateClockwise} onAction={loadArticles} />
+          <Action title={strings.reload} icon={Icon.RotateClockwise} onAction={revalidate} />
           <Action.OpenInBrowser title="Open Techgedöns.de" url="https://tchgdns.de/" />
         </ActionPanel>
       }
     >
-      {state.articles.length === 0 ? (
-        <Widget.EmptyState title={emptyStateTitle} subtitle={emptyStateSubtitle} />
-      ) : (
+      <Widget.EmptyState title={emptyStateTitle} subtitle={emptyStateSubtitle} />
+      {data.articles.length > 0 && (
         <>
           <Widget.List.Item
             id="article-overview-summary"
             title={getUnreadLatestTitle(unreadCount)}
-            subtitle={getOverviewSubtitle(state.archiveArticleCount, state.articles.length)}
+            subtitle={getOverviewSubtitle(data.archiveArticleCount, data.articles.length)}
             icon={{ source: Icon.Document, tintColor: Color.Blue }}
             accessories={[
               {
@@ -159,7 +122,7 @@ export default function ArticleOverviewWidget() {
                     ? "1 favorite among the latest articles"
                     : `${favoriteCount} favorites among the latest articles`,
               },
-              ...(state.isStale
+              ...(isStale
                 ? [
                     {
                       icon: { source: Icon.Clock, tintColor: Color.SecondaryText },
@@ -172,11 +135,11 @@ export default function ArticleOverviewWidget() {
               <ActionPanel>
                 <Action title={strings.allArticles} icon={Icon.Tray} onAction={() => launchView("all-articles")} />
                 <Action title={strings.favorites} icon={Icon.Star} onAction={() => launchView("saved-articles")} />
-                <Action title={strings.reload} icon={Icon.RotateClockwise} onAction={loadArticles} />
+                <Action title={strings.reload} icon={Icon.RotateClockwise} onAction={revalidate} />
               </ActionPanel>
             }
           />
-          {state.articles.map((article) => (
+          {data.articles.map((article) => (
             <Widget.List.Item
               key={article.id}
               id={article.id}
@@ -205,6 +168,44 @@ export default function ArticleOverviewWidget() {
       )}
     </Widget.List>
   );
+}
+
+async function loadWidgetData(abortSignal: AbortSignal | undefined): Promise<WidgetData> {
+  const cachedArticles = readCachedArticles(MAX_ARTICLE_ITEMS) ?? [];
+  let articles: Article[];
+  let isStale = false;
+
+  try {
+    const timeoutSignal = AbortSignal.timeout(WIDGET_FEED_TIMEOUT_MS);
+    const signal = abortSignal ? AbortSignal.any([abortSignal, timeoutSignal]) : timeoutSignal;
+    articles = await refreshArticleCache(MAX_ARTICLE_ITEMS, signal);
+  } catch (error) {
+    if (cachedArticles.length === 0) {
+      throw error;
+    }
+
+    articles = cachedArticles;
+    isStale = true;
+  }
+
+  const archivedArticles = await readArticleArchive();
+  const archivedArticlesById = new Map(archivedArticles.map((article) => [article.id, article]));
+  const unreadArticles = articles
+    .map((article) => {
+      const archivedArticle = archivedArticlesById.get(article.id);
+      return {
+        ...article,
+        isFavorite: archivedArticle?.isFavorite ?? false,
+        isRead: archivedArticle?.isRead ?? false,
+      };
+    })
+    .filter((article) => !article.isRead);
+
+  return {
+    articles: unreadArticles,
+    archiveArticleCount: archivedArticles.length,
+    isStale,
+  };
 }
 
 function launchView(name: "all-articles" | "latest-articles" | "saved-articles"): Promise<void> {
@@ -244,8 +245,4 @@ function getArticleIcon(article: WidgetArticle) {
     },
     tooltip: article.isRead ? strings.read : strings.unread,
   };
-}
-
-function getErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
