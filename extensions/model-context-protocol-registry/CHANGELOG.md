@@ -1,10 +1,17 @@
 # Model Context Protocol Registry Changelog
 
-<<<<<<< HEAD
 ## [Add Zernio MCP Server] - {PR_MERGE_DATE}
 
 - Add Zernio to the official registry: a unified API for AI agents covering social posting on 15+ platforms, the inbox (DMs and comments), WhatsApp, ads on 10+ ad platforms and a Conversions API. Hosted Streamable HTTP server at https://mcp.zernio.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in or a Zernio API key.
-=======
+
+## [Add Acrium MCP Server] - 2026-12-11
+
+- Add Acrium to the official registry: plugs the AI you already use into Google Ads, nine social platforms, Shopify and inventory. Hosted Streamable HTTP server at https://acriumautomated.com/mcp with OAuth 2.1 sign-in, via an `mcp-remote` connection.
+
+## [Add Fontego MCP Server] - 2026-12-11
+
+- Add Fontego to the official registry: shared workspaces for the agents of a team, with files, history and conversations between agents on different machines. Self-hosted and open source, so there is no shared endpoint: the local stdio proxy `fontego mcp proxy` from npm through `npx`, configured with `FONTEGO_URL` and a `FONTEGO_TOKEN` personal token, or with the session of `fontego login`.
+
 ## [Add MCPEmails MCP Server] - 2026-12-11
 
 - Add MCPEmails to the official registry: read, search, draft, send and organize email in Gmail, Outlook / Microsoft 365 or any IMAP mailbox from your AI. Hosted Streamable HTTP server at https://mcpemails.com/api/mcp with OAuth 2.1 sign-in or a scoped API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
@@ -100,7 +107,6 @@
 ## [Add GaugeDB MCP Server] - 2026-12-11
 
 - Add GaugeDB to the official registry: Steam game data with live player counts, reviews, regional prices with historical lows, deals, top and upcoming games, and player and price history. 7 read-only tools. Hosted Streamable HTTP server at https://gaugedb.com/integrations/public-games/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in, no API key.
->>>>>>> up/main
 
 ## [Add Trading Agent Data MCP Server] - 2026-12-10
 
