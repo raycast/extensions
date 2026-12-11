@@ -767,8 +767,19 @@
       "name": "now-playing-widget",
       "title": "Spotify Player",
       "icon": "extension-icon.png",
-      "description": "Your current Spotify track, artwork, and playback controls. Play, pause, or change tracks without leaving the launcher.",
-      "interval": "1m"
+      "description": "Shows what's playing on any of your Spotify devices, with play, pause, skip, seek and like controls.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "showLikeStatus",
+          "type": "checkbox",
+          "required": false,
+          "title": "Display",
+          "label": "Show Like Status",
+          "description": "Show a heart after the song title: filled when the song is liked, outlined when it isn't",
+          "default": true
+        }
+      ]
     }
   ]
 }

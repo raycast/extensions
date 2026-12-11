@@ -1,115 +1,203 @@
-import { Action, ActionPanel, Icon, Widget, open } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
-import { useEffect } from "react";
+import { Action, ActionPanel, Icon, LaunchType, Widget, getPreferenceValues, launchCommand } from "@raycast/api";
+import { useEffect, useState } from "react";
+import { addToMySavedTracks } from "../api/addToMySavedTracks";
+import { containsMySavedTracks } from "../api/containsMySavedTrack";
+import { removeFromMySavedTracks } from "../api/removeFromMySavedTracks";
+import { getPlaybackState } from "../api/getPlaybackState";
+import { oauthClient } from "../api/oauth";
+import { pause } from "../api/pause";
+import { play } from "../api/play";
+import { seek } from "../api/seek";
+import { skipToNext } from "../api/skipToNext";
+import { skipToPrevious } from "../api/skipToPrevious";
+import { delay } from "../helpers/delay";
+import { getErrorMessage } from "../helpers/getError";
+import { CurrentlyPlayingContextObject, EpisodeObject, TrackObject } from "../helpers/spotify.api";
+import { setSpotifyClient } from "../helpers/withSpotifyClient";
 
-import { findCatalogArtwork, loadSpotifyPlayback, WidgetSetupRequired } from "./spotify-playback";
-import { togglePlayback } from "../togglePlayPause";
-import { runSpotifyScript, SpotifyScriptType } from "../helpers/script";
+// the generated type tags item with "TrackObject" and "EpisodeObject", while spotify sends "track" and "episode"
+type Playback = Omit<CurrentlyPlayingContextObject, "item"> & { item: TrackObject | EpisodeObject };
 
-type PlaybackCommand = "toggle-play-pause" | "next-track" | "previous-track";
+type State =
+  | { kind: "signedOut" }
+  | { kind: "error"; message: string }
+  | { kind: "ready"; playback?: Playback; liked?: boolean; observedAt: number };
 
-const spotifyIcon = "extension-icon.png";
+// a widget run fails after 30 s, and a 429 makes the client wait out Retry-After
+const TIMEOUT_MS = 20_000;
+// raycast advances the progress bar between polls, so polling only catches track and state changes
+const POLL_MS = 10_000;
 
-export default function SpotifyPlayerWidget() {
-  const {
-    data: playback,
-    error,
-    isLoading,
-    revalidate,
-  } = useCachedPromise(loadSpotifyPlayback, [], {
-    keepPreviousData: true,
-    // Widgets can't show a toast on their own, so the card shows the error instead.
-    onError: () => {},
-  });
-  // Only search the catalog when Spotify has no artwork for the track. It stays out of `isLoading`, so a slow
-  // search never holds back play/pause changes.
-  const { data: catalogArtwork } = useCachedPromise(
-    findCatalogArtwork,
-    [playback?.media.title ?? "", playback?.media.artist, playback?.album],
-    { execute: Boolean(playback && !playback.media.artwork), onError: () => {} },
-  );
+async function hasTokens() {
+  return Boolean((await oauthClient.getTokens())?.accessToken);
+}
 
-  // Raycast keeps the widget running while its card is visible, so follow playback while it's on screen.
+// reads through the web api only, so it sees playback on any device, without the mac app
+async function load(): Promise<State> {
+  // without tokens, authorize() would open the sign-in view, which a widget run can't do
+  if (!(await hasTokens())) return { kind: "signedOut" };
+  try {
+    await setSpotifyClient();
+  } catch (err) {
+    // a revoked refresh token clears the tokens (api/oauth.ts), then authorize() falls back to the sign-in view
+    // any other refresh failure keeps the tokens and shows as an error
+    if (!(await hasTokens())) return { kind: "signedOut" };
+    return { kind: "error", message: getErrorMessage(err) };
+  }
+  try {
+    return await Promise.race([
+      loadPlayback(),
+      delay(TIMEOUT_MS).then((): never => {
+        throw new Error("Spotify took too long to respond");
+      }),
+    ]);
+  } catch (err) {
+    return { kind: "error", message: getErrorMessage(err) };
+  }
+}
+
+async function loadPlayback(): Promise<State> {
+  const response = await getPlaybackState();
+  const observedAt = Date.now();
+  const playback = response?.item ? (response as unknown as Playback) : undefined;
+  const trackId = playback?.currently_playing_type === "episode" ? undefined : playback?.item.id;
+  // containsMySavedTracks caches for 30 s, and liking or unliking clears that cache
+  const liked = trackId ? (await containsMySavedTracks({ trackIds: [trackId] }))[0] : undefined;
+  return { kind: "ready", playback, liked, observedAt };
+}
+
+// every new render expires the previous card's actions, so keep the old state unless playback really changed
+function hasChanged(prev: State | undefined, next: State) {
+  if (prev?.kind !== "ready" || next.kind !== "ready") return prev?.kind !== next.kind || next.kind === "error";
+  const [a, b] = [prev.playback, next.playback];
+  if (a?.item.id !== b?.item.id || a?.is_playing !== b?.is_playing || prev.liked !== next.liked) return true;
+  if (!a || !b) return false;
+  const expected = (a.progress_ms ?? 0) + (a.is_playing ? next.observedAt - prev.observedAt : 0);
+  return Math.abs(expected - (b.progress_ms ?? 0)) > 2000;
+}
+
+export default function NowPlaying() {
+  const [state, setState] = useState<State>();
+
+  async function refresh() {
+    const next = await load();
+    setState((prev) => (hasChanged(prev, next) ? next : prev));
+  }
+
   useEffect(() => {
-    const timer = setInterval(revalidate, 2_000);
-    return () => clearInterval(timer);
-  }, [revalidate]);
+    refresh();
+    const id = setInterval(refresh, POLL_MS);
+    return () => clearInterval(id);
+  }, []);
 
-  const perform = async (command: PlaybackCommand) => {
-    try {
-      if (command === "toggle-play-pause" && !playback) await runSpotifyScript(SpotifyScriptType.Play);
-      else if (command === "toggle-play-pause") await togglePlayback();
-      else
-        await runSpotifyScript(
-          command === "next-track" ? SpotifyScriptType.NextTrack : SpotifyScriptType.PreviousTrack,
-        );
-    } finally {
-      await revalidate();
-    }
-  };
-  const actions = (
-    <ActionPanel>
-      {(playback || !error) && (
+  // spotify reports the new state a moment after a playback request
+  async function control(request: () => Promise<unknown>) {
+    await request();
+    await delay(500);
+    await refresh();
+  }
+
+  const playback = state?.kind === "ready" ? state.playback : undefined;
+  const liked = state?.kind === "ready" && state.liked;
+  const item = playback?.item;
+  const isEpisode = playback?.currently_playing_type === "episode";
+  const track = isEpisode ? undefined : (item as TrackObject | undefined);
+  const episode = isEpisode ? (item as EpisodeObject | undefined) : undefined;
+  const positionSeconds = (playback?.progress_ms ?? 0) / 1000;
+  const { showLikeStatus } = getPreferenceValues<Preferences.Widgets.NowPlayingWidget>();
+
+  const media =
+    state?.kind === "ready" && item
+      ? {
+          // same hearts as the current-track command; episodes can't be liked, so they get none
+          title: `${item.name ?? "Unknown"}${track && showLikeStatus ? (liked ? " ♥" : " ♡") : ""}`,
+          artist: episode ? episode.show.name : track?.artists?.map((artist) => artist.name).join(", "),
+          artwork: (episode ? episode.images : track?.album?.images)?.[0]?.url,
+          duration: item.duration_ms === undefined ? undefined : item.duration_ms / 1000,
+          position: positionSeconds,
+          observedAt: state.observedAt,
+          isPlaying: playback?.is_playing ?? false,
+          appIcon: "spotify-icon.svg",
+        }
+      : undefined;
+
+  const actions =
+    state?.kind === "signedOut" ? (
+      <ActionPanel>
         <Action
-          title={playback?.media.isPlaying ? "Pause" : "Play"}
-          icon={playback?.media.isPlaying ? Icon.Pause : Icon.Play}
-          onAction={() => perform("toggle-play-pause")}
+          title="Sign in to Spotify"
+          icon={Icon.Person}
+          onAction={async () => {
+            await setSpotifyClient();
+            await refresh();
+          }}
         />
-      )}
-      {playback && (
-        <ActionPanel.Section>
-          <Action
-            title="Next Track"
-            icon={Icon.Forward}
-            shortcut={{
-              macOS: { modifiers: ["cmd"], key: "arrowRight" },
-              Windows: { modifiers: ["ctrl"], key: "arrowRight" },
-            }}
-            onAction={() => perform("next-track")}
-          />
-          <Action
-            title="Previous Track"
-            icon={Icon.Rewind}
-            shortcut={{
-              macOS: { modifiers: ["cmd"], key: "arrowLeft" },
-              Windows: { modifiers: ["ctrl"], key: "arrowLeft" },
-            }}
-            onAction={() => perform("previous-track")}
-          />
-          <Action
-            title={`Open ${playback.appName}`}
-            icon={{ fileIcon: playback.appPath }}
-            onAction={() => open(playback.appPath)}
-          />
-        </ActionPanel.Section>
-      )}
-      {!playback && <Action title="Open Spotify" icon={spotifyIcon} onAction={() => open("spotify:")} />}
-      <Action title="Refresh Playback" icon={Icon.ArrowClockwise} onAction={revalidate} />
-    </ActionPanel>
-  );
+      </ActionPanel>
+    ) : (
+      <ActionPanel>
+        <Action
+          title={playback?.is_playing ? "Pause" : "Play"}
+          icon={playback?.is_playing ? Icon.Pause : Icon.Play}
+          onAction={() => control(playback?.is_playing ? pause : play)}
+        />
+        {item && (
+          <>
+            <Action
+              title="Skip Forward 15 Seconds"
+              icon={Icon.Forward}
+              onAction={() => control(() => seek(positionSeconds + 15, item.duration_ms))}
+            />
+            <Action
+              title="Skip Back 15 Seconds"
+              icon={Icon.Rewind}
+              onAction={() => control(() => seek(Math.max(positionSeconds - 15, 0), item.duration_ms))}
+            />
+          </>
+        )}
+        {track?.id &&
+          (liked ? (
+            <Action
+              title="Remove from Liked Songs"
+              icon={Icon.HeartDisabled}
+              onAction={() => control(() => removeFromMySavedTracks({ trackIds: [track.id as string] }))}
+            />
+          ) : (
+            <Action
+              title="Like Song"
+              icon={Icon.Heart}
+              onAction={() => control(() => addToMySavedTracks({ trackIds: [track.id as string] }))}
+            />
+          ))}
+        {item?.external_urls?.spotify && (
+          <Action.CopyToClipboard title="Copy Song URL" content={item.external_urls.spotify} />
+        )}
+        <Action
+          title="Open Now Playing"
+          icon={Icon.Music}
+          onAction={() => launchCommand({ name: "nowPlaying", type: LaunchType.UserInitiated })}
+        />
+        <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={refresh} />
+      </ActionPanel>
+    );
+
   return (
     <Widget.Media
-      isLoading={isLoading}
-      media={
-        playback
-          ? {
-              ...playback.media,
-              artwork: playback.media.artwork ?? catalogArtwork,
-              appIcon: { fileIcon: playback.appPath },
-            }
-          : undefined
-      }
-      onTogglePlayback={() => perform("toggle-play-pause")}
+      isLoading={!state}
+      media={media}
+      onNext={() => control(skipToNext)}
+      onPrevious={() => control(skipToPrevious)}
       actions={actions}
     >
       <Widget.EmptyState
-        title={error ? "Spotify Player" : "Nothing playing"}
+        title={
+          state?.kind === "signedOut" ? "Signed out" : state?.kind === "error" ? "Couldn't reach Spotify" : "Spotify"
+        }
         subtitle={
-          error
-            ? error instanceof WidgetSetupRequired
-              ? error.message
-              : "Couldn't read Spotify. Try refreshing."
-            : "Play something in Spotify"
+          state?.kind === "signedOut"
+            ? "Sign in to see what's playing"
+            : state?.kind === "error"
+              ? state.message
+              : "Nothing playing"
         }
       />
     </Widget.Media>
