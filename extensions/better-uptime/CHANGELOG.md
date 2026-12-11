@@ -4,6 +4,7 @@
 
 - Add a tool so Raycast AI can answer who's on call now and who's up next
 - Show the On Call Now widget as rows, with who's on call now followed by who's up next
+- Clicking a row in the On Call Now widget now opens the On-Call Schedule command instead of the Better Stack dashboard, which is still in the action panel
 
 ## [Widgets and on-call] - {PR_MERGE_DATE}
 
