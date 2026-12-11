@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add POD Preflight MCP Server] - {PR_MERGE_DATE}
+## [Add POD Preflight MCP Server] - 2026-12-11
 
 - Add POD Preflight to the official registry: a free hosted MCP server that checks print-on-demand artwork and listings for Amazon Merch on Demand, Redbubble, Printful, TeePublic and Etsy. Streamable HTTP at https://pod-preflight.vercel.app/mcp with no sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
