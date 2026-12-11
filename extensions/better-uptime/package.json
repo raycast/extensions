@@ -1067,7 +1067,7 @@
       "required": false,
       "title": "Team ID",
       "placeholder": "t123",
-      "description": "Only needed when your API token can access more than one team. Find it in Better Stack under Settings → Teams."
+      "description": "Limits everything to one team, for API tokens that can access more than one. It's the part after /team/ in the address of your Better Stack dashboard, like t123."
     }
   ],
   "dependencies": {

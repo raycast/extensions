@@ -13,6 +13,7 @@ import {
   getUpcomingShifts,
   getUserLabel,
   getUserName,
+  hasSeveralTeams,
   sortSchedules,
 } from "./widget-data";
 
@@ -55,7 +56,15 @@ export default function OnCallScheduleCommand() {
             <List.Dropdown.Item title="All Schedules" value="all" />
             <List.Dropdown.Section>
               {schedules.map((schedule) => (
-                <List.Dropdown.Item key={schedule.id} title={getScheduleName(schedule)} value={schedule.id} />
+                <List.Dropdown.Item
+                  key={schedule.id}
+                  title={
+                    hasSeveralTeams(schedules) && schedule.attributes.team_name
+                      ? `${getScheduleName(schedule)} (${schedule.attributes.team_name})`
+                      : getScheduleName(schedule)
+                  }
+                  value={schedule.id}
+                />
               ))}
             </List.Dropdown.Section>
           </List.Dropdown>
@@ -95,6 +104,7 @@ export default function OnCallScheduleCommand() {
             now={now}
             isCurrent
             showSchedule={visibleSchedules.length > 1}
+            showTeam={hasSeveralTeams(schedules)}
             onRefresh={revalidate}
           />
         ))}
@@ -107,6 +117,7 @@ export default function OnCallScheduleCommand() {
             shift={shift}
             now={now}
             showSchedule={visibleSchedules.length > 1}
+            showTeam={hasSeveralTeams(schedules)}
             onRefresh={revalidate}
           />
         ))}
@@ -121,6 +132,7 @@ function Shift({
   now,
   isCurrent,
   showSchedule,
+  showTeam,
   onRefresh,
 }: {
   schedule: OnCallScheduleItem;
@@ -128,6 +140,7 @@ function Shift({
   now: number;
   isCurrent?: boolean;
   showSchedule: boolean;
+  showTeam: boolean;
   onRefresh: () => void;
 }) {
   const users = shift?.users ?? [];
@@ -141,7 +154,11 @@ function Shift({
         tintColor: !isCurrent ? Color.SecondaryText : users.length === 0 ? Color.Red : Color.Green,
       }}
       title={names.length > 0 ? names.join(", ") : "No One on Call"}
-      subtitle={showSchedule ? getScheduleName(schedule) : undefined}
+      subtitle={
+        showSchedule
+          ? [getScheduleName(schedule), showTeam && schedule.attributes.team_name].filter(Boolean).join(" · ")
+          : undefined
+      }
       keywords={[
         getScheduleName(schedule),
         ...users.map((user) => user.email),

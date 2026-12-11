@@ -12,6 +12,7 @@ import {
   getScheduleName,
   getUserLabel,
   getUserName,
+  hasSeveralTeams,
   sortSchedules,
 } from "../widget-data";
 
@@ -46,6 +47,7 @@ export default function OnCallNowWidget() {
   const now = Date.now();
   const rows = getOnCallRows(schedules ?? [], now, WIDGET_ITEM_LIMIT);
   const hasSeveralSchedules = (schedules ?? []).length > 1;
+  const showTeam = hasSeveralTeams(schedules ?? []);
 
   return (
     <Widget.List
@@ -86,6 +88,8 @@ export default function OnCallNowWidget() {
             id={row.id}
             icon={{ value: circle, tooltip: row.isCurrent ? "On call now" : "Coming up" }}
             title={users.length > 0 ? users.map(getUserLabel).join(", ") : "No One on Call"}
+            // Only when the schedules belong to different teams, to tell the rows apart
+            subtitle={showTeam ? row.schedule.attributes.team_name : undefined}
             // The times are a hover away, so the row stays short enough to read at any width
             accessories={[
               ...(row.shift?.override
