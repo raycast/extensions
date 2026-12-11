@@ -6,6 +6,8 @@ import { getResponseErrorMessage } from "./utils";
 const PAGE_SIZE = 250;
 // A safety net so a misbehaving response can't keep us requesting pages forever
 const MAX_PAGES = 40;
+// How long team logos may take before the generic icon is used instead, in milliseconds
+const LOGO_TIMEOUT = 4000;
 
 interface Page<T> {
   data: T[];
@@ -72,12 +74,17 @@ interface Team {
 
 // The logo of each team, by team ID like "t123". Teams without a logo are left out.
 // A team-based token can't list teams, so any failure just means no logos.
-export async function fetchTeamLogos() {
+// Logos are optional, so they get a few seconds in total and never hold up what they decorate.
+export async function fetchTeamLogos(timeout = LOGO_TIMEOUT) {
   const logos: Record<string, string> = {};
+  const signal = AbortSignal.timeout(timeout);
 
   try {
     for (let page = 1; page <= MAX_PAGES; page++) {
-      const response = await fetch(`${teamsUrl}?per_page=${PAGE_SIZE}&page=${page}`, { headers: getAuthHeaders() });
+      const response = await fetch(`${teamsUrl}?per_page=${PAGE_SIZE}&page=${page}`, {
+        headers: getAuthHeaders(),
+        signal,
+      });
       if (!response.ok) break;
 
       const result = (await response.json()) as Page<Team>;
