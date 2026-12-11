@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { access, copyFile, mkdir, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { access, copyFile, mkdir, stat, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { promisify } from "node:util";
@@ -191,12 +191,18 @@ async function exists(path: string): Promise<boolean> {
   );
 }
 
+async function sameFile(a: string, b: string): Promise<boolean> {
+  const [first, second] = await Promise.all([stat(a), stat(b)]);
+  return first.dev === second.dev && first.ino === second.ino;
+}
+
 async function validateDraft(draft: SmartFolderDraft, currentPath?: string): Promise<string> {
   const query = buildQuery(draft.kind, draft.value);
   if (!query) throw new Error("Add at least one search term");
   const path = smartFolderPath(draft.name);
-  const sameFile = currentPath !== undefined && path.toLowerCase() === currentPath.toLowerCase();
-  if (!sameFile && (await exists(path))) throw new Error(`"${draft.name}" already exists`);
+  if (path !== currentPath && (await exists(path)) && !(currentPath && (await sameFile(path, currentPath)))) {
+    throw new Error(`"${draft.name}" already exists`);
+  }
   return query;
 }
 
