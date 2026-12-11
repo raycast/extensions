@@ -65,13 +65,14 @@ async function replayPosition({
   expectedUpcoming,
   shouldPlay,
 }: PlayProps): Promise<number | undefined> {
-  if (!positionMs || positionMs <= 0) return undefined;
-  if (!advancePosition || !positionReadAt) {
-    // A paused move still waits for a device or a retry, so check the queue after a long wait before rewriting it.
-    if (expectedUpcoming && uris?.length && positionReadAt && Date.now() - positionReadAt >= POSITION_RECHECK_MS) {
+  const waitedLong = positionReadAt !== undefined && Date.now() - positionReadAt >= POSITION_RECHECK_MS;
+  // A move at position zero, or a paused one, still waits for a device or a retry. Check the queue after a long wait
+  // before rewriting it, so a song added meanwhile is not dropped.
+  if (!positionMs || positionMs <= 0 || !advancePosition || !positionReadAt) {
+    if (expectedUpcoming && uris?.length && waitedLong) {
       if (!(await upcomingStillMatches(uris, expectedUpcoming, shouldPlay))) return undefined;
     }
-    return Math.round(positionMs);
+    return positionMs && positionMs > 0 ? Math.round(positionMs) : undefined;
   }
 
   let position = positionMs;
