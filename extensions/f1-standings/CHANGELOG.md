@@ -1,5 +1,11 @@
 # F1 Standings Changelog
 
+## [Added widgets] - {PR_MERGE_DATE}
+
+- Add driver standings widget
+- Add constructor standings widget
+- Add next race widget
+
 ## [🐞 Fixed "Could not load seasons" error] - 2026-11-30
 
 - Send a custom `User-Agent` with API requests, as the Jolpica API now rejects default user agents such as `node-fetch`
