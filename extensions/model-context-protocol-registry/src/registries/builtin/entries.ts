@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "pocketbase-cloud",
+    title: "PocketBase Cloud",
+    description:
+      "Build and ship PocketBase apps from your AI assistant: create PocketBase instances (empty or from starter apps), deploy websites and services, read logs and diagnose failures, and manage collections, records, API rules, backups and cron jobs, with schema and file changes landing on a preview first. Official server run by PocketBase Cloud. Hosted Streamable HTTP server at https://mcp.pocketbasecloud.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration) with read-only or read-and-write access, optionally limited to one project. A PocketBase Cloud account is required.",
+    icon: "https://raw.githubusercontent.com/pocketbasecloud/mcp/main/assets/logo.png",
+    homepage: "https://pocketbasecloud.com/mcp/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.pocketbasecloud.com/mcp"],
+    },
+    remoteUrl: "https://mcp.pocketbasecloud.com/mcp",
+  },
+  {
     name: "cloudmail",
     title: "cloudmail",
     description:

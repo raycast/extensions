@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add PocketBase Cloud MCP Server] - 2026-12-11
+
+- Add PocketBase Cloud to the official registry: create PocketBase instances, deploy websites and services, and manage collections, records, API rules and backups, with changes landing on a preview first. Hosted Streamable HTTP server at https://mcp.pocketbasecloud.com/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add cloudmail MCP Server] - 2026-12-11
 
 - Add cloudmail to the official registry: send and receive email on your own domain from your AI assistant, with sends held for approval. Local stdio server from npm (`@cloudmail/email-mcp-server`) configured with `CLOUDMAIL_URL` and `CLOUDMAIL_TOKEN`.
