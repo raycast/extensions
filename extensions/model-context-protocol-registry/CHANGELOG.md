@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Orla MCP Server] - 2026-12-11
+
+- Add Orla Finance to the official registry: a back-office and payments automation platform; this server reads and records in Orla on your behalf and cannot move money. Hosted Streamable HTTP server at https://app.orla.finance/api/mcp/personal with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Move HeyRole to remoteYes] - 2026-12-11
 
 - Update the hosted server URL, icon, and setup information for remoteYes (formerly HeyRole).
