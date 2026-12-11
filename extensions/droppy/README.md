@@ -4,6 +4,8 @@ The official Raycast extension for [Droppy](https://getdroppy.app), the Mac app 
 
 Search and paste from Droppy's clipboard history, browse the shelf and File Tray, control what's playing, start a focus session, transform files, capture the screen, and manage droplets, all without leaving the keyboard. Four widgets bring Now Playing, your timer, the shelf, and recent clips to the top of Raycast's root search, and Raycast AI can use every Droppy tool.
 
+> **Paid app:** Droppy is a paid macOS app. It includes a free 3-day trial with every feature and droplet unlocked (no payment details required), followed by a $9.99 one-time license covering 2 Macs with no subscription. See [Droppy pricing](https://getdroppy.app/#pricing) for details and regional pricing.
+
 ## Setup
 
 Raycast talks to Droppy through Droppy's own MCP droplet, on your Mac. Your Droppy data stays local (see [Privacy](#privacy) for the few public images and lists the extension loads).
