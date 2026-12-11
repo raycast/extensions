@@ -14,11 +14,11 @@ export function ErrorEmptyView({ error, onRetry }: { error: unknown; onRetry: ()
     return (
       <List.EmptyView
         icon={Icon.Folder}
-        title="Connect a GitHub repo"
+        title="Not on your Corsair account yet"
         description={errorMessage(error)}
         actions={
           <ActionPanel>
-            <Action.OpenInBrowser title="Open Corsair Home" url={hubLinks.home} icon={Icon.Link} />
+            <Action.OpenInBrowser title="Open Corsair" url={hubLinks.home} icon={Icon.Link} />
             <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={onRetry} />
             <CorsairSection />
           </ActionPanel>
