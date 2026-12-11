@@ -1,8 +1,20 @@
-import { Action, ActionPanel, Color, Icon, Image, List, getPreferenceValues, open, Keyboard } from "@raycast/api";
-import { ChildProcess, execFile } from "child_process";
+import {
+  Action,
+  ActionPanel,
+  Color,
+  Icon,
+  Image,
+  List,
+  getPreferenceValues,
+  open,
+  openExtensionPreferences,
+  Keyboard,
+} from "@raycast/api";
+import { showFailureToast, useExec } from "@raycast/utils";
+import { execFile } from "child_process";
 import { existsSync } from "fs";
 import { homedir } from "os";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 /** One item as `bedrock find --json` prints it (Agent.ItemView in Core). */
 interface Item {
@@ -51,7 +63,7 @@ const COLORS = [
 ];
 
 function cli(): string | undefined {
-  const { bedrockPath } = getPreferenceValues<{ bedrockPath?: string }>();
+  const { bedrockPath } = getPreferenceValues<Preferences>();
   const candidates = [
     bedrockPath?.trim().replace(/^~/, homedir()),
     "/Applications/Bedrock.app/Contents/Helpers/bedrock",
@@ -61,56 +73,51 @@ function cli(): string | undefined {
   return candidates.find((p) => p && existsSync(p));
 }
 
+/** `bedrock find` arguments for the search text and type. */
+function findArgs(query: string, type: string): string[] {
+  const args = ["find", "--json", "--non-interactive", "--limit", "50"];
+  if (type) args.push("--type", type);
+  // A color word or #hex filters pictures and videos by color, as in the app; the other words are searched.
+  const words = query.trim().split(/\s+/).filter(Boolean);
+  const isColor = (w: string) => COLORS.includes(w.toLowerCase()) || /^#[0-9a-f]{6}$/i.test(w);
+  for (const c of words.filter(isColor)) args.push("--color", c);
+  // `--` so a query starting with "-" is read as words, not a flag.
+  args.push("--", ...words.filter((w) => !isColor(w)));
+  return args;
+}
+
 export default function Command() {
   const [query, setQuery] = useState("");
   const [type, setType] = useState("");
-  const [items, setItems] = useState<Item[]>([]);
-  const [total, setTotal] = useState(0);
-  const [error, setError] = useState<string>();
-  const [loading, setLoading] = useState(true);
-  const running = useRef<ChildProcess>(undefined);
-
-  useEffect(() => {
-    const bin = cli();
-    if (!bin) {
-      setError("Bedrock isn't installed in /Applications. Set the CLI path in the extension's preferences.");
-      setLoading(false);
-      return;
-    }
-    running.current?.kill();
-    setLoading(true);
-    const args = ["find", "--json", "--non-interactive", "--limit", "50"];
-    if (type) args.push("--type", type);
-    // A color word or #hex filters pictures and videos by color, as in the app; the other words are searched.
-    const words = query.trim().split(/\s+/).filter(Boolean);
-    const isColor = (w: string) => COLORS.includes(w.toLowerCase()) || /^#[0-9a-f]{6}$/i.test(w);
-    for (const c of words.filter(isColor)) args.push("--color", c);
-    // `--` so a query starting with "-" is read as words, not a flag.
-    args.push("--", ...words.filter((w) => !isColor(w)));
-    let stale = false;
-    running.current = execFile(bin, args, { maxBuffer: 16 * 1024 * 1024 }, (err, stdout) => {
-      if (stale) return;
-      setLoading(false);
+  // Raycast relaunches the command when preferences change, so one lookup per launch is enough.
+  const [bin] = useState(cli);
+  const { data, error, isLoading, revalidate } = useExec(bin ?? "", findArgs(query, type), {
+    execute: !!bin,
+    keepPreviousData: true,
+    timeout: 30_000,
+    parseOutput: ({ stdout, error }) => {
+      // Failures also print a JSON envelope: {ok: false, error: {message}}.
+      let r: { ok: boolean; data: Item[]; page?: { total: number }; error?: { message: string } };
       try {
-        // Failures also print a JSON envelope: {ok: false, error: {message}}.
-        const r = JSON.parse(stdout);
-        if (!r.ok) throw new Error(r.error?.message ?? "Search failed");
-        setItems(r.data);
-        setTotal(r.page?.total ?? r.data.length);
-        setError(undefined);
-      } catch (e) {
-        setItems([]);
-        setError(err && !stdout ? err.message : (e as Error).message);
+        r = JSON.parse(stdout);
+      } catch {
+        throw error ?? new Error("Bedrock's reply couldn't be read");
       }
-    });
-    return () => {
-      stale = true;
-    };
-  }, [query, type]);
+      if (!r.ok) throw new Error(r.error?.message ?? "Search failed");
+      return { items: r.data, total: r.page?.total ?? r.data.length };
+    },
+    // The view shows the error with Retry and preferences actions, so no toast as well.
+    onError: () => {},
+  });
+  const items = data?.items ?? [];
+  const total = data?.total ?? 0;
+  const problem = bin
+    ? error?.message
+    : "Bedrock isn't installed in /Applications. Set the CLI path in the extension's preferences.";
 
   return (
     <List
-      isLoading={loading}
+      isLoading={isLoading}
       filtering={false}
       throttle
       onSearchTextChange={setQuery}
@@ -124,8 +131,18 @@ export default function Command() {
         </List.Dropdown>
       }
     >
-      {error ? (
-        <List.EmptyView icon={Icon.Warning} title="Can't search Bedrock" description={error} />
+      {problem ? (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Can't search Bedrock"
+          description={problem}
+          actions={
+            <ActionPanel>
+              {bin && <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />}
+              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+            </ActionPanel>
+          }
+        />
       ) : (
         <List.Section
           title={query.trim() ? "Results" : "Newest"}
@@ -173,7 +190,7 @@ function Row({ item }: { item: Item }) {
                   title="Quick Look"
                   icon={Icon.Eye}
                   shortcut={Keyboard.Shortcut.Common.ToggleQuickLook}
-                  onAction={() => execFile("/usr/bin/qlmanage", ["-p", target], () => {})}
+                  onAction={() => quickLook(target)}
                 />
               </>
             )}
@@ -202,6 +219,17 @@ function Row({ item }: { item: Item }) {
       }
     />
   );
+}
+
+function quickLook(path: string) {
+  // qlmanage waits silently on a missing file, so check first.
+  if (!existsSync(path)) {
+    showFailureToast(new Error(`${path} was moved or deleted`), { title: "Can't preview" });
+    return;
+  }
+  execFile("/usr/bin/qlmanage", ["-p", path], (err) => {
+    if (err) showFailureToast(err, { title: "Can't preview" });
+  });
 }
 
 function icon(item: Item): Image.ImageLike {
