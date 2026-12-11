@@ -51,7 +51,7 @@ export default function LiveSkies() {
   const warning = error && !data?.length ? messageFor(error) : undefined;
   // A lone city would leave most of the card empty, so its gradient fills the remaining tiles.
   const only = data?.length === 1 ? data[0] : undefined;
-  const gradient = only ? sample(only.colors, 3) : [];
+  const gradient = only ? [...new Set(sample(only.colors, 3).map((hex) => hex.toUpperCase()))] : [];
   return (
     <Widget.List
       isLoading={isLoading}
@@ -88,14 +88,14 @@ export default function LiveSkies() {
       ))}
       {gradient.map((hex, index) => (
         <Widget.List.Item
-          key={index}
-          id={`${only?.city.slug}-color-${index}`}
-          title={hex.toUpperCase()}
+          key={hex}
+          id={`${only?.city.slug}-color-${hex}`}
+          title={hex}
           subtitle={`Sky Color ${index + 1}`}
           icon={{ source: Icon.CircleFilled, tintColor: hex }}
           actions={
             <ActionPanel>
-              <Action.CopyToClipboard title="Copy Color" content={hex.toUpperCase()} />
+              <Action.CopyToClipboard title="Copy Color" content={hex} />
               {only && <CopyAction sky={{ city: only.city }} />}
             </ActionPanel>
           }
