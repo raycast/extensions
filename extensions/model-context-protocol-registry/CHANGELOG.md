@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add cocomem MCP Server] - {PR_MERGE_DATE}
+
+- Add cocomem to the community registry: local full-text search over the session logs of Claude Code, Codex, Gemini CLI, opencode and Cursor (one SQLite FTS5 index on your machine, nothing uploaded). Six read-only tools. Local stdio server through `uvx cocomem mcp`; it needs uv and a one-time `cocomem init`.
+
 ## [Add Trading Agent Data MCP Server] - 2026-12-10
 
 - Add Trading Agent Data to the official registry: company financials from official filings and public registers in 13 markets, with every figure dated by its filing date. Eight read-only tools. Hosted Streamable HTTP server at https://www.tradingagentapp.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; works without a key on a demo tier.

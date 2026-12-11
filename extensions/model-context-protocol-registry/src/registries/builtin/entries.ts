@@ -7479,6 +7479,18 @@ export const COMMUNITY_ENTRIES: RegistryEntry[] = [
     },
   },
   {
+    name: "cocomem",
+    title: "cocomem",
+    description:
+      "Search and read the session history of your coding agents, from the logs that Claude Code, Codex, Gemini CLI, opencode and Cursor already write to disk. A background daemon indexes those logs into one SQLite FTS5 full-text database on your machine; nothing is uploaded, and no model, account or API key is needed. Known secret formats are redacted in the index (read with raw returns the original log lines). Six read-only tools: search, read, sessions, query (one read-only SQL SELECT over the index), describe and brief (an overview of a project's recent sessions, unfinished work, most-edited files and commands). Searches cover the project of the server's working directory unless the agent asks for all projects. Local stdio server from PyPI through uvx, so it needs uv; build the index once first with uv tool install cocomem and then cocomem init. macOS and Linux. CocoIndex, the engine it is built on, sends a few anonymous usage events when the daemon starts (opt out with COCOINDEX_DISABLE_USAGE_TRACKING=1). Apache-2.0, maintained by CocoIndex.",
+    icon: "https://cocoindex.io/blobs/github/cocomem/cocomem-logo.svg",
+    homepage: "https://github.com/cocoindex-io/cocomem",
+    configuration: {
+      command: "uvx",
+      args: ["cocomem", "mcp"],
+    },
+  },
+  {
     name: "contracko",
     title: "Contracko",
     description:
