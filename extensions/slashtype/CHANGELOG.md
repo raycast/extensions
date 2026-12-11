@@ -1,6 +1,6 @@
 # Slashtype Changelog
 
-## [Placeholder Notice & Multi-Mac Sync] - {PR_MERGE_DATE}
+## [Placeholder Notice & Multi-Mac Sync] - 2026-12-11
 
 - Clarify Raycast placeholder support on import: `{clipboard}`, `{cursor}`, `{date}`, `{time}`, `{datetime}`, `{day}`, and `{uuid}` work automatically, while `{argument}` and `{selection}` type as plain text.
 - Add direct action to view multi-Mac and team sync plans from Search Snippets.
