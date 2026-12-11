@@ -9,6 +9,7 @@ export const endpoints = {
   heartbeats: "/v4/heartbeats",
   heartbeatGroups: "/v3/heartbeat-groups",
   incidents: "/v8/incidents",
+  onCallSchedules: "/v5/on-call-schedules",
 };
 
 export const statusMap = {

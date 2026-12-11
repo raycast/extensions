@@ -148,3 +148,44 @@ export interface HeartbeatGroupsState {
 }
 
 export type GroupItem = MonitorGroupItem | HeartbeatGroupItem;
+
+export interface OnCallUser {
+  id: string;
+  first_name: string | null;
+  last_name: string | null;
+  email: string;
+  phone_numbers?: string[];
+  // Whether the person is on holiday during part of the shift
+  on_holiday?: boolean;
+}
+
+export interface OnCallShift {
+  starts_at: string;
+  ends_at: string;
+  // Whether an override puts these people on call instead of the rotation
+  override: boolean;
+  users: OnCallUser[];
+}
+
+export interface OnCallScheduleItem {
+  id: string;
+  type: string;
+  attributes: {
+    // Missing only on a primary schedule without a name of its own
+    name: string | null;
+    default_schedule: boolean;
+    // Without a time range, only the shift running now
+    shifts?: OnCallShift[];
+    team_id?: string;
+    team_name?: string;
+  };
+}
+
+export interface ResponseTimesResponse {
+  data: {
+    id: string;
+    attributes: {
+      regions: { region: string; response_times: { at: string; response_time: number }[] }[];
+    };
+  };
+}

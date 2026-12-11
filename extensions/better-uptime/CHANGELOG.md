@@ -1,5 +1,14 @@
 # Better Stack Changelog
 
+## [Widgets and on-call] - {PR_MERGE_DATE}
+
+- Add a Status widget that shows whether your monitors and heartbeats are up, and which ones are down
+- Add an Ongoing Incidents widget, with actions to acknowledge and resolve incidents
+- Add an On Call Now widget that shows who's on call for each schedule
+- Add a Response Time widget that charts your monitors' response times over the last 24 hours
+- Add an On-Call Schedule command to see who's on call now and who's up next
+- Update to the latest Raycast API
+
 ## [Monitors and heartbeats update] - {PR_MERGE_DATE}
 
 - Move to the latest Better Stack API for monitors, heartbeats, their groups and incidents
