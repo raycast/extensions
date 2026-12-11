@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Freebeat MCP Server] - 2026-12-11
+
+- Add Freebeat to the official registry: turn any song into a beat-synced music video, lyric video or dance video, and generate music, images and video. Hosted Streamable HTTP server at https://freebeat.ai/api/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Cloche MCP Server] - 2026-12-11
 
 - Add Cloche to the official registry: publish a client-side app and share it with a link. Hosted Streamable HTTP server at https://mcp.cloche.dev/mcp with OAuth sign-in in the browser, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
