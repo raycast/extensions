@@ -1,6 +1,6 @@
 # Codex Changelog
 
-## [Root Search Usage Widget] - {PR_MERGE_DATE}
+## [Root Search Usage Widget] - 2026-12-11
 
 - Added the Codex Usage widget with Nested Rings, Dials, and Numbers Only styles.
 - Usage Stats now shows the credit balance and monthly credit spend when available.
