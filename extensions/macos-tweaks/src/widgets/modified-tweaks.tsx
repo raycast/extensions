@@ -11,6 +11,7 @@ import {
   launchCommand,
   showToast,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ALL_TWEAKS } from "../tweaks";
 import { CATEGORY_META } from "../types";
@@ -59,11 +60,7 @@ async function flipTweak(tweak: TweakState) {
       message: tweak.requiresRestart ? `${tweak.requiresRestart} restarted` : undefined,
     });
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Failed to apply tweak",
-      message: error instanceof Error ? error.message : undefined,
-    });
+    await showFailureToast(error, { title: "Failed to apply tweak" });
   }
 }
 
@@ -79,17 +76,13 @@ async function resetToDefault(tweak: TweakState) {
     resetTweak(tweak);
     await showToast({ style: Toast.Style.Success, title: `${tweak.title}: Reset to default` });
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Failed to reset tweak",
-      message: error instanceof Error ? error.message : undefined,
-    });
+    await showFailureToast(error, { title: "Failed to reset tweak" });
   }
 }
 
 /**
  * The tweaks that differ from their macOS default, as the menu bar lists them: a click opens the
- * tweak in My Tweaks, and the next action switches a boolean one or resets any other. The card
+ * tweak in My Tweaks; after Copy Defaults Command, an action switches a boolean one or resets any other. The card
  * never writes a default on its own: previews run it without actions, and every change waits for
  * the action the user picked.
  */
@@ -143,10 +136,13 @@ export default function ModifiedTweaks() {
     };
   }, [read]);
 
-  /** Every action ends with a fresh read, so the card shows the value it left behind. */
+  /**
+   * Every action ends with a fresh read, so the card shows the value it left behind. The action does
+   * not wait for it: a slow read could pass Raycast's 30 s limit for an action, after the change is made.
+   */
   const thenRead = (change: (tweak: TweakState) => Promise<void>, tweak: TweakState) => async () => {
     await change(tweak);
-    await read();
+    void read();
   };
 
   const { rows, more } = widgetRows(modified ?? []);
@@ -177,6 +173,15 @@ export default function ModifiedTweaks() {
             actions={
               <ActionPanel>
                 <Action title="Open in My Tweaks" icon={Icon.List} onAction={() => openMyTweaks(tweak.id)} />
+                <Action
+                  title="Copy Defaults Command"
+                  icon={Icon.Clipboard}
+                  onAction={async () => {
+                    const cmd = getCommandString(tweak, tweak.currentValue);
+                    await Clipboard.copy(cmd);
+                    await showToast({ title: "Copied", message: cmd });
+                  }}
+                />
                 {toggle ? (
                   <Action
                     title={`${toggle.label} ${tweak.title}`}
@@ -191,15 +196,6 @@ export default function ModifiedTweaks() {
                     onAction={thenRead(resetToDefault, tweak)}
                   />
                 )}
-                <Action
-                  title="Copy Defaults Command"
-                  icon={Icon.Clipboard}
-                  onAction={async () => {
-                    const cmd = getCommandString(tweak, tweak.currentValue);
-                    await Clipboard.copy(cmd);
-                    await showToast({ title: "Copied", message: cmd });
-                  }}
-                />
               </ActionPanel>
             }
           />
