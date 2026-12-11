@@ -116,6 +116,7 @@ export function UsageLimits() {
                 text={`${row.utilization.toFixed(row.decimals)}%`}
                 icon={{ source: Icon.BarChart, tintColor: getUtilizationColor(row.utilization) }}
               />
+              {row.detail && <List.Item.Detail.Metadata.Label title="Spend" text={row.detail} icon={Icon.Coins} />}
               <List.Item.Detail.Metadata.Label title="Progress" text={createProgressBar(row.utilization)} />
               {average !== null && (
                 <List.Item.Detail.Metadata.Label

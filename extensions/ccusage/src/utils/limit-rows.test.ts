@@ -227,3 +227,62 @@ describe("getLimitRows", () => {
     expect(getLimitRows(data).map((row) => row.key)).toEqual(keys);
   });
 });
+
+describe("getLimitRows for a credit-billed account", () => {
+  // Shape the API returns for an Enterprise account with no 5-hour or 7-day window.
+  const creditPayload: UsageLimitData = {
+    five_hour: null,
+    seven_day: null,
+    limits: [],
+    extra_usage: {
+      is_enabled: true,
+      used_credits: 30072,
+      monthly_limit: 150000,
+      utilization: 20.1,
+      currency: "USD",
+      decimal_places: 2,
+    },
+  };
+
+  it("falls back to one monthly usage-credits row", () => {
+    const rows = getLimitRows(creditPayload);
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      key: "extra_usage",
+      label: "Usage Credits",
+      period: "monthly",
+      utilization: 20.1,
+      resets_at: null,
+      windowHours: null,
+      detail: "$300.72 of $1,500.00",
+      valueLabel: "$301",
+      limitLabel: "$1,500.00",
+    });
+  });
+
+  it("computes the utilization when the API does not send one", () => {
+    const rows = getLimitRows({
+      ...creditPayload,
+      extra_usage: { is_enabled: true, used_credits: 7500, monthly_limit: 150000 },
+    });
+
+    expect(rows[0].utilization).toBeCloseTo(5, 5);
+    expect(rows[0].detail).toBe("$75.00 of $1,500.00");
+  });
+
+  it("returns no row when credits are disabled or uncapped", () => {
+    expect(
+      getLimitRows({ ...creditPayload, extra_usage: { ...creditPayload.extra_usage!, is_enabled: false } }),
+    ).toEqual([]);
+    expect(
+      getLimitRows({ ...creditPayload, extra_usage: { is_enabled: true, used_credits: 100, monthly_limit: null } }),
+    ).toEqual([]);
+  });
+
+  it("leaves accounts that have windows unchanged", () => {
+    const rows = getLimitRows({ ...baseData, extra_usage: creditPayload.extra_usage });
+
+    expect(rows.map((row) => row.key)).toEqual(["five_hour", "seven_day"]);
+  });
+});

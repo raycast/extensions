@@ -42,7 +42,14 @@ let getSummaryReport: typeof Reports.getSummaryReport;
 let getSessionReport: typeof Reports.getSessionReport;
 let exec: jest.Mock<void, [string, string[], object, Completion]>;
 
+const realPlatform = process.platform;
+const setPlatform = (platform: NodeJS.Platform) => Object.defineProperty(process, "platform", { value: platform });
+
+afterEach(() => setPlatform(realPlatform));
+
 beforeEach(async () => {
+  // The tests describe POSIX behaviour unless one says otherwise, whatever machine runs them.
+  setPlatform("darwin");
   jest.resetModules();
   mockCache.clear();
   exec = (await import("child_process")).execFile as unknown as typeof exec;
@@ -238,4 +245,21 @@ it("rejects a missing requested section instead of marking it fresh", async () =
   complete(0, { daily: [], totals });
   await expect(first).rejects.toThrow("ccusage output did not match the expected schema");
   expect(mockCache.has("summary")).toBe(false);
+});
+
+it("runs ccusage through a shell on Windows, where npx is a .cmd shim, and quotes a path with spaces", () => {
+  setPlatform("win32");
+  void getSummaryReport();
+
+  expect(exec.mock.calls[0].slice(0, 3)).toEqual([
+    '"/tmp/custom node/npx"',
+    ["--yes", "ccusage@latest", "daily", "--json", "--sections", "daily,weekly,monthly"],
+    expect.objectContaining({ shell: true, windowsHide: true }),
+  ]);
+});
+
+it("does not use a shell on other platforms", () => {
+  void getSummaryReport();
+
+  expect(exec.mock.calls[0][2]).toEqual(expect.objectContaining({ shell: false }));
 });
