@@ -8,7 +8,7 @@ export const WIDGET_CLIENT_OPTIONS = { timeout: 8000, maxNetworkRetries: 1 } as 
  * Creates a Stripe SDK client pinned to {@link STRIPE_API_VERSION}.
  *
  * This is the only place in the extension that may call `new Stripe(...)`. Commands get a client through
- * `useStripeClient()`; widgets and AI tools call this directly with the key of the profile they resolved. Widgets pass
+ * `useStripeClient()`; widgets call this directly with the key of the profile they resolved. Widgets pass
  * {@link WIDGET_CLIENT_OPTIONS}: a shorter timeout and fewer retries than the SDK's defaults, so a slow request can't
  * use up a refresh's time budget.
  */

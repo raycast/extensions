@@ -29,7 +29,7 @@
 - Keyboard shortcuts: Refund ⌘⇧R, Switch Environment ⌘⇧M, Switch Account ⌘⇧P, Copy ID ⌘⇧C and Copy Email ⌘⇧E in customer and subscription lists (⌘⇧C used to copy the email), Cancel Subscription Immediately ⌃⇧X; Delete uses Raycast's standard shortcut.
 - Manage Subscriptions: ⌘↵ opens the subscription in the Dashboard; the cancel actions moved to their own section, and Cancel at Period End has no shortcut.
 - Switching account keeps the current Test or Live environment. If the account has no key for it, the command says so instead of switching to the other environment.
-- Updated to the latest Stripe API version.
+- Stripe API version 2026-11-18.endive (was 2025-02-24.acacia), with the `stripe` SDK 23 and `@raycast/api` 2.16.
 - Customer payments use the same shortcuts as Charges (Copy Charge ID ⌘C, View Receipt ⌘↵).
 - Events tell "Charge Failed" from "Payment Failed", and payment intents without a description show the receipt email instead of repeating their status.
 
@@ -47,7 +47,7 @@
 
 ### Removed
 
-- The "Copy API Key" action. API keys are never copied or shown in full.
+- The "Copy Test Api Key" and "Copy Live Api Key" actions in Manage Stripe Accounts. API keys are never copied or shown in full.
 
 ## [Security Maintenance] - 2026-05-21
 
