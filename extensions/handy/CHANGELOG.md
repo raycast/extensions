@@ -1,5 +1,11 @@
 # Handy Changelog
 
+## [Add Select Microphone] - 2026-12-07
+
+### Added
+
+- **Select Microphone** command to switch the audio input device Handy records from (for example headset vs. webcam microphone). It lists the available input devices plus "System Default" and writes Handy's `selected_microphone` setting. Handy only reads this setting at launch, so Handy is relaunched to apply it.
+
 ## [Fix live model & language selection] - 2026-09-01
 
 ### Fixed

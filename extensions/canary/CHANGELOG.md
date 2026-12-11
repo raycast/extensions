@@ -1,5 +1,12 @@
 # PR Canary Changelog
 
+## [Canary Deploy State] - 2026-12-07
+
+- Read the canary's commit from its `index.html` by default instead of `build-info.json`, which the CDN can serve from its cache for up to an hour after a deploy; if you set Canary Version Path to `/build-info.json`, clear it
+- Show why a canary isn't on the latest commit yet: `canary building`, `canary deploying`, `canary stalled` or `canary failed`, from the `pr-head.json` marker CI writes next to the canary
+- Open Deploy Run (⌘⇧D) opens the GitHub Actions run that builds or deploys the canary
+- Color the canary tag grey, not orange, when the canary's page holds no commit
+
 ## [PR Status and Jira Ticket] - 2026-12-02
 
 - Show each pull request's review decision, merge conflicts and CI status; a token that can't read them still gets the list

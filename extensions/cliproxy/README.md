@@ -43,7 +43,7 @@ Switch views from the search bar dropdown or the Switch View action, or cycle th
 
 ## Screenshots
 
-The six Store screenshots in `metadata` show Details, Limits, Overview, Forecast, Drain Rate and Chart Options using sample accounts and history. Overview demonstrates three accounts per provider. Every connected provider appears in the account views, Overview and Chart Options. Quota collection supports the built-in providers listed above and CPA-advertised quota plugins; providers without an exposed numeric quota remain visible with an explanation.
+The six Store screenshots in `metadata` show Overview, Details, Limits, Forecast, Drain Rate and Chart Options using sample accounts and history. Overview demonstrates three accounts per provider. Every connected provider appears in the account views, Overview and Chart Options. Quota collection supports the built-in providers listed above and CPA-advertised quota plugins; providers without an exposed numeric quota remain visible with an explanation.
 
 ## Usage history and forecasts
 
@@ -51,7 +51,7 @@ The extension records fresh quota observations whenever it loads quotas. The Rec
 
 History stays in local JSON files under the extension's support directory, separated by a hash of the server URL and management key. Observations contain opaque account identifiers, provider names, quota percentages, reset times and timestamps. They contain no emails, filenames, management keys or account tokens. Files older than 28 days are pruned on subsequent samples for that connection. Changing connection settings starts a separate history.
 
-Hourly averages are derived from the stored observations, so they survive restarts without accumulating errors from averaging averages. For each account and quota window, the extension divides the decrease in remaining percentage points by observed time, splitting intervals across clock hours in proportion to their duration. Refills, changed reset windows, unknown reset times and gaps over 90 minutes are excluded. Each plotted hourly provider total needs at least 15 minutes of observations for every included account; otherwise the line has a gap. A flat measured interval is zero usage; missing history is not.
+Hourly averages are derived from the stored observations, so they survive restarts without accumulating errors from averaging averages. For each account and quota window, the extension divides the decrease in remaining percentage points by observed time, splitting intervals across clock hours in proportion to their duration. Refills, changed reset windows, unknown reset times and gaps over 90 minutes are excluded. Each measured hourly provider total needs at least 15 minutes of observations for every included account. Drain Rate displays hours with insufficient observations at zero and shows a flat zero line before history is available. The observed mean and forecasts use measured intervals only.
 
 Forecasts use each account's time-weighted observed drain over the past seven days, not request or token counts. Each account needs at least one observed hour across three or more valid intervals before projection starts. The forecast applies that constant rate independently to each account, stops at zero, and assumes a full refill at its reported reset time. Windows with an explicit fixed duration repeat on that schedule; legacy Claude/Codex weekly and five-hour windows keep their known periods. Monthly or unknown-duration windows use only their next reported reset. Unknown reset times are projected without refills. No reset credits or grants are spent by the collector or forecast. Partial refreshes pause the projection.
 
@@ -73,7 +73,7 @@ Chart shortcuts:
 | Open Chart Options | ⌘⇧P |
 | Cycle all views | ⌘D |
 
-The following dark-theme chart screenshots use sample history. Real history starts collecting after installation.
+The following light-theme chart screenshots use sample history. Real history starts collecting after installation.
 
 ![Seven-day forecast](media/forecast.png)
 

@@ -1,5 +1,9 @@
 # SncfTrainTimes Changelog
 
+## [Followed trains widget] - 2026-12-10
+
+- A "Followed Trains" widget in Root Search with your followed trains and their status
+
 ## [Redesign and menu bar] - 2026-12-04
 
 - Follow specific trains and see the next one in a new "Followed Trains" menu bar command
