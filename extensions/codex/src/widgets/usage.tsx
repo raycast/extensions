@@ -263,6 +263,13 @@ export default function CodexUsage() {
   return (
     <Widget.Stats isLoading={loading} actions={actions}>
       <Widget.EmptyState title={status.title} subtitle={status.subtitle} />
+      {data?.blocked && (credit || session) && (
+        <Widget.Stats.Item
+          title="Included usage"
+          value="Blocked"
+          tooltip="Open Usage Stats for account details."
+        />
+      )}
       {primary && renderWindow(primary)}
       {countdown && (
         <Widget.Stats.Item
