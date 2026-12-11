@@ -24,7 +24,7 @@ export function kindIcon(save: ApiSave): Image.ImageLike {
   return (save.kind && KIND_ICONS.get(save.kind)) || Icon.Bookmark;
 }
 
-function saveIcon(save: ApiSave, thumbnails: ReadonlyMap<string, string | null>): Image.ImageLike {
+export function saveIcon(save: ApiSave, thumbnails: ReadonlyMap<string, string | null>): Image.ImageLike {
   const path = thumbnails.get(thumbnailKey(save));
   return path ? { source: path, mask: Image.Mask.RoundedRectangle } : kindIcon(save);
 }

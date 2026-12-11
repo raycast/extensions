@@ -17,8 +17,8 @@ export const OUTPUT_LABEL: Record<OutputMode, string> = {
 
 export interface DeliverDeps {
   copy(text: string): Promise<void>;
-  /** Closes Raycast and pastes into whatever is frontmost. */
-  paste(text: string): Promise<void>;
+  /** Pastes into whatever is frontmost; closes Raycast first unless keepOpen (Paste and Keep Open). */
+  paste(text: string, keepOpen: boolean): Promise<void>;
   frontmostApp(): Promise<App | undefined>;
   /** Saves and returns the path as the toast and the Result show it. */
   save(text: string): Promise<string>;
@@ -26,6 +26,8 @@ export interface DeliverDeps {
   /** A macOS notification: a HUD from a hidden view command never appears (manual test, 2026-10-18). */
   notice(text: string): Promise<void>;
 }
+
+const RAYCAST = "com.raycast.macos";
 
 const sameApp = (a?: App, b?: App) =>
   !!a && !!b && (a.bundleId && b.bundleId ? a.bundleId === b.bundleId : a.name === b.name);
@@ -39,11 +41,15 @@ export async function deliver(
   mode: OutputMode,
   target: App | undefined,
   deps: DeliverDeps,
+  keepOpen = false,
 ): Promise<string> {
   if (mode === "paste") {
+    // Opened from a link or Quicklink, Raycast itself reads as the app in front (live, 2026-11-25:
+    // "Pasted into Raycast", nothing landed). It is never where an answer goes, so it counts as unknown.
+    if (target?.bundleId === RAYCAST) target = undefined;
     const now = await deps.frontmostApp().catch(() => undefined);
     if (sameApp(target, now)) {
-      await deps.paste(text);
+      await deps.paste(text, keepOpen);
       return `Pasted into ${target?.name}`;
     }
     await deps.copy(text);
@@ -63,7 +69,7 @@ export async function deliver(
 export function inputSubject(input: Input): string | undefined {
   switch (input.kind) {
     case "text":
-      return input.text.trim().split("\n")[0].split(/\s+/).slice(0, 8).join(" ");
+      return input.subject ?? input.text.trim().split("\n")[0].split(/\s+/).slice(0, 8).join(" ");
     case "youtube": {
       const u = new URL(input.url);
       const id = u.hostname === "youtu.be" ? u.pathname.slice(1) : (u.searchParams.get("v") ?? "");

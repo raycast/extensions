@@ -4,58 +4,17 @@ import { AvailableDevice, Device, DeviceStatusEnum } from "./lib/types";
 import {
   clearSavedDevices,
   getDeviceIcon,
-  getDevices,
   getOnStateText,
   isAvailableDevice,
-  locateDevicesOnLocalNetwork,
-  queryDevicesOnLocalNetwork,
-  saveDevices,
+  loadDevices,
   turnDeviceOn,
   turnDeviceOff,
 } from "./lib/devices";
 import { split } from "./lib/utils";
 
-const SCAN_DELAY_MS = 500;
-
-let latestFetchId = 0;
-
 const fetchDevices = async () => {
-  const fetchId = ++latestFetchId;
-
   try {
-    const cachedDevices = await getDevices(true);
-    const queryingDevices = queryDevicesOnLocalNetwork(cachedDevices);
-
-    // Scan the network early rather than waiting for unreachable cached IPs to time out.
-    let timer: NodeJS.Timeout | undefined;
-    const allAnsweredInTime = await Promise.race([
-      queryingDevices.then((devices) => devices.every(isAvailableDevice)),
-      new Promise<boolean>((resolve) => {
-        timer = setTimeout(() => resolve(false), SCAN_DELAY_MS);
-      }),
-    ]);
-    clearTimeout(timer);
-
-    const augmentedLocatedDevices = allAnsweredInTime
-      ? await queryingDevices
-      : await Promise.all(
-          (await locateDevicesOnLocalNetwork(cachedDevices)).map(async (locatedDevice, index) => {
-            // Query a moved device at its new IP instead of waiting for the old one to time out.
-            const hasMoved = locatedDevice.ip !== undefined && locatedDevice.ip !== cachedDevices[index].ip;
-            const [device] = hasMoved
-              ? await queryDevicesOnLocalNetwork([locatedDevice])
-              : [(await queryingDevices)[index]];
-
-            // Forget the cached IP of a device that is no longer on the network.
-            return isAvailableDevice(device) || locatedDevice.ip ? device : locatedDevice;
-          }),
-        );
-
-    // An older fetch finishing last must not overwrite a newer device list.
-    if (fetchId === latestFetchId) {
-      saveDevices(augmentedLocatedDevices);
-    }
-    return augmentedLocatedDevices;
+    return await loadDevices();
   } catch (error) {
     showToast({ title: (error as Error).toString(), style: Toast.Style.Failure });
     throw error;
