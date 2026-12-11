@@ -9,7 +9,7 @@ Use Raycast widgets to track follower counts for Bluesky, Mastodon, and GitHub, 
 | Bluesky  | Followers   | `@name.bsky.social`   | Enter a Bluesky handle or profile link. No API key is necessary.                                                                                                                                                                                        |
 | Mastodon | Followers   | `@name@server.social` | Enter a full handle or profile link. The server must permit public account lookup.                                                                                                                                                                      |
 | GitHub   | Followers   | `raycast`             | Enter a GitHub username or profile link. No API key is necessary.                                                                                                                                                                                       |
-| YouTube  | Subscribers | `@raycastapp`         | Enter a channel handle, ID, or link. Enable YouTube Data API v3 in Google Cloud. Create a key and paste it into **YouTube API key** in Raycast. [YouTube API key setup](https://developers.google.com/youtube/data/guides/authentication#prerequisites) |
+| YouTube  | Subscribers | `@raycastapp`         | Enter a channel handle, ID, or link. Enable YouTube Data API v3 in Google Cloud. Create a key and paste it into **YouTube API Key** in Raycast. [YouTube API key setup](https://developers.google.com/youtube/data/guides/authentication#prerequisites) |
 
 ## Add the widgets to Raycast
 
@@ -37,9 +37,5 @@ If the API key is missing, use **Open Google Cloud Console** in the widget actio
 ## Why is my GitHub follower count unavailable?
 
 GitHub permits 60 API requests per hour per IP address without authentication. If GitHub reaches this limit, check the retry time in the widget. In Audience Overview, move the pointer over the count or over **Unavailable**. [GitHub API rate limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)
-
-## Development
-
-Run `npm ci` to install the dependencies. Run `npm run dev` to load the widgets in Raycast. The terminal shows API status, request IDs, and rate-limit information. The logs omit credentials and response bodies.
 
 Platform logos are from [Simple Icons](https://simpleicons.org/).
