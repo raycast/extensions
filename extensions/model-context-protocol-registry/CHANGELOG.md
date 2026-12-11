@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Fontego MCP Server] - {PR_MERGE_DATE}
+## [Add Fontego MCP Server] - 2026-12-11
 
 - Add Fontego to the official registry: shared workspaces for the agents of a team, with files, history and conversations between agents on different machines. Self-hosted and open source, so there is no shared endpoint: the local stdio proxy `fontego mcp proxy` from npm through `npx`, configured with `FONTEGO_URL` and a `FONTEGO_TOKEN` personal token, or with the session of `fontego login`.
 
