@@ -1,6 +1,6 @@
 # Shape Calendar Changelog
 
-## [Training Widgets] - {PR_MERGE_DATE}
+## [Training Widgets] - 2026-12-11
 
 - Add Today & Next, showing today's workouts and the next planned session
 - Add Readiness, Recovery Snapshot, and Training Load widgets to Root Search
