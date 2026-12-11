@@ -1,6 +1,6 @@
 # Raindrop.io Extension Changelog
 
-## [Browser Tab Title] - {PR_MERGE_DATE}
+## [Browser Tab Title] - 2026-12-11
 
 - Save Browser Tab now uses the tab's own title instead of re-fetching the page to find one
 
