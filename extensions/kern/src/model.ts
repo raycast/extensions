@@ -50,9 +50,14 @@ export const PRIORITIES: { value: Priority; title: string }[] = [
   { value: "low", title: "Low" },
 ];
 
+/** What Kern calls the place of a task without a Space, in both apps (docs/ux.md, 17 Nov). The server's view is still "inbox". */
+export const NO_SPACE = "No Space";
+/** Whether a typed or spoken Space name means no Space: today's name, or the one it had before. */
+export const meansNoSpace = (name: string) => ["no space", "inbox"].includes(name.trim().toLowerCase());
+
 export const VIEW_TITLES: Record<View, string> = {
   today: "Today",
-  inbox: "Inbox",
+  inbox: NO_SPACE,
   upcoming: "Upcoming",
   todo: "To Do",
   later: "Later",

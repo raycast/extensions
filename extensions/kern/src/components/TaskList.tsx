@@ -1,10 +1,11 @@
-// One list for every command: a Kern view (Today, Inbox, Upcoming, To Do, Later) or Search.
+// One list for every command: a Kern view (Today, No Space, Upcoming, To Do, Later) or Search.
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
 import { showFailureToast, useCachedPromise, usePromise } from "@raycast/utils";
 import { useRef, useState } from "react";
 
 import { AccountChanged, asAccount, call, currentAccount } from "../kern";
 import {
+  NO_SPACE,
   type Context,
   type Task,
   type View,
@@ -64,7 +65,7 @@ export function LoadFailed(props: { error: Error; retry: () => void }) {
 
 const EMPTY: Record<View | "search", string> = {
   today: "Nothing for today.",
-  inbox: "Inbox is empty.",
+  inbox: "Everything has a space.",
   upcoming: "Nothing coming up.",
   todo: "Nothing to do.",
   later: "Nothing for later.",
@@ -169,7 +170,7 @@ function AccountTaskList(props: { uid: string; view: View | "search"; accountCha
     if (t.priority) accessories.push({ icon: priorityIcon(t.priority), tooltip: `Priority: ${t.priority}` });
     if (t.rrule) accessories.push({ icon: Icon.Repeat, tooltip: "Repeats" });
 
-    const where = [t.space ?? "Inbox", t.section].filter(Boolean).join(" › ");
+    const where = [t.space ?? NO_SPACE, t.section].filter(Boolean).join(" › ");
     const link = taskLink(t, uid);
     return (
       <List.Item
@@ -178,7 +179,7 @@ function AccountTaskList(props: { uid: string; view: View | "search"; accountCha
         title={t.title}
         subtitle={place ? where : t.brief}
         icon={statusIcon(t)}
-        keywords={[t.space ?? "Inbox", t.section ?? "", ...(t.labels ?? []), t.number ? `#${t.number}` : ""].filter(
+        keywords={[t.space ?? NO_SPACE, t.section ?? "", ...(t.labels ?? []), t.number ? `#${t.number}` : ""].filter(
           Boolean,
         )}
         accessories={accessories}
@@ -212,7 +213,7 @@ function AccountTaskList(props: { uid: string; view: View | "search"; accountCha
   } else if (view === "todo" || view === "later") {
     const spaces = new Map<string, Task[]>();
     for (const t of tasks) {
-      const s = [t.space ?? "Inbox", t.section].filter(Boolean).join(" › ");
+      const s = [t.space ?? NO_SPACE, t.section].filter(Boolean).join(" › ");
       spaces.set(s, [...(spaces.get(s) ?? []), t]);
     }
     const order = (context?.spaces ?? []).flatMap((s) => [s.name, ...s.sections.map((x) => `${s.name} › ${x.name}`)]);

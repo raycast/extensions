@@ -1,9 +1,9 @@
 import { call } from "../kern";
-import type { Task } from "../model";
+import { type Task, meansNoSpace } from "../model";
 
 type Input = {
   /**
-   * Which of Kern's lists: "today", "inbox" (tasks without a Space), "upcoming" (dated after today),
+   * Which of Kern's lists: "today", "inbox" (the tasks without a Space; call it No Space, never Inbox), "upcoming" (dated after today),
    * "todo" (To Do: everything that can be picked up now), "later", or "done" (recently completed)
    */
   view: "today" | "inbox" | "upcoming" | "todo" | "later" | "done";
@@ -17,5 +17,5 @@ type Input = {
 export default async function tool(input: Input) {
   const tasks = await call<Task[]>("list_tasks", { view: input.view, limit: 200 });
   const space = input.space?.trim().toLowerCase();
-  return space ? tasks.filter((t) => (t.space ?? "inbox").toLowerCase() === space) : tasks;
+  return space ? tasks.filter((t) => (t.space ? t.space.toLowerCase() === space : meansNoSpace(space))) : tasks;
 }

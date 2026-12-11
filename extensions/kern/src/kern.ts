@@ -2,12 +2,16 @@
 // tools of Kern's connector, the MCP server, over plain HTTP. No new API: every task rule lives on the
 // server, as it does for Claude.
 import { rmSync } from "node:fs";
+import { setTimeout as pause } from "node:timers/promises";
 
 import { Cache, LocalStorage, OAuth, environment } from "@raycast/api";
 
-// Kern's own address (Supabase's custom domain since 17 Oct 2026). The project's supabase.co address
-// still answers for older builds; a sign-in made there keeps working here (same server, same tokens).
-const PROJECT = "https://api.kern.do";
+import { announceChange } from "./changes";
+
+// The project's own address, the same server as api.kern.do (same tokens, so a sign-in made there keeps working).
+// Not api.kern.do, because some VPNs' ad blockers don't let it through; Kern's apps do the same
+// (`SyncClient.reachableURL`, docs/debriefs/vpn-sync.md). The sign-in page itself is still on kern.do.
+const PROJECT = "https://jwvdhrudueweqzgqdjph.supabase.co";
 const AUTH = `${PROJECT}/auth/v1`;
 export const MCP_URL = `${PROJECT}/functions/v1/mcp`;
 export const FUNCTIONS = `${PROJECT}/functions/v1`;
@@ -84,8 +88,16 @@ async function signIn(): Promise<string> {
     code_verifier: request.codeVerifier,
   });
   await client.setTokens(tokens);
+  announceChange();
   return tokens.access_token;
 }
+
+/** Whether Raycast can show its Connect overlay here: only a command with a window. A widget runs without anyone asking,
+ *  so Raycast refuses a sign-in there; its Sign in action opens Sign in to Kern. */
+const canSignIn = () => environment.entryPointMode === "view" && environment.entryPointType !== "widget";
+
+/** Raycast stops a widget after 30 seconds with an error of its own, so a widget gives up on a stalled request sooner. */
+const patience = () => (environment.entryPointType === "widget" ? AbortSignal.timeout(12_000) : undefined);
 
 /** A fresh access token, or null when Kern refused the refresh token (signed out elsewhere, expired): then
  *  sign in again. Offline, a timeout or a server error throws instead, so you stay signed in for next time. */
@@ -100,6 +112,7 @@ async function refresh(refreshToken: string): Promise<string | null> {
       refresh_token: refreshToken,
       client_id: (JSON.parse(saved) as { id: string }).id,
     }),
+    signal: patience(),
   });
   if (res.status === 400 || res.status === 401) return null;
   if (!res.ok) throw new Error(`Kern's sign-in didn't answer (${res.status})`);
@@ -110,7 +123,7 @@ async function refresh(refreshToken: string): Promise<string | null> {
 }
 
 /** No Kern sign-in on this Mac (never signed in, Raycast's Log Out, or Kern no longer takes it), in a command with no
- *  window (Add Task, Raycast AI's tools), where Raycast can't show its Connect overlay: Sign in to Kern does. */
+ *  window (Add Task, Raycast AI's tools) or a widget, where Raycast can't show its Connect overlay: Sign in to Kern does. */
 export class SignedOut extends Error {
   constructor(why?: string) {
     super(`${why ? `${why}. ` : ""}Raycast isn't signed in to Kern. Run Sign in to Kern in Raycast first.`);
@@ -123,6 +136,7 @@ export async function signOut(): Promise<void> {
   await client.removeTokens();
   // every list's saved copy lives in the extension's cache folder (each hook in its own subfolder)
   rmSync(new Cache().storageDirectory, { recursive: true, force: true });
+  announceChange();
 }
 
 let pending: Promise<string> | null = null;
@@ -137,9 +151,15 @@ export function accessToken(force = false): Promise<string> {
       if (set?.refreshToken) {
         const fresh = await refresh(set.refreshToken);
         if (fresh) return fresh;
+        // refused, but a widget running beside this one may be renewing the sign-in right now: then that one counts
+        for (const wait of [0, 1000]) {
+          await pause(wait);
+          const now = await client.getTokens();
+          if (now?.accessToken && now.refreshToken !== set.refreshToken && !now.isExpired()) return now.accessToken;
+        }
       }
       await client.removeTokens();
-      if (environment.entryPointMode !== "view") throw new SignedOut();
+      if (!canSignIn()) throw new SignedOut();
       return signIn();
     })().finally(() => {
       pending = null;
@@ -169,13 +189,14 @@ async function rpc(method: string, params: Record<string, unknown>): Promise<Res
         accept: "application/json, text/event-stream",
       },
       body: JSON.stringify({ jsonrpc: "2.0", id: ++rpcId, method, params }),
+      signal: patience(),
     });
   let res = await send(await accessToken());
   if (res.status === 401) res = await send(await accessToken(true));
   if (res.status === 401) {
     const why = /error_description="([^"]*)"/.exec(res.headers.get("www-authenticate") ?? "")?.[1];
     await client.removeTokens();
-    if (environment.entryPointMode !== "view") throw new SignedOut(why);
+    if (!canSignIn()) throw new SignedOut(why);
     res = await send(await accessToken());
   }
   if (!res.ok) throw new Error(`Kern didn't answer (${res.status})`);
@@ -206,6 +227,7 @@ export async function call<T>(tool: string, args: Record<string, unknown> = {}):
   if (message.error) throw new Error(message.error.message);
   const text = message.result?.content?.find((c) => c.type === "text")?.text ?? "";
   if (message.result?.isError) throw new KernError(text.replace(/^MCP error -?\d+:\s*/, ""));
+  if (!/^(get|list|search)_/.test(tool)) announceChange();
   try {
     return JSON.parse(text) as T;
   } catch {
@@ -223,12 +245,17 @@ export async function account(): Promise<{ id: string; email: string | null }> {
   return { id: payload.sub, email: payload.email || null };
 }
 
-/** The account whose sign-in is on this Mac, read from the stored token without asking Kern (an expired token still
- *  names its account; a refresh never changes it); with none stored, it signs in first. The lists key their saved copies
- *  by it, so one account's tasks never show while another is signed in. */
-export async function currentAccount(): Promise<string> {
+/** The account whose sign-in is on this Mac, or null when there is none, read from the stored token without asking Kern
+ *  (an expired token still names its account; a refresh never changes it). Never signs in. */
+export async function storedAccount(): Promise<string | null> {
   const stored = (await client.getTokens())?.accessToken;
-  return claims(stored ?? (await accessToken())).sub;
+  return stored ? claims(stored).sub : null;
+}
+
+/** The same, but with none stored it signs in first. The lists key their saved copies by it, so one account's tasks never
+ *  show while another is signed in. */
+export async function currentAccount(): Promise<string> {
+  return (await storedAccount()) ?? claims(await accessToken()).sub;
 }
 
 /** The sign-in on this Mac changed to another account while a list was loading (Kern refused the old one and someone
@@ -248,8 +275,8 @@ export async function asAccount<T>(uid: string, load: () => Promise<T>): Promise
     result = await load();
   } catch (e) {
     // read only what's stored: never open a second sign-in from here
-    const stored = (await client.getTokens())?.accessToken;
-    if (stored && claims(stored).sub !== uid) throw new AccountChanged();
+    const stored = await storedAccount();
+    if (stored && stored !== uid) throw new AccountChanged();
     throw e;
   }
   if ((await currentAccount()) !== uid) throw new AccountChanged();

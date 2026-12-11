@@ -3,7 +3,16 @@ import { Action, ActionPanel, Detail, Icon, useNavigation } from "@raycast/api";
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
 
 import { AccountChanged, asAccount, call } from "../kern";
-import { type Context, type Task, type TaskDetail as Full, dayName, dayOf, deadlineText, priorityIcon } from "../model";
+import {
+  NO_SPACE,
+  type Context,
+  type Task,
+  type TaskDetail as Full,
+  dayName,
+  dayOf,
+  deadlineText,
+  priorityIcon,
+} from "../model";
 import TaskActions, { makeChange } from "./TaskActions";
 
 const STATUS: Record<Task["status"], string> = { todo: "To Do", later: "Later", done: "Done", canceled: "Canceled" };
@@ -104,7 +113,7 @@ export default function TaskDetail(props: {
           <Detail.Metadata.Label title="Status" text={STATUS[t.status]} />
           <Detail.Metadata.Label
             title="Space"
-            text={[data.space ?? "Inbox", data.section].filter(Boolean).join(" › ")}
+            text={[data.space ?? NO_SPACE, data.section].filter(Boolean).join(" › ")}
           />
           {t.when && <Detail.Metadata.Label title="When" icon={Icon.Calendar} text={dayName(t.when, today)} />}
           {t.deadline && (

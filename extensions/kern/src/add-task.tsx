@@ -8,6 +8,7 @@ import {
   showHUD,
   showToast,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 
 import { PartialAdd, addTask, addedMessage } from "./filing";
 import { SignedOut } from "./kern";
@@ -28,8 +29,7 @@ export default async function Command(props: LaunchProps<{ arguments: Arguments.
       } catch (launch) {
         // Sign in to Kern couldn't open (switched off in Raycast's settings, say): keep the words and say how to get in
         await Clipboard.copy(text);
-        await showToast({
-          style: Toast.Style.Failure,
+        await showFailureToast(launch, {
           title: "Raycast isn't signed in to Kern",
           message: `Run Sign in to Kern (turn it on in Raycast's settings if it's off); it didn't open: ${
             launch instanceof Error ? launch.message : String(launch)

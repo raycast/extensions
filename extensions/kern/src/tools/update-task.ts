@@ -1,7 +1,7 @@
 import { Tool } from "@raycast/api";
 
 import { KernError, call } from "../kern";
-import type { Context } from "../model";
+import { type Context, meansNoSpace } from "../model";
 
 type Input = {
   /**
@@ -31,7 +31,7 @@ type Input = {
    */
   priority?: "urgent" | "high" | "medium" | "low" | "none";
   /**
-   * Move it to this Space, by name ("Inbox" to take it out of its Space)
+   * Move it to this Space, by name ("No Space" to take it out of its Space)
    */
   space?: string;
   /**
@@ -84,8 +84,8 @@ export default async function tool(input: Input) {
     if (input.space !== undefined) {
       const name = input.space.trim().toLowerCase();
       const ctx = await call<Context>("get_context");
-      const space = name === "inbox" ? null : ctx.spaces.find((s) => s.name.toLowerCase() === name);
-      if (space === undefined)
+      const space = ctx.spaces.find((s) => s.name.toLowerCase() === name);
+      if (!space && !meansNoSpace(name))
         return {
           task: id,
           changed: done,

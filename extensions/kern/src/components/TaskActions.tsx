@@ -18,6 +18,7 @@ import { showFailureToast } from "@raycast/utils";
 
 import { KernError, call } from "../kern";
 import {
+  NO_SPACE,
   type Context,
   PRIORITIES,
   type Priority,
@@ -312,7 +313,6 @@ export default function TaskActions(props: {
           </ActionPanel.Submenu>
           {!t.parent_id && (
             <ActionPanel.Submenu title="Move to…" icon={Icon.Folder} shortcut={{ modifiers: ["cmd"], key: "m" }}>
-              <Action title="Inbox" icon={Icon.Tray} onAction={() => move(null, null, "Inbox")} />
               {(ctx?.spaces ?? []).flatMap((s) => [
                 <Action key={s.id} title={s.name} icon={Icon.Folder} onAction={() => move(s.id, null, s.name)} />,
                 ...s.sections.map((x) => (
@@ -324,6 +324,9 @@ export default function TaskActions(props: {
                   />
                 )),
               ])}
+              {t.space && (
+                <Action title={NO_SPACE} icon={Icon.CircleDisabled} onAction={() => move(null, null, NO_SPACE)} />
+              )}
             </ActionPanel.Submenu>
           )}
           <Action

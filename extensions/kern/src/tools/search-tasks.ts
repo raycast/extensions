@@ -1,5 +1,5 @@
 import { call } from "../kern";
-import type { Context, Task } from "../model";
+import { type Context, type Task, meansNoSpace } from "../model";
 
 type Input = {
   /**
@@ -7,7 +7,7 @@ type Input = {
    */
   query?: string;
   /**
-   * Only tasks in this Space, by its name ("Inbox" for tasks without a Space)
+   * Only tasks in this Space, by its name ("No Space" for tasks without one)
    */
   space?: string;
   /**
@@ -30,14 +30,11 @@ export default async function tool(input: Input) {
   if (input.label?.trim()) args.label = input.label.trim();
   if (input.space?.trim()) {
     const name = input.space.trim().toLowerCase();
-    if (name === "inbox") args.space_id = null;
-    else {
-      const ctx = await call<Context>("get_context");
-      const space = ctx.spaces.find((s) => s.name.toLowerCase() === name);
-      if (!space)
-        return { error: `No Space called "${input.space}". Spaces: ${ctx.spaces.map((s) => s.name).join(", ")}` };
-      args.space_id = space.id;
-    }
+    const ctx = await call<Context>("get_context");
+    const space = ctx.spaces.find((s) => s.name.toLowerCase() === name);
+    if (!space && !meansNoSpace(name))
+      return { error: `No Space called "${input.space}". Spaces: ${ctx.spaces.map((s) => s.name).join(", ")}` };
+    args.space_id = space?.id ?? null;
   }
   return call<Task[]>("search_tasks", args);
 }
