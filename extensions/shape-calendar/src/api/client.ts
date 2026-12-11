@@ -11,10 +11,24 @@ import {
   TrainingStatus,
   UnpairResponse,
 } from "./types";
-import { authorize, resetAuthorization } from "./oauth";
+import {
+  authorize,
+  connectionIdForToken,
+  getConnectionId,
+  resetAuthorization,
+} from "./oauth";
 
 const BASE_URL = "https://shapecalendar.com/api/v1";
 const REQUEST_TIMEOUT_MS = 30_000;
+
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
 
 async function request<T>(
   path: string,
@@ -23,7 +37,7 @@ async function request<T>(
 ): Promise<T> {
   const token = await authorize();
   const response = await fetch(`${BASE_URL}${path}`, {
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    signal: AbortSignal.timeout(options.method ? REQUEST_TIMEOUT_MS : 20_000),
     ...options,
     headers: {
       Authorization: `Bearer ${token}`,
@@ -47,16 +61,21 @@ async function request<T>(
     const body = (await response.json().catch(() => ({}))) as {
       error?: string;
     };
-    throw new Error(
+    throw new ApiError(
       body.error || `Request failed with status ${response.status}`,
+      response.status,
     );
   }
 
+  if ((await getConnectionId()) !== connectionIdForToken(token)) {
+    throw new Error("Shape connection changed. Refresh to continue.");
+  }
   return response.json() as Promise<T>;
 }
 
 export async function getActivities(
   params: ListActivitiesParams = {},
+  signal?: AbortSignal,
 ): Promise<ListActivitiesResponse> {
   const searchParams = new URLSearchParams();
   if (params.from) searchParams.set("from", params.from);
@@ -70,6 +89,7 @@ export async function getActivities(
   const query = searchParams.toString();
   return request<ListActivitiesResponse>(
     `/activities${query ? `?${query}` : ""}`,
+    signal ? { signal } : {},
   );
 }
 
@@ -197,6 +217,16 @@ export async function getHealthMetrics(
   return request<HealthMetricsResponse>(
     `/health-metrics${query ? `?${query}` : ""}`,
   );
+}
+
+export async function getWidgetTrainingStatus(): Promise<
+  Pick<
+    TrainingStatus,
+    "date" | "load" | "loadUnavailable" | "readiness" | "readinessUnavailable"
+  >
+> {
+  // Excluding other blocks also skips the optional coach queries on the server.
+  return request("/training-status?include=readiness,load");
 }
 
 export async function getTrainingStatus(

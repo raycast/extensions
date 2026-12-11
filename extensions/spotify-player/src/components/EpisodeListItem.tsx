@@ -2,13 +2,19 @@ import { Image, List } from "@raycast/api";
 import { formatMs } from "../helpers/formatMs";
 import { ShowBase, SimplifiedEpisodeObject } from "../helpers/spotify.api";
 import { EpisodeActionPanel } from "./EpisodeActionPanel";
+import { QueuePosition } from "./PlayFromQueueAction";
+import { nowPlayingAccessory, NowPlayingState } from "./nowPlayingAccessory";
 
 type EpisodeListItemProps = {
   episode: SimplifiedEpisodeObject;
   show?: ShowBase;
+  queuePosition?: QueuePosition;
+  nowPlaying?: NowPlayingState;
+  // The list item's ID, for lists that track or set which item is selected.
+  id?: string;
 };
 
-export default function EpisodeListItem({ episode, show }: EpisodeListItemProps) {
+export default function EpisodeListItem({ episode, show, queuePosition, nowPlaying, id }: EpisodeListItemProps) {
   const title = episode.name || "";
 
   let icon: Image.ImageLike | undefined = undefined;
@@ -24,10 +30,14 @@ export default function EpisodeListItem({ episode, show }: EpisodeListItemProps)
 
   return (
     <List.Item
+      id={id}
       icon={icon}
       title={title}
-      accessories={[{ text: episode.duration_ms ? formatMs(episode.duration_ms) : undefined }]}
-      actions={<EpisodeActionPanel title={title} episode={episode} />}
+      accessories={[
+        ...(nowPlaying ? [nowPlayingAccessory(nowPlaying)] : []),
+        { text: episode.duration_ms ? formatMs(episode.duration_ms) : undefined },
+      ]}
+      actions={<EpisodeActionPanel title={title} episode={episode} queuePosition={queuePosition} />}
     />
   );
 }
