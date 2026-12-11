@@ -1,20 +1,20 @@
 # MemeText — Raycast Extension
 
-Add text overlays to any video on the page for creating meme clips.
+Compose two lines of meme text and copy them to the clipboard.
 
 ## Features
 
-- Add top and bottom text to videos
+- Enter top and bottom text lines
 - Customize font size (Small, Medium, Large, XL)
 - Choose text color (White, Black, Yellow, Red)
-- Works with any HTML5 video element
+- Copy the composed text to clipboard for pasting anywhere
 
 ## Usage
 
-1. Open any page with a video
-2. Run the "Add Text Overlay" command
-3. Enter your text and customize appearance
-4. Click "Add Overlay" to apply
+1. Run the "Add Text Overlay" command from Raycast
+2. Enter your two lines of text
+3. Customize font size and color
+4. Click "Copy Text" to copy to clipboard
 
 ## Links
 
