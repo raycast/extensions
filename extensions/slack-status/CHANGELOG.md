@@ -1,5 +1,11 @@
 # Slack Status Change
 
+## [Multiple Workspaces] - {PR_MERGE_DATE}
+
+- Connect additional Slack workspaces with **Manage Workspaces** (`⌘ + ⇧ + W`) and set, clear, or pause notifications in all of them at once
+- Choose which workspaces get status updates; the choice is remembered
+- If one workspace fails, the others are still updated and the failure names the workspace
+
 ## [Fix Stable Preset IDs] - 2026-10-02
 
 - Use stable IDs for default presets so quicklinks survive storage resets

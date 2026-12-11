@@ -6,6 +6,17 @@ Extension for quickly changing your Slack status. Set up presets for common stat
 
 Simply open the extension and authenticate with OAuth to your workspace. Afterwards use the extension to quickly set your Slack status right from Raycast.
 
+## Multiple Workspaces
+
+You can set the same status in several Slack workspaces at once. The workspace you connected first stays your main workspace. To add more:
+
+1. Open **Manage Workspaces** from the action panel (`⌘ + ⇧ + W`) and choose **Create Slack App**. This copies the app manifest and opens Slack
+2. Choose "Paste a manifest", select the workspace you want to add, paste the manifest, then click "Create and Install" and "Allow"
+3. Under "Your app credentials", copy the "User token" (starts with "xoxp-")
+4. Back in Raycast, open **Manage Workspaces** and choose **Add Workspace**. The token in your clipboard is added right away
+
+Every status action then applies to all workspaces marked as getting status updates. Use **Skip Workspace** in Manage Workspaces to leave a workspace out; your choice is remembered. If a workspace fails, for example because a custom emoji doesn't exist there, the others are still updated and Raycast tells you which workspace failed.
+
 ## Manual Setup
 
 The extension supports OAuth, which makes it easy to connect to your Slack workspace. If you prefer a manual setup, follow those steps to create your own Slack app and use it's access token to access your Slack workspace.
