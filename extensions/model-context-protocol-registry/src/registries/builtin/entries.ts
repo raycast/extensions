@@ -3275,6 +3275,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.getleal.com/mcp",
   },
   {
+    name: "runningcompass",
+    title: "RunningCompass",
+    description:
+      "Find running events by location, date or distance and look up race and registration details in English or German. No account or API key required.",
+    icon: "https://mcp.runningcompass.com/icon.png",
+    homepage: "https://www.runningcompass.com/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.runningcompass.com/mcp"],
+    },
+    remoteUrl: "https://mcp.runningcompass.com/mcp",
+  },
+  {
     name: "paper-plane-post",
     title: "Paper Plane Post",
     description: "Create and send an AI-illustrated postcard anywhere in the world",
