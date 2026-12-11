@@ -361,9 +361,15 @@ export default function ManageWatchlistCommand() {
           {visibleWatchlist.map((asset) => {
             const index = watchlist.findIndex((item) => item.id === asset.id);
             const quote = quoteById.get(asset.id);
-            const trend = quote ? movementIcon(quote.changePercent24h) : undefined;
+            const trend = quote && !quote.unavailable ? movementIcon(quote.changePercent24h) : undefined;
             const accessories: List.Item.Accessory[] = [];
-            if (quote && trend) {
+            if (quote?.unavailable) {
+              accessories.push({
+                icon: { source: Icon.Warning, tintColor: Color.SecondaryText },
+                text: quote.formattedPrice,
+                tooltip: "Rate temporarily unavailable. Try refreshing.",
+              });
+            } else if (quote && trend) {
               accessories.push({ text: quote.formattedPrice });
               if (quote.formattedChange24h) {
                 accessories.push({
@@ -384,12 +390,16 @@ export default function ManageWatchlistCommand() {
                 key={asset.id}
                 title={assetLabel(asset)}
                 subtitle={asset.name}
-                icon={trend ?? Icon.Coins}
+                icon={
+                  quote?.unavailable ? { source: Icon.Warning, tintColor: Color.SecondaryText } : (trend ?? Icon.Coins)
+                }
                 accessories={accessories}
                 actions={
                   <ActionPanel>
                     <ActionPanel.Section>
-                      {quote && <Action.CopyToClipboard title="Copy Price" content={quote.formattedPrice} />}
+                      {quote && !quote.unavailable && (
+                        <Action.CopyToClipboard title="Copy Price" content={quote.formattedPrice} />
+                      )}
                       {quote &&
                         (() => {
                           const destination = resolveDestination(
@@ -505,6 +515,11 @@ export default function ManageWatchlistCommand() {
                         }}
                       />
                       <Action title="Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+                      <Action.OpenInBrowser
+                        title="Powered by CoinGecko"
+                        url="https://www.coingecko.com/en/api"
+                        icon={Icon.Globe}
+                      />
                       <Action
                         title="Reset to Defaults (BTC & ETH)"
                         icon={Icon.RotateAntiClockwise}
@@ -523,7 +538,9 @@ export default function ManageWatchlistCommand() {
       {filter !== "fiat" && (
         <List.Section
           title={isSearching ? "Cryptocurrencies" : "Popular Cryptocurrencies"}
-          subtitle={`Converting to ${baseCurrency}`}
+          subtitle={
+            isSearching ? `Powered by CoinGecko · Converting to ${baseCurrency}` : `Converting to ${baseCurrency}`
+          }
         >
           {cryptoResults.map((coin) => {
             const added = watchlistIds.has(coin.id);
@@ -547,6 +564,11 @@ export default function ManageWatchlistCommand() {
                       <Action title="Add to Watchlist" icon={Icon.Plus} onAction={() => addAsset(coin)} />
                     )}
                     {switchConversionCurrencyAction}
+                    <Action.OpenInBrowser
+                      title="Powered by CoinGecko"
+                      url="https://www.coingecko.com/en/api"
+                      icon={Icon.Globe}
+                    />
                     <Action title="Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
                   </ActionPanel>
                 }

@@ -906,6 +906,28 @@ async function fetchFiatQuotes(
   return quotes;
 }
 
+function makeUnavailableQuote(asset: WatchlistAsset, quoteCurrency: string): RateQuote {
+  const label = asset.kind === "crypto" ? asset.symbol.toUpperCase() : `${asset.from}/${asset.to}`;
+  return {
+    id: asset.id,
+    kind: asset.kind,
+    label,
+    name: asset.name,
+    coinId: asset.kind === "crypto" ? asset.coinId : undefined,
+    from: asset.kind === "fiat" ? asset.from : undefined,
+    to: asset.kind === "fiat" ? asset.to : undefined,
+    price: Number.NaN,
+    formattedPrice: "Unavailable",
+    changePercent24h: null,
+    formattedChange24h: "",
+    chartChangePercent: null,
+    formattedChartChange: "",
+    quoteCurrency: asset.kind === "fiat" ? asset.to : quoteCurrency,
+    points: [],
+    unavailable: true,
+  };
+}
+
 export async function fetchWatchlistQuotes(
   assets: WatchlistAsset[],
   baseCurrency: string,
@@ -948,12 +970,17 @@ export async function fetchWatchlistQuotes(
     firstError = fiatResult.reason instanceof Error ? fiatResult.reason : new Error(String(fiatResult.reason));
   }
 
-  const ordered = assets.map((asset) => quoteMap.get(asset.id)).filter((quote): quote is RateQuote => Boolean(quote));
-  if (ordered.length === 0) {
+  const loadedCount = assets.reduce((count, asset) => count + (quoteMap.has(asset.id) ? 1 : 0), 0);
+  if (loadedCount === 0) {
     throw firstError ?? new Error("Could not load rates from any provider. Try refreshing.");
   }
 
-  writeCache(cacheKey, ordered, QUOTES_CACHE_TTL_MS);
+  const ordered = assets.map((asset) => quoteMap.get(asset.id) ?? makeUnavailableQuote(asset, targetCurrency));
+
+  // Only cache complete results so partially unavailable items retry on the next refresh.
+  if (loadedCount === assets.length) {
+    writeCache(cacheKey, ordered, QUOTES_CACHE_TTL_MS);
+  }
   return ordered;
 }
 

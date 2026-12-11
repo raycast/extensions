@@ -1,7 +1,7 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
-  "name": "ratecast",
-  "title": "Ratecast",
+  "name": "ratecast-crypto-currency-rates",
+  "title": "Ratecast - Crypto and Currency Rates",
   "description": "Track live crypto and fiat currency rates in Root Search widgets and manage your watchlist.",
   "icon": "icon.png",
   "author": "andredezzy",

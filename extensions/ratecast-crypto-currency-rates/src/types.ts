@@ -35,4 +35,5 @@ export interface RateQuote {
   formattedChartChange: string;
   quoteCurrency: string;
   points: number[];
+  unavailable?: boolean;
 }

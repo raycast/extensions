@@ -1,4 +1,4 @@
-# Ratecast
+# Ratecast - Crypto and Currency Rates
 
 Track live **cryptocurrency** and **fiat currency** rates directly in Raycast Root Search with native widgets.
 
@@ -26,9 +26,11 @@ Switch your **Conversion Currency** and **Default Provider** anytime right from 
 
 ## Data Sources
 
+Cryptocurrency search and fallback market data are **Powered by [CoinGecko](https://www.coingecko.com/en/api)**.
+
 Ratecast automatically falls back across free, no-API-key public sources with shared short-TTL caching so widgets stay responsive without hitting rate limits:
 
-- **Cryptocurrencies:** Binance Public Market Data → Yahoo Finance → CoinGecko → Coinbase → open-source Currency API CDN
+- **Cryptocurrencies:** Binance Public Market Data → Yahoo Finance → [CoinGecko](https://www.coingecko.com/en/api) → Coinbase → open-source Currency API CDN
 - **Fiat Currencies:** Yahoo Finance FX → Frankfurter (ECB) → open-source Currency API CDN
 
 ## License

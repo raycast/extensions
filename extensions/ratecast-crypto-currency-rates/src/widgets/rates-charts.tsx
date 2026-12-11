@@ -13,7 +13,7 @@ import {
   saveFiatProvider,
   saveQuoteCurrency,
 } from "../watchlist-store";
-import { RateCardActions, RateItemActions, staleAccessories } from "./rate-actions";
+import { RateCardActions, RateItemActions, staleAccessories, unavailableAccessories } from "./rate-actions";
 import { useWidgetData } from "./use-widget-data";
 
 const LIVE_REFRESH_INTERVAL_MS = 120_000;
@@ -123,7 +123,11 @@ export default function RatesChartsWidget() {
       <Widget.EmptyState title="Ratecast" subtitle={error?.message ?? "Add currencies in Manage Watchlist"} />
       {(data?.quotes ?? []).slice(0, 12).map((quote) => {
         const color = movementColor(quote.chartChangePercent);
-        const accessories: Widget.Accessory[] = [...stale, { text: quote.formattedPrice }];
+        const accessories: Widget.Accessory[] = [
+          ...stale,
+          ...unavailableAccessories(quote.unavailable, stale),
+          { text: quote.formattedPrice },
+        ];
         if (quote.formattedChartChange) {
           accessories.push({ text: { value: quote.formattedChartChange, color } });
         }

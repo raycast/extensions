@@ -1,4 +1,4 @@
-# Ratecast Changelog
+# Ratecast - Crypto and Currency Rates Changelog
 
 ## [Initial Version] - {PR_MERGE_DATE}
 

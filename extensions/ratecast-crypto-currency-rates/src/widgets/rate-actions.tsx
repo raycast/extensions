@@ -153,8 +153,13 @@ export function RateItemActions({
   return (
     <ActionPanel>
       <Action.OpenInBrowser title={primary.title} url={primary.url} />
-      <Action.CopyToClipboard title="Copy Price" content={quote.formattedPrice} />
-      <Action.CopyToClipboard title="Copy Summary" content={`${quote.label}: ${quote.formattedPrice}${changeSuffix}`} />
+      {!quote.unavailable && <Action.CopyToClipboard title="Copy Price" content={quote.formattedPrice} />}
+      {!quote.unavailable && (
+        <Action.CopyToClipboard
+          title="Copy Summary"
+          content={`${quote.label}: ${quote.formattedPrice}${changeSuffix}`}
+        />
+      )}
       <ActionPanel.Submenu title="Open in Another Provider" icon={Icon.Globe}>
         {otherProviders.map(([id, provider]) => (
           <Action.OpenInBrowser key={id} title={provider.title} url={provider.buildUrl(quote)} />
@@ -180,6 +185,19 @@ export function staleAccessories(error: Error | undefined, updatedAt: number): W
     {
       icon: { source: Icon.Warning, tintColor: Color.SecondaryText },
       tooltip: `Couldn't refresh (${error.message}). Prices from ${time}.`,
+    },
+  ];
+}
+
+export function unavailableAccessories(
+  unavailable: boolean | undefined,
+  stale: Widget.Accessory[],
+): Widget.Accessory[] {
+  if (!unavailable || stale.length > 0) return [];
+  return [
+    {
+      icon: { source: Icon.Warning, tintColor: Color.SecondaryText },
+      tooltip: "Rate temporarily unavailable. Try refreshing.",
     },
   ];
 }
