@@ -41,11 +41,15 @@ export default function UsageLimits() {
             key={row.key}
             title={row.label}
             subtitle={upperFirst(
-              [row.period && `${row.period} limit`, row.resets_at && `resets in ${formatTimeRemaining(row.resets_at)}`]
+              [
+                row.detail,
+                row.period && `${row.period} limit`,
+                row.resets_at && `resets in ${formatTimeRemaining(row.resets_at)}`,
+              ]
                 .filter(Boolean)
                 .join(" · "),
             )}
-            value={remaining ? `${Math.round(percent)}% left` : undefined}
+            value={row.valueLabel ?? (remaining ? `${Math.round(percent)}% left` : undefined)}
             fraction={Math.min(1, Math.max(0, percent / 100))}
             color={warningColor(row.utilization)}
             isStale={isStale}

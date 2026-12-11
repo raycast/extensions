@@ -1,6 +1,6 @@
 import { existsSync } from "fs";
 import { getEnhancedNodePaths, resolveFnmBaseDir } from "./node-path-resolver";
-import { dirname } from "path";
+import { delimiter, dirname } from "path";
 import { getCustomNpxPath } from "../preferences";
 
 export const getExecOptions = () => {
@@ -13,7 +13,7 @@ export const getExecOptions = () => {
   const customNpxPath = getCustomNpxPath();
   if (customNpxPath) {
     const customDir = dirname(customNpxPath);
-    env.PATH = `${customDir}:${env.PATH}`;
+    env.PATH = `${customDir}${delimiter}${env.PATH}`;
   }
 
   // Add HOME-dependent paths only if HOME is available

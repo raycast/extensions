@@ -152,8 +152,10 @@ export default function MenuBarccusage() {
 
   const rateLimitsSectionTitle = `Rate Limits · ${preferRemaining ? "Remaining" : "Consumed"}`;
 
-  const limitInfo = (utilization: number, resetsAt: string | null): string =>
-    `${displayUtil(utilization).toFixed(0)}%  ↻ ${resetsAt ? formatTimeRemaining(resetsAt) : "N/A"}`;
+  const limitInfo = (utilization: number, resetsAt: string | null, detail?: string): string =>
+    detail
+      ? `${displayUtil(utilization).toFixed(0)}%  ·  ${detail}`
+      : `${displayUtil(utilization).toFixed(0)}%  ↻ ${resetsAt ? formatTimeRemaining(resetsAt) : "N/A"}`;
 
   const limitBar = (utilization: number): string => createProgressBar(displayUtil(utilization), 22, progressBarStyle);
 
@@ -169,7 +171,12 @@ export default function MenuBarccusage() {
   const limitIcon = (utilization: number): string | Icon => (usePies ? (pieIcon(utilization) as string) : Icon.Gauge);
 
   const menuBarTitlePref = getMenuBarTitle();
-  const primaryLimit = effectiveLimitsData?.five_hour ?? effectiveLimitsData?.seven_day ?? null;
+  // Credit-billed accounts have no 5-hour or 7-day window, so they fall back to the usage-credits row.
+  const primaryLimit =
+    effectiveLimitsData?.five_hour ??
+    effectiveLimitsData?.seven_day ??
+    limitRows.find((row) => row.key === "extra_usage") ??
+    null;
   const highestUtilization = limitRows.length > 0 ? Math.max(...limitRows.map((row) => row.utilization)) : null;
   const menuBarTitle = (() => {
     let title: string | undefined;
@@ -271,7 +278,7 @@ export default function MenuBarccusage() {
                     <MenuBarExtra.Item
                       key={row.key}
                       title={limitTitle(row.label, row.utilization)}
-                      subtitle={limitInfo(row.utilization, row.resets_at)}
+                      subtitle={limitInfo(row.utilization, row.resets_at, row.detail)}
                       icon={limitIcon(row.utilization)}
                       onAction={revalidate}
                     />

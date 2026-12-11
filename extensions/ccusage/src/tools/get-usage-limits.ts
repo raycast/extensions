@@ -15,7 +15,7 @@ type LimitWindowSummary = {
 };
 
 /**
- * Get Claude API usage limits including the 5-hour and 7-day totals and any per-model windows. A total the plan lacks is null.
+ * Get Claude API usage limits including the 5-hour and 7-day totals and any per-model windows. A total the plan lacks is null. Accounts billed on usage credits (for example Enterprise) have no windows, so their monthly credit spend is returned in scopedLimits as `Usage Credits` with its amount in `spent`.
  * @param input - Optional input parameters for formatting
  * @returns Usage limit data with utilization percentages and reset times
  * @throws Error when credentials are not found or API returns invalid data
@@ -23,7 +23,7 @@ type LimitWindowSummary = {
 export default async function getUsageLimits(input?: Input): Promise<{
   fiveHour: LimitWindowSummary | null;
   sevenDay: LimitWindowSummary | null;
-  scopedLimits?: Array<LimitWindowSummary & { label: string; period: string }>;
+  scopedLimits?: Array<LimitWindowSummary & { label: string; period: string; spent?: string }>;
 }> {
   const token = await getClaudeAccessToken();
   const isUsageLimitsAvailable = typeof token === "string" && token.trim().length > 0;
@@ -79,6 +79,7 @@ export default async function getUsageLimits(input?: Input): Promise<{
             period: row.period,
             utilization: row.utilization,
             resetsAt: formatResetTime(row.resets_at),
+            ...(row.detail && { spent: row.detail }),
             ...(input?.includeRawTimestamps && { rawTimestamp: row.resets_at ?? undefined }),
           },
         ],
