@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Color, Icon, List, environment } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, LaunchProps, List, environment } from "@raycast/api";
 import { useMemo, useState } from "react";
 import { ceasedLabel, getFlagEmoji, operatingYears } from "./utils";
 import type { Airline } from "soaring-symbols";
@@ -16,7 +16,8 @@ import {
 import { allianceIcon, useAllianceFilter } from "./components/alliances";
 import SearchBar from "./components/searchbar";
 
-export default function ViewAirlineInfo() {
+// The widgets open it searched to one airline, through launchContext
+export default function ViewAirlineInfo(props: LaunchProps<{ launchContext: { search?: string } }>) {
   const {
     isLoading,
     airlines: data,
@@ -26,7 +27,7 @@ export default function ViewAirlineInfo() {
     setAlliance,
     filtered: filteredAirlines,
   } = useAllianceFilter();
-  const [searchText, setSearchText] = useState("");
+  const [searchText, setSearchText] = useState(props.launchContext?.search ?? "");
 
   // Parents and subsidiaries come from the whole list, whatever the filter
   const groups = useMemo(() => groupAirlines(data), [data]);
