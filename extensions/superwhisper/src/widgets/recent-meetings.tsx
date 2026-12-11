@@ -1,10 +1,21 @@
-import { Action, ActionPanel, Clipboard, Icon, LaunchType, Widget, launchCommand, showHUD } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Clipboard,
+  Icon,
+  LaunchType,
+  Widget,
+  launchCommand,
+  openExtensionPreferences,
+  showHUD,
+} from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { isToday, isYesterday } from "date-fns";
 import {
   CLI_DOCS_URL,
   CLI_INSTALL_COMMAND,
   CliNotFoundError,
+  CliPathError,
   formatDuration,
   listMeetings,
   meetingDate,
@@ -39,7 +50,8 @@ async function copySummary(id: string) {
 }
 
 export default function RecentMeetings() {
-  const { data, isLoading, error } = useCachedPromise(() => listMeetings({ limit: 11 }), []);
+  const { data, isLoading, error, revalidate } = useCachedPromise(() => listMeetings({ limit: 11 }), []);
+  const retry = <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />;
 
   if (error instanceof CliNotFoundError) {
     return (
@@ -49,6 +61,7 @@ export default function RecentMeetings() {
           <ActionPanel>
             <Action.CopyToClipboard title="Copy Install Command" content={CLI_INSTALL_COMMAND} />
             <Action.OpenInBrowser title="Open Install Guide" url={CLI_DOCS_URL} />
+            {retry}
           </ActionPanel>
         }
       >
@@ -62,10 +75,19 @@ export default function RecentMeetings() {
       isLoading={isLoading}
       layout={Widget.List.Layout.Rows}
       actions={
-        <ActionPanel>
-          <Action title="Search Meetings" icon={Icon.MagnifyingGlass} onAction={() => openMeetings()} />
-          <Action title="Open Superwhisper" icon={Icon.AppWindow} onAction={openSuperwhisper} />
-        </ActionPanel>
+        error ? (
+          <ActionPanel>
+            {retry}
+            {error instanceof CliPathError ? (
+              <Action title="Choose Tool Location" icon={Icon.Gear} onAction={openExtensionPreferences} />
+            ) : null}
+          </ActionPanel>
+        ) : (
+          <ActionPanel>
+            <Action title="Search Meetings" icon={Icon.MagnifyingGlass} onAction={() => openMeetings()} />
+            <Action title="Open Superwhisper" icon={Icon.AppWindow} onAction={openSuperwhisper} />
+          </ActionPanel>
+        )
       }
     >
       <Widget.EmptyState
