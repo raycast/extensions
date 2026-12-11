@@ -1,6 +1,6 @@
 # Things Changelog
 
-## [Things Today Widget Titles] - {PR_MERGE_DATE}
+## [Things Today Widget Titles] - 2026-12-11
 
 - The Things Today widget shows full to-do titles. Hover a to-do's icon to see the first line of its notes.
 
