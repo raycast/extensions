@@ -6,9 +6,10 @@ import { promisify } from "node:util";
 import { getPreferenceValues } from "@raycast/api";
 import { runAppleScript } from "@raycast/utils";
 import { listHosts } from "./ssh-config";
-import { SshError, makeHostNotInConfigError, toSshError } from "./errors";
+import { SshError, makeHostNotInConfigError, makeSlurmNotFoundError, remoteHint, toSshError } from "./errors";
 import { DEMO_MODE, isDemoHost, mockRunSsh } from "./demo";
 import { shellQuote } from "./shell";
+import { NOT_FOUND_MARK, OUT_MARK, type RemoteEnv, unwrapStderr, unwrapStdout, wrapRemote } from "./remote";
 
 export { SshError, SshAuthError } from "./errors";
 
@@ -46,6 +47,19 @@ function commonOpts(): string[] {
 
 function baseOpts(): string[] {
   return [...commonOpts(), "-o", "BatchMode=yes"];
+}
+
+// Raycast runs the extension worker inside Raycast.app (a macOS GUI process),
+// not a login shell, so it inherits the system CFLocale as a mangled string
+// like `en_US@rg=…-u-ca-gregory-u-nu-latn` that Linux glibc cannot parse.
+// Apple's stock /etc/ssh/ssh_config forwards it via `SendEnv LANG LC_*`, so
+// every remote shell greets us with
+//   bash: warning: setlocale: LC_ALL: cannot change locale (…)
+// on stderr — which then surfaced as a bogus SshError. Forcing a clean POSIX
+// locale means the value we forward is always valid (`C` exists on every Unix),
+// so the warning never appears. Spread process.env so PATH and friends survive.
+function sshEnv(): NodeJS.ProcessEnv {
+  return { ...process.env, LC_ALL: "C", LANG: "C" };
 }
 
 // Hosts confirmed present in ~/.ssh/config for the lifetime of this process.
@@ -93,7 +107,7 @@ export async function isMasterUp(host: string): Promise<boolean> {
     // the whole ~/.ssh/config (Include expansion + compute per alias) once per
     // host — O(N²) work that stalls the extension thread (and the keypress
     // handler) for seconds on larger configs. Any failure here just means "down".
-    await execFileP(SSH_BIN, [...baseOpts(), "-O", "check", host], { timeout: 5_000 });
+    await execFileP(SSH_BIN, [...baseOpts(), "-O", "check", host], { timeout: 5_000, env: sshEnv() });
     return true;
   } catch {
     return false;
@@ -105,7 +119,7 @@ export async function openMaster(host: string): Promise<void> {
   await ensureControlDir();
   await requireHostInConfig(host);
   try {
-    await execFileP(SSH_BIN, [...baseOpts(), "-fN", host], { timeout: 30_000 });
+    await execFileP(SSH_BIN, [...baseOpts(), "-fN", host], { timeout: 30_000, env: sshEnv() });
   } catch (err) {
     throw toSshError(err, host);
   }
@@ -115,7 +129,7 @@ export async function closeMaster(host: string): Promise<void> {
   if (DEMO_MODE && isDemoHost(host)) return;
   await ensureControlDir();
   try {
-    await execFileP(SSH_BIN, [...baseOpts(), "-O", "exit", host], { timeout: 5_000 });
+    await execFileP(SSH_BIN, [...baseOpts(), "-O", "exit", host], { timeout: 5_000, env: sshEnv() });
   } catch {
     /* already closed */
   }
@@ -123,23 +137,64 @@ export async function closeMaster(host: string): Promise<void> {
 
 export type RunOpts = { timeout?: number; maxBuffer?: number };
 
+// Environment (PATH, SLURM_CONF, …) the remote prologue had to discover to find
+// `squeue` on this host — sites that ship Slurm as a module. Remembered for the
+// process lifetime so only the first call pays for the login-shell search.
+const learnedEnv = new Map<string, RemoteEnv>();
+
 export async function runSsh(host: string, cmd: string, opts: RunOpts = {}): Promise<string> {
   if (DEMO_MODE && isDemoHost(host)) return mockRunSsh(host, cmd);
   await ensureControlDir();
   await requireHostInConfig(host);
   try {
-    const { stdout } = await execFileP(SSH_BIN, [...baseOpts(), host, cmd], {
+    const { stdout } = await execFileP(SSH_BIN, [...baseOpts(), host, wrapRemote(cmd, learnedEnv.get(host))], {
       timeout: opts.timeout ?? 15_000,
       maxBuffer: opts.maxBuffer ?? 16 * 1024 * 1024,
+      env: sshEnv(),
     });
-    return stdout;
+    const { out, env } = unwrapStdout(stdout);
+    if (Object.keys(env).length) learnedEnv.set(host, env);
+    return out;
   } catch (err) {
-    throw toSshError(err, host);
+    throw remoteError(err, host);
   }
 }
 
+// For long-running streams. stdin stays an open pipe we never write to: the
+// remote side treats its EOF (we killed ssh) as "stop" — see streamJobMetrics.
 export function spawnSsh(host: string, cmd: string): ChildProcess {
-  return spawn(SSH_BIN, [...baseOpts(), host, cmd], { stdio: ["ignore", "pipe", "pipe"] });
+  return spawn(SSH_BIN, [...baseOpts(), host, wrapRemote(cmd, learnedEnv.get(host))], {
+    stdio: ["pipe", "pipe", "pipe"],
+    env: sshEnv(),
+  });
+}
+
+// Classify a failed call after dropping what the user's startup files printed
+// to stderr, so a `.bashrc` warning can never masquerade as the error.
+// Once our marker is on stderr the login succeeded, so a "Permission denied"
+// after it is a Slurm refusal (e.g. sshare under PrivateData), not an SSH auth problem.
+function remoteError(err: unknown, host: string): SshError {
+  let ranRemotely = false;
+  let remoteStderr = "";
+  if (err && typeof err === "object" && typeof (err as { stderr?: unknown }).stderr === "string") {
+    const e = err as { stderr: string };
+    if (e.stderr.includes(NOT_FOUND_MARK)) return makeSlurmNotFoundError(host);
+    ranRemotely = e.stderr.includes(OUT_MARK);
+    e.stderr = unwrapStderr(e.stderr);
+    remoteStderr = e.stderr.trim();
+  }
+  const error = toSshError(err, host);
+  if (ranRemotely && error.info.kind === "auth") {
+    const message = remoteStderr.split("\n")[0] || error.info.message;
+    return new SshError({
+      ...error.info,
+      kind: "remote-cmd",
+      title: `${host}: command failed`,
+      message,
+      hint: remoteHint(remoteStderr),
+    });
+  }
+  return error;
 }
 
 export function interactiveOpenMasterCmd(host: string): string {

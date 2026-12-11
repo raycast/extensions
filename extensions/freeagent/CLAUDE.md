@@ -41,6 +41,9 @@ npm run publish
 - `src/list-invoices.tsx` - Main invoice listing command 
 - `src/list-timeline.tsx` - Tax timeline display command
 - `src/create-new-invoice.tsx` - Invoice creation form
+- `src/widgets/*.tsx` - Root Search widgets (To Do, Money, Unpaid Invoices, Timer), declared in the `widgets` array in package.json
+- `src/hooks/useFreeAgentWidget.tsx` - Shared widget loader: uses stored tokens without prompting (widgets may only sign in from an action), caches each card, and supplies the signed-out and error empty states
+- `src/utils/widgets.ts` - Pure maths behind the widgets
 
 ### Architecture Principles
 The codebase follows DRY principles with shared services and utilities:

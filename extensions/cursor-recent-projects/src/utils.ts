@@ -1,6 +1,5 @@
 import { existsSync } from "fs";
 import { URL } from "url";
-import { isDeepStrictEqual } from "util";
 import {
   EntryType,
   EntryLike,
@@ -110,7 +109,7 @@ export function filterEntriesByType(filter: EntryType | null) {
 }
 
 export function filterUnpinnedEntries(pinnedEntries: EntryLike[]) {
-  return (entry: EntryLike) => pinnedEntries.find((pinnedEntry) => isDeepStrictEqual(pinnedEntry, entry)) === undefined;
+  return (entry: EntryLike) => pinnedEntries.find((pinnedEntry) => isSameEntry(pinnedEntry, entry)) === undefined;
 }
 
 export function getErrorMessage(error: unknown): string {
@@ -160,4 +159,18 @@ export async function openURIinCursor(uri: string) {
 
 export function isValidHexColor(color: string): boolean {
   return /^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/.test(color);
+}
+
+const CURSOR_APP_NAMES = ["Grok Build", "Cursor"] as const;
+
+export function resolveCursorAppName(): string {
+  for (const name of CURSOR_APP_NAMES) {
+    if (
+      existsSync(`/Applications/${name}.app`) ||
+      (process.env.HOME && existsSync(`${process.env.HOME}/Applications/${name}.app`))
+    ) {
+      return name;
+    }
+  }
+  return "Cursor";
 }

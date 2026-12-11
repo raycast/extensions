@@ -5,11 +5,18 @@ import { CLIENT_INFO_TTL, STORAGE_KEYS } from "../data/constants";
 import { AccountOrJar, AccountType, ClientInfo } from "../types";
 import { getDefaultItem } from "../utils/accounts";
 import { getPayoutJarTitles } from "../utils/savings";
+import { LockTimeoutError, withStorageLock } from "./lock";
 import { getOwnerChange, purgeOwnerData } from "./owner";
 import { readStoredStatement, rescopeStatements } from "./statement";
 import { Cached, readJson, writeJson } from "./storage";
 
 type ClientInfoCache = Cached<{ clientInfo: ClientInfo }>;
+
+/**
+ * How long a load waits for another one to finish requesting the accounts, before it requests them itself. A
+ * request rarely takes more than a second, and a widget has 30 seconds to finish.
+ */
+const CLIENT_INFO_LOCK_WAIT = 8_000;
 
 const emptyClientInfo: ClientInfo = { accounts: [], jars: [] };
 
@@ -97,6 +104,10 @@ export function toUserFacingError(error: unknown) {
  *
  * `maxAge` (milliseconds) is how old the cache can be to count as fresh. Commands that run in the background
  * pass a longer one, so they don't request the accounts on every run.
+ *
+ * Loads that start together, like the widgets when Raycast opens, all find the cache expired. They take turns
+ * under a lock, so the first one requests the accounts and the others use what it saved, instead of each sending
+ * a request monobank would answer with 429.
  */
 export async function fetchClientInfo({
   maxAge = CLIENT_INFO_TTL,
@@ -105,8 +116,12 @@ export async function fetchClientInfo({
   requireToken(token);
 
   const scope = getTokenFingerprint(token);
-  const cache = await readJson<ClientInfoCache>(STORAGE_KEYS.clientInfo);
-  const sameScopeCache = cache?.scope === scope ? cache : undefined;
+  /** The cache, when it's of this token. */
+  const readCache = async () => {
+    const cache = await readJson<ClientInfoCache>(STORAGE_KEYS.clientInfo);
+    return cache?.scope === scope ? cache : undefined;
+  };
+  const isFresh = (cache: ClientInfoCache) => Date.now() - cache.lastUpdated <= maxAge;
 
   // Pins are read last, since a token of another person removes them (see `refreshClientInfo`).
   const result = async (clientInfo: ClientInfo, updatedAt: number, stale: boolean): Promise<LoadedClientInfo> => {
@@ -115,20 +130,44 @@ export async function fetchClientInfo({
     return { clientInfo, items, pinnedIds, defaultItem: getDefaultItem(items, pinnedIds), stale, updatedAt };
   };
 
-  if (sameScopeCache && Date.now() - sameScopeCache.lastUpdated <= maxAge) {
-    return result(sameScopeCache.clientInfo, sameScopeCache.lastUpdated, false);
-  }
+  const cache = await readCache();
+  if (cache && isFresh(cache)) return result(cache.clientInfo, cache.lastUpdated, false);
 
-  try {
+  const refresh = async () => {
+    // Read again: a load that held the lock before this one may have just saved the accounts.
+    const saved = await readCache();
+    if (saved && isFresh(saved)) return result(saved.clientInfo, saved.lastUpdated, false);
+
     const clientInfo = await refreshClientInfo(token);
     const lastUpdated = Date.now();
     await writeJson(STORAGE_KEYS.clientInfo, { clientInfo, lastUpdated, scope } satisfies ClientInfoCache);
-    return await result(clientInfo, lastUpdated, false);
-  } catch (error) {
-    if (getTokenError(error) || !sameScopeCache) throw error;
+    return result(clientInfo, lastUpdated, false);
+  };
+
+  /**
+   * After a failed request: the cache as it is now, which another command may have refreshed meanwhile, marked
+   * stale unless it's fresh. Token problems, and failures with nothing cached, are thrown.
+   */
+  const fallBack = async (error: unknown) => {
+    if (getTokenError(error)) throw error;
+    const saved = await readCache();
+    if (!saved) throw error;
 
     console.error(error);
-    return result(sameScopeCache.clientInfo, sameScopeCache.lastUpdated, true);
+    return result(saved.clientInfo, saved.lastUpdated, !isFresh(saved));
+  };
+
+  try {
+    return await withStorageLock(STORAGE_KEYS.clientInfoLock, refresh, { wait: CLIENT_INFO_LOCK_WAIT });
+  } catch (error) {
+    if (!(error instanceof LockTimeoutError)) return fallBack(error);
+  }
+
+  // The load holding the lock is slow, or quit while holding it: requested without it, as if it was free.
+  try {
+    return await refresh();
+  } catch (error) {
+    return fallBack(error);
   }
 }
 

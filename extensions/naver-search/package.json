@@ -7,10 +7,15 @@
   "author": "magneto",
   "contributors": [
     "2JS",
-    "jinkyumpark"
+    "jinkyumpark",
+    "creatorKoo"
   ],
   "categories": [
     "Web"
+  ],
+  "platforms": [
+    "macOS",
+    "Windows"
   ],
   "license": "MIT",
   "commands": [
@@ -72,23 +77,34 @@
       "default": true,
       "label": "Use Clipboard Fallback",
       "description": "Enable this checkbox to use clipboard fallback when the selected text is empty."
+    },
+    {
+      "name": "dictionaryPrimaryAction",
+      "type": "dropdown",
+      "required": false,
+      "default": "openInBrowser",
+      "title": "Dictionary Primary Action",
+      "description": "Default action when pressing Enter on a dictionary result.",
+      "data": [
+        {
+          "title": "Open in Browser",
+          "value": "openInBrowser"
+        },
+        {
+          "title": "Copy Word to Clipboard",
+          "value": "copyWord"
+        }
+      ]
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.48.8",
-    "iconv-lite": "^0.6.3",
-    "nanoid": "^4.0.0",
-    "node-fetch": "^3.3.0"
+    "@raycast/api": "^2.15.1"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "1.0.5",
-    "@types/node": "18.8.3",
-    "@types/react": "18.0.9",
-    "eslint": "^7.32.0",
-    "eslint-plugin-prettier": "^4.2.1",
-    "eslint-config-prettier": "^8.7.0",
-    "prettier": "^2.5.1",
-    "typescript": "^4.4.3"
+    "@raycast/eslint-config": "^2.2.0",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2",
+    "typescript": "^5.9.3"
   },
   "scripts": {
     "build": "ray build -e dist",

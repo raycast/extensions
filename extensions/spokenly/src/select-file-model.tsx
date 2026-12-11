@@ -4,9 +4,8 @@ export default function SelectFileModel() {
   return (
     <ModelList
       prefKey="fileTranscriptionVoiceModelID"
-      searchPlaceholder="Search file transcription models..."
-      selectTitle="Use for File Transcription"
-      hudMessage={(label) => `File transcription model: ${label}`}
+      pickerURL="spokenly://tab/transcribe"
+      pickerTitle="Open Transcribe File in Spokenly"
     />
   );
 }

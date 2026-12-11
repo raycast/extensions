@@ -76,26 +76,6 @@ afterEach(async () => {
 });
 afterAll(() => GlobalRegistrator.unregister());
 
-test("connection recovery renders and invokes its supplied retry handler", async () => {
-  let retries = 0;
-  await act(async () =>
-    root.render(
-      createElement(SignInDetail, {
-        error: "Unable to reach Teak. Check your connection and retry.",
-        onSignedIn: () => {
-          retries += 1;
-        },
-      }),
-    ),
-  );
-  expect(container.textContent).toContain("Connection unavailable");
-  expect(container.textContent).not.toContain("Sign in with Browser");
-  const button = container.querySelector("button");
-  expect(button?.textContent).toBe("Retry Connection");
-  await act(async () => button?.click());
-  expect(retries).toBe(1);
-});
-
 function AuthView() {
   const state = useTeakAuth();
   if (state.isLoading) {

@@ -15,7 +15,8 @@
     "nigelang",
     "cl1107",
     "andy_fase",
-    "kricsleo"
+    "kricsleo",
+    "krantboy"
   ],
   "categories": [
     "Data",
@@ -95,6 +96,15 @@
       "required": false,
       "title": "Indentation",
       "type": "dropdown"
+    },
+    {
+      "default": false,
+      "description": "Put brackets of objects on their own lines and keep short arrays on one line, the way Prettier formats JSON",
+      "label": "Format like Prettier",
+      "name": "prettierStyle",
+      "required": false,
+      "title": "Style",
+      "type": "checkbox"
     },
     {
       "default": "10000",
