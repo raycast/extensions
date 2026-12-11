@@ -15,6 +15,13 @@ import { getVpnStatus } from "../store";
 const SIGNAL_POLL_MS = 1_000;
 const FULL_REFRESH_MS = 15_000;
 
+// The hook stops watching a service that has not settled after about 30 seconds and leaves it in
+// transition, so the pause for a settling service has to end on its own as well
+const SETTLE_PAUSE_MS = 40_000;
+
+// A widget list shows at most 12 items, and Raycast drops the rest with a warning
+const MAX_ITEMS = 12;
+
 export default function VpnServices() {
   const {
     isLoading,
@@ -38,8 +45,10 @@ export default function VpnServices() {
   const services = [...favoriteServices, ...otherServices, ...(hideInvalidDevices ? [] : invalidServices)];
 
   // The timers below outlive each render, so they read the latest services through a ref
-  const isSettling = useRef(false);
-  isSettling.current = services.some((service) => transitionLabel(service.status));
+  const settlingSince = useRef<number | undefined>(undefined);
+  settlingSince.current = services.some((service) => transitionLabel(service.status))
+    ? (settlingSince.current ?? Date.now())
+    : undefined;
 
   useEffect(() => {
     if (isFirstLoad) return;
@@ -50,7 +59,7 @@ export default function VpnServices() {
     const check = async () => {
       // A service in transition is already being watched until it settles, and a read now could
       // still see the status from before the request and snap it back
-      if (isSettling.current) return;
+      if (settlingSince.current !== undefined && Date.now() - settlingSince.current < SETTLE_PAUSE_MS) return;
 
       const signal = (await getVpnStatus())?.timestamp ?? 0;
       const signalled = lastSignal !== undefined && signal > lastSignal;
@@ -90,7 +99,23 @@ export default function VpnServices() {
       ) : (
         <Widget.EmptyState title="No VPN services" subtitle="Add one in Network Settings" />
       )}
-      {services.map(renderService)}
+      {error && services.length > 0 && (
+        // The empty state only shows on an empty card, and a failed refresh keeps the services it
+        // had, so the error goes first among them rather than leaving old statuses looking current
+        <Widget.List.Item
+          key="refresh-error"
+          id="refresh-error"
+          title="Couldn't refresh"
+          subtitle={{ value: error.message, color: Color.Red }}
+          icon={{ value: { source: Icon.Warning, tintColor: Color.Red }, tooltip: error.message }}
+          actions={
+            <ActionPanel>
+              <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={refreshServicesFromAction} />
+            </ActionPanel>
+          }
+        />
+      )}
+      {services.slice(0, error ? MAX_ITEMS - 1 : MAX_ITEMS).map(renderService)}
     </Widget.List>
   );
 
