@@ -1,6 +1,6 @@
 # superwhisper Changelog
 
-## [Meetings] - {PR_MERGE_DATE}
+## [Meetings] - 2026-12-11
 
 - Added Search Meetings, which searches your meetings and shows each one's summary, private notes, date and people. Copy or paste a summary, or copy the full transcript.
 - Added the Recent Meetings widget for Root Search, with your latest meetings and a shortcut to open Superwhisper to start a new one.
