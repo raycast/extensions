@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Color, Icon, launchCommand, LaunchType, Widget } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import { getExpiresAt, getNonExpiredUploads, type StoredUpload } from "../lib/storage";
+import { getExpiresAt, getRecentUploads, type StoredUpload } from "../lib/storage";
 
 const SOON_MS = 60 * 60 * 1000;
 
@@ -10,16 +10,26 @@ function timeLeft(ms: number): string {
   return hours >= 1 ? `${hours}h left` : `${minutes}m left`;
 }
 
+// Reads history without pruning it: a background refresh must never write over an upload saved meanwhile.
 async function loadUploads() {
-  const uploads = await getNonExpiredUploads();
+  const now = Date.now();
+  const uploads = await getRecentUploads();
   return uploads
     .map((upload: StoredUpload) => ({ upload, expiresAt: getExpiresAt(upload).getTime() }))
+    .filter(({ expiresAt }) => expiresAt > now)
     .sort((first, second) => first.expiresAt - second.expiresAt)
     .slice(0, 12);
 }
 
 export default function ActiveUploads() {
-  const { data: uploads = [], isLoading, revalidate } = useCachedPromise(loadUploads, []);
+  const {
+    data: uploads = [],
+    error,
+    isLoading,
+    revalidate,
+  } = useCachedPromise(loadUploads, [], {
+    onError: () => undefined,
+  });
   const now = Date.now();
 
   return (
@@ -66,7 +76,10 @@ export default function ActiveUploads() {
           />
         );
       })}
-      <Widget.EmptyState title="No active uploads" subtitle="Uploads appear here until they expire" />
+      <Widget.EmptyState
+        title={error ? "Couldn’t Load Uploads" : "No active uploads"}
+        subtitle={error ? error.message : "Uploads appear here until they expire"}
+      />
     </Widget.List>
   );
 }
