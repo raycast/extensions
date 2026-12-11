@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Neuro Home and NeurLead AI CRM MCP Servers] - 2026-12-11
+
+- Add Neuro Home (book, track, move or cancel a home repair or handyman visit from your AI assistant) and NeurLead AI CRM (run a home-service business CRM from your AI assistant) to the official registry. Both are hosted Streamable HTTP servers with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add POD Preflight MCP Server] - 2026-12-11
 
 - Add POD Preflight to the official registry: a free hosted MCP server that checks print-on-demand artwork and listings for Amazon Merch on Demand, Redbubble, Printful, TeePublic and Etsy. Streamable HTTP at https://pod-preflight.vercel.app/mcp with no sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

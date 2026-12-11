@@ -8,6 +8,32 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "neuro-home",
+    title: "Neuro Home",
+    description:
+      "Book a home repair or handyman visit from your AI assistant: describe or photograph the problem, see the matching service, pick a free arrival window and book a technician; then track who is coming, move or cancel the visit and see the final bill. Available in Miami, Tampa, Atlanta, Washington DC, Austin, Raleigh, Charlotte and Houston. Official server run by Neuro Home. Hosted Streamable HTTP server at https://mcp.neurohome.us/neuro-home/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in, no API key in the configuration.",
+    icon: "https://neurohome.us/icon-512.png",
+    homepage: "https://neurohome.us/ai/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.neurohome.us/neuro-home/mcp"],
+    },
+    remoteUrl: "https://mcp.neurohome.us/neuro-home/mcp",
+  },
+  {
+    name: "neurlead-crm",
+    title: "NeurLead AI CRM",
+    description:
+      "Run your home-service business CRM from your AI assistant: see who is waiting for a reply, draft replies and estimates from your own price list, check the schedule, technicians and unpaid invoices. The workspace owner chooses what the AI may look at or change. Official server run by NeurLead. Hosted Streamable HTTP server at https://mcp.neurlead.com/connect/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in, no API key in the configuration. A NeurLead workspace account is required.",
+    icon: "https://neurlead.com/icon-512.png",
+    homepage: "https://neurlead.com/connect",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.neurlead.com/connect/mcp"],
+    },
+    remoteUrl: "https://mcp.neurlead.com/connect/mcp",
+  },
+  {
     name: "pod-preflight",
     title: "POD Preflight",
     description:
