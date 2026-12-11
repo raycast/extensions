@@ -1,6 +1,6 @@
 # GIF Search Changelog
 
-## [Trending GIFs Widget] - {PR_MERGE_DATE}
+## [Trending GIFs Widget] - 2026-12-11
 
 - Add a Root Search widget with trending GIF previews from GIPHY or Klipy.
 - Copy GIF links, open source pages, and launch the full search from the widget.
