@@ -49,6 +49,14 @@ export function inFlightLabel(key: string): string | undefined {
   return running.get(key);
 }
 
+/**
+ * The label of any currently claimed brew operation, or `undefined` when
+ * nothing in this command holds an in-flight claim.
+ */
+export function anyInFlightLabel(): string | undefined {
+  return running.values().next().value;
+}
+
 export function subscribeInFlight(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);

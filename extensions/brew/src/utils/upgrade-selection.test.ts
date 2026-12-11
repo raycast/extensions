@@ -8,7 +8,7 @@
  * since Homebrew 5.1.12.
  */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   brewName,
   brewUninstallCommand,
@@ -19,6 +19,7 @@ import {
   pinLookupKey,
 } from "./brew/helpers";
 import { preferences } from "./preferences";
+import * as brewPaths from "./brew/paths";
 import { isPinnedRefusal, upgradeSkipReason } from "./errors";
 import {
   applyPinChange,
@@ -28,6 +29,7 @@ import {
   changeSearchText,
   highlightedRowId,
   mergeSelectionState,
+  resolveRunActionState,
   orderSectionsBySearchText,
   rankBySearchText,
   reportHighlight,
@@ -971,5 +973,33 @@ describe("brewUpgradePackagesCommand", () => {
     const caskCmd = brewUpgradePackagesCommand([cask]);
     expect(caskCmd).not.toContain(";");
     expect(caskCmd).toContain("--cask");
+  });
+
+  it("quotes the brew executable path when it contains spaces", () => {
+    const spy = vi.spyOn(brewPaths, "brewExecutable").mockReturnValue("/opt/my brew/bin/brew");
+    try {
+      const cmd = brewUpgradePackagesCommand([formula, cask]);
+      expect(cmd).toBe("'/opt/my brew/bin/brew' upgrade jq; '/opt/my brew/bin/brew' upgrade --cask raycast");
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+describe("resolveRunActionState", () => {
+  it("reports Upgrade All when all remaining pending upgradable packages are selected", () => {
+    expect(resolveRunActionState(4, 4, 5)).toEqual({ kind: "run", title: "Upgrade All" });
+  });
+
+  it("reports Upgrade N Selected when fewer than all pending upgradable packages are selected", () => {
+    expect(resolveRunActionState(2, 4, 3)).toEqual({ kind: "run", title: "Upgrade 2 Selected" });
+  });
+
+  it("reports Nothing Left to Upgrade when selected packages are all already upgraded", () => {
+    expect(resolveRunActionState(0, 2, 3)).toEqual({ kind: "none-left", title: "Nothing Left to Upgrade" });
+  });
+
+  it("reports Select Packages to Upgrade when nothing is selected", () => {
+    expect(resolveRunActionState(0, 2, 0)).toEqual({ kind: "none-selected", title: "Select Packages to Upgrade" });
   });
 });

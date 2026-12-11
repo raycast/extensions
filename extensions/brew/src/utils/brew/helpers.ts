@@ -540,14 +540,15 @@ export function brewUpgradeCommand(upgradable: Cask | Formula | Nameable): strin
  * Get the brew upgrade command string for one or more packages.
  */
 export function brewUpgradePackagesCommand(packages: ReadonlyArray<Cask | Formula | Nameable>): string {
+  const brew = shellQuote(brewExecutable());
   const formulae = packages.filter((p) => !isCask(p)).map((p) => shellQuote(brewIdentifier(p)));
   const casks = packages.filter((p) => isCask(p)).map((p) => shellQuote(brewIdentifier(p)));
   const commands: string[] = [];
   if (formulae.length > 0) {
-    commands.push(`${brewExecutable()} upgrade ${formulae.join(" ")}`);
+    commands.push(`${brew} upgrade ${formulae.join(" ")}`);
   }
   if (casks.length > 0) {
-    commands.push(`${brewExecutable()} upgrade --cask ${casks.join(" ")}`);
+    commands.push(`${brew} upgrade --cask ${casks.join(" ")}`);
   }
   return commands.join("; ");
 }
