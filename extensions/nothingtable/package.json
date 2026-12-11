@@ -1,0 +1,204 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "nothingtable",
+  "title": "NothingTable",
+  "description": "Search your database connections and open them in NothingTable 0.1.26 or later, from a list, the macOS menu bar or AI.",
+  "icon": "icon.png",
+  "author": "alisen",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Developer Tools",
+    "Data"
+  ],
+  "keywords": [
+    "database",
+    "postgresql",
+    "mysql",
+    "mariadb",
+    "sqlite",
+    "redis",
+    "d1"
+  ],
+  "commands": [
+    {
+      "name": "search-connections",
+      "title": "Search Connections",
+      "subtitle": "NothingTable",
+      "description": "Search your NothingTable connections and open one.",
+      "mode": "view"
+    },
+    {
+      "name": "menu-bar",
+      "title": "Connections in Menu Bar",
+      "subtitle": "NothingTable",
+      "description": "Your NothingTable connections in the macOS menu bar.",
+      "mode": "menu-bar",
+      "preferences": [
+        {
+          "name": "showSubtitleInMenuBar",
+          "type": "checkbox",
+          "required": false,
+          "default": false,
+          "title": "Menu Bar",
+          "label": "Show a subtitle next to each connection",
+          "description": "Shows the address or the environment next to each connection's name."
+        },
+        {
+          "name": "menuBarSubtitle",
+          "type": "dropdown",
+          "required": false,
+          "default": "address",
+          "title": "Subtitle",
+          "description": "What the subtitle shows. Hold Option to see the other one.",
+          "data": [
+            {
+              "title": "Address",
+              "value": "address"
+            },
+            {
+              "title": "Environment",
+              "value": "environment"
+            }
+          ]
+        },
+        {
+          "name": "monochromeIcon",
+          "type": "checkbox",
+          "required": false,
+          "default": true,
+          "title": "",
+          "label": "Monochrome menu bar icon",
+          "description": "Shows the slashed zero in the menu bar's text color instead of the app icon."
+        }
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "connectionsFile",
+      "type": "file",
+      "required": false,
+      "title": "Connections File",
+      "description": "Leave empty for NothingTable's own file: ~/Library/Application Support/com.nothingtable.app/connections.json",
+      "placeholder": "~/Library/Application Support/com.nothingtable.app/connections.json"
+    },
+    {
+      "name": "defaultAction",
+      "type": "dropdown",
+      "required": false,
+      "default": "window",
+      "title": "Default Action",
+      "description": "What Return does. The other one is on Command-Return.",
+      "data": [
+        {
+          "title": "Open in the Open Window",
+          "value": "window"
+        },
+        {
+          "title": "Open in a New Window",
+          "value": "new"
+        }
+      ]
+    },
+    {
+      "name": "showEngine",
+      "type": "checkbox",
+      "required": false,
+      "default": true,
+      "title": "List",
+      "label": "Show the database engine",
+      "description": "Shows PostgreSQL, MySQL, MariaDB, SQLite, D1 or Redis next to each connection."
+    },
+    {
+      "name": "searchByGroupName",
+      "type": "checkbox",
+      "required": false,
+      "default": true,
+      "title": "",
+      "label": "Search by group name",
+      "description": "Typing a group's name finds its connections."
+    }
+  ],
+  "tools": [
+    {
+      "name": "get-connections",
+      "title": "Get Connections",
+      "description": "Lists the user's NothingTable database connections: id, name, engine, group, environment, address, database and safe mode. Never includes passwords."
+    },
+    {
+      "name": "open-connection",
+      "title": "Open Connection",
+      "description": "Opens one of the user's NothingTable connections in the NothingTable app, by its id from Get Connections."
+    }
+  ],
+  "ai": {
+    "instructions": "NothingTable is a desktop database client. Use Get Connections to find a connection by its name, group, engine or environment, then Open Connection with its id. Connections whose environment is production deserve care: say so when you open one. You cannot read or change data; you can only open a connection in the app.",
+    "evals": [
+      {
+        "input": "@nothingtable open the billing staging database",
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-connections"
+            }
+          },
+          {
+            "callsTool": {
+              "name": "open-connection",
+              "arguments": {
+                "id": "6b1f0c2e-5d1a-4f7b-9a43-2f0e8c1d7a10"
+              }
+            }
+          }
+        ],
+        "mocks": {
+          "get-connections": [
+            {
+              "id": "0d7c9e44-1b2a-4c3d-8e5f-6a7b8c9d0e1f",
+              "name": "billing-prod",
+              "engine": "PostgreSQL",
+              "group": "Billing",
+              "environment": "production",
+              "address": "db.billing.example",
+              "database": "billing",
+              "safeMode": "confirm"
+            },
+            {
+              "id": "6b1f0c2e-5d1a-4f7b-9a43-2f0e8c1d7a10",
+              "name": "billing-staging",
+              "engine": "PostgreSQL",
+              "group": "Billing",
+              "environment": "staging",
+              "address": "staging.billing.example",
+              "database": "billing",
+              "safeMode": "off"
+            }
+          ],
+          "open-connection": "Opened billing-staging in NothingTable."
+        }
+      }
+    ]
+  },
+  "dependencies": {
+    "@raycast/api": "^2.15.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2",
+    "typescript": "~6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "typecheck": "tsc --noEmit",
+    "publish": "ray publish"
+  }
+}
