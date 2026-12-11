@@ -19,9 +19,11 @@ export type Node =
   | { type: "call"; name: string; args: Node[] }
   | { type: "rel"; op: RelOp; l: Node; r: Node }
   | { type: "and"; l: Node; r: Node }
-  | { type: "or"; l: Node; r: Node }
+  | { type: "or"; l: Node; r: Node; xor?: boolean }
   | { type: "not"; arg: Node }
   | { type: "list"; items: Node[] }
+  /** A matrix, row by row; [1,2,3] is a 1×3 row vector and [[1][2]] a column vector. */
+  | { type: "matrix"; rows: Node[][] }
   | { type: "convert"; l: Node; r: Node }
   | { type: "with"; l: Node; r: Node }
   | { type: "assign"; name: string; params?: string[]; body: Node };
@@ -59,6 +61,9 @@ export function walk(n: Node, fn: (n: Node) => void): void {
     case "list":
       n.items.forEach((a) => walk(a, fn));
       break;
+    case "matrix":
+      n.rows.forEach((row) => row.forEach((a) => walk(a, fn)));
+      break;
     case "assign":
       walk(n.body, fn);
       break;
@@ -79,7 +84,7 @@ export function conjuncts(n: Node): Node[] {
 }
 
 export function disjuncts(n: Node): Node[] {
-  return n.type === "or" ? [...disjuncts(n.l), ...disjuncts(n.r)] : [n];
+  return n.type === "or" && !n.xor ? [...disjuncts(n.l), ...disjuncts(n.r)] : [n];
 }
 
 export function joinWith(type: "and" | "or", items: Node[]): Node {
@@ -106,6 +111,8 @@ export function mapChildren(n: Node, f: (x: Node) => Node): Node {
       return { ...n, arg: f(n.arg) } as Node;
     case "list":
       return { ...n, items: n.items.map(f) };
+    case "matrix":
+      return { ...n, rows: n.rows.map((row) => row.map(f)) };
     case "call":
       return { ...n, args: n.args.map(f) };
     case "assign":

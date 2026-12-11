@@ -6,7 +6,8 @@
   "icon": "icon.png",
   "author": "nosefa",
   "platforms": [
-    "macOS"
+    "macOS",
+    "Windows"
   ],
   "categories": [
     "Productivity"
@@ -52,7 +53,7 @@
     {
       "name": "angleMode",
       "title": "Angle Mode",
-      "description": "Default unit for angles without an explicit angle unit. Switch it from the search bar dropdown or with ⌘⇧A while calculating.",
+      "description": "Default unit for angles without an explicit angle unit. Switch it while calculating from the Angle Mode action menu (⌘⇧A, or Ctrl+Shift+A on Windows).",
       "type": "dropdown",
       "required": false,
       "default": "rad",
@@ -139,15 +140,16 @@
     }
   ],
   "dependencies": {
+    "@mathjax/mathjax-newcm-font": "^4.1.3",
+    "@mathjax/src": "^4.1.3",
     "@raycast/api": "^2.8.2",
-    "@raycast/utils": "^2.3.3",
-    "mathjax-full": "^3.2.2"
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
-    "eslint": "^9.0.0",
+    "eslint": "^10.16.0",
     "prettier": "^3.3.0",
     "typescript": "^5.6.0"
   },
