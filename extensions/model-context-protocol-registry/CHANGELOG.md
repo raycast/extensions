@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add PeekRank MCP Server] - 2026-12-11
+
+- Add PeekRank to the official registry: SEO and AI-visibility data for your assistant, with Google rank tracking in 36 countries, keyword research, backlinks, competitor gaps, site audits and whether AI answers mention your brand. Hosted Streamable HTTP server at https://app.peekrank.io/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration and client ID metadata documents), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Skillfiles MCP Server] - 2026-12-11
 
 - Add Skillfiles to the official registry: a private library of reusable skills for coding agents, served over MCP. Hosted Streamable HTTP server at https://app.skillfiles.dev/mcp with OAuth 2.1 sign-in (dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Needs a Skillfiles account.
