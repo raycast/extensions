@@ -9,6 +9,7 @@ import { useMemo } from "react";
 import {
   DEPENDABOT_PATH,
   WORKFLOW_PATH,
+  actionRef,
   dependabotEntry,
   buildPrompt,
   buildWorkflow,
@@ -110,7 +111,7 @@ export function SetupResult({ setup, status }: { setup: Setup; status: SetupStat
   const repo = profileRepo(login);
   // Before the repository exists its branch is unknown: raw.githubusercontent.com reads HEAD as the default one.
   const branch = home?.branch ?? "HEAD";
-  const version = status.latest;
+  const version = actionRef(status.latest);
   const p = planOf(setup);
   const yaml = buildWorkflow(setup, login, version);
   const path = existing?.path ?? WORKFLOW_PATH;
@@ -127,7 +128,9 @@ export function SetupResult({ setup, status }: { setup: Setup; status: SetupStat
 
   const markdown = [
     `# Your glancecard setup`,
-    `glancecard **${version}**, refreshing the cards in \`${repo}\`.`,
+    version === status.latest
+      ? `glancecard **${version}**, refreshing the cards in \`${repo}\`.`
+      : `glancecard **${version}**, which follows every release (now ${status.latest}), refreshing the cards in \`${repo}\`.`,
     `*Set up for Me* commits all of it${setup.profile ? ", your profile card in the README included," : ""} and runs it once, after you confirm the list of files; or put it on GitHub yourself, as below.`,
     p.season ? `> ${seasonHint(p.season, p.seasonPaired)}` : "",
     !home

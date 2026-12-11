@@ -13,7 +13,6 @@ export interface TicketPermissions {
   canAssign: boolean;
   canEdit: boolean;
   canComment: boolean;
-  canUseInternalNotes: boolean;
   canReview: boolean;
 }
 
@@ -45,7 +44,6 @@ export function resolveTicketPermissions(subject: PermissionSubject): TicketPerm
       closedBadge === "UNVERIFIED" &&
       (isAdmin || viewerRoles.some((role) => REVIEW_ROLES.has(role))),
     canStartProgress: status === "OPEN" && (isAssignee || isAdmin),
-    canUseInternalNotes: canHandle,
   };
 }
 
