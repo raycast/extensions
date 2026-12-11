@@ -11,8 +11,6 @@ const REUSE_MS = 60_000;
 const WAIT_MS = 20_000;
 const legacyQuota = new Cache({ namespace: "quota" });
 
-type Snapshot = { checked_at: number; result: string };
-
 /** Use a transaction per account to share reads across Raycast workers, even when they start together. */
 export async function requestQuota(
   connection: ConnectionId,
@@ -29,16 +27,20 @@ export async function requestQuota(
     await mkdir(directory, { recursive: true, mode: 0o700 });
     const db = new DatabaseSync(join(directory, `${createHash("sha256").update(key).digest("hex")}.sqlite`));
     try {
+      try {
+        previous = readSnapshot(db)?.result ?? null;
+      } catch {
+        // The first refresh may still be creating the table, or a writer may be committing.
+      }
       const waited = await beginRequest(db);
       if (connection !== connectionId()) throw new ConnectionChangedError();
       db.exec("CREATE TABLE IF NOT EXISTS snapshot (id INTEGER PRIMARY KEY, checked_at INTEGER, result TEXT)");
-      const row = db.prepare("SELECT checked_at, result FROM snapshot WHERE id = 1").get() as Snapshot | undefined;
-      if (row) {
-        const result: QuotaResult = JSON.parse(row.result);
-        previous = result;
-        const age = Date.now() - row.checked_at;
-        const completedDuringRequest = row.checked_at > startedAt || (waited && row.checked_at === startedAt);
-        if (age >= 0 && (completedDuringRequest || (!force && age < REUSE_MS))) return result;
+      const snapshot = readSnapshot(db);
+      if (snapshot) {
+        previous = snapshot.result;
+        const age = Date.now() - snapshot.checkedAt;
+        const completedDuringRequest = snapshot.checkedAt > startedAt || (waited && snapshot.checkedAt === startedAt);
+        if (age >= 0 && (completedDuringRequest || (!force && age < REUSE_MS))) return snapshot.result;
       } else {
         previous = readLegacyQuota(key);
       }
@@ -63,6 +65,12 @@ export async function requestQuota(
   } catch (error) {
     return failedQuota(previous ?? readLegacyQuota(key), error);
   }
+}
+
+function readSnapshot(db: DatabaseSync): { checkedAt: number; result: QuotaResult } | undefined {
+  const row = db.prepare("SELECT checked_at, result FROM snapshot WHERE id = 1").get() as
+    { checked_at: number; result: string } | undefined;
+  return row && { checkedAt: row.checked_at, result: JSON.parse(row.result) };
 }
 
 async function beginRequest(db: DatabaseSync): Promise<boolean> {
