@@ -1,6 +1,6 @@
 # Brew Changelog
 
-## [Rex terminal] - {PR_MERGE_DATE}
+## [Rex terminal] - 2026-12-11
 
 - New: Rex is a choice for the Terminal Application preference. Run in Terminal opens a new tab in the local Rex session that Rex shows. When Rex shows a session on a remote host, or no session, the command runs in a new session on this Mac
 
