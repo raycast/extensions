@@ -1,6 +1,6 @@
 # Guitar Tools Changelog
 
-## [Continuous Tuner and Metronome] - {PR_MERGE_DATE}
+## [Continuous Tuner and Metronome] - 2026-12-11
 
 - Keep one audio capture open instead of restarting SoX for each half-second recording.
 - Add a vertical cents gauge, large note display, input level and clear capture errors.
