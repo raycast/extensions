@@ -5,15 +5,17 @@ export function ModelPicker({
   profiles,
   selected,
   onSelect,
+  retry = false,
 }: {
   profiles: Profile[];
-  selected: string;
+  selected?: string;
+  retry?: boolean;
   onSelect: (profile: Profile) => Promise<boolean>;
 }) {
   const { pop } = useNavigation();
   return (
     <List
-      navigationTitle="Switch Model"
+      navigationTitle={retry ? "Retry with Another Model" : "Switch Model"}
       searchBarPlaceholder="Search model profiles…"
       selectedItemId={selected}
     >
@@ -28,7 +30,7 @@ export function ModelPicker({
           actions={
             <ActionPanel>
               <Action
-                title="Select Model"
+                title={retry ? "Retry with This Model" : "Select Model"}
                 icon={Icon.CheckCircle}
                 onAction={async () => {
                   if (await onSelect(profile)) pop();

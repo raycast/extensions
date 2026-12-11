@@ -103,6 +103,17 @@ export function completionURL(endpoint: string): string {
   return url.toString();
 }
 
+// Only the official service hosts require a key here. Compatible servers may be anonymous.
+export function missingApiKey({
+  endpoint,
+  apiKey,
+}: Pick<ChatConfig, "endpoint" | "apiKey">): string | undefined {
+  if (apiKey?.trim()) return;
+  const hostname = new URL(completionURL(endpoint)).hostname.replace(/\.$/, "");
+  if (hostname === "api.deepseek.com") return "DeepSeek requires an API key.";
+  if (hostname === "api.openai.com") return "OpenAI requires an API key.";
+}
+
 export function isOfficialDeepSeek(endpoint: string): boolean {
   try {
     const url = new URL(completionURL(endpoint));

@@ -14,6 +14,8 @@ import type { SelectionSnapshot } from "../lib/selection";
 import { raycastSelection } from "../lib/raycast-selection";
 import {
   type PromptTemplate,
+  type WorkflowMode,
+  commandProfileId,
   resolveTemplates,
   templateInstructions,
 } from "../lib/settings";
@@ -41,12 +43,18 @@ function TemplatePicker({
   replace: boolean;
 }) {
   const { push } = useNavigation();
+  function profileFor(template: PromptTemplate) {
+    const id = commandProfileId(
+      store.settings,
+      replace ? "replace-selected" : "custom-action",
+      template,
+    );
+    return store.profiles.find((item) => item.id === id) ?? store.profiles[0];
+  }
   async function choose(template: PromptTemplate) {
+    const profile = profileFor(template);
     if (replace) {
       if (!selection?.app) return;
-      const profile =
-        store.profiles.find((item) => item.id === template.profileId) ??
-        store.profiles[0];
       if (
         !(await confirmAlert({
           title: `Replace Selected Text with ${template.name}?`,
@@ -65,6 +73,7 @@ function TemplatePicker({
         profiles={store.profiles}
         start={{
           ...templateStart(template, store.language, selection),
+          profileId: profile.id,
           replaceTarget: replace ? selection : undefined,
         }}
       />,
@@ -82,10 +91,7 @@ function TemplatePicker({
           key={template.id}
           title={template.name}
           icon={Icon.Document}
-          subtitle={
-            store.profiles.find((profile) => profile.id === template.profileId)
-              ?.name
-          }
+          subtitle={profileFor(template).name}
           detail={
             <List.Item.Detail
               markdown={`## ${template.name}\n\n${templateInstructions(template, store.language)}\n\n${selection ? "_Selected text will be sent when you run this template._" : "_No selected text found. You can enter text manually._"}`}
@@ -106,16 +112,6 @@ function TemplatePicker({
   );
 }
 
-type WorkflowMode =
-  | "chat"
-  | "ask-selected"
-  | "custom-action"
-  | "replace-selected"
-  | "summarize"
-  | "translate"
-  | "rewrite"
-  | "fix-writing";
-
 export function WorkflowEntry({
   mode,
   query,
@@ -130,13 +126,16 @@ export function WorkflowEntry({
   if (store.loading || store.error || store.credentialWarning)
     return <SettingsStatus store={store} />;
   if (loading) return <Detail isLoading markdown="Reading selected text…" />;
-  if (mode === "chat")
-    return <ChatView profiles={store.profiles} start={chatStart(query)} />;
-  if (mode === "ask-selected")
+  if (mode === "chat" || mode === "ask-selected")
     return (
       <ChatView
         profiles={store.profiles}
-        start={askSelectedStart(query, selection)}
+        start={{
+          ...(mode === "chat"
+            ? chatStart(query)
+            : askSelectedStart(query, selection)),
+          profileId: commandProfileId(store.settings, mode),
+        }}
       />
     );
   if (mode === "custom-action" || mode === "replace-selected")
@@ -155,7 +154,12 @@ export function WorkflowEntry({
   return (
     <ChatView
       profiles={store.profiles}
-      start={templateStart(template, language ?? store.language, selection)}
+      start={{
+        ...templateStart(template, language ?? store.language, selection),
+        profileId: commandProfileId(store.settings, mode, template),
+        previewTarget:
+          mode === "rewrite" || mode === "fix-writing" ? selection : undefined,
+      }}
     />
   );
 }

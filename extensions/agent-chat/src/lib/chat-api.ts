@@ -2,6 +2,7 @@ import {
   type ChatConfig,
   type TokenUsage,
   completionURL,
+  missingApiKey,
   modelId,
   requestParameters,
 } from "./model.ts";
@@ -124,6 +125,8 @@ export async function* streamChat(
   request: typeof fetch = fetch,
 ): AsyncGenerator<StreamEvent> {
   signal.throwIfAborted();
+  const keyError = missingApiKey(config);
+  if (keyError) throw new Error(keyError);
   const parameters = requestParameters(config);
   const headers: Record<string, string> = {
     "Content-Type": "application/json",

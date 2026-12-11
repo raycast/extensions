@@ -19,10 +19,13 @@ import {
   upsert,
 } from "../lib/settings";
 import { ProfileEditor } from "./model-profile-form";
+import { CommandDefaults } from "./command-defaults";
+import { useConnectionTest } from "../hooks/use-connection-test";
 import { TemplateEditor } from "./prompt-template-form";
 import { SettingsStatus } from "./settings-status";
 
 function ModelSettings({ store }: { store: SettingsState }) {
+  const testConnection = useConnectionTest();
   const saveProfile = (profile: Profile) =>
     store.update((settings) => ({
       ...settings,
@@ -48,6 +51,16 @@ function ModelSettings({ store }: { store: SettingsState }) {
     />
   );
   async function deleteProfile(profile: Profile) {
+    if (
+      Object.values(store.settings.commandModels ?? {}).includes(profile.id)
+    ) {
+      await showToast(
+        Toast.Style.Failure,
+        "Profile is in use",
+        "Choose another model in Command Defaults first.",
+      );
+      return;
+    }
     if (
       store.settings.templates.some(
         (template) => template.profileId === profile.id,
@@ -123,6 +136,11 @@ function ModelSettings({ store }: { store: SettingsState }) {
                     />
                   </>
                 )}
+                <Action
+                  title="Test Model Connection"
+                  icon={Icon.Network}
+                  onAction={() => testConnection(profile)}
+                />
                 {addProfile}
                 {addTemplate}
               </ActionPanel>
@@ -133,6 +151,21 @@ function ModelSettings({ store }: { store: SettingsState }) {
           title="Add Model Profile"
           icon={Icon.Plus}
           actions={<ActionPanel>{addProfile}</ActionPanel>}
+        />
+      </List.Section>
+      <List.Section title="Commands">
+        <List.Item
+          title="Command Defaults"
+          subtitle="Choose a model for each command"
+          icon={Icon.List}
+          actions={
+            <ActionPanel>
+              <Action.Push
+                title="Edit Command Defaults"
+                target={<CommandDefaults store={store} />}
+              />
+            </ActionPanel>
+          }
         />
       </List.Section>
       <List.Section title="Prompt Templates">

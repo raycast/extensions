@@ -49,6 +49,32 @@ async function loadSettings() {
   return { defaults, settings };
 }
 
+// Reload the blocked profile without restarting the command or silently changing its destination.
+export async function reloadBlockedProfile(
+  previous: Profile,
+): Promise<Profile> {
+  const { defaults, settings } = await loadSettings();
+  const profile =
+    previous.id === DEFAULT_PROFILE_ID
+      ? defaults.profile
+      : settings.profiles.find((p) => p.id === previous.id);
+  if (!profile || profile.endpoint !== previous.endpoint)
+    throw new Error(
+      "The model endpoint changed or was removed. Relaunch the command to use the new configuration.",
+    );
+  if (
+    profile.id === DEFAULT_PROFILE_ID &&
+    credentialBindingAction(
+      settings.defaultCredential,
+      credentialBinding(profile),
+    ) === "confirm"
+  )
+    throw new Error(
+      "Confirm the changed default endpoint in Manage AI Settings first.",
+    );
+  return profile;
+}
+
 export function useSettings() {
   // Do not persist a second copy of credentials in a cached data hook.
   const {

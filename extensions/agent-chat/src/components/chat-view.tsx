@@ -5,8 +5,17 @@ import {
   Icon,
   Keyboard,
   List,
+  PopToRootType,
+  closeMainWindow,
+  showToast,
+  Toast,
   openExtensionPreferences,
 } from "@raycast/api";
+import { useEffect, useMemo, useState } from "react";
+import { showFailureToast } from "@raycast/utils";
+import { reloadBlockedProfile } from "../hooks/use-settings";
+import { ManageSettings } from "./settings-view";
+import { createHiddenReplyReminder } from "../lib/hidden-reply";
 import { useWorkflowSession } from "../hooks/use-workflow-session";
 import { useAccountBalance } from "../hooks/use-account-balance";
 import {
@@ -24,10 +33,16 @@ import {
   previewText,
   rowStatus,
 } from "../lib/chat-presentation";
-import { type Profile, modelId, DEFAULT_PROFILE_ID } from "../lib/model";
+import {
+  type Profile,
+  modelId,
+  DEFAULT_PROFILE_ID,
+  missingApiKey,
+} from "../lib/model";
 import type { ChatStart, ReplacementOutcome } from "../lib/workflow";
 import { ModelPicker } from "./model-picker";
 import { ChatMetadata } from "./chat-metadata";
+import { ChangePreview } from "./change-preview";
 import {
   FollowUpComposer,
   MessageComposer,
@@ -177,7 +192,7 @@ function MessageBrowser({
 }
 
 export function ChatView({
-  profiles,
+  profiles: initialProfiles,
   start = {},
   pushed = false,
 }: {
@@ -185,10 +200,13 @@ export function ChatView({
   start?: ChatStart;
   pushed?: boolean;
 }) {
+  const [profiles, setProfiles] = useState(initialProfiles);
   const {
     chat,
     intent,
     replacementOutcome,
+    preview,
+    applyPreview,
     profile,
     draft,
     setDraft,
@@ -197,11 +215,29 @@ export function ChatView({
     locked,
     sendText,
     regenerateLatest,
+    retryWithModel,
     selectProfile,
     newChat,
     cancelAutomaticReplacement,
   } = useWorkflowSession(profiles, start);
 
+  const reminder = useMemo(
+    () =>
+      createHiddenReplyReminder(
+        chat.session,
+        () => closeMainWindow({ popToRootType: PopToRootType.Suspended }),
+        async (status) => {
+          await showToast(
+            status === "complete" ? Toast.Style.Success : Toast.Style.Failure,
+            status === "complete"
+              ? "Agent Chat: reply ready"
+              : "Agent Chat: request failed",
+          );
+        },
+      ),
+    [chat.session],
+  );
+  useEffect(() => reminder.cancel, [reminder]);
   const latest = chat.turns.at(-1);
   const balance = useAccountBalance(
     profile,
@@ -241,6 +277,49 @@ export function ChatView({
       onAction={openExtensionPreferences}
     />
   );
+
+  const keyError = missingApiKey(profile);
+  if (keyError) {
+    const isDefault = profile.id === DEFAULT_PROFILE_ID;
+    return (
+      <Detail
+        navigationTitle={title}
+        markdown={`# API key needed\n\n${keyError} Nothing was sent to this model.\n\n${isDefault ? "Add the key in Extension Preferences" : "Edit this profile in Manage AI Settings"}, then return and choose **Reload Model Settings**. Your input stays in this session; reloading will not send it.`}
+        actions={
+          <ActionPanel>
+            {isDefault ? (
+              preferences
+            ) : (
+              <Action.Push
+                title="Manage AI Settings"
+                icon={Icon.Gear}
+                target={<ManageSettings />}
+              />
+            )}
+            <Action
+              title="Reload Model Settings"
+              icon={Icon.ArrowClockwise}
+              onAction={async () => {
+                try {
+                  const updated = await reloadBlockedProfile(profile);
+                  const error = missingApiKey(updated);
+                  if (error) throw new Error(error);
+                  setProfiles((current) =>
+                    current.map((p) => (p.id === updated.id ? updated : p)),
+                  );
+                } catch (error) {
+                  await showFailureToast(error, {
+                    title: "Could not reload model settings",
+                  });
+                }
+              }}
+            />
+            {profiles.length > 1 && modelPicker}
+          </ActionPanel>
+        }
+      />
+    );
+  }
 
   if (!latest && !locked) {
     return (
@@ -289,8 +368,6 @@ export function ChatView({
     running: chat.running,
     replacing,
     latest,
-    // One-shot text workflows are designed around using their result immediately.
-    copyFirst: Boolean(intent.instructions && chat.turns.length === 1),
   });
   const continueChat = (
     <Action.Push
@@ -298,6 +375,8 @@ export function ChatView({
       icon={Icon.ArrowRight}
       target={
         <FollowUpComposer
+          history={chat.turns}
+          replacement={replacementOutcome}
           initialText={draft}
           onDraftChange={setDraft}
           onSubmit={submit}
@@ -337,12 +416,12 @@ export function ChatView({
       />
     ),
     retry,
-    copy,
     compose: continueChat,
   };
 
   return (
     <Detail
+      key={latest?.id}
       navigationTitle={title}
       isLoading={locked}
       metadata={
@@ -355,17 +434,45 @@ export function ChatView({
       }
       markdown={
         latest
-          ? conversationMarkdown(chat.turns, replacementOutcome)
+          ? conversationMarkdown(chat.turns, replacementOutcome, "newest-first")
           : "_Preparing your request…_"
       }
       actions={
         <ActionPanel>
           <ActionPanel.Section>
             {primaryActions[primary]}
+            {!locked && preview && (
+              <Action.Push
+                title="Preview Changes"
+                icon={Icon.Eye}
+                target={<ChangePreview turn={preview} apply={applyPreview} />}
+              />
+            )}
+            {chat.running && !replacing && (
+              <Action
+                title="Hide Raycast While Generating"
+                icon={Icon.Minimize}
+                shortcut={{ modifiers: ["ctrl", "shift"], key: "h" }}
+                onAction={reminder.hide}
+              />
+            )}
             {!locked && primary !== "compose" && continueChat}
-            {!replacing && primary !== "copy" && copy}
+            {!replacing && copy}
             {!locked && latest && <PasteResponse turn={latest} />}
             {!locked && primary !== "retry" && retry}
+            {!locked && latest && profiles.length > 1 && (
+              <Action.Push
+                title="Retry with Another Model"
+                icon={Icon.ArrowClockwise}
+                target={
+                  <ModelPicker
+                    retry
+                    profiles={profiles.filter((p) => p.id !== profile.id)}
+                    onSelect={(next) => retryWithModel(latest.id, next)}
+                  />
+                }
+              />
+            )}
           </ActionPanel.Section>
           {!locked && (
             <ActionPanel.Section title="Conversation">
@@ -375,6 +482,8 @@ export function ChatView({
                 shortcut={multilineShortcut}
                 target={
                   <FollowUpComposer
+                    history={chat.turns}
+                    replacement={replacementOutcome}
                     initialText={draft}
                     onDraftChange={setDraft}
                     onSubmit={submit}
@@ -382,6 +491,21 @@ export function ChatView({
                   />
                 }
               />
+              {chat.turns.length > 1 && (
+                <Action.Push
+                  title="View Full Conversation"
+                  icon={Icon.SpeechBubble}
+                  target={
+                    <TextDetail
+                      title="Full Conversation"
+                      text={conversationMarkdown(
+                        chat.turns,
+                        replacementOutcome,
+                      )}
+                    />
+                  }
+                />
+              )}
               {modelPicker}
               {reset}
               <Action.CopyToClipboard

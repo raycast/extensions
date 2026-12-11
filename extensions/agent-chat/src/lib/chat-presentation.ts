@@ -6,18 +6,15 @@ export function conversationPrimaryAction({
   running,
   replacing,
   latest,
-  copyFirst = false,
 }: {
   running: boolean;
   replacing: boolean;
   latest?: Turn;
-  copyFirst?: boolean;
-}): "stop" | "cancelReplacement" | "retry" | "copy" | "compose" {
+}): "stop" | "cancelReplacement" | "retry" | "compose" {
   if (running) return "stop";
   if (replacing) return "cancelReplacement";
   if (latest?.status === "error" || latest?.status === "stopped")
     return "retry";
-  if (copyFirst && latest?.answer) return "copy";
   return "compose";
 }
 
@@ -83,18 +80,24 @@ function questionMarkdown(turn: Turn): string {
   return `> **You** · ${quoted}${turn.context ? "\n> \n> _Selected text attached_" : ""}`;
 }
 
-/** A single chronological reading surface; each answer retains its native Markdown. */
+/** Display order never changes the chronological history sent to the model. */
 export function conversationMarkdown(
   turns: readonly Turn[],
   replacement?: ReplacementOutcome,
+  order: "oldest-first" | "newest-first" = "oldest-first",
 ): string {
+  const ordered = order === "newest-first" ? [...turns].reverse() : turns;
   return (
-    turns
-      .map((turn) =>
-        [questionMarkdown(turn), answerMarkdown(turn, replacement)]
-          .filter(Boolean)
-          .join("\n\n"),
-      )
+    ordered
+      .map((turn, index) => {
+        const answer = answerMarkdown(turn, replacement);
+        // A streaming code block must not absorb the older turns below it.
+        const body =
+          turn.status === "streaming" && index < ordered.length - 1
+            ? closeCodeFence(answer)
+            : answer;
+        return [questionMarkdown(turn), body].filter(Boolean).join("\n\n");
+      })
       // One quiet spacer paragraph gives turn boundaries more breathing room than
       // ordinary paragraphs. Blank Markdown lines alone collapse in native Detail.
       .join("\n\n&nbsp;\n\n")

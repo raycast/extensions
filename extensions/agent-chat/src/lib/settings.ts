@@ -14,7 +14,32 @@ export type PromptTemplate = {
   profileId?: string;
 };
 export type CredentialBinding = { endpoint: string; keyFingerprint: string };
+export const commandNames = {
+  chat: "Chat with AI",
+  "ask-selected": "Ask Selected Text",
+  summarize: "Summarize",
+  translate: "Translate",
+  rewrite: "Rewrite",
+  "fix-writing": "Fix Writing",
+  "custom-action": "Custom Action",
+  "replace-selected": "Replace Selected Text",
+} as const;
+export type WorkflowMode = keyof typeof commandNames;
+export const workflowModes = Object.keys(commandNames) as WorkflowMode[];
+export type CommandModels = Partial<Record<WorkflowMode, string>>;
+
+export function commandProfileId(
+  settings: Settings,
+  mode: WorkflowMode,
+  template?: PromptTemplate,
+): string {
+  return (
+    settings.commandModels?.[mode] ?? template?.profileId ?? DEFAULT_PROFILE_ID
+  );
+}
+
 export type Settings = {
+  commandModels?: CommandModels;
   version: 1;
   profiles: Profile[];
   templates: PromptTemplate[];
@@ -164,6 +189,19 @@ export function decodeSettings(raw: string | undefined): Settings {
     validateProfile(profile);
     profileIds.add(profile.id);
   }
+  if (
+    value.commandModels !== undefined &&
+    (!value.commandModels ||
+      typeof value.commandModels !== "object" ||
+      Array.isArray(value.commandModels) ||
+      Object.entries(value.commandModels).some(
+        ([mode, id]) =>
+          !Object.hasOwn(commandNames, mode) || !profileIds.has(id),
+      ))
+  )
+    throw new Error(
+      "Stored command defaults contain an invalid command or a missing profile.",
+    );
   const templateIds = new Set<string>();
   for (const template of value.templates) {
     if (
@@ -189,6 +227,10 @@ export function upsert<T extends { id: string }>(items: T[], item: T): T[] {
 }
 
 export function removeProfile(settings: Settings, id: string): Settings {
+  if (Object.values(settings.commandModels ?? {}).includes(id))
+    throw new Error(
+      "Choose another model in Command Defaults before deleting this profile.",
+    );
   if (settings.templates.some((template) => template.profileId === id))
     throw new Error(
       "Choose another model in the associated prompt templates before deleting this profile.",

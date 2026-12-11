@@ -33,7 +33,7 @@
           "name": "query",
           "placeholder": "Question",
           "type": "text",
-          "required": false
+          "required": true
         }
       ]
     },
