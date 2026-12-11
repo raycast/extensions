@@ -301,6 +301,7 @@ export interface OperationsSnapshot {
   app: IpcAppInfo | null;
   operations: OperationInfo[];
   history: OperationHistoryEntry[];
+  historyError: string | null;
 }
 
 export interface ManagersSourcesSnapshot {
@@ -308,4 +309,5 @@ export interface ManagersSourcesSnapshot {
   app: IpcAppInfo | null;
   managers: ManagerInfo[];
   sources: SourceInfo[];
+  sourcesError: string | null;
 }

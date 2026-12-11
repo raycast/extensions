@@ -13,7 +13,7 @@ import {
 import { FormValidation, useForm, usePromise } from "@raycast/utils";
 import { useMemo, useRef, useState } from "react";
 import { ErrorEmptyView, runUniGetAction } from "./components/ErrorEmptyView";
-import { useCachedQuery } from "./lib/cache";
+import { readCachedEntry, useCachedQuery } from "./lib/cache";
 import {
   addSource,
   fetchManagerMaintenance,
@@ -42,7 +42,13 @@ import {
   modShortcut,
   shortenHomePath,
 } from "./lib/format";
-import type { ManagerInfo, ManagerListingHealth, ManagerMaintenanceInfo, SourceInfo } from "./lib/types";
+import type {
+  ManagerInfo,
+  ManagerListingHealth,
+  ManagerMaintenanceInfo,
+  ManagersSourcesSnapshot,
+  SourceInfo,
+} from "./lib/types";
 
 type ViewFilter = "all" | "managers" | "sources";
 
@@ -351,19 +357,31 @@ function ManagerMaintenanceView({ manager, onMutated }: { manager: ManagerInfo; 
 
 export default function ManagersSourcesCommand() {
   const configFingerprint = getConfigFingerprint(readClientConfig());
+  const cacheKey = `managers-sources:${configFingerprint}`;
   const [filter, setFilter] = useState<ViewFilter>("all");
 
   const { data, error, isLoading, isStale, revalidate } = useCachedQuery({
-    cacheKey: `managers-sources:${configFingerprint}`,
-    fetcher: (signal) => fetchManagersSourcesSnapshot(signal),
+    cacheKey,
+    fetcher: async (signal) => {
+      const snapshot = await fetchManagersSourcesSnapshot(signal);
+      if (snapshot.sourcesError) {
+        const cached = readCachedEntry<ManagersSourcesSnapshot>(cacheKey);
+        if (cached && cached.data.sources.length > 0) {
+          return { ...snapshot, sources: cached.data.sources };
+        }
+      }
+      return snapshot;
+    },
     failureToastTitle: "Failed to Load Managers & Sources",
   });
 
   const managers = data?.managers ?? [];
   const sources = data?.sources ?? [];
+  const sourcesError = data?.sourcesError ?? null;
   const showManagers = filter === "all" || filter === "managers";
   const showSources = filter === "all" || filter === "sources";
-  const visibleCount = (showManagers ? managers.length : 0) + (showSources ? sources.length : 0);
+  const visibleCount =
+    (showManagers ? managers.length : 0) + (showSources ? sources.length + (sourcesError ? 1 : 0) : 0);
 
   const sectionSubtitle = useMemo(() => {
     const parts: string[] = [];
@@ -456,6 +474,8 @@ export default function ManagersSourcesCommand() {
     >
       {hasErrorWithoutData && error ? (
         <ErrorEmptyView error={error} onRetry={revalidate} />
+      ) : filter === "sources" && sourcesError && sources.length === 0 ? (
+        <ErrorEmptyView error={new Error(sourcesError)} onRetry={revalidate} />
       ) : visibleCount === 0 && !isLoading ? (
         <List.EmptyView
           icon={Icon.HardDrive}
@@ -584,11 +604,25 @@ export default function ManagersSourcesCommand() {
             </List.Section>
           )}
 
-          {showSources && sources.length > 0 && (
+          {showSources && (sources.length > 0 || sourcesError) && (
             <List.Section
               title={`Package Sources (${sources.length})`}
-              subtitle={!showManagers ? sectionSubtitle : undefined}
+              subtitle={sourcesError ? "Failed to refresh sources" : !showManagers ? sectionSubtitle : undefined}
             >
+              {sourcesError && (
+                <List.Item
+                  key="src-error"
+                  icon={{ source: Icon.Warning, tintColor: Color.Red }}
+                  title="Failed to Load Package Sources"
+                  subtitle={sourcesError}
+                  actions={
+                    <ActionPanel>
+                      <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+                      <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+                    </ActionPanel>
+                  }
+                />
+              )}
               {sources.map((source) => {
                 const hasUrl = isHttpUrl(source.url);
                 const accessories: List.Item.Accessory[] = [];

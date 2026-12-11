@@ -347,10 +347,7 @@ export function PackageDetailView({ pkg, context, onMutated }: PackageDetailView
               </>
             )}
             {context !== "search" && (
-              <>
-                <Action title="Reinstall Package" icon={Icon.ArrowClockwise} onAction={handleReinstall} />
-                <Action title="Repair Package" icon={Icon.WrenchScrewdriver} onAction={handleRepair} />
-              </>
+              <Action title="Reinstall Package" icon={Icon.ArrowClockwise} onAction={handleReinstall} />
             )}
             <Action title="Download Installer" icon={Icon.SaveDocument} onAction={handleDownload} />
             {context !== "search" && (
@@ -374,6 +371,12 @@ export function PackageDetailView({ pkg, context, onMutated }: PackageDetailView
 
           {context !== "search" && (
             <ActionPanel.Section title="Danger Zone">
+              <Action
+                title="Repair Package"
+                icon={Icon.WrenchScrewdriver}
+                style={Action.Style.Destructive}
+                onAction={handleRepair}
+              />
               <Action
                 title="Uninstall Package"
                 icon={Icon.Trash}

@@ -279,7 +279,7 @@ export default function SoftwareUpdatesCommand() {
                       <Action
                         title={showDetail ? "Hide Detail Pane" : "Show Detail Pane"}
                         icon={Icon.Sidebar}
-                        shortcut={modShortcut([], "d")}
+                        shortcut={modShortcut(["shift"], "d")}
                         onAction={() => setShowDetail((prev) => !prev)}
                       />
                       {!isLegacy && (

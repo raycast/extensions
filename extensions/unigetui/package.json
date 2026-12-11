@@ -99,11 +99,10 @@
     },
     {
       "name": "configDirectory",
-      "type": "textfield",
+      "type": "directory",
       "required": false,
       "default": "",
       "title": "UniGetUI Configuration Folder",
-      "placeholder": "Auto-detect Configuration directory",
       "description": "Optional path to UniGetUI's Configuration folder containing IpcApiEndpoints or CurrentSessionToken (useful for portable installs)."
     },
     {

@@ -1,10 +1,11 @@
 import { Action, ActionPanel, Color, Detail, Icon, Keyboard, List, openExtensionPreferences } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ErrorEmptyView, runUniGetAction } from "./components/ErrorEmptyView";
-import { useCachedQuery } from "./lib/cache";
+import { readCachedEntry, useCachedQuery } from "./lib/cache";
 import {
   cancelOperation,
+  fetchOperation,
   fetchOperationOutput,
   fetchOperationsSnapshot,
   forgetOperation,
@@ -29,9 +30,14 @@ import {
   modShortcut,
   formatTimestamp,
 } from "./lib/format";
-import type { OperationHistoryEntry, OperationInfo } from "./lib/types";
+import type { OperationHistoryEntry, OperationInfo, OperationsSnapshot } from "./lib/types";
 
 type OperationsFilter = "all" | "active" | "history";
+
+function isOperationActive(status: string | undefined): boolean {
+  const normalized = (status ?? "").trim().toLowerCase();
+  return normalized === "running" || normalized === "inqueue" || normalized === "queued";
+}
 
 function formatRetryTitle(mode: string): string {
   switch (mode.toLowerCase()) {
@@ -69,14 +75,21 @@ function formatQueueActionTitle(action: string): string {
   }
 }
 
-function OperationOutputView({ op, onMutated }: { op: OperationInfo; onMutated: () => void }) {
+function OperationOutputView({ op: initialOp, onMutated }: { op: OperationInfo; onMutated: () => void }) {
   const abortable = useRef<AbortController | undefined>(undefined);
   const { data, error, isLoading, revalidate } = usePromise(
     async (id: string) => {
       const signal = abortable.current?.signal;
-      return fetchOperationOutput(id, 250, signal);
+      const [output, liveOp] = await Promise.all([
+        fetchOperationOutput(id, 250, signal),
+        fetchOperation(id, signal).catch((err: unknown) => {
+          if (err instanceof Error && err.name === "AbortError") throw err;
+          return null;
+        }),
+      ]);
+      return { output, liveOp };
     },
-    [op.id],
+    [initialOp.id],
     {
       abortable,
       failureToastOptions: {
@@ -85,10 +98,30 @@ function OperationOutputView({ op, onMutated }: { op: OperationInfo; onMutated: 
     },
   );
 
+  const op = data?.liveOp ?? initialOp;
+  const isActive = isOperationActive(op.status);
+  const wasActiveRef = useRef(isActive);
+
+  useEffect(() => {
+    if (wasActiveRef.current && !isActive) {
+      onMutated();
+    }
+    wasActiveRef.current = isActive;
+  }, [isActive, onMutated]);
+
+  useEffect(() => {
+    if (!isActive) return;
+    const timer = setInterval(() => {
+      revalidate();
+    }, 2500);
+    return () => clearInterval(timer);
+  }, [isActive, revalidate]);
+
+  const outputResult = data?.output;
   const outputText = useMemo(() => {
-    if (!data?.output || data.output.length === 0) return "";
-    return data.output.map((line) => line.text).join("\n");
-  }, [data]);
+    if (!outputResult?.output || outputResult.output.length === 0) return "";
+    return outputResult.output.map((line) => line.text).join("\n");
+  }, [outputResult]);
 
   const statusVisual = getOperationStatusVisual(op.status);
 
@@ -104,7 +137,7 @@ function OperationOutputView({ op, onMutated }: { op: OperationInfo; onMutated: 
     if (op.systemRestartRequired) {
       parts.push("> **Restart Required:** This operation completed, but a machine restart is required.");
     }
-    if (error && !data) {
+    if (error && !outputResult) {
       parts.push(`Could not load operation output: ${escapeMarkdownText(error.message)}`);
     } else if (outputText) {
       parts.push(buildSafeCodeBlock(outputText, "text"));
@@ -112,7 +145,7 @@ function OperationOutputView({ op, onMutated }: { op: OperationInfo; onMutated: 
       parts.push("_No console output recorded yet for this operation._");
     }
     return parts.join("\n\n");
-  }, [displayTitle, op, error, data, outputText, isLoading]);
+  }, [displayTitle, op, error, outputResult, outputText, isLoading]);
 
   const handleRetry = async (mode: string) => {
     await runUniGetAction({
@@ -176,7 +209,7 @@ function OperationOutputView({ op, onMutated }: { op: OperationInfo; onMutated: 
           <Detail.Metadata.Label title="Kind" text={formatActionLabel(op.kind || "operation")} />
           {op.package && <Detail.Metadata.Label title="Package" text={`${op.package.name} (${op.package.id})`} />}
           {op.queuePosition !== null && <Detail.Metadata.Label title="Queue Position" text={`#${op.queuePosition}`} />}
-          <Detail.Metadata.Label title="Output Lines" text={`${data?.lineCount ?? op.outputLineCount}`} />
+          <Detail.Metadata.Label title="Output Lines" text={`${outputResult?.lineCount ?? op.outputLineCount}`} />
           {op.systemRestartRequired && <Detail.Metadata.Label title="Restart Required" text="Yes" />}
         </Detail.Metadata>
       }
@@ -275,20 +308,41 @@ function HistoryDetailView({ entry }: { entry: OperationHistoryEntry }) {
 
 export default function OperationsCommand() {
   const configFingerprint = getConfigFingerprint(readClientConfig());
+  const cacheKey = `operations:${configFingerprint}`;
   const [filter, setFilter] = useState<OperationsFilter>("all");
 
   const { data, error, isLoading, isStale, revalidate } = useCachedQuery({
-    cacheKey: `operations:${configFingerprint}`,
-    fetcher: (signal) => fetchOperationsSnapshot(signal),
+    cacheKey,
+    fetcher: async (signal) => {
+      const snapshot = await fetchOperationsSnapshot(signal);
+      if (snapshot.historyError) {
+        const cached = readCachedEntry<OperationsSnapshot>(cacheKey);
+        if (cached && cached.data.history.length > 0) {
+          return { ...snapshot, history: cached.data.history };
+        }
+      }
+      return snapshot;
+    },
     failureToastTitle: "Failed to Load Operations",
   });
 
-  const operations = data?.operations ?? [];
-  const history = data?.history ?? [];
+  const operations = useMemo(() => data?.operations ?? [], [data?.operations]);
+  const history = useMemo(() => data?.history ?? [], [data?.history]);
+  const historyError = data?.historyError ?? null;
   const showActive = filter === "all" || filter === "active";
   const showHistory = filter === "all" || filter === "history";
+  const hasActiveOperations = useMemo(() => operations.some((op) => isOperationActive(op.status)), [operations]);
 
-  const visibleCount = (showActive ? operations.length : 0) + (showHistory ? history.length : 0);
+  useEffect(() => {
+    if (!hasActiveOperations) return;
+    const timer = setInterval(() => {
+      revalidate();
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [hasActiveOperations, revalidate]);
+
+  const visibleCount =
+    (showActive ? operations.length : 0) + (showHistory ? history.length + (historyError ? 1 : 0) : 0);
 
   const sectionSubtitle = useMemo(() => {
     const parts: string[] = [];
@@ -388,6 +442,8 @@ export default function OperationsCommand() {
     >
       {hasErrorWithoutData && error ? (
         <ErrorEmptyView error={error} onRetry={revalidate} />
+      ) : filter === "history" && historyError && history.length === 0 ? (
+        <ErrorEmptyView error={new Error(historyError)} onRetry={revalidate} />
       ) : visibleCount === 0 && !isLoading ? (
         <List.EmptyView
           icon={Icon.Terminal}
@@ -529,11 +585,31 @@ export default function OperationsCommand() {
             </List.Section>
           )}
 
-          {showHistory && history.length > 0 && (
+          {showHistory && (history.length > 0 || historyError) && (
             <List.Section
               title={`Operation History (${history.length})`}
-              subtitle={operations.length === 0 || !showActive ? sectionSubtitle : undefined}
+              subtitle={
+                historyError
+                  ? "Failed to refresh history"
+                  : operations.length === 0 || !showActive
+                    ? sectionSubtitle
+                    : undefined
+              }
             >
+              {historyError && (
+                <List.Item
+                  key="hist-error"
+                  icon={{ source: Icon.Warning, tintColor: Color.Red }}
+                  title="Failed to Load Operation History"
+                  subtitle={historyError}
+                  actions={
+                    <ActionPanel>
+                      <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+                      <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+                    </ActionPanel>
+                  }
+                />
+              )}
               {history.map((entry) => {
                 const statusVisual = getOperationStatusVisual(entry.status);
                 const versionText =

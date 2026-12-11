@@ -1076,7 +1076,7 @@ export async function fetchIgnoredUpdates(signal?: AbortSignal): Promise<Ignored
 }
 
 export async function fetchOperationsSnapshot(signal?: AbortSignal): Promise<OperationsSnapshot> {
-  const [opsRes, historySettled, appSettled] = await Promise.all([
+  const [opsRes, historyResult, appSettled] = await Promise.all([
     sendIpcRequest<OperationInfo[]>("GET", "/uniget/v1/operations", {
       signal,
       featureName: "Operations & History",
@@ -1085,8 +1085,14 @@ export async function fetchOperationsSnapshot(signal?: AbortSignal): Promise<Ope
       signal,
       featureName: "Operation History",
     }).then(
-      (r) => (Array.isArray(r.data) ? r.data : []),
-      () => [] as OperationHistoryEntry[],
+      (r) => ({ ok: true as const, data: Array.isArray(r.data) ? r.data : [] }),
+      (err: unknown) => {
+        if (err instanceof Error && err.name === "AbortError") throw err;
+        return {
+          ok: false as const,
+          error: err instanceof Error ? err.message : "Failed to load operation history.",
+        };
+      },
     ),
     sendIpcRequest<IpcAppInfo>("GET", "/uniget/v1/app", { signal, featureName: "App Status" }).then(
       (r) => r.data,
@@ -1102,8 +1108,17 @@ export async function fetchOperationsSnapshot(signal?: AbortSignal): Promise<Ope
     connection: opsRes.connection,
     app: appSettled,
     operations: Array.isArray(opsRes.data) ? opsRes.data : [],
-    history: historySettled,
+    history: historyResult.ok ? historyResult.data : [],
+    historyError: historyResult.ok ? null : historyResult.error,
   };
+}
+
+export async function fetchOperation(operationId: string, signal?: AbortSignal): Promise<OperationInfo> {
+  const res = await sendIpcRequest<OperationInfo>("GET", `/uniget/v1/operations/${encodeURIComponent(operationId)}`, {
+    signal,
+    featureName: "Operation Status",
+  });
+  return res.data;
 }
 
 export async function fetchOperationOutput(
@@ -1124,14 +1139,20 @@ export async function fetchOperationOutput(
 }
 
 export async function fetchManagersSourcesSnapshot(signal?: AbortSignal): Promise<ManagersSourcesSnapshot> {
-  const [managersRes, sourcesSettled, appSettled] = await Promise.all([
+  const [managersRes, sourcesResult, appSettled] = await Promise.all([
     sendIpcRequest<ManagerInfo[]>("GET", "/uniget/v1/managers", {
       signal,
       featureName: "Managers & Sources",
     }),
     sendIpcRequest<SourceInfo[]>("GET", "/uniget/v1/sources", { signal, featureName: "Sources" }).then(
-      (r) => (Array.isArray(r.data) ? r.data : []),
-      () => [] as SourceInfo[],
+      (r) => ({ ok: true as const, data: Array.isArray(r.data) ? r.data : [] }),
+      (err: unknown) => {
+        if (err instanceof Error && err.name === "AbortError") throw err;
+        return {
+          ok: false as const,
+          error: err instanceof Error ? err.message : "Failed to load package sources.",
+        };
+      },
     ),
     sendIpcRequest<IpcAppInfo>("GET", "/uniget/v1/app", { signal, featureName: "App Status" }).then(
       (r) => r.data,
@@ -1147,7 +1168,8 @@ export async function fetchManagersSourcesSnapshot(signal?: AbortSignal): Promis
     connection: managersRes.connection,
     app: appSettled,
     managers: Array.isArray(managersRes.data) ? managersRes.data : [],
-    sources: sourcesSettled,
+    sources: sourcesResult.ok ? sourcesResult.data : [],
+    sourcesError: sourcesResult.ok ? null : sourcesResult.error,
   };
 }
 

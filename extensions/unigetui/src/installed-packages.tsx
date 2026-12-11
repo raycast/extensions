@@ -256,7 +256,7 @@ export default function InstalledPackagesCommand() {
                       <Action
                         title={showDetail ? "Hide Detail Pane" : "Show Detail Pane"}
                         icon={Icon.Sidebar}
-                        shortcut={modShortcut([], "d")}
+                        shortcut={modShortcut(["shift"], "d")}
                         onAction={() => setShowDetail((prev) => !prev)}
                       />
                       <Action.Push
@@ -282,7 +282,6 @@ export default function InstalledPackagesCommand() {
                         icon={Icon.ArrowClockwise}
                         onAction={() => handleReinstall(pkg)}
                       />
-                      <Action title="Repair Package" icon={Icon.WrenchScrewdriver} onAction={() => handleRepair(pkg)} />
                       {pkg.version && <Action.CopyToClipboard title="Copy Version" content={pkg.version} />}
                       <Action
                         title="Refresh"
@@ -294,6 +293,12 @@ export default function InstalledPackagesCommand() {
                     </ActionPanel.Section>
 
                     <ActionPanel.Section title="Danger Zone">
+                      <Action
+                        title="Repair Package"
+                        icon={Icon.WrenchScrewdriver}
+                        style={Action.Style.Destructive}
+                        onAction={() => handleRepair(pkg)}
+                      />
                       <Action
                         title="Uninstall Package"
                         icon={Icon.Trash}
