@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Sinapsi.wiki MCP Server] - {PR_MERGE_DATE}
+
+- Add Sinapsi.wiki to the official registry: verified public wikis with cited sections. Hosted Streamable HTTP server at https://sinapsi.wiki/mcp/hub/, no sign-in to connect.
+
 ## [Add Zernio MCP Server] - 2026-12-11
 
 - Add Zernio to the official registry: a unified API for AI agents covering social posting on 15+ platforms, the inbox (DMs and comments), WhatsApp, ads on 10+ ad platforms and a Conversions API. Hosted Streamable HTTP server at https://mcp.zernio.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in or a Zernio API key.
