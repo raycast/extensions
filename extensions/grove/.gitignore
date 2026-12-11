@@ -1,0 +1,17 @@
+# Dependencies and build output
+/node_modules
+/dist
+
+# Raycast generated files
+raycast-env.d.ts
+compiled_raycast_rust
+compiled_raycast_swift
+.raycast-swift-build
+.swiftpm
+/rust/target
+
+# misc
+.DS_Store
+
+# Local tool settings
+.claude/settings.local.json
