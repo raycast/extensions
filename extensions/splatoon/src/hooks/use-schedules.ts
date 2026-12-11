@@ -1,4 +1,5 @@
 import { useCachedPromise, withCache } from "@raycast/utils";
+import { REVALIDATE_INTERVAL } from "../constants";
 import type { Schedule } from "../types/schedules";
 import { getUserAgent } from "../utils/get-user-agent";
 
@@ -13,7 +14,7 @@ const fetchSchedules = withCache(
     if (!response.ok) throw new Error(`Could not load schedules (HTTP ${response.status})`);
     return parse(response);
   },
-  { maxAge: 60 * 60 * 1000 },
+  { maxAge: REVALIDATE_INTERVAL },
 );
 
 export function useSchedules(url: string, parse: ScheduleParser) {

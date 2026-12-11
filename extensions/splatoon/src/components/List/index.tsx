@@ -1,13 +1,13 @@
 import { Icon, Image, List } from "@raycast/api";
 import { useCachedState } from "@raycast/utils";
 import { createContext, useContext, useMemo } from "react";
+import { REFRESH_INTERVAL } from "../../constants";
 import { useInterval } from "../../hooks/use-interval";
 import { useRerender } from "../../hooks/use-rerender";
 import type { Schedule, Stage } from "../../types/schedules";
 import { SchedulesListByMode } from "./SchedulesListByMode";
 import { SchedulesListByTime } from "./SchedulesListByTime";
 
-const REFRESH_INTERVAL = 30 * 1000;
 const GAMES_LIMIT = 8;
 const SORT_CACHE_KEY = "list-schedules-sort";
 

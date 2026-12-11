@@ -1,11 +1,9 @@
 import { Action, ActionPanel, Icon, LaunchType, Widget, launchCommand } from "@raycast/api";
+import { REFRESH_INTERVAL, REVALIDATE_INTERVAL } from "../../constants";
 import { useInterval } from "../../hooks/use-interval";
 import { useRerender } from "../../hooks/use-rerender";
 import type { Schedule } from "../../types/schedules";
 import { formatTimeRange } from "../../utils/format-time";
-
-const REFRESH_INTERVAL = 30 * 1000;
-const REVALIDATE_INTERVAL = 60 * 60 * 1000;
 
 interface SchedulesWidgetProps {
   command: string;
