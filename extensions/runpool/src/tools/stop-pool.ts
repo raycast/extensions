@@ -4,7 +4,7 @@ import { getStatus, runpool } from "../lib/runpool";
 type Input = {
   /**
    * The name of the pool to stand down, as reported by get-status. The pool's
-   * own short name such as "marfa", not the organisation or repository.
+   * own short name such as "acme", not the organisation or repository.
    */
   pool: string;
 };

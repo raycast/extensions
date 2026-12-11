@@ -290,8 +290,8 @@ export function stateLabel(pool: Pool, globallyPaused: boolean): string {
  * running job is what actually consumes the machine.
  *
  * The cost is that idle and offline both read `0/4`. That is correct for a
- * glance — both mean nothing is happening — and the list carries a state tag
- * for the times the difference matters.
+ * glance, since both mean nothing is happening, and the list carries a state
+ * tag for the times the difference matters.
  */
 export function fraction(pool: Pool): string {
   return `${pool.busy}/${pool.count}`;

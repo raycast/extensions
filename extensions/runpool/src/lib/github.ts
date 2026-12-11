@@ -28,6 +28,7 @@ type RawJob = {
   runner_name: string | null;
   runner_group_name: string | null;
   labels: string[];
+  created_at: string | null;
   started_at: string | null;
   completed_at: string | null;
   html_url: string;
@@ -69,6 +70,7 @@ export type WorkflowJob = {
   runnerName: string | null;
   runnerGroupName: string | null;
   labels: string[];
+  createdAt: string | null;
   startedAt: string | null;
   completedAt: string | null;
   url: string;
@@ -224,6 +226,7 @@ function toWorkflowJob(job: RawJob): WorkflowJob {
     runnerName: job.runner_name,
     runnerGroupName: job.runner_group_name,
     labels: job.labels ?? [],
+    createdAt: job.created_at ?? null,
     startedAt: job.started_at,
     completedAt: job.completed_at,
     url: job.html_url,
@@ -289,25 +292,75 @@ export async function enrichWorkflowRun(run: WorkflowRun, pools: Pool[], signal?
 }
 
 /** Only a handful of per-run requests should be in flight at once. */
+async function mapWithConcurrency<T, R>(items: T[], concurrency: number, map: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = [];
+  let next = 0;
+
+  async function worker() {
+    while (next < items.length) {
+      const index = next;
+      next += 1;
+      results[index] = await map(items[index]);
+    }
+  }
+
+  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, worker));
+  return results;
+}
+
 export async function enrichWorkflowRuns(
   runs: WorkflowRun[],
   pools: Pool[],
   signal?: AbortSignal,
   concurrency = 4,
 ): Promise<WorkflowRun[]> {
-  const enriched: WorkflowRun[] = [];
-  let next = 0;
+  return mapWithConcurrency(runs, concurrency, (run) => enrichWorkflowRun(run, pools, signal));
+}
 
-  async function worker() {
-    while (next < runs.length) {
-      const index = next;
-      next += 1;
-      enriched[index] = await enrichWorkflowRun(runs[index], pools, signal);
+/**
+ * Runs with a job nothing has picked up, across the given repositories,
+ * longest-waiting first.
+ *
+ * Built for a readout rather than a browser, so it asks GitHub as little as it
+ * can: one page of runs per repository, then jobs only for runs that have not
+ * finished. A completed run cannot be waiting, and fetching its jobs and pull
+ * requests the way the history view does would multiply the cost of every
+ * refresh by the length of the page.
+ *
+ * Only the newest page per repository is read. A run waiting behind a full
+ * page of newer ones is missed, which for a glance is the right trade.
+ */
+export async function findWaitingRuns(
+  repositories: string[],
+  signal?: AbortSignal,
+): Promise<{ runs: WorkflowRun[]; failures: SourceFailure[] }> {
+  const pages = await Promise.allSettled(
+    repositories.map((repository) => fetchSourcePage({ repository, nextPage: 1, hasMore: true, runs: [] }, signal)),
+  );
+
+  const failures: SourceFailure[] = [];
+  const open: WorkflowRun[] = [];
+  pages.forEach((page, index) => {
+    if (page.status === "fulfilled") open.push(...page.value.runs.filter((run) => run.status !== "completed"));
+    else failures.push({ repository: repositories[index], message: errorText(page.reason), error: page.reason });
+  });
+
+  // A run whose jobs cannot be read is left out rather than counted, for the
+  // reason `waitingJobs` gives: an unknown is not a wait. It is still reported
+  // as a failure, so a timeout or rate limit here cannot pass for "nothing".
+  const withJobs = await mapWithConcurrency(open, 4, async (run) => {
+    try {
+      return { ...run, jobs: await workflowRunJobs(run, signal) };
+    } catch (error) {
+      failures.push({ repository: run.repository, message: errorText(error), error });
+      return run;
     }
-  }
+  });
 
-  await Promise.all(Array.from({ length: Math.min(concurrency, runs.length) }, worker));
-  return enriched;
+  const runs = withJobs
+    .filter((run) => waitingJobs(run).length > 0)
+    .sort((left, right) => Date.parse(left.createdAt) - Date.parse(right.createdAt));
+  return { runs, failures };
 }
 
 export function runDuration(run: WorkflowRun, now = Date.now()): string | undefined {
@@ -316,6 +369,54 @@ export function runDuration(run: WorkflowRun, now = Date.now()): string | undefi
 
 export function jobDuration(job: WorkflowJob): string | undefined {
   return duration(job.startedAt, job.completedAt);
+}
+
+/**
+ * The job statuses that mean "GitHub has this and nothing has picked it up".
+ *
+ * `queued` is the ordinary one. The others come from deployment gates and
+ * reusable workflows, and treating only `queued` as waiting made a run held at
+ * one of those look like a run nobody was waiting for.
+ */
+const WAITING_JOB_STATUSES = new Set(["queued", "waiting", "requested", "pending"]);
+
+/**
+ * The jobs a run is waiting on, which is not the same question as whether the
+ * RUN says `queued`.
+ *
+ * A run reports `queued` from the moment GitHub accepts it until its first job
+ * starts, so a run whose jobs are all running still reads as queued at the run
+ * level for a while. Asking the jobs is the only way to tell a real wait from
+ * that lag, and it costs nothing: enrichment has already fetched them.
+ *
+ * A run whose jobs have not arrived yet returns nothing rather than guessing.
+ * Not enriched and enrichment-failed are indistinguishable here, and claiming a
+ * wait on either would put phantom rows in front of the reader.
+ */
+export function waitingJobs(run: WorkflowRun): WorkflowJob[] {
+  if (run.status === "completed" || !run.jobs) return [];
+  return run.jobs.filter((job) => WAITING_JOB_STATUSES.has(job.status));
+}
+
+/**
+ * How long a run has been waiting, measured from when its longest-waiting job
+ * was queued. The run's own age would count earlier jobs' work as waiting.
+ */
+export function waitedFor(run: WorkflowRun, now = Date.now()): string | undefined {
+  const queued = waitingJobs(run)
+    .map((job) => job.createdAt)
+    .filter((createdAt): createdAt is string => Boolean(createdAt))
+    .sort((left, right) => Date.parse(left) - Date.parse(right))[0];
+  return duration(queued ?? run.createdAt, new Date(now).toISOString());
+}
+
+/**
+ * The labels a waiting job is asking for, which is the actionable half of
+ * "why is this waiting". A pool that offers none of them is the answer.
+ */
+export function requestedLabels(jobs: WorkflowJob[]): string | undefined {
+  const labels = [...new Set(jobs.flatMap((job) => job.labels))].sort();
+  return labels.length ? labels.join(", ") : undefined;
 }
 
 function duration(startedAt: string | null, endedAt: string | null): string | undefined {
