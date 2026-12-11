@@ -52,7 +52,8 @@ export default function Command() {
         const accessories: List.Item.Accessory[] = [];
         if (space.separateSignIns) accessories.push({ icon: Icon.Person, tooltip: "Has its own sign-ins" });
         if (space.active) {
-          accessories.push({ text: `${data?.visibleTabCount ?? 0} tabs` });
+          const count = data?.visibleTabCount ?? 0;
+          accessories.push({ text: `${count} ${count === 1 ? "tab" : "tabs"}` });
           accessories.push({ tag: { value: "Showing", color: Color.Green } });
         }
         return (

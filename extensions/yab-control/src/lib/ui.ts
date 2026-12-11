@@ -1,7 +1,7 @@
 import { Color, Icon, LaunchType, launchCommand, open, showToast, Toast } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
-import { useEffect, useRef } from "react";
-import { getStatus, isExternalSession, YabSession } from "./agent";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
+import { useEffect, useRef, useState } from "react";
+import { getStatus, isExternalSession, listSessions, YabSession } from "./agent";
 import { errorMessage, YabError } from "./yab";
 
 /** Brings Yab's window in front of other apps. */
@@ -12,7 +12,11 @@ export async function bringYabForward(): Promise<void> {
   } catch {
     // The usual location is tried when the status can't be read.
   }
-  await open(app);
+  try {
+    await open(app);
+  } catch (error) {
+    await showFailureToast(error, { title: "Couldn't Open Yab" });
+  }
 }
 
 /** Opens another command of this extension. */
@@ -35,6 +39,57 @@ export function useInterval(callback: () => void, delayMs: number | null): void 
     const timer = setInterval(() => latest.current(), delayMs);
     return () => clearInterval(timer);
   }, [delayMs]);
+}
+
+export interface SessionList {
+  sessions: YabSession[] | undefined;
+  isLoading: boolean;
+  error: Error | undefined;
+  revalidate: () => void;
+  /** Yab has answered in this view. Until then `sessions` is what an earlier launch saw. */
+  isFresh: boolean;
+}
+
+/** How long to wait before asking again while Yab can't be reached. */
+const RETRY_MS = 10_000;
+
+/**
+ * Yab's sessions, read again on an interval.
+ *
+ * @param delay Gets what is known so far and returns the wait in milliseconds, or `null` to stop.
+ */
+export function useSessionList(
+  delay: (sessions: YabSession[] | undefined, isFresh: boolean) => number | null,
+): SessionList {
+  const [isFresh, setIsFresh] = useState(false);
+  const failing = useRef(false);
+  const { data, isLoading, error, revalidate } = useCachedPromise(listSessions, [], {
+    keepPreviousData: true,
+    onData: () => {
+      failing.current = false;
+      setIsFresh(true);
+    },
+    onError: (failure) => {
+      // The list is read again and again while a view is open; one toast per outage is enough.
+      if (failing.current) return;
+      failing.current = true;
+      void showFailureToast(failure, { title: "Couldn't Read Yab's Sessions" });
+    },
+  });
+
+  const loading = useRef(isLoading);
+  useEffect(() => {
+    loading.current = isLoading;
+  }, [isLoading]);
+  useInterval(
+    () => {
+      // A read still under way is left to finish: starting another would throw its answer away.
+      if (!loading.current) revalidate();
+    },
+    error ? RETRY_MS : delay(data, isFresh),
+  );
+
+  return { sessions: data, isLoading, error, revalidate, isFresh };
 }
 
 export interface ToastTitles<T> {

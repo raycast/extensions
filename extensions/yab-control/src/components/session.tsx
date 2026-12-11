@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Alert, confirmAlert, Detail, Form, Icon, Keyboard, useNavigation } from "@raycast/api";
-import { useCachedPromise, useForm } from "@raycast/utils";
+import { useForm } from "@raycast/utils";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   continueSession,
@@ -7,7 +7,6 @@ import {
   isActive,
   isExternalSession,
   isRunning,
-  listSessions,
   loadFinishedOutput,
   parseTaskOutput,
   readLiveOutput,
@@ -16,13 +15,14 @@ import {
   TaskOutput,
   YabSession,
 } from "../lib/agent";
+import { withoutImages } from "../lib/markdown";
 import {
   bringYabForward,
   formatDuration,
   formatMoment,
   sessionAppearance,
   sessionTitle,
-  useInterval,
+  useSessionList,
   withToast,
 } from "../lib/ui";
 import { errorMessage } from "../lib/yab";
@@ -69,19 +69,27 @@ interface MessageFormProps {
 export function SessionMessageForm({ session, kind, onSent }: MessageFormProps) {
   const { pop } = useNavigation();
   const copy = MESSAGE_COPY[kind];
+  const sending = useRef(false);
   const { handleSubmit, itemProps } = useForm<{ message: string }>({
     async onSubmit(values) {
-      const message = values.message.trim();
-      const sent = await withToast(
-        { working: copy.working, done: copy.done, failed: "Yab Didn't Take the Message" },
-        async () => {
-          if (kind === "reply") await continueSession(session.id, message);
-          else await sendToSession(kind, session.id, message);
-        },
-      );
-      if (!sent) return;
-      onSent?.();
-      pop();
+      // Confirming a message takes a moment; a second submit meanwhile would send it twice.
+      if (sending.current) return;
+      sending.current = true;
+      try {
+        const message = values.message.trim();
+        const sent = await withToast(
+          { working: copy.working, done: copy.done, failed: "Yab Didn't Take the Message" },
+          async () => {
+            if (kind === "reply") await continueSession(session.id, message);
+            else await sendToSession(kind, session.id, message);
+          },
+        );
+        if (!sent) return;
+        onSent?.();
+        pop();
+      } finally {
+        sending.current = false;
+      }
     },
     validation: {
       message: (value) => {
@@ -269,8 +277,14 @@ function useSessionOutput(sessionId: string, session: YabSession | undefined): S
   return { text, error, isLoading };
 }
 
-function sessionMarkdown(session: YabSession | undefined, output: TaskOutput, error: string | undefined): string {
+function sessionMarkdown(
+  session: YabSession | undefined,
+  output: TaskOutput,
+  error: string | undefined,
+  note: string | undefined,
+): string {
   const parts: string[] = [];
+  if (note) parts.push(`> ${note}`);
   if (session) parts.push(`### ${sessionTitle(session)}`);
   if (session?.waiting) parts.push("> **Yab is waiting for you.** Answer in Yab, or use **Reply** here.");
   if (error) parts.push(`> ${error}`);
@@ -292,7 +306,8 @@ function sessionMarkdown(session: YabSession | undefined, output: TaskOutput, er
   if (output.progress.length) {
     parts.push(["---", "**Steps**", "", ...output.progress.map((step) => `- ${step}`)].join("\n"));
   }
-  return parts.join("\n\n");
+  // The title, steps and answer are an agent's words, shaped by the pages it read.
+  return withoutImages(parts.join("\n\n"));
 }
 
 interface SessionDetailProps {
@@ -303,18 +318,19 @@ interface SessionDetailProps {
 
 /** One session: its answer and steps, updated while it runs, with its controls. */
 export function SessionDetail({ sessionId, isRoot = false }: SessionDetailProps) {
-  const {
-    data: sessions,
-    isLoading,
-    revalidate,
-  } = useCachedPromise(listSessions, [], {
-    keepPreviousData: true,
-    failureToastOptions: { title: "Couldn't Read Yab's Sessions" },
+  const { sessions, isLoading, error, revalidate, isFresh } = useSessionList((all, fresh) => {
+    // Until Yab answers the session counts as active, so a task just started is followed.
+    if (!fresh) return 1500;
+    const current = all?.find((item) => item.id === sessionId);
+    return current && isActive(current) ? 1500 : null;
   });
-  const session = sessions?.find((item) => item.id === sessionId);
-  // Until the first list arrives the session counts as active, so a task just started is followed.
-  const active = session ? isActive(session) : sessions === undefined;
-  useInterval(revalidate, active ? 1500 : null);
+  // The list is kept between launches, and a session's state in it can be old. A session is only
+  // followed, replayed or given controls once Yab has confirmed it in this view: resuming one on an
+  // old state can continue a task, or answer for the person.
+  const session = isFresh ? sessions?.find((item) => item.id === sessionId) : undefined;
+  let note: string | undefined;
+  if (error && !session) note = `Couldn't read Yab's sessions: ${errorMessage(error)}`;
+  else if (isFresh && !session) note = "Yab no longer has this session. Sessions are cleared when Yab restarts.";
 
   const output = useSessionOutput(sessionId, session);
   const parsed = useMemo(() => parseTaskOutput(output.text), [output.text]);
@@ -324,7 +340,7 @@ export function SessionDetail({ sessionId, isRoot = false }: SessionDetailProps)
     <Detail
       isLoading={isLoading || output.isLoading || (session ? isRunning(session) : false)}
       navigationTitle={isRoot ? undefined : `Session ${sessionId}`}
-      markdown={sessionMarkdown(session, parsed, output.error)}
+      markdown={sessionMarkdown(session, parsed, output.error, note)}
       metadata={
         session && appearance ? (
           <Detail.Metadata>

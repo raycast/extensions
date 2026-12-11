@@ -15,6 +15,42 @@ function readTextIfExists(path: string): string | undefined {
   }
 }
 
+/**
+ * Session ids are short words. Anything else is refused before it becomes part of a file name or
+ * an argument: an id can arrive from a link that opens this extension.
+ */
+export function isSessionId(value: unknown): value is string {
+  return typeof value === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(value);
+}
+
+/**
+ * Refuses a name that `yab` would read as an option. Names and ids come back from Yab's own lists,
+ * and pages and agents can write to those.
+ */
+function plainArgument(value: string, what: string): string {
+  if (!value.trim() || value.trim().startsWith("-")) throw new YabError(`Yab can't take that ${what}.`);
+  return value;
+}
+
+interface ChildState {
+  /** Stays undefined while the command runs; null when a signal ended it. */
+  exitCode: number | null | undefined;
+  /** Set when the command couldn't be started at all. */
+  launchFailure?: Error;
+}
+
+/** Tracks how a detached command ends. */
+function watch(child: ChildProcess): ChildState {
+  const state: ChildState = { exitCode: undefined };
+  child.on("exit", (code) => (state.exitCode = code));
+  child.on("error", (error) => (state.launchFailure = error));
+  return state;
+}
+
+function launchError(failure: Error): YabError {
+  return new YabError(`The yab command couldn't start: ${failure.message}`);
+}
+
 // ---------------------------------------------------------------------------------------------
 // Status
 // ---------------------------------------------------------------------------------------------
@@ -105,7 +141,7 @@ export async function listSessions(): Promise<YabSession[]> {
   }
   if (!Array.isArray(raw)) return [];
   return (raw as Partial<YabSession>[])
-    .filter((item): item is Partial<YabSession> & { id: string } => typeof item?.id === "string")
+    .filter((item): item is Partial<YabSession> & { id: string } => isSessionId(item?.id))
     .map((item) => ({
       id: item.id,
       agent: item.agent ?? "",
@@ -117,6 +153,16 @@ export async function listSessions(): Promise<YabSession[]> {
       waiting: item.waiting === true,
     }))
     .sort((a, b) => b.started.localeCompare(a.started));
+}
+
+/**
+ * Reads the session from Yab now. Yab forgets its sessions when it restarts and can start a new
+ * task for an id it doesn't know, so an id is checked before anything is sent to it.
+ */
+async function requireKnownSession(sessionId: string): Promise<YabSession> {
+  const session = (await listSessions()).find((item) => item.id === sessionId);
+  if (!session) throw new YabError("Yab no longer has this session. Run the task again instead.");
+  return session;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -138,28 +184,40 @@ export function parseTaskOutput(raw: string): TaskOutput {
   const progress: string[] = [];
   const answer: string[] = [];
   let sessionId: string | undefined;
-  for (const line of raw.split("\n")) {
+  const lines = raw.split("\n");
+  lines.forEach((line, index) => {
     const session = /^session (\S+)\s*$/.exec(line);
-    if (session && !sessionId && !answer.length) {
-      sessionId = session[1];
-      continue;
+    // The id is read only before the answer starts, so an answer can mention a session.
+    if (session && !sessionId && !answer.some((text) => text.trim())) {
+      const isWhole = index < lines.length - 1;
+      if (isWhole && isSessionId(session[1])) {
+        sessionId = session[1];
+        return;
+      }
+      // A line still being written is neither a whole id nor part of the answer yet.
+      if (!isWhole) return;
     }
     const step = /^\s{1,4}·\s+(.*)$/.exec(line);
     if (step) {
       progress.push(step[1].trim());
-      continue;
+      return;
     }
     answer.push(line);
-  }
+  });
   return { sessionId, progress, answer: answer.join("\n").trim() };
 }
 
+function sessionFile(sessionId: string, extension: "log" | "pid"): string {
+  if (!isSessionId(sessionId)) throw new YabError("That isn't a session id Yab uses.");
+  return join(logsDirectory(), `live-${sessionId}.${extension}`);
+}
+
 function liveLogPath(sessionId: string): string {
-  return join(logsDirectory(), `live-${sessionId}.log`);
+  return sessionFile(sessionId, "log");
 }
 
 function writerPidPath(sessionId: string): string {
-  return join(logsDirectory(), `live-${sessionId}.pid`);
+  return sessionFile(sessionId, "pid");
 }
 
 function recordWriter(sessionId: string, child: ChildProcess): void {
@@ -179,7 +237,7 @@ function writerIsAlive(sessionId: string): boolean {
 
 /** What has been printed so far for a session this extension started or is following. */
 export function readLiveOutput(sessionId: string): string | undefined {
-  return readTextIfExists(liveLogPath(sessionId));
+  return isSessionId(sessionId) ? readTextIfExists(liveLogPath(sessionId)) : undefined;
 }
 
 /**
@@ -213,6 +271,8 @@ export async function loadFinishedOutput(session: YabSession): Promise<string> {
     if (current && logged.trim()) return logged;
   }
   if (!canReplay(session)) return logged ?? "";
+  // The caller's view of the session may be old, so Yab is asked again before the replay.
+  if (!canReplay(await requireKnownSession(session.id))) return logged ?? "";
   const { stdout } = await runYab(["session", "resume", session.id], { timeoutMs: 30_000 });
   writeFileSync(path, stdout);
   return stdout;
@@ -269,14 +329,19 @@ export async function startTask(request: TaskRequest): Promise<string> {
   const problem = validateTaskPrompt(request.prompt);
   if (problem) throw new YabError(problem);
 
+  // Old output is cleared here too, for people who never open the session list.
+  pruneLogs();
   const pendingLog = join(logsDirectory(), `task-${Date.now()}-${process.pid}.log`);
   const child = spawnDetached(buildTaskArguments(request), pendingLog);
-  let exitCode: number | null | undefined;
-  child.on("exit", (code) => (exitCode = code));
+  const state = watch(child);
 
   const deadline = Date.now() + 30_000;
   while (Date.now() < deadline) {
-    const exited = exitCode !== undefined;
+    if (state.launchFailure) {
+      rmSync(pendingLog, { force: true });
+      throw launchError(state.launchFailure);
+    }
+    const exited = state.exitCode !== undefined;
     const text = readTextIfExists(pendingLog) ?? "";
     const { sessionId } = parseTaskOutput(text);
     if (sessionId) {
@@ -286,7 +351,8 @@ export async function startTask(request: TaskRequest): Promise<string> {
     }
     if (exited) {
       rmSync(pendingLog, { force: true });
-      throw new YabError(text.trim() || `The yab command exited with code ${exitCode}.`, exitCode ?? null, text);
+      const code = state.exitCode ?? null;
+      throw new YabError(text.trim() || `The yab command exited with code ${code}.`, code, text);
     }
     await sleep(150);
   }
@@ -301,20 +367,13 @@ const REPLY_CONFIRM_MS = 15_000;
  * once Yab reports that it is working in that session, and rejects when the reply didn't get there.
  */
 export async function continueSession(sessionId: string, message: string): Promise<void> {
-  // Yab forgets its sessions when it restarts, and starts a new task for an id it doesn't know.
-  const sessions = await listSessions();
-  if (!sessions.some((session) => session.id === sessionId)) {
-    throw new YabError("Yab no longer has this session. Run the task again instead.");
-  }
+  await requireKnownSession(sessionId);
 
   // The turn is logged apart from the session's log until Yab takes it, so a reply that fails
   // leaves the output already shown untouched.
   const pendingLog = join(logsDirectory(), `reply-${Date.now()}-${process.pid}.log`);
   const child = spawnDetached(["session", "resume", sessionId, message], pendingLog);
-  let exitCode: number | null | undefined;
-  let launchFailure: Error | undefined;
-  child.on("exit", (code) => (exitCode = code));
-  child.on("error", (error) => (launchFailure = error));
+  const state = watch(child);
 
   const follow = (id: string) => {
     renameSync(pendingLog, liveLogPath(id));
@@ -323,11 +382,11 @@ export async function continueSession(sessionId: string, message: string): Promi
 
   const deadline = Date.now() + REPLY_CONFIRM_MS;
   while (Date.now() < deadline) {
-    if (launchFailure) {
+    if (state.launchFailure) {
       rmSync(pendingLog, { force: true });
-      throw new YabError(`The yab command couldn't start: ${launchFailure.message}`);
+      throw launchError(state.launchFailure);
     }
-    const exited = exitCode !== undefined;
+    const exited = state.exitCode !== undefined;
     const text = readTextIfExists(pendingLog) ?? "";
     const reported = parseTaskOutput(text).sessionId;
     if (reported === sessionId) {
@@ -341,17 +400,18 @@ export async function continueSession(sessionId: string, message: string): Promi
       );
     }
     if (exited) {
-      if (exitCode === 0) {
+      if (state.exitCode === 0) {
         follow(sessionId);
         return;
       }
       rmSync(pendingLog, { force: true });
-      throw new YabError(text.trim() || `The yab command exited with code ${exitCode}.`, exitCode ?? null, text);
+      const code = state.exitCode ?? null;
+      throw new YabError(text.trim() || `The yab command exited with code ${code}.`, code, text);
     }
     await sleep(150);
   }
-  // Still going with nothing to show for it: keep its output, but don't call the reply sent.
-  follow(sessionId);
+  // Still going with nothing to show for it. Its output stays in its own file, so the session's
+  // log is left as it was, and the reply isn't called sent.
   throw new YabError("Yab didn't confirm the reply within 15 seconds. Check the session before sending it again.");
 }
 
@@ -367,19 +427,22 @@ interface BriefResult {
  */
 async function runBriefly(args: string[], waitMs: number): Promise<BriefResult> {
   const log = join(logsDirectory(), `command-${Date.now()}-${process.pid}.log`);
-  const child = spawnDetached(args, log);
-  let exitCode: number | null | undefined;
-  child.on("exit", (code) => (exitCode = code));
+  const state = watch(spawnDetached(args, log));
   const deadline = Date.now() + waitMs;
-  while (exitCode === undefined && Date.now() < deadline) await sleep(100);
+  while (state.exitCode === undefined && !state.launchFailure && Date.now() < deadline) await sleep(100);
+  if (state.launchFailure) {
+    rmSync(log, { force: true });
+    throw launchError(state.launchFailure);
+  }
   const output = (readTextIfExists(log) ?? "").trim();
-  const exited = exitCode !== undefined;
+  const exited = state.exitCode !== undefined;
   if (exited) rmSync(log, { force: true });
-  return { exited, exitCode: exitCode ?? null, output };
+  return { exited, exitCode: state.exitCode ?? null, output };
 }
 
 /** Redirects a running task ("steer") or adds work after its current request ("queue"). */
 export async function sendToSession(kind: "steer" | "queue", sessionId: string, message: string): Promise<void> {
+  await requireKnownSession(sessionId);
   const result = await runBriefly(["session", kind, sessionId, message], 4000);
   if (result.exited && result.exitCode !== 0) {
     throw new YabError(result.output || `The yab command exited with code ${result.exitCode}.`, result.exitCode);
@@ -453,22 +516,31 @@ export function validateSchedule(schedule: string): string | undefined {
   return undefined;
 }
 
+/** Says what is wrong with a routine's task, or nothing. */
+export function validateRoutinePrompt(prompt: string): string | undefined {
+  const text = prompt.trim();
+  if (!text) return "Describe what the agent should do";
+  if (text.startsWith("-")) return "Start with a word, not a dash";
+  return undefined;
+}
+
 /** Schedules a task. Returns what Yab said, such as "Routine 1s0i6 set for yearly nov 30 9:00." */
 export async function createRoutine(schedule: string, prompt: string): Promise<string> {
   const problem = validateSchedule(schedule);
   if (problem) throw new YabError(problem);
-  if (!prompt.trim()) throw new YabError("Describe what the agent should do");
+  const wording = validateRoutinePrompt(prompt);
+  if (wording) throw new YabError(wording);
   const { stdout } = await runYab(["every", schedule.trim(), prompt.trim()]);
   return stdout.trim();
 }
 
 export async function removeRoutine(id: string): Promise<string> {
-  return (await runYab(["every", "remove", id])).stdout.trim();
+  return (await runYab(["every", "remove", plainArgument(id, "routine id")])).stdout.trim();
 }
 
 /** Runs a routine now, without waiting for the task it starts. */
 export async function runRoutineNow(id: string): Promise<string> {
-  const result = await runBriefly(["every", "run", id], 4000);
+  const result = await runBriefly(["every", "run", plainArgument(id, "routine id")], 4000);
   if (result.exited && result.exitCode !== 0) {
     throw new YabError(result.output || `The yab command exited with code ${result.exitCode}.`, result.exitCode);
   }
@@ -515,7 +587,7 @@ export async function listSkills(): Promise<Skill[]> {
 
 /** A skill's instructions. Yab prints the skill's name as a first heading, which the list already shows. */
 export async function showSkill(name: string): Promise<string> {
-  const { stdout } = await runYab(["skills", "show", name]);
+  const { stdout } = await runYab(["skills", "show", plainArgument(name, "skill name")]);
   const lines = stdout.split("\n");
   if (lines[0]?.trim() !== `# ${name}`) return stdout;
   return lines.slice(1).join("\n").replace(/^\n+/, "");
@@ -548,7 +620,15 @@ export function parseMemorySearch(text: string): MemoryMatch[] {
     }
     if (current) current.text = current.text ? `${current.text}\n${line}` : line;
   }
-  return matches.map((match) => ({ ...match, text: match.text.trim() }));
+  return matches.filter((match) => isMemoryPage(match.file)).map((match) => ({ ...match, text: match.text.trim() }));
+}
+
+/**
+ * A memory page is a Markdown file inside Yab's memory folder. A match can name any file, since
+ * the text of a page can look like a match's heading, so a name that leaves the folder is dropped.
+ */
+export function isMemoryPage(file: string): boolean {
+  return file.endsWith(".md") && !file.startsWith("-") && !file.startsWith("/") && !file.split("/").includes("..");
 }
 
 export async function searchMemory(words: string): Promise<MemoryMatch[]> {
@@ -564,10 +644,11 @@ export async function listMemoryPages(): Promise<string[]> {
   return stdout
     .split("\n")
     .map((line) => line.trim())
-    .filter((line) => line.endsWith(".md"));
+    .filter(isMemoryPage);
 }
 
 export async function showMemoryPage(file: string): Promise<string> {
+  if (!isMemoryPage(file)) throw new YabError("That isn't a page in Yab's memory.");
   return (await runYab(["memory", "show", file])).stdout;
 }
 

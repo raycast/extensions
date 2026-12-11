@@ -39,7 +39,8 @@ Path" in the extension's settings if yours lives elsewhere.
 - **Changes** use Yab's native actions through `yab settings apply` (`tabs.close`, `tabs.pin`,
   `space.switch`, `settings.set.*`, …). When Yab wants your yes first, the toast says so.
 - **Tasks** run as a detached `yab "<task>"` process that logs to the extension's support folder, so
-  closing Raycast never interrupts a task.
+  closing Raycast never interrupts a task. The logs hold what the agent wrote, as plain text, and are
+  removed after 14 days.
 - **The menu bar item** refreshes every 30 seconds with `yab status`, and reads the session list only
   while Yab is running. Neither call registers a session in Yab.
 
@@ -56,6 +57,8 @@ Path" in the extension's settings if yours lives elsewhere.
   extension started or followed it.
 - **Routines can't be paused or resumed from here.** Yab accepts that only from its own agent, so pause a
   routine in Yab. A paused routine is still shown as paused.
+- **Images in agent output are shown as text.** An answer, a memory page or a skill can contain an image
+  address written by a web page the agent read, and showing the image would contact that address.
 - **Tab icons** come from a favicon service, which receives each tab's hostname. Turn off "Show website
   icons" in the extension's settings to keep hostnames on this Mac.
 - Mail and files are not included: they need "Mail tools in other apps" turned on in Yab.

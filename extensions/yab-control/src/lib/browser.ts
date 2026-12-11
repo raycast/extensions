@@ -220,15 +220,17 @@ export function toWebAddress(input: string): string | undefined {
 function toTab(row: TabRow): YabTab {
   const [shortId, owner, line, cut, nativeId, nativeTitle, nativeUrl, pinned, kept, active, inEverySpace, blank] = row;
   const parsed = parseTabLine(line);
-  const url = parsed.url || nativeUrl;
-  // The address comes from the line when it has one, so that is the cut that matters.
-  const urlCut = parsed.url ? cut === 1 : row[14] === 1;
+  // Yab's own record of the address comes first. The line is the fallback, and once it has been
+  // cut, the "address" found in it may be the tail of a long title, so it doesn't name the site.
+  const fromLine = !nativeUrl;
+  const url = nativeUrl || parsed.url;
+  const urlCut = fromLine ? cut === 1 : row[14] === 1;
   return {
     shortId,
     nativeId,
     title: nativeTitle || parsed.title || url || "Untitled",
     url,
-    host: hostOf(url),
+    host: fromLine && cut === 1 ? "" : hostOf(url),
     owner,
     note: parsed.note,
     active: active === 1,
@@ -245,11 +247,17 @@ function toTab(row: TabRow): YabTab {
 /** Every tab in the current Yab window, with the window's spaces. */
 export async function fetchBrowserState(): Promise<BrowserState> {
   const tabs: YabTab[] = [];
+  const seen = new Set<string>();
   let offset = 0;
   let page: TabsPage;
   do {
     page = await execJson<TabsPage>(tabsScript(offset));
-    tabs.push(...page.rows.map(toTab));
+    for (const tab of page.rows.map(toTab)) {
+      // The tab list can change between pages; a tab that slid into the next page is kept once.
+      if (seen.has(tab.shortId)) continue;
+      seen.add(tab.shortId);
+      tabs.push(tab);
+    }
     // A page always carries at least one row, and a row is cut to fit a page, so this only guards
     // against a misbehaving answer.
     if (page.next <= offset) break;

@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Form, Icon, LaunchProps, showToast, Toast, useNavigation } from "@raycast/api";
 import { useForm } from "@raycast/utils";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { SessionDetail } from "./components/session";
 import { startTask, TaskAccess, TaskEffort, TaskPlan, validateTaskPrompt } from "./lib/agent";
 import { openCommand } from "./lib/ui";
@@ -21,16 +21,22 @@ interface TaskFormValues {
 export default function Command(props: LaunchProps<{ launchContext: { prompt?: string } }>) {
   const { push } = useNavigation();
   const [isStarting, setIsStarting] = useState(false);
+  const starting = useRef(false);
+  // A link can open this command with a task already written.
+  const linkedPrompt = typeof props.launchContext?.prompt === "string" ? props.launchContext.prompt : "";
 
   // Only the task itself goes through the form's state. The other fields keep their last values
   // between runs with `storeValue`, which a field tied to that state can't do.
   const { handleSubmit, itemProps } = useForm<TaskFormValues>({
-    initialValues: { prompt: props.launchContext?.prompt ?? "" },
+    initialValues: { prompt: linkedPrompt },
     onSubmit: submit,
     validation: { prompt: (value) => validateTaskPrompt(value ?? "") },
   });
 
   async function submit(values: TaskFormValues) {
+    // Yab takes a moment to report a task; a second submit meanwhile would start, and bill, another.
+    if (starting.current) return;
+    starting.current = true;
     setIsStarting(true);
     const access: TaskAccess = values.access === "full" ? "full" : "browser";
     const toast = await showToast({ style: Toast.Style.Animated, title: "Starting Task…" });
@@ -51,6 +57,7 @@ export default function Command(props: LaunchProps<{ launchContext: { prompt?: s
       toast.title = "Couldn't Start the Task";
       toast.message = errorMessage(error);
     } finally {
+      starting.current = false;
       setIsStarting(false);
     }
   }
@@ -70,6 +77,7 @@ export default function Command(props: LaunchProps<{ launchContext: { prompt?: s
         </ActionPanel>
       }
     >
+      {linkedPrompt ? <Form.Description text="A link filled in this task. Read all of it before you run it." /> : null}
       <Form.TextArea
         title="Task"
         placeholder="Find the unread message from Alex in Slack and summarize it"

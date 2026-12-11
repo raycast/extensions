@@ -3,6 +3,7 @@ import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { join } from "node:path";
 import { useMemo, useState } from "react";
 import { listMemoryPages, MemoryMatch, memoryPath, searchMemory, showMemoryPage } from "./lib/agent";
+import { withoutImages } from "./lib/markdown";
 import { bringYabForward } from "./lib/ui";
 import { errorMessage } from "./lib/yab";
 
@@ -138,7 +139,7 @@ function MemoryPage({ file }: { file: string }) {
   const { data, isLoading, error, revalidate } = useCachedPromise(showMemoryPage, [file], {
     failureToastOptions: { title: "Couldn't Read the Page" },
   });
-  const markdown = error ? `> ${errorMessage(error)}` : (data ?? "");
+  const markdown = error ? `> ${errorMessage(error)}` : withoutImages(data ?? "");
 
   return (
     <Detail

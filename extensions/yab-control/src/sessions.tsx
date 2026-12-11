@@ -1,35 +1,36 @@
 import { Action, ActionPanel, Icon, Keyboard, LaunchProps, List } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
 import { ReactNode, useEffect, useState } from "react";
 import { SessionActionSections, SessionDetail } from "./components/session";
-import { isActive, isExternalSession, isRunning, listSessions, pruneLogs, YabSession } from "./lib/agent";
-import { formatDuration, openCommand, sessionAppearance, sessionTitle, useInterval } from "./lib/ui";
+import { isActive, isExternalSession, isRunning, isSessionId, pruneLogs, YabSession } from "./lib/agent";
+import { formatDuration, openCommand, sessionAppearance, sessionTitle, useSessionList } from "./lib/ui";
 import { errorMessage } from "./lib/yab";
 
 type Scope = "tasks" | "all";
 
 export default function Command(props: LaunchProps<{ launchContext: { sessionId?: string } }>) {
   const sessionId = props.launchContext?.sessionId;
-  // The menu bar opens this command on one session.
-  return sessionId ? <SessionDetail sessionId={sessionId} isRoot /> : <SessionList />;
+  // The menu bar opens this command on one session. A link can do the same with any text, so
+  // anything that isn't shaped like a session id shows the list instead.
+  return isSessionId(sessionId) ? <SessionDetail sessionId={sessionId} isRoot /> : <SessionList />;
 }
 
 function SessionList() {
   const [scope, setScope] = useState<Scope>("tasks");
-  const { data, isLoading, error, revalidate } = useCachedPromise(listSessions, [], {
-    keepPreviousData: true,
-    failureToastOptions: { title: "Couldn't Read Yab's Sessions" },
-  });
+  const isShown = (session: YabSession) => scope === "all" || !isExternalSession(session);
+  // Quick while something is happening, slow otherwise, so new tasks still appear.
+  const {
+    sessions: data,
+    isLoading,
+    error,
+    revalidate,
+  } = useSessionList((all) => ((all ?? []).some((session) => isShown(session) && isActive(session)) ? 2000 : 10_000));
 
   useEffect(() => pruneLogs(), []);
 
-  const sessions = (data ?? []).filter((session) => scope === "all" || !isExternalSession(session));
+  const sessions = (data ?? []).filter(isShown);
   const needsYou = sessions.filter((session) => session.waiting);
   const running = sessions.filter((session) => isRunning(session) && !session.waiting);
   const recent = sessions.filter((session) => !isActive(session));
-
-  // Quick while something is happening, slow otherwise, so new tasks still appear.
-  useInterval(revalidate, sessions.some(isActive) ? 2000 : 10_000);
 
   const newTask = (
     <Action

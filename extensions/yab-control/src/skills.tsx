@@ -2,6 +2,7 @@ import { Action, ActionPanel, Icon, Keyboard, List, showInFinder } from "@raycas
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
 import { listSkills, showSkill, Skill, skillsPath } from "./lib/agent";
+import { withoutImages } from "./lib/markdown";
 import { bringYabForward } from "./lib/ui";
 import { errorMessage } from "./lib/yab";
 
@@ -40,7 +41,9 @@ export default function Command() {
       detail={
         <List.Item.Detail
           isLoading={selected === skill.name && isLoadingDocument}
-          markdown={selected === skill.name && document ? document : `# ${skill.name}\n\n${skill.description}`}
+          markdown={withoutImages(
+            selected === skill.name && document ? document : `# ${skill.name}\n\n${skill.description}`,
+          )}
           metadata={
             <List.Item.Detail.Metadata>
               <List.Item.Detail.Metadata.Label title="About" text={skill.description} />

@@ -11,7 +11,15 @@ import {
   useNavigation,
 } from "@raycast/api";
 import { useCachedPromise, useForm } from "@raycast/utils";
-import { createRoutine, listRoutines, removeRoutine, Routine, runRoutineNow, validateSchedule } from "./lib/agent";
+import {
+  createRoutine,
+  listRoutines,
+  removeRoutine,
+  Routine,
+  runRoutineNow,
+  validateRoutinePrompt,
+  validateSchedule,
+} from "./lib/agent";
 import { openCommand, withToast } from "./lib/ui";
 import { errorMessage } from "./lib/yab";
 
@@ -89,13 +97,7 @@ export default function Command() {
               <ActionPanel title={routine.schedule}>
                 <ActionPanel.Section>
                   <Action title="Run Now" icon={Icon.Play} onAction={() => runNow(routine)} />
-                  <Action
-                    title="Remove Routine"
-                    icon={Icon.Trash}
-                    style={Action.Style.Destructive}
-                    shortcut={Keyboard.Shortcut.Common.Remove}
-                    onAction={() => remove(routine)}
-                  />
+                  <Action.CopyToClipboard title="Copy Task" content={routine.prompt} />
                 </ActionPanel.Section>
                 <ActionPanel.Section>
                   {createAction}
@@ -104,13 +106,21 @@ export default function Command() {
                     icon={Icon.BulletPoints}
                     onAction={() => openCommand("sessions")}
                   />
-                  <Action.CopyToClipboard title="Copy Task" content={routine.prompt} />
                   <Action.CopyToClipboard title="Copy Routine ID" content={routine.id} />
                   <Action
                     title="Refresh"
                     icon={Icon.ArrowClockwise}
                     shortcut={Keyboard.Shortcut.Common.Refresh}
                     onAction={revalidate}
+                  />
+                </ActionPanel.Section>
+                <ActionPanel.Section>
+                  <Action
+                    title="Remove Routine"
+                    icon={Icon.Trash}
+                    style={Action.Style.Destructive}
+                    shortcut={Keyboard.Shortcut.Common.Remove}
+                    onAction={() => remove(routine)}
                   />
                 </ActionPanel.Section>
               </ActionPanel>
@@ -145,7 +155,7 @@ function CreateRoutineForm({ onCreated }: { onCreated: () => void }) {
     },
     validation: {
       schedule: (value) => validateSchedule(value ?? ""),
-      prompt: (value) => (value?.trim() ? undefined : "Describe what the agent should do"),
+      prompt: (value) => validateRoutinePrompt(value ?? ""),
     },
   });
 
