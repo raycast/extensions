@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Update Corsair Description] - {PR_MERGE_DATE}
+
+- Corsair's entry now counts 1,000+ apps and no longer lists routines or built-in to-dos, files and memory, which Corsair no longer offers to every account.
+
 ## [Add Agent360 Browser MCP Server] - 2026-12-11
 
 - Add Agent360 Browser MCP to the official registry: work in your signed-in Chrome, and ask you on screen for a 2FA code, a CAPTCHA or a decision before carrying on. Local stdio server `@agent360/browser-mcp` from npm through `npx`, together with a Chrome extension.
