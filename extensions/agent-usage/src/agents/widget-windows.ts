@@ -95,6 +95,15 @@ export function getClaudeWindows(usage: ClaudeUsage): WidgetWindow[] {
       remaining: usage.sevenDay?.percentageRemaining,
       resetsAt: resetFromDate(usage.sevenDay?.resetsAt),
     },
+    // Model-scoped weekly limits (`seven_day_sonnet`, `weekly_scoped` for Fable…). The text
+    // summary, detail panel and accessory all report them, so Tightest Limit must count them:
+    // otherwise a 0%-left model window hides behind shared limits that still have quota.
+    ...Object.entries(usage.modelWindows ?? {}).map(([model, window]) => ({
+      key: `model:${model}`,
+      label: `Weekly ${model.charAt(0).toUpperCase()}${model.slice(1)}`,
+      remaining: window.percentageRemaining,
+      resetsAt: resetFromDate(window.resetsAt),
+    })),
   );
 }
 

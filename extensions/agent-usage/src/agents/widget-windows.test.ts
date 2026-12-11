@@ -258,3 +258,30 @@ test("z.ai falls back to counts when the API omits the percentage", () => {
   // Neither field gives a reading.
   assert.deepEqual(getZaiWindows(usage(counts(null, 10))), []);
 });
+
+test("Claude counts model-scoped weekly limits, so Tightest Limit can't stay green", () => {
+  const resetsAt = "2026-12-14T12:00:00.000Z";
+  const usage = {
+    fiveHour: { percentageRemaining: 80, resetsIn: null },
+    sevenDay: { percentageRemaining: 60, resetsIn: null },
+    modelWindows: {
+      sonnet: { percentageRemaining: 0, resetsIn: null, resetsAt },
+      fable: { percentageRemaining: 45, resetsIn: null },
+    },
+  } as unknown as ClaudeUsage;
+
+  const windowsOf = getClaudeWindows(usage);
+  assert.deepEqual(windowsOf, [
+    { key: "5h", label: "5h", remaining: 80 },
+    { key: "week", label: "Week", remaining: 60 },
+    { key: "model:sonnet", label: "Weekly Sonnet", remaining: 0, resetsAt: Date.parse(resetsAt) },
+    { key: "model:fable", label: "Weekly Fable", remaining: 45 },
+  ]);
+  // The headline is the lowest window, which is the exhausted model limit, not the shared 60%.
+  assert.equal(Math.min(...windowsOf.map((w) => w.remaining)), 0);
+});
+
+test("Claude tolerates caches that predate modelWindows", () => {
+  const usage = { fiveHour: { percentageRemaining: 50, resetsIn: null }, sevenDay: null } as unknown as ClaudeUsage;
+  assert.deepEqual(getClaudeWindows(usage), [{ key: "5h", label: "5h", remaining: 50 }]);
+});
