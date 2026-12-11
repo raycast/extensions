@@ -9,27 +9,23 @@ import { usePrayers } from "../lib/use-prayers";
 export default function NextPrayer() {
   const { prefs, place, now, current, isLoading, error } = usePrayers();
 
-  if (!current || !place) {
-    return (
-      <Widget.Timer isLoading={isLoading} title="Next prayer" actions={error ? <SetUpActions /> : undefined}>
-        <Widget.EmptyState {...emptyText(error, prefs.city)} />
-      </Widget.Timer>
-    );
-  }
-
-  const { previous, next } = current;
-  const hijri = toHijri(civilDay(now, place.timeZone), parseInt(prefs.hijriAdjustment || "0", 10));
-  const closing = minutesUntil(next.time, now) <= 10;
+  // Raycast shows the empty state while there's no endsAt, so it covers loading and errors.
+  const ready = current && place ? current : undefined;
+  const next = ready?.next;
+  const hijri = place ? toHijri(civilDay(now, place.timeZone), parseInt(prefs.hijriAdjustment || "0", 10)) : undefined;
+  const closing = next ? minutesUntil(next.time, now) <= 10 : false;
 
   return (
     <Widget.Timer
-      isLoading={false}
-      title={next.name}
-      subtitle={`${formatTime(next.time, place.timeZone)} · ${formatHijri(hijri, false)}`}
-      endsAt={next.time}
-      duration={next.time.getTime() - previous.time.getTime()}
+      isLoading={isLoading}
+      title={next?.name ?? "Next prayer"}
+      subtitle={next && hijri ? `${formatTime(next.time, place?.timeZone)} · ${formatHijri(hijri, false)}` : undefined}
+      endsAt={next?.time}
+      duration={ready ? ready.next.time.getTime() - ready.previous.time.getTime() : undefined}
       color={closing ? URGENT : ACCENT}
-      actions={<CardActions />}
-    />
+      actions={ready ? <CardActions /> : error ? <SetUpActions /> : undefined}
+    >
+      <Widget.EmptyState {...emptyText(error, prefs.city)} />
+    </Widget.Timer>
   );
 }

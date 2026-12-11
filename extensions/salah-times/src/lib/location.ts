@@ -180,7 +180,8 @@ async function lookUpCity(query: string): Promise<Place> {
   const words = rest.filter(Boolean).map((part) => part.toLowerCase());
   const accepts = (r: (typeof results)[number], word: string) => {
     const names = [r.country, r.country_code, r.admin1].map((n) => n?.toLowerCase());
-    return names.includes(word) || names.includes(REGION_ALIASES[word]);
+    const alias = REGION_ALIASES[word];
+    return names.includes(word) || (alias !== undefined && names.includes(alias));
   };
   const match = words.length ? results.find((r) => words.every((word) => accepts(r, word))) : results[0];
   if (!match) throw new Error(`Couldn't find "${query}"`);
@@ -210,11 +211,12 @@ async function resolveUncached(query: string): Promise<Place> {
   const key = cacheKey(query);
   const cached = await readCache(key);
   if (cached) {
-    // An old location still gives correct times for most people, so show it right away and look
-    // again in the background. Waiting on the network here can time the widget out.
     const stale = query === "" && Date.now() - cached.fetchedAt >= AUTO_MAX_AGE_MS;
-    if (stale && !(await failedRecently(key))) void lookUp(query, key).catch(() => undefined);
-    return cached.place;
+    if (!stale || (await failedRecently(key))) return cached.place;
+    // Wait for the new location: Raycast can end a widget run once it renders, which would drop a
+    // lookup left running in the background. If the lookup fails, the old place still gives correct
+    // times for most people.
+    return lookUp(query, key).catch(() => cached.place);
   }
   if (await failedRecently(key)) {
     throw new Error(query ? `Couldn't find "${query}"` : "Couldn't detect your location");

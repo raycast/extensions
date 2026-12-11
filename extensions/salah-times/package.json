@@ -2,18 +2,20 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "salah-times",
   "title": "Salah Times",
-  "description": "Islamic prayer times in Raycast widgets: a live countdown to the next prayer and today's times at a glance.",
+  "description": "View Islamic prayer times for the week, count down to the next prayer, and see today's schedule in widgets.",
   "icon": "extension-icon.png",
   "author": "mlo",
   "categories": [
     "Productivity"
   ],
   "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
   "commands": [
     {
       "name": "week",
       "title": "Prayer Times This Week",
-      "subtitle": "Salah Times",
       "description": "Prayer times and Hijri dates for the next seven days.",
       "mode": "view"
     }
@@ -208,7 +210,6 @@
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
-    "@resvg/resvg-js": "^2.6.2",
     "@types/node": "*",
     "@types/react": "*",
     "eslint": "*",
@@ -220,7 +221,6 @@
     "dev": "ray develop",
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
-    "icons": "node scripts/icons.mjs",
     "publish": "npx @raycast/api@latest publish"
   }
 }

@@ -1,4 +1,5 @@
-// Draws the PNG icons in assets/ from the line drawings below. Run with `npm run icons`.
+// Draws the PNG icons in assets/ from the line drawings below. Run with `npm install && npm run icons` in .icons/.
+// This folder starts with a dot so `npm run publish` leaves it out of the Store build.
 // Prayer icons are white strokes on transparent, so Raycast can tint them.
 import { Resvg } from "@resvg/resvg-js";
 import { writeFileSync } from "node:fs";
