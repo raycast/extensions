@@ -8,6 +8,7 @@ import { getErrorMessage } from "../utils";
 import { ActionOpenCommand, ActionRefresh, useRefreshWhileVisible } from "../widget-actions";
 import {
   describeOnCallRow,
+  formatHandover,
   getOnCallRows,
   getScheduleName,
   getUserLabel,
@@ -78,7 +79,7 @@ export default function OnCallNowWidget() {
         // an arrow is up next on that schedule, and a clock is later
         const when = {
           current: {
-            tooltip: "On call now",
+            tooltip: "Now",
             source: users.length > 1 ? Icon.TwoPeople : Icon.Person,
             tintColor: users.length === 0 ? Color.Red : isEveryoneOnHoliday ? Color.Orange : Color.Green,
           },
@@ -94,6 +95,10 @@ export default function OnCallNowWidget() {
             title={users.length > 0 ? users.map(getUserLabel).join(", ") : "No One on Call"}
             // The times are a hover away, so the row stays short enough to read at any width
             accessories={[
+              // The one label on the card: when the next person takes over
+              ...(row.state === "next" && row.shift
+                ? [{ text: formatHandover(row.shift.starts_at, now), tooltip: "When they take over" }]
+                : []),
               // The team sits at the end of the row, and only when the schedules belong to different teams
               ...(showTeam && row.schedule.attributes.team_name ? [{ text: row.schedule.attributes.team_name }] : []),
               ...(row.shift?.override
