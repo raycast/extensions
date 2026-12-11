@@ -10,15 +10,42 @@ import { recordOpened } from "../lib/recent";
 import { downloadThumbnail, thumbnailKey } from "../lib/thumbnails";
 
 const RECENT = 12;
+// Raycast stops a widget refresh after 30 seconds, well before Pond's own request timeout.
+const QUERY_DEADLINE_MS = 15_000;
+const THUMBNAIL_DEADLINE_MS = 8_000;
+
+function within<T>(promise: Promise<T>, ms: number, onTimeout: () => T): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const deadline = new Promise<T>((resolve, reject) => {
+    timer = setTimeout(() => {
+      try {
+        resolve(onTimeout());
+      } catch (error) {
+        reject(error);
+      }
+    }, ms);
+  });
+  return Promise.race([promise, deadline]).finally(() => clearTimeout(timer));
+}
 
 async function loadRecent() {
-  const page = await pond().query({ sortKey: "savedAt", sortDir: "desc", limit: RECENT, include: ["saves"] });
+  const page = await within(
+    pond().query({ sortKey: "savedAt", sortDir: "desc", limit: RECENT, include: ["saves"] }),
+    QUERY_DEADLINE_MS,
+    () => {
+      throw new Error("Pond took too long to respond");
+    },
+  );
   const saves = page.saves ?? [];
-  const thumbnails = await Promise.all(
-    saves.map(async (save) => {
-      const path = await downloadThumbnail(save, "small").catch(() => null);
-      return [thumbnailKey(save), path] as const;
-    }),
+  const thumbnails = await within(
+    Promise.all(
+      saves.map(async (save) => {
+        const path = await downloadThumbnail(save, "small").catch(() => null);
+        return [thumbnailKey(save), path] as const;
+      }),
+    ),
+    THUMBNAIL_DEADLINE_MS,
+    () => [],
   );
   return { saves, thumbnails };
 }
