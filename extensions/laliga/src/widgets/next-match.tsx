@@ -54,7 +54,7 @@ export default function NextMatch() {
     </ActionPanel>
   );
 
-  // Nothing to count down to: stay on the status card, the template the card uses for most states.
+  // Keep the countdown card's layout when there is no fixture to time.
   if (!match?.date) {
     const empty = match
       ? { title: `${match.home_team.nickname} vs ${match.away_team.nickname}`, subtitle: "Kick-off to be confirmed" }
@@ -64,7 +64,11 @@ export default function NextMatch() {
           ? { title: "Next Match" }
           : { title: "No Upcoming Matches", subtitle: "The fixtures for next season aren't out yet." };
 
-    return <Widget.Status isLoading={isLoading} actions={actions} {...empty} />;
+    return (
+      <Widget.Timer title="Next Match" isLoading={isLoading} actions={actions}>
+        <Widget.EmptyState {...empty} />
+      </Widget.Timer>
+    );
   }
 
   const now = new Date();
