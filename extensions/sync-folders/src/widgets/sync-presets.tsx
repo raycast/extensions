@@ -122,7 +122,12 @@ export default function SyncPresets() {
             }
             actions={
               <ActionPanel>
-                <Action title="Sync Now" icon={Icon.TwoArrowsClockwise} onAction={() => syncNow(row)} />
+                <Action
+                  title="Sync Now"
+                  icon={Icon.TwoArrowsClockwise}
+                  style={row.deletes ? Action.Style.Destructive : Action.Style.Regular}
+                  onAction={() => syncNow(row)}
+                />
                 <Action
                   title="Open in My Sync Folders"
                   icon={Icon.List}
