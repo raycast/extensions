@@ -3,60 +3,59 @@ import { usePromise } from "@raycast/utils";
 import { formatDate } from "date-fns";
 import groupBy from "lodash.groupby";
 import { useState } from "react";
-import { getMatchday, getMatches } from "./api";
+import { getMatchdays, getMatches } from "./api";
 import MatchdayView from "./components/matchday";
-import SeasonDropdown, { seasons } from "./components/season_dropdown";
+import SeasonDropdown from "./components/season_dropdown";
 import { Matchday } from "./types";
 
 export default function Fixture() {
-  const [season, setSeason] = useState<string>(seasons[0]);
+  const [season, setSeason] = useState<string>();
   const [matchday, setMatchday] = useState<Matchday>();
 
-  const { data: matchdays } = usePromise(getMatchday, [season], {
-    onData: (data) => {
-      const currentDay = data.find(
-        (d) =>
-          d.category_status === "LIVE" || d.category_status === "TO BE PLAYED",
-      );
-      if (currentDay) {
-        setMatchday(currentDay);
-      } else {
-        setMatchday(data[data.length - 1]);
-      }
+  const { data: matchdays = [] } = usePromise(
+    async (seasonId?: string) => (seasonId ? getMatchdays(seasonId) : []),
+    [season],
+    {
+      // Open on the first matchday still to be played, or the last one once the season is over.
+      onData: (data) => {
+        setMatchday(
+          data.find((d) => d.matchdayStatus !== "Played") ??
+            data[data.length - 1],
+        );
+      },
     },
-  });
+  );
 
   const { data: matches, isLoading } = usePromise(
-    async (matchday) => {
-      return matchday
-        ? getMatches(season, { match_day_id: matchday.id_category })
-        : undefined;
-    },
-    [matchday],
+    async (seasonId?: string, matchdayId?: string) =>
+      seasonId && matchdayId ? getMatches(seasonId, matchdayId) : [],
+    [season, matchday?.matchSetId],
   );
 
   const categories = groupBy(matches, (m) =>
-    formatDate(m.date_time, "dd MMM yyyy"),
+    m.isUnknownKickOffTime && m.status === "UPCOMING"
+      ? "To be defined"
+      : formatDate(m.matchDateUtc, "dd MMM yyyy"),
   );
+
+  const index = matchday ? matchdays.indexOf(matchday) : -1;
+  const previous = index > 0 ? matchdays[index - 1] : undefined;
+  const next = index >= 0 ? matchdays[index + 1] : undefined;
 
   const actionPanel = (
     <ActionPanel.Section title="Matchday">
-      {matchdays && matchday && Number(matchday.description) > 1 && (
+      {previous && (
         <Action
-          title={matchdays[Number(matchday.description) - 2].title}
+          title={previous.name}
           icon={Icon.ArrowLeftCircle}
-          onAction={() => {
-            setMatchday(matchdays[Number(matchday.description) - 2]);
-          }}
+          onAction={() => setMatchday(previous)}
         />
       )}
-      {matchdays && matchday && Number(matchday.description) < 38 && (
+      {next && (
         <Action
-          title={matchdays[Number(matchday.description)].title}
+          title={next.name}
           icon={Icon.ArrowRightCircle}
-          onAction={() => {
-            setMatchday(matchdays[Number(matchday.description)]);
-          }}
+          onAction={() => setMatchday(next)}
         />
       )}
     </ActionPanel.Section>
@@ -65,10 +64,10 @@ export default function Fixture() {
   return (
     <List
       throttle
-      isLoading={isLoading}
+      isLoading={isLoading || !season}
       navigationTitle={
         matchday
-          ? `${matchday.title} | Fixtures & Results`
+          ? `${matchday.name} | Fixtures & Results`
           : "Fixtures & Results"
       }
       searchBarAccessory={
