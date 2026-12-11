@@ -179,6 +179,12 @@ function Incident({
     { execute: isSelected, onError: () => {} },
   );
 
+  // A change or a refresh reloads the timeline as well as the lists, so the two never disagree
+  const refresh = () => {
+    onChanged();
+    timeline.revalidate();
+  };
+
   const timelineMarkdown = timeline.data
     ? formatTimeline(timeline.data, formatDateTime)
     : timeline.error
@@ -279,12 +285,11 @@ function Incident({
       }
       actions={
         <ActionPanel>
-          <ActionOpenInBetterStack resource="incidents" item={item} />
+          {/* The first two actions only open or copy things. The ones that change the incident come after. */}
           <ActionPanel.Section>
-            <IncidentStateActions item={item} onChanged={onChanged} />
-          </ActionPanel.Section>
-          <ActionPanel.Section>
+            <ActionOpenInBetterStack resource="incidents" item={item} />
             {attributes.url && <Action.OpenInBrowser title="Open URL in Browser" url={attributes.url} />}
+            <Action.CopyToClipboard title="Copy Incident ID" content={item.id} />
             {attributes.screenshot_url && (
               <>
                 <Action.OpenInBrowser title="Open Screenshot in Browser" url={attributes.screenshot_url} />
@@ -294,10 +299,12 @@ function Incident({
             {attributes.response_url && (
               <Action.OpenInBrowser title="View Response Body" url={attributes.response_url} />
             )}
-            <Action.CopyToClipboard title="Copy Incident ID" content={item.id} />
           </ActionPanel.Section>
           <ActionPanel.Section>
-            <ListActions onChanged={onChanged} />
+            <IncidentStateActions item={item} onChanged={refresh} />
+          </ActionPanel.Section>
+          <ActionPanel.Section>
+            <ListActions onChanged={refresh} />
           </ActionPanel.Section>
           <ActionPanel.Section>
             <ActionDeleteIncident item={item} onDeleted={onChanged} />
