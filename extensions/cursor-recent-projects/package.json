@@ -1,8 +1,8 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "cursor-recent-projects",
-  "title": "Cursor",
-  "description": "Search and open recent projects in the Cursor AI code editor, open Finder items in Cursor and install or manage Cursor extensions.",
+  "title": "Grok Build",
+  "description": "Search and open recent projects in the Grok Build AI code editor, open Finder items in Grok Build and install or manage Grok Build extensions.",
   "icon": "cursor-icon.png",
   "author": "degouville",
   "contributors": [
@@ -13,7 +13,9 @@
     "NirRosh",
     "alexi.build",
     "iloveitaly",
-    "tahashariff"
+    "tahashariff",
+    "Hadi04",
+    "radouane-tamouss"
   ],
   "categories": [
     "Applications",
@@ -22,6 +24,8 @@
   ],
   "keywords": [
     "cursor",
+    "grok build",
+    "grok",
     "vscode",
     "claude",
     "sonnet",
@@ -34,41 +38,71 @@
     {
       "name": "index",
       "title": "Search Recent Projects",
-      "subtitle": "Cursor",
-      "description": "Search and open recent projects from Cursor.",
+      "subtitle": "Grok Build",
+      "description": "Search and open recent projects from Grok Build.",
+      "keywords": [
+        "cursor",
+        "grok build",
+        "grok"
+      ],
       "mode": "view"
     },
     {
       "name": "open-with-cursor",
-      "title": "Open with Cursor",
-      "subtitle": "Cursor",
-      "description": "Opens the currently selected Finder or File Explorer item with Cursor.",
+      "title": "Open with Grok Build",
+      "subtitle": "Grok Build",
+      "description": "Opens the currently selected Finder or File Explorer item with Grok Build.",
+      "keywords": [
+        "cursor",
+        "grok build",
+        "grok"
+      ],
       "mode": "no-view"
     },
     {
       "name": "open-new-window",
       "title": "Open New Window",
-      "subtitle": "Cursor",
-      "description": "Opens a new Cursor window.",
+      "subtitle": "Grok Build",
+      "description": "Opens a new Grok Build window.",
+      "keywords": [
+        "cursor",
+        "grok build",
+        "grok"
+      ],
       "mode": "no-view"
     },
     {
       "name": "extensions",
       "title": "Show Installed Extensions",
-      "description": "Manage Installed Extensions",
+      "description": "Manage installed extensions.",
+      "keywords": [
+        "cursor",
+        "grok build",
+        "grok"
+      ],
       "mode": "view"
     },
     {
       "name": "install-extension",
       "title": "Install Extension",
-      "description": "Install Extensions from the Cursor Marketplace",
+      "description": "Install extensions from the Grok Build Marketplace.",
+      "keywords": [
+        "cursor",
+        "grok build",
+        "grok"
+      ],
       "mode": "view"
     },
     {
       "name": "active-workspaces",
       "title": "Show Active Workspaces",
-      "subtitle": "Cursor",
-      "description": "Show currently active Cursor windows and workspaces",
+      "subtitle": "Grok Build",
+      "description": "Show currently active Grok Build windows and workspaces.",
+      "keywords": [
+        "cursor",
+        "grok build",
+        "grok"
+      ],
       "mode": "view"
     }
   ],
@@ -105,9 +139,9 @@
       "type": "checkbox",
       "title": "Usability",
       "required": false,
-      "label": "Close Other Cursor Windows",
+      "label": "Close Other Grok Build Windows",
       "default": false,
-      "description": "Close other Cursor windows when opening a project"
+      "description": "Close other Grok Build windows when opening a project."
     },
     {
       "name": "terminalApp",

@@ -123,6 +123,7 @@ export interface PowerFlowRealtimeDataResponse {
   Body: {
     Data: {
       Site: SiteData;
+      Inverters?: Record<string, { SOC?: number | null }>;
       Ohmpilots?: Record<string, OhmpilotData>;
       Smartloads?: {
         Ohmpilots?: Record<string, PowerFlowOhmpilotData>;

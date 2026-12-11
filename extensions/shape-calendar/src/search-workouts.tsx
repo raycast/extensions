@@ -1,6 +1,7 @@
 import {
   ActionPanel,
   List,
+  LaunchProps,
   Action,
   Toast,
   showToast,
@@ -11,7 +12,13 @@ import {
 } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
-import { getActivities, deleteActivity, updateActivity } from "./api/client";
+import {
+  ApiError,
+  getActivities,
+  getActivity,
+  deleteActivity,
+  updateActivity,
+} from "./api/client";
 import { Activity, SportType } from "./api/types";
 import { sportIcons, sportNames } from "./constants";
 import {
@@ -39,13 +46,15 @@ const SPORT_TYPES: SportType[] = [
   "other",
 ];
 
-export default function Command() {
+export default function Command({
+  launchContext,
+}: LaunchProps<{ launchContext: { activityId?: string } }>) {
   const [sportFilter, setSportFilter] = useState<string>("all");
 
   const { from, to } = getDateRange(90, 7);
 
   const { isLoading, data, error, revalidate } = useCachedPromise(
-    async (sport: string) => {
+    async (sport: string, activityId?: string) => {
       const params: {
         from: string;
         to: string;
@@ -60,24 +69,55 @@ export default function Command() {
         params.sportType = sport as SportType;
       }
       const res = await getActivities(params);
+      // A widget can open the next workout beyond this list's date range, or
+      // one omitted by pagination. Fetch it directly so the action still opens it.
+      if (
+        sport === "all" &&
+        activityId &&
+        !res.activities.some((activity) => activity.id === activityId)
+      ) {
+        try {
+          const activity = await getActivity(activityId);
+          return [...res.activities, activity].sort((a, b) =>
+            b.date.localeCompare(a.date),
+          );
+        } catch (error) {
+          // A widget snapshot may outlive its workout, including after deletion
+          // in this command. A missing launch target must not hide the list.
+          if (!(error instanceof ApiError) || error.status !== 404) throw error;
+        }
+      }
       return res.activities;
     },
-    [sportFilter],
+    [sportFilter, launchContext?.activityId],
   );
 
   // Activities come back newest first, so the upcoming ones sit above today.
   // Start on today's workout, or the next planned one if today is empty — but
   // only once per filter, so revalidating doesn't pull the selection back.
-  const [selectedItemId, setSelectedItemId] = useState<string>();
+  const [selectedItemId, setSelectedItemId] = useState<string | undefined>(
+    launchContext?.activityId,
+  );
   const initializedFilter = useRef<string>(undefined);
 
   useEffect(() => {
     if (!data || initializedFilter.current === sportFilter) return;
+    // Cached results may predate the workout opened from a widget. Let the fresh
+    // response arrive before falling back to the default selection.
+    if (
+      launchContext?.activityId &&
+      isLoading &&
+      !data.some((activity) => activity.id === launchContext.activityId)
+    )
+      return;
     initializedFilter.current = sportFilter;
     const today = toLocalDateString(new Date());
     const nextDate = data.findLast((activity) => activity.date >= today)?.date;
-    setSelectedItemId(data.find((activity) => activity.date === nextDate)?.id);
-  }, [data, sportFilter]);
+    setSelectedItemId(
+      data.find((activity) => activity.id === launchContext?.activityId)?.id ??
+        data.find((activity) => activity.date === nextDate)?.id,
+    );
+  }, [data, sportFilter, launchContext?.activityId, isLoading]);
 
   useEffect(() => {
     if (error) {
@@ -141,7 +181,8 @@ export default function Command() {
       searchBarAccessory={
         <List.Dropdown
           tooltip="Filter by sport"
-          storeValue
+          storeValue={!launchContext?.activityId}
+          value={sportFilter}
           onChange={setSportFilter}
         >
           <List.Dropdown.Item title="All Sports" value="all" />

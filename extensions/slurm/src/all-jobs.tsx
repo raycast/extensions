@@ -1,15 +1,19 @@
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { useCachedPromise } from "@raycast/utils";
 import { listAllJobs, type Job } from "./lib/slurm";
 import { useActiveHosts, useSlurmUsers } from "./lib/session";
 import { fetchPerCluster } from "./lib/multi";
+import { usePoll } from "./lib/live";
+import { useJobsUsage } from "./lib/use-job-usage";
+import { useQueueSnapshots } from "./lib/use-queues";
+import { useSitePolicies } from "./lib/site";
 import { JobList } from "./lib/components/JobList";
 import { NoHostView } from "./lib/components/NoHostView";
 
 export default function AllJobs() {
   const { hosts, isLoading: hostsLoading } = useActiveHosts();
-  // Current user per cluster — used to decide which jobs we can stream live
-  // metrics for (srun --overlap only works on your own allocation).
+  // Current user per cluster — marks your own jobs and decides which jobs we can
+  // read usage for via sstat (it only answers for your own steps).
   const { users } = useSlurmUsers(hosts);
 
   const hostsKey = useMemo(() => JSON.stringify(hosts), [hosts]);
@@ -27,26 +31,28 @@ export default function AllJobs() {
     { execute: hosts.length > 0, keepPreviousData: true },
   );
 
-  useEffect(() => {
-    if (!hosts.length) return;
-    const t = setInterval(() => revalidate(), 10_000);
-    return () => clearInterval(t);
-  }, [hostsKey, revalidate]);
+  usePoll(revalidate, 10_000, hosts.length > 0);
+
+  const usage = useJobsUsage(results, users);
+  const queues = useQueueSnapshots(results);
+  const policies = useSitePolicies(hosts);
 
   if (!hostsLoading && hosts.length === 0) return <NoHostView />;
 
-  const isLoading = hostsLoading || jobsLoading;
-
   return (
     <JobList
+      mode="all"
       results={results}
       users={users}
-      isLoading={isLoading}
-      navigationTitle={hosts.length ? `All Jobs — ${hosts.join(", ")}` : "All Slurm Jobs"}
-      emptyDescription="No jobs in any active cluster's queue."
+      usage={usage}
+      queues={queues}
+      policies={policies}
+      // Spinner only for the first load; background ticks update silently.
+      isLoading={hostsLoading || (jobsLoading && !results)}
       revalidate={revalidate}
       resetKey={hostsKey}
-      includeUserTag
+      navigationTitle={hosts.length ? `All Jobs — ${hosts.join(", ")}` : "All Slurm Jobs"}
+      emptyDescription="No jobs in any active cluster's queue."
     />
   );
 }

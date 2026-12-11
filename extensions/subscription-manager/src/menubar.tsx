@@ -1,5 +1,5 @@
 import { Icon, LaunchType, MenuBarExtra, getPreferenceValues, launchCommand } from "@raycast/api";
-import { useFetch } from "@raycast/utils";
+import { useRates } from "./rates";
 import { useSubscriptions } from "./storage";
 import { Subscription } from "./types";
 import {
@@ -13,10 +13,6 @@ import {
   getSubscriptionIcon,
 } from "./utils";
 
-interface RatesResponse {
-  rates: Record<string, number>;
-}
-
 export default function MenubarCommand() {
   const { subscriptions, isLoading } = useSubscriptions();
   const prefs = getPreferenceValues<Preferences.Menubar>();
@@ -25,19 +21,10 @@ export default function MenubarCommand() {
   const year = today.getFullYear();
   const monthName = today.toLocaleString("default", { month: "long" });
 
-  const { data: ratesData } = useFetch<RatesResponse>(
-    `https://api.frankfurter.app/latest?from=${prefs.primaryCurrency}`,
-    { keepPreviousData: true },
-  );
+  const { data: ratesData } = useRates(prefs.primaryCurrency);
 
-  const monthlyTotal = getMonthlyTotal(subscriptions, month, year, prefs.primaryCurrency, ratesData?.rates);
-  const missingRateCurrencies = getMissingRateCurrencies(
-    subscriptions,
-    month,
-    year,
-    prefs.primaryCurrency,
-    ratesData?.rates,
-  );
+  const monthlyTotal = getMonthlyTotal(subscriptions, month, year, prefs.primaryCurrency, ratesData);
+  const missingRateCurrencies = getMissingRateCurrencies(subscriptions, month, year, prefs.primaryCurrency, ratesData);
   const totalStr = isLoading
     ? ""
     : `${formatCurrency(monthlyTotal, prefs.primaryCurrency)}${missingRateCurrencies.length > 0 ? "*" : ""}`;

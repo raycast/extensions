@@ -1,5 +1,14 @@
 # FreeAgent Changelog
 
+## [Root Search widgets] - 2026-12-10
+
+- Added four widgets for Raycast's Root Search (Raycast 2.16 or later), set up in Manage Widgets:
+  - **To Do**: overdue invoices, bank transactions to explain and upcoming tax deadlines, most urgent first
+  - **Money**: what's in the bank, what you're owed, what's overdue and the value of unbilled time
+  - **Unpaid Invoices**: open and overdue invoices, most overdue first, each opening in FreeAgent
+  - **Timer**: your running FreeAgent timer, with Stop, and Start on a recent task
+- Updated to Raycast API 2.16
+
 ## [Prefill task billing rate from project] - 2026-10-07
 
 - Create Task now fills in the billing rate and period from the selected project's normal billing rate

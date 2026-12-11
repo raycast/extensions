@@ -1,5 +1,6 @@
 import { environment } from "@raycast/api";
 import { percentLeft, QuotaWindow } from "./quota";
+import { displayWindowLabel, orderLabels, orderWindows } from "./windowLabels";
 
 // Renders quota windows as SVG (data URI) images for detail-pane markdown.
 // Raycast markdown can't style bars, so typography and bars are drawn here and themed via environment.appearance.
@@ -31,17 +32,18 @@ export type AccountRow = { name: string; summary: string; statusHex: string };
 /** Markdown image showing every quota window as label, big "percent left" and a rounded bar that drains. */
 export function quotaChartMarkdown(windows: QuotaWindow[]): string {
   const theme = currentTheme();
-  const blocks = windows.map((window, i) => {
+  const ordered = orderWindows(windows);
+  const blocks = ordered.map((window, i) => {
     const left = percentLeft(window);
     return block(i * 100, theme, {
-      label: window.label,
+      label: displayWindowLabel(window.label),
       right: window.resetsAt ? untilLabel("Resets", window.resetsAt) : "",
       big: left === null ? "?" : `${Math.round(left)}%`,
       unit: "left",
       segments: [left],
     });
   });
-  return image(blocks, windows.length * 100 - 24);
+  return image(blocks, ordered.length * 100 - 24);
 }
 
 /**
@@ -59,7 +61,7 @@ export function providerOverviewMarkdown(accounts: AccountWindows[], rows: Accou
     const known = lefts.filter((v): v is number => v !== null);
     const nextReset = Math.min(...windows.map((w) => w.resetsAt ?? Infinity));
     return block(i * 124, theme, {
-      label,
+      label: displayWindowLabel(label),
       right:
         known.length === windows.length
           ? `${known.length} ${known.length === 1 ? "account" : "accounts"}`
@@ -131,11 +133,10 @@ function block(y: number, theme: Theme, b: Block): string {
   ].join("");
 }
 
-/** Weekly first, then 5-Hour, then the rest in first-seen order. */
+/** Groups stay together (Gemini first), with 7d then 5h inside each group. */
 function orderedLabels(accounts: AccountWindows[]): string[] {
   const seen = [...new Set(accounts.flatMap((a) => a.windows.map((w) => w.label)))];
-  const rank = (label: string) => (label === "Weekly" ? 0 : label === "5-Hour" ? 1 : 2);
-  return seen.sort((a, b) => rank(a) - rank(b));
+  return orderLabels(seen);
 }
 
 function image(blocks: string[], height: number): string {
