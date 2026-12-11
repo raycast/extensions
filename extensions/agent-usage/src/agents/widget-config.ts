@@ -11,35 +11,65 @@ import type { AgentId } from "./types.ts";
 import { HEADLINE_METRIC, WIDGET_METRICS } from "./widget-metrics.ts";
 
 export const MAX_WIDGET_AGENTS = 3;
+export const WIDGET_ACCOUNTS_KEY = "widget-accounts";
 
 export interface WidgetSlot {
   agentId: AgentId;
   /** A WIDGET_METRICS key for the agent, or HEADLINE_METRIC. */
   metric: string;
+  accountId?: string;
+}
+
+export interface WidgetAccountSelection {
+  agentId: AgentId;
+  accountId: string;
+}
+
+export interface WidgetAccountField {
+  index: number;
+  agentId: AgentId;
+  accountId?: string;
+  options: { id: string; label: string }[];
+}
+
+export function parseWidgetAccountSelections(raw: string | undefined): (WidgetAccountSelection | undefined)[] {
+  try {
+    const saved: unknown = JSON.parse(raw ?? "[]");
+    if (!Array.isArray(saved)) return [];
+    return saved.slice(0, MAX_WIDGET_AGENTS).map((entry) => {
+      if (isDefaultAgentId(entry?.agentId) && typeof entry.accountId === "string" && entry.accountId) {
+        return { agentId: entry.agentId, accountId: entry.accountId };
+      }
+    });
+  } catch {
+    return [];
+  }
 }
 
 type ParsedSlot = WidgetSlot | "auto" | null;
 
-export function parseWidgetSlot(value: string | undefined): ParsedSlot {
+export function parseWidgetSlot(value: string | undefined, account?: WidgetAccountSelection): ParsedSlot {
   if (value === undefined || value === "auto") return "auto";
   const [agentId, metric] = value.split(":", 2);
   if (!isDefaultAgentId(agentId)) return null;
   const known = metric !== undefined && WIDGET_METRICS[agentId].some((m) => m.key === metric);
-  return { agentId, metric: known ? metric : HEADLINE_METRIC };
+  const slot = { agentId, metric: known ? metric : HEADLINE_METRIC };
+  return account?.agentId === agentId ? { ...slot, accountId: account.accountId } : slot;
 }
 
 /**
  * Explicit slots keep their place; "auto" slots take the next visible agent
  * (in the user's order) that no explicit slot uses; "none" and unknown values
- * are skipped. The same agent may appear with different metrics, but exact
- * duplicates are dropped. At most MAX_WIDGET_AGENTS slots are returned.
+ * are skipped. Repeated slots are kept so they can be assigned accounts once usage is loaded.
+ * At most MAX_WIDGET_AGENTS slots are returned.
  */
 export function resolveWidgetSlots(
   values: readonly (string | undefined)[],
   order: readonly AgentId[],
   isVisible: (id: AgentId) => boolean,
+  accounts: readonly (WidgetAccountSelection | undefined)[] = [],
 ): WidgetSlot[] {
-  const parsed = values.slice(0, MAX_WIDGET_AGENTS).map(parseWidgetSlot);
+  const parsed = values.slice(0, MAX_WIDGET_AGENTS).map((value, index) => parseWidgetSlot(value, accounts[index]));
   const explicitAgents = new Set(parsed.flatMap((slot) => (slot && slot !== "auto" ? [slot.agentId] : [])));
   const autoPool = order.filter((id) => isVisible(id) && !explicitAgents.has(id));
 
@@ -51,9 +81,7 @@ export function resolveWidgetSlots(
           ? { agentId: autoPool.shift()!, metric: HEADLINE_METRIC }
           : undefined
         : (slot ?? undefined);
-    if (resolved && !result.some((r) => r.agentId === resolved.agentId && r.metric === resolved.metric)) {
-      result.push(resolved);
-    }
+    if (resolved) result.push(resolved);
   }
   return result;
 }

@@ -45,6 +45,9 @@ Configure it from the widget's own settings (**Configure Widget** in the card's 
 - **Fill By** - Fill the rings up with usage or drain them with remaining quota, or follow **Percentage Display**.
 - **Show agent name** / **Show reset time** - Text shown next to each percentage.
 
+Pick the same provider and quota in multiple slots to show its accounts in order. To pick specific accounts, use
+**Choose Widget Accounts** in the widget's **⌘K** menu. **Auto** agent slots use the first available account.
+
 Click an agent to open its details. The widget refreshes every 5 minutes in the background and every minute while
 visible.
 

@@ -78,11 +78,12 @@ test("auto slots fill from visible agents in order and skip explicitly chosen ag
   assert.deepEqual(agents(["codex", "none", undefined]), ["codex:headline", "antigravity:headline"]);
 });
 
-test("the same agent can fill several slots with different metrics", () => {
+test("the same agent can fill several slots, including repeated metrics", () => {
   const slots = resolveWidgetSlots(["claude:5h", "claude:week", "claude:5h"], DEFAULT_AGENT_ORDER, () => true);
   assert.deepEqual(slots, [
     { agentId: "claude", metric: "5h" },
     { agentId: "claude", metric: "week" },
+    { agentId: "claude", metric: "5h" },
   ]);
 });
 
