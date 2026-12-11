@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Firmkit MCP Server] - {PR_MERGE_DATE}
+## [Add Firmkit MCP Server] - 2026-12-11
 
 - Add Firmkit to the official registry: the company MCP, where your AI starts and runs a company with you (website and apps hosting, own domain, company email, Stripe payments, analytics and Git repos). Hosted Streamable HTTP server at https://firmkit.cc/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration, sign in with Google), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
