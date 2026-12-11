@@ -2,7 +2,6 @@ import { formatClock, formatDuration } from "./format.ts";
 import type { CachedUsagePayload } from "./usage-cache.ts";
 import type { LimitAgentId, UsageLimit } from "./usage-limits.ts";
 
-/** A gauges card shows at most twelve items. */
 export const MAX_GAUGES = 12;
 
 /** One provider account's limits, read from the cache. */
@@ -41,7 +40,6 @@ export function pickReading<TUsage>(
   return null;
 }
 
-/** Reuse a last success only when it came from the same credentials as the latest payload. */
 function sameCredentials(
   latest: CachedUsagePayload<unknown, unknown> | undefined,
   lastSuccess: CachedUsagePayload<unknown, unknown>,
@@ -86,7 +84,6 @@ export function pickAccountReadings<TUsage>(
   });
 }
 
-/** A reading is stale once it misses three background refreshes, and never sooner than ten minutes. */
 export function isReadingStale(fetchedAt: number, now: number, refreshIntervalMs: number): boolean {
   return now - fetchedAt > Math.max(3 * refreshIntervalMs, 10 * 60_000);
 }
