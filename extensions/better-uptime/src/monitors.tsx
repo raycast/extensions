@@ -7,12 +7,15 @@ import { formatDuration, isHttpUrl } from "./format";
 import { groupItems, sortByStatus } from "./groups";
 import { MutateMonitors, useMonitorGroups, useMonitors } from "./hooks";
 import { MonitorItem } from "./interface";
+import { hasSeveralTeams } from "./team";
 import { formatDateTime, getErrorMessage, ucfirst } from "./utils";
 
 export default function MonitorsCommand() {
   const { data: monitors = [], isLoading: isLoadingMonitors, error, mutate, revalidate } = useMonitors();
   const { data: groups, isLoading: isLoadingGroups } = useMonitorGroups();
   const [status, setStatus] = useState("all");
+  // With all teams selected, each monitor says which team it belongs to
+  const showTeam = hasSeveralTeams(monitors);
 
   const visibleMonitors = monitors.filter((monitor) => status === "all" || monitor.attributes.status === status);
   const sections = groupItems(
@@ -68,7 +71,7 @@ export default function MonitorsCommand() {
           subtitle={section.title ? String(section.items.length) : undefined}
         >
           {section.items.map((item) => (
-            <Monitor key={item.id} item={item} mutate={mutate} onChanged={revalidate} />
+            <Monitor key={item.id} item={item} mutate={mutate} onChanged={revalidate} showTeam={showTeam} />
           ))}
         </List.Section>
       ))}
@@ -106,7 +109,17 @@ function ListActions({ onChanged }: { onChanged: () => void }) {
   );
 }
 
-function Monitor({ item, mutate, onChanged }: { item: MonitorItem; mutate: MutateMonitors; onChanged: () => void }) {
+function Monitor({
+  item,
+  mutate,
+  onChanged,
+  showTeam,
+}: {
+  item: MonitorItem;
+  mutate: MutateMonitors;
+  onChanged: () => void;
+  showTeam: boolean;
+}) {
   const { attributes } = item;
   const type = monitorTypeTitles[attributes.monitor_type] ?? ucfirst(attributes.monitor_type);
   const isHttp = isHttpUrl(attributes.url);
@@ -132,6 +145,9 @@ function Monitor({ item, mutate, onChanged }: { item: MonitorItem; mutate: Mutat
                   color={(statusMap[attributes.status] ?? statusMap.pending).tintColor}
                 />
               </List.Item.Detail.Metadata.TagList>
+              {showTeam && attributes.team_name && (
+                <List.Item.Detail.Metadata.Label title="Team" text={attributes.team_name} />
+              )}
               <List.Item.Detail.Metadata.Label title="Type" text={type} />
 
               {attributes.url &&

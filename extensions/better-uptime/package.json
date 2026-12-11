@@ -94,6 +94,17 @@
         "oncall"
       ],
       "mode": "view"
+    },
+    {
+      "name": "switch-team",
+      "title": "Switch Team",
+      "subtitle": "Better Stack",
+      "description": "Choose which team to show everywhere, or all teams.",
+      "keywords": [
+        "better uptime",
+        "team"
+      ],
+      "mode": "view"
     }
   ],
   "widgets": [
@@ -1151,7 +1162,7 @@
       "required": false,
       "title": "Team ID",
       "placeholder": "t123",
-      "description": "Limits everything to one team, for API tokens that can access more than one. It's the part after /team/ in the address of your Better Stack dashboard, like t123."
+      "description": "Limits everything to one team, for API tokens that can access more than one. It's the part after /team/ in the address of your Better Stack dashboard, like t123. A team picked with the Switch Team command takes priority."
     }
   ],
   "dependencies": {

@@ -6,7 +6,7 @@ To use it, you'll need a team-based Incidents API token. In Better Stack, go to 
 
 Monitor Current Tab adds a monitor for the page open in your browser. It needs the [Raycast browser extension](https://www.raycast.com/browser-extension).
 
-If your API token can access more than one team, set the Team ID preference (like `t123`) to see only that team. Without it, lists and widgets include every team the token can reach, and on-call rows say which team they belong to.
+If your API token can access more than one team, use the Switch Team command to choose one team or all teams. The choice applies to every command, widget and AI tool, and widgets follow on their next refresh. With all teams shown, monitors, heartbeats, incidents and on-call rows say which team they belong to. Listing teams needs a global API token; you can also set the Team ID preference (like `t123`) instead, and a team picked with Switch Team takes priority over it.
 
 ## Widgets
 

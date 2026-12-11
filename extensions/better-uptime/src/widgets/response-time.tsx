@@ -5,7 +5,7 @@ import { endpoints } from "../constants";
 import { getDashboardListUrl, getDashboardUrl } from "../format";
 import { MonitorItem, ResponseTimesResponse } from "../interface";
 import { getErrorMessage } from "../utils";
-import { ActionOpenCommand, ActionRefresh, useRefreshWhileVisible } from "../widget-actions";
+import { ActionOpenCommand, ActionRefresh, useRefreshWhileVisible, useTeamId } from "../widget-actions";
 import { bucketSamples, formatResponseTime, pickMonitors } from "../widget-data";
 
 // A full-width card shows four charts at once
@@ -14,7 +14,8 @@ const MONITOR_LIMIT = 4;
 const BUCKETS = 96;
 const DAY = 24 * 60 * 60 * 1000;
 
-async function loadCharts(preference: string | undefined) {
+// The team is only there so that each team's charts are cached separately
+async function loadCharts(...[preference]: [preference: string | undefined, teamId: string]) {
   const monitors = pickMonitors(await fetchAllPages<MonitorItem>(endpoints.monitors), preference, MONITOR_LIMIT);
   const end = Date.now();
   const start = end - DAY;
@@ -45,6 +46,7 @@ async function loadCharts(preference: string | undefined) {
 }
 
 export default function ResponseTimeWidget() {
+  const teamId = useTeamId();
   const { monitors: preference } = getPreferenceValues<Preferences.Widgets.ResponseTime>();
   const {
     data: charts,
@@ -53,7 +55,7 @@ export default function ResponseTimeWidget() {
     revalidate,
   } = useCachedPromise(
     loadCharts,
-    [preference],
+    [preference, teamId],
     // Widgets can't show toasts while they load, so the error goes on the card
     { keepPreviousData: true, onError: () => {} },
   );

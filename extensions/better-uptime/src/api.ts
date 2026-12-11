@@ -1,5 +1,6 @@
 import { getPreferenceValues } from "@raycast/api";
 import { apiUrl, teamsUrl } from "./constants";
+import { getTeamId } from "./team";
 import { getResponseErrorMessage } from "./utils";
 
 // The API returns 50 results per page by default and accepts up to 250
@@ -19,12 +20,12 @@ interface RequestOptions {
   body?: unknown;
 }
 
-// Tokens that can access several teams have to say which team a request is for
+// Tokens that can access several teams can be limited to one, picked with Switch Team or set in the preferences
 export function getApiUrl(path: string) {
-  const { teamId } = getPreferenceValues<Preferences>();
+  const teamId = getTeamId();
   const url = new URL(`${apiUrl}${path}`);
 
-  if (teamId?.trim()) url.searchParams.set("team_id", teamId.trim());
+  if (teamId) url.searchParams.set("team_id", teamId);
 
   return url.toString();
 }
@@ -67,36 +68,51 @@ export async function fetchAllPages<T>(path: string) {
   return items;
 }
 
-interface Team {
+export interface Team {
   id: string;
   attributes: { name: string; logo_url: string | null };
+}
+
+// Adds every team the token can list to `teams`, so that whatever was loaded before a failure is kept
+async function loadTeams(teams: Team[], signal?: AbortSignal) {
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const response = await fetch(`${teamsUrl}?per_page=${PAGE_SIZE}&page=${page}`, {
+      headers: getAuthHeaders(),
+      signal,
+    });
+    if (!response.ok) throw new Error(await getResponseErrorMessage(response));
+
+    const result = (await response.json()) as Page<Team>;
+    teams.push(...result.data);
+
+    if (!result.pagination?.next) break;
+  }
+}
+
+// Every team the token can access. Only a global API token can list teams; a team-based one is refused.
+export async function fetchTeams() {
+  const teams: Team[] = [];
+  await loadTeams(teams);
+
+  return teams;
 }
 
 // The logo of each team, by team ID like "t123". Teams without a logo are left out.
 // A team-based token can't list teams, so any failure just means no logos.
 // Logos are optional, so they get a few seconds in total and never hold up what they decorate.
 export async function fetchTeamLogos(timeout = LOGO_TIMEOUT) {
-  const logos: Record<string, string> = {};
-  const signal = AbortSignal.timeout(timeout);
+  const teams: Team[] = [];
 
   try {
-    for (let page = 1; page <= MAX_PAGES; page++) {
-      const response = await fetch(`${teamsUrl}?per_page=${PAGE_SIZE}&page=${page}`, {
-        headers: getAuthHeaders(),
-        signal,
-      });
-      if (!response.ok) break;
-
-      const result = (await response.json()) as Page<Team>;
-      for (const team of result.data) {
-        // Only https images are shown
-        if (team.attributes.logo_url?.startsWith("https://")) logos[team.id] = team.attributes.logo_url;
-      }
-
-      if (!result.pagination?.next) break;
-    }
+    await loadTeams(teams, AbortSignal.timeout(timeout));
   } catch {
-    // The widget falls back to a generic icon
+    // Whatever loaded in time is used, and the rest falls back to a generic icon
+  }
+
+  const logos: Record<string, string> = {};
+  for (const team of teams) {
+    // Only https images are shown
+    if (team.attributes.logo_url?.startsWith("https://")) logos[team.id] = team.attributes.logo_url;
   }
 
   return logos;

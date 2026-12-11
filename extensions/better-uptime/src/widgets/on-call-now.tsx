@@ -1,11 +1,12 @@
-import { Action, ActionPanel, Color, Icon, Image, Widget } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Widget } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { fetchAllPages, fetchTeamLogos } from "../api";
 import { endpoints } from "../constants";
 import { getDashboardListUrl } from "../format";
 import { OnCallScheduleItem } from "../interface";
+import { getTeamIcon, hasSeveralTeams } from "../team";
 import { getErrorMessage } from "../utils";
-import { ActionOpenCommand, ActionRefresh, useRefreshWhileVisible } from "../widget-actions";
+import { ActionOpenCommand, ActionRefresh, useRefreshWhileVisible, useTeamId } from "../widget-actions";
 import {
   describeOnCallRow,
   formatHandover,
@@ -13,7 +14,6 @@ import {
   getScheduleName,
   getUserLabel,
   getUserName,
-  hasSeveralTeams,
   sortSchedules,
 } from "../widget-data";
 
@@ -24,14 +24,10 @@ const ROWS_PER_TEAM = 3;
 // How far ahead to look for the shifts that come after the current one
 const DAYS_AHEAD = 14;
 
-// The team's logo when it has one, and a generic icon when it doesn't or the logo fails to load
-function getTeamIcon(logoUrl: string | undefined): Image.ImageLike {
-  return logoUrl ? { source: logoUrl, fallback: Icon.TwoPeople, mask: Image.Mask.RoundedRectangle } : Icon.TwoPeople;
-}
-
-async function loadSchedules() {
+// The team is only there so that each team's schedules are cached separately
+async function loadSchedules(...[daysAhead]: [daysAhead: number, teamId: string]) {
   const from = new Date();
-  const to = new Date(from.getTime() + DAYS_AHEAD * 24 * 60 * 60 * 1000);
+  const to = new Date(from.getTime() + daysAhead * 24 * 60 * 60 * 1000);
   const range = `from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`;
 
   const schedules = sortSchedules(await fetchAllPages<OnCallScheduleItem>(`${endpoints.onCallSchedules}?${range}`));
@@ -42,9 +38,10 @@ async function loadSchedules() {
 }
 
 export default function OnCallNowWidget() {
+  const teamId = useTeamId();
   const { data, error, isLoading, revalidate } = useCachedPromise(
     loadSchedules,
-    [],
+    [DAYS_AHEAD, teamId],
     // Widgets can't show toasts while they load, so the error goes on the card
     { keepPreviousData: true, onError: () => {} },
   );

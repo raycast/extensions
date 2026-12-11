@@ -1,7 +1,9 @@
 # Better Stack Changelog
 
-## [On-call dates in Raycast AI] - {PR_MERGE_DATE}
+## [Switch Team and on-call dates in Raycast AI] - {PR_MERGE_DATE}
 
+- Add a Switch Team command to choose one team, or all teams, for every command, widget and AI tool
+- Show which team a monitor, heartbeat or incident belongs to when all teams are shown
 - Raycast AI can now answer who's on call on specific days and weeks, including past ones
 - Tell Raycast AI your time zone, so it can show shift times in it
 - Show each team's logo at the end of a row in the On Call Now widget instead of its name, with the name in the tooltip

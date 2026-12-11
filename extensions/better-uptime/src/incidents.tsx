@@ -1,6 +1,7 @@
 import { Action, ActionPanel, Color, List, useNavigation } from "@raycast/api";
 import { ActionCopyScreenshotUrl, ActionDeleteIncident, ActionOpenInBetterStack } from "./actions";
 import { getApiUrl, getAuthHeaders } from "./api";
+import { hasSeveralTeams } from "./team";
 import { IncidentItem, IncidentsResponse } from "./interface";
 import { useFetch } from "@raycast/utils";
 import { endpoints, incidentStatusMap } from "./constants";
@@ -55,6 +56,8 @@ export default function IncidentsCommand() {
       : undefined;
 
   const isLoading = isLoadingResolvedIncidents || isLoadingUnresolvedIncidents;
+  // With all teams selected, each incident says which team it belongs to
+  const showTeam = hasSeveralTeams([...(unresolvedIncidents ?? []), ...(resolvedIncidents ?? [])]);
 
   if (!isLoading && !unresolvedIncidents?.length && !resolvedIncidents?.length) {
     return (
@@ -76,14 +79,14 @@ export default function IncidentsCommand() {
       {!!unresolvedIncidents?.length && (
         <List.Section title="Unresolved">
           {unresolvedIncidents?.map((item) => (
-            <Incident key={item.id} item={item} onDeleted={revalidateUnresolvedIncidents} />
+            <Incident key={item.id} item={item} onDeleted={revalidateUnresolvedIncidents} showTeam={showTeam} />
           ))}
         </List.Section>
       )}
       {!!resolvedIncidents?.length && (
         <List.Section title="Resolved">
           {resolvedIncidents?.map((item) => (
-            <Incident key={item.id} item={item} onDeleted={revalidateResolvedIncidents} />
+            <Incident key={item.id} item={item} onDeleted={revalidateResolvedIncidents} showTeam={showTeam} />
           ))}
         </List.Section>
       )}
@@ -91,7 +94,7 @@ export default function IncidentsCommand() {
   );
 }
 
-function Incident({ item, onDeleted }: { item: IncidentItem; onDeleted: () => void }) {
+function Incident({ item, onDeleted, showTeam }: { item: IncidentItem; onDeleted: () => void; showTeam: boolean }) {
   // Incidents that weren't raised by a monitor can have no name
   const name = item.attributes.name || item.attributes.cause || `Incident ${item.id}`;
 
@@ -113,6 +116,9 @@ function Incident({ item, onDeleted }: { item: IncidentItem; onDeleted: () => vo
               <List.Item.Detail.Metadata.Label title="Name" text={name} />
               {item.attributes.cause && <List.Item.Detail.Metadata.Label title="Cause" text={item.attributes.cause} />}
               <List.Item.Detail.Metadata.Label title="Status" text={item.attributes.status} />
+              {showTeam && item.attributes.team_name && (
+                <List.Item.Detail.Metadata.Label title="Team" text={item.attributes.team_name} />
+              )}
 
               {item.attributes.url && (
                 <List.Item.Detail.Metadata.Link title="URL" text={item.attributes.url} target={item.attributes.url} />

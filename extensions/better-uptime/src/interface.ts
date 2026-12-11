@@ -22,6 +22,7 @@ export interface MonitorItemAttributes {
   http_method: string | null;
   regions: string[] | null;
   team_id?: string;
+  team_name?: string;
   port?: string | null;
   required_keyword?: string | null;
   expected_status_codes?: number[] | null;
@@ -105,6 +106,7 @@ export interface HeartbeatItemAttributes {
   paused_at?: string | null;
   heartbeat_group_id: string | number | null;
   team_id?: string;
+  team_name?: string;
 }
 
 export interface HeartbeatsState {

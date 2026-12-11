@@ -235,11 +235,6 @@ export function describeOnCallRow(row: OnCallRow, now: number) {
   return row.shift.override ? `${range}, covering instead of the rotation` : range;
 }
 
-// Tokens that can reach several teams get every team's schedules, so rows need to say whose they are
-export function hasSeveralTeams(schedules: OnCallScheduleItem[]) {
-  return new Set(schedules.map((schedule) => schedule.attributes.team_id ?? schedule.attributes.team_name)).size > 1;
-}
-
 // A shorthand label for when the next person takes over: "5pm" later today, "Mon 8am" within a week, "Dec 24" after that
 export function formatHandover(dateString: string, now: number) {
   const date = new Date(dateString);
