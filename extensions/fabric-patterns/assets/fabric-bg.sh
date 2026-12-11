@@ -134,7 +134,7 @@ fi
 if [ "$code" -eq 0 ]; then
   msg="Done: $pattern. Saved to your Save Folder."
 else
-  msg="Failed: $pattern (exit $code). See Show Background Runs for details."
+  msg="Failed: $pattern (exit $code). See Fabric History for details."
 fi
 # Same notification as lib/macos.ts notifyArgv(); keep the two in sync. `--` ends osascript's
 # options, so a message starting with -e is text, not more AppleScript.

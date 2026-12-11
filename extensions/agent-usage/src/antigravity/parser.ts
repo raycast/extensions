@@ -52,6 +52,12 @@ export function parseAntigravityUserStatusResponse(raw: unknown, quotaSummaryRaw
   return { usage, error: null };
 }
 
+/** Whether a GetUserStatus reply passes the checks parseAntigravityUserStatusResponse makes before reading quotas. */
+export function isUsableUserStatusResponse(raw: unknown): boolean {
+  const body = asRecord(raw);
+  return body !== null && codeToError(body.code) === null && asRecord(body.userStatus) !== null;
+}
+
 export function parseAntigravityCommandModelConfigsResponse(raw: unknown): ParseResult {
   const body = asRecord(raw);
   if (!body) {

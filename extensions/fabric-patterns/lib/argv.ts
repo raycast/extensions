@@ -9,7 +9,8 @@ import type { WorkflowStep } from "./workflow";
 
 export type Input =
   | { kind: "none" }
-  | { kind: "text"; text: string }
+  /** `subject` names a saved answer in place of the text's first words (a browser tab's site, ISC-142.8). */
+  | { kind: "text"; text: string; subject?: string }
   | { kind: "youtube"; url: string; timestamps?: boolean; comments?: boolean; metadata?: boolean }
   | { kind: "url"; url: string }
   /** An open.spotify.com episode or show: fabric fetches its metadata, not the audio. */

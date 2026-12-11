@@ -2,20 +2,18 @@ import { ActionPanel, Action, List, Detail, Icon, Color } from "@raycast/api";
 import { useFetch } from "@raycast/utils";
 import { useState, useMemo } from "react";
 import { API, EventTimer, EventsScheduleResponse, MetaForgeUrl } from "./api";
-import { formatDuration } from "./format";
+import {
+  EVENT_STATUS as STATUS,
+  EventStatus,
+  EventWithStatus,
+  eventKey,
+  formatDateTime,
+  formatTime,
+  timeUntil,
+  withStatus,
+} from "./events";
 import { findMap } from "./maps";
 import { RefreshAction, loadFailure, useNow } from "./ui";
-
-type EventStatus = "active" | "upcoming" | "later" | "ended";
-
-interface EventWithStatus extends EventTimer {
-  status: EventStatus;
-  startDate: Date;
-  endDate: Date;
-  minutesUntil: number;
-}
-
-const UPCOMING_WINDOW_MINUTES = 60;
 
 /** What new map conditions do, from Embark's patch notes. Others need no explanation in-app. */
 const CONDITION_NOTES: Record<string, string> = {
@@ -35,39 +33,6 @@ function parseFilter(value: string): Filter {
 function matchesFilter(event: EventTimer, filter: Filter): boolean {
   if (filter.kind === "all") return true;
   return filter.kind === "map" ? event.map === filter.value : event.name === filter.value;
-}
-
-const STATUS: Record<EventStatus, { section: string; label: string; detail: string; color: Color }> = {
-  active: { section: "Active Now", label: "Active", detail: "ACTIVE NOW", color: Color.Green },
-  upcoming: { section: "Starting Soon", label: "Soon", detail: "Starting soon", color: Color.Yellow },
-  later: { section: "Later", label: "Later", detail: "Later", color: Color.SecondaryText },
-  ended: { section: "Ended", label: "Ended", detail: "Ended", color: Color.SecondaryText },
-};
-
-function withStatus(event: EventTimer, now: number): EventWithStatus {
-  const minutesUntil = Math.max(0, Math.ceil((event.startTime - now) / 60000));
-  const status: EventStatus =
-    now >= event.endTime
-      ? "ended"
-      : now >= event.startTime
-        ? "active"
-        : minutesUntil <= UPCOMING_WINDOW_MINUTES
-          ? "upcoming"
-          : "later";
-  return { ...event, status, startDate: new Date(event.startTime), endDate: new Date(event.endTime), minutesUntil };
-}
-
-function timeUntil(event: EventWithStatus): string {
-  if (event.status === "ended") return "Ended";
-  return event.status === "active" ? "Active now!" : formatDuration(event.minutesUntil);
-}
-
-function formatTime(date: Date): string {
-  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
-}
-
-function formatDateTime(date: Date): string {
-  return date.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
 }
 
 function EventActions({ event, onRefresh }: { event: EventWithStatus; onRefresh: () => void }) {
@@ -209,7 +174,7 @@ export default function EventTimers() {
             <List.Section key={group.status} title={STATUS[group.status].section}>
               {group.events.map((event) => (
                 <List.Item
-                  key={`${event.name}-${event.map}-${event.startTime}`}
+                  key={eventKey(event)}
                   icon={{ source: event.icon, fallback: Icon.Clock }}
                   title={event.name}
                   subtitle={event.map}

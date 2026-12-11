@@ -1,243 +1,25 @@
-import { createHmac, randomBytes } from "node:crypto";
-import { closeSync, mkdirSync, openSync, statSync } from "node:fs";
+import { statSync } from "node:fs";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { setTimeout as delay } from "node:timers/promises";
 import { Azure, ApiError, joinReads, mapBounded, RequestPool } from "./azure/http.ts";
-import {
-  currentUser,
-  memberships,
-  needsReview,
-  normalizeId,
-  requiredChecksUnavailable,
-  reviews,
-  withRequiredChecks,
-  type Memberships,
-  type Review,
-} from "./azure/reviews.ts";
-import { pipelines, requestSignature, type PipelineData } from "./azure/pipelines.ts";
-import { configure, digest, type EventKind, type Prefs, UserError } from "./config.ts";
+import { needsReview, requiredChecksUnavailable, reviews, withRequiredChecks } from "./azure/reviews.ts";
+import { currentUser, memberships, normalizeId, type Memberships } from "./azure/identity.ts";
+import { pipelines } from "./azure/pipelines.ts";
+import { pipelineActivityVersion } from "./pipeline-state.ts";
+import { configure, digest, type Prefs, UserError } from "./config.ts";
+import { expireNewReviews, observeNewReviews } from "./monitor/badges.ts";
+import { transitions } from "./monitor/events.ts";
+import { busy, Store, storeFile } from "./monitor/store.ts";
+import type { Result, Snapshot } from "./monitor/types.ts";
+
+export { expireNewReviews } from "./monitor/badges.ts";
+export { eventsIn, transitions } from "./monitor/events.ts";
+export { Store } from "./monitor/store.ts";
+export type { Result, Snapshot } from "./monitor/types.ts";
 
 const approvalQueueVersion = 2;
-
-export interface Snapshot extends PipelineData {
-  updated: number;
-  reviews: Review[];
-  newReviewKeys?: string[];
-  newReviewExpires?: Record<string, number>;
-  projectUrl: string;
-  approvalQueueVersion?: number;
-}
-
-interface Event {
-  fingerprint: string;
-  kind: EventKind;
-  detail?: string;
-  source?: "approvals" | "release";
-  finishedAt?: string;
-}
-
-export interface Result {
-  snapshot?: Snapshot;
-  problem?: string;
-  events?: Event[];
-}
-
-export function eventsIn(snapshot: Snapshot): Event[] {
-  return [
-    ...snapshot.reviews.filter(needsReview).flatMap((pr) =>
-      pr.assignments.map((a) => ({
-        kind: a.kind,
-        fingerprint: digest(JSON.stringify([a.kind, pr.key, a.key])),
-      })),
-    ),
-    ...snapshot.rows.flatMap((row): Event[] =>
-      row.event
-        ? [
-            {
-              kind: row.event,
-              detail: `${row.title.startsWith(row.pipeline) ? row.title : `${row.pipeline}: ${row.title}`} (${row.state})`,
-              fingerprint: requestSignature(row),
-              source: row.key.startsWith("approval:")
-                ? "approvals"
-                : /^(classic-|release:)/u.test(row.key)
-                  ? "release"
-                  : undefined,
-              finishedAt: ["failed", "succeeded", "canceled"].includes(row.event) ? row.finishedAt : undefined,
-            },
-          ]
-        : [],
-    ),
-  ];
-}
-
-export function transitions(
-  before: Snapshot | undefined,
-  after: Snapshot,
-  remember: (fingerprint: string) => boolean,
-  enabled: Record<EventKind, boolean>,
-) {
-  const prior = new Set(before ? eventsIn(before).map((event) => event.fingerprint) : []);
-  return eventsIn(after).filter((event) => {
-    const isNew = remember(event.fingerprint);
-    if (!isNew || !before || prior.has(event.fingerprint) || !enabled[event.kind]) return false;
-    if (event.source && before[event.source] !== "available") return false;
-    if (event.finishedAt && Date.parse(event.finishedAt) < before.updated - 120_000) return false;
-    return true;
-  });
-}
-
-interface Stored {
-  snapshot: Snapshot;
-  releaseProbe: number;
-  includesApprovedReviews?: true;
-  refreshStarted?: number;
-}
-
-interface GroupCache {
-  expires: number;
-  value: Memberships;
-}
-
-const storeFile = "monitor-v1.sqlite";
 // Allow an in-flight refresh to exhaust its Azure request and required-check budgets.
 const refreshLockWaitMs = 110_000;
-
-export class Store {
-  readonly #db: DatabaseSync;
-
-  constructor(folder: string, { readOnly = false } = {}) {
-    const path = join(folder, storeFile);
-    if (!readOnly) {
-      mkdirSync(folder, { recursive: true, mode: 0o700 });
-      closeSync(openSync(path, "a", 0o600));
-    }
-    this.#db = new DatabaseSync(path, { readOnly });
-    if (readOnly) return;
-    try {
-      this.#db.exec(`
-        PRAGMA busy_timeout=0;
-        CREATE TABLE IF NOT EXISTS snapshots (scope TEXT PRIMARY KEY, data TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS auth (tag TEXT PRIMARY KEY, scope TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS memberships (scope TEXT PRIMARY KEY, data TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS seen (scope TEXT NOT NULL, fingerprint TEXT NOT NULL, PRIMARY KEY(scope, fingerprint));
-        CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL);
-      `);
-    } catch (error) {
-      this.#db.close();
-      throw error;
-    }
-  }
-
-  close() {
-    this.#db.close();
-  }
-
-  begin() {
-    this.#db.exec("BEGIN IMMEDIATE");
-  }
-
-  finish(commit: boolean) {
-    this.#db.exec(commit ? "COMMIT" : "ROLLBACK");
-  }
-
-  startRefresh() {
-    this.#db.exec("SAVEPOINT refresh_data");
-  }
-
-  rejectCredential(tag: string) {
-    this.#db.exec("ROLLBACK TO SAVEPOINT refresh_data");
-    this.#db.prepare("DELETE FROM auth WHERE tag = ?").run(tag);
-  }
-
-  authTag(scope: string, pat: string, create = true) {
-    const existing = this.#db.prepare("SELECT value FROM settings WHERE name = 'binding'").get();
-    if (!existing && !create) return undefined;
-    const key = typeof existing?.value === "string" ? existing.value : randomBytes(32).toString("hex");
-    if (!existing) this.#db.prepare("INSERT INTO settings VALUES ('binding', ?)").run(key);
-    return createHmac("sha256", Buffer.from(key, "hex"))
-      .update(JSON.stringify([scope, pat]))
-      .digest("hex");
-  }
-
-  #read<T>(table: "snapshots" | "memberships", key: string): T | undefined {
-    const row = this.#db.prepare(`SELECT data FROM ${table} WHERE scope = ?`).get(key);
-    return typeof row?.data === "string" ? (JSON.parse(row.data) as T) : undefined;
-  }
-
-  cached(tag: string) {
-    const row = this.#db
-      .prepare("SELECT snapshots.data FROM auth JOIN snapshots ON snapshots.scope = auth.scope WHERE auth.tag = ?")
-      .get(tag);
-    return typeof row?.data === "string" ? (JSON.parse(row.data) as Stored) : undefined;
-  }
-
-  updateCached(tag: string, value: Stored) {
-    this.#db
-      .prepare("UPDATE snapshots SET data = ? WHERE scope = (SELECT scope FROM auth WHERE tag = ?)")
-      .run(JSON.stringify(value), tag);
-  }
-
-  snapshot(scope: string) {
-    return this.#read<Stored>("snapshots", scope);
-  }
-
-  groups(scope: string) {
-    return this.#read<GroupCache>("memberships", scope);
-  }
-
-  saveGroups(scope: string, value: GroupCache) {
-    this.#db.prepare("INSERT OR REPLACE INTO memberships VALUES (?, ?)").run(scope, JSON.stringify(value));
-  }
-
-  save(scope: string, tag: string, value: Stored) {
-    this.#db.prepare("INSERT OR REPLACE INTO snapshots VALUES (?, ?)").run(scope, JSON.stringify(value));
-    this.#db.prepare("INSERT OR REPLACE INTO auth VALUES (?, ?)").run(tag, scope);
-  }
-
-  remember(scope: string, fingerprint: string) {
-    return Number(this.#db.prepare("INSERT OR IGNORE INTO seen VALUES (?, ?)").run(scope, fingerprint).changes) === 1;
-  }
-}
-
-const busy = (error: unknown) =>
-  error instanceof Error &&
-  "errcode" in error &&
-  typeof error.errcode === "number" &&
-  [5, 6].includes(error.errcode & 0xff);
-
-export function expireNewReviews(snapshot: Snapshot, now = Date.now()): Snapshot {
-  const keys = snapshot.newReviewKeys?.filter((key) => (snapshot.newReviewExpires?.[key] ?? Infinity) > now);
-  if (
-    snapshot.newReviewKeys?.length !== 0 &&
-    keys?.length === snapshot.newReviewKeys?.length &&
-    Object.keys(snapshot.newReviewExpires ?? {}).every((key) => keys?.includes(key))
-  )
-    return snapshot;
-  const rest = { ...snapshot };
-  delete rest.newReviewKeys;
-  delete rest.newReviewExpires;
-  return {
-    ...rest,
-    ...(keys?.length && {
-      newReviewKeys: keys,
-      newReviewExpires: Object.fromEntries(
-        keys.flatMap((key) => (snapshot.newReviewExpires?.[key] ? [[key, snapshot.newReviewExpires[key]]] : [])),
-      ),
-    }),
-  };
-}
-
-function observeNewReviews(snapshot: Snapshot, now: number): Snapshot {
-  const current = expireNewReviews(snapshot, now);
-  if (!current.newReviewKeys?.length) return current;
-  return {
-    ...current,
-    newReviewExpires: Object.fromEntries(
-      current.newReviewKeys.map((key) => [key, current.newReviewExpires?.[key] ?? now + 5 * 60_000]),
-    ),
-  };
-}
 
 function visibleSnapshot(snapshot: Snapshot | undefined, now = Date.now()) {
   if (snapshot) snapshot = expireNewReviews(snapshot, now);
@@ -271,7 +53,6 @@ export async function acknowledgeNewReviews(
   clock = Date.now,
 ): Promise<Result> {
   let store: Store | undefined;
-  let transaction = false;
   try {
     const { pat, snapshotScope } = configure(prefs);
     if (!statSync(join(folder, storeFile), { throwIfNoEntry: false })) return {};
@@ -280,7 +61,6 @@ export async function acknowledgeNewReviews(
       try {
         store ??= new Store(folder);
         store.begin();
-        transaction = true;
         break;
       } catch (error) {
         if (!busy(error) || performance.now() >= deadline) throw error;
@@ -300,7 +80,6 @@ export async function acknowledgeNewReviews(
           );
     store.updateCached(tag, { ...cached, snapshot });
     store.finish(true);
-    transaction = false;
     return { snapshot: visibleSnapshot(snapshot, now) };
   } catch (error) {
     return {
@@ -308,11 +87,7 @@ export async function acknowledgeNewReviews(
         error instanceof UserError ? error.message : "Could not save NEW pull request badges. Try again shortly.",
     };
   } finally {
-    try {
-      if (transaction) store?.finish(false);
-    } finally {
-      store?.close();
-    }
+    store?.close();
   }
 }
 
@@ -330,7 +105,6 @@ export async function refresh(
   } = {},
 ): Promise<Result> {
   let store: Store | undefined;
-  let transaction = false;
   let fallback: Snapshot | undefined;
   let tag: string | undefined;
   const clock = options.clock ?? Date.now;
@@ -342,7 +116,6 @@ export async function refresh(
       try {
         store ??= new Store(folder);
         store.begin();
-        transaction = true;
         break;
       } catch (error) {
         if (!busy(error)) throw error;
@@ -370,6 +143,7 @@ export async function refresh(
     const overlapSince = options.reuseOverlappingRefreshSince ?? waitingSince;
     if (
       cached?.includesApprovedReviews &&
+      cached.snapshot.activityVersion === pipelineActivityVersion &&
       cached.snapshot.approvalQueueVersion === approvalQueueVersion &&
       cached.snapshot.reviews.every((pr) => pr.requiredChecks !== undefined) &&
       ((scheduled && elapsed >= 0 && elapsed < config.refreshMs) ||
@@ -379,7 +153,6 @@ export async function refresh(
         const snapshot = observeNewReviews(cached.snapshot, clock());
         store.updateCached(tag, { ...cached, snapshot });
         store.finish(true);
-        transaction = false;
         return { snapshot: visibleSnapshot(snapshot, clock()) };
       }
       return { snapshot: fallback };
@@ -483,17 +256,15 @@ export async function refresh(
       refreshStarted: start,
     });
     store.finish(true);
-    transaction = false;
     return { snapshot, events };
   } catch (error) {
     if (busy(error)) return { snapshot: fallback, problem: "Local monitor state is busy. Try again shortly." };
     if (error instanceof ApiError && [401, 403].includes(error.status)) {
       fallback = undefined;
       // Revoke cache access without committing other partial refresh writes.
-      if (store && transaction && tag) {
+      if (store?.inTransaction && tag) {
         store.rejectCredential(tag);
         store.finish(true);
-        transaction = false;
       }
     }
     return {
@@ -501,12 +272,6 @@ export async function refresh(
       problem: error instanceof UserError ? error.message : "Local monitor state could not be read or saved.",
     };
   } finally {
-    if (store) {
-      try {
-        if (transaction) store.finish(false);
-      } finally {
-        store.close();
-      }
-    }
+    store?.close();
   }
 }

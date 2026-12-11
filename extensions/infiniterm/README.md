@@ -21,6 +21,8 @@ On an older infiniterm the commands that need newer `ift` verbs (the workspace p
 - **Run Saved Command in Card**: keep a list of commands you send often. Cmd+N adds one (a name, the command, and whether to press Enter), Cmd+E edits, Ctrl+X deletes. Enter on a saved command lets you choose the card to send it to. The list is stored in `saved-commands.json` in the extension's support directory, so it stays on your Mac.
 - **Send Text to Card**: pick a card from every card on the canvas, type a command or text, and send it to that card's shell without moving the focus. "Press Enter after the text" is on by default.
 
+- **Join Host**: the same as the app's "Join: connect to host..." command. It lists the hosts you joined before, most recent first, and Enter opens a viewer window on that host's canvas (or brings an open one to the front). Cmd+N joins a new host: enter `user@host` or an ssh alias, plus an optional window name and color. The host needs ssh login, with `ift` and `iftd` installed there. A password or unknown host key is asked for in a macOS dialog. The list is read from `~/.infiniterm/joins`, so a custom `INFINITERM_DATA_DIR` is not followed.
+
 If infiniterm is not running, opening a folder, file, diff or settings file starts it first and waits up to 30 seconds.
 
 ## ift path

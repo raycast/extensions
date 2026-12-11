@@ -22,7 +22,7 @@ The list never jumps around while you arrow through it: it stays put until the h
 - Hold `Shift` and press `↑`/`↓` to select files in succession — each press toggles the item you're on, then moves the highlight one step. Starting on an already-selected row removes it, and reversing over a run undoes it, so you can carve selections back without holding `Shift` from before. Let go of `Shift`, move up or down, then hold it again to start another run, so non-adjacent files can be selected too.
 - Selected rows keep their normal icon shape but turn blue and get a small blue dot; Raycast draws the current highlighted row natively. There are no checkboxes or `Selected` labels.
 - `⌘⇧A` selects everything in the folder, `⌘⇧F` selects just the filtered results, `⌘⇧X` clears the whole selection. A single row can still be toggled from its action menu (`⌘K` → Select/Deselect).
-- With files selected, any row's action menu (`⌘K`) offers batch operations: trash them all, compress them into one ZIP here, or copy all their paths.
+- With files selected, any row's action menu (`⌘K`) offers batch operations: copy the files to the clipboard (`⌘C`), trash them all, compress them into one ZIP here, or copy all their paths.
 - Selections are temporary: exiting the browser, completing a transfer, or cancelling one always deselects everything.
 
 ## Moving and copying files (the Tab flow)
@@ -51,6 +51,7 @@ Available on any file or folder via `⌘K`:
 - **Compress to ZIP** (`⌘⇧Z`) — single items and whole selections; archives open exactly like Finder's
 - **Extract Here** — appears on `.zip` files
 - **Move to Trash** (`⌘⌫`, with confirmation) — uses a fallback chain so odd filenames and unusual volumes don't fail silently
+- **Copy File** (`⌘C`): puts the file itself on the clipboard, or every selected file when there is a selection, ready to paste into Finder, Mail or a chat app
 - **New Folder / New File**, **Copy Path**, **Copy File Name**, **Show in Finder**
 
 ## Settings

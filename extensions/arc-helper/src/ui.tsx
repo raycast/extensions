@@ -3,13 +3,26 @@ import { useEffect, useState } from "react";
 import { GuideLink, MetaForgeUrl, getRarityColor } from "./api";
 import { isUrl } from "./format";
 
-/** Current time, refreshed every minute so countdowns and statuses stay current while a view is open. */
-export function useNow(): number {
+// setTimeout fires immediately for delays past 2^31 - 1 ms (about 24.8 days).
+const MAX_TIMEOUT = 2 ** 31 - 1;
+
+/**
+ * Current time, refreshed every minute so countdowns and statuses stay current while a view is open,
+ * and also just after `wakeAt` when given, so a status that changes at an exact time flips right away.
+ */
+export function useNow(wakeAt?: number): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const interval = setInterval(() => setNow(Date.now()), 60000);
     return () => clearInterval(interval);
   }, []);
+  useEffect(() => {
+    if (wakeAt === undefined) return;
+    const delay = wakeAt - Date.now() + 250;
+    if (delay > MAX_TIMEOUT) return;
+    const timeout = setTimeout(() => setNow(Date.now()), Math.max(0, delay));
+    return () => clearTimeout(timeout);
+  }, [wakeAt]);
   return now;
 }
 

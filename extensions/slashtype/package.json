@@ -2,11 +2,13 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "slashtype",
   "title": "Slashtype",
-  "description": "Search, paste and create snippets in your Slashtype library, and import your Raycast snippets, with a free Slashtype account.",
+  "description": "Search, paste, and create Slashtype snippets or import Raycast snippets for free, with cross-Mac and team sync on paid plans.",
   "icon": "extension-icon.png",
   "author": "slashtype",
   "categories": [
-    "Productivity"
+    "Productivity",
+    "Communication",
+    "Developer Tools"
   ],
   "license": "MIT",
   "platforms": [
@@ -16,15 +18,15 @@
     "snippets",
     "text expander",
     "text expansion",
-    "text replacement",
-    "templates",
     "textexpander",
-    "macros",
-    "canned responses",
     "snippet sync",
-    "sync snippets across macs",
-    "cloud snippets",
-    "abbreviations"
+    "team snippets",
+    "support replies",
+    "sales templates",
+    "canned responses",
+    "alfred",
+    "espanso",
+    "macros"
   ],
   "commands": [
     {
@@ -34,9 +36,12 @@
       "description": "Search the snippets in your Slashtype library, then paste or copy one.",
       "mode": "view",
       "keywords": [
-        "text expander",
-        "snippet library",
-        "paste snippet"
+        "text replacement",
+        "email templates",
+        "cloud snippets",
+        "abbreviations",
+        "paste snippet",
+        "atext"
       ]
     },
     {
@@ -47,7 +52,9 @@
       "mode": "view",
       "keywords": [
         "new snippet",
-        "add snippet"
+        "add snippet",
+        "shortcut",
+        "templates"
       ]
     },
     {
@@ -57,9 +64,11 @@
       "description": "Bring the file Raycast's Export Snippets saves into your Slashtype library.",
       "mode": "view",
       "keywords": [
+        "raycast snippets",
+        "sync snippets across macs",
         "export snippets",
-        "move snippets",
-        "sync snippets"
+        "migrate snippets",
+        "typinator"
       ]
     }
   ],
