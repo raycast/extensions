@@ -1,8 +1,11 @@
 import { execFile } from "child_process";
 import { Cache } from "@raycast/api";
+import { format } from "date-fns";
 import { z } from "zod";
 import { getCustomNpxPath, getUsageCommandConfiguration, preferences } from "../preferences";
 import {
+  Block,
+  BlocksCommandResponseSchema,
   SummaryUsageReport,
   SummaryUsageReportSchema,
   SessionUsageCommandResponseSchema,
@@ -178,6 +181,18 @@ async function loadSessionReport(): Promise<SessionUsageReport> {
     recentSessions: getRecentSessions(parsed.data.sessions, 5),
     topModels: getTopModels(calculateModelUsage(parsed.data.sessions), 5),
   };
+}
+
+// one block per clock hour with activity, so callers can bucket usage finer than a day
+export async function getHourlyBlocks(since: Date): Promise<Block[]> {
+  const raw = await runReport(["blocks", "--json", "--session-length", "1", "--since", format(since, "yyyyMMdd")]);
+  const parsed = BlocksCommandResponseSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new Error(
+      describeParseFailure("Invalid blocks report", JSON.stringify(raw), parsed.error, getCcusageVersionSync()),
+    );
+  }
+  return parsed.data.blocks.filter((block) => !block.isGap);
 }
 
 export function getSessionReport(force = false): Promise<SessionUsageReport> {
