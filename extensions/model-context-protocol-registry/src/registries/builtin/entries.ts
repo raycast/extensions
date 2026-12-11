@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "mcpemails",
+    title: "MCPEmails",
+    description:
+      "Read, search, draft, send and organize email in Gmail, Outlook / Microsoft 365 or any IMAP mailbox (iCloud, Yahoo, Fastmail, Zoho, custom domains) from your AI. Mail is fetched live for reads. Scheduled or approval-held sends can be stored temporarily. Inbox owners can require approval before sending. Official server run by MCPEmails. Hosted Streamable HTTP server at https://mcpemails.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with dynamic client registration and PKCE, or a scoped MCPEmails API key as a Bearer token. An MCPEmails account is required (free plan for one inbox).",
+    icon: "https://mcpemails.com/icon.png",
+    homepage: "https://mcpemails.com/docs/raycast",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcpemails.com/api/mcp"],
+    },
+    remoteUrl: "https://mcpemails.com/api/mcp",
+  },
+  {
     name: "flatinbox",
     title: "FlatInbox",
     description:
