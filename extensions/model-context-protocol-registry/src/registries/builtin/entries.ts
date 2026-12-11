@@ -8503,4 +8503,76 @@ export const COMMUNITY_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-efile-mock"],
     },
   },
+  {
+    name: "hookcut-mcp",
+    title: "Hookcut",
+    description:
+      "Turn long videos (podcasts, interviews, talks, streams) into branded, captioned vertical shorts. The agent reads the word-timed transcript, picks and scores the moments, and the clips render on your own computer. Local stdio server from npm (MIT, package `@cancelyoursaas/hookcut-mcp`) through `npx`; a Python server that needs uv and ffmpeg installed.",
+    icon: "https://github.com/CancelYourSaas.png",
+    homepage: "https://cancelyoursaas.com/mcp/hookcut-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@cancelyoursaas/hookcut-mcp"],
+    },
+  },
+  {
+    name: "slidecut-mcp",
+    title: "Slidecut",
+    description:
+      "Make TikTok and Instagram photo slideshows: the agent writes the slides, finds photos on Unsplash, and Slidecut renders one JPEG per slide (optionally an MP4). Unsplash search takes an optional free API key in the UNSPLASH_ACCESS_KEY environment variable. Local stdio server from npm (MIT, package `@cancelyoursaas/slidecut-mcp`) through `npx`; a Python server that needs uv installed.",
+    icon: "https://github.com/CancelYourSaas.png",
+    homepage: "https://cancelyoursaas.com/mcp/slidecut-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@cancelyoursaas/slidecut-mcp"],
+    },
+  },
+  {
+    name: "publishr-mcp",
+    title: "Publishr",
+    description:
+      "Write, score and publish SEO articles: on-page SEO scoring and an AI-copy check, then saves drafts to WordPress, Ghost, Notion, Shopify, HubSpot or a webhook. No LLM API key needed. Local stdio server from npm (MIT, package `@cancelyoursaas/publishr-mcp`) through `npx`; a Python server that needs uv installed.",
+    icon: "https://github.com/CancelYourSaas.png",
+    homepage: "https://cancelyoursaas.com/mcp/content-writer",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@cancelyoursaas/publishr-mcp"],
+    },
+  },
+  {
+    name: "cancelyoursaas-seo",
+    title: "CancelYourSaas SEO",
+    description:
+      "SEO and AI-search ranking server: Google Search Console, GA4, Bing Webmaster and IndexNow, plus site crawling, page speed, and AI-visibility checks for ChatGPT, Claude and Perplexity. Local stdio server from npm (MIT, package `@cancelyoursaas/seo-mcp`) through `npx`; needs Node.js.",
+    icon: "https://github.com/CancelYourSaas.png",
+    homepage: "https://cancelyoursaas.com/mcp/seo-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@cancelyoursaas/seo-mcp"],
+    },
+  },
+  {
+    name: "cancelyoursaas-ai-detector",
+    title: "CancelYourSaas AI Detector",
+    description:
+      "Flag AI-sounding copy in drafts, repos and live sites with explainable tell rules plus a local open-weights classifier. Also ships as a CLI and a git-push gate. Local stdio server from npm (MIT, package `@cancelyoursaas/ai-detector`) through `npx`; needs Node.js.",
+    icon: "https://github.com/CancelYourSaas.png",
+    homepage: "https://cancelyoursaas.com/mcp/ai-detector",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@cancelyoursaas/ai-detector"],
+    },
+  },
+  {
+    name: "cancelyoursaas-x",
+    title: "CancelYourSaas X",
+    description:
+      "Run your X (Twitter) account from your agent: find top posts and reply chances, draft, schedule and post, with your approval before anything goes out. Works through a small Chrome extension in your own logged-in browser, no paid X API. Local stdio server from npm (MIT, package `@cancelyoursaas/x-mcp`) through `npx`; needs Node.js.",
+    icon: "https://github.com/CancelYourSaas.png",
+    homepage: "https://cancelyoursaas.com/mcp/x-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@cancelyoursaas/x-mcp"],
+    },
+  },
 ];
