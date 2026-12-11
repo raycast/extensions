@@ -1,6 +1,6 @@
 # Droppy Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-11
 
 - Search Clipboard with image, link, and color previews, pinning, and paste to the active app.
 - Browse Shelf with real thumbnails, Quick Look, sharing, and Transform.
