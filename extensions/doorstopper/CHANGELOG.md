@@ -1,6 +1,6 @@
 # Doorstopper Changelog
 
-## [Widget Support] - {PR_MERGE_DATE}
+## [Widget Support] - 2026-12-11
 
 - Add widget support
 
