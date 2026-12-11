@@ -1,14 +1,11 @@
 # Changelog
 
-## [1.0.0] - 2024-12-19
+## [Initial Version] - {PR_MERGE_DATE}
 
 ### Added
 
 - Initial release
-- Text overlay for videos
-- Customizable font size and color
-- Support for top and bottom text lines
-
-## [Initial Version] - 2024-12-19
-
-First official release of MemeText for Raycast.
+- Compose two lines of meme text
+- Customize font size (Small, Medium, Large, XL)
+- Choose text color (White, Black, Yellow, Red)
+- Copy composed text to clipboard
