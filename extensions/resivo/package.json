@@ -1,0 +1,75 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "resivo",
+  "title": "Resivo",
+  "description": "Unlock dormakaba resivo Business doors, switch door modes, and browse recent access logs.",
+  "icon": "extension-icon.png",
+  "author": "Michi-2124",
+  "categories": [
+    "Security"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "commands": [
+    {
+      "name": "unlock-door",
+      "title": "Unlock Door",
+      "subtitle": "Resivo",
+      "description": "Unlock your dormakaba doors using resivo.",
+      "mode": "view"
+    },
+    {
+      "name": "access-log",
+      "title": "View Access Log",
+      "subtitle": "Resivo",
+      "description": "Access log for your dormakaba components using resivo.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "clientId",
+      "title": "Client ID",
+      "description": "Client ID of a dormakaba resivo API client.",
+      "type": "textfield",
+      "required": true,
+      "placeholder": "Enter your client ID"
+    },
+    {
+      "name": "clientSecret",
+      "title": "Client Secret",
+      "description": "Client secret of a dormakaba resivo API client.",
+      "type": "password",
+      "required": true,
+      "placeholder": "Enter your client secret"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.14.1",
+    "@raycast/utils": "^2.3.3",
+    "luxon": "^3.7.2"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/luxon": "^3.7.6",
+    "@types/node": "22.19.17",
+    "@types/react": "19.3.3",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.1",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
+}
