@@ -1,6 +1,6 @@
 # Meta Music Changelog
 
-## [Edit FLAC, M4A, Ogg, Opus and WAV tags] - {PR_MERGE_DATE}
+## [Edit FLAC, M4A, Ogg, Opus and WAV tags] - 2026-12-11
 
 - Edit the tags of FLAC, M4A, Ogg, Opus and WAV files as well as MP3; tags are read and written with music-metadata instead of node-id3.
 - Fix editing a FLAC or M4A file: the changes were stored in an extra ID3 tag which players ignore, and an M4A file could no longer be played.

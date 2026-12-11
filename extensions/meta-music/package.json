@@ -233,5 +233,8 @@
         "usedAsExample": false
       }
     ]
-  }
+  },
+  "platforms": [
+    "macOS"
+  ]
 }
