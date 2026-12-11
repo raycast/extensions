@@ -211,7 +211,7 @@ export function hasSeveralTeams(schedules: OnCallScheduleItem[]) {
   return new Set(schedules.map((schedule) => schedule.attributes.team_id ?? schedule.attributes.team_name)).size > 1;
 }
 
-// A shorthand label for when the next person takes over: "5pm" later today, "Mo 8am" within a week, "Dec 24" after that
+// A shorthand label for when the next person takes over: "5pm" later today, "Mon 8am" within a week, "Dec 24" after that
 export function formatHandover(dateString: string, now: number) {
   const date = new Date(dateString);
   const days = (date.getTime() - now) / 86400000;
@@ -223,5 +223,5 @@ export function formatHandover(dateString: string, now: number) {
   const time = `${hours % 12 || 12}${minutes > 0 ? `:${String(minutes).padStart(2, "0")}` : ""}${hours < 12 ? "am" : "pm"}`;
 
   if (date.toDateString() === new Date(now).toDateString()) return time;
-  return `${date.toLocaleDateString("en-US", { weekday: "short" }).slice(0, 2)} ${time}`;
+  return `${date.toLocaleDateString("en-US", { weekday: "short" })} ${time}`;
 }
