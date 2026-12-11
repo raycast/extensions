@@ -1,6 +1,6 @@
 # Dev Cache Cleaner Changelog
 
-## [Reclaimable Space Widget] - {PR_MERGE_DATE}
+## [Reclaimable Space Widget] - 2026-12-11
 
 - Reclaimable Space widget: in Root Search, the space the last scan found, the part Clean Safe Caches removes, and the free space on your disk with a ring for how full it is
 - The widget reads the last scan and never scans on its own; a scan more than a day old shows a clock, with its age in the tooltip. Scan Caches and Clean Safe Caches are its actions
