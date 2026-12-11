@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "vitals",
   "title": "Vitals",
-  "description": "See what is using your Mac, app by app: top apps, ports, dev servers, coding agents, AI plan limits and battery. Needs Vitals, a paid Mac app with a 3-day free trial.",
+  "description": "See what is using your Mac, app by app: top apps, ports, coding agents, AI plan limits and battery, from Vitals, a paid Mac app with a 3-day free trial.",
   "icon": "icon.png",
   "author": "attacomsian",
   "categories": [
