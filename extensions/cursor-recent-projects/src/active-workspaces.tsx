@@ -8,7 +8,7 @@ import * as fs from "fs";
 import * as path from "path";
 import { execFilePromise } from "./utils/exec";
 import { showGitBranch, gitBranchColor } from "./preferences";
-import { isValidHexColor } from "./utils";
+import { isValidHexColor, resolveCursorAppName } from "./utils";
 import { shortcut } from "./utils/shortcuts";
 import { getPath } from "./db";
 import { focusWindow, getCursorWindows, isWindows, readRecentEntriesJSON } from "./utils/windows";
@@ -17,9 +17,18 @@ const DB_PATH = getPath();
 const RECENT_ENTRIES_QUERY =
   "SELECT json_extract(value, '$.entries') as entries FROM ItemTable WHERE key = 'history.recentlyOpenedPathsList'";
 
-const WINDOW_MENU_SCRIPT = `
-  on getWindowMenuData()
-    tell application "System Events" to tell process "Cursor"
+function getWindowMenuScript(): string {
+  return `
+  on resolveTargetProcess(fallbackApp)
+    tell application "System Events"
+      if exists process "Grok Build" then return "Grok Build"
+      if exists process "Cursor" then return "Cursor"
+    end tell
+    return fallbackApp
+  end resolveTargetProcess
+
+  on getWindowMenuData(targetProcess)
+    tell application "System Events" to tell process targetProcess
       -- Batch identifiers for all top-level menus to find windows regardless of locale.
       set menuIdentifiers to value of (every attribute of every menu item of menu 1 of every menu bar item of menu bar 1 whose name is "AXIdentifier")
     end tell
@@ -33,11 +42,13 @@ const WINDOW_MENU_SCRIPT = `
     return {0, {}}
   end getWindowMenuData
 `;
+}
 
 interface CursorWindow {
   windowIndex: number;
   rawTitle: string;
   handle?: number;
+  appName?: string;
   fileName: string;
   workspaceName: string;
   workspacePath: string | null;
@@ -75,15 +86,19 @@ function parseWindowTitle(rawTitle: string, windowIndex: number): CursorWindow {
 }
 
 function buildFocusScript(): string {
+  const appName = resolveCursorAppName();
   return `
     on run argv
       set windowTitle to item 1 of argv
       set windowIndex to item 2 of argv as integer
       set listedTitleCount to item 3 of argv as integer
-      tell application "Cursor" to activate
-      set {windowMenuIndex, identifiers} to my getWindowMenuData()
-      if windowMenuIndex is 0 then error "No open Cursor windows found"
-      tell application "System Events" to tell process "Cursor"
+      set targetProcess to ""
+      if (count of argv) >= 4 then set targetProcess to item 4 of argv
+      if targetProcess is "" then set targetProcess to my resolveTargetProcess("${appName}")
+      tell application targetProcess to activate
+      set {windowMenuIndex, identifiers} to my getWindowMenuData(targetProcess)
+      if windowMenuIndex is 0 then error "No open Grok Build windows found"
+      tell application "System Events" to tell process targetProcess
         set windowNames to name of every menu item of menu 1 of menu bar item windowMenuIndex of menu bar 1
       end tell
       -- Count only window entries: native utility items may change between reads.
@@ -109,7 +124,7 @@ function buildFocusScript(): string {
       if menuItemIndex is 0 and listedTitleCount is 1 then set menuItemIndex to titleMatchIndex
       if menuItemIndex is 0 then error "Window list changed. Refresh and try again."
       tell application "System Events"
-        tell process "Cursor"
+        tell process targetProcess
           -- Keep an indexed reference; resolving it would turn it into a name-based reference.
           set windowMenuItem to a reference to menu item menuItemIndex of menu 1 of menu bar item windowMenuIndex of menu bar 1
           if name of windowMenuItem is not windowTitle then error "Window list changed. Refresh and try again."
@@ -119,21 +134,20 @@ function buildFocusScript(): string {
         end tell
       end tell
     end run
-    ${WINDOW_MENU_SCRIPT}
+    ${getWindowMenuScript()}
   `;
 }
 
 function getActiveWindowsScript(): string {
   return `
-    tell application "System Events"
-      if not (exists process "Cursor") then return ""
-    end tell
+    set targetProcess to my resolveTargetProcess("")
+    if targetProcess is "" then return ""
     -- Cursor's Window menu lists user-facing windows across all Spaces;
     -- its AXWindows list omits other Spaces. Core Graphics is faster but
     -- needs a native bridge and can require Screen Recording access for titles.
-    set {windowMenuIndex, identifiers} to my getWindowMenuData()
+    set {windowMenuIndex, identifiers} to my getWindowMenuData(targetProcess)
     if windowMenuIndex is 0 then return ""
-    tell application "System Events" to tell process "Cursor"
+    tell application "System Events" to tell process targetProcess
       set windowNames to name of every menu item of menu 1 of menu bar item windowMenuIndex of menu bar 1
     end tell
     -- Filter the fetched values locally, outside the System Events tell block.
@@ -143,11 +157,11 @@ function getActiveWindowsScript(): string {
       if item i of identifiers contains "makeKeyAndOrderFront:" then
         -- Keep the window-entry position so identical titles select distinct windows.
         set windowIndex to windowIndex + 1
-        set output to output & windowIndex & tab & item i of windowNames & linefeed
+        set output to output & targetProcess & tab & windowIndex & tab & item i of windowNames & linefeed
       end if
     end repeat
     return output
-    ${WINDOW_MENU_SCRIPT}
+    ${getWindowMenuScript()}
   `;
 }
 
@@ -189,7 +203,7 @@ async function getRecentEntriesMap(): Promise<Map<string, string[]>> {
   return map;
 }
 
-async function listWindows(): Promise<{ index: number; title: string; handle?: number }[]> {
+async function listWindows(): Promise<{ index: number; title: string; handle?: number; appName?: string }[]> {
   if (isWindows) {
     return (await getCursorWindows()).map(({ title, handle }, position) => ({ index: position + 1, title, handle }));
   }
@@ -198,8 +212,13 @@ async function listWindows(): Promise<{ index: number; title: string; handle?: n
     .split("\n")
     .filter((entry: string) => entry.length > 0)
     .map((entry: string) => {
-      const separator = entry.indexOf("\t");
-      return { index: Number(entry.slice(0, separator)), title: entry.slice(separator + 1) };
+      const firstTab = entry.indexOf("\t");
+      const secondTab = entry.indexOf("\t", firstTab + 1);
+      return {
+        appName: entry.slice(0, firstTab),
+        index: Number(entry.slice(firstTab + 1, secondTab)),
+        title: entry.slice(secondTab + 1),
+      };
     });
 }
 
@@ -207,7 +226,12 @@ async function focusCursorWindow(window: CursorWindow, titleCount: number) {
   if (isWindows && window.handle !== undefined) {
     await focusWindow(window.handle);
   } else {
-    await runAppleScript(buildFocusScript(), [window.rawTitle, String(window.windowIndex), String(titleCount)]);
+    await runAppleScript(buildFocusScript(), [
+      window.rawTitle,
+      String(window.windowIndex),
+      String(titleCount),
+      window.appName ?? "",
+    ]);
   }
 }
 
@@ -219,7 +243,11 @@ function useActiveWindows() {
     setIsLoading(true);
     try {
       const [openWindows, recentEntries] = await Promise.all([listWindows(), getRecentEntriesMap()]);
-      const parsed = openWindows.map(({ index, title, handle }) => ({ ...parseWindowTitle(title, index), handle }));
+      const parsed = openWindows.map(({ index, title, handle, appName }) => ({
+        ...parseWindowTitle(title, index),
+        handle,
+        appName,
+      }));
       const enriched = await Promise.all(
         parsed.map(async (win) => {
           const candidates = recentEntries.get(win.workspaceName) ?? [];
@@ -252,7 +280,7 @@ export default function ActiveWorkspaces() {
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search active workspaces...">
-      <List.EmptyView title="No Active Workspaces" description="Open a Cursor window to see it listed here." />
+      <List.EmptyView title="No Active Workspaces" description="Open a Grok Build window to see it listed here." />
       {windows.map((window) => {
         const titleCount = windows.filter((candidate) => candidate.rawTitle === window.rawTitle).length;
         const accessories: List.Item.Accessory[] = [];

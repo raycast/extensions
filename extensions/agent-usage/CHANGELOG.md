@@ -1,5 +1,10 @@
 # Agent Usage Changelog
 
+## [Show Mistral API quota in the accessory] - 2026-12-07
+
+- Summarize the Mistral **API** allowance in the list accessory and menu bar instead of the Vibe & Studio block, which Raycast and CLI usage does not drain
+- List the API allowance first in the Mistral details so the relevant quota is not buried under Vibe & Studio
+
 ## [Add Mistral subscription usage] - 2026-12-02
 
 - Track monthly Vibe & Studio and API allowances and reset times, with a menu bar summary and background refresh

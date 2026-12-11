@@ -1,0 +1,37 @@
+# Orb for Raycast
+
+Search the tabs and Spaces of the Orb browser, open windows, and copy the front tab's link.
+
+Requires [Orb](https://orb.surf) 0.2.0 or later.
+
+## Search Tabs
+
+Lists the tabs of every Space of the profile the front Orb window is on, by title and URL: pinned tabs, tabs in folders and tabs that are not loaded. Choosing one shows it in the front Orb window. Tabs in private windows are never listed. The first time, macOS asks whether Raycast may control Orb; allow it in System Settings > Privacy & Security > Automation.
+
+## Search Spaces
+
+Lists the Spaces of the profile the front Orb window is on, marks the one it shows, and switches the front window to the Space you pick.
+
+## New Window and New Private Window
+
+Open a new Orb window, or a private one, and bring Orb to the front.
+
+## Copy Current Tab URL and Copy Current Tab as Markdown
+
+Copy the address of the tab in the front Orb window, or a `[title](address)` link to it. Private windows are never read.
+
+## Dump Page DOM and Copy CLI Path
+
+For developers. Dump Page DOM loads an http or https address in a headless `orb-cli` session, separate from your Orb profile, and shows the rendered DOM. Copy CLI Path copies the path of `orb-cli` inside Orb, to give to Playwright, Puppeteer or any DevTools protocol client as the browser executable.
+
+## Spaces Menu Bar
+
+Puts Orb's Spaces and their tabs in the menu bar. It asks Orb only when you open the menu; it does not run in the background and keeps nothing on disk.
+
+## Raycast AI
+
+Mention `@orb` in Raycast AI to list Spaces and tabs or to switch to one. This is the only part of the extension that sends anything off your Mac: when you use it, the titles and URLs of your tabs go to the AI model Raycast runs. The tools cannot read page contents, open or close tabs, or see private windows, and Raycast asks you to confirm before a tool switches tab or Space. The commands above never send tab data anywhere.
+
+## Profiles
+
+Orb's Spaces scripting terms (`space`, `space tab`, `current space`, `select`) show a script only the Spaces of the profile the front Orb window is on. Searching across profiles through them, which includes tabs that are not loaded, needs **View > Developer > Let Scripts See Every Profile** turned on in Orb. It is off by default, it is kept in Orb's own encrypted store, and only a real click or key press in Orb changes it, not a scripted one. While it is off, a script that activates or opens a tab of another profile through Chromium's `window` and `tab` terms does not move the window to that profile.

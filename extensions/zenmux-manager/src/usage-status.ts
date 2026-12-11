@@ -1,11 +1,10 @@
 import { LaunchType, Toast, environment, getPreferenceValues, showToast, updateCommandMetadata } from "@raycast/api";
-import { cacheSnapshot, fetchAccountSnapshot, formatCommandSubtitle, getErrorMessage } from "./zenmux";
+import { fetchAccountSnapshot, formatCommandSubtitle, getErrorMessage } from "./zenmux";
 
 export default async function Command() {
   try {
     const preferences = getPreferenceValues<Preferences.UsageStatus>();
-    const snapshot = await fetchAccountSnapshot();
-    cacheSnapshot(snapshot);
+    const snapshot = await fetchAccountSnapshot({ cache: true });
 
     const subtitle = formatCommandSubtitle(snapshot, preferences.statusDisplay);
     await updateCommandMetadata({ subtitle });

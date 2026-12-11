@@ -1,4 +1,4 @@
-import { execFile, execFileSync, execSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { promisify } from "node:util";
@@ -39,18 +39,13 @@ export const WEB_IDES: {
   },
   {
     title: "Replit",
-    baseUrl: `https://repl.it/github/`,
+    baseUrl: `https://replit.com/github/`,
     icon: { source: "replit.svg", tintColor: Color.PrimaryText },
   },
   {
     title: "Gitpod",
     baseUrl: `https://gitpod.io/#https://github.com/`,
     icon: { source: "gitpod.svg", tintColor: Color.PrimaryText },
-  },
-  {
-    title: "Glitch",
-    baseUrl: "https://glitch.com/edit/#!/import/github/",
-    icon: { source: "glitch.svg", tintColor: Color.PrimaryText },
   },
   {
     title: "Sourcegraph",
@@ -81,9 +76,10 @@ const VISITED_REPOSITORIES_LENGTH = 25;
 
 export async function cloneAndOpen(repository: ExtendedRepositoryFieldsFragment) {
   const { application, baseClonePath, repositoryCloneProtocol } = getPreferenceValues<Preferences.SearchRepositories>();
-  const applicationPath = application?.path.replaceAll(" ", "\\ ");
   const clonePath = `${baseClonePath}/${repository.name}`;
-  const openCommand = `open -a ${applicationPath} ${clonePath}`;
+  // Arguments, not a shell string: paths with spaces work and nothing is interpreted by a shell.
+  const expandedClonePath = clonePath.replace(/^~/, homedir());
+  const openArgs = application ? ["-a", application.path, expandedClonePath] : [expandedClonePath];
 
   const toast = await showToast({
     title: `Opening ${repository.name}`,
@@ -106,7 +102,7 @@ export async function cloneAndOpen(repository: ExtendedRepositoryFieldsFragment)
   }
 
   try {
-    execSync(openCommand, { cwd: baseClonePath });
+    execFileSync("open", openArgs);
   } catch (error) {
     toast.style = Toast.Style.Failure;
     toast.title = "Error while opening the repository";
@@ -403,7 +399,7 @@ export async function getGhAvailability(): Promise<GhAvailability> {
  * @param protocol {"https" | "ssh"} Git protocol
  * @returns {string} Formatted repository URL
  */
-const formatRepositoryUrl = (repoNameWithOwner: string, protocol: "https" | "ssh"): string =>
+export const formatRepositoryUrl = (repoNameWithOwner: string, protocol: "https" | "ssh"): string =>
   protocol === "https" ? `https://github.com/${repoNameWithOwner}.git` : `git@github.com:${repoNameWithOwner}.git`;
 
 /**

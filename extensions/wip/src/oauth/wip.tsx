@@ -34,6 +34,22 @@ const client = new OAuth.PKCEClient({
 
 // Authorization
 
+export class SignInRequired extends Error {}
+
+export async function signIn(): Promise<void> {
+  await client.removeTokens();
+  await authorize();
+}
+
+// Widgets can't open the authorization view on their own, so only reuse or refresh stored tokens.
+export async function authorizeInBackground(): Promise<void> {
+  const tokenSet = await client.getTokens();
+  if (!tokenSet?.accessToken) throw new SignInRequired();
+  if (tokenSet.refreshToken && tokenSet.isExpired()) {
+    await client.setTokens(await refreshTokens(tokenSet.refreshToken));
+  }
+}
+
 export async function authorize(): Promise<void> {
   const tokenSet = await client.getTokens();
   if (tokenSet?.accessToken) {
@@ -98,7 +114,7 @@ export async function fetchTokens(
         // This usually means the auth code expired or was already used
         throw new Error("Authorization expired. Please try again.");
       }
-    } catch (parseError) {
+    } catch {
       // Ignore parse errors, use original error
     }
 
@@ -115,20 +131,8 @@ async function refreshTokens(refreshToken: string): Promise<OAuth.TokenResponse>
 
   const response = await fetch(`${oauthUrl}/oauth/token`, { method: "POST", body: params });
   if (!response.ok) {
-    const errorText = await response.text();
-    console.log("oauthUrl:", oauthUrl);
-    console.error("refresh tokens error:", errorText);
-
-    // Parse the error to provide better messaging
-    try {
-      const errorData = JSON.parse(errorText);
-      if (errorData.error === "invalid_grant") {
-        throw new Error("Refresh token expired. Please re-authenticate.");
-      }
-    } catch (parseError) {
-      // Ignore parse errors, use original error
-    }
-
+    console.error("refresh tokens error:", await response.text());
+    if (response.status === 400 || response.status === 401) throw new SignInRequired();
     throw new Error(response.statusText);
   }
 
@@ -198,6 +202,54 @@ export async function fetchStreak(): Promise<StreakResponse> {
   }
 
   return (await response.json()) as StreakResponse;
+}
+
+export interface StreakSummary {
+  streak: number;
+  bestStreak: number;
+  streaking: boolean;
+  todayCount: number;
+  url: string;
+}
+
+async function fetchInBackground<T>(path: string): Promise<T> {
+  const response = await fetch(`${apiUrl}${path}`, {
+    headers: { Authorization: `Bearer ${(await client.getTokens())?.accessToken}` },
+  });
+  if (response.status === 401) throw new SignInRequired();
+  if (!response.ok) throw new Error(response.statusText);
+  return (await response.json()) as T;
+}
+
+// The API counts todos from an ISO 8601 timestamp in the user's WIP time zone.
+function startOfTodayIn(timeZone: string, now = new Date()): string {
+  const formatDay = new Intl.DateTimeFormat("en-CA", { timeZone });
+  const today = formatDay.format(now);
+  let end = now.getTime();
+  let start = end - 48 * 60 * 60 * 1000;
+
+  // Find the first instant of today, even if clocks change or skip midnight.
+  while (end - start > 1) {
+    const mid = Math.floor((start + end) / 2);
+    if (formatDay.format(mid) === today) end = mid;
+    else start = mid;
+  }
+
+  return new Date(end).toISOString();
+}
+
+export async function fetchStreakSummary(): Promise<StreakSummary> {
+  const user = await fetchInBackground<User>("/users/me.json");
+  const params = new URLSearchParams({ since: startOfTodayIn(user.time_zone), limit: "1" });
+  const today = await fetchInBackground<{ total_count: number }>(`/users/me/todos.json?${params}`);
+
+  return {
+    streak: user.streak,
+    bestStreak: user.best_streak,
+    streaking: user.streaking,
+    todayCount: today.total_count,
+    url: user.url,
+  };
 }
 
 export async function fetchTodos(searchQuery: string = ""): Promise<Todo[]> {

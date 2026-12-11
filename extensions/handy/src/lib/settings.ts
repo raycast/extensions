@@ -6,6 +6,8 @@ export interface HandySettings {
   custom_words: string[];
   selected_model: string;
   selected_language: string;
+  /** Input device name, or null/absent to follow the system default. */
+  selected_microphone?: string | null;
   [key: string]: unknown;
 }
 

@@ -65,6 +65,7 @@ describe("translateWord", () => {
     expect(result.senses).toHaveLength(1);
     expect(result.senses[0].translation).toBe("привіт");
     expect(result.senses[0].partOfSpeech).toBe("interjection");
+    expect(result.languagePair).toEqual(pair);
   });
 
   it("requests structured JSON output for word translations", async () => {
@@ -190,6 +191,52 @@ describe("translateWord", () => {
     });
   });
 
+  describe("input typed in the target language", () => {
+    const ukEn: LanguagePair = { source: pair.target, target: pair.source };
+    const tacitSense = {
+      translation: "мовчазний",
+      partOfSpeech: "adjective",
+      example: "Вони дали мовчазну згоду на план.",
+      exampleTranslation: "They gave their tacit approval to the plan.",
+    };
+
+    function respondWith(...payloads: object[]) {
+      for (const payload of payloads) {
+        vi.mocked(fetch).mockResolvedValueOnce(
+          new Response(JSON.stringify(geminiJsonBody(payload)), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+    }
+
+    it("looks the word up again with the pair reversed and reports the pair it used", async () => {
+      respondWith({ senses: [], inputInTargetLanguage: true }, { senses: [tacitSense] });
+
+      const result = await translateWord("tacit", TEST_CONFIG, ukEn, undefined);
+
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(result.languagePair).toEqual(pair);
+      expect(result.senses).toEqual([tacitSense]);
+    });
+
+    it("reverses at most once: a second target-language verdict is invalid-response", async () => {
+      respondWith({ senses: [], inputInTargetLanguage: true }, { senses: [], inputInTargetLanguage: true });
+
+      await expect(translateWord("tacit", TEST_CONFIG, ukEn, undefined)).rejects.toThrow("invalid-response");
+      expect(fetch).toHaveBeenCalledTimes(2);
+    });
+
+    it("reports word-not-found when the reversed lookup finds nothing", async () => {
+      respondWith({ senses: [], inputInTargetLanguage: true }, { senses: [], notAWord: true });
+
+      await expect(translateWord("tacit", TEST_CONFIG, ukEn, undefined)).rejects.toMatchObject({
+        cause: { domain: "outcome", kind: "word-not-found" },
+      });
+    });
+  });
+
   it("throws invalid-response when senses array is empty without notAWord", async () => {
     const payload = { senses: [] };
     vi.mocked(fetch).mockResolvedValue(
@@ -199,6 +246,47 @@ describe("translateWord", () => {
       }),
     );
     await expect(translateWord("zzzqqq", TEST_CONFIG, pair, undefined)).rejects.toThrow("invalid-response");
+  });
+
+  describe("blank glosses", () => {
+    const sense = (translation: string) => ({
+      translation,
+      partOfSpeech: "noun",
+      example: "Це набір інструментів.",
+      exampleTranslation: "This is a set of tools.",
+    });
+
+    function respondWithSenses(translations: string[]) {
+      vi.mocked(fetch).mockResolvedValue(
+        new Response(JSON.stringify(geminiJsonBody({ senses: translations.map(sense) })), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+    }
+
+    it.each(["", "   ", "\n\t", "　"])("drops a sense whose translation is %j and keeps the rest", async (blank) => {
+      respondWithSenses(["набір", blank, "комплект"]);
+
+      const result = await translateWord("set", TEST_CONFIG, pair, undefined);
+      expect(result.senses.map((s) => s.translation)).toEqual(["набір", "комплект"]);
+    });
+
+    it("drops blank senses before the five-sense trim, so they do not crowd out valid ones", async () => {
+      respondWithSenses(["", " ", "набір", "комплект", "сет", "партія", "серія"]);
+
+      const result = await translateWord("set", TEST_CONFIG, pair, undefined);
+      expect(result.senses.map((s) => s.translation)).toEqual(["набір", "комплект", "сет", "партія", "серія"]);
+    });
+
+    it("throws invalid-response when every sense is blank", async () => {
+      respondWithSenses(["", "  ", "　"]);
+
+      await expect(translateWord("set", TEST_CONFIG, pair, undefined)).rejects.toMatchObject({
+        message: "invalid-response",
+        cause: { domain: "infrastructure", kind: "invalid-response", surface: "translate", provider: "gemini" },
+      });
+    });
   });
 
   it("keeps senses even when exampleTranslation does not contain the exact input", async () => {
@@ -543,6 +631,64 @@ describe("translateText", () => {
 
     const result = await translateText("Hello world", TEST_CONFIG, pair, undefined);
     expect(result.translation).toBe("Привіт світ");
+    expect(result.languagePair).toEqual(pair);
+  });
+
+  describe("text typed in the target language", () => {
+    const ukEn: LanguagePair = { source: pair.target, target: pair.source };
+
+    function respondWith(...payloads: object[]) {
+      for (const payload of payloads) {
+        vi.mocked(fetch).mockResolvedValueOnce(
+          new Response(JSON.stringify(geminiJsonBody(payload)), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+    }
+
+    it("translates again with the pair reversed and reports the pair it used", async () => {
+      respondWith({ translation: "", inputInTargetLanguage: true }, { translation: "Мовчазна згода не є згодою." });
+
+      const result = await translateText("Tacit consent is not consent.", TEST_CONFIG, ukEn, undefined);
+
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(result).toEqual({ translation: "Мовчазна згода не є згодою.", languagePair: pair });
+    });
+
+    it("reverses at most once: a second target-language verdict is invalid-response", async () => {
+      respondWith({ translation: "", inputInTargetLanguage: true }, { translation: "", inputInTargetLanguage: true });
+
+      await expect(translateText("Tacit consent is not consent.", TEST_CONFIG, ukEn, undefined)).rejects.toThrow(
+        "invalid-response",
+      );
+      expect(fetch).toHaveBeenCalledTimes(2);
+    });
+
+    it("rejects a blank translation from the reversed retry as invalid-response", async () => {
+      respondWith({ translation: "", inputInTargetLanguage: true }, { translation: " 　 " });
+
+      await expect(translateText("Tacit consent is not consent.", TEST_CONFIG, ukEn, undefined)).rejects.toMatchObject({
+        cause: { domain: "infrastructure", kind: "invalid-response", provider: "gemini" },
+      });
+      expect(fetch).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it.each(["", "  ", "　"])("throws invalid-response when the translation is %j", async (blank) => {
+    vi.mocked(fetch).mockResolvedValue(
+      new Response(JSON.stringify(geminiJsonBody({ translation: blank })), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    await expect(translateText("Hello world", TEST_CONFIG, pair, undefined)).rejects.toMatchObject({
+      message: "invalid-response",
+      cause: { domain: "infrastructure", kind: "invalid-response", surface: "translate", provider: "gemini" },
+    });
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it("requests structured JSON output for text translations", async () => {
