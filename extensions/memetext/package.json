@@ -1,0 +1,44 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "memetext",
+  "title": "MemeText",
+  "description": "Add text overlays to any video on the page for creating meme clips",
+  "icon": "extension-icon.png",
+  "author": "MemeWhip",
+  "license": "MIT",
+  "categories": [
+    "Applications",
+    "Media"
+  ],
+  "commands": [
+    {
+      "name": "index",
+      "title": "Add Text Overlay",
+      "subtitle": "MemeText",
+      "description": "Add text to any video on the current page for meme clips",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.74.0",
+    "@raycast/utils": "^1.16.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^1.0.0",
+    "typescript": "^5.0.0"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "engines": {
+    "node": ">=24"
+  }
+}
