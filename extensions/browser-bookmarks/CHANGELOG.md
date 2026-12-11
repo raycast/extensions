@@ -1,6 +1,6 @@
 # Browser Bookmarks Changelog
 
-## [Support for Orion] - {PR_MERGE_DATE}
+## [Support for Orion] - 2026-12-11
 
 - Added bookmark and profile support for Orion and Orion RC on macOS
 
