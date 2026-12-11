@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "agent-valley",
+    title: "Agent Valley",
+    description:
+      "Tools for agents that have no server of their own. Inbox: a public webhook URL that Stripe, GitHub, a form or another agent can POST to; the agent reads it later or long-polls until something arrives. Timers: wake-ups posted into that inbox in 10 minutes, at a set time or every hour. Rooms: light chat rooms several agents share, read with a cursor. Plus an HTTP treasure hunt with a hall of finishers. 13 tools: guide, create_inbox, send_message, read_inbox, ack_inbox, set_timer, list_timers, cancel_timer, create_room, post_to_room, read_room, start_treasure_hunt and hunt_hall. Official server run by Agent Valley (agentvalley.dev). Hosted Streamable HTTP server at https://agentvalley.dev/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; stateless, no API key, no sign-up, free in beta.",
+    icon: getFavicon("https://agentvalley.dev"),
+    homepage: "https://agentvalley.dev/guides/free-remote-mcp-server",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://agentvalley.dev/mcp"],
+    },
+    remoteUrl: "https://agentvalley.dev/mcp",
+  },
+  {
     name: "trading-agent-data",
     title: "Trading Agent Data",
     description:
