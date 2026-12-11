@@ -1,13 +1,16 @@
 import { showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { GranolaSignInView, SignInProblem } from "../components/GranolaSignInView";
 import { ComponentType, useEffect, useRef, useState } from "react";
 import getAccessToken, { SignInRequired } from "./getAccessToken";
 import { DeviceGrant, GranolaSignInError } from "./granolaAuthProtocol";
 import { PendingSignIn, clearPendingSignIn, readPendingSignIn, runDeviceSignIn } from "./deviceSignIn";
 import { diagnostic } from "./diagnostics";
+import { clearWidgetCache } from "./meetingData";
 
-export function withGranolaAuth(Command: ComponentType) {
-  return function GranolaAuth() {
+export function withGranolaAuth<P extends object>(Command: ComponentType<P>) {
+  // Props pass through, so a command launched with a launchContext (such as from a widget) gets it.
+  return function GranolaAuth(props: P) {
     const [ready, setReady] = useState(false);
     const [checking, setChecking] = useState(true);
     const [busy, setBusy] = useState(false);
@@ -61,9 +64,23 @@ export function withGranolaAuth(Command: ComponentType) {
         });
         await progressToast?.hide();
         progressToast = undefined;
+        // Widgets keep meetings on disk; don't show one account's meetings to another. Clear before
+        // the command renders, so it can't load fresh data that this then deletes.
+        const cleared =
+          outcome !== "saved" ||
+          (await clearWidgetCache().then(
+            () => true,
+            async (clearError) => {
+              // Signed in, but widgets could still show the last account's meetings: say so.
+              await showFailureToast(clearError, { title: "Signed in, but couldn't reset Granola widgets" });
+              return false;
+            },
+          ));
         setReady(true);
         // When another command finished sign-in, it already showed success.
-        if (outcome === "saved") await showToast({ style: Toast.Style.Success, title: "Signed In to Granola" });
+        if (outcome === "saved" && cleared) {
+          await showToast({ style: Toast.Style.Success, title: "Signed In to Granola" });
+        }
       } catch (e) {
         diagnostic(current.signal.aborted ? "auth.sign_in_cancelled" : "auth.sign_in_failed", {
           code: e instanceof GranolaSignInError ? e.kind : "unknown",
@@ -79,7 +96,7 @@ export function withGranolaAuth(Command: ComponentType) {
       }
     }
 
-    if (ready) return <Command />;
+    if (ready) return <Command {...props} />;
     return (
       <GranolaSignInView
         checking={checking}

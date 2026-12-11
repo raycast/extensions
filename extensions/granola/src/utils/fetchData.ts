@@ -73,38 +73,48 @@ export function fetchGranolaData(route: string) {
 const TRANSCRIPT_NOT_FOUND_MESSAGE = "Transcript not available for this note.";
 
 /**
+ * Fetches a document's transcript segments without showing a toast on failure.
+ * Widgets can't show toasts while loading, so they use this and show errors on the card.
+ */
+export async function requestTranscriptSegments(docId: string, signal?: AbortSignal): Promise<TranscriptSegment[]> {
+  const token = await getAccessToken();
+  const response = await granolaFetch(`https://api.granola.ai/v1/get-document-transcript`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ document_id: docId }),
+    signal,
+  });
+  const transcriptSegments = (await response.json()) as TranscriptSegment[] | null;
+  return Array.isArray(transcriptSegments) ? transcriptSegments : [];
+}
+
+/**
+ * Fetches one page of your notes, newest first, without showing a toast on failure.
+ * `get-documents` pages with `limit` and `offset`; a page shorter than `limit` is the last one.
+ */
+export async function requestDocumentsPage(options: {
+  limit: number;
+  offset: number;
+  signal?: AbortSignal;
+}): Promise<Document[]> {
+  const token = await getAccessToken();
+  const response = await granolaFetch(`https://api.granola.ai/v2/get-documents`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ limit: options.limit, offset: options.offset, include_last_viewed_panel: false }),
+    signal: options.signal,
+  });
+  const result = (await response.json()) as GetDocumentsResponse;
+  return Array.isArray(result?.docs) ? (result.docs as Document[]) : [];
+}
+
+/**
  * Fetches raw transcript segments with timestamps for a document.
  * Use this when you need access to timing information (start/end timestamps).
  */
 export async function getTranscriptSegments(docId: string): Promise<TranscriptSegment[]> {
   try {
-    const url = `https://api.granola.ai/v1/get-document-transcript`;
-    const token = await getAccessToken();
-    const requestBody = { document_id: docId };
-
-    const response = await granolaFetch(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(requestBody),
-    });
-
-    if (!response.ok) {
-      let errorText = await response.text();
-      try {
-        const errorJson = JSON.parse(errorText);
-        errorText = errorJson.message || errorText;
-      } catch (e) {
-        void e;
-        // Use raw text if parsing fails
-      }
-      throw new Error(`API request failed with status ${response.status}: ${errorText}`);
-    }
-
-    const transcriptSegments = (await response.json()) as TranscriptSegment[];
-    return transcriptSegments || [];
+    return await requestTranscriptSegments(docId);
   } catch (error) {
     if (isAbortError(error)) {
       throw error;
