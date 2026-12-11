@@ -54,17 +54,20 @@ async function readSnapshot(): Promise<Snapshot> {
   // Counted by repository, because one repository can fail both for its page
   // of runs and for several of its runs' jobs.
   const failed = new Set(failures.map((failure) => failure.repository)).size;
-  const problem = githubProblem(failures[0].error, failed, total);
-  // Every repository failed: a zero here would claim nothing is waiting.
-  if (failed === total) return { status, waiting: { jobs: null, repositories: total, runs: [], problem } };
+  // Nothing usable came back: a zero here would claim nothing is waiting. When
+  // some runs did report waiting jobs, keep them as a partial count instead.
+  const unknown = failed === total && runs.length === 0;
+  const problem = githubProblem(failures[0].error, failed, total, unknown);
+  if (unknown) return { status, waiting: { jobs: null, repositories: total, runs: [], problem } };
   return { status, waiting: { jobs, repositories: total, runs: summary, problem } };
 }
 
-function githubProblem(error: unknown, failed: number, total: number): string {
+function githubProblem(error: unknown, failed: number, total: number, unknown: boolean): string {
   if (error instanceof GitHubCliError) {
     return error.reason === "missing" ? "Install the GitHub CLI to see waiting jobs." : "Sign in with gh auth login.";
   }
-  return failed === total ? "Couldn't reach GitHub." : `Couldn't check ${failed} of ${total} repositories.`;
+  if (unknown) return "Couldn't reach GitHub.";
+  return failed === total ? "Couldn't check every run." : `Couldn't check ${failed} of ${total} repositories.`;
 }
 
 function openPools() {

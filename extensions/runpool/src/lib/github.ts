@@ -28,6 +28,7 @@ type RawJob = {
   runner_name: string | null;
   runner_group_name: string | null;
   labels: string[];
+  created_at: string | null;
   started_at: string | null;
   completed_at: string | null;
   html_url: string;
@@ -69,6 +70,7 @@ export type WorkflowJob = {
   runnerName: string | null;
   runnerGroupName: string | null;
   labels: string[];
+  createdAt: string | null;
   startedAt: string | null;
   completedAt: string | null;
   url: string;
@@ -224,6 +226,7 @@ function toWorkflowJob(job: RawJob): WorkflowJob {
     runnerName: job.runner_name,
     runnerGroupName: job.runner_group_name,
     labels: job.labels ?? [],
+    createdAt: job.created_at ?? null,
     startedAt: job.started_at,
     completedAt: job.completed_at,
     url: job.html_url,
@@ -395,9 +398,16 @@ export function waitingJobs(run: WorkflowRun): WorkflowJob[] {
   return run.jobs.filter((job) => WAITING_JOB_STATUSES.has(job.status));
 }
 
-/** How long a run has been waiting, measured from when GitHub accepted it. */
+/**
+ * How long a run has been waiting, measured from when its longest-waiting job
+ * was queued. The run's own age would count earlier jobs' work as waiting.
+ */
 export function waitedFor(run: WorkflowRun, now = Date.now()): string | undefined {
-  return duration(run.createdAt, new Date(now).toISOString());
+  const queued = waitingJobs(run)
+    .map((job) => job.createdAt)
+    .filter((createdAt): createdAt is string => Boolean(createdAt))
+    .sort((left, right) => Date.parse(left) - Date.parse(right))[0];
+  return duration(queued ?? run.createdAt, new Date(now).toISOString());
 }
 
 /**

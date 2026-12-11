@@ -5,9 +5,6 @@
 - Add a Runner Pools widget for root search, showing jobs waiting for a runner first, then busy and idle runners, with paused pools left out of the busy fraction
 - Fade the waiting count, or show it as unknown, when GitHub cannot be asked, rather than reporting that nothing is waiting
 - Update to Raycast API 2.16, which widgets require
-
-## [Show what is waiting for a runner] - 2026-09-05
-
 - Pin runs with a job nothing has picked up to the top of Show Recent Workflow Runs, with how long each has waited and the runner labels it is asking for
 - Read job status rather than run status, so a run whose jobs are already running no longer reads as waiting
 
