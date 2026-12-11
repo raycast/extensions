@@ -1,10 +1,7 @@
-import { execFile } from "node:child_process";
+import { executeSQL } from "@raycast/utils";
 import { readdir, readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { promisify } from "node:util";
-
-const run = promisify(execFile);
 const databasePattern = /^state_(\d+)\.sqlite$/;
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
@@ -23,17 +20,12 @@ export async function isSavedCodexThread(
       .sort((a, b) => b.version - a.version)[0];
     if (!database) return undefined;
 
-    const { stdout } = await run(
-      "/usr/bin/sqlite3",
-      [
-        "-readonly",
-        join(root, database.name),
-        `SELECT EXISTS(SELECT 1 FROM threads WHERE id = '${id}')`,
-      ],
-      { timeout: 1_500 },
+    const [row] = await executeSQL<{ found: number }>(
+      join(root, database.name),
+      `SELECT EXISTS(SELECT 1 FROM threads WHERE id = '${id}') AS found`,
     );
-    if (stdout.trim() === "1") return true;
-    if (stdout.trim() !== "0") return undefined;
+    if (row?.found === 1) return true;
+    if (row?.found !== 0) return undefined;
 
     // A rollout can be listed before the state database has indexed it.
     const index = await readFile(

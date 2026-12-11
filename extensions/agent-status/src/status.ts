@@ -1,8 +1,11 @@
 import { Color, Icon } from "@raycast/api";
-import { readdir, readFile } from "node:fs/promises";
+import { usePromise } from "@raycast/utils";
+import { watch } from "node:fs";
+import type { FSWatcher } from "node:fs";
+import { readdir, readFile, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useMemo } from "react";
 
 export const sources = {
   "claude-cli": "Claude Code",
@@ -120,40 +123,122 @@ function isSession(value: unknown, filename: string): value is Session {
   );
 }
 
-async function readSessions(maxAge: number): Promise<Session[]> {
-  let files;
-  try {
-    files = await readdir(stateDir);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
-    throw error;
-  }
-  const now = Date.now();
+const sessionFilename = /^[\da-f]{64}\.json$/;
+
+function attentionTimeout(item: Session) {
+  if (item.state === "waiting") return 4 * 60 * minute;
+  if (item.state === "working" || item.state === "retrying") return 30 * minute;
+}
+
+function createSessionReader(maxAge: number) {
   const records = new Map<string, Session>();
-  const names = files.filter((filename) =>
-    /^[\da-f]{64}\.json$/.test(filename),
-  );
-  for (let i = 0; i < names.length; i += 64) {
-    const batch = await Promise.all(
-      names.slice(i, i + 64).map(async (filename) => {
-        try {
-          const item: unknown = JSON.parse(
-            await readFile(join(stateDir, filename), "utf8"),
-          );
-          if (isSession(item, filename) && now - item.updatedAt <= maxAge)
-            return item;
-        } catch (error) {
-          if (
-            !(error instanceof SyntaxError) &&
-            (error as NodeJS.ErrnoException).code !== "ENOENT"
-          )
-            throw error;
-        }
-      }),
-    );
-    for (const item of batch) if (item) records.set(item.id, item);
+  let dirty = new Set<string>();
+  let watcher: FSWatcher | undefined;
+  let scanAt = 0;
+  let refreshAt = 0;
+  let pending: Promise<Session[]> | undefined;
+
+  function stop() {
+    watcher?.close();
+    watcher = undefined;
+    scanAt = 0;
   }
 
+  function startWatch() {
+    if (watcher) return;
+    try {
+      watcher = watch(stateDir, { persistent: false }, (_event, name) => {
+        if (!name) scanAt = 0;
+        else if (sessionFilename.test(name)) dirty.add(name);
+      });
+      watcher.on("error", stop);
+    } catch {
+      // The next scan can start a watcher if the directory appears later.
+    }
+  }
+
+  async function readRecord(name: string, now: number) {
+    const path = join(stateDir, name);
+    const id = name.slice(0, -5);
+    try {
+      const info = await stat(path);
+      if (now - info.mtimeMs <= maxAge) {
+        const item: unknown = JSON.parse(await readFile(path, "utf8"));
+        if (isSession(item, name) && now - item.updatedAt <= maxAge) {
+          records.set(id, item);
+          return;
+        }
+      }
+    } catch (error) {
+      if (
+        !(error instanceof SyntaxError) &&
+        (error as NodeJS.ErrnoException).code !== "ENOENT"
+      )
+        throw error;
+    }
+    records.delete(id);
+  }
+
+  async function update() {
+    startWatch();
+    const now = Date.now();
+    const changed = dirty;
+    dirty = new Set();
+    try {
+      if (now >= scanAt) {
+        // Reconcile periodically in case the filesystem drops a notification.
+        scanAt = watcher ? now + 2 * minute : now + 1_500;
+        const names = await readdir(stateDir);
+        for (const name of names)
+          if (sessionFilename.test(name)) changed.add(name);
+        const present = new Set(names);
+        for (const id of records.keys()) {
+          if (!present.has(id + ".json")) records.delete(id);
+        }
+      }
+      const names = [...changed];
+      for (let i = 0; i < names.length; i += 64) {
+        await Promise.all(
+          names.slice(i, i + 64).map((name) => readRecord(name, now)),
+        );
+      }
+    } catch (error) {
+      scanAt = now + 1_500;
+      refreshAt = scanAt;
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      records.clear();
+    }
+
+    refreshAt = scanAt;
+    for (const [id, item] of records) {
+      const expires = item.updatedAt + maxAge + 1;
+      if (expires <= now) {
+        records.delete(id);
+        continue;
+      }
+      refreshAt = Math.min(refreshAt, expires);
+      const timeout = attentionTimeout(item);
+      if (timeout !== undefined && item.updatedAt + timeout >= now)
+        refreshAt = Math.min(refreshAt, item.updatedAt + timeout + 1);
+    }
+    return currentStates(records, now);
+  }
+
+  return {
+    read: () =>
+      (pending ??= update().finally(() => {
+        pending = undefined;
+      })),
+    needsRefresh: () =>
+      dirty.size > 0 || Date.now() >= Math.min(scanAt, refreshAt),
+    stop,
+    rescan: () => {
+      scanAt = 0;
+    },
+  };
+}
+
+function currentStates(records: ReadonlyMap<string, Session>, now: number) {
   return [...records.values()].map((item): Session => {
     const parent = item.parentId ? records.get(item.parentId) : undefined;
     if (
@@ -169,8 +254,8 @@ async function readSessions(maxAge: number): Promise<Session[]> {
         parent.updatedAt >= item.updatedAt
       )
         return { ...item, state: "unconfirmed" };
-      const timeout = item.state === "waiting" ? 4 * 60 * minute : 30 * minute;
-      if (now - item.updatedAt > timeout)
+      const timeout = attentionTimeout(item);
+      if (timeout !== undefined && now - item.updatedAt > timeout)
         return { ...item, state: "unconfirmed" };
     }
     return item;
@@ -186,45 +271,28 @@ export function byPriority(a: Session, b: Session) {
 }
 
 export function useSessions(maxAge = day) {
-  const [snapshot, setSnapshot] = useState<{
-    sessions: Session[];
-    loading: boolean;
-    error: boolean;
-  }>({
-    sessions: [],
-    loading: true,
-    error: false,
+  const reader = useMemo(() => createSessionReader(maxAge), [maxAge]);
+  const { data, error, revalidate } = usePromise(reader.read, [], {
+    onError: () => {},
   });
-  const [refresh, setRefresh] = useState(0);
   useEffect(() => {
-    let active = true;
-    let timer: ReturnType<typeof setTimeout>;
-    let previous: string | undefined;
-    async function update() {
-      try {
-        const sessions = await readSessions(maxAge);
-        const key = JSON.stringify(sessions);
-        if (active && key !== previous) {
-          previous = key;
-          setSnapshot({ sessions, loading: false, error: false });
-        }
-      } catch {
-        if (active && previous !== "error") {
-          previous = "error";
-          setSnapshot({ sessions: [], loading: false, error: true });
-        }
-      } finally {
-        if (active) timer = setTimeout(update, 1_500);
-      }
-    }
-    void update();
+    const timer = setInterval(() => {
+      if (reader.needsRefresh()) void revalidate();
+    }, 1_500);
     return () => {
-      active = false;
-      clearTimeout(timer);
+      clearInterval(timer);
+      reader.stop();
     };
-  }, [refresh, maxAge]);
-  const reload = useCallback(() => setRefresh((value) => value + 1), []);
-  return { ...snapshot, reload };
+  }, [reader, revalidate]);
+  return {
+    sessions: data ?? [],
+    loading: data === undefined && error === undefined,
+    error: Boolean(error),
+    reload: () => {
+      reader.rescan();
+      return revalidate();
+    },
+  };
 }
 
 export function sessionTitle(item: Session) {

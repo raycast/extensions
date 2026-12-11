@@ -10,8 +10,9 @@ import {
   environment,
   showToast,
 } from "@raycast/api";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { join } from "node:path";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   agents,
   connectionState,
@@ -44,26 +45,23 @@ const labels: Record<ConnectionState, { value: string; color: Color }> = {
   unreadable: { value: "Configuration Error", color: Color.Red },
 };
 
+async function readConnections() {
+  const entries = await Promise.all(
+    providers.map(
+      async (provider) => [provider, await connectionState(provider)] as const,
+    ),
+  );
+  return Object.fromEntries(entries);
+}
+
 export function AgentConnections() {
-  const [states, setStates] = useState<
-    Partial<Record<Provider, ConnectionState>>
-  >({});
+  const {
+    data: states,
+    isLoading,
+    revalidate: refresh,
+  } = usePromise(readConnections);
   const [busy, setBusy] = useState(false);
   const updating = useRef(false);
-
-  const refresh = useCallback(async () => {
-    const entries = await Promise.all(
-      providers.map(
-        async (provider) =>
-          [provider, await connectionState(provider)] as const,
-      ),
-    );
-    setStates(Object.fromEntries(entries));
-  }, []);
-
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
 
   async function change(provider: Provider, connect: boolean) {
     if (updating.current) return;
@@ -117,10 +115,8 @@ export function AgentConnections() {
         message: connect ? setupHelp[provider] : undefined,
       });
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
+      await showFailureToast(error, {
         title: "Could Not Update Hooks",
-        message: error instanceof Error ? error.message : String(error),
       });
     } finally {
       await refresh();
@@ -132,12 +128,12 @@ export function AgentConnections() {
   return (
     <List
       navigationTitle="Agent Connections"
-      isLoading={busy || providers.some((provider) => !states[provider])}
+      isLoading={busy || isLoading}
       searchBarPlaceholder="Find an agent to connect"
     >
       {providers.map((provider) => {
         const agent = agents[provider];
-        const state = states[provider];
+        const state = states?.[provider];
         const connected =
           state === "installed" ||
           state === "incomplete" ||
@@ -180,6 +176,7 @@ export function AgentConnections() {
                   <Action
                     title="Disconnect Agent"
                     icon={Icon.XMarkCircle}
+                    style={Action.Style.Destructive}
                     onAction={() => change(provider, false)}
                   />
                 )}
