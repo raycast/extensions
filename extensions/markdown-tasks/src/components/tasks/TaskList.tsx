@@ -17,6 +17,7 @@ import {
 export type { TaskListName };
 import { AddTaskAction, SearchAllTasksAction, TaskActions, TaskActionContext } from "./TaskActions";
 import { useTaskData } from "./useTaskData";
+import { LoadErrorView } from "./LoadErrorView";
 import { TaskListDetail, useDetailToggle } from "./taskDetailContent";
 import {
   deadlineColor,
@@ -91,9 +92,9 @@ function accessories(task: MarkdownTask, now: string, showStart: boolean): List.
  * without it the dropdown switches lists and projects.
  */
 export function TaskList(props: { list?: TaskListName }) {
-  const { groupBy, showCompletedToday } = getPreferenceValues<{ groupBy?: string; showCompletedToday?: boolean }>();
+  const { groupBy, showCompletedToday } = getPreferenceValues<Preferences.ViewTasksCommand>();
   const data = useTaskData();
-  const { root, tasks, projects, settings, loading, reload, patch } = data;
+  const { root, tasks, projects, settings, loading, error, reload, patch } = data;
   const [searchText, setSearchText] = useState("");
   const [showingDetail, toggleDetail] = useDetailToggle();
   const [selection, setSelection] = useState<string>(props.list ? ALL_PROJECTS : "today");
@@ -178,7 +179,6 @@ export function TaskList(props: { list?: TaskListName }) {
       }
     : undefined;
   const projectNotes = projects.map((p) => ({ value: p.relativePath, title: p.title }));
-  const navTitle = props.list ? LIST_TITLES[props.list] : "Tasks";
 
   const renderItem = (task: MarkdownTask, section: Section) => {
     const overdue = task.status === "open" && groupOf(task, now) === "overdue";
@@ -214,7 +214,6 @@ export function TaskList(props: { list?: TaskListName }) {
     <List
       isLoading={loading}
       isShowingDetail={showingDetail}
-      navigationTitle={navTitle}
       searchBarPlaceholder="Filter by title, notes or project"
       onSearchTextChange={setSearchText}
       filtering
@@ -247,17 +246,21 @@ export function TaskList(props: { list?: TaskListName }) {
         )
       }
     >
-      <List.EmptyView
-        icon={searchText ? Icon.MagnifyingGlass : Icon.CheckCircle}
-        title={searchText ? "No matching tasks" : `Nothing in ${projectFilter ? "this project" : LIST_TITLES[list]}`}
-        description={searchText ? "Cmd+F searches all tasks" : `Today is ${DateTime.now().toFormat("cccc, LLL d")}`}
-        actions={
-          <ActionPanel>
-            <SearchAllTasksAction searchText={searchText} />
-            <AddTaskAction text={searchText} project={projectFilter} />
-          </ActionPanel>
-        }
-      />
+      {error ? (
+        <LoadErrorView error={error} onRetry={reload} />
+      ) : (
+        <List.EmptyView
+          icon={searchText ? Icon.MagnifyingGlass : Icon.CheckCircle}
+          title={searchText ? "No matching tasks" : `Nothing in ${projectFilter ? "this project" : LIST_TITLES[list]}`}
+          description={searchText ? "Cmd+F searches all tasks" : `Today is ${DateTime.now().toFormat("cccc, LLL d")}`}
+          actions={
+            <ActionPanel>
+              <SearchAllTasksAction searchText={searchText} />
+              <AddTaskAction text={searchText} project={projectFilter} />
+            </ActionPanel>
+          }
+        />
+      )}
       {sections.map((section) =>
         section.title === undefined ? (
           section.tasks.map((t) => renderItem(t, section))

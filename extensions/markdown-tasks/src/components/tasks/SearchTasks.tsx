@@ -3,6 +3,7 @@ import { useState } from "react";
 import { childNotes, groupOf, sortKey, today, MarkdownTask } from "../../api/tasks.service";
 import { AddTaskAction, TaskActions, TaskActionContext } from "./TaskActions";
 import { useTaskData } from "./useTaskData";
+import { LoadErrorView } from "./LoadErrorView";
 import { TaskListDetail, useDetailToggle } from "./taskDetailContent";
 import {
   deadlineColor,
@@ -37,8 +38,8 @@ function accessories(task: MarkdownTask, now: string): List.Item.Accessory[] {
  * Global search across every task in the tasks folder, like Things' Quick Find.
  * Matches title, notes and project; projects themselves are listed too.
  */
-export function SearchTasks(props: { initialSearch?: string }) {
-  const { root, tasks, projects, settings, loading, reload, patch } = useTaskData();
+export function SearchTasks(props: { initialSearch?: string; navigationTitle?: string }) {
+  const { root, tasks, projects, settings, loading, error, reload, patch } = useTaskData();
   const [searchText, setSearchText] = useState(props.initialSearch ?? "");
   const [scope, setScope] = useState<Scope>("open");
   const [showingDetail, toggleDetail] = useDetailToggle();
@@ -86,7 +87,7 @@ export function SearchTasks(props: { initialSearch?: string }) {
     <List
       isLoading={loading}
       isShowingDetail={showingDetail}
-      navigationTitle="Search Tasks"
+      navigationTitle={props.navigationTitle}
       searchBarPlaceholder="Search all tasks, notes and projects"
       searchText={searchText}
       onSearchTextChange={setSearchText}
@@ -98,16 +99,20 @@ export function SearchTasks(props: { initialSearch?: string }) {
         </List.Dropdown>
       }
     >
-      <List.EmptyView
-        icon={Icon.MagnifyingGlass}
-        title={searchText ? "No matching tasks" : "Type to search"}
-        description={searchText ? "Cmd+N adds it as a new task" : undefined}
-        actions={
-          <ActionPanel>
-            <AddTaskAction text={searchText} />
-          </ActionPanel>
-        }
-      />
+      {error ? (
+        <LoadErrorView error={error} onRetry={reload} />
+      ) : (
+        <List.EmptyView
+          icon={Icon.MagnifyingGlass}
+          title={searchText ? "No matching tasks" : "Type to search"}
+          description={searchText ? "Cmd+N adds it as a new task" : undefined}
+          actions={
+            <ActionPanel>
+              <AddTaskAction text={searchText} />
+            </ActionPanel>
+          }
+        />
+      )}
       {root ? (
         <List.Section title="Projects">
           <List.Item

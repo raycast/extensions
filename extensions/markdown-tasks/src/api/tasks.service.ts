@@ -1,6 +1,8 @@
 import { promises as fs } from "fs";
 import path from "path";
 import { DateTime } from "luxon";
+import { fenceTracker } from "./fence";
+import { updateNote } from "./noteWrite";
 import { parsedYAMLFrontmatter } from "./frontmatter";
 import { getMarkdownFilePaths } from "./taskRoot";
 import { ensureNote, insertTask, isOpenProject, ProjectQuery, resolveNote, TaskPosition } from "./captureTask.service";
@@ -18,7 +20,6 @@ type DateField = keyof typeof MARKERS;
 
 const DATE = "(\\d{4}-\\d{2}-\\d{2})";
 const TASK_LINE = /^(\s*)([-*+]|\d+[.)])\s+\[([ xX-])\]\s?(.*)$/;
-const FENCE = /^\s*(```|~~~)/;
 const URL_REGEX = /\b[a-zA-Z][a-zA-Z0-9.+-]+:\/\/[^\s)>\]]+/g;
 
 export type TaskStatus = "open" | "completed" | "cancelled";
@@ -120,13 +121,9 @@ export function parseTasks(content: string, relativePath: string, inProject: boo
   const lines = content.split(/\r?\n/);
   const note = path.basename(relativePath, path.extname(relativePath));
   const tasks: MarkdownTask[] = [];
-  let inFence = false;
+  const inCode = fenceTracker();
   lines.forEach((raw, line) => {
-    if (FENCE.test(raw)) {
-      inFence = !inFence;
-      return;
-    }
-    if (inFence) return;
+    if (inCode(raw)) return;
     const match = raw.match(TASK_LINE);
     if (!match) return;
     const body = match[4];
@@ -319,21 +316,28 @@ export function notesToChildren(notes: string, taskLine: string): string[] {
 }
 
 interface LocatedBlock {
-  file: string;
   lines: string[];
   eol: string;
   start: number;
   end: number;
 }
 
-async function locate(rootPath: string, task: MarkdownTask): Promise<LocatedBlock> {
-  const file = await resolveNote(rootPath, task.relativePath);
-  const content = await fs.readFile(file, "utf8");
+function locate(content: string, task: MarkdownTask): LocatedBlock {
   const eol = content.includes("\r\n") ? "\r\n" : "\n";
   const lines = content.split(/\r?\n/);
   const start = lines[task.line] === task.raw ? task.line : lines.indexOf(task.raw);
   if (start === -1) throw new Error("Task changed on disk. Refresh and try again.");
-  return { file, lines, eol, start, end: blockEnd(lines, start) };
+  return { lines, eol, start, end: blockEnd(lines, start) };
+}
+
+/** Finds the task's block in its note and rewrites the note with `edit`'s changes to the located lines. */
+async function updateTaskNote(rootPath: string, task: MarkdownTask, edit: (b: LocatedBlock) => void): Promise<void> {
+  const file = await resolveNote(rootPath, task.relativePath);
+  await updateNote(file, (content) => {
+    const b = locate(content, task);
+    edit(b);
+    return b.lines.join(b.eol);
+  });
 }
 
 /** Re-reads a task after an edit: same line if it is still a task there, else the first task with the same title. */
@@ -344,25 +348,21 @@ export async function refetchTask(rootPath: string, task: MarkdownTask): Promise
 }
 
 /** Re-reads the note, finds the task's exact line (preferring its last known index), and rewrites it. */
-export async function editTaskLine(
-  rootPath: string,
-  task: MarkdownTask,
-  edit: (line: string) => string
-): Promise<void> {
-  const b = await locate(rootPath, task);
-  b.lines[b.start] = edit(b.lines[b.start]);
-  await fs.writeFile(b.file, b.lines.join(b.eol), "utf8");
+export function editTaskLine(rootPath: string, task: MarkdownTask, edit: (line: string) => string): Promise<void> {
+  return updateTaskNote(rootPath, task, (b) => {
+    b.lines[b.start] = edit(b.lines[b.start]);
+  });
 }
 
 /** Rewrites the whole block (task line + children). Return [] to delete it. */
-export async function editTaskBlock(
+export function editTaskBlock(
   rootPath: string,
   task: MarkdownTask,
   edit: (block: string[]) => string[]
 ): Promise<void> {
-  const b = await locate(rootPath, task);
-  b.lines.splice(b.start, b.end - b.start, ...edit(b.lines.slice(b.start, b.end)));
-  await fs.writeFile(b.file, b.lines.join(b.eol), "utf8");
+  return updateTaskNote(rootPath, task, (b) => {
+    b.lines.splice(b.start, b.end - b.start, ...edit(b.lines.slice(b.start, b.end)));
+  });
 }
 
 export function deleteTask(rootPath: string, task: MarkdownTask) {
@@ -371,7 +371,8 @@ export function deleteTask(rootPath: string, task: MarkdownTask) {
 
 /**
  * Moves the task block to another note's tasks heading.
- * Writes the destination first so a failure can duplicate the task but never lose it.
+ * Writes the destination first so a failure can duplicate the task but never lose it, and removes
+ * the source only if the block (task and children) is still exactly what was copied.
  */
 export async function moveTask(
   rootPath: string,
@@ -383,7 +384,8 @@ export async function moveTask(
   if (path.normalize(targetRelativePath) === path.normalize(task.relativePath)) {
     throw new Error("Task is already in that note.");
   }
-  const b = await locate(rootPath, task);
+  const source = await resolveNote(rootPath, task.relativePath);
+  const b = locate(await fs.readFile(source, "utf8"), task);
   const block = b.lines.slice(b.start, b.end);
   const strip = block[0].match(/^\s*/)?.[0] ?? "";
   const dedented = block.map((l) => (l.startsWith(strip) ? l.slice(strip.length) : l.trimStart())).join("\n");
@@ -391,11 +393,19 @@ export async function moveTask(
   // The Inbox may not exist yet in a new folder; other destinations are existing project notes.
   await ensureNote(rootPath, targetRelativePath);
   const target = await resolveNote(rootPath, targetRelativePath);
-  const targetContent = await fs.readFile(target, "utf8");
-  await fs.writeFile(target, insertTask(targetContent, dedented, heading, position), "utf8");
+  await updateNote(target, (content) => insertTask(content, dedented, heading, position));
 
-  // Re-locate in case the source changed while writing the destination.
-  const again = await locate(rootPath, task);
-  again.lines.splice(again.start, again.end - again.start);
-  await fs.writeFile(again.file, again.lines.join(again.eol), "utf8");
+  const duplicated = new Error(`Task changed while moving, so it is now in both notes. Check ${task.note}.`);
+  await updateNote(source, (content) => {
+    let again: LocatedBlock;
+    try {
+      again = locate(content, task);
+    } catch {
+      throw duplicated;
+    }
+    const current = again.lines.slice(again.start, again.end);
+    if (current.length !== block.length || current.some((l, i) => l !== block[i])) throw duplicated;
+    again.lines.splice(again.start, again.end - again.start);
+    return again.lines.join(again.eol);
+  });
 }

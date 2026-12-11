@@ -1,4 +1,5 @@
 import { Keyboard, showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { undoLast, withUndo } from "../../api/taskUndo";
 
 /** Undoes the most recent task change, then refreshes the list. */
@@ -12,11 +13,7 @@ export async function undoAndReload(reload: () => Promise<void>): Promise<void> 
     await reload();
     await showToast({ style: Toast.Style.Success, title: "Undone", message: entry.label });
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Couldn't undo",
-      message: error instanceof Error ? error.message : String(error),
-    });
+    await showFailureToast(error, { title: "Couldn't undo" });
   }
 }
 
@@ -27,20 +24,13 @@ export const UNDO_SHORTCUT: Keyboard.Shortcut = {
 
 /** Runs a change to one or more notes, recording it for undo; the success toast offers Undo. */
 export async function runUndoable(opts: {
-  rootPath: string;
-  files: string[];
   work: () => Promise<void>;
   success: string;
   message?: string;
   reload: () => Promise<void>;
 }): Promise<boolean> {
   try {
-    await withUndo(
-      opts.rootPath,
-      opts.files,
-      opts.message ? `${opts.success}: ${opts.message}` : opts.success,
-      opts.work
-    );
+    await withUndo(opts.message ? `${opts.success}: ${opts.message}` : opts.success, opts.work);
     await showToast({
       style: Toast.Style.Success,
       title: opts.success,
@@ -56,11 +46,7 @@ export async function runUndoable(opts: {
     });
     return true;
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Couldn't update task",
-      message: error instanceof Error ? error.message : String(error),
-    });
+    await showFailureToast(error, { title: "Couldn't update task" });
     return false;
   }
 }

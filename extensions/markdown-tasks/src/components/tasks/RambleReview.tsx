@@ -11,13 +11,13 @@ import {
   Toast,
 } from "@raycast/api";
 import { DateTime } from "luxon";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { TaskRoot } from "../../api/taskRoot";
 import { dateToIso, DraftTask, ProjectContext, saveDrafts } from "../../api/ramble.service";
 import { askForDrafts, canUseAI } from "../../api/rambleAI";
 import { TaskSettings } from "../../api/taskSettings";
 import { DraftTaskForm } from "./DraftTaskForm";
-import { nextMonday, relativeDay, scheduleItems } from "./taskUi";
+import { ANYTIME_SHORTCUT, nextMonday, relativeDay, SCHEDULE_SHORTCUT, scheduleItems, TODAY_SHORTCUT } from "./taskUi";
 
 const day = (iso: string) => DateTime.fromISO(iso).toFormat("cccc, LLL d");
 
@@ -46,19 +46,46 @@ export function RambleReview(props: {
   projects: ProjectContext[];
 }) {
   const { root, settings, projects } = props;
-  const [drafts, setDrafts] = useState<DraftTask[]>(props.initialDrafts);
+  const [drafts, setDraftsState] = useState<DraftTask[]>(props.initialDrafts);
   const [history, setHistory] = useState<DraftTask[][]>([]);
   const [instruction, setInstruction] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusyState] = useState(false);
   const aiAvailable = canUseAI();
+  // Refs so actions from a pushed form, or after an await, see the latest drafts and busy state.
+  const draftsRef = useRef(drafts);
+  const busyRef = useRef(false);
 
-  function commit(next: DraftTask[]) {
-    setHistory((h) => [...h, drafts]);
+  function setDrafts(next: DraftTask[]) {
+    draftsRef.current = next;
+    setDraftsState(next);
+  }
+
+  function setBusy(value: boolean) {
+    busyRef.current = value;
+    setBusyState(value);
+  }
+
+  /** False (after a toast) while a save or AI change runs; its result would replace edits made meanwhile. */
+  function canEdit(): boolean {
+    if (!busyRef.current) return true;
+    showToast({ style: Toast.Style.Failure, title: "Wait for the current change to finish" });
+    return false;
+  }
+
+  function record(next: DraftTask[]) {
+    const current = draftsRef.current;
+    setHistory((h) => [...h, current]);
     setDrafts(next);
   }
 
-  function replace(d: DraftTask) {
-    commit(drafts.some((x) => x.id === d.id) ? drafts.map((x) => (x.id === d.id ? d : x)) : [...drafts, d]);
+  function commit(update: (current: DraftTask[]) => DraftTask[]): boolean {
+    if (!canEdit()) return false;
+    record(update(draftsRef.current));
+    return true;
+  }
+
+  function replace(d: DraftTask): boolean {
+    return commit((all) => (all.some((x) => x.id === d.id) ? all.map((x) => (x.id === d.id ? d : x)) : [...all, d]));
   }
 
   function setProject(d: DraftTask, path?: string) {
@@ -78,20 +105,20 @@ export function RambleReview(props: {
 
   function undo() {
     const prev = history[history.length - 1];
-    if (!prev) return;
+    if (!prev || !canEdit()) return;
     setHistory(history.slice(0, -1));
     setDrafts(prev);
   }
 
   async function revise() {
     const text = instruction.trim();
-    if (!text || busy) return;
+    if (!text || busyRef.current) return;
     setBusy(true);
     const toast = await showToast({ style: Toast.Style.Animated, title: "Applying change" });
     try {
-      const result = await askForDrafts(text, projects, drafts);
+      const result = await askForDrafts(text, projects, draftsRef.current);
       if (!result.ok) throw new Error("AI response unreadable; nothing changed");
-      commit(result.tasks);
+      record(result.tasks);
       setInstruction("");
       toast.style = Toast.Style.Success;
       toast.title = `${result.tasks.length} task${result.tasks.length === 1 ? "" : "s"}`;
@@ -106,7 +133,7 @@ export function RambleReview(props: {
   }
 
   async function save(toSave: DraftTask[]) {
-    if (!toSave.length || busy) return;
+    if (!toSave.length || busyRef.current) return;
     setBusy(true);
     const toast = await showToast({ style: Toast.Style.Animated, title: "Saving" });
     const result = await saveDrafts(toSave, {
@@ -117,7 +144,7 @@ export function RambleReview(props: {
       creationDate: settings.creationDate,
     });
     const saved = new Set(result.savedIds);
-    const remaining = drafts.filter((d) => !saved.has(d.id));
+    const remaining = draftsRef.current.filter((d) => !saved.has(d.id));
     // Saved drafts can't be undone back into the list without duplicating them.
     setHistory([]);
     setDrafts(remaining);
@@ -231,8 +258,12 @@ export function RambleReview(props: {
                 </ActionPanel.Submenu>
               </ActionPanel.Section>
               <ActionPanel.Section>
-                <ActionPanel.Submenu title="Schedule" icon={Icon.Calendar} shortcut={Keyboard.Shortcut.Common.Save}>
-                  <Action {...scheduleItems.today} onAction={() => setDate(d, "when", relativeDay(0))} />
+                <ActionPanel.Submenu title="Schedule" icon={Icon.Calendar} shortcut={SCHEDULE_SHORTCUT}>
+                  <Action
+                    {...scheduleItems.today}
+                    shortcut={TODAY_SHORTCUT}
+                    onAction={() => setDate(d, "when", relativeDay(0))}
+                  />
                   <Action {...scheduleItems.tomorrow} onAction={() => setDate(d, "when", relativeDay(1))} />
                   <Action {...scheduleItems.nextWeek} onAction={() => setDate(d, "when", nextMonday())} />
                   <Action.PickDate
@@ -240,7 +271,11 @@ export function RambleReview(props: {
                     type={Action.PickDate.Type.Date}
                     onChange={(date) => date && setDate(d, "when", date)}
                   />
-                  <Action {...scheduleItems.anytime} onAction={() => setDate(d, "when", null)} />
+                  <Action
+                    {...scheduleItems.anytime}
+                    shortcut={ANYTIME_SHORTCUT}
+                    onAction={() => setDate(d, "when", null)}
+                  />
                 </ActionPanel.Submenu>
                 <Action.PickDate
                   title="Set Deadline"
@@ -275,7 +310,7 @@ export function RambleReview(props: {
                   icon={Icon.Trash}
                   style={Action.Style.Destructive}
                   shortcut={Keyboard.Shortcut.Common.Remove}
-                  onAction={() => commit(drafts.filter((x) => x.id !== d.id))}
+                  onAction={() => commit((all) => all.filter((x) => x.id !== d.id))}
                 />
               </ActionPanel.Section>
             </ActionPanel>

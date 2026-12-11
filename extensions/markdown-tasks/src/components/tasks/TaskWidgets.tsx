@@ -4,8 +4,6 @@ import {
   Color,
   Icon,
   Image,
-  launchCommand,
-  LaunchType,
   openExtensionPreferences,
   showToast,
   Toast,
@@ -23,6 +21,7 @@ import {
 } from "../../api/tasks.service";
 import { deadlineColor, displayTitle, openTaskUrl, shortDate, showTaskTitle, taskKey, waitingIcon } from "./taskUi";
 import { useWidgetTasks, WidgetTasks } from "./useWidgetTasks";
+import { launchByName } from "./launch";
 
 type WidgetList = Extract<TaskListName, "today" | "inbox" | "waiting">;
 
@@ -47,9 +46,7 @@ const LISTS: Record<WidgetList, { command: string; title: string; empty: string;
   },
 };
 
-function openCommand(name: string) {
-  return launchCommand({ name, type: LaunchType.UserInitiated });
-}
+const openCommand = launchByName;
 
 function accessories(task: MarkdownTask, now: string): Widget.Accessory[] {
   const out: Widget.Accessory[] = [];

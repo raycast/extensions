@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "markdown-tasks",
   "title": "Markdown Tasks",
-  "description": "Things-style task management over plain Markdown files in any folder: iCloud Drive, local folders or an Obsidian vault.",
+  "description": "Create, search, and complete tasks in Markdown files, capture tasks with AI, and track them in lists, widgets, and the macOS menu bar.",
   "icon": "extension_icon.png",
   "author": "bailey_jennings",
   "categories": [
@@ -19,6 +19,7 @@
   "preferences": [
     {
       "name": "tasksFolder",
+      "placeholder": "~/Documents/Tasks",
       "type": "directory",
       "title": "Tasks Folder",
       "required": true,
@@ -26,6 +27,7 @@
     },
     {
       "name": "inboxNotePath",
+      "placeholder": "Inbox.md",
       "type": "textfield",
       "required": false,
       "default": "Inbox.md",
@@ -34,6 +36,7 @@
     },
     {
       "name": "taskHeading",
+      "placeholder": "Tasks",
       "type": "textfield",
       "required": false,
       "default": "Tasks",
@@ -60,6 +63,7 @@
     },
     {
       "name": "projectProperty",
+      "placeholder": "type",
       "type": "textfield",
       "required": false,
       "default": "type",
@@ -68,6 +72,7 @@
     },
     {
       "name": "projectValue",
+      "placeholder": "project",
       "type": "textfield",
       "required": false,
       "default": "project",
@@ -641,6 +646,7 @@
   ],
   "dependencies": {
     "@raycast/api": "^2.16.0",
+    "@raycast/utils": "^2.3.3",
     "fast-glob": "^3.3.3",
     "luxon": "^3.4.4",
     "yaml": "^2.1.1"
@@ -650,11 +656,9 @@
     "@types/luxon": "^3.4.2",
     "@types/node": "^22.14.1",
     "@types/react": "19.3.0",
-    "@vitest/coverage-v8": "^5.1.0",
     "eslint": "^9.22.0",
     "prettier": "^2.8.8",
-    "typescript": "^5.9.3",
-    "vitest": "^5.1.0"
+    "typescript": "^5.9.3"
   },
   "scripts": {
     "build": "ray build -e dist",
@@ -662,10 +666,6 @@
     "help": "ray --help",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
-    "test": "vitest run",
-    "coverage": "vitest run --coverage",
-    "test:watch": "vitest",
     "publish": "ray publish"
-  },
-  "version": "1.0.0"
+  }
 }

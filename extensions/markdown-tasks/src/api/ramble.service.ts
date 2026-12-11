@@ -67,7 +67,7 @@ export function newDraftId(): string {
 }
 
 function projectLine(p: ProjectContext): string {
-  let line = `- ${p.title}`;
+  let line = `- ${p.title} [${p.relativePath}]`;
   if (p.aliases.length) line += ` (aliases: ${p.aliases.join(", ")})`;
   if (p.description) line += ` -- ${p.description.replace(/\s+/g, " ").trim()}`;
   if (p.recentTasks.length) line += `\n  recent tasks: ${p.recentTasks.map((t) => JSON.stringify(t)).join("; ")}`;
@@ -79,7 +79,7 @@ function draftForPrompt(d: DraftTask) {
     id: d.id,
     title: d.title,
     ...(d.notes ? { notes: d.notes } : {}),
-    ...(d.projectTitle ? { project: d.projectTitle } : {}),
+    ...(d.projectPath ? { project: d.projectPath } : {}),
     ...(d.when ? { when: d.when } : {}),
     ...(d.due ? { due: d.due } : {}),
   };
@@ -112,7 +112,7 @@ Task keys (omit any that don't apply):
 - id: ${revise ? "the id of the existing task this is. Omit for new tasks." : "omit."}
 - title
 - notes: extra detail as short lines separated by \\n.
-- project: the exact title of one project from the list below. Omit when none fits (it goes to the Inbox).
+- project: the path in [brackets] of one project from the list below, exactly as written. Omit when none fits (it goes to the Inbox).
 - confidence: "high" or "low", how sure you are about the project. Omit with no project.
 - when: the day the user plans to do it. yyyy-mm-dd.
 - due: a deadline. yyyy-mm-dd.
@@ -156,11 +156,11 @@ Project list:
 ${list || "- (none)"}
 
 Examples (assuming today is Monday 2026-11-16 and projects include Configurator and SES):
-- "Fix PDU template in configurator tomorrow" -> {"tasks":[{"title":"Fix PDU template","project":"Configurator","confidence":"high","when":"2026-11-17"}]}
-- "ses netsuite report due friday" -> {"tasks":[{"title":"Finish NetSuite report","project":"SES","confidence":"high","due":"2026-11-20"}]}
+- "Fix PDU template in configurator tomorrow" -> {"tasks":[{"title":"Fix PDU template","project":"Configurator.md","confidence":"high","when":"2026-11-17"}]}
+- "ses netsuite report due friday" -> {"tasks":[{"title":"Finish NetSuite report","project":"SES.md","confidence":"high","due":"2026-11-20"}]}
 - "waiting on alex to send back the signed contract, check in thursday" -> {"tasks":[{"title":"Signed contract from Alex #waiting","when":"2026-11-19"}]}
 - "okay so call mom, um, and I need to book flights for the offsite, probably wednesday" -> {"tasks":[{"title":"Call mom"},{"title":"Book flights for the offsite","when":"2026-11-18"}]}
-- "fix the PDU template tomorrow, and email Dan about the netsuite report. actually the PDU thing is due friday not tomorrow. oh and scratch the Dan one, I'll call him instead" -> {"tasks":[{"title":"Fix PDU template","project":"Configurator","confidence":"high","due":"2026-11-20","changes":"tomorrow changed to due Fri"},{"title":"Call Dan about NetSuite report","project":"SES","confidence":"high","changes":"email changed to call"}]}
+- "fix the PDU template tomorrow, and email Dan about the netsuite report. actually the PDU thing is due friday not tomorrow. oh and scratch the Dan one, I'll call him instead" -> {"tasks":[{"title":"Fix PDU template","project":"Configurator.md","confidence":"high","due":"2026-11-20","changes":"tomorrow changed to due Fri"},{"title":"Call Dan about NetSuite report","project":"SES.md","confidence":"high","changes":"email changed to call"}]}
 ${
   revise
     ? `
@@ -183,11 +183,21 @@ function parseDate(value: unknown, label: string, warnings: string[]): string | 
   return s;
 }
 
+/**
+ * Resolves the AI's project reference. Paths are unique, so they win; a title or alias counts
+ * only when exactly one project has it, since two folders can hold notes with the same name.
+ */
 export function findProject(name: string, projects: Project[]): Project | undefined {
-  const n = name.trim().toLowerCase();
+  const n = name
+    .trim()
+    .replace(/^\[|\]$/g, "")
+    .toLowerCase();
+  const byPath = projects.find((p) => p.relativePath.toLowerCase() === n);
+  if (byPath) return byPath;
+  const only = (matches: Project[]) => (matches.length === 1 ? matches[0] : undefined);
   return (
-    projects.find((p) => p.title.toLowerCase() === n) ??
-    projects.find((p) => p.aliases.some((a) => a.toLowerCase() === n))
+    only(projects.filter((p) => p.title.toLowerCase() === n)) ??
+    only(projects.filter((p) => p.aliases.some((a) => a.toLowerCase() === n)))
   );
 }
 

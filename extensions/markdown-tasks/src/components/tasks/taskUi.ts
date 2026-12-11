@@ -1,5 +1,5 @@
 import path from "path";
-import { Color, Icon, Image, List } from "@raycast/api";
+import { Color, Icon, Image, Keyboard, List } from "@raycast/api";
 import { getTaskSettings } from "../../api/taskSettings";
 import { openTarget, OPENER_NAMES } from "../../api/opener";
 import { DateTime } from "luxon";
@@ -87,3 +87,14 @@ export function notesPreview(task: MarkdownTask): string | undefined {
 export function projectTag(task: MarkdownTask): List.Item.Accessory {
   return { tag: { value: task.note, color: Color.SecondaryText }, tooltip: task.relativePath };
 }
+
+/** Things 3 shortcuts: Cmd+S opens When, Cmd+T schedules Today, Cmd+R moves to Anytime. */
+export const SCHEDULE_SHORTCUT: Keyboard.Shortcut = Keyboard.Shortcut.Common.Save;
+export const TODAY_SHORTCUT: Keyboard.Shortcut = {
+  macOS: { modifiers: ["cmd"], key: "t" },
+  Windows: { modifiers: ["ctrl"], key: "t" },
+};
+export const ANYTIME_SHORTCUT: Keyboard.Shortcut = {
+  macOS: { modifiers: ["cmd"], key: "r" },
+  Windows: { modifiers: ["ctrl"], key: "r" },
+};

@@ -1,7 +1,9 @@
-import { constants, promises as fs } from "fs";
+import { promises as fs } from "fs";
 import path from "path";
 import { DateTime } from "luxon";
 import YAML from "yaml";
+import { fenceTracker } from "./fence";
+import { updateNote } from "./noteWrite";
 import { parsedYAMLFrontmatter } from "./frontmatter";
 import { getMarkdownFilePaths } from "./taskRoot";
 
@@ -148,20 +150,14 @@ export function formatTask(input: TaskInput): string {
   return [line, ...notes.map((l) => `\t- ${l.trimStart().replace(/^[-*+]\s+/, "")}`)].join("\n");
 }
 
-const FENCE = /^\s*(```|~~~)/;
-
 function findHeading(lines: string[], heading: string, start: number): number {
   const target = heading
     .trim()
     .replace(/^#+\s*/, "")
     .toLowerCase();
-  let inFence = false;
-  for (let i = start; i < lines.length; i++) {
-    if (FENCE.test(lines[i])) {
-      inFence = !inFence;
-      continue;
-    }
-    if (inFence) continue;
+  const inCode = fenceTracker();
+  for (let i = 0; i < lines.length; i++) {
+    if (inCode(lines[i]) || i < start) continue;
     const match = lines[i].match(/^#{1,6}\s+(.*?)\s*#*\s*$/);
     if (match && match[1].toLowerCase() === target) return i;
   }
@@ -208,10 +204,9 @@ export function insertTask(content: string, task: string, heading: string, posit
     // Section ends at the next heading of the same or higher level (outside code fences)
     const level = headingLevel(lines[headingIndex]);
     let end = lines.length;
-    let inFence = false;
+    const inCode = fenceTracker();
     for (let i = headingIndex + 1; i < lines.length; i++) {
-      if (FENCE.test(lines[i])) inFence = !inFence;
-      if (inFence) continue;
+      if (inCode(lines[i])) continue;
       const l = headingLevel(lines[i]);
       if (l > 0 && l <= level) {
         end = i;
@@ -295,12 +290,5 @@ export async function captureTask(
 ): Promise<void> {
   const task = formatTask(input);
   const note = await resolveNote(rootPath, relativeNotePath);
-  const content = await fs.readFile(note, "utf8");
-  const updated = insertTask(content, task, heading || "Tasks", position);
-  const file = await fs.open(note, constants.O_WRONLY | constants.O_TRUNC);
-  try {
-    await file.writeFile(updated, "utf8");
-  } finally {
-    await file.close();
-  }
+  await updateNote(note, (content) => insertTask(content, task, heading || "Tasks", position));
 }

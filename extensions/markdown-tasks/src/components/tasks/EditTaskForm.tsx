@@ -39,16 +39,8 @@ export function EditTaskForm(props: {
     }
     const editLine = (line: string) =>
       lineEdits.setDate(lineEdits.setWhen(lineEdits.setTitle(line, values.title), values.start), "due", values.due);
-    // Show the edit in the list and close the form right away; the write and reload follow.
-    if (patch) {
-      const edited = applyLineEdit(task, editLine);
-      const updated = { ...edited, children: notesToChildren(values.notes, edited.raw) };
-      patch((all) => all.map((t) => (taskKey(t) === taskKey(task) ? updated : t)));
-    }
-    pop();
-    await runUndoable({
-      rootPath: root.path,
-      files: [task.relativePath],
+    // Close only after the write succeeds, so a failed save keeps the form and its input.
+    const saved = await runUndoable({
       work: () =>
         editTaskBlock(root.path, task, (block) => {
           const line = editLine(block[0]);
@@ -58,7 +50,13 @@ export function EditTaskForm(props: {
       message: values.title.trim(),
       reload: onSaved,
     });
-    // Reload either way: confirms the edit, or puts the list back if the write failed.
+    if (!saved) return;
+    if (patch) {
+      const edited = applyLineEdit(task, editLine);
+      const updated = { ...edited, children: notesToChildren(values.notes, edited.raw) };
+      patch((all) => all.map((t) => (taskKey(t) === taskKey(task) ? updated : t)));
+    }
+    pop();
     await onSaved();
   }
 
@@ -71,10 +69,11 @@ export function EditTaskForm(props: {
         </ActionPanel>
       }
     >
-      <Form.TextField id="title" title="Title" defaultValue={task.title} />
+      <Form.TextField id="title" title="Title" placeholder="Task title" defaultValue={task.title} />
       <Form.TextArea
         id="notes"
         title="Notes"
+        placeholder="Optional"
         defaultValue={childNotes(task).join("\n")}
         info="Each line is a sub-item. Indent with spaces to nest."
       />

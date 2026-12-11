@@ -1,5 +1,5 @@
 import { promises as fs } from "fs";
-import { resolveNote } from "./captureTask.service";
+import { recordChanges, updateNote } from "./noteWrite";
 
 interface FileSnapshot {
   file: string;
@@ -17,27 +17,16 @@ const MAX_ENTRIES = 20;
 const stack: UndoEntry[] = [];
 
 /**
- * Runs `work`, recording the notes it may change so the change can be undone.
- * Only files whose content actually changed are kept.
+ * Runs `work`, recording the notes it changes so the change can be undone. Each note's before and
+ * after are taken inside its write lock, so a concurrent edit to the same note is never folded in.
  */
-export async function withUndo(
-  rootPath: string,
-  relativePaths: string[],
-  label: string,
-  work: () => Promise<void>
-): Promise<void> {
-  const files = await Promise.all(
-    [...new Set(relativePaths)].map(async (rel) => {
-      const file = await resolveNote(rootPath, rel);
-      return { file, before: await fs.readFile(file, "utf8") };
-    })
-  );
-  await work();
-  const changed: FileSnapshot[] = [];
-  for (const f of files) {
-    const after = await fs.readFile(f.file, "utf8");
-    if (after !== f.before) changed.push({ ...f, after });
+export async function withUndo(label: string, work: () => Promise<void>): Promise<void> {
+  const byFile = new Map<string, FileSnapshot>();
+  for (const change of await recordChanges(work)) {
+    const first = byFile.get(change.file);
+    byFile.set(change.file, { file: change.file, before: first?.before ?? change.before, after: change.after });
   }
+  const changed = [...byFile.values()].filter((f) => f.after !== f.before);
   if (!changed.length) return;
   stack.push({ label, files: changed });
   if (stack.length > MAX_ENTRIES) stack.shift();
@@ -58,7 +47,12 @@ export async function undoLast(): Promise<UndoEntry | undefined> {
     const current = await fs.readFile(f.file, "utf8");
     if (current !== f.after) throw new Error("The note changed since, so this can't be undone.");
   }
-  for (const f of entry.files) await fs.writeFile(f.file, f.before, "utf8");
+  for (const f of entry.files) {
+    await updateNote(f.file, (content) => {
+      if (content !== f.after) throw new Error("The note changed since, so this can't be undone.");
+      return f.before;
+    });
+  }
   stack.pop();
   return entry;
 }

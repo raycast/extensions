@@ -28,19 +28,18 @@ function waitingDays(value: string): number | null {
 }
 
 export function getTaskSettings(): TaskSettings {
-  const p = getPreferenceValues<Record<string, string | boolean | undefined>>();
-  const str = (key: string, fallback: string) => (typeof p[key] === "string" && p[key] ? (p[key] as string) : fallback);
+  const p = getPreferenceValues<Preferences>();
   return {
-    folder: str("tasksFolder", ""),
-    inboxNotePath: str("inboxNotePath", "Inbox.md"),
-    heading: str("taskHeading", "Tasks"),
+    folder: p.tasksFolder || "",
+    inboxNotePath: p.inboxNotePath || "Inbox.md",
+    heading: p.taskHeading || "Tasks",
     position: p.taskPosition === "append" ? "append" : "prepend",
     creationDate: p.taskCreationDate === true,
-    query: { property: str("projectProperty", "type"), value: str("projectValue", "project") },
+    query: { property: p.projectProperty || "type", value: p.projectValue || "project" },
     projectsFolder: typeof p.projectsFolder === "string" ? p.projectsFolder.trim() : "Projects",
-    excludedFolders: parseCommaSeparatedValues(str("excludedFolders", "")),
+    excludedFolders: parseCommaSeparatedValues(p.excludedFolders ?? ""),
     openWith: parseOpenWith(p.openWith),
-    waitingFollowUpDays: waitingDays(str("waitingFollowUp", "3")),
+    waitingFollowUpDays: waitingDays(p.waitingFollowUp || "3"),
   };
 }
 

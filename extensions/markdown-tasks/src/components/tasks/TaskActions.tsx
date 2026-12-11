@@ -1,14 +1,4 @@
-import {
-  Action,
-  ActionPanel,
-  Color,
-  confirmAlert,
-  Icon,
-  Keyboard,
-  launchCommand,
-  LaunchType,
-  open,
-} from "@raycast/api";
+import { Action, ActionPanel, Alert, Color, confirmAlert, Icon, Keyboard, LaunchType, open } from "@raycast/api";
 import { TaskRoot } from "../../api/taskRoot";
 import { ensureNote, Project } from "../../api/captureTask.service";
 import {
@@ -26,6 +16,7 @@ import { TaskSettings } from "../../api/taskSettings";
 import { lastUndo } from "../../api/taskUndo";
 import { runUndoable, UNDO_SHORTCUT, undoAndReload } from "./undoUi";
 import { EditTaskForm } from "./EditTaskForm";
+import { launchSafely } from "./launch";
 import { SearchTasks } from "./SearchTasks";
 import {
   displayTitle,
@@ -39,6 +30,9 @@ import {
   statusIcons,
   taskKey,
   waitingIcon,
+  ANYTIME_SHORTCUT,
+  SCHEDULE_SHORTCUT,
+  TODAY_SHORTCUT,
 } from "./taskUi";
 
 export interface TaskActionContext {
@@ -65,7 +59,7 @@ export function AddTaskAction(props: { text?: string; project?: string }) {
       icon={Icon.Plus}
       shortcut={Keyboard.Shortcut.Common.New}
       onAction={() =>
-        launchCommand({
+        launchSafely({
           name: "captureTaskCommand",
           type: LaunchType.UserInitiated,
           arguments: { text: text ?? "" },
@@ -83,7 +77,7 @@ export function SearchAllTasksAction(props: { searchText?: string }) {
       title="Search All Tasks"
       icon={Icon.MagnifyingGlass}
       shortcut={{ macOS: { modifiers: ["cmd"], key: "f" }, Windows: { modifiers: ["ctrl"], key: "f" } }}
-      target={<SearchTasks initialSearch={props.searchText} />}
+      target={<SearchTasks initialSearch={props.searchText} navigationTitle="Search Tasks" />}
     />
   );
 }
@@ -112,8 +106,8 @@ export function TaskActions(props: { task: MarkdownTask; ctx: TaskActionContext 
         return next ? [next] : [];
       })
     );
-  const run = async (work: () => Promise<void>, success: string, files: string[] = [task.relativePath]) => {
-    const ok = await runUndoable({ rootPath: root.path, files, work, success, message: displayTitle(task), reload });
+  const run = async (work: () => Promise<void>, success: string) => {
+    const ok = await runUndoable({ work, success, message: displayTitle(task), reload });
     if (!ok) await reload();
     return ok;
   };
@@ -233,9 +227,13 @@ export function TaskActions(props: { task: MarkdownTask; ctx: TaskActionContext 
         <ActionPanel.Submenu
           title={task.waiting ? "Change Follow-Up" : "Schedule"}
           icon={Icon.Calendar}
-          shortcut={Keyboard.Shortcut.Common.Save}
+          shortcut={SCHEDULE_SHORTCUT}
         >
-          <Action {...scheduleItems.today} onAction={() => schedule(relativeDay(0), "Scheduled for Today")} />
+          <Action
+            {...scheduleItems.today}
+            shortcut={TODAY_SHORTCUT}
+            onAction={() => schedule(relativeDay(0), "Scheduled for Today")}
+          />
           <Action {...scheduleItems.tomorrow} onAction={() => schedule(relativeDay(1), "Scheduled for Tomorrow")} />
           <Action {...scheduleItems.nextWeek} onAction={() => schedule(nextMonday(), "Scheduled for Next Week")} />
           <Action.PickDate
@@ -250,7 +248,11 @@ export function TaskActions(props: { task: MarkdownTask; ctx: TaskActionContext 
               onAction={() => schedule(null, "Removed follow-up date")}
             />
           ) : (
-            <Action {...scheduleItems.anytime} onAction={() => schedule(null, "Moved to Anytime")} />
+            <Action
+              {...scheduleItems.anytime}
+              shortcut={ANYTIME_SHORTCUT}
+              onAction={() => schedule(null, "Moved to Anytime")}
+            />
           )}
         </ActionPanel.Submenu>
         <ActionPanel.Submenu
@@ -279,8 +281,7 @@ export function TaskActions(props: { task: MarkdownTask; ctx: TaskActionContext 
                 return after(
                   await run(
                     () => moveTask(root.path, task, d.relativePath, settings.heading, settings.position),
-                    `Moved to ${d.title}`,
-                    [task.relativePath, d.relativePath]
+                    `Moved to ${d.title}`
                   )
                 );
               }}
@@ -330,6 +331,7 @@ export function TaskActions(props: { task: MarkdownTask; ctx: TaskActionContext 
               title: "Delete Task",
               message: `Delete "${displayTitle(task)}" and its sub-items from ${task.note}?`,
               icon: { source: Icon.Trash, tintColor: Color.Red },
+              primaryAction: { title: "Delete", style: Alert.ActionStyle.Destructive },
             });
             if (!confirmed) return;
             optimistic(() => null);

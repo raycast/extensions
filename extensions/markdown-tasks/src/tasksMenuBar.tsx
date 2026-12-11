@@ -1,13 +1,12 @@
 import {
   Cache,
   Color,
+  Alert,
   confirmAlert,
   getPreferenceValues,
   Icon,
   Image,
   Keyboard,
-  launchCommand,
-  LaunchType,
   MenuBarExtra,
   open,
   openCommandPreferences,
@@ -15,6 +14,7 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { DateTime } from "luxon";
 import { useState } from "react";
 import {
@@ -32,6 +32,7 @@ import {
   followUpDate,
 } from "./api/tasks.service";
 import { useTaskData } from "./components/tasks/useTaskData";
+import { launchByName } from "./components/tasks/launch";
 import { getTaskRoot } from "./api/taskSettings";
 import {
   nextMonday,
@@ -80,10 +81,8 @@ export default function TasksMenuBar() {
   const [projectFilter, setProjectFilterState] = useState<string>(cache.get(FILTER_KEY) ?? ALL);
   // Raycast unloads a menu bar command once isLoading is false, so keep it loaded while actions run.
   const [pending, setPending] = useState(0);
-
   // The first render can come from cache before the tasks folder resolves, so actions resolve it themselves.
   const getRoot = async () => root ?? (await getTaskRoot(settings));
-
   /** Runs an action, refetches, and toasts `success` unless the action returns false (e.g. cancelled). */
   async function runAction(action: () => Promise<void | false>, success?: string) {
     setPending((n) => n + 1);
@@ -93,26 +92,19 @@ export default function TasksMenuBar() {
       await reload();
       if (success) await showToast({ style: Toast.Style.Success, title: success });
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Action failed",
-        message: error instanceof Error ? error.message : String(error),
-      });
+      await showFailureToast(error, { title: "Action failed" });
     } finally {
       setPending((n) => n - 1);
     }
   }
-
   const editLine = (task: MarkdownTask, fn: (l: string) => string, success: string) =>
     runAction(async () => {
       await editTaskLine((await getRoot()).path, task, fn);
     }, success);
-
   function selectProject(value: string) {
     cache.set(FILTER_KEY, value);
     setProjectFilterState(value);
   }
-
   const now = today();
   const matches = (t: MarkdownTask) => projectFilter === ALL || t.relativePath === projectFilter;
   const openTasks = tasks
@@ -124,7 +116,6 @@ export default function TasksMenuBar() {
   const dueToday = dueTodayAll.filter((t) => !t.waiting);
   const followUps = dueTodayAll.filter((t) => t.waiting);
   const doneToday = showCompletedToday ? tasks.filter((t) => closedToday(t, now) && matches(t)) : [];
-
   const counts = { overdue: overdue.length, today: dueTodayAll.length, done: doneToday.length };
   const isEmpty = counts.overdue + counts.today + counts.done === 0;
   const isLoading = loading || pending > 0;
@@ -135,11 +126,9 @@ export default function TasksMenuBar() {
       : projectFilter === settings.inboxNotePath
       ? "Inbox"
       : projects.find((p) => p.relativePath === projectFilter)?.title ?? "All";
-
   const summary = showCompletedToday
     ? `${counts.overdue} overdue · ${counts.today} due today · ${counts.done} completed today`
     : `${counts.overdue} overdue · ${counts.today} due today`;
-
   let title = "";
   if (titleMode === "counts") {
     title = showCompletedToday
@@ -148,7 +137,6 @@ export default function TasksMenuBar() {
   } else if (titleMode === "firstTask" && firstTask) {
     title = truncate(withoutWaitingTag(firstTask.title), MENU_BAR_TITLE_LIMIT);
   }
-
   const statusIcon: Image.ImageLike | undefined =
     counts.overdue > 0
       ? { source: Icon.ExclamationMark, tintColor: Color.Red }
@@ -158,37 +146,30 @@ export default function TasksMenuBar() {
   let icon: Image.ImageLike | undefined =
     iconMode === "never" ? undefined : iconMode === "status" ? statusIcon : statusIcon ?? TasksIcon;
   if (!icon && !title) icon = TasksIcon;
-
   if (hideWhenEmpty && isEmpty && !isLoading) return null;
-
   const destinations = [
     { title: "Inbox", relativePath: settings.inboxNotePath, icon: Icon.Tray },
     ...projects.map((p) => ({ title: p.title, relativePath: p.relativePath, icon: Icon.List })),
   ];
-
-  function remove(task: MarkdownTask, confirm: boolean) {
+  function remove(task: MarkdownTask) {
     return runAction(async () => {
       const v = await getRoot();
-      if (confirm) {
-        const confirmed = await confirmAlert({
-          title: "Delete Task",
-          message: `Delete "${withoutWaitingTag(task.title)}" and its sub-items from ${task.note}?`,
-          icon: { source: Icon.Trash, tintColor: Color.Red },
-        });
-        if (!confirmed) return false;
-      }
+      const confirmed = await confirmAlert({
+        title: "Delete Task",
+        message: `Delete "${withoutWaitingTag(task.title)}" and its sub-items from ${task.note}?`,
+        icon: { source: Icon.Trash, tintColor: Color.Red },
+        primaryAction: { title: "Delete", style: Alert.ActionStyle.Destructive },
+      });
+      if (!confirmed) return false;
       await deleteTask(v.path, task);
     }, "Deleted task");
   }
-
   function setStart(task: MarkdownTask, date: Date | null, success: string) {
     return editLine(task, (l) => lineEdits.setWhen(l, date), success);
   }
-
   function setDue(task: MarkdownTask, date: Date | null, success: string) {
     return editLine(task, (l) => lineEdits.setDate(l, "due", date), success);
   }
-
   function renderTask(task: MarkdownTask, rowTitle: string) {
     const urls = taskUrls(task);
     const show = () => runAction(async () => open(openTaskUrl(await getRoot(), task)));
@@ -197,7 +178,6 @@ export default function TasksMenuBar() {
         <MenuBarExtra.Section>
           <MenuBarExtra.Item title={withoutWaitingTag(task.title)} subtitle={task.note} onAction={show} />
         </MenuBarExtra.Section>
-
         <MenuBarExtra.Section>
           <MenuBarExtra.Item
             title="Complete"
@@ -242,7 +222,6 @@ export default function TasksMenuBar() {
             />
           ) : null}
         </MenuBarExtra.Section>
-
         <MenuBarExtra.Section>
           <MenuBarExtra.Submenu title={task.waiting ? "Change Follow-Up" : "Schedule"} icon={Icon.Calendar}>
             <MenuBarExtra.Item
@@ -293,26 +272,17 @@ export default function TasksMenuBar() {
               ))}
           </MenuBarExtra.Submenu>
         </MenuBarExtra.Section>
-
         <MenuBarExtra.Section>
           <MenuBarExtra.Item
             title="Delete Task…"
             icon={{ source: Icon.Trash, tintColor: Color.Red }}
-            onAction={() => remove(task, true)}
-            alternate={
-              <MenuBarExtra.Item
-                title="Delete Task"
-                icon={{ source: Icon.Trash, tintColor: Color.Red }}
-                onAction={() => remove(task, false)}
-              />
-            }
+            onAction={() => remove(task)}
           />
         </MenuBarExtra.Section>
       </MenuBarExtra.Submenu>
     );
   }
-
-  const launch = (name: string) => () => launchCommand({ name, type: LaunchType.UserInitiated });
+  const launch = (name: string) => () => launchByName(name);
   const noteShortcut = (title: string, relativePath: string) => (
     <MenuBarExtra.Item
       key={relativePath}
@@ -321,7 +291,6 @@ export default function TasksMenuBar() {
       onAction={() => runAction(async () => open(openNoteUrl(await getRoot(), relativePath)))}
     />
   );
-
   return (
     <MenuBarExtra icon={icon} title={title} tooltip={summary} isLoading={isLoading}>
       {titleMode === "firstTask" && firstTask ? (
@@ -331,7 +300,6 @@ export default function TasksMenuBar() {
           onAction={() => editLine(firstTask, (l) => lineEdits.complete(l), "Marked as Completed")}
         />
       ) : null}
-
       {overdue.length > 0 ? (
         <MenuBarExtra.Section title="Overdue">
           {overdue.map((t) =>
@@ -344,7 +312,6 @@ export default function TasksMenuBar() {
           )}
         </MenuBarExtra.Section>
       ) : null}
-
       <MenuBarExtra.Section title="Today">
         {dueToday.length > 0 ? (
           dueToday.map((t) => renderTask(t, truncate(withoutWaitingTag(t.title), ROW_TITLE_LIMIT)))
@@ -352,13 +319,11 @@ export default function TasksMenuBar() {
           <MenuBarExtra.Item title="Nothing due today" />
         )}
       </MenuBarExtra.Section>
-
       {followUps.length > 0 ? (
         <MenuBarExtra.Section title="Follow Up">
           {followUps.map((t) => renderTask(t, truncate(withoutWaitingTag(t.title), ROW_TITLE_LIMIT)))}
         </MenuBarExtra.Section>
       ) : null}
-
       {doneToday.length > 0 ? (
         <MenuBarExtra.Section title="Completed Today">
           {doneToday.map((t) => (
@@ -372,7 +337,6 @@ export default function TasksMenuBar() {
           ))}
         </MenuBarExtra.Section>
       ) : null}
-
       {shouldShowShortcuts ? (
         <>
           <MenuBarExtra.Section>
@@ -418,7 +382,6 @@ export default function TasksMenuBar() {
           ) : null}
         </>
       ) : null}
-
       <MenuBarExtra.Section>
         <MenuBarExtra.Item
           title="Search Tasks"

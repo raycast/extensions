@@ -15,7 +15,8 @@ interface Values {
 export function DraftTaskForm(props: {
   draft?: DraftTask;
   projects: ProjectContext[];
-  onSubmit: (draft: DraftTask) => void;
+  /** Returns false when the draft could not be applied; the form then stays open. */
+  onSubmit: (draft: DraftTask) => boolean;
 }) {
   const { draft, projects, onSubmit } = props;
   const { pop } = useNavigation();
@@ -23,7 +24,7 @@ export function DraftTaskForm(props: {
   function submit(values: Values) {
     if (!values.title.trim()) return;
     const project = projects.find((p) => p.relativePath === values.project);
-    onSubmit({
+    const accepted = onSubmit({
       id: draft?.id ?? newDraftId(),
       title: values.title.trim(),
       notes: values.notes.trim() || undefined,
@@ -37,7 +38,8 @@ export function DraftTaskForm(props: {
       changes: draft?.changes,
       warnings: [],
     });
-    pop();
+    // Rejected while the review is busy: stay open so the edit isn't lost.
+    if (accepted) pop();
   }
 
   return (

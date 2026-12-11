@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { usePromise } from "@raycast/utils";
+import { useCallback, useMemo } from "react";
 import { TaskRoot } from "../../api/taskRoot";
 import { MarkdownTask } from "../../api/tasks.service";
 import { getTaskSettings, getTaskRoot, loadTasks, TaskSettings } from "../../api/taskSettings";
@@ -18,28 +19,22 @@ export interface WidgetTasks {
  */
 export function useWidgetTasks(): WidgetTasks {
   const settings = useMemo(() => getTaskSettings(), []);
-  const [root, setRoot] = useState<TaskRoot>();
-  const [tasks, setTasks] = useState<MarkdownTask[]>([]);
-  const [error, setError] = useState<string>();
-  const [isLoading, setLoading] = useState(true);
+  const { data, error, isLoading, revalidate } = usePromise(
+    async () => {
+      const root = await getTaskRoot(settings);
+      return { root, tasks: await loadTasks(root, settings) };
+    },
+    [],
+    { onError: () => undefined }
+  );
 
   const reload = useCallback(async () => {
-    setLoading(true);
     try {
-      const v = await getTaskRoot(settings);
-      setTasks(await loadTasks(v, settings));
-      setRoot(v);
-      setError(undefined);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setLoading(false);
+      await revalidate();
+    } catch {
+      // Shown through `error`.
     }
-  }, [settings]);
+  }, [revalidate]);
 
-  useEffect(() => {
-    reload();
-  }, [reload]);
-
-  return { settings, root, tasks, error, isLoading, reload };
+  return { settings, root: data?.root, tasks: data?.tasks ?? [], error: error?.message, isLoading, reload };
 }

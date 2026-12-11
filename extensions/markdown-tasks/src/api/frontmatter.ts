@@ -8,7 +8,7 @@ export function parsedYAMLFrontmatter(str: string): any {
   const frontmatter = str.match(FRONTMATTER_REGEX);
   if (!frontmatter) return undefined;
   try {
-    return YAML.parse(frontmatter[0].replaceAll("---", ""), { logLevel: "error" });
+    return YAML.parse(frontmatter[1], { logLevel: "error" });
   } catch {
     return undefined;
   }

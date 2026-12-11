@@ -23,7 +23,7 @@ export function canUseAI(): boolean {
 }
 
 function selectedModel(): AI.Model | undefined {
-  const { aiModel } = getPreferenceValues<{ aiModel?: string }>();
+  const { aiModel } = getPreferenceValues<Preferences.RambleCommand>();
   return aiModel && aiModel !== "default" ? (aiModel as AI.Model) : undefined;
 }
 

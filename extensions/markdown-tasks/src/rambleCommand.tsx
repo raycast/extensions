@@ -11,6 +11,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { DateTime } from "luxon";
 import { useEffect, useRef, useState } from "react";
 import { TaskRoot } from "./api/taskRoot";
@@ -25,29 +26,15 @@ interface Values {
 
 function useCaptureData() {
   const [settings] = useState(getTaskSettings);
-  const [root, setRoot] = useState<TaskRoot>();
-  const [projects, setProjects] = useState<ProjectContext[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    (async () => {
-      try {
-        const v = await getTaskRoot(settings);
-        setRoot(v);
-        setProjects(await loadProjectContext(v, settings));
-      } catch (error) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Couldn't load projects",
-          message: error instanceof Error ? error.message : String(error),
-        });
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, []);
-
-  return { settings, root, projects, loading };
+  const { data, isLoading } = usePromise(
+    async () => {
+      const root = await getTaskRoot(settings);
+      return { root, projects: await loadProjectContext(root, settings) };
+    },
+    [],
+    { failureToastOptions: { title: "Couldn't load projects" } }
+  );
+  return { settings, root: data?.root, projects: data?.projects ?? [], loading: isLoading };
 }
 
 /** Turns text into drafts. Without AI, each line becomes an Inbox draft. Returns undefined (after a toast) on failure. */
@@ -64,11 +51,7 @@ async function readTasks(text: string, projects: ProjectContext[]): Promise<Draf
     if (!result.ok) throw new Error("AI response unreadable. Your text is still here; try again.");
     return result.tasks;
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Couldn't read tasks",
-      message: error instanceof Error ? error.message : String(error),
-    });
+    await showFailureToast(error, { title: "Couldn't read tasks" });
     return undefined;
   }
 }
@@ -115,7 +98,6 @@ export default function RambleCommand(props: LaunchProps<{ arguments: Arguments.
   const [thinking, setThinking] = useState(false);
   // Text typed inline in Raycast (or via fallback command) skips the text box and goes straight to review.
   const inlineText = (props.arguments?.text || props.fallbackText || "").trim();
-  const [inlineDrafts, setInlineDrafts] = useState<DraftTask[]>();
   const started = useRef(false);
 
   async function process(text: string): Promise<DraftTask[] | undefined> {
@@ -134,12 +116,11 @@ export default function RambleCommand(props: LaunchProps<{ arguments: Arguments.
   useEffect(() => {
     if (!inlineText || loading || !root || started.current) return;
     started.current = true;
-    process(inlineText).then((drafts) => drafts && setInlineDrafts(drafts));
+    process(inlineText).then(
+      (drafts) =>
+        drafts && push(<RambleReview initialDrafts={drafts} root={root} settings={settings} projects={projects} />)
+    );
   }, [loading, root]);
-
-  if (inlineDrafts && root) {
-    return <RambleReview initialDrafts={inlineDrafts} root={root} settings={settings} projects={projects} />;
-  }
 
   async function submit(values: Values) {
     const text = values.text.trim();
@@ -160,7 +141,6 @@ export default function RambleCommand(props: LaunchProps<{ arguments: Arguments.
     <Form
       isLoading={loading || thinking}
       enableDrafts
-      navigationTitle="Ramble"
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Review Tasks" icon={Icon.Wand} onSubmit={submit} />

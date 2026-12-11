@@ -11,10 +11,10 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { useState } from "react";
 import { captureTask, cleanProjectName, createProject, ensureNote, Project } from "./api/captureTask.service";
 import { getTaskSettings, getTaskRoot, loadProjects } from "./api/taskSettings";
-import { TaskRoot } from "./api/taskRoot";
 
 const INBOX = "__inbox__";
 const NEW_PROJECT = "__new_project__";
@@ -49,28 +49,20 @@ export default function CaptureTaskCommand(
       (prefs.rememberProject ? cache.get(LAST_PROJECT_KEY) : undefined);
     return initial || INBOX;
   });
-  const [root, setRoot] = useState<TaskRoot>();
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Projects created from this form, shown before the loaded ones.
+  const [created, setCreated] = useState<Project[]>([]);
   const [newProjectError, setNewProjectError] = useState<string>();
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const found = await getTaskRoot(settings);
-        setRoot(found);
-        setProjects(await loadProjects(found, settings));
-      } catch (error) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Couldn't load projects",
-          message: error instanceof Error ? error.message : String(error),
-        });
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, []);
+  const { data, isLoading: loading } = usePromise(
+    async () => {
+      const root = await getTaskRoot(settings);
+      return { root, projects: await loadProjects(root, settings) };
+    },
+    [],
+    { failureToastOptions: { title: "Couldn't load projects" } }
+  );
+  const root = data?.root;
+  const projects = [...created, ...(data?.projects ?? [])];
 
   async function submit(values: FormValues) {
     if (!root) {
@@ -90,7 +82,7 @@ export default function CaptureTaskCommand(
     try {
       if (values.project === INBOX) await ensureNote(root.path, target);
       if (values.project === NEW_PROJECT) {
-        const created = await createProject(
+        const project = await createProject(
           root.path,
           values.newProject ?? "",
           settings.query,
@@ -98,10 +90,10 @@ export default function CaptureTaskCommand(
           settings.projectsFolder
         );
         // Keep it selectable if adding the task below fails.
-        setProjects((current) => [created, ...current]);
-        setProject(created.relativePath);
-        target = created.relativePath;
-        label = created.title;
+        setCreated((current) => [project, ...current]);
+        setProject(project.relativePath);
+        target = project.relativePath;
+        label = project.title;
       }
       await captureTask(
         root.path,
@@ -121,11 +113,7 @@ export default function CaptureTaskCommand(
       await popToRoot();
       await closeMainWindow();
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Couldn't add task",
-        message: error instanceof Error ? error.message : String(error),
-      });
+      await showFailureToast(error, { title: "Couldn't add task" });
     }
   }
 
@@ -133,7 +121,6 @@ export default function CaptureTaskCommand(
     <Form
       isLoading={loading}
       enableDrafts
-      navigationTitle="Capture Task"
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Add Task" icon={Icon.Checkmark} onSubmit={submit} />
