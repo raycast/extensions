@@ -1,5 +1,8 @@
 import { OAuth } from "@raycast/api";
+import { clearSnapshotCache } from "./cache";
 import { OAUTH_AUTHORIZE_URL, OAUTH_CLIENT_ID, OAUTH_SCOPE, OAUTH_TOKEN_URL, isOAuthConfigured } from "./config";
+
+const TOKEN_TIMEOUT_MS = 8_000;
 
 const oauthClient = new OAuth.PKCEClient({
   redirectMethod: OAuth.RedirectMethod.Web,
@@ -14,6 +17,7 @@ async function exchangeToken(params: URLSearchParams): Promise<OAuth.TokenRespon
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
     body: params,
+    signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS),
   });
 
   if (!response.ok) {
@@ -71,6 +75,7 @@ export async function getStoredAccessToken(): Promise<string | null> {
   } catch (error) {
     if (error instanceof OAuthExchangeError && (error.status === 400 || error.status === 401)) {
       await oauthClient.removeTokens();
+      clearSnapshotCache();
       return null;
     }
     throw error;
@@ -79,13 +84,11 @@ export async function getStoredAccessToken(): Promise<string | null> {
 
 /**
  * Starts interactive OAuth 2.1 PKCE sign-in. Must only be called from an explicit user action
- * (never during an automatic widget load).
+ * (never during an automatic widget load). Clears any cached snapshot from a previous account.
  */
 export async function signIn(): Promise<string> {
   if (!isOAuthConfigured()) {
-    throw new Error(
-      "Little Monk OAuth Client ID is not configured yet. Register a public PKCE client in Supabase Auth and set OAUTH_CLIENT_ID in src/lib/config.ts.",
-    );
+    throw new Error("Little Monk OAuth Client ID is not configured.");
   }
 
   const authRequest = await oauthClient.authorizationRequest({
@@ -104,10 +107,12 @@ export async function signIn(): Promise<string> {
   params.set("redirect_uri", authRequest.redirectURI);
 
   const tokenResponse = await exchangeToken(params);
+  clearSnapshotCache();
   await oauthClient.setTokens(tokenResponse);
   return tokenResponse.access_token;
 }
 
 export async function clearStoredTokens(): Promise<void> {
   await oauthClient.removeTokens();
+  clearSnapshotCache();
 }

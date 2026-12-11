@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "little-monk",
   "title": "Little Monk",
-  "description": "View today's plan, live deep work timer, daily stones, and saved quotes, and add tasks or captures in Little Monk.",
+  "description": "View your plan, focus timer, daily stones, and quotes, and save tasks or captures with a Little Monk Pro account.",
   "icon": "icon.png",
   "author": "creativesparks",
   "platforms": [
@@ -112,18 +112,21 @@
     {
       "name": "today",
       "title": "Today",
+      "subtitle": "Little Monk",
       "description": "View today's plan, deep work sessions, and captured tasks in Little Monk.",
       "mode": "view"
     },
     {
       "name": "add-task",
       "title": "Add Task",
+      "subtitle": "Little Monk",
       "description": "Add a scheduled task or captured task to Little Monk.",
       "mode": "view"
     },
     {
       "name": "quick-capture",
       "title": "Quick Capture",
+      "subtitle": "Little Monk",
       "description": "Save a note, quote, highlight, link, or idea to Little Monk Captures.",
       "mode": "view"
     }
@@ -145,7 +148,6 @@
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
-    "publish": "npx @raycast/api@latest publish",
-    "test": "node --test tests/*.test.mjs"
+    "publish": "npx @raycast/api@latest publish"
   }
 }

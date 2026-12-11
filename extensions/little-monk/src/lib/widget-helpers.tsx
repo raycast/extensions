@@ -1,7 +1,16 @@
-import { Action, ActionPanel, Icon, Widget } from "@raycast/api";
+import { Action, ActionPanel, Icon, LaunchType, Widget, launchCommand } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { PRICING_URL } from "./config";
 import { resolveDestinationUrl, type LittleMonkDestination } from "./links";
 import type { SnapshotStatus } from "./use-snapshot";
+
+export async function safeLaunchCommand(name: string, label?: string): Promise<void> {
+  try {
+    await launchCommand({ name, type: LaunchType.UserInitiated });
+  } catch (error) {
+    await showFailureToast(error, { title: label ?? `Couldn't open ${name}` });
+  }
+}
 
 export function OpenLittleMonkAction(props: {
   title: string;

@@ -4,7 +4,9 @@ import { useSnapshot } from "../lib/use-snapshot";
 import { OpenLittleMonkAction, WidgetAuthOrErrorActions, widgetEmptyStateForStatus } from "../lib/widget-helpers";
 
 export default function DailyStonesWidget() {
-  const { snapshot, status, errorMessage, isLoading, useNativeApp, refresh, signInAndRefresh } = useSnapshot();
+  const { snapshot, status, errorMessage, isLoading, useNativeApp, refresh, signInAndRefresh } = useSnapshot({
+    refreshIntervalMs: 60_000,
+  });
   const stones = status === "ready" ? (snapshot?.stones ?? null) : null;
 
   const offersClose = stones !== null && (stones.doingCount >= 2 || new Date().getHours() >= 18);
@@ -50,7 +52,7 @@ export default function DailyStonesWidget() {
             id="focus"
             title="Focus"
             value={formatDurationMinutes(stones.focusMinutesToday)}
-            tooltip="Recorded active deep work time today (ended sessions only)."
+            tooltip="Recorded active focus time today (ended sessions only)."
           />
           <Widget.Stats.Item
             id="done"

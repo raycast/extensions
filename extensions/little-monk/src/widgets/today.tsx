@@ -1,28 +1,20 @@
-import {
-  Action,
-  ActionPanel,
-  Color,
-  Icon,
-  LaunchType,
-  Widget,
-  getPreferenceValues,
-  launchCommand,
-  showToast,
-  Toast,
-} from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Toast, Widget, getPreferenceValues, showToast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { completeTask } from "../lib/api";
 import { formatDurationMinutes, formatShortTime } from "../lib/format";
 import type { LittleMonkDestination } from "../lib/links";
 import { useSnapshot } from "../lib/use-snapshot";
-import { OpenLittleMonkAction, WidgetAuthOrErrorActions, widgetEmptyStateForStatus } from "../lib/widget-helpers";
-
-type Scope = "all" | "today" | "unscheduled";
+import {
+  OpenLittleMonkAction,
+  WidgetAuthOrErrorActions,
+  safeLaunchCommand,
+  widgetEmptyStateForStatus,
+} from "../lib/widget-helpers";
 
 interface RowItem {
   id: string;
   taskId: string;
   title: string;
-  subtitle?: string;
   accessoryText?: string;
   icon: { source: Icon; tintColor?: Color };
   destination: LittleMonkDestination;
@@ -30,8 +22,10 @@ interface RowItem {
 }
 
 export default function TodayWidget() {
-  const { scope = "all" } = getPreferenceValues<{ scope?: Scope }>();
-  const { snapshot, status, errorMessage, isLoading, useNativeApp, refresh, signInAndRefresh } = useSnapshot();
+  const { scope = "all" } = getPreferenceValues<Preferences.Widgets.Today>();
+  const { snapshot, status, errorMessage, isLoading, useNativeApp, refresh, signInAndRefresh } = useSnapshot({
+    refreshIntervalMs: 60_000,
+  });
 
   const rows: RowItem[] = [];
   if (status === "ready" && snapshot) {
@@ -41,7 +35,6 @@ export default function TodayWidget() {
       const openScheduled = snapshot.todayItems.filter(
         (item) => !item.taskDone && item.state !== "ended" && item.state !== "reviewed",
       );
-      // Put any running session first so narrow cards lead with what is happening now.
       openScheduled.sort((a, b) => Number(b.state === "running") - Number(a.state === "running"));
 
       for (const item of openScheduled) {
@@ -88,9 +81,13 @@ export default function TodayWidget() {
   const visibleRows = rows.slice(0, 12);
 
   async function markDone(item: RowItem) {
-    await completeTask(item.taskId, true);
-    await showToast({ style: Toast.Style.Success, title: "Marked done", message: item.title });
-    await refresh();
+    try {
+      await completeTask(item.taskId, true);
+      await showToast({ style: Toast.Style.Success, title: "Marked done", message: item.title });
+      await refresh();
+    } catch (error) {
+      await showFailureToast(error, { title: "Couldn't mark task done" });
+    }
   }
 
   const cardActions =
@@ -102,12 +99,12 @@ export default function TodayWidget() {
         <Action
           title="Add Task"
           icon={Icon.Plus}
-          onAction={() => launchCommand({ name: "add-task", type: LaunchType.UserInitiated })}
+          onAction={() => safeLaunchCommand("add-task", "Couldn't open Add Task")}
         />
         <Action
           title="Open Full List"
           icon={Icon.List}
-          onAction={() => launchCommand({ name: "today", type: LaunchType.UserInitiated })}
+          onAction={() => safeLaunchCommand("today", "Couldn't open Today")}
         />
         <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={refresh} />
       </ActionPanel>
@@ -140,7 +137,7 @@ export default function TodayWidget() {
               <Action
                 title="Add Task"
                 icon={Icon.Plus}
-                onAction={() => launchCommand({ name: "add-task", type: LaunchType.UserInitiated })}
+                onAction={() => safeLaunchCommand("add-task", "Couldn't open Add Task")}
               />
               <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={refresh} />
             </ActionPanel>

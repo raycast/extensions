@@ -1,10 +1,17 @@
-import { Action, ActionPanel, Color, Icon, LaunchType, Widget, launchCommand } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Widget } from "@raycast/api";
 import { computeDeepWorkTimer, formatShortTime } from "../lib/format";
 import { useSnapshot } from "../lib/use-snapshot";
-import { OpenLittleMonkAction, WidgetAuthOrErrorActions, widgetEmptyStateForStatus } from "../lib/widget-helpers";
+import {
+  OpenLittleMonkAction,
+  WidgetAuthOrErrorActions,
+  safeLaunchCommand,
+  widgetEmptyStateForStatus,
+} from "../lib/widget-helpers";
 
 export default function DeepWorkWidget() {
-  const { snapshot, status, errorMessage, isLoading, useNativeApp, refresh, signInAndRefresh } = useSnapshot();
+  const { snapshot, status, errorMessage, isLoading, useNativeApp, refresh, signInAndRefresh } = useSnapshot({
+    refreshIntervalMs: 30_000,
+  });
 
   const running = status === "ready" ? (snapshot?.running ?? null) : null;
   const next = status === "ready" ? (snapshot?.nextDeepWork ?? null) : null;
@@ -40,7 +47,7 @@ export default function DeepWorkWidget() {
           <Action
             title="Quick Capture"
             icon={Icon.PlusCircle}
-            onAction={() => launchCommand({ name: "quick-capture", type: LaunchType.UserInitiated })}
+            onAction={() => safeLaunchCommand("quick-capture", "Couldn't open Quick Capture")}
           />
         )}
         <OpenLittleMonkAction title="Open Today" destination={{ kind: "today" }} useNativeApp={useNativeApp} />
@@ -57,7 +64,7 @@ export default function DeepWorkWidget() {
         <Action
           title="Add Task"
           icon={Icon.Plus}
-          onAction={() => launchCommand({ name: "add-task", type: LaunchType.UserInitiated })}
+          onAction={() => safeLaunchCommand("add-task", "Couldn't open Add Task")}
         />
         <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={refresh} />
       </ActionPanel>

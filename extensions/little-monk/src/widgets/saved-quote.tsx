@@ -1,10 +1,8 @@
-import { Action, ActionPanel, Cache, Icon, LaunchType, Widget, getPreferenceValues, launchCommand } from "@raycast/api";
+import { Action, ActionPanel, Cache, Icon, Widget, getPreferenceValues } from "@raycast/api";
 import { useState } from "react";
 import { pickSavedPassage } from "../lib/format";
 import { useSnapshot } from "../lib/use-snapshot";
-import { OpenLittleMonkAction, WidgetAuthOrErrorActions } from "../lib/widget-helpers";
-
-type QuoteFilter = "all" | "favorites";
+import { OpenLittleMonkAction, WidgetAuthOrErrorActions, safeLaunchCommand } from "../lib/widget-helpers";
 
 const OFFSET_KEY = "saved-quote-offset.v1";
 const cache = new Cache();
@@ -16,8 +14,10 @@ function readOffset(): number {
 }
 
 export default function SavedQuoteWidget() {
-  const { filter = "all" } = getPreferenceValues<{ filter?: QuoteFilter }>();
-  const { snapshot, status, errorMessage, isLoading, useNativeApp, refresh, signInAndRefresh } = useSnapshot();
+  const { filter = "all" } = getPreferenceValues<Preferences.Widgets.SavedQuote>();
+  const { snapshot, status, errorMessage, isLoading, useNativeApp, refresh, signInAndRefresh } = useSnapshot({
+    refreshIntervalMs: 5 * 60_000,
+  });
   const [offset, setOffset] = useState<number>(() => readOffset());
 
   const passages = status === "ready" ? (snapshot?.savedPassages ?? []) : [];
@@ -69,7 +69,7 @@ export default function SavedQuoteWidget() {
             <Action
               title="Quick Capture"
               icon={Icon.Plus}
-              onAction={() => launchCommand({ name: "quick-capture", type: LaunchType.UserInitiated })}
+              onAction={() => safeLaunchCommand("quick-capture", "Couldn't open Quick Capture")}
             />
             <OpenLittleMonkAction title="Open Captures" destination={{ kind: "capture" }} useNativeApp={useNativeApp} />
             <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={refresh} />
@@ -100,7 +100,7 @@ export default function SavedQuoteWidget() {
           <Action
             title="Quick Capture"
             icon={Icon.Plus}
-            onAction={() => launchCommand({ name: "quick-capture", type: LaunchType.UserInitiated })}
+            onAction={() => safeLaunchCommand("quick-capture", "Couldn't open Quick Capture")}
           />
           <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={refresh} />
         </ActionPanel>

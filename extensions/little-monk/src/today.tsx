@@ -1,24 +1,16 @@
-import {
-  Action,
-  ActionPanel,
-  Color,
-  Icon,
-  Keyboard,
-  LaunchType,
-  List,
-  Toast,
-  launchCommand,
-  showToast,
-} from "@raycast/api";
-import { clearSnapshotCache, completeTask } from "./lib/api";
+import { Action, ActionPanel, Color, Icon, Keyboard, List, Toast, showToast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
+import { completeTask } from "./lib/api";
 import { PRICING_URL } from "./lib/config";
 import { computeDeepWorkTimer, formatDurationMinutes, formatShortTime } from "./lib/format";
 import { clearStoredTokens } from "./lib/oauth";
 import { useSnapshot } from "./lib/use-snapshot";
-import { OpenLittleMonkAction } from "./lib/widget-helpers";
+import { OpenLittleMonkAction, safeLaunchCommand } from "./lib/widget-helpers";
 
 export default function TodayCommand() {
-  const { snapshot, status, errorMessage, isLoading, useNativeApp, refresh, signInAndRefresh } = useSnapshot();
+  const { snapshot, status, errorMessage, isLoading, useNativeApp, refresh, signInAndRefresh } = useSnapshot({
+    refreshIntervalMs: 0,
+  });
 
   async function toggleDone(taskId: string, title: string, done: boolean) {
     try {
@@ -30,19 +22,18 @@ export default function TodayCommand() {
       });
       await refresh();
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Couldn't update task",
-        message: error instanceof Error ? error.message : "Try again.",
-      });
+      await showFailureToast(error, { title: "Couldn't update task" });
     }
   }
 
   async function handleSignOut() {
-    await clearStoredTokens();
-    clearSnapshotCache();
-    await showToast({ style: Toast.Style.Success, title: "Signed out of Little Monk" });
-    await refresh();
+    try {
+      await clearStoredTokens();
+      await showToast({ style: Toast.Style.Success, title: "Signed out of Little Monk" });
+      await refresh();
+    } catch (error) {
+      await showFailureToast(error, { title: "Couldn't sign out" });
+    }
   }
 
   if (status === "signed_out") {
@@ -111,7 +102,7 @@ export default function TodayCommand() {
         title="Add Task"
         icon={Icon.Plus}
         shortcut={Keyboard.Shortcut.Common.New}
-        onAction={() => launchCommand({ name: "add-task", type: LaunchType.UserInitiated })}
+        onAction={() => safeLaunchCommand("add-task", "Couldn't open Add Task")}
       />
       <Action
         title="Quick Capture"
@@ -120,7 +111,7 @@ export default function TodayCommand() {
           macOS: { modifiers: ["cmd", "shift"], key: "n" },
           Windows: { modifiers: ["ctrl", "shift"], key: "n" },
         }}
-        onAction={() => launchCommand({ name: "quick-capture", type: LaunchType.UserInitiated })}
+        onAction={() => safeLaunchCommand("quick-capture", "Couldn't open Quick Capture")}
       />
       <OpenLittleMonkAction title="Open Today" destination={{ kind: "today" }} useNativeApp={useNativeApp} />
       <Action
@@ -237,10 +228,6 @@ export default function TodayCommand() {
                     <Action
                       title={item.taskDone ? "Reopen Task" : "Mark Task Done"}
                       icon={item.taskDone ? Icon.Circle : Icon.CheckCircle}
-                      shortcut={{
-                        macOS: { modifiers: ["cmd"], key: "return" },
-                        Windows: { modifiers: ["ctrl"], key: "return" },
-                      }}
                       onAction={() => toggleDone(item.taskId, item.title, !item.taskDone)}
                     />
                   ) : null}
@@ -274,10 +261,6 @@ export default function TodayCommand() {
                     <Action
                       title="Mark Task Done"
                       icon={Icon.CheckCircle}
-                      shortcut={{
-                        macOS: { modifiers: ["cmd"], key: "return" },
-                        Windows: { modifiers: ["ctrl"], key: "return" },
-                      }}
                       onAction={() => toggleDone(task.id, task.title, true)}
                     />
                   ) : null}

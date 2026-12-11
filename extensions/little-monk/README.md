@@ -28,12 +28,3 @@ On macOS, items open directly in the Little Monk desktop app (`littlemonk://`) w
 ## Disconnecting
 
 Sign out in Raycast Extension Settings, or revoke access at any time from [app.littlemonk.app](https://app.littlemonk.app) → **Account** → **Connected assistants**.
-
-## Maintainer Setup (Before Publishing to Raycast Store)
-
-1. Register a public PKCE OAuth 2.1 client in Supabase Auth (`Authentication → OAuth Apps`) with:
-   - Redirect URI: `https://raycast.com/redirect?packageName=Extension`
-   - Token endpoint auth method: `none` (public PKCE client)
-2. Set `OAUTH_CLIENT_ID` in `src/lib/config.ts` (or set `LITTLE_MONK_OAUTH_CLIENT_ID` for local `npm run dev`).
-3. Set `author` in `package.json` to your Raycast Store handle and add 3–6 screenshots in `metadata/`.
-4. Run `npm run lint && npm run build`, then `npm run publish`.

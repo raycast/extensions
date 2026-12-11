@@ -70,7 +70,7 @@ export function webFallbackUrl(dest: LittleMonkDestination): string {
  * Always false on Windows or when the user prefers opening links in the web app.
  */
 export async function prefersNativeApp(): Promise<boolean> {
-  const { openLinksIn } = getPreferenceValues<{ openLinksIn?: "auto" | "web" }>();
+  const { openLinksIn } = getPreferenceValues<Preferences>();
   if (openLinksIn === "web" || process.platform !== "darwin") {
     return false;
   }
