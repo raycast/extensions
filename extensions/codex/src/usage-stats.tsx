@@ -6,7 +6,10 @@ import {
   type CodexUsage,
   readCodexUsage,
 } from "./utils/app-server";
-import { formatCompactTokens } from "./utils/format";
+import {
+  formatCompactTimestampSeconds,
+  formatCompactTokens,
+} from "./utils/format";
 import { openCodexApp } from "./utils/launch";
 import { revalidateWithToast } from "./utils/raycast";
 import { calculateRecentTokenUsage } from "./utils/token-usage";
@@ -212,7 +215,11 @@ function CreditsSection({
           icon={Icon.Coins}
           accessories={
             monthlySpend.resetsAt
-              ? [{ text: `Resets ${formatResetDate(monthlySpend.resetsAt)}` }]
+              ? [
+                  {
+                    text: `Resets ${formatCompactTimestampSeconds(monthlySpend.resetsAt)}`,
+                  },
+                ]
               : []
           }
           actions={<UsageActions onRefresh={onRefresh} />}
