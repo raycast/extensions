@@ -11,7 +11,9 @@ import type { PercentageDisplayMode } from "./percentage-display.ts";
 
 /** Provider logo shown in each gauge, from the extension's own assets. */
 export const WIDGET_ICONS: Record<AgentId, string> = {
-  aihubmix: "aihubmix.svg",
+  // The widget tints every logo with one color, so two-tone brand art (the AIHubMix
+  // disc, or a mark baked into its background) gets a single-color derivative.
+  aihubmix: "aihubmix-icon.svg",
   amp: "amp-icon.svg",
   antigravity: "antigravity-icon.svg",
   claude: "claude-icon.svg",
