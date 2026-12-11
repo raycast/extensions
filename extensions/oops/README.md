@@ -101,7 +101,6 @@ npm test           # 370+ tests, including all 262 keyboard layouts that ship wi
 npm run typecheck
 npm run lint
 npm run build      # production build, also updates the installed extension
-npm run fixtures   # re-dump the key maps in test/fixtures/layouts after a macOS update
+npm run fixtures   # dump the key maps into test/fixtures/layouts (npm test does this when they are missing)
 ```
 
-`PLAN.md` describes how the extension was built, phase by phase.
