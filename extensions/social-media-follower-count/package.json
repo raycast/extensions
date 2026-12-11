@@ -1,0 +1,162 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "social-media-follower-count",
+  "title": "Social Media Follower Count",
+  "description": "Show follower and subscriber counts for Bluesky, Mastodon, GitHub, and YouTube in Raycast. Compare up to 12 accounts or show one count.",
+  "icon": "subscriber-counter-icon.png",
+  "author": "sasivarnan",
+  "platforms": [
+    "Windows",
+    "macOS"
+  ],
+  "categories": [
+    "Web"
+  ],
+  "license": "MIT",
+  "commands": [],
+  "dependencies": {
+    "@raycast/api": "^2.16.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.13.0",
+    "prettier": "^3.9.10",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"Use npm run publish to publish to the Raycast Store.\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "widgets": [
+    {
+      "name": "social-media-counts",
+      "title": "Audience Overview",
+      "description": "Compare follower and subscriber counts for up to 12 accounts.",
+      "interval": "30m",
+      "preferences": [
+        {
+          "name": "sortOrder",
+          "type": "dropdown",
+          "title": "Sort by",
+          "description": "Order of accounts in the list.",
+          "required": false,
+          "default": "profile",
+          "data": [
+            {
+              "title": "Settings order",
+              "value": "profile"
+            },
+            {
+              "title": "Platform",
+              "value": "platform"
+            },
+            {
+              "title": "Highest count first",
+              "value": "count-descending"
+            },
+            {
+              "title": "Lowest count first",
+              "value": "count-ascending"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "selected-social-media",
+      "title": "Featured Account",
+      "description": "Show a large follower or subscriber count for one account.",
+      "interval": "30m",
+      "preferences": [
+        {
+          "name": "selectedPlatform",
+          "type": "dropdown",
+          "title": "Featured platform",
+          "description": "Use Choose Account on the widget to switch profiles.",
+          "required": false,
+          "default": "none",
+          "data": [
+            {
+              "title": "First configured platform",
+              "value": "none"
+            },
+            {
+              "title": "Bluesky",
+              "value": "bluesky"
+            },
+            {
+              "title": "Mastodon",
+              "value": "mastodon"
+            },
+            {
+              "title": "GitHub",
+              "value": "github"
+            },
+            {
+              "title": "YouTube",
+              "value": "youtube"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "blueskyProfiles",
+      "type": "textfield",
+      "title": "Bluesky accounts",
+      "description": "Use commas for multiple accounts.",
+      "placeholder": "@name.bsky.social",
+      "required": false
+    },
+    {
+      "name": "mastodonProfiles",
+      "type": "textfield",
+      "title": "Mastodon accounts",
+      "description": "Include the server. Separate accounts with commas.",
+      "placeholder": "@name@server.social",
+      "required": false
+    },
+    {
+      "name": "githubProfiles",
+      "type": "textfield",
+      "title": "GitHub accounts",
+      "description": "Use commas for multiple accounts.",
+      "placeholder": "raycast",
+      "required": false
+    },
+    {
+      "name": "youtubeProfiles",
+      "type": "textfield",
+      "title": "YouTube channels",
+      "description": "Handles, links, or channel IDs. Separate with commas.",
+      "placeholder": "@raycastapp",
+      "required": false
+    },
+    {
+      "name": "youtubeApiKey",
+      "type": "password",
+      "title": "YouTube API key",
+      "description": "Create a key in Google Cloud.",
+      "required": false,
+      "placeholder": "Paste key"
+    }
+  ],
+  "keywords": [
+    "follower count",
+    "subscriber count",
+    "social media",
+    "audience",
+    "Bluesky",
+    "Mastodon",
+    "GitHub",
+    "YouTube"
+  ]
+}
