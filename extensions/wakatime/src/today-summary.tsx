@@ -1,4 +1,5 @@
-import { Icon, launchCommand, LaunchType, MenuBarExtra, openExtensionPreferences } from "@raycast/api";
+import { Icon, MenuBarExtra, openExtensionPreferences } from "@raycast/api";
+import { openInsights } from "./utils/open-insights";
 import { useTodaySummary } from "./hooks";
 import { getDuration } from "./utils";
 
@@ -13,11 +14,7 @@ export default function Command() {
       tooltip={error?.message ?? "Today's WakaTime activity"}
     >
       {error && <MenuBarExtra.Item title={error.message} />}
-      <MenuBarExtra.Item
-        title="Open Coding Insights"
-        icon={Icon.BarChart}
-        onAction={() => launchCommand({ name: "coding-insights", type: LaunchType.UserInitiated })}
-      />
+      <MenuBarExtra.Item title="Open Coding Insights" icon={Icon.BarChart} onAction={() => openInsights()} />
       <MenuBarExtra.Item title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
     </MenuBarExtra>
   );

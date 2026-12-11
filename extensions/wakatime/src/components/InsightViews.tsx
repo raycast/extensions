@@ -31,7 +31,7 @@ export function InsightViews({ summary, range, dropdown, refresh, isLoading, ini
       id: "daily",
       title: "Daily Activity",
       icon: Icon.BarChart,
-      chart: dailyChart(stats, environment.theme),
+      chart: dailyChart(stats, environment.appearance),
       rows: [
         `**${stats.activeDays} of ${stats.days.length} days active** · ${getDuration(stats.totalSeconds)} total`,
         ...daily,
@@ -45,8 +45,8 @@ export function InsightViews({ summary, range, dropdown, refresh, isLoading, ini
         icon: icons[key],
         chart:
           key === "projects" || key === "editors"
-            ? rankingChart(items, environment.theme)
-            : shareChart(items, environment.theme),
+            ? rankingChart(items, environment.appearance)
+            : shareChart(items, environment.appearance),
         rows: items.map(
           ({ name, seconds }) =>
             `**${name.replace(/[\\*_[\]`<>~]/g, "\\$&").replace(/[\r\n]/g, " ")}** · ${getDuration(seconds)}`,
@@ -61,7 +61,6 @@ export function InsightViews({ summary, range, dropdown, refresh, isLoading, ini
       isShowingDetail
       isLoading={isLoading}
       searchBarAccessory={dropdown}
-      navigationTitle={`Coding Insights · ${range}`}
       searchBarPlaceholder="Filter charts"
     >
       <List.Section title={range}>

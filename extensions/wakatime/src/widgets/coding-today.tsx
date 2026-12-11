@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Color, getPreferenceValues, Icon, Widget } from "@raycast/api";
-import { openInsights, useWidgetSummary } from "../hooks/use-widget-summary";
+import { openInsights } from "../utils/open-insights";
+import { useWidgetSummary } from "../hooks/use-widget-summary";
 import { shortTime } from "../utils/charts";
 import { breakdown, dailyGoalProgress } from "../utils/insights";
 

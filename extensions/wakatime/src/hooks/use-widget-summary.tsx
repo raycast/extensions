@@ -1,13 +1,10 @@
-import { Action, ActionPanel, Icon, launchCommand, LaunchType, openExtensionPreferences, Widget } from "@raycast/api";
+import { Action, ActionPanel, Icon, openExtensionPreferences, Widget } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useEffect } from "react";
 import type { InsightContext } from "../coding-insights";
 import { getSummary } from "../utils/api";
-import { service } from "../utils/oauth";
-
-export function openInsights(context: InsightContext) {
-  return launchCommand({ name: "coding-insights", type: LaunchType.UserInitiated, context });
-}
+import { openInsights } from "../utils/open-insights";
+import { service, session } from "../utils/oauth";
 
 export function useWidgetSummary(context: InsightContext, refreshMinutes: number) {
   const { data, isLoading, error, revalidate } = usePromise(
@@ -27,6 +24,9 @@ export function useWidgetSummary(context: InsightContext, refreshMinutes: number
   const failed =
     error || (data && (!Array.isArray(summary?.data) || !Number.isFinite(summary?.cumulative_total?.seconds)));
   const signIn = async () => {
+    // authorize() otherwise reuses an expired access token that has no refresh token.
+    const stored = await service.client.getTokens();
+    if (stored?.isExpired() && !stored.refreshToken) await session.invalidate(stored.accessToken);
     await service.authorize();
     await revalidate();
   };
