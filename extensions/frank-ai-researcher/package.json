@@ -1,0 +1,48 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "frank-ai-researcher",
+  "title": "Frank AI Researcher",
+  "description": "Draft voice interview studies in Frank AI Researcher and open recent studies and interview links. Requires a Frank account.",
+  "icon": "frank-icon.png",
+  "author": "nar-vardanyan",
+  "platforms": ["macOS", "Windows"],
+  "categories": ["Productivity", "Data"],
+  "keywords": ["frank", "customer interviews", "user research", "voice interviews", "customer study", "mcp"],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "start-customer-study",
+      "title": "Start Customer Study",
+      "subtitle": "Frank",
+      "description": "Draft a new voice interview study in Frank from a study goal, audience, language, interview length and your questions. The study stays a draft until you publish it in Frank.",
+      "mode": "view"
+    },
+    {
+      "name": "open-recent-studies",
+      "title": "Open Recent Studies",
+      "subtitle": "Frank",
+      "description": "List your Frank studies, newest first, and open or copy a published study's interview link.",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.14.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
