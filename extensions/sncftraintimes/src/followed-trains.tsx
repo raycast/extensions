@@ -22,12 +22,12 @@ import {
 } from "./lib/trains";
 import { Preferences } from "./types";
 
-async function loadOccurrences(apiKey: string): Promise<FollowedOccurrence[]> {
+export async function loadOccurrences(apiKey: string): Promise<FollowedOccurrence[]> {
   return fetchFollowedOccurrences(apiKey, await getFollowedTrains(), new Date());
 }
 
 // Throws when the user turned the list command off
-async function openJourneys() {
+export async function openJourneys() {
   try {
     await launchCommand({ name: "list", type: LaunchType.UserInitiated });
   } catch (error) {
@@ -35,7 +35,7 @@ async function openJourneys() {
   }
 }
 
-function occurrenceLabel({ train, error }: FollowedOccurrence): string {
+export function occurrenceLabel({ train, error }: FollowedOccurrence): string {
   if (train) return statusLabel(trainStatus(train));
   if (isOutdatedJourney(error)) return "Outdated journey";
   if (error) return "Error";

@@ -44,7 +44,7 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
     info: [
       { name: "Dish", value: `${clean(item.name)}${options ? ` (${options})` : ""}, ${clean(item.vendorName)}` },
       { name: "Food Court", value: courts.get(input.foodCourtId)?.title ?? "" },
-      { name: "Limit", value: "Up to 2 at a time and ₹400 per order, paid with points" },
+      { name: "Limit", value: "Up to 2 at a time and ₹400.00 per order, paid with points" },
     ],
   };
 };

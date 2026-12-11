@@ -35,6 +35,16 @@
       "mode": "view"
     },
     {
+      "name": "monitor-current-tab",
+      "title": "Monitor Current Tab",
+      "subtitle": "Better Stack",
+      "description": "Add a monitor for the page open in your browser.",
+      "keywords": [
+        "better uptime"
+      ],
+      "mode": "view"
+    },
+    {
       "name": "incidents",
       "title": "Show Incidents",
       "subtitle": "Better Stack",
@@ -582,8 +592,14 @@
                 "call": false,
                 "team_name": "Your team",
                 "response_url": null,
-                "acknowledged_by": "Andreas Elia",
-                "resolved_by": "Andreas Elia",
+                "acknowledged_by": {
+                  "name": "Andreas Elia",
+                  "email": null
+                },
+                "resolved_by": {
+                  "name": "Andreas Elia",
+                  "email": null
+                },
                 "response_options": null,
                 "regions": null,
                 "acknowledged_at": "2025-01-29T22:41:01.376Z",
@@ -845,18 +861,24 @@
       "required": true,
       "title": "Better Stack API Token",
       "description": "Find it in Better Stack under API tokens → Team-based tokens → Incidents API tokens."
+    },
+    {
+      "name": "teamId",
+      "type": "textfield",
+      "required": false,
+      "title": "Team ID",
+      "placeholder": "t123",
+      "description": "Only needed when your API token can access more than one team. Find it in Better Stack under Settings → Teams."
     }
   ],
   "dependencies": {
     "@raycast/api": "^2.5.0",
-    "@raycast/utils": "^2.3.3",
-    "node-fetch": "^3.3.2"
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.0.4",
     "@types/node": "22.13.10",
-    "@types/node-fetch": "^2.6.12",
-    "@types/react": "19.0.10",
+    "@types/react": "19.3.0",
     "eslint": "^9.22.0",
     "prettier": "^3.5.3",
     "typescript": "^5.8.2"

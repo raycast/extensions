@@ -3,7 +3,7 @@ import { getAvatarIcon } from "@raycast/utils";
 import { Action, ActionPanel, Icon, Image, List } from "@raycast/api";
 
 import { useUser } from "./hooks";
-import { ActivityChange, ProjectsStatsList, RangeStatsList } from "./components";
+import { ProjectsStatsList, RangeStatsList } from "./components";
 
 export default function SummaryCommand() {
   const { data: { data } = {}, isLoading } = useUser();
@@ -38,7 +38,6 @@ export default function SummaryCommand() {
           />
         </List.Section>
       )}
-      <ActivityChange showDetail={showDetail} setShowDetail={setShowDetail} />
       <RangeStatsList
         isPro={data?.has_premium_features ?? false}
         showDetail={showDetail}

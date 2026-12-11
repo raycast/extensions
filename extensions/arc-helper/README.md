@@ -14,6 +14,17 @@ A Raycast extension for [Arc Raiders](https://www.arcraiders.com/) that lets you
 | **Open Map** | Quick access to interactive maps (Dam, Spaceport, Buried City, Blue Gate, Stella Montis, Riven Tides, Pendola Pass) |
 | **My Blueprints** | Track your blueprint collection progress (mark obtained/needed, track duplicates) |
 
+## Widgets
+
+Add these to Raycast's Root Search from Manage Widgets.
+
+| Widget | Description |
+|--------|-------------|
+| **Upcoming Events** | Active events and the ones starting next, optionally for one map |
+| **Next Event** | A live countdown to the next event, or to the end of the one running now |
+| **Ermal's Offers** | Ermal's time-limited barter offers and when they end |
+| **Blueprint Progress** | Blueprints collected, overall and by rarity |
+
 ## API
 
 This extension uses the free [MetaForge Arc Raiders API](https://metaforge.app/arc-raiders/api).

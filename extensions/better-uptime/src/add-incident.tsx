@@ -1,9 +1,8 @@
-import { Form, ActionPanel, Action, getPreferenceValues, popToRoot, showToast, Toast } from "@raycast/api";
-import { baseUrl } from "./constants";
-import { Preferences } from "./interface";
-import { getErrorMessage, getResponseErrorMessage } from "./utils";
+import { Action, ActionPanel, Form, Icon, popToRoot, showToast, Toast } from "@raycast/api";
 import { FormValidation, useForm } from "@raycast/utils";
-import fetch from "node-fetch";
+import { apiFetch } from "./api";
+import { endpoints } from "./constants";
+import { getErrorMessage } from "./utils";
 
 interface AddIncidentFormValues {
   summary: string;
@@ -12,41 +11,22 @@ interface AddIncidentFormValues {
 }
 
 export default function AddIncidentCommand() {
-  const preferences = getPreferenceValues<Preferences>();
   const { handleSubmit, itemProps } = useForm<AddIncidentFormValues>({
     async onSubmit(values) {
-      await showToast({
-        title: "Creating incident...",
-        style: Toast.Style.Animated,
-      });
+      const toast = await showToast({ title: "Creating incident...", style: Toast.Style.Animated });
 
-      await fetch(`${baseUrl}/incidents`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${preferences.apiKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(values),
-      })
-        .then(async (response) => {
-          if (!response.ok) {
-            throw new Error(await getResponseErrorMessage(response));
-          }
+      try {
+        await apiFetch(endpoints.incidents, { method: "POST", body: values });
 
-          await showToast({
-            title: "Incident created",
-            style: Toast.Style.Success,
-          });
+        toast.style = Toast.Style.Success;
+        toast.title = "Incident created";
 
-          popToRoot();
-        })
-        .catch(async (error) => {
-          await showToast({
-            title: "Incident not created",
-            style: Toast.Style.Failure,
-            message: getErrorMessage(error),
-          });
-        });
+        await popToRoot();
+      } catch (error) {
+        toast.style = Toast.Style.Failure;
+        toast.title = "Incident not created";
+        toast.message = getErrorMessage(error);
+      }
     },
     validation: {
       summary: FormValidation.Required,
@@ -59,7 +39,7 @@ export default function AddIncidentCommand() {
     <Form
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Add Incident" onSubmit={handleSubmit} />
+          <Action.SubmitForm title="Add Incident" icon={Icon.Plus} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >

@@ -1,5 +1,9 @@
 # Changelog
 
+## [Add Widget] - {PR_MERGE_DATE}
+
+- Add an **Artworks of the Hour** widget that shows four public domain artworks above Raycast's root search, changing every hour.
+
 ## [Update Author] - 2026-10-13
 
 - Update the extension author from `ray.dhruv` to `0xdhrv`.
