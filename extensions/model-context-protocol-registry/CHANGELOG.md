@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add LinkedCamp MCP Server] - {PR_MERGE_DATE}
+## [Add LinkedCamp MCP Server] - 2026-12-11
 
 - Add LinkedCamp to the official registry: LinkedIn and email outreach from your AI assistant — campaigns, unified inbox, leads and analytics. 133 tools. Hosted Streamable HTTP server at https://mcp.linkedcamp.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE) or an API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A LinkedCamp account on a plan with API access (Pro or Agency) and the Integrations permission is required.
 
