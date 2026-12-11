@@ -1,9 +1,10 @@
-import { Action, ActionPanel, Color, Icon, Image, List } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
 import { JSX } from "react";
 import { formatDate } from "date-fns";
 import { Match } from "../types";
 import MatchComments from "./comment";
 import MatchLineups from "./lineup";
+import { getMatchStatusIcon, getMatchUrl } from "../utils";
 
 interface PropsType {
   name: string;
@@ -17,14 +18,7 @@ export default function Matchday(props: PropsType) {
   return (
     <List.Section key={name} title={name}>
       {matches.map((match) => {
-        let icon: Image.ImageLike = Icon.Clock;
-        if (match.status.toLowerCase().includes("half")) {
-          icon = { source: Icon.Livestream, tintColor: Color.Red };
-        } else if (match.status === "FullTime") {
-          icon = { source: Icon.CheckCircle, tintColor: Color.Green };
-        } else if (match.time) {
-          icon = Icon.Calendar;
-        }
+        const icon = getMatchStatusIcon(match);
 
         const accessories: List.Item.Accessory[] = [
           { text: match.venue.name },
@@ -71,7 +65,7 @@ export default function Matchday(props: PropsType) {
                     icon={Icon.TwoPeople}
                     target={<MatchLineups slug={match.slug} name={matchName} />}
                   />
-                  <Action.OpenInBrowser url={`https://www.laliga.com/en-GB/match/${match.slug}`} />
+                  <Action.OpenInBrowser url={getMatchUrl(match)} />
                 </ActionPanel.Section>
                 {props.action}
               </ActionPanel>

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { getPrevNextMatches, getStandings } from "./api";
 import CompetitionDropdown from "./components/competition_dropdown";
 import { Match } from "./types";
+import { getMatchResult, resultColor } from "./utils";
 
 function PreviousNextMatches(props: { team: string; previous?: Match[]; next?: Match[] }) {
   const { team, previous, next } = props;
@@ -14,18 +15,8 @@ function PreviousNextMatches(props: { team: string; previous?: Match[]; next?: M
     metadata.push(<List.Item.Detail.Metadata.Separator key="prev-separator" />);
 
     const form = previous.map((match) => {
-      let text = "";
-      let color = Color.SecondaryText;
-      if (match.home_score === match.away_score) {
-        text = "D";
-      } else if (match.home_score < match.away_score) {
-        text = match.home_team.slug === team ? "L" : "W";
-        color = text === "L" ? Color.Red : Color.Green;
-      } else {
-        text = match.home_team.slug === team ? "W" : "L";
-        color = text === "L" ? Color.Red : Color.Green;
-      }
-      return <List.Item.Detail.Metadata.TagList.Item key={match.id} text={text} color={color} />;
+      const result = getMatchResult(match, team);
+      return <List.Item.Detail.Metadata.TagList.Item key={match.id} text={result} color={resultColor[result]} />;
     });
 
     // latest match is in the right
