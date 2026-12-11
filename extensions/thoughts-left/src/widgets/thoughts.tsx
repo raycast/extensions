@@ -1,27 +1,42 @@
 import { Action, ActionPanel, Color, getPreferenceValues, Icon, launchCommand, LaunchType, Widget } from "@raycast/api";
 import { inbox, letGo, makeNote, makeTask, openTasks, timeAgo, toggleDone, useThoughts } from "../store";
 
+// An error thrown by a widget action already shows a failure toast, so no extra handling is needed here.
 const openInbox = (selectId?: string) =>
   launchCommand({ name: "inbox", type: LaunchType.UserInitiated, context: selectId ? { selectId } : undefined });
 
 export default function ThoughtsWidget() {
-  const { thoughts, isLoading, act, last, undo } = useThoughts();
-  const { layout } = getPreferenceValues<{ layout?: "tiles" | "rows" }>();
-  const cards = (layout ?? "tiles") === "tiles";
+  // Display only: the widget never adds starter thoughts or writes anything unless the user clicks an action.
+  const { thoughts, isLoading, error, revalidate, act, last, undo } = useThoughts();
+  const { layout } = getPreferenceValues<Preferences.Widgets.Thoughts>();
+  const cards = layout !== "rows";
   const waiting = inbox(thoughts);
   const todo = openTasks(thoughts);
+  const room = last ? 11 : 12;
 
   return (
     <Widget.List
       isLoading={isLoading}
       layout={cards ? "tiles" : "rows"}
       actions={
-        <ActionPanel>
-          <Action title="Open Thoughts Inbox" icon={Icon.List} onAction={() => openInbox()} />
-        </ActionPanel>
+        error ? (
+          <ActionPanel>
+            <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={() => revalidate()} />
+            <Action title="Open Thoughts Inbox" icon={Icon.List} onAction={() => openInbox()} />
+          </ActionPanel>
+        ) : (
+          <ActionPanel>
+            <Action title="Open Thoughts Inbox" icon={Icon.List} onAction={() => openInbox()} />
+            <Action title="Reload" icon={Icon.ArrowClockwise} onAction={() => revalidate()} />
+          </ActionPanel>
+        )
       }
     >
-      <Widget.EmptyState title="Your mind is clear" subtitle="Type “dump” in Raycast, press Tab, type a thought" />
+      {error ? (
+        <Widget.EmptyState title="Couldn't load your thoughts" subtitle="Click to try again" />
+      ) : (
+        <Widget.EmptyState title="Your mind is clear" subtitle="Type “dump” in Raycast, press Tab, type a thought" />
+      )}
       {last && (
         <Widget.List.Item
           id="undo"
@@ -35,7 +50,7 @@ export default function ThoughtsWidget() {
           }
         />
       )}
-      {waiting.slice(0, last ? 11 : 12).map((t) => (
+      {waiting.slice(0, room).map((t) => (
         <Widget.List.Item
           key={t.id}
           id={t.id}
@@ -44,7 +59,7 @@ export default function ThoughtsWidget() {
           subtitle={cards ? { value: timeAgo(t.timestamp), color: Color.SecondaryText } : undefined}
           actions={
             <ActionPanel>
-              <Action title="Sort in Inbox" icon={Icon.ArrowRight} onAction={() => openInbox(t.id)} />
+              <Action title="Process in Inbox" icon={Icon.ArrowRight} onAction={() => openInbox(t.id)} />
               <Action title="Let Go" icon={Icon.Wind} onAction={() => act("Let go", () => letGo(t.id))} />
               <Action
                 title="Make Task"
@@ -60,7 +75,7 @@ export default function ThoughtsWidget() {
           }
         />
       ))}
-      {todo.slice(0, Math.max(0, (last ? 11 : 12) - waiting.length)).map((t) => (
+      {todo.slice(0, Math.max(0, room - waiting.length)).map((t) => (
         <Widget.List.Item
           key={t.id}
           id={t.id}

@@ -1,17 +1,43 @@
-import { Icon, launchCommand, LaunchType, MenuBarExtra, showHUD } from "@raycast/api";
+import { Icon, launchCommand, LaunchType, MenuBarExtra } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { inbox, letGo, makeNote, makeTask, openTasks, Thought, toggleDone, useThoughts } from "./store";
 
+const short = (s: string) => (s.length > 40 ? s.slice(0, 39) + "…" : s);
+
+// Identical menu items at the same level don't work properly, so repeated titles get a number.
+function distinctTitles(items: Thought[]): Map<string, string> {
+  const seen = new Map<string, number>();
+  const titles = new Map<string, string>();
+  for (const t of items) {
+    const base = short(t.text);
+    const n = (seen.get(base) ?? 0) + 1;
+    seen.set(base, n);
+    titles.set(t.id, n === 1 ? base : `${base} (${n})`);
+  }
+  return titles;
+}
+
+async function openInbox(selectId?: string) {
+  try {
+    await launchCommand({
+      name: "inbox",
+      type: LaunchType.UserInitiated,
+      context: selectId ? { selectId } : undefined,
+    });
+  } catch (error) {
+    await showFailureToast(error, { title: "Couldn't open Thoughts Inbox" });
+  }
+}
+
 export default function Command() {
-  const { thoughts, isLoading, act, last, undo } = useThoughts();
+  const { thoughts, isLoading, error, act, last, undo } = useThoughts();
   const waiting = inbox(thoughts);
   const todo = openTasks(thoughts);
-  const short = (s: string) => (s.length > 40 ? s.slice(0, 39) + "…" : s);
-  const run = (message: string, change: () => Promise<Thought | undefined>) => async () => {
-    await act(message, change, { silent: true });
-    await showHUD(message);
-  };
-  const openInbox = (selectId?: string) =>
-    launchCommand({ name: "inbox", type: LaunchType.UserInitiated, context: selectId ? { selectId } : undefined });
+  const shownWaiting = waiting.slice(0, 8);
+  const shownTodo = todo.slice(0, 8);
+  const titles = distinctTitles([...shownWaiting, ...shownTodo]);
+  const run = (message: string, change: () => Promise<Thought | undefined>) => () =>
+    act(message, change, { hud: true });
 
   return (
     <MenuBarExtra
@@ -20,9 +46,12 @@ export default function Command() {
       tooltip="Thoughts Left"
       isLoading={isLoading}
     >
+      {error ? (
+        <MenuBarExtra.Item title="Couldn't load your thoughts" subtitle={error.message} icon={Icon.Warning} />
+      ) : null}
       <MenuBarExtra.Section title={waiting.length ? `Inbox · ${waiting.length} waiting` : "Your mind is clear"}>
-        {waiting.slice(0, 8).map((t) => (
-          <MenuBarExtra.Submenu key={t.id} title={short(t.text)}>
+        {shownWaiting.map((t) => (
+          <MenuBarExtra.Submenu key={t.id} title={titles.get(t.id) ?? short(t.text)}>
             <MenuBarExtra.Item title="Let Go" icon={Icon.Wind} onAction={run("Let go", () => letGo(t.id))} />
             <MenuBarExtra.Item
               title="Make Task"
@@ -47,10 +76,10 @@ export default function Command() {
       </MenuBarExtra.Section>
       {todo.length > 0 && (
         <MenuBarExtra.Section title="Today">
-          {todo.slice(0, 8).map((t) => (
+          {shownTodo.map((t) => (
             <MenuBarExtra.Item
               key={t.id}
-              title={short(t.text)}
+              title={titles.get(t.id) ?? short(t.text)}
               icon={Icon.Circle}
               onAction={run("Checked off", () => toggleDone(t.id))}
             />
@@ -70,10 +99,7 @@ export default function Command() {
             title={`Undo: ${last.title}`}
             subtitle={short(last.text)}
             icon={Icon.Undo}
-            onAction={async () => {
-              await undo();
-              await showHUD("Undone");
-            }}
+            onAction={() => undo({ hud: true })}
           />
         </MenuBarExtra.Section>
       )}

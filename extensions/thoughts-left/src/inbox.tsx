@@ -6,10 +6,10 @@ import {
   confirmAlert,
   Form,
   Icon,
+  Keyboard,
   LaunchProps,
   List,
   useNavigation,
-  Keyboard,
 } from "@raycast/api";
 import { useState } from "react";
 import { ThoughtsLeftActions } from "./links";
@@ -33,7 +33,15 @@ import {
 
 type Act = ReturnType<typeof useThoughts>["act"];
 
-function TextForm(props: { title: string; initial?: string; onSave: (text: string) => Promise<void> }) {
+const SHORTCUTS = {
+  letGo: { modifiers: ["cmd"], key: "l" },
+  task: { modifiers: ["cmd"], key: "t" },
+  note: { modifiers: ["cmd", "shift"], key: "n" },
+  undo: { modifiers: ["cmd"], key: "z" },
+} satisfies Record<string, Keyboard.Shortcut>;
+
+// A text form that only closes once the save worked, so nothing typed is lost.
+function TextForm(props: { title: string; initial?: string; onSave: (text: string) => Promise<boolean> }) {
   const { pop } = useNavigation();
   return (
     <Form
@@ -44,8 +52,8 @@ function TextForm(props: { title: string; initial?: string; onSave: (text: strin
             title="Save"
             icon={Icon.Check}
             onSubmit={async (values: { text: string }) => {
-              if (values.text.trim()) await props.onSave(values.text);
-              pop();
+              if (!values.text.trim()) return pop();
+              if (await props.onSave(values.text)) pop();
             }}
           />
         </ActionPanel>
@@ -56,12 +64,12 @@ function TextForm(props: { title: string; initial?: string; onSave: (text: strin
   );
 }
 
-function SortThought(props: { thought: Thought; act: Act }) {
+function ProcessThought(props: { thought: Thought; act: Act }) {
   const { pop } = useNavigation();
   const { thought, act } = props;
+  // Close the screen only after the change is saved.
   const choose = (title: string, change: () => Promise<Thought | undefined>) => async () => {
-    pop();
-    await act(title, change);
+    if (await act(title, change)) pop();
   };
   const choices = [
     {
@@ -90,7 +98,7 @@ function SortThought(props: { thought: Thought; act: Act }) {
     },
   ];
   return (
-    <List navigationTitle="Sort Thought" searchBarPlaceholder="Let go, make a task or keep a note">
+    <List navigationTitle="Process Thought" searchBarPlaceholder="Let go, make a task or keep a note">
       <List.Section title={thought.text}>
         {choices.map((c) => (
           <List.Item
@@ -111,18 +119,20 @@ function SortThought(props: { thought: Thought; act: Act }) {
 }
 
 export default function Command(props: LaunchProps<{ launchContext?: { selectId?: string } }>) {
-  const { thoughts, isLoading, act, add, reload, last, undo } = useThoughts();
+  const { thoughts, isLoading, error, revalidate, act, add, last, undo } = useThoughts({ addStarters: true });
   const [searchText, setSearchText] = useState("");
   const typed = searchText.trim();
   const addTyped = async (text: string) => {
-    await add(text);
-    setSearchText("");
+    const saved = await add(text);
+    if (saved) setSearchText("");
+    return saved;
   };
   const waiting = inbox(thoughts);
   const taskList = tasks(thoughts);
   const doneCount = taskList.filter((t) => t.completed).length;
   const noteList = notes(thoughts);
   const letGoCount = letGoThisWeek(thoughts).length;
+  const short = (text: string) => (text.length > 28 ? text.slice(0, 27) + "…" : text);
 
   const dumpAction = (
     <Action.Push
@@ -133,32 +143,9 @@ export default function Command(props: LaunchProps<{ launchContext?: { selectId?
     />
   );
 
-  const short = (text: string) => (text.length > 28 ? text.slice(0, 27) + "…" : text);
   const undoAction = last ? (
-    <Action
-      title="Undo Last Change"
-      icon={Icon.Undo}
-      shortcut={{ modifiers: ["cmd"], key: "z" }}
-      onAction={() => undo()}
-    />
+    <Action title="Undo Last Change" icon={Icon.Undo} shortcut={SHORTCUTS.undo} onAction={() => undo()} />
   ) : null;
-
-  const deleteAction = (t: Thought) => (
-    <Action
-      title="Delete"
-      icon={Icon.Trash}
-      style={Action.Style.Destructive}
-      shortcut={{ modifiers: ["ctrl"], key: "x" }}
-      onAction={async () => {
-        const ok = await confirmAlert({
-          title: "Delete this thought?",
-          message: t.text,
-          primaryAction: { title: "Delete", style: Alert.ActionStyle.Destructive },
-        });
-        if (ok) await act("Deleted", () => remove(t.id));
-      }}
-    />
-  );
 
   const editAction = (t: Thought) => (
     <Action.Push
@@ -169,13 +156,36 @@ export default function Command(props: LaunchProps<{ launchContext?: { selectId?
     />
   );
 
-  const commonActions = (t: Thought) => (
+  const copyAction = (t: Thought) => (
+    <Action.CopyToClipboard title="Copy Text" icon={Icon.Clipboard} content={t.text} />
+  );
+
+  const deleteAction = (t: Thought) => (
+    <Action
+      title="Delete"
+      icon={Icon.Trash}
+      style={Action.Style.Destructive}
+      shortcut={Keyboard.Shortcut.Common.Remove}
+      onAction={async () => {
+        if (
+          await confirmAlert({
+            title: "Delete this thought?",
+            message: t.text,
+            primaryAction: { title: "Delete", style: Alert.ActionStyle.Destructive },
+          })
+        ) {
+          await act("Deleted", () => remove(t.id));
+        }
+      }}
+    />
+  );
+
+  const moreActions = (t: Thought, withCopy = true) => (
     <>
       <ActionPanel.Section>
         {undoAction}
-        {editAction(t)}
         {dumpAction}
-        <Action.CopyToClipboard title="Copy Text" icon={Icon.Clipboard} content={t.text} />
+        {withCopy ? copyAction(t) : null}
         {deleteAction(t)}
       </ActionPanel.Section>
       <ThoughtsLeftActions />
@@ -191,31 +201,46 @@ export default function Command(props: LaunchProps<{ launchContext?: { selectId?
       onSearchTextChange={setSearchText}
       filtering={{ keepSectionOrder: true }}
     >
-      {!isLoading && (
+      {error ? (
         <List.EmptyView
-          icon={typed ? Icon.Plus : Icon.SpeechBubble}
-          title={typed ? "No thoughts match" : "Your mind is clear"}
-          description={
-            typed
-              ? `Press Enter to add “${typed}” to your inbox, or ⌘N to edit it first.`
-              : "Type “dump” anywhere in Raycast, press Tab and type your thought. Or press ⌘N here."
-          }
+          icon={Icon.Warning}
+          title="Couldn't load your thoughts"
+          description={error.message}
           actions={
             <ActionPanel>
-              {typed ? <Action title="Add to Inbox" icon={Icon.Plus} onAction={() => addTyped(typed)} /> : null}
-              {dumpAction}
-              {undoAction}
-              <ThoughtsLeftActions />
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={() => revalidate()} />
             </ActionPanel>
           }
         />
+      ) : (
+        !isLoading && (
+          <List.EmptyView
+            icon={typed ? Icon.Plus : Icon.SpeechBubble}
+            title={typed ? "No thoughts match" : "Your mind is clear"}
+            description={
+              typed
+                ? `Press Enter to add “${typed}” to your inbox, or ⌘N to edit it first.`
+                : "Type “dump” anywhere in Raycast, press Tab and type your thought. Or press ⌘N here."
+            }
+            actions={
+              <ActionPanel>
+                {typed ? <Action title="Add to Inbox" icon={Icon.Plus} onAction={() => addTyped(typed)} /> : null}
+                {dumpAction}
+                {undoAction}
+                <ThoughtsLeftActions />
+              </ActionPanel>
+            }
+          />
+        )
       )}
       <List.Section
         title="Inbox"
         subtitle={
           last
             ? `${waiting.length} waiting · ${last.title} “${short(last.text)}” · ⌘Z to undo`
-            : `${waiting.length} waiting${letGoCount ? ` · ${letGoCount} let go this week` : ""}`
+            : waiting.length > 0
+              ? `${waiting.length} waiting · ↵ process · ⌘L let go · ⌘T task · ⌘⇧N note`
+              : `Nothing waiting${letGoCount ? ` · ${letGoCount} let go this week` : ""}`
         }
       >
         {waiting.map((t) => (
@@ -229,30 +254,33 @@ export default function Command(props: LaunchProps<{ launchContext?: { selectId?
               <ActionPanel>
                 <ActionPanel.Section>
                   <Action.Push
-                    title="Sort Thought"
+                    title="Process Thought"
                     icon={Icon.ArrowRight}
-                    target={<SortThought thought={t} act={act} />}
+                    target={<ProcessThought thought={t} act={act} />}
                   />
+                  {editAction(t)}
+                </ActionPanel.Section>
+                <ActionPanel.Section>
                   <Action
                     title="Let Go"
                     icon={Icon.Wind}
-                    shortcut={{ modifiers: ["cmd"], key: "l" }}
+                    shortcut={SHORTCUTS.letGo}
                     onAction={() => act("Let go", () => letGo(t.id))}
                   />
                   <Action
                     title="Make Task"
                     icon={Icon.CheckCircle}
-                    shortcut={{ modifiers: ["cmd"], key: "t" }}
+                    shortcut={SHORTCUTS.task}
                     onAction={() => act("Made a task", () => makeTask(t.id))}
                   />
                   <Action
                     title="Keep as Note"
                     icon={Icon.Document}
-                    shortcut={Keyboard.Shortcut.Common.Open}
+                    shortcut={SHORTCUTS.note}
                     onAction={() => act("Kept as a note", () => makeNote(t.id))}
                   />
                 </ActionPanel.Section>
-                {commonActions(t)}
+                {moreActions(t)}
               </ActionPanel>
             }
           />
@@ -273,6 +301,9 @@ export default function Command(props: LaunchProps<{ launchContext?: { selectId?
                     icon={Icon.Checkmark}
                     onAction={() => act(t.completed ? "Reopened" : "Checked off", () => toggleDone(t.id))}
                   />
+                  {editAction(t)}
+                </ActionPanel.Section>
+                <ActionPanel.Section>
                   <Action
                     title="Back to Inbox"
                     icon={Icon.ArrowCounterClockwise}
@@ -282,14 +313,12 @@ export default function Command(props: LaunchProps<{ launchContext?: { selectId?
                     <Action
                       title="Clear Done Tasks"
                       icon={Icon.XMarkCircle}
-                      onAction={async () => {
-                        await clearDone();
-                        await reload();
-                      }}
+                      style={Action.Style.Destructive}
+                      onAction={() => act("Cleared done tasks", () => clearDone())}
                     />
                   )}
                 </ActionPanel.Section>
-                {commonActions(t)}
+                {moreActions(t)}
               </ActionPanel>
             }
           />
@@ -307,19 +336,16 @@ export default function Command(props: LaunchProps<{ launchContext?: { selectId?
               <ActionPanel>
                 <ActionPanel.Section>
                   {editAction(t)}
+                  {copyAction(t)}
+                </ActionPanel.Section>
+                <ActionPanel.Section>
                   <Action
                     title="Back to Inbox"
                     icon={Icon.ArrowCounterClockwise}
                     onAction={() => act("Back in your inbox", () => backToInbox(t.id))}
                   />
                 </ActionPanel.Section>
-                <ActionPanel.Section>
-                  {undoAction}
-                  {dumpAction}
-                  <Action.CopyToClipboard title="Copy Text" icon={Icon.Clipboard} content={t.text} />
-                  {deleteAction(t)}
-                </ActionPanel.Section>
-                <ThoughtsLeftActions />
+                {moreActions(t, false)}
               </ActionPanel>
             }
           />

@@ -36,9 +36,10 @@
     {
       "name": "inbox",
       "title": "Thoughts Inbox",
-      "description": "Sort your thoughts: let go, make a task or keep a note.",
+      "description": "Process your thoughts: let go, make a task or keep a note.",
       "mode": "view",
       "keywords": [
+        "process",
         "sort",
         "tasks",
         "notes",
@@ -54,7 +55,8 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.16.1"
+    "@raycast/api": "^2.16.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
@@ -76,7 +78,7 @@
     {
       "name": "thoughts",
       "title": "Thoughts",
-      "description": "What is waiting in your inbox and what to do today, with one-click sorting.",
+      "description": "What is waiting in your inbox and what to do today, processed with one click.",
       "interval": "5m",
       "preferences": [
         {
