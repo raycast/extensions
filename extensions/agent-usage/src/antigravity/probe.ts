@@ -3,6 +3,7 @@ import * as fs from "node:fs";
 import * as http from "node:http";
 import * as https from "node:https";
 import { promisify } from "node:util";
+import { isUsableUserStatusResponse } from "./parser.ts";
 
 const execFileAsync = promisify(execFile);
 
@@ -395,7 +396,36 @@ export async function findWorkingPort(
     }
   }
 
+  // Antigravity 2.37 removed GetUnleashData from the language server. Only when no port answers it,
+  // look for a port whose GetUserStatus reply carries the userStatus the quota parser reads.
+  for (const port of ports) {
+    if (await testUserStatusPort(port, csrfToken, timeoutMs)) {
+      return port;
+    }
+  }
+
   throw new AntigravityProbeError("port_detection_failed", "no working API port found");
+}
+
+async function testUserStatusPort(port: number, csrfToken: string, timeoutMs: number): Promise<boolean> {
+  for (const scheme of ["https", "http"] as const) {
+    try {
+      const response = await sendRequest({
+        scheme,
+        port,
+        payload: { path: GET_USER_STATUS_PATH, body: defaultRequestBody() },
+        csrfToken,
+        timeoutMs,
+      });
+      if (isUsableUserStatusResponse(response)) {
+        return true;
+      }
+    } catch {
+      // Try the next scheme.
+    }
+  }
+
+  return false;
 }
 
 async function testPortConnectivity(port: number, csrfToken: string, timeoutMs: number): Promise<boolean> {
