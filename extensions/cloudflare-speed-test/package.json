@@ -19,14 +19,13 @@
     "test": "tsx --test test/*.test.ts"
   },
   "dependencies": {
-    "@raycast/api": "^2.9.0",
-    "@raycast/utils": "^2.2.7"
+    "@raycast/api": "^2.16.1"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
-    "@types/node": "22.19.17",
-    "@types/react": "19.0.10",
-    "eslint": "^10.5.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.16.0",
     "prettier": "^3.8.5",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3"
@@ -40,6 +39,5 @@
       "mode": "view"
     }
   ],
-  "title": "Cloudflare Speed Test",
-  "tools": []
+  "title": "Cloudflare Speed Test"
 }

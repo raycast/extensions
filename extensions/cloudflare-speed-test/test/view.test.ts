@@ -34,7 +34,7 @@ describe("bandwidthHeading", () => {
   });
 
   it("shows results once finished", () => {
-    assert.equal(plain(bandwidthHeading(finished())), "## ↓ 136 Mbps | ↑ 99.8 Mbps");
+    assert.equal(plain(bandwidthHeading(finished())), "## ↓ 136 Mbps | ↑ 99.80 Mbps");
   });
 
   it("marks missing results as unavailable after a failure", () => {

@@ -3,9 +3,10 @@ import { describe, it } from "node:test";
 import { formatBytes, formatDuration, formatLatency, formatSpeed, speedQuantity } from "../src/lib/format";
 
 describe("formatSpeed", () => {
-  it("shows one decimal below 100 Mbps", () => {
-    assert.equal(formatSpeed(9.87e6), "9.9 Mbps");
-    assert.equal(formatSpeed(97.66e6), "97.7 Mbps");
+  it("shows two decimals below 100 of a unit", () => {
+    assert.equal(formatSpeed(9.87e6), "9.87 Mbps");
+    assert.equal(formatSpeed(97.66e6), "97.66 Mbps");
+    assert.equal(formatSpeed(12.345e3), "12.35 Kbps");
   });
 
   it("drops decimals from 100 Mbps", () => {
@@ -33,9 +34,10 @@ describe("formatLatency", () => {
 });
 
 describe("formatBytes", () => {
-  it("uses kB below a megabyte and MB from there", () => {
+  it("picks the largest unit that fits", () => {
     assert.equal(formatBytes(1e5), "100 kB");
     assert.equal(formatBytes(25e6), "25 MB");
+    assert.equal(formatBytes(50e9), "50 GB");
   });
 });
 
