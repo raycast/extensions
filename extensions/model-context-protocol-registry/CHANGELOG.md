@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Kamai MCP Server] - {PR_MERGE_DATE}
+## [Add Kamai MCP Server] - 2026-12-11
 
 - Add Kamai to the official registry: Upload PDF plans; get rooms, areas, walls, doors, windows and plumbing fixtures. Measured takeoff tables and a marked-up PDF of each plan.
 
