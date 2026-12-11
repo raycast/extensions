@@ -1,6 +1,6 @@
 # macOS Tweaks Changelog
 
-## [Modified Tweaks Widget] - {PR_MERGE_DATE}
+## [Modified Tweaks Widget] - 2026-12-11
 
 ### New Widget
 
