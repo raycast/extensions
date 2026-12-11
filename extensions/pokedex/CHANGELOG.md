@@ -1,6 +1,6 @@
 # Pokédex Changelog
 
-## [A Wild Widget Appeared] - {PR_MERGE_DATE}
+## [A Wild Widget Appeared] - 2026-12-11
 
 - Added the **Pokémon of the Day** widget: a new Pokémon every day in Root Search, with its artwork, number and types.
 - Added the **Who's That Pokémon?** widget: guess the Pokémon from its silhouette, then reveal it or skip to the next one.
