@@ -1,8 +1,8 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Cloche MCP Server] - 2026-12-11
+## [Add DramaPilot MCP Server] - 2026-12-11
 
-- Add Cloche to the official registry: publish a client-side app and share it with a link. Hosted Streamable HTTP server at https://mcp.cloche.dev/mcp with OAuth sign-in in the browser, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+- Add DramaPilot to the official registry: create short dramas from a script to storyboards and a finished video. Hosted Streamable HTTP server at https://dramapilot.com/api/mcp with your own DramaPilot API key sent as a Bearer token, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
 ## [Add WorkNext MCP Server] - 2026-12-11
 
