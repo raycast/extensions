@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Update ZeroAi MCP warranty wording] - {PR_MERGE_DATE}
+## [Update ZeroAi MCP warranty wording] - 2026-12-11
 
 - Update the ZeroAi community entry: Subscription warranty included, with after-sales support for account bans.
 
