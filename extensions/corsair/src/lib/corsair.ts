@@ -1,4 +1,4 @@
-import { callTool, CorsairError, NeedsRepoError } from "./mcp";
+import { callTool, requireRepoTool } from "./mcp";
 
 export const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -81,74 +81,6 @@ export async function openRecord(id: string, page?: number): Promise<FullRecord 
   return reply.records?.[0] ?? reply.record;
 }
 
-// ---- items ----
-
-export type ItemChild = {
-  id: string;
-  app: string;
-  title?: string;
-  line?: string;
-  url?: string;
-  state?: string | null;
-  done?: boolean;
-  entityType?: string;
-  entityId?: string;
-  quote?: string | null;
-  at?: string | null;
-};
-
-export type Item = {
-  id: string;
-  title: string | null;
-  unread?: boolean;
-  kind?: string;
-  queuedFor?: string | null;
-  latestAt?: string;
-  done?: boolean;
-  needsYou?: boolean;
-  createdAt?: string;
-  updatedAt?: string;
-  apps?: string[];
-  claimedBy?: string | null;
-  resultUrl?: string | null;
-  children?: ItemChild[];
-  context?: { at?: string; source?: string; text: string }[];
-  status?: { kind?: string; who?: string; at?: string; text?: string } | null;
-};
-
-// Without a connected repo these tools refuse in their own words; the person needs the one thing that fixes it.
-const NO_REPO = /no such open-source plugin|live in the person's repo/i;
-
-async function callRepoTool<T>(name: string, args: Record<string, unknown>, turn: string): Promise<T> {
-  try {
-    return await callTool<T>(name, args, turn);
-  } catch (err) {
-    if (err instanceof CorsairError && NO_REPO.test(err.message)) throw new NeedsRepoError();
-    throw err;
-  }
-}
-
-export const listItems = async () =>
-  (await callRepoTool<{ items: Item[] }>("my_items", {}, "my items in Raycast")).items;
-
-export const createItem = (title: string, records?: string[]) =>
-  callRepoTool<{ id: string; title: string | null }>(
-    "create_item",
-    { title, ...(records?.length ? { records } : {}) },
-    "add an item from Raycast",
-  );
-
-// Corsair closes an item on a "done" report only from the agent holding its claim, so Raycast claims it first.
-// An item another agent is working on refuses the claim, and that refusal is what the person sees.
-export async function completeItem(id: string) {
-  await callRepoTool<{ id: string }>("claim_item", { id, agent: "raycast" }, "complete an item in Raycast");
-  return callTool<{ id: string }>(
-    "report_result",
-    { id, agent: "raycast", status: "done" },
-    "complete an item in Raycast",
-  );
-}
-
 // ---- apps ----
 
 export type Account = { id: string; label: string };
@@ -200,104 +132,69 @@ export const listOperations = (integration: string, search?: string) =>
     "browse what an app can do in Raycast",
   );
 
-// ---- routines ----
-
-/** A routine as view_routines lists it: an event trigger, a schedule, or a build still in progress. */
-export type Routine = {
-  id: string;
-  kind?: "pending_build" | "schedule" | string;
-  object?: string;
-  workflow?: string;
-  workflow_id?: string;
-  workflow_name?: string;
-  condition?: { integration?: string; event?: string; equals?: Record<string, unknown>; judge?: unknown } | null;
-  schedule?: string;
-  timezone?: string;
-  at?: string;
-  next_run_at?: string | null;
-  status?: string;
-  suspended_reason?: string | null;
-  created?: string;
-  delivery?: string;
-  // Builds:
-  prompt?: string;
-  question?: string;
-  needs?: string[];
-  error?: string;
-  result?: string;
-};
-
-export type RoutineRun = {
-  id: string;
-  status?: string;
-  createdAt?: string;
-  triggerType?: string;
-  error?: string;
-};
-
-export const listRoutines = async () =>
-  (await callTool<{ routines?: Routine[] }>("view_routines", {}, "routines in Raycast")).routines ?? [];
-
-export const routineRuns = async (routine: string) =>
-  (await callTool<{ runs?: RoutineRun[] }>("view_routines", { routine, runs: 15 }, "routine runs in Raycast")).runs ??
-  [];
-
-export const runDetail = async (run: string) =>
-  (await callTool<{ run?: Record<string, unknown> }>("view_routines", { run }, "a routine run in Raycast")).run;
-
-export type RoutineReply = {
-  status?: string;
-  trigger?: string;
-  workflow?: string;
-  job?: string;
-  message?: string;
-  question?: string;
-  [key: string]: unknown;
-};
-
-export const createRoutine = (intent: string) =>
-  callRepoTool<RoutineReply>(
-    "update_routine",
-    { intent: `${intent.trim()} (My time zone is ${timeZone()}.)` },
-    "create a routine from Raycast",
-  );
-
-export const answerRoutine = (routine: string, answer: string) =>
-  callTool<RoutineReply>("update_routine", { routine, answer }, "answer a routine question in Raycast");
-
-export const changeRoutine = (routine: string, action: "pause" | "resume" | "remove") =>
-  callTool<RoutineReply>("update_routine", { routine, action }, `${action} a routine from Raycast`);
-
 // ---- memories ----
 
+/** A memory: one short markdown file in the person's Corsair repo, `id` being its search id (`repo:<path>`). */
 export type Memory = { id: string; name: string; text: string; updated_at?: string };
 
-export const searchMemories = async (query?: string) =>
-  (
-    await callTool<{ memories: Memory[] }>(
-      "memory_search",
-      query?.trim() ? { query: query.trim() } : {},
-      "memories in Raycast",
-    )
-  ).memories;
+// Where memories live: <space>/memory/ for each link, and memory/ in older repos.
+const MEMORY_PATHS = ["memory/**", "*/memory/**"];
 
-export const createMemory = (text: string, name?: string) =>
-  callTool<Memory>("memory_create", { text, ...(name ? { name } : {}) }, "save a memory from Raycast");
+const stripFrontmatter = (text: string) => text.replace(/^---\n[\s\S]*?\n---\n?/, "").trim();
 
-export const updateMemory = (id: string, text: string) =>
-  callTool<Memory>("memory_update", { id, text }, "edit a memory in Raycast");
+/** Memories matching `query`, or the newest ones. Found with search, which covers the repo they live in. */
+export async function searchMemories(query?: string): Promise<Memory[]> {
+  await requireRepoTool("memory");
+  const reply = await callTool<SearchReply>(
+    "search",
+    {
+      ...(query?.trim() ? { query: query.trim() } : { sort: "recent" }),
+      paths: MEMORY_PATHS,
+      limit: 50,
+      timeZone: timeZone(),
+    },
+    "memories in Raycast",
+  );
+  return (reply.hits ?? [])
+    .filter((hit) => hit.open?.id)
+    .map((hit) => ({
+      id: hit.open!.id,
+      name: hit.title ?? "",
+      text: stripFrontmatter(hit.excerpt?.text ?? hit.summary ?? ""),
+      updated_at: hit.occurredAt ?? hit.when?.at,
+    }));
+}
 
-export const deleteMemory = (id: string) =>
-  callTool<{ id: string; deleted: boolean }>("memory_delete", { id }, "delete a memory in Raycast");
+/** A memory's whole text, for editing: search shows only the part that matched. */
+export async function memoryText(id: string): Promise<string> {
+  const record = await openRecord(id);
+  return stripFrontmatter(record?.text ?? "");
+}
+
+export async function createMemory(text: string) {
+  await requireRepoTool("memory");
+  return callTool<Memory>("memory", { text }, "save a memory from Raycast");
+}
+
+export async function updateMemory(id: string, text: string) {
+  await requireRepoTool("memory");
+  return callTool<Memory>("memory", { id, text }, "edit a memory in Raycast");
+}
+
+export async function deleteMemory(id: string) {
+  await requireRepoTool("memory");
+  return callTool<{ id: string; deleted: boolean }>("memory", { id }, "delete a memory in Raycast");
+}
 
 // ---- files ----
 
-/** Where an upload landed: in the person's repo when they have one (`path`), in Corsair Files otherwise (`id`). */
-export type SavedFile = { name: string; id?: string; path?: string };
+/** Where an upload landed in the person's Corsair repo. */
+export type SavedFile = { name: string; path: string };
 
 // upload_file with no file returns a short-lived link that takes a multipart POST of any size,
 // so files go straight from disk to Corsair instead of through a tool call.
 export async function uploadFiles(paths: string[], folder?: string): Promise<SavedFile[]> {
+  await requireRepoTool("upload_file");
   const { url } = await callTool<{ url?: string }>(
     "upload_file",
     folder ? { folder } : {},
@@ -310,14 +207,10 @@ export async function uploadFiles(paths: string[], folder?: string): Promise<Sav
   for (const path of paths) form.append("file", await openAsBlob(path), basename(path));
   const res = await fetch(url, { method: "POST", headers: { accept: "application/json" }, body: form });
   const body = (await res.json().catch(() => ({}))) as {
-    files?: { id: string; name: string }[];
     repo?: { name: string; path: string }[];
     error?: string;
     message?: string;
   };
-  if (!res.ok || !body.files) throw new Error(body.message ?? body.error ?? `Upload failed (${res.status}).`);
-  return [
-    ...(body.repo ?? []).map(({ name, path }) => ({ name, path })),
-    ...body.files.map(({ name, id }) => ({ name, id })),
-  ];
+  if (!res.ok || !body.repo) throw new Error(body.message ?? body.error ?? `Upload failed (${res.status}).`);
+  return body.repo.map(({ name, path }) => ({ name, path }));
 }

@@ -1,5 +1,14 @@
 # Corsair Changelog
 
+## [Work With Corsair as It Is Today] - {PR_MERGE_DATE}
+
+- Remove My Items, Add Item, Items Needing You, Search Routines and Create Routine. Corsair no longer offers to-dos and routines through these tools, so the commands had stopped working.
+- Search Memories and Save Memory use Corsair's current `memory` tool. Memories are kept in a Corsair repo, which most accounts don't have yet; without one, the commands say so instead of failing.
+- Upload Files sends files to your Corsair repo, and says so plainly when your link has none.
+- Search no longer offers to turn a record into an item.
+- The Daily Brief and Meeting Prep skills use only the tools Corsair serves today.
+- New Corsair icon, and the count is now 1,000+ apps.
+
 ## [Publish Under the Corsair Team] - 2026-12-03
 
 - The extension is now published under the Corsair team in the Raycast Store.

@@ -60,8 +60,8 @@ export function errorMessage(err: unknown): string {
 export async function showError(err: unknown, title = "Something went wrong"): Promise<void> {
   if (err instanceof NeedsRepoError) {
     await showFailureToast(err, {
-      title: "Connect a GitHub repo",
-      primaryAction: { title: "Open Corsair Home", onAction: () => open(hubLinks.home) },
+      title: "Not on your Corsair account yet",
+      primaryAction: { title: "Open Corsair", onAction: () => open(hubLinks.home) },
     });
     return;
   }

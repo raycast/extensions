@@ -4,7 +4,6 @@ import { useState } from "react";
 
 import { CorsairSection } from "./components/actions";
 import { ConnectAppAction } from "./components/app-actions";
-import { AddItemAction } from "./components/item-actions";
 import { RecordDetail } from "./components/RecordDetail";
 import { appIcon, appName } from "./lib/apps";
 import { listApps, search, type SearchHit, type SearchReply } from "./lib/corsair";
@@ -130,7 +129,6 @@ function HitItem({
             shortcut={shortcut(["cmd"], "d")}
             onAction={toggleDetail}
           />
-          <AddItemAction title={title} recordId={id} />
           <ActionPanel.Section>
             {url && <Action.CopyToClipboard title="Copy Link" content={url} shortcut={Keyboard.Shortcut.Common.Copy} />}
             <Action.CopyToClipboard title="Copy Title" content={title} shortcut={Keyboard.Shortcut.Common.CopyName} />
