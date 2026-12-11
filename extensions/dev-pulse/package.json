@@ -1,0 +1,136 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "dev-pulse",
+  "title": "Dev Pulse",
+  "description": "Widgets for uncommitted work across your repos, local dev servers you can stop, and Claude Code token usage.",
+  "icon": "icon.png",
+  "author": "shubbu03",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Developer Tools"
+  ],
+  "license": "MIT",
+  "commands": [],
+  "widgets": [
+    {
+      "name": "repo-pulse",
+      "title": "Repo Pulse",
+      "description": "Uncommitted changes and unpushed commits across the git repos in your projects folder.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "projectsDir",
+          "title": "Projects Folder",
+          "description": "Folder whose subfolders are your git repos",
+          "type": "directory",
+          "required": true
+        },
+        {
+          "name": "openWith",
+          "title": "Open Repos With",
+          "description": "App used when you click a repo",
+          "type": "appPicker",
+          "required": false
+        },
+        {
+          "name": "showClean",
+          "title": "Clean Repos",
+          "label": "Show repos with nothing to commit or push",
+          "description": "Also list repos with nothing pending",
+          "type": "checkbox",
+          "required": false,
+          "default": true
+        }
+      ]
+    },
+    {
+      "name": "dev-ports",
+      "title": "Dev Ports",
+      "description": "Local servers listening on TCP ports, with their project folder and a quick way to stop them.",
+      "interval": "1m",
+      "preferences": [
+        {
+          "name": "minPort",
+          "title": "Lowest Port",
+          "description": "Ignore ports below this number",
+          "type": "textfield",
+          "required": false,
+          "default": "1024"
+        },
+        {
+          "name": "showSystem",
+          "title": "System Listeners",
+          "label": "Show apps and system services",
+          "description": "Also list listeners whose process runs from / (apps and daemons)",
+          "type": "checkbox",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "clickAction",
+          "title": "Click a Port To",
+          "description": "What clicking a port (or pressing \u23181\u20139) does",
+          "type": "dropdown",
+          "required": false,
+          "default": "open",
+          "data": [
+            {
+              "title": "Open in Browser",
+              "value": "open"
+            },
+            {
+              "title": "Stop Process",
+              "value": "stop"
+            }
+          ]
+        },
+        {
+          "name": "confirmStop",
+          "title": "Confirm",
+          "label": "Ask before stopping a process",
+          "description": "Show a confirmation before stopping",
+          "type": "checkbox",
+          "required": false,
+          "default": true
+        }
+      ]
+    },
+    {
+      "name": "claude-usage",
+      "title": "Claude Code Usage",
+      "description": "Tokens used by Claude Code today and this week, read from its local session logs.",
+      "interval": "10m",
+      "preferences": [
+        {
+          "name": "claudeDir",
+          "title": "Claude Folder",
+          "description": "Folder holding Claude Code's projects logs",
+          "type": "directory",
+          "required": false,
+          "default": "~/.claude"
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.16.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.3",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.2",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
