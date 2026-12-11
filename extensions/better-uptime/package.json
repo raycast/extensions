@@ -118,7 +118,7 @@
     {
       "name": "response-time",
       "title": "Response Time",
-      "description": "Response times of your monitors over the last 24 hours.",
+      "description": "Response times of up to four monitors over the last 24 hours.",
       "interval": "10m",
       "preferences": [
         {
@@ -127,7 +127,7 @@
           "required": false,
           "title": "Monitors",
           "placeholder": "Website, API",
-          "description": "Names or IDs of up to four monitors to chart, separated by commas. Leave empty to chart the first four."
+          "description": "Names, URLs or IDs of up to four monitors to chart, separated by commas. Leave empty to chart the first four monitors that are being checked, with any that are down first."
         }
       ]
     }

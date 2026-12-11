@@ -120,6 +120,11 @@ export function getUserName(user: OnCallUser) {
   return [user.first_name, user.last_name].filter(Boolean).join(" ") || user.email;
 }
 
+// Says who's away, so it's clear who can be reached: "Ada Lovelace (on holiday)"
+export function getUserLabel(user: OnCallUser) {
+  return user.on_holiday ? `${getUserName(user)} (on holiday)` : getUserName(user);
+}
+
 export function getScheduleName(schedule: OnCallScheduleItem) {
   return schedule.attributes.name || (schedule.attributes.default_schedule ? "Primary Schedule" : "On-Call Schedule");
 }

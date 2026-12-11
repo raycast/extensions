@@ -14,5 +14,5 @@ Add them with the Manage Widgets command in Raycast:
 
 - **Status** shows whether everything is up, and names what's down.
 - **Ongoing Incidents** lists unresolved incidents. You can acknowledge and resolve them from the widget.
-- **On Call Now** shows who's on call for each schedule.
-- **Response Time** charts the last 24 hours for up to four monitors. Pick them in the widget's settings, or leave it empty to chart the first four.
+- **On Call Now** shows who's on call for up to twelve schedules. The On-Call Schedule command lists them all.
+- **Response Time** charts the last 24 hours for up to four monitors. Pick them in the widget's settings, or leave it empty to chart the first four monitors that are being checked, with any that are down first.

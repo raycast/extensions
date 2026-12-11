@@ -5,7 +5,7 @@ import { endpoints, incidentStatusMap } from "../constants";
 import { formatShortDuration, getDashboardListUrl, getDashboardUrl } from "../format";
 import { IncidentItem, IncidentsResponse } from "../interface";
 import { getErrorMessage } from "../utils";
-import { ActionOpenCommand, ActionRefresh } from "../widget-actions";
+import { ActionOpenCommand, ActionRefresh, useRefreshWhileVisible } from "../widget-actions";
 
 // A widget shows up to twelve items
 const LIMIT = 12;
@@ -31,6 +31,8 @@ export default function OngoingIncidentsWidget() {
     // Widgets can't show toasts while they load, so the error goes on the card
     { keepPreviousData: true, onError: () => {} },
   );
+
+  useRefreshWhileVisible(revalidate, 60);
 
   // Toasts and alerts are fine here, because these run from an action
   async function update(incident: IncidentItem, action: "acknowledge" | "resolve") {

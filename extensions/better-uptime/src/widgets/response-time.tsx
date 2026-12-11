@@ -5,7 +5,7 @@ import { endpoints } from "../constants";
 import { getDashboardListUrl, getDashboardUrl } from "../format";
 import { MonitorItem, ResponseTimesResponse } from "../interface";
 import { getErrorMessage } from "../utils";
-import { ActionOpenCommand, ActionRefresh } from "../widget-actions";
+import { ActionOpenCommand, ActionRefresh, useRefreshWhileVisible } from "../widget-actions";
 import { bucketSamples, formatResponseTime, pickMonitors } from "../widget-data";
 
 // A full-width card shows four charts at once
@@ -57,6 +57,8 @@ export default function ResponseTimeWidget() {
     // Widgets can't show toasts while they load, so the error goes on the card
     { keepPreviousData: true, onError: () => {} },
   );
+
+  useRefreshWhileVisible(revalidate, 600);
 
   return (
     <Widget.Charts

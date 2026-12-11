@@ -11,6 +11,7 @@ import {
   getCurrentShift,
   getScheduleName,
   getUpcomingShifts,
+  getUserLabel,
   getUserName,
   sortSchedules,
 } from "./widget-data";
@@ -130,8 +131,7 @@ function Shift({
   onRefresh: () => void;
 }) {
   const users = shift?.users ?? [];
-  const names = users.map(getUserName);
-  const isOnHoliday = users.length > 0 && users.every((user) => user.on_holiday);
+  const names = users.map(getUserLabel);
   const phoneNumbers = users.flatMap((user) => user.phone_numbers ?? []);
 
   return (
@@ -142,9 +142,12 @@ function Shift({
       }}
       title={names.length > 0 ? names.join(", ") : "No One on Call"}
       subtitle={showSchedule ? getScheduleName(schedule) : undefined}
-      keywords={[getScheduleName(schedule), ...users.map((user) => user.email)]}
+      keywords={[
+        getScheduleName(schedule),
+        ...users.map((user) => user.email),
+        ...(users.some((user) => user.on_holiday) ? ["holiday"] : []),
+      ]}
       accessories={[
-        ...(isOnHoliday ? [{ tag: { value: "On Holiday", color: Color.Orange } }] : []),
         ...(shift?.override
           ? [{ tag: { value: "Override", color: Color.Orange }, tooltip: "Covering instead of the rotation" }]
           : []),

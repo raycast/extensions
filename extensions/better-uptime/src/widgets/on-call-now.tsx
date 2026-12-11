@@ -5,8 +5,18 @@ import { endpoints } from "../constants";
 import { getDashboardListUrl } from "../format";
 import { OnCallScheduleItem } from "../interface";
 import { getErrorMessage } from "../utils";
-import { ActionOpenCommand, ActionRefresh } from "../widget-actions";
-import { formatShiftTime, getCurrentShift, getScheduleName, getUserName, sortSchedules } from "../widget-data";
+import { ActionOpenCommand, ActionRefresh, useRefreshWhileVisible } from "../widget-actions";
+import {
+  formatShiftTime,
+  getCurrentShift,
+  getScheduleName,
+  getUserLabel,
+  getUserName,
+  sortSchedules,
+} from "../widget-data";
+
+// A widget shows up to twelve items. The On-Call Schedule command lists every schedule.
+const WIDGET_ITEM_LIMIT = 12;
 
 export default function OnCallNowWidget() {
   const {
@@ -21,6 +31,8 @@ export default function OnCallNowWidget() {
     // Widgets can't show toasts while they load, so the error goes on the card
     { keepPreviousData: true, onError: () => {} },
   );
+
+  useRefreshWhileVisible(revalidate, 300);
 
   const now = Date.now();
 
@@ -46,10 +58,10 @@ export default function OnCallNowWidget() {
         <Widget.EmptyState title="No On-Call Schedules" subtitle="Set one up in Better Stack" />
       )}
 
-      {(schedules ?? []).map((schedule) => {
+      {(schedules ?? []).slice(0, WIDGET_ITEM_LIMIT).map((schedule) => {
         const shift = getCurrentShift(schedule, now);
         const users = shift?.users ?? [];
-        const isOnHoliday = users.length > 0 && users.every((user) => user.on_holiday);
+        const isEveryoneOnHoliday = users.length > 0 && users.every((user) => user.on_holiday);
 
         return (
           <Widget.List.Item
@@ -57,9 +69,9 @@ export default function OnCallNowWidget() {
             id={schedule.id}
             icon={{
               source: users.length > 1 ? Icon.TwoPeople : Icon.Person,
-              tintColor: users.length === 0 ? Color.Red : isOnHoliday ? Color.Orange : Color.Green,
+              tintColor: users.length === 0 ? Color.Red : isEveryoneOnHoliday ? Color.Orange : Color.Green,
             }}
-            title={users.length > 0 ? users.map(getUserName).join(", ") : "No One on Call"}
+            title={users.length > 0 ? users.map(getUserLabel).join(", ") : "No One on Call"}
             subtitle={getScheduleName(schedule)}
             accessories={[
               ...(shift
@@ -68,7 +80,6 @@ export default function OnCallNowWidget() {
               ...(shift?.override
                 ? [{ text: { value: "Override", color: Color.Orange }, tooltip: "Covering instead of the rotation" }]
                 : []),
-              ...(isOnHoliday ? [{ text: { value: "On holiday", color: Color.Orange } }] : []),
             ]}
             actions={
               <ActionPanel>

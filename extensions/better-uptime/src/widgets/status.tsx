@@ -5,7 +5,7 @@ import { endpoints } from "../constants";
 import { getDashboardListUrl } from "../format";
 import { HeartbeatItem, MonitorItem } from "../interface";
 import { getErrorMessage } from "../utils";
-import { ActionOpenCommand, ActionRefresh } from "../widget-actions";
+import { ActionOpenCommand, ActionRefresh, useRefreshWhileVisible } from "../widget-actions";
 import { getStatusSummary } from "../widget-data";
 
 export default function StatusWidget() {
@@ -22,6 +22,8 @@ export default function StatusWidget() {
     // Widgets can't show toasts while they load, so the error goes on the card
     { keepPreviousData: true, onError: () => {} },
   );
+
+  useRefreshWhileVisible(revalidate, 60);
 
   const summary = data ? getStatusSummary(data.monitors, data.heartbeats) : undefined;
   const actions = (
