@@ -132,6 +132,21 @@
       "mode": "view"
     },
     {
+      "name": "addTask",
+      "title": "Quick Add Task",
+      "subtitle": "Craft",
+      "description": "Add a task to your Craft Inbox using your Craft API connection.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "title",
+          "type": "text",
+          "placeholder": "Task Title",
+          "required": true
+        }
+      ]
+    },
+    {
       "name": "manageSpaces",
       "title": "Manage Spaces",
       "subtitle": "Craft",
@@ -141,6 +156,7 @@
   ],
   "dependencies": {
     "@raycast/api": "^1.104.11",
+    "@raycast/utils": "^2.3.3",
     "chrono-node": "^2.9.0"
   },
   "devDependencies": {
