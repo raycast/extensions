@@ -74,12 +74,12 @@ export default function OnCallNowWidget() {
       {rows.map((row) => {
         const users = row.shift?.users ?? [];
         const isEveryoneOnHoliday = users.length > 0 && users.every((user) => user.on_holiday);
-        // The icon says when: a filled circle is on call now (green, orange when they're away, red when it's nobody),
+        // The icon says when: a person is on call now (green, orange when they're away, red when it's nobody),
         // an arrow is up next on that schedule, and a clock is later
         const when = {
           current: {
             tooltip: "On call now",
-            source: Icon.CircleFilled,
+            source: users.length > 1 ? Icon.TwoPeople : Icon.Person,
             tintColor: users.length === 0 ? Color.Red : isEveryoneOnHoliday ? Color.Orange : Color.Green,
           },
           next: { tooltip: "Up next", source: Icon.ArrowRightCircle, tintColor: Color.Blue },
