@@ -2,7 +2,7 @@
 
 Shorten links with [Fupi](https://fupi.to) without leaving Raycast. Make a short link from whatever you are looking at, find and edit the links you have made, share them as QR codes, see who clicked, and set up your own short domain.
 
-![Shorten Link](metadata/fupi-1.png)
+![Shorten Link](media/shorten-link.png)
 
 ## Getting started
 
@@ -40,7 +40,7 @@ To sign out or switch accounts, choose **Sign Out of Fupi** from the actions in 
 
 ### Search Links
 
-![Search Links](metadata/fupi-2.png)
+![Search Links](media/search-links.png)
 
 Press Enter to copy the short link. Other actions:
 
@@ -60,7 +60,7 @@ Turning a link off stops it forwarding but keeps it, with its clicks, so you can
 
 ### Manage Domains
 
-![Manage Domains](metadata/fupi-4.png)
+![Manage Domains](media/domain-detail.png)
 
 Your plan's Fupi domains are always ready. To use your own, like `go.example.com`:
 
