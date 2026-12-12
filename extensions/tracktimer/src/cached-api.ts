@@ -1,7 +1,11 @@
 import { type ActiveTimer, ApiError, type Client, type Project, type TrackTimerApi } from "./api";
+import { recentEntries } from "./model";
 import type { QueryCache } from "./query-cache";
 
 type History = Awaited<ReturnType<TrackTimerApi["getEntries"]>>;
+const RECENT_TIMERS = "recent-timers";
+// Refresh both together since the running timer changes which five choices are eligible.
+const TIMER_TTL = 15_000;
 
 export function cachedApi(api: TrackTimerApi, cache: QueryCache) {
   const cachedTimer = () => {
@@ -25,32 +29,52 @@ export function cachedApi(api: TrackTimerApi, cache: QueryCache) {
       throw error;
     }
   }
+  const getProjects = (clientId: string, force = false) =>
+    read(`projects:${clientId}`, 300_000, () => api.getProjects(clientId), force);
+
+  async function trackablePage(cursor?: string, force = false): Promise<History> {
+    const page = await api.getEntries(cursor);
+    const candidates = recentEntries(page.entries);
+    // History includes archived and unassigned work. The project picker only lists
+    // assigned projects on active clients. Share its cache across both commands.
+    const clients = [...new Set(candidates.map((entry) => entry.clientId))];
+    const projects = new Set<string>();
+    for (let i = 0; i < clients.length; i += 5) {
+      const lists = await Promise.all(clients.slice(i, i + 5).map((id) => getProjects(id, force)));
+      for (const project of lists.flat()) projects.add(project.id);
+    }
+    return {
+      entries: candidates.filter((entry) => projects.has(entry.projectId)),
+      nextCursor: page.nextCursor,
+    };
+  }
   return {
     cached: {
       timer: cachedTimer,
-      entries: () => cache.read<History>("entries")?.data,
+      entries: () => cache.read<History>(RECENT_TIMERS)?.data,
       clients: () => cache.read<Client[]>("clients")?.data,
       projects: (clientId: string) => cache.read<Project[]>(`projects:${clientId}`)?.data,
     },
     api: {
       async getTimer(force = false) {
-        const result = await read("timer", 15_000, () => api.getTimer(), force);
+        const result = await read("timer", TIMER_TTL, () => api.getTimer(), force);
         const confirmed = cachedTimer();
         return confirmed === undefined ? result : confirmed;
       },
       getEntries: (cursor?: string, force = false) =>
-        cursor ? api.getEntries(cursor) : read("entries", 60_000, () => api.getEntries(), force),
+        cursor
+          ? trackablePage(cursor, force)
+          : read(RECENT_TIMERS, TIMER_TTL, () => trackablePage(undefined, force), force),
       getClients: (force = false) => read("clients", 300_000, () => api.getClients(), force),
-      getProjects: (clientId: string, force = false) =>
-        read(`projects:${clientId}`, 300_000, () => api.getProjects(clientId), force),
+      getProjects,
     },
     confirmTimer(timer: ActiveTimer | null) {
       cache.write("timer", timer);
-      cache.invalidate("entries");
+      cache.invalidate(RECENT_TIMERS);
     },
     invalidateTimers() {
       cache.invalidate("timer");
-      cache.invalidate("entries");
+      cache.invalidate(RECENT_TIMERS);
     },
   };
 }

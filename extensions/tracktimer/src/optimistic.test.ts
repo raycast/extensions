@@ -113,6 +113,9 @@ describe("optimistic timer actions", () => {
       start.click();
     });
     expect(screen.getByRole("region", { name: "Running" }).textContent).toContain("Recent work");
+    expect(screen.getByRole("region", { name: "Recent timers" }).textContent).not.toContain(
+      "Recent work",
+    );
     expect(mocks.execute).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("button", { name: "Stop Timer" })).toBeNull();
     const confirmed = { ...active, note: "Confirmed work", elapsedSeconds: 7 };
@@ -130,6 +133,9 @@ describe("optimistic timer actions", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Start Timer Again" }));
     expect(screen.queryByText("Existing work")).toBeNull();
     await act(async () => request.reject(new Error("Start rejected")));
+    expect(screen.getByRole("region", { name: "Recent timers" }).textContent).toContain(
+      "Recent work",
+    );
     expect(screen.getByRole("region", { name: "Running" }).textContent).toContain("Existing work");
     expect(mocks.showFailureToast).toHaveBeenCalledWith(expect.any(Error), {
       title: "Timer action failed",
@@ -155,11 +161,17 @@ describe("optimistic timer actions", () => {
 
 it("renders cached timers immediately while server requests are unresolved", () => {
   mocks.cachedTimer.mockReturnValue(active);
-  mocks.cachedEntries.mockReturnValue({ entries: [entry], nextCursor: null });
+  mocks.cachedEntries.mockReturnValue({
+    entries: [{ ...entry, id: "previous", note: " Existing work " }, entry],
+    nextCursor: null,
+  });
   mocks.getTimer.mockReturnValue(new Promise(() => {}));
   mocks.getEntries.mockReturnValue(new Promise(() => {}));
   render(createElement(Command));
   expect(screen.getByRole("region", { name: "Running" }).textContent).toContain("Existing work");
+  expect(screen.getByRole("region", { name: "Recent timers" }).textContent).not.toContain(
+    "Existing work",
+  );
   expect(screen.getByRole("button", { name: "Start Timer Again" })).toBeTruthy();
 });
 
