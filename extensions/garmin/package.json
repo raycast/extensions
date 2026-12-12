@@ -67,7 +67,7 @@
     "@types/react": "19.3.3",
     "eslint": "^10.13.0",
     "prettier": "^3.9.10",
-    "typescript": "^7.0.2"
+    "typescript": "^6.0.3"
   },
   "scripts": {
     "build": "ray build",
