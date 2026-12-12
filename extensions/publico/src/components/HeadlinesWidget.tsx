@@ -25,7 +25,7 @@ function BrowseAction({ feed }: { feed: WidgetFeed }) {
 export function HeadlinesWidget({ feed }: { feed: WidgetFeed }) {
   // Keyed by the feed so each choice keeps its own cached result. Toasts throw
   // during a widget run, so errors are shown by the card's empty state.
-  const { data, error, isLoading } = useCachedPromise(
+  const { data, error, isLoading, revalidate } = useCachedPromise(
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     (_feed: string) => feed.fetch(),
     [feed.feed],
@@ -42,6 +42,13 @@ export function HeadlinesWidget({ feed }: { feed: WidgetFeed }) {
       isLoading={isLoading}
       actions={
         <ActionPanel>
+          {errorMessage ? (
+            <Action
+              title="Retry"
+              icon={Icon.ArrowClockwise}
+              onAction={() => revalidate()}
+            />
+          ) : null}
           <BrowseAction feed={feed} />
           <Action.OpenInBrowser
             title={`Open ${feed.label} in Browser`}

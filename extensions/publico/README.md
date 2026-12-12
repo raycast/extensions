@@ -79,6 +79,7 @@ Click a headline to open it in your browser, or hover over its picture to see wh
 
 | Action                   | Where                | What it does                                          |
 | ------------------------ | -------------------- | ----------------------------------------------------- |
+| `Retry`                  | Widget               | Loads the headlines again, after a failed load        |
 | `Open Browse <Feed>`     | Widget and headlines | Opens the matching `Browse` command inside Raycast    |
 | `Open <Feed> in Browser` | Widget               | Opens that feed's page on publico.pt                  |
 | `Open in Browser`        | Headlines            | Opens the article on publico.pt                       |

@@ -96,6 +96,12 @@ describe("stripHtml", () => {
     expect(stripHtml("&amp;#233;")).toBe("&#233;");
   });
 
+  it("decodes each entity once when a numeric one spells an ampersand", () => {
+    // "&#38;lt;" is the literal text "&lt;", not a less-than sign.
+    expect(stripHtml("&#38;lt;")).toBe("&lt;");
+    expect(stripHtml("&#x26;amp;")).toBe("&amp;");
+  });
+
   it("still decodes named entities alongside numeric ones", () => {
     expect(stripHtml("a &amp; b &#39;c&#39;")).toBe("a & b 'c'");
   });
