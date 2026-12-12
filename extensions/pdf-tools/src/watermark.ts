@@ -12,10 +12,12 @@ export default async function Command(props: {
   arguments: {
     text: string;
     fontSize?: string;
+    secondLine?: string;
   };
 }) {
   try {
-    const { text, fontSize } = props.arguments;
+    const { text, fontSize, secondLine } = props.arguments;
+    const watermarkText = secondLine?.trim() ? `${text}\n${secondLine}` : text;
     const preferences = getPreferenceValues<Preferences>();
     const transparency = parseFloat(preferences.transparency);
     const rotation = parseInt(preferences.rotation);
@@ -44,7 +46,7 @@ export default async function Command(props: {
         title: `Watermarking "${path.basename(item.path)}"`,
       });
 
-      await watermark(item.path, text, transparency, rotation, fontSize ? parseInt(fontSize) : undefined);
+      await watermark(item.path, watermarkText, transparency, rotation, fontSize ? parseInt(fontSize) : undefined);
     }
 
     await showToast({

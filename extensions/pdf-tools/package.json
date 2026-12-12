@@ -150,6 +150,12 @@
               "value": "72"
             }
           ]
+        },
+        {
+          "name": "secondLine",
+          "type": "text",
+          "placeholder": "Second line (optional)",
+          "required": false
         }
       ],
       "preferences": [

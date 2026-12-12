@@ -1,5 +1,9 @@
 # PDF Tools Changelog
 
+## [Multiline Watermarks] - {PR_MERGE_DATE}
+
+- Add an optional second line to the Watermark PDF command.
+
 ## [Improvements] - 2026-01-19
 
 - Add support for third-party file managers.
