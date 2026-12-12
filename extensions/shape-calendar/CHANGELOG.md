@@ -1,5 +1,10 @@
 # Shape Calendar Changelog
 
+## [Nutrition Widget] - {PR_MERGE_DATE}
+
+- Add today's logged calories, protein, carbs, and fat to Root Search
+- Show missing nutrition values as a dash, with existing daily targets on hover
+
 ## [Training Widgets] - 2026-12-11
 
 - Add Today & Next, showing today's workouts and the next planned session

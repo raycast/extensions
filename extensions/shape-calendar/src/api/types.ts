@@ -196,3 +196,18 @@ export type HealthMetricsResponse = {
   }[];
   total: number;
 };
+
+export type NutritionValues = Partial<
+  Record<"energyKcal" | "proteinG" | "carbsG" | "fatG", number>
+>;
+
+export type NutritionResponse = {
+  from: string;
+  to: string;
+  days: {
+    date: string;
+    logged: boolean;
+    totals: NutritionValues;
+    target?: { values: NutritionValues };
+  }[];
+};
