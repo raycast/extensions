@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Cerulean Jobs] - {PR_MERGE_DATE}
+
+- Search open roles at luxury houses, read a listing in full and find similar roles with Cerulean. Raycast connects directly to the hosted MCP server without an account or API key.
+
 ## [Add Neuro Home and NeurLead AI CRM MCP Servers] - 2026-12-11
 
 - Add Neuro Home (book, track, move or cancel a home repair or handyman visit from your AI assistant) and NeurLead AI CRM (run a home-service business CRM from your AI assistant) to the official registry. Both are hosted Streamable HTTP servers with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
