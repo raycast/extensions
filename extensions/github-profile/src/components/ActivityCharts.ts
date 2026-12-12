@@ -25,9 +25,11 @@ export function summarizeActivityBreakdown(
   today = new Date(),
 ): ActivityBreakdown {
   const todayKey = today.toISOString().slice(0, 10);
+  const firstDay = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 11, 1));
+  const firstDayKey = firstDay.toISOString().slice(0, 10);
   const days = weeks
     .flatMap((week) => week.contributionDays)
-    .filter((day) => day.date <= todayKey)
+    .filter((day) => day.date >= firstDayKey && day.date <= todayKey)
     .sort((a, b) => a.date.localeCompare(b.date));
 
   const monthMap = new Map<string, MonthlyTotal>();
@@ -74,11 +76,9 @@ export function generateActivityChartsSVG(
 
   const width = 720;
   const height = 340;
-  const breakdown = summarizeActivityBreakdown(weeks, today);
-  const months = breakdown.months.slice(-12);
-  const monthlyTotal = months.reduce((sum, month) => sum + month.count, 0);
+  const { months, weekdays, total } = summarizeActivityBreakdown(weeks, today);
   const maxMonth = Math.max(1, ...months.map((m) => m.count));
-  const maxWeekday = Math.max(1, ...breakdown.weekdays.map((d) => d.count));
+  const maxWeekday = Math.max(1, ...weekdays.map((d) => d.count));
 
   let svg = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
     <title>GitHub activity breakdown</title>
@@ -88,7 +88,7 @@ export function generateActivityChartsSVG(
   // Top card: Monthly contributions
   svg += `<rect x="20" y="20" width="${width - 40}" height="172" rx="12" fill="${surface}"/>
     <text x="36" y="44" font-size="14" font-weight="600" fill="${text}">Monthly contributions</text>
-    <text x="${width - 36}" y="44" text-anchor="end" font-size="11" fill="${muted}">${monthlyTotal.toLocaleString("en-US")} total</text>`;
+    <text x="${width - 36}" y="44" text-anchor="end" font-size="11" fill="${muted}">${total.toLocaleString("en-US")} total</text>`;
 
   const chartLeft = 36;
   const chartWidth = width - 72;
@@ -113,12 +113,12 @@ export function generateActivityChartsSVG(
 
   const wdLeft = 36;
   const wdWidth = width - 72;
-  const wdSlot = wdWidth / breakdown.weekdays.length;
+  const wdSlot = wdWidth / weekdays.length;
   const wdBarWidth = Math.min(48, wdSlot - 18);
   const wdBottom = 290;
   const wdMaxHeight = 40;
 
-  breakdown.weekdays.forEach((day, index) => {
+  weekdays.forEach((day, index) => {
     const x = wdLeft + index * wdSlot + (wdSlot - wdBarWidth) / 2;
     const rawHeight = day.count > 0 ? Math.max(4, Math.round((day.count / maxWeekday) * wdMaxHeight)) : 2;
     const y = wdBottom - rawHeight;

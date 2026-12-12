@@ -375,7 +375,7 @@ test("Public Activity Charts render self-contained SVG charts without third-part
   assert.match(unavailableMd, /Contribution calendar data is not available yet/);
 });
 
-test("Monthly chart total only sums the 12 displayed months when a rolling year spans 13 months.", () => {
+test("Both charts use the same 12 calendar months when a rolling year spans 13 months.", () => {
   const weeks = [
     {
       contributionDays: [
@@ -395,7 +395,14 @@ test("Monthly chart total only sums the 12 displayed months when a rolling year 
       ],
     },
   ];
-  const svgUrl = generateActivityChartsSVG(weeks, "light", new Date("2026-11-13T12:00:00Z"));
+  const today = new Date("2026-11-13T12:00:00Z");
+  const { months, weekdays, total } = summarizeActivityBreakdown(weeks, today);
+  assert.equal(months.length, 12);
+  assert.equal(months[0].key, "2025-12");
+  assert.equal(total, 15);
+  assert.equal(months.reduce((sum, month) => sum + month.count, 0), total);
+  assert.equal(weekdays.reduce((sum, weekday) => sum + weekday.count, 0), total);
+  const svgUrl = generateActivityChartsSVG(weeks, "light", today);
   const svg = decodeURIComponent(svgUrl.split(",")[1]);
   assert.match(svg, />15 total<\/text>/);
   assert.doesNotMatch(svg, />24 total<\/text>/);
