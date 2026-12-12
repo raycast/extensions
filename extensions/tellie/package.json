@@ -1,0 +1,93 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "tellie",
+  "title": "Tellie",
+  "description": "Send selected text or the clipboard to Tellie in your Mac notch, and post or clear quick status lines.",
+  "icon": "extension-icon.png",
+  "author": "steve_chazin",
+  "categories": [
+    "Productivity",
+    "Developer Tools"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "keywords": [
+    "teleprompter",
+    "notch",
+    "prompter",
+    "script",
+    "status"
+  ],
+  "commands": [
+    {
+      "name": "send-selection",
+      "title": "Send Selection to Tellie",
+      "description": "Park the selected text in the notch, ready to read as a teleprompter.",
+      "mode": "no-view"
+    },
+    {
+      "name": "send-clipboard",
+      "title": "Send Clipboard to Tellie",
+      "description": "Park the text on your clipboard in the notch, ready to read as a teleprompter.",
+      "mode": "no-view"
+    },
+    {
+      "name": "pulse",
+      "title": "Pulse",
+      "subtitle": "Tellie",
+      "description": "Post a one-line status to the notch, optionally with a link that opens when you click the row.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "text",
+          "type": "text",
+          "placeholder": "Status",
+          "required": true
+        },
+        {
+          "name": "link",
+          "type": "text",
+          "placeholder": "Link (optional)",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "clear-notch",
+      "title": "Clear Notch",
+      "subtitle": "Tellie",
+      "description": "Clear every status line and parked text from the notch.",
+      "mode": "no-view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "source",
+      "type": "textfield",
+      "title": "Source Name",
+      "description": "The label shown beside your lines in the notch.",
+      "default": "Raycast",
+      "required": false
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.16.2"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "22.13.10",
+    "@types/react": "19.0.12",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
