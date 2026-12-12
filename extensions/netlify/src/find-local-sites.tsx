@@ -15,6 +15,7 @@ import { homedir } from 'os';
 import path from 'path';
 
 import { OpenOnNetlify, OpenRepo } from './components/actions';
+import { LoadErrorView } from './components/load-error';
 import { findLocalSites, parseScanPaths } from './utils/local-sites';
 import { formatDate } from './utils/format';
 import { Directory } from './utils/interfaces';
@@ -25,7 +26,12 @@ const SCAN_DEPTH = 4;
 export default function Command() {
   const { scanPath } = getPreferenceValues<Preferences.FindLocalSites>();
 
-  const { data: dirs, isLoading } = useCachedPromise(
+  const {
+    data: dirs,
+    isLoading,
+    error,
+    revalidate,
+  } = useCachedPromise(
     async (scanPath: string) => {
       const { found, missing } = parseScanPaths(scanPath, homedir());
       if (missing.length > 0) {
@@ -39,7 +45,7 @@ export default function Command() {
       return findLocalSites(found, SCAN_DEPTH);
     },
     [scanPath],
-    { keepPreviousData: true },
+    { keepPreviousData: true, onError: () => {} },
   );
 
   const { data: textEditor } = usePromise(getDefaultTextEditor);
@@ -50,10 +56,14 @@ export default function Command() {
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Filter local sites...">
-      <List.EmptyView
-        title="No Netlify Folders Found"
-        description={`Searched ${scanPath}. Run \`netlify link\` in a repo to link it.`}
-      />
+      {error ? (
+        <LoadErrorView error={error} what="Local Sites" onRetry={revalidate} />
+      ) : (
+        <List.EmptyView
+          title="No Netlify Folders Found"
+          description={`Searched ${scanPath}. Run \`netlify link\` in a repo to link it.`}
+        />
+      )}
       {sections.map((section) => (
         <List.Section
           key={section.title}

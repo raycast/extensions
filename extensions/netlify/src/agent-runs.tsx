@@ -3,8 +3,8 @@ import { useCachedPromise } from '@raycast/utils';
 import { useState } from 'react';
 
 import AgentRunListView from './components/agent-runs';
+import { LoadErrorView } from './components/load-error';
 import api from './utils/api';
-import { handleNetworkError } from './utils/helpers';
 import { Site } from './utils/interfaces';
 
 /**
@@ -12,7 +12,7 @@ import { Site } from './utils/interfaces';
  * site would take a request per site.
  */
 export default function Command() {
-  const { data, isLoading } = useCachedPromise(
+  const { data, isLoading, error, revalidate } = useCachedPromise(
     async () => {
       const [{ data: sites }, user] = await Promise.all([
         api.getSites(''),
@@ -25,7 +25,7 @@ export default function Command() {
       };
     },
     [],
-    { onError: handleNetworkError },
+    { onError: () => {} },
   );
   const [siteId, setSiteId] = useState('');
   const sites = [...(data?.favorites ?? []), ...(data?.others ?? [])];
@@ -37,6 +37,13 @@ export default function Command() {
       <SiteSection title="Sites" sites={data?.others ?? []} />
     </List.Dropdown>
   );
+  if (error && !data) {
+    return (
+      <List>
+        <LoadErrorView error={error} what="Sites" onRetry={revalidate} />
+      </List>
+    );
+  }
   if (data && sites.length === 0) {
     return (
       <List>
