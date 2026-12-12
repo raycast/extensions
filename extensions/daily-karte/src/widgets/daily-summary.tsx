@@ -43,9 +43,8 @@ export default function DailySummary() {
       </Widget.List>
     );
   }
-  if (!today) return <Widget.List isLoading />;
 
-  const empty = today.entries.length === 0;
+  const empty = !today?.entries.length;
   const openToday = (
     <Action
       title="Open Today"
@@ -66,21 +65,22 @@ export default function DailySummary() {
       layout={Widget.List.Layout.Rows}
       isLoading={loading}
       actions={
-        <ActionPanel>
-          {empty ? record : openToday}
-          {empty ? openToday : record}
-          <Action
-            title="Open This Week"
-            icon={Icon.Calendar}
-            onAction={() => launchCommand({ name: "this-week", type: LaunchType.UserInitiated })}
-          />
-          <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={refresh} />
-        </ActionPanel>
+        today && (
+          <ActionPanel>
+            {empty ? record : openToday}
+            {empty ? openToday : record}
+            <Action
+              title="Open This Week"
+              icon={Icon.Calendar}
+              onAction={() => launchCommand({ name: "this-week", type: LaunchType.UserInitiated })}
+            />
+            <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={refresh} />
+          </ActionPanel>
+        )
       }
     >
-      {empty ? (
-        <Widget.EmptyState title="No Activities Today" subtitle="Record your first activity" />
-      ) : (
+      <Widget.EmptyState title="No Activities Today" subtitle="Record your first activity" />
+      {!empty && (
         <Widget.List.Item
           icon="icon.png"
           title="Today"
@@ -89,7 +89,7 @@ export default function DailySummary() {
         />
       )}
       {/* Raycast allows 12 rows, including the daily total. */}
-      {today.entries.slice(0, 11).map((entry) => (
+      {today?.entries.slice(0, 11).map((entry) => (
         <Widget.List.Item
           key={entry.id}
           icon={activityIcon(entry)}
