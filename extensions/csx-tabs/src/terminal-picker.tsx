@@ -7,6 +7,8 @@ import {
   LocalStorage,
   PopToRootType,
   showHUD,
+  showToast,
+  Toast,
   useNavigation,
 } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
@@ -66,7 +68,7 @@ export function TerminalPicker({
       return;
     }
     await saveTerminal(t.id, onSaved);
-    await showHUD(`Default terminal: ${t.name}`);
+    await showToast({ style: Toast.Style.Success, title: `Default terminal: ${t.name}` });
     pop();
   }
 

@@ -129,11 +129,13 @@ function ClosedActions({
   saved,
   savedId,
   onSaved,
+  reload,
 }: {
   session: ClosedSession;
   saved: TerminalChoice | undefined;
   savedId: string | undefined;
   onSaved: (id: string) => void;
+  reload: () => void;
 }) {
   const { push } = useNavigation();
   return (
@@ -178,6 +180,12 @@ function ClosedActions({
           shortcut={Keyboard.Shortcut.Common.CopyPath}
         />
       )}
+      <Action
+        title="Refresh"
+        icon={Icon.ArrowClockwise}
+        shortcut={Keyboard.Shortcut.Common.Refresh}
+        onAction={reload}
+      />
     </ActionPanel>
   );
 }
@@ -287,7 +295,9 @@ export function TabsList({ agentsOnly }: { agentsOnly: boolean }) {
               subtitle={closedSubtitle(c)}
               keywords={closedKeywords(c)}
               accessories={[...originAccessory(c.origin), ...(c.updated_at ? [lastActive(c.updated_at)] : [])]}
-              actions={<ClosedActions session={c} saved={saved} savedId={savedId} onSaved={saveId} />}
+              actions={
+                <ClosedActions session={c} saved={saved} savedId={savedId} onSaved={saveId} reload={revalidate} />
+              }
             />
           ))}
         </List.Section>
