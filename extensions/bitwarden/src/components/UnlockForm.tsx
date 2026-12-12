@@ -5,7 +5,7 @@ import { LOCAL_STORAGE_KEY } from "~/constants/general";
 import { useBitwarden } from "~/context/bitwarden";
 import { treatError } from "~/utils/debug";
 import { captureException } from "~/utils/development";
-import { InvalidSessionTokenError } from "~/utils/errors";
+import { BiometricTimeoutError, BiometricUnlockError, InvalidSessionTokenError } from "~/utils/errors";
 import useVaultMessages from "~/utils/hooks/useVaultMessages";
 import { useLocalStorageItem } from "~/utils/localstorage";
 import { platform } from "~/utils/platform";
@@ -19,12 +19,33 @@ type UnlockFormProps = {
 const UnlockForm = ({ pendingAction = Promise.resolve() }: UnlockFormProps) => {
   const bitwarden = useBitwarden();
   const { userMessage, serverMessage, shouldShowServer } = useVaultMessages();
+  const { biometricUnlock: biometricUnlockPreference } = getPreferenceValues<AllPreferences>();
+  const biometricsAvailable = !!biometricUnlockPreference && platform === "macos";
 
   const [isLoading, setLoading] = useState(false);
   const [unlockError, setUnlockError] = useState<string>();
   const [showPassword, setShowPassword] = useState(false);
   const [password, setPassword] = useState("");
   const [lockReason, { remove: clearLockReason }] = useLocalStorageItem(LOCAL_STORAGE_KEY.VAULT_LOCK_REASON);
+
+  /** Logs in with the stored API key when needed. Returns `false` (after surfacing the error) when login failed. */
+  async function ensureAuthenticated(toast: Toast): Promise<boolean> {
+    const { error, result: vaultState } = await bitwarden.status();
+    if (error) throw error;
+
+    if (vaultState.status === "unauthenticated") {
+      toast.title = "Logging in...";
+      const { error: loginError } = await bitwarden.login();
+      if (loginError) {
+        await handleUnlockError(loginError, {
+          title: "Failed to log in",
+          fallbackMessage: `Please check your ${shouldShowServer ? "Server URL, " : ""}API Key and Secret.`,
+        });
+        return false;
+      }
+    }
+    return true;
+  }
 
   async function onSubmit(args?: { retryInvalidSessionToken?: boolean }) {
     if (password.length === 0) return;
@@ -43,21 +64,7 @@ const UnlockForm = ({ pendingAction = Promise.resolve() }: UnlockFormProps) => {
         style: Toast.Style.Animated,
       });
 
-      const { error, result: vaultState } = await bitwarden.status();
-      if (error) throw error;
-
-      if (vaultState.status === "unauthenticated") {
-        try {
-          toast.title = "Logging in...";
-          const { error: loginError } = await bitwarden.login();
-          if (loginError) throw loginError;
-        } catch (error) {
-          return handleUnlockError(error, {
-            title: "Failed to log in",
-            fallbackMessage: `Please check your ${shouldShowServer ? "Server URL, " : ""}API Key and Secret.`,
-          });
-        }
-      }
+      if (!(await ensureAuthenticated(toast))) return;
 
       toast.title = "Unlocking vault...";
       const { error: unlockError } = await bitwarden.unlock(password);
@@ -80,6 +87,52 @@ const UnlockForm = ({ pendingAction = Promise.resolve() }: UnlockFormProps) => {
       await handleUnlockError(error, {
         title: "Failed to unlock vault",
         fallbackMessage: "Please check your credentials",
+      });
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function onSubmitBiometric() {
+    // Animated toasts persist until explicitly hidden and survive the window hiding —
+    // always close the "Validating..." spinner when the flow ends, no matter how.
+    let validatingToast: Toast | undefined;
+    try {
+      setLoading(true);
+      setUnlockError(undefined);
+
+      await pendingAction;
+
+      const toast = (validatingToast = await showToast({
+        title: "Validating...",
+        message: "Please wait",
+        style: Toast.Style.Animated,
+      }));
+
+      if (!(await ensureAuthenticated(toast))) return;
+
+      // Detectable problems (CLI too old, desktop app closed) are reported in the form
+      // while the window is still open.
+      const { error: availabilityError } = await bitwarden.ensureBiometricsAvailable();
+      if (availabilityError) throw availabilityError;
+
+      // The password field stays mounted while the dialog is up, so the window remains
+      // visible during the fingerprint prompt.
+      const { error: biometricError } = await bitwarden.unlockWithBiometrics();
+      if (biometricError) throw biometricError;
+
+      await clearLockReason();
+      await validatingToast?.hide();
+      // The window never hid, so there is nothing to bring back — the session state
+      // update swaps this form for the vault list directly.
+    } catch (error) {
+      // Hide the spinner before showing any outcome: Raycast keeps a single toast, and
+      // hiding the spinner handle afterwards would take the outcome toast down with it.
+      await validatingToast?.hide();
+      const guidance = error instanceof BiometricUnlockError ? error.message : "Unlock with your master password below";
+      await handleUnlockError(error, {
+        title: error instanceof BiometricTimeoutError ? "Touch ID timed out" : "Touch ID unlock failed",
+        fallbackMessage: guidance,
       });
     } finally {
       setLoading(false);
@@ -114,6 +167,10 @@ const UnlockForm = ({ pendingAction = Promise.resolve() }: UnlockFormProps) => {
     passwordFieldId = "plainPassword";
   }
 
+  // Plain ↵ adapts to intent: with an empty password it goes to Touch ID (nothing to
+  // submit), once the user types it goes to the password unlock. ⌘↵ always offers Touch ID.
+  const biometricPrimary = biometricsAvailable && password.length === 0;
+
   return (
     <Form
       isLoading={isLoading}
@@ -122,14 +179,31 @@ const UnlockForm = ({ pendingAction = Promise.resolve() }: UnlockFormProps) => {
         isLoading ? undefined : (
           <ActionPanel>
             <>
-              <Action.SubmitForm
-                icon={Icon.LockUnlocked}
-                title="Submit"
-                onSubmit={onSubmit}
-                // Single-line form, so plain ↵ is safe and what people expect for a password prompt.
-                // Raycast's form default (⌘↵) keeps working too.
-                shortcut={{ key: "return", modifiers: [] }}
-              />
+              {biometricPrimary ? (
+                <Action
+                  icon={Icon.Fingerprint}
+                  title="Unlock with Touch ID"
+                  onAction={onSubmitBiometric}
+                  shortcut={{ key: "return", modifiers: [] }}
+                />
+              ) : (
+                <Action.SubmitForm
+                  icon={Icon.LockUnlocked}
+                  title="Submit"
+                  onSubmit={onSubmit}
+                  // Single-line form, so plain ↵ is safe and what people expect for a password prompt.
+                  // Raycast's form default (⌘↵) keeps working too.
+                  shortcut={{ key: "return", modifiers: [] }}
+                />
+              )}
+              {biometricsAvailable && !biometricPrimary && (
+                <Action
+                  icon={Icon.Fingerprint}
+                  title="Unlock with Touch ID"
+                  onAction={onSubmitBiometric}
+                  shortcut={{ key: "return", modifiers: ["cmd"] }}
+                />
+              )}
               <Action
                 icon={showPassword ? Icon.EyeDisabled : Icon.Eye}
                 title={showPassword ? "Hide Password" : "Show Password"}
@@ -152,25 +226,30 @@ const UnlockForm = ({ pendingAction = Promise.resolve() }: UnlockFormProps) => {
     >
       {shouldShowServer && <Form.Description title="Server URL" text={serverMessage} />}
       <Form.Description title="Vault Status" text={userMessage} />
-      {isLoading ? (
-        // Form fields have no `disabled` prop, so swap the input for read-only text to lock the form.
-        // The password stays in state and the field comes back (refocused) if unlocking fails.
-        <Form.Description title="Master Password" text="⏳ Unlocking your vault, please wait" />
-      ) : (
-        <>
-          <PasswordField
-            id={passwordFieldId}
-            title="Master Password"
-            value={password}
-            onChange={setPassword}
-            ref={(field) => field?.focus()}
-          />
-          <Form.Description
-            title=""
-            text={`Press ${platform === "macos" ? "⌥" : "Alt"}+E to ${showPassword ? "hide" : "show"} password`}
-          />
-        </>
-      )}
+      {/* The field stays mounted even while unlocking: unmounting the focused input
+      makes Raycast hide as soon as the system Touch ID dialog takes focus. The password
+      stays in state and the hint text doubles as the loading indicator. */}
+      <PasswordField
+        id={passwordFieldId}
+        title="Master Password"
+        value={password}
+        onChange={setPassword}
+        ref={(field) => field?.focus()}
+      />
+      <Form.Description
+        title=""
+        text={
+          isLoading
+            ? "⏳ Unlocking your vault, please wait"
+            : biometricsAvailable
+            ? password.length === 0
+              ? `Press ↵ to unlock with Touch ID — the window stays visible while you confirm. ${
+                  platform === "macos" ? "⌥" : "Alt"
+                }+E toggles the password`
+              : "Press ↵ to submit the password, or ⌘↵ to unlock with Touch ID"
+            : `Press ${platform === "macos" ? "⌥" : "Alt"}+E to ${showPassword ? "hide" : "show"} password`
+        }
+      />
       {!!lockReason && (
         <>
           <Form.Description title="ℹ️" text={lockReason} />
