@@ -1,11 +1,19 @@
-import { Action, ActionPanel, Icon, List } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Icon,
+  LaunchProps,
+  List,
+  useNavigation,
+} from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DeleteAction } from "./delete-action";
 import { useSearchAll } from "./use-search-all";
 import { PostFilter, statusOf } from "./bear-api";
 import { bear } from "./connection";
-import { EditPostAction, PostLinks, PostView } from "./post-view";
+import { DraftEditor, EditPostAction, PostLinks, PostView } from "./post-view";
+import type { PostLaunchContext } from "./widget-actions";
 
 const filters = {
   all: "All Posts and Pages",
@@ -22,17 +30,50 @@ const statuses = {
 } as const;
 type Filter = PostFilter;
 
-export default function BrowsePosts() {
-  const [filter, setFilter] = useState<Filter>("all");
-  return <Posts key={filter} filter={filter} setFilter={setFilter} />;
+function isFilter(value: unknown): value is Filter {
+  return typeof value === "string" && Object.hasOwn(filters, value);
+}
+
+export default function BrowsePosts({
+  launchContext,
+}: LaunchProps<{ launchContext: PostLaunchContext }>) {
+  const [filter, setFilter] = useState<Filter>(
+    isFilter(launchContext?.filter) ? launchContext.filter : "all",
+  );
+  const { push } = useNavigation();
+  const initialDraft = useRef(
+    typeof launchContext?.editUid === "string"
+      ? launchContext.editUid
+      : undefined,
+  );
+  const [editing, setEditing] = useState(Boolean(initialDraft.current));
+
+  // Keep the list under the editor for Esc, but defer its request until it's visible.
+  useEffect(() => {
+    const uid = initialDraft.current;
+    if (!uid) return;
+    initialDraft.current = undefined;
+    push(<DraftEditor uid={uid} />, () => setEditing(false));
+  }, [push]);
+
+  return (
+    <Posts
+      key={filter}
+      filter={filter}
+      setFilter={setFilter}
+      editing={editing}
+    />
+  );
 }
 
 function Posts({
   filter,
   setFilter,
+  editing,
 }: {
   filter: Filter;
   setFilter: (filter: Filter) => void;
+  editing: boolean;
 }) {
   const [search, setSearch] = useState("");
   const [total, setTotal] = useState<number>();
@@ -53,7 +94,7 @@ function Posts({
         };
       },
     [filter],
-    { abortable },
+    { abortable, execute: !editing },
   );
   const term = search.trim().toLowerCase();
   const { searchAll, setSearchAll, hasMore } = useSearchAll(
@@ -71,7 +112,7 @@ function Posts({
   );
   return (
     <List
-      isLoading={isLoading}
+      isLoading={editing || isLoading}
       searchBarPlaceholder="Filter by title, slug, or tag…"
       searchText={search}
       onSearchTextChange={(text) => {
@@ -85,10 +126,7 @@ function Posts({
           tooltip="Content Filter"
           value={filter}
           onChange={(value) => {
-            const selected = (Object.keys(filters) as Filter[]).find(
-              (key) => key === value,
-            );
-            if (selected) setFilter(selected);
+            if (isFilter(value)) setFilter(value);
           }}
         >
           {Object.entries(filters).map(([value, title]) => (
