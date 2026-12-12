@@ -40,7 +40,10 @@ export interface ReadState {
   /** By `<channel>:<root>`: true follows, false unfollows, absent is automatic. */
   follows: Map<string, boolean>;
   muted: Set<string>;
-  /** False when a record could not be read, so counts may come out too high. */
+  /**
+   * False when a record could not be read. Without a read position a count comes
+   * out too high, and without a followed thread too low, so it bounds nothing.
+   */
   complete: boolean;
 }
 

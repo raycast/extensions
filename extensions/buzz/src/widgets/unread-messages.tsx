@@ -11,8 +11,9 @@ function forMeFirst(items: UnreadChannel[]): UnreadChannel[] {
 
 /** A card has no room for a warning, so a count that may be off says so itself. */
 function unreadCount(count: number, { complete, readStateComplete }: UnreadListing) {
+  // First, because without all of the read state "at least" is no longer true.
+  if (!readStateComplete) return { text: `~${count}`, tooltip: `${count} unread, but the count may be off` };
   if (!complete) return { text: `${count}+`, tooltip: `At least ${count} unread` };
-  if (!readStateComplete) return { text: `~${count}`, tooltip: `Up to ${count} unread` };
   return { text: String(count), tooltip: `${count} unread` };
 }
 
@@ -30,15 +31,21 @@ function accessories({ count, mentions, latestAt }: UnreadChannel, listing: Unre
   return total.text === tagged.text ? [tagged] : [tagged, total];
 }
 
+function emptyState({ complete, readStateComplete }: UnreadListing) {
+  if (complete && readStateComplete) return { title: "Nothing unread", subtitle: "You are caught up in Buzz" };
+  return {
+    title: "Nothing unread to show",
+    subtitle: complete
+      ? "Part of what you have read in Buzz could not be opened"
+      : "There were more messages than this widget could read",
+  };
+}
+
 export default function UnreadMessages() {
   return (
     <ListWidget
       load={(client) => client.listUnread()}
-      emptyState={({ complete }) =>
-        complete
-          ? { title: "Nothing unread", subtitle: "You are caught up in Buzz" }
-          : { title: "Nothing unread to show", subtitle: "There were more messages than this widget could read" }
-      }
+      emptyState={emptyState}
       actions={<OpenCommand name="browse-unread-messages" title="Browse Unread Messages" icon={Icon.List} />}
     >
       {(listing) =>

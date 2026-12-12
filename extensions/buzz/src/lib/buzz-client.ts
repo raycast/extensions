@@ -877,8 +877,9 @@ export class BuzzClient {
    *
    * A failure anywhere is thrown rather than worked around, because every
    * partial answer here is a wrong number. Two gaps are reported instead:
-   * `complete` is false when there were more messages than this reads, and
-   * `readStateComplete` when one of our own stored records was unreadable.
+   * `complete` is false when there were more messages than this reads, so a count
+   * may be too low, and `readStateComplete` when one of our own stored records
+   * was unreadable, so it may be off either way.
    */
   async listUnread(): Promise<UnreadListing> {
     const me = getPublicKeyHex(this.secretKey);
@@ -916,7 +917,8 @@ export class BuzzClient {
 
     const dms = new Set([...channels].filter(([, event]) => isDmChannel(event)).map(([id]) => id));
     const context: UnreadContext = { me, read, dms, joined: new Set(), now };
-    context.joined = await this.joinedThreads(threadsToCheck(messages, context), me);
+    const threads = await this.joinedThreads(threadsToCheck(messages, context), me);
+    context.joined = threads.joined;
     const counts = countUnread(messages, context);
 
     const unread = [...channels].filter(([id]) => counts.has(id) || isMarkedUnread(read, id));
@@ -931,7 +933,7 @@ export class BuzzClient {
     });
     return {
       items: items.sort((a, b) => (b.latestAt ?? 0) - (a.latestAt ?? 0)),
-      complete: [memberships, ...described, ...walks].every((walk) => walk.complete),
+      complete: [memberships, ...described, ...walks, threads].every((walk) => walk.complete),
       readStateComplete: read.complete,
     };
   }
@@ -987,8 +989,11 @@ export class BuzzClient {
    * Which of these messages we wrote or answered, with the threads our answers
    * are in. Buzz counts a reply as unread only in a thread we are part of, and
    * our part in it can be far older than the messages being counted.
+   *
+   * `complete` is false when an answer came back full: it may have left out an
+   * older reply of ours, and with it every unread reply in that thread.
    */
-  private async joinedThreads(ids: string[], me: string): Promise<Set<string>> {
+  private async joinedThreads(ids: string[], me: string): Promise<{ joined: Set<string>; complete: boolean }> {
     const mine = await Promise.all(
       batched(ids).map((batch) =>
         this.query([
@@ -997,12 +1002,13 @@ export class BuzzClient {
         ]),
       ),
     );
-    return new Set(
+    const joined = new Set(
       mine.flat().flatMap((event) => {
         const { rootId, parentId } = getThreadReference(event.tags);
         return [event.id, rootId, parentId].filter((id) => id !== null);
       }),
     );
+    return { joined, complete: mine.every((events) => events.length < RELAY_MAX_RESULTS) };
   }
 
   /**

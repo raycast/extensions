@@ -160,6 +160,7 @@ export default function Command({ launchContext }: { launchContext?: { channelId
                         client={data.client}
                         channelId={channel.id}
                         destination={channel.name || channel.id}
+                        navigationTitle={`Message ${channel.name || channel.id}`}
                       />
                     }
                   />
@@ -188,6 +189,7 @@ export default function Command({ launchContext }: { launchContext?: { channelId
                         client={data.client}
                         channelId={conversation.channelId}
                         destination={conversation.name}
+                        navigationTitle={`Message ${conversation.name}`}
                       />
                     }
                   />
@@ -218,7 +220,14 @@ export default function Command({ launchContext }: { launchContext?: { channelId
                       try {
                         // Idempotent: an existing conversation comes back rather than a new one.
                         const channelId = await data.client.openDirectMessage(person.pubkey);
-                        push(<ComposeMessage client={data.client} channelId={channelId} destination={person.name} />);
+                        push(
+                          <ComposeMessage
+                            client={data.client}
+                            channelId={channelId}
+                            destination={person.name}
+                            navigationTitle={`Message ${person.name}`}
+                          />,
+                        );
                       } catch (e) {
                         await showToast({
                           style: Toast.Style.Failure,

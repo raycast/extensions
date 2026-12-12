@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { List, ActionPanel, Action, Icon, showToast, Toast } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { BuzzClient } from "../lib/buzz-client";
 import { buildChannelLink, buildMessageLink } from "../lib/buzz-link";
 import { errorMessage } from "../lib/errors";
@@ -32,11 +32,7 @@ export function ChannelMessages({ client, channel }: { client: BuzzClient; chann
         } catch (e) {
           if (!cursor) throw e;
           // Throwing here would make usePromise drop the messages already listed.
-          await showToast({
-            style: Toast.Style.Failure,
-            title: "Could not load older messages",
-            message: errorMessage(e),
-          });
+          await showFailureToast(e, { title: "Could not load older messages" });
           return { data: [] as Message[], hasMore: false };
         }
       },

@@ -117,7 +117,7 @@ In `Unread Messages`, the number beside a name is how many messages you haven't 
 | `5`     | Five unread messages                                                                  |
 | `@ 2`   | Two messages mention you. With no number after it, those are all your unread messages |
 | `5+`    | At least five, because there were more messages than the widget could read            |
-| `~5`    | Five or fewer, because some of your read marks didn't load                            |
+| `~5`    | Five, give or take, because some of what you've read in Buzz didn't load              |
 | A dot   | Nothing new, but you marked it as unread in Buzz                                      |
 
 Cards load again each time Raycast shows them, and every 10 minutes while it is hidden. If one can't reach your relay, it says why, and `Enter` tries again.
@@ -145,9 +145,9 @@ Widgets show names and message text in Root Search, and Raycast keeps the last v
 - Archived channels and conversations you closed in Buzz are left out of the channel and conversation lists.
 - Online presence and live updates are not available, because the relay offers them only over an authenticated WebSocket (NIP-42) and this extension uses HTTP.
 
-## Contributing
+## Support
 
-Report bugs and suggest improvements in [GitHub issues](https://github.com/caasols/raycast-buzz/issues). Pull requests are welcome. For a larger change, please open an issue first so we can agree on the approach.
+Report bugs and suggest improvements in [GitHub issues](https://github.com/caasols/raycast-buzz/issues).
 
 If you find the extension useful, star the [GitHub repository](https://github.com/caasols/raycast-buzz) or share it with a colleague who uses Buzz.
 

@@ -9,22 +9,22 @@ import type { UnreadChannel, UnreadListing } from "./lib/types";
 
 /**
  * How far the counts can be trusted: a lasting subtitle and a toast, or nothing
- * when they are whole. Missing messages come first, since a count that is too
- * low is the one that makes somebody miss something.
+ * when they are whole. Missing messages come first, since those always make a
+ * count too low, and that is what makes somebody miss something.
  */
 function warning({ complete, readStateComplete }: UnreadListing) {
   if (!complete) {
     return {
       subtitle: INCOMPLETE_SUBTITLE,
       title: "Unread counts may be incomplete",
-      message: "There are more recent messages than this extension could read.",
+      reason: "There are more messages than this extension could read",
     };
   }
   if (!readStateComplete) {
     return {
-      subtitle: "Counts may be too high",
-      title: "Unread counts may be too high",
-      message: "Part of what Buzz stored about what you have read could not be opened.",
+      subtitle: "Counts may be off",
+      title: "Unread counts may be off",
+      reason: "Part of what Buzz stored about what you have read could not be opened",
     };
   }
   return undefined;
@@ -46,9 +46,9 @@ export default function Command() {
     const listing = await client.listUnread();
     const problem = warning(listing);
     if (problem) {
-      await showToast({ style: Toast.Style.Failure, title: problem.title, message: problem.message });
+      await showToast({ style: Toast.Style.Failure, title: problem.title, message: `${problem.reason}.` });
     }
-    return { client, items: listing.items, complete: listing.complete, subtitle: problem?.subtitle };
+    return { client, items: listing.items, problem };
   });
 
   if (error) {
@@ -90,18 +90,18 @@ export default function Command() {
         <List.EmptyView
           title="Nothing unread to show"
           description={
-            data.complete
-              ? "You are caught up, or nothing matches the current filter."
-              : "There are more recent messages than this extension could read, so something unread may be missing."
+            data.problem
+              ? `${data.problem.reason}, so something unread may be missing.`
+              : "You are caught up, or nothing matches the current filter."
           }
         />
       ) : (
         <List.EmptyView title="Counting unread messages" />
       )}
-      <List.Section title="Direct Messages" subtitle={data?.subtitle}>
+      <List.Section title="Direct Messages" subtitle={data?.problem?.subtitle}>
         {rows(true)}
       </List.Section>
-      <List.Section title="Channels" subtitle={data?.subtitle}>
+      <List.Section title="Channels" subtitle={data?.problem?.subtitle}>
         {rows(false)}
       </List.Section>
     </List>

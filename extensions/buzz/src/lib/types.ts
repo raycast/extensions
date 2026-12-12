@@ -136,6 +136,6 @@ export interface UnreadChannel {
 }
 
 export interface UnreadListing extends Listing<UnreadChannel> {
-  /** False when some of our own read positions could not be read, so counts may be too high. */
+  /** False when some of our own read state could not be read, so counts may be too high or too low. */
   readStateComplete: boolean;
 }
