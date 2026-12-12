@@ -1,19 +1,122 @@
-import { ActionPanel, Color, Icon, List, Action, Keyboard } from '@raycast/api';
+import {
+  ActionPanel,
+  Color,
+  Icon,
+  List,
+  Action,
+  Keyboard,
+  LaunchProps,
+} from '@raycast/api';
 import { getFavicon, useCachedPromise, usePromise } from '@raycast/utils';
-import { useState } from 'react';
+import { ReactElement, useEffect, useRef, useState } from 'react';
 
 import api from './utils/api';
-import { formatDate, handleNetworkError } from './utils/helpers';
+import { formatDate } from './utils/format';
+import { displayUrl, handleNetworkError } from './utils/helpers';
 import { useTeams } from './utils/hooks';
 import { getFramework, getGitProviderIcon } from './utils/icons';
 import { Site } from './utils/interfaces';
+import { rollBack, triggerDeploy } from './utils/site-actions';
+import {
+  SiteAction,
+  SiteLaunch,
+  SiteView,
+  parseSiteLaunch,
+} from './utils/launch';
 
 import { OpenOnNetlify, OpenRepo } from './components/actions';
+import AgentRunListView from './components/agent-runs';
+import BranchListView from './components/branches';
+import BuildHooksView from './components/build-hooks';
 import DeployListView from './components/deploys';
 import TeamDropdown from './components/team-dropdown';
 import EnvListView from './components/envs';
 
-export default function Command() {
+export default function Command({
+  launchContext,
+}: LaunchProps<{ launchContext?: Record<string, unknown> }>) {
+  const launch = parseSiteLaunch(launchContext);
+  return launch ? <SiteLaunchView launch={launch} /> : <SearchSites />;
+}
+
+function SiteLaunchView({ launch }: { launch: SiteLaunch }) {
+  const { data: site, isLoading } = useCachedPromise(
+    (id: string) => api.getSite(id),
+    [launch.siteId],
+    { onError: handleNetworkError },
+  );
+  if (!site) return <List isLoading={isLoading} />;
+  if ('action' in launch) {
+    return <SiteActionView site={site} action={launch.action} />;
+  }
+  switch (launch.view) {
+    case 'deploy':
+      return <DeployListView site={site} selectedId={launch.deployId} root />;
+    default:
+      return SITE_VIEWS[launch.view].render(site, true);
+  }
+}
+
+const SITE_VIEWS: Record<
+  SiteView,
+  {
+    title: string;
+    icon: Icon;
+    render: (site: Site, root?: boolean) => ReactElement;
+  }
+> = {
+  deploys: {
+    title: 'Show Deploys',
+    icon: Icon.Rocket,
+    render: (site, root) => <DeployListView site={site} root={root} />,
+  },
+  env: {
+    title: 'Show Environment Variables',
+    icon: Icon.MagnifyingGlass,
+    render: (site, root) => (
+      <EnvListView
+        accountId={site.account_id}
+        siteId={site.id}
+        siteName={site.name}
+        root={root}
+      />
+    ),
+  },
+  branches: {
+    title: 'Show Deployed Branches',
+    icon: Icon.Tree,
+    render: (site, root) => <BranchListView site={site} root={root} />,
+  },
+  hooks: {
+    title: 'Show Build Hooks',
+    icon: Icon.Link,
+    render: (site, root) => (
+      <BuildHooksView siteId={site.id} siteName={site.name} root={root} />
+    ),
+  },
+  'agent-runs': {
+    title: 'Show Agent Runs',
+    icon: Icon.Stars,
+    render: (site, root) => <AgentRunListView site={site} root={root} />,
+  },
+};
+
+function SiteActionView({ site, action }: { site: Site; action: SiteAction }) {
+  const [done, setDone] = useState(false);
+  const actionLaunched = useRef(false);
+  useEffect(() => {
+    if (actionLaunched.current) return;
+    actionLaunched.current = true;
+    const run =
+      action === 'rollback'
+        ? rollBack(site)
+        : triggerDeploy(site, { confirm: true });
+    run.finally(() => setDone(true));
+  }, []);
+  return <DeployListView key={String(done)} site={site} root />;
+}
+
+function SearchSites() {
   const [query, setQuery] = useState<string>('');
 
   const { isLoadingTeams, teams, teamSlug, setTeamSlug } = useTeams({
@@ -24,6 +127,7 @@ export default function Command() {
     data: sites = [],
     isLoading: isLoadingSites,
     pagination,
+    revalidate: revalidateSites,
   } = useCachedPromise(
     (query: string, team: string) =>
       async ({ page }) =>
@@ -74,7 +178,7 @@ export default function Command() {
             key={site.id}
             icon={getFavicon(site.ssl_url, { fallback: Icon.Link })}
             title={site.name}
-            subtitle={site.account_name}
+            keywords={[site.account_name]}
             accessories={
               [
                 favorites.includes(site.id) && {
@@ -90,6 +194,7 @@ export default function Command() {
                 favorites={favorites}
                 site={site}
                 toggleFavorite={toggleFavorite}
+                onPublishedDeployChange={revalidateSites}
               />
             }
           />
@@ -109,9 +214,13 @@ const SiteMetadata = ({ site }: { site: Site }) => {
       metadata={
         <List.Item.Detail.Metadata>
           <List.Item.Detail.Metadata.Link
-            title="Production URL"
+            title="URL"
             target={site.ssl_url}
-            text={site.ssl_url}
+            text={displayUrl(site.ssl_url)}
+          />
+          <List.Item.Detail.Metadata.Label
+            title="Team"
+            text={site.account_name}
           />
           <List.Item.Detail.Metadata.Separator />
           <List.Item.Detail.Metadata.Label
@@ -150,26 +259,54 @@ const SiteActions = ({
   favorites,
   site,
   toggleFavorite,
+  onPublishedDeployChange,
 }: {
   favorites: string[];
   site: Site;
   toggleFavorite: (siteId: string) => void;
+  onPublishedDeployChange: () => void;
 }) => (
   <ActionPanel>
     <ActionPanel.Section>
-      <Action.Push
-        icon={Icon.Rocket}
-        title="Show Deploys"
-        target={<DeployListView siteId={site.id} siteName={site.name} />}
-      />
-      <Action.Push
-        icon={Icon.MagnifyingGlass}
-        title="Show Environment Variables"
-        target={<EnvListView siteId={site.id} siteName={site.name} />}
-      />
+      {Object.entries(SITE_VIEWS).map(([view, { title, icon, render }]) => (
+        <Action.Push
+          key={view}
+          icon={icon}
+          title={title}
+          target={render(site)}
+        />
+      ))}
     </ActionPanel.Section>
     <ActionPanel.Section>
-      <OpenOnNetlify url={site.admin_url} />
+      <Action
+        icon={Icon.Hammer}
+        shortcut={{ key: 'd', modifiers: ['cmd', 'shift'] }}
+        title="Trigger Deploy"
+        onAction={() => triggerDeploy(site)}
+      />
+      <Action
+        icon={Icon.ArrowClockwise}
+        shortcut={{ key: 'd', modifiers: ['cmd', 'opt'] }}
+        title="Clear Cache and Deploy"
+        onAction={() => triggerDeploy(site, { clearCache: true })}
+      />
+      {site.published_deploy && (
+        <Action
+          icon={Icon.ArrowCounterClockwise}
+          shortcut={{ key: 'r', modifiers: ['cmd', 'shift'] }}
+          style={Action.Style.Destructive}
+          title="Roll Back to Previous Deploy"
+          onAction={async () => {
+            if (await rollBack(site)) onPublishedDeployChange();
+          }}
+        />
+      )}
+    </ActionPanel.Section>
+    <ActionPanel.Section>
+      <OpenOnNetlify
+        url={site.admin_url}
+        shortcut={Keyboard.Shortcut.Common.New}
+      />
       {site.build_settings.repo_url && (
         <OpenRepo url={site.build_settings.repo_url} />
       )}
