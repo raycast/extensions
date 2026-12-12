@@ -6,7 +6,7 @@ const GET_TELLIE_URL = "https://tellieapp.com/?via=mkt-raycast";
 
 /** The label shown beside this extension's lines in the notch. */
 export function sourceName(): string {
-  const { source } = getPreferenceValues<{ source?: string }>();
+  const { source } = getPreferenceValues<Preferences>();
   return source && source.trim() ? source.trim() : "Raycast";
 }
 
@@ -29,25 +29,34 @@ async function isTellieInstalled(): Promise<boolean> {
 
 /**
  * Opens a tellie:// URL in the background (`open -g`) so Tellie never takes
- * focus. If Tellie is missing, shows a toast that offers the download.
+ * focus. If Tellie is missing, shows a toast that offers the download. Never
+ * rejects: any failure becomes a failure toast.
  */
 export async function sendToTellie(url: string, doneMessage: string): Promise<void> {
-  if (!(await isTellieInstalled())) {
+  try {
+    if (!(await isTellieInstalled())) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Tellie is not installed",
+        message: "Get the free Mac app to use these commands.",
+        primaryAction: {
+          title: "Get Tellie",
+          onAction: () => open(GET_TELLIE_URL),
+        },
+      });
+      return;
+    }
+    await new Promise<void>((resolve, reject) => {
+      execFile("open", ["-g", url], (error) => (error ? reject(error) : resolve()));
+    });
+    await showHUD(doneMessage);
+  } catch (error) {
     await showToast({
       style: Toast.Style.Failure,
-      title: "Tellie is not installed",
-      message: "Get the free Mac app to use these commands.",
-      primaryAction: {
-        title: "Get Tellie",
-        onAction: () => open(GET_TELLIE_URL),
-      },
+      title: "Could not reach Tellie",
+      message: error instanceof Error ? error.message : String(error),
     });
-    return;
   }
-  await new Promise<void>((resolve, reject) => {
-    execFile("open", ["-g", url], (error) => (error ? reject(error) : resolve()));
-  });
-  await showHUD(doneMessage);
 }
 
 export async function showNothingToSend(what: string): Promise<void> {

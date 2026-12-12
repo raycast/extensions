@@ -69,6 +69,7 @@
       "title": "Source Name",
       "description": "The label shown beside your lines in the notch.",
       "default": "Raycast",
+      "placeholder": "Raycast",
       "required": false
     }
   ],
