@@ -116,12 +116,15 @@ export async function appBinary(): Promise<string | null> {
   return null;
 }
 
-let found: Promise<Runner> | null = null;
+// Keyed on the eidos Command preference, so changing it finds a runner again without reloading the extension.
+const found = new Map<string, Promise<Runner>>();
 
-// The runner, found once per command: the preference, then the PATH, then the app.
+// The runner, found once per preference: the preference, then the PATH, then the app.
 export function findEidos(preferred?: string): Promise<Runner> {
-  if (found) return found;
-  found = (async () => {
+  const key = preferred ?? "";
+  const cached = found.get(key);
+  if (cached) return cached;
+  const finding = (async () => {
     if (preferred && existsSync(preferred)) {
       const chosen = plainRunner(preferred);
       if (chosen) return chosen;
@@ -137,10 +140,11 @@ export function findEidos(preferred?: string): Promise<Runner> {
     if (binary) return appRunner(binary);
     throw new EidosError("Eidos MD is not installed, and eidos is not on your PATH.", true);
   })();
-  found.catch(() => {
-    found = null;
+  found.set(key, finding);
+  finding.catch(() => {
+    found.delete(key);
   });
-  return found;
+  return finding;
 }
 
 // One eidos command in a project, its --json output parsed.

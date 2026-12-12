@@ -19,8 +19,7 @@
   ],
   "license": "MIT",
   "platforms": [
-    "macOS",
-    "Windows"
+    "macOS"
   ],
   "commands": [
     {
@@ -87,7 +86,6 @@
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
-    "test": "tsc -p tsconfig.test.json && node --test \"dist-test/test/**/*.test.js\"",
     "publish": "npx @raycast/api@latest publish"
   },
   "allowScripts": {
