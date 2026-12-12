@@ -26,8 +26,8 @@ import {
   getNotificationTooltip,
   Notification,
 } from "./helpers/notifications";
-import { withGitHubClient } from "./helpers/withGithubClient";
 import { getGitHubHost } from "./helpers/github-host-preference";
+import { withGitHubClient } from "./helpers/withGithubClient";
 import { useViewer } from "./hooks/useViewer";
 
 const preferences = getPreferenceValues<Preferences.UnreadNotifications>();

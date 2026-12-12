@@ -9,8 +9,8 @@ import {
   MenuBarSubmenu,
 } from "./components/Menu";
 import { IssueState, PullRequestState } from "./generated/graphql";
-import { withGitHubClient } from "./helpers/withGithubClient";
 import { getGitHubHost } from "./helpers/github-host-preference";
+import { withGitHubClient } from "./helpers/withGithubClient";
 import { useStarsTracker } from "./hooks/useStarsTracker";
 import { useViewerStats } from "./hooks/useViewerStats";
 

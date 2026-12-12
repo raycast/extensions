@@ -4,8 +4,9 @@ import { format } from "date-fns";
 
 import { getGitHubClient } from "../api/githubClient";
 import { Discussion } from "../generated/graphql";
-import { getGitHubHost } from "./github-host-preference";
+
 import { toWebUrl } from "./github-host";
+import { getGitHubHost } from "./github-host-preference";
 
 export type Notification =
   RestEndpointMethodTypes["activity"]["listNotificationsForAuthenticatedUser"]["response"]["data"][0];

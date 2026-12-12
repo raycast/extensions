@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 
-type HostModule = typeof import("./github-host.ts");
+type HostModule = typeof import("./github-host");
 
 async function load(): Promise<HostModule> {
   return (await import(pathToFileURL(resolve("src/helpers/github-host.ts")).href)) as HostModule;
