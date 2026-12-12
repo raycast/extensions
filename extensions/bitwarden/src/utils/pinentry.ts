@@ -23,6 +23,8 @@ const DEFAULT_BINARY_PATHS = ["/opt/homebrew/bin/pinentry-touchid", "/usr/local/
 const EXTRA_PATH_DIRS = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"];
 const KEYCHAIN_NAME = "Bitwarden Vault";
 const PINENTRY_TIMEOUT_MS = 2 * 60 * 1000;
+/** Exit code of `security` when no matching item is in the Keychain (errSecItemNotFound) */
+const SECURITY_ITEM_NOT_FOUND_EXIT_CODE = 44;
 
 export class PinentryCancelledError extends Error {
   constructor(message = "Touch ID unlock was cancelled") {
@@ -108,6 +110,7 @@ export async function getMasterPasswordFromPinentry(identity: PinentryIdentity):
 /**
  * Removes the stored master password from the Keychain, e.g. after it turned out to be wrong (changed password),
  * so the next unlock asks for it again.
+ * @throws {PinentryError} if an item couldn't be deleted (e.g. Keychain access was denied).
  */
 export async function forgetPinentryMasterPassword(identity: PinentryIdentity): Promise<void> {
   if (platform !== "macos") return;
@@ -116,10 +119,12 @@ export async function forgetPinentryMasterPassword(identity: PinentryIdentity): 
   for (let i = 0; i < 5; i++) {
     try {
       await promisify(execFile)("/usr/bin/security", ["delete-generic-password", "-l", keychainLabel]);
-    } catch {
-      break; // no more matching items
+    } catch (error) {
+      if ((error as { code?: unknown }).code === SECURITY_ITEM_NOT_FOUND_EXIT_CODE) return; // no more matching items
+      throw new PinentryError(`Couldn't remove it from the Keychain, delete "${keychainLabel}" in Keychain Access`);
     }
   }
+  throw new PinentryError(`Couldn't remove every copy from the Keychain, delete "${keychainLabel}" in Keychain Access`);
 }
 
 export function escapeAssuan(value: string): string {

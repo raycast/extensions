@@ -8,6 +8,7 @@ import {
   getMasterPasswordFromPinentry,
   isPinentryTouchIdEnabled,
   PinentryCancelledError,
+  PinentryError,
 } from "~/utils/pinentry";
 
 export type UserRepromptActionProp = { closeForm: () => void };
@@ -38,8 +39,15 @@ function useReprompt(action: () => void | Promise<void>, options?: UseRepromptOp
       const password = await getMasterPasswordFromPinentry(identity);
       if (await session.confirmMasterPassword(password)) return true;
 
-      await forgetPinentryMasterPassword(identity);
-      await showToast(Toast.Style.Failure, "Stored master password is invalid", "It was removed from the Keychain");
+      try {
+        await forgetPinentryMasterPassword(identity);
+        await showToast(Toast.Style.Failure, "Stored master password is invalid", "It was removed from the Keychain");
+      } catch (forgetError) {
+        captureException("Failed to remove the stored master password", forgetError);
+        const message =
+          forgetError instanceof PinentryError ? forgetError.message : "Couldn't remove it from the Keychain";
+        await showToast(Toast.Style.Failure, "Stored master password is invalid", message);
+      }
     } catch (error) {
       if (!(error instanceof PinentryCancelledError)) captureException("Failed to confirm with Touch ID", error);
     }

@@ -4,6 +4,7 @@ import { tmpdir } from "os";
 import { join } from "path";
 import {
   escapeAssuan,
+  forgetPinentryMasterPassword,
   getMasterPasswordFromPinentry,
   getPinentryEntry,
   PinentryCancelledError,
@@ -49,7 +50,10 @@ describe("Assuan escaping", () => {
   });
 });
 
-describe("getMasterPasswordFromPinentry", () => {
+// These tests spawn a `#!/bin/sh` fake pinentry, which Windows can't execute (pinentry-touchid is macOS-only anyway)
+const describeOnUnix = process.platform === "win32" ? describe.skip : describe;
+
+describeOnUnix("getMasterPasswordFromPinentry", () => {
   let dir: string;
   const getPreferenceValuesMock = getPreferenceValues as jest.Mock;
 
@@ -96,5 +100,14 @@ describe("getMasterPasswordFromPinentry", () => {
   it("treats a cancel error as cancelled", async () => {
     createFakePinentry(`"ERR 83886179 Operation cancelled <Pinentry>"`);
     await expect(getMasterPasswordFromPinentry(identity)).rejects.toBeInstanceOf(PinentryCancelledError);
+  });
+});
+
+const describeOnMacOS = process.platform === "darwin" ? describe : describe.skip;
+
+describeOnMacOS("forgetPinentryMasterPassword", () => {
+  it("succeeds when nothing is stored for the account", async () => {
+    const identity = { email: `nobody-${Date.now()}@raycast-bitwarden.test` };
+    await expect(forgetPinentryMasterPassword(identity)).resolves.toBeUndefined();
   });
 });

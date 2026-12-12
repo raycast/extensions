@@ -15,6 +15,7 @@ import {
   getMasterPasswordFromPinentry,
   isPinentryTouchIdEnabled,
   PinentryCancelledError,
+  PinentryError,
   PinentryIdentity,
 } from "~/utils/pinentry";
 import { platform } from "~/utils/platform";
@@ -117,11 +118,18 @@ const UnlockForm = ({ pendingAction = Promise.resolve() }: UnlockFormProps) => {
           getUsefulError(unlockError, passwordToUse).displayableError === "Invalid master password";
         if (useTouchId && isInvalidPassword && pinentryIdentity) {
           // The stored password is outdated (e.g. it was changed), so forget it and ask again next time
-          await forgetPinentryMasterPassword(pinentryIdentity);
+          let message = "It was removed from the Keychain, unlock again to enter the new one";
+          try {
+            await forgetPinentryMasterPassword(pinentryIdentity);
+          } catch (forgetError) {
+            captureException("Failed to remove the stored master password", forgetError);
+            message =
+              forgetError instanceof PinentryError ? forgetError.message : "Couldn't remove it from the Keychain";
+          }
           return handleUnlockError(unlockError, {
             title: "Stored master password is invalid",
             fallbackMessage: "",
-            message: "It was removed from the Keychain, unlock again to enter the new one",
+            message,
             sensitiveValue: passwordToUse,
           });
         }
