@@ -37,7 +37,7 @@ export interface OpenTodoCoreSnapshot {
 
 const raycastCache = new Cache({ namespace: "opentodo-v1" });
 
-function scopePrefix(): string {
+export function scopePrefix(): string {
   try {
     const prefs = getExtensionPreferences();
     const url = (prefs.serverUrl || "").trim().replace(/\/+$/, "");

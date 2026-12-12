@@ -10,7 +10,7 @@ import type {
   CustomFieldDef,
   HabitDetailResponse,
   HabitLogInput,
-  HabitSummary,
+  HabitListResponse,
   HealthResponse,
   HistoryEntry,
   Label,
@@ -664,14 +664,11 @@ export class OpenTodoClient {
   async listHabits(params?: {
     graduated?: boolean;
     timezone?: string;
-  }): Promise<HabitSummary[]> {
-    const res = await this.request<{ habits: HabitSummary[] }>(
-      "/api/v1/habits",
-      {
-        query: params,
-      },
-    );
-    return res.habits ?? [];
+  }): Promise<HabitListResponse> {
+    const res = await this.request<HabitListResponse>("/api/v1/habits", {
+      query: params,
+    });
+    return { habits: res.habits ?? [], today: res.today };
   }
 
   async getHabit(

@@ -128,6 +128,7 @@ export function getHabitStateIcon(
     case "rest":
       return { source: Icon.Moon, tintColor: Color.SecondaryText };
     case "upcoming":
+      return { source: Icon.Calendar, tintColor: Color.SecondaryText };
     case "pending":
     default:
       return { source: Icon.Circle, tintColor: Color.PrimaryText };

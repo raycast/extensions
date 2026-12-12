@@ -5,6 +5,7 @@ import {
   Form,
   Icon,
   Keyboard,
+  LaunchProps,
   List,
   openExtensionPreferences,
   showToast,
@@ -29,6 +30,13 @@ import type {
 } from "./api/types";
 import { WorkspaceFeatureDisabledView } from "./components/WorkspaceFeatureDisabledView";
 import { WorkspaceSwitcherAction } from "./components/WorkspaceSwitcherAction";
+import { useHabits } from "./hooks/useHabits";
+import { triggerMenuBarRefresh } from "./hooks/useMenuBarConfig";
+import {
+  habitTodayState,
+  isHabitDueToday,
+  habitTargetProgress,
+} from "./lib/habits";
 import { useOpenTodoData } from "./hooks/useOpenTodoData";
 import { useActiveWorkspace } from "./hooks/useWorkspace";
 import { addDaysYmd, getLocalTimeZone, getLocalToday } from "./lib/dates";
@@ -36,6 +44,7 @@ import { safeText } from "./lib/e2ee";
 import { getHabitStateIcon, habitStateGlyph } from "./lib/ui";
 import { getHabitWebUrl } from "./lib/urls";
 import {
+  ALL_WORKSPACES_ID,
   getWriteWorkspaceId,
   isWorkspaceFeatureEnabled,
 } from "./lib/workspaces";
@@ -111,6 +120,7 @@ function CreateHabitForm({
         style: Toast.Style.Success,
         title: `Created habit "${title.trim()}"`,
       });
+      triggerMenuBarRefresh();
       await onCreated();
       pop();
     } catch (err) {
@@ -120,7 +130,7 @@ function CreateHabitForm({
 
   return (
     <Form
-      navigationTitle={`New Habit${workspace ? ` · ${workspace.name}` : ""}`}
+      navigationTitle={`New Habit${workspace ? ` · ${safeText(workspace.name)}` : ""}`}
       actions={
         <ActionPanel>
           <Action.SubmitForm
@@ -236,14 +246,16 @@ function CreateHabitForm({
 
 function HabitCheckInForm({
   habit,
+  today,
   onLogged,
 }: {
   habit: HabitSummary;
+  today: string;
   onLogged: () => Promise<void>;
 }) {
   const { pop } = useNavigation();
   const tz = getLocalTimeZone();
-  const [date, setDate] = useState(habit.current_date ?? getLocalToday());
+  const [date, setDate] = useState(today);
   const [state, setState] = useState<"done" | "tiny" | "skipped" | "clear">(
     "done",
   );
@@ -270,6 +282,7 @@ function HabitCheckInForm({
         style: Toast.Style.Success,
         title: `Logged ${safeText(habit.untrusted_text.title)}`,
       });
+      triggerMenuBarRefresh();
       await onLogged();
       pop();
     } catch (err) {
@@ -300,7 +313,7 @@ function HabitCheckInForm({
       {habit.amount ? (
         <Form.TextField
           id="amount"
-          title={`Total Amount (goal: ${habit.amount} ${habit.untrusted_text.unit ?? ""})`}
+          title={`Total Amount (goal: ${habit.amount} ${safeText(habit.untrusted_text.unit)})`}
           placeholder={String(habit.amount)}
           value={setAmount}
           onChange={setSetAmount}
@@ -317,7 +330,7 @@ function HabitCheckInForm({
             value="tiny"
             title={
               habit.untrusted_text.tiny
-                ? `Tiny (${habit.untrusted_text.tiny})`
+                ? `Tiny (${safeText(habit.untrusted_text.tiny)})`
                 : "Tiny Version"
             }
           />
@@ -339,13 +352,19 @@ function HabitCheckInForm({
   );
 }
 
-export default function HabitsCommand() {
+export default function HabitsCommand({
+  launchContext,
+}: LaunchProps<{
+  launchContext?: {
+    widget?: { workspaceId: string; projectId?: string; pending: boolean };
+  };
+}>) {
+  const widget = launchContext?.widget;
   const prefs = getExtensionPreferences();
   const tz = getLocalTimeZone();
-  const today = getLocalToday();
   const [filter, setFilter] = useState<
-    "active" | "due" | "at_risk" | "graduated"
-  >("active");
+    "widget" | "active" | "due" | "at_risk" | "graduated"
+  >(widget ? "widget" : "active");
   const [selectedHabitId, setSelectedHabitId] = useState<string | null>(null);
 
   const {
@@ -355,19 +374,14 @@ export default function HabitsCommand() {
     partitioner,
   } = useOpenTodoData();
   const {
-    data: habits = [],
+    habits,
+    records,
+    today,
     isLoading: habitsLoading,
     error,
     revalidate: revalidateHabits,
-    mutate: mutateHabits,
-  } = useCachedPromise(
-    async (zone: string) =>
-      getOpenTodoClient().listHabits({ graduated: true, timezone: zone }),
-    [tz],
-    {
-      keepPreviousData: true,
-    },
-  );
+    logHabit,
+  } = useHabits(coreData?.tasks, { graduated: true });
 
   const { data: habitDetail, revalidate: revalidateDetail } = useCachedPromise(
     async (id: string, fromDate: string, toDate: string, zone: string) =>
@@ -381,10 +395,20 @@ export default function HabitsCommand() {
   );
 
   const workspaces = coreData?.workspaces ?? [];
-  const wsState = useActiveWorkspace(workspaces, { allowAll: false });
+  const widgetScope = filter === "widget" ? widget : undefined;
+  const wsState = useActiveWorkspace(workspaces, {
+    allowAll: !!widgetScope,
+    overrideWorkspaceId: widgetScope?.workspaceId,
+  });
+  async function switchWorkspace(id: string) {
+    await wsState.setActiveWorkspace(id);
+    if (widgetScope) setFilter("active");
+  }
   const activeWs = wsState.activeWorkspace;
   const activeWsId = activeWs?.id ?? partitioner?.defaultWorkspaceId ?? "";
-  const habitsEnabled = isWorkspaceFeatureEnabled(activeWs, "habits");
+  const habitsEnabled =
+    widgetScope?.workspaceId === ALL_WORKSPACES_ID ||
+    isWorkspaceFeatureEnabled(activeWs, "habits");
 
   const wsProjects = useMemo(() => {
     if (!coreData || !partitioner) return [];
@@ -395,16 +419,19 @@ export default function HabitsCommand() {
 
   const wsHabits = useMemo(() => {
     const scoped = partitioner
-      ? partitioner.filterHabits(habits, activeWsId)
-      : habits;
+      ? partitioner.filterHabits(habits, widgetScope?.workspaceId ?? activeWsId)
+      : [];
     return scoped.filter((h) => {
       if (filter === "graduated") return Boolean(h.graduated_at);
       if (h.graduated_at) return false;
-      if (filter === "due") return Boolean(h.pending || h.overdue);
+      if (widgetScope?.projectId && h.project_id !== widgetScope.projectId)
+        return false;
+      if (filter === "due" || widgetScope?.pending)
+        return isHabitDueToday(h, today, records.get(h.id));
       if (filter === "at_risk") return Boolean(h.at_risk);
       return true;
     });
-  }, [habits, partitioner, activeWsId, filter]);
+  }, [habits, partitioner, activeWsId, filter, today, records, widgetScope]);
 
   const refreshAll = async () => {
     await Promise.all([
@@ -420,38 +447,9 @@ export default function HabitsCommand() {
     message: string,
   ) {
     try {
-      const apiPromise = getOpenTodoClient().logHabit(habit.id, {
-        ...input,
-        timezone: tz,
-      });
-      await mutateHabits(apiPromise, {
-        optimisticUpdate: (prev) =>
-          (prev ?? []).map((h) => {
-            if (h.id !== habit.id) return h;
-            if (input.amount && input.amount > 0) {
-              const nextAmt = (h.today_amount ?? 0) + input.amount;
-              return {
-                ...h,
-                today_amount: nextAmt,
-                pending: h.amount ? nextAmt < h.amount : false,
-              };
-            }
-            if (input.state === "clear") {
-              return { ...h, pending: true };
-            }
-            return {
-              ...h,
-              pending: false,
-              overdue: false,
-              streak:
-                input.state === "done" || input.state === "tiny"
-                  ? h.streak + 1
-                  : h.streak,
-            };
-          }),
-        rollbackOnError: true,
-        shouldRevalidateAfter: true,
-      });
+      await logHabit(habit.id, input);
+      void revalidateCore();
+      triggerMenuBarRefresh();
       if (
         input.state === "done" ||
         input.state === "tiny" ||
@@ -473,7 +471,7 @@ export default function HabitsCommand() {
   return (
     <List
       isLoading={(coreLoading || habitsLoading) && habits.length === 0}
-      searchBarPlaceholder="Search habits… (Enter = Log Done, ⌘T = Tiny, ⌘⌥S = Skip)"
+      searchBarPlaceholder="Search habits…"
       isShowingDetail={habitsEnabled && wsHabits.length > 0}
       onSelectionChange={(id) => setSelectedHabitId(id)}
       searchBarAccessory={
@@ -482,6 +480,13 @@ export default function HabitsCommand() {
           value={filter}
           onChange={(v) => setFilter(v as typeof filter)}
         >
+          {widget && (
+            <List.Dropdown.Item
+              title={widget.pending ? "Widget · Pending" : "Widget · Active"}
+              value="widget"
+              icon={Icon.List}
+            />
+          )}
           <List.Dropdown.Item
             title="Active Habits"
             value="active"
@@ -530,14 +535,14 @@ export default function HabitsCommand() {
           workspace={activeWs}
           workspaces={workspaces}
           feature="habits"
-          onSelectWorkspace={wsState.setActiveWorkspace}
+          onSelectWorkspace={switchWorkspace}
           onFeatureEnabled={refreshAll}
         />
       ) : wsHabits.length === 0 ? (
         <List.EmptyView
           icon={Icon.Repeat}
           title={
-            filter === "due"
+            filter === "due" || widgetScope?.pending
               ? "All habits handled for today!"
               : "No habits match this filter"
           }
@@ -559,7 +564,7 @@ export default function HabitsCommand() {
               <WorkspaceSwitcherAction
                 workspaces={workspaces}
                 selectedId={wsState.selectedId}
-                onSelect={wsState.setActiveWorkspace}
+                onSelect={switchWorkspace}
               />
             </ActionPanel>
           }
@@ -568,45 +573,16 @@ export default function HabitsCommand() {
         wsHabits.map((habit) => {
           const title = safeText(habit.untrusted_text.title, "Untitled Habit");
           const isAmountHabit = Boolean(habit.amount && habit.amount > 0);
-          const todayState =
+          const day =
             habitDetail?.habit.id === habit.id
-              ? (habitDetail.days.find((d) => d.date === today)?.state ??
-                (habit.pending ? "pending" : "done"))
-              : habit.pending
-                ? "pending"
-                : "done";
-
-          const accessories: List.Item.Accessory[] = [];
-          if (habit.at_risk)
-            accessories.push({
-              tag: { value: "At Risk", color: Color.Orange },
-            });
-          if (habit.back_on_track)
-            accessories.push({
-              tag: { value: "Back on Track", color: Color.Green },
-            });
-          if (isAmountHabit) {
-            accessories.push({
-              tag: {
-                value:
-                  `${habit.today_amount ?? 0}/${habit.amount} ${habit.untrusted_text.unit ?? ""}`.trim(),
-                color:
-                  (habit.today_amount ?? 0) >= (habit.amount ?? 1)
-                    ? Color.Green
-                    : Color.Blue,
-              },
-            });
-          } else if (habit.target && habit.period) {
-            accessories.push({
-              tag: {
-                value: `${habit.met ?? 0}/${habit.target} / ${habit.period}`,
-                color: Color.Blue,
-              },
-            });
-          }
-          accessories.push({ text: `🔥 ${habit.streak}` });
-          accessories.push({ text: `${Math.round(habit.strength)}%` });
-
+              ? habitDetail.days.find((d) => d.date === today)
+              : undefined;
+          const todayState = habitTodayState(
+            habit,
+            today,
+            day?.state ?? records.get(habit.id),
+          );
+          const unit = safeText(habit.untrusted_text.unit);
           const detailMd = (() => {
             const lines: string[] = [`# ${title}`];
             if (habit.untrusted_text.anchor)
@@ -624,6 +600,8 @@ export default function HabitsCommand() {
               habitDetail.days.length > 0
             ) {
               const strip = habitDetail.days
+                .slice()
+                .reverse()
                 .map((d) => habitStateGlyph(d.state))
                 .join(" ");
               lines.push(
@@ -632,8 +610,7 @@ export default function HabitsCommand() {
 
               const notesList = habitDetail.days
                 .filter((d) => d.untrusted_text?.note)
-                .slice(-5)
-                .reverse()
+                .slice(0, 5)
                 .map(
                   (d) =>
                     `- **${d.date}** (${d.state}): ${safeText(d.untrusted_text?.note)}`,
@@ -652,13 +629,17 @@ export default function HabitsCommand() {
               key={habit.id}
               id={habit.id}
               title={title}
-              subtitle={
-                habit.untrusted_text.anchor
-                  ? safeText(habit.untrusted_text.anchor)
-                  : habit.rule
-              }
               icon={getHabitStateIcon(todayState)}
-              accessories={accessories}
+              accessories={
+                habit.at_risk
+                  ? [
+                      {
+                        icon: { source: Icon.Warning, tintColor: Color.Orange },
+                        tooltip: "At Risk",
+                      },
+                    ]
+                  : undefined
+              }
               detail={
                 <List.Item.Detail
                   markdown={detailMd}
@@ -666,30 +647,38 @@ export default function HabitsCommand() {
                     <List.Item.Detail.Metadata>
                       <List.Item.Detail.Metadata.Label
                         title="Rule"
-                        text={habit.rule}
+                        text={safeText(habit.rule)}
                       />
                       <List.Item.Detail.Metadata.Label
                         title="Strength"
-                        text={`${Math.round(habit.strength)} / 100`}
+                        text={`${Math.round(habit.strength)}%`}
                       />
-                      <List.Item.Detail.Metadata.Label
-                        title="Kept (Recent)"
-                        text={`${habit.kept} of ${habit.kept_of}`}
-                      />
+                      {habit.back_on_track && (
+                        <List.Item.Detail.Metadata.Label
+                          title="Status"
+                          text="Back on Track"
+                        />
+                      )}
+                      {!habit.target && (
+                        <List.Item.Detail.Metadata.Label
+                          title="Kept (Recent)"
+                          text={`${habit.kept} of ${habit.kept_of}`}
+                        />
+                      )}
                       <List.Item.Detail.Metadata.Label
                         title="Streak"
                         text={`${habit.streak} current · ${habit.best_streak} best`}
                       />
-                      {habit.target && habit.period && (
+                      {!!habit.target && habit.period && (
                         <List.Item.Detail.Metadata.Label
                           title="Target"
-                          text={`${habit.met ?? 0} of ${habit.target} per ${habit.period}`}
+                          text={habitTargetProgress(habit)}
                         />
                       )}
                       {isAmountHabit && (
                         <List.Item.Detail.Metadata.Label
                           title="Today's Amount"
-                          text={`${habit.today_amount ?? 0} / ${habit.amount} ${habit.untrusted_text.unit ?? ""}`.trim()}
+                          text={`${habit.today_amount ?? 0} of ${habit.amount} ${unit}`.trim()}
                         />
                       )}
                       {habit.day_part && (
@@ -707,13 +696,13 @@ export default function HabitsCommand() {
                   <ActionPanel.Section title="Log Habit">
                     {isAmountHabit ? (
                       <Action
-                        title={`Add +${habit.step ?? 1} ${habit.untrusted_text.unit ?? ""}`.trim()}
+                        title={`Add +${habit.step ?? 1} ${unit}`.trim()}
                         icon={Icon.PlusCircle}
                         onAction={() =>
                           quickLog(
                             habit,
                             { amount: habit.step ?? 1 },
-                            `+${habit.step ?? 1} ${habit.untrusted_text.unit ?? "logged"}`,
+                            `+${habit.step ?? 1} ${unit || "logged"}`,
                           )
                         }
                       />
@@ -769,7 +758,11 @@ export default function HabitsCommand() {
                       icon={Icon.Pencil}
                       shortcut={{ modifiers: ["cmd"], key: "l" }}
                       target={
-                        <HabitCheckInForm habit={habit} onLogged={refreshAll} />
+                        <HabitCheckInForm
+                          today={today}
+                          habit={habit}
+                          onLogged={refreshAll}
+                        />
                       }
                     />
                     <Action
@@ -822,6 +815,7 @@ export default function HabitsCommand() {
                               ? "Habit resumed"
                               : "Habit graduated!",
                           });
+                          triggerMenuBarRefresh();
                           await refreshAll();
                         } catch (err) {
                           await showFailureToast(err, {
@@ -833,7 +827,7 @@ export default function HabitsCommand() {
                     <WorkspaceSwitcherAction
                       workspaces={workspaces}
                       selectedId={wsState.selectedId}
-                      onSelect={wsState.setActiveWorkspace}
+                      onSelect={switchWorkspace}
                     />
                     <Action.OpenInBrowser
                       title="Open Habit in OpenTodo Web"

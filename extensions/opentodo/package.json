@@ -375,6 +375,106 @@
       "mode": "view"
     }
   ],
+  "widgets": [
+    {
+      "name": "open-tasks",
+      "title": "Open Tasks",
+      "description": "See open tasks for today, tomorrow, the next week, or all dates. Filter by workspace and project.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "period",
+          "title": "Show",
+          "description": "Which tasks to include.",
+          "type": "dropdown",
+          "required": false,
+          "default": "today",
+          "data": [
+            {
+              "value": "today",
+              "title": "Today and Overdue"
+            },
+            {
+              "value": "tomorrow",
+              "title": "Tomorrow"
+            },
+            {
+              "value": "upcoming",
+              "title": "Next 7 Days"
+            },
+            {
+              "value": "all",
+              "title": "All Open Tasks"
+            }
+          ]
+        },
+        {
+          "name": "workspace",
+          "title": "Workspace",
+          "type": "textfield",
+          "required": false,
+          "description": "Use the active workspace, enter a workspace name or ID, or enter * for all workspaces.",
+          "placeholder": "Active workspace"
+        },
+        {
+          "name": "project",
+          "title": "Project",
+          "type": "textfield",
+          "required": false,
+          "description": "Optionally limit results to one project by name or ID within the selected workspace.",
+          "placeholder": "All projects"
+        }
+      ]
+    },
+    {
+      "name": "focus",
+      "title": "Focus",
+      "description": "Follow the running OpenTodo timer or start one for your pinned focus task.",
+      "interval": "5m"
+    },
+    {
+      "name": "habit-list",
+      "title": "Habits",
+      "description": "Check in on pending or active habits in a workspace or project.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "filter",
+          "title": "Show",
+          "description": "Which habits to include.",
+          "type": "dropdown",
+          "required": false,
+          "default": "pending",
+          "data": [
+            {
+              "value": "pending",
+              "title": "Pending Today"
+            },
+            {
+              "value": "active",
+              "title": "All Active"
+            }
+          ]
+        },
+        {
+          "name": "workspace",
+          "title": "Workspace",
+          "type": "textfield",
+          "required": false,
+          "description": "Use the active workspace, enter a workspace name or ID, or enter * for all workspaces.",
+          "placeholder": "Active workspace"
+        },
+        {
+          "name": "project",
+          "title": "Project",
+          "type": "textfield",
+          "required": false,
+          "description": "Optionally limit results to one project by name or ID within the selected workspace.",
+          "placeholder": "All projects"
+        }
+      ]
+    }
+  ],
   "tools": [
     {
       "name": "get-workspaces",
@@ -767,14 +867,14 @@
     ]
   },
   "dependencies": {
-    "@raycast/api": "^1.95.0",
+    "@raycast/api": "^2.16.2",
     "@raycast/utils": "^1.19.1",
     "date-fns": "^4.1.0"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.0.0",
-    "@types/node": "^22.15.0",
-    "@types/react": "19.0.10",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
     "eslint": "^9.25.0",
     "prettier": "^3.5.3",
     "typescript": "^5.8.3"

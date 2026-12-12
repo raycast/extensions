@@ -1,5 +1,7 @@
 import { Tool } from "@raycast/api";
 import { getOpenTodoClient } from "../api/instance";
+import { triggerMenuBarRefresh } from "../hooks/useMenuBarConfig";
+import { safeText } from "../lib/e2ee";
 import { getLocalTimeZone } from "../lib/dates";
 
 type Input = {
@@ -28,9 +30,10 @@ export default async function logHabitTool(input: Input) {
     ...(input.date ? { date: input.date } : {}),
     timezone: getLocalTimeZone(),
   });
+  triggerMenuBarRefresh();
   return {
     id: res.habit.id,
-    title: res.habit.untrusted_text.title,
+    title: safeText(res.habit.untrusted_text.title),
     streak: res.habit.streak,
     strength: Math.round(res.habit.strength),
   };

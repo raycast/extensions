@@ -1,5 +1,10 @@
 import { getOpenTodoClient } from "../api/instance";
-import { getLocalTimeZone } from "../lib/dates";
+import {
+  habitCheckIns,
+  habitTargetProgress,
+  isHabitDueToday,
+} from "../lib/habits";
+import { getLocalToday, getLocalTimeZone } from "../lib/dates";
 import { safeText } from "../lib/e2ee";
 import {
   WorkspacePartitioner,
@@ -17,24 +22,26 @@ type Input = {
 export default async function getHabitsTool(input: Input = {}) {
   const client = getOpenTodoClient();
   const tz = getLocalTimeZone();
-  const [workspaces, projects, tasks, habits] = await Promise.all([
-    client.listWorkspaces(),
-    client.listProjects(),
-    client.listTasks(),
-    client.listHabits({ graduated: input.includeGraduated, timezone: tz }),
-  ]);
+  const [workspaces, projects, tasks, { habits, today = getLocalToday() }] =
+    await Promise.all([
+      client.listWorkspaces(),
+      client.listProjects(),
+      client.listTasks(),
+      client.listHabits({ graduated: input.includeGraduated, timezone: tz }),
+    ]);
 
   const targetWs = await resolveToolWorkspace(workspaces, input.workspace);
   if (targetWs && !isWorkspaceFeatureEnabled(targetWs, "habits")) {
-    return { workspace: targetWs.name, disabled: true, habits: [] };
+    return { workspace: safeText(targetWs.name), disabled: true, habits: [] };
   }
 
   const partitioner = new WorkspacePartitioner(workspaces, projects, tasks);
   const wsId = targetWs?.id ?? partitioner.defaultWorkspaceId;
+  const records = habitCheckIns(tasks, today);
   const scoped = partitioner.filterHabits(habits, wsId);
 
   return {
-    workspace: targetWs?.name ?? "Default",
+    workspace: safeText(targetWs?.name, "Default"),
     habits: scoped.map((h) => ({
       id: h.id,
       title: safeText(h.untrusted_text.title),
@@ -42,20 +49,17 @@ export default async function getHabitsTool(input: Input = {}) {
       anchor: h.untrusted_text.anchor
         ? safeText(h.untrusted_text.anchor)
         : null,
-      rule: h.rule,
-      pendingToday: Boolean(h.pending),
+      rule: safeText(h.rule),
+      pendingToday: isHabitDueToday(h, today, records.get(h.id)),
       atRisk: Boolean(h.at_risk),
       streak: h.streak,
       bestStreak: h.best_streak,
       strength: Math.round(h.strength),
       kept: `${h.kept}/${h.kept_of}`,
       amountGoal: h.amount
-        ? `${h.today_amount ?? 0}/${h.amount} ${h.untrusted_text.unit ?? ""}`.trim()
+        ? `${h.today_amount ?? 0}/${h.amount} ${safeText(h.untrusted_text.unit)}`.trim()
         : null,
-      targetGoal:
-        h.target && h.period
-          ? `${h.met ?? 0}/${h.target} per ${h.period}`
-          : null,
+      targetGoal: h.target && h.period ? habitTargetProgress(h) : null,
     })),
   };
 }

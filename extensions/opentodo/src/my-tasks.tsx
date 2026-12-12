@@ -47,6 +47,7 @@ import {
   getProjectWebUrl,
   getSavedViewWebUrl,
 } from "./lib/urls";
+import { TaskPeriod, taskPeriodLabels, widgetTasks } from "./lib/widgets";
 import { ALL_WORKSPACES_ID, getWriteWorkspaceId } from "./lib/workspaces";
 
 type BuiltInView =
@@ -60,7 +61,11 @@ type BuiltInView =
   | "trash";
 
 type ViewId =
-  BuiltInView | `project_${string}` | `label_${string}` | `view_${string}`;
+  | "widget"
+  | BuiltInView
+  | `project_${string}`
+  | `label_${string}`
+  | `view_${string}`;
 type SortMode =
   "default" | "urgency" | "priority" | "due" | "deadline" | "estimate";
 
@@ -297,7 +302,12 @@ function LogWinForm({
 
 export default function MyTasksCommand({
   launchContext,
-}: LaunchProps<{ launchContext?: { view?: ViewId } }>) {
+}: LaunchProps<{
+  launchContext?: {
+    view?: ViewId;
+    widget?: { workspaceId: string; projectId?: string; period: TaskPeriod };
+  };
+}>) {
   const cmdPrefs = getPreferenceValues<Preferences.MyTasks>();
   const extPrefs = getExtensionPreferences();
   const [view, setView] = useState<ViewId>(
@@ -326,9 +336,17 @@ export default function MyTasksCommand({
     availability,
   } = useOpenTodoData({ includeDeleted });
 
-  const allowAll = view === "today" || view === "upcoming";
+  const widget = launchContext?.widget;
+  const allowAll = view === "today" || view === "upcoming" || view === "widget";
   const workspaces = data?.workspaces ?? [];
-  const wsState = useActiveWorkspace(workspaces, { allowAll });
+  const wsState = useActiveWorkspace(workspaces, {
+    allowAll,
+    overrideWorkspaceId: view === "widget" ? widget?.workspaceId : undefined,
+  });
+  async function switchWorkspace(id: string) {
+    await wsState.setActiveWorkspace(id);
+    if (view === "widget") setView("today");
+  }
 
   const today = getLocalToday();
   const activeWsId = wsState.selectedId;
@@ -441,6 +459,43 @@ export default function MyTasksCommand({
       (t) => !t.deleted_at && !t.completed_at,
     );
     const nonSubtaskOpen = openTasks.filter((t) => !t.parent_id);
+
+    if (view === "widget" && widget) {
+      const tasks =
+        widget.workspaceId === scopeWsId
+          ? widgetTasks(
+              scopedTasks,
+              widget.period,
+              today,
+              widget.projectId,
+              Infinity,
+            )
+          : [];
+      const project = wsProjects.find((p) => p.id === widget.projectId);
+      const viewTitle = [
+        taskPeriodLabels[widget.period],
+        safeText(project?.name),
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      return {
+        groups: tasks.length
+          ? [
+              {
+                title: viewTitle,
+                tasks: sortMode === "default" ? tasks : sortTasks(tasks),
+              },
+            ]
+          : [],
+        viewTitle,
+        webUrl: project
+          ? getProjectWebUrl(extPrefs.serverUrl, project.id)
+          : getBuiltInViewWebUrl(
+              extPrefs.serverUrl,
+              widget.period === "today" ? "today" : "upcoming",
+            ),
+      };
+    }
 
     if (view === "today") {
       const todayOpen = openTasks.filter((t) => isTaskInToday(t, today));
@@ -764,6 +819,9 @@ export default function MyTasksCommand({
     allowAll,
     activeWsId,
     strictWsId,
+    widget,
+    wsProjects,
+    sortMode,
     view,
     today,
     focusedTaskId,
@@ -811,7 +869,11 @@ export default function MyTasksCommand({
           mode="create"
           me={data.me}
           initialProjectId={
-            view.startsWith("project_") ? view.slice("project_".length) : null
+            view === "widget"
+              ? (wsProjects.find((p) => p.id === widget?.projectId)?.id ?? null)
+              : view.startsWith("project_")
+                ? view.slice("project_".length)
+                : null
           }
           workspaces={workspaces}
           activeWorkspaceId={strictWsId}
@@ -876,7 +938,7 @@ export default function MyTasksCommand({
         title={`Create Quicklink to "${viewTitle}"`}
         quicklink={{
           name: `OpenTodo · ${viewTitle}`,
-          link: `raycast://extensions/sibbl/opentodo/my-tasks?context=${encodeURIComponent(JSON.stringify({ view }))}`,
+          link: `raycast://extensions/sibbl/opentodo/my-tasks?context=${encodeURIComponent(JSON.stringify({ view, widget: view === "widget" ? widget : undefined }))}`,
         }}
       />
     </>
@@ -892,6 +954,13 @@ export default function MyTasksCommand({
           value={view}
           onChange={(v) => setView(v as ViewId)}
         >
+          {widget && (
+            <List.Dropdown.Item
+              title={taskPeriodLabels[widget.period]}
+              value="widget"
+              icon={Icon.List}
+            />
+          )}
           <List.Dropdown.Section title="Built-in Views">
             <List.Dropdown.Item
               title="Today"
@@ -1029,7 +1098,7 @@ export default function MyTasksCommand({
                 workspaces={workspaces}
                 selectedId={wsState.selectedId}
                 allowAll={allowAll}
-                onSelect={wsState.setActiveWorkspace}
+                onSelect={switchWorkspace}
               />
               <Action.OpenInBrowser
                 title={`Open ${viewTitle} in OpenTodo`}
@@ -1070,7 +1139,7 @@ export default function MyTasksCommand({
                 focusedTaskId={focusedTaskId}
                 partitioner={partitioner!}
                 availability={availability!}
-                onSelectWorkspace={wsState.setActiveWorkspace}
+                onSelectWorkspace={switchWorkspace}
                 onRefresh={async () => {
                   await revalidate();
                 }}
