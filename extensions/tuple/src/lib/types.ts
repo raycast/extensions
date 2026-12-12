@@ -112,6 +112,11 @@ export interface CallView {
   participants: CallViewParticipant[];
 }
 
+/** The live call's controls from `tuple state`, plus when the canonical Call started. */
+export interface ActiveCall extends CallView {
+  started_at: string | null;
+}
+
 export interface CallViewParticipant {
   id: number;
   session_id?: string | null;
@@ -132,6 +137,16 @@ export function callPeople(participants: CallViewParticipant[]): CallViewPartici
     seen.add(key);
     return true;
   });
+}
+
+/** The first person's name, with a count of everyone else: "Riley Chen +2". */
+export function memberSummary(people: CallViewParticipant[]): string | undefined {
+  if (people.length === 0) {
+    return undefined;
+  }
+  const [first] = people;
+  const name = first.name || first.email || "In call";
+  return people.length === 1 ? name : `${name} +${people.length - 1}`;
 }
 
 export type RoomKind = "personal" | "team";

@@ -1,16 +1,13 @@
-import { homedir } from "node:os";
-import { join } from "node:path";
 import {
   Action,
   ActionPanel,
   Alert,
-  Clipboard,
   confirmAlert,
   Detail,
-  getPreferenceValues,
   Icon,
+  Keyboard,
+  LaunchProps,
   List,
-  open,
   showToast,
   Toast,
 } from "@raycast/api";
@@ -18,7 +15,17 @@ import { showFailureToast, usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { EditCallMetadata, SummarizeCall } from "./call-ai";
 import VoiceNotes from "./voice-notes";
-import { CallDraft, captureContext } from "./lib/ai";
+import { CallDraft } from "./lib/ai";
+import {
+  callTitle,
+  copyAiContext,
+  copyTranscript,
+  durationLabel,
+  exportWithFeedback,
+  launchCallId,
+  participantNames,
+  toValidDate,
+} from "./lib/calls";
 import { TupleErrorDetail, TupleErrorEmptyView } from "./lib/empty-state";
 import { useTupleJson } from "./lib/hooks";
 import { escapeMarkdownText } from "./lib/capture";
@@ -26,7 +33,6 @@ import { voiceNotesAvailable } from "./lib/voice-notes";
 import {
   classifyError,
   deleteCapture,
-  exportCapture,
   getLocalClockCaptureMarkdown,
   stripAnsi,
   stripMatchMarkers,
@@ -35,13 +41,17 @@ import {
 } from "./lib/tuple";
 import { StoredCall, CaptureMatch, TupleErrorKind } from "./lib/types";
 
-/** Export destination: the user's preference, or ~/Downloads when unset. */
-function exportDir(): string {
-  const { exportDirectory } = getPreferenceValues<Preferences>();
-  return exportDirectory?.trim() ? exportDirectory.trim() : join(homedir(), "Downloads");
+/** `{ "callId": "..." }` opens that call's Capture directly, as the Recent Calls widget does. */
+interface LaunchContext {
+  callId?: string;
 }
 
-export default function SearchCalls() {
+export default function SearchCalls(props: LaunchProps<{ launchContext?: LaunchContext }>) {
+  const callId = launchCallId(props.launchContext);
+  return callId ? <CaptureDetail callId={callId} root /> : <CallBrowser />;
+}
+
+function CallBrowser() {
   const [searchText, setSearchText] = useState("");
   const query = searchText;
   const searching = query.trim().length > 0;
@@ -303,9 +313,15 @@ function CallActions({ callId, call, onChange }: { callId: string; call?: Stored
         onAction={() => copyAiContext(callId)}
       />
       <Action
+        title="Copy Transcript"
+        icon={Icon.QuoteBlock}
+        shortcut={{ modifiers: ["cmd", "shift"], key: "t" }}
+        onAction={() => copyTranscript(callId)}
+      />
+      <Action
         title="Export Capture"
         icon={Icon.Download}
-        shortcut={{ modifiers: ["cmd"], key: "e" }}
+        shortcut={Keyboard.Shortcut.Common.Save}
         onAction={() => exportWithFeedback(callId)}
       />
       <Action.CopyToClipboard title="Copy Call ID" content={callId} />
@@ -339,12 +355,24 @@ async function deleteWithConfirm(callId: string, title: string, onChange: () => 
   }
 }
 
-function CaptureDetail({ callId, call, onChange }: { callId: string; call?: StoredCall; onChange?: () => void }) {
+function CaptureDetail({
+  callId,
+  call,
+  onChange,
+  root = false,
+}: {
+  callId: string;
+  call?: StoredCall;
+  onChange?: () => void;
+  /** Opened directly at launch, where Raycast already shows the command's title. */
+  root?: boolean;
+}) {
   const metadata = usePromise(getCall, [callId], { onError: () => {} });
   const [applied, setApplied] = useState<CallDraft>();
   const storedTitle = applied?.title ?? metadata.data?.title?.trim() ?? call?.title?.trim() ?? "";
   const summary = applied?.summary ?? metadata.data?.summary?.trim() ?? call?.summary?.trim() ?? "";
-  const title = storedTitle || (call ? callTitle(call) : "Capture");
+  const titleSource = call ?? metadata.data;
+  const title = storedTitle || (titleSource ? callTitle(titleSource) : "Capture");
   const handleApplied = (draft: CallDraft) => {
     setApplied({ title: draft.title || storedTitle, summary: draft.summary });
     metadata.revalidate();
@@ -374,16 +402,22 @@ function CaptureDetail({ callId, call, onChange }: { callId: string; call?: Stor
   return (
     <Detail
       isLoading={isLoading || metadata.isLoading}
-      navigationTitle={title}
+      navigationTitle={root ? undefined : title}
       markdown={buildCaptureMarkdown(title, summary, data)}
       actions={
         <ActionPanel>
           {metadataActions({ callId, title, summary, onApplied: handleApplied })}
           <Action title="Copy AI Context" icon={Icon.Clipboard} onAction={() => copyAiContext(callId)} />
           <Action
+            title="Copy Transcript"
+            icon={Icon.QuoteBlock}
+            shortcut={{ modifiers: ["cmd", "shift"], key: "t" }}
+            onAction={() => copyTranscript(callId)}
+          />
+          <Action
             title="Export Capture"
             icon={Icon.Download}
-            shortcut={{ modifiers: ["cmd"], key: "e" }}
+            shortcut={Keyboard.Shortcut.Common.Save}
             onAction={() => exportWithFeedback(callId)}
           />
           <Action.CopyToClipboard title="Copy Call ID" content={callId} />
@@ -391,43 +425,6 @@ function CaptureDetail({ callId, call, onChange }: { callId: string; call?: Stor
       }
     />
   );
-}
-
-async function copyAiContext(callId: string) {
-  const toast = await showToast({ style: Toast.Style.Animated, title: "Building AI context…" });
-  try {
-    const prompt = await captureContext(callId);
-    await Clipboard.copy(prompt);
-    toast.style = Toast.Style.Success;
-    toast.title = "Copied AI Context";
-    toast.message = "Paste it into your assistant";
-  } catch (error) {
-    toast.style = Toast.Style.Failure;
-    toast.title = "Could Not Build AI Context";
-    toast.message = error instanceof Error ? error.message : String(error);
-  }
-}
-
-async function exportWithFeedback(callId: string) {
-  const dir = exportDir();
-  const file = join(dir, `tuple-capture-${callId.replace(/[^a-zA-Z0-9-]/g, "_")}-${Date.now()}.jsonl`);
-  const toast = await showToast({ style: Toast.Style.Animated, title: "Exporting Capture…" });
-  try {
-    await exportCapture(file, callId);
-    toast.style = Toast.Style.Success;
-    toast.title = "Capture Exported";
-    toast.message = file;
-    toast.primaryAction = {
-      title: "Open Folder",
-      onAction: () => {
-        open(dir);
-      },
-    };
-  } catch (error) {
-    toast.style = Toast.Style.Failure;
-    toast.title = "Could Not Export Capture";
-    toast.message = error instanceof Error ? error.message : String(error);
-  }
 }
 
 function buildCaptureMarkdown(title: string, summary: string, capture: string | undefined): string {
@@ -455,46 +452,6 @@ function byTimeDesc(a: CaptureMatch, b: CaptureMatch): number {
 function matchTime(match: CaptureMatch): number {
   const time = new Date(match.time).getTime();
   return Number.isNaN(time) ? 0 : time;
-}
-
-/** Parse a CLI timestamp, returning undefined for missing or unparseable values. */
-function toValidDate(value: string | undefined): Date | undefined {
-  if (!value) {
-    return undefined;
-  }
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? undefined : date;
-}
-
-function callTitle(call: StoredCall): string {
-  if (call.title.trim()) {
-    return call.title.trim();
-  }
-  const names = call.participants.map((participant) => participant.full_name);
-  if (names.length === 0) {
-    return "Untitled Call";
-  }
-  if (names.length <= 3) {
-    return names.join(", ");
-  }
-  return `${names.slice(0, 3).join(", ")} +${names.length - 3}`;
-}
-
-function participantNames(call: StoredCall): string {
-  return call.participants.map((participant) => participant.full_name).join(", ");
-}
-
-function durationLabel(call: StoredCall): string {
-  const start = new Date(call.started_at).getTime();
-  const end = new Date(call.ended_at).getTime();
-  const minutes = Math.round((end - start) / 60000);
-  if (!Number.isFinite(minutes) || minutes < 0) {
-    return `${call.segments} segments`;
-  }
-  if (minutes < 60) {
-    return `${minutes} min`;
-  }
-  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
 
 /** Collapse a search snippet (markers stripped) to a one-line title. */

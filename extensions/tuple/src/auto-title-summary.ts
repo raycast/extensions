@@ -1,6 +1,7 @@
 import { LaunchProps, showHUD, showToast, Toast } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { aiAvailable, generateCallMetadata } from "./lib/ai";
+import { launchCallId } from "./lib/calls";
 import { listRecordedCalls, setCallMetadata } from "./lib/tuple";
 
 /** Optional `{ "callId": "..." }` passed via deeplink `context=` for automation; absent for a hotkey run. */
@@ -22,7 +23,7 @@ export default async function AutoTitleSummary(props: LaunchProps<{ launchContex
 
   let callId: string | undefined;
   try {
-    callId = props.launchContext?.callId?.trim() || (await mostRecentCallId());
+    callId = launchCallId(props.launchContext) || (await mostRecentCallId());
   } catch (error) {
     await showFailureToast(error, { title: "Could Not Load Calls" });
     return;

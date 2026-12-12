@@ -40,7 +40,7 @@ extension wraps the local `tuple` command-line tool.
   stays open and keeps previewing. Requires a Tuple version with `tuple webcam stop`.
 - **End Call** — Hang up the active call. Also hotkey-friendly.
 - **Search Calls** — Browse recent calls and full-text-search what was said. From any call
-  you can read the complete Capture, **Summarize with AI**, **Generate Title & Summary…**
+  you can read the complete Capture, copy just the transcript, **Summarize with AI**, **Generate Title & Summary…**
   (drafted from captured context, editable before it’s saved), copy an AI context prompt, export
   it, or delete it.
 - **Voice Notes**, inside **Search Calls**, appears only when your running Tuple CLI advertises
@@ -57,6 +57,24 @@ extension wraps the local `tuple` command-line tool.
   them immediately, with no review step (the in-call **Generate Title & Summary…** action is the
   reviewable version). Bind it to a hotkey, or trigger it from a deeplink (pass a `callId` in the launch
   context to target a specific call). Requires Raycast Pro.
+
+## Widgets
+
+Add these from **Manage Widgets** to see Tuple in Root Search. They refresh every few seconds
+while shown, and in the background while Raycast is hidden.
+
+- **Current Call** — A stopwatch for your call, with who's on it, mute and Capture state. Mute,
+  start or stop Capture, stop your webcam, copy AI context, or leave. When you're not on a call,
+  join your personal room or open Search Contacts.
+- **Recent Calls** — Your latest recorded calls. Click one to open its Capture, or copy its
+  transcript or AI context, export it, or generate a title and summary for a call that has neither.
+- **Pair Now** — Your favorite contacts as avatar rings colored by presence, with whoever you can
+  call first. Click one to call them through Search Contacts, or join the call they're on when it
+  has room.
+- **Who's Pairing** — Ongoing calls across your team, with room names and how full each is. Join
+  a call that has room.
+
+Recent Calls lists only calls recorded with Capture.
 
 ## Raycast AI
 

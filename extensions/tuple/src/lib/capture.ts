@@ -1,6 +1,6 @@
 import { CaptureRecord } from "./types";
 
-export function formatCapture(records: CaptureRecord[], icons = false): string {
+export function formatCapture(records: CaptureRecord[], icons = false, transcriptOnly = false): string {
   const names = new Map<number, string>();
   for (const { data } of records) {
     if (data.user) {
@@ -13,6 +13,7 @@ export function formatCapture(records: CaptureRecord[], icons = false): string {
     }
   }
   return records
+    .filter((record) => !transcriptOnly || record.type === "transcription_finished")
     .map((record) => {
       const instant = record.type === "transcription_finished" ? record.data.start || record.time : record.time;
       const date = new Date(instant);
@@ -22,7 +23,7 @@ export function formatCapture(records: CaptureRecord[], icons = false): string {
           names.get(record.data.user_id ?? 0) ||
           nestedString(record.data, "speaker") ||
           `user:${record.data.user_id ?? "unknown"}`;
-        return `${icons ? "💬 " : ""}[${clock}] ${speaker}: ${record.data.text}`;
+        return `${icons ? "💬 " : ""}[${clock}] ${speaker}: ${record.data.text.trim()}`;
       }
       return `${icons ? `${captureIcon(record)} ` : ""}[${clock}] ${formatCaptureEvent(record, names)}`;
     })

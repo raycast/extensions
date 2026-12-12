@@ -153,6 +153,17 @@ test("stderr structured failures win over stdout and prose is never classified",
     tuple.classifyError({ stderr: '{"kind":"transcription_unavailable","error":"empty"}' }).kind,
     TupleErrorKind.CaptureUnavailable,
   );
+  for (const reason of ["connection refused", "no such file or directory"]) {
+    const quit = tuple.classifyError({
+      stderr: JSON.stringify({ error: `Get "http://tuple/contacts": dial unix /tmp/tuple.sock: connect: ${reason}` }),
+    });
+    assert.equal(quit.kind, TupleErrorKind.DaemonDown);
+    assert.equal(quit.message, "Tuple isn’t running. Open Tuple, then try again.");
+  }
+  assert.equal(
+    tuple.classifyError({ stderr: "dial unix /tmp/tuple.sock: connect: connection refused" }).kind,
+    TupleErrorKind.Unknown,
+  );
   const unavailable = tuple.classifyError({ stderr: '{"kind":"not_connected","error":"Connection suspended","error_code":409}' });
   assert.equal(unavailable.kind, TupleErrorKind.Unknown);
   assert.equal(unavailable.cliKind, "not_connected");
@@ -287,6 +298,24 @@ test("compact Capture retains chat, annotations, and known speaker names", async
   assert.ok(text.includes("user:8 annotated: 2% threshold"));
 });
 
+test("Copy Transcript keeps only speech, with one space after each speaker", async () => {
+  const rows = [
+    { type: "user_joined", data: { user: { id: 7, full_name: "Riley Chen" } } },
+    { type: "transcription_finished", data: { user_id: 7, start: "2026-11-09T12:00:05Z", text: " Use the canary." } },
+    { type: "screen_share_started", category: "content", data: { user_id: 7 } },
+    { type: "transcription_finished", data: { user_id: 8, speaker: "Jordan Alvarez", text: "Roll back at 2%. " } },
+    { type: "agent_message", data: { message: "The canary is healthy." } },
+  ].map((record, index) => ({ id: index + 1, time: "2026-11-09T12:00:00Z", ...record }));
+  const clock = (instant) => new Date(instant).toLocaleTimeString(undefined, { hour12: false });
+  fake(`process.stdout.write(${JSON.stringify(rows.map(JSON.stringify).join("\n"))});`);
+  assert.deepEqual((await tuple.getTranscript("call-id")).split("\n"), [
+    `[${clock("2026-11-09T12:00:05Z")}] Riley Chen: Use the canary.`,
+    `[${clock("2026-11-09T12:00:00Z")}] Jordan Alvarez: Roll back at 2%.`,
+  ]);
+  fake(`process.stdout.write(${JSON.stringify(JSON.stringify(rows[0]))});`);
+  assert.equal(await tuple.getTranscript("call-id"), "");
+});
+
 test("export default and explicit transcript selection use destination files", async () => {
   fake(
     `process.stdout.write(JSON.stringify({ file: 'capture.jsonl', format: 'jsonl', calls: 1, records: 3, bytes: 500, replaced: false }));`,
@@ -379,14 +408,23 @@ test("idle state is empty, active state uses canonical metadata, races fail", as
   await assert.rejects(tuple.getActiveCall(), (error) => error.kind === TupleErrorKind.NoActiveCall);
   const view = { call_id: "call-id", muted: true, transcribing: false, active_room_slug: null, participants: [] };
   fake(
-    `process.stdout.write(JSON.stringify(args.includes('state') ? {in_call:true,call:${JSON.stringify(view)}} : {id:'call-id',state:'active',participants:[],title:null,summary:null,started_at:null,ended_at:null}));`,
+    `process.stdout.write(JSON.stringify(args.includes('state') ? {in_call:true,call:${JSON.stringify(view)}} : {id:'call-id',state:'active',participants:[],title:null,summary:null,started_at:'2026-06-20T10:00:00Z',ended_at:null}));`,
   );
-  assert.deepEqual(await tuple.getActiveCall(), view);
+  assert.deepEqual(await tuple.getActiveCall(), { ...view, started_at: "2026-06-20T10:00:00Z" });
   assert.deepEqual(calls()[1], ["--format", "json", "call", "show", "call-id"]);
   fake(
     `process.stdout.write(JSON.stringify(args.includes('state') ? {in_call:true,call:${JSON.stringify(view)}} : {id:'other-call',state:'active',participants:[],title:null,summary:null,started_at:null,ended_at:null}));`,
   );
   await assert.rejects(tuple.getActiveCall(), /active call changed/);
+});
+
+test("deeplink call IDs never reach the CLI as flags", () => {
+  const { launchCallId } = load("src/lib/calls.ts");
+  assert.equal(launchCallId({ callId: " call-id " }), "call-id");
+  assert.equal(launchCallId({ callId: "--help" }), undefined);
+  assert.equal(launchCallId({ callId: "-v" }), undefined);
+  assert.equal(launchCallId({ callId: 42 }), undefined);
+  assert.equal(launchCallId(undefined), undefined);
 });
 
 test("guarded contacts use core joinability without capacity arithmetic", () => {
