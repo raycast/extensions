@@ -1,5 +1,5 @@
 // The extension's reading of the machine and of a project, apart from Raycast: which projects it knows (Raycast
-// Extension REQ1, REQ10), how a row is found as typed (REQ3), and the links it opens and copies (REQ4, REQ13).
+// Extension REQ1, REQ10, Project Registry REQ13), how a row is found as typed (REQ3), and the links it opens and copies (REQ4, REQ13).
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -14,6 +14,7 @@ import {
   projectName,
   projectsFolder,
   recentProjects,
+  registeredProjects,
   shownFolder,
   withFolders,
 } from "../src/lib/projects";
@@ -82,6 +83,58 @@ test("the recent list is read from its `recent` entries alone, and a missing or 
     JSON.stringify({ recent: [{ root: "/a", opened: "x" }, { root: 3 }, null] }),
   );
   assert.deepEqual(recentProjects(data), [{ root: "/a", opened: "x" }]);
+});
+
+test("the registry's projects come first, starred then newest, and it wins over the old recent list", async () => {
+  const home = mkdtempSync(path.join(tmpdir(), "eidos-raycast-"));
+  const data = path.join(home, "data");
+  mkdirSync(data);
+  const acme = project(path.join(home, "Documents", "Eidos", "acme"), "Acme");
+  const north = project(path.join(home, "Documents", "Eidos", "north"), "Northwind");
+  const old = project(path.join(home, "old"), "Old");
+  writeFileSync(path.join(data, "preferences.yaml"), `projects_folder: ${path.join(home, "empty")}\n`);
+  writeFileSync(
+    path.join(data, "state.json"),
+    JSON.stringify({ recent: [{ root: old, opened: "2026-12-01T00:00:00.000Z" }] }),
+  );
+  writeFileSync(
+    path.join(data, "projects.json"),
+    JSON.stringify({
+      version: 1,
+      projects: [
+        { name: "acme", root: acme, added: "2026-11-01T00:00:00.000Z", opened: "2026-12-10T00:00:00.000Z" },
+        {
+          name: "north",
+          root: north,
+          added: "2026-11-01T00:00:00.000Z",
+          opened: "2026-11-02T00:00:00.000Z",
+          starred: true,
+        },
+        { name: "gone", root: path.join(home, "gone"), added: "x", opened: "2026-12-11T00:00:00.000Z" },
+      ],
+    }),
+  );
+  const found = await knownProjects({ dataDir: data });
+  assert.deepEqual(
+    found.map((entry) => [entry.name, entry.opened !== null]),
+    [
+      ["Northwind", true],
+      ["Acme", true],
+    ],
+    "starred first, a moved project left out, and the old recent list not read beside the registry",
+  );
+});
+
+test("the registry reads `projects` alone, and a missing or broken file is null", () => {
+  const data = mkdtempSync(path.join(tmpdir(), "eidos-raycast-"));
+  assert.equal(registeredProjects(data), null);
+  writeFileSync(path.join(data, "projects.json"), "{ not json");
+  assert.equal(registeredProjects(data), null);
+  writeFileSync(
+    path.join(data, "projects.json"),
+    JSON.stringify({ projects: [{ root: "/a", added: "y" }, { root: "relative", opened: "x" }, { root: 3 }, null] }),
+  );
+  assert.deepEqual(registeredProjects(data), [{ root: "/a", opened: "y" }]);
 });
 
 test("the projects folder is Documents/Eidos until the app's preferences name another", () => {

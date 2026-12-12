@@ -1,5 +1,6 @@
-// The Eidos projects this machine knows (Raycast Extension REQ1): the ones Eidos MD opened lately, from its own
-// state.json (REQ10), the ones in the projects folder, and the folders named in the extension's preferences.
+// The Eidos projects this machine knows (Raycast Extension REQ1): the ones in the machine's project registry, kept in
+// Eidos MD's folder as projects.json (REQ10, Project Registry REQ13), the ones in the projects folder, and the folders
+// named in the extension's preferences.
 import { existsSync, readFileSync } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -27,8 +28,37 @@ export function isProject(folder: string): boolean {
   );
 }
 
-// The app's recent list, newest first. Only `recent[].root` and `recent[].opened` are read: that is the contract the
-// app keeps (The Desktop App REQ8). A file that is missing or unreadable gives none.
+// The machine's project registry, starred first, then most recently opened first. Only `projects[].root`,
+// `projects[].opened`, and `projects[].starred` are read: that is the contract the CLI and the app keep (REQ10). null
+// when the file is missing or unreadable, so an app from before the registry still gives its recent list.
+export function registeredProjects(dataDir: string): Array<{ root: string; opened: string }> | null {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(readFileSync(path.join(dataDir, "projects.json"), "utf8"));
+  } catch {
+    return null;
+  }
+  const listed = typeof raw === "object" && raw !== null ? (raw as { projects?: unknown }).projects : undefined;
+  if (!Array.isArray(listed)) return null;
+  const entries: Array<{ root: string; opened: string; starred: boolean }> = [];
+  for (const entry of listed) {
+    if (typeof entry !== "object" || entry === null) continue;
+    const { root, opened, added, starred } = entry as {
+      root?: unknown;
+      opened?: unknown;
+      added?: unknown;
+      starred?: unknown;
+    };
+    if (typeof root !== "string" || !path.isAbsolute(root)) continue;
+    const when = typeof opened === "string" ? opened : typeof added === "string" ? added : null;
+    if (when) entries.push({ root, opened: when, starred: starred === true });
+  }
+  entries.sort((a, b) => Number(b.starred) - Number(a.starred) || b.opened.localeCompare(a.opened));
+  return entries.map(({ root, opened }) => ({ root, opened }));
+}
+
+// The app's recent list from before the registry, newest first, read only when there is no registry. Only
+// `recent[].root` and `recent[].opened` are read. A file that is missing or unreadable gives none.
 export function recentProjects(dataDir: string): Array<{ root: string; opened: string }> {
   let raw: unknown;
   try {
@@ -144,7 +174,7 @@ export function distinctNames(projects: Project[]): Project[] {
   });
 }
 
-// Every project this machine knows, each once: the app's recent ones first, newest first, then the rest by name.
+// Every project this machine knows, each once: the registry's first, starred then newest, then the rest by name.
 // A project that has moved or been deleted is left out.
 export async function knownProjects(
   options: { dataDir?: string; extraFolders?: string[]; includeRecent?: boolean } = {},
@@ -152,7 +182,7 @@ export async function knownProjects(
   const dataDir = options.dataDir ?? appDataDir();
   const seen = new Set<string>();
   const out: Project[] = [];
-  const recent = options.includeRecent === false ? [] : recentProjects(dataDir);
+  const recent = options.includeRecent === false ? [] : (registeredProjects(dataDir) ?? recentProjects(dataDir));
   for (const { root, opened } of recent) {
     const key = path.resolve(root);
     if (seen.has(key) || !isProject(key)) continue;

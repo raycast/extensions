@@ -16,4 +16,4 @@ Eidos MD 0.22 or later. The extension reads each project through the `eidos` com
 
 ## How it reads your projects
 
-The recent projects come from Eidos MD's own `state.json` (its `recent` list only), in `~/Library/Application Support/eidosmd/` on macOS and `%APPDATA%\eidosmd\` on Windows, and the projects folder from `projects_folder` in the `preferences.yaml` beside it. A result opens in the app by an `eidosmd://open?project=<folder>&to=<page>` link.
+The known projects come from the machine's project registry, `projects.json`, which Eidos MD and the `eidos` CLI share (an app from before the registry falls back to its `state.json` recent list), in `~/Library/Application Support/eidosmd/` on macOS and `%APPDATA%\eidosmd\` on Windows, and the projects folder from `projects_folder` in the `preferences.yaml` beside it. A result opens in the app by an `eidosmd://open?project=<folder>&to=<page>` link.

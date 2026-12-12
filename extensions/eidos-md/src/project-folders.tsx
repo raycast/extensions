@@ -34,7 +34,7 @@ export default function ProjectFolders(props: { navigationTitle?: string }) {
     const sure = await confirmAlert({
       title: `Remove ${shownFolder(folder)}?`,
       message:
-        "Its projects leave Open Project and Search Project unless Eidos MD opened them lately. Nothing on disk changes.",
+        "Its projects leave Open Project and Search Project unless Eidos already knows them. Nothing on disk changes.",
       primaryAction: { title: "Remove", style: Alert.ActionStyle.Destructive },
     });
     if (!sure) return;
@@ -52,7 +52,7 @@ export default function ProjectFolders(props: { navigationTitle?: string }) {
       <List.EmptyView
         icon={Icon.Folder}
         title="No project folders"
-        description="Add the folders that hold your Eidos projects. Each is searched two levels down, beside the projects Eidos MD opened lately."
+        description="Add the folders that hold your Eidos projects. Each is searched two levels down, beside the projects Eidos already knows."
         actions={
           <ActionPanel>
             <Action.Push title="Add Folder" icon={Icon.Plus} target={add} />

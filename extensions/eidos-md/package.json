@@ -49,7 +49,7 @@
     {
       "name": "includeRecent",
       "title": "Recent Projects",
-      "label": "Include projects Eidos MD opened lately",
+      "label": "Include the projects Eidos knows on this computer",
       "description": "Off, only your Project Folders and projects folder are listed: for screenshots, or sharing your screen.",
       "type": "checkbox",
       "required": false,
