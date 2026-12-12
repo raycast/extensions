@@ -14,7 +14,14 @@ import { withUtm } from './utils/utm';
 export default function Command() {
   const [query, setQuery] = useState<string>('');
 
-  const { isLoadingTeams, teams, teamSlug, setTeamSlug } = useTeams({
+  const {
+    isLoadingTeams,
+    teamsError,
+    revalidateTeams,
+    teams,
+    teamSlug,
+    setTeamSlug,
+  } = useTeams({
     scoped: true,
   });
 
@@ -57,8 +64,12 @@ export default function Command() {
       searchBarPlaceholder="Filter recent audit log entries"
       searchText={query}
     >
-      {error ? (
-        <LoadErrorView error={error} what="Audit Log" onRetry={revalidate} />
+      {teamsError || error ? (
+        <LoadErrorView
+          error={teamsError ?? error!}
+          what={teamsError ? 'Teams' : 'Audit Log'}
+          onRetry={teamsError ? revalidateTeams : revalidate}
+        />
       ) : (
         filteredAuditLog.length === 0 && (
           <List.EmptyView

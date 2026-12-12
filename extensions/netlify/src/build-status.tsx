@@ -23,7 +23,14 @@ import { OpenOnNetlify } from './components/actions';
 export default function Command({
   launchContext,
 }: LaunchProps<{ launchContext?: Record<string, unknown> }>) {
-  const { isLoadingTeams, teams, teamSlug, setTeamSlug } = useTeams({
+  const {
+    isLoadingTeams,
+    teamsError,
+    revalidateTeams,
+    teams,
+    teamSlug,
+    setTeamSlug,
+  } = useTeams({
     scoped: true,
     initialSlug: parseTeamLaunch(launchContext),
   });
@@ -75,8 +82,12 @@ export default function Command({
     >
       {status ? (
         <StatusItems status={status} actions={actions} />
-      ) : error ? (
-        <LoadErrorView error={error} what="Build Status" onRetry={revalidate} />
+      ) : teamsError || error ? (
+        <LoadErrorView
+          error={teamsError ?? error!}
+          what={teamsError ? 'Teams' : 'Build Status'}
+          onRetry={teamsError ? revalidateTeams : revalidate}
+        />
       ) : (
         <List.EmptyView
           title="No build status"

@@ -13,7 +13,14 @@ import { Committer, GitProvider, Member, Reviewer } from './utils/interfaces';
 import InviteTeamMembers from './invite-team-members';
 
 export default function Command() {
-  const { isLoadingTeams, teams, teamSlug, setTeamSlug } = useTeams({
+  const {
+    isLoadingTeams,
+    teamsError,
+    revalidateTeams,
+    teams,
+    teamSlug,
+    setTeamSlug,
+  } = useTeams({
     scoped: true,
   });
 
@@ -162,8 +169,12 @@ export default function Command() {
           );
         })}
       </List.Section>
-      {error ? (
-        <LoadErrorView error={error} what="Team Members" onRetry={revalidate} />
+      {teamsError || error ? (
+        <LoadErrorView
+          error={teamsError ?? error!}
+          what={teamsError ? 'Teams' : 'Team Members'}
+          onRetry={teamsError ? revalidateTeams : revalidate}
+        />
       ) : (
         <List.EmptyView
           title="No matching team members found"

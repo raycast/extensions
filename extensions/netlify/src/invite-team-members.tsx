@@ -48,9 +48,12 @@ const SAML_ENFORCED = ['enforced_strict', 'enforced_with_fallback'];
 export default function Command() {
   const [isLoading, setLoading] = useState<boolean>(false);
 
-  const { isLoadingTeams, teams, teamSlug, setTeamSlug } = useTeams({
-    scoped: false,
-  });
+  const { isLoadingTeams, teamsError, teams, teamSlug, setTeamSlug } = useTeams(
+    { scoped: false },
+  );
+  useEffect(() => {
+    if (teamsError) handleNetworkError(teamsError);
+  }, [teamsError]);
 
   const invitableTeams = teams.filter(canInvite);
   const team =

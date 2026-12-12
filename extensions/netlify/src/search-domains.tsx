@@ -26,7 +26,14 @@ import ManageDNSRecords from './components/dns/manage-dns-records';
 export default function Command() {
   const [query, setQuery] = useState<string>('');
 
-  const { isLoadingTeams, teams, teamSlug, setTeamSlug } = useTeams({
+  const {
+    isLoadingTeams,
+    teamsError,
+    revalidateTeams,
+    teams,
+    teamSlug,
+    setTeamSlug,
+  } = useTeams({
     scoped: true,
   });
 
@@ -197,8 +204,12 @@ export default function Command() {
           ))}
         </List.Section>
       )}
-      {error ? (
-        <LoadErrorView error={error} what="Domains" onRetry={revalidate} />
+      {teamsError || error ? (
+        <LoadErrorView
+          error={teamsError ?? error!}
+          what={teamsError ? 'Teams' : 'Domains'}
+          onRetry={teamsError ? revalidateTeams : revalidate}
+        />
       ) : (
         <List.EmptyView
           title={`No domains found for ${teamName}`}
