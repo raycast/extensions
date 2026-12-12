@@ -1,6 +1,7 @@
 import { Cache } from "@raycast/api";
 import { RouterClient, RouterError } from "./client";
 import { rsaEncrypt } from "./crypto";
+import { routerAddress } from "./session";
 import {
   isEmptyMac,
   isIPv4,
@@ -223,7 +224,9 @@ export function soft<T>(request: Promise<T>): Promise<T | undefined> {
  * Runs a request for a form not every firmware has. A form the router rejected is remembered for a day
  * and skipped, so later loads don't wait for a request that always fails.
  */
-export async function optional<T>(name: string, request: () => Promise<T>): Promise<T | undefined> {
+export async function optional<T>(form: string, request: () => Promise<T>): Promise<T | undefined> {
+  // What one router lacks says nothing about another, so the memory is per router address.
+  const name = `${routerAddress()}|${form}`;
   const skippedAt = Number(unsupportedCache.get(name) ?? 0);
   if (Date.now() - skippedAt < UNSUPPORTED_TTL) return undefined;
   try {

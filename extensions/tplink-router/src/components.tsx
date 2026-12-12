@@ -234,7 +234,7 @@ export async function rebootRouter(): Promise<boolean> {
 
 /**
  * Keeps the order of a view's sections, saved per view. Sections the router doesn't have are skipped
- * when moving, so one press always moves a section past a visible neighbour.
+ * when moving, so one press always moves a section past a visible neighbor.
  */
 export function useSectionOrder<T extends string>(view: string, defaults: readonly T[]) {
   const { value, setValue, isLoading } = useLocalStorage<string[]>(`section-order-${view}`, [...defaults]);

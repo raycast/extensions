@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 import AccessControl, { accessControlPage } from "./access-control";
 import { opensPage } from "./components";
 import DhcpServer, { dhcpPage } from "./dhcp-server";
-import { prefetch, useRouterData, type Page } from "./lib/data";
+import { usePromise } from "@raycast/utils";
+import { prefetch, type Page } from "./lib/data";
 import { routerAddress } from "./lib/session";
 import { PANEL_MENU, type MenuEntry, type MenuGroup } from "./lib/settings-spec";
 import PortForwarding, { portForwardingPage } from "./port-forwarding";
@@ -145,13 +146,11 @@ export function AdminPanel({ only }: { only?: string }) {
   const preferences: Record<string, unknown> = getPreferenceValues<Preferences>();
   const groups = only ? PANEL_MENU.filter((g) => g.title === only) : PANEL_MENU;
   const expanded = (group: MenuGroup) => Boolean(only) || preferences[expandPreference(group.title)] === true;
-  // Opening the panel loads every page in the background, one at a time, so each opens with data.
-  useRouterData(
-    { key: `admin-panel-${only ?? "all"}`, load: async () => true },
-    { silent: true, onData: () => void prefetch(loadersOf(groups)) },
-  );
+  // Opening the panel loads every page in the background, one at a time, so each opens with data;
+  // the list shows it's loading until they're all in.
+  const { isLoading } = usePromise(() => prefetch(loadersOf(groups)));
   return (
-    <List searchBarPlaceholder={only ? `Search ${only}` : "Search router settings"}>
+    <List isLoading={isLoading} searchBarPlaceholder={only ? `Search ${only}` : "Search router settings"}>
       {groups.map((group) =>
         expanded(group) ? (
           <ExpandedGroup key={group.title} group={group} />

@@ -56,8 +56,23 @@ async function block(device: ConnectedDevice, onDone: () => void) {
       primaryAction: {
         title: "Turn On Blocking",
         onAction: () =>
-          void runChange("Turning On Access Control…", "Blocking Is Active", (client) =>
-            setAccessControl(client, { enabled: true, mode: "blacklist" }),
+          void runChange(
+            "Turning On Access Control…",
+            "Blocking Is Active",
+            (client) => setAccessControl(client, { enabled: true, mode: "blacklist" }),
+            access.enabled
+              ? {
+                  title: "Switch to Block List Mode?",
+                  message:
+                    "Access Control is in Allow List mode. Switching lets in every device that isn't on the block list, including devices the allow list kept out.",
+                  primary: "Switch",
+                  destructive: true,
+                }
+              : {
+                  title: "Turn On Access Control?",
+                  message: "Devices on the block list lose access. Everything else stays connected.",
+                  primary: "Turn On",
+                },
           ),
       },
     });

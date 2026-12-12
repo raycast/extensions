@@ -280,9 +280,10 @@ export class RouterClient {
       try {
         response = await post(url, payload, headers, this.timeoutMs);
       } catch (error) {
+        // Only a connection the router closed after taking the request means it's restarting.
         const code = (error as NodeJS.ErrnoException).code;
-        if (code === "ECONNREFUSED" || code === "EHOSTUNREACH" || code === "ENOTFOUND") throw error;
-        return undefined as T;
+        if (code === "ECONNRESET" || code === "EPIPE" || code === "ECONNABORTED") return undefined as T;
+        throw error;
       }
       if (response.status === 401 || response.status === 403) throw expired("The router session expired.");
       if (response.status >= 400) throw new RouterError(`The router refused that (HTTP ${response.status}).`);
@@ -385,6 +386,11 @@ export class RouterClient {
   /** Reads a file the router sends back, e.g. a settings backup. Returns the bytes and the file name. */
   async download(path: string, params: Params): Promise<{ data: Buffer; fileName?: string }> {
     const response = await this.multipart(path, params);
+    const type = String(response.headers["content-type"] ?? "");
+    // An error page is not a backup: only a successful, non-HTML answer counts as the file.
+    if (response.status >= 400) throw new RouterError(`The router didn't send the file (HTTP ${response.status}).`);
+    if (type.includes("text/html") || response.buffer.length === 0)
+      throw new RouterError("The router answered with a page instead of the file.");
     const json = parseJson(response.text);
     if (json && !Array.isArray(json)) {
       const message = describeError(json.errorcode, "The router didn't send a file.");

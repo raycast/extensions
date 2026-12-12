@@ -1,6 +1,7 @@
 import { Cache } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useState } from "react";
+import { routerAddress } from "./session";
 
 // Shared by all commands, so data one page loaded ahead of time is there when another page opens.
 const cache = new Cache({ namespace: "page-data" });
@@ -10,9 +11,12 @@ interface Entry<T> {
   value: T;
 }
 
+// Saved pages belong to one router; changing the Router Address must not show the old router's data.
+const scoped = (key: string) => `${routerAddress()}|${key}`;
+
 function read<T>(key: string): Entry<T> | undefined {
   try {
-    const raw = cache.get(key);
+    const raw = cache.get(scoped(key));
     return raw ? (JSON.parse(raw) as Entry<T>) : undefined;
   } catch {
     return undefined;
@@ -24,7 +28,7 @@ const SECRET_KEY = /(psk_key|password|passwd|pwd|wpa_key|wep_key\d*|^key)$/i;
 
 function write<T>(key: string, value: T) {
   cache.set(
-    key,
+    scoped(key),
     JSON.stringify({ at: Date.now(), value }, (field, data) => (SECRET_KEY.test(field) ? undefined : data)),
   );
 }

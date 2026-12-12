@@ -59,6 +59,9 @@ async function runPageAction(action: PageAction, files?: string[]) {
           data = await runAction(client, action.poll.form, action.poll.params);
           if (action.poll.done(data)) break;
         }
+        if (!action.poll.done(data)) throw new Error("The router didn't finish in time. Check the page again later.");
+        const failure = action.poll.failed?.(data);
+        if (failure) throw new Error(failure);
       }
       if (action.then) await runAction(client, action.then.form, action.then.params, { ignoreResponse: true });
       return action.result?.(data);

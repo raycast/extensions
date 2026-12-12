@@ -108,6 +108,8 @@ export interface PageAction {
     form: string;
     params: Record<string, string>;
     done: (data: Record<string, unknown> | undefined) => boolean;
+    /** A message when the router reports the work failed. */
+    failed?: (data: Record<string, unknown> | undefined) => string | undefined;
     tries: number;
   };
   /** Sent after the action, as the web interface does (e.g. "checklast" after an upload). */
@@ -342,7 +344,7 @@ function wirelessBand(band: "2g" | "5g"): FormSection {
       {
         key: "txpower",
         label: "Transmit Power",
-        hint: "How strong the signal is. Lower power reduces interference with neighbours in small homes.",
+        hint: "How strong the signal is. Lower power reduces interference with neighbors in small homes.",
         kind: "select",
         icon: Icon.Signal3,
         options: [
@@ -1773,12 +1775,10 @@ export const SETTINGS_PAGES: SettingsPageSpec[] = [
           form: "admin/openvpn?form=openvpn_cert",
           params: { operation: "check" },
           done: (d) => s(d?.cert_status) !== "generating",
+          failed: (d) => (s(d?.cert_status) === "error" ? "The router couldn't generate the certificate." : undefined),
           tries: 30,
         },
-        result: (d) =>
-          s(d?.cert_status) === "error"
-            ? "The router couldn't generate it — try again"
-            : "Certificate generated — export the config file again",
+        result: () => "Certificate generated — export the config file again",
       },
       {
         title: "Export Configuration File",
