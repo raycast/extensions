@@ -34,7 +34,7 @@ async function usbState(adb: string, serial: string, name: string): Promise<Devi
 async function isExpectedDevice(adb: string, address: string, entry: SavedDevice): Promise<boolean> {
   if (!entry.serial) return true;
   const { serial } = await getDeviceProps(adb, address);
-  return !serial || serial === entry.serial;
+  return serial === entry.serial;
 }
 
 /** Recognizes a saved device among found devices: by MAC address, or by Bonjour names when a MAC is unknown. */
@@ -111,7 +111,7 @@ export async function connectAndSave(adb: string, target: ConnectTarget): Promis
     const mac = target.usb ? undefined : (target.mac ?? (await macAddressOf(target.host)));
     const entry: SavedDevice = {
       id: props.serial ?? mac ?? address,
-      name: props.deviceName ?? target.name ?? props.model ?? target.host,
+      name: target.name ?? props.deviceName ?? props.model ?? target.host,
       host: target.host,
       port: target.port,
       mac,

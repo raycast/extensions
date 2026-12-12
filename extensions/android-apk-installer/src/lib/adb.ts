@@ -304,7 +304,7 @@ const INSTALL_FAILURES: [RegExp, string][] = [
   ],
   [/OLDER_SDK|DEPRECATED_SDK_VERSION/, "This APK doesn't support the Android version on the device."],
   [/INSUFFICIENT_STORAGE/, "There isn't enough free space on the device."],
-  [/MISSING_SPLIT/, "This app is split into several APKs. Select all of its parts together."],
+  [/MISSING_SPLIT/, "This app needs split APKs, which aren't supported. Choose a standalone (universal) APK."],
   [/USER_RESTRICTED|VERIFICATION_FAILURE/, "The device blocked the install. Check the prompt on the device."],
 ];
 

@@ -86,10 +86,11 @@ export async function discoverDevices(): Promise<FoundDevice[]> {
   );
 }
 
-/** Finds the IP and ADB port of an `adb pair`-ed device, which advertises its connect port over Bonjour. */
-export async function findAdbTlsPort(host: string): Promise<number | undefined> {
+/** Finds the ADB connect port and Bonjour name of an `adb pair`-ed device. */
+export async function findAdbTlsService(host: string): Promise<{ port: number; mdnsName: string } | undefined> {
   const services = await browseAndResolve("_adb-tls-connect._tcp");
-  return services.find((service) => service.host === host)?.port;
+  const service = services.find((candidate) => candidate.host === host);
+  return service && { port: service.port, mdnsName: `adb:${service.instance}` };
 }
 
 async function browseAndResolve(type: string): Promise<MdnsService[]> {

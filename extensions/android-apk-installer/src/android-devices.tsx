@@ -152,7 +152,7 @@ export default function Command(props: LaunchProps<{ launchContext?: AndroidDevi
 
   const saveUsb = async (device: AdbDevice) => {
     if (!adb) return;
-    const entry = await connectAndSave(adb, { host: device.serial, port: 0, name: device.model, usb: true });
+    const entry = await connectAndSave(adb, { host: device.serial, port: 0, usb: true });
     if (entry) refreshSaved();
   };
 

@@ -2,7 +2,7 @@ import { Action, ActionPanel, Form, getSelectedFinderItems, Icon, showToast, Toa
 import { showFailureToast, useForm, usePromise } from "@raycast/utils";
 import path from "node:path";
 import { pair, requireAdb } from "../lib/adb";
-import { CLASSIC_ADB_PORT, findAdbTlsPort } from "../lib/discovery";
+import { CLASSIC_ADB_PORT, findAdbTlsService } from "../lib/discovery";
 import { errorMessage } from "../lib/exec";
 import { addressOf, SavedDevice, updateDevice } from "../lib/storage";
 import { connectAndSave, installOnDevice, isApk } from "../lib/device";
@@ -72,8 +72,8 @@ export function PairForm(props: { onSaved: () => void }) {
       try {
         await pair(adb, `${address.host}:${address.port}`, values.code.trim());
         toast.title = "Paired. Looking for the device's connection port…";
-        const port = await findAdbTlsPort(address.host);
-        if (!port) {
+        const service = await findAdbTlsService(address.host);
+        if (!service) {
           toast.style = Toast.Style.Failure;
           toast.title = "Paired, but the connection port wasn't found";
           toast.message =
@@ -81,7 +81,11 @@ export function PairForm(props: { onSaved: () => void }) {
           return;
         }
         await toast.hide();
-        const entry = await connectAndSave(adb, { host: address.host, port });
+        const entry = await connectAndSave(adb, {
+          host: address.host,
+          port: service.port,
+          mdnsNames: [service.mdnsName],
+        });
         if (entry) {
           props.onSaved();
           pop();
