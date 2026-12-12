@@ -66,17 +66,19 @@ export type TokenUsage = Readonly<{
   total: number;
   cachedInput?: number;
 }>;
-export type ChatConfig = {
-  endpoint: string;
-  model: string;
-  apiKey?: string;
-  systemPrompt?: string;
+export type ModelOptions = {
   parameters?: ModelParameters;
   includeUsage?: boolean;
   pricing?: Pricing;
 };
+export type ChatConfig = ModelOptions & {
+  endpoint: string;
+  model: string;
+  apiKey?: string;
+  systemPrompt?: string;
+};
 export type Profile = ChatConfig & { id: string; name: string };
-export const DEFAULT_PROFILE_ID = "default";
+export const PREFERENCES_PROFILE_ID = "default";
 export const DEFAULT_MODEL = "deepseek-flash";
 
 export function completionURL(endpoint: string): string {
@@ -198,9 +200,7 @@ export function validateConfig(config: ChatConfig): void {
     typeof config.model !== "string" ||
     (config.apiKey !== undefined && typeof config.apiKey !== "string") ||
     (config.systemPrompt !== undefined &&
-      typeof config.systemPrompt !== "string") ||
-    (config.includeUsage !== undefined &&
-      typeof config.includeUsage !== "boolean")
+      typeof config.systemPrompt !== "string")
   )
     throw new Error("Invalid model configuration.");
   if (
@@ -214,6 +214,18 @@ export function validateConfig(config: ChatConfig): void {
     );
   completionURL(config.endpoint);
   modelId(config);
+  validateModelOptions(config);
+}
+
+export function validateModelOptions(config: ModelOptions): void {
+  if (
+    !config ||
+    typeof config !== "object" ||
+    Array.isArray(config) ||
+    (config.includeUsage !== undefined &&
+      typeof config.includeUsage !== "boolean")
+  )
+    throw new Error("Invalid model options.");
   if (
     config.parameters !== undefined &&
     (!config.parameters ||
@@ -275,9 +287,7 @@ export type ParameterFields = Partial<Record<NumericParameter, string>> & {
   includeUsage?: boolean;
 };
 
-export function parseOptions(
-  fields: ParameterFields,
-): Pick<ChatConfig, "parameters" | "pricing" | "includeUsage"> {
+export function parseOptions(fields: ParameterFields): ModelOptions {
   const parameters: ModelParameters = {};
   for (const key of numericParameters) {
     const spec = PARAMETER_SPECS[key];

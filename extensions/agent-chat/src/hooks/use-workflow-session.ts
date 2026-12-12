@@ -2,7 +2,7 @@ import { Alert, confirmAlert, showToast, Toast } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useChat } from "./use-chat";
-import { type Profile, DEFAULT_PROFILE_ID, missingApiKey } from "../lib/model";
+import { type Profile, missingApiKey } from "../lib/model";
 import { raycastSelection } from "../lib/raycast-selection";
 import {
   type ChatStart,
@@ -13,11 +13,12 @@ import {
   reviewedTurn,
 } from "../lib/workflow";
 
-export function useWorkflowSession(profiles: Profile[], launch: ChatStart) {
+export function useWorkflowSession(
+  profiles: Profile[],
+  launch: ChatStart & { profileId: string },
+) {
   const chat = useChat();
-  const [profileId, setProfileId] = useState(
-    launch.profileId ?? DEFAULT_PROFILE_ID,
-  );
+  const [profileId, setProfileId] = useState(launch.profileId);
   const profile = profiles.find((item) => item.id === profileId) ?? profiles[0];
   const [start] = useState(() => prepareChatStart(launch, profile));
   const [intent, setIntent] = useState<

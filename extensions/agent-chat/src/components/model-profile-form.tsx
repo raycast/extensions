@@ -3,19 +3,12 @@ import { showFailureToast, usePromise } from "@raycast/utils";
 import { useRef, useState } from "react";
 import { providerPresets, fetchModelCatalog } from "../lib/model-catalog";
 import { randomUUID } from "node:crypto";
-import {
-  type ParameterFields,
-  type Profile,
-  DEFAULT_MODEL,
-  editedApiKey,
-  numericParameters,
-  PARAMETER_SPECS,
-  parseOptions,
-} from "../lib/model";
+import { type ModelOptions, type Profile, editedApiKey } from "../lib/model";
+import { ModelOptionsForm } from "./model-options-form";
 import { validateProfile } from "../lib/settings";
 import { useConnectionTest } from "../hooks/use-connection-test";
 
-type ProfileFields = ParameterFields & {
+type ProfileFields = {
   name: string;
   endpoint: string;
   model: string;
@@ -23,8 +16,6 @@ type ProfileFields = ParameterFields & {
   removeKey?: boolean;
   systemPrompt?: string;
 };
-const numberText = (value: number | undefined) =>
-  value === undefined ? "" : String(value);
 
 // Mounted afresh when the destination or credentials change. Only query once
 // the user reaches the picker, never while they type a host or a password.
@@ -90,7 +81,14 @@ export function ProfileEditor({
   );
   const preset = providerPresets.find((p) => p.endpoint === endpoint);
   const [name, setName] = useState(profile?.name ?? providerPresets[0].name);
-  const [model, setModel] = useState(profile?.model ?? DEFAULT_MODEL);
+  const [model, setModel] = useState<string>(
+    profile?.model ?? providerPresets[0].model,
+  );
+  const [options, setOptions] = useState<ModelOptions>({
+    parameters: profile?.parameters,
+    pricing: profile?.pricing,
+    includeUsage: profile?.includeUsage ?? true,
+  });
   const [key, setKey] = useState("");
   const [removeKey, setRemoveKey] = useState(false);
   const [revision, invalidateCatalog] = useState(0);
@@ -112,7 +110,7 @@ export function ProfileEditor({
         Boolean(fields.removeKey),
       ),
       systemPrompt: fields.systemPrompt?.trim() || undefined,
-      ...parseOptions(fields),
+      ...options,
     };
   }
   async function submit(fields: ProfileFields) {
@@ -141,6 +139,19 @@ export function ProfileEditor({
             icon={Icon.CheckCircle}
             onSubmit={submit}
           />
+          <Action.Push
+            title="Edit Model Options"
+            icon={Icon.Gear}
+            target={
+              <ModelOptionsForm
+                options={options}
+                save={(next) => {
+                  setOptions(next);
+                  return true;
+                }}
+              />
+            }
+          />
           <Action.SubmitForm
             title="Test Model Connection"
             icon={Icon.Network}
@@ -168,7 +179,7 @@ export function ProfileEditor({
           if (!profile && (!name || name === preset?.name))
             setName(next?.name ?? "");
           changeEndpoint(next?.endpoint ?? "");
-          setModel(next === providerPresets[0] ? DEFAULT_MODEL : "");
+          setModel(next?.model ?? "");
         }}
       >
         {providerPresets.map((p) => (
@@ -244,57 +255,7 @@ export function ProfileEditor({
         defaultValue={profile?.systemPrompt}
         placeholder="Answer concisely and clearly."
       />
-      <Form.Separator />
-      <Form.Description
-        title="Model Parameters"
-        text="Leave numeric fields empty to use the provider's defaults. Unsupported options should be left blank."
-      />
-      {numericParameters.map((key) => (
-        <Form.TextField
-          key={key}
-          id={key}
-          title={PARAMETER_SPECS[key].label}
-          defaultValue={numberText(profile?.parameters?.[key])}
-          placeholder={PARAMETER_SPECS[key].placeholder}
-        />
-      ))}
-      <Form.Dropdown
-        id="thinking"
-        title="DeepSeek Thinking"
-        defaultValue={profile?.parameters?.thinking ?? "default"}
-      >
-        <Form.Dropdown.Item value="default" title="Provider Default" />
-        <Form.Dropdown.Item value="enabled" title="Enabled" />
-        <Form.Dropdown.Item value="disabled" title="Disabled" />
-      </Form.Dropdown>
-      <Form.Checkbox
-        id="includeUsage"
-        label="Request token usage (stream_options)"
-        defaultValue={profile?.includeUsage ?? true}
-      />
-      <Form.Separator />
-      <Form.Description
-        title="Estimated Cost"
-        text="Optional USD prices per million tokens. Leave blank if unknown; actual charges may differ."
-      />
-      <Form.TextField
-        id="inputPrice"
-        title="Input Price"
-        defaultValue={numberText(profile?.pricing?.inputPerMillion)}
-        placeholder="USD per million, e.g. 2"
-      />
-      <Form.TextField
-        id="cachedInputPrice"
-        title="Cached Input Price"
-        defaultValue={numberText(profile?.pricing?.cachedInputPerMillion)}
-        placeholder="USD per million, e.g. 0.5"
-      />
-      <Form.TextField
-        id="outputPrice"
-        title="Output Price"
-        defaultValue={numberText(profile?.pricing?.outputPerMillion)}
-        placeholder="USD per million, e.g. 4"
-      />
+      <Form.Description text="Use Actions → Edit Model Options for sampling parameters, token usage, and prices." />
     </Form>
   );
 }

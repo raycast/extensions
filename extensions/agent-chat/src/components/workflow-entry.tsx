@@ -10,6 +10,7 @@ import {
 } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { type SettingsState, useSettings } from "../hooks/use-settings";
+import type { Profile } from "../lib/model";
 import type { SelectionSnapshot } from "../lib/selection";
 import { raycastSelection } from "../lib/raycast-selection";
 import {
@@ -20,8 +21,13 @@ import {
   templateInstructions,
 } from "../lib/settings";
 import { ChatView } from "./chat-view";
-import { askSelectedStart, chatStart, templateStart } from "../lib/workflow";
-import { SettingsStatus } from "./settings-status";
+import {
+  type ChatStart,
+  askSelectedStart,
+  chatStart,
+  templateStart,
+} from "../lib/workflow";
+import { PreferenceActions, SettingsStatus } from "./settings-status";
 
 function useSelection(enabled: boolean) {
   const { data, isLoading } = usePromise(raycastSelection.capture, [], {
@@ -49,10 +55,9 @@ function TemplatePicker({
       replace ? "replace-selected" : "custom-action",
       template,
     );
-    return store.profiles.find((item) => item.id === id) ?? store.profiles[0];
+    return store.profiles.find((item) => item.id === id);
   }
-  async function choose(template: PromptTemplate) {
-    const profile = profileFor(template);
+  async function choose(template: PromptTemplate, profile: Profile) {
     if (replace) {
       if (!selection?.app) return;
       if (
@@ -86,28 +91,35 @@ function TemplatePicker({
   const templates = resolveTemplates(store.settings);
   return (
     <List searchBarPlaceholder="Search prompt templates…" isShowingDetail>
-      {templates.map((template) => (
-        <List.Item
-          key={template.id}
-          title={template.name}
-          icon={Icon.Document}
-          subtitle={profileFor(template).name}
-          detail={
-            <List.Item.Detail
-              markdown={`## ${template.name}\n\n${templateInstructions(template, store.language)}\n\n${selection ? "_Selected text will be sent when you run this template._" : "_No selected text found. You can enter text manually._"}`}
-            />
-          }
-          actions={
-            <ActionPanel>
-              <Action
-                title={replace ? "Generate and Replace" : "Run Template"}
-                icon={Icon.ArrowRight}
-                onAction={() => choose(template)}
+      {templates.map((template) => {
+        const profile = profileFor(template);
+        return (
+          <List.Item
+            key={template.id}
+            title={template.name}
+            icon={Icon.Document}
+            subtitle={profile?.name ?? "Check Extension Preferences"}
+            detail={
+              <List.Item.Detail
+                markdown={`## ${template.name}\n\n${templateInstructions(template, store.language)}\n\n${selection ? "_Selected text will be sent when you run this template._" : "_No selected text found. You can enter text manually._"}`}
               />
-            </ActionPanel>
-          }
-        />
-      ))}
+            }
+            actions={
+              profile ? (
+                <ActionPanel>
+                  <Action
+                    title={replace ? "Generate and Replace" : "Run Template"}
+                    icon={Icon.ArrowRight}
+                    onAction={() => choose(template, profile)}
+                  />
+                </ActionPanel>
+              ) : (
+                <PreferenceActions store={store} />
+              )
+            }
+          />
+        );
+      })}
     </List>
   );
 }
@@ -123,21 +135,9 @@ export function WorkflowEntry({
 }) {
   const store = useSettings();
   const { selection, loading } = useSelection(mode !== "chat");
-  if (store.loading || store.error || store.credentialWarning)
+  if (store.loading || store.error || !store.profiles.length)
     return <SettingsStatus store={store} />;
   if (loading) return <Detail isLoading markdown="Reading selected text…" />;
-  if (mode === "chat" || mode === "ask-selected")
-    return (
-      <ChatView
-        profiles={store.profiles}
-        start={{
-          ...(mode === "chat"
-            ? chatStart(query)
-            : askSelectedStart(query, selection)),
-          profileId: commandProfileId(store.settings, mode),
-        }}
-      />
-    );
   if (mode === "custom-action" || mode === "replace-selected")
     return (
       <TemplatePicker
@@ -146,20 +146,24 @@ export function WorkflowEntry({
         replace={mode === "replace-selected"}
       />
     );
-  const template = resolveTemplates(store.settings).find(
-    (item) => item.id === mode,
-  );
-  if (!template)
-    return <Detail markdown="Could not find the selected prompt template." />;
-  return (
-    <ChatView
-      profiles={store.profiles}
-      start={{
-        ...templateStart(template, language ?? store.language, selection),
-        profileId: commandProfileId(store.settings, mode, template),
-        previewTarget:
-          mode === "rewrite" || mode === "fix-writing" ? selection : undefined,
-      }}
-    />
-  );
+  let template: PromptTemplate | undefined;
+  let start: ChatStart;
+  if (mode === "chat") start = chatStart(query);
+  else if (mode === "ask-selected") start = askSelectedStart(query, selection);
+  else {
+    template = resolveTemplates(store.settings).find(
+      (item) => item.id === mode,
+    );
+    if (!template)
+      return <Detail markdown="Could not find the selected prompt template." />;
+    start = {
+      ...templateStart(template, language ?? store.language, selection),
+      previewTarget:
+        mode === "rewrite" || mode === "fix-writing" ? selection : undefined,
+    };
+  }
+  const profileId = commandProfileId(store.settings, mode, template);
+  if (!store.profiles.some((profile) => profile.id === profileId))
+    return <SettingsStatus store={store} />;
+  return <ChatView profiles={store.profiles} start={{ ...start, profileId }} />;
 }

@@ -10,22 +10,33 @@ import {
   Toast,
 } from "@raycast/api";
 import { type SettingsState, useSettings } from "../hooks/use-settings";
-import { type Profile, DEFAULT_PROFILE_ID, modelId } from "../lib/model";
+import { type Profile, PREFERENCES_PROFILE_ID, modelId } from "../lib/model";
 import {
   type PromptTemplate,
+  defaultProfileId,
   isBuiltin,
+  profileInUse,
   removeProfile,
   resolveTemplates,
   upsert,
 } from "../lib/settings";
+import { ModelPicker } from "./model-picker";
 import { ProfileEditor } from "./model-profile-form";
 import { CommandDefaults } from "./command-defaults";
 import { useConnectionTest } from "../hooks/use-connection-test";
 import { TemplateEditor } from "./prompt-template-form";
-import { SettingsStatus } from "./settings-status";
+import {
+  PreferenceActions,
+  PreferenceOptionsAction,
+  SettingsStatus,
+} from "./settings-status";
 
 function ModelSettings({ store }: { store: SettingsState }) {
   const testConnection = useConnectionTest();
+  const selectedId = defaultProfileId(store.settings);
+  const defaultProvider = store.profiles.find(
+    (profile) => profile.id === selectedId,
+  );
   const saveProfile = (profile: Profile) =>
     store.update((settings) => ({
       ...settings,
@@ -47,30 +58,18 @@ function ModelSettings({ store }: { store: SettingsState }) {
     <Action.Push
       title="New Prompt Template"
       icon={Icon.Plus}
-      target={<TemplateEditor profiles={store.profiles} save={saveTemplate} />}
+      target={
+        <TemplateEditor
+          profiles={store.settings.profiles}
+          save={saveTemplate}
+        />
+      }
     />
   );
   async function deleteProfile(profile: Profile) {
-    if (
-      Object.values(store.settings.commandModels ?? {}).includes(profile.id)
-    ) {
-      await showToast(
-        Toast.Style.Failure,
-        "Profile is in use",
-        "Choose another model in Command Defaults first.",
-      );
-      return;
-    }
-    if (
-      store.settings.templates.some(
-        (template) => template.profileId === profile.id,
-      )
-    ) {
-      await showToast(
-        Toast.Style.Failure,
-        "Profile is in use",
-        "Choose another model in the associated prompt templates first.",
-      );
+    const reason = profileInUse(store.settings, profile.id);
+    if (reason) {
+      await showToast(Toast.Style.Failure, "Profile is in use", reason);
       return;
     }
     if (
@@ -102,8 +101,50 @@ function ModelSettings({ store }: { store: SettingsState }) {
       }));
   }
   return (
-    <List searchBarPlaceholder="Search model profiles and templates…">
+    <List searchBarPlaceholder="Search providers, model profiles, and templates…">
+      <List.Item
+        title="Default Provider"
+        subtitle={defaultProvider?.name ?? "Check Extension Preferences"}
+        accessories={
+          defaultProvider ? [{ text: modelId(defaultProvider) }] : []
+        }
+        icon={Icon.Star}
+        actions={
+          <ActionPanel>
+            {store.profiles.length > 0 && (
+              <Action.Push
+                title="Choose Default Provider"
+                target={
+                  <ModelPicker
+                    title="Default Provider"
+                    actionTitle="Set as Default Provider"
+                    selected={selectedId}
+                    profiles={store.profiles}
+                    onSelect={(profile) =>
+                      store.update((settings) => ({
+                        ...settings,
+                        defaultProfileId: profile.id,
+                      }))
+                    }
+                  />
+                }
+              />
+            )}
+            {addProfile}
+          </ActionPanel>
+        }
+      />
       <List.Section title="Model Profiles">
+        {(store.credentialWarning || store.preferenceError) && (
+          <List.Item
+            title="Extension Preferences"
+            subtitle={
+              store.preferenceError ?? "Confirm the changed API endpoint"
+            }
+            icon={Icon.ExclamationMark}
+            actions={<PreferenceActions store={store} />}
+          />
+        )}
         {store.profiles.map((profile) => (
           <List.Item
             key={profile.id}
@@ -113,12 +154,15 @@ function ModelSettings({ store }: { store: SettingsState }) {
             accessories={[{ text: new URL(profile.endpoint).host }]}
             actions={
               <ActionPanel>
-                {profile.id === DEFAULT_PROFILE_ID ? (
-                  <Action
-                    title="Edit Default Preferences"
-                    icon={Icon.Gear}
-                    onAction={openExtensionPreferences}
-                  />
+                {profile.id === PREFERENCES_PROFILE_ID ? (
+                  <>
+                    <Action
+                      title="Open Extension Preferences"
+                      icon={Icon.Gear}
+                      onAction={openExtensionPreferences}
+                    />
+                    <PreferenceOptionsAction store={store} options={profile} />
+                  </>
                 ) : (
                   <>
                     <Action.Push
@@ -180,7 +224,10 @@ function ModelSettings({ store }: { store: SettingsState }) {
                 text:
                   store.profiles.find(
                     (profile) => profile.id === template.profileId,
-                  )?.name ?? "Default",
+                  )?.name ??
+                  (template.profileId
+                    ? "Extension Preferences"
+                    : "Default Provider"),
               },
             ]}
             actions={
@@ -191,7 +238,7 @@ function ModelSettings({ store }: { store: SettingsState }) {
                   target={
                     <TemplateEditor
                       template={template}
-                      profiles={store.profiles}
+                      profiles={store.settings.profiles}
                       save={saveTemplate}
                     />
                   }
@@ -228,7 +275,6 @@ function ModelSettings({ store }: { store: SettingsState }) {
 
 export function ManageSettings() {
   const store = useSettings();
-  if (store.loading || store.error || store.credentialWarning)
-    return <SettingsStatus store={store} />;
+  if (store.loading || store.error) return <SettingsStatus store={store} />;
   return <ModelSettings store={store} />;
 }

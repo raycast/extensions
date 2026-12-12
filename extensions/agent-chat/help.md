@@ -2,8 +2,8 @@
 
 Agent Chat connects directly to an OpenAI-compatible Chat Completions endpoint. A Raycast AI subscription is not required, but your model provider may charge for requests.
 
-- **API Endpoint:** Enter your provider's base URL (for example, `https://api.deepseek.com/v1` or `https://api.openai.com/v1`). For a local Ollama instance, use `http://localhost:11434/v1`.
-- **API Key:** Obtain a key from your model provider and enter it in the password field. DeepSeek and OpenAI require a key. If it is missing, the command keeps your input in memory without sending it. After adding the key, return to the command, choose **Reload Model Settings**, then send when ready. Leave the key empty for servers that do not require authentication, such as a local Ollama instance.
-- **Model ID:** Enter the exact model identifier supported by your endpoint. The default is `deepseek-flash`.
+In **Raycast Settings → Extensions → Agent Chat**, choose **Provider**. DeepSeek, OpenAI, and local Ollama have preset endpoints and models. **Automatic** uses your existing endpoint and model, with DeepSeek as the initial default. Choose **Custom** to enter a compatible endpoint and its model ID.
 
-Run **Manage AI Settings** to add more model profiles and customize prompt templates. See [DeepSeek API documentation](https://api-docs.deepseek.com/) or your provider's documentation for account setup and pricing.
+Enter your provider’s **API Key** in the password field. DeepSeek and OpenAI require a key. Local Ollama usually works with the key empty. Set **Model ID** to use a different model available to your account or installed locally. If a key is missing when you launch a command, your input stays in memory. Add the key, choose **Reload Model Settings**, then send when ready.
+
+To use a saved configuration across commands, open **Manage AI Settings → Default Provider** and select its model profile. Choose **Edit Model Options** from the actions for the Extension Preferences profile or from a saved profile’s editor to adjust sampling, usage, and prices. A model chosen for a particular command or prompt template takes precedence over the default provider.

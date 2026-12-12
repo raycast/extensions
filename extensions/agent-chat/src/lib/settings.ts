@@ -2,10 +2,41 @@ import { createHash } from "node:crypto";
 import {
   type Profile,
   type ChatConfig,
+  type ModelOptions,
+  type ParameterFields,
+  parseOptions,
   completionURL,
   validateConfig,
-  DEFAULT_PROFILE_ID,
+  validateModelOptions,
+  PREFERENCES_PROFILE_ID,
 } from "./model.ts";
+import {
+  type ProviderPreferences,
+  providerConnection,
+} from "./model-catalog.ts";
+
+type PreferenceFields = ProviderPreferences &
+  ParameterFields &
+  Pick<ChatConfig, "apiKey" | "systemPrompt">;
+
+function preferencesProfile(
+  preferences: PreferenceFields,
+  options?: ModelOptions,
+): Profile {
+  const connection = providerConnection(preferences);
+  const { parameters, pricing, includeUsage } =
+    options ?? parseOptions(preferences);
+  return validateProfile({
+    ...connection,
+    id: PREFERENCES_PROFILE_ID,
+    name: `${connection.name} (Extension Preferences)`,
+    apiKey: preferences.apiKey,
+    systemPrompt: preferences.systemPrompt,
+    parameters,
+    pricing,
+    includeUsage: includeUsage ?? true,
+  });
+}
 
 export type PromptTemplate = {
   id: string;
@@ -28,17 +59,25 @@ export type WorkflowMode = keyof typeof commandNames;
 export const workflowModes = Object.keys(commandNames) as WorkflowMode[];
 export type CommandModels = Partial<Record<WorkflowMode, string>>;
 
+export function defaultProfileId(settings: Settings): string {
+  return settings.defaultProfileId ?? PREFERENCES_PROFILE_ID;
+}
+
 export function commandProfileId(
   settings: Settings,
   mode: WorkflowMode,
   template?: PromptTemplate,
 ): string {
   return (
-    settings.commandModels?.[mode] ?? template?.profileId ?? DEFAULT_PROFILE_ID
+    settings.commandModels?.[mode] ??
+    template?.profileId ??
+    defaultProfileId(settings)
   );
 }
 
 export type Settings = {
+  defaultProfileId?: string;
+  preferenceOptions?: ModelOptions;
   commandModels?: CommandModels;
   version: 1;
   profiles: Profile[];
@@ -67,6 +106,44 @@ export function credentialBindingAction(
   if (previous?.keyFingerprint !== current.keyFingerprint) return "save";
   return previous.endpoint === current.endpoint ? "keep" : "confirm";
 }
+
+export function resolvePreferences(
+  settings: Settings,
+  preferences: PreferenceFields,
+) {
+  let profile: Profile;
+  try {
+    profile = preferencesProfile(preferences, settings.preferenceOptions);
+  } catch (error) {
+    return {
+      settings,
+      profiles: settings.profiles,
+      preferenceError: error instanceof Error ? error.message : String(error),
+    };
+  }
+  const { parameters, pricing, includeUsage } = profile;
+  // Preserve advanced preferences still supplied by the host on upgrade.
+  if (
+    !settings.preferenceOptions &&
+    (includeUsage === false ||
+      Object.values(parameters ?? {}).some((value) => value !== undefined) ||
+      Object.values(pricing ?? {}).some((value) => value !== undefined))
+  )
+    settings = {
+      ...settings,
+      preferenceOptions: { parameters, pricing, includeUsage },
+    };
+  const binding = credentialBinding(profile);
+  const action = credentialBindingAction(settings.defaultCredential, binding);
+  if (action === "save") settings = { ...settings, defaultCredential: binding };
+  const credentialWarning = action === "confirm";
+  // Commands and pickers only receive profiles that are ready to use or merely need a key.
+  const profiles = credentialWarning
+    ? settings.profiles
+    : [profile, ...settings.profiles];
+  return { settings, profiles, preferenceProfile: profile, credentialWarning };
+}
+
 export const EMPTY_SETTINGS: Settings = {
   version: 1,
   profiles: [],
@@ -176,7 +253,9 @@ export function decodeSettings(raw: string | undefined): Settings {
       !/^[a-f0-9]{64}$/.test(value.defaultCredential.keyFingerprint))
   )
     throw new Error("Stored default credential binding is invalid.");
-  const profileIds = new Set<string>([DEFAULT_PROFILE_ID]);
+  if (value.preferenceOptions !== undefined)
+    validateModelOptions(value.preferenceOptions);
+  const profileIds = new Set<string>([PREFERENCES_PROFILE_ID]);
   for (const profile of value.profiles) {
     if (
       !profile ||
@@ -189,6 +268,11 @@ export function decodeSettings(raw: string | undefined): Settings {
     validateProfile(profile);
     profileIds.add(profile.id);
   }
+  if (
+    value.defaultProfileId !== undefined &&
+    !profileIds.has(value.defaultProfileId)
+  )
+    throw new Error("Stored default provider references a missing profile.");
   if (
     value.commandModels !== undefined &&
     (!value.commandModels ||
@@ -226,15 +310,21 @@ export function upsert<T extends { id: string }>(items: T[], item: T): T[] {
     : [...items, item];
 }
 
-export function removeProfile(settings: Settings, id: string): Settings {
+export function profileInUse(
+  settings: Settings,
+  id: string,
+): string | undefined {
+  if (defaultProfileId(settings) === id)
+    return "Choose another Default Provider before deleting this profile.";
   if (Object.values(settings.commandModels ?? {}).includes(id))
-    throw new Error(
-      "Choose another model in Command Defaults before deleting this profile.",
-    );
+    return "Choose another model in Command Defaults before deleting this profile.";
   if (settings.templates.some((template) => template.profileId === id))
-    throw new Error(
-      "Choose another model in the associated prompt templates before deleting this profile.",
-    );
+    return "Choose another model in the associated prompt templates before deleting this profile.";
+}
+
+export function removeProfile(settings: Settings, id: string): Settings {
+  const reason = profileInUse(settings, id);
+  if (reason) throw new Error(reason);
   return {
     ...settings,
     profiles: settings.profiles.filter((profile) => profile.id !== id),

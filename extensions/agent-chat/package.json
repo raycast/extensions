@@ -112,13 +112,34 @@
   ],
   "preferences": [
     {
-      "name": "endpoint",
-      "title": "API Endpoint",
-      "description": "OpenAI-compatible API base URL or full chat completions URL.",
-      "type": "textfield",
+      "name": "provider",
+      "title": "Provider",
+      "description": "Provider for the Extension Preferences profile. Automatic uses your configured endpoint or DeepSeek. Choose a saved profile as the default in Manage AI Settings.",
+      "type": "dropdown",
       "required": false,
-      "default": "https://api.deepseek.com/v1",
-      "placeholder": "https://api.deepseek.com/v1"
+      "default": "automatic",
+      "data": [
+        {
+          "title": "Automatic",
+          "value": "automatic"
+        },
+        {
+          "title": "DeepSeek",
+          "value": "deepseek"
+        },
+        {
+          "title": "OpenAI",
+          "value": "openai"
+        },
+        {
+          "title": "Ollama (Local)",
+          "value": "ollama"
+        },
+        {
+          "title": "Custom",
+          "value": "custom"
+        }
+      ]
     },
     {
       "name": "apiKey",
@@ -131,11 +152,18 @@
     {
       "name": "model",
       "title": "Model ID",
-      "description": "Exact model identifier accepted by your API endpoint.",
+      "description": "Override the provider's preset model, or enter the model ID for a custom endpoint.",
       "type": "textfield",
       "required": false,
-      "default": "deepseek-flash",
-      "placeholder": "deepseek-flash"
+      "placeholder": "Use provider preset"
+    },
+    {
+      "name": "endpoint",
+      "title": "Custom API Endpoint",
+      "description": "Base URL or full chat completions URL used by Automatic and Custom.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "https://your-server.example/v1"
     },
     {
       "name": "systemPrompt",
@@ -153,109 +181,6 @@
       "required": false,
       "default": "English",
       "placeholder": "English"
-    },
-    {
-      "name": "temperature",
-      "title": "Temperature",
-      "description": "Optional sampling temperature (0–2). Leave blank for provider default.",
-      "type": "textfield",
-      "required": false,
-      "placeholder": "e.g. 0.7"
-    },
-    {
-      "name": "topP",
-      "title": "Top P",
-      "description": "Optional nucleus sampling value (0–1).",
-      "type": "textfield",
-      "required": false,
-      "placeholder": "e.g. 0.9"
-    },
-    {
-      "name": "maxTokens",
-      "title": "Max Tokens",
-      "description": "Optional maximum number of output tokens.",
-      "type": "textfield",
-      "required": false,
-      "placeholder": "e.g. 2048"
-    },
-    {
-      "name": "maxCompletionTokens",
-      "title": "Max Completion Tokens",
-      "description": "Optional output limit for models that use max_completion_tokens. Do not set both output limits.",
-      "type": "textfield",
-      "required": false,
-      "placeholder": "e.g. 2048"
-    },
-    {
-      "name": "frequencyPenalty",
-      "title": "Frequency Penalty",
-      "description": "Optional frequency penalty (−2 to 2).",
-      "type": "textfield",
-      "required": false,
-      "placeholder": "e.g. 0"
-    },
-    {
-      "name": "presencePenalty",
-      "title": "Presence Penalty",
-      "description": "Optional presence penalty (−2 to 2).",
-      "type": "textfield",
-      "required": false,
-      "placeholder": "e.g. 0"
-    },
-    {
-      "name": "thinking",
-      "title": "DeepSeek Thinking",
-      "description": "Thinking mode for the official DeepSeek endpoint only.",
-      "type": "dropdown",
-      "required": false,
-      "default": "default",
-      "data": [
-        {
-          "title": "Provider Default",
-          "value": "default"
-        },
-        {
-          "title": "Enabled",
-          "value": "enabled"
-        },
-        {
-          "title": "Disabled",
-          "value": "disabled"
-        }
-      ]
-    },
-    {
-      "name": "includeUsage",
-      "title": "Token Usage",
-      "description": "Request actual usage in the stream. Disable this for endpoints that reject stream_options.",
-      "type": "checkbox",
-      "label": "Request token usage",
-      "required": false,
-      "default": true
-    },
-    {
-      "name": "inputPrice",
-      "title": "Input Price",
-      "description": "Optional USD per million input tokens for estimated costs.",
-      "type": "textfield",
-      "required": false,
-      "placeholder": "USD per million, e.g. 2"
-    },
-    {
-      "name": "cachedInputPrice",
-      "title": "Cached Input Price",
-      "description": "Optional USD per million cached input tokens.",
-      "type": "textfield",
-      "required": false,
-      "placeholder": "USD per million, e.g. 0.5"
-    },
-    {
-      "name": "outputPrice",
-      "title": "Output Price",
-      "description": "Optional USD per million output tokens for estimated costs.",
-      "type": "textfield",
-      "required": false,
-      "placeholder": "USD per million, e.g. 4"
     }
   ],
   "dependencies": {
@@ -276,6 +201,7 @@
     "publish": "ray publish",
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test tests/*.test.ts"
   }
 }

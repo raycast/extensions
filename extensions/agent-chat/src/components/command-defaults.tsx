@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Form, useNavigation } from "@raycast/api";
+import { PREFERENCES_PROFILE_ID } from "../lib/model";
 import type { SettingsState } from "../hooks/use-settings";
 import {
   commandNames,
@@ -31,7 +32,7 @@ export function CommandDefaults({ store }: { store: SettingsState }) {
         </ActionPanel>
       }
     >
-      <Form.Description text="Choose the starting model for each command. Automatic uses the template’s model when available, otherwise the extension default. Switching models in a conversation does not change these settings." />
+      <Form.Description text="Automatic uses the template’s model when available, then the Default Provider from Manage AI Settings." />
       {workflowModes.map((mode) => (
         <Form.Dropdown
           key={mode}
@@ -40,7 +41,11 @@ export function CommandDefaults({ store }: { store: SettingsState }) {
           defaultValue={store.settings.commandModels?.[mode] ?? ""}
         >
           <Form.Dropdown.Item value="" title="Automatic" />
-          {store.profiles.map((profile) => (
+          <Form.Dropdown.Item
+            value={PREFERENCES_PROFILE_ID}
+            title="Extension Preferences"
+          />
+          {store.settings.profiles.map((profile) => (
             <Form.Dropdown.Item
               key={profile.id}
               value={profile.id}

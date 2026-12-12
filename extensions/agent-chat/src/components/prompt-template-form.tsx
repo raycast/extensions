@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Form, Icon, useNavigation } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { randomUUID } from "node:crypto";
-import { type Profile, DEFAULT_PROFILE_ID } from "../lib/model";
+import { type Profile, PREFERENCES_PROFILE_ID } from "../lib/model";
 import { type PromptTemplate, validateTemplate } from "../lib/settings";
 
 type TemplateFields = { name: string; prompt: string; profileId: string };
@@ -21,10 +21,7 @@ export function TemplateEditor({
         id: template?.id ?? randomUUID(),
         name: fields.name.trim(),
         prompt: fields.prompt.trim(),
-        profileId:
-          fields.profileId === DEFAULT_PROFILE_ID
-            ? undefined
-            : fields.profileId,
+        profileId: fields.profileId || undefined,
       });
       if (await save(next)) {
         pop();
@@ -67,8 +64,13 @@ export function TemplateEditor({
       <Form.Dropdown
         id="profileId"
         title="Model Profile"
-        defaultValue={template?.profileId ?? DEFAULT_PROFILE_ID}
+        defaultValue={template?.profileId ?? ""}
       >
+        <Form.Dropdown.Item value="" title="Use Default Provider" />
+        <Form.Dropdown.Item
+          value={PREFERENCES_PROFILE_ID}
+          title="Extension Preferences"
+        />
         {profiles.map((profile) => (
           <Form.Dropdown.Item
             key={profile.id}

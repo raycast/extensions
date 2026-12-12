@@ -36,7 +36,7 @@ import {
 import {
   type Profile,
   modelId,
-  DEFAULT_PROFILE_ID,
+  PREFERENCES_PROFILE_ID,
   missingApiKey,
 } from "../lib/model";
 import type { ChatStart, ReplacementOutcome } from "../lib/workflow";
@@ -193,11 +193,11 @@ function MessageBrowser({
 
 export function ChatView({
   profiles: initialProfiles,
-  start = {},
+  start,
   pushed = false,
 }: {
   profiles: Profile[];
-  start?: ChatStart;
+  start: ChatStart & { profileId: string };
   pushed?: boolean;
 }) {
   const [profiles, setProfiles] = useState(initialProfiles);
@@ -245,7 +245,7 @@ export function ChatView({
     chat.stats.requests,
   );
   const modelName =
-    profile.id === DEFAULT_PROFILE_ID ? modelId(profile) : profile.name;
+    profile.id === PREFERENCES_PROFILE_ID ? modelId(profile) : profile.name;
   const title = pushed ? (intent.title ?? "Chat with AI") : undefined;
   const submit = (text: string) => Boolean(sendText(text));
   const modelPicker = (
@@ -280,14 +280,14 @@ export function ChatView({
 
   const keyError = missingApiKey(profile);
   if (keyError) {
-    const isDefault = profile.id === DEFAULT_PROFILE_ID;
+    const usesPreferences = profile.id === PREFERENCES_PROFILE_ID;
     return (
       <Detail
         navigationTitle={title}
-        markdown={`# API key needed\n\n${keyError} Nothing was sent to this model.\n\n${isDefault ? "Add the key in Extension Preferences" : "Edit this profile in Manage AI Settings"}, then return and choose **Reload Model Settings**. Your input stays in this session; reloading will not send it.`}
+        markdown={`# API key needed\n\n${keyError} Nothing was sent to this model.\n\n${usesPreferences ? "Add the key in Extension Preferences" : "Edit this profile in Manage AI Settings"}, then return and choose **Reload Model Settings**. Your input stays in this session; reloading will not send it.`}
         actions={
           <ActionPanel>
-            {isDefault ? (
+            {usesPreferences ? (
               preferences
             ) : (
               <Action.Push
@@ -466,7 +466,8 @@ export function ChatView({
                 icon={Icon.ArrowClockwise}
                 target={
                   <ModelPicker
-                    retry
+                    title="Retry with Another Model"
+                    actionTitle="Retry with This Model"
                     profiles={profiles.filter((p) => p.id !== profile.id)}
                     onSelect={(next) => retryWithModel(latest.id, next)}
                   />
