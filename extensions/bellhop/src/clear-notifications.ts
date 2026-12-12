@@ -48,7 +48,7 @@ export type Target =
   | "older"
   | "favorite";
 
-/** Scope-specific review for a list action, shown even after the initial disclosure. */
+/** Scope-specific details for a clear that normally asks for confirmation. */
 export interface ClearConfirmation {
   title: string;
   message: string;
@@ -75,26 +75,30 @@ interface Request {
 const CONSENT_KEY = "clear-disclosure-v1";
 
 /**
- * Combine the first-use permission disclosure and any interactive review into
- * one decision. A saved decision skips setup only. List actions still confirm
- * their exact scope. Abort on dismissal or storage failure before showing
- * progress, acquiring the write lock or opening either store for mutation.
+ * Require the versioned disclosure even when Always Clear is enabled. Only
+ * an explicit opt-in skips later list prompts. Keep that preference separate
+ * from consent so switching it off restores confirmations immediately.
+ * Cancellation and storage errors stop before progress, locking or mutation.
  */
 async function authorizeClear(
+  alwaysClear: boolean,
   confirmation?: ClearConfirmation,
 ): Promise<boolean> {
   const first = (await LocalStorage.getItem<boolean>(CONSENT_KEY)) !== true;
-  if (!first && !confirmation) return true;
-  const disclosure = first
-    ? "Bellhop edits macOS notification stores and restarts notification services. Raycast needs Full Disk Access. Future hotkey clears skip this setup prompt."
-    : undefined;
+  if (!first && (alwaysClear || !confirmation)) return true;
+  const disclosure =
+    "Bellhop edits macOS notification stores and restarts notification services. Raycast needs Full Disk Access.";
+  const behavior = alwaysClear
+    ? "Always Clear is on. Future notification clears run without asking, including direct clears of protected apps."
+    : "Future hotkey clears skip this setup prompt.";
   if (
     await confirmAlert({
       title: confirmation?.title ?? "Allow Bellhop to clear notifications?",
       message: [
-        confirmation?.message,
-        disclosure,
+        first ? disclosure : undefined,
+        first ? behavior : undefined,
         "Dismissals cannot be undone.",
+        confirmation?.message,
       ]
         .filter(Boolean)
         .join("\n\n"),
@@ -158,7 +162,7 @@ export async function runClearNotifications(
   const hours = Number(prefs.age ?? "24");
   if (target === "older" && ![1, 24, 168].includes(hours))
     throw new Error("Choose a valid age in extension preferences.");
-  if (!(await authorizeClear(confirmation)))
+  if (!(await authorizeClear(prefs.alwaysClear === true, confirmation)))
     return { outcome: "cancelled", title: "Clear cancelled", apps: [] };
   await onStart?.();
   return withNotificationLock(environment.supportPath, async () => {

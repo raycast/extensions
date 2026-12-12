@@ -22,7 +22,11 @@ Bellhop is for macOS. Use Raycast 2.16 or later for the Root Search widgets. The
 4. Open **Clear Notifications by App**. Highlight an app and use **⌘K → Always Keep This App** to protect it. Choose **Protect Apps…** to include an installed app with nothing waiting.
 5. In **Raycast Settings → Extensions → Bellhop**, assign your preferred hotkey to **Clear Notifications**. The first clear asks for confirmation. Choosing **Allow and Clear** runs that clear and remembers the acknowledgement.
 
-**What happens when you press Return?** In the app picker, clearing one app, a selection or all unprotected apps always opens a confirmation. A group clear shows which apps will be affected. Cancelling keeps your selection. A clear from a hotkey runs immediately after the one-time setup prompt.
+## Clear without repeated prompts
+
+Enable **Always Clear** in **Raycast Settings → Extensions → Bellhop** to skip repeat confirmations for one app, selected apps, groups and **Clear All Notifications**. You can also reach the setting from **⌘K → Notification Tools → Clear Confirmation Settings** in the app picker. Turn it off to ask again. Hotkeys already run immediately after the first approval.
+
+Always Clear is off by default. The first clear still requires **Allow and Clear**. With Always Clear on, pressing **Return** on a waiting app dismisses its notifications immediately, even if that app is protected. Group clears and Clear All still respect protection. Deleting groups and resetting saved data still require confirmation.
 
 Bellhop dismisses delivered notifications. It does not change how future notifications are delivered. A widget filter does not silence an app, change its badge, or protect it from clearing.
 
@@ -36,7 +40,7 @@ Bellhop dismisses delivered notifications. It does not change how future notific
 | **Clear Except Current App** | Preserves the frontmost app in addition to the usual protections. | Yes |
 | **Clear Older Notifications** | Clears apps whose entire dated history is older than the configured cutoff. | Yes |
 | **Clear Favorite Notification Group** | Clears just the eligible members of the favorite group. | Yes |
-| **Notification Groups** | Creates groups, reviews their members and confirms group clears. | Yes |
+| **Notification Groups** | Creates groups, reviews their members and clears eligible apps. | Yes |
 | **Peek at Notifications** | Shows counts, latest delivery ages and protection marks. | Read-only |
 | **Show Last Notification Clear** | Replays the last recorded nonempty result with its timestamp. | Read-only |
 | **Notification Statistics** | Shows local counts and activity charts. Reset affects only statistics. | No notification changes |
@@ -76,11 +80,11 @@ Live cards refresh while visible every 15 seconds by default. Choose 30 seconds,
 
 ## Protect and clear apps together
 
-In **Clear Notifications by App**, filter by readiness, protection, selection or recency. Use **⌘S** to toggle an app. **⌘Return** reviews the whole selection, including apps outside the current search. The confirmation calls out protected apps. Choosing a direct single-app clear is an explicit override. Clear All asks for separate confirmation when a filter, search or selection could hide its scope.
+In **Clear Notifications by App**, filter by readiness, protection, selection or recency. Use **⌘S** to toggle an app. **⌘Return** clears the whole selection, including apps outside the current search. Single-app and selected-app clears override protection for that clear only. **Clear All Notifications** includes every unprotected app, including hidden rows. By default the confirmation describes the scope, and cancelling keeps your selection.
 
 Use **⌘K → Protect Selected Apps** to extend protection for an hour, until the next local midnight or indefinitely. Bulk edits preserve longer rules. An individual edit can shorten a rule. Protection expires even if Raycast was closed.
 
-Use **Save Selection as Group** or open **Notification Groups → New Group**. Review a group to see which apps are ready, protected or quiet. A confirmed group clear rechecks its membership and protections. A changed group requires a new review. New notifications from the approved apps may arrive before the clear runs.
+Use **Save Selection as Group** or open **Notification Groups → New Group**. Review a group to see which apps are ready, protected or quiet. Every group clear rechecks membership and protections. A changed group requires a new review. New notifications from the targeted apps may arrive before the clear runs.
 
 Choose **Make Favorite** to enable the dedicated group command. No favorite is selected automatically. Deleting a group does not delete notifications or change protection. Widget pins, favorite groups and keep rules remain independent.
 

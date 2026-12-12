@@ -17,7 +17,7 @@ export interface GroupBook {
   groups: AppGroup[];
   favoriteId?: string;
 }
-/** The group as presented and the subset approved in the confirmation dialog. */
+/** The group as presented and the eligible members targeted by the clear action. */
 export interface GroupReview {
   group: AppGroup;
   approved: string[];
@@ -177,7 +177,7 @@ export function editGroups(book: GroupBook, edit: GroupEdit): GroupBook {
 }
 
 /** Resolve under the mutation lock. A review can only narrow the list,
- * including when protection changes between the preview and confirmation. */
+ * including when protection changes between the preview and execution. */
 export function groupScope(
   book: GroupBook,
   rules: Rule[],

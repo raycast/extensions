@@ -147,6 +147,15 @@
   },
   "preferences": [
     {
+      "name": "alwaysClear",
+      "title": "Always Clear",
+      "description": "After the first approval, clear immediately when you choose an app, a selection, a group or Clear All. Direct app selections override protection. Dismissals cannot be undone.",
+      "type": "checkbox",
+      "label": "Skip repeat confirmations for notification clears",
+      "default": false,
+      "required": false
+    },
+    {
       "name": "feedback",
       "title": "Clear Feedback",
       "description": "Private hides app names and icons in floating panels. Compact uses the Raycast HUD. Warnings are always shown.",

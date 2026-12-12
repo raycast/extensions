@@ -4,9 +4,11 @@ import {
   Alert,
   Color,
   confirmAlert,
+  getPreferenceValues,
   Icon,
   Keyboard,
   List,
+  openExtensionPreferences,
   showToast,
   Toast,
 } from "@raycast/api";
@@ -117,8 +119,8 @@ async function update(edit: GroupEdit, refresh: () => void): Promise<void> {
 }
 
 /**
- * Confirm the named, waiting members first. Execution intersects that list with fresh
- * protection under the mutation lock.
+ * Limit execution to the displayed waiting members. Both confirmation modes
+ * recheck group membership and protection under the mutation lock.
  */
 async function reviewClear(entry: Entry, refresh: () => void): Promise<void> {
   const { group, targets } = entry;
@@ -142,6 +144,13 @@ async function reviewClear(entry: Entry, refresh: () => void): Promise<void> {
   refresh();
 }
 
+/** Describe the next step accurately when the optional review dialog is skipped. */
+function clearGroupTitle(): string {
+  return getPreferenceValues<Preferences>().alwaysClear === true
+    ? "Clear Group"
+    : "Review and Clear Group";
+}
+
 /** Return opens a review showing what a group clear would keep. */
 function Review({ group }: { group: AppGroup }): React.JSX.Element {
   const { data, isLoading, error, revalidate } = usePromise(load);
@@ -153,7 +162,7 @@ function Review({ group }: { group: AppGroup }): React.JSX.Element {
     <ActionPanel>
       {canClear && (
         <Action
-          title="Review and Clear Group"
+          title={clearGroupTitle()}
           icon={Icon.Trash}
           style={Action.Style.Destructive}
           onAction={() => reviewClear(entry, revalidate)}
@@ -234,6 +243,7 @@ function Review({ group }: { group: AppGroup }): React.JSX.Element {
 export default function Groups(): React.JSX.Element {
   const { data, isLoading, error, revalidate } = usePromise(load);
   useProtectionExpiry(data?.nextExpiry, revalidate);
+  const clearTitle = clearGroupTitle();
   const available = data?.available ?? [];
   /**
    * Request confirmation for malformed groups and recheck their validity before any
@@ -302,7 +312,7 @@ export default function Groups(): React.JSX.Element {
         />
         {!data?.issue && targets.length > 0 && (
           <Action
-            title="Review and Clear Group"
+            title={clearTitle}
             icon={Icon.Trash}
             style={Action.Style.Destructive}
             onAction={() => reviewClear(entry, revalidate)}
@@ -332,6 +342,11 @@ export default function Groups(): React.JSX.Element {
         <ActionPanel.Section>
           {create}
           {refresh}
+          <Action
+            title="Clear Confirmation Settings"
+            icon={Icon.Gear}
+            onAction={openExtensionPreferences}
+          />
           <Action
             title="Delete Group"
             style={Action.Style.Destructive}

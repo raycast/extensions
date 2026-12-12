@@ -8,6 +8,7 @@ import {
   Keyboard,
   List,
   type LaunchProps,
+  openExtensionPreferences,
   showToast,
   Toast,
 } from "@raycast/api";
@@ -166,7 +167,7 @@ export default function Command({
   useProtectionExpiry(data?.nextExpiry, revalidate);
 
   /**
-   * Start progress only after the scope is approved. A cancelled or failed
+   * Start progress only after authorization. A cancelled or failed
    * operation must leave the selection available for another review.
    */
   async function clear(
@@ -248,8 +249,8 @@ export default function Command({
   }
 
   /**
-   * Review the complete selection, including any protected or filtered-out apps. Pass
-   * only the confirmed identifiers.
+   * Pass exactly the selection, including any protected or filtered-out apps.
+   * The review text and the clear use the same snapshot in either prompt mode.
    */
   async function clearPicked(): Promise<void> {
     if (!picked.length) return;
@@ -351,11 +352,16 @@ export default function Command({
         icon={Icon.Gauge}
         target={<Diagnostics />}
       />
+      <Action
+        title="Clear Confirmation Settings"
+        icon={Icon.Gear}
+        onAction={openExtensionPreferences}
+      />
     </ActionPanel.Submenu>
   );
   /**
-   * Always confirm a bulk clear. Mention hidden senders when the current
-   * view is narrower than the set that will be cleared.
+   * Describe the full scope for the default confirmation. A search or
+   * selection never limits Clear All, regardless of the prompt preference.
    */
   async function clearAll(): Promise<void> {
     const narrowed =
