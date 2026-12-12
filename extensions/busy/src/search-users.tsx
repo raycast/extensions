@@ -48,7 +48,6 @@ import {
   normalizeName,
   updateDatabase,
 } from "./lib/store";
-import AddUser from "./add-user";
 
 /** How long the search keeps reloading after starting the first full refresh. */
 const FIRST_RUN_POLL_MS = 3 * 60_000;
@@ -390,12 +389,6 @@ function PersonItem({ person, info, db, people, activeOffice, showDetail, setSho
           </ActionPanel.Section>
           <ActionPanel.Section>
             <RefreshAllAction onDone={reload} />
-            <Action.Push
-              title="Add User Manually"
-              icon={Icon.AddPerson}
-              shortcut={Keyboard.Shortcut.Common.New}
-              target={<AddUser onAdded={reload} />}
-            />
             <Action title="Open Busy" icon={Icon.Globe} onAction={() => open("https://app.busy.no")} />
           </ActionPanel.Section>
         </ActionPanel>

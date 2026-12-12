@@ -46,20 +46,6 @@
       "description": "Go through users per office and hide the ones you do not need.",
       "mode": "view",
       "disabledByDefault": true
-    },
-    {
-      "name": "add-user",
-      "title": "Add Busy User",
-      "description": "Add a user to the local list manually.",
-      "mode": "view",
-      "disabledByDefault": true
-    },
-    {
-      "name": "manage-duplicates",
-      "title": "Busy Duplicates",
-      "description": "Review people who exist in several workspaces and fix merges.",
-      "mode": "view",
-      "disabledByDefault": true
     }
   ],
   "widgets": [

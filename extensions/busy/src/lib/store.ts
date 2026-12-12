@@ -19,8 +19,6 @@ export interface OfficeUser {
   hidden: boolean;
   /** Kept in the list during review, so it leaves the review queue. */
   reviewed?: boolean;
-  /** Added by hand rather than fetched. */
-  manual?: boolean;
   /** Names this user had in Busy before, detected on refresh. */
   formerNames?: string[];
   /** Scalar fields Busy returned for the user at the last refresh. */
@@ -197,7 +195,6 @@ export function mergeOfficeUsers(
       lifecycleUpdatedAt: prevRow?.lifecycle === lifecycle ? prevRow.lifecycleUpdatedAt : timestamp,
       hidden: prevRow?.hidden ?? false,
       reviewed: prevRow?.reviewed,
-      manual: prevRow?.manual,
       formerNames: formerNames.size ? [...formerNames].sort() : undefined,
       raw: scalarFields(apiUser),
     };

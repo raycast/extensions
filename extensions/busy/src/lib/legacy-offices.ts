@@ -102,7 +102,6 @@ function mergeRows(current: Database["offices"][string], legacy: Database["offic
     }
     row.hidden = row.hidden || old.hidden;
     row.reviewed = row.reviewed ?? old.reviewed;
-    row.manual = row.manual ?? old.manual;
     const former = new Set([...(row.formerNames ?? []), ...(old.formerNames ?? [])]);
     if (former.size) row.formerNames = [...former].sort();
   }

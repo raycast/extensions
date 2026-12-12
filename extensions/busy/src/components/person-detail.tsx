@@ -162,7 +162,6 @@ function MembershipRow({ membership: m, isActive }: { membership: Membership; is
       <List.Item.Detail.Metadata.TagList.Item text={`User ${m.userId}`} />
       <List.Item.Detail.Metadata.TagList.Item text={m.user.lifecycle} color={LIFECYCLE_COLOR[m.user.lifecycle]} />
       {m.user.hidden && <List.Item.Detail.Metadata.TagList.Item text="hidden" color={Color.SecondaryText} />}
-      {m.user.manual && <List.Item.Detail.Metadata.TagList.Item text="added by hand" color={Color.Blue} />}
     </List.Item.Detail.Metadata.TagList>
   );
 }

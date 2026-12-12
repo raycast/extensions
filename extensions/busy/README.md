@@ -11,7 +11,7 @@ Find colleagues in [Busy](https://app.busy.no), see what they are booked on toda
 - **Open My Busy Profile**: opens your own timeline in your default office, switching Busy there when needed. Give it a hotkey in Raycast.
 - **Switch Busy Workspace**: change the active Busy workspace. Use `⌘D` to set the default office.
 - **Refresh Busy Data**: fetches people and today's bookings from every office in the background (see below).
-- **Review Busy Users**, **Add Busy User**, **Busy Duplicates**: tools for tidying your local list. These are disabled by default; enable them in Raycast Settings → Extensions → Busy.
+- **Review Busy Users**: go through people per office and hide the ones you do not need. Disabled by default; enable it in Raycast Settings → Extensions → Busy.
 
 Useful shortcuts in the search: `⌘O` open in another office, `⌥↵` open without switching, `⌘R` refresh all offices, `⌘⇧C` copy IDs, `⌘⇧U` copy timeline URL.
 
