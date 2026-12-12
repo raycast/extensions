@@ -1,0 +1,689 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "tplink-router",
+  "title": "TP-Link Router",
+  "description": "Check and control a TP-Link router: internet status, devices, Wi-Fi, DHCP, port forwarding, blocking, VPN and reboot.",
+  "icon": "extension-icon.png",
+  "author": "dimik",
+  "categories": [
+    "System",
+    "Developer Tools"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "admin-panel",
+      "title": "Admin Panel",
+      "description": "The router's whole admin panel in one list, in the same order: status, network, Wi-Fi, security, NAT and system tools.",
+      "mode": "view",
+      "keywords": [
+        "tplink",
+        "tp-link",
+        "archer",
+        "router",
+        "control panel",
+        "web interface",
+        "settings",
+        "wifi",
+        "dhcp",
+        "port forwarding"
+      ],
+      "subtitle": "TP-Link Router"
+    },
+    {
+      "name": "router-status",
+      "title": "Status",
+      "description": "Internet, Wi-Fi, LAN, guest network, connected devices and router load, as on the panel's Status page.",
+      "mode": "view",
+      "keywords": [
+        "tplink",
+        "tp-link",
+        "archer",
+        "router",
+        "status",
+        "internet",
+        "clients"
+      ],
+      "subtitle": "TP-Link Router"
+    },
+    {
+      "name": "network",
+      "title": "Network",
+      "description": "Internet connection, LAN, IPv6, IPTV, DHCP server, Dynamic DNS, routing and operation mode of the router.",
+      "mode": "view",
+      "keywords": [
+        "tplink",
+        "tp-link",
+        "archer",
+        "router",
+        "internet",
+        "lan",
+        "dhcp",
+        "ddns",
+        "iptv",
+        "routing"
+      ],
+      "subtitle": "TP-Link Router"
+    },
+    {
+      "name": "wireless",
+      "title": "Wireless",
+      "description": "Wi-Fi and guest network names, passwords and channels, WPS, schedule, beamforming, statistics and OneMesh.",
+      "mode": "view",
+      "keywords": [
+        "tplink",
+        "tp-link",
+        "archer",
+        "router",
+        "wifi",
+        "channel",
+        "wps",
+        "ssid",
+        "mesh"
+      ],
+      "subtitle": "TP-Link Router"
+    },
+    {
+      "name": "security",
+      "title": "Security",
+      "description": "Firewall, DoS protection, access control, IP & MAC binding and Parental Controls profiles.",
+      "mode": "view",
+      "keywords": [
+        "tplink",
+        "tp-link",
+        "archer",
+        "router",
+        "firewall",
+        "block",
+        "access control",
+        "arp"
+      ],
+      "subtitle": "TP-Link Router"
+    },
+    {
+      "name": "nat-forwarding",
+      "title": "NAT Forwarding",
+      "description": "Port forwarding (virtual servers), port triggering, DMZ, ALG, UPnP and QoS device priority.",
+      "mode": "view",
+      "keywords": [
+        "tplink",
+        "tp-link",
+        "archer",
+        "router",
+        "port forwarding",
+        "virtual server",
+        "upnp",
+        "dmz"
+      ],
+      "subtitle": "TP-Link Router"
+    },
+    {
+      "name": "vpn-server",
+      "title": "VPN Server",
+      "description": "OpenVPN and PPTP VPN servers, their accounts and the current VPN connections.",
+      "mode": "view",
+      "keywords": [
+        "tplink",
+        "tp-link",
+        "archer",
+        "router",
+        "openvpn",
+        "pptp",
+        "vpn"
+      ],
+      "subtitle": "TP-Link Router"
+    },
+    {
+      "name": "system-tools",
+      "title": "System Tools",
+      "description": "Firmware, backup, diagnostics, time, LEDs, reboot schedule, admin password, logs and statistics.",
+      "mode": "view",
+      "keywords": [
+        "tplink",
+        "tp-link",
+        "archer",
+        "router",
+        "firmware",
+        "backup",
+        "ping",
+        "traceroute",
+        "log",
+        "reset"
+      ],
+      "subtitle": "TP-Link Router"
+    },
+    {
+      "name": "reboot-router",
+      "title": "Reboot Router",
+      "description": "Restart the router and get a message when it's back online, e.g. when the internet light turns orange.",
+      "mode": "no-view",
+      "keywords": [
+        "tplink",
+        "tp-link",
+        "restart"
+      ],
+      "subtitle": "TP-Link Router"
+    },
+    {
+      "name": "router-menu-bar",
+      "title": "Router Menu Bar",
+      "description": "Show the router in the menu bar with internet status, public IP, devices, Wi-Fi networks and router load.",
+      "mode": "menu-bar",
+      "interval": "5m",
+      "keywords": [
+        "tplink",
+        "tp-link",
+        "status"
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "host",
+      "type": "textfield",
+      "required": false,
+      "default": "192.168.0.1",
+      "title": "Router Address",
+      "placeholder": "192.168.0.1",
+      "description": "IP address or host name of the router, as you open it in a browser. Add https:// if you turned on HTTPS management."
+    },
+    {
+      "name": "username",
+      "type": "textfield",
+      "required": false,
+      "default": "admin",
+      "title": "Username",
+      "placeholder": "admin",
+      "description": "Most Archer routers only use a password; leave this as admin."
+    },
+    {
+      "name": "password",
+      "type": "password",
+      "required": true,
+      "title": "Password",
+      "placeholder": "Router admin password",
+      "description": "The local password you type on the router's login page (not your TP-Link ID or Wi-Fi password)."
+    },
+    {
+      "name": "confirmReboot",
+      "type": "checkbox",
+      "required": false,
+      "default": true,
+      "title": "Reboot",
+      "label": "Ask Before Rebooting",
+      "description": "Show a confirmation before the router restarts."
+    },
+    {
+      "name": "expandStatus",
+      "type": "checkbox",
+      "required": false,
+      "title": "Show Expanded on Admin Panel",
+      "label": "Status",
+      "default": true,
+      "description": "Internet, Wireless, LAN, Guest Network, Clients and Performance."
+    },
+    {
+      "name": "expandNetwork",
+      "type": "checkbox",
+      "required": false,
+      "label": "Network",
+      "default": false,
+      "description": "Internet, LAN, IPv6, IPTV, DHCP Server, Dynamic DNS, Advanced Routing and Operation Mode."
+    },
+    {
+      "name": "expandWireless",
+      "type": "checkbox",
+      "required": false,
+      "label": "Wireless",
+      "default": false,
+      "description": "Wireless Settings, Guest Network, WPS, Wireless Schedule, TxBF, Statistics and OneMesh."
+    },
+    {
+      "name": "expandSecurity",
+      "type": "checkbox",
+      "required": false,
+      "label": "Security",
+      "default": false,
+      "description": "Firewall, Access Control, IP & MAC Binding and Parental Controls."
+    },
+    {
+      "name": "expandNATForwarding",
+      "type": "checkbox",
+      "required": false,
+      "label": "NAT Forwarding",
+      "default": false,
+      "description": "ALG, Virtual Servers, Port Triggering, DMZ, UPnP and QoS."
+    },
+    {
+      "name": "expandVPNServer",
+      "type": "checkbox",
+      "required": false,
+      "label": "VPN Server",
+      "default": false,
+      "description": "OpenVPN, PPTP VPN and VPN Connections."
+    },
+    {
+      "name": "expandSystemTools",
+      "type": "checkbox",
+      "required": false,
+      "label": "System Tools",
+      "default": false,
+      "description": "Time, LED, Diagnostics, Firmware, Backup, Reboot Schedule, Administration, Log, Statistics and more."
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.16.2",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "tools": [
+    {
+      "name": "get-router-status",
+      "title": "Get Router Status",
+      "description": "Read the router's internet status, public IP, uptime, CPU and memory load, and every Wi-Fi network with its on/off state."
+    },
+    {
+      "name": "get-connected-devices",
+      "title": "Get Connected Devices",
+      "description": "List the devices connected to the router with their names, IP and MAC addresses, connection type and online state."
+    },
+    {
+      "name": "set-wifi-network",
+      "title": "Turn Wi-Fi Network on or off",
+      "description": "Turn one of the router's Wi-Fi networks (main or guest, 2.4 or 5 GHz) on or off."
+    },
+    {
+      "name": "pause-internet",
+      "title": "Pause Internet for a Profile",
+      "description": "Pause or resume the internet for a Parental Controls profile by its name."
+    },
+    {
+      "name": "reboot-router",
+      "title": "Reboot Router",
+      "description": "Restart the router, for example when the internet stopped working."
+    }
+  ],
+  "widgets": [
+    {
+      "name": "router",
+      "title": "TP-Link Router",
+      "description": "Public IP, Wi-Fi names, uptime and load, connected and busiest devices, DNS — in the order you pick.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "row1",
+          "title": "Row 1",
+          "type": "dropdown",
+          "required": false,
+          "default": "internet",
+          "description": "Three rows fit on a page; the widget pages through the rest.",
+          "data": [
+            {
+              "title": "Public IP",
+              "value": "internet"
+            },
+            {
+              "title": "Wi-Fi Names",
+              "value": "wifi"
+            },
+            {
+              "title": "Uptime and Load",
+              "value": "load"
+            },
+            {
+              "title": "Connected Devices",
+              "value": "devices"
+            },
+            {
+              "title": "Busiest Device",
+              "value": "busiest"
+            },
+            {
+              "title": "DNS Servers",
+              "value": "dns"
+            },
+            {
+              "title": "Internet MAC Address",
+              "value": "mac"
+            },
+            {
+              "title": "Nothing",
+              "value": "none"
+            }
+          ]
+        },
+        {
+          "name": "row2",
+          "title": "Row 2",
+          "type": "dropdown",
+          "required": false,
+          "default": "wifi",
+          "description": "What row 2 of the widget shows.",
+          "data": [
+            {
+              "title": "Public IP",
+              "value": "internet"
+            },
+            {
+              "title": "Wi-Fi Names",
+              "value": "wifi"
+            },
+            {
+              "title": "Uptime and Load",
+              "value": "load"
+            },
+            {
+              "title": "Connected Devices",
+              "value": "devices"
+            },
+            {
+              "title": "Busiest Device",
+              "value": "busiest"
+            },
+            {
+              "title": "DNS Servers",
+              "value": "dns"
+            },
+            {
+              "title": "Internet MAC Address",
+              "value": "mac"
+            },
+            {
+              "title": "Nothing",
+              "value": "none"
+            }
+          ]
+        },
+        {
+          "name": "row3",
+          "title": "Row 3",
+          "type": "dropdown",
+          "required": false,
+          "default": "load",
+          "description": "What row 3 of the widget shows.",
+          "data": [
+            {
+              "title": "Public IP",
+              "value": "internet"
+            },
+            {
+              "title": "Wi-Fi Names",
+              "value": "wifi"
+            },
+            {
+              "title": "Uptime and Load",
+              "value": "load"
+            },
+            {
+              "title": "Connected Devices",
+              "value": "devices"
+            },
+            {
+              "title": "Busiest Device",
+              "value": "busiest"
+            },
+            {
+              "title": "DNS Servers",
+              "value": "dns"
+            },
+            {
+              "title": "Internet MAC Address",
+              "value": "mac"
+            },
+            {
+              "title": "Nothing",
+              "value": "none"
+            }
+          ]
+        },
+        {
+          "name": "row4",
+          "title": "Row 4",
+          "type": "dropdown",
+          "required": false,
+          "default": "devices",
+          "description": "What row 4 of the widget shows.",
+          "data": [
+            {
+              "title": "Public IP",
+              "value": "internet"
+            },
+            {
+              "title": "Wi-Fi Names",
+              "value": "wifi"
+            },
+            {
+              "title": "Uptime and Load",
+              "value": "load"
+            },
+            {
+              "title": "Connected Devices",
+              "value": "devices"
+            },
+            {
+              "title": "Busiest Device",
+              "value": "busiest"
+            },
+            {
+              "title": "DNS Servers",
+              "value": "dns"
+            },
+            {
+              "title": "Internet MAC Address",
+              "value": "mac"
+            },
+            {
+              "title": "Nothing",
+              "value": "none"
+            }
+          ]
+        },
+        {
+          "name": "row5",
+          "title": "Row 5",
+          "type": "dropdown",
+          "required": false,
+          "default": "busiest",
+          "description": "What row 5 of the widget shows.",
+          "data": [
+            {
+              "title": "Public IP",
+              "value": "internet"
+            },
+            {
+              "title": "Wi-Fi Names",
+              "value": "wifi"
+            },
+            {
+              "title": "Uptime and Load",
+              "value": "load"
+            },
+            {
+              "title": "Connected Devices",
+              "value": "devices"
+            },
+            {
+              "title": "Busiest Device",
+              "value": "busiest"
+            },
+            {
+              "title": "DNS Servers",
+              "value": "dns"
+            },
+            {
+              "title": "Internet MAC Address",
+              "value": "mac"
+            },
+            {
+              "title": "Nothing",
+              "value": "none"
+            }
+          ]
+        },
+        {
+          "name": "row6",
+          "title": "Row 6",
+          "type": "dropdown",
+          "required": false,
+          "default": "dns",
+          "description": "What row 6 of the widget shows.",
+          "data": [
+            {
+              "title": "Public IP",
+              "value": "internet"
+            },
+            {
+              "title": "Wi-Fi Names",
+              "value": "wifi"
+            },
+            {
+              "title": "Uptime and Load",
+              "value": "load"
+            },
+            {
+              "title": "Connected Devices",
+              "value": "devices"
+            },
+            {
+              "title": "Busiest Device",
+              "value": "busiest"
+            },
+            {
+              "title": "DNS Servers",
+              "value": "dns"
+            },
+            {
+              "title": "Internet MAC Address",
+              "value": "mac"
+            },
+            {
+              "title": "Nothing",
+              "value": "none"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "ai": {
+    "instructions": "When the user asks about their Wi-Fi, internet or devices at home, use these tools. Get the router status before turning a network on or off, to use the right network id.",
+    "evals": [
+      {
+        "input": "@tplink-router is my internet up?",
+        "mocks": {
+          "get-router-status": {
+            "internetOnline": true,
+            "publicIp": "203.0.113.7",
+            "devicesOnline": 5,
+            "wifiNetworks": [
+              {
+                "network": "wireless_2g",
+                "label": "2.4 GHz",
+                "name": "Home",
+                "on": true
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-router-status"
+          }
+        ]
+      },
+      {
+        "input": "@tplink-router who is connected to my Wi-Fi?",
+        "mocks": {
+          "get-connected-devices": [
+            {
+              "name": "iPhone",
+              "ip": "192.168.0.152",
+              "mac": "B4:55:75:23:1E:3C",
+              "connection": "main",
+              "band": "5G",
+              "online": true
+            }
+          ]
+        },
+        "expected": [
+          {
+            "callsTool": "get-connected-devices"
+          }
+        ]
+      },
+      {
+        "input": "@tplink-router turn off the guest Wi-Fi on 2.4 GHz",
+        "mocks": {
+          "get-router-status": {
+            "internetOnline": true,
+            "wifiNetworks": [
+              {
+                "network": "guest_2g",
+                "label": "Guest 2.4 GHz",
+                "name": "Guest",
+                "on": true
+              }
+            ]
+          },
+          "set-wifi-network": "Guest 2.4 GHz is off"
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "set-wifi-network",
+              "arguments": {
+                "network": "guest_2g",
+                "on": false
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@tplink-router pause the internet for the Kids profile",
+        "mocks": {
+          "pause-internet": "Internet paused for Kids"
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "pause-internet",
+              "arguments": {
+                "profile": "Kids",
+                "paused": true
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@tplink-router my internet stopped working, restart the router",
+        "mocks": {
+          "reboot-router": "The router is restarting; it's back in about a minute."
+        },
+        "expected": [
+          {
+            "callsTool": "reboot-router"
+          }
+        ]
+      }
+    ]
+  }
+}
