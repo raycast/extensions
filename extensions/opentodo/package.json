@@ -429,8 +429,79 @@
     {
       "name": "focus",
       "title": "Focus",
-      "description": "Follow the running OpenTodo timer or start one for your pinned focus task.",
-      "interval": "5m"
+      "description": "Start a focus block on a suggested task, choose a task, or follow a running OpenTodo timer.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "mode",
+          "title": "Default Mode",
+          "type": "dropdown",
+          "required": false,
+          "default": "countdown",
+          "description": "Start a timed block or track time with no target.",
+          "data": [
+            {
+              "value": "countdown",
+              "title": "Countdown"
+            },
+            {
+              "value": "open",
+              "title": "Open Ended"
+            }
+          ]
+        },
+        {
+          "name": "duration",
+          "title": "Default Duration",
+          "type": "dropdown",
+          "required": false,
+          "default": "25",
+          "description": "Length of a countdown in minutes.",
+          "data": [
+            {
+              "value": "15",
+              "title": "15 Minutes"
+            },
+            {
+              "value": "25",
+              "title": "25 Minutes"
+            },
+            {
+              "value": "45",
+              "title": "45 Minutes"
+            },
+            {
+              "value": "60",
+              "title": "60 Minutes"
+            }
+          ]
+        },
+        {
+          "name": "suggest",
+          "title": "Task Suggestions",
+          "label": "Suggest a task when nothing is pinned",
+          "type": "checkbox",
+          "required": false,
+          "default": true,
+          "description": "Prefer today's focus list, then available tasks by priority."
+        },
+        {
+          "name": "workspace",
+          "title": "Workspace",
+          "type": "textfield",
+          "required": false,
+          "description": "Use the active workspace, enter a workspace name or ID, or enter * for all workspaces.",
+          "placeholder": "Active workspace"
+        },
+        {
+          "name": "project",
+          "title": "Project",
+          "type": "textfield",
+          "required": false,
+          "description": "Optionally limit results to one project by name or ID within the selected workspace.",
+          "placeholder": "All projects"
+        }
+      ]
     },
     {
       "name": "habit-list",

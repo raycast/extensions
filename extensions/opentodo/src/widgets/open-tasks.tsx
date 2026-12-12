@@ -98,6 +98,11 @@ export default function OpenTasks() {
                   url={getTaskWebUrl(prefs.serverUrl, task.id)}
                 />
                 <Action
+                  title="Refresh Tasks"
+                  icon={Icon.ArrowClockwise}
+                  onAction={revalidate}
+                />
+                <Action
                   title="Complete Task"
                   icon={Icon.CheckCircle}
                   onAction={async () => {

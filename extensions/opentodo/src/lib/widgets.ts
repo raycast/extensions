@@ -107,25 +107,27 @@ export function widgetTasks(
 export function widgetFocus(
   partitioner: WorkspacePartitioner,
   tasks: Task[],
-  running: TimeEntry | null,
-  pinnedId?: string,
+  running: TimeEntry,
+  scope: { workspaceId: string; projectId?: string },
 ) {
   const task = tasks.find(
     (t) =>
-      t.id === (running?.taskId ?? pinnedId) &&
+      t.id === running.taskId &&
+      (!scope.projectId || t.project_id === scope.projectId) &&
       !t.deleted_at &&
       !t.completed_at &&
       !t.habit,
   );
   if (!task) return;
-  const workspace = partitioner.getWorkspaceById(
-    partitioner.getTaskWorkspaceId(task),
-  );
+  const id = partitioner.getTaskWorkspaceId(task);
+  if (scope.workspaceId !== ALL_WORKSPACES_ID && scope.workspaceId !== id)
+    return;
+  const workspace = partitioner.getWorkspaceById(id);
   if (
     !workspace ||
     !isWorkspaceFeatureEnabled(workspace, "time-tracking") ||
-    !isWorkspaceFeatureEnabled(workspace, "focus")
+    (running.focus && !isWorkspaceFeatureEnabled(workspace, "focus"))
   )
     return;
-  return { task, running };
+  return task;
 }
