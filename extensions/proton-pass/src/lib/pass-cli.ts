@@ -27,7 +27,7 @@ import { isSharedWithMe, listedUnder, SHARED_WITH_ME, withoutDuplicates } from "
 import { itemKey } from "./format";
 import { ListedFolders, VaultFolder, vaultFolders, withFolderPaths } from "./folders";
 import { generateTotp, parseOtpauthUri } from "./totp";
-import { Item, ItemDetail, PassCliError, PasswordOptions, PasswordScore, Vault, VaultSharing } from "./types";
+import { Folder, Item, ItemDetail, PassCliError, PasswordOptions, PasswordScore, Vault, VaultSharing } from "./types";
 
 export type { SessionLock };
 
@@ -452,11 +452,18 @@ export async function listVaults(): Promise<Vault[]> {
  */
 const totpUris = new Map<string, string>();
 
-async function listItemsFromVault(shareId: string, vaultName: string): Promise<Item[]> {
+async function listItemsFromVault(
+  shareId: string,
+  vaultName: string,
+  onFolders?: (folders: Folder[]) => void,
+): Promise<Item[]> {
   try {
     return await (
       await getAdapter()
-    ).listItems(shareId, vaultName, (itemId, uri) => totpUris.set(itemKey({ shareId, itemId }), uri));
+    ).listItems(shareId, vaultName, {
+      onTotpUri: (itemId, uri) => totpUris.set(itemKey({ shareId, itemId }), uri),
+      onFolders,
+    });
   } catch (error) {
     // Codes stop with the session, ended or locked, and come back with the listing once it's unlocked.
     if (error instanceof PassCliError && PassCliError.isSessionBlocked(error.type)) totpUris.clear();
@@ -493,12 +500,18 @@ async function listFoldersOf(shareId: string, vaultName: string): Promise<VaultF
   }
 }
 
-/** A vault's items, with the path of their folder, and its folders, which pass-cli lists apart, at the same time. */
+/**
+ * A vault's items, with the path of their folder, and its folders. pass-cli prints them with the items from 2.6.0;
+ * otherwise, e.g. with pass-cli 2.5.1, they're listed apart.
+ */
 async function listVaultContents(shareId: string, vaultName: string) {
-  const [items, folders] = await Promise.all([
-    listingCommands(() => listItemsFromVault(shareId, vaultName)),
-    listFoldersOf(shareId, vaultName),
-  ]);
+  let listedFolders: Folder[] | undefined;
+  const items = await listingCommands(() =>
+    listItemsFromVault(shareId, vaultName, (folders) => {
+      listedFolders = folders;
+    }),
+  );
+  const folders = listedFolders ? vaultFolders(shareId, listedFolders) : await listFoldersOf(shareId, vaultName);
   return { items: folders ? withFolderPaths(items, folders) : items, folders };
 }
 
@@ -557,8 +570,8 @@ async function listItemsOfSources(
       return [];
     }
   };
-  // Each command waits for its turn among the listing commands, rather than each vault: a vault lists its items and
-  // its folders at once.
+  // Each command waits for its turn among the listing commands, rather than each vault: one whose folders must be
+  // listed apart frees its turn between its two commands.
   const itemsPerSource = await Promise.all(sources.map(listSource));
   return { items: itemsPerSource.flat(), failedVaults: Array.from(failures.values()), folders };
 }

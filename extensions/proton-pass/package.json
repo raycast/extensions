@@ -43,6 +43,10 @@
               "value": "mostUsed"
             },
             {
+              "title": "Recently Used",
+              "value": "recentlyUsed"
+            },
+            {
               "title": "Name",
               "value": "name"
             },
@@ -296,6 +300,10 @@
             {
               "title": "Most Used",
               "value": "mostUsed"
+            },
+            {
+              "title": "Recently Used",
+              "value": "recentlyUsed"
             },
             {
               "title": "Name",

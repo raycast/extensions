@@ -10,15 +10,20 @@ import { getListIcon } from "./item-icon";
 import { formatItemCount } from "./item-counts";
 import { platformShortcut } from "./shortcuts";
 import {
+  LAST_USES_KEY,
+  LastUses,
   SortFoldersByMenu,
   SortChoice,
   SortItemsByDropdown,
   SortOrder,
   compareNames,
   preferredFolderSortOrder,
+  pinnedFirst,
   preferredSortOrder,
   sortItems,
+  splitPinned,
   useFolderFrecency,
+  withUse,
 } from "./sort";
 import { Item } from "./types";
 import { getTotpRemainingSeconds, totpCircle, totpProgressIcon, totpTimerColor } from "./utils";
@@ -110,6 +115,7 @@ export function ItemList({
   // A new store whenever the list is refreshed, so loaded details are never older than the items.
   const store = useMemo(() => new ItemDetailStore(), [items]);
   const [sortOrder, onSortOrderChange] = useOrder(sortChoice, preferredSortOrder);
+  const [lastUses, setLastUses] = useCachedState<LastUses>(LAST_USES_KEY, {});
   // The folders' items are ranked with the list's, so that a folder shows them in the order it opens on.
   const folderItems = useMemo(
     () => Array.from(insideFolders?.values() ?? []).flatMap((inside) => inside.items),
@@ -127,11 +133,11 @@ export function ItemList({
   });
   const inSortOrder = useCallback(
     (subset: Item[]) => {
-      if (sortOrder !== "mostUsed") return sortItems(subset, sortOrder, []);
+      if (sortOrder !== "mostUsed") return sortItems(subset, sortOrder, [], lastUses);
       const keys = new Set(subset.map(itemKey));
       return mostUsed.filter((item) => keys.has(itemKey(item)));
     },
-    [sortOrder, mostUsed],
+    [sortOrder, mostUsed, lastUses],
   );
   const sortedItems = useMemo(() => inSortOrder(items), [inSortOrder, items]);
   const [folderOrder, onFolderOrderChange] = useOrder(folderSortChoice, preferredFolderSortOrder);
@@ -155,9 +161,12 @@ export function ItemList({
 
   const suggestedKeys = useMemo(() => new Set(suggestedItems.map(itemKey)), [suggestedItems]);
   const suggested = sortedItems.filter((item) => suggestedKeys.has(itemKey(item)));
-  const others = suggested.length > 0 ? sortedItems.filter((item) => !suggestedKeys.has(itemKey(item))) : sortedItems;
+  // The pinned items come after the suggestions, which show only once.
+  const { pinned, others } = splitPinned(
+    suggested.length > 0 ? sortedItems.filter((item) => !suggestedKeys.has(itemKey(item))) : sortedItems,
+  );
   // Until Raycast reports a selection, the first row shown is the selected one, which can be a folder.
-  const firstItem = suggested[0] ?? (folders.length > 0 ? undefined : others[0]);
+  const firstItem = suggested[0] ?? pinned[0] ?? (folders.length > 0 ? undefined : others[0]);
   const folderKeys = useMemo(() => new Set(folders.map(folderEntryValue)), [folders]);
   const selectedItem = useMemo(
     () =>
@@ -193,9 +202,16 @@ export function ItemList({
     [items, showWebsiteIcons],
   );
   const toggleDetail = useCallback(() => setIsShowingDetail((value) => !value), [setIsShowingDetail]);
-  const onUse = useCallback((item: Item) => void visitItem(item), [visitItem]);
+  // A use counts for Most Used and Recently Used alike.
+  const onUse = useCallback(
+    (item: Item) => {
+      setLastUses((uses) => withUse(uses, item));
+      void visitItem(item);
+    },
+    [visitItem, setLastUses],
+  );
 
-  /** The folder's subfolders, then its items, as the folder shows them once opened. */
+  /** The folder's subfolders, then its items, pinned ones first, as the folder shows them once opened. */
   function renderInsideFolder(folder: FolderEntry) {
     const inside = insideFolders?.get(folderEntryValue(folder));
     if (!inside) return undefined;
@@ -212,7 +228,7 @@ export function ItemList({
                 text={formatItemCount(subfolder.itemCount)}
               />
             ))}
-            {inSortOrder(inside.items).map((item) => (
+            {pinnedFirst(inSortOrder(inside.items)).map((item) => (
               <List.Item.Detail.Metadata.Label
                 key={itemKey(item)}
                 title={item.title}
@@ -353,9 +369,10 @@ export function ItemList({
             ) : undefined
           }
         />
-      ) : suggested.length > 0 || folders.length > 0 ? (
+      ) : suggested.length > 0 || pinned.length > 0 || folders.length > 0 ? (
         <>
           {suggested.length > 0 && <List.Section title={suggestionsTitle}>{suggested.map(renderItem)}</List.Section>}
+          {pinned.length > 0 && <List.Section title="Pinned">{pinned.map(renderItem)}</List.Section>}
           {folders.length > 0 && <List.Section title="Folders">{sortedFolders.map(renderFolder)}</List.Section>}
           <List.Section title={folders.length > 0 ? "Items" : "All Items"}>{others.map(renderItem)}</List.Section>
         </>

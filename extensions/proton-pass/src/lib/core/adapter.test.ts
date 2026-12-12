@@ -293,6 +293,7 @@ test("a vault whose policy hides its contents lists its items' names, types and 
         createdAt: "2026-01-15T08:00:00.000Z",
         hasNote: false,
         folderId: undefined,
+        lastUsedAt: "2026-02-03T04:05:06.000Z",
       },
     ]);
 
@@ -326,18 +327,16 @@ test("lists a vault's folders with their parent", async () => {
     { folderId: "folder-banking", name: "Banking", parentId: undefined },
     { folderId: "folder-cards", name: "Cards", parentId: "folder-banking" },
   ]);
-  // The shape of the folder list that internal builds add to `item list`.
+  // The shape of the folder list that `item list` prints too, from pass-cli 2.6.0.
   const wrapped = await createPassCliAdapter(fakeCommand("json:folders-wrapper")).listFolders("vault-1");
   assert.deepEqual(wrapped, [{ folderId: "folder-banking", name: "Banking", parentId: undefined }]);
 });
 
 test("hands each login's otpauth URI over apart from the item, which never holds it", async () => {
   const uris: string[] = [];
-  const items = await createPassCliAdapter(fakeCommand("json:items-full")).listItems(
-    "vault-1",
-    "Personal",
-    (itemId, uri) => uris.push(`${itemId} ${uri}`),
-  );
+  const items = await createPassCliAdapter(fakeCommand("json:items-full")).listItems("vault-1", "Personal", {
+    onTotpUri: (itemId, uri) => uris.push(`${itemId} ${uri}`),
+  });
   assert.deepEqual(uris, ["item-login otpauth://totp/Example?secret=MUST_NEVER_BE_CACHED"]);
   assert.equal(JSON.stringify(items).includes("otpauth"), false);
 });
@@ -364,4 +363,36 @@ test("rejects malformed JSON as invalid CLI output", async () => {
     assert.equal(error instanceof PassCliError && error.type, "invalid_output");
     return true;
   });
+});
+
+test("items have their last use by Proton Pass from pass-cli 2.7.1, and whether they're pinned from 2.8.1", async () => {
+  const items = await createPassCliAdapter(fakeCommand("json:items-2.8.1")).listItems("vault-1", "Personal");
+  assert.equal(
+    items.map((entry) => `${entry.itemId} ${entry.lastUsedAt ?? "-"} ${entry.pinned === true}`).join(),
+    "item-login 2026-11-30T18:45:00.000Z true,item-note - false",
+  );
+  // pass-cli 2.5.1 prints neither: nothing is said rather than false dates or flags.
+  const [old] = await createPassCliAdapter(fakeCommand("json:items-full")).listItems("vault-1", "Personal");
+  assert.equal("lastUsedAt" in old || "pinned" in old, false);
+});
+
+test("hands over the folders that `item list` prints with the items from pass-cli 2.6.0, which 2.5.1 doesn't", async () => {
+  const foldersListed = async (mode: string, shareId: string) => {
+    const listed: unknown[] = [];
+    await createPassCliAdapter(fakeCommand(mode)).listItems(shareId, "Personal", {
+      onFolders: (folders) => listed.push(folders),
+    });
+    return listed;
+  };
+  assert.deepEqual(await foldersListed("json:items-2.8.1", "vault-1"), [
+    [
+      { folderId: "folder-banking", name: "Banking", parentId: undefined },
+      { folderId: "folder-cards", name: "Cards", parentId: "folder-banking" },
+    ],
+  ]);
+  assert.deepEqual(await foldersListed("json:items-full", "vault-1"), []);
+  // Also listed without their contents, for a vault whose policy hides them.
+  assert.deepEqual(await foldersListed("policy-hidden", "vault-9"), [
+    [{ folderId: "folder-team", name: "Team", parentId: undefined }],
+  ]);
 });
