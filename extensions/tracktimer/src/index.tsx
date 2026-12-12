@@ -18,27 +18,6 @@ import TimerForm from "./timer-form";
 const PAGE_SIZE = 5;
 type History = { entries: TimeEntry[]; nextCursor: string | null };
 
-// Count distinct restart choices, keeping the rest of each server page for Load More.
-async function fillRecent(
-  history: History,
-  running: ActiveTimer | null,
-  limit: number,
-  getEntries: (cursor: string) => Promise<History>,
-  isCurrent: () => boolean,
-) {
-  let entries = recentEntries(history.entries, running);
-  let cursor = history.nextCursor;
-  const visited = new Set<string>();
-  while (entries.length < limit && cursor && isCurrent()) {
-    if (visited.has(cursor)) throw new Error("Could not continue timer history.");
-    visited.add(cursor);
-    const page = await getEntries(cursor);
-    entries = recentEntries([...entries, ...page.entries], running);
-    cursor = page.nextCursor;
-  }
-  return { entries, nextCursor: cursor };
-}
-
 export default function Command() {
   const [connection] = useState(session);
   const [initial] = useState(() => ({
@@ -61,6 +40,36 @@ export default function Command() {
   const [selectedItemId, setSelectedItemId] = useState<string>();
   const busy = useRef(false);
   const refreshVersion = useRef(0);
+  const fillRecent = useCallback(
+    async (history: History, running: ActiveTimer | null, target: number, version: number) => {
+      let choices = recentEntries(history.entries, running);
+      let next = history.nextCursor;
+      const visited = new Set<string>();
+      while (version === refreshVersion.current) {
+        // Keep each page and its retry cursor even if the next request fails.
+        setEntries(choices);
+        setCursor(next);
+        setLimit(target);
+        if (choices.length >= target || !next) return;
+        if (visited.has(next)) throw new Error("Could not continue timer history.");
+        visited.add(next);
+        const page = await connection.api.getEntries(next);
+        choices = recentEntries([...choices, ...page.entries], running);
+        next = page.nextCursor;
+      }
+    },
+    [connection],
+  );
+  const clearUnauthorized = useCallback((error: unknown) => {
+    if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+      // A timer request still in flight must not restore revoked account data.
+      ++refreshVersion.current;
+      setLoading(false);
+      setTimer(null);
+      setEntries([]);
+      setCursor(null);
+    }
+  }, []);
   const refresh = useCallback(
     async (afterMutation = false, force = false) => {
       if (busy.current && !afterMutation) return;
@@ -71,44 +80,32 @@ export default function Command() {
         if (version !== refreshVersion.current) return;
         setPending(savedPending);
         const [active, history] = await Promise.all([
-          connection.api.getTimer(force),
+          connection.api.getTimer(force).then((current) => {
+            // Stop must work even while the first history page is still loading.
+            if (version === refreshVersion.current) {
+              setTimer(current);
+              setElapsed(current?.elapsedSeconds ?? 0);
+            }
+            return current;
+          }),
           connection.api.getEntries(undefined, force),
         ]);
         if (version !== refreshVersion.current) return;
-        const page = await fillRecent(
-          history,
-          active,
-          PAGE_SIZE,
-          connection.api.getEntries,
-          () => version === refreshVersion.current,
-        );
+        await fillRecent(history, active, PAGE_SIZE, version);
         if (version !== refreshVersion.current) return;
         const latestPending = Boolean(await connection.pending());
         if (version !== refreshVersion.current) return;
         setPending(latestPending);
-        setTimer(active);
-        setElapsed(active?.elapsedSeconds ?? 0);
-        setEntries(page.entries);
-        setCursor(page.nextCursor);
-        setLimit(PAGE_SIZE);
         setError(undefined);
       } catch (e) {
-        if (
-          version === refreshVersion.current &&
-          e instanceof ApiError &&
-          (e.status === 401 || e.status === 403)
-        ) {
-          setTimer(null);
-          setEntries([]);
-          setCursor(null);
-        }
-        if (version === refreshVersion.current)
-          setError(e instanceof Error ? e.message : "Unable to load timers.");
+        if (version !== refreshVersion.current) return;
+        clearUnauthorized(e);
+        setError(e instanceof Error ? e.message : "Unable to load timers.");
       } finally {
         if (version === refreshVersion.current) setLoading(false);
       }
     },
-    [connection],
+    [connection, fillRecent, clearUnauthorized],
   );
   useEffect(() => {
     void refresh();
@@ -333,7 +330,7 @@ export default function Command() {
           />
         ))}
       </List.Section>
-      {(cursor || choices.length > limit) && (
+      {!loading && !mutating && (cursor || choices.length > limit) && (
         <List.Item
           title="Load older timers"
           icon={Icon.ChevronDown}
@@ -343,27 +340,23 @@ export default function Command() {
                 title="Load More"
                 onAction={async () => {
                   if (busy.current) return;
-                  busy.current = true;
+                  // History reads can be superseded by a timer action.
                   const version = ++refreshVersion.current;
                   setLoading(true);
                   try {
-                    const nextLimit = limit + PAGE_SIZE;
-                    const page = await fillRecent(
+                    await fillRecent(
                       { entries, nextCursor: cursor },
                       timer,
-                      nextLimit,
-                      connection.api.getEntries,
-                      () => version === refreshVersion.current,
+                      choices.length < limit ? limit : limit + PAGE_SIZE,
+                      version,
                     );
-                    if (version !== refreshVersion.current) return;
-                    setEntries(page.entries);
-                    setCursor(page.nextCursor);
-                    setLimit(nextLimit);
+                    if (version === refreshVersion.current) setError(undefined);
                   } catch (error) {
+                    if (version !== refreshVersion.current) return;
+                    clearUnauthorized(error);
                     await showFailureToast(error, { title: "Could not load older timers" });
                   } finally {
-                    busy.current = false;
-                    setLoading(false);
+                    if (version === refreshVersion.current) setLoading(false);
                   }
                 }}
               />
