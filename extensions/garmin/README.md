@@ -2,7 +2,7 @@
 
 See your Garmin Connect steps, resting heart rate, stress, and sleep in Raycast Root Search on macOS and Windows.
 
-![A seven-day steps chart and today's step goal ring side by side in Raycast Root Search](assets/widget-preview.png)
+![A seven-day steps chart and today's step goal ring side by side in Raycast Root Search](media/widget-preview.png)
 
 ## Widgets
 
@@ -15,30 +15,12 @@ Use the widget menu to refresh on demand, open Garmin Connect, or change the ext
 
 ## Setup
 
-You’ll need Raycast 2.16 or later, Node.js 22.22.2 or a newer supported LTS version with npm, and a Garmin Connect account with access to **Personal API Key**. [Raycast 2.16 release notes](https://www.rayca.st/changelog/macos/2-16)
+You’ll need Raycast 2.16 or later and a Garmin Connect account with access to **Personal API Key**. [Raycast 2.16 release notes](https://www.rayca.st/changelog/macos/2-16)
 
-1. Clone the repository and start the extension in development mode.
+1. Sign in to Garmin Connect in your browser and create a key under **Personal API Key**.
+2. Open **Garmin** in Raycast’s extension settings and paste the key into **Garmin Personal API Key**. Select **Global (garmin.com)** or **China (garmin.cn)** to match your account.
+3. Open **Manage Widgets** in Raycast and add **Health Trends**, **Today's Rings**, or both. Clear the search field to see your widgets in Root Search. [Raycast widget guide](https://manual.raycast.com/widgets)
 
-   ```sh
-   git clone https://github.com/talalong/garmin-connect.git
-   cd garmin-connect
-   npm ci
-   npm run dev
-   ```
-
-2. Sign in to Garmin Connect in your browser and create a key under **Personal API Key**.
-3. Open **Garmin** in Raycast’s extension settings and paste the key into **Garmin Personal API Key**. Select **Global (garmin.com)** or **China (garmin.cn)** to match your account.
-4. Open **Manage Widgets** in Raycast and add **Health Trends**, **Today's Rings**, or both. Clear the search field to see your widgets in Root Search. [Raycast widget guide](https://manual.raycast.com/widgets)
-
-![Garmin extension settings showing the masked API key, region selector, and previews of both widgets](assets/extension-settings.png)
+![Garmin extension settings showing the masked API key, region selector, and previews of both widgets](media/extension-settings.png)
 
 If a widget is empty, sync your watch with Garmin Connect and choose **Refresh** from the widget menu. If Raycast reports that the key was rejected, choose **Open Widget Settings** and enter a new key.
-
-## Development
-
-```sh
-npm run lint
-npm run typecheck
-npm test
-npm run build
-```

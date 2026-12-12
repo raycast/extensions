@@ -1,11 +1,10 @@
-import { Cache, getPreferenceValues } from "@raycast/api";
+import { Cache, getPreferenceValues, LocalStorage } from "@raycast/api";
 
-const cache = new Cache();
+// Legacy: tokens used to be written to the plain-file Cache; purge any leftovers.
+const legacyCache = new Cache();
 const TOKEN_KEY = "garmin-access-token";
 // Garmin access tokens last 24h; renew a little early.
 const TOKEN_TTL_MS = 23 * 60 * 60 * 1000;
-
-type Prefs = { apiKey: string; region?: "com" | "cn" };
 
 export class GarminError extends Error {
   constructor(
@@ -45,20 +44,22 @@ async function requestToken(apiKey: string, base: string): Promise<string> {
 }
 
 async function getToken(forceRefresh = false): Promise<{ token: string; base: string }> {
-  const { apiKey, region } = getPreferenceValues<Prefs>();
+  const { apiKey, region } = getPreferenceValues<Preferences>();
   if (!apiKey?.trim()) throw new GarminError("Add your Garmin API key in the widget settings.", "no-key");
   const base = baseUrl(region);
   const cacheKey = `${TOKEN_KEY}:${region ?? "com"}:${apiKey.slice(-8)}`;
 
+  legacyCache.remove(cacheKey);
+
   if (!forceRefresh) {
-    const hit = cache.get(cacheKey);
+    const hit = await LocalStorage.getItem<string>(cacheKey);
     if (hit) {
       const { token, at } = JSON.parse(hit) as { token: string; at: number };
       if (Date.now() - at < TOKEN_TTL_MS) return { token, base };
     }
   }
   const token = await requestToken(apiKey.trim(), base);
-  cache.set(cacheKey, JSON.stringify({ token, at: Date.now() }));
+  await LocalStorage.setItem(cacheKey, JSON.stringify({ token, at: Date.now() }));
   return { token, base };
 }
 
@@ -116,7 +117,7 @@ export const getSummaries = (start: string, end: string) =>
     endDate: end,
   }).then((r) => r.data ?? []);
 
-/** Overall sleep score (0-100) if Garmin provides one. */
+/** Overall sleep score (0-100) if Garmin provides one. Component scores are not substituted. */
 export function sleepScore(d: SleepDay | undefined): number | undefined {
   const s = d?.sleepScores;
   if (!s) return undefined;
