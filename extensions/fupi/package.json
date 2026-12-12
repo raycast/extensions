@@ -1,0 +1,411 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "fupi",
+  "title": "Fupi",
+  "description": "Shorten links with Fupi, then search, edit, share and track them, manage custom domains, and ask Raycast AI about your links.",
+  "icon": "fupi-icon.png",
+  "author": "NormC",
+  "categories": [
+    "Productivity",
+    "Web"
+  ],
+  "keywords": [
+    "url shortener",
+    "short link",
+    "link shortener",
+    "qr code",
+    "fupi.to"
+  ],
+  "license": "MIT",
+  "preferences": [
+    {
+      "name": "apiKey",
+      "type": "password",
+      "required": false,
+      "title": "API Key (Optional)",
+      "description": "Leave blank to sign in with your Fupi account. Paid plans can use an API key from the Fupi app instead; it starts with lnk_live_.",
+      "placeholder": "lnk_live_..."
+    }
+  ],
+  "commands": [
+    {
+      "name": "shorten-link",
+      "title": "Shorten Link",
+      "subtitle": "Fupi",
+      "description": "Make a short link from the selection, clipboard or browser tab, with an optional ending, domain and note.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "url",
+          "type": "text",
+          "placeholder": "URL",
+          "required": false
+        },
+        {
+          "name": "key",
+          "type": "text",
+          "placeholder": "Ending",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "shorten-clipboard",
+      "title": "Shorten Clipboard URL",
+      "subtitle": "Fupi",
+      "description": "Shorten the address on the clipboard and copy the short link.",
+      "mode": "no-view"
+    },
+    {
+      "name": "shorten-browser-tab",
+      "title": "Shorten Browser Tab",
+      "subtitle": "Fupi",
+      "description": "Shorten the page open in your browser and copy the short link.",
+      "mode": "no-view"
+    },
+    {
+      "name": "search-links",
+      "title": "Search Links",
+      "subtitle": "Fupi",
+      "description": "Search your short links, then copy, edit, turn off, delete or see clicks and QR codes.",
+      "mode": "view"
+    },
+    {
+      "name": "manage-domains",
+      "title": "Manage Domains",
+      "subtitle": "Fupi",
+      "description": "See your short domains, add a custom domain, copy its DNS records and check its setup.",
+      "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "recent-links",
+      "title": "Recent Links",
+      "description": "Your newest or most-clicked Fupi links, ready to copy",
+      "interval": "30m",
+      "preferences": [
+        {
+          "name": "sort",
+          "type": "dropdown",
+          "required": false,
+          "title": "Show",
+          "description": "Which links the widget shows.",
+          "default": "newest",
+          "data": [
+            {
+              "title": "Newest",
+              "value": "newest"
+            },
+            {
+              "title": "Most Clicked",
+              "value": "clicks"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "links-left",
+      "title": "Links Left",
+      "description": "How many new links your plan has left this month",
+      "interval": "1h"
+    },
+    {
+      "name": "link-clicks",
+      "title": "Link Clicks",
+      "description": "Daily clicks for your most-clicked Fupi links (paid plan)",
+      "interval": "1h",
+      "preferences": [
+        {
+          "name": "days",
+          "type": "dropdown",
+          "required": false,
+          "title": "Period",
+          "description": "How many days each chart covers.",
+          "default": "7",
+          "data": [
+            {
+              "title": "7 Days",
+              "value": "7"
+            },
+            {
+              "title": "30 Days",
+              "value": "30"
+            },
+            {
+              "title": "90 Days",
+              "value": "90"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "create-link",
+      "title": "Create Link",
+      "description": "Make a new short link with Fupi."
+    },
+    {
+      "name": "search-links",
+      "title": "Search Links",
+      "description": "Find the user's short links by ending, destination or note, newest first."
+    },
+    {
+      "name": "get-link",
+      "title": "Get Link",
+      "description": "Read one short link by its ending."
+    },
+    {
+      "name": "get-link-stats",
+      "title": "Get Link Statistics",
+      "description": "Clicks, QR scans, countries, devices and referrers for one short link."
+    },
+    {
+      "name": "list-domains",
+      "title": "List Domains",
+      "description": "List the short domains the user can make links on."
+    },
+    {
+      "name": "update-link",
+      "title": "Update Link",
+      "description": "Change a short link's destination, ending or note, or turn it off and on."
+    },
+    {
+      "name": "delete-link",
+      "title": "Delete Link",
+      "description": "Delete a short link for good."
+    }
+  ],
+  "ai": {
+    "instructions": "Fupi is a link shortener. A link's ending (key) is the part after the slash: for https://fupi.to/launch the domain is fupi.to and the key is launch. When the user names a short link, find it with get-link (or search-links) to get its id before reading stats, changing or deleting it. Always give the user the short_url. To stop a link without losing it, prefer update-link with status disabled over delete-link. If a tool fails with plan_required, explain that the feature is part of Fupi's paid plan.",
+    "evals": [
+      {
+        "input": "@fupi shorten https://example.com/a/very/long/page",
+        "mocks": {
+          "create-link": {
+            "id": "7d0c2b8e-3f41-4a8e-9a55-2b6c1f0e9d11",
+            "short_url": "https://fupi.to/k3x9q",
+            "domain": "fupi.to",
+            "key": "k3x9q",
+            "url": "https://example.com/a/very/long/page",
+            "note": null,
+            "status": "active",
+            "clicks": 0,
+            "created_at": "2026-11-02T15:04:05.000Z",
+            "last_clicked_at": "2026-12-08T10:00:00.000Z"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "create-link",
+              "arguments": {
+                "url": "https://example.com/a/very/long/page"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@fupi how many clicks did fupi.to/launch get this week?",
+        "mocks": {
+          "get-link": {
+            "id": "7d0c2b8e-3f41-4a8e-9a55-2b6c1f0e9d11",
+            "short_url": "https://fupi.to/launch",
+            "domain": "fupi.to",
+            "key": "launch",
+            "url": "https://example.com/spring-launch",
+            "note": "Spring campaign",
+            "status": "active",
+            "clicks": 42,
+            "created_at": "2026-11-02T15:04:05.000Z",
+            "last_clicked_at": "2026-12-08T10:00:00.000Z"
+          },
+          "get-link-stats": {
+            "days": 7,
+            "daily": [
+              {
+                "day": "2026-12-08",
+                "clicks": 5,
+                "scans": 1
+              }
+            ],
+            "countries": [
+              {
+                "value": "CA",
+                "count": 4
+              }
+            ],
+            "devices": [
+              {
+                "value": "mobile",
+                "count": 3
+              }
+            ],
+            "referrers": [
+              {
+                "value": null,
+                "count": 6
+              }
+            ],
+            "total": 6,
+            "bots": 2
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-link",
+              "arguments": {
+                "key": "launch"
+              }
+            }
+          },
+          {
+            "callsTool": {
+              "name": "get-link-stats",
+              "arguments": {
+                "id": "7d0c2b8e-3f41-4a8e-9a55-2b6c1f0e9d11",
+                "days": 7
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@fupi turn off my launch link",
+        "mocks": {
+          "get-link": {
+            "id": "7d0c2b8e-3f41-4a8e-9a55-2b6c1f0e9d11",
+            "short_url": "https://fupi.to/launch",
+            "domain": "fupi.to",
+            "key": "launch",
+            "url": "https://example.com/spring-launch",
+            "note": "Spring campaign",
+            "status": "active",
+            "clicks": 42,
+            "created_at": "2026-11-02T15:04:05.000Z",
+            "last_clicked_at": "2026-12-08T10:00:00.000Z"
+          },
+          "update-link": {
+            "id": "7d0c2b8e-3f41-4a8e-9a55-2b6c1f0e9d11",
+            "short_url": "https://fupi.to/launch",
+            "domain": "fupi.to",
+            "key": "launch",
+            "url": "https://example.com/spring-launch",
+            "note": "Spring campaign",
+            "status": "disabled",
+            "clicks": 42,
+            "created_at": "2026-11-02T15:04:05.000Z",
+            "last_clicked_at": "2026-12-08T10:00:00.000Z"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-link",
+              "arguments": {
+                "key": "launch"
+              }
+            }
+          },
+          {
+            "callsTool": {
+              "name": "update-link",
+              "arguments": {
+                "id": "7d0c2b8e-3f41-4a8e-9a55-2b6c1f0e9d11",
+                "status": "disabled"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@fupi find my links about the spring campaign",
+        "mocks": {
+          "search-links": {
+            "links": [
+              {
+                "id": "7d0c2b8e-3f41-4a8e-9a55-2b6c1f0e9d11",
+                "short_url": "https://fupi.to/launch",
+                "domain": "fupi.to",
+                "key": "launch",
+                "url": "https://example.com/spring-launch",
+                "note": "Spring campaign",
+                "status": "active",
+                "clicks": 42,
+                "created_at": "2026-11-02T15:04:05.000Z",
+                "last_clicked_at": "2026-12-08T10:00:00.000Z"
+              }
+            ],
+            "more": false
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "search-links",
+              "arguments": {
+                "query": "spring"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@fupi which domains can I use?",
+        "mocks": {
+          "list-domains": [
+            {
+              "id": "a1",
+              "hostname": "fupi.to",
+              "kind": "system",
+              "status": "active"
+            },
+            {
+              "id": "b2",
+              "hostname": "go.example.com",
+              "kind": "custom",
+              "status": "active"
+            }
+          ]
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "list-domains",
+              "arguments": {}
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "dependencies": {
+    "@raycast/api": "^2.16.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.1.1",
+    "@types/node": "^24.10.2",
+    "@types/react": "^19.2.14",
+    "eslint": "^9.39.2",
+    "prettier": "^3.8.1",
+    "react": "^19.2.1",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "platforms": [
+    "macOS",
+    "Windows"
+  ]
+}
