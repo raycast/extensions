@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "scaleblogger",
+    title: "ScaleBlogger",
+    description:
+      "ScaleBlogger is a remote MCP server for AI marketing operations: SEO/content operations, social, outreach, analytics, approvals and business-goal recovery. Connect with OAuth or a scoped ScaleBlogger MCP API key.",
+    icon: "https://scaleblogger.com/apple-touch-icon.png",
+    homepage: "https://scaleblogger.com/developers",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.scaleblogger.com/api/mcp"],
+    },
+    remoteUrl: "https://app.scaleblogger.com/api/mcp",
+  },
+  {
     name: "neuro-home",
     title: "Neuro Home",
     description:
