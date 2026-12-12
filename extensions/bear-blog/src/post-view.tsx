@@ -33,21 +33,16 @@ async function loadEditSession(post: Post | string) {
   );
 }
 
-export function DraftEditor({
-  uid,
-  onClose,
-}: {
-  uid: string;
-  onClose: () => void;
-}) {
+export function DraftEditor({ uid }: { uid: string }) {
+  const { pop } = useNavigation();
   const { data: session } = usePromise(loadEditSession, [uid], {
     onError: async (error) => {
       await showFailureToast(error, { title: "Could Not Open Editor" });
-      onClose();
+      pop();
     },
   });
   if (!session) return <Detail isLoading />;
-  return <PostEditor session={session} onSaved={onClose} onDiscard={onClose} />;
+  return <PostEditor session={session} onSaved={() => pop()} />;
 }
 
 export function EditPostAction({
