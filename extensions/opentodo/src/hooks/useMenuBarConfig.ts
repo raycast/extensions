@@ -1,4 +1,4 @@
-import { Cache, LocalStorage } from "@raycast/api";
+import { Cache, LocalStorage, launchCommand, LaunchType } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useCallback, useMemo } from "react";
 import {
@@ -59,4 +59,10 @@ export function useMenuBarConfig() {
   );
 
   return { config, updateConfig };
+}
+
+export function triggerMenuBarRefresh(): void {
+  void launchCommand({ name: "menu-bar", type: LaunchType.Background }).catch(
+    () => {},
+  );
 }

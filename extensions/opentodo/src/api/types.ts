@@ -497,7 +497,7 @@ export interface HabitSummary {
   project_id?: string | null;
   rule: string;
   day_part?: DayPart | "evening" | null;
-  current_date?: string;
+  current_date?: string | null;
   pending?: boolean;
   overdue?: boolean;
   kept: number;
@@ -508,13 +508,18 @@ export interface HabitSummary {
   at_risk?: boolean;
   back_on_track?: boolean;
   kept_days?: number;
-  graduated_at?: number | null;
+  graduated_at?: string | null;
   target?: number | null;
   period?: "week" | "month" | null;
-  met?: number | null;
+  met?: boolean;
   amount?: number | null;
   step?: number | null;
   today_amount?: number | null;
+}
+
+export interface HabitListResponse {
+  habits: HabitSummary[];
+  today?: string;
 }
 
 export interface HabitDayEntry {

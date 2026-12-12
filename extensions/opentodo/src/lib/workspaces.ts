@@ -299,8 +299,13 @@ export class WorkspacePartitioner {
   }
 
   filterHabits(habits: HabitSummary[], workspaceId: string): HabitSummary[] {
-    if (workspaceId === ALL_WORKSPACES_ID) return habits;
-    return habits.filter((h) => this.getHabitWorkspaceId(h) === workspaceId);
+    return habits.filter((h) => {
+      const owner = this.getHabitWorkspaceId(h);
+      return (
+        (workspaceId === ALL_WORKSPACES_ID || owner === workspaceId) &&
+        isWorkspaceFeatureEnabled(this.getWorkspaceById(owner), "habits")
+      );
+    });
   }
 
   filterRules(rules: RoutineRule[], workspaceId: string): RoutineRule[] {

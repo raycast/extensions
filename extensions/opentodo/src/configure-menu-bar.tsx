@@ -7,15 +7,16 @@ import {
   Form,
   Icon,
   Keyboard,
-  launchCommand,
-  LaunchType,
   List,
   showToast,
   Toast,
   useNavigation,
 } from "@raycast/api";
 import { useMemo, useState } from "react";
-import { useMenuBarConfig } from "./hooks/useMenuBarConfig";
+import {
+  triggerMenuBarRefresh,
+  useMenuBarConfig,
+} from "./hooks/useMenuBarConfig";
 import { useOpenTodoData } from "./hooks/useOpenTodoData";
 import { useActiveWorkspace } from "./hooks/useWorkspace";
 import { safeText } from "./lib/e2ee";
@@ -32,12 +33,6 @@ import {
   toggleMenuBarSection,
 } from "./lib/menu-bar-config";
 import { getProjectIcon, resolveColor } from "./lib/ui";
-
-function triggerMenuBarRefresh(): void {
-  void launchCommand({ name: "menu-bar", type: LaunchType.Background }).catch(
-    () => {},
-  );
-}
 
 function getSectionIcon(section: MenuBarSectionConfig) {
   const tintColor = section.enabled ? Color.Green : Color.SecondaryText;

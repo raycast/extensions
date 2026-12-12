@@ -21,6 +21,20 @@ An **unofficial OpenTodo client** for Raycast — a fast, workspace-isolated Typ
    - **API Token**: Your `ot_…` or `otw_…` token.
    - **Default Workspace** *(optional)*: Workspace name or ID; leave blank to remember your last switched workspace and fall back to OpenTodo's `default: true` workspace.
 
+## Root Search widgets
+
+Run **Manage Widgets** in Raycast and add **Open Tasks**, **Focus**, and **Habits**. Set each to one third of the row for three side-by-side columns. Raycast allows one instance of each widget.
+
+| Widget | What it shows | How to use it |
+| --- | --- | --- |
+| **Open Tasks** | Today and overdue by default, or Tomorrow, Next 7 Days, or All Open Tasks | Click a task to open it. Open the full list from the card to see all matches. |
+| **Focus** | A countdown for a timed focus session, elapsed time for a running timer, or your pinned task | Use **Pin as Menu Bar Focus Task** in My Tasks. Start or stop the timer from the widget’s action panel. |
+| **Habits** | Pending Today or All Active, with pending habits first | Click a pending habit to log it. For an amount goal, a click adds one step. |
+
+Use **Configure Widget** on Open Tasks or Habits to set independent filters. Leave **Workspace** blank to follow the active workspace, enter `*` for all accessible workspaces, or enter a workspace name or ID. **Project** takes a name or ID within that scope. If names repeat, use the ID. Opening a widget’s list keeps the filters for that view without changing your saved workspace.
+
+At one-third width, each list page shows three rows. Use **⌘⇧↓** and **⌘⇧↑** to page through up to 12 items. Raycast refreshes the cards when shown and every five minutes in the background.
+
 ## Commands (15)
 
 | Command | Mode | Description |

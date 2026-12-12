@@ -5,5 +5,6 @@
 - Initial release of this unofficial Raycast client for self-hosted OpenTodo.
 - Added workspace-isolated OpenTodo integration supporting `ot_…` and workspace-scoped `otw_…` API tokens, all 8 per-workspace feature flags, and instant workspace switching (`⌘⇧W`).
 - Added 15 commands: **My Tasks**, **Quick Add Task** (native 10-language NLP), **Create Task**, **Projects & Reusable Lists**, **Notes & Daily Note**, **Quick Capture Note**, **Habits**, **Time Tracking & Focus**, **Stop / Start Timer**, **Objectives, Review & Away**, **Routines & Automations**, **Search Everywhere** (including live OpenTodo filter queries), **Menu Bar Tasks & Timer**, **Customize Menu Bar Sections**, and **Switch Workspace**.
+- Added configurable Open Tasks and Habits widgets and a live Focus timer for Root Search.
 - Added 12 workspace-aware Raycast AI tools (`@opentodo`) for tasks, projects, notes, habits, timers, objectives, and workspaces.
 - Added synchronous cache hydration, lightweight background metadata refresh, and optimistic mutations for a non-blocking UX.

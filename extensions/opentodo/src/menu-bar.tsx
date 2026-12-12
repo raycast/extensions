@@ -8,10 +8,11 @@ import {
   openCommandPreferences,
   showHUD,
 } from "@raycast/api";
-import { useCachedPromise, usePromise } from "@raycast/utils";
+import { usePromise } from "@raycast/utils";
 import { useMemo } from "react";
 import { getExtensionPreferences, getOpenTodoClient } from "./api/instance";
-import type { HabitSummary, Task } from "./api/types";
+import { useHabits } from "./hooks/useHabits";
+import type { Task } from "./api/types";
 import { useMenuBarConfig } from "./hooks/useMenuBarConfig";
 import { useOpenTodoData } from "./hooks/useOpenTodoData";
 import {
@@ -22,7 +23,6 @@ import {
 } from "./hooks/useWorkspace";
 import {
   formatElapsedMs,
-  getLocalTimeZone,
   getLocalToday,
   isTaskInToday,
   isTaskOverdue,
@@ -30,6 +30,7 @@ import {
   isTaskUpcoming,
 } from "./lib/dates";
 import { safeText } from "./lib/e2ee";
+import { isHabitDueToday } from "./lib/habits";
 import { evaluateFilterQuery } from "./lib/filters";
 import {
   isCountableSection,
@@ -61,7 +62,6 @@ export default function MenuBarCommand() {
   const extPrefs = getExtensionPreferences();
   const maxWidth = Math.max(15, Number(cmdPrefs.maxTaskWidth) || 38);
   const today = getLocalToday();
-  const tz = getLocalTimeZone();
 
   const { config, updateConfig } = useMenuBarConfig();
   const cachedFocusedId = useMemo(() => getCachedFocusedTaskIdSync(), []);
@@ -78,20 +78,24 @@ export default function MenuBarCommand() {
     });
   };
 
-  const { data, isLoading, optimisticMutate, partitioner, availability } =
-    useOpenTodoData({ silentError: true });
+  const {
+    data,
+    isRefreshing: isLoading,
+    optimisticMutate,
+    partitioner,
+    availability,
+  } = useOpenTodoData({ silentError: true });
   const hasHabitsSection = config.sections.some(
     (s) => s.type === "habits" && s.enabled,
   );
 
-  const { data: habits = [], mutate: mutateHabits } = useCachedPromise(
-    async (zone: string) =>
-      getOpenTodoClient()
-        .listHabits({ timezone: zone })
-        .catch(() => [] as HabitSummary[]),
-    [tz],
-    { keepPreviousData: true, execute: hasHabitsSection },
-  );
+  const {
+    habits,
+    records,
+    today: habitToday,
+    logHabit,
+    isLoading: habitsLoading,
+  } = useHabits(data?.tasks, { enabled: hasHabitsSection, silent: true });
 
   const workspaces = data?.workspaces ?? [];
   const wsState = useActiveWorkspace(workspaces, { allowAll: true });
@@ -129,9 +133,11 @@ export default function MenuBarCommand() {
         habits,
         wsState.isAllWorkspaces ? ALL_WORKSPACES_ID : strictWsId,
       )
-      .filter((h) => !h.graduated_at && (h.pending || h.overdue));
+      .filter((h) => isHabitDueToday(h, habitToday, records.get(h.id)));
   }, [
     hasHabitsSection,
+    habitToday,
+    records,
     partitioner,
     habits,
     wsState.activeWorkspace,
@@ -343,14 +349,14 @@ export default function MenuBarCommand() {
           maxWidth,
         );
       }
-      return pendingHabits.length > 0 ? String(pendingHabits.length) : "🎉";
+      return pendingHabits.length > 0 ? String(pendingHabits.length) : "";
     }
 
     const items = tasksBySectionId.get(primaryCountSection.id) ?? [];
     if (cmdPrefs.showNextTask && items.length > 0) {
       return truncate(safeText(items[0].title), maxWidth);
     }
-    return items.length > 0 ? String(items.length) : "🎉";
+    return items.length > 0 ? String(items.length) : "";
   }, [
     running,
     focusedTask,
@@ -539,22 +545,7 @@ export default function MenuBarCommand() {
                 title="Log Done"
                 icon={Icon.CheckCircle}
                 onAction={async () => {
-                  await mutateHabits(
-                    getOpenTodoClient().logHabit(habit.id, {
-                      state: "done",
-                      timezone: tz,
-                    }),
-                    {
-                      optimisticUpdate: (prev) =>
-                        (prev ?? []).map((h) =>
-                          h.id === habit.id
-                            ? { ...h, pending: false, overdue: false }
-                            : h,
-                        ),
-                      rollbackOnError: true,
-                      shouldRevalidateAfter: false,
-                    },
-                  );
+                  await logHabit(habit.id, { state: "done" });
                   await showHUD(
                     `Habit done: ${safeText(habit.untrusted_text.title)}`,
                   );
@@ -568,22 +559,7 @@ export default function MenuBarCommand() {
                 }
                 icon={Icon.CircleProgress50}
                 onAction={async () => {
-                  await mutateHabits(
-                    getOpenTodoClient().logHabit(habit.id, {
-                      state: "tiny",
-                      timezone: tz,
-                    }),
-                    {
-                      optimisticUpdate: (prev) =>
-                        (prev ?? []).map((h) =>
-                          h.id === habit.id
-                            ? { ...h, pending: false, overdue: false }
-                            : h,
-                        ),
-                      rollbackOnError: true,
-                      shouldRevalidateAfter: false,
-                    },
-                  );
+                  await logHabit(habit.id, { state: "tiny" });
                   await showHUD(
                     `Tiny habit logged: ${safeText(habit.untrusted_text.title)}`,
                   );
@@ -702,7 +678,7 @@ export default function MenuBarCommand() {
       <MenuBarExtra.Section key={sec.id} title={headerTitle}>
         {items.length === 0 ? (
           <MenuBarExtra.Item
-            title={sec.type === "today" ? "All caught up! 🎉" : "No tasks"}
+            title={sec.type === "today" ? "All caught up" : "No tasks"}
           />
         ) : (
           <>
@@ -745,7 +721,7 @@ export default function MenuBarCommand() {
 
   return (
     <MenuBarExtra
-      isLoading={isLoading}
+      isLoading={isLoading || (hasHabitsSection && habitsLoading)}
       icon={{
         source: { light: "menubar-light.png", dark: "menubar-dark.png" },
       }}
