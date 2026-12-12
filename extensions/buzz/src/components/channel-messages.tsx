@@ -1,14 +1,47 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { List, ActionPanel, Action, Icon, showToast, Toast } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { BuzzClient } from "../lib/buzz-client";
 import { buildChannelLink, buildMessageLink } from "../lib/buzz-link";
 import { errorMessage } from "../lib/errors";
-import { Channel } from "../lib/types";
+import type { Channel, Message, PageCursor } from "../lib/types";
 import { ErrorView } from "./error-view";
 
+/** How many conversations one page holds. */
+const PAGE_SIZE = 50;
+
 export function ChannelMessages({ client, channel }: { client: BuzzClient; channel: Channel }) {
-  const { isLoading, data, error, revalidate } = usePromise(async (id: string) => client.getMessages(id), [channel.id]);
+  // The fetched window can be entirely thread replies whose root fell outside
+  // it: it lists no messages even though the channel is not empty.
+  // `fetchedCount` (raw relay events, before filtering) is what tells that
+  // case apart from a genuinely empty channel, where it is 0 too.
+  const [allRepliesHidden, setAllRepliesHidden] = useState(false);
+
+  const {
+    isLoading,
+    data: messages,
+    error,
+    pagination,
+  } = usePromise(
+    (id: string) =>
+      async ({ cursor }: { cursor?: PageCursor }) => {
+        try {
+          const page = await client.getMessages(id, PAGE_SIZE, cursor);
+          setAllRepliesHidden(page.messages.length === 0 && page.fetchedCount > 0);
+          return { data: page.messages, hasMore: page.older !== undefined, cursor: page.older };
+        } catch (e) {
+          if (!cursor) throw e;
+          // Throwing here would make usePromise drop the messages already listed.
+          await showToast({
+            style: Toast.Style.Failure,
+            title: "Could not load older messages",
+            message: errorMessage(e),
+          });
+          return { data: [] as Message[], hasMore: false };
+        }
+      },
+    [channel.id],
+  );
   // Which messages have a reaction in flight. A Nostr reaction is an ordinary,
   // non-replaceable kind:7 event, so a second fire before the first resolves
   // publishes a second one. Keyed by message id, and a ref rather than state,
@@ -19,13 +52,6 @@ export function ChannelMessages({ client, channel }: { client: BuzzClient; chann
   if (error) {
     return <ErrorView error={error} />;
   }
-
-  const messages = data?.messages ?? [];
-  // The fetched window can be entirely thread replies whose root fell outside
-  // it: `messages` comes back empty even though the channel is not empty.
-  // `fetchedCount` (raw relay events, before filtering) is what tells that
-  // case apart from a genuinely empty channel, where it is 0 too.
-  const allRepliesHidden = messages.length === 0 && (data?.fetchedCount ?? 0) > 0;
 
   async function like(msgId: string) {
     if (reacting.current.has(msgId)) return;
@@ -39,16 +65,14 @@ export function ChannelMessages({ client, channel }: { client: BuzzClient; chann
         title: "Reaction failed",
         message: errorMessage(e),
       });
-      return;
     } finally {
       // Released on failure too, so a reaction the relay rejected can be retried.
       reacting.current.delete(msgId);
     }
-    await revalidate();
   }
 
   return (
-    <List isLoading={isLoading} navigationTitle={channel.name || channel.id}>
+    <List isLoading={isLoading} pagination={pagination} navigationTitle={channel.name || channel.id}>
       {allRepliesHidden ? (
         <List.EmptyView
           title="Only thread replies here"
@@ -70,7 +94,7 @@ export function ChannelMessages({ client, channel }: { client: BuzzClient; chann
           description="This channel has no messages yet, or none match the current search."
         />
       )}
-      {messages.map((message) => {
+      {messages?.map((message) => {
         // The h tag is authoritative, but inside a channel we already know
         // which one we are viewing, so a message that lost its tag is still
         // linkable rather than losing its actions.
@@ -79,7 +103,7 @@ export function ChannelMessages({ client, channel }: { client: BuzzClient; chann
           <List.Item
             key={message.id}
             title={message.content || "(no content)"}
-            subtitle={message.author.slice(0, 8)}
+            subtitle={message.authorName}
             accessories={[
               ...(message.replyCount > 0
                 ? [{ text: message.replyCount === 1 ? "1 reply" : `${message.replyCount} replies` }]

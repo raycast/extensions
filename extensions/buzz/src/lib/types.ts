@@ -28,6 +28,15 @@ export type Filter = {
    * resumes after `(until, before_id)` in `(created_at DESC, id ASC)` order.
    */
   before_id?: string;
+  /**
+   * Buzz's channel window extension: only messages that start a conversation,
+   * for exactly one `#h`. The other two add each thread's totals and what has
+   * happened to the messages since (edits, reactions, deletions). An older relay
+   * ignores all three and answers as if they were not there.
+   */
+  top_level?: boolean;
+  include_summaries?: boolean;
+  include_aux?: boolean;
 } & { [tag: `#${string}`]: string[] | undefined };
 
 export interface Channel {
@@ -36,9 +45,17 @@ export interface Channel {
   about?: string;
 }
 
+/** The place in a relay's answer the next page starts after. */
+export interface PageCursor {
+  until: number;
+  before_id: string;
+}
+
 export interface Message {
   id: string;
   author: string;
+  /** The author's profile name, or their shortened pubkey when there is none. */
+  authorName: string;
   content: string;
   createdAt: number;
   channelId: string;
@@ -51,9 +68,17 @@ export interface Message {
   replyCount: number;
 }
 
+/** A message that tags us, with where it was posted. */
+export interface Mention extends Message {
+  /** "#finance", "Direct message" or "DM with Ana, Bo". Empty when it is in no channel. */
+  place: string;
+}
+
 export interface UserStatus {
   text: string;
   emoji: string;
+  /** When it ends, in unix seconds. Absent when it lasts until it is changed. */
+  expiresAt?: number;
 }
 
 /** Someone (or some agent) who can be sent a direct message. */
@@ -72,6 +97,12 @@ export interface DirectMessage {
   name: string;
 }
 
+/** A conversation with the last thing said in it. */
+export interface RecentConversation extends DirectMessage {
+  lastMessage: Message;
+  lastMessageIsMine: boolean;
+}
+
 /**
  * A list read by walking the relay, with whether the walk reached the end.
  * `complete: false` means the walk stopped early (its page cap, or a relay that
@@ -80,4 +111,31 @@ export interface DirectMessage {
 export interface Listing<T> {
   items: T[];
   complete: boolean;
+}
+
+export interface MessagePage {
+  messages: Message[];
+  /** How many events the messages were drawn from; see `BuzzClient.getMessages`. */
+  fetchedCount: number;
+  /** Where older messages start. Absent when there are none, or the relay cannot page. */
+  older?: PageCursor;
+}
+
+/** A channel or conversation with something unread in it. */
+export interface UnreadChannel {
+  channel: Channel;
+  isDm: boolean;
+  /** Unread messages. 0 when the channel is listed only because it is `marked`. */
+  count: number;
+  /** How many of them mention us. Always 0 for a conversation. */
+  mentions: number;
+  /** Marked unread by hand in Buzz, whatever has been read in it. */
+  marked: boolean;
+  /** When the newest unread message was posted. Absent when `count` is 0. */
+  latestAt?: number;
+}
+
+export interface UnreadListing extends Listing<UnreadChannel> {
+  /** False when some of our own read positions could not be read, so counts may be too high. */
+  readStateComplete: boolean;
 }
