@@ -38,7 +38,7 @@
       "name": "search-projects",
       "title": "Search Projects",
       "subtitle": "Taskade",
-      "description": "Find a project you opened recently, then open it or copy its link.",
+      "description": "Find a project that you opened in Taskade, then open it or copy its link.",
       "mode": "view"
     }
   ],

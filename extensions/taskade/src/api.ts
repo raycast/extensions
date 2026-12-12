@@ -4,10 +4,8 @@ const API_URL = "https://www.taskade.com/api/v1";
 const APP_URL = "https://www.taskade.com";
 
 const PROJECTS_PAGE_SIZE = 100;
-const MAX_PROJECT_PAGES = 10;
 // The API returns at most 1,000 tasks per page.
 const TASKS_PAGE_SIZE = 1000;
-const MAX_TASK_PAGES = 10;
 
 export type Project = {
   id: string;
@@ -64,15 +62,27 @@ export async function getProjects(page: number): Promise<Project[]> {
   return result.items;
 }
 
-// Loads every page, so that the dropdowns and the search filter see all projects, up to MAX_PROJECT_PAGES.
+// Loads every page, so that the dropdowns and the search filter see all projects.
+// The API sends no "has more" field: a page shorter than the page size is the last one.
 export async function getAllProjects(): Promise<Project[]> {
   const projects: Project[] = [];
-  for (let page = 1; page <= MAX_PROJECT_PAGES; page++) {
+  const seen = new Set<string>();
+  let page = 1;
+  let hasMore = true;
+  while (hasMore) {
     const items = await getProjects(page);
-    projects.push(...items);
-    if (items.length < PROJECTS_PAGE_SIZE) {
-      break;
+    let added = 0;
+    for (const project of items) {
+      // The list is sorted by the last time you opened a project, so it can shift between two requests.
+      if (!seen.has(project.id)) {
+        seen.add(project.id);
+        projects.push(project);
+        added++;
+      }
     }
+    // A page with no new project also ends the loop, so that a repeated page cannot loop forever.
+    hasMore = items.length >= PROJECTS_PAGE_SIZE && added > 0;
+    page++;
   }
   return projects;
 }
@@ -89,14 +99,12 @@ export async function getTasks(projectId: string, after?: string): Promise<Tasks
 export async function getOpenTasks(projectId: string): Promise<Task[]> {
   const tasks: Task[] = [];
   let after: string | undefined;
-  for (let page = 0; page < MAX_TASK_PAGES; page++) {
+  do {
     const result = await getTasks(projectId, after);
     tasks.push(...result.items.filter(isOpenTask));
-    if (!result.hasMore || !result.nextCursor) {
-      break;
-    }
-    after = result.nextCursor;
-  }
+    // The next cursor is the last task of the page. Stop at the end, or if the cursor does not move.
+    after = result.hasMore && result.nextCursor && result.nextCursor !== after ? result.nextCursor : undefined;
+  } while (after);
   return tasks;
 }
 
