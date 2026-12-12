@@ -17,8 +17,9 @@ type GatewayUsage = { requests: number; cost: number; tokens: number; dashboardU
 const GATEWAY_LOGS_URL = "https://vercel.com/api/ai/gateway-inference-requests";
 
 async function gatewayDashboardUrl(teamId: string): Promise<string> {
+  const slugKey = `teamSlug:${teamId}`;
   try {
-    let slug = await LocalStorage.getItem<string>("selectedTeamSlug");
+    let slug = await LocalStorage.getItem<string>(slugKey);
     if (!slug) {
       const response = await fetch("https://api.vercel.com/v1/teams", {
         headers: FetchHeaders,
@@ -26,7 +27,7 @@ async function gatewayDashboardUrl(teamId: string): Promise<string> {
       });
       const { teams } = await parseVercelResponse<{ teams: Team[] }>(response);
       slug = teams.find((team) => team.id === teamId)?.slug;
-      if (slug) await LocalStorage.setItem("selectedTeamSlug", slug);
+      if (slug) await LocalStorage.setItem(slugKey, slug);
     }
     if (slug) return `https://vercel.com/${slug}/~/ai-gateway`;
   } catch {
