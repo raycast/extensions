@@ -221,14 +221,14 @@ export function buildPeople(db: Database, offices: Office[]): Person[] {
   const officeIds = new Map(offices.map((o) => [o.name, o]));
   const ignore = new Set(db.overrides.ignoreNormalizedNames);
 
-  // Same normalized name in several offices → possible duplicate group (as in the Alfred workflow).
-  // Two users with one name in the same office are different people, so offices are counted once.
-  const groups = new Map<string, Set<string>>();
-  for (const [office, users] of Object.entries(db.offices)) {
+  // Same normalized name in several rows → possible duplicate group (as in the Alfred workflow),
+  // also two users in one office: usually the same person with an extra account.
+  // "Not the Same Person" splits them.
+  const groups = new Map<string, number>();
+  for (const users of Object.values(db.offices)) {
     for (const user of Object.values(users)) {
       const key = normalizeName(user.name);
-      if (!groups.has(key)) groups.set(key, new Set());
-      groups.get(key)!.add(office);
+      groups.set(key, (groups.get(key) ?? 0) + 1);
     }
   }
 
@@ -238,22 +238,12 @@ export function buildPeople(db: Database, offices: Office[]): Person[] {
       const name = user.name;
       if (isAutoHidden(name)) continue;
       const key = normalizeName(name);
-      const duplicateGroupId =
-        !ignore.has(key) && (groups.get(key)?.size ?? 0) > 1 ? stableHash(key, "dup_") : undefined;
+      const duplicateGroupId = !ignore.has(key) && (groups.get(key) ?? 0) > 1 ? stableHash(key, "dup_") : undefined;
       const canonicalId =
         db.overrides.canonicalMappings[`${office}:${user.id}`] ??
         (duplicateGroupId ? stableHash(duplicateGroupId, "canon_") : stableHash(`${office}:${user.id}`, "canon_"));
 
-      let person = byId.get(canonicalId);
-      // A duplicate group never takes two users from the same office: the second one stands alone.
-      if (person && !db.overrides.canonicalMappings[`${office}:${user.id}`]) {
-        if (person.memberships.some((m) => m.office === office)) {
-          const ownId = stableHash(`${office}:${user.id}`, "canon_");
-          person = byId.get(ownId);
-          if (!person) person = newPerson(byId, ownId, name);
-        }
-      }
-      if (!person) person = newPerson(byId, canonicalId, name, duplicateGroupId);
+      const person = byId.get(canonicalId) ?? newPerson(byId, canonicalId, name, duplicateGroupId);
       const officeConfig = officeIds.get(office);
       if (!person.sourceNames.includes(name)) person.sourceNames.push(name);
       person.memberships.push({ office, officeId: officeConfig?.id ?? "", userId: user.id, name, user });
