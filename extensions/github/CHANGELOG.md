@@ -1,5 +1,9 @@
 # GitHub Changelog
 
+## [SSH Pull Request Checkouts] - {PR_MERGE_DATE}
+
+- Check Out Pull Request with Git uses SSH for a folder that was cloned over SSH, so SSH-only access works even when the Repository Clone Protocol preference is HTTPS.
+
 ## [Shorter Unread Notifications Menu] - 2026-12-11
 
 - The Unread Notifications menu bar shows at most 10 notifications by default, with a "more" item that opens Notifications. Set the number with the new Max Notifications preference.
