@@ -13,7 +13,7 @@ import {
 import { usePromise } from "@raycast/utils";
 import type { ReactNode } from "react";
 import { getStatus } from "../lib/api";
-import { formatBytes, formatDuration, isInternetOnline } from "../lib/format";
+import { formatBytes, formatDuration, isInternetOnline, isMainWifi, wifiLabel } from "../lib/format";
 import { displayMac } from "../lib/net";
 import { withRouter } from "../lib/session";
 
@@ -96,16 +96,17 @@ export default function RouterWidget() {
       );
     },
     wifi: () => {
-      const bands = (["2g", "5g"] as const).filter((b) => raw[`wireless_${b}_enable`] !== undefined);
-      const label = (b: "2g" | "5g") => (b === "2g" ? "2.4 GHz" : "5 GHz");
-      const on = bands.filter((b) => text(`wireless_${b}_enable`) === "on");
-      const off = bands.filter((b) => text(`wireless_${b}_enable`) !== "on");
-      const details = bands.map((b) => `${label(b)}: ${text(`wireless_${b}_ssid`)} (${on.includes(b) ? "on" : "off"})`);
+      // Every main Wi-Fi radio the router reports: 2.4, 5, a second 5 and 6 GHz.
+      const bands = data!.wifiForms.filter((w) => isMainWifi(w.form));
+      const name = (form: string) => text(`${form}_ssid`);
+      const on = bands.filter((w) => w.enabled);
+      const off = bands.filter((w) => !w.enabled);
+      const details = bands.map((w) => `${wifiLabel(w.form)}: ${name(w.form)} (${w.enabled ? "on" : "off"})`);
       return item(
         "wifi",
         Icon.Wifi,
         `${details.join("\n")}\nClick to open Wireless`,
-        [wifiNames(on.map((b) => text(`wireless_${b}_ssid`))), ...off.map((b) => `${label(b)} off`)]
+        [wifiNames(on.map((w) => name(w.form))), ...off.map((w) => `${wifiLabel(w.form)} off`)]
           .filter(Boolean)
           .join(" · ") || "Wi-Fi off",
         <Action title="Open Wireless" icon={Icon.Wifi} onAction={() => open("wireless")} />,
@@ -189,7 +190,10 @@ export default function RouterWidget() {
       }
     >
       {data && order.map((row) => rows[row]())}
-      {error && <Widget.EmptyState title="Router Unreachable" subtitle={error.message} />}
+      <Widget.EmptyState
+        title={error ? "Router Unreachable" : "No Rows Chosen"}
+        subtitle={error ? error.message : "Pick what each row shows in the widget's settings."}
+      />
     </Widget.List>
   );
 }

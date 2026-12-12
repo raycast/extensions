@@ -257,8 +257,10 @@ export class RouterClient {
       }
       const value = String(raw);
       body[key] = value;
-      if (!fullPath.includes(`${key}=`))
-        fullPath += `${fullPath.includes("?") ? "&" : "?"}${key}=${encodeURIComponent(value)}`;
+      // Like the web interface, only the operation goes into the URL; everything else stays in the
+      // (encrypted) body, so passwords never travel in plain text.
+      if (key === "operation" && !fullPath.includes("operation="))
+        fullPath += `${fullPath.includes("?") ? "&" : "?"}operation=${encodeURIComponent(value)}`;
     }
     const json = JSON.stringify(body);
     const payload = this.flavour === "classic" ? this.encryptedBody(json) : json;
@@ -270,14 +272,27 @@ export class RouterClient {
     if (this.sysauth) headers.Cookie = `sysauth=${this.sysauth}`;
 
     const url = `${this.host}/cgi-bin/luci/;stok=${this.stok}/${fullPath}`;
+    const expired = (message: string) => new RouterError(message, "session", true);
     if (options.ignoreResponse) {
-      // Reboot and logout may drop the connection before answering.
-      await post(url, payload, headers, this.timeoutMs).catch(() => undefined);
+      // Reboot, reset and logout may drop the connection before answering; only that is tolerated.
+      const response = await post(url, payload, headers, this.timeoutMs).catch(() => undefined);
+      if (!response) return undefined as T;
+      if (response.status === 401 || response.status === 403) throw expired("The router session expired.");
+      const outer = parseJson(response.text);
+      if (outer && !Array.isArray(outer)) {
+        if (isSessionCode(outer.errorcode))
+          throw expired(describeError(outer.errorcode, "The router session expired."));
+        let inner: Json = outer;
+        if (this.flavour === "classic" && typeof outer.data === "string" && outer.data) {
+          const decrypted = parseJson(this.aes.decrypt(outer.data));
+          if (decrypted && !Array.isArray(decrypted)) inner = decrypted;
+        }
+        if (inner.success === false) throw new RouterError(describeError(inner.errorcode, "The router refused that."));
+      }
       return undefined as T;
     }
 
     const response = await post(url, payload, headers, this.timeoutMs);
-    const expired = (message: string) => new RouterError(message, "session", true);
     if (response.status === 401 || response.status === 403) throw expired("The router session expired.");
     if (response.status === 404) throw new RouterError(ERROR_MESSAGES["no such callback"], "no such callback");
     const outer = parseJson(response.text);
@@ -317,18 +332,6 @@ export class RouterClient {
       ),
       typeof inner.errorcode === "string" ? inner.errorcode : undefined,
     );
-  }
-
-  private formUrl(path: string, params: Params) {
-    let fullPath = path;
-    const body: Record<string, string> = {};
-    for (const [key, raw] of Object.entries(params)) {
-      const value = Array.isArray(raw) ? raw.join(",") : String(raw);
-      body[key] = value;
-      if (!fullPath.includes(`${key}=`))
-        fullPath += `${fullPath.includes("?") ? "&" : "?"}${key}=${encodeURIComponent(value)}`;
-    }
-    return { url: `${this.host}/cgi-bin/luci/;stok=${this.stok}/${fullPath}`, body };
   }
 
   private baseHeaders(): Record<string, string> {

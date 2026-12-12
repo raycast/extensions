@@ -1017,9 +1017,27 @@ export async function setVpnClientDevice(client: RouterClient, mac: string, enab
 export type FormValues = Record<string, unknown>;
 
 /** Reads a settings form; undefined when this router doesn't have it. */
+/**
+ * Some firmware prefixes a form's keys with its name (`wireless_2g_ssid` in `form=wireless_2g`). The settings
+ * pages use the plain names; this is the prefix to add back when writing, or "" when there is none.
+ */
+function keyPrefix(form: string, values: FormValues | undefined): string {
+  const name = /form=([\w-]+)/.exec(form)?.[1];
+  if (!name || !values) return "";
+  const keys = Object.keys(values);
+  const prefixed = keys.filter((k) => k.startsWith(`${name}_`)).length;
+  return keys.length > 0 && prefixed * 2 > keys.length ? `${name}_` : "";
+}
+
 export async function readForm(client: RouterClient, form: string): Promise<FormValues | undefined> {
   const data = await optional(form, () => client.request<unknown>(form, { operation: "read" }));
-  return data && typeof data === "object" && !Array.isArray(data) ? (data as FormValues) : undefined;
+  if (!data || typeof data !== "object" || Array.isArray(data)) return undefined;
+  const prefix = keyPrefix(form, data as FormValues);
+  return prefix
+    ? Object.fromEntries(
+        Object.entries(data as FormValues).map(([k, v]) => [k.startsWith(prefix) ? k.slice(prefix.length) : k, v]),
+      )
+    : (data as FormValues);
 }
 
 /** Loads a table form; undefined when this router doesn't have it. */
@@ -1053,19 +1071,24 @@ export async function writeFormValues(
   form: string,
   keys: string[] | "all",
   changes: Record<string, string>,
+  { verify = true }: { verify?: boolean } = {},
 ) {
   const current = await client.request<FormValues>(form, { operation: "read" });
+  const prefix = keyPrefix(form, current);
   const params: Record<string, string> = {};
   for (const [k, v] of Object.entries(current ?? {})) {
-    if (keys !== "all" && !keys.includes(k)) continue;
+    const plain = prefix && k.startsWith(prefix) ? k.slice(prefix.length) : k;
+    if (keys !== "all" && !keys.includes(plain)) continue;
     if (v !== undefined && v !== null && typeof v !== "object") params[k] = String(v);
   }
-  Object.assign(params, changes);
+  for (const [k, v] of Object.entries(changes)) params[`${prefix}${k}`] = v;
   params.operation = "write";
   await client.request(form, params);
+  // Changes that restart the router can't be read back now; the caller waits for the restart instead.
+  if (!verify) return;
   const stored = await client.request<FormValues>(form, { operation: "read" });
   for (const [key, value] of Object.entries(changes)) {
-    if (key in (stored ?? {}) && str(stored?.[key]) !== value)
+    if (`${prefix}${key}` in (stored ?? {}) && str(stored?.[`${prefix}${key}`]) !== value)
       throw new RouterError("The router accepted the change but didn't save it.");
   }
 }
@@ -1086,25 +1109,32 @@ export async function tableInsert(client: RouterClient, form: string, operation:
   if (after.length <= before.length) throw new RouterError("The router accepted the new entry but didn't save it.");
 }
 
-/** Changes one row of a router list; `index` is its position as read, `keyOf` the router's id for it. */
+/** Finds a row again after reloading the list: by its id field, or by its whole content when there's none. */
+function findRow(rows: FormValues[], original: FormValues, keyField: string): number {
+  const id = original[keyField];
+  if (id !== undefined && id !== null && id !== "") return rows.findIndex((row) => str(row[keyField]) === str(id));
+  return rows.findIndex((row) => JSON.stringify(row) === JSON.stringify(original));
+}
+
+/** Changes one row of a router list, found again by its id, so a list changed meanwhile can't hit another row. */
 export async function tableUpdate(
   client: RouterClient,
   form: string,
   operation: "load" | "read",
-  index: number,
+  original: FormValues,
   keyField: string,
   changes: Json,
 ) {
   const rows = (await readTable(client, form, operation)) ?? [];
+  const index = findRow(rows, original, keyField);
+  if (index < 0) throw new RouterError("That entry is gone. Refresh and try again.");
   const old = rows[index];
-  if (!old) throw new RouterError("That entry is gone. Refresh and try again.");
-  const updated = { ...old, ...changes };
   await client.request(form, {
     operation: "update",
     key: str(old[keyField] ?? old.key ?? index),
     index,
     old: JSON.stringify(old),
-    new: JSON.stringify(updated),
+    new: JSON.stringify({ ...old, ...changes }),
   });
 }
 
@@ -1112,12 +1142,13 @@ export async function tableRemove(
   client: RouterClient,
   form: string,
   operation: "load" | "read",
-  index: number,
+  original: FormValues,
   keyField: string,
 ) {
   const rows = (await readTable(client, form, operation)) ?? [];
+  const index = findRow(rows, original, keyField);
+  if (index < 0) throw new RouterError("That entry is gone. Refresh and try again.");
   const old = rows[index];
-  if (!old) throw new RouterError("That entry is gone. Refresh and try again.");
   await client.request(form, { operation: "remove", key: str(old[keyField] ?? old.key ?? index), index });
   const after = (await readTable(client, form, operation)) ?? [];
   if (after.length >= rows.length) throw new RouterError("The router kept the entry.");

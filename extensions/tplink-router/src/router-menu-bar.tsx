@@ -48,8 +48,9 @@ async function loadMenu() {
   );
 }
 
-async function copy(label: string, value: string) {
-  await Clipboard.copy(value);
+async function copy(label: string, value: string, concealed = false) {
+  // Passwords are copied concealed, so they stay out of Clipboard History.
+  await Clipboard.copy(value, { concealed });
   await showHUD(`Copied ${label}`);
 }
 
@@ -195,7 +196,7 @@ export default function RouterMenuBar() {
                 onAction={
                   main
                     ? password
-                      ? () => copy(`${network.ssid} password`, password)
+                      ? () => copy(`${network.ssid} password`, password, true)
                       : undefined
                     : () => toggleWifi(network)
                 }

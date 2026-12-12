@@ -22,7 +22,7 @@ export default async function tool(input: Input) {
     const index = rows.findIndex((r) => String(r.name).toLowerCase() === input.profile.trim().toLowerCase());
     if (index < 0)
       return `No profile named “${input.profile}”. Profiles: ${rows.map((r) => r.name).join(", ") || "none"}`;
-    await tableUpdate(client, FORM, "load", index, "owner_id", { internet_blocked: input.paused });
+    await tableUpdate(client, FORM, "load", rows[index], "owner_id", { internet_blocked: input.paused });
     return `Internet ${input.paused ? "paused" : "resumed"} for ${rows[index].name}`;
   });
 }

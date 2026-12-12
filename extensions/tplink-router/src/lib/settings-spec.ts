@@ -35,8 +35,8 @@ export interface FieldSpec {
   showIf?: (values: Record<string, unknown>) => boolean;
   /** Turns the router's value into editable text, e.g. minutes after midnight into 22:00. */
   decode?: (raw: unknown) => string;
-  /** Turns the edited text back into the router's value. */
-  encode?: (text: string) => unknown;
+  /** Turns the edited text back into the router's value; `old` is the value it replaces, if any. */
+  encode?: (text: string, old?: unknown) => unknown;
   /** The router restarts after this change; the extension waits until it's back. */
   restarts?: boolean;
   /** Saves the change into another form, e.g. switching the connection type writes the chosen type's form. */
@@ -79,6 +79,7 @@ export interface RowAction {
   form: string;
   params: (row: Record<string, unknown>) => Record<string, string>;
   confirm?: string;
+  destructive?: boolean;
 }
 
 /** A button of a page that isn't a setting: generate a PIN, check for firmware, back up the settings. */
@@ -88,6 +89,8 @@ export interface PageAction {
   hint?: string;
   /** Asked before running; for actions that restart or reset something. */
   confirm?: string;
+  /** Erases or overwrites something: shown in red. */
+  destructive?: boolean;
   form: string;
   params: Record<string, string>;
   /** The router restarts or drops the connection before answering. */
@@ -1055,6 +1058,7 @@ export const SETTINGS_PAGES: SettingsPageSpec[] = [
           {
             title: "Remove from OneMesh",
             icon: Icon.MinusCircle,
+            destructive: true,
             form: "admin/onemesh_network?form=available_mesh_device_manage",
             params: (r) => ({ operation: "unlink", mac: s(r.mac) }),
             confirm: "The extender leaves the OneMesh network and works on its own again.",
@@ -1171,13 +1175,15 @@ export const SETTINGS_PAGES: SettingsPageSpec[] = [
                 list(v)
                   .map((d) => mac((d as Record<string, unknown>).mac))
                   .join(", "),
-              encode: (v) =>
+              encode: (v, old) =>
                 v
                   .split(/[,\s]+/)
                   .filter(Boolean)
                   .map((m) => {
                     const dashed = m.toUpperCase().replace(/[:.]/g, "-");
-                    return { mac: dashed, name: "", device_id: dashed.replace(/-/g, ""), client_type: "other" };
+                    // Devices that stay in the profile keep their name and type.
+                    const kept = list(old).find((d) => mac((d as Record<string, unknown>).mac) === mac(dashed));
+                    return kept ?? { mac: dashed, name: "", device_id: dashed.replace(/-/g, ""), client_type: "other" };
                   }),
               format: (v) => `${list(v).length}`,
             },
@@ -1757,6 +1763,7 @@ export const SETTINGS_PAGES: SettingsPageSpec[] = [
     actions: [
       {
         title: "Generate Certificate",
+        destructive: true,
         icon: Icon.Key,
         hint: "Makes a new certificate; clients need the new config file afterwards.",
         confirm: "Clients using the current config file stop connecting until they get the new one.",
@@ -2032,6 +2039,7 @@ export const SETTINGS_PAGES: SettingsPageSpec[] = [
       },
       {
         title: "Restore from File…",
+        destructive: true,
         restarts: true,
         icon: Icon.Upload,
         hint: "Loads settings from a backup file; the router restarts.",
@@ -2045,6 +2053,7 @@ export const SETTINGS_PAGES: SettingsPageSpec[] = [
       },
       {
         title: "Factory Reset",
+        destructive: true,
         restarts: true,
         icon: Icon.ExclamationMark,
         hint: "Erases every setting, including Wi-Fi names, passwords and the admin password.",

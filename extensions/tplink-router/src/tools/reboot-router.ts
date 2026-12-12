@@ -10,6 +10,6 @@ export const confirmation: Tool.Confirmation<void> = async () => ({
 /** Restarts the router, e.g. when the internet stopped working. */
 export default async function tool() {
   await withRouter(reboot);
-  forgetSession();
+  await forgetSession();
   return "The router is restarting; it's back in about a minute.";
 }

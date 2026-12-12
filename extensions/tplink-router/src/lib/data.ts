@@ -19,8 +19,14 @@ function read<T>(key: string): Entry<T> | undefined {
   }
 }
 
+// Cache is plain files, so passwords are left out of saved pages; they come back with the next fresh load.
+const SECRET_KEY = /(psk_key|password|passwd|pwd|wpa_key|wep_key\d*|^key)$/i;
+
 function write<T>(key: string, value: T) {
-  cache.set(key, JSON.stringify({ at: Date.now(), value }));
+  cache.set(
+    key,
+    JSON.stringify({ at: Date.now(), value }, (field, data) => (SECRET_KEY.test(field) ? undefined : data)),
+  );
 }
 
 export interface Page<T> {

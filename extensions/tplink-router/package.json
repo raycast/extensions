@@ -30,7 +30,8 @@
         "wifi",
         "dhcp",
         "port forwarding"
-      ]
+      ],
+      "subtitle": "TP-Link Router"
     },
     {
       "name": "router-status",
@@ -45,7 +46,8 @@
         "status",
         "internet",
         "clients"
-      ]
+      ],
+      "subtitle": "TP-Link Router"
     },
     {
       "name": "network",
@@ -63,7 +65,8 @@
         "ddns",
         "iptv",
         "routing"
-      ]
+      ],
+      "subtitle": "TP-Link Router"
     },
     {
       "name": "wireless",
@@ -80,7 +83,8 @@
         "wps",
         "ssid",
         "mesh"
-      ]
+      ],
+      "subtitle": "TP-Link Router"
     },
     {
       "name": "security",
@@ -96,7 +100,8 @@
         "block",
         "access control",
         "arp"
-      ]
+      ],
+      "subtitle": "TP-Link Router"
     },
     {
       "name": "nat-forwarding",
@@ -112,7 +117,8 @@
         "virtual server",
         "upnp",
         "dmz"
-      ]
+      ],
+      "subtitle": "TP-Link Router"
     },
     {
       "name": "vpn-server",
@@ -127,7 +133,8 @@
         "openvpn",
         "pptp",
         "vpn"
-      ]
+      ],
+      "subtitle": "TP-Link Router"
     },
     {
       "name": "system-tools",
@@ -145,7 +152,8 @@
         "traceroute",
         "log",
         "reset"
-      ]
+      ],
+      "subtitle": "TP-Link Router"
     },
     {
       "name": "reboot-router",
@@ -156,7 +164,8 @@
         "tplink",
         "tp-link",
         "restart"
-      ]
+      ],
+      "subtitle": "TP-Link Router"
     },
     {
       "name": "router-menu-bar",
@@ -574,6 +583,107 @@
     }
   ],
   "ai": {
-    "instructions": "When the user asks about their Wi-Fi, internet or devices at home, use these tools. Get the router status before turning a network on or off, to use the right network id."
+    "instructions": "When the user asks about their Wi-Fi, internet or devices at home, use these tools. Get the router status before turning a network on or off, to use the right network id.",
+    "evals": [
+      {
+        "input": "@tplink-router is my internet up?",
+        "mocks": {
+          "get-router-status": {
+            "internetOnline": true,
+            "publicIp": "203.0.113.7",
+            "devicesOnline": 5,
+            "wifiNetworks": [
+              {
+                "network": "wireless_2g",
+                "label": "2.4 GHz",
+                "name": "Home",
+                "on": true
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-router-status"
+          }
+        ]
+      },
+      {
+        "input": "@tplink-router who is connected to my Wi-Fi?",
+        "mocks": {
+          "get-connected-devices": [
+            {
+              "name": "iPhone",
+              "ip": "192.168.0.152",
+              "mac": "B4:55:75:23:1E:3C",
+              "connection": "main",
+              "band": "5G",
+              "online": true
+            }
+          ]
+        },
+        "expected": [
+          {
+            "callsTool": "get-connected-devices"
+          }
+        ]
+      },
+      {
+        "input": "@tplink-router turn off the guest Wi-Fi on 2.4 GHz",
+        "mocks": {
+          "get-router-status": {
+            "internetOnline": true,
+            "wifiNetworks": [
+              {
+                "network": "guest_2g",
+                "label": "Guest 2.4 GHz",
+                "name": "Guest",
+                "on": true
+              }
+            ]
+          },
+          "set-wifi-network": "Guest 2.4 GHz is off"
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "set-wifi-network",
+              "arguments": {
+                "network": "guest_2g",
+                "on": false
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@tplink-router pause the internet for the Kids profile",
+        "mocks": {
+          "pause-internet": "Internet paused for Kids"
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "pause-internet",
+              "arguments": {
+                "profile": "Kids",
+                "paused": true
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@tplink-router my internet stopped working, restart the router",
+        "mocks": {
+          "reboot-router": "The router is restarting; it's back in about a minute."
+        },
+        "expected": [
+          {
+            "callsTool": "reboot-router"
+          }
+        ]
+      }
+    ]
   }
 }

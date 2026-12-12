@@ -20,6 +20,7 @@ import { addReservation, getStatus, reboot, updateReservation, type Reservation 
 import type { RouterClient } from "./lib/client";
 import { errorMessage, isInternetOnline } from "./lib/format";
 import { isIPv4, normalizeMac } from "./lib/net";
+import { CERTIFICATE_CHANGED, forgetCertificate } from "./lib/http";
 import { forgetSession, routerAddress, withRouter } from "./lib/session";
 
 export function ErrorView({ error, onRetry }: { error: Error; onRetry: () => void }) {
@@ -30,6 +31,24 @@ export function ErrorView({ error, onRetry }: { error: Error; onRetry: () => voi
       description={error.message}
       actions={
         <ActionPanel>
+          {error.message.startsWith(CERTIFICATE_CHANGED) && (
+            <Action
+              title="Trust New Certificate"
+              icon={Icon.Lock}
+              style={Action.Style.Destructive}
+              onAction={async () => {
+                const trust = await confirmAlert({
+                  title: "Trust the Router's New Certificate?",
+                  message:
+                    "Only if you reset, replaced or re-keyed the router. Otherwise someone may be impersonating it to read your password.",
+                  primaryAction: { title: "Trust", style: Alert.ActionStyle.Destructive },
+                });
+                if (!trust) return;
+                forgetCertificate(new URL(routerAddress()).host);
+                onRetry();
+              }}
+            />
+          )}
           <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={onRetry} />
           <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
           <Action.OpenInBrowser
@@ -162,7 +181,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  * `report` shows the outcome: a HUD from the Reboot Router command, a toast inside views.
  */
 export async function waitUntilBack(report?: (message: string, ok: boolean) => Promise<unknown>) {
-  forgetSession();
+  await forgetSession();
   const toast = report
     ? undefined
     : await showToast({ style: Toast.Style.Animated, title: "Waiting for the Router to Restart…" });
@@ -198,7 +217,7 @@ export async function rebootRouter(): Promise<boolean> {
     "Router Is Rebooting",
     async (client) => {
       await reboot(client);
-      forgetSession();
+      await forgetSession();
     },
     confirmReboot
       ? {

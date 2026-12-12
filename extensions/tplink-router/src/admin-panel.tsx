@@ -151,7 +151,7 @@ export function AdminPanel({ only }: { only?: string }) {
     { silent: true, onData: () => void prefetch(loadersOf(groups)) },
   );
   return (
-    <List navigationTitle={only} searchBarPlaceholder={only ? `Search ${only}` : "Search router settings"}>
+    <List searchBarPlaceholder={only ? `Search ${only}` : "Search router settings"}>
       {groups.map((group) =>
         expanded(group) ? (
           <ExpandedGroup key={group.title} group={group} />

@@ -2,7 +2,8 @@ import { Action, ActionPanel, Detail, Form, Icon, Keyboard, List, showInFinder, 
 import { useForm } from "@raycast/utils";
 import { readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { basename, join } from "node:path";
+import { existsSync } from "node:fs";
+import { basename, join, parse } from "node:path";
 import { useEffect, useRef, useState } from "react";
 import { runChange, waitUntilBack } from "./components";
 import {
@@ -21,11 +22,15 @@ import { errorMessage } from "./lib/format";
 
 // ---------- Page actions ----------
 
+/** Saves to Downloads without replacing an earlier file: "config.bin" becomes "config 2.bin" and so on. */
 async function saveDownload(data: Buffer, name: string): Promise<string> {
-  const path = join(homedir(), "Downloads", basename(name));
-  await writeFile(path, data);
+  const { name: stem, ext } = parse(basename(name));
+  let file = `${stem}${ext}`;
+  for (let n = 2; existsSync(join(homedir(), "Downloads", file)); n++) file = `${stem} ${n}${ext}`;
+  const path = join(homedir(), "Downloads", file);
+  await writeFile(path, data, { flag: "wx" });
   await showInFinder(path).catch(() => undefined);
-  return `Saved to Downloads/${basename(name)}`;
+  return `Saved to Downloads/${file}`;
 }
 
 async function runPageAction(action: PageAction, files?: string[]) {
@@ -41,8 +46,9 @@ async function runPageAction(action: PageAction, files?: string[]) {
         const path = files?.[0];
         if (!path) throw new Error("Pick a file first.");
         await client.upload(action.form, action.params, action.upload.field, basename(path), await readFile(path));
-        // The web interface asks for the result right after the upload; that starts the restart.
-        if (action.then) await runAction(client, action.then.form, action.then.params).catch(() => undefined);
+        // The web interface asks for the result right after the upload; that starts the restart, which may
+        // drop the connection. Explicit refusals still fail the action.
+        if (action.then) await runAction(client, action.then.form, action.then.params, { ignoreResponse: true });
         return action.result?.(undefined);
       }
       let data = await runAction(client, action.form, action.params, { ignoreResponse: action.ignoreResponse });
@@ -54,7 +60,7 @@ async function runPageAction(action: PageAction, files?: string[]) {
           if (action.poll.done(data)) break;
         }
       }
-      if (action.then) await runAction(client, action.then.form, action.then.params).catch(() => undefined);
+      if (action.then) await runAction(client, action.then.form, action.then.params, { ignoreResponse: true });
       return action.result?.(data);
     },
     action.confirm
@@ -79,6 +85,7 @@ function UploadForm({ action }: { action: PageAction }) {
           <Action.SubmitForm
             title={action.title.replace(/…$/, "")}
             icon={Icon.Upload}
+            style={action.destructive ? Action.Style.Destructive : undefined}
             onSubmit={async (values: { file: string[] }) => {
               if (await runPageAction(action, values.file)) pop();
             }}
@@ -130,9 +137,9 @@ function AdminPasswordForm() {
         </ActionPanel>
       }
     >
-      <Form.PasswordField title="Current Password" {...itemProps.old} />
-      <Form.PasswordField title="New Password" {...itemProps.next} />
-      <Form.PasswordField title="Confirm New Password" {...itemProps.confirm} />
+      <Form.PasswordField title="Current Password" placeholder="Password you sign in with now" {...itemProps.old} />
+      <Form.PasswordField title="New Password" placeholder="Up to 32 characters" {...itemProps.next} />
+      <Form.PasswordField title="Confirm New Password" placeholder="Same new password again" {...itemProps.confirm} />
     </Form>
   );
 }
@@ -199,14 +206,14 @@ function DiagnosticsForm({ type }: { type: "0" | "1" }) {
         </ActionPanel>
       }
     >
-      <Form.TextField title="IP Address/Domain Name" {...itemProps.ipaddr} />
+      <Form.TextField title="IP Address/Domain Name" placeholder="8.8.8.8 or example.com" {...itemProps.ipaddr} />
       {type === "0" ? (
         <>
-          <Form.TextField title="Ping Count" {...itemProps.count} />
-          <Form.TextField title="Ping Packet Size (bytes)" {...itemProps.pktsize} />
+          <Form.TextField title="Ping Count" placeholder="4" {...itemProps.count} />
+          <Form.TextField title="Ping Packet Size (bytes)" placeholder="64" {...itemProps.pktsize} />
         </>
       ) : (
-        <Form.TextField title="Traceroute Max TTL" {...itemProps.ttl} />
+        <Form.TextField title="Traceroute Max TTL" placeholder="20" {...itemProps.ttl} />
       )}
     </Form>
   );
@@ -240,7 +247,12 @@ export function PageActionsSection({ title, actions }: { title: string; actions:
                 {screen ? (
                   <Action.Push title={action.title.replace(/…$/, "")} icon={action.icon} target={screen} />
                 ) : (
-                  <Action title={action.title} icon={action.icon} onAction={() => runPageAction(action)} />
+                  <Action
+                    title={action.title}
+                    icon={action.icon}
+                    style={action.destructive ? Action.Style.Destructive : undefined}
+                    onAction={() => runPageAction(action)}
+                  />
                 )}
               </ActionPanel>
             }
@@ -259,7 +271,9 @@ function isOn(field: FieldSpec, raw: unknown) {
 
 /** A row's value in the router's own type: keeps booleans boolean and numbers numeric. */
 function routerValue(field: FieldSpec, value: string | boolean, old: unknown): unknown {
-  if (field.encode) return field.encode(String(value));
+  // Unchanged text keeps the router's own value, so details the form doesn't show survive a save.
+  if (field.decode && old !== undefined && field.decode(old) === value) return old;
+  if (field.encode) return field.encode(String(value), old);
   if (field.kind === "toggle") {
     const on = value === true;
     return typeof old === "boolean" ? on : on ? (field.on ?? "on") : (field.off ?? "off");
@@ -270,12 +284,10 @@ function routerValue(field: FieldSpec, value: string | boolean, old: unknown): u
 export function TableRowForm({
   section,
   row,
-  index,
   onSaved,
 }: {
   section: TableSection;
   row?: FormValues;
-  index?: number;
   onSaved: () => void;
 }) {
   const { pop } = useNavigation();
@@ -306,7 +318,7 @@ export function TableRowForm({
       }
       const done = row
         ? await runChange("Saving…", "Saved", (client) =>
-            tableUpdate(client, section.form, section.operation, index ?? 0, edit.key, changes),
+            tableUpdate(client, section.form, section.operation, row, edit.key, changes),
           )
         : await runChange("Adding…", "Added", (client) =>
             tableInsert(client, section.form, section.operation, { ...edit.defaults, ...changes }),
@@ -361,7 +373,7 @@ export function TableRowForm({
             id={field.key}
             title={field.label}
             info={field.hint}
-            placeholder={field.placeholder}
+            placeholder={field.placeholder ?? field.label}
             error={props.error}
             value={String(props.value ?? "")}
             onChange={(v) => props.onChange?.(v)}
@@ -393,6 +405,7 @@ export function TableRowActions({
             key={action.title}
             title={action.title}
             icon={action.icon}
+            style={action.destructive ? Action.Style.Destructive : undefined}
             onAction={async () => {
               const done = await runChange(
                 `${action.title}…`,
@@ -411,7 +424,7 @@ export function TableRowActions({
           title="Edit Entry"
           icon={Icon.Pencil}
           shortcut={Keyboard.Shortcut.Common.Edit}
-          target={<TableRowForm section={section} row={row} index={index} onSaved={onChanged} />}
+          target={<TableRowForm section={section} row={row} onSaved={onChanged} />}
         />
       )}
       {edit?.add && (
@@ -432,7 +445,7 @@ export function TableRowActions({
             const done = await runChange(
               "Deleting…",
               "Deleted",
-              (client) => tableRemove(client, section.form, section.operation, index, edit.key),
+              (client) => tableRemove(client, section.form, section.operation, row, edit.key),
               { title: "Delete This Entry?", message: "The router removes it right away.", primary: "Delete" },
             );
             if (done) onChanged();

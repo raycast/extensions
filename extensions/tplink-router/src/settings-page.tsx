@@ -104,7 +104,7 @@ function FieldForm({
     validation: { value: (v) => field.validate?.(v ?? "") },
     async onSubmit({ value, unit }) {
       const changes: Record<string, string> = {};
-      if (value !== current) changes[field.key] = field.encode ? String(field.encode(value)) : value;
+      if (value !== current) changes[field.key] = field.encode ? String(field.encode(value, current)) : value;
       if (field.unit && unit !== (currentUnit ?? "")) changes[field.unit.key] = unit;
       if (Object.keys(changes).length === 0) {
         pop();
@@ -115,8 +115,8 @@ function FieldForm({
         `${field.label} Saved`,
         (client) =>
           field.writeForm
-            ? writeFormValues(client, field.writeForm(value), "all", changes)
-            : writeFormValues(client, section.form, editableKeys(section), changes),
+            ? writeFormValues(client, field.writeForm(value), "all", changes, { verify: !field.restarts })
+            : writeFormValues(client, section.form, editableKeys(section), changes, { verify: !field.restarts }),
         field.confirm ? { title: `Change ${field.label}?`, message: field.confirm, primary: "Save" } : undefined,
       );
       if (saved) {
@@ -144,12 +144,17 @@ function FieldForm({
       ) : field.secret ? (
         <Form.PasswordField
           title={field.label}
-          placeholder={field.placeholder}
+          placeholder={field.placeholder ?? field.label}
           info={field.hint}
           {...itemProps.value}
         />
       ) : (
-        <Form.TextField title={field.label} placeholder={field.placeholder} info={field.hint} {...itemProps.value} />
+        <Form.TextField
+          title={field.label}
+          placeholder={field.placeholder ?? field.label}
+          info={field.hint}
+          {...itemProps.value}
+        />
       )}
       {field.unit && (
         <Form.Dropdown title="Unit" {...itemProps.unit}>
@@ -217,7 +222,13 @@ function buildSections(
                             `Turning ${isOn ? "Off" : "On"} ${field.label}…`,
                             `${field.label} Turned ${isOn ? "Off" : "On"}`,
                             (client) =>
-                              writeFormValues(client, section.form, editableKeys(section), { [field.key]: next }),
+                              writeFormValues(
+                                client,
+                                section.form,
+                                editableKeys(section),
+                                { [field.key]: next },
+                                { verify: !field.restarts },
+                              ),
                             field.confirm
                               ? {
                                   title: `Turn ${isOn ? "off" : "on"} ${field.label}?`,
