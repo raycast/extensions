@@ -6,8 +6,7 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
-import { useEffect, useState } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import {
   openSnapState,
   pluralize,
@@ -18,33 +17,11 @@ import {
 } from "./lib";
 
 export default function RestoreWorkspace() {
-  const [workspaces, setWorkspaces] = useState<WorkspaceSummary[]>([]);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    let isCurrent = true;
-
-    readWorkspaceSummaries()
-      .then((summaries) => {
-        if (isCurrent) {
-          setWorkspaces(summaries);
-          setIsLoading(false);
-        }
-      })
-      .catch(() => {
-        if (isCurrent) {
-          setLoadError(
-            "Open SnapState to repair the local workspace index, then try again.",
-          );
-          setIsLoading(false);
-        }
-      });
-
-    return () => {
-      isCurrent = false;
-    };
-  }, []);
+  const { data, error, isLoading } = usePromise(readWorkspaceSummaries);
+  const workspaces: WorkspaceSummary[] = data ?? [];
+  const loadError = error
+    ? "Open SnapState to repair the local workspace index, then try again."
+    : null;
 
   async function restore(workspace: WorkspaceSummary) {
     try {

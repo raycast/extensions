@@ -2,11 +2,10 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "snapstate",
   "title": "SnapState",
-  "description": "Restore complete Mac workspaces from Raycast",
+  "description": "Save and restore Mac workspaces with the required, paid SnapState app.",
   "icon": "icon.png",
   "author": "Arush",
   "license": "MIT",
-  "version": "1.0.0",
   "platforms": [
     "macOS"
   ],
@@ -19,13 +18,15 @@
       "name": "restore-workspace",
       "title": "Restore Workspace",
       "description": "Restore a saved SnapState workspace",
-      "mode": "view"
+      "mode": "view",
+      "subtitle": "SnapState"
     },
     {
       "name": "save-workspace",
       "title": "Save Current Workspace",
       "description": "Capture the current Mac workspace in SnapState",
-      "mode": "view"
+      "mode": "view",
+      "subtitle": "SnapState"
     }
   ],
   "scripts": {
