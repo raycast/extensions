@@ -1,10 +1,11 @@
 import { ActionPanel, Action, Image, List } from '@raycast/api';
 import { getAvatarIcon, usePromise } from '@raycast/utils';
 
-import { OpenGitProfile } from './components/actions';
+import { OpenGitProfile, OpenOnNetlify } from './components/actions';
 import TeamDropdown from './components/team-dropdown';
 import api from './utils/api';
-import { formatDate, humanRole } from './utils/helpers';
+import { formatDate } from './utils/format';
+import { humanRole } from './utils/helpers';
 import { useTeams } from './utils/hooks';
 import { getGitProviderIcon } from './utils/icons';
 import { Committer, GitProvider, Member, Reviewer } from './utils/interfaces';
@@ -116,8 +117,8 @@ export default function Command() {
               title={committer.provider_slug}
               accessories={[
                 {
-                  text: formatDate(committer.last_seen),
-                  tooltip: 'Last active',
+                  date: new Date(committer.last_seen),
+                  tooltip: `Last active ${formatDate(committer.last_seen)}`,
                 },
               ]}
               actions={
@@ -186,8 +187,7 @@ const MemberActions = ({
 }) => (
   <ActionPanel>
     <ActionPanel.Section>
-      <Action.OpenInBrowser
-        icon="logo-netlify-monogram.svg"
+      <OpenOnNetlify
         title="Manage Membership"
         url={`https://app.netlify.com/teams/${teamSlug}/${page}`}
       />

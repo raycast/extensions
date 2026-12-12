@@ -1,13 +1,14 @@
-import { ActionPanel, Action, Detail, List } from '@raycast/api';
+import { ActionPanel, Action, Detail, Keyboard, List } from '@raycast/api';
 import { usePromise } from '@raycast/utils';
 import { useState } from 'react';
 
 import { OpenOnNetlify } from './components/actions';
 import TeamDropdown from './components/team-dropdown';
 import api from './utils/api';
-import { formatDate } from './utils/helpers';
+import { formatDate } from './utils/format';
 import { useTeams } from './utils/hooks';
 import { getIconForAuditLogPayload } from './utils/icons';
+import { withUtm } from './utils/utm';
 
 export default function Command() {
   const [query, setQuery] = useState<string>('');
@@ -70,7 +71,8 @@ export default function Command() {
               subtitle={log.payload.actor_name}
               accessories={[
                 {
-                  text: formatDate(log.payload.timestamp),
+                  date: new Date(log.payload.timestamp),
+                  tooltip: formatDate(log.payload.timestamp),
                 },
               ]}
               actions={
@@ -127,14 +129,14 @@ ${json}
           <Detail.Metadata.Separator />
           <Detail.Metadata.Link
             title="More details"
-            target={url}
+            target={withUtm(url)}
             text="Open Audit Log on Netlify"
           />
         </Detail.Metadata>
       }
       actions={
         <ActionPanel>
-          <OpenOnNetlify url={url} />
+          <OpenOnNetlify url={url} shortcut={Keyboard.Shortcut.Common.New} />
         </ActionPanel>
       }
     />
