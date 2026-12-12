@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "property-how-much",
+    title: "Property How Much",
+    description:
+      "Sale prices of Singapore private condos and executive condos (ECs), from URA records of private home sales, updated daily: one condo's prices by bedroom count, the condos near an MRT station or in an area, the profit and loss of resales, and two condos or two places side by side. Five read-only tools; the sales of one unit need the Premium plan. Official server run by Property How Much. Hosted Streamable HTTP server at https://mcp.propertyhowmuch.sg/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (dynamic client registration or a client ID metadata document), no API key. A free Property How Much account gets 12 answers with data.",
+    icon: "https://raw.githubusercontent.com/how-much-issit/property-how-much-mcp/main/assets/logo.png",
+    homepage: "https://www.propertyhowmuch.sg/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.propertyhowmuch.sg/mcp"],
+    },
+    remoteUrl: "https://mcp.propertyhowmuch.sg/mcp",
+  },
+  {
     name: "neuro-home",
     title: "Neuro Home",
     description:

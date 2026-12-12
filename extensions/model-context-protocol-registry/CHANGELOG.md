@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Property How Much MCP Server] - {PR_MERGE_DATE}
+
+- Add Property How Much to the official registry: sale prices of Singapore private condos and executive condos from URA records, with read-only tools for one condo, a set of condos near a station or in an area, resale profit and loss, and comparisons. Hosted Streamable HTTP server at https://mcp.propertyhowmuch.sg/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Neuro Home and NeurLead AI CRM MCP Servers] - 2026-12-11
 
 - Add Neuro Home (book, track, move or cancel a home repair or handyman visit from your AI assistant) and NeurLead AI CRM (run a home-service business CRM from your AI assistant) to the official registry. Both are hosted Streamable HTTP servers with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
