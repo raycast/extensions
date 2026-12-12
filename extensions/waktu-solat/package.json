@@ -12,6 +12,9 @@
     "Productivity"
   ],
   "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
   "commands": [
     {
       "name": "index",
@@ -27,7 +30,29 @@
       "interval": "10s"
     }
   ],
+  "widgets": [
+    {
+      "name": "prayer-countdown",
+      "title": "Prayer Countdown",
+      "description": "Current prayer and countdown to the next prayer in your selected Malaysian zone.",
+      "interval": "15m"
+    },
+    {
+      "name": "today-prayers",
+      "title": "Today's Prayer Times",
+      "description": "Today's prayer times for your selected Malaysian zone.",
+      "interval": "1h"
+    }
+  ],
   "preferences": [
+    {
+      "name": "showImsak",
+      "description": "Include Imsak in prayer lists and current/next prayer calculations.",
+      "type": "checkbox",
+      "required": false,
+      "default": true,
+      "label": "Show Imsak"
+    },
     {
       "name": "showIcon",
       "description": "Show the mosque icon in the menu bar.",
@@ -82,31 +107,30 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.8.2",
-    "@raycast/utils": "^2.3.2",
+    "@raycast/api": "^2.16.2",
+    "@raycast/utils": "^2.3.3",
     "date-fns": "^4.4.0",
-    "humanize-duration": "^3.35.0"
+    "humanize-duration": "^3.36.1"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
     "@types/humanize-duration": "^3.27.4",
-    "@types/node": "^26.6.5",
-    "@types/react": "^19.3.0",
-    "eslint": "^10.13.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
-    "eslint-plugin-unicorn": "^78.0.0",
-    "prettier": "^3.9.10",
-    "typescript": "^6.0.3"
+    "eslint-plugin-unicorn": "^80.0.0",
+    "prettier": "^3.10.2",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
   },
   "scripts": {
     "build": "ray build -e dist",
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
-    "publish": "ray publish"
+    "publish": "ray publish",
+    "test": "vitest run"
   },
-  "type": "module",
-  "platforms": [
-    "macOS"
-  ]
+  "type": "module"
 }

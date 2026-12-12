@@ -1,5 +1,5 @@
-import { LocalStorage } from "@raycast/api";
-import { differenceInMilliseconds, format, isBefore, isSameDay, parse } from "date-fns";
+import { getPreferenceValues, LocalStorage } from "@raycast/api";
+import { addDays, differenceInMilliseconds, format, isAfter, isBefore, parse } from "date-fns";
 import humanizeDuration from "humanize-duration";
 import { DEFAULT_ZONE_ID, fetchResource, loadCached } from "./loaders";
 
@@ -96,14 +96,32 @@ interface ApiMonth {
   prayers: ApiPrayerDay[];
 }
 
+interface LoadOptions {
+  showErrorToast?: boolean;
+}
+
+export interface PrayerStatus {
+  zoneId: string;
+  prayerTime?: PrayerTime;
+  current?: PrayerTimeItem;
+  next?: PrayerTimeItem;
+  countdownDuration?: number;
+  isNextTomorrow: boolean;
+}
+
 const toTime = (ts: number) => format(malaysiaWallClock(ts * 1000), "HH:mm:ss");
 
-async function fetchSolatData(zoneId = DEFAULT_ZONE_ID, now = new Date()): Promise<SolatApiData | undefined> {
+async function fetchSolatData(
+  zoneId = DEFAULT_ZONE_ID,
+  now = malaysiaWallClock(Date.now()),
+  options: LoadOptions = {},
+): Promise<SolatApiData | undefined> {
   console.log("Fetching prayer times for", zoneId);
   const url = `https://api.waktusolat.app/v2/solat/${encodeURIComponent(zoneId)}?year=${now.getFullYear()}&month=${now.getMonth() + 1}`;
   return fetchResource({
     url,
     errorTitle: "Unable to load prayer times",
+    showErrorToast: options.showErrorToast,
     parseResponse: async (response) => {
       const data = (await response.json()) as ApiMonth;
 
@@ -134,19 +152,23 @@ async function fetchSolatData(zoneId = DEFAULT_ZONE_ID, now = new Date()): Promi
   });
 }
 
-async function loadSolatData(zoneId = DEFAULT_ZONE_ID, shouldRefresh = false) {
-  const now = malaysiaWallClock(Date.now());
+async function loadSolatData(
+  zoneId = DEFAULT_ZONE_ID,
+  shouldRefresh = false,
+  now = malaysiaWallClock(Date.now()),
+  options: LoadOptions = {},
+) {
   const cacheKey = `prayer-time-v3-${zoneId}-${format(now, "yyyy-MM")}`;
   return loadCached({
     key: cacheKey,
-    load: () => fetchSolatData(zoneId, now),
+    load: () => fetchSolatData(zoneId, now, options),
     shouldRefresh,
     isValid: (data) => data.prayerTime.length > 0,
   });
 }
 
-function getHumanDifferent(time: Date) {
-  return `in ${humanizer(differenceInMilliseconds(time, new Date()), {
+export function getHumanDifferent(time: Date, now = new Date()) {
+  return `in ${humanizer(differenceInMilliseconds(time, now), {
     round: true,
     conjunction: " and ",
     serialComma: false,
@@ -155,47 +177,113 @@ function getHumanDifferent(time: Date) {
 }
 
 export async function loadTodaySolat(zoneId: string, shouldRefresh = false): Promise<PrayerTime | undefined> {
-  const data = await loadSolatData(zoneId, shouldRefresh);
-
   const today = malaysiaWallClock(Date.now());
-
-  return data?.prayerTime
-    ?.filter((t) => {
-      const input = parse(t.date, "dd-MMM-yyyy", new Date());
-      return isSameDay(today, input);
-    })
-    .map((t) => {
-      const keys: PrayerName[] = ["imsak", "fajr", "syuruk", "dhuhr", "asr", "maghrib", "isha"];
-
-      t.items = keys.map((key) => {
-        const ms = t.timestamps[key];
-        const time = new Date(ms);
-
-        return {
-          value: format(malaysiaWallClock(ms), "hh:mm a"),
-          label: prayerNameMap.get(key)!,
-          different: `${getHumanDifferent(time)}`,
-          time,
-        } as PrayerTimeItem;
-      });
-
-      const current = t.items.findLast((item) => !isBefore(new Date(), item.time)) ?? t.items[0];
-
-      if (current) {
-        current.isCurrent = true;
-        const currentIndex = t.items.indexOf(current);
-
-        if (t.items.length > 1) {
-          t.items[currentIndex + 1 < t.items.length ? currentIndex + 1 : 0].isNext = true;
-        }
-      }
-
-      return t;
-    })
-    .find(Boolean);
+  return loadPrayerTimeForDate(zoneId, today, shouldRefresh);
 }
 
-export async function loadStoredPrayerTime(): Promise<{ zoneId: string; prayerTime: PrayerTime | undefined }> {
+async function loadPrayerTimeForDate(
+  zoneId: string,
+  date: Date,
+  shouldRefresh = false,
+  options: LoadOptions = {},
+): Promise<PrayerTime | undefined> {
+  const data = await loadSolatData(zoneId, shouldRefresh, date, options);
+  const prayerTime = data?.prayerTime.find((item) => item.date === format(date, "dd-MMM-yyyy"));
+  if (!prayerTime) return;
+
+  const now = new Date();
+  const { showImsak } = getPreferenceValues<Preferences>();
+  const keys: PrayerName[] = [
+    ...(showImsak ? (["imsak"] as const) : []),
+    "fajr",
+    "syuruk",
+    "dhuhr",
+    "asr",
+    "maghrib",
+    "isha",
+  ];
+  const items = keys.map((key) => {
+    const ms = prayerTime.timestamps[key];
+    const time = new Date(ms);
+
+    return {
+      value: format(malaysiaWallClock(ms), "hh:mm a"),
+      label: prayerNameMap.get(key)!,
+      different: getHumanDifferent(time),
+      time,
+      isCurrent: false,
+      isNext: false,
+    };
+  });
+  const { current, next } = getCurrentAndNextPrayer(items, now);
+
+  if (current) current.isCurrent = true;
+  if (next) next.isNext = true;
+
+  return { ...prayerTime, items };
+}
+
+export function getCurrentAndNextPrayer(items: PrayerTimeItem[], now = new Date()) {
+  return {
+    current: items.findLast((item) => !isBefore(now, item.time)),
+    next: items.find((item) => isAfter(item.time, now)),
+  };
+}
+
+export async function loadStoredPrayerTime(
+  options: LoadOptions = {},
+  date = format(malaysiaWallClock(Date.now()), "dd-MMM-yyyy"),
+): Promise<{ zoneId: string; prayerTime: PrayerTime | undefined }> {
   const zoneId = (await LocalStorage.getItem<string>("zone")) || DEFAULT_ZONE_ID;
-  return { zoneId, prayerTime: await loadTodaySolat(zoneId) };
+  const today = parse(date, "dd-MMM-yyyy", malaysiaWallClock(Date.now()));
+  return { zoneId, prayerTime: await loadPrayerTimeForDate(zoneId, today, false, options) };
+}
+
+export async function loadStoredPrayerStatus(options: LoadOptions = {}): Promise<PrayerStatus | undefined> {
+  const zoneId = (await LocalStorage.getItem<string>("zone")) || DEFAULT_ZONE_ID;
+  const now = new Date();
+  const today = malaysiaWallClock(now.getTime());
+  const todayPrayer = await loadPrayerTimeForDate(zoneId, today, false, options);
+  const todayItems = todayPrayer?.items ?? [];
+  const { current, next } = getCurrentAndNextPrayer(todayItems, now);
+
+  if (!current && next) {
+    const yesterdayPrayer = await loadPrayerTimeForDate(zoneId, addDays(today, -1), false, options);
+    const previousCurrent = yesterdayPrayer?.items?.at(-1);
+
+    return {
+      zoneId,
+      prayerTime: todayPrayer,
+      current: previousCurrent,
+      next,
+      countdownDuration: previousCurrent ? next.time.getTime() - previousCurrent.time.getTime() : undefined,
+      isNextTomorrow: false,
+    };
+  }
+
+  if (next) {
+    return {
+      zoneId,
+      prayerTime: todayPrayer,
+      current,
+      next,
+      countdownDuration: current ? next.time.getTime() - current.time.getTime() : undefined,
+      isNextTomorrow: false,
+    };
+  }
+
+  const tomorrowPrayer = await loadPrayerTimeForDate(zoneId, addDays(today, 1), false, options);
+  const tomorrowNext = tomorrowPrayer?.items?.[0];
+  if (!tomorrowNext) {
+    return todayPrayer ? { zoneId, prayerTime: todayPrayer, current, isNextTomorrow: false } : undefined;
+  }
+
+  return {
+    zoneId,
+    prayerTime: todayPrayer,
+    current,
+    next: tomorrowNext,
+    countdownDuration: current ? tomorrowNext.time.getTime() - current.time.getTime() : undefined,
+    isNextTomorrow: true,
+  };
 }

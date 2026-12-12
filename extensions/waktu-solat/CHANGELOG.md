@@ -1,5 +1,14 @@
 # Waktu Solat Changelog
 
+## [Widgets and Prayer Preferences Addition + Bug Fixes] - {PR_MERGE_DATE}
+
+- Add Root Search widgets for a current-prayer countdown and today's prayer schedule.
+- Add a preference to show or hide Imsak across commands and widgets.
+- Keep the previous day's Isya shown until today's first visible prayer begins.
+- Reload the daily widget automatically when Malaysia's calendar day changes.
+- Fix the countdown progress for prayers after the first prayer and across midnight.
+- Truncate long zone names in the dropdown to prevent them from extending past the panel border.
+
 ## [Waktu Solat API Migration and Zone Persistence Fixes] - 2026-10-23
 
 - Switch prayer times and zones to `api.waktusolat.app`, replacing e-solat.gov.my; cache under new `v2` keys.
