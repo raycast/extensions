@@ -8,4 +8,4 @@
 - Reboot Router command that tells you when the router is back online
 - Router Menu Bar and a TP-Link Router widget with internet, Wi-Fi, load, devices and DNS
 - AI tools for router status, connected devices, Wi-Fi on/off, pausing a Parental Controls profile and rebooting
-- Works with Archer routers on the classic encrypted login and the newer 1.11+ firmware login
+- Tested on the Archer A6 v2; works with TP-Link routers that have the same web interface, on both the older encrypted login and the newer 1.11+ firmware login

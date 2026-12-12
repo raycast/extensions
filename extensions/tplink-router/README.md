@@ -1,6 +1,6 @@
 # TP-Link Router
 
-Check and control a TP-Link Archer router from Raycast: every page of its web interface, the internet status, connected devices, Wi-Fi and a reboot that tells you when the router is back.
+Check and control a TP-Link router from Raycast: every page of its web interface, the internet status, connected devices, Wi-Fi and a reboot that tells you when the router is back.
 
 ## Setup
 
@@ -13,7 +13,7 @@ The router allows one admin session at a time. Commands sign in when you open th
 
 ## Supported routers
 
-Archer routers with the classic web interface (the one at `/webpages/index.html`), on both the older encrypted login and the newer 1.11+ firmware login. These include the Archer A6, A7, A9, A10, C6, C7, C8, C9, C80, AX10, AX20, AX21, AX23, AX50, AX55, AX73 and others. Deco mesh systems and 4G/LTE (MR) routers use a different interface and aren't supported.
+Tested on the Archer A6 v2. It should work with TP-Link routers whose web interface looks the same (login page at `/webpages/login.html`), on both the older encrypted login and the newer 1.11+ firmware login. 4G (MR), DSL (VR/VX) and Deco models use a different interface and aren't supported.
 
 Not every router has every feature. Settings a router doesn't offer are left out.
 
