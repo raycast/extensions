@@ -2,6 +2,7 @@ import { Action, ActionPanel, Color, Icon, Image, Keyboard, LaunchProps, List } 
 import { useMemo, useState } from "react";
 import { MatchDetail } from "./components/match-detail";
 import { ClubDropdown } from "./components/club-dropdown";
+import { LoadErrorView } from "./components/load-error";
 import { useSeasonMatches } from "./lib/data";
 import {
   ANY_CLUB,
@@ -54,7 +55,7 @@ const matchAccessories = (match: Match): List.Item.Accessory[] => {
 
 export default function Fixtures(props: LaunchProps<{ launchContext?: LaunchContext }>) {
   const [clubId, setClubId] = useState(props.launchContext?.clubId ?? ANY_CLUB);
-  const { data: matches = [], isLoading, revalidate } = useSeasonMatches();
+  const { data: matches = [], error, isLoading, revalidate } = useSeasonMatches();
 
   const rounds = useMemo(() => groupIntoRounds(matches), [matches]);
   const current = useMemo(() => getCurrentRound(rounds), [rounds]);
@@ -108,11 +109,15 @@ export default function Fixtures(props: LaunchProps<{ launchContext?: LaunchCont
           ))}
         </List.Section>
       ))}
-      <List.EmptyView
-        icon={Icon.Calendar}
-        title={isLoading ? "Loading fixtures…" : "No matches"}
-        description={isLoading ? undefined : "The fixtures for this season aren't out yet."}
-      />
+      {error && !isLoading ? (
+        <LoadErrorView title="Couldn't Load the Fixtures" error={error} onRetry={revalidate} />
+      ) : (
+        <List.EmptyView
+          icon={Icon.Calendar}
+          title={isLoading ? "Loading fixtures…" : "No matches"}
+          description={isLoading ? undefined : "The fixtures for this season aren't out yet."}
+        />
+      )}
     </List>
   );
 }

@@ -2,6 +2,7 @@ import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { getSquad } from "../api";
 import { clubUrl } from "../lib/clubs";
+import { LoadErrorView } from "./load-error";
 import { Club, Player, PositionGroup } from "../types";
 
 const GROUP_ORDER: PositionGroup[] = ["Goalkeepers", "Defenders", "Midfielders", "Forwards", "Others"];
@@ -28,7 +29,12 @@ const PlayerItem = ({ player, club }: { player: Player; club: Club }) => (
 );
 
 export function Squad({ club }: { club: Club }) {
-  const { data: players = [], isLoading } = useCachedPromise(getSquad, [club.id], { keepPreviousData: true });
+  const {
+    data: players = [],
+    error,
+    isLoading,
+    revalidate,
+  } = useCachedPromise(getSquad, [club.id], { keepPreviousData: true });
 
   return (
     <List isLoading={isLoading} navigationTitle={`${club.name} Squad`} searchBarPlaceholder="Search players">
@@ -45,7 +51,11 @@ export function Squad({ club }: { club: Club }) {
           )
         );
       })}
-      <List.EmptyView icon={Icon.TwoPeople} title={isLoading ? "Loading squad…" : "No squad listed"} />
+      {error && !isLoading ? (
+        <LoadErrorView title="Couldn't Load the Squad" error={error} onRetry={revalidate} />
+      ) : (
+        <List.EmptyView icon={Icon.TwoPeople} title={isLoading ? "Loading squad…" : "No squad listed"} />
+      )}
     </List>
   );
 }

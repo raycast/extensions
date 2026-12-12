@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Color, Icon, Image, Widget } from "@raycast/api";
 import { format } from "date-fns";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSeasonMatches } from "../lib/data";
 import {
   byImportance,
@@ -8,6 +8,7 @@ import {
   formatRoundDates,
   formatScore,
   getCurrentRound,
+  getCurrentRoundExpiry,
   groupIntoRounds,
   stateLabel,
 } from "../lib/match";
@@ -51,10 +52,22 @@ const describe = (match: Match): { title: string; icon: Image.ImageLike; status:
 export default function Matchday() {
   const { data: matches, error, isLoading, revalidate } = useSeasonMatches({ keepToast: false });
 
-  const round = useMemo(() => (matches ? getCurrentRound(groupIntoRounds(matches)) : undefined), [matches]);
+  // Bumped when the round just played stops being the one to show, which no new data would announce.
+  const [tick, setTick] = useState(0);
+  const rounds = useMemo(() => (matches ? groupIntoRounds(matches) : []), [matches]);
+  const round = useMemo(() => getCurrentRound(rounds), [rounds, tick]);
+  const expiry = useMemo(() => getCurrentRoundExpiry(rounds), [rounds, tick]);
   const shown = round ? byImportance(round.matches) : [];
+  // The round after the one shown, so its kick-offs refresh the card even while a finished round is still on it.
+  const following = round ? (rounds[rounds.indexOf(round) + 1]?.matches ?? []) : [];
 
-  useMatchRefresh(shown, revalidate);
+  useMatchRefresh([...shown, ...following], revalidate);
+
+  useEffect(() => {
+    if (!expiry) return;
+    const timeout = setTimeout(() => setTick((n) => n + 1), Math.max(0, expiry.getTime() - Date.now()));
+    return () => clearTimeout(timeout);
+  }, [expiry?.getTime()]);
 
   return (
     <Widget.List

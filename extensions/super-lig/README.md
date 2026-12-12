@@ -43,22 +43,6 @@ Everything comes from ESPN's public site API (`site.api.espn.com`, league `tur.1
 
 This extension isn't affiliated with the Turkish Football Federation, the Süper Lig or ESPN.
 
-## Development
-
-```bash
-npm install
-npm run dev        # open the extension in Raycast
-npm test           # unit tests for the API mapping and round logic
-npm run lint
-npm run build
-```
-
-The extension is laid out as:
-
-- `src/api` — ESPN requests (`espn.ts`) and their mapping to the extension's types (`index.ts`)
-- `src/lib` — round grouping, results and points (`match.ts`), club names (`clubs.ts`), live refresh (`refresh.ts`)
-- `src/*.tsx` — the commands; `src/widgets` — the widgets
-
 Inspired by [anhthang](https://github.com/anhthang)'s extensions for Europe's top five leagues.
 
 ## License

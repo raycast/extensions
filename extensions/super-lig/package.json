@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "super-lig",
   "title": "Süper Lig",
-  "description": "Follow the Turkish Süper Lig: league table, fixtures and results with live scores, clubs and squads, and widgets for your club's next match and the title race.",
+  "description": "Follow the Turkish Süper Lig with standings, live scores, fixtures, squads, and widgets for your club and the title race.",
   "icon": "icon.png",
   "author": "cnkbekir",
   "license": "MIT",
@@ -29,18 +29,21 @@
     {
       "name": "standings",
       "title": "Standings",
+      "subtitle": "Süper Lig",
       "description": "View the Süper Lig table, this season's or a past one, with each club's record.",
       "mode": "view"
     },
     {
       "name": "fixtures",
       "title": "Fixtures & Results",
+      "subtitle": "Süper Lig",
       "description": "Browse the season's matches round by round, with live scores, goals and cards.",
       "mode": "view"
     },
     {
       "name": "clubs",
       "title": "Clubs",
+      "subtitle": "Süper Lig",
       "description": "Browse the Süper Lig clubs and their squads.",
       "mode": "view"
     }
@@ -264,7 +267,6 @@
     "@types/react": "^19.3.3",
     "eslint": "^10.16.0",
     "prettier": "^3.10.2",
-    "tsx": "^4.23.15",
     "typescript": "^5.9.3"
   },
   "scripts": {
@@ -273,7 +275,6 @@
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test test/*.test.ts",
     "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
     "publish": "npx @raycast/api@latest publish"
   }

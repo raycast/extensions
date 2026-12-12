@@ -74,6 +74,20 @@ export const getCurrentRound = (rounds: Round[], now = new Date()): Round | unde
   return round;
 };
 
+/**
+ * When the round getCurrentRound picks changes by the clock alone, with no new data: the moment the round just played
+ * stops being kept in sight. Undefined when only new results can change it.
+ */
+export const getCurrentRoundExpiry = (rounds: Round[], now = new Date()): Date | undefined => {
+  const current = getCurrentRound(rounds, now);
+  if (!current || current.matches.some(isPending)) return undefined;
+
+  const index = rounds.indexOf(current);
+  if (index === rounds.length - 1) return undefined;
+
+  return new Date(current.end.getTime() + ROUND_AFTERGLOW_MS);
+};
+
 /** Such as "12–15 Dec" or "30 Jan – 2 Feb". */
 export const formatRoundDates = (round: Round) => {
   const { start, end } = round;

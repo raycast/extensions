@@ -1,4 +1,5 @@
-import { Action, Icon, launchCommand, LaunchType } from "@raycast/api";
+import { Action, Icon } from "@raycast/api";
+import { CommandName, openCommand } from "../lib/launch";
 
 export const RefreshAction = ({ onRefresh }: { onRefresh: () => void }) => (
   <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={onRefresh} />
@@ -13,17 +14,9 @@ export const OpenCommandAction = ({
 }: {
   title: string;
   icon: Icon;
-  command: "standings" | "fixtures" | "clubs";
+  command: CommandName;
   clubId?: string;
-}) => (
-  <Action
-    title={title}
-    icon={icon}
-    onAction={() =>
-      launchCommand({ name: command, type: LaunchType.UserInitiated, context: clubId ? { clubId } : undefined })
-    }
-  />
-);
+}) => <Action title={title} icon={icon} onAction={() => openCommand(command, clubId)} />;
 
 export const ordinal = (n: number) => {
   const suffix = n % 100 >= 11 && n % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[n % 10] ?? "th");
