@@ -232,22 +232,39 @@ export function buildPeople(db: Database, offices: Office[]): Person[] {
     }
   }
 
+  // Your own users (one per office you belong to) are always one person, also when Busy names
+  // one of them differently or with the hidden "z " prefix. A merge you made decides its ID.
+  const isMine = (office: string, user: OfficeUser) => officeIds.get(office)?.myUserId === user.id;
+  const mine = Object.entries(db.offices).flatMap(([office, users]) =>
+    Object.values(users)
+      .filter((user) => isMine(office, user))
+      .map((user) => db.overrides.canonicalMappings[`${office}:${user.id}`]),
+  );
+  const myId = mine.find(Boolean) ?? stableHash("me", "canon_");
+
   const byId = new Map<string, Person>();
   for (const office of Object.keys(db.offices).sort()) {
-    for (const user of Object.values(db.offices[office]).sort(byName)) {
+    for (const stored of Object.values(db.offices[office]).sort(byName)) {
+      const me = isMine(office, stored);
+      // Busy lists you as an active user here: a stale "left" from its user list is wrong.
+      const user: OfficeUser = me && stored.lifecycle !== "active" ? { ...stored, lifecycle: "active" } : stored;
       const name = user.name;
-      if (isAutoHidden(name)) continue;
+      if (isAutoHidden(name) && !me) continue;
       const key = normalizeName(name);
       const duplicateGroupId = !ignore.has(key) && (groups.get(key) ?? 0) > 1 ? stableHash(key, "dup_") : undefined;
       const canonicalId =
         db.overrides.canonicalMappings[`${office}:${user.id}`] ??
-        (duplicateGroupId ? stableHash(duplicateGroupId, "canon_") : stableHash(`${office}:${user.id}`, "canon_"));
+        (me
+          ? myId
+          : duplicateGroupId
+            ? stableHash(duplicateGroupId, "canon_")
+            : stableHash(`${office}:${user.id}`, "canon_"));
 
       const person = byId.get(canonicalId) ?? newPerson(byId, canonicalId, name, duplicateGroupId);
       const officeConfig = officeIds.get(office);
       if (!person.sourceNames.includes(name)) person.sourceNames.push(name);
       person.memberships.push({ office, officeId: officeConfig?.id ?? "", userId: user.id, name, user });
-      if (officeConfig && officeConfig.myUserId === user.id) person.isMe = true;
+      if (me) person.isMe = true;
       if (user.lifecycle === "active" && !user.hidden) person.isVisible = true;
       for (const former of user.formerNames ?? []) {
         if (!person.previousNames.includes(former)) person.previousNames.push(former);
@@ -258,7 +275,8 @@ export function buildPeople(db: Database, offices: Office[]): Person[] {
   for (const person of byId.values()) {
     person.sourceNames.sort();
     person.hasNameConflict = new Set(person.sourceNames.map(normalizeName)).size > 1;
-    person.displayName = db.overrides.displayNames[person.id] ?? person.sourceNames[0];
+    person.displayName =
+      db.overrides.displayNames[person.id] ?? person.sourceNames.find((n) => !isAutoHidden(n)) ?? person.sourceNames[0];
     for (const alias of db.previousNames[person.id] ?? []) {
       if (!person.previousNames.includes(alias)) person.previousNames.push(alias);
     }
@@ -283,6 +301,21 @@ function newPerson(byId: Map<string, Person>, id: string, name: string, duplicat
   };
   byId.set(id, person);
   return person;
+}
+
+/**
+ * One office tag per office. With several users in an office (an old account, a duplicate you
+ * hid) the tag stands for the best one: active and not hidden by you, then active, then any.
+ * The details panel still lists them all.
+ */
+export function tagMemberships(person: Person): Membership[] {
+  const rank = (m: Membership) => (m.user.lifecycle === "active" ? (m.user.hidden ? 1 : 2) : 0);
+  const best = new Map<string, Membership>();
+  for (const m of person.memberships) {
+    const current = best.get(m.office);
+    if (!current || rank(m) > rank(current)) best.set(m.office, m);
+  }
+  return person.memberships.filter((m) => best.get(m.office) === m);
 }
 
 /** Updates one row by office and user ID. Returns false when it was not found. */

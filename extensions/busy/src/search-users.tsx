@@ -46,6 +46,7 @@ import {
   changeOfficeUser,
   loadDatabase,
   normalizeName,
+  tagMemberships,
   updateDatabase,
 } from "./lib/store";
 
@@ -292,7 +293,7 @@ function PersonItem({ person, info, db, people, activeOffice, showDetail, setSho
       ]
     : [
         ...statusAccessories(status),
-        ...person.memberships.map((m) => ({
+        ...tagMemberships(person).map((m) => ({
           tag: {
             value: m.office,
             color:
