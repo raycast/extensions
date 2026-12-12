@@ -57,7 +57,6 @@
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
-    "publish": "npx @raycast/api@latest publish",
-    "test": "tsc --outDir dist/test && node --test tests/*.test.cjs"
+    "publish": "npx @raycast/api@latest publish"
   }
 }
