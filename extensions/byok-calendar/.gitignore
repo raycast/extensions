@@ -1,0 +1,8 @@
+node_modules/
+dist/
+dist-test/
+assets/compiled_raycast_swift/
+swift/EventKitBridge/.build/
+swift/EventKitBridge/.swiftpm/
+swift/EventKitBridge/.raycast-swift-build/
+.DS_Store
