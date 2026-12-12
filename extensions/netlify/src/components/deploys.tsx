@@ -1,32 +1,122 @@
-import { Action, ActionPanel, Icon, List, Keyboard } from '@raycast/api';
-import { usePromise } from '@raycast/utils';
+import {
+  Action,
+  ActionPanel,
+  Alert,
+  Color,
+  Icon,
+  List,
+  Keyboard,
+  confirmAlert,
+} from '@raycast/api';
+import { useCachedPromise } from '@raycast/utils';
 import { useState } from 'react';
 
 import api from '../utils/api';
 import { OpenRepo } from '../components/actions';
-import { formatDate, getDeployUrl, getStatusText } from '../utils/helpers';
+import { displayUrl, getDeployUrl, runWithToast } from '../utils/helpers';
 import { getStatusIcon } from '../utils/icons';
-import { Deploy } from '../utils/interfaces';
+import { deployState, isCancelable } from '../utils/deploy-state';
+import { Deploy, Site } from '../utils/interfaces';
+import {
+  describeDeploy,
+  lockPublishing,
+  unlockPublishing,
+} from '../utils/site-actions';
+import { formatDate, formatDuration } from '../utils/format';
+import { OpenOnNetlify } from './actions';
+import { LoadErrorView } from './load-error';
 
-interface Props {
-  siteId: string;
-  siteName: string;
+async function cancelDeploy(site: Site, deploy: Deploy) {
+  const confirmed = await confirmAlert({
+    title: 'Cancel deploy?',
+    message: `${site.name}: ${describeDeploy(deploy)}`,
+    primaryAction: {
+      title: 'Cancel Deploy',
+      style: Alert.ActionStyle.Destructive,
+    },
+    dismissAction: { title: 'Keep Building' },
+  });
+  if (!confirmed) return;
+  await runWithToast('Canceling deploy', 'Canceled deploy', () =>
+    api.cancelDeploy(deploy.id),
+  );
 }
 
-export default function DeployListView({ siteId, siteName }: Props) {
+async function publishDeploy(site: Site, deploy: Deploy) {
+  const confirmed = await confirmAlert({
+    title: 'Publish deploy?',
+    message: `${site.name} will serve this deploy in production: ${describeDeploy(deploy)}`,
+    primaryAction: {
+      title: 'Publish',
+      style: Alert.ActionStyle.Destructive,
+    },
+  });
+  if (!confirmed) return;
+  await runWithToast('Publishing deploy', 'Published deploy', () =>
+    api.restoreDeploy(site.id, deploy.id),
+  );
+}
+
+const deployUrl = (deploy: Deploy) =>
+  deploy.context === 'production'
+    ? deploy.links.permalink
+    : deploy.deploy_ssl_url;
+
+export default function DeployListView({
+  site,
+  selectedId,
+  root = false,
+}: {
+  site: Site;
+  selectedId?: string;
+  root?: boolean;
+}) {
   const [query, setQuery] = useState<string>('');
   const [context, setContext] = useState<string>('');
+  const { data: liveSite = site, revalidate: revalidateSite } =
+    useCachedPromise((id: string) => api.getSite(id), [site.id], {
+      initialData: site,
+    });
+  const publishedId = liveSite.published_deploy?.id;
 
-  const { data: deploys = [], isLoading } = usePromise(
-    async (siteId: string) => await api.getDeploys(siteId),
-    [siteId],
+  const {
+    data: recentDeploys = [],
+    isLoading,
+    error,
+    pagination,
+    revalidate: revalidateDeploys,
+  } = useCachedPromise(
+    (siteId: string) =>
+      async ({ page }: { page: number }) =>
+        api.getDeploys(siteId, page + 1),
+    [site.id],
+    { onError: () => {} },
   );
+
+  const selectedIsLoaded = recentDeploys.some((d) => d.id === selectedId);
+  const { data: selectedDeploy } = useCachedPromise(
+    (siteId: string, deployId: string) => api.getDeploy(siteId, deployId),
+    [site.id, selectedId ?? ''],
+    {
+      execute: !!selectedId && !isLoading && !error && !selectedIsLoaded,
+      onError: () => {},
+    },
+  );
+  const deploys =
+    selectedDeploy && !selectedIsLoaded
+      ? [selectedDeploy, ...recentDeploys]
+      : recentDeploys;
+
+  function revalidate() {
+    revalidateSite();
+    revalidateDeploys();
+  }
 
   const ContextDropdown = (
     <List.Dropdown
       onChange={setContext}
-      storeValue
-      tooltip="Fliter by deploy context"
+      storeValue={!selectedId}
+      tooltip="Filter by deploy context"
     >
       <List.Dropdown.Item title="Any deploy context" value="" />
       <List.Dropdown.Section>
@@ -47,8 +137,8 @@ export default function DeployListView({ siteId, siteName }: Props) {
         deploy.committer || '',
         deploy.error_message || '',
         deploy.state || '',
-        String(deploy.review_id) || '',
-        String(deploy.commit_ref) || '',
+        deploy.review_id ? `#${deploy.review_id}` : '',
+        deploy.commit_ref || '',
       ];
       conditions.push(
         keywords.some((keyword) =>
@@ -66,17 +156,23 @@ export default function DeployListView({ siteId, siteName }: Props) {
     <List
       isLoading={isLoading}
       isShowingDetail={filteredDeploys.length > 0}
-      navigationTitle={`Sites / ${siteName} / Deploys`}
+      navigationTitle={root ? undefined : `${site.name} / Deploys`}
+      selectedItemId={selectedId}
       onSearchTextChange={setQuery}
       searchText={query}
       searchBarAccessory={ContextDropdown}
       searchBarPlaceholder="Filter recent deploys..."
+      pagination={pagination}
     >
-      {filteredDeploys.length === 0 && (
-        <List.EmptyView
-          title="No deploys found"
-          description="Try changing your filters."
-        />
+      {error ? (
+        <LoadErrorView error={error} what="Deploys" onRetry={revalidate} />
+      ) : (
+        filteredDeploys.length === 0 && (
+          <List.EmptyView
+            title="No deploys found"
+            description="Try changing your filters."
+          />
+        )
       )}
       <List.Section title="Recent deploys">
         {filteredDeploys
@@ -84,10 +180,32 @@ export default function DeployListView({ siteId, siteName }: Props) {
           .map((deploy) => (
             <List.Item
               key={deploy.id}
-              icon={getStatusIcon(deploy.state, deploy.error_message)}
+              id={deploy.id}
+              icon={getStatusIcon(deploy)}
               title={deploy.title || deploy.commit_ref || deploy.id}
+              accessories={[
+                ...(deploy.locked
+                  ? [
+                      {
+                        icon: Icon.Lock,
+                        tooltip:
+                          'Publishing locked: new production deploys will not go live',
+                      },
+                    ]
+                  : []),
+                ...(deploy.id === publishedId
+                  ? [{ tag: { value: 'Published', color: Color.Green } }]
+                  : []),
+              ]}
               detail={<DeployMetadata deploy={deploy} />}
-              actions={<DeployActions deploy={deploy} siteName={siteName} />}
+              actions={
+                <DeployActions
+                  site={site}
+                  deploy={deploy}
+                  isPublished={deploy.id === publishedId}
+                  onChange={revalidate}
+                />
+              }
             />
           ))}
       </List.Section>
@@ -97,21 +215,20 @@ export default function DeployListView({ siteId, siteName }: Props) {
 
 const DeployMetadata = ({ deploy }: { deploy: Deploy }) => (
   <List.Item.Detail
-    markdown={
-      deploy.error_message
-        ? `\`\`\`\n${deploy.error_message}\n\`\`\``
-        : undefined
-    }
+    markdown={[
+      deploy.title && `**${deploy.title}**`,
+      deploy.error_message && `\`\`\`\n${deploy.error_message}\n\`\`\``,
+    ]
+      .filter(Boolean)
+      .join('\n\n')}
     metadata={
       <List.Item.Detail.Metadata>
         {deploy.state && (
           <>
             <List.Item.Detail.Metadata.TagList title="Deploy state">
               <List.Item.Detail.Metadata.TagList.Item
-                text={getStatusText(deploy.state, deploy.error_message)}
-                color={
-                  getStatusIcon(deploy.state, deploy.error_message).tintColor
-                }
+                text={deployState(deploy).toUpperCase()}
+                color={getStatusIcon(deploy).tintColor}
               />
             </List.Item.Detail.Metadata.TagList>
             <List.Item.Detail.Metadata.Separator />
@@ -119,22 +236,12 @@ const DeployMetadata = ({ deploy }: { deploy: Deploy }) => (
         )}
         {!deploy.manual_deploy && (
           <>
-            {deploy.review_url ? (
+            {deploy.review_url && (
               <List.Item.Detail.Metadata.Link
                 title="Pull request"
                 target={deploy.review_url}
-                text={`${deploy.title || deploy.commit_ref || ''} (#${
-                  deploy.review_id
-                })`}
+                text={`#${deploy.review_id}`}
               />
-            ) : (
-              deploy.commit_url && (
-                <List.Item.Detail.Metadata.Link
-                  title="Commit message"
-                  target={deploy.commit_url}
-                  text={deploy.title || deploy.commit_ref || ''}
-                />
-              )
             )}
             {deploy.committer && (
               <List.Item.Detail.Metadata.Label
@@ -142,15 +249,30 @@ const DeployMetadata = ({ deploy }: { deploy: Deploy }) => (
                 text={deploy.committer}
               />
             )}
-            {deploy.commit_ref && (
+            {deploy.branch && (
               <List.Item.Detail.Metadata.Label
-                title="Git ref"
-                text={`${deploy.branch}@${deploy.commit_ref.substr(0, 7)}`}
+                title="Branch"
+                text={deploy.branch}
               />
+            )}
+            {deploy.commit_url ? (
+              <List.Item.Detail.Metadata.Link
+                title="Commit"
+                target={deploy.commit_url}
+                text={deploy.commit_ref?.slice(0, 7) || 'Open'}
+              />
+            ) : (
+              deploy.commit_ref && (
+                <List.Item.Detail.Metadata.Label
+                  title="Commit"
+                  text={deploy.commit_ref.slice(0, 7)}
+                />
+              )
             )}
             {(deploy.review_url ||
               deploy.commit_url ||
               deploy.committer ||
+              deploy.branch ||
               deploy.commit_ref) && <List.Item.Detail.Metadata.Separator />}
           </>
         )}
@@ -162,16 +284,8 @@ const DeployMetadata = ({ deploy }: { deploy: Deploy }) => (
         )}
         <List.Item.Detail.Metadata.Link
           title="URL"
-          target={
-            deploy.context === 'deploy-preview'
-              ? deploy.deploy_ssl_url
-              : deploy.links.permalink
-          }
-          text={
-            deploy.context === 'deploy-preview'
-              ? deploy.deploy_ssl_url
-              : deploy.links.permalink
-          }
+          target={deployUrl(deploy)}
+          text={displayUrl(deployUrl(deploy))}
         />
         <List.Item.Detail.Metadata.Label
           title="Deployed at"
@@ -179,8 +293,8 @@ const DeployMetadata = ({ deploy }: { deploy: Deploy }) => (
         />
         {deploy.deploy_time && (
           <List.Item.Detail.Metadata.Label
-            title="Deploy duration"
-            text={`${deploy.deploy_time} seconds`}
+            title="Build time"
+            text={formatDuration(deploy.deploy_time)}
           />
         )}
       </List.Item.Detail.Metadata>
@@ -188,38 +302,85 @@ const DeployMetadata = ({ deploy }: { deploy: Deploy }) => (
   />
 );
 
-const DeployActions = ({
+function DeployActions({
+  site,
   deploy,
-  siteName,
+  isPublished,
+  onChange,
 }: {
+  site: Site;
   deploy: Deploy;
-  siteName: string;
-}) => (
-  <ActionPanel>
-    <ActionPanel.Section>
-      <Action.OpenInBrowser
-        icon="logo-netlify-monogram.svg"
-        title="View Deploy Logs"
-        url={getDeployUrl(siteName, deploy.id)}
-      />
-      {deploy.review_url && <OpenRepo url={deploy.review_url} />}
-      <Action.OpenInBrowser
-        icon={Icon.Globe}
-        shortcut={{ key: 'u', modifiers: ['cmd'] }}
-        title="Open URL"
-        url={
-          deploy.context === 'production'
-            ? deploy.links.permalink
-            : deploy.deploy_ssl_url
-        }
-      />
-    </ActionPanel.Section>
-    <ActionPanel.Section>
-      <Action.CopyToClipboard
-        content={deploy.id}
-        shortcut={Keyboard.Shortcut.Common.Pin}
-        title="Copy Deploy ID"
-      />
-    </ActionPanel.Section>
-  </ActionPanel>
-);
+  isPublished: boolean;
+  onChange: () => void;
+}) {
+  const run = (write: (site: Site, deploy: Deploy) => Promise<void>) => () =>
+    write(site, deploy).then(onChange);
+  return (
+    <ActionPanel>
+      <ActionPanel.Section>
+        <OpenOnNetlify
+          title={
+            deploy.state === 'pending_review'
+              ? 'Review on Netlify'
+              : 'View Deploy Logs'
+          }
+          url={getDeployUrl(site.name, deploy.id)}
+        />
+        {deploy.review_url && <OpenRepo url={deploy.review_url} />}
+        <Action.OpenInBrowser
+          icon={Icon.Globe}
+          shortcut={{ key: 'u', modifiers: ['cmd'] }}
+          title="Open URL"
+          url={deployUrl(deploy)}
+        />
+      </ActionPanel.Section>
+      <ActionPanel.Section>
+        {deploy.state === 'ready' &&
+          deploy.context === 'production' &&
+          !isPublished && (
+            <Action
+              icon={Icon.Upload}
+              shortcut={{ key: 'p', modifiers: ['cmd', 'opt'] }}
+              style={Action.Style.Destructive}
+              title="Publish Deploy"
+              onAction={run(publishDeploy)}
+            />
+          )}
+        {deploy.locked ? (
+          <Action
+            icon={Icon.LockUnlocked}
+            shortcut={{ key: 'l', modifiers: ['cmd', 'shift'] }}
+            title="Unlock Publishing"
+            onAction={run(unlockPublishing)}
+          />
+        ) : (
+          isPublished && (
+            <Action
+              icon={Icon.Lock}
+              shortcut={{ key: 'l', modifiers: ['cmd', 'shift'] }}
+              style={Action.Style.Destructive}
+              title="Lock Publishing"
+              onAction={run(lockPublishing)}
+            />
+          )
+        )}
+        {isCancelable(deploy) && (
+          <Action
+            icon={Icon.XMarkCircle}
+            shortcut={Keyboard.Shortcut.Common.Remove}
+            style={Action.Style.Destructive}
+            title="Cancel Deploy"
+            onAction={run(cancelDeploy)}
+          />
+        )}
+      </ActionPanel.Section>
+      <ActionPanel.Section>
+        <Action.CopyToClipboard
+          content={deploy.id}
+          shortcut={Keyboard.Shortcut.Common.Copy}
+          title="Copy Deploy ID"
+        />
+      </ActionPanel.Section>
+    </ActionPanel>
+  );
+}

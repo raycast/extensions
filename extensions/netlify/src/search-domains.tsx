@@ -4,6 +4,7 @@ import {
   Alert,
   Color,
   Icon,
+  Keyboard,
   List,
   Toast,
   confirmAlert,
@@ -13,9 +14,11 @@ import { getFavicon, usePromise } from '@raycast/utils';
 import { useState } from 'react';
 
 import { OpenOnNetlify } from './components/actions';
+import { LoadErrorView } from './components/load-error';
 import TeamDropdown from './components/team-dropdown';
 import api from './utils/api';
-import { formatDate, getDomainUrl, handleNetworkError } from './utils/helpers';
+import { formatDate } from './utils/format';
+import { getDomainUrl, handleNetworkError } from './utils/helpers';
 import { useTeams } from './utils/hooks';
 import { DomainSearch } from './utils/interfaces';
 import ManageDNSRecords from './components/dns/manage-dns-records';
@@ -23,12 +26,29 @@ import ManageDNSRecords from './components/dns/manage-dns-records';
 export default function Command() {
   const [query, setQuery] = useState<string>('');
 
-  const { isLoadingTeams, teams, teamSlug, setTeamSlug } = useTeams({
+  const {
+    isLoadingTeams,
+    teamsError,
+    revalidateTeams,
+    teams,
+    teamSlug,
+    setTeamSlug,
+  } = useTeams({
     scoped: true,
   });
 
-  const { data: registeredDomains = [], isLoading: isLoadingDomains } =
-    usePromise(async (slug: string) => await api.getDomains(slug), [teamSlug]);
+  const {
+    data: registeredDomains = [],
+    isLoading: isLoadingDomains,
+    error,
+    revalidate,
+  } = usePromise(
+    async (slug: string) => await api.getDomains(slug),
+    [teamSlug],
+    {
+      onError: () => {},
+    },
+  );
 
   const { data: searchedDomains = [], isLoading: isSearchingDomains } =
     usePromise(
@@ -39,13 +59,13 @@ export default function Command() {
 
   const team = teams.find((team) => team.slug === teamSlug);
   const teamName = team?.name;
-  const canBuyDomain = team?.user_capabilities?.billing?.c;
+  const canBuyDomain = team?.role === 'Owner' || team?.role === 'Controller';
 
   async function confirmBuyDomain(domain: DomainSearch) {
     const options: Alert.Options = {
       icon: Icon.BankNote,
       title: `Register ${domain.name} for $${domain.price}?`,
-      message: `Netlify will charge the credit card on file for ${teamName}. This transaction is non-refundable. This domain registration will auto-renew for $${domain.renewal_price} for the second year.`,
+      message: `Netlify charges the payment method on file for ${teamName}. Registrations last one year and renew automatically by default, for $${domain.renewal_price} a year.`,
       primaryAction: {
         title: 'Register now',
         onAction: async () => {
@@ -134,6 +154,7 @@ export default function Command() {
               <ActionPanel>
                 <OpenOnNetlify
                   url={getDomainUrl(domain.account_slug, domain.name)}
+                  shortcut={Keyboard.Shortcut.Common.New}
                 />
                 <Action.Push
                   title="Manage DNS Records"
@@ -183,10 +204,18 @@ export default function Command() {
           ))}
         </List.Section>
       )}
-      <List.EmptyView
-        title={`No domains found for ${teamName}`}
-        description="Search for a domain name to register it for this team."
-      />
+      {teamsError || error ? (
+        <LoadErrorView
+          error={teamsError ?? error!}
+          what={teamsError ? 'Teams' : 'Domains'}
+          onRetry={teamsError ? revalidateTeams : revalidate}
+        />
+      ) : (
+        <List.EmptyView
+          title={`No domains found for ${teamName}`}
+          description="Search for a domain name to register it for this team."
+        />
+      )}
     </List>
   );
 }

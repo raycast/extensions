@@ -10,6 +10,7 @@ import {
   showToast,
 } from '@raycast/api';
 import { usePromise } from '@raycast/utils';
+import { LoadErrorView } from '../load-error';
 import api from '../../utils/api';
 import { DNSRecord, Domain } from '../../utils/interfaces';
 import { useState } from 'react';
@@ -58,19 +59,10 @@ export default function ManageDNSRecords({ domain }: Props) {
   const {
     data: records,
     isLoading: isFetching,
+    error,
     revalidate,
   } = usePromise(async () => await api.getDNSRecords(domain.id), [], {
-    async onWillExecute() {
-      await showToast({
-        title: `Fetching DNS Records for ${domain.name}`,
-        style: Toast.Style.Animated,
-      });
-    },
-    async onData(data) {
-      await showToast({
-        title: `Fetched ${data.length} DNS Records for ${domain.name}`,
-      });
-    },
+    onError: () => {},
   });
 
   const isLoading = isFetching || isDeleting;
@@ -81,7 +73,7 @@ export default function ManageDNSRecords({ domain }: Props) {
 
   return (
     <List
-      navigationTitle={`Domains / ${domain.name} / Manage DNS Records`}
+      navigationTitle={`${domain.name} / DNS`}
       isLoading={isLoading}
       isShowingDetail={isShowingDetail}
       searchBarAccessory={
@@ -101,10 +93,7 @@ export default function ManageDNSRecords({ domain }: Props) {
             key={record.id}
             title={record.hostname}
             subtitle={record.value}
-            accessories={[
-              { text: record.ttl.toString() },
-              { tag: record.type },
-            ]}
+            accessories={[{ tag: record.type, tooltip: `TTL ${record.ttl}s` }]}
             detail={
               <List.Item.Detail
                 markdown={`${record.hostname} = ${record.value}`}
@@ -161,10 +150,6 @@ export default function ManageDNSRecords({ domain }: Props) {
                       title="Managed"
                       icon={record.managed ? Icon.Check : Icon.Multiply}
                     />
-                    <List.Item.Detail.Metadata.Label
-                      title="Value"
-                      text={record.value}
-                    />
                   </List.Item.Detail.Metadata>
                 }
               />
@@ -197,7 +182,10 @@ export default function ManageDNSRecords({ domain }: Props) {
           />
         ))}
       </List.Section>
-      {!isLoading && (
+      {error && (
+        <LoadErrorView error={error} what="DNS Records" onRetry={revalidate} />
+      )}
+      {!isLoading && !error && (
         <List.Section title="Actions">
           <List.Item
             title="Create DNS Record"

@@ -1,8 +1,8 @@
-import { AxiosError } from 'axios';
-
-import { DeployState, Role } from './interfaces';
+import { Role } from './interfaces';
+import { Toast, showToast } from '@raycast/api';
 import { showFailureToast } from '@raycast/utils';
 import { APP_URL } from './constants';
+import { ApiErrorKind, describeApiError } from './errors';
 
 const VALID_EMAIL = /^[^@]+@[^@]+\.[^@]+$/;
 
@@ -10,15 +10,8 @@ export function capitalize(s: string): string {
   return s[0].toUpperCase() + s.substr(1);
 }
 
-export function formatDate(timestamp: string | number) {
-  const date = new Date(timestamp);
-  return date.toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+export function displayUrl(url: string) {
+  return url.replace(/^https?:\/\//, '');
 }
 
 export function getDeployUrl(siteName: string, id: string) {
@@ -33,23 +26,41 @@ export function getDomainUrl(team: string, name: string) {
   return `${APP_URL}/teams/${team}/dns/${name}`;
 }
 
-export function getStatusText(state: DeployState, errorMessage?: string) {
-  if (errorMessage && /cancell?ed/i.test(errorMessage)) {
-    state = 'canceled';
-  }
-  return state.toUpperCase();
-}
+const ERROR_TITLE: Record<ApiErrorKind, string> = {
+  offline: 'Could not reach Netlify',
+  unauthorized: 'Failed to authorize',
+  forbidden: 'Not allowed',
+  http: 'Netlify returned an error',
+};
 
 export function handleNetworkError(e: unknown): void {
-  const error = e as AxiosError;
-  const status = error.response?.status;
-  if (!status) {
-    showFailureToast('Please try again.', { title: 'Unknown error' });
-  }
-  if (status === 401) {
-    showFailureToast('Check your API key.', { title: 'Failed to authorize' });
-  } else {
-    showFailureToast(`Error code ${status}`, { title: 'Network error' });
+  const { kind, message } = describeApiError(e);
+  showFailureToast(message, { title: ERROR_TITLE[kind] });
+}
+
+export async function runWithToast(
+  progressTitle: string,
+  successTitle: string,
+  request: () => Promise<unknown>,
+  {
+    message,
+    successMessage = message,
+  }: { message?: string; successMessage?: string } = {},
+): Promise<boolean> {
+  const toast = await showToast({
+    style: Toast.Style.Animated,
+    title: progressTitle,
+    message,
+  });
+  try {
+    await request();
+    toast.style = Toast.Style.Success;
+    toast.title = successTitle;
+    toast.message = successMessage;
+    return true;
+  } catch (e) {
+    handleNetworkError(e);
+    return false;
   }
 }
 

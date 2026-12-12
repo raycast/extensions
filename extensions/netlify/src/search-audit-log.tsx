@@ -1,24 +1,39 @@
-import { ActionPanel, Action, Detail, List } from '@raycast/api';
+import { ActionPanel, Action, Detail, Keyboard, List } from '@raycast/api';
 import { usePromise } from '@raycast/utils';
 import { useState } from 'react';
 
 import { OpenOnNetlify } from './components/actions';
+import { LoadErrorView } from './components/load-error';
 import TeamDropdown from './components/team-dropdown';
 import api from './utils/api';
-import { formatDate } from './utils/helpers';
+import { formatDate } from './utils/format';
 import { useTeams } from './utils/hooks';
 import { getIconForAuditLogPayload } from './utils/icons';
+import { withUtm } from './utils/utm';
 
 export default function Command() {
   const [query, setQuery] = useState<string>('');
 
-  const { isLoadingTeams, teams, teamSlug, setTeamSlug } = useTeams({
+  const {
+    isLoadingTeams,
+    teamsError,
+    revalidateTeams,
+    teams,
+    teamSlug,
+    setTeamSlug,
+  } = useTeams({
     scoped: true,
   });
 
-  const { data: auditLog = [], isLoading } = usePromise(
+  const {
+    data: auditLog = [],
+    isLoading,
+    error,
+    revalidate,
+  } = usePromise(
     async (team: string) => (team ? await api.getAuditLog(team) : []),
     [teamSlug],
+    { onError: () => {} },
   );
 
   const teamDropdown = (
@@ -49,11 +64,19 @@ export default function Command() {
       searchBarPlaceholder="Filter recent audit log entries"
       searchText={query}
     >
-      {filteredAuditLog.length === 0 && (
-        <List.EmptyView
-          title="No audit log found"
-          description="Your team's plan may not have audit log capabilities."
+      {teamsError || error ? (
+        <LoadErrorView
+          error={teamsError ?? error!}
+          what={teamsError ? 'Teams' : 'Audit Log'}
+          onRetry={teamsError ? revalidateTeams : revalidate}
         />
+      ) : (
+        filteredAuditLog.length === 0 && (
+          <List.EmptyView
+            title="No audit log found"
+            description="Your team's plan may not have audit log capabilities."
+          />
+        )
       )}
       <List.Section title="Audit log">
         {filteredAuditLog
@@ -70,7 +93,8 @@ export default function Command() {
               subtitle={log.payload.actor_name}
               accessories={[
                 {
-                  text: formatDate(log.payload.timestamp),
+                  date: new Date(log.payload.timestamp),
+                  tooltip: formatDate(log.payload.timestamp),
                 },
               ]}
               actions={
@@ -127,14 +151,14 @@ ${json}
           <Detail.Metadata.Separator />
           <Detail.Metadata.Link
             title="More details"
-            target={url}
+            target={withUtm(url)}
             text="Open Audit Log on Netlify"
           />
         </Detail.Metadata>
       }
       actions={
         <ActionPanel>
-          <OpenOnNetlify url={url} />
+          <OpenOnNetlify url={url} shortcut={Keyboard.Shortcut.Common.New} />
         </ActionPanel>
       }
     />

@@ -1,18 +1,3 @@
-export interface AlgoliaHit {
-  content?: string;
-  hierarchy: {
-    lvl0: 'In the docs' | 'On our blog' | 'On our site';
-    lvl1: string;
-    lvl2?: string;
-    lvl3?: string;
-    lvl4?: string;
-    lvl5?: string;
-    lvl6?: string;
-  };
-  objectID: string;
-  url: string;
-}
-
 export interface AuditLog {
   id: string;
   payload: {
@@ -47,6 +32,7 @@ export type DeployState =
   | 'preparing'
   | 'prepared'
   | 'processing'
+  | 'processed'
   | 'error'
   | 'rejected'
   | 'skipped'
@@ -62,7 +48,7 @@ export interface Deploy {
   committer?: string;
   context: DeployContext;
   created_at: string;
-  deploy_time: number;
+  deploy_time?: number | null;
   deploy_ssl_url: string;
   error_message?: string;
   id: string;
@@ -72,6 +58,8 @@ export interface Deploy {
     permalink: string;
   };
   manual_deploy: boolean;
+  locked?: boolean;
+  published_at?: string | null;
   review_id?: number;
   review_url?: string;
   site_id: string;
@@ -85,12 +73,14 @@ export interface Directory {
   fullPath: string;
   lastModified: number;
   name: string;
+  subpath: string;
   remotes: Remote[];
   siteId: string;
 }
 
 export interface Domain {
   id: string;
+  account_id: string;
   account_name: string;
   account_slug: string;
   created_at: string;
@@ -145,10 +135,12 @@ export interface DomainSearch {
 type Scope = 'builds' | 'functions' | 'runtime' | 'post-processing';
 interface EnvVarValue {
   id: string;
-  value: string;
+  /** Missing when Netlify hides the value, e.g. for secrets outside local development. */
+  value?: string;
   context:
     | 'all'
     | 'dev'
+    | 'dev-server'
     | 'branch-deploy'
     | 'deploy-preview'
     | 'production'
@@ -223,9 +215,12 @@ export interface Remote {
   url: string;
 }
 
-export type Role = 'Owner' | 'Collaborator' | 'Controller';
+// "Controller" is the API name for Billing Admin.
+export type Role =
+  'Owner' | 'Developer' | 'Collaborator' | 'Reviewer' | 'Controller';
 
 export interface Site {
+  account_id: string;
   account_name: string;
   account_slug: string;
   admin_url: string;
@@ -238,14 +233,20 @@ export interface Site {
   id: string;
   name: string;
   published_deploy?: {
+    branch?: string;
+    context?: DeployContext;
     framework?: Framework;
+    id: string;
+    locked?: boolean;
     published_at: string;
   };
   screenshot_url: string;
   ssl_url: string;
+  updated_at: string;
 }
 
 export interface Team {
+  id: string;
   enforce_saml: 'not_enforced' | 'enforced_strict' | 'enforced_with_fallback';
   name: string;
   org_saml_enabled: boolean;
@@ -253,13 +254,102 @@ export interface Team {
   roles_allowed: Role[];
   slug: string;
   team_logo_url?: string;
-  user_capabilities: {
-    billing: { c: boolean };
-    members: { c: boolean };
-  };
+  type_name?: string;
+  plan_credits?: number | null;
+  /** Only the allowance is typed: the API's `used` counters don't match reality. */
+  capabilities?: { credits?: { included?: number | null } };
+  current_usage_period_start?: string | null;
+  next_usage_period_start?: string | null;
+  auto_topup_enabled?: boolean;
 }
 
 export interface User {
   favorite_sites: string[];
   preferred_account_id: string;
+}
+
+export interface BuildHook {
+  id: string;
+  title: string;
+  branch: string;
+  url: string;
+  site_id: string;
+  created_at: string;
+}
+
+export interface DeployedBranch {
+  id: string;
+  deploy_id: string;
+  name: string;
+  slug: string;
+  url: string;
+  ssl_url: string;
+}
+
+export interface BuildStatus {
+  active: number;
+  pending_concurrency: number;
+  enqueued: number;
+  build_count: number;
+  minutes: {
+    current: number;
+    current_average_sec: number;
+    previous: number;
+    period_start_date: string;
+    period_end_date: string;
+    last_updated_at: string;
+    included_minutes: string | null;
+    included_minutes_with_packs: string | null;
+  };
+}
+
+export type EnvVarContext = EnvVarValue['context'];
+
+export interface EnvVarInput {
+  key: string;
+  scopes?: Scope[];
+  is_secret?: boolean;
+  values: {
+    context: EnvVarContext;
+    context_parameter?: string;
+    value: string;
+  }[];
+}
+
+export type AgentRunState =
+  | 'new'
+  | 'running'
+  | 'await_input'
+  | 'interrupted'
+  | 'error'
+  | 'done'
+  | 'cancelled'
+  | 'archived';
+
+export interface AgentRun {
+  id: string;
+  site_id?: string;
+  state?: string;
+  title?: string;
+  current_task?: string;
+  created_at?: string;
+  updated_at?: string;
+  branch?: string;
+  result_branch?: string;
+  pr_url?: string;
+  pr_state?: string;
+  pr_number?: number;
+  has_result_diff?: boolean;
+  latest_session_deploy_url?: string;
+  preview_state?: string | null;
+  user?: { full_name?: string };
+}
+
+export interface AgentRunSession {
+  created_at?: string;
+  done_at?: string;
+  prompt?: string;
+  agent_config?: { agent?: string; model?: string };
+  result?: string;
+  usage?: { total_credits_cost?: number };
 }
