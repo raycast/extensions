@@ -40,60 +40,92 @@ type ProcessInfo = { dead: boolean; comm: string };
 
 // One record per surface (split pane), fields separated by ASCII 31 so that
 // titles and working directories can safely contain any other character.
+//
+// Each property is read for every surface in a single Apple Event
+// (`name of every terminal of every tab of every window` returns a nested
+// window → tab → terminal list), then the records are assembled locally.
+// Reading properties surface-by-surface costs several Apple Events per
+// surface and passes @raycast/utils' 10 s runAppleScript timeout at ~50
+// surfaces, which made the command show "No tabs found".
 const FIELD_SEP = "\u001f";
 const fetchSurfacesScript = `
 tell application "Ghostty"
   if (count of windows) is 0 then
     return "Error: Ghostty has no windows"
   end if
-  set fieldSep to character id 31
-  set output to ""
-  repeat with w from 1 to count of windows
-    set winRef to window w
-    repeat with t from 1 to count of tabs of winRef
-      set tabRef to tab t of winRef
-      set tabName to name of tabRef
-      if tabName is missing value or tabName is "" then
-        set tabName to "Tab " & t
-      end if
-      set focusedRef to missing value
+  set tabNames to name of every tab of every window
+  set surfaceIds to id of every terminal of every tab of every window
+  set surfaceNames to name of every terminal of every tab of every window
+  set surfaceCwds to working directory of every terminal of every tab of every window
+  set surfaceTtys to tty of every terminal of every tab of every window
+  set surfacePids to missing value
+  try
+    set surfacePids to pid of every terminal of every tab of every window
+  end try
+  set focusedIds to {}
+  try
+    set focusedIds to id of focused terminal of every tab of every window
+  end try
+end tell
+set fieldSep to character id 31
+set output to ""
+repeat with w from 1 to count of surfaceIds
+  set winIds to item w of surfaceIds
+  repeat with t from 1 to count of winIds
+    set tabIds to item t of winIds
+    set tabName to missing value
+    try
+      set tabName to item t of item w of tabNames
+    end try
+    if tabName is missing value or tabName is "" then
+      set tabName to "Tab " & t
+    end if
+    set focusedId to missing value
+    try
+      set focusedId to item t of item w of focusedIds
+    end try
+    repeat with p from 1 to count of tabIds
+      set surfaceId to item p of tabIds
+      set surfaceName to missing value
+      set surfaceCwd to missing value
+      set surfaceTty to missing value
       try
-        set focusedRef to focused terminal of tabRef
+        set surfaceName to item p of item t of item w of surfaceNames
+        set surfaceCwd to item p of item t of item w of surfaceCwds
+        set surfaceTty to item p of item t of item w of surfaceTtys
       end try
-      set paneIndex to 0
-      repeat with s in terminals of tabRef
-        set paneIndex to paneIndex + 1
-        set surfaceName to name of s
-        if surfaceName is missing value or surfaceName is "" then
-          set surfaceName to tabName
+      if surfaceName is missing value or surfaceName is "" then
+        set surfaceName to tabName
+      end if
+      if surfaceCwd is missing value then
+        set surfaceCwd to ""
+      end if
+      if surfaceTty is missing value then
+        set surfaceTty to ""
+      end if
+      set surfacePid to 0
+      try
+        if surfacePids is missing value then
+          tell application "Ghostty" to set surfacePid to pid of terminal p of tab t of window w
+        else
+          set surfacePid to item p of item t of item w of surfacePids
         end if
-        set surfaceCwd to working directory of s
-        if surfaceCwd is missing value then
-          set surfaceCwd to ""
-        end if
-        set surfaceTty to tty of s
-        if surfaceTty is missing value then
-          set surfaceTty to ""
-        end if
+      end try
+      if surfacePid is missing value then
         set surfacePid to 0
-        try
-          set surfacePid to pid of s
-        end try
-        set focusedFlag to "0"
-        try
-          if (id of focusedRef) is (id of s) then
-            set focusedFlag to "1"
-          end if
-        end try
-        if length of output is greater than 0 then
-          set output to output & fieldSep
-        end if
-        set output to output & w & fieldSep & t & fieldSep & paneIndex & fieldSep & (id of s) & fieldSep & surfacePid & fieldSep & surfaceTty & fieldSep & surfaceCwd & fieldSep & focusedFlag & fieldSep & tabName & fieldSep & surfaceName
-      end repeat
+      end if
+      set focusedFlag to "0"
+      if focusedId is not missing value and focusedId is surfaceId then
+        set focusedFlag to "1"
+      end if
+      if length of output is greater than 0 then
+        set output to output & fieldSep
+      end if
+      set output to output & w & fieldSep & t & fieldSep & p & fieldSep & surfaceId & fieldSep & surfacePid & fieldSep & surfaceTty & fieldSep & surfaceCwd & fieldSep & focusedFlag & fieldSep & tabName & fieldSep & surfaceName
     end repeat
   end repeat
-  return output
-end tell
+end repeat
+return output
 `;
 
 // Address the surface by its stable id instead of window/tab indexes so a

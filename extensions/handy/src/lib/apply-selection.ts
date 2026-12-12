@@ -1,8 +1,16 @@
 import { getPreferenceValues, showHUD, showToast, Toast } from "@raycast/api";
+import { MenuClickResult } from "./handy";
 import { restartHandyAction } from "./restart-handy";
 
-const LIVE_SWITCH_HINT =
-  "Grant Raycast Accessibility access (System Settings → Privacy & Security), or restart Handy to apply.";
+/** Short (toast-sized) reason for each failed live switch. */
+const FAILURE_REASONS: Record<Exclude<MenuClickResult, "ok">, string> = {
+  "not-running": "Handy isn't running. Restart Handy to apply.",
+  "no-permission":
+    "Allow Raycast in Device control and data access (Accessibility), or restart Handy.",
+  "no-tray": "Handy's menu bar icon is hidden. Show it, or restart Handy.",
+  "not-found": "Not found in Handy's menu. Restart Handy to apply.",
+  failed: "Couldn't control Handy. Restart Handy to apply.",
+};
 
 /**
  * Apply a model/language change to the running Handy app, then persist.
@@ -18,7 +26,7 @@ export async function applyLiveOrRestart(options: {
   alreadyActiveMessage: string;
   persist: () => void;
   markCurrent: () => void;
-  liveSwitch: () => Promise<boolean>;
+  liveSwitch: () => Promise<MenuClickResult>;
   successMessage: string;
   failureTitle: string;
 }): Promise<void> {
@@ -28,8 +36,8 @@ export async function applyLiveOrRestart(options: {
   }
 
   const { handyBinaryPath } = getPreferenceValues<Preferences>();
-  const applied = await options.liveSwitch();
-  if (applied) {
+  const result = await options.liveSwitch();
+  if (result === "ok") {
     options.persist();
     options.markCurrent();
     await showHUD(options.successMessage);
@@ -39,7 +47,7 @@ export async function applyLiveOrRestart(options: {
   await showToast({
     style: Toast.Style.Failure,
     title: options.failureTitle,
-    message: LIVE_SWITCH_HINT,
+    message: FAILURE_REASONS[result],
     primaryAction: restartHandyAction(
       options.persist,
       handyBinaryPath,

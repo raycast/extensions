@@ -125,6 +125,20 @@
       "mode": "view"
     }
   ],
+  "widgets": [
+    {
+      "name": "agent-quota",
+      "title": "Agent Quota",
+      "description": "Each coding agent's 5-hour and 7-day windows as rings, used or left as Lancetta shows them",
+      "interval": "5m"
+    },
+    {
+      "name": "quota-trend",
+      "title": "Quota Trend",
+      "description": "Each coding agent's 5-hour and 7-day windows as lines from their opening to now, with Lancetta's forecast of when the pace runs out",
+      "interval": "15m"
+    }
+  ],
   "tools": [
     {
       "name": "get-quota",
@@ -312,13 +326,13 @@
     ]
   },
   "dependencies": {
-    "@raycast/api": "^2.1.0",
+    "@raycast/api": "^2.16.1",
     "@raycast/utils": "^2.3.0"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.1.1",
     "@types/node": "^25.6.0",
-    "@types/react": "19.2.14",
+    "@types/react": "19.3.0",
     "eslint": "^10.3.0",
     "prettier": "^3.8.3",
     "typescript": "^6.0.3"

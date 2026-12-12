@@ -1,6 +1,7 @@
 import { Alert, confirmAlert, showHUD, showToast, Toast } from "@raycast/api";
 import { scanAll } from "./scanners";
-import { cleanAllSafe } from "./utils/cleaner";
+import { afterClean, cleanAllSafe, isSafeToClean, measureLeft } from "./utils/cleaner";
+import { setCachedResults, updateCachedResults } from "./utils/cache-store";
 import { formatBytes } from "./utils/disk";
 
 export default async function CleanSafeCaches() {
@@ -11,7 +12,10 @@ export default async function CleanSafeCaches() {
       toast.message = step;
     });
 
-    const safeResults = results.filter((r) => r.risk === "safe" && r.available && r.size > 0);
+    // the widget and the menu bar read the last scan: this one is fresher
+    await setCachedResults(results);
+
+    const safeResults = results.filter(isSafeToClean);
     if (safeResults.length === 0) {
       await showHUD("No safe caches to clean");
       return;
@@ -48,7 +52,9 @@ export default async function CleanSafeCaches() {
       message: `${safeResults.length} items`,
     });
 
-    const freed = await cleanAllSafe(results);
+    const { freed, cleaned } = await cleanAllSafe(results);
+    const left = await measureLeft(cleaned);
+    await updateCachedResults((stored) => afterClean(stored, left));
 
     await showHUD(`Freed ${formatBytes(freed)} from ${safeResults.length} caches`);
   } catch (error) {

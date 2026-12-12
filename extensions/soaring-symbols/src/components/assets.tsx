@@ -76,18 +76,19 @@ interface MarkSet {
 const showDark = () => environment.appearance === "dark";
 
 // A grid of one set of marks, a section per type (Logo, Logo Stacked, Icon,
-// Tail) as on the website, each tile with copy and download actions. With
+// Tail, then one per other tail, such as "Tail · Dots") as on the website, each tile with copy and download actions. With
 // older marks, a dropdown in the search bar picks the set.
 function MarkGrid({ navigationTitle, sets }: { navigationTitle: string; sets: MarkSet[] }) {
   const [selected, setSelected] = useState(sets[0]?.key);
   const set = sets.find((s) => s.key === selected) ?? sets[0];
 
-  const renderTile = ({ variant, url: source, fileName, mono, dark }: AssetTile) => (
+  const renderTile = ({ variant, url: source, fileName, mono, dark, section }: AssetTile) => (
     <Grid.Item
       key={source}
       // Each tile shows its own file, whatever the theme
       content={{ source, tintColor: mono ? Color.PrimaryText : undefined }}
-      title={tileKind(variant).title}
+      // An other tail's tiles start with its name: "Dots · Monochrome"
+      title={[section?.name, tileKind(variant).title].filter(Boolean).join(" · ")}
       // Search matches titles and keywords, not section titles: "tail" or
       // "stacked" finds that type's files
       keywords={variant.split("-")}

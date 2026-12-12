@@ -1,5 +1,9 @@
 # Changelog
 
+## [Add Widget] - {PR_MERGE_DATE}
+
+- Add the Live Skies widget to see the sky right now over your default city and favorite cities, then copy a gradient or set a wallpaper from the card.
+
 ## [Initial Release] - 2026-11-19
 
 - Explore live sky gradients by city, preview a specific local time, or jump to sunrise, sunset, and other presets.

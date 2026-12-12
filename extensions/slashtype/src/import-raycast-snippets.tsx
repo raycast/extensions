@@ -28,7 +28,9 @@ function report(result: ImportResult): string {
       `- ${plural(result.existing, "keyword was", "keywords were")} already in your library and left as they are.`,
     );
   if (result.leftOut)
-    lines.push(`- ${plural(result.leftOut, "snippet did", "snippets did")} not fit in a free library.`);
+    lines.push(
+      `- **${plural(result.leftOut, "snippet did", "snippets did")} not fit in the free library** (20 snippets on 1 Mac). The Personal library holds all of them, unlimited, on up to 5 Macs, for $39 once or $3 a month: choose **Get the Personal Library** below, then import this file again. Keywords already in your library stay as they are.`,
+    );
   if (result.noKeyword)
     lines.push(
       `- ${plural(result.noKeyword, "snippet has", "snippets have")} no keyword, so Slashtype cannot type ${result.noKeyword === 1 ? "it" : "them"}.`,
@@ -66,10 +68,12 @@ function Result({ result }: { result: ImportResult }) {
       markdown={report(result)}
       actions={
         <ActionPanel>
+          {result.leftOut > 0 && (
+            <Action.OpenInBrowser title="Get the Personal Library" icon={Icon.Star} url={PLAN_PAGE} />
+          )}
           <Action.OpenInBrowser title="Download Slashtype for Mac" icon={Icon.Download} url={MAC_DOWNLOAD} />
           <Action.CopyToClipboard title="Copy Install Command" content={INSTALL_COMMAND} />
           <Action.OpenInBrowser title="Open Library" url={LIBRARY_PAGE} />
-          {result.leftOut > 0 && <Action.OpenInBrowser title="See the Personal Library" url={PLAN_PAGE} />}
         </ActionPanel>
       }
     />

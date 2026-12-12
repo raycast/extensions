@@ -1,17 +1,25 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "superwhisper",
-  "title": "Superwhisper - Offline Voice to Text",
-  "description": "Start superwhisper voice-to-text recordings, switch modes, search transcription history and copy or paste your last transcript on Mac.",
+  "title": "Superwhisper",
+  "description": "Start Superwhisper voice-to-text recordings, switch modes, search transcription history and meetings, and copy or paste your last transcript on Mac.",
   "icon": "superwhisper-light-icon.png",
   "author": "nchudleigh",
   "contributors": [
     "stelo",
     "nagauta",
-    "Aayush9029"
+    "Aayush9029",
+    "aic"
   ],
   "categories": [
     "Productivity"
+  ],
+  "keywords": [
+    "offline voice to text",
+    "speech to text",
+    "dictation",
+    "transcription",
+    "meeting notes"
   ],
   "license": "MIT",
   "preferences": [
@@ -22,6 +30,13 @@
       "type": "directory",
       "required": false,
       "default": "~/Documents/superwhisper/recordings"
+    },
+    {
+      "name": "cliPath",
+      "title": "Superwhisper CLI",
+      "description": "Path to the superwhisper command-line tool, used to read meetings. Leave empty to find it automatically.",
+      "type": "file",
+      "required": false
     }
   ],
   "commands": [
@@ -38,6 +53,14 @@
       "title": "Search History",
       "subtitle": "superwhisper",
       "description": "Search through your recording history",
+      "mode": "view",
+      "icon": "superwhisper-light-icon.png"
+    },
+    {
+      "name": "search-meetings",
+      "title": "Search Meetings",
+      "subtitle": "superwhisper",
+      "description": "Search your meetings and read their summaries, notes and transcripts",
       "mode": "view",
       "icon": "superwhisper-light-icon.png"
     },
@@ -124,15 +147,41 @@
       "icon": "superwhisper-light-icon.png"
     }
   ],
+  "widgets": [
+    {
+      "name": "recent-meetings",
+      "title": "Recent Meetings",
+      "description": "Your latest meetings, with a shortcut to start a new one in Superwhisper",
+      "icon": "superwhisper-light-icon.png",
+      "interval": "15m"
+    }
+  ],
+  "tools": [
+    {
+      "name": "list-meetings",
+      "title": "List Meetings",
+      "description": "List recent meetings, newest first, with their summaries and private notes"
+    },
+    {
+      "name": "search-meetings",
+      "title": "Search Meetings",
+      "description": "Search meetings by topic, person or title, with their summaries and private notes"
+    },
+    {
+      "name": "get-meeting",
+      "title": "Get Meeting",
+      "description": "Read one meeting's summary, private notes and people, and its transcript when needed"
+    }
+  ],
   "dependencies": {
-    "@raycast/api": "^1.103.0",
-    "@raycast/utils": "^1.16.1",
+    "@raycast/api": "^2.16.0",
+    "@raycast/utils": "^2.3.3",
     "date-fns": "^4.1.0"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^1.0.6",
-    "@types/node": "^22.13.10",
-    "@types/react": "^19.0.10",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
     "eslint": "^8.51.0",
     "prettier": "^3.1.1",
     "typescript": "^5.2.2"

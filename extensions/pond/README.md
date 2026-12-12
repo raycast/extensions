@@ -66,6 +66,10 @@ After you save, the extension follows the capture and shows when Pond has the th
 
 The first time you save the current tab, macOS may ask to let Raycast control your browser. Allow it in **System Settings → Privacy & Security → Automation**. With the Raycast browser extension installed, the extension reads the tab from there instead.
 
+## Widget
+
+Add **Recent Saves** to see your 12 latest saves above Raycast's search results, each with its thumbnail and source. Click a save to open it in Pond, or use the card's actions to run Search Saves or reload. It uses the same token as the commands and refreshes every 15 minutes. If Pond is closed or the token is rejected, the card says so and offers the fix.
+
 ## Raycast AI
 
 Mention `@pond` in Raycast AI:
