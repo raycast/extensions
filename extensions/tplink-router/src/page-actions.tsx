@@ -314,6 +314,8 @@ export function TableRowForm({
     async onSubmit(values) {
       const changes: Record<string, unknown> = {};
       for (const field of edit.fields) {
+        // Saved pages leave passwords out; an untouched, empty secret keeps the router's current one.
+        if (field.secret && row && row[field.key] === undefined && values[field.key] === "") continue;
         changes[field.key] = routerValue(field, values[field.key], row?.[field.key] ?? edit.defaults?.[field.key]);
       }
       const done = row
