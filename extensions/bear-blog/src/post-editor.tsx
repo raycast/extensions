@@ -75,10 +75,12 @@ export function PostEditor({
   session,
   draft: creationDraft,
   onSaved,
+  onDiscard,
 }: {
   session?: EditDraft;
   draft?: Partial<EditorValues>;
   onSaved: (saved: PostSummary) => void;
+  onDiscard?: () => void;
 }) {
   const { push, pop } = useNavigation();
   const post = session?.original;
@@ -168,7 +170,7 @@ export function PostEditor({
       return;
     try {
       await session.clear();
-      pop();
+      (onDiscard ?? pop)();
     } catch (error) {
       await showFailureToast(error, { title: "Could Not Discard Edits" });
     }

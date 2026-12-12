@@ -1,11 +1,12 @@
-import { Action, ActionPanel, Icon, List } from "@raycast/api";
+import { Action, ActionPanel, Icon, LaunchProps, List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useRef, useState } from "react";
 import { DeleteAction } from "./delete-action";
 import { useSearchAll } from "./use-search-all";
 import { PostFilter, statusOf } from "./bear-api";
 import { bear } from "./connection";
-import { EditPostAction, PostLinks, PostView } from "./post-view";
+import { DraftEditor, EditPostAction, PostLinks, PostView } from "./post-view";
+import type { PostLaunchContext } from "./widget-actions";
 
 const filters = {
   all: "All Posts and Pages",
@@ -22,8 +23,20 @@ const statuses = {
 } as const;
 type Filter = PostFilter;
 
-export default function BrowsePosts() {
-  const [filter, setFilter] = useState<Filter>("all");
+function isFilter(value: unknown): value is Filter {
+  return typeof value === "string" && Object.hasOwn(filters, value);
+}
+
+export default function BrowsePosts({
+  launchContext,
+}: LaunchProps<{ launchContext: PostLaunchContext }>) {
+  const [filter, setFilter] = useState<Filter>(
+    isFilter(launchContext?.filter) ? launchContext.filter : "all",
+  );
+  const [editUid, setEditUid] = useState(launchContext?.editUid);
+  if (typeof editUid === "string" && editUid) {
+    return <DraftEditor uid={editUid} onClose={() => setEditUid(undefined)} />;
+  }
   return <Posts key={filter} filter={filter} setFilter={setFilter} />;
 }
 
@@ -85,10 +98,7 @@ function Posts({
           tooltip="Content Filter"
           value={filter}
           onChange={(value) => {
-            const selected = (Object.keys(filters) as Filter[]).find(
-              (key) => key === value,
-            );
-            if (selected) setFilter(selected);
+            if (isFilter(value)) setFilter(value);
           }}
         >
           {Object.entries(filters).map(([value, title]) => (

@@ -24,6 +24,32 @@ type Props = {
   onChanged?: () => void;
 };
 
+async function loadEditSession(post: Post | string) {
+  const fullPost = typeof post === "string" ? await bear().post(post) : post;
+  return openEditDraft(
+    LocalStorage,
+    getPreferenceValues<Preferences>().apiUrl,
+    fullPost,
+  );
+}
+
+export function DraftEditor({
+  uid,
+  onClose,
+}: {
+  uid: string;
+  onClose: () => void;
+}) {
+  const { data: session } = usePromise(loadEditSession, [uid], {
+    onError: async (error) => {
+      await showFailureToast(error, { title: "Could Not Open Editor" });
+      onClose();
+    },
+  });
+  if (!session) return <Detail isLoading />;
+  return <PostEditor session={session} onSaved={onClose} onDiscard={onClose} />;
+}
+
 export function EditPostAction({
   post,
   onChanged,
@@ -34,11 +60,8 @@ export function EditPostAction({
   const { pop, push } = useNavigation();
   async function edit() {
     try {
-      const fullPost = "content" in post ? post : await bear().post(post.uid);
-      const session = await openEditDraft(
-        LocalStorage,
-        getPreferenceValues<Preferences>().apiUrl,
-        fullPost,
+      const session = await loadEditSession(
+        "content" in post ? post : post.uid,
       );
       push(
         <PostEditor
