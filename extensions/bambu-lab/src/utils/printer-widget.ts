@@ -1,11 +1,27 @@
-import { LaunchType, launchCommand, Widget } from "@raycast/api";
+import { Color, Icon, LaunchType, launchCommand, Widget } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useEffect } from "react";
 import { formatTime } from "./format";
-import { getPrintProgress, hasActiveJob } from "./printer-status";
+import { getPrinterState, getPrintProgress, getTemperatures, hasActiveJob } from "./printer-status";
 import { PrinterStatus } from "./types";
 
 const VISIBLE_REFRESH_MS = 30_000;
+
+export function getPrinterStatusProps(status?: PrinterStatus) {
+  const { label, color } = getPrinterState(status);
+  return {
+    icon: { source: Icon.Print, tintColor: color },
+    subtitle: { value: label, color },
+  };
+}
+
+export function getWidgetTemperatures(status?: PrinterStatus): Widget.Accessory[] {
+  return getTemperatures(status).map(({ icon, text, tooltip }) => ({
+    icon: { source: icon, tintColor: Color.SecondaryText },
+    text,
+    tooltip,
+  }));
+}
 
 export function getProgress(
   status: PrinterStatus | undefined,

@@ -1,5 +1,11 @@
 # Bambu Lab Controller Changelog
 
+## [Printer Widget Improvements] - {PR_MERGE_DATE}
+
+- Match the status text color to the printer icon in both **Printer Status** and **Single Printer** widgets.
+- Show nozzle and bed temperatures with separate icons and tooltips in both widgets.
+- Display AMS filament colors in a compact 2×2 grid on single-printer widgets. Empty slots appear as hollow circles. Hover over the grid to see slot numbers and materials.
+
 ## [Multi-Printer Support and Status Widget] - 2026-12-11
 
 - Add, edit, and remove printers from the shared list in **Manage Printer** and **Print File**. Each printer has its own connection settings and AMS default.
