@@ -1,5 +1,9 @@
 # Vercast Changelog
 
+## [Widgets] - {PR_MERGE_DATE}
+
+- Add Vercel Deployments and AI Gateway Usage Root Search widgets for deployment states and selected-team usage from the last 12 hours.
+
 ## [2.21] - 2026-11-11
 
 - Added `Service Status` command to check Vercel's service status, active incidents, scheduled maintenance and recently resolved incidents
