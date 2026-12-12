@@ -178,6 +178,13 @@ export async function assetsByUuid(uuids: string[], filter: MediaFilter, signal?
   return rows.map(toAsset);
 }
 
+/** Whether the item holds edits now, or undefined when the library no longer has it. */
+export async function isEdited(uuid: string): Promise<boolean | undefined> {
+  if (!isUuid(uuid)) return undefined;
+  const [row] = await query(`${SELECT} WHERE a.ZUUID = '${uuid}';`);
+  return row && toAsset(row).edited;
+}
+
 /**
  * Where Photos keeps its own small thumbnail and larger preview of an item, by the layout of
  * `resources/derivatives` (private: the caller keeps a fallback when neither exists).

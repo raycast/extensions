@@ -1,9 +1,10 @@
 import { environment } from "@raycast/api";
 import { execFile } from "child_process";
-import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from "fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync } from "fs";
 import { join } from "path";
 import { promisify } from "util";
 
+import { isEdited } from "./library";
 import { type Asset, copiesOriginal, pickExportedFile } from "./model";
 import { exportFromPhotos } from "./photos-app";
 
@@ -40,11 +41,13 @@ function pruneExports(root: string) {
  * edits: an unedited PNG, JPEG, GIF or video as its original, anything else as Photos' rendered JPEG.
  */
 export async function exportForClipboard(asset: Asset): Promise<string> {
+  // The grid read the edit state when it loaded: an edit made in Photos since then must reach the copy.
+  const current = { ...asset, edited: (await isEdited(asset.uuid).catch(() => undefined)) ?? asset.edited };
   const root = folder("exports");
   // A new folder each time: an earlier copy of the same item may still be on the clipboard.
   const target = join(root, `${asset.uuid}-${Date.now()}`);
   try {
-    const file = await exportInto(target, asset, copiesOriginal(asset));
+    const file = await exportInto(target, asset, copiesOriginal(current));
     pruneExports(root);
     return file;
   } catch (error) {
@@ -61,7 +64,8 @@ export async function exportThumbnail(asset: Asset, signal?: AbortSignal): Promi
   const root = folder("fallback-thumbnails");
   const path = join(root, `${asset.uuid}.jpg`);
   if (existsSync(path)) return path;
-  const temp = join(root, `export-${asset.uuid}`);
+  // A folder of its own: a cancelled export of the same item may still be clearing its folder.
+  const temp = mkdtempSync(join(root, `export-${asset.uuid}-`));
   try {
     const file = await exportInto(temp, asset, false, signal);
     await execFileAsync("/usr/bin/sips", ["-s", "format", "jpeg", "-Z", "400", file, "--out", path], { signal });

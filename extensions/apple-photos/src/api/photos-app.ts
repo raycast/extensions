@@ -13,7 +13,8 @@ export class PhotosAutomationError extends Error {
 /** Runs a script on Photos with its values as `argv`, so no text a person typed becomes script. */
 async function tellPhotos(script: string, args: string[], options: { timeout: number; signal?: AbortSignal }) {
   try {
-    return await runAppleScript(script, args, options);
+    // AppleScript's own notation, not the display form: what the code parses stays unambiguous.
+    return await runAppleScript(script, args, { humanReadableOutput: false, ...options });
   } catch (error) {
     const detail = `${(error as { stderr?: string }).stderr ?? ""} ${error instanceof Error ? error.message : ""}`;
     if (/-1743|not authori[sz]ed to send apple events/i.test(detail)) throw new PhotosAutomationError();
