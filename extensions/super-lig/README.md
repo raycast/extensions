@@ -2,18 +2,18 @@
 
 Follow the Turkish Süper Lig without leaving Raycast: the league table, fixtures and results with live scores, every club's squad, and root-search widgets for your club's next match, the current round and the title race.
 
-![League Table, Matchday and My Club widgets in root search](docs/screenshots/widgets-my-club.png)
+![League Table, Matchday and My Club widgets in root search](media/widgets-my-club.png)
 
-![Fixtures & Results filtered to one club, opening at the current round](docs/screenshots/fixtures.png)
+![Fixtures & Results filtered to one club, opening at the current round](media/fixtures.png)
 
 <details>
 <summary>More widgets</summary>
 
-![Matchday widget with kick-off times and full-time scores](docs/screenshots/widget-matchday.png)
+![Matchday widget with kick-off times and full-time scores](media/widget-matchday.png)
 
-![Next Match widget counting down to kick-off](docs/screenshots/widget-next-match.png)
+![Next Match widget counting down to kick-off](media/widget-next-match.png)
 
-![League Table, Matchday and My Club widgets before a favorite club is set](docs/screenshots/widgets.png)
+![League Table, Matchday and My Club widgets before a favorite club is set](media/widgets.png)
 
 </details>
 
