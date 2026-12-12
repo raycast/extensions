@@ -1,5 +1,9 @@
 # Crypto Price
 
+## [Add Nano (XNO)] - {PR_MERGE_DATE}
+
+- Add Nano (XNO) to the coin presets: shown as "Nano", priced by CoinGecko (coin id `nano`) and looked up on Kraken under its `NANO` asset code
+
 ## [Add source failover] - 2026-06-16
 
 - Default source is now Binance — CryptoCompare's free API now requires an API key
