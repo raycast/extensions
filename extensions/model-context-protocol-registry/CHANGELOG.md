@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Sprites MCP Server] - {PR_MERGE_DATE}
+
+- Add Sprites to the official registry: an AI ads agent that reads performance and makes approved changes across Google, Meta, LinkedIn, TikTok, Reddit, Microsoft and Apple Ads, GA4, Search Console and Shopify. Hosted Streamable HTTP server at https://mcp.sprites.ai/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Neuro Home and NeurLead AI CRM MCP Servers] - 2026-12-11
 
 - Add Neuro Home (book, track, move or cancel a home repair or handyman visit from your AI assistant) and NeurLead AI CRM (run a home-service business CRM from your AI assistant) to the official registry. Both are hosted Streamable HTTP servers with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
