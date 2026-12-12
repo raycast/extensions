@@ -56,6 +56,7 @@ async function saveDevices(entries: SavedDevice[]): Promise<void> {
 }
 
 function isSameDevice(a: SavedDevice, b: SavedDevice): boolean {
+  if (Boolean(a.usb) !== Boolean(b.usb)) return false; // a USB and a Wi-Fi connection are saved separately
   if (a.id === b.id) return true;
   if (a.serial && b.serial) return a.serial === b.serial;
   if (a.mac && b.mac) return a.mac === b.mac;
@@ -63,7 +64,20 @@ function isSameDevice(a: SavedDevice, b: SavedDevice): boolean {
 }
 
 /** Adds the device or updates the saved one it matches. Returns true when it became the default device. */
-export async function upsertDevice(entry: SavedDevice): Promise<boolean> {
+let writes: Promise<unknown> = Promise.resolve();
+
+/** Runs changes to the saved list one at a time, so overlapping saves don't drop each other's entries. */
+function serialized<T>(change: () => Promise<T>): Promise<T> {
+  const result = writes.then(change);
+  writes = result.catch(() => undefined);
+  return result;
+}
+
+export function upsertDevice(entry: SavedDevice): Promise<boolean> {
+  return serialized(() => upsertNow(entry));
+}
+
+async function upsertNow(entry: SavedDevice): Promise<boolean> {
   const { entries, defaultId } = await loadState();
   const index = entries.findIndex((saved) => isSameDevice(saved, entry));
   let isDefault = false;
@@ -82,15 +96,19 @@ export async function upsertDevice(entry: SavedDevice): Promise<boolean> {
   return isDefault;
 }
 
-export async function updateDevice(id: string, changes: Partial<SavedDevice>): Promise<void> {
-  const { entries } = await loadState();
-  await saveDevices(entries.map((entry) => (entry.id === id ? { ...entry, ...changes, id } : entry)));
+export function updateDevice(id: string, changes: Partial<SavedDevice>): Promise<void> {
+  return serialized(async () => {
+    const { entries } = await loadState();
+    await saveDevices(entries.map((entry) => (entry.id === id ? { ...entry, ...changes, id } : entry)));
+  });
 }
 
-export async function removeDevice(id: string): Promise<void> {
-  const { entries, defaultId } = await loadState();
-  await saveDevices(entries.filter((entry) => entry.id !== id));
-  if (defaultId === id) await LocalStorage.removeItem(DEFAULT_KEY);
+export function removeDevice(id: string): Promise<void> {
+  return serialized(async () => {
+    const { entries, defaultId } = await loadState();
+    await saveDevices(entries.filter((entry) => entry.id !== id));
+    if (defaultId === id) await LocalStorage.removeItem(DEFAULT_KEY);
+  });
 }
 
 export async function setDefaultDevice(id: string): Promise<void> {

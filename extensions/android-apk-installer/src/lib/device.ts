@@ -110,7 +110,7 @@ export async function connectAndSave(adb: string, target: ConnectTarget): Promis
     const props = await getDeviceProps(adb, address);
     const mac = target.usb ? undefined : (target.mac ?? (await macAddressOf(target.host)));
     const entry: SavedDevice = {
-      id: props.serial ?? mac ?? address,
+      id: `${target.usb ? "usb:" : ""}${props.serial ?? mac ?? address}`,
       name: target.name ?? props.deviceName ?? props.model ?? target.host,
       host: target.host,
       port: target.port,

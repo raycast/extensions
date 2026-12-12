@@ -1,7 +1,9 @@
 import {
   Action,
   ActionPanel,
+  Alert,
   Color,
+  confirmAlert,
   Icon,
   Keyboard,
   LaunchProps,
@@ -255,6 +257,12 @@ export default function Command(props: LaunchProps<{ launchContext?: AndroidDevi
                       style={Action.Style.Destructive}
                       shortcut={Keyboard.Shortcut.Common.Remove}
                       onAction={async () => {
+                        const confirmed = await confirmAlert({
+                          title: `Remove ${entry.name}?`,
+                          message: "You'll need to connect and save it again to install on it.",
+                          primaryAction: { title: "Remove", style: Alert.ActionStyle.Destructive },
+                        });
+                        if (!confirmed) return;
                         await removeDevice(entry.id);
                         refreshSaved();
                         await showToast({ style: Toast.Style.Success, title: `Removed ${entry.name}` });
