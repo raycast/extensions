@@ -40,10 +40,27 @@ export async function markStoryAsRead(guid: string, lastRead = Date.now()): Prom
   return lastRead;
 }
 
+function getFeedBaseUrl(url: string): string {
+  const base = new URL(url);
+  base.username = "";
+  base.password = "";
+  base.search = "";
+  base.hash = "";
+  return base.href;
+}
+
 function getCachedFeed(key: string): FeedArticles | undefined {
   try {
     const entry = feedCache.get(key);
-    return entry ? JSON.parse(entry) : undefined;
+    if (!entry) return undefined;
+
+    const cached: FeedArticles = JSON.parse(entry);
+    const responseUrl = getFeedBaseUrl(cached.responseUrl);
+    if (cached.responseUrl !== responseUrl) {
+      cached.responseUrl = responseUrl;
+      feedCache.set(key, JSON.stringify(cached));
+    }
+    return cached;
   } catch {
     return undefined;
   }
@@ -102,5 +119,5 @@ async function fetchFeedArticles(url: string, timeout: number) {
     decoder = new TextDecoder();
   }
   const { items } = await storyParser.parseString(decoder.decode(await response.arrayBuffer()));
-  return { items, responseUrl: response.url };
+  return { items, responseUrl: getFeedBaseUrl(response.url) };
 }
