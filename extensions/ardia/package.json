@@ -105,6 +105,35 @@
       "description": "Pick one of your Ardia profiles and open a new window in it.",
       "mode": "view",
       "subtitle": "Ardia"
+    },
+    {
+      "name": "open-url",
+      "title": "Open URL",
+      "subtitle": "Ardia",
+      "description": "Open a URL or a Google search in a new Ardia tab. Uses the URL on the clipboard when nothing is typed.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "url",
+          "placeholder": "URL or search",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "new-tab",
+      "title": "New Tab",
+      "subtitle": "Ardia",
+      "description": "Open a new tab in Ardia.",
+      "mode": "no-view"
+    },
+    {
+      "name": "new-incognito-window",
+      "title": "New Incognito Window",
+      "subtitle": "Ardia",
+      "description": "Open a new incognito window in Ardia.",
+      "mode": "no-view"
     }
   ],
   "dependencies": {
@@ -199,10 +228,15 @@
       "name": "search-bookmarks",
       "title": "Search Bookmarks",
       "description": "Search Ardia bookmarks."
+    },
+    {
+      "name": "get-tab-contents",
+      "title": "Get Tab Contents",
+      "description": "Read the visible text of an Ardia tab, or of the tab the user is looking at."
     }
   ],
   "ai": {
-    "instructions": "Ardia is a browser with profiles. Use list-profiles to resolve profile names to ids before other tools. Prefer specific tools; use the call-method tool (method 'methods' lists everything) for anything else.",
+    "instructions": "Ardia is a browser with profiles. Use list-profiles to resolve profile names to ids before other tools. Prefer specific tools; use the call-method tool (method 'methods' lists everything) for anything else. To summarize a page or answer questions about it, call get-tab-contents (no tab for the page the user is looking at); never answer from a tab title or URL alone. If the text ends with \"[truncated]\", say the answer is based on the start of the page.",
     "evals": [
       {
         "input": "@ardia which profiles do I have?",
@@ -303,6 +337,16 @@
             }
           }
         ]
+      },
+      {
+        "input": "@ardia summarize the page I am on",
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-tab-contents"
+            }
+          }
+        ]
       }
     ]
   },
@@ -315,5 +359,8 @@
       "required": false,
       "placeholder": "/Users/you/.local/bin/ardia"
     }
+  ],
+  "contributors": [
+    "dargan_crowley-long"
   ]
 }
