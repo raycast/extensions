@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "vicevox",
+    title: "ViceVox",
+    description:
+      "Social media management for AI agents: your agent posts, replies to comments and DMs, likes and follows, and remembers each person, from your own accounts, in your voice, on 43 platforms. Official server run by ViceVox. Hosted Streamable HTTP server at https://mcp.vicevox.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (dynamic client registration and PKCE), no API key in the configuration. Add `?tools=read` to the URL for a read-only session. A ViceVox account is required (paid, 7-day trial).",
+    icon: "https://vicevox.com/icons/icon-512.png",
+    homepage: "https://vicevox.com/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.vicevox.com/mcp"],
+    },
+    remoteUrl: "https://mcp.vicevox.com/mcp",
+  },
+  {
     name: "neuro-home",
     title: "Neuro Home",
     description:
