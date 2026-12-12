@@ -65,12 +65,14 @@ export function ApplicationActions({
       <Action
         title="Quit Application"
         icon={Icon.XMarkCircle}
+        style={Action.Style.Destructive}
         shortcut={{ modifiers: ["ctrl", "shift"], key: "q" }}
         onAction={() => perform("quit")}
       />
       <Action
         title="Force Quit Application"
         icon={Icon.XMarkCircle}
+        style={Action.Style.Destructive}
         shortcut={{ modifiers: ["ctrl", "opt", "shift"], key: "q" }}
         onAction={() => perform("force-quit")}
       />

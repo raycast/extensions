@@ -8,7 +8,7 @@ export const zenBridgeMarker = "// App Hopper Zen workspace bridge v1";
 export const defaultZenApp = "/Applications/Zen.app";
 export const defaultZenResources = path.join(defaultZenApp, "Contents/Resources");
 const configName = "app-hopper-zen.cfg";
-const bundledHash = "5ba0d56db31ef778c9c975cf48a660274668d2110f900f0fb82ee1b26ad0e872";
+const bundledHash = "c4fe9874a244a8c6f42b6faa1925a5bb78a2e9f9355fc82a8dc757724d1afe58";
 const loader = `${zenBridgeMarker}
 pref("general.config.filename", "${configName}");
 pref("general.config.obscure_value", 0);
