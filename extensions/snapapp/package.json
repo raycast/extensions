@@ -7,7 +7,8 @@
   "author": "snapapp",
   "categories": [
     "Productivity",
-    "Media"
+    "Media",
+    "Developer Tools"
   ],
   "license": "MIT",
   "platforms": [
@@ -82,5 +83,19 @@
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
     "publish": "npx @raycast/api@latest publish"
-  }
+  },
+  "keywords": [
+    "screenshot",
+    "snipping tool",
+    "screen capture",
+    "annotate",
+    "markup",
+    "ocr",
+    "blur",
+    "redact",
+    "cleanshot",
+    "shottr",
+    "snagit",
+    "snip"
+  ]
 }
