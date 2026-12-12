@@ -1,5 +1,9 @@
 # GitHub Profile Changelog
 
+## [Replace Retired OSS Insight Charts] - {PR_MERGE_DATE}
+
+- Replaced retired OSS Insight chart images in **Show Public Activity Charts** with self-rendered SVG monthly and weekday contribution charts plus a recent repository and language breakdown from GitHub's APIs.
+
 ## [Consistent GitHub Icon Size] - 2026-11-21
 
 - The extension icon now matches GitHub Gist in light and dark appearances.

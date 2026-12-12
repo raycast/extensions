@@ -1,16 +1,8 @@
-import {
-  Action,
-  ActionPanel,
-  Detail,
-  Icon,
-  environment,
-  getPreferenceValues,
-  openExtensionPreferences,
-} from "@raycast/api";
+import { Action, ActionPanel, Detail, Icon, getPreferenceValues, openExtensionPreferences } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { fetchContributionData, fetchUserProfile, fetchUserRepositories } from "./api/github";
 import { ContributionHeatmap } from "./components/ContributionHeatmap";
-import { formatOSSInsight } from "./components/OSSInsight";
+import { ActivityChartsDetail } from "./components/ActivityChartsDetail";
 import { formatRepositories } from "./components/RepositoryList";
 import { RepositoryBrowser } from "./components/RepositoryBrowser";
 import { formatUserProfile } from "./components/UserProfile";
@@ -105,12 +97,7 @@ export default function Command() {
             <Action.Push
               title="Show Public Activity Charts"
               icon={Icon.BarChart}
-              target={
-                <Detail
-                  navigationTitle={`${profile.login}'s Public Activity`}
-                  markdown={formatOSSInsight(profile.id, profile.login, environment.appearance)}
-                />
-              }
+              target={<ActivityChartsDetail username={username} displayName={profile.login} />}
             />
           )}
           <Action
