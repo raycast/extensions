@@ -1,5 +1,13 @@
 # Argo Changelog
 
+## [Faster Conversations and Safer Delivery] - {PR_MERGE_DATE}
+
+- Restore the recent draft while connecting. Read native replies full width with Command-Shift-F and jump to the latest reply with Command-J.
+- Follow replies to your own message until you browse history. See when the Agent is working, needs input or is waiting for delivery verification.
+- Keep edits and images safe across views, prevent duplicate submissions and share live updates between readers.
+- Reduce repeated Markdown work and Herdr screen reads. Support incremental updates, paged approval history and exact delivery checks with Argo v0.1.5 while retaining older Bridge compatibility.
+- Point setup instructions at v0.1.5. Upgrade the Bridge and Connector separately to enable native images.
+
 ## [Screenshot Comments and Attachment Controls] - 2026-11-15
 
 - Protect reattached images and saved draft/uncertain/recovery references during cache cleanup; reclaim abandoned captures after seven days and preserve images when reference storage is unavailable.

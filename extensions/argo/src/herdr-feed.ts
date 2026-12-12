@@ -52,8 +52,8 @@ export function useHerdr() {
         pending = false;
       }
     }
-    const changed = () => {
-      if (!active || debounce) return;
+    const changed = (event?: { type: string }) => {
+      if (!active || debounce || event?.type === "snapshot") return;
       debounce = setTimeout(() => {
         debounce = undefined;
         void refresh();

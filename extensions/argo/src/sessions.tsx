@@ -17,9 +17,10 @@ import {
   Keyboard,
 } from "@raycast/api";
 import type { LaunchProps } from "@raycast/api";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { nativeComposer, RowCache } from "./session-state.js";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { Interaction, Message, Session } from "./protocol.js";
-import { Hub, HubError, InteractionPreflightError, interactionIssue, safeMarkdown } from "./core.js";
+import { HubError, InteractionPreflightError, interactionIssue, safeMarkdown } from "./core.js";
 import { errorText, recentKey, useBridges, useDraft, useHub } from "./hooks.js";
 import { loadConnection } from "./connections.js";
 import { DiscoverBridges, Setup } from "./onboarding.js";
@@ -29,7 +30,7 @@ import { Compose } from "./compose.js";
 import { ImageAccessory, ImageActions } from "./image-actions.js";
 import { getCapture, readImage, releaseImage } from "./images.js";
 import { messageMarkdown } from "./message-format.js";
-import { HcClient, hcTargetKey, type HcTarget } from "./herdr.js";
+import { hcTargetKey, type HcTarget } from "./herdr.js";
 import { HerdrSession } from "./herdr-session.js";
 import { useHerdr, hcGroup, hcStatus } from "./herdr-feed.js";
 import { HerdrConnection } from "./herdr-connection.js";
@@ -198,14 +199,18 @@ function SessionList({ notice, captureId }: { notice?: string; captureId?: strin
       <PreferencesAction />
     </ActionPanel>
   );
-  const sessions = orderedSessions(
-    feed.bridges.flatMap((bridge) =>
-      bridge.sessions.map((session) => ({
-        ...session,
-        online: session.online && bridge.connection !== "offline" && !bridge.error,
-        bridge,
-      })),
-    ),
+  const sessions = useMemo(
+    () =>
+      orderedSessions(
+        feed.bridges.flatMap((bridge) =>
+          bridge.sessions.map((session) => ({
+            ...session,
+            online: session.online && bridge.connection !== "offline" && !bridge.error,
+            bridge,
+          })),
+        ),
+      ),
+    [feed.bridges],
   );
   return (
     <List
@@ -727,13 +732,51 @@ function RequestHistory({
   const feed = useHub(bindingId, profileId, connectionKey);
   const [visible, setVisible] = useState(20);
   const [search, setSearch] = useState("");
-  const requests = interactionGroups(feed.snapshot?.interactions || [], feed.hub.current?.now())
-    .history.reverse()
-    .filter((request) => `${request.title} ${request.detail}`.toLowerCase().includes(search.toLowerCase()));
+  const sync = feed.snapshot?.sync;
+  const generation = feed.snapshot?.session?.generation;
+  const client = feed.hub.current;
+  const [page, setPage] = useState<{ items: Interaction[]; next?: number }>({ items: [] });
+  const [reading, setReading] = useState(false);
+  const [failure, setFailure] = useState<string>();
+  const seq = useRef(0);
+  const loadPage = async (before?: number) => {
+    if (!client || !sync) return;
+    const id = ++seq.current;
+    setReading(true);
+    setFailure(undefined);
+    try {
+      const result = await client.history(bindingId, search, before);
+      if (id !== seq.current) return;
+      if (result.generation !== generation) throw new Error("Session changed");
+      setPage((previous) => ({
+        items: before ? [...previous.items, ...result.interactions] : result.interactions,
+        next: result.next,
+      }));
+    } catch {
+      if (id === seq.current) setFailure("Could not load request history. Refresh to try again.");
+    } finally {
+      if (id === seq.current) setReading(false);
+    }
+  };
+  useEffect(() => {
+    if (!sync || !client) return;
+    setPage({ items: [] });
+    const timer = setTimeout(() => void loadPage(), search ? 150 : 0);
+    return () => {
+      clearTimeout(timer);
+      seq.current++;
+    };
+  }, [bindingId, client, generation, sync?.epoch, sync?.historyCount, search]);
+  const requests = sync
+    ? page.items
+    : interactionGroups(feed.snapshot?.interactions || [], feed.hub.current?.now())
+        .history.reverse()
+        .filter((request) => `${request.title} ${request.detail}`.toLowerCase().includes(search.toLowerCase()));
+  const more = sync ? page.next !== undefined : requests.length > visible;
   return (
     <List
       navigationTitle="Approval & Question History"
-      isLoading={feed.loading}
+      isLoading={feed.loading || reading}
       isShowingDetail
       searchBarPlaceholder="Search all completed requests…"
       filtering={false}
@@ -745,9 +788,9 @@ function RequestHistory({
     >
       <List.EmptyView
         title={feed.error ? "History Unavailable" : "No Completed Requests"}
-        description={feed.error || "Pending and submitted requests stay in the conversation."}
+        description={failure || feed.error || "Pending and submitted requests stay in the conversation."}
       />
-      {requests.slice(0, visible).map((request) => (
+      {(sync ? requests : requests.slice(0, visible)).map((request) => (
         <List.Item
           key={request.requestId}
           id={`history:${request.requestId}`}
@@ -762,23 +805,32 @@ function RequestHistory({
           actions={
             <ActionPanel>
               <OriginalParametersAction request={request} />
-              <Action title="Refresh History" icon={Icon.ArrowClockwise} onAction={feed.refresh} />
+              <Action
+                title="Refresh History"
+                icon={Icon.ArrowClockwise}
+                onAction={sync ? () => loadPage() : feed.refresh}
+              />
             </ActionPanel>
           }
         />
       ))}
-      {requests.length > visible ? (
+      {more ? (
         <List.Item
           id="more-requests"
           title="Show More Requests"
-          subtitle={`${Math.min(visible, requests.length)} of ${requests.length} shown`}
+          subtitle={
+            sync ? `${requests.length} shown` : `${Math.min(visible, requests.length)} of ${requests.length} shown`
+          }
           icon={Icon.Ellipsis}
           detail={
             <List.Item.Detail markdown="Show the next 20 completed or expired requests. This does not submit or replay any decision." />
           }
           actions={
             <ActionPanel>
-              <Action title="Show More Requests" onAction={() => setVisible((previous) => previous + 20)} />
+              <Action
+                title="Show More Requests"
+                onAction={() => (sync ? !reading && void loadPage(page.next) : setVisible((previous) => previous + 20))}
+              />
             </ActionPanel>
           }
         />
@@ -821,23 +873,22 @@ export function conversationSelection(state: ConversationSelection, event: Selec
       undefined,
     );
   const selectedItemId =
-    latest(candidates)?.id ?? (initial ? (latest(event.messages)?.id ?? "empty") : state.selectedItemId);
+    latest(candidates)?.id ??
+    (!initial && state.replyTo && event.messages.some((m) => m.role === "user" && m.id === state.replyTo)
+      ? state.replyTo
+      : undefined) ??
+    (initial ? (latest(event.messages)?.id ?? "empty") : state.selectedItemId);
   if (initial) return { generation: event.generation, selectedItemId };
   return selectedItemId === state.selectedItemId ? state : { ...state, selectedItemId };
 }
 
 export function sendUnavailable(session: Session | undefined, live: boolean): string | undefined {
-  if (!live) return "Bridge unavailable. Your draft stays on this Mac; reconnect before sending.";
-  if (!session || session.revoked)
-    return "This session is no longer available. Choose another session or connect the Agent again.";
-  if (!knownOnline(session))
-    return session.online
-      ? "Check the original Agent and refresh its status before sending. Your draft is kept."
-      : "Agent offline. Your draft is kept; reconnect the original Agent before sending.";
-  if (!session.capabilities.send) return "This Agent connection cannot receive messages. Your draft is kept.";
+  const state = nativeComposer(session, live);
+  return state.kind === "blocked" ? state.hint : undefined;
 }
 
 function Conversation({
+  onUnavailable,
   bindingId,
   profileId,
   connectionKey,
@@ -847,6 +898,7 @@ function Conversation({
   profileId: string;
   connectionKey?: string;
   captureId?: string;
+  onUnavailable?: (reason: string) => void;
 }) {
   const feed = useHub(bindingId, profileId, connectionKey);
   const { push } = useNavigation();
@@ -854,6 +906,11 @@ function Conversation({
   if (!identity && feed.connectionKey) setIdentity(feed.connectionKey);
   const connectionChanged = Boolean(identity && feed.connectionKey && identity !== feed.connectionKey);
   const draft = useDraft(bindingId, identity);
+  const navigation = useRef(0);
+  const activeDraft = useRef(draft);
+  activeDraft.current = draft;
+  const [fullWidth, setFullWidth] = useState(false);
+  const [progress, setProgress] = useState<string>();
   const latestSend = useRef<(text: string, generation?: string, imageId?: string) => Promise<boolean>>(
     async () => false,
   );
@@ -863,11 +920,55 @@ function Conversation({
   const lock = useRef(false);
   const [older, setOlder] = useState<Message[]>([]);
   const [more, setMore] = useState<boolean>();
+  const [priorPage, setPriorPage] = useState<typeof feed.snapshot>();
   const [selection, setSelection] = useState<ConversationSelection>({});
   const snapshot = connectionChanged ? undefined : feed.snapshot;
   const session = snapshot?.session;
   const generation = session?.generation;
-  const requests = interactionGroups(snapshot?.interactions || [], feed.hub.current?.now());
+  // Until the first history read the live feed owns one bounded page. Preserve
+  // rows that roll off the page once the reader crosses that boundary.
+  if (
+    snapshot &&
+    snapshot !== priorPage &&
+    (priorPage?.session.generation !== generation ||
+      priorPage?.messages[0]?.id !== snapshot.messages[0]?.id ||
+      snapshot.outsidePage?.length)
+  ) {
+    setPriorPage(snapshot);
+    if (priorPage && generation === priorPage.session.generation) {
+      const oldest = snapshot.messages[0]?.createdAt;
+      const displaced =
+        snapshot.outsidePage ?? priorPage.messages.filter((m) => oldest !== undefined && m.createdAt < oldest);
+      if (displaced.length && (older.length || displaced.some((m) => m.id === selection.selectedItemId))) {
+        const merged = new Map(older.map((m) => [m.id, m]));
+        for (const row of displaced) merged.set(row.id, row);
+        setOlder([...merged.values()]);
+      }
+    }
+  }
+  const [clockTick, tick] = useState(0);
+  const requests = useMemo(
+    () => interactionGroups(snapshot?.interactions || [], feed.hub.current?.now()),
+    [snapshot, clockTick],
+  );
+  const historyCount = (snapshot?.sync?.historyCount ?? 0) + requests.history.length;
+  const expiry = requests.active.reduce(
+    (n, item) => (item.state === "pending" ? Math.min(n, item.expiresAt) : n),
+    Infinity,
+  );
+  useEffect(() => {
+    if (!Number.isFinite(expiry)) return;
+    const now = feed.hub.current?.now();
+    if (now === undefined || expiry <= now) return;
+    const timer = setTimeout(
+      () => {
+        tick((value) => value + 1);
+        void feed.refresh();
+      },
+      Math.min(expiry - now + 1, 2147483647),
+    );
+    return () => clearTimeout(timer);
+  }, [expiry, feed.snapshot]);
   let currentSelection = snapshot
     ? conversationSelection(selection, {
         type: "snapshot",
@@ -879,7 +980,8 @@ function Conversation({
     snapshot &&
     ((currentSelection.selectedItemId?.startsWith("request:") &&
       !requests.active.some((request) => `request:${request.requestId}` === currentSelection.selectedItemId)) ||
-      (currentSelection.selectedItemId === "empty" && requests.active.length + requests.history.length > 0))
+      (currentSelection.selectedItemId === "empty" &&
+        requests.active.length + historyCount + snapshot.messages.length > 0))
   ) {
     currentSelection = {
       ...currentSelection,
@@ -894,6 +996,7 @@ function Conversation({
   useEffect(() => {
     setOlder([]);
     setMore(undefined);
+    setFullWidth(false);
   }, [generation, identity]);
   useEffect(() => {
     if (!identity || connectionChanged || !session || session.revoked) return;
@@ -903,7 +1006,36 @@ function Conversation({
     ]).catch(() => showToast({ style: Toast.Style.Failure, title: "Could not save the recent session" }));
   }, [bindingId, profileId, identity, connectionChanged, session?.generation]);
 
-  async function run(operation: () => Promise<void>, success: string): Promise<boolean> {
+  useEffect(() => {
+    if (!onUnavailable || !feed.invalidTarget || !identity || session) return;
+    let active = true;
+    void (async () => {
+      if (feed.invalidTarget === "missing" && !captureId) {
+        try {
+          const raw = await LocalStorage.getItem<string>(LAST_CONVERSATION_KEY);
+          const prior = raw && parseSessionTarget(raw);
+          if (
+            active &&
+            prior &&
+            !("kind" in prior) &&
+            prior.profileId === profileId &&
+            prior.bindingId === bindingId &&
+            prior.connectionKey === identity
+          )
+            await LocalStorage.removeItem(LAST_CONVERSATION_KEY);
+          if (!raw && active && (await LocalStorage.getItem(recentKey(identity))) === bindingId)
+            await LocalStorage.removeItem(recentKey(identity));
+        } catch {
+          /* Keep ambiguous references. */
+        }
+      }
+      if (active) onUnavailable("Recent Session Unavailable — Choose a Session Below");
+    })();
+    return () => {
+      active = false;
+    };
+  }, [feed.invalidTarget, identity, session, bindingId, profileId, captureId, onUnavailable]);
+  async function run(operation: () => Promise<number | void>, success: string): Promise<boolean> {
     if (lock.current) {
       await showToast({
         style: Toast.Style.Failure,
@@ -915,13 +1047,13 @@ function Conversation({
     lock.current = true;
     setBusy(true);
     try {
-      await operation();
+      const cursor = await operation();
       await showToast({
         style: Toast.Style.Success,
         title: success,
         message: "Submitted to the hub; agent completion is reported separately.",
       });
-      await feed.refresh();
+      void feed.refresh(cursor ?? undefined);
       return true;
     } catch (cause) {
       await showToast({
@@ -936,19 +1068,22 @@ function Conversation({
       return false;
     } finally {
       lock.current = false;
+      setProgress(undefined);
       setBusy(false);
     }
   }
   async function send(text: string, expectedGeneration?: string, imageId?: string): Promise<boolean> {
-    const unavailable = connectionChanged
-      ? "Bridge connection changed. Open this session again from All Sessions; your original draft is kept."
-      : expectedGeneration && expectedGeneration !== generation
-        ? "This Agent session changed while composing. Your draft is kept. Reopen Compose before sending."
-        : detached
-          ? "This session was unbound. Connect an Agent before sending."
-          : !draft.ready
-            ? "Your local draft is still loading. Wait before sending."
-            : sendUnavailable(session, Boolean(feed.hub.current && feed.connection === "live" && !feed.error));
+    const unavailable =
+      draft.issue ||
+      (connectionChanged
+        ? "Bridge connection changed. Open this session again from All Sessions; your original draft is kept."
+        : expectedGeneration && expectedGeneration !== generation
+          ? "This Agent session changed while composing. Your draft is kept. Reopen Compose before sending."
+          : detached
+            ? "This session was unbound. Connect an Agent before sending."
+            : !draft.ready
+              ? "Your local draft is still loading. Wait before sending."
+              : sendUnavailable(session, Boolean(feed.hub.current && feed.connection === "live" && !feed.error)));
     if (unavailable || !session) {
       await showToast({ style: Toast.Style.Failure, title: "Message Not Sent", message: unavailable });
       return false;
@@ -966,11 +1101,14 @@ function Conversation({
       return false;
     }
     const client = feed.hub.current!;
+    const atSend = navigation.current;
     const sent = await run(
       async () => {
         let attempt;
+        let cursor;
         let image;
         try {
+          setProgress(imageId ? "Checking image…" : "Saving message…");
           image = imageId ? await readImage(imageId) : undefined;
           const fingerprint = image
             ? JSON.stringify([image.name, image.mimeType, image.size, image.sha256])
@@ -981,10 +1119,17 @@ function Conversation({
           error.message = cause instanceof Error ? cause.message : "Could not save the pending message locally.";
           throw error;
         }
+        if (client !== feed.hub.current) {
+          // Keep the marker if this was an explicit retry of an uncertain operation.
+          if (!draft.uncertain) await draft.reject(attempt.id);
+          throw new HubError(409);
+        }
+        setProgress(image ? "Uploading image and message…" : "Submitting message…");
         // Arm before I/O: a reply can arrive through the subscription before POST resolves.
-        setSelection((previous) => conversationSelection(previous, { type: "send", messageId: attempt.id }));
+        if (navigation.current === atSend)
+          setSelection((previous) => conversationSelection(previous, { type: "send", messageId: attempt.id }));
         try {
-          await client.mutate(bindingId, "/messages", {
+          cursor = await client.mutate(bindingId, "/messages", {
             messageId: attempt.id,
             generation: attempt.generation,
             text,
@@ -993,22 +1138,28 @@ function Conversation({
         } catch (cause) {
           if (cause instanceof HubError && [400, 401, 403, 404, 409, 422].includes(cause.status)) {
             try {
-              // A rejected retry can still refer to an earlier accepted send. Check every history page.
-              let page = await client.snapshot(bindingId);
-              const checkedGeneration = page.session.generation;
-              while (!page.messages.some((message) => message.id === attempt.id)) {
-                if (!page.hasMore) {
-                  await draft.reject(attempt.id);
-                  break;
+              // Only a verified absence can release the durable retry ID.
+              if (snapshot?.sync) {
+                const found = await client.lookup(bindingId, attempt.id);
+                if (found.generation === attempt.generation && found.message === null) await draft.reject(attempt.id);
+              } else {
+                // Older bridges require the full history walk.
+                let page = await client.snapshot(bindingId);
+                const checkedGeneration = page.session.generation;
+                while (!page.messages.some((message) => message.id === attempt.id)) {
+                  if (!page.hasMore) {
+                    await draft.reject(attempt.id);
+                    break;
+                  }
+                  const before = Math.min(...page.messages.map((message) => message.createdAt));
+                  if (!page.messages.length || !Number.isFinite(before)) break;
+                  page = await client.snapshot(bindingId, before);
+                  if (
+                    page.session.generation !== checkedGeneration ||
+                    page.messages.some((message) => message.createdAt >= before)
+                  )
+                    break;
                 }
-                const before = Math.min(...page.messages.map((message) => message.createdAt));
-                if (!page.messages.length || !Number.isFinite(before)) break;
-                page = await client.snapshot(bindingId, before);
-                if (
-                  page.session.generation !== checkedGeneration ||
-                  page.messages.some((message) => message.createdAt >= before)
-                )
-                  break;
               }
             } catch {
               // Unavailable history or storage leaves delivery uncertain and preserves the original ID.
@@ -1016,19 +1167,67 @@ function Conversation({
           }
           throw cause;
         }
+        const cleared = await draft.clearIf(text, imageId, attempt.id);
+        if (cleared && imageId)
+          void releaseImage(imageId).catch(() =>
+            showToast({ style: Toast.Style.Failure, title: "Message sent, but image cache cleanup failed" }),
+          );
+        return cursor;
       },
       session.status === "ready" ? "Message queued for Agent" : "Queued — waiting for Agent",
     );
-    if (sent) {
-      const cleared = await draft.clearIf(text, imageId);
-      if (cleared && imageId)
-        await releaseImage(imageId).catch(() =>
-          showToast({ style: Toast.Style.Failure, title: "Message sent, but image cache cleanup failed" }),
-        );
-    }
     return sent;
   }
   latestSend.current = send;
+
+  async function checkDelivery() {
+    const client = feed.hub.current;
+    const prior = draft.uncertain;
+    if (!prior || !client || !snapshot?.sync || lock.current) return feed.refresh();
+    lock.current = true;
+    setBusy(true);
+    try {
+      const { message, generation: checked } = await client.lookup(bindingId, prior.id);
+      if (client !== feed.hub.current || checked !== prior.generation) return;
+      if (
+        !message ||
+        message.role !== "user" ||
+        message.id !== prior.id ||
+        message.text !== prior.text ||
+        prior.imageFingerprint !==
+          (message.image
+            ? JSON.stringify([message.image.name, message.image.mimeType, message.image.size, message.image.sha256])
+            : undefined)
+      ) {
+        await showToast({
+          style: Toast.Style.Failure,
+          title: "Delivery Still Unconfirmed",
+          message: "Check the original Agent before retrying this ID.",
+        });
+        return;
+      }
+      if (message.state === "failed") await draft.reject(prior.id);
+      else {
+        const cleared = await draft.clearIf(prior.text, prior.imageId, prior.id);
+        if (cleared && prior.imageId) await releaseImage(prior.imageId);
+      }
+      await feed.refresh();
+      await showToast({
+        style: Toast.Style.Success,
+        title: "Bridge Received Message",
+        message: messageStatus(message).explanation,
+      });
+    } catch {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Could Not Verify Delivery",
+        message: "Refresh before checking again.",
+      });
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
 
   const canAct = Boolean(
     !connectionChanged &&
@@ -1039,20 +1238,40 @@ function Conversation({
     !feed.error &&
     !busy,
   );
-  const canSend = Boolean(canAct && session?.capabilities.send && draft.ready);
-  const sendTitle = session && ["busy", "waiting"].includes(session.status) ? "Queue Message" : "Send Message";
-  const allMessages = [
-    ...new Map([...older, ...(snapshot?.messages || [])].map((message) => [message.id, message])).values(),
-  ].sort((a, b) => b.createdAt - a.createdAt);
+  const composer = nativeComposer(session, feed.connection === "live" && !feed.error);
+  const canSend = Boolean(canAct && composer.kind !== "blocked" && !draft.issue && draft.ready);
+  const sendTitle = composer.kind === "queue" ? "Queue Message" : "Send Message";
+  const allMessages = useMemo(() => {
+    const rows = snapshot?.messages ?? [];
+    if (!older.length || connectionChanged || !session || selection.generation !== generation)
+      return [...rows].reverse();
+    const combined = new Map([...older, ...rows].map((message) => [message.id, message]));
+    return [...combined.values()].sort((a, b) => b.createdAt - a.createdAt);
+  }, [snapshot?.messages, older, generation, selection.generation, connectionChanged]);
+  const cache = useMemo(() => new RowCache(), [identity, generation]);
+  const display = useMemo(() => {
+    cache.retain(new Set(allMessages.map((m) => m.id)));
+    return allMessages.map((message) =>
+      cache.get(
+        message.id,
+        message.text,
+        String(message.createdAt) + ":" + (message.image?.sha256 ?? ""),
+        () => messageMarkdown(message.text) + (message.image ? "\n\n📎 Image attached" : ""),
+        message.createdAt,
+      ),
+    );
+  }, [allMessages, cache]);
+  const selectedIndex = allMessages.findIndex((m) => m.id === currentSelection.selectedItemId);
+  const latestIndex = allMessages.findIndex((m) => m.role === "assistant");
+  const newer = latestIndex >= 0 && selectedIndex > latestIndex;
   async function loadOlder() {
     if (connectionChanged || !feed.hub.current || lock.current || !allMessages.length) return;
     lock.current = true;
     setBusy(true);
     try {
-      const page = await feed.hub.current.snapshot(
-        bindingId,
-        Math.min(...allMessages.map((message) => message.createdAt)),
-      );
+      const client = feed.hub.current;
+      const page = await client.snapshot(bindingId, allMessages.at(-1)!.createdAt, null);
+      if (client !== feed.hub.current) return;
       if (page.session.generation !== generation) {
         setOlder([]);
         await feed.refresh();
@@ -1112,8 +1331,8 @@ function Conversation({
   function openCompose(selectedImage = draft.imageId) {
     push(
       <Compose
-        text={draft.text}
-        change={draft.change}
+        text={activeDraft.current.text}
+        change={activeDraft.current.change}
         imageId={selectedImage}
         changeImage={draft.changeImage}
         imageUnavailable={
@@ -1164,14 +1383,68 @@ function Conversation({
     };
   }, [captureId, draft.ready, generation]);
 
+  const pendingReview = requests.active.find(
+    (r) =>
+      r.state === "pending" &&
+      (r.kind === "approval" ? session?.capabilities.approvals : session?.capabilities.questions),
+  );
   function commonActions() {
     return (
       <>
-        {draft.text.trim() ? (
+        {feed.connection === "offline" && !busy && !detached ? (
+          <Action title="Reconnect Bridge" icon={Icon.ArrowClockwise} onAction={feed.reconnect} />
+        ) : null}
+        {!connectionChanged && session?.online && session.uncertainMessageId && feed.connection === "live" && !busy ? (
           <Action
-            title={canSend ? sendTitle : "Send Message (Unavailable)"}
+            title="Resume Queue After Checking Agent…"
+            icon={Icon.Play}
+            onAction={async () => {
+              const client = feed.hub.current;
+              if (
+                client &&
+                (await confirmAlert({
+                  title: "Have you checked the original Agent?",
+                  message:
+                    "Confirm the Agent is idle and inspect the uncertain prompt's result. This releases queued prompts without replaying or completing the uncertain one.",
+                  primaryAction: { title: "I Checked, Resume Queue", style: Alert.ActionStyle.Destructive },
+                }))
+              ) {
+                if (client !== feed.hub.current) return;
+                await run(
+                  () =>
+                    client.mutate(bindingId, "/reconcile", {
+                      generation: session.generation,
+                      messageId: session.uncertainMessageId,
+                    }),
+                  "Queue resumed",
+                );
+              }
+            }}
+          />
+        ) : null}
+        {canAct &&
+        pendingReview &&
+        session &&
+        currentSelection.selectedItemId !== `request:${pendingReview.requestId}` ? (
+          <Action.Push
+            title={pendingReview.kind === "approval" ? "Review Pending Approval" : "Review Pending Questions"}
+            icon={Icon.QuestionMarkCircle}
+            target={
+              <InteractionReview
+                request={pendingReview}
+                bindingId={bindingId}
+                profileId={profileId}
+                connectionKey={identity}
+                generation={session.generation}
+              />
+            }
+          />
+        ) : null}
+        {draft.text.trim() && !busy && canSend && !draft.uncertain ? (
+          <Action
+            title={sendTitle}
             icon={Icon.ArrowUp}
-            onAction={() => latestSend.current(draft.text, undefined, draft.imageId)}
+            onAction={() => latestSend.current(activeDraft.current.text, generation, activeDraft.current.imageId)}
           />
         ) : null}
         <Action
@@ -1190,7 +1463,20 @@ function Conversation({
             openCompose();
           }}
         />
-        {draft.ready && !busy && !connectionChanged ? (
+        {selectedIndex >= 0 &&
+        !session?.uncertainMessageId &&
+        !draft.uncertain &&
+        !draft.issue &&
+        canAct &&
+        !requests.active.length ? (
+          <Action
+            title={fullWidth ? "Back to Split View" : "Read Full Width"}
+            icon={Icon.List}
+            shortcut={{ modifiers: ["cmd", "shift"], key: "f" }}
+            onAction={() => setFullWidth((value) => !value)}
+          />
+        ) : null}
+        {draft.ready && !busy && !connectionChanged && !draft.uncertain ? (
           <ImageActions imageId={draft.imageId} changeImage={draft.changeImage} />
         ) : null}
         {captureId && captureId !== draft.imageId ? (
@@ -1212,33 +1498,6 @@ function Conversation({
             setSelection((previous) => conversationSelection(previous, { type: "latest", messages: allMessages }));
           }}
         />
-        {!connectionChanged && session?.online && session.uncertainMessageId && feed.connection === "live" && !busy ? (
-          <Action
-            title="Resume Queue After Checking Agent…"
-            icon={Icon.Play}
-            onAction={async () => {
-              const client = feed.hub.current;
-              if (
-                client &&
-                (await confirmAlert({
-                  title: "Have you checked the original Agent?",
-                  message:
-                    "Confirm the Agent is idle and inspect the uncertain prompt's result. This releases queued prompts without replaying or completing the uncertain one.",
-                  primaryAction: { title: "I Checked, Resume Queue", style: Alert.ActionStyle.Destructive },
-                }))
-              ) {
-                await run(
-                  () =>
-                    client.mutate(bindingId, "/reconcile", {
-                      generation: session.generation,
-                      messageId: session.uncertainMessageId,
-                    }),
-                  "Queue resumed",
-                );
-              }
-            }}
-          />
-        ) : null}
         <Action
           title="Refresh Conversation"
           icon={Icon.ArrowClockwise}
@@ -1279,7 +1538,7 @@ function Conversation({
             />
           }
         />
-        {canAct && session?.capabilities.interrupt ? (
+        {canAct && session?.capabilities.interrupt && ["busy", "waiting"].includes(session.status) ? (
           <Action
             title="Interrupt Agent…"
             icon={Icon.Stop}
@@ -1314,7 +1573,8 @@ function Conversation({
     !session ||
     Boolean(feed.error) ||
     feed.connection === "offline" ||
-    !knownOnline(session);
+    !knownOnline(session) ||
+    Boolean(session?.uncertainMessageId);
   const stateText = connectionChanged
     ? "Bridge Connection Changed"
     : detached
@@ -1324,6 +1584,119 @@ function Conversation({
         : session
           ? sessionStatus(session)
           : "Session Unavailable";
+  const hasText = Boolean(draft.text.trim());
+  const actions = useMemo(commonActions, [
+    hasText,
+    draft.imageId,
+    draft.ready,
+    draft.uncertain,
+    draft.issue,
+    allMessages,
+    session,
+    busy,
+    canSend,
+    canAct,
+    fullWidth,
+    selectedIndex >= 0,
+    pendingReview,
+    requests.active.length,
+    feed.connection,
+    feed.error,
+    feed.profileName,
+    identity,
+    connectionChanged,
+    detached,
+    captureId,
+  ]);
+  const messageItems = useMemo(
+    () =>
+      allMessages.map((message, index) => {
+        const state = messageStatus(message);
+        const attention = message.state === "failed" || message.state === "unknown";
+        const icon = {
+          queued: Icon.Clock,
+          submitted: Icon.Upload,
+          accepted: Icon.CircleProgress50,
+          completed: Icon.CheckCircle,
+          failed: Icon.XMarkCircle,
+          unknown: Icon.ExclamationMark,
+        }[message.state];
+        const color =
+          message.state === "failed"
+            ? Color.Red
+            : message.state === "unknown"
+              ? Color.Orange
+              : message.state === "completed"
+                ? Color.Green
+                : Color.Blue;
+        const role = message.role === "user" ? "You" : "Agent";
+        const { time, markdown, title: summary } = display[index]!;
+        return (
+          <List.Item
+            key={message.id}
+            id={message.id}
+            title={summary || "Empty message"}
+            accessories={[
+              {
+                icon: { source: icon, tintColor: color },
+                ...(attention ? { text: { value: state.label, color } } : {}),
+                tooltip: `${role} · ${state.label} · ${time}\n${state.explanation}`,
+              },
+            ]}
+            icon={message.role === "user" ? Icon.Person : Icon.Message}
+            detail={<List.Item.Detail markdown={markdown} />}
+            actions={
+              <ActionPanel>
+                {actions}
+                <Action.Push
+                  title="Message Details"
+                  icon={Icon.Info}
+                  target={
+                    <Detail
+                      navigationTitle="Message Details · Read Only"
+                      markdown={`# Message Details\n\n${role} · ${safeMarkdown(state.label)}\n\n${safeMarkdown(time)}\n\n${safeMarkdown(state.explanation)}${message.detail ? `\n\n## Diagnostics\n\n${literal(message.detail)}` : ""}`}
+                    />
+                  }
+                />
+                <Action.CopyToClipboard
+                  title="Copy Selected Message"
+                  content={message.text}
+                  shortcut={{ modifiers: ["cmd"], key: "c" }}
+                />
+              </ActionPanel>
+            }
+          />
+        );
+      }),
+    [allMessages, display, actions],
+  );
+  if (
+    fullWidth &&
+    selectedIndex >= 0 &&
+    !unavailable &&
+    !draft.uncertain &&
+    !draft.issue &&
+    canAct &&
+    !requests.active.length
+  ) {
+    const message = allMessages[selectedIndex]!;
+    return (
+      <Detail
+        navigationTitle={`${session ? title(session) : "Conversation"} · ${newer ? "New reply · ⌘J" : "Full Width"}`}
+        markdown={display[selectedIndex]!.markdown}
+        actions={
+          <ActionPanel>
+            {actions}
+            <Action.CopyToClipboard
+              title="Copy Selected Message"
+              content={message.text}
+              shortcut={{ modifiers: ["cmd"], key: "c" }}
+            />
+          </ActionPanel>
+        }
+      />
+    );
+  }
   return (
     <List
       navigationTitle={session ? `${title(session)} · ${project(session)}` : "Argo Conversation"}
@@ -1333,43 +1706,95 @@ function Conversation({
           ? "connection-status"
           : currentSelection.selectedItemId
       }
-      onSelectionChange={(id) => setSelection((previous) => conversationSelection(previous, { type: "select", id }))}
+      onSelectionChange={(id) => {
+        if (id && id !== currentSelection.selectedItemId) navigation.current++;
+        setSelection((previous) => conversationSelection(previous, { type: "select", id }));
+      }}
       filtering={false}
       isShowingDetail
       searchText={draft.text}
       searchBarAccessory={
-        draft.imageId ? <ImageAccessory imageId={draft.imageId} changeImage={draft.changeImage} /> : undefined
+        draft.imageId && !busy && !draft.uncertain ? (
+          <ImageAccessory imageId={draft.imageId} changeImage={draft.changeImage} />
+        ) : undefined
       }
       onSearchTextChange={(text) => {
         if (draft.ready) draft.change(text);
       }}
       searchBarPlaceholder={
-        canSend
-          ? "Draft a message · Enter to send · ⌘N for multiline"
-          : "Local draft — sending requires a connected Agent"
+        progress ??
+        (draft.issue
+          ? "Draft not saved · Check storage"
+          : draft.uncertain
+            ? "Previous delivery unknown · Check before retrying"
+            : feed.loading || feed.connection === "connecting"
+              ? "Connecting · Draft stays local"
+              : !draft.ready
+                ? "Restoring local draft…"
+                : composer.hint)
       }
-      actions={<ActionPanel>{commonActions()}</ActionPanel>}
+      actions={<ActionPanel>{actions}</ActionPanel>}
     >
       <List.EmptyView
         title="Loading Conversation"
         description="Restoring your local draft and the latest Agent reply…"
         icon={Icon.Message}
       />
+      {draft.issue || (draft.uncertain && !busy) ? (
+        <List.Item
+          id="delivery-check"
+          title={draft.issue ? "Draft Storage Needs Attention" : "Check Previous Delivery"}
+          subtitle={draft.issue || "Review the original message before retrying"}
+          icon={Icon.Warning}
+          detail={
+            <List.Item.Detail
+              markdown={
+                draft.issue
+                  ? safeMarkdown(draft.issue)
+                  : "Check the original Agent. An explicit retry uses the same message ID and original attachment.\n\n" +
+                    literal(draft.uncertain?.text ?? "")
+              }
+            />
+          }
+          actions={
+            <ActionPanel>
+              <Action title="Check Latest Status" icon={Icon.ArrowClockwise} onAction={checkDelivery} />
+              {draft.uncertain && canSend ? (
+                <Action
+                  title="Retry Original Message…"
+                  onAction={async () => {
+                    const prior = draft.uncertain!;
+                    if (
+                      await confirmAlert({
+                        title: "Retry the original message?",
+                        message: "Argo will use the original ID, text and attachment. Your newer edits are kept.",
+                        primaryAction: { title: "Retry Original Message" },
+                      })
+                    )
+                      await latestSend.current(prior.text, prior.generation, prior.imageId);
+                  }}
+                />
+              ) : null}
+              {actions}
+            </ActionPanel>
+          }
+        />
+      ) : null}
       {unavailable && !feed.loading ? (
         <List.Item
           id="connection-status"
           title={stateText}
-          subtitle="Your draft is kept on this Mac"
+          subtitle={feed.connection === "offline" ? "Draft kept" : "Your draft is kept on this Mac"}
           icon={{ source: Icon.Warning, tintColor: Color.Orange }}
           detail={
             <List.Item.Detail
               markdown={`## ${safeMarkdown(stateText)}\n\n${safeMarkdown(connectionChanged ? "Open All Sessions to choose a session on the current bridge. This view keeps the original bridge’s draft and cannot send to a different connection." : feed.error || sendUnavailable(session, feed.connection === "live") || session?.detail || "Reconnect or choose another session.")}`}
             />
           }
-          actions={<ActionPanel>{commonActions()}</ActionPanel>}
+          actions={<ActionPanel>{actions}</ActionPanel>}
         />
       ) : null}
-      {!feed.loading && !unavailable && !allMessages.length && !snapshot?.interactions.length ? (
+      {!feed.loading && !unavailable && !allMessages.length && !snapshot?.interactions.length && !historyCount ? (
         <List.Item
           id="empty"
           title="Start a Conversation"
@@ -1382,7 +1807,7 @@ function Conversation({
               }
             />
           }
-          actions={<ActionPanel>{commonActions()}</ActionPanel>}
+          actions={<ActionPanel>{actions}</ActionPanel>}
         />
       ) : null}
       {requests.active.map((request) => {
@@ -1395,7 +1820,13 @@ function Conversation({
             key={request.requestId}
             id={`request:${request.requestId}`}
             title={`${request.kind === "approval" ? "Approval" : "Question"}: ${request.title}`}
-            subtitle={pending ? "Pending" : request.state === "pending" ? "expired" : request.state}
+            subtitle={
+              pending
+                ? `Pending · Expires ${new Date(request.expiresAt).toLocaleTimeString()}`
+                : request.state === "pending"
+                  ? "expired"
+                  : request.state
+            }
             icon={request.kind === "approval" ? Icon.Shield : Icon.QuestionMarkCircle}
             detail={
               <List.Item.Detail
@@ -1419,81 +1850,34 @@ function Conversation({
                   />
                 ) : null}
                 <OriginalParametersAction request={request} />
-                {commonActions()}
+                {actions}
               </ActionPanel>
             }
           />
         );
       })}
-      <List.Section title="Conversation" subtitle="Latest first">
-        {allMessages.map((message) => {
-          const state = messageStatus(message);
-          const attention = message.state === "failed" || message.state === "unknown";
-          const icon = {
-            queued: Icon.Clock,
-            submitted: Icon.Upload,
-            accepted: Icon.CircleProgress50,
-            completed: Icon.CheckCircle,
-            failed: Icon.XMarkCircle,
-            unknown: Icon.ExclamationMark,
-          }[message.state];
-          const color =
-            message.state === "failed"
-              ? Color.Red
-              : message.state === "unknown"
-                ? Color.Orange
-                : message.state === "completed"
-                  ? Color.Green
-                  : Color.Blue;
-          const role = message.role === "user" ? "You" : "Agent";
-          const time = new Date(message.createdAt).toLocaleString();
-          return (
-            <List.Item
-              key={message.id}
-              id={message.id}
-              title={message.text.replace(/\s+/g, " ").slice(0, 100) || "Empty message"}
-              accessories={[
-                {
-                  icon: { source: icon, tintColor: color },
-                  ...(attention ? { text: { value: state.label, color } } : {}),
-                  tooltip: `${role} · ${state.label} · ${time}\n${state.explanation}`,
-                },
-              ]}
-              icon={message.role === "user" ? Icon.Person : Icon.Message}
-              detail={
-                <List.Item.Detail
-                  markdown={`${messageMarkdown(message.text)}${message.image ? "\n\n📎 Image attached" : ""}`}
-                />
-              }
-              actions={
-                <ActionPanel>
-                  {commonActions()}
-                  <Action.Push
-                    title="Message Details"
-                    icon={Icon.Info}
-                    target={
-                      <Detail
-                        navigationTitle="Message Details · Read Only"
-                        markdown={`# Message Details\n\n${role} · ${safeMarkdown(state.label)}\n\n${safeMarkdown(time)}\n\n${safeMarkdown(state.explanation)}${message.detail ? `\n\n## Diagnostics\n\n${literal(message.detail)}` : ""}`}
-                      />
-                    }
-                  />
-                  <Action.CopyToClipboard
-                    title="Copy Selected Message"
-                    content={message.text}
-                    shortcut={{ modifiers: ["cmd"], key: "c" }}
-                  />
-                </ActionPanel>
-              }
-            />
-          );
-        })}
+      <List.Section
+        title="Conversation"
+        subtitle={
+          progress ??
+          (feed.connection === "offline" || feed.error
+            ? "Offline · Last synced"
+            : feed.connection === "connecting"
+              ? "Connecting…"
+              : newer
+                ? "New reply · ⌘J"
+                : session
+                  ? sessionStatus(session) + " · Latest first"
+                  : "Latest first")
+        }
+      >
+        {messageItems}
       </List.Section>
-      {requests.history.length ? (
+      {historyCount ? (
         <List.Item
           id="request-history"
           title="Approval & Question History"
-          subtitle={`${requests.history.length} completed or expired`}
+          subtitle={`${historyCount} completed or expired`}
           icon={Icon.Clock}
           detail={
             <List.Item.Detail markdown="Completed and expired requests are kept in a separate read-only history, 20 at a time. Pending and submitted requests stay above the conversation." />
@@ -1505,7 +1889,7 @@ function Conversation({
                 icon={Icon.Clock}
                 target={<RequestHistory bindingId={bindingId} profileId={profileId} connectionKey={identity} />}
               />
-              {commonActions()}
+              {actions}
             </ActionPanel>
           }
         />
@@ -1521,7 +1905,7 @@ function Conversation({
           actions={
             <ActionPanel>
               <Action title="Load Earlier Messages" icon={Icon.Clock} onAction={loadOlder} />
-              {commonActions()}
+              {actions}
             </ActionPanel>
           }
         />
@@ -1544,8 +1928,6 @@ export function SessionCommand({
   useEffect(() => {
     if (!recent && !bindingId) return;
     let active = true;
-    let hub: Hub | undefined;
-    let hcClient: HcClient | undefined;
     setLoading(true);
     setTarget(undefined);
     void (async () => {
@@ -1562,61 +1944,44 @@ export function SessionCommand({
           setNotice("Screenshot Kept — Choose a Session to Add Your Comment");
           return;
         }
-        if (reference && "kind" in reference) {
-          const client = await HcClient.connect(reference.socketPath);
-          hcClient = client;
-          try {
-            if (!active) return;
-            const terminal = await client.get(reference);
-            if (["lost", "finished", "removed"].includes(terminal.state)) {
-              if (active) setNotice("Recent Herdr Program Ended — Choose a Terminal Below");
-              return;
-            }
-            if (active) setTarget(reference);
-          } finally {
-            client.close();
-          }
+        // The destination owns validation. Mount the pinned draft immediately;
+        // no throwaway connection or session-list round trip on the common path.
+        if (reference) {
+          setTarget(reference);
           return;
         }
-        const saved = reference;
-        const selectedId = saved?.profileId ?? profileId;
-        const loaded = await loadConnection(LocalStorage, configPath, selectedId, portRange(portStart, portEnd));
+        if (bindingId && profileId && expectedKey) {
+          setTarget({ bindingId, profileId, connectionKey: expectedKey });
+          return;
+        }
+        const { connectionKey, profile } = await loadConnection(
+          LocalStorage,
+          configPath,
+          profileId,
+          portRange(portStart, portEnd),
+        );
         if (!active) return;
-        const { config, connectionKey, profile } = loaded;
-        if ((saved?.connectionKey ?? expectedKey) && (saved?.connectionKey ?? expectedKey) !== connectionKey) {
-          setNotice("Recent Bridge Identity Changed — Choose a Session Below");
-          return;
-        }
-        const id = bindingId ?? saved?.bindingId ?? (await LocalStorage.getItem<string>(recentKey(connectionKey)));
+        const id = bindingId ?? (await LocalStorage.getItem<string>(recentKey(connectionKey)));
         if (!active) return;
         if (!id) {
           setNotice("No Recent Session — Choose One Below");
-          return;
-        }
-        hub = new Hub(config);
-        const { sessions } = await hub.sessions();
-        if (!active) return;
-        if (!sessions.some((session) => session.id === id && !session.revoked)) {
-          if (saved && (await LocalStorage.getItem<string>(LAST_CONVERSATION_KEY)) === raw)
-            await LocalStorage.removeItem(LAST_CONVERSATION_KEY);
-          else if (!saved && !bindingId) await LocalStorage.removeItem(recentKey(connectionKey));
-          if (active) setNotice("Recent Session No Longer Available — Choose Another");
           return;
         }
         setTarget({ bindingId: id, profileId: profile.id, connectionKey });
       } catch {
         if (active) setNotice("Choose a Session Below — Reconnect a Source if Needed");
       } finally {
-        hub?.close();
         if (active) setLoading(false);
       }
     })();
     return () => {
       active = false;
-      hub?.close();
-      hcClient?.close();
     };
   }, [bindingId, profileId, expectedKey, recent, captureId, configPath, portStart, portEnd]);
+  const unavailable = (reason: string) => {
+    setNotice(reason);
+    setTarget(undefined);
+  };
   if (loading) return <List isLoading navigationTitle="Argo · Recent Session" />;
   return target ? (
     "kind" in target ? (
@@ -1624,12 +1989,14 @@ export function SessionCommand({
         key={hcTargetKey(target)}
         target={target}
         captureId={captureId}
+        onUnavailable={unavailable}
         onAllSessions={() => setTarget(undefined)}
       />
     ) : (
       <Conversation
         key={`${target.profileId}:${target.connectionKey}:${target.bindingId}`}
         {...target}
+        onUnavailable={unavailable}
         captureId={captureId}
       />
     )

@@ -78,8 +78,9 @@ export async function loadConnection(
   preferencePath?: string,
   profileId?: string,
   ports = portRange(),
+  batch?: { saved: BridgeProfile[]; signal: AbortSignal; discover: () => ReturnType<typeof discoverBridges> },
 ) {
-  const entries = await profiles(storage),
+  const entries = batch?.saved ?? (await profiles(storage)),
     active = profileId ?? (await storage.getItem(ACTIVE_CONNECTION_KEY));
   const saved = entries.find((item) => item.id === active);
   if (profileId && profileId !== "default" && !saved) throw new Error("This bridge connection was removed.");
@@ -95,12 +96,12 @@ export async function loadConnection(
   if (config.bridgeId) {
     let target: { url: string; bridgeId: string } | undefined;
     try {
-      target = await discoverBridge(config.url);
+      target = await discoverBridge(config.url, batch?.signal);
     } catch {
       /* Search only the configured local range, without credentials. */
     }
     if (target?.bridgeId !== config.bridgeId)
-      target = (await discoverBridges(ports)).find((item) => item.bridgeId === config.bridgeId);
+      target = (await (batch?.discover() ?? discoverBridges(ports))).find((item) => item.bridgeId === config.bridgeId);
     if (!target || target.bridgeId !== config.bridgeId)
       throw new Error("Paired bridge not found. Check ordinary port forwarding and scan again.");
     config = { ...config, url: target.url };
