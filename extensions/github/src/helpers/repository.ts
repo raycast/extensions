@@ -9,6 +9,7 @@ import { useCachedState } from "@raycast/utils";
 import { ExtendedRepositoryFieldsFragment } from "../generated/graphql";
 
 import { getErrorMessage } from "./errors";
+import { getGitHubHost } from "./github-host-preference";
 import { matchesOwnerSearchFilter } from "./repository-filter";
 
 export const WEB_IDES: {
@@ -116,7 +117,11 @@ export async function cloneAndOpen(repository: ExtendedRepositoryFieldsFragment)
 }
 
 export function useHistory(searchText: string | undefined, searchFilter: string | null) {
-  const [history, setHistory] = useCachedState<ExtendedRepositoryFieldsFragment[]>("history", []);
+  const host = getGitHubHost();
+  const [history, setHistory] = useCachedState<ExtendedRepositoryFieldsFragment[]>(
+    host.isEnterprise ? `history:${host.hostname}` : "history",
+    [],
+  );
 
   function visitRepository(repository: ExtendedRepositoryFieldsFragment) {
     const nextRepositories = [repository, ...(history?.filter((item) => item.id !== repository.id) ?? [])].slice(
@@ -280,7 +285,8 @@ export const buildGhCloneCommandArgs = (
   const gitFlags = options?.gitFlags ?? [];
   const targetDir = options?.targetDir ?? "";
 
-  const cloneArgs = ["repo", "clone", repoNameWithOwner];
+  const host = getGitHubHost();
+  const cloneArgs = ["repo", "clone", host.isEnterprise ? `${host.webUrl}/${repoNameWithOwner}` : repoNameWithOwner];
   if (targetDir) {
     cloneArgs.push(targetDir);
   }
@@ -399,8 +405,10 @@ export async function getGhAvailability(): Promise<GhAvailability> {
  * @param protocol {"https" | "ssh"} Git protocol
  * @returns {string} Formatted repository URL
  */
-export const formatRepositoryUrl = (repoNameWithOwner: string, protocol: "https" | "ssh"): string =>
-  protocol === "https" ? `https://github.com/${repoNameWithOwner}.git` : `git@github.com:${repoNameWithOwner}.git`;
+export const formatRepositoryUrl = (repoNameWithOwner: string, protocol: "https" | "ssh"): string => {
+  const { webUrl, hostname } = getGitHubHost();
+  return protocol === "https" ? `${webUrl}/${repoNameWithOwner}.git` : `git@${hostname}:${repoNameWithOwner}.git`;
+};
 
 /**
  * Rewrite relative links and images in a README so they render correctly in a

@@ -1,5 +1,9 @@
 # GitHub Changelog
 
+## [GitHub Enterprise Support] - {PR_MERGE_DATE}
+
+- Add an optional GitHub URL preference so the extension can connect to GitHub Enterprise Server and GitHub Enterprise Cloud with data residency. A personal access token is required when it is set.
+
 ## [Shorter Unread Notifications Menu] - 2026-12-11
 
 - The Unread Notifications menu bar shows at most 10 notifications by default, with a "more" item that opens Notifications. Set the number with the new Max Notifications preference.

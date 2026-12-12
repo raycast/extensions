@@ -9,6 +9,7 @@ import {
   MenuBarSubmenu,
 } from "./components/Menu";
 import { IssueState, PullRequestState } from "./generated/graphql";
+import { getGitHubHost } from "./helpers/github-host-preference";
 import { withGitHubClient } from "./helpers/withGithubClient";
 import { useStarsTracker } from "./hooks/useStarsTracker";
 import { useViewerStats } from "./hooks/useViewerStats";
@@ -77,10 +78,11 @@ function MyStatsMenu() {
     return value === undefined ? undefined : formatNumber(value);
   })();
 
+  const webUrl = getGitHubHost().webUrl;
   const login = data?.profile.login;
-  const profileUrl = data?.profile.url ?? (login ? `https://github.com/${login}` : "https://github.com");
+  const profileUrl = data?.profile.url ?? (login ? `${webUrl}/${login}` : webUrl);
   const searchUrl = (type: "pullrequests" | "issues" | "commits", query: string) =>
-    `https://github.com/search?type=${type}&q=${encodeURIComponent(query)}`;
+    `${webUrl}/search?type=${type}&q=${encodeURIComponent(query)}`;
   const partialTooltip = "Aggregated over the top 100 owned repositories by stars";
 
   const menuBarIcon: Image.ImageLike =
@@ -315,17 +317,17 @@ function MyStatsMenu() {
                   <MenuBarItem
                     title="Repositories"
                     icon={Icon.Folder}
-                    onAction={() => open(`https://github.com/orgs/${org.login}/repositories`)}
+                    onAction={() => open(`${webUrl}/orgs/${org.login}/repositories`)}
                   />
                   <MenuBarItem
                     title="People"
                     icon={Icon.PersonCircle}
-                    onAction={() => open(`https://github.com/orgs/${org.login}/people`)}
+                    onAction={() => open(`${webUrl}/orgs/${org.login}/people`)}
                   />
                   <MenuBarItem
                     title="Projects"
                     icon={Icon.Goal}
-                    onAction={() => open(`https://github.com/orgs/${org.login}/projects`)}
+                    onAction={() => open(`${webUrl}/orgs/${org.login}/projects`)}
                   />
                 </MenuBarSubmenu>
               ))}
