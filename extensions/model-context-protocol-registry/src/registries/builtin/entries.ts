@@ -7,8 +7,7 @@ import type { RegistryEntry } from "./types";
 const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
-
-  {
+    {
     name: "neuro-home",
     title: "Neuro Home",
     description:
@@ -8515,4 +8514,5 @@ export const COMMUNITY_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://myjoyu.com/mcp"],
     },
     remoteUrl: "https://myjoyu.com/mcp",
-  },];
+  },
+];
