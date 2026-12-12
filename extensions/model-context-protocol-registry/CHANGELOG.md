@@ -1,4 +1,7 @@
 # Model Context Protocol Registry Changelog
+## [Add myjoyu MCP Server] - 2026-12-12
+
+- Add myjoyu to the community registry (18+).
 
 ## [Add Neuro Home and NeurLead AI CRM MCP Servers] - 2026-12-11
 
