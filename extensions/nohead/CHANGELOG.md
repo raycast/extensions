@@ -1,5 +1,12 @@
 # Nohead Changelog
 
+## [Record view, asset pickers and sign-out] - {PR_MERGE_DATE}
+
+- Opening a record shows its title, then its text and fields together once they load, rather than plain text and IDs that change a moment later.
+- A record form's asset fields offer only uploaded assets of the types the field takes, and @nohead finds only uploaded assets.
+- A connection removed in Nohead signs you out: the next command opens sign-in.
+- A form submitted twice quickly saves once, and a deleted record's schedule shows an error rather than none.
+
 ## [Initial Version] - 2026-12-08
 
 - Sign in with your Nohead account, choosing the projects Raycast may use.

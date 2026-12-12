@@ -1,9 +1,9 @@
 import type { Tool } from "@raycast/api"
 import { liveFields } from "../lib/fields"
-import { nohead } from "../lib/nohead"
+import { listCollections } from "../lib/nohead"
 import type { Change } from "../lib/permissions"
-import { collectionsOf, projectAllowing, recordSummary } from "../lib/tools"
-import { explain, parseData, shorten } from "../lib/tool-values"
+import { changeRecord, projectAllowing } from "../lib/tools"
+import { parseData, shorten } from "../lib/tool-values"
 
 type Input = {
   /** The project's ID, from get-projects. */
@@ -26,7 +26,7 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
   const data = parseData(input.data)
   // Before asking: a sign-in or role that can't create it says so instead.
   await projectAllowing(input.projectId, allowing(input))
-  const collection = (await collectionsOf(input.projectId)).find((c) => c.id === input.collectionId)
+  const collection = (await listCollections(input.projectId)).find((c) => c.id === input.collectionId)
   const fields = collection?.fields ?? []
   const names = new Map(liveFields(fields).map((f) => [f.key, f.name]))
   const what = collection ? `this ${collection.name} record` : "this record"
@@ -50,21 +50,9 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
  * Read the collection's fields with get-collections first.
  */
 export default async function tool(input: Input) {
-  await projectAllowing(input.projectId, allowing(input))
   const data = parseData(input.data)
-  const client = nohead(input.projectId)
-  try {
-    // Before the change, so a failed lookup can't hide a change that was made.
-    const collections = await collectionsOf(input.projectId)
-    const record = await client.records.create(input.collectionId, {
-      data,
-      publish: input.publish ?? false,
-    })
-    return recordSummary(
-      record,
-      collections.find((c) => c.id === record.collection_id)
-    )
-  } catch (error) {
-    throw explain(error)
-  }
+  const { summary } = await changeRecord(input.projectId, allowing(input), (records) =>
+    records.create(input.collectionId, { data, publish: input.publish ?? false })
+  )
+  return summary
 }

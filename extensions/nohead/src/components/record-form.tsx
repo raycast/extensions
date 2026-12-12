@@ -5,17 +5,19 @@ import {
   type Collection,
   type Field,
   type NoheadRecord,
+  type RecordData,
 } from "@nohead/sdk"
 import { Action, ActionPanel, Form, Icon, open, showToast, Toast, useNavigation, type Image } from "@raycast/api"
 import { useCachedPromise, usePromise } from "@raycast/utils"
-import { useRef, useState } from "react"
-import { accepts } from "../lib/assets"
+import { useState } from "react"
+import { choosable } from "../lib/assets"
 import { may } from "../lib/auth"
 import { showFailure } from "../lib/data"
 import { coverField, liveFields, recordTitle } from "../lib/fields"
 import { editable, placeholder, toFormValue, writtenData, type FormValue } from "../lib/form-values"
 import { nohead, type Project } from "../lib/nohead"
 import { picturesOf } from "../lib/preview"
+import { useBusy } from "../lib/use-busy"
 import { assetIcon } from "./assets"
 
 /** How many records or assets a relation or asset field offers to pick. */
@@ -75,20 +77,23 @@ function RecordFields(props: FormProps) {
     () => base.original ?? Object.fromEntries(fields.map((f) => [f.key, toFormValue(f, null)]))
   )
   const [errors, setErrors] = useState<Record<string, string>>({})
-  const [saving, setSaving] = useState(false)
-  const busy = useRef(false)
+  const [saving, once] = useBusy()
   const choices = useChoices(props, values)
   const canPublish = may("records:publish", project)
 
-  async function save(publish: boolean) {
-    if (busy.current) return
-    const current = base.record
-    const written = writtenData(fields, values, base.original)
-    if (written.errors) return setErrors(written.errors)
-    const changed = Object.keys(written.data).length > 0
-    if (current && !changed && !publish) return pop()
-    busy.current = true
-    setSaving(true)
+  // A value to fix, or nothing to save, returns at once: the form never shows as busy.
+  const save = (publish: boolean) =>
+    once(() => {
+      const current = base.record
+      const written = writtenData(fields, values, base.original)
+      if (written.errors) return void setErrors(written.errors)
+      const changed = Object.keys(written.data).length > 0
+      if (current && !changed && !publish) return void pop()
+      return write(current, written.data, publish)
+    })
+
+  async function write(current: NoheadRecord | undefined, data: RecordData, publish: boolean) {
+    const changed = Object.keys(data).length > 0
     const verb = record ? "Saved" : "Created"
     const toast = await showToast({
       style: Toast.Style.Animated,
@@ -98,15 +103,11 @@ function RecordFields(props: FormProps) {
     let saved: NoheadRecord | undefined
     let step: "save" | "publish" = "save"
     try {
-      if (!current)
-        saved = await records.create(collection.id, {
-          data: written.data,
-          publish,
-        })
+      if (!current) saved = await records.create(collection.id, { data, publish })
       else {
         saved = current
         if (changed) {
-          saved = await records.update(current.id, { data: written.data }, { ifMatch: current.revision })
+          saved = await records.update(current.id, { data }, { ifMatch: current.revision })
           setBase({ record: saved, original: values })
         }
         if (publish) {
@@ -139,9 +140,6 @@ function RecordFields(props: FormProps) {
           new Error("Close the form and edit the record again to start from the latest.")
         )
       else await showFailure(current ? "Couldn’t save" : "Couldn’t create", error)
-    } finally {
-      busy.current = false
-      setSaving(false)
     }
   }
 
@@ -208,9 +206,9 @@ const pickable = (fields: Field[]) => liveFields(fields).filter((f) => f.type ==
 
 /**
  * What relation and asset fields offer: the newest records of the
- * collection a relation points at, and the newest assets an asset field
- * takes, and before them what the field already holds that isn't among
- * those.
+ * collection a relation points at, and the newest uploaded assets of the
+ * types an asset field takes, and before them what the field already holds
+ * that isn't among those.
  */
 function useChoices(props: FormProps, values: Record<string, FormValue>) {
   const { project, collection, collections } = props
@@ -229,9 +227,18 @@ function useChoices(props: FormProps, values: Record<string, FormValue>) {
       const targets = [...new Set(fields.map((f) => targetOf(f)).filter((c) => c !== undefined))]
       // Each record with its cover, as the lists show it.
       const expandOf = (target: Collection) => [coverField(target.fields)?.key ?? []].flat()
+      // The types an asset field takes, as the API filters by them: any, when none.
+      const typesOf = (field: Field) => (field.type === "asset" && field.configuration.accepted_types) || []
+      const typeLists = [...new Set(fields.filter((f) => f.type === "asset").map((f) => typesOf(f).join(",")))]
       // Each list once, however many fields offer it.
       const [assets, newest] = await Promise.all([
-        fields.some((f) => f.type === "asset") ? client.assets.list({ limit: CHOICES }).then((page) => page.data) : [],
+        Promise.all(
+          typeLists.map((types) =>
+            client.assets
+              .list({ limit: CHOICES, content_type: types ? types.split(",") : undefined })
+              .then((page) => [types, page.data] as const)
+          )
+        ).then((pages) => new Map(pages)),
         Promise.all(
           targets.map((target) =>
             client.records
@@ -249,7 +256,8 @@ function useChoices(props: FormProps, values: Record<string, FormValue>) {
         fields.map(async (field) => {
           const ids = held[field.key] ?? []
           if (field.type === "asset") {
-            const offered = assets.filter((a) => accepts(field.configuration.accepted_types, a.content_type))
+            const types = typesOf(field)
+            const offered = (assets.get(types.join(",")) ?? []).filter((a) => choosable(a, types))
             const extra = await Promise.all(
               ids.filter((id) => !offered.some((a) => a.id === id)).map((id) => client.assets.get(id).catch(() => null))
             )

@@ -22,6 +22,7 @@ import { may, signInAllows } from "../lib/auth"
 import { messageOf } from "../lib/data"
 import { nohead, web, type Project } from "../lib/nohead"
 import { assetsUrl } from "../lib/urls"
+import { useBusy } from "../lib/use-busy"
 import { PROJECT_ICON } from "./projects"
 import { Problem } from "./problem"
 
@@ -104,25 +105,14 @@ function UploadFields(props: UploadProps & { projects: Project[]; first: Project
   )
   const project = projects.find((p) => p.id === projectId) ?? props.first
   // Once at a time: a second ⌘↵ mid-upload would upload the files again.
-  const [uploading, setUploading] = useState(false)
-  const busy = useRef(false)
+  const [uploading, once] = useBusy()
   const { handleSubmit, itemProps, reset, setValue, values } = useForm<Values>({
     initialValues: { files: [], alt: "" },
     validation: {
       files: (value) =>
         !value || value.length === 0 ? "Choose a file" : value.every(isFile) ? undefined : "Choose files, not folders",
     },
-    async onSubmit(values) {
-      if (busy.current) return false
-      busy.current = true
-      setUploading(true)
-      try {
-        return await upload(values)
-      } finally {
-        busy.current = false
-        setUploading(false)
-      }
-    },
+    onSubmit: async (values) => (await once(() => upload(values))) ?? false,
   })
 
   async function upload({ files, alt }: Values): Promise<boolean> {

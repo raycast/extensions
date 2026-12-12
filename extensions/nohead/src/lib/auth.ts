@@ -81,6 +81,8 @@ interface TokenResponse {
 /** Nohead refused the sign-in itself, as opposed to failing to answer. */
 class SignInError extends Error {}
 
+const SIGNED_OUT = "Signed out of Nohead: open the command again to sign in."
+
 async function tokenRequest(params: Record<string, string>): Promise<TokenResponse> {
   const response = await fetch(`${API}/oauth/token`, {
     method: "POST",
@@ -91,7 +93,12 @@ async function tokenRequest(params: Record<string, string>): Promise<TokenRespon
   const body = (await response.json().catch(() => null)) as
     (TokenResponse & { error?: string; error_description?: string }) | null
   if (!response.ok || !body?.access_token) {
-    const message = body?.error_description ?? `Nohead refused the sign-in (${response.status})`
+    // A revoked or used-up grant ends the connection, which the next
+    // command opens again: say that, not the OAuth server's wording.
+    const message =
+      body?.error === "invalid_grant"
+        ? SIGNED_OUT
+        : (body?.error_description ?? `Nohead refused the sign-in (${response.status})`)
     // An OAuth error (a revoked or used-up grant) ends the connection; an
     // outage or a deploy answers otherwise, and is worth trying again.
     const refused = (response.status === 400 || response.status === 401) && typeof body?.error === "string"
@@ -160,6 +167,22 @@ export async function accessToken(): Promise<string> {
     })
     .finally(() => (refreshing = undefined))
   return refreshing
+}
+
+/**
+ * `fetch` for the API's requests. A 401 means the token they carried no
+ * longer works: the connection was revoked, though the token hadn't
+ * expired. Unless a refresh replaced it meanwhile, the tokens go, so the
+ * next command signs in again.
+ */
+export const apiFetch: typeof fetch = async (input, init) => {
+  const response = await fetch(input, init)
+  if (response.status === 401) {
+    const sent = new Headers(init?.headers).get("Authorization")
+    const saved = await client().getTokens()
+    if (saved?.accessToken && sent === `Bearer ${saved.accessToken}`) await client().removeTokens()
+  }
+  return response
 }
 
 /** Whether a token expires within `margin` milliseconds, or has. */
