@@ -139,11 +139,13 @@ export async function refreshActiveOffice(): Promise<Office | undefined> {
 
 /** The membership to open: default office, then the active office, then the first. */
 export function preferredMembership(person: Person, db?: Database, activeOfficeId?: string): Membership {
-  const defaultId = db ? getDefaultOffice(db, getOffices(), activeOfficeId)?.id : undefined;
+  const offices = getOffices();
+  const defaultId = db ? getDefaultOffice(db, offices, activeOfficeId)?.id : undefined;
   const candidates = person.memberships.map((membership) => ({
     membership,
     officeId: membership.officeId,
     active: membership.user.lifecycle === "active",
+    mine: offices.some((o) => o.id === membership.officeId && o.myUserId === membership.userId),
   }));
   return chooseMembership(candidates, defaultId, activeOfficeId).membership;
 }

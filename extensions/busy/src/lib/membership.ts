@@ -8,15 +8,18 @@ export function pickDefaultOfficeId(officeIds: string[], savedId?: string, activ
 /**
  * Picks which membership to open for a person: default office, then the active
  * office, then the first. Active memberships win over inactive ones; if none is
- * active the same order applies to all of them.
+ * active the same order applies to all of them. Your own users (`mine`) win over
+ * other accounts merged into you, so your bookings are read for the right user.
  */
-export function chooseMembership<T extends { officeId: string; active: boolean }>(
+export function chooseMembership<T extends { officeId: string; active: boolean; mine?: boolean }>(
   memberships: T[],
   defaultId?: string,
   activeId?: string,
 ): T {
-  const active = memberships.filter((m) => m.active);
-  const pool = active.length > 0 ? active : memberships;
+  const mine = memberships.filter((m) => m.mine);
+  const candidates = mine.length > 0 ? mine : memberships;
+  const active = candidates.filter((m) => m.active);
+  const pool = active.length > 0 ? active : candidates;
   return (
     (defaultId !== undefined ? pool.find((m) => m.officeId === defaultId) : undefined) ??
     (activeId !== undefined ? pool.find((m) => m.officeId === activeId) : undefined) ??

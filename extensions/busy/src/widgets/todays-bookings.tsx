@@ -51,7 +51,7 @@ async function load(): Promise<State> {
 }
 
 export default function TodaysBookings() {
-  const { data, error, revalidate } = usePromise(load, [], { onError: (e) => console.error(e) });
+  const { data, error, isLoading, revalidate } = usePromise(load, [], { onError: (e) => console.error(e) });
   // "Now" and "Next" move with the clock, also while the card stays visible.
   useEffect(() => {
     const timer = setInterval(revalidate, 60_000);
@@ -69,11 +69,11 @@ export default function TodaysBookings() {
     />
   );
 
-  if (state.kind === "loading") return <Widget.Stats isLoading />;
+  if (state.kind === "loading") return <Widget.Stats isLoading={isLoading || !data} />;
   if (state.kind === "login") {
     return (
       <Widget.Stats
-        isLoading={false}
+        isLoading={isLoading}
         actions={
           <ActionPanel>
             <Action title="Open Extension Preferences" onAction={openExtensionPreferences} />
@@ -87,7 +87,7 @@ export default function TodaysBookings() {
   if (state.kind === "loginExpired") {
     return (
       <Widget.Stats
-        isLoading={false}
+        isLoading={isLoading}
         actions={
           <ActionPanel>
             <Action title="Open Extension Preferences" onAction={openExtensionPreferences} />
@@ -100,7 +100,7 @@ export default function TodaysBookings() {
   }
   if (state.kind === "empty") {
     return (
-      <Widget.Stats isLoading={false} actions={<ActionPanel>{refreshAction}</ActionPanel>}>
+      <Widget.Stats isLoading={isLoading} actions={<ActionPanel>{refreshAction}</ActionPanel>}>
         <Widget.EmptyState title="No bookings fetched yet" subtitle="Refresh Busy Data" />
       </Widget.Stats>
     );
@@ -108,7 +108,7 @@ export default function TodaysBookings() {
 
   if (state.kind === "failed") {
     return (
-      <Widget.Stats isLoading={false} actions={<ActionPanel>{refreshAction}</ActionPanel>}>
+      <Widget.Stats isLoading={isLoading} actions={<ActionPanel>{refreshAction}</ActionPanel>}>
         <Widget.EmptyState title="Could not fetch your bookings" subtitle="Refresh Busy Data" />
       </Widget.Stats>
     );
@@ -120,7 +120,7 @@ export default function TodaysBookings() {
   const stale = day.stale ? { isStale: true, tooltip } : {};
   return (
     <Widget.Stats
-      isLoading={false}
+      isLoading={isLoading}
       actions={
         <ActionPanel>
           {timeline && <Action.OpenInBrowser title="Open My Timeline" url={timeline} onOpen={() => markUsed()} />}
