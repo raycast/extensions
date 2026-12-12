@@ -49,7 +49,7 @@ export interface PrayerTime {
 type PrayerKey = keyof PrayerTime;
 
 // Malaysia is UTC+8 year-round, so the zone is fixed and needs no tz database.
-const MALAYSIA_OFFSET_MS = 8 * 60 * 60 * 1000;
+export const MALAYSIA_OFFSET_MS = 8 * 60 * 60 * 1000;
 
 // Local Date whose wall-clock fields equal Malaysia time at `ms`, so date-fns formatting shows Malaysia time on any computer.
 function malaysiaWallClock(ms: number): Date {

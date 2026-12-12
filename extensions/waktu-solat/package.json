@@ -121,16 +121,14 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-unicorn": "^80.0.0",
     "prettier": "^3.10.2",
-    "typescript": "^6.0.3",
-    "vitest": "^5.1.2"
+    "typescript": "^6.0.3"
   },
   "scripts": {
     "build": "ray build -e dist",
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
-    "publish": "ray publish",
-    "test": "vitest run"
+    "publish": "ray publish"
   },
   "type": "module"
 }

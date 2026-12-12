@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Icon, launchCommand, LaunchType, Widget } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useEffect } from "react";
-import { loadStoredPrayerStatus } from "../lib/prayer-times";
+import { loadStoredPrayerStatus, MALAYSIA_OFFSET_MS } from "../lib/prayer-times";
 
 export default function PrayerCountdown() {
   const { data, isLoading, revalidate } = usePromise(() => loadStoredPrayerStatus({ showErrorToast: false }));
@@ -14,6 +14,20 @@ export default function PrayerCountdown() {
     const timeout = setTimeout(() => void revalidate(), delay);
     return () => clearTimeout(timeout);
   }, [next, revalidate]);
+
+  useEffect(() => {
+    let timeout: ReturnType<typeof setTimeout>;
+    const scheduleMidnightRefresh = () => {
+      const day = 24 * 60 * 60 * 1000;
+      const delay = day - ((Date.now() + MALAYSIA_OFFSET_MS) % day) + 1000;
+      timeout = setTimeout(() => {
+        void revalidate();
+        scheduleMidnightRefresh();
+      }, delay);
+    };
+    scheduleMidnightRefresh();
+    return () => clearTimeout(timeout);
+  }, [revalidate]);
 
   let title = "Prayer countdown unavailable";
   if (data) title = data.current ? `${data.current.label} · ${data.current.value}` : "No prayer started yet";
