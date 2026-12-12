@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Color, Icon, List, showToast, Toast } from "@raycast/api";
-import { useCachedPromise, usePromise } from "@raycast/utils";
-import { useEffect, useRef, useState } from "react";
+import { showFailureToast, useCachedPromise, usePromise } from "@raycast/utils";
+import { useState } from "react";
 import {
   ChosenMetric,
   defaultChoice,
@@ -9,15 +9,13 @@ import {
   getBrowsedProject,
   getChosenMetrics,
   getOrganizations,
-  getProjectData,
+  getProjectsData,
   isSignedIn,
   MAX_METRICS,
   Metric,
   metricIcon,
   Organization,
-  ProjectData,
   ProjectRef,
-  readProjectData,
   saveBrowsedProject,
   saveChosenMetrics,
   signIn,
@@ -25,7 +23,6 @@ import {
   SignedOutError,
   siteUrl,
   widgetItems,
-  writeProjectData,
   writeSnapshot,
 } from "./lib/logsninja";
 
@@ -50,16 +47,19 @@ async function loadStored(): Promise<{ chosen: ChosenMetric[] | null; browsed?: 
   return { chosen, browsed };
 }
 
+// Failures show in the view too. A lost session shows the sign-in view instead.
+function reportError(error: Error) {
+  if (!(error instanceof SignedOutError)) {
+    showFailureToast(error, { title: "Couldn't load LogsNinja" });
+  }
+}
+
 export default function ChooseMetrics() {
-  const account = useCachedPromise(loadOrganizations);
+  const account = useCachedPromise(loadOrganizations, [], { onError: reportError });
   const stored = usePromise(loadStored);
-  const organizations = account.data ?? [];
   const [chosenChange, setChosenChange] = useState<ChosenMetric[]>();
   const [browsedChange, setBrowsedChange] = useState<ProjectRef>();
-  // Metrics already fetched last time are shown at once, then refreshed once per project.
-  const [projectData, setProjectData] = useState<Record<string, ProjectData>>(readProjectData);
-  const [pending, setPending] = useState(0);
-  const fetched = useRef(new Set<string>());
+  const organizations = account.data ?? [];
 
   const projectName = (projectId: string) =>
     organizations.flatMap((organization) => organization.projects).find((project) => project.id === projectId)?.name;
@@ -75,47 +75,32 @@ export default function ChooseMetrics() {
     stored.data?.chosen && stored.data.chosen.length > 0 && !stored.data.chosen.some(exists)
       ? null
       : (stored.data?.chosen ?? null);
-  const usesDefault = ready && chosenChange === undefined && storedChosen === null;
+  const ownChoice = chosenChange ?? storedChosen;
+  const usesDefault = ready && ownChoice === null;
+  const browsed = !ready ? undefined : [browsedChange, stored.data?.browsed, ownChoice?.[0], fallback].find(exists);
+
+  // The projects the view shows: the browsed one, and those in the widget. Cached, so they show at once.
+  const needed = new Map<string, ProjectRef>();
+  for (const project of [browsed, ...(ownChoice ?? []), usesDefault ? fallback : undefined]) {
+    if (exists(project)) {
+      needed.set(project.projectId, { orgId: project.orgId, projectId: project.projectId });
+    }
+  }
+  const neededProjects = [...needed.values()].sort((a, b) => a.projectId.localeCompare(b.projectId));
+  const projects = useCachedPromise(getProjectsData, [neededProjects], {
+    execute: ready && neededProjects.length > 0,
+    keepPreviousData: true,
+    onError: reportError,
+  });
+  const projectData = projects.data ?? {};
+
   // Until the user chooses, the widget shows the first project's dashboard metrics.
   const chosen: ChosenMetric[] = !ready
     ? []
-    : (chosenChange ??
-      storedChosen ??
+    : (ownChoice ??
       (fallback && projectData[fallback.projectId] ? defaultChoice(fallback, projectData[fallback.projectId]) : []));
-  const browsed = !ready ? undefined : [browsedChange, stored.data?.browsed, chosen[0], fallback].find(exists);
 
-  const needed = new Map<string, ProjectRef>();
-  [browsed, ...chosen, usesDefault ? fallback : undefined].forEach((project) => {
-    if (project) {
-      needed.set(project.projectId, project);
-    }
-  });
-  const neededRef = useRef(needed);
-  neededRef.current = needed;
-  const neededKey = [...needed.keys()].sort().join(",");
-
-  useEffect(() => {
-    for (const project of neededRef.current.values()) {
-      if (fetched.current.has(project.projectId)) {
-        continue;
-      }
-      fetched.current.add(project.projectId);
-      setPending((count) => count + 1);
-      getProjectData(project)
-        .then((data) =>
-          setProjectData((previous) => {
-            const next = { ...previous, [project.projectId]: data };
-            writeProjectData(next);
-            return next;
-          }),
-        )
-        // A deleted project, or one no longer shared with this account: its metrics drop out.
-        .catch(() => {})
-        .finally(() => setPending((count) => count - 1));
-    }
-  }, [neededKey]);
-
-  if (account.data === null) {
+  if (account.data === null || projects.error instanceof SignedOutError) {
     return (
       <List>
         <List.EmptyView
@@ -130,6 +115,7 @@ export default function ChooseMetrics() {
                 onAction={async () => {
                   await signIn();
                   account.revalidate();
+                  projects.revalidate();
                 }}
               />
             </ActionPanel>
@@ -160,11 +146,20 @@ export default function ChooseMetrics() {
   // Like the widget, rows name their project only when the widget mixes several.
   const severalProjects = new Set(current.map((item) => item.projectId)).size > 1;
 
+  const isLoading = account.isLoading || stored.isLoading || projects.isLoading;
+  // A failed load shows in place of the list, with a way to try again.
+  const failure = account.error && !account.data ? account : projects.error && !projects.data ? projects : undefined;
+
+  // The list and the widget change only once the choice is saved.
   async function update(next: ChosenMetric[]) {
-    setChosenChange(next);
-    // Written first and synchronously, so the widget can draw the new choice the moment Root Search shows.
+    try {
+      await saveChosenMetrics(next);
+    } catch (error) {
+      await showFailureToast(error, { title: "Couldn't save the metrics" });
+      return;
+    }
     writeSnapshot(widgetItems(next, metricsByProject), true);
-    await saveChosenMetrics(next);
+    setChosenChange(next);
   }
 
   async function toggle(item: ChosenMetric) {
@@ -198,8 +193,13 @@ export default function ChooseMetrics() {
     if (!browsed || (orgId === browsed.orgId && projectId === browsed.projectId)) {
       return;
     }
+    try {
+      await saveBrowsedProject({ orgId, projectId });
+    } catch (error) {
+      await showFailureToast(error, { title: "Couldn't open the project" });
+      return;
+    }
     setBrowsedChange({ orgId, projectId });
-    await saveBrowsedProject({ orgId, projectId });
   }
 
   function actions(item: ChosenMetric, inWidget: boolean) {
@@ -248,8 +248,6 @@ export default function ChooseMetrics() {
               await signOut();
               setChosenChange(undefined);
               setBrowsedChange(undefined);
-              setProjectData({});
-              fetched.current.clear();
               account.revalidate();
               stored.revalidate();
             }}
@@ -284,7 +282,7 @@ export default function ChooseMetrics() {
 
   return (
     <List
-      isLoading={account.isLoading || stored.isLoading || pending > 0}
+      isLoading={isLoading}
       searchBarPlaceholder="Search metrics"
       searchBarAccessory={
         // Only rendered once the project is known: an empty dropdown would select the first project when
@@ -306,7 +304,22 @@ export default function ChooseMetrics() {
         ) : undefined
       }
     >
-      <List.EmptyView icon={Icon.BarChart} title="No metrics yet" description="Send a metric to see it here" />
+      {failure ? (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Couldn't load your metrics"
+          description={failure.error?.message}
+          actions={
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={() => failure.revalidate()} />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        !isLoading && (
+          <List.EmptyView icon={Icon.BarChart} title="No metrics yet" description="Send a metric to see it here" />
+        )
+      )}
       <List.Section
         title="In the Widget"
         subtitle={

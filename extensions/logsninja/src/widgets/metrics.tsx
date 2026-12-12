@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Icon, launchCommand, LaunchType, Widget } from "@raycast/api";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   clearSnapshot,
   formatValue,
@@ -7,41 +7,58 @@ import {
   readSnapshot,
   signIn,
   siteUrl,
+  Snapshot,
   updatedAgo,
   WidgetData,
   writeSnapshot,
 } from "../lib/logsninja";
 
+// The manifest's interval, applied by the widget itself while its card stays on screen.
+const REFRESH_MS = 15 * 60 * 1000;
+
 type State = { data?: WidgetData; isLoading: boolean; failed: boolean };
 
-// A choice just made in Choose Metrics is drawn at once, then refreshed. Otherwise the last values are drawn
-// while fresh ones load.
+function snapshotData(snapshot: Snapshot): WidgetData {
+  return { signedIn: true, hasProject: true, items: snapshot.items };
+}
+
+// The last values, or a choice just made in Choose Metrics, are drawn at once. The card stays loading until
+// fresh values arrive, so Raycast never saves it half-loaded.
 function initialState(): State {
   const snapshot = readSnapshot();
-  if (!snapshot) {
-    return { isLoading: true, failed: false };
-  }
-  if (snapshot.fromCommand) {
+  if (snapshot?.fromCommand) {
     writeSnapshot(snapshot.items, false, snapshot.at);
   }
-  return {
-    data: { signedIn: true, hasProject: true, items: snapshot.items },
-    isLoading: !snapshot.fromCommand,
-    failed: false,
-  };
+  return { data: snapshot && snapshotData(snapshot), isLoading: true, failed: false };
 }
 
 export default function Metrics() {
   const [state, setState] = useState(initialState);
-  const shownAt = useRef(readSnapshot()?.at ?? 0);
+  const runs = useRef(0);
+  const startedAt = useRef(0);
 
-  const load = useCallback(async () => {
-    const startedAt = Date.now();
+  // Draws a choice just made in Choose Metrics, then loads its fresh values.
+  function showChoice(snapshot: Snapshot) {
+    writeSnapshot(snapshot.items, false, snapshot.at);
+    setState((previous) => ({ ...previous, data: snapshotData(snapshot) }));
+    load();
+  }
+
+  async function load() {
+    const run = ++runs.current;
+    const started = Date.now();
+    startedAt.current = started;
+    setState((previous) => ({ ...previous, isLoading: true }));
     try {
       const data = await loadWidgetData();
-      // Something newer was drawn meanwhile, such as a choice made in Choose Metrics: the load it started wins.
+      // A newer load is running, and it finishes the card.
+      if (run !== runs.current) {
+        return;
+      }
+      // A choice made in Choose Metrics during this load wins over these values.
       const latest = readSnapshot();
-      if (latest && latest.at >= startedAt) {
+      if (latest?.fromCommand && latest.at >= started) {
+        showChoice(latest);
         return;
       }
       if (data.signedIn) {
@@ -49,30 +66,28 @@ export default function Metrics() {
       } else {
         clearSnapshot();
       }
-      shownAt.current = readSnapshot()?.at ?? 0;
       setState({ data, isLoading: false, failed: false });
     } catch {
-      setState((previous) => ({ ...previous, isLoading: false, failed: true }));
+      if (run === runs.current) {
+        setState((previous) => ({ ...previous, isLoading: false, failed: true }));
+      }
     }
-  }, []);
+  }
 
   useEffect(() => {
     load();
-  }, [load]);
-
-  // While the card stays on screen, pick up a choice made in Choose Metrics in the meantime.
-  useEffect(() => {
+    // While the card stays on screen: draw a choice made in Choose Metrics at once, and refresh the values
+    // as the manifest's interval does for a hidden card.
     const timer = setInterval(() => {
       const snapshot = readSnapshot();
-      if (snapshot?.fromCommand && snapshot.at > shownAt.current) {
-        shownAt.current = snapshot.at;
-        writeSnapshot(snapshot.items, false, snapshot.at);
-        setState((previous) => ({ ...previous, data: { signedIn: true, hasProject: true, items: snapshot.items } }));
+      if (snapshot?.fromCommand) {
+        showChoice(snapshot);
+      } else if (Date.now() - startedAt.current >= REFRESH_MS) {
         load();
       }
     }, 250);
     return () => clearInterval(timer);
-  }, [load]);
+  }, []);
 
   const { data, isLoading, failed } = state;
 
@@ -99,10 +114,10 @@ export default function Metrics() {
   }
 
   const items = data?.items ?? [];
-  // Metrics from several projects carry their project's name, after theirs so a cut keeps the metric.
-  const severalProjects = new Set(items.map((item) => item.projectId)).size > 1;
   const firstProjectId = items[0]?.projectId;
   const dashboardUrl = siteUrl(firstProjectId ? `/my/home?project_id=${firstProjectId}` : "/my/home");
+  // Metrics from several projects carry their project's name, after theirs so a cut keeps the metric.
+  const severalProjects = new Set(items.map((item) => item.projectId)).size > 1;
 
   // Stats draw each value large with its name under it; the emoji goes in front of the name.
   return (

@@ -7,7 +7,6 @@ const SITE_LOCALES = ["en", "fr", "es", "vi"];
 const CHOSEN_KEY = "chosen-metrics";
 const BROWSED_KEY = "browsed-project";
 const SNAPSHOT_KEY = "widget-snapshot";
-const PROJECT_DATA_KEY = "project-data";
 const cache = new Cache();
 
 // Raycast shows at most 12 items in a widget.
@@ -187,6 +186,24 @@ export async function getProjectData(project: ProjectRef): Promise<ProjectData> 
   return { metrics, dashboardIds };
 }
 
+// Several projects' metrics and dashboards, by project ID. Projects deleted, or no longer shared with this
+// account, are left out.
+export async function getProjectsData(projects: ProjectRef[]): Promise<Record<string, ProjectData>> {
+  const entries = await Promise.all(
+    projects.map(async (project) => {
+      try {
+        return [project.projectId, await getProjectData(project)] as const;
+      } catch (error) {
+        if (error instanceof NotFoundError) {
+          return undefined;
+        }
+        throw error;
+      }
+    }),
+  );
+  return Object.fromEntries(entries.filter((entry) => entry !== undefined));
+}
+
 // Chosen metrics with their current values, in the chosen order. Deleted metrics are left out.
 export function widgetItems(
   chosen: ChosenMetric[],
@@ -261,16 +278,6 @@ export function writeSnapshot(items: WidgetItem[], fromCommand: boolean, at = Da
 
 export function clearSnapshot(): void {
   cache.remove(SNAPSHOT_KEY);
-}
-
-// Metrics and dashboards already fetched by Choose Metrics, shown at once the next time it opens.
-export function readProjectData(): Record<string, ProjectData> {
-  const stored = cache.get(PROJECT_DATA_KEY);
-  return stored ? (JSON.parse(stored) as Record<string, ProjectData>) : {};
-}
-
-export function writeProjectData(data: Record<string, ProjectData>): void {
-  cache.set(PROJECT_DATA_KEY, JSON.stringify(data));
 }
 
 // Same thousands separator as the LogsNinja dashboard, keeping the value's own decimals: 584640 → 584'640.
