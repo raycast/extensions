@@ -1,4 +1,4 @@
-import type { Database } from "./store";
+import type { Database } from "./db-model.ts";
 
 /**
  * Older databases are keyed by the office names typed into preferences ("Oslo")
@@ -52,7 +52,7 @@ function renameOffice(db: Database, from: string, to: string, hash: (value: stri
   }
   if (db.lastActiveOffice === from) db.lastActiveOffice = to;
 
-  // "Office:Name" merge rules.
+  // "Office:userId" merge rules.
   for (const key of Object.keys(db.overrides.canonicalMappings)) {
     if (!key.startsWith(`${from}:`)) continue;
     const target = `${to}:${key.slice(from.length + 1)}`;
@@ -93,11 +93,10 @@ function renameOffice(db: Database, from: string, to: string, hash: (value: stri
 
 /** Folds legacy rows into the office's current rows: your choices win, leavers are kept. */
 function mergeRows(current: Database["offices"][string], legacy: Database["offices"][string]): void {
-  const byId = new Map(Object.values(current).map((row) => [row.id, row]));
-  for (const [name, old] of Object.entries(legacy)) {
-    const row = byId.get(old.id);
+  for (const [id, old] of Object.entries(legacy)) {
+    const row = current[id];
     if (!row) {
-      current[name] ??= old;
+      current[id] = old;
       continue;
     }
     row.hidden = row.hidden || old.hidden;

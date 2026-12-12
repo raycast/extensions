@@ -1,4 +1,4 @@
-import { Cache } from "@raycast/api";
+import { Cache, LocalStorage } from "@raycast/api";
 import { BUSY_API_URL, FIREBASE_TOKEN_URL, Office, getLogin } from "./config";
 import {
   type BookingEntry,
@@ -8,10 +8,13 @@ import {
   parsePlanner,
   parseProjects,
 } from "./bookings-store";
-import { getOffices, syncOffices } from "./offices";
+import { clearOffices, getOffices, syncOffices } from "./offices";
 
 const cache = new Cache({ namespace: "busy-auth" });
-const TOKEN_KEY = "access-token";
+/** Where the access token was kept before: Cache is plain files, so it moved to LocalStorage. */
+const LEGACY_TOKEN_KEY = "access-token";
+/** LocalStorage (encrypted by Raycast): the access token and the account it belongs to. */
+const TOKEN_KEY = "busy-access-token";
 /** Set when Busy refused the login, so the widget and search can say so after a background run. */
 const AUTH_ERROR_KEY = "authError";
 const TIMEOUT_MS = 20_000;
@@ -32,23 +35,50 @@ function clearAuthError(): void {
 /** Busy answered 403: you may not see this, or the workspace is not the active one. */
 export class BusyNoAccessError extends Error {}
 
-interface CachedToken {
+interface StoredToken {
   token: string;
   expiresAt: number;
-  /** Which refresh token produced it, so a changed preference invalidates the cache. */
+  /** Which refresh token produced it, so a changed preference invalidates it. */
   source: string;
+  /** The Firebase user the token is for: the Busy account. */
+  userId?: string;
+}
+
+function loginSource(): string | undefined {
+  try {
+    return getLogin().refreshToken.slice(-12);
+  } catch {
+    return undefined;
+  }
+}
+
+async function storedToken(): Promise<StoredToken | undefined> {
+  if (cache.has(LEGACY_TOKEN_KEY)) cache.remove(LEGACY_TOKEN_KEY);
+  const raw = await LocalStorage.getItem<string>(TOKEN_KEY);
+  if (!raw) return undefined;
+  try {
+    return JSON.parse(raw) as StoredToken;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The Busy account of the login in preferences, once a token has been fetched with it.
+ * Undefined right after the login changed, until Busy has been asked.
+ */
+export async function currentAccountId(): Promise<string | undefined> {
+  const stored = await storedToken();
+  return stored && stored.source === loginSource() ? stored.userId : undefined;
 }
 
 async function getAccessToken(force = false): Promise<string> {
   const { refreshToken, apiKey } = getLogin();
   const source = refreshToken.slice(-12);
+  const previous = await storedToken();
 
-  if (!force) {
-    const cached = cache.get(TOKEN_KEY);
-    if (cached) {
-      const parsed = JSON.parse(cached) as CachedToken;
-      if (parsed.source === source && parsed.expiresAt > Date.now() + 60_000) return parsed.token;
-    }
+  if (!force && previous && previous.source === source && previous.expiresAt > Date.now() + 60_000) {
+    return previous.token;
   }
 
   const response = await fetch(`${FIREBASE_TOKEN_URL}?key=${encodeURIComponent(apiKey)}`, {
@@ -63,9 +93,17 @@ async function getAccessToken(force = false): Promise<string> {
     throw error;
   }
   if (!response.ok) throw new Error(`Could not log in to Busy (${response.status}).`);
-  const json = (await response.json()) as { access_token: string; expires_in?: string };
+  const json = (await response.json()) as { access_token: string; expires_in?: string; user_id?: string };
   const expiresIn = Number(json.expires_in ?? 3600) * 1000;
-  cache.set(TOKEN_KEY, JSON.stringify({ token: json.access_token, expiresAt: Date.now() + expiresIn, source }));
+  // Another account: its offices are not yours. Saved people and bookings are checked by account.
+  if (previous?.userId && json.user_id && previous.userId !== json.user_id) clearOffices();
+  const next: StoredToken = {
+    token: json.access_token,
+    expiresAt: Date.now() + expiresIn,
+    source,
+    userId: json.user_id,
+  };
+  await LocalStorage.setItem(TOKEN_KEY, JSON.stringify(next));
   clearAuthError();
   return json.access_token;
 }

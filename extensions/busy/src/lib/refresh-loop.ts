@@ -74,6 +74,15 @@ export function stopDecision(atStart: UseMarks, now: UseMarks): StopDecision {
   return "continue";
 }
 
+/**
+ * What a run should do: a background run stops on any use; a run you started only stops
+ * when you switch workspace yourself, and then leaves Busy where you put it.
+ */
+export function runDecision(background: boolean, atStart: UseMarks, now: UseMarks): StopDecision {
+  const decision = stopDecision(atStart, now);
+  return background || decision === "stopHere" ? decision : "continue";
+}
+
 export interface PollOptions {
   intervalMs: number;
   timeoutMs: number;

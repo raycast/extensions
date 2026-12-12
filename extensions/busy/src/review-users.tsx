@@ -1,4 +1,15 @@
-import { Action, ActionPanel, Color, Icon, List, Toast, confirmAlert, showToast, Keyboard } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Color,
+  Icon,
+  List,
+  Toast,
+  confirmAlert,
+  showToast,
+  Keyboard,
+  openExtensionPreferences,
+} from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useEffect } from "react";
 import { markUsed, openMembership } from "./lib/busy";
@@ -11,12 +22,16 @@ const inQueue = (u: OfficeUser) => u.lifecycle === "active" && !u.hidden && !u.r
 
 export default function ReviewUsers() {
   useEffect(markUsed, []);
-  const { data: db, isLoading, revalidate } = usePromise(loadDatabase);
+  const { data: db, isLoading, error, revalidate } = usePromise(loadDatabase);
   const offices = getOffices().filter((o) => db?.offices[o.name]);
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Pick an office to review…">
-      <List.EmptyView icon={Icon.TwoPeople} title="No users yet" description="Run Refresh Busy Data first." />
+      {error ? (
+        <LoadError error={error} retry={revalidate} />
+      ) : (
+        <List.EmptyView icon={Icon.TwoPeople} title="No users yet" description="Run Refresh Busy Data first." />
+      )}
       {offices.map((office) => {
         const users = db!.offices[office.name];
         const queue = Object.values(users).filter(inQueue).length;
@@ -48,16 +63,32 @@ export default function ReviewUsers() {
   );
 }
 
-function OfficeReview({ office, officeId }: { office: string; officeId: string }) {
-  const { data, isLoading, mutate } = usePromise(loadDatabase);
-  const rows = Object.entries(data?.offices[office] ?? {})
-    .filter(([, u]) => inQueue(u))
-    .sort(([a], [b]) => a.localeCompare(b, "nb"));
+function LoadError({ error, retry }: { error: Error; retry: () => void }) {
+  return (
+    <List.EmptyView
+      icon={{ source: Icon.Warning, tintColor: Color.Red }}
+      title="Could not load users"
+      description={error.message}
+      actions={
+        <ActionPanel>
+          <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={retry} />
+          <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+        </ActionPanel>
+      }
+    />
+  );
+}
 
-  async function decide(names: string[], keep: boolean) {
+function OfficeReview({ office, officeId }: { office: string; officeId: string }) {
+  const { data, isLoading, error, mutate, revalidate } = usePromise(loadDatabase);
+  const rows = Object.values(data?.offices[office] ?? {})
+    .filter(inQueue)
+    .sort((a, b) => a.name.localeCompare(b.name, "nb") || a.id.localeCompare(b.id));
+
+  async function decide(users: OfficeUser[], keep: boolean) {
     const update = updateDatabase((d) => {
-      for (const name of names) {
-        const row = d.offices[office]?.[name];
+      for (const { id } of users) {
+        const row = d.offices[office]?.[id];
         if (!row) continue;
         if (keep) row.reviewed = true;
         else row.hidden = true;
@@ -67,7 +98,9 @@ function OfficeReview({ office, officeId }: { office: string; officeId: string }
     await showToast({
       style: Toast.Style.Success,
       title:
-        names.length === 1 ? `${keep ? "Kept" : "Hid"} ${names[0]}` : `${keep ? "Kept" : "Hid"} ${names.length} users`,
+        users.length === 1
+          ? `${keep ? "Kept" : "Hid"} ${users[0].name}`
+          : `${keep ? "Kept" : "Hid"} ${users.length} users`,
     });
   }
 
@@ -77,26 +110,30 @@ function OfficeReview({ office, officeId }: { office: string; officeId: string }
       navigationTitle={`Review ${office}`}
       searchBarPlaceholder={`${rows.length} users left in ${office}`}
     >
-      {data && (
-        <List.EmptyView icon={{ source: Icon.CheckCircle, tintColor: Color.Green }} title={`${office} is reviewed`} />
+      {error ? (
+        <LoadError error={error} retry={revalidate} />
+      ) : (
+        data && (
+          <List.EmptyView icon={{ source: Icon.CheckCircle, tintColor: Color.Green }} title={`${office} is reviewed`} />
+        )
       )}
-      {rows.map(([name, user]) => {
-        const membership: Membership = { office, officeId, userId: user.id, name, user };
+      {rows.map((user) => {
+        const membership: Membership = { office, officeId, userId: user.id, name: user.name, user };
         return (
           <List.Item
-            key={name}
-            title={name}
+            key={user.id}
+            title={user.name}
             subtitle={`ID ${user.id}`}
             icon={Icon.Person}
             actions={
               <ActionPanel>
-                <Action title="Keep" icon={Icon.Check} onAction={() => decide([name], true)} />
+                <Action title="Keep" icon={Icon.Check} onAction={() => decide([user], true)} />
                 <Action
                   title="Hide from List"
                   icon={Icon.EyeDisabled}
                   style={Action.Style.Destructive}
                   shortcut={{ modifiers: ["cmd"], key: "backspace" }}
-                  onAction={() => decide([name], false)}
+                  onAction={() => decide([user], false)}
                 />
                 <Action
                   title="Open in Busy"
@@ -111,10 +148,7 @@ function OfficeReview({ office, officeId }: { office: string; officeId: string }
                   shortcut={{ modifiers: ["cmd", "shift"], key: "enter" }}
                   onAction={async () => {
                     if (await confirmAlert({ title: `Keep all ${rows.length} remaining users in ${office}?` })) {
-                      await decide(
-                        rows.map(([n]) => n),
-                        true,
-                      );
+                      await decide(rows, true);
                     }
                   }}
                 />

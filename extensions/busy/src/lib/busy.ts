@@ -2,6 +2,7 @@ import { Cache, Toast, environment, open, showHUD, showToast } from "@raycast/ap
 import { join } from "path";
 import {
   BusyNoAccessError,
+  currentAccountId,
   fetchActiveOffice,
   fetchMe,
   fetchMyEntries,
@@ -13,10 +14,12 @@ import {
 } from "./api";
 import {
   type BookingEntry,
+  type BookingsFile,
   type DayCapacity,
   type OfficeBookings,
   allOfficesFresh,
   detectOthersHidden,
+  forAccount,
   localDate,
   officeBookingsStale,
   putOffice,
@@ -26,8 +29,8 @@ import {
 import { Office, timelineUrl } from "./config";
 import { adoptLegacyOffice } from "./legacy-offices";
 import { chooseMembership } from "./membership";
-import { type UseMarks, pollUntil, runRefreshLoop, stopDecision } from "./refresh-loop";
-import { ensureOffices, getOffices, officeByName, syncOffices } from "./offices";
+import { type UseMarks, pollUntil, runDecision, runRefreshLoop } from "./refresh-loop";
+import { ensureOffices, getOffices, officeById, officeByName, syncOffices } from "./offices";
 import {
   Database,
   Membership,
@@ -58,7 +61,7 @@ export async function getActiveOffice(): Promise<Office | undefined> {
  * Profile). A background refresh running now stops and leaves Busy where you put it.
  */
 export async function switchOffice(office: Office): Promise<boolean> {
-  markUserSwitched();
+  markUserSwitched(office.id);
   return switchOfficeQuietly(office);
 }
 
@@ -182,6 +185,7 @@ export function hasData(db: Database): boolean {
 const state = new Cache();
 const LAST_USED_KEY = "lastUsedAt";
 const USER_SWITCHED_KEY = "userSwitchedAt";
+const USER_TARGET_KEY = "userSwitchedTo";
 const LOCK_KEY = "refreshLock";
 const EVER_REFRESHED_KEY = "everRefreshed";
 const FIRST_REFRESH_ATTEMPT_KEY = "firstRefreshAttemptAt";
@@ -190,6 +194,11 @@ const LOCK_STALE_MS = 2 * 60_000;
 /** Where today's bookings are saved, next to busy-db.json. */
 export function bookingsFile(): string {
   return join(environment.supportPath, "busy-bookings.json");
+}
+
+/** Today's saved bookings, when they were fetched with the Busy account you are logged in as. */
+export async function readSavedBookings(today: string): Promise<BookingsFile | undefined> {
+  return forAccount(readBookings(bookingsFile(), today), await currentAccountId());
 }
 
 /** Notes that you are using the extension, so a background refresh waits. */
@@ -207,7 +216,8 @@ export function lastUsedAt(): number | undefined {
 }
 
 /** Notes that you switched workspace yourself, so a running refresh leaves Busy there. */
-function markUserSwitched(): void {
+function markUserSwitched(officeId: string): void {
+  state.set(USER_TARGET_KEY, officeId);
   state.set(USER_SWITCHED_KEY, String(Date.now()));
 }
 
@@ -301,7 +311,7 @@ async function fetchOfficeBookings(
 /** Today's bookings for the active office, when the saved ones are stale. Never switches workspace. */
 async function refreshActiveBookings(office: Office): Promise<void> {
   const today = localDate(new Date());
-  if (!officeBookingsStale(readBookings(bookingsFile(), today), office.id, Date.now())) return;
+  if (!officeBookingsStale(await readSavedBookings(today), office.id, Date.now())) return;
   // A full refresh holds the lock while it switches workspaces: leave it to that one.
   const lock = takeLock();
   if (!lock) return;
@@ -311,15 +321,20 @@ async function refreshActiveBookings(office: Office): Promise<void> {
     const bookings = await fetchOfficeBookings(office, today, me.canViewOthersTimeline);
     // If the workspace changed meanwhile, the answers may not be this office's.
     if ((await fetchMe()).activeWorkspaceId !== office.id) return;
-    saveOffice(today, office.id, () => bookings);
+    saveOffice(today, office.id, () => bookings, await currentAccountId());
   } finally {
     releaseLock(lock);
   }
 }
 
-function saveOffice(today: string, officeId: string, update: (previous?: OfficeBookings) => OfficeBookings) {
+function saveOffice(
+  today: string,
+  officeId: string,
+  update: (previous?: OfficeBookings) => OfficeBookings,
+  accountId: string | undefined,
+) {
   const file = bookingsFile();
-  writeBookings(file, putOffice(readBookings(file, today), today, officeId, update, nowIso()));
+  writeBookings(file, putOffice(readBookings(file, today), today, officeId, update, nowIso(), accountId));
 }
 
 /**
@@ -344,23 +359,27 @@ async function refreshEverything(
       const ids = getOffices().map((o) => o.id);
       const today = localDate(new Date());
       // The one we waited for fetched everything just now: no need to switch through again.
-      if (allOfficesFresh(readBookings(bookingsFile(), today), ids, Date.now(), JUST_REFRESHED_MS)) {
+      if (allOfficesFresh(await readSavedBookings(today), ids, Date.now(), JUST_REFRESHED_MS)) {
         return { total: 0, failed: [], upToDate: true };
       }
     }
     const offices = await syncOffices();
+    const account = await currentAccountId();
     const active = await fetchActiveOffice();
     const home = background
       ? getDefaultOffice(await loadDatabase(), offices, active?.id)
       : await ensureDefaultOffice(active?.id);
     const today = localDate(new Date());
     // In the background, you using the extension stops the run before the next office and
-    // it goes back to the default office; a workspace switch you made yourself is left alone.
+    // it goes back to the default office. A workspace switch you made yourself stops any run,
+    // also one you started, and Busy is left where you put it.
     const marksAtStart = useMarks();
+    const decide = () => runDecision(background, marksAtStart, useMarks());
+    let userTookOver = false;
 
     let total = 0;
     const failed = await runRefreshLoop(offices, home?.id ?? "", {
-      shouldStop: background ? () => stopDecision(marksAtStart, useMarks()) : undefined,
+      shouldStop: decide,
       onStart: (office, index, count) => {
         lock = String(Date.now()); // still alive: a long run must not look stale
         state.set(LOCK_KEY, lock);
@@ -368,27 +387,40 @@ async function refreshEverything(
       },
       switchTo: async (office) => {
         await switchOfficeQuietly(office);
+        // You switched while this switch was on its way: it may have landed after yours.
+        if (decide() === "stopHere") {
+          userTookOver = true;
+          const yours = officeById(state.get(USER_TARGET_KEY) ?? "");
+          if (yours && yours.id !== office.id) await switchOfficeQuietly(yours);
+        }
       },
       fetchOffice: async (office) => {
+        if (userTookOver) return;
         const me = await fetchMe();
         if (me.activeWorkspaceId !== office.id) throw new Error(`Busy did not switch to ${office.name}.`);
         total += await applyOfficeUsers(office, offices);
         const bookings = await fetchOfficeBookings(office, today, me.canViewOthersTimeline);
-        saveOffice(today, office.id, () => bookings);
+        saveOffice(today, office.id, () => bookings, account);
       },
       onError: (office, error) => {
         console.error(`Refresh failed for ${office.name}`, error);
-        saveOffice(today, office.id, (previous) => ({
-          ...(previous ?? {
-            fetchedAt: nowIso(),
-            othersHidden: false,
-            entries: [],
-            mine: [],
-            capacity: {},
-            projects: {},
+        saveOffice(
+          today,
+          office.id,
+          (previous) => ({
+            // Never fetched: no time, so it is not taken for fresh data.
+            ...(previous ?? {
+              fetchedAt: "",
+              othersHidden: false,
+              entries: [],
+              mine: [],
+              capacity: {},
+              projects: {},
+            }),
+            error: errorText(error),
           }),
-          error: errorText(error),
-        }));
+          account,
+        );
       },
     });
 

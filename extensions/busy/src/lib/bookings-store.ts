@@ -42,6 +42,8 @@ export interface OfficeBookings {
 export interface BookingsFile {
   /** Local date the bookings are for, YYYY-MM-DD. */
   date: string;
+  /** The Busy account (Firebase user) the bookings were fetched with. */
+  accountId?: string;
   fetchedAt: string;
   /** Workspace ID → bookings. */
   offices: Record<string, OfficeBookings>;
@@ -118,17 +120,27 @@ export function writeBookings(file: string, data: BookingsFile): void {
   renameSync(tmp, file);
 }
 
-/** A copy of `existing` (or a new file when it is for another day) with one office replaced. */
+/**
+ * A copy of `existing` (or a new file when it is for another day or another account) with
+ * one office replaced.
+ */
 export function putOffice(
   existing: BookingsFile | undefined,
   today: string,
   officeId: string,
   update: (previous: OfficeBookings | undefined) => OfficeBookings,
   now: string,
+  accountId?: string,
 ): BookingsFile {
-  const offices = existing?.date === today ? { ...existing.offices } : {};
+  const sameAccount = !accountId || !existing?.accountId || existing.accountId === accountId;
+  const offices = existing?.date === today && sameAccount ? { ...existing.offices } : {};
   offices[officeId] = update(offices[officeId]);
-  return { date: today, fetchedAt: now, offices };
+  return { date: today, accountId: accountId ?? existing?.accountId, fetchedAt: now, offices };
+}
+
+/** `file` when it was fetched with `accountId`, the account you are logged in as. */
+export function forAccount(file: BookingsFile | undefined, accountId: string | undefined): BookingsFile | undefined {
+  return file && accountId && file.accountId === accountId ? file : undefined;
 }
 
 /**

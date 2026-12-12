@@ -24,6 +24,11 @@ export async function syncOffices(): Promise<Office[]> {
   return offices;
 }
 
+/** Forgets the offices, after a login with another account. */
+export function clearOffices(): void {
+  cache.remove(OFFICES_KEY);
+}
+
 /** Cached offices, or a fetch when there are none yet. */
 export async function ensureOffices(): Promise<Office[]> {
   const cached = getOffices();

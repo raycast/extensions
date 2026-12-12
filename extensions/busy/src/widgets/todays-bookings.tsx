@@ -1,8 +1,8 @@
 import { Action, ActionPanel, LaunchType, Widget, launchCommand, openExtensionPreferences } from "@raycast/api";
 import { useEffect, useState } from "react";
 import { authErrorMessage } from "../lib/api";
-import { localDate, readBookings } from "../lib/bookings-store";
-import { bookingsFile, markUsed } from "../lib/busy";
+import { localDate } from "../lib/bookings-store";
+import { markUsed, readSavedBookings } from "../lib/busy";
 import { getLogin, timelineUrl } from "../lib/config";
 import { LoginError } from "../lib/login";
 import { myDay } from "../lib/my-day";
@@ -16,7 +16,8 @@ type State =
   | { kind: "login" }
   | { kind: "loginExpired" }
   | { kind: "empty" }
-  | { kind: "ready"; day: ReturnType<typeof myDay>; fetchedAt: string; timeline?: string };
+  | { kind: "failed" }
+  | { kind: "ready"; day: ReturnType<typeof myDay>; timeline?: string };
 
 const hours = (h: number) => `${h.toFixed(1)} h`;
 
@@ -32,17 +33,18 @@ function hasLogin(): boolean {
 
 async function load(): Promise<State> {
   const now = new Date();
-  const file = readBookings(bookingsFile(), localDate(now));
+  const file = await readSavedBookings(localDate(now));
   const kind = widgetKind({ hasLogin: hasLogin(), authError: authErrorMessage(), hasBookings: file !== undefined });
   if (kind === "login") return { kind: "login" };
   if (kind === "loginExpired") return { kind: "loginExpired" };
   if (!file) return { kind: "empty" };
   const offices = getOffices();
+  const day = myDay(file, offices, now);
+  if (day.noData) return { kind: "failed" };
   const office = getDefaultOffice(await loadDatabase(), offices);
   return {
     kind: "ready",
-    day: myDay(file, offices, now),
-    fetchedAt: file.fetchedAt,
+    day,
     timeline: office ? timelineUrl(office.id, office.myUserId) : undefined,
   };
 }
@@ -50,12 +52,17 @@ async function load(): Promise<State> {
 export default function TodaysBookings() {
   const [state, setState] = useState<State>({ kind: "loading" });
   useEffect(() => {
-    load()
-      .then(setState)
-      .catch((error) => {
-        console.error(error);
-        setState({ kind: "empty" });
-      });
+    const update = () =>
+      load()
+        .then(setState)
+        .catch((error) => {
+          console.error(error);
+          setState({ kind: "failed" });
+        });
+    update();
+    // "Now" and "Next" move with the clock, also while the card stays visible.
+    const timer = setInterval(update, 60_000);
+    return () => clearInterval(timer);
   }, []);
 
   const refreshAction = (
@@ -105,8 +112,18 @@ export default function TodaysBookings() {
     );
   }
 
-  const { day, fetchedAt, timeline } = state;
-  const stale = day.stale ? { isStale: true, tooltip: `Updated ${clockTime(fetchedAt)}` } : {};
+  if (state.kind === "failed") {
+    return (
+      <Widget.Stats isLoading={false} actions={<ActionPanel>{refreshAction}</ActionPanel>}>
+        <Widget.EmptyState title="Could not fetch your bookings" subtitle="Refresh Busy Data" />
+      </Widget.Stats>
+    );
+  }
+
+  const { day, timeline } = state;
+  const updated = day.fetchedAt ? `Updated ${clockTime(day.fetchedAt)}` : "Not updated";
+  const tooltip = day.failed.length ? `${updated}. The last fetch failed for some offices.` : updated;
+  const stale = day.stale ? { isStale: true, tooltip } : {};
   return (
     <Widget.Stats
       isLoading={false}
