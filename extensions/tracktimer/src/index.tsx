@@ -11,9 +11,12 @@ import {
 import { showFailureToast } from "@raycast/utils";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type ActiveTimer, ApiError, type TimeEntry } from "./api";
-import { displayColor, duration, recentEntries } from "./model";
+import { displayColor, duration, recentEntries, timerTitle } from "./model";
 import { session } from "./session";
 import TimerForm from "./timer-form";
+
+const PAGE_SIZE = 5;
+type History = { entries: TimeEntry[]; nextCursor: string | null };
 
 export default function Command() {
   const [connection] = useState(session);
@@ -24,6 +27,7 @@ export default function Command() {
   const [timer, setTimer] = useState<ActiveTimer | null>(initial.timer ?? null);
   const [entries, setEntries] = useState<TimeEntry[]>(initial.history?.entries ?? []);
   const [cursor, setCursor] = useState<string | null>(initial.history?.nextCursor ?? null);
+  const [limit, setLimit] = useState(PAGE_SIZE);
   const [pending, setPending] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>();
@@ -36,6 +40,36 @@ export default function Command() {
   const [selectedItemId, setSelectedItemId] = useState<string>();
   const busy = useRef(false);
   const refreshVersion = useRef(0);
+  const fillRecent = useCallback(
+    async (history: History, running: ActiveTimer | null, target: number, version: number) => {
+      let choices = recentEntries(history.entries, running);
+      let next = history.nextCursor;
+      const visited = new Set<string>();
+      while (version === refreshVersion.current) {
+        // Keep each page and its retry cursor even if the next request fails.
+        setEntries(choices);
+        setCursor(next);
+        setLimit(target);
+        if (choices.length >= target || !next) return;
+        if (visited.has(next)) throw new Error("Could not continue timer history.");
+        visited.add(next);
+        const page = await connection.api.getEntries(next);
+        choices = recentEntries([...choices, ...page.entries], running);
+        next = page.nextCursor;
+      }
+    },
+    [connection],
+  );
+  const clearUnauthorized = useCallback((error: unknown) => {
+    if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+      // A timer request still in flight must not restore revoked account data.
+      ++refreshVersion.current;
+      setLoading(false);
+      setTimer(null);
+      setEntries([]);
+      setCursor(null);
+    }
+  }, []);
   const refresh = useCallback(
     async (afterMutation = false, force = false) => {
       if (busy.current && !afterMutation) return;
@@ -46,42 +80,42 @@ export default function Command() {
         if (version !== refreshVersion.current) return;
         setPending(savedPending);
         const [active, history] = await Promise.all([
-          connection.api.getTimer(force),
+          connection.api.getTimer(force).then((current) => {
+            // Stop must work even while the first history page is still loading.
+            if (version === refreshVersion.current) {
+              setTimer(current);
+              setElapsed(current?.elapsedSeconds ?? 0);
+            }
+            return current;
+          }),
           connection.api.getEntries(undefined, force),
         ]);
+        if (version !== refreshVersion.current) return;
+        await fillRecent(history, active, PAGE_SIZE, version);
         if (version !== refreshVersion.current) return;
         const latestPending = Boolean(await connection.pending());
         if (version !== refreshVersion.current) return;
         setPending(latestPending);
-        setTimer(active);
-        setElapsed(active?.elapsedSeconds ?? 0);
-        setEntries(history.entries);
-        setCursor(history.nextCursor);
         setError(undefined);
       } catch (e) {
-        if (
-          version === refreshVersion.current &&
-          e instanceof ApiError &&
-          (e.status === 401 || e.status === 403)
-        ) {
-          setTimer(null);
-          setEntries([]);
-          setCursor(null);
-        }
-        if (version === refreshVersion.current)
-          setError(e instanceof Error ? e.message : "Unable to load timers.");
+        if (version !== refreshVersion.current) return;
+        clearUnauthorized(e);
+        setError(e instanceof Error ? e.message : "Unable to load timers.");
       } finally {
         if (version === refreshVersion.current) setLoading(false);
       }
     },
-    [connection],
+    [connection, fillRecent, clearUnauthorized],
   );
   useEffect(() => {
     void refresh();
     const id = setInterval(() => {
       if (!busy.current) void refresh();
     }, 60_000);
-    return () => clearInterval(id);
+    return () => {
+      ++refreshVersion.current;
+      clearInterval(id);
+    };
   }, [refresh]);
   useEffect(() => {
     if (!timer && !optimistic?.timer) return;
@@ -130,6 +164,7 @@ export default function Command() {
     }
   }
   const visibleTimer = optimistic ? optimistic.timer : timer;
+  const choices = recentEntries(entries, visibleTimer);
   const blockedAction = mutating ? (
     <Action
       title="Timer Action Is Still Saving"
@@ -205,7 +240,7 @@ export default function Command() {
         <List.Section title="Running">
           <List.Item
             id="current-timer"
-            title={visibleTimer.note || visibleTimer.projectName}
+            title={timerTitle(visibleTimer)}
             subtitle={`${visibleTimer.clientName} · ${visibleTimer.projectName}`}
             icon={{ source: Icon.CircleFilled, tintColor: displayColor(visibleTimer.color) }}
             accessories={[
@@ -259,10 +294,10 @@ export default function Command() {
         </List.Section>
       )}
       <List.Section title="Recent timers" subtitle="Starting replaces your current timer">
-        {recentEntries(entries).map((entry) => (
+        {choices.slice(0, limit).map((entry) => (
           <List.Item
             key={entry.id}
-            title={entry.note?.trim() || entry.projectName}
+            title={timerTitle(entry)}
             subtitle={`${entry.clientName} · ${entry.projectName}`}
             keywords={[entry.clientName, entry.projectName, entry.note ?? ""]}
             icon={{ source: Icon.CircleFilled, tintColor: displayColor(entry.color) }}
@@ -295,7 +330,7 @@ export default function Command() {
           />
         ))}
       </List.Section>
-      {cursor && (
+      {!loading && !mutating && (cursor || choices.length > limit) && (
         <List.Item
           title="Load older timers"
           icon={Icon.ChevronDown}
@@ -305,17 +340,23 @@ export default function Command() {
                 title="Load More"
                 onAction={async () => {
                   if (busy.current) return;
-                  busy.current = true;
+                  // History reads can be superseded by a timer action.
+                  const version = ++refreshVersion.current;
                   setLoading(true);
                   try {
-                    const page = await connection.api.getEntries(cursor);
-                    setEntries((previous) => [...previous, ...page.entries]);
-                    setCursor(page.nextCursor);
+                    await fillRecent(
+                      { entries, nextCursor: cursor },
+                      timer,
+                      choices.length < limit ? limit : limit + PAGE_SIZE,
+                      version,
+                    );
+                    if (version === refreshVersion.current) setError(undefined);
                   } catch (error) {
+                    if (version !== refreshVersion.current) return;
+                    clearUnauthorized(error);
                     await showFailureToast(error, { title: "Could not load older timers" });
                   } finally {
-                    busy.current = false;
-                    setLoading(false);
+                    if (version === refreshVersion.current) setLoading(false);
                   }
                 }}
               />

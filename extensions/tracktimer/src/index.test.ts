@@ -75,6 +75,54 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+it("shows five recent choices immediately and appends the next five in one action", async () => {
+  const choices = Array.from({ length: 10 }, (_, index) => ({
+    ...entry,
+    id: String(index),
+    note: `Task ${index}`,
+  }));
+  mocks.getEntries
+    .mockResolvedValueOnce({ entries: choices.slice(0, 5), nextCursor: "older" })
+    .mockResolvedValueOnce({ entries: choices.slice(5), nextCursor: null });
+  render(createElement(Command));
+  expect(await screen.findAllByText("Start Timer Again")).toHaveLength(5);
+  expect(mocks.getEntries).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByText("Load More"));
+  await screen.findByRole("region", { name: "Task 9" });
+  expect(mocks.getEntries).toHaveBeenLastCalledWith("older");
+  expect(screen.getAllByText("Start Timer Again")).toHaveLength(10);
+  expect(screen.queryByText("Load More")).toBeNull();
+});
+
+it("fills a short first page and keeps extra choices for the next action", async () => {
+  const choices = Array.from({ length: 10 }, (_, index) => ({
+    ...entry,
+    id: String(index),
+    note: `Task ${index}`,
+  }));
+  mocks.getTimer.mockResolvedValue({
+    ...entry,
+    id: "running",
+    note: "Current",
+    elapsedSeconds: 10,
+  });
+  mocks.getEntries
+    .mockResolvedValueOnce({
+      entries: [{ ...entry, note: " Current " }, ...choices.slice(0, 2)],
+      nextCursor: "more",
+    })
+    .mockResolvedValueOnce({ entries: choices.slice(0, 2), nextCursor: "older" })
+    .mockResolvedValueOnce({ entries: choices.slice(2), nextCursor: null });
+  render(createElement(Command));
+  expect(await screen.findAllByText("Start Timer Again")).toHaveLength(5);
+  expect(screen.getAllByRole("region", { name: "Current" })).toHaveLength(1);
+  expect(screen.queryByRole("region", { name: "Task 5" })).toBeNull();
+  fireEvent.click(screen.getByText("Load More"));
+  await screen.findByRole("region", { name: "Task 9" });
+  expect(screen.getAllByText("Start Timer Again")).toHaveLength(10);
+  expect(mocks.getEntries).toHaveBeenCalledTimes(3);
+});
+
 it("keeps start and stop primary when a previous action is pending", async () => {
   mocks.pending.mockResolvedValue({ id: "pending" });
   render(createElement(Command));
