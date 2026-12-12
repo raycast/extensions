@@ -20,7 +20,7 @@ import { authErrorMessage } from "./lib/api";
 import { localDate } from "./lib/bookings-store";
 import { timelineUrl } from "./lib/config";
 import { shouldStartFirstRefresh } from "./lib/schedule";
-import { getOffices, officeByName } from "./lib/offices";
+import { getOffices } from "./lib/offices";
 import type { PersonStatus } from "./lib/bookings-logic";
 import { PersonBookings, personBookings, statusOf } from "./lib/person-bookings";
 import {
@@ -102,8 +102,7 @@ export default function SearchUsers() {
   });
   // The saved office, not live.data: opening a person in another office switches Busy and saves
   // it, while Raycast keeps this list open (and live.data unchanged) when the window reopens.
-  const activeOffice = db?.lastActiveOffice ?? live.data?.name;
-  const activeOfficeId = activeOffice ? officeByName(activeOffice)?.id : undefined;
+  const activeOfficeId = db?.lastActiveOfficeId ?? live.data?.id;
 
   function reload() {
     revalidate();
@@ -159,7 +158,7 @@ export default function SearchUsers() {
 
   // Without any saved people, a failed fetch must not look like an empty list.
   const loadError = dbError ?? live.error;
-  const shared = { db, activeOffice, showDetail, setShowDetail, change, reload, people };
+  const shared = { db, activeOfficeId, showDetail, setShowDetail, change, reload, people };
 
   return (
     <List
@@ -233,9 +232,9 @@ function filterPeople(people: Person[], filter: Filter, info: Map<string, Person
     case "gone":
       return people.filter((p) => p.memberships.every((m) => m.user.lifecycle !== "active"));
     default: {
-      const office = filter.slice("office:".length);
+      const officeId = filter.slice("office:".length);
       return people.filter((p) =>
-        p.memberships.some((m) => m.office === office && m.user.lifecycle === "active" && !m.user.hidden),
+        p.memberships.some((m) => m.officeId === officeId && m.user.lifecycle === "active" && !m.user.hidden),
       );
     }
   }
@@ -253,7 +252,7 @@ function FilterDropdown({ onChange }: { onChange: (f: Filter) => void }) {
       </List.Dropdown.Section>
       <List.Dropdown.Section title="Office">
         {getOffices().map((o) => (
-          <List.Dropdown.Item key={o.id} title={o.name} value={`office:${o.name}`} icon={Icon.Building} />
+          <List.Dropdown.Item key={o.id} title={o.name} value={`office:${o.id}`} icon={Icon.Building} />
         ))}
       </List.Dropdown.Section>
     </List.Dropdown>
@@ -265,14 +264,24 @@ interface ItemProps {
   info: PersonInfo;
   db?: Database;
   people: Person[];
-  activeOffice?: string;
+  activeOfficeId?: string;
   showDetail: boolean;
   setShowDetail: (fn: (v: boolean) => boolean) => void;
   change: (run: (db: Database) => void, message: string) => Promise<void>;
   reload: () => void;
 }
 
-function PersonItem({ person, info, db, people, activeOffice, showDetail, setShowDetail, change, reload }: ItemProps) {
+function PersonItem({
+  person,
+  info,
+  db,
+  people,
+  activeOfficeId,
+  showDetail,
+  setShowDetail,
+  change,
+  reload,
+}: ItemProps) {
   const { main, bookings } = info;
   const status = statusOf(bookings);
   const isHidden = person.memberships.every((m) => m.user.hidden || isAutoHidden(m.name));
@@ -281,7 +290,7 @@ function PersonItem({ person, info, db, people, activeOffice, showDetail, setSho
   const canShowAgain = person.memberships.some(
     (m) => m.user.hidden && m.user.lifecycle === "active" && !isAutoHidden(m.name),
   );
-  const isMerged = person.memberships.some((m) => db?.overrides.canonicalMappings[`${m.office}:${m.userId}`]);
+  const isMerged = person.memberships.some((m) => db?.overrides.canonicalMappings[`${m.officeId}:${m.userId}`]);
 
   const accessories: List.Item.Accessory[] = showDetail
     ? [
@@ -303,7 +312,7 @@ function PersonItem({ person, info, db, people, activeOffice, showDetail, setSho
             color:
               m.user.lifecycle !== "active"
                 ? LIFECYCLE_COLOR[m.user.lifecycle]
-                : m.office === activeOffice
+                : m.officeId === activeOfficeId
                   ? Color.Green
                   : undefined,
           },
@@ -319,12 +328,12 @@ function PersonItem({ person, info, db, people, activeOffice, showDetail, setSho
       icon={person.isMe ? Icon.PersonCircle : Icon.Person}
       keywords={[...person.previousNames, ...person.sourceNames, ...person.memberships.map((m) => m.userId)]}
       accessories={accessories}
-      detail={<PersonDetail person={person} main={main} bookings={bookings} activeOffice={activeOffice} db={db} />}
+      detail={<PersonDetail person={person} main={main} bookings={bookings} activeOfficeId={activeOfficeId} db={db} />}
       actions={
         <ActionPanel>
           <ActionPanel.Section>
             <Action
-              title={main.office === activeOffice ? "Open in Busy" : `Switch to ${main.office} and Open`}
+              title={main.officeId === activeOfficeId ? "Open in Busy" : `Switch to ${main.office} and Open`}
               icon={Icon.Calendar}
               onAction={() => openMembership(main).then(reload)}
             />
@@ -336,9 +345,9 @@ function PersonItem({ person, info, db, people, activeOffice, showDetail, setSho
               >
                 {person.memberships.map((m) => (
                   <Action
-                    key={`${m.office}:${m.userId}`}
+                    key={`${m.officeId}:${m.userId}`}
                     title={`${m.office} (${m.userId})`}
-                    icon={m.office === activeOffice ? Icon.CheckCircle : Icon.Building}
+                    icon={m.officeId === activeOfficeId ? Icon.CheckCircle : Icon.Building}
                     onAction={() => openMembership(m).then(reload)}
                   />
                 ))}
@@ -401,7 +410,8 @@ function PersonItem({ person, info, db, people, activeOffice, showDetail, setSho
                 icon={Icon.Undo}
                 onAction={() =>
                   change((d) => {
-                    for (const m of person.memberships) delete d.overrides.canonicalMappings[`${m.office}:${m.userId}`];
+                    for (const m of person.memberships)
+                      delete d.overrides.canonicalMappings[`${m.officeId}:${m.userId}`];
                   }, "Merge undone")
                 }
               />
@@ -449,7 +459,7 @@ function statusTooltip(status: Exclude<PersonStatus, { kind: "none" }>): string 
 
 function setHidden(db: Database, person: Person, hidden: boolean) {
   for (const m of person.memberships) {
-    changeOfficeUser(db, m.office, m.userId, (u) => {
+    changeOfficeUser(db, m.officeId, m.userId, (u) => {
       u.hidden = hidden;
     });
   }
@@ -483,7 +493,7 @@ function MergePicker({ source, people, change }: { source: Person; people: Perso
                     if (!confirmed) return;
                     await change((d) => {
                       for (const m of [...source.memberships, ...target.memberships]) {
-                        d.overrides.canonicalMappings[`${m.office}:${m.userId}`] = target.id;
+                        d.overrides.canonicalMappings[`${m.officeId}:${m.userId}`] = target.id;
                       }
                     }, `Merged into ${target.displayName}`);
                     pop();

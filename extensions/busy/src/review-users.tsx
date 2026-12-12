@@ -23,7 +23,7 @@ const inQueue = (u: OfficeUser) => u.lifecycle === "active" && !u.hidden && !u.r
 export default function ReviewUsers() {
   useEffect(markUsed, []);
   const { data: db, isLoading, error, revalidate } = usePromise(loadDatabase);
-  const offices = getOffices().filter((o) => db?.offices[o.name]);
+  const offices = getOffices().filter((o) => db?.offices[o.id]);
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Pick an office to review…">
@@ -33,7 +33,7 @@ export default function ReviewUsers() {
         <List.EmptyView icon={Icon.TwoPeople} title="No users yet" description="Run Refresh Busy Data first." />
       )}
       {offices.map((office) => {
-        const users = db!.offices[office.name];
+        const users = db!.offices[office.id];
         const queue = Object.values(users).filter(inQueue).length;
         return (
           <List.Item
@@ -104,7 +104,7 @@ const ICONS: Record<Group, List.Item.Props["icon"]> = {
 /** Every user in the office, grouped by your decision, so you can go back and change one. */
 function OfficeReview({ office, officeId }: { office: string; officeId: string }) {
   const { data, isLoading, error, mutate, revalidate } = usePromise(loadDatabase);
-  const users = Object.values(data?.offices[office] ?? {}).sort(
+  const users = Object.values(data?.offices[officeId] ?? {}).sort(
     (a, b) => a.name.localeCompare(b.name, "nb") || a.id.localeCompare(b.id),
   );
   const toReview = users.filter(inQueue);
@@ -112,7 +112,7 @@ function OfficeReview({ office, officeId }: { office: string; officeId: string }
   async function update(targets: OfficeUser[], change: (row: OfficeUser) => void, message: string) {
     const saved = updateDatabase((d) => {
       for (const { id } of targets) {
-        const row = d.offices[office]?.[id];
+        const row = d.offices[officeId]?.[id];
         if (row) change(row);
       }
     });

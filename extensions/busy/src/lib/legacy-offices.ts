@@ -1,10 +1,41 @@
 import type { Database } from "./db-model.ts";
 
+type Hash = (value: string, prefix: string) => string;
+
 /**
- * Older databases are keyed by the office names typed into preferences ("Oslo")
- * while offices now carry Busy's own workspace names ("TRY Dig"). When an office
- * has no rows under its name, this finds the old key that holds the same people
- * and renames it, so hidden users and merge rules are kept.
+ * Offices used to be keyed by name, so two workspaces with the same name shared one entry.
+ * Moves each name key to its workspace ID: the workspace most of its rows were fetched from
+ * (`raw.workspaceId`), else the one office with that name. Keys that match neither (names
+ * typed into preferences long ago) are left for `adoptLegacyOffice`. Also turns the saved
+ * active office name into an ID.
+ */
+export function keyOfficesById(db: Database, offices: { id: string; name: string }[], hash: Hash): void {
+  if (offices.length === 0) return;
+  const ids = new Set(offices.map((o) => o.id));
+  for (const key of Object.keys(db.offices)) {
+    if (ids.has(key)) continue;
+    const counts = new Map<string, number>();
+    for (const row of Object.values(db.offices[key])) {
+      const id = String(row.raw?.workspaceId ?? "");
+      if (ids.has(id)) counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+    const fromWorkspace = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
+    const named = offices.filter((o) => o.name.toLowerCase() === key.toLowerCase());
+    const target = fromWorkspace ?? (named.length === 1 ? named[0].id : undefined);
+    if (target) renameOffice(db, key, target, hash);
+  }
+  if (db.lastActiveOffice !== undefined) {
+    const named = offices.filter((o) => o.name.toLowerCase() === db.lastActiveOffice!.toLowerCase());
+    if (db.lastActiveOfficeId === undefined && named.length === 1) db.lastActiveOfficeId = named[0].id;
+    delete db.lastActiveOffice;
+  }
+}
+
+/**
+ * Older databases are keyed by the office names typed into preferences ("Oslo"), which
+ * `keyOfficesById` cannot place. When an office has no rows under its ID, this finds the old
+ * key that holds the same people and moves it to the office's ID, so hidden users and merge
+ * rules are kept.
  *
  * A key matches when its rows were fetched from the office's workspace
  * (`raw.workspaceId`) or most of its still-listed users (active rows; people who
@@ -16,15 +47,15 @@ export function adoptLegacyOffice(
   db: Database,
   office: { name: string; id: string },
   apiUserIds: string[],
-  otherOfficeNames: string[],
-  hash: (value: string, prefix: string) => string,
+  otherOfficeIds: string[],
+  hash: Hash,
 ): string | undefined {
-  const taken = new Set(otherOfficeNames);
+  const taken = new Set(otherOfficeIds);
   const fetched = new Set(apiUserIds);
 
   let best: { key: string; score: number } | undefined;
   for (const [key, users] of Object.entries(db.offices)) {
-    if (taken.has(key) || key === office.name) continue;
+    if (taken.has(key) || key === office.id) continue;
     const rows = Object.values(users);
     if (rows.length === 0) continue;
     const fromWorkspace = rows.filter((r) => String(r.raw?.workspaceId ?? "") === office.id).length;
@@ -36,11 +67,11 @@ export function adoptLegacyOffice(
   }
   if (!best) return undefined;
 
-  renameOffice(db, best.key, office.name, hash);
+  renameOffice(db, best.key, office.id, hash);
   return best.key;
 }
 
-function renameOffice(db: Database, from: string, to: string, hash: (value: string, prefix: string) => string): void {
+function renameOffice(db: Database, from: string, to: string, hash: Hash): void {
   const rows = db.offices[from];
   const existing = db.offices[to];
   if (existing) mergeRows(existing, rows);
@@ -50,9 +81,8 @@ function renameOffice(db: Database, from: string, to: string, hash: (value: stri
     if (!existing) db.refreshedAt[to] = db.refreshedAt[from];
     delete db.refreshedAt[from];
   }
-  if (db.lastActiveOffice === from) db.lastActiveOffice = to;
 
-  // "Office:userId" merge rules.
+  // "office:userId" merge rules.
   for (const key of Object.keys(db.overrides.canonicalMappings)) {
     if (!key.startsWith(`${from}:`)) continue;
     const target = `${to}:${key.slice(from.length + 1)}`;
@@ -60,14 +90,14 @@ function renameOffice(db: Database, from: string, to: string, hash: (value: stri
     delete db.overrides.canonicalMappings[key];
   }
 
-  // "Office:userId" memberships in the change-log snapshot.
+  // "office:userId" memberships in the change-log snapshot.
   for (const entry of Object.values(db.snapshot)) {
     entry.memberships = entry.memberships.map((m) =>
       m.startsWith(`${from}:`) ? `${to}:${m.slice(from.length + 1)}` : m,
     );
   }
 
-  // People who exist in one office get an ID from the office name: move what hangs on it.
+  // People who exist in one office get an ID from the office key: move what hangs on it.
   const changed: Record<string, string> = {};
   for (const row of Object.values(rows)) {
     changed[hash(`${from}:${row.id}`, "canon_")] = hash(`${to}:${row.id}`, "canon_");

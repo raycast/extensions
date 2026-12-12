@@ -37,21 +37,21 @@ export function PersonDetail({
   person,
   main,
   bookings,
-  activeOffice,
+  activeOfficeId,
   db,
 }: {
   person: Person;
   /** The membership whose details and bookings are shown. */
   main: Membership;
   bookings: PersonBookings;
-  activeOffice?: string;
+  activeOfficeId?: string;
   db?: Database;
 }) {
   const raw = main.user.raw ?? {};
   const known = Object.entries(raw).filter(([k]) => RAW_LABELS[k]);
   const other = Object.entries(raw).filter(([k]) => !RAW_LABELS[k] && !RAW_SKIP.has(k));
   const email = typeof raw.email === "string" ? raw.email : undefined;
-  const refreshed = db?.refreshedAt[main.office];
+  const refreshed = db?.refreshedAt[main.officeId];
 
   return (
     <List.Item.Detail
@@ -59,7 +59,7 @@ export function PersonDetail({
       metadata={
         <List.Item.Detail.Metadata>
           {person.memberships.map((m) => (
-            <MembershipRow key={`${m.office}:${m.userId}`} membership={m} isActive={m.office === activeOffice} />
+            <MembershipRow key={`${m.officeId}:${m.userId}`} membership={m} isActive={m.officeId === activeOfficeId} />
           ))}
           {person.previousNames.length > 0 && (
             <List.Item.Detail.Metadata.Label title="Former Names" text={person.previousNames.join(", ")} />

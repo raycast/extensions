@@ -25,7 +25,7 @@ export interface OfficeUser {
 export interface Overrides {
   /** Normalized names that are different people even if the names match. */
   ignoreNormalizedNames: string[];
-  /** "Office:userId" → canonical ID, to merge memberships that do not share a name. */
+  /** "officeId:userId" → canonical ID, to merge memberships that do not share a name. */
   canonicalMappings: Record<string, string>;
   /** Canonical ID → the name to show when merged memberships have different names. */
   displayNames: Record<string, string>;
@@ -35,15 +35,21 @@ export interface Database {
   version: 2;
   /** The Busy account (Firebase user) this data belongs to. */
   accountId?: string;
-  /** Office name → user ID → user. */
+  /**
+   * Office (Busy workspace) ID → user ID → user. Databases before this were keyed by office
+   * name; `keyOfficesById` moves them over once the offices are known.
+   */
   offices: Record<string, Record<string, OfficeUser>>;
   overrides: Overrides;
   /** Canonical ID → earlier display names (aliases you can still search for). */
   previousNames: Record<string, string[]>;
   /** Canonical ID → display name and memberships at the last refresh, for the change log. */
   snapshot: Record<string, { displayName: string; memberships: string[] }>;
+  /** Office ID → when its users were last fetched. */
   refreshedAt: Record<string, string>;
-  /** Office that was active in Busy the last time we checked. */
+  /** ID of the office that was active in Busy the last time we checked. */
+  lastActiveOfficeId?: string;
+  /** Name of that office, saved before offices were keyed by ID. Replaced by `lastActiveOfficeId`. */
   lastActiveOffice?: string;
   /** Workspace ID of the office you land in and go back to. */
   defaultOfficeId?: string;
@@ -52,7 +58,9 @@ export interface Database {
 }
 
 export interface Membership {
+  /** Office name, for display. */
   office: string;
+  /** Office ID: the key in `Database.offices`. */
   officeId: string;
   userId: string;
   name: string;
@@ -226,7 +234,8 @@ const byName = (a: OfficeUser, b: OfficeUser) => a.name.localeCompare(b.name) ||
 
 /** Builds one entry per real person from the office lists, duplicate detection and your merge rules. */
 export function buildPeople(db: Database, offices: Office[]): Person[] {
-  const officeIds = new Map(offices.map((o) => [o.name, o]));
+  const officeById = new Map(offices.map((o) => [o.id, o]));
+  const officeName = (id: string) => officeById.get(id)?.name ?? id;
   const ignore = new Set(db.overrides.ignoreNormalizedNames);
 
   // Same normalized name in several rows → possible duplicate group (as in the Alfred workflow),
@@ -242,7 +251,7 @@ export function buildPeople(db: Database, offices: Office[]): Person[] {
 
   // Your own users (one per office you belong to) are always one person, also when Busy names
   // one of them differently or with the hidden "z " prefix. A merge you made decides its ID.
-  const isMine = (office: string, user: OfficeUser) => officeIds.get(office)?.myUserId === user.id;
+  const isMine = (officeId: string, user: OfficeUser) => officeById.get(officeId)?.myUserId === user.id;
   const mine = Object.entries(db.offices).flatMap(([office, users]) =>
     Object.values(users)
       .filter((user) => isMine(office, user))
@@ -251,7 +260,10 @@ export function buildPeople(db: Database, offices: Office[]): Person[] {
   const myId = mine.find(Boolean) ?? stableHash("me", "canon_");
 
   const byId = new Map<string, Person>();
-  for (const office of Object.keys(db.offices).sort()) {
+  const officeKeys = Object.keys(db.offices).sort(
+    (a, b) => officeName(a).localeCompare(officeName(b)) || a.localeCompare(b),
+  );
+  for (const office of officeKeys) {
     for (const stored of Object.values(db.offices[office]).sort(byName)) {
       const me = isMine(office, stored);
       // Busy lists you as an active user here: a stale "left" from its user list is wrong.
@@ -268,9 +280,8 @@ export function buildPeople(db: Database, offices: Office[]): Person[] {
             : stableHash(`${office}:${user.id}`, "canon_"));
 
       const person = byId.get(canonicalId) ?? newPerson(byId, canonicalId, name, duplicateGroupId);
-      const officeConfig = officeIds.get(office);
       if (!person.sourceNames.includes(name)) person.sourceNames.push(name);
-      person.memberships.push({ office, officeId: officeConfig?.id ?? "", userId: user.id, name, user });
+      person.memberships.push({ office: officeName(office), officeId: office, userId: user.id, name, user });
       if (me) person.isMe = true;
       if (user.lifecycle === "active" && !user.hidden && !isAutoHidden(name)) person.isVisible = true;
       for (const former of user.formerNames ?? []) {
@@ -288,7 +299,10 @@ export function buildPeople(db: Database, offices: Office[]): Person[] {
       if (!person.previousNames.includes(alias)) person.previousNames.push(alias);
     }
     person.previousNames = person.previousNames.filter((n) => !person.sourceNames.includes(n)).sort();
-    person.memberships.sort((a, b) => a.office.localeCompare(b.office) || a.userId.localeCompare(b.userId));
+    person.memberships.sort(
+      (a, b) =>
+        a.office.localeCompare(b.office) || a.officeId.localeCompare(b.officeId) || a.userId.localeCompare(b.userId),
+    );
   }
 
   return [...byId.values()].sort((a, b) => a.displayName.localeCompare(b.displayName, "nb"));
@@ -320,23 +334,23 @@ export function tagMemberships(person: Person): Membership[] {
   const rank = (m: Membership) => (m.user.lifecycle === "active" ? (m.user.hidden || isAutoHidden(m.name) ? 1 : 2) : 0);
   const best = new Map<string, Membership>();
   for (const m of person.memberships) {
-    const current = best.get(m.office);
-    if (!current || rank(m) > rank(current)) best.set(m.office, m);
+    const current = best.get(m.officeId);
+    if (!current || rank(m) > rank(current)) best.set(m.officeId, m);
   }
-  const tags = person.memberships.filter((m) => best.get(m.office) === m);
+  const tags = person.memberships.filter((m) => best.get(m.officeId) === m);
   // An office the person has left says nothing while they are active somewhere else.
   const active = tags.filter((m) => m.user.lifecycle === "active");
   return active.length ? active : tags;
 }
 
-/** Updates one row by office and user ID. Returns false when it was not found. */
+/** Updates one row by office ID and user ID. Returns false when it was not found. */
 export function changeOfficeUser(
   db: Database,
-  office: string,
+  officeId: string,
   userId: string,
   change: (u: OfficeUser) => void,
 ): boolean {
-  const row = db.offices[office]?.[userId];
+  const row = db.offices[officeId]?.[userId];
   if (!row) return false;
   change(row);
   return true;

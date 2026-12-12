@@ -3,8 +3,9 @@ import { existsSync } from "fs";
 import { appendFile, mkdir, readFile, rename, writeFile } from "fs/promises";
 import { join } from "path";
 import { currentAccountId } from "./api";
-import { Database, buildPeople, emptyDatabase, migrateDatabase, nowIso } from "./db-model";
+import { Database, buildPeople, emptyDatabase, migrateDatabase, nowIso, stableHash } from "./db-model";
 import { withFileLock } from "./file-lock";
+import { keyOfficesById } from "./legacy-offices";
 import { getOffices } from "./offices";
 
 export * from "./db-model";
@@ -15,7 +16,10 @@ const CHANGE_LOG_FILE = () => join(environment.supportPath, "user_change_log.jso
 async function readDatabaseFile(): Promise<Database> {
   const file = DB_FILE();
   if (!existsSync(file)) return emptyDatabase();
-  return migrateDatabase(JSON.parse(await readFile(file, "utf-8")));
+  const db = migrateDatabase(JSON.parse(await readFile(file, "utf-8")));
+  // Offices saved by name move to their workspace ID once the offices are known.
+  keyOfficesById(db, getOffices(), stableHash);
+  return db;
 }
 
 /**
@@ -62,13 +66,14 @@ export async function updateDatabase(change: (db: Database) => void | Promise<vo
  * and appends name and membership changes to the change log.
  */
 export async function recordChanges(db: Database): Promise<void> {
-  const people = buildPeople(db, getOffices());
+  const offices = getOffices();
+  const people = buildPeople(db, offices);
   const timestamp = nowIso();
   const lines: string[] = [];
   const nextSnapshot: Database["snapshot"] = {};
 
   for (const person of people) {
-    const memberships = person.memberships.map((m) => `${m.office}:${m.userId}`).sort();
+    const memberships = person.memberships.map((m) => `${m.officeId}:${m.userId}`).sort();
     nextSnapshot[person.id] = { displayName: person.displayName, memberships };
     const old = db.snapshot[person.id];
     if (!old) continue;
@@ -87,15 +92,31 @@ export async function recordChanges(db: Database): Promise<void> {
       );
     }
     for (const added of memberships.filter((m) => !old.memberships.includes(m))) {
-      const [office_name, user_id] = added.split(":");
+      const [office_id, user_id] = added.split(":");
+      const office_name = offices.find((o) => o.id === office_id)?.name;
       lines.push(
-        JSON.stringify({ timestamp, event: "membership_added", canonical_id: person.id, office_name, user_id }),
+        JSON.stringify({
+          timestamp,
+          event: "membership_added",
+          canonical_id: person.id,
+          office_id,
+          office_name,
+          user_id,
+        }),
       );
     }
     for (const removed of old.memberships.filter((m) => !memberships.includes(m))) {
-      const [office_name, user_id] = removed.split(":");
+      const [office_id, user_id] = removed.split(":");
+      const office_name = offices.find((o) => o.id === office_id)?.name;
       lines.push(
-        JSON.stringify({ timestamp, event: "membership_removed", canonical_id: person.id, office_name, user_id }),
+        JSON.stringify({
+          timestamp,
+          event: "membership_removed",
+          canonical_id: person.id,
+          office_id,
+          office_name,
+          user_id,
+        }),
       );
     }
   }

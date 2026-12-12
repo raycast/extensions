@@ -30,7 +30,7 @@ import { Office, timelineUrl } from "./config";
 import { adoptLegacyOffice } from "./legacy-offices";
 import { chooseMembership } from "./membership";
 import { type UseMarks, pollUntil, runDecision, runRefreshLoop } from "./refresh-loop";
-import { ensureOffices, getOffices, officeById, officeByName, syncOffices } from "./offices";
+import { ensureOffices, getOffices, officeById, syncOffices } from "./offices";
 import {
   Database,
   Membership,
@@ -51,7 +51,7 @@ export async function getActiveOffice(): Promise<Office | undefined> {
   const office = await fetchActiveOffice();
   if (office) {
     await updateDatabase((db) => {
-      db.lastActiveOffice = office.name;
+      db.lastActiveOfficeId = office.id;
     });
   }
   return office;
@@ -70,7 +70,7 @@ export async function switchOffice(office: Office): Promise<boolean> {
 async function switchOfficeQuietly(office: Office): Promise<boolean> {
   const switched = await switchToOffice(office);
   await updateDatabase((db) => {
-    db.lastActiveOffice = office.name;
+    db.lastActiveOfficeId = office.id;
   });
   return switched;
 }
@@ -108,13 +108,13 @@ async function applyOfficeUsers(office: Office, offices: Office[]): Promise<numb
       db,
       office,
       users.map((u) => String(u.id)),
-      offices.filter((o) => o.id !== office.id).map((o) => o.name),
+      offices.filter((o) => o.id !== office.id).map((o) => o.id),
       stableHash,
     );
-    db.offices[office.name] = mergeOfficeUsers(db.offices[office.name], users);
-    db.refreshedAt[office.name] = nowIso();
-    db.lastActiveOffice = office.name;
-    count = Object.keys(db.offices[office.name]).length;
+    db.offices[office.id] = mergeOfficeUsers(db.offices[office.id], users);
+    db.refreshedAt[office.id] = nowIso();
+    db.lastActiveOfficeId = office.id;
+    count = Object.keys(db.offices[office.id]).length;
     await recordChanges(db);
   });
   return count;
@@ -154,7 +154,7 @@ export function preferredMembership(person: Person, db?: Database, activeOfficeI
 
 /** Opens a timeline, switching Busy to the membership's office first when needed. */
 export async function openMembership(membership: Membership): Promise<void> {
-  const office = officeByName(membership.office);
+  const office = officeById(membership.officeId);
   if (!office) {
     await showToast({ style: Toast.Style.Failure, title: `Office "${membership.office}" was not found in Busy` });
     return;
