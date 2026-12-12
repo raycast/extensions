@@ -41,12 +41,23 @@ export default function Command({
 }
 
 function SiteLaunchView({ launch }: { launch: SiteLaunch }) {
-  const { data: site, isLoading } = useCachedPromise(
-    (id: string) => api.getSite(id),
-    [launch.siteId],
-    { onError: handleNetworkError },
-  );
-  if (!site) return <List isLoading={isLoading} />;
+  const {
+    data: site,
+    isLoading,
+    error,
+    revalidate,
+  } = useCachedPromise((id: string) => api.getSite(id), [launch.siteId], {
+    onError: () => {},
+  });
+  if (!site) {
+    return (
+      <List isLoading={isLoading}>
+        {error && (
+          <LoadErrorView error={error} what="Site" onRetry={revalidate} />
+        )}
+      </List>
+    );
+  }
   if ('action' in launch) {
     return <SiteActionView site={site} action={launch.action} />;
   }

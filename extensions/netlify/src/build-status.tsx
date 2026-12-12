@@ -80,17 +80,24 @@ export default function Command({
       }
       searchBarPlaceholder="Filter build status"
     >
-      {status ? (
-        <StatusItems status={status} actions={actions} />
-      ) : teamsError || error ? (
+      {teamsError ? (
         <LoadErrorView
-          error={teamsError ?? error!}
-          what={teamsError ? 'Teams' : 'Build Status'}
-          onRetry={teamsError ? revalidateTeams : revalidate}
+          error={teamsError}
+          what="Teams"
+          onRetry={revalidateTeams}
+        />
+      ) : error ? (
+        <LoadErrorView error={error} what="Build Status" onRetry={revalidate} />
+      ) : status ? (
+        <StatusItems status={status} actions={actions} />
+      ) : isLoadingTeams || isLoading ? null : !team ? (
+        <List.EmptyView
+          title="No Team Selected"
+          description="Choose a team in the dropdown."
         />
       ) : (
         <List.EmptyView
-          title="No build status"
+          title="No Build Status"
           description="Netlify returned no build status for this team."
           actions={actions}
         />
