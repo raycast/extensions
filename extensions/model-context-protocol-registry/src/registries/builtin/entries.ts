@@ -7,6 +7,7 @@ import type { RegistryEntry } from "./types";
 const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
+
   {
     name: "neuro-home",
     title: "Neuro Home",
@@ -8503,4 +8504,15 @@ export const COMMUNITY_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-efile-mock"],
     },
   },
-];
+  {
+    name: "myjoyu",
+    title: "myjoyu",
+    description:
+      "Japanese adult video database with price history (18+). Free remote MCP server exposing aggregate statistics from our own database only; it does not return third-party titles, images, or profiles. Adults only (18+).",
+    homepage: "https://myjoyu.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://myjoyu.com/mcp"],
+    },
+    remoteUrl: "https://myjoyu.com/mcp",
+  },];
