@@ -79,82 +79,158 @@ function LoadError({ error, retry }: { error: Error; retry: () => void }) {
   );
 }
 
+type Group = "toReview" | "kept" | "hidden" | "gone";
+
+function groupOf(u: OfficeUser): Group {
+  if (u.lifecycle !== "active") return "gone";
+  if (u.hidden) return "hidden";
+  return u.reviewed ? "kept" : "toReview";
+}
+
+const GROUPS: { group: Group; title: string }[] = [
+  { group: "toReview", title: "To Review" },
+  { group: "kept", title: "Kept" },
+  { group: "hidden", title: "Hidden by You" },
+  { group: "gone", title: "Inactive or Left in Busy" },
+];
+
+const ICONS: Record<Group, List.Item.Props["icon"]> = {
+  toReview: Icon.Circle,
+  kept: { source: Icon.CheckCircle, tintColor: Color.Green },
+  hidden: { source: Icon.EyeDisabled, tintColor: Color.SecondaryText },
+  gone: { source: Icon.MinusCircle, tintColor: Color.SecondaryText },
+};
+
+/** Every user in the office, grouped by your decision, so you can go back and change one. */
 function OfficeReview({ office, officeId }: { office: string; officeId: string }) {
   const { data, isLoading, error, mutate, revalidate } = usePromise(loadDatabase);
-  const rows = Object.values(data?.offices[office] ?? {})
-    .filter(inQueue)
-    .sort((a, b) => a.name.localeCompare(b.name, "nb") || a.id.localeCompare(b.id));
+  const users = Object.values(data?.offices[office] ?? {}).sort(
+    (a, b) => a.name.localeCompare(b.name, "nb") || a.id.localeCompare(b.id),
+  );
+  const toReview = users.filter(inQueue);
 
-  async function decide(users: OfficeUser[], keep: boolean) {
-    const update = updateDatabase((d) => {
-      for (const { id } of users) {
+  async function update(targets: OfficeUser[], change: (row: OfficeUser) => void, message: string) {
+    const saved = updateDatabase((d) => {
+      for (const { id } of targets) {
         const row = d.offices[office]?.[id];
-        if (!row) continue;
-        if (keep) row.reviewed = true;
-        else row.hidden = true;
+        if (row) change(row);
       }
     });
-    await mutate(update, { shouldRevalidateAfter: false });
-    await showToast({
-      style: Toast.Style.Success,
-      title:
-        users.length === 1
-          ? `${keep ? "Kept" : "Hid"} ${users[0].name}`
-          : `${keep ? "Kept" : "Hid"} ${users.length} users`,
-    });
+    await mutate(saved, { shouldRevalidateAfter: false });
+    await showToast({ style: Toast.Style.Success, title: message });
   }
 
   return (
     <List
       isLoading={isLoading}
       navigationTitle={`Review ${office}`}
-      searchBarPlaceholder={`${rows.length} users left in ${office}`}
+      searchBarPlaceholder={
+        toReview.length ? `${toReview.length} of ${users.length} users left to review` : `All users in ${office}`
+      }
     >
       {error ? (
         <LoadError error={error} retry={revalidate} />
       ) : (
-        data && (
-          <List.EmptyView icon={{ source: Icon.CheckCircle, tintColor: Color.Green }} title={`${office} is reviewed`} />
-        )
+        <List.EmptyView icon={Icon.TwoPeople} title={`No users in ${office}`} />
       )}
-      {rows.map((user) => {
-        const membership: Membership = { office, officeId, userId: user.id, name: user.name, user };
+      {GROUPS.map(({ group, title }) => {
+        const rows = users.filter((u) => groupOf(u) === group);
         return (
-          <List.Item
-            key={user.id}
-            title={user.name}
-            subtitle={`ID ${user.id}`}
-            icon={Icon.Person}
-            actions={
-              <ActionPanel>
-                <Action title="Keep" icon={Icon.Check} onAction={() => decide([user], true)} />
-                <Action
-                  title="Hide from List"
-                  icon={Icon.EyeDisabled}
-                  style={Action.Style.Destructive}
-                  shortcut={{ modifiers: ["cmd"], key: "backspace" }}
-                  onAction={() => decide([user], false)}
+          <List.Section key={group} title={title} subtitle={String(rows.length)}>
+            {rows.map((user) => {
+              const membership: Membership = { office, officeId, userId: user.id, name: user.name, user };
+              const reviewed = user.reviewed === true;
+              return (
+                <List.Item
+                  key={user.id}
+                  title={user.name}
+                  subtitle={`ID ${user.id}`}
+                  icon={ICONS[group]}
+                  keywords={[user.id]}
+                  accessories={group === "gone" ? [{ tag: user.lifecycle }] : []}
+                  actions={
+                    <ActionPanel>
+                      <Action
+                        title={reviewed ? "Mark as Not Reviewed" : "Keep"}
+                        icon={reviewed ? Icon.Circle : Icon.Check}
+                        onAction={() =>
+                          update(
+                            [user],
+                            (row) => {
+                              row.reviewed = !reviewed;
+                            },
+                            reviewed ? `${user.name} is back in the review` : `Kept ${user.name}`,
+                          )
+                        }
+                      />
+                      {user.hidden ? (
+                        <Action
+                          title="Show in Search"
+                          icon={Icon.Eye}
+                          shortcut={{ modifiers: ["cmd"], key: "backspace" }}
+                          onAction={() =>
+                            update(
+                              [user],
+                              (row) => {
+                                row.hidden = false;
+                                row.reviewed = true;
+                              },
+                              `${user.name} shows in the search again`,
+                            )
+                          }
+                        />
+                      ) : (
+                        <Action
+                          title="Hide from List"
+                          icon={Icon.EyeDisabled}
+                          style={Action.Style.Destructive}
+                          shortcut={{ modifiers: ["cmd"], key: "backspace" }}
+                          onAction={() =>
+                            update(
+                              [user],
+                              (row) => {
+                                row.hidden = true;
+                              },
+                              `Hid ${user.name} (Busy is unchanged)`,
+                            )
+                          }
+                        />
+                      )}
+                      <Action
+                        title="Open in Busy"
+                        icon={Icon.Calendar}
+                        shortcut={Keyboard.Shortcut.Common.Open}
+                        onAction={() => openMembership(membership)}
+                      />
+                      <Action.OpenInBrowser title="Open Without Switching" url={timelineUrl(officeId, user.id)} />
+                      {toReview.length > 0 && (
+                        <Action
+                          title="Keep All to Review"
+                          icon={Icon.CheckCircle}
+                          shortcut={{ modifiers: ["cmd", "shift"], key: "enter" }}
+                          onAction={async () => {
+                            if (
+                              await confirmAlert({
+                                title: `Keep all ${toReview.length} users left to review in ${office}?`,
+                              })
+                            ) {
+                              await update(
+                                toReview,
+                                (row) => {
+                                  row.reviewed = true;
+                                },
+                                `Kept ${toReview.length} users`,
+                              );
+                            }
+                          }}
+                        />
+                      )}
+                    </ActionPanel>
+                  }
                 />
-                <Action
-                  title="Open in Busy"
-                  icon={Icon.Calendar}
-                  shortcut={Keyboard.Shortcut.Common.Open}
-                  onAction={() => openMembership(membership)}
-                />
-                <Action.OpenInBrowser title="Open Without Switching" url={timelineUrl(officeId, user.id)} />
-                <Action
-                  title="Keep All Remaining"
-                  icon={Icon.CheckCircle}
-                  shortcut={{ modifiers: ["cmd", "shift"], key: "enter" }}
-                  onAction={async () => {
-                    if (await confirmAlert({ title: `Keep all ${rows.length} remaining users in ${office}?` })) {
-                      await decide(rows, true);
-                    }
-                  }}
-                />
-              </ActionPanel>
-            }
-          />
+              );
+            })}
+          </List.Section>
         );
       })}
     </List>
