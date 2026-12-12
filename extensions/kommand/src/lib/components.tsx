@@ -1,15 +1,6 @@
-import {
-  Action,
-  ActionPanel,
-  Color,
-  Icon,
-  List,
-  open,
-  showHUD,
-} from "@raycast/api";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-import { findKommandAppPath } from "./database";
+import { Action, ActionPanel, Color, Icon, List, showHUD } from "@raycast/api";
+import { editorURL, type EditorTarget } from "./editor";
+import { APP_STORE_URL, openEditor, openKommand } from "./launch";
 import type { KeyLabelLookup } from "./key-layout-helper";
 import {
   formatStep,
@@ -19,23 +10,25 @@ import {
 } from "./keymap";
 import { KommandShortcut } from "./types";
 
-export const APP_STORE_URL = "https://apps.apple.com/app/kommand/id6752623076";
-const execFileAsync = promisify(execFile);
+export function OpenKommandAction() {
+  return (
+    <Action title="Open Kommand" icon={Icon.AppWindow} onAction={openKommand} />
+  );
+}
 
-/** Open Kommand via its installed app bundle, or the App Store if unavailable. */
-export async function openKommand(): Promise<void> {
-  const appPath = await findKommandAppPath();
-
-  if (appPath) {
-    try {
-      await execFileAsync("/usr/bin/open", [appPath]);
-      return;
-    } catch (error) {
-      console.error("Failed to open Kommand app bundle:", error);
-    }
-  }
-
-  await open(APP_STORE_URL);
+export function AddShortcutAction({ target }: { target: EditorTarget }) {
+  if (!editorURL(target)) return null;
+  return (
+    <Action
+      title={
+        target.kind === "global"
+          ? "Add Global Shortcut"
+          : "Add Shortcut for Current App"
+      }
+      icon={target.kind === "global" ? Icon.Globe : Icon.Plus}
+      onAction={() => openEditor(target)}
+    />
+  );
 }
 
 // ── Shared Components ───────────────────────────────────────────────────
@@ -66,12 +59,12 @@ export function ShortcutItem({
           },
         ]
       : []),
-    ...stepTags,
+    ...(stepTags.length ? stepTags : [{ tag: "Unavailable" }]),
   ];
 
-  const formatted = shortcut.steps
-    .map((step) => formatStep(step, keyLabels))
-    .join(" → ");
+  const formatted =
+    shortcut.steps.map((step) => formatStep(step, keyLabels)).join(" → ") ||
+    "Shortcut unavailable";
 
   return (
     <List.Item
@@ -92,7 +85,7 @@ export function ShortcutItem({
             icon={Icon.Keyboard}
             onAction={() => showHUD(formatted)}
           />
-          <Action title="Open in Kommand" onAction={openKommand} />
+          <OpenKommandAction />
         </ActionPanel>
       }
     />
@@ -109,7 +102,7 @@ export function KommandNotInstalledView() {
           <ActionPanel>
             <Action.OpenInBrowser
               title="Open Mac App Store"
-              url="https://apps.apple.com/app/kommand/id6752623076"
+              url={APP_STORE_URL}
             />
           </ActionPanel>
         }
@@ -126,7 +119,7 @@ export function KommandSetupView() {
         description="Kommand is installed, but its shortcut library is not available yet. Open the app once, then come back here."
         actions={
           <ActionPanel>
-            <Action title="Open Kommand" onAction={openKommand} />
+            <OpenKommandAction />
           </ActionPanel>
         }
       />
