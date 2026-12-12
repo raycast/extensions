@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "atlassian",
+    title: "Atlassian",
+    description:
+      "Connect your AI assistant to Jira, Confluence, Jira Service Management, Bitbucket, Compass and the wider Atlassian platform: search and summarize work, and create and update work items and pages with your existing permissions. Official server run by Atlassian. Hosted Streamable HTTP server at https://mcp.atlassian.com/v2/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in, no API key in the configuration. An Atlassian Cloud site is required.",
+    icon: "https://svgl.app/library/atlassian.svg",
+    homepage: "https://github.com/atlassian/atlassian-mcp-server",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.atlassian.com/v2/mcp"],
+    },
+    remoteUrl: "https://mcp.atlassian.com/v2/mcp",
+  },
+  {
     name: "neuro-home",
     title: "Neuro Home",
     description:
