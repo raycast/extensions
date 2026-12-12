@@ -39,9 +39,14 @@ const useVercel = () => {
 
           if (selectedTeamId) {
             const selectedTeam = fetchedTeams.find((team) => team.id === selectedTeamId);
-            if (!selectedTeam) {
+            if (selectedTeam) {
+              await LocalStorage.setItem("selectedTeamSlug", selectedTeam.slug);
+            } else {
               setSelectedTeamId(undefined);
+              await LocalStorage.removeItem("selectedTeamSlug");
             }
+          } else {
+            await LocalStorage.removeItem("selectedTeamSlug");
           }
         }
       }
@@ -54,9 +59,11 @@ const useVercel = () => {
     if (teamIfExists) {
       setSelectedTeamId(teamIfExists.id);
       await LocalStorage.setItem("selectedTeamId", teamIfExists.id);
+      await LocalStorage.setItem("selectedTeamSlug", teamIfExists.slug);
     } else {
       setSelectedTeamId(undefined);
       await LocalStorage.removeItem("selectedTeamId");
+      await LocalStorage.removeItem("selectedTeamSlug");
     }
   };
 
