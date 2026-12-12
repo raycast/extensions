@@ -1,0 +1,90 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "busy",
+  "title": "Busy",
+  "description": "Find colleagues and their bookings today with your Busy account, and open their timeline in the right workspace.",
+  "icon": "icon.png",
+  "author": "eaugum",
+  "license": "MIT",
+  "categories": [
+    "Productivity"
+  ],
+  "commands": [
+    {
+      "name": "search-users",
+      "title": "Search Busy Users",
+      "description": "Find a person and open their Busy timeline, switching workspace automatically.",
+      "mode": "view",
+      "keywords": [
+        "busy",
+        "people",
+        "timeline"
+      ]
+    },
+    {
+      "name": "open-my-profile",
+      "title": "Open My Busy Profile",
+      "description": "Open your own timeline in your default Busy office.",
+      "mode": "no-view"
+    },
+    {
+      "name": "switch-workspace",
+      "title": "Switch Busy Workspace",
+      "description": "Change the active Busy workspace (office).",
+      "mode": "view"
+    },
+    {
+      "name": "refresh-busy-data",
+      "title": "Refresh Busy Data",
+      "description": "Fetch people and today's bookings from every Busy office, then return to your default office.",
+      "mode": "no-view",
+      "interval": "30m"
+    },
+    {
+      "name": "review-users",
+      "title": "Review Busy Users",
+      "description": "Go through users per office and hide the ones you do not need.",
+      "mode": "view",
+      "disabledByDefault": true
+    }
+  ],
+  "widgets": [
+    {
+      "name": "todays-bookings",
+      "title": "Today's Bookings",
+      "description": "Your Busy bookings for today: what you are on now, what is next and how much of the day is booked.",
+      "interval": "5m"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "busyLogin",
+      "title": "Busy Login",
+      "description": "Paste the text copied from the browser console at app.busy.no. See the extension README for the one-line snippet.",
+      "type": "password",
+      "placeholder": "Paste Busy login JSON",
+      "required": true
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.16.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2",
+    "typescript": "^6.0.3"
+  },
+  "platforms": [
+    "macOS"
+  ]
+}
