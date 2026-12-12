@@ -3,13 +3,30 @@ import { useState } from "react";
 import { DebuggingBugReportingActionSection } from "~/components/actions";
 import { LOCAL_STORAGE_KEY } from "~/constants/general";
 import { useBitwarden } from "~/context/bitwarden";
+import { VaultState } from "~/types/general";
 import { treatError } from "~/utils/debug";
 import { captureException } from "~/utils/development";
 import { InvalidSessionTokenError } from "~/utils/errors";
+import useOnceEffect from "~/utils/hooks/useOnceEffect";
 import useVaultMessages from "~/utils/hooks/useVaultMessages";
 import { useLocalStorageItem } from "~/utils/localstorage";
+import {
+  forgetPinentryMasterPassword,
+  getMasterPasswordFromPinentry,
+  isPinentryTouchIdEnabled,
+  PinentryCancelledError,
+  PinentryIdentity,
+} from "~/utils/pinentry";
 import { platform } from "~/utils/platform";
 import { getLabelForTimeoutPreference } from "~/utils/preferences";
+
+type UnlockArgs = {
+  /** Get the master password from pinentry-touchid (Keychain + Touch ID) instead of the form */
+  useTouchId?: boolean;
+  /** Password to use instead of the form value (set when retrying) */
+  password?: string;
+  retryInvalidSessionToken?: boolean;
+};
 
 type UnlockFormProps = {
   pendingAction?: Promise<void>;
@@ -25,9 +42,15 @@ const UnlockForm = ({ pendingAction = Promise.resolve() }: UnlockFormProps) => {
   const [showPassword, setShowPassword] = useState(false);
   const [password, setPassword] = useState("");
   const [lockReason, { remove: clearLockReason }] = useLocalStorageItem(LOCAL_STORAGE_KEY.VAULT_LOCK_REASON);
+  const canUseTouchId = isPinentryTouchIdEnabled();
 
-  async function onSubmit(args?: { retryInvalidSessionToken?: boolean }) {
-    if (password.length === 0) return;
+  // Ask for Touch ID right away so unlocking takes a fingerprint instead of typing the master password
+  useOnceEffect(() => onSubmit({ useTouchId: true }), canUseTouchId);
+
+  async function onSubmit(args: UnlockArgs = {}) {
+    const { useTouchId = false } = args;
+    let passwordToUse = args.password ?? (useTouchId ? undefined : password);
+    if (!useTouchId && !passwordToUse) return;
 
     try {
       if (!args?.retryInvalidSessionToken) {
@@ -45,6 +68,7 @@ const UnlockForm = ({ pendingAction = Promise.resolve() }: UnlockFormProps) => {
 
       const { error, result: vaultState } = await bitwarden.status();
       if (error) throw error;
+      let pinentryIdentity = getPinentryIdentity(vaultState);
 
       if (vaultState.status === "unauthenticated") {
         try {
@@ -57,17 +81,54 @@ const UnlockForm = ({ pendingAction = Promise.resolve() }: UnlockFormProps) => {
             fallbackMessage: `Please check your ${shouldShowServer ? "Server URL, " : ""}API Key and Secret.`,
           });
         }
+        if (useTouchId) {
+          // The account email is only known after logging in, and Touch ID unlock needs it
+          const { error: statusError, result: loggedInState } = await bitwarden.status();
+          if (statusError) throw statusError;
+          pinentryIdentity = getPinentryIdentity(loggedInState);
+        }
+      }
+
+      if (!passwordToUse) {
+        if (!pinentryIdentity) throw new Error("Could not determine the account email for Touch ID unlock");
+        toast.title = "Waiting for Touch ID...";
+        toast.message = "Approve the pinentry-touchid prompt";
+        try {
+          passwordToUse = await getMasterPasswordFromPinentry(pinentryIdentity);
+        } catch (error) {
+          if (error instanceof PinentryCancelledError) {
+            toast.style = Toast.Style.Failure;
+            toast.title = "Touch ID unlock cancelled";
+            toast.message = "Enter your master password instead";
+            return;
+          }
+          throw error;
+        }
+        toast.message = "Please wait";
       }
 
       toast.title = "Unlocking vault...";
-      const { error: unlockError } = await bitwarden.unlock(password);
+      const { error: unlockError } = await bitwarden.unlock(passwordToUse);
       if (unlockError) {
         if (unlockError instanceof InvalidSessionTokenError && !args?.retryInvalidSessionToken) {
-          return await onSubmit({ retryInvalidSessionToken: true });
+          return await onSubmit({ ...args, password: passwordToUse, retryInvalidSessionToken: true });
+        }
+        const isInvalidPassword =
+          getUsefulError(unlockError, passwordToUse).displayableError === "Invalid master password";
+        if (useTouchId && isInvalidPassword && pinentryIdentity) {
+          // The stored password is outdated (e.g. it was changed), so forget it and ask again next time
+          await forgetPinentryMasterPassword(pinentryIdentity);
+          return handleUnlockError(unlockError, {
+            title: "Stored master password is invalid",
+            fallbackMessage: "",
+            message: "It was removed from the Keychain, unlock again to enter the new one",
+            sensitiveValue: passwordToUse,
+          });
         }
         return handleUnlockError(unlockError, {
           title: "Failed to unlock vault",
           fallbackMessage: "Please check your credentials",
+          sensitiveValue: passwordToUse,
         });
       }
 
@@ -80,21 +141,25 @@ const UnlockForm = ({ pendingAction = Promise.resolve() }: UnlockFormProps) => {
       await handleUnlockError(error, {
         title: "Failed to unlock vault",
         fallbackMessage: "Please check your credentials",
+        sensitiveValue: passwordToUse,
       });
     } finally {
       setLoading(false);
     }
   }
 
-  async function handleUnlockError(error: unknown, toastOptions: { title: string; fallbackMessage: string }) {
-    const { title, fallbackMessage } = toastOptions;
+  async function handleUnlockError(
+    error: unknown,
+    toastOptions: { title: string; fallbackMessage: string; message?: string; sensitiveValue?: string }
+  ) {
+    const { title, fallbackMessage, message, sensitiveValue = password } = toastOptions;
 
-    const { displayableError = fallbackMessage, treatedError } = getUsefulError(error, password);
+    const { displayableError = fallbackMessage, treatedError } = getUsefulError(error, sensitiveValue);
     setUnlockError(treatedError);
 
     await showToast({
       title,
-      message: displayableError,
+      message: message ?? displayableError,
       style: Toast.Style.Failure,
       primaryAction: { title: "Copy Error", onAction: copyUnlockError },
     });
@@ -125,11 +190,19 @@ const UnlockForm = ({ pendingAction = Promise.resolve() }: UnlockFormProps) => {
               <Action.SubmitForm
                 icon={Icon.LockUnlocked}
                 title="Submit"
-                onSubmit={onSubmit}
+                onSubmit={() => onSubmit()}
                 // Single-line form, so plain ↵ is safe and what people expect for a password prompt.
                 // Raycast's form default (⌘↵) keeps working too.
                 shortcut={{ key: "return", modifiers: [] }}
               />
+              {canUseTouchId && (
+                <Action
+                  icon={Icon.Fingerprint}
+                  title="Unlock with Touch ID"
+                  onAction={() => onSubmit({ useTouchId: true })}
+                  shortcut={{ macOS: { key: "t", modifiers: ["cmd"] }, Windows: { key: "t", modifiers: ["ctrl"] } }}
+                />
+              )}
               <Action
                 icon={showPassword ? Icon.EyeDisabled : Icon.Eye}
                 title={showPassword ? "Hide Password" : "Show Password"}
@@ -169,6 +242,7 @@ const UnlockForm = ({ pendingAction = Promise.resolve() }: UnlockFormProps) => {
             title=""
             text={`Press ${platform === "macos" ? "⌥" : "Alt"}+E to ${showPassword ? "hide" : "show"} password`}
           />
+          {canUseTouchId && <Form.Description title="" text="Press ⌘+T to unlock with Touch ID (pinentry-touchid)" />}
         </>
       )}
       {!!lockReason && (
@@ -192,6 +266,10 @@ function TimeoutInfoDescription() {
       text={`Timeout is set to ${timeoutLabel}, this can be configured in the extension settings`}
     />
   );
+}
+
+function getPinentryIdentity(vaultState: VaultState): PinentryIdentity | undefined {
+  return vaultState.userEmail ? { email: vaultState.userEmail, serverUrl: vaultState.serverUrl } : undefined;
 }
 
 function getUsefulError(error: unknown, password: string) {
