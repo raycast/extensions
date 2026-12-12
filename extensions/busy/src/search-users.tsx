@@ -16,10 +16,9 @@ import {
 } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BusyAuthError, authErrorMessage } from "./lib/api";
+import { authErrorMessage } from "./lib/api";
 import { localDate } from "./lib/bookings-store";
 import { timelineUrl } from "./lib/config";
-import { LoginError } from "./lib/login";
 import { shouldStartFirstRefresh } from "./lib/schedule";
 import { getOffices, officeByName } from "./lib/offices";
 import type { PersonStatus } from "./lib/bookings-logic";
@@ -95,11 +94,10 @@ export default function SearchUsers() {
       // It may also have saved the active office's bookings.
       reload();
     },
-    onError: (error) => {
-      console.error(error);
-      if (error instanceof BusyAuthError || error instanceof LoginError) {
-        showLoginFailure(error instanceof LoginError ? "Busy login is not valid" : "Busy login expired", error.message);
-      }
+    // A refused login is the usual cause, so the toast offers the preferences.
+    failureToastOptions: {
+      title: "Could not refresh Busy",
+      primaryAction: { title: "Open Extension Preferences", onAction: () => openExtensionPreferences() },
     },
   });
   // The saved office, not live.data: opening a person in another office switches Busy and saves
