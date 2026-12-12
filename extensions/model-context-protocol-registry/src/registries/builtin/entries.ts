@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "sprites",
+    title: "Sprites",
+    description:
+      "Sprites, an AI ads agent: read performance and make approved changes across Google Ads, Meta Ads, LinkedIn Ads, TikTok Ads, Reddit Ads, Microsoft Advertising and Apple Ads, plus GA4, Search Console and Shopify. Every change is proposed as an approval card and only runs after you approve it. Official server run by Sprites. Hosted Streamable HTTP server at https://mcp.sprites.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in, no API key in the configuration. A Sprites account is required.",
+    icon: "https://mcp.sprites.ai/icon.png",
+    homepage: "https://www.sprites.ai/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.sprites.ai/mcp"],
+    },
+    remoteUrl: "https://mcp.sprites.ai/mcp",
+  },
+  {
     name: "neuro-home",
     title: "Neuro Home",
     description:
