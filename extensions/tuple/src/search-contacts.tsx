@@ -35,13 +35,26 @@ export default function SearchContacts(props: LaunchProps<{ launchContext?: Laun
 
   const pendingCall = useRef(props.launchContext?.callEmail);
   useEffect(() => {
-    if (!contactsQuery.data || !pendingCall.current) return;
+    // Cached contacts arrive first, so wait for the fresh list before deciding.
+    if (contactsQuery.isLoading || !pendingCall.current) return;
+    if (contactsQuery.error) {
+      pendingCall.current = undefined;
+      showFailureToast(contactsQuery.error, { title: "Could Not Start Call" });
+      return;
+    }
+    if (!contactsQuery.data) return;
     const contact = contactsQuery.data.find((candidate) => candidate.email === pendingCall.current);
     pendingCall.current = undefined;
     if (contact && contactCallAction(contact) === "start") {
       startCallWithFeedback(contact.email, contact.short_name).then(revalidate);
+    } else {
+      showToast({
+        style: Toast.Style.Failure,
+        title: "Could Not Start Call",
+        message: contact ? `${contact.short_name} isn’t available to call right now.` : "That contact wasn’t found.",
+      });
     }
-  }, [contactsQuery.data]);
+  }, [contactsQuery.data, contactsQuery.isLoading, contactsQuery.error]);
 
   const contacts = contactsQuery.data ?? [];
   const machines = [...(machinesQuery.data ?? [])].sort((a, b) => machineName(a).localeCompare(machineName(b)));
