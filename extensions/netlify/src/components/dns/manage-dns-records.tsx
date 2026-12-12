@@ -10,6 +10,7 @@ import {
   showToast,
 } from '@raycast/api';
 import { usePromise } from '@raycast/utils';
+import { LoadErrorView } from '../load-error';
 import api from '../../utils/api';
 import { DNSRecord, Domain } from '../../utils/interfaces';
 import { useState } from 'react';
@@ -58,8 +59,11 @@ export default function ManageDNSRecords({ domain }: Props) {
   const {
     data: records,
     isLoading: isFetching,
+    error,
     revalidate,
-  } = usePromise(async () => await api.getDNSRecords(domain.id), []);
+  } = usePromise(async () => await api.getDNSRecords(domain.id), [], {
+    onError: () => {},
+  });
 
   const isLoading = isFetching || isDeleting;
 
@@ -178,7 +182,10 @@ export default function ManageDNSRecords({ domain }: Props) {
           />
         ))}
       </List.Section>
-      {!isLoading && (
+      {error && (
+        <LoadErrorView error={error} what="DNS Records" onRetry={revalidate} />
+      )}
+      {!isLoading && !error && (
         <List.Section title="Actions">
           <List.Item
             title="Create DNS Record"

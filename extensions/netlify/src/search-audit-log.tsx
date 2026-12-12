@@ -3,6 +3,7 @@ import { usePromise } from '@raycast/utils';
 import { useState } from 'react';
 
 import { OpenOnNetlify } from './components/actions';
+import { LoadErrorView } from './components/load-error';
 import TeamDropdown from './components/team-dropdown';
 import api from './utils/api';
 import { formatDate } from './utils/format';
@@ -17,9 +18,15 @@ export default function Command() {
     scoped: true,
   });
 
-  const { data: auditLog = [], isLoading } = usePromise(
+  const {
+    data: auditLog = [],
+    isLoading,
+    error,
+    revalidate,
+  } = usePromise(
     async (team: string) => (team ? await api.getAuditLog(team) : []),
     [teamSlug],
+    { onError: () => {} },
   );
 
   const teamDropdown = (
@@ -50,11 +57,15 @@ export default function Command() {
       searchBarPlaceholder="Filter recent audit log entries"
       searchText={query}
     >
-      {filteredAuditLog.length === 0 && (
-        <List.EmptyView
-          title="No audit log found"
-          description="Your team's plan may not have audit log capabilities."
-        />
+      {error ? (
+        <LoadErrorView error={error} what="Audit Log" onRetry={revalidate} />
+      ) : (
+        filteredAuditLog.length === 0 && (
+          <List.EmptyView
+            title="No audit log found"
+            description="Your team's plan may not have audit log capabilities."
+          />
+        )
       )}
       <List.Section title="Audit log">
         {filteredAuditLog

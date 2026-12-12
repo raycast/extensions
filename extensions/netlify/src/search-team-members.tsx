@@ -2,6 +2,7 @@ import { ActionPanel, Action, Image, List } from '@raycast/api';
 import { getAvatarIcon, usePromise } from '@raycast/utils';
 
 import { OpenGitProfile, OpenOnNetlify } from './components/actions';
+import { LoadErrorView } from './components/load-error';
 import TeamDropdown from './components/team-dropdown';
 import api from './utils/api';
 import { formatDate } from './utils/format';
@@ -16,7 +17,7 @@ export default function Command() {
     scoped: true,
   });
 
-  const { data, isLoading } = usePromise(
+  const { data, isLoading, error, revalidate } = usePromise(
     async (slug: string) => {
       if (slug) {
         return await Promise.all([
@@ -29,6 +30,7 @@ export default function Command() {
       }
     },
     [teamSlug],
+    { onError: () => {} },
   );
 
   function getName(user: Member | Reviewer) {
@@ -160,18 +162,22 @@ export default function Command() {
           );
         })}
       </List.Section>
-      <List.EmptyView
-        title="No matching team members found"
-        description="Press the return key to invite new team members."
-        actions={
-          <ActionPanel>
-            <Action.Push
-              title="Invite Team Members"
-              target={<InviteTeamMembers />}
-            />
-          </ActionPanel>
-        }
-      />
+      {error ? (
+        <LoadErrorView error={error} what="Team Members" onRetry={revalidate} />
+      ) : (
+        <List.EmptyView
+          title="No matching team members found"
+          description="Press the return key to invite new team members."
+          actions={
+            <ActionPanel>
+              <Action.Push
+                title="Invite Team Members"
+                target={<InviteTeamMembers />}
+              />
+            </ActionPanel>
+          }
+        />
+      )}
     </List>
   );
 }

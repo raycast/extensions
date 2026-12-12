@@ -14,6 +14,7 @@ import { getFavicon, usePromise } from '@raycast/utils';
 import { useState } from 'react';
 
 import { OpenOnNetlify } from './components/actions';
+import { LoadErrorView } from './components/load-error';
 import TeamDropdown from './components/team-dropdown';
 import api from './utils/api';
 import { formatDate } from './utils/format';
@@ -29,8 +30,18 @@ export default function Command() {
     scoped: true,
   });
 
-  const { data: registeredDomains = [], isLoading: isLoadingDomains } =
-    usePromise(async (slug: string) => await api.getDomains(slug), [teamSlug]);
+  const {
+    data: registeredDomains = [],
+    isLoading: isLoadingDomains,
+    error,
+    revalidate,
+  } = usePromise(
+    async (slug: string) => await api.getDomains(slug),
+    [teamSlug],
+    {
+      onError: () => {},
+    },
+  );
 
   const { data: searchedDomains = [], isLoading: isSearchingDomains } =
     usePromise(
@@ -186,10 +197,14 @@ export default function Command() {
           ))}
         </List.Section>
       )}
-      <List.EmptyView
-        title={`No domains found for ${teamName}`}
-        description="Search for a domain name to register it for this team."
-      />
+      {error ? (
+        <LoadErrorView error={error} what="Domains" onRetry={revalidate} />
+      ) : (
+        <List.EmptyView
+          title={`No domains found for ${teamName}`}
+          description="Search for a domain name to register it for this team."
+        />
+      )}
     </List>
   );
 }

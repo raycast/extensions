@@ -29,6 +29,7 @@ import AgentRunListView from './components/agent-runs';
 import BranchListView from './components/branches';
 import BuildHooksView from './components/build-hooks';
 import DeployListView from './components/deploys';
+import { LoadErrorView } from './components/load-error';
 import TeamDropdown from './components/team-dropdown';
 import EnvListView from './components/envs';
 
@@ -126,6 +127,7 @@ function SearchSites() {
   const {
     data: sites = [],
     isLoading: isLoadingSites,
+    error,
     pagination,
     revalidate: revalidateSites,
   } = useCachedPromise(
@@ -133,6 +135,7 @@ function SearchSites() {
       async ({ page }) =>
         await api.getSites(query, team, page + 1),
     [query, teamSlug],
+    { onError: () => {} },
   );
 
   const { data: favorites = [], mutate: mutateFavorites } =
@@ -172,6 +175,9 @@ function SearchSites() {
       throttle
       pagination={pagination}
     >
+      {error && (
+        <LoadErrorView error={error} what="Sites" onRetry={revalidateSites} />
+      )}
       <List.Section title="Search results">
         {sites.map((site) => (
           <List.Item
