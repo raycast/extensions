@@ -7313,7 +7313,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   },
 ];
 
-export const COMMUNITY_ENTRIES: RegistryEntry[] = [   {     name: "dark-money-mcp",     title: "Dark Money",     description: "Cashback MCP server for Dark Money: list cashback programs and categories, get program details, search programs, generate cashback links, and track stores.",     icon: getFavicon("https://darkmoney.strangefawkes.com"),     homepage: "https://darkmoney.strangefawkes.com",     configuration: {       command: "npx",       args: ["-y", "dark-money-mcp"],     },   },
+export const COMMUNITY_ENTRIES: RegistryEntry[] = [   {     name: "dark-money-mcp",     title: "Dark Money",     description: "Cashback MCP server for Dark Money: list cashback programs, build tracked cashback links from a member's public tracking code, and join Dark Money.",     icon: getFavicon("https://darkmoney.strangefawkes.com"),     homepage: "https://darkmoney.strangefawkes.com",     configuration: {       command: "npx",       args: ["-y", "dark-money-mcp"],     },   },
   {
     name: "zeroai",
     title: "ZeroAi MCP",
