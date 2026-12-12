@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { getApplications, getPreferenceValues, open, showHUD, showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 
 const TELLIE_BUNDLE_ID = "io.skytech.Tellie";
 const GET_TELLIE_URL = "https://tellieapp.com/?via=mkt-raycast";
@@ -51,11 +52,7 @@ export async function sendToTellie(url: string, doneMessage: string): Promise<vo
     });
     await showHUD(doneMessage);
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Could not reach Tellie",
-      message: error instanceof Error ? error.message : String(error),
-    });
+    await showFailureToast(error, { title: "Could not reach Tellie" });
   }
 }
 
