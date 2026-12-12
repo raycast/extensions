@@ -1,5 +1,9 @@
 # RSS Reader Changelog
 
+## [Latest Articles Widget] - {PR_MERGE_DATE}
+
+- Open recent articles from subscribed feeds in the Latest Articles widget in Root Search
+
 ## [Non-Standard Publish Dates] - 2026-11-13
 
 - Read publish dates that feeds nest in non-standard elements, such as Mikan Project's torrent element

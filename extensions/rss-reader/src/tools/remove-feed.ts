@@ -1,5 +1,5 @@
 import { Action, LocalStorage, showToast, Toast, Tool } from "@raycast/api";
-import { getFeeds } from "../feeds";
+import { getFeeds } from "../utils/feed-data";
 
 type Input = {
   /**

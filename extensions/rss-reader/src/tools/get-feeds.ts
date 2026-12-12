@@ -1,4 +1,4 @@
-import { getFeeds } from "../feeds";
+import { getFeeds } from "../utils/feed-data";
 
 /**
  * Get all RSS feed subscriptions.
