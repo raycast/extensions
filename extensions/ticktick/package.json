@@ -159,7 +159,7 @@
           "type": "dropdown",
           "title": "Task List",
           "description": "Choose which TickTick list to show.",
-          "required": true,
+          "required": false,
           "default": "today",
           "data": [
             {
