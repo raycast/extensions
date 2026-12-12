@@ -4,6 +4,3 @@ dist/
 raycast-env.d.ts
 .raycast-swift-build/
 dist-test/
-
-# Eidos project: online, synced, not git
-/Blueprints/
