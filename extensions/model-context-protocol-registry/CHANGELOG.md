@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add ScaleBlogger MCP Server] - 2026-12-12
+## [Add ScaleBlogger MCP Server] - {PR_MERGE_DATE}
 
 - Add ScaleBlogger, a hosted MCP server for SEO and content operations, social, outreach, analytics, approvals, and business-goal recovery. Authentication is required via OAuth or a scoped ScaleBlogger MCP API key.
 
