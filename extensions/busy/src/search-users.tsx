@@ -278,6 +278,11 @@ function PersonItem({ person, info, db, people, activeOffice, showDetail, setSho
   const { main, bookings } = info;
   const status = statusOf(bookings);
   const isHidden = person.memberships.every((m) => m.user.hidden || isAutoHidden(m.name));
+  // Showing again only helps when an active account without the "z " prefix was hidden by you;
+  // "z " accounts stay out of the Active list whatever the flag says.
+  const canShowAgain = person.memberships.some(
+    (m) => m.user.hidden && m.user.lifecycle === "active" && !isAutoHidden(m.name),
+  );
   const isMerged = person.memberships.some((m) => db?.overrides.canonicalMappings[`${m.office}:${m.userId}`]);
 
   const accessories: List.Item.Accessory[] = showDetail
@@ -369,14 +374,7 @@ function PersonItem({ person, info, db, people, activeOffice, showDetail, setSho
           </ActionPanel.Section>
           <ActionPanel.Section title="Local List">
             {!person.isMe &&
-              (isHidden ? (
-                <Action
-                  title="Show in List Again"
-                  icon={Icon.Eye}
-                  shortcut={{ modifiers: ["ctrl"], key: "h" }}
-                  onAction={() => change((d) => setHidden(d, person, false), `${person.displayName} is shown again`)}
-                />
-              ) : (
+              (person.isVisible ? (
                 <Action
                   title="Hide from List"
                   icon={Icon.EyeDisabled}
@@ -385,7 +383,14 @@ function PersonItem({ person, info, db, people, activeOffice, showDetail, setSho
                     change((d) => setHidden(d, person, true), `${person.displayName} is hidden (Busy is unchanged)`)
                   }
                 />
-              ))}
+              ) : canShowAgain ? (
+                <Action
+                  title="Show in List Again"
+                  icon={Icon.Eye}
+                  shortcut={{ modifiers: ["ctrl"], key: "h" }}
+                  onAction={() => change((d) => setHidden(d, person, false), `${person.displayName} is shown again`)}
+                />
+              ) : null)}
             <Action.Push
               title="Merge with…"
               icon={Icon.Link}

@@ -36,6 +36,7 @@ import {
   Membership,
   Person,
   getDefaultOffice,
+  isAutoHidden,
   loadDatabase,
   mergeOfficeUsers,
   nowIso,
@@ -145,6 +146,7 @@ export function preferredMembership(person: Person, db?: Database, activeOfficeI
     membership,
     officeId: membership.officeId,
     active: membership.user.lifecycle === "active",
+    hidden: membership.user.hidden || isAutoHidden(membership.name),
     mine: offices.some((o) => o.id === membership.officeId && o.myUserId === membership.userId),
   }));
   return chooseMembership(candidates, defaultId, activeOfficeId).membership;
