@@ -154,7 +154,7 @@
         {
           "name": "secondLine",
           "type": "text",
-          "placeholder": "Second line (optional)",
+          "placeholder": "Second Line (Optional)",
           "required": false
         }
       ],
