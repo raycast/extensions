@@ -20,6 +20,24 @@ enum SearchBrowserHelper {
     return app
   }
 
+  // Request only the windows in this scripting response, including hidden ones.
+  private static func windowDescriptions(_ ids: [Int32], pid: pid_t) -> [Int32: [String: Any]] {
+    let requested = Set(ids.filter { $0 > 0 })
+    guard !requested.isEmpty else { return [:] }
+    // CoreGraphics takes raw window IDs in a CFArray without object callbacks.
+    var rawIDs = requested.map { UnsafeRawPointer(bitPattern: Int($0)) }
+    guard let array = CFArrayCreate(nil, &rawIDs, rawIDs.count, nil),
+          let descriptions = CGWindowListCreateDescriptionFromArray(array) as? [[String: Any]]
+    else { return [:] }
+    var result: [Int32: [String: Any]] = [:]
+    for entry in descriptions {
+      guard entry[kCGWindowOwnerPID as String] as? Int32 == pid,
+            let id = entry[kCGWindowNumber as String] as? Int32, requested.contains(id) else { continue }
+      result[id] = entry
+    }
+    return result
+  }
+
   // Search's dictionary excludes private tabs. Never fill missing pages from the AX web area.
   private static func readWindows(_ app: NSRunningApplication, windowID: UInt32? = nil) throws -> [SearchSpaces.LiveWindow] {
     let targetIDs = windowID.map { "{\($0)}" } ?? "get id of every window"
@@ -52,7 +70,7 @@ enum SearchBrowserHelper {
         throw failure("Allow Raycast to read Search in System Settings → Privacy & Security → Automation.", code: -1743)
       }
       if error?[NSAppleScript.errorNumber] as? Int == -1712 {
-        throw failure("Search did not respond. Check for a macOS Automation prompt, then refresh the list.")
+        throw failure("Search did not respond. Check for a macOS Automation prompt, then refresh the list.", code: -1712)
       }
       throw failure("Unable to read Search tabs. Refresh the list.")
     }
@@ -60,8 +78,8 @@ enum SearchBrowserHelper {
       guard let item, item.descriptorType != typeType else { return nil }
       return item.stringValue
     }
-    let cgWindows = CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as? [[String: Any]] ?? []
-    let native = cgWindows.filter { ($0[kCGWindowOwnerPID as String] as? Int32) == app.processIdentifier }
+    let ids = (0..<rows.numberOfItems).compactMap { rows.atIndex($0 + 1)?.atIndex(1)?.int32Value }
+    let native = windowDescriptions(ids, pid: app.processIdentifier)
     let screenTop = NSScreen.screens.first?.frame.maxY
     var result: [SearchSpaces.LiveWindow] = []
     for i in 0..<rows.numberOfItems {
@@ -74,7 +92,7 @@ enum SearchBrowserHelper {
       }
       let space = text(row.atIndex(2))
       guard !pages.isEmpty || space != nil else { continue }
-      let info = native.first { ($0[kCGWindowNumber as String] as? Int32) == wid }
+      let info = native[wid]
       var frame: CGRect?
       if let bounds = info?[kCGWindowBounds as String] as? NSDictionary, let top = screenTop,
          let rect = CGRect(dictionaryRepresentation: bounds) {
@@ -141,14 +159,13 @@ enum SearchBrowserHelper {
     copyAttr(element, kAXChildrenAttribute) as? [AXUIElement] ?? []
   }
 
-  private static func controls(_ root: AXUIElement, excluding subtree: AXUIElement? = nil,
+  private static func controls(_ root: AXUIElement,
                                where matches: (AXUIElement, String) -> Bool) -> [AXUIElement] {
     var found: [AXUIElement] = []
     var stack = [root]
     var count = 0
     while let node = stack.popLast(), count < 600 {
       count += 1
-      if let subtree, CFEqual(node, subtree) { continue }
       let role = stringAttr(node, kAXRoleAttribute)
       if ["AXWebArea", "AXMenuBar", "AXHTMLContent"].contains(role) { continue }
       if matches(node, role) { found.append(node); continue }
@@ -175,22 +192,6 @@ enum SearchBrowserHelper {
           let item = children(bar as! AXUIElement).first(where: { named($0, name) }),
           let menu = children(item).first else { return [] }
     return children(menu)
-  }
-
-  private static func showTabStrip(app: AXUIElement) throws -> String? {
-    let items = menuItems("View", app: app)
-    for (show, hide) in [("Show Sidebar", "Hide Sidebar"), ("Show Tab Bar", "Hide Tab Bar")] {
-      guard let item = items.first(where: { named($0, show) && boolAttr($0, kAXEnabledAttribute) }) else { continue }
-      // The icons-only preference changes this menu into a width toggle after
-      // showing the sidebar, so it cannot restore a folded sidebar.
-      let prefs = UserDefaults(suiteName: bundle)
-      if show == "Show Sidebar", prefs?.bool(forKey: "sidebar.foldIcons") == true,
-         prefs?.bool(forKey: "sidebar.hides") != true { return nil }
-      try press(item)
-      _ = wait { menuItems("View", app: app).first { named($0, hide) } }
-      return hide
-    }
-    return nil
   }
 
   private static func dismissField(_ field: AXUIElement, in window: AXUIElement, pid: pid_t, wid: UInt32) {
@@ -221,12 +222,23 @@ enum SearchBrowserHelper {
 
   private static func switchSpace(_ next: String, from current: String, window: AXUIElement, app: AXUIElement) throws {
     // In the one-button-per-Space layout, the current button is marked selected.
-    let spaceButtons = controls(window) { node, role in
-      role == "AXButton" && named(node, current) && stringAttr(node, kAXHelpAttribute).contains("click for the space’s menu")
+    func selectedButtons(_ name: String) -> [AXUIElement] {
+      controls(window) { node, role in
+        role == "AXButton" && named(node, name) && stringAttr(node, kAXHelpAttribute).contains("click for the space’s menu")
+      }
     }
+    let spaceButtons = selectedButtons(current)
     if spaceButtons.count == 1, let container = copyAttr(spaceButtons[0], kAXParentAttribute) {
       let direct = children(container as! AXUIElement).filter { named($0, next) && stringAttr($0, kAXRoleAttribute) == "AXButton" }
-      if direct.count == 1 { try press(direct[0]); return }
+      if direct.count == 1 {
+        try press(direct[0])
+        // The scripting dictionary can report the new Space while the old
+        // Space's pin grid is still in the accessibility tree.
+        guard wait({ selectedButtons(next).count == 1 ? true : nil }) == true else {
+          throw failure("Search did not show the requested Space. Refresh the list.")
+        }
+        return
+      }
     }
     let buttons = controls(window) { node, role in
       guard role == "AXButton" else { return false }
@@ -253,110 +265,65 @@ enum SearchBrowserHelper {
     try press(item)
   }
 
-  private static func suggestionRows(_ picker: AXUIElement) -> [[String]] {
-    // Search draws each suggestion as a horizontal line of labels. A favicon can
-    // also be a letter. Count whole lines, including ones with identical text.
-    var rows: [[String]] = []
-    var lastY: CGFloat?
-    for node in children(picker) where stringAttr(node, kAXRoleAttribute) == "AXStaticText" {
-      guard let raw = copyAttr(node, kAXPositionAttribute), CFGetTypeID(raw as CFTypeRef) == AXValueGetTypeID()
-      else { return [] }
-      var point = CGPoint.zero
-      guard AXValueGetValue(raw as! AXValue, .cgPoint, &point) else { return [] }
-      if let y = lastY, abs(point.y - y) <= 6 {
-        rows[rows.count - 1].append(stringAttr(node, kAXValueAttribute))
-      } else {
-        rows.append([stringAttr(node, kAXValueAttribute)])
-        lastY = point.y
-      }
-    }
-    return rows
-  }
-
   private static func hasAction(_ element: AXUIElement, _ action: String) -> Bool {
     var actions: CFArray?
     return AXUIElementCopyActionNames(element, &actions) == .success && (actions as? [String])?.contains(action) == true
   }
 
-  // The switcher mixes private and public tabs. Its address can also differ from
-  // AppleScript's committed page URL. Use it only to read the tab's displayed name.
+  private static func stripTarget(_ tab: SearchSpaces.Tab, pages: [SearchSpaces.Page],
+                                  window: AXUIElement) -> (element: AXUIElement, kind: SearchTabStrip.Kind)? {
+    let elements = controls(window) { node, role in
+      if role == "AXUnknown", let parent = copyAttr(node, kAXParentAttribute) {
+        return named(parent as! AXUIElement, "Split tabs")
+      }
+      return (role == "AXStaticText" || role == "AXImage") && hasAction(node, kAXShowMenuAction)
+    }
+    let items = elements.map { element -> SearchTabStrip.Item in
+      let value = stringAttr(element, kAXValueAttribute)
+      var frame = CGRect.zero
+      if let raw = copyAttr(element, "AXFrame"), CFGetTypeID(raw as CFTypeRef) == AXValueGetTypeID() {
+        _ = AXValueGetValue(raw as! AXValue, .cgRect, &frame)
+      }
+      return .init(label: value.isEmpty ? stringAttr(element, kAXDescriptionAttribute) : value,
+                   frame: frame, image: stringAttr(element, kAXRoleAttribute) == "AXImage")
+    }
+    guard let target = SearchTabStrip.target(tab, pages: pages, items: items) else { return nil }
+    return (elements[target.index], target.kind)
+  }
+
   private static func chooseTab(_ tab: SearchSpaces.Tab, live: SearchSpaces.LiveWindow,
                                 window: AXUIElement, axApp: AXUIElement, app: NSRunningApplication) throws {
     let pid = app.processIdentifier
-    let address = SearchTabPicker.displayAddress(tab.url)
     let ambiguous = failure("Search could not distinguish this tab. Select it in Search.")
-    func stillListed() throws -> Bool {
-      guard let fresh = try readWindows(app, windowID: live.id).first(where: { $0.id == live.id }) else { return false }
-      return fresh.workspace == live.workspace && fresh.profile == live.profile &&
-        tab.index(in: fresh.pages) != nil &&
-        fresh.pages.filter { SearchTabPicker.displayAddress($0.url) == address && $0.title == tab.pageTitle }.count == 1
-    }
-    guard !address.isEmpty, try stillListed() else { throw ambiguous }
-    guard let rawMenu = copyAttr(axApp, kAXMenuBarAttribute) else { throw failure("Search’s Tabs menu is unavailable.") }
-    let bar = rawMenu as! AXUIElement
-    let menu = children(bar).first { named($0, "Tabs") }.flatMap { children($0).first }
-    guard let menu, let action = children(menu).first(where: { named($0, "Search Tabs…") }) else {
-      throw failure("Search’s tab switcher is unavailable.")
+    if live.current?.url.isEmpty != false,
+       menuItems("Tabs", app: axApp).contains(where: { named($0, "Add Page to Split View") }) {
+      throw failure("Select the tab in Search to keep the empty split pane in place.")
     }
 
-    try press(action)
-    guard let field: AXUIElement = wait({
-      controls(window) { node, role in role == "AXTextField" && named(node, "Switch to an open tab") }.first
-    }), let parent = copyAttr(field, kAXParentAttribute) else { throw failure("Search did not open its tab switcher.") }
-    defer {
-      if named(field, "Switch to an open tab") { dismissField(field, in: window, pid: pid, wid: live.id) }
-    }
-    let picker = parent as! AXUIElement
-    let titleQuery = tab.title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-    var queries = SearchTabPicker.queries(for: address)
-    if !titleQuery.isEmpty && !queries.contains(titleQuery) { queries.insert(titleQuery, at: min(1, queries.count)) }
-    for query in queries {
-      guard AXUIElementSetAttributeValue(field, kAXValueAttribute as CFString, query as CFString) == .success else { break }
-      func choice() -> SearchTabPicker.Choice? {
-        SearchTabPicker.choice(rows: suggestionRows(picker), address: address, query: query, tab: tab)
-      }
-      guard let candidate = wait(seconds: 0.35, choice) else { continue }
-      guard try stillListed() else { throw ambiguous }
-      try ensureFocus(window, pid: pid, id: live.id)
-      guard choice() == candidate else { continue }
-      if candidate.fromBlank && children(menu).contains(where: { named($0, "Add Page to Split View") }) {
-        throw failure("Select the tab in Search to keep the empty split pane in place.")
-      }
-      // Showing the sidebar or switching Spaces can rebuild the strip. Resolve
-      // its labels after the picker settles, excluding the picker's own rows.
-      func matchingLabels() -> [AXUIElement] {
-        controls(window, excluding: picker) { label, role in
-          let name: String
-          if role == "AXUnknown", let parent = copyAttr(label, kAXParentAttribute),
-             named(parent as! AXUIElement, "Split tabs") {
-            name = stringAttr(label, kAXDescriptionAttribute)
-          } else {
-            guard role == "AXStaticText" || role == "AXImage", hasAction(label, kAXShowMenuAction) else { return false }
-            let value = stringAttr(label, kAXValueAttribute)
-            name = value.isEmpty ? stringAttr(label, kAXDescriptionAttribute) : value
-          }
-          return !name.isEmpty && SearchTabPicker.displayName(name) == candidate.caption
-        }
-      }
-      let matches = matchingLabels()
-      guard matches.count == 1 else { throw ambiguous }
-      if stringAttr(matches[0], kAXRoleAttribute) == "AXUnknown" {
-        // The switcher can cover the pane. Closing it can also rebuild the strip.
-        dismissField(field, in: window, pid: pid, wid: live.id)
-        guard try stillListed() else { throw ambiguous }
-        let panes = matchingLabels()
-        guard panes.count == 1, stringAttr(panes[0], kAXRoleAttribute) == "AXUnknown" else { throw ambiguous }
-        try selectPublicTab(in: window) { try openSplitPaneMenu(panes[0], pid: pid, wid: live.id) }
+    // The public tab list can change before Search finishes rebuilding its
+    // controls. Never type a title or URL into the browser's search field.
+    guard let target = wait(seconds: 0.6, {
+      stripTarget(tab, pages: live.pages, window: window)
+    }) else { throw ambiguous }
+    try ensureFocus(window, pid: pid, id: live.id)
+    // Search stops answering Apple events while the tab menu is open.
+    guard let fresh = try readWindows(app, windowID: live.id).first(where: { $0.id == live.id }),
+          tab.isStillListed(in: fresh, from: live) else { throw ambiguous }
+    try selectPublicTab(in: window, kind: target.kind) {
+      if stringAttr(target.element, kAXRoleAttribute) == "AXUnknown" {
+        try openSplitPaneMenu(target.element, pid: pid, wid: live.id)
       } else {
-        try selectPublicTab(in: window) {
-          AXUIElementSetMessagingTimeout(matches[0], 0.2)
-          let result = AXUIElementPerformAction(matches[0], kAXShowMenuAction as CFString)
-          guard result == .success || result == .cannotComplete else { throw ambiguous }
-        }
+        try openTabMenu(target.element)
       }
-      return
     }
-    throw ambiguous
+  }
+
+  private static func openTabMenu(_ element: AXUIElement) throws {
+    AXUIElementSetMessagingTimeout(element, 0.2)
+    let result = AXUIElementPerformAction(element, kAXShowMenuAction as CFString)
+    guard result == .success || result == .cannotComplete else {
+      throw failure("Search could not open that tab’s menu. Refresh the list.")
+    }
   }
 
   // Split panes expose a Focus action even on private pages, but no AX action
@@ -383,8 +350,8 @@ enum SearchBrowserHelper {
 
   // Site Information selects the tab that owns this menu. A private tab
   // cannot be pinned, and Pin Split View requires every pane to be public.
-  private static func selectPublicTab(in window: AXUIElement, openMenu: () throws -> Void) throws {
-    let unavailable = failure("Show Search’s tab strip and select the tab in Search.")
+  private static func selectPublicTab(in window: AXUIElement, kind: SearchTabStrip.Kind, openMenu: () throws -> Void) throws {
+    let unavailable = failure("Search could not confirm the tab’s menu. Select the tab in Search.")
     func tabMenus() -> [AXUIElement] {
       controls(window) { node, role in
         role == "AXMenu" && children(node).contains { named($0, "Site Information…") }
@@ -401,7 +368,7 @@ enum SearchBrowserHelper {
     let commands = items.map { (stringAttr($0, kAXTitleAttribute), boolAttr($0, kAXEnabledAttribute)) }
     // A transient panel can own keyboard focus while its parent window's tab
     // menu is open. Invoke only the item in the menu still attached to that window.
-    guard let index = SearchTabPicker.publicSelectionIndex(in: commands),
+    guard let index = SearchTabStrip.publicSelectionIndex(in: commands, kind: kind),
           tabMenus().contains(where: { CFEqual($0, menu) }) else { throw unavailable }
     try press(items[index])
   }
@@ -427,12 +394,8 @@ enum SearchBrowserHelper {
     }
     try ensureFocus(window, pid: pid, id: wid)
     let axApp = AXUIElementCreateApplication(pid)
-    let needsControls = target.workspace != live.workspace || (!manual && !target.isSelected(in: live, from: live))
-    let restoreStrip = needsControls ? try showTabStrip(app: axApp) : nil
-    defer {
-      if let restoreStrip, isFocusedWindow(pid: pid, windowId: wid),
-         let item = menuItems("View", app: axApp).first(where: { named($0, restoreStrip) }) { try? press(item) }
-    }
+    // Search keeps the folded strip in its accessibility tree. Use those
+    // controls in place so switching does not resize the page or change View.
     if let next = target.workspace, live.workspace != next {
       guard let current = live.workspace else { throw failure("Search did not report the window’s current Space.") }
       try switchSpace(next, from: current, window: window, app: axApp)
@@ -465,12 +428,17 @@ enum SearchBrowserHelper {
         guard let latest = try currentWindow() else { return nil }
         return target.isSelected(in: latest, from: refreshed, afterActivation: true) ? true : nil
       }) else { throw failure("Search did not confirm selection of the requested tab.") }
-      // Site Information opens the tab’s address editor. Dismiss it after its
-      // public tab is verified, while Search still owns the keyboard.
-      if let raw = copyAttr(axApp, kAXFocusedUIElementAttribute),
-         stringAttr(raw as! AXUIElement, kAXRoleAttribute) == "AXTextField",
-         SearchTabPicker.isAddressEditorValue(stringAttr(raw as! AXUIElement, kAXValueAttribute), for: target.url) {
-        dismissField(raw as! AXUIElement, in: window, pid: pid, wid: wid)
+      // The address editor may receive focus a little after the public page
+      // changes. Dismiss only Search's own field containing the verified URL.
+      try ensureFocus(window, pid: pid, id: wid)
+      if let field: AXUIElement = wait(seconds: 0.25, {
+        guard let raw = copyAttr(axApp, kAXFocusedUIElementAttribute) else { return nil }
+        let field = raw as! AXUIElement
+        guard stringAttr(field, kAXRoleAttribute) == "AXTextField",
+              SearchTabStrip.isAddressEditorValue(stringAttr(field, kAXValueAttribute), for: target.url) else { return nil }
+        return field
+      }) {
+        dismissField(field, in: window, pid: pid, wid: wid)
       }
     }
     try ensureFocus(window, pid: pid, id: wid)
@@ -478,18 +446,111 @@ enum SearchBrowserHelper {
   }
 }
 
-// Search 1.0.23 filters its switcher by the displayed address and the tab’s
-// custom label. Its last row always describes what submitting the typed query
-// would open. A second candidate at the same address can be a private tab.
-enum SearchTabPicker {
-  struct Choice: Equatable {
-    let caption: String
-    let fromBlank: Bool
+enum SearchTabStrip {
+  struct Item {
+    let label: String
+    let frame: CGRect
+    let image: Bool
   }
 
-  static func publicSelectionIndex(in items: [(title: String, enabled: Bool)]) -> Int? {
-    let publicPinCommands = ["Pin", "Unpin", "Pin Split View"]
-    guard items.contains(where: { $0.enabled && publicPinCommands.contains($0.title) }) else { return nil }
+  enum Kind { case square, listed, label }
+  struct Target: Equatable {
+    let index: Int
+    let kind: Kind
+  }
+
+  static func target(_ tab: SearchSpaces.Tab, pages: [SearchSpaces.Page], items: [Item]) -> Target? {
+    guard !tab.ambiguous, let index = tab.index(in: pages) else { return nil }
+    let pins = tab.savedPins
+    let squares = pins.prefix { $0.listed != true }
+    let square = squares.contains { $0.publicURL == tab.url }
+
+    // A shortened pin can display another pin's exact title. Only ordinary
+    // tabs may use a caption without first validating the saved layout.
+    if !pins.contains(where: { $0.publicURL == tab.url }) {
+      let matches = items.indices.filter { !items[$0].image && matchesCaption(displayName(items[$0].label), tab: tab) }
+      if matches.count == 1 {
+        let caption = displayName(items[matches[0]].label)
+        // A pin's saved alias can outlive its page title. Even if we cannot
+        // attach it to a live page, another pin cannot claim that caption.
+        let claimedByPin = pins.contains { $0.publicURL != tab.url && $0.name.map(displayName) == caption }
+        let claimedByPage = pages.indices.contains { i in
+          guard i != index else { return false }
+          let name = pages[i].displayTitle(aliases: tab.savedAliases)
+          return caption == (name.isEmpty ? displayAddress(pages[i].url) : displayName(name))
+        }
+        let claimedByGroup = tab.savedGroups.values.contains { displayName($0.name) == caption }
+        if !claimedByPin && !claimedByPage && !claimedByGroup { return Target(index: matches[0], kind: .label) }
+      }
+    }
+
+    // Only pins have a public positional mapping. Private tabs cannot be
+    // pinned. Require the entire saved prefix to match this live Space.
+    guard pins.indices.contains(index), pages.filter({ $0.url == tab.url }).count == 1,
+          pages.prefix(pins.count).map(\.url) == pins.map(\.publicURL),
+          items.count >= squares.count else { return nil }
+
+    for i in squares.indices {
+      let cell = items[i]
+      guard !cell.frame.isEmpty, cell.image || cell.label == pins[i].pin else { return nil }
+      if i > 0 {
+        let previous = items[i - 1].frame
+        guard cell.frame.height == previous.height,
+              cell.frame.minY >= previous.maxY ||
+              (cell.frame.minY == previous.minY && cell.frame.minX >= previous.maxX) else { return nil }
+      }
+    }
+
+    // Search exposes a square as one image or letter. In a row the favicon
+    // and text each have their own menu, aligned on the same line.
+    func isRow(_ i: Int) -> Bool {
+      guard items.indices.contains(i + 1) else { return false }
+      let icon = items[i], title = items[i + 1]
+      return icon.image && !title.image && !title.label.isEmpty && !icon.frame.isEmpty && !title.frame.isEmpty &&
+        icon.frame.maxX <= title.frame.minX && (icon.frame.minY...icon.frame.maxY).contains(title.frame.midY)
+    }
+    if let next = items.dropFirst(squares.count).first {
+      if !squares.isEmpty && next.frame.minY < items[squares.count - 1].frame.maxY { return nil }
+      if next.image && !isRow(squares.count) { return nil }
+    }
+    if square { return Target(index: index, kind: .square) }
+
+    // Search can shorten several pinned titles to the same site name.
+    // Require a complete strip before mapping one of those rows by order.
+    var cursor = squares.count
+    var previousBottom = cursor == 0 ? -CGFloat.infinity : items[cursor - 1].frame.maxY
+    var target: Target?
+    for page in squares.count..<pages.count {
+      if let group = tab.savedGroups[page] {
+        // A group contributes one heading, followed by its rows only when open.
+        // Never skip an arbitrary text control to make a pin position fit.
+        if tab.savedGroups[page - 1]?.id != group.id {
+          guard items.indices.contains(cursor) else { return nil }
+          let header = items[cursor]
+          guard !header.image, !group.name.isEmpty, header.label == group.name,
+                !header.frame.isEmpty, header.frame.minY >= previousBottom else { return nil }
+          previousBottom = header.frame.maxY
+          cursor += 1
+        }
+        if group.collapsed { continue }
+      }
+      guard isRow(cursor) else { return nil }
+      let row = items[cursor].frame.union(items[cursor + 1].frame)
+      guard row.minY >= previousBottom else { return nil }
+      if page == index { target = Target(index: cursor + 1, kind: .listed) }
+      previousBottom = row.maxY
+      cursor += 2
+    }
+    return cursor == items.count ? target : nil
+  }
+
+  static func publicSelectionIndex(in items: [(title: String, enabled: Bool)], kind: Kind = .label) -> Int? {
+    let enabled = Set(items.filter(\.enabled).map(\.title))
+    switch kind {
+    case .square: guard enabled.isSuperset(of: ["Unpin", "Change Letter"]) else { return nil }
+    case .listed: guard enabled.isSuperset(of: ["Unpin", "Show as Square"]) else { return nil }
+    case .label: guard !enabled.isDisjoint(with: ["Pin", "Unpin", "Pin Split View"]) else { return nil }
+    }
     let matches = items.indices.filter { items[$0].title == "Site Information…" && items[$0].enabled }
     return matches.count == 1 ? matches[0] : nil
   }
@@ -499,9 +560,8 @@ enum SearchTabPicker {
   }
 
   static func matchesCaption(_ caption: String, tab: SearchSpaces.Tab) -> Bool {
-    let names = [tab.title, tab.pageTitle].filter { !$0.isEmpty }
-    if names.isEmpty { return !caption.isEmpty && displayAddress(tab.url) == caption }
-    return names.contains { displayName($0) == caption }
+    let name = tab.title.isEmpty ? tab.pageTitle : tab.title
+    return !caption.isEmpty && (name.isEmpty ? displayAddress(tab.url) : displayName(name)) == caption
   }
 
   static func isAddressEditorValue(_ value: String, for url: String) -> Bool {
@@ -516,45 +576,5 @@ enum SearchTabPicker {
     guard let url = URL(string: raw), let host = url.host() else { return raw }
     let bare = host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
     return url.path() == "/" ? bare : bare + url.path()
-  }
-
-  static func queries(for address: String) -> [String] {
-    // The switcher lowercases the query, but compares it with the original URL.
-    // Keep the distinguishing suffix, including when two pages differ only there.
-    let pieces = address.split { String($0).lowercased() != String($0) }
-    var queries: [String] = []
-    for part in pieces.sorted(by: { $0.count > $1.count }) {
-      for value in [part, part.dropFirst(), part.dropLast()] {
-        let query = String(value)
-        if !query.isEmpty && !queries.contains(query) { queries.append(query) }
-      }
-    }
-    return Array(queries.prefix(5))
-  }
-
-  static func choice(rows: [[String]], address: String, query: String, tab: SearchSpaces.Tab? = nil) -> Choice? {
-    // Search caps results at three open tabs. At the cap, an indistinguishable
-    // private tab could be outside the visible rows.
-    guard !query.isEmpty, (address.contains(query) || tab?.title.lowercased().contains(query) == true), (2...3).contains(rows.count),
-          let fallback = rows.last else { return nil }
-    let open = rows.dropLast()
-    let matches = open.filter { row in
-      guard row.last == address, let caption = row.dropLast().last else { return false }
-      return tab.map { matchesCaption(caption, tab: $0) } ?? true
-    }
-    guard open.allSatisfy({ (2...3).contains($0.count) }), matches.count == 1,
-          let caption = matches[0].dropLast().last, !caption.isEmpty else { return nil }
-    let displayed = displayName(query)
-    let words = Array(fallback.suffix(2))
-    // For an untitled page the full-address query and the open tab can have the
-    // same row key. Search then renders its fallback twice. Try a shorter query.
-    guard !open.contains(where: { Array($0.suffix(2)) == words }) else { return nil }
-    if words == ["Open in a new tab", displayed] || words == [displayed, "Search in a new tab"] {
-      return Choice(caption: caption, fromBlank: false)
-    }
-    if words == ["Open in this tab", displayed] || words == [displayed, "Search in this tab"] {
-      return Choice(caption: caption, fromBlank: true)
-    }
-    return nil
   }
 }

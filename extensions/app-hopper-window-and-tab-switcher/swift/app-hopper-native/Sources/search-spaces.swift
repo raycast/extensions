@@ -1,7 +1,7 @@
 import AppKit
 import Foundation
 
-/// Search 1.0.23 publishes the current row through AppleScript. Its other rows are
+/// Search publishes the current row through AppleScript. Its other rows are
 /// saved per window and Space in Application Support/Search (Session.swift and Windows.swift).
 enum SearchSpaces {
   static let firstSpace = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
@@ -12,6 +12,15 @@ enum SearchSpaces {
     let url: String
     var name: String? = nil
     var lifted: UUID? = nil
+    var pin: String? = nil
+    var listed: Bool? = nil
+    var groupID: UUID? = nil
+
+    func displayTitle(aliases: [String: Page]) -> String {
+      if let name { return name }
+      guard let saved = aliases[publicURL], saved.title == title else { return title }
+      return saved.name ?? title
+    }
 
     // Search strips URL credentials in its scripting dictionary. Apply the same rule to saved rows.
     var publicURL: String {
@@ -24,8 +33,41 @@ enum SearchSpaces {
   }
   struct Row: Decodable {
     let tabs: [Page]
+    struct Split: Decodable { let tabs: [Int] }
+    var splits: [Split]? = nil
+    struct Group: Decodable {
+      let id: UUID
+      let name: String
+      let collapsed: Bool
+    }
+    var groups: [Group]? = nil
     // Search persists detached tabs alongside the owning window solely for restoration.
     var attachedTabs: [Page] { tabs.filter { $0.lifted == nil } }
+
+    // A pinned split can occupy just one square for several public pages.
+    var leadingPins: [Page] {
+      let pins = tabs.prefix { $0.pin != nil && $0.lifted == nil }
+      guard !pins.isEmpty, !tabs.dropFirst(pins.count).contains(where: { $0.pin != nil }),
+            pins.drop(while: { $0.listed != true }).allSatisfy({ $0.listed == true }),
+            splits?.contains(where: { $0.tabs.contains(where: pins.indices.contains) }) != true else { return [] }
+      return Array(pins)
+    }
+
+    // AppleScript lists the pages, but only the saved row records the group
+    // headings and collapsed sections that change the accessible strip.
+    func groupMembership(matching pages: [Page]) -> [Int: Group] {
+      guard let groups, !groups.isEmpty else { return [:] }
+      let attached = attachedTabs
+      guard attached.elementsEqual(pages, by: { $0.publicURL == $1.publicURL }) else { return [:] }
+      let byID = Dictionary(grouping: groups, by: \.id)
+      var result: [Int: Group] = [:]
+      for (index, page) in attached.enumerated() {
+        guard let id = page.groupID else { continue }
+        guard page.pin == nil, let matches = byID[id], matches.count == 1 else { return [:] }
+        result[index] = matches[0]
+      }
+      return result
+    }
   }
   struct Space: Decodable {
     let id: UUID
@@ -59,11 +101,20 @@ enum SearchSpaces {
     let pageTitle: String
     let ambiguous: Bool
     var workspaceId: String? = nil
+    var savedPins: [Page] = []
+    var savedAliases: [String: Page] = [:]
+    var savedGroups: [Int: Row.Group] = [:]
     enum CodingKeys: CodingKey { case id, title, url, workspace, workspaceId }
 
     func index(in pages: [Page]) -> Int? {
       let matches = pages.indices.filter { pages[$0].url == url && pages[$0].title == pageTitle }
       return matches.count == 1 ? matches[0] : nil
+    }
+
+    func isStillListed(in window: LiveWindow, from previous: LiveWindow) -> Bool {
+      guard let position = index(in: previous.pages) else { return false }
+      return window.id == previous.id && window.workspace == previous.workspace && window.profile == previous.profile &&
+        window.pages.elementsEqual(previous.pages, by: { $0.url == $1.url }) && index(in: window.pages) == position
     }
 
     func isSelected(in window: LiveWindow, from previous: LiveWindow, afterActivation: Bool = false) -> Bool {
@@ -203,16 +254,22 @@ enum SearchSpaces {
         }
         if let record { savedOwners[window.id] = record.id }
         let active = activeSpaces[index]
-        func tabs(_ pages: [Page], space: Space?, name: String?, labels: [Page] = []) -> [Tab] {
+        func tabs(_ pages: [Page], space: Space?, name: String?, savedRow: Row?) -> [Tab] {
           var seen = [String: Int]()
           let pagesByURL = Dictionary(grouping: pages, by: { $0.publicURL })
-          let labelsByURL = Dictionary(grouping: labels, by: { $0.publicURL })
+          let labelsByURL = Dictionary(grouping: savedRow?.attachedTabs ?? [], by: { $0.publicURL })
+          // AppleScript omits aliases. Share only names with a unique owner in both rows.
+          let aliases = labelsByURL.compactMapValues { rows -> Page? in
+            guard rows.count == 1, let page = rows.first, page.name != nil,
+                  pagesByURL[page.publicURL]?.count == 1 else { return nil }
+            return page
+          }
+          let pins = savedRow?.leadingPins ?? []
+          let groups = savedRow?.groupMembership(matching: pages) ?? [:]
           return pages.map { page in
             let url = page.publicURL
             let sameURL = pagesByURL[url] ?? []
             let identicalCount = sameURL.filter { $0.title == page.title }.count
-            let savedPage = labelsByURL[url]?.count == 1 ? labelsByURL[url]?.first : nil
-            let label = sameURL.count == 1 && savedPage?.title == page.title ? savedPage?.name : nil
             let fields = [launch, String(window.id), space?.id.uuidString ?? name ?? "",
                           page.title, url]
             let key = fields.map { "\($0.utf8.count):\($0)" }.joined()
@@ -224,19 +281,20 @@ enum SearchSpaces {
             let ownerChanged = owner != nil && prior?.owner != nil && owner != prior?.owner
             let id = ownerChanged ? UUID().uuidString.lowercased() : prior?.id ?? UUID().uuidString.lowercased()
             current[fingerprint] = Handle(id: id, owner: owner ?? prior?.owner)
-            return Tab(id: id, title: page.name ?? label ?? page.title, url: url, workspace: name,
-                       pageTitle: page.title, ambiguous: identicalCount > 1, workspaceId: space?.id.uuidString)
+            return Tab(id: id, title: page.displayTitle(aliases: aliases), url: url, workspace: name,
+                       pageTitle: page.title, ambiguous: identicalCount > 1, workspaceId: space?.id.uuidString,
+                       savedPins: pins, savedAliases: aliases, savedGroups: groups)
           }
         }
-        let activePages = active.flatMap { space in record.flatMap { saved.row(space.id, in: $0) } }?.attachedTabs ?? []
-        var all = tabs(window.pages, space: active, name: window.workspace, labels: activePages)
+        let activeRow = active.flatMap { space in record.flatMap { saved.row(space.id, in: $0) } }
+        var all = tabs(window.pages, space: active, name: window.workspace, savedRow: activeRow)
         if includeBackground, let record, let active {
           let siblings = saved.spaces.filter { ($0.profile ?? personal) == (active.profile ?? personal) }
           for space in siblings where space.id != active.id {
             // The public scripting interface identifies a Space by its name.
             guard siblings.filter({ $0.name == space.name }).count == 1,
                   let row = saved.row(space.id, in: record) else { continue }
-            all += tabs(row.attachedTabs, space: space, name: space.name)
+            all += tabs(row.attachedTabs, space: space, name: space.name, savedRow: row)
           }
         }
         return Window(id: String(window.id), title: window.title, tabs: all)

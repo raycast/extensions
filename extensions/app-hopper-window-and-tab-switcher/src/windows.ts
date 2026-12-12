@@ -26,6 +26,7 @@ export interface RunningAppMetadata {
   bundlePath?: string;
   localizedName?: string;
   isHidden?: boolean;
+  launchTimeMs?: number;
 }
 
 export interface AppGroup {
@@ -33,6 +34,8 @@ export interface AppGroup {
   name: string;
   bundlePath?: string;
   pids: number[];
+  /** Only regular apps reported by NSWorkspace, excluding window-only helper processes. */
+  instances?: RunningAppMetadata[];
   isHidden?: boolean;
   windows: Window[];
 }
@@ -93,15 +96,50 @@ export async function activateRunningApplication(pid: number): Promise<void> {
  */
 export async function queryWindows(
   signal?: AbortSignal,
-  application?: { appName: string; appPath?: string },
+  application?: { appName?: string; appPath?: string; pids?: number[] },
 ): Promise<Window[]> {
-  const args = application ? ["list", application.appName, application.appPath ?? ""] : ["list"];
-  const stdout = await runNativeHelper("macos-windows", args, signal);
+  let helper = "macos-windows";
+  let args: string[];
+  if (application?.appName) {
+    args = ["list", application.appName, application.appPath ?? ""];
+  } else if (application && (application.appPath || application.pids?.length)) {
+    helper = "macos-scoped-windows";
+    args = [
+      application.appPath ?? "",
+      ...(application.pids ?? []).filter((pid) => Number.isSafeInteger(pid) && pid > 0).map(String),
+    ];
+  } else {
+    args = ["list"];
+  }
+  const stdout = await runNativeHelper(helper, args, signal);
   const data: unknown = JSON.parse(stdout || "[]");
   if (!Array.isArray(data)) {
     throw new Error("Invalid native window response");
   }
   return sortWindows(data as Window[]);
+}
+
+/** Fetches both native windows and regular running applications in one native invocation. */
+export async function queryDesktopSnapshot(
+  signal?: AbortSignal,
+): Promise<{ windows: Window[]; applications: RunningAppMetadata[] }> {
+  const stdout = await runNativeHelper("macos-desktop", [], signal);
+  const parsed: unknown = JSON.parse(stdout || "{}");
+  if (!parsed || typeof parsed !== "object") {
+    throw new Error("Invalid desktop snapshot response");
+  }
+  const record = parsed as { windows?: unknown; applications?: unknown };
+  if (!Array.isArray(record.windows) || !Array.isArray(record.applications)) {
+    throw new Error("Invalid desktop snapshot response");
+  }
+  const applications = record.applications.filter(
+    (app): app is RunningAppMetadata =>
+      Boolean(app) && Number.isSafeInteger(app.pid) && app.pid > 0 && typeof app.localizedName === "string",
+  );
+  return {
+    windows: sortWindows(record.windows as Window[]),
+    applications,
+  };
 }
 
 /** Regular running apps remain selectable even after their last window is closed. */
@@ -113,6 +151,67 @@ export async function getRunningApplications(signal?: AbortSignal): Promise<Runn
     (app): app is RunningAppMetadata =>
       app && Number.isSafeInteger(app.pid) && app.pid > 0 && typeof app.localizedName === "string",
   );
+}
+
+export type ApplicationAction = "hide" | "quit" | "force-quit";
+
+/** Act only on the instances observed in the selected row. */
+export async function runApplicationAction(
+  action: ApplicationAction,
+  instances: RunningAppMetadata[],
+): Promise<"hidden" | "quit" | "pending"> {
+  const targets = instances.map(({ pid, bundlePath, launchTimeMs }) => ({ pid, bundlePath, launchTimeMs }));
+  const result = await runNativeHelper("macos-application", [action, JSON.stringify(targets)]);
+  if (action === "hide" && result === "hidden") return result;
+  if (action !== "hide" && (result === "quit" || result === "pending")) return result;
+  throw new Error("Invalid application action response.");
+}
+
+/**
+ * Reads AXWindow objects for multiple PIDs in one concurrent native call,
+ * avoiding per-process osascript / System Events spawns during initial loading.
+ */
+export async function queryAXWindowsBatch(
+  pids: number[],
+  signal?: AbortSignal,
+): Promise<Record<number, AXWindow[] | null>> {
+  const validPids = [...new Set(pids.filter((pid) => Number.isSafeInteger(pid) && pid > 0))];
+  if (validPids.length === 0) return {};
+  const stdout = await runNativeHelper("macos-ax-windows", validPids.map(String), signal);
+  const parsed: unknown = JSON.parse(stdout || "{}");
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("Invalid Accessibility batch window response");
+  }
+  const result: Record<number, AXWindow[] | null> = {};
+  for (const pid of validPids) {
+    const entry = (parsed as Record<string, unknown>)[String(pid)];
+    if (entry === null || !Array.isArray(entry)) {
+      result[pid] = null;
+      continue;
+    }
+    result[pid] = entry.map((raw) => {
+      if (
+        !raw ||
+        typeof raw !== "object" ||
+        !Number.isSafeInteger(raw.index) ||
+        raw.index <= 0 ||
+        typeof raw.subrole !== "string" ||
+        typeof raw.title !== "string"
+      ) {
+        throw new Error("Invalid Accessibility window response");
+      }
+      return {
+        pid,
+        index: raw.index,
+        subrole: raw.subrole,
+        title: raw.title,
+        ...(typeof raw.isMinimized === "boolean" ? { isMinimized: raw.isMinimized } : {}),
+        ...(typeof raw.isHidden === "boolean" ? { isHidden: raw.isHidden } : {}),
+        ...(typeof raw.isAmbiguous === "boolean" ? { isAmbiguous: raw.isAmbiguous } : {}),
+      };
+    });
+  }
+  return result;
 }
 
 /**

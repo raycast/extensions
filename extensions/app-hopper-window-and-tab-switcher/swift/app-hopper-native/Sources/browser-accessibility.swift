@@ -72,6 +72,48 @@ func findBrowserPIDs(appName: String, nativeWindows: [NativeWindowInput]) -> [In
   return result
 }
 
+// Both discovery paths check direct candidates first. Probe only the missing
+// IDs, or enumerate the bounded range if the caller has no expected IDs.
+func probeAXWindows(
+  pid: Int32, maxElementId: UInt64, remaining: Set<CGWindowID>, found: inout [CGWindowID: AXUIElement]
+) {
+  guard maxElementId > 0 else { return }
+  let restrictToExpected = !remaining.isEmpty
+  var remaining = remaining
+  var remoteToken = Data(count: 20)
+  remoteToken.withUnsafeMutableBytes { bytes in
+    bytes.storeBytes(of: pid, toByteOffset: 0, as: Int32.self)
+    bytes.storeBytes(of: Int32(0), toByteOffset: 4, as: Int32.self)
+    bytes.storeBytes(of: Int32(0x636f636f), toByteOffset: 8, as: Int32.self)
+  }
+
+  let probeDeadline = ProcessInfo.processInfo.systemUptime + 1.0
+  for elementId: UInt64 in 1...maxElementId {
+    guard ProcessInfo.processInfo.systemUptime < probeDeadline else { break }
+    remoteToken.withUnsafeMutableBytes { bytes in
+      bytes.storeBytes(of: elementId, toByteOffset: 12, as: UInt64.self)
+    }
+    guard let element = _AXUIElementCreateWithRemoteToken(remoteToken as CFData)?.takeRetainedValue() else {
+      continue
+    }
+    let wid = windowId(of: element)
+    guard wid > 0, found[wid] == nil else { continue }
+    if restrictToExpected && !remaining.contains(wid) {
+      continue
+    }
+    guard stringAttr(element, kAXRoleAttribute) == "AXWindow" else {
+      continue
+    }
+    found[wid] = element
+    if restrictToExpected {
+      remaining.remove(wid)
+      if remaining.isEmpty {
+        break
+      }
+    }
+  }
+}
+
 func discoverAXWindows(
   pid: Int32,
   expectedWindowIds: Set<CGWindowID>,
@@ -95,7 +137,8 @@ func discoverAXWindows(
     }
   }
 
-  if !expectedWindowIds.isEmpty && expectedWindowIds.isSubset(of: Set(found.keys)) {
+  var remaining = expectedWindowIds.subtracting(found.keys)
+  if !expectedWindowIds.isEmpty && remaining.isEmpty {
     return found
   }
 
@@ -106,40 +149,15 @@ func discoverAXWindows(
       guard wid > 0, found[wid] == nil else { continue }
       if stringAttr(win, kAXRoleAttribute) == "AXWindow" {
         found[wid] = win
+        remaining.remove(wid)
       }
     }
   }
 
-  if !expectedWindowIds.isEmpty && expectedWindowIds.isSubset(of: Set(found.keys)) {
+  if !expectedWindowIds.isEmpty && remaining.isEmpty {
     return found
   }
 
-  var remoteToken = Data(count: 20)
-  remoteToken.replaceSubrange(0..<4, with: withUnsafeBytes(of: pid) { Data($0) })
-  remoteToken.replaceSubrange(4..<8, with: withUnsafeBytes(of: Int32(0)) { Data($0) })
-  remoteToken.replaceSubrange(8..<12, with: withUnsafeBytes(of: Int32(0x636f636f)) { Data($0) })
-
-  let probeDeadline = ProcessInfo.processInfo.systemUptime + 1.0
-  for elementId: UInt64 in 1...maxElementId {
-    guard ProcessInfo.processInfo.systemUptime < probeDeadline else { break }
-    remoteToken.replaceSubrange(12..<20, with: withUnsafeBytes(of: elementId) { Data($0) })
-    guard let element = _AXUIElementCreateWithRemoteToken(remoteToken as CFData)?.takeRetainedValue() else {
-      continue
-    }
-    let wid = windowId(of: element)
-    guard wid > 0, found[wid] == nil else { continue }
-    if !expectedWindowIds.isEmpty && !expectedWindowIds.contains(wid) {
-      continue
-    }
-    AXUIElementSetMessagingTimeout(element, 0.15)
-    guard stringAttr(element, kAXRoleAttribute) == "AXWindow" else {
-      continue
-    }
-    found[wid] = element
-    if !expectedWindowIds.isEmpty && expectedWindowIds.isSubset(of: Set(found.keys)) {
-      break
-    }
-  }
-
+  probeAXWindows(pid: pid, maxElementId: maxElementId, remaining: remaining, found: &found)
   return found
 }

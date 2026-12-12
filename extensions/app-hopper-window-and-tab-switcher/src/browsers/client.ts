@@ -2,19 +2,21 @@ import type { BrowserConfig, BrowserWindow } from "./types";
 import { focusNativeBrowserTab, getNativeBrowserSummary, getNativeBrowserWindows } from "./native";
 import { focusFirefoxTab, getFirefoxSummary, getFirefoxWindows } from "./firefox";
 import { queryWindows, type Window } from "../windows";
-import { createBrowserSnapshot } from "./snapshot";
+import { createBrowserSnapshot, withNativeWindowState } from "./snapshot";
+import { searchSessionVersion } from "./search-session";
 
-interface BrowserScan {
+interface BrowserScan<T> {
   controller: AbortController;
-  promise: Promise<BrowserWindow[]>;
+  promise: Promise<T>;
   consumers: number;
   settled: boolean;
 }
 
-const pendingWindows = new Map<string, BrowserScan>();
+const pendingNative = new Map<string, BrowserScan<Window[]>>();
+const pendingWindows = new Map<string, BrowserScan<BrowserWindow[]>>();
 
 /** Each caller owns its wait; only the last departing caller cancels shared work. */
-function joinScan(scan: BrowserScan, signal?: AbortSignal): Promise<BrowserWindow[]> {
+function joinScan<T>(scan: BrowserScan<T>, signal?: AbortSignal): Promise<T> {
   scan.consumers++;
   return new Promise((resolve, reject) => {
     let complete = false;
@@ -36,39 +38,26 @@ function joinScan(scan: BrowserScan, signal?: AbortSignal): Promise<BrowserWindo
   });
 }
 
-export async function getBrowserWindows(
-  browser: BrowserConfig,
-  preloadedNativeWindows?: Window[],
-  signal?: AbortSignal,
-): Promise<BrowserWindow[]> {
+function shareScan<T>(
+  pending: Map<string, BrowserScan<T>>,
+  key: string,
+  signal: AbortSignal | undefined,
+  load: (signal: AbortSignal) => Promise<T>,
+): Promise<T> {
   signal?.throwIfAborted();
-  let native = preloadedNativeWindows;
-  if (native === undefined) {
-    try {
-      native = await queryWindows(signal, browser);
-    } catch {
-      signal?.throwIfAborted();
-      native = [];
-    }
-  }
-  signal?.throwIfAborted();
-  const snapshot = createBrowserSnapshot(browser, {
-    nativeWindows: native,
-  });
-  const { key, nativeWindows = [] } = snapshot;
-  const existing = pendingWindows.get(key);
+  const existing = pending.get(key);
   if (existing) return joinScan(existing, signal);
 
   const controller = new AbortController();
-  const scan: BrowserScan = {
+  const scan: BrowserScan<T> = {
     controller,
-    promise: readBrowserWindows(browser, nativeWindows, controller.signal),
+    promise: load(controller.signal),
     consumers: 0,
     settled: false,
   };
-  pendingWindows.set(key, scan);
+  pending.set(key, scan);
   const clear = () => {
-    if (pendingWindows.get(key) === scan) pendingWindows.delete(key);
+    if (pending.get(key) === scan) pending.delete(key);
   };
   controller.signal.addEventListener("abort", clear, { once: true });
   const settled = () => {
@@ -78,6 +67,28 @@ export async function getBrowserWindows(
   };
   void scan.promise.then(settled, settled);
   return joinScan(scan, signal);
+}
+
+export async function getBrowserWindows(
+  browser: BrowserConfig,
+  preloadedNativeWindows?: Window[],
+  signal?: AbortSignal,
+): Promise<BrowserWindow[]> {
+  let native = preloadedNativeWindows;
+  if (native === undefined) {
+    const scope = JSON.stringify([browser.appName, browser.appPath]);
+    try {
+      native = await shareScan(pendingNative, scope, signal, (shared) => queryWindows(shared, browser));
+    } catch {
+      signal?.throwIfAborted();
+      native = [];
+    }
+  }
+  signal?.throwIfAborted();
+  const { key, nativeWindows = [] } = createBrowserSnapshot(browser, { nativeWindows: native });
+  // Never join the dying process's pending scan from its own exit notification.
+  const scanKey = browser.engine === "search" ? `${searchSessionVersion()}:${key}` : key;
+  return shareScan(pendingWindows, scanKey, signal, (shared) => readBrowserWindows(browser, nativeWindows, shared));
 }
 
 async function readBrowserWindows(
@@ -91,18 +102,8 @@ async function readBrowserWindows(
       : await getNativeBrowserWindows(browser, nativeWindows, signal);
   signal.throwIfAborted();
 
-  // Match window state by verified native identity; unmapped bridge IDs receive only app-wide facts.
-  const allHidden = nativeWindows.length > 0 && nativeWindows.every((window) => window.isHidden === true);
-  const allMinimized = nativeWindows.length > 0 && nativeWindows.every((window) => window.isMinimized === true);
-  return windows.map((window) => {
-    const native = nativeWindows.find((candidate) => String(candidate.id) === (window.nativeWindowId ?? window.id));
-    return {
-      ...window,
-      space: window.space ?? (native?.space && native.space > 0 ? native.space : undefined),
-      isHidden: native?.isHidden ?? (allHidden ? true : undefined),
-      isMinimized: native?.isMinimized ?? (allMinimized ? true : undefined),
-    };
-  });
+  // Search registers its complete, enriched list before notifying mounted views.
+  return browser.engine === "search" ? windows : withNativeWindowState(windows, nativeWindows);
 }
 
 export async function getBrowserSummary(browser: BrowserConfig, nativeWindows?: Window[], signal?: AbortSignal) {

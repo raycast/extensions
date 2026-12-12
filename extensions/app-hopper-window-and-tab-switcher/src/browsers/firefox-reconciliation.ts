@@ -16,11 +16,21 @@ function matchesTabUrl(companionUrl: string, axUrl: string): boolean {
   }
 }
 
+// Zen can show just the host, or an uncommitted address on a blank tab.
+// These displays are useful only after independently identifying the window.
+function matchesZenAddressDisplay(url: string, address: string): boolean {
+  if (url === "about:blank") return true;
+  if (!/^https?:\/\//i.test(url) || !URL.canParse(url)) return false;
+  const host = new URL(url).host;
+  return address === host || `www.${address}` === host;
+}
+
 /** Preserve WebExtension focus IDs. Only attach a sidebar Space to an identifiable tab. */
 export function reconcileZenTabs(
-  companion: BrowserTab[],
+  window: BrowserWindow,
   sidebar: BrowserTab[],
 ): Pick<BrowserWindow, "tabs" | "urlSearchTabs"> {
+  const companion = window.tabs;
   const groups = new Map<string, { extensions: BrowserTab[]; native: BrowserTab[] }>();
   for (const [source, tabs] of [
     ["extensions", companion],
@@ -45,6 +55,22 @@ export function reconcileZenTabs(
       unpaired.delete(row);
     }
 
+    // Only the selected AX row carries the address field. Trust the companion's
+    // full URL when both sources identify the same uniquely titled active tab.
+    if (
+      window.focusVerified &&
+      window.activeTabUrl &&
+      window.title &&
+      extensions.length === 1 &&
+      native.length === 1 &&
+      extensions[0].title === window.title &&
+      extensions[0].url === window.activeTabUrl &&
+      native[0].url &&
+      matchesZenAddressDisplay(window.activeTabUrl, native[0].url)
+    ) {
+      pair(extensions[0], native[0]);
+      continue;
+    }
     const sameUrl = (tab: BrowserTab, row: BrowserTab) => !!tab.url && !!row.url && matchesTabUrl(tab.url, row.url);
     for (const row of native) {
       if (!row.url) continue;

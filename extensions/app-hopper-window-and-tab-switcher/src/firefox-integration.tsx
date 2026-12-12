@@ -3,28 +3,31 @@ import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useRef, useState } from "react";
 import { removeBrowserIntegration, type CleanupResult } from "./browser-integration-cleanup";
 import { geckoConfig, type GeckoBrowserId } from "./browsers/gecko-config";
-import { disconnectFirefoxBridges, getFirefoxCompanionVersions, isFirefoxBridgeConnected } from "./browsers/firefox";
 import {
-  hasFirefoxHostRegistration,
-  installFirefoxHost,
-  isFirefoxHostInstalled,
-  removeFirefoxHost,
-} from "./browsers/firefox-integration";
+  changeZenWorkspaceBridge,
+  defaultZenApp,
+  getZenWorkspaceBridgeStatus,
+  type ZenBridgeAction,
+  type ZenBridgeStatus,
+} from "./browsers/zen-workspace-files";
+import { getFirefoxCompanionVersions, isFirefoxBridgeConnected } from "./browsers/firefox";
+import { hasFirefoxHostRegistration, installFirefoxHost, isFirefoxHostInstalled } from "./browsers/firefox-integration";
 import {
   downloadFirefoxCompanion,
   getFirefoxCompanionRelease,
   hasFirefoxCompanionUpdate,
 } from "./browsers/firefox-companion";
 
-async function loadStatus(browserId: GeckoBrowserId) {
-  const [installed, registered, connected, versions, release] = await Promise.all([
+async function loadStatus(browserId: GeckoBrowserId, appPath?: string) {
+  const [installed, registered, connected, versions, release, bridge] = await Promise.all([
     isFirefoxHostInstalled(browserId),
     hasFirefoxHostRegistration(browserId),
     isFirefoxBridgeConnected(browserId),
     getFirefoxCompanionVersions(browserId),
     getFirefoxCompanionRelease(),
+    browserId === "zen" ? getZenWorkspaceBridgeStatus(appPath) : undefined,
   ]);
-  return { installed, registered, connected, versions, release };
+  return { installed, registered, connected, versions, release, bridge };
 }
 
 type IntegrationStatus = Awaited<ReturnType<typeof loadStatus>>;
@@ -56,21 +59,70 @@ function companionActionTitle(appName: string, updateAvailable: boolean, connect
   return `Enable ${appName} Integration`;
 }
 
+const bridgeTitles = {
+  install: "Install Workspace Bridge",
+  update: "Update Workspace Bridge",
+  remove: "Remove Workspace Bridge",
+};
+
+function bridgeState(
+  status: ZenBridgeStatus,
+  connected: boolean,
+): {
+  text: string;
+  action?: "install" | "update";
+  removable?: boolean;
+} {
+  switch (status) {
+    case "conflict":
+      return { text: "**Setup blocked.** Zen has a conflicting AutoConfig setup or an unmanaged file." };
+    case "removal-only":
+      return {
+        text: "**Update blocked.** Check Zen’s AutoConfig and App Hopper files. You can still remove the bridge with ⌘K.",
+        removable: true,
+      };
+    case "unavailable":
+      return {
+        text: "**Could not verify the bridge.** Check the Zen installation and App Hopper files, then press ⌘R.",
+      };
+    case "installed":
+      return {
+        text: connected
+          ? "**Installed.** Restart Zen after bridge changes to search other Spaces with the sidebar hidden."
+          : "**Installed.** Connect the companion to search other Spaces with the sidebar hidden.",
+        removable: true,
+      };
+    default: {
+      const action = status === "missing" ? "install" : "update";
+      const label =
+        status === "missing" ? "Not installed" : status === "incomplete" ? "Incomplete" : "Update available";
+      return {
+        action,
+        removable: status !== "missing",
+        text: [
+          `**${label}.** To search other Spaces with the sidebar hidden, ${connected ? "" : "connect the companion, "}choose **${bridgeTitles[action]}** (⌘K) and restart Zen.`,
+          "This changes Zen.app and disables the AutoConfig sandbox. To search without the bridge, show Zen’s sidebar (⌥⌘S in Compact Mode).",
+        ].join("\n\n"),
+      };
+    }
+  }
+}
+
 type IntegrationProps = { browserId?: GeckoBrowserId; appPath?: string };
 
 export function FirefoxIntegrationView({ browserId = "firefox", appPath }: IntegrationProps = {}) {
   const { appName, bundleId } = geckoConfig(browserId);
-  const { data, error, isLoading, revalidate } = useCachedPromise(loadStatus, [browserId]);
+  const { data, error, isLoading, revalidate } = useCachedPromise(loadStatus, [browserId, appPath]);
   const busy = useRef(false);
   const [isBusy, setBusy] = useState(false);
-  const [cleanupReport, setCleanupReport] = useState("");
-  const [failedCleanup, setFailedCleanup] = useState<CleanupResult>();
+  const [cleanup, setCleanup] = useState<CleanupResult>();
+  const removeTitle = `Remove ${appName} Integration`;
 
   async function perform(title: string, operation: () => Promise<{ title: string; message: string }>) {
     if (busy.current) return;
     busy.current = true;
     setBusy(true);
-    setCleanupReport("");
+    setCleanup(undefined);
     const toast = await showToast({ style: Toast.Style.Animated, title });
     try {
       const result = await operation();
@@ -88,24 +140,45 @@ export function FirefoxIntegrationView({ browserId = "firefox", appPath }: Integ
     }
   }
 
-  async function removeAllZen() {
+  async function removeIntegration() {
+    const bridgeNotice = browserId === "zen" ? " The Zen Workspace Bridge will also be removed if installed." : "";
     if (
       busy.current ||
       !(await confirmAlert({
-        title: "Remove Zen Integration Completely?",
-        message:
-          "Remove the App Hopper workspace bridge from Zen, stop its local helpers, clear downloaded packages, and ask connected Zen companions to uninstall. Older or offline profiles may need cleanup in Zen.",
-        primaryAction: { title: "Remove Zen Integration", style: Alert.ActionStyle.Destructive },
+        title: `${removeTitle}?`,
+        message: `This removes the ${appName} helper and cached installers shared by all copies of App Hopper. Connected ${appName} companions will be asked to uninstall.${bridgeNotice} Older or offline profiles may need manual removal in about:addons.`,
+        primaryAction: { title: removeTitle, style: Alert.ActionStyle.Destructive },
       }))
     )
       return;
-    await perform("Removing Zen integration", async () => {
-      const result = await removeBrowserIntegration("zen", appPath, failedCleanup);
-      setFailedCleanup(result.error ? result : undefined);
-      const report = `${result.message} Check about:addons in any Zen profiles that were offline.`;
-      setCleanupReport(report);
+    await perform(`Removing ${appName} integration`, async () => {
+      const result = await removeBrowserIntegration(browserId, appPath, cleanup?.error ? cleanup : undefined);
+      setCleanup(result);
       if (result.error) throw result.error;
-      return { title: "Local Zen integration removed", message: report };
+      return { title: `Local ${appName} integration removed`, message: result.message };
+    });
+  }
+
+  async function changeBridge(action: ZenBridgeAction) {
+    if (busy.current || browserId !== "zen") return;
+    const removing = action === "remove";
+    const title = bridgeTitles[action];
+    const target = appPath ?? defaultZenApp;
+    const message = removing
+      ? `Remove only App Hopper’s two AutoConfig files from ${target}. The companion and local helper will stay installed. Restart Zen to finish.`
+      : `App Hopper will write two files inside ${target}. This disables the AutoConfig sandbox so the bridge can run with browser privileges at startup. It lets the companion read tabs in other Spaces. Zen updates may remove it. Restart Zen to apply the change.`;
+    if (
+      !(await confirmAlert({
+        title: `${title}?`,
+        message,
+        primaryAction: { title, style: Alert.ActionStyle.Destructive },
+      }))
+    )
+      return;
+    await perform(title, async () => {
+      await changeZenWorkspaceBridge(action, target);
+      const result = removing ? "removed" : action === "install" ? "installed" : "updated";
+      return { title: `Workspace Bridge ${result}`, message: "Quit and reopen Zen to apply the change." };
     });
   }
 
@@ -114,7 +187,8 @@ export function FirefoxIntegrationView({ browserId = "firefox", appPath }: Integ
       const release = data?.release;
       if (!release) throw new Error(`A signed ${appName} companion download is not available yet.`);
       const file = await downloadFirefoxCompanion(release, undefined, browserId);
-      await installFirefoxHost(browserId);
+      // Updating the companion should not redirect a working registration to a different build.
+      if (!(await isFirefoxHostInstalled(browserId))) await installFirefoxHost(browserId);
       await open(file, bundleId);
       return {
         title: `Confirm installation in ${appName}`,
@@ -133,34 +207,36 @@ export function FirefoxIntegrationView({ browserId = "firefox", appPath }: Integ
     });
   }
 
-  async function remove() {
-    if (busy.current) return;
-    if (
-      !(await confirmAlert({
-        title: `Remove Local ${appName} Integration?`,
-        message: `Stops local helpers and removes their files and downloaded companion packages. App and window switching will keep working. Remove the companion itself in ${appName}'s Add-ons Manager.`,
-        primaryAction: { title: "Remove Local Integration", style: Alert.ActionStyle.Destructive },
-      }))
-    )
-      return;
-    await perform(`Removing local ${appName} integration`, async () => {
-      await removeFirefoxHost(() => disconnectFirefoxBridges(browserId), browserId);
-      return {
-        title: "Local integration removed",
-        message: `Use Manage ${appName} Companion to remove the companion from ${appName}, including other profiles.`,
-      };
-    });
-  }
-
   const update = data?.release && hasFirefoxCompanionUpdate(data.versions, data.release) ? data.release : null;
   const updateAvailable = update !== null;
   const { status, hint } = connectionState(data, appName);
+  const bridge = browserId === "zen" && data?.bridge ? bridgeState(data.bridge, data.connected) : undefined;
+  const bridgeAction = bridge?.action;
+  const canConfigure = !cleanup && !isLoading && !isBusy && !error;
+  const canPrepare =
+    canConfigure && browserId === "zen" && data && !data.connected && !data.installed && !data.registered;
+  const canRepair = canConfigure && data && (data.connected ? !data.installed : data.installed || data.registered);
+  const bridgeButton = canConfigure && bridgeAction && (
+    <Action title={bridgeTitles[bridgeAction]} icon={Icon.Download} onAction={() => changeBridge(bridgeAction)} />
+  );
+  const bridgeFirst = browserId === "zen" && data?.connected && !updateAvailable;
+  const companionButton = canConfigure &&
+    data?.release &&
+    (!data.versions.length || updateAvailable || data.versions.includes(data.release.version)) && (
+      <Action
+        title={companionActionTitle(appName, updateAvailable, data.connected)}
+        icon={Icon.Download}
+        onAction={enable}
+      />
+    );
   const updateHint = update ? `Companion ${update.version} is available. Choose Update ${appName} Companion.` : "";
   const markdown = [
     `# ${appName} Integration`,
     error ? `Could not check integration: ${error instanceof Error ? error.message : String(error)}` : status,
-    cleanupReport || (!error && hint),
-    !error && !cleanupReport && updateHint,
+    cleanup ? cleanup.message : !error && hint,
+    cleanup && `For ${appName} profiles that were offline, open about:addons to remove App Hopper Companion.`,
+    !error && !cleanup && updateHint,
+    !error && !cleanup && bridge && `## Workspace Bridge\n\n${bridge.text}`,
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -172,47 +248,38 @@ export function FirefoxIntegrationView({ browserId = "firefox", appPath }: Integ
       isLoading={isLoading || isBusy}
       actions={
         <ActionPanel>
-          {!isLoading &&
-            !error &&
-            data?.release &&
-            (!data.versions.length || updateAvailable || data.versions.includes(data.release.version)) && (
-              <Action
-                title={companionActionTitle(appName, updateAvailable, data.connected)}
-                icon={Icon.Download}
-                onAction={enable}
-              />
-            )}
-          {browserId === "zen" && data && !data.installed && !data.registered && (
-            <Action title="Prepare Local Helper" icon={Icon.WrenchScrewdriver} onAction={repair} />
-          )}
+          {bridgeFirst ? bridgeButton : companionButton}
+          {canPrepare && <Action title="Prepare Local Helper" icon={Icon.WrenchScrewdriver} onAction={repair} />}
           <Action
             title="Check Connection"
             icon={Icon.Repeat}
             shortcut={Keyboard.Shortcut.Common.Refresh}
-            onAction={revalidate}
+            onAction={() => {
+              if (!cleanup?.error) setCleanup(undefined);
+              return revalidate();
+            }}
           />
-          {data && (data.installed || data.registered || data.connected) && (
-            <Action title="Repair Local Helper" icon={Icon.WrenchScrewdriver} onAction={repair} />
-          )}
+          {bridgeFirst ? companionButton : bridgeButton}
+          {canRepair && <Action title="Repair Local Helper" icon={Icon.WrenchScrewdriver} onAction={repair} />}
           <Action
             title={`Manage ${appName} Companion`}
             icon={Icon.Globe}
             onAction={() => open("about:addons", bundleId)}
           />
-          {data && (
+          {canConfigure && bridge?.removable && (
             <Action
-              title="Remove Local Integration"
+              title={bridgeTitles.remove}
               icon={Icon.Trash}
               style={Action.Style.Destructive}
-              onAction={remove}
+              onAction={() => changeBridge("remove")}
             />
           )}
-          {browserId === "zen" && (
+          {!isBusy && (!cleanup || cleanup.error) && (
             <Action
-              title="Remove Zen Integration Completely"
+              title={removeTitle}
               icon={Icon.Trash}
               style={Action.Style.Destructive}
-              onAction={removeAllZen}
+              onAction={removeIntegration}
             />
           )}
         </ActionPanel>

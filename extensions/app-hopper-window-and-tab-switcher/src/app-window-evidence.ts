@@ -1,9 +1,12 @@
 import { getBrowserByAppName } from "./browsers/registry";
-import { createBrowserSnapshot, type BrowserSnapshot } from "./browsers/snapshot";
+import { createBrowserSnapshot, summarizeBrowserWindows, type BrowserSnapshot } from "./browsers/snapshot";
 import type { BrowserConfig, BrowserSummary, BrowserWindow } from "./browsers/types";
 import type { AppGroup, AXWindow, Window } from "./windows";
 
 export interface AppWindowData {
+  windows?: Window[];
+  /** Cached rows may seed the display but cannot scope a live browser scan. */
+  isFromCache?: boolean;
   /** Missing browser entries have not been resolved; an empty list is a completed observation. */
   browserTabs: Record<string, BrowserWindow[]>;
   browserCounts: Record<string, BrowserSummary>;
@@ -59,23 +62,45 @@ function windowSpaces(processes: ProcessWindows[], browser?: BrowserWindowEviden
   return spaces;
 }
 
+function browserEvidence(
+  app: AppGroup,
+  data: AppWindowData,
+  config: BrowserConfig,
+  multipleInstallations: boolean,
+): BrowserWindowEvidence {
+  let windows: BrowserWindow[] | undefined = data.browserTabs[config.id];
+  let summary: BrowserSummary | undefined = data.browserCounts[config.id];
+  if (multipleInstallations) {
+    // A desktop scan covers all installations. An unpaired companion row
+    // needs process evidence before it can be assigned to an app.
+    const nativeIds = new Set(app.windows.map((window) => String(window.id)));
+    windows = windows?.filter((window) => {
+      const nativeId = window.nativeWindowId ?? window.id;
+      if (window.browserProcess && !app.pids.includes(window.browserProcess.pid)) return false;
+      if (window.nativeWindowId || /^\d+$/.test(nativeId)) return nativeIds.has(nativeId);
+      return window.browserProcess !== undefined;
+    });
+    summary = windows ? summarizeBrowserWindows(windows) : undefined;
+  }
+  return {
+    config,
+    snapshot: createBrowserSnapshot(config, {
+      nativeWindows: data.isFromCache ? undefined : app.windows,
+      windows,
+      summary,
+    }),
+    hasNavigation: app.windows.length > 0 || windows !== undefined || summary !== undefined,
+  };
+}
+
 /** Interpret source coverage once, retaining native, AX and companion target identities. */
-export function getAppWindowEvidence(app: AppGroup, data: AppWindowData) {
+export function getAppWindowEvidence(app: AppGroup, data: AppWindowData, sharedBrowserIds?: ReadonlySet<string>) {
   const config = getAppBrowser(app);
-  const browser: BrowserWindowEvidence | undefined = config
-    ? {
-        config,
-        snapshot: createBrowserSnapshot(config, {
-          nativeWindows: app.windows,
-          windows: data.browserTabs[config.id],
-          summary: data.browserCounts[config.id],
-        }),
-        hasNavigation:
-          app.windows.length > 0 ||
-          data.browserTabs[config.id] !== undefined ||
-          data.browserCounts[config.id] !== undefined,
-      }
-    : undefined;
+  const shared =
+    config &&
+    (sharedBrowserIds?.has(config.id) ??
+      data.windows?.some((win) => win.app === config.appName && !app.pids.includes(win.pid)));
+  const browser = config ? browserEvidence(app, data, config, Boolean(shared)) : undefined;
   const processes = app.pids.map((pid): ProcessWindows => {
     const native = app.windows.filter((window) => window.pid === pid);
     return {
@@ -98,4 +123,19 @@ export function getAppWindowEvidence(app: AppGroup, data: AppWindowData) {
     },
     windowSpaces: windowSpaces(processes, browser),
   };
+}
+
+export type AppWindowEvidence = ReturnType<typeof getAppWindowEvidence>;
+export type AppWindowEvidenceMap = ReadonlyMap<string, AppWindowEvidence>;
+
+export function buildAppWindowEvidenceMap(apps: readonly AppGroup[], data: AppWindowData): AppWindowEvidenceMap {
+  const seen = new Set<string>();
+  const shared = new Set<string>();
+  for (const app of apps) {
+    const browser = getAppBrowser(app);
+    if (!browser) continue;
+    if (seen.has(browser.id)) shared.add(browser.id);
+    seen.add(browser.id);
+  }
+  return new Map(apps.map((app) => [app.id, getAppWindowEvidence(app, data, shared)]));
 }

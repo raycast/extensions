@@ -4,7 +4,6 @@ import { type ReactElement, useCallback, useRef, useState } from "react";
 import { browserEmptyState, tabsEmptyState } from "./browser-empty-state";
 
 import type { BrowserConfig, BrowserTab, BrowserWindow } from "./browsers/types";
-import { getBrowserById } from "./browsers/registry";
 import { getBrowserWindows, focusBrowserTab } from "./browsers/client";
 import { partitionBrowserWindows, type BrowserSnapshot } from "./browsers/snapshot";
 import { useBrowserList, useBrowserSnapshot } from "./use-browser-snapshot";
@@ -14,15 +13,14 @@ import { getWindowAccessories } from "./helpers/window-presentation";
 import { getBrowserTabProps, tabActionTitle } from "./helpers/browser-tab-presentation";
 import { rankSearch, remainingSearch, searchTerms } from "./helpers/search";
 import { useListSearch } from "./helpers/use-list-search";
+import { useRaycastReappear } from "./helpers/use-raycast-reappear";
 import { searchableTabs, searchBrowserWindows, tabSearchFields } from "./search-results";
 
 async function loadBrowserWindow(
-  browserId: string,
+  browser: BrowserConfig,
   windowId: string,
   signal?: AbortSignal,
 ): Promise<BrowserWindow | null> {
-  const browser = getBrowserById(browserId);
-  if (!browser) throw new Error(`Unsupported browser: ${browserId}`);
   const windows = await getBrowserWindows(browser, undefined, signal);
   return windows.find((window) => window.id === windowId) ?? null;
 }
@@ -115,15 +113,23 @@ export function BrowserTabsView({
   const search = useListSearch(remainingSearch(initialSearchText, [browser.appName, window.title]));
   const abortable = useRef<AbortController | null>(null);
   const load = useCallback(
-    (browserId: string, windowId: string) => loadBrowserWindow(browserId, windowId, abortable.current?.signal),
+    (config: BrowserConfig, windowId: string) => loadBrowserWindow(config, windowId, abortable.current?.signal),
     [],
   );
   const {
-    data: currentWindow = window,
+    data: currentWindow = browser.engine === "search" ? null : window,
     isLoading,
     error,
     revalidate,
-  } = useBrowserList(browser, window.id, load, window, abortable);
+  } = useBrowserList(
+    browser,
+    window.id,
+    load,
+    window,
+    (windows) => windows.find((item) => item.id === window.id) ?? null,
+    abortable,
+  );
+  useRaycastReappear(revalidate);
   const errorMessage = error ? (error instanceof Error ? error.message : String(error)) : "";
 
   function renderRefreshAction() {
@@ -228,6 +234,7 @@ export function BrowserWindowsView({
       ]
     : unmatchedWindows;
 
+  useRaycastReappear(revalidate);
   const errorMessage = error ? (error instanceof Error ? error.message : String(error)) : "";
 
   function renderRefreshAction() {

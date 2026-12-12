@@ -1,4 +1,7 @@
 import type { BrowserConfig, BrowserWindow, BrowserSummary } from "./types";
+import { withNativeWindowState } from "./snapshot";
+import { rememberSearchTabs, searchSessionVersion } from "./search-session";
+import { OSA_TIMEOUT_MS } from "../helpers/applescript";
 import { runBrowserHelper } from "../helpers/browser-helper";
 import { assertNativeTabTarget } from "../helpers/browser-tab-id";
 import { sortWindows } from "../helpers/window-utils";
@@ -97,9 +100,24 @@ export async function getNativeBrowserWindows(
       documentUrl: win.documentUrl,
     })),
   );
-  const stdout = await runBrowserHelper(engine.helper, ["list", appName, payload], signal);
+  const list = () => runBrowserHelper(engine.helper, ["list", appName, payload], signal);
+  const sessionVersion = searchSessionVersion();
+  const started = performance.now();
+  const stdout = await list().catch((error: unknown) => {
+    signal?.throwIfAborted();
+    const appleEventTimedOut = error instanceof Error && "code" in error && error.code === -1712;
+    if (browser.engine !== "search" || !appleEventTimedOut || performance.now() - started >= OSA_TIMEOUT_MS / 2) {
+      throw error;
+    }
+    // Rejoin the helper queue once so a pending focus can run before the retry.
+    return list();
+  });
   signal?.throwIfAborted();
-  return parseAXWindows(stdout, engine.label);
+  const windows = parseAXWindows(stdout, engine.label);
+  if (browser.engine !== "search") return windows;
+  const snapshot = withNativeWindowState(windows, nativeWindows);
+  rememberSearchTabs(snapshot, sessionVersion);
+  return snapshot;
 }
 
 /**

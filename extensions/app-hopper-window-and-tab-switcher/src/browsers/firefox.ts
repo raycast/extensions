@@ -160,11 +160,12 @@ function parseAXWindows(raw: string, spaceTabs: Map<string, BrowserTab[]>): Brow
   });
 }
 
-function filterFirefoxNativeWindows(windows: Window[], appName: string): Window[] {
+function filterFirefoxNativeWindows(windows: Window[], appName: string, appPath?: string): Window[] {
   const matching = windows.filter(
     (win) =>
       win &&
       win.app === appName &&
+      (!appPath || !win.bundlePath || appPath === win.bundlePath) &&
       Number.isSafeInteger(win.id) &&
       win.id > 0 &&
       (!win.subrole || win.subrole === "AXStandardWindow"),
@@ -178,7 +179,7 @@ async function getFirefoxNativeWindows(
 ): Promise<Window[]> {
   try {
     const allWindows = await queryWindows(signal, application);
-    return filterFirefoxNativeWindows(allWindows, application.appName);
+    return filterFirefoxNativeWindows(allWindows, application.appName, application.appPath);
   } catch {
     signal?.throwIfAborted();
     return [];
@@ -222,21 +223,6 @@ export async function getFirefoxCompanionVersions(browserId: GeckoBrowserId = "f
     const value = result.value as { version?: unknown } | null;
     return typeof value?.version === "string" ? [value.version] : [];
   });
-}
-
-export async function disconnectFirefoxBridges(browserId: GeckoBrowserId = "firefox"): Promise<void> {
-  const files = await readdir(browserId === "zen" ? ZEN_DIRECTORY : DIRECTORY).catch(() => []);
-  const sessions = files.filter((file) => /^[a-f0-9]{16}\.sock$/.test(file)).map((file) => file.slice(0, -5));
-  const results = await Promise.allSettled(
-    sessions.map((session) => request(session, { command: "shutdown" }, browserId)),
-  );
-  for (const result of results) {
-    if (result.status === "fulfilled") continue;
-    const code = (result.reason as NodeJS.ErrnoException)?.code;
-    if (code !== "ENOENT" && code !== "ECONNREFUSED") {
-      throw new Error("Could not stop a Firefox helper. Restart Firefox and remove the local integration again.");
-    }
-  }
 }
 
 async function socketInfo(file: string) {
@@ -308,62 +294,136 @@ export async function removeCompanionSessions(browserId: GeckoBrowserId) {
   };
 }
 
-export async function getFirefoxWindows(
-  browser?: BrowserConfig,
-  preloadedNativeWindows?: Window[],
+/** All profiles use the same socket directory, even for separate installations. */
+async function scopedBridgeWindows(
+  windows: BrowserWindow[] | null,
+  browser: BrowserConfig | undefined,
+  nativeWindows: Window[],
   signal?: AbortSignal,
+) {
+  if (!windows || !browser?.appPath) return windows;
+  const nativePids = new Set(nativeWindows.map((window) => window.pid));
+  if (windows.every((window) => window.browserProcess && nativePids.has(window.browserProcess.pid))) return windows;
+
+  // A companion may see a window omitted by AX. Check its owner without
+  // another AX scan. Older hosts without a PID need a unique installation.
+  const apps = await getRunningApplications(signal).catch(() => []);
+  signal?.throwIfAborted();
+  const owners = apps.filter((app) => app.bundlePath === browser.appPath);
+  const competingInstall = apps.some(
+    (app) =>
+      app.bundlePath !== browser.appPath &&
+      (app.localizedName === browser.appName || path.basename(app.bundlePath ?? "", ".app") === browser.appName),
+  );
+  return windows.filter(({ browserProcess }) => {
+    if (!browserProcess) return !competingInstall && owners.length > 0;
+    if (nativePids.has(browserProcess.pid)) return true;
+    return owners.some(
+      (app) =>
+        app.pid === browserProcess.pid &&
+        (app.launchTimeMs === undefined || app.launchTimeMs === Math.trunc(browserProcess.launchedAt * 1000)),
+    );
+  });
+}
+
+async function readFirefoxWindows(
+  browser: BrowserConfig | undefined,
+  preloadedNativeWindows: Window[] | undefined,
+  signal: AbortSignal | undefined,
+  preloadedBridgePromise?: Promise<BrowserWindow[] | null>,
 ): Promise<BrowserWindow[]> {
   signal?.throwIfAborted();
   const appName = browser?.appName ?? "Firefox";
   const browserId = appName === "Zen" ? "zen" : "firefox";
-  const bridgeWindows = await getConnectedBridgeWindows(browserId, signal);
-  const nativeWindows = preloadedNativeWindows
-    ? filterFirefoxNativeWindows(preloadedNativeWindows, appName)
-    : await getFirefoxNativeWindows({ appName, appPath: browser?.appPath }, signal);
-  signal?.throwIfAborted();
-  if (bridgeWindows && nativeWindows.length === 0) return bridgeWindows;
-  const payload = JSON.stringify(
-    nativeWindows.map((win) => ({
-      id: win.id,
-      pid: win.pid,
-      space: win.space,
-      title: win.title,
-    })),
-  );
+  const bridgePromise = preloadedBridgePromise ?? getConnectedBridgeWindows(browserId, signal);
   const spaceTabs = new Map<string, BrowserTab[]>();
-  let axWindows: BrowserWindow[];
-  try {
-    const stdout = await runBrowserHelper(
-      "firefox-ax",
-      ["list", appName, payload, ...(browserId === "zen" ? ["zen-spaces"] : [])],
-      signal,
-    );
+
+  // Zen's companion may see only the current Space, even in a single window.
+  // Bracket AX with list/status before using focus to join different tab sets.
+  const needsFocusCheck = (count: number) => count > 1 || (browserId === "zen" && count === 1);
+
+  async function scanNativeWindows() {
+    const nativeWindows = preloadedNativeWindows
+      ? filterFirefoxNativeWindows(preloadedNativeWindows, appName, browser?.appPath)
+      : await getFirefoxNativeWindows({ appName, appPath: browser?.appPath }, signal);
+    if (!nativeWindows.length || needsFocusCheck(nativeWindows.length)) {
+      const bridgeWindows = await bridgePromise;
+      if (!nativeWindows.length && bridgeWindows) return { nativeWindows, axWindows: [] };
+    }
     signal?.throwIfAborted();
-    axWindows = parseAXWindows(stdout, spaceTabs);
-  } catch (error) {
-    signal?.throwIfAborted();
-    if (!bridgeWindows) throw error;
-    spaceTabs.clear();
-    axWindows = nativeWindows.map((window) => ({
-      id: String(window.id),
-      title: window.title,
-      tabs: [],
-      space: window.space,
-      tabListUnavailable: true,
-    }));
+    const axWindows: BrowserWindow[] =
+      (await scanAX(nativeWindows)) ??
+      nativeWindows.map((window) => ({
+        id: String(window.id),
+        title: window.title,
+        tabs: [],
+        space: window.space,
+        tabListUnavailable: true,
+      }));
+    return { nativeWindows, axWindows };
   }
+
+  async function scanAX(nativeWindows: Window[]): Promise<BrowserWindow[] | undefined> {
+    const payload = JSON.stringify(nativeWindows.map(({ id, pid, space, title }) => ({ id, pid, space, title })));
+    try {
+      const stdout = await runBrowserHelper(
+        "firefox-ax",
+        ["list", appName, payload, ...(browserId === "zen" ? ["zen-spaces"] : [])],
+        signal,
+      );
+      return parseAXWindows(stdout, spaceTabs);
+    } catch (error) {
+      signal?.throwIfAborted();
+      if (!(await bridgePromise)) throw error;
+      spaceTabs.clear();
+      return undefined;
+    }
+  }
+
+  const [profiles, { nativeWindows, axWindows }] = await Promise.all([bridgePromise, scanNativeWindows()]);
+  signal?.throwIfAborted();
+  const bridgeWindows = await scopedBridgeWindows(profiles, browser, nativeWindows, signal);
   let windows = axWindows;
   if (bridgeWindows) {
-    const verified = await verifyFocusIdentity(bridgeWindows, browserId, signal);
+    const verified = needsFocusCheck(nativeWindows.length)
+      ? await verifyFocusIdentity(bridgeWindows, browserId, signal)
+      : bridgeWindows;
     windows = reconcileFirefoxWindows(verified, axWindows, nativeWindows.length, browserId);
+
+    // Single-window Firefox normally reconciles from content alone. If an
+    // edited address disagrees, bracket a new AX read with list and status.
+    const focused = axWindows.find((window) => window.isLastFocused);
+    if (
+      browserId === "firefox" &&
+      nativeWindows.length === 1 &&
+      focused &&
+      windows.length > bridgeWindows.length &&
+      bridgeWindows.some(
+        (window) => window.isLastFocused && sameBrowserProcess(window.browserProcess, focused.browserProcess),
+      )
+    ) {
+      signal?.throwIfAborted();
+      const confirmedAX = await scanAX(nativeWindows);
+      if (!confirmedAX?.length) return windows;
+      const confirmed = await verifyFocusIdentity(bridgeWindows, browserId, signal);
+      windows = reconcileFirefoxWindows(confirmed, confirmedAX, nativeWindows.length, browserId);
+    }
   }
   if (!spaceTabs.size) return windows;
   return windows.map((window) => {
     const tabs = spaceTabs.get(window.nativeWindowId ?? window.id);
     if (!tabs || window.tabs.some((tab) => tab.workspace)) return window;
     if (!window.nativeWindowId) return { ...window, tabs, tabListUnavailable: false };
-    return { ...window, ...reconcileZenTabs(window.tabs, tabs), tabListUnavailable: false };
+    return { ...window, ...reconcileZenTabs(window, tabs), tabListUnavailable: false };
   });
+}
+
+export async function getFirefoxWindows(
+  browser?: BrowserConfig,
+  preloadedNativeWindows?: Window[],
+  signal?: AbortSignal,
+): Promise<BrowserWindow[]> {
+  return readFirefoxWindows(browser, preloadedNativeWindows, signal);
 }
 
 async function verifyFocusIdentity(windows: BrowserWindow[], browserId: GeckoBrowserId, signal?: AbortSignal) {
@@ -402,6 +462,7 @@ export async function getFirefoxSummary(
   signal?: AbortSignal,
 ): Promise<BrowserSummary> {
   signal?.throwIfAborted();
+  let preloadedBridgePromise: Promise<BrowserWindow[] | null> | undefined;
   if (
     preloadedNativeWindows &&
     preloadedNativeWindows.length > 1 &&
@@ -409,9 +470,10 @@ export async function getFirefoxSummary(
   ) {
     const bridgeWindows = await getConnectedBridgeWindows(browser?.appName === "Zen" ? "zen" : "firefox", signal);
     if (!bridgeWindows) return { windows: preloadedNativeWindows.length, tabs: undefined };
+    preloadedBridgePromise = Promise.resolve(bridgeWindows);
   }
 
-  const windows = await getFirefoxWindows(browser, preloadedNativeWindows, signal);
+  const windows = await readFirefoxWindows(browser, preloadedNativeWindows, signal, preloadedBridgePromise);
   return summarizeBrowserWindows(windows);
 }
 

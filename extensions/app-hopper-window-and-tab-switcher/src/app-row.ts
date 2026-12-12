@@ -1,10 +1,15 @@
 import type { BrowserConfig, BrowserSummary } from "./browsers/types";
 import type { BrowserSnapshot } from "./browsers/snapshot";
-import { getAppWindowEvidence, type AppWindowData, type BrowserWindowEvidence } from "./app-window-evidence";
+import {
+  getAppWindowEvidence,
+  type AppWindowData,
+  type AppWindowEvidence,
+  type BrowserWindowEvidence,
+} from "./app-window-evidence";
 import { getSpaceLabel } from "./helpers/window-presentation";
 import type { AppGroup, AXWindow } from "./windows";
 
-export type AppRowData = AppWindowData;
+export type AppRowData = AppWindowData & { isLoading?: boolean };
 export type AppRowTarget =
   | { kind: "application"; title: "Show Application" | "Activate Application" }
   | { kind: "browser"; snapshot: BrowserSnapshot }
@@ -56,8 +61,8 @@ function fallbackTarget(app: AppGroup, windows: AXWindow[], resolved: boolean): 
 }
 
 /** Resolve one navigation target; text and actions use the same window evidence. */
-export function getAppRow(app: AppGroup, data: AppRowData): AppRow {
-  const evidence = getAppWindowEvidence(app, data);
+export function getAppRow(app: AppGroup, data: AppRowData, precomputedEvidence?: AppWindowEvidence): AppRow {
+  const evidence = precomputedEvidence ?? getAppWindowEvidence(app, data);
   const browser = evidence.browser?.config;
   if (evidence.browser?.hasNavigation) return browserRow(app, evidence.browser);
 

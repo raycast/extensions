@@ -1,19 +1,20 @@
-import { Action, ActionPanel, Alert, Detail, Icon, confirmAlert, popToRoot, useNavigation } from "@raycast/api";
-import { useEffect, useRef, useState } from "react";
+import { Action, ActionPanel, Alert, Detail, Icon, confirmAlert, useNavigation } from "@raycast/api";
+import { useRef, useState } from "react";
 import { removeBrowserIntegration, type CleanupResult } from "./browser-integration-cleanup";
 import type { GeckoBrowserId } from "./browsers/gecko-config";
 import { FirefoxIntegrationAction } from "./firefox-integration";
 
 const browserIds = ["firefox", "zen"] as const;
+const manageTitle = "Manage Browser Integrations";
 const removeAllTitle = "Remove All Browser Integrations";
 
 function confirmRemoval(failed: CleanupResult[] = []) {
+  const includesZen = !failed.length || failed.some((result) => result.id === "zen");
   return confirmAlert({
     title: failed.length
       ? `Retry ${failed.map((result) => result.appName).join(" and ")} Cleanup?`
       : "Remove Firefox and Zen Integrations?",
-    message:
-      "Open the browser profiles you use first. This removes App Hopper’s local helpers, cached installers, and Zen workspace bridge. Connected companions that support self-removal will be asked to uninstall.",
+    message: `This removes helpers and cached installers shared by all copies of App Hopper.${includesZen ? " It also removes the Zen Workspace Bridge." : ""} Connected companions will be asked to uninstall. Offline profiles need manual cleanup.`,
     primaryAction: {
       title: failed.length ? "Retry Cleanup" : "Remove Both Integrations",
       style: Alert.ActionStyle.Destructive,
@@ -33,41 +34,19 @@ function removeIntegrations(targets: readonly GeckoBrowserId[], previous: Cleanu
   );
 }
 
-export function RemoveBrowserIntegrationsAction() {
-  const { push } = useNavigation();
-  const confirming = useRef(false);
-  async function remove() {
-    if (confirming.current) return;
-    confirming.current = true;
-    try {
-      if (await confirmRemoval()) push(<ManageBrowserIntegrations initialCleanup={removeIntegrations(browserIds)} />);
-    } finally {
-      confirming.current = false;
-    }
-  }
-  return <Action title={removeAllTitle} icon={Icon.Trash} style={Action.Style.Destructive} onAction={remove} />;
+export function ManageBrowserIntegrationsAction() {
+  return (
+    <ActionPanel.Section title="App Hopper">
+      <Action.Push title={manageTitle} icon={Icon.Gear} target={<ManageBrowserIntegrations />} />
+    </ActionPanel.Section>
+  );
 }
 
-export default function ManageBrowserIntegrations({
-  initialCleanup,
-}: { initialCleanup?: Promise<CleanupResult[]> } = {}) {
+export default function ManageBrowserIntegrations() {
   const { pop } = useNavigation();
   const busy = useRef(false);
-  const [isRemoving, setIsRemoving] = useState(!!initialCleanup);
+  const [isRemoving, setIsRemoving] = useState(false);
   const [results, setResults] = useState<CleanupResult[]>([]);
-  useEffect(() => {
-    if (!initialCleanup) return;
-    let showing = true;
-    void initialCleanup.then((completed) => {
-      if (showing) {
-        setResults(completed);
-        setIsRemoving(false);
-      }
-    });
-    return () => {
-      showing = false;
-    };
-  }, [initialCleanup]);
   const failed = results.filter((result) => result.error);
   const targets = results.length ? failed.map((result) => result.id) : browserIds;
 
@@ -97,30 +76,32 @@ export default function ManageBrowserIntegrations({
         ...results.map((result) => `## ${result.appName}\n\n${result.message}`),
         "If you installed App Hopper Companion in a profile that was closed or disconnected, open about:addons in that profile to remove it.",
       ].join("\n\n")
-    : "# Browser integrations\n\nBefore uninstalling App Hopper, remove its optional Firefox and Zen integrations together. Open the profiles you use so their companions can receive the removal request.";
+    : "# Browser Integrations\n\nPress **⌘K** and choose **Set up Firefox Integration** or **Set up Zen Integration** to manage one browser.\n\nTo remove both integrations and the Zen Workspace Bridge, open the profiles you use, then choose **Remove All Browser Integrations** from **⌘K**.";
   return (
     <Detail
-      navigationTitle="Manage Browser Integrations"
+      navigationTitle={manageTitle}
       markdown={isRemoving ? "# Removing browser integrations…" : markdown}
       isLoading={isRemoving}
       actions={
         !isRemoving && (
           <ActionPanel>
-            {targets.length > 0 && (
-              <Action
-                title={failed.length ? "Retry Failed Cleanup" : removeAllTitle}
-                icon={Icon.Trash}
-                style={Action.Style.Destructive}
-                onAction={removeAll}
-              />
-            )}
             {results.length > 0 ? (
-              <Action title="Back" icon={Icon.ArrowLeft} onAction={() => (initialCleanup ? pop() : popToRoot())} />
+              <Action title="Back" icon={Icon.ArrowLeft} onAction={pop} />
             ) : (
               <>
                 <FirefoxIntegrationAction browserId="firefox" />
                 <FirefoxIntegrationAction browserId="zen" />
               </>
+            )}
+            {targets.length > 0 && (
+              <ActionPanel.Section>
+                <Action
+                  title={failed.length ? "Retry Failed Cleanup" : removeAllTitle}
+                  icon={Icon.Trash}
+                  style={Action.Style.Destructive}
+                  onAction={removeAll}
+                />
+              </ActionPanel.Section>
             )}
           </ActionPanel>
         )
