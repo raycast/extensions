@@ -1,7 +1,5 @@
 import { Action, type Tool } from "@raycast/api"
-import { nohead } from "../lib/nohead"
-import { collectionsOf, projectAllowing, recordSummary, recordToConfirm } from "../lib/tools"
-import { explain } from "../lib/tool-values"
+import { changeRecord, recordToConfirm } from "../lib/tools"
 
 type Input = {
   /** The project's ID, from get-projects. */
@@ -35,21 +33,13 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
  * until `purge_after`, when it can be restored in Nohead. Only when asked to.
  */
 export default async function tool(input: Input) {
-  await projectAllowing(input.projectId, ["records:write"])
-  try {
-    // Before the change, so a failed lookup can't hide a change that was made.
-    const collections = await collectionsOf(input.projectId)
-    const record = await nohead(input.projectId).records.delete(input.recordId)
-    return {
-      ...recordSummary(
-        record,
-        collections.find((c) => c.id === record.collection_id)
-      ),
-      published: false,
-      deleted_at: record.deleted_at,
-      purge_after: record.purge_after,
-    }
-  } catch (error) {
-    throw explain(error)
+  const { record, summary } = await changeRecord(input.projectId, ["records:write"], (records) =>
+    records.delete(input.recordId)
+  )
+  return {
+    ...summary,
+    published: false,
+    deleted_at: record.deleted_at,
+    purge_after: record.purge_after,
   }
 }

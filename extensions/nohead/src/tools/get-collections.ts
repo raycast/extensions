@@ -1,4 +1,5 @@
-import { collectionsOf, signIn } from "../lib/tools"
+import { listCollections } from "../lib/nohead"
+import { signIn } from "../lib/tools"
 import { describeFields } from "../lib/tool-values"
 
 type Input = {
@@ -17,7 +18,7 @@ type Input = {
  */
 export default async function tool(input: Input) {
   await signIn()
-  const collections = await collectionsOf(input.projectId)
+  const collections = await listCollections(input.projectId)
   return collections.map((collection) => ({
     id: collection.id,
     name: collection.name,
