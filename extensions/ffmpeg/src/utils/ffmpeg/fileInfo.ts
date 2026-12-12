@@ -1,4 +1,5 @@
-import { executeFFprobeCommand } from "./execute";
+import { FileType } from "../../type/file";
+import { runFFprobe } from "./execute";
 
 type FFProbeData = {
   streams: FFProbeStream[];
@@ -10,8 +11,20 @@ type FFProbeFormat = {
   bit_rate: number;
 };
 
+/** What the audio actions need to write a file in the same format as the source. */
+export type AudioStreamInfo = {
+  codecName: string;
+  sampleRate: number;
+  sampleFmt: string;
+  bitRate: number;
+  bitsPerRawSample: number;
+  duration: number;
+};
+
 type FFProbeStream = {
   codec_type: string;
+  codec_name?: string;
+  sample_fmt?: string;
   bit_rate: string | null;
   duration: string | null;
   codec_long_name: string;
@@ -26,6 +39,7 @@ type FFProbeStream = {
   bits_per_raw_sample: string | null;
   sample_rate: string;
   channels: string;
+  disposition?: { attached_pic?: number };
 };
 
 export type SectionList = Array<SectionListItem>;
@@ -52,7 +66,7 @@ function parseFFProbeOutputToData(ffprobeOutput: FFProbeData) {
   const audioSections: SectionListItem[] = [];
 
   let videoStreams = ffprobeOutput.streams;
-  videoStreams = videoStreams.filter((stream) => stream.codec_type === "video");
+  videoStreams = videoStreams.filter(isRealVideoStream);
 
   let audioStreams = ffprobeOutput.streams;
   audioStreams = audioStreams.filter((stream) => stream.codec_type === "audio");
@@ -146,10 +160,63 @@ function parseFFProbeOutputToData(ffprobeOutput: FFProbeData) {
   return [...videoSections, ...audioSections];
 }
 
-export function getFileInfoData(filePath: string) {
-  filePath = filePath.split(" ").join(" ");
-  const info = executeFFprobeCommand(`-v error -print_format json -show_format -show_streams "${filePath}"`);
-  return parseFFProbeOutputToData(JSON.parse(info));
+// Embedded cover art shows up as a video stream; it doesn't make an audio file a video.
+function isRealVideoStream(stream: FFProbeStream) {
+  return stream.codec_type === "video" && !stream.disposition?.attached_pic;
+}
+
+export type MediaInfo = {
+  type: FileType;
+  hasVideoStream: boolean;
+  hasAudioStream: boolean;
+  sections: SectionList;
+  audio?: AudioStreamInfo;
+};
+
+/**
+ * One ffprobe run gives the file type, stream flags and the info sections.
+ * Files ffprobe can't read are reported as FileType.other.
+ */
+export async function getMediaInfo(filePath: string, signal?: AbortSignal): Promise<MediaInfo> {
+  let data: FFProbeData;
+  try {
+    const output = await runFFprobe(
+      ["-v", "error", "-print_format", "json", "-show_format", "-show_streams", filePath],
+      signal,
+    );
+    data = JSON.parse(output);
+  } catch (error) {
+    if (signal?.aborted) {
+      throw error;
+    }
+    return { type: FileType.other, hasVideoStream: false, hasAudioStream: false, sections: [] };
+  }
+
+  const streams = data.streams ?? [];
+  const hasVideoStream = streams.some(isRealVideoStream);
+  const hasAudioStream = streams.some((stream) => stream.codec_type === "audio");
+  const type = hasVideoStream ? FileType.video : hasAudioStream ? FileType.audio : FileType.other;
+  const sections = type === FileType.other ? [] : parseFFProbeOutputToData({ ...data, streams });
+  const audioStream = streams.find((stream) => stream.codec_type === "audio");
+  const audio: AudioStreamInfo | undefined = audioStream
+    ? {
+        codecName: audioStream.codec_name ?? "",
+        sampleRate: Number(audioStream.sample_rate) || 0,
+        sampleFmt: audioStream.sample_fmt ?? "",
+        bitRate: Number(audioStream.bit_rate) || Number(data.format?.bit_rate) || 0,
+        bitsPerRawSample: Number(audioStream.bits_per_raw_sample) || 0,
+        duration: Number(audioStream.duration) || Number(data.format?.duration) || 0,
+      }
+    : undefined;
+  return { type, hasVideoStream, hasAudioStream, sections, audio };
+}
+
+export async function getFileInfoData(filePath: string) {
+  return (await getMediaInfo(filePath)).sections;
+}
+
+export async function getFileType(filePath: string) {
+  return (await getMediaInfo(filePath)).type;
 }
 
 export function fileInfoDataToMarkdown(data: SectionList) {
