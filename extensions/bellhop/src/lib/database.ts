@@ -471,8 +471,12 @@ async function probe(dbPath: string, required: number): Promise<Located> {
 }
 
 /**
- * Configure one bounded SQLite invocation with deterministic output. Listing callers use
- * read-only mode and no mutation bindings.
+ * Read the live store in place with a bounded lock wait. The shared reader
+ * behind useSQL and executeSQL in @raycast/utils 2.3.3 can copy a busy
+ * database to disk, including private payloads absent from our SELECT, and
+ * omit pending WAL changes. It offers no switch to disable that fallback.
+ * Keep schema checks and listings read-only and surface contention as busy.
+ * Only the separate atomic clear statement receives mutation bindings.
  */
 function runSql(
   options: DatabaseOptions,

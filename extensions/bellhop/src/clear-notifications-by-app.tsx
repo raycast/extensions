@@ -4,6 +4,7 @@ import {
   Alert,
   confirmAlert,
   Color,
+  getPreferenceValues,
   Icon,
   Keyboard,
   List,
@@ -146,6 +147,7 @@ export default function Command({
   launchContext,
 }: Partial<LaunchProps> = {}): React.JSX.Element {
   const { data, isLoading, revalidate } = usePromise(load);
+  const alwaysClear = getPreferenceValues<Preferences>().alwaysClear === true;
 
   const [selected, setSelected] = useState<string[]>([]);
   const [filter, setFilter] = useState<Filter>("waiting");
@@ -273,16 +275,32 @@ export default function Command({
     .map((row) => row.identifier)
     .filter(Boolean);
   const selectedIds = picked.map((row) => row.identifier);
-  const reviewSelection = picked.length > 0 && (
+  const peekAction = (
+    <Action title="Peek at Notifications" icon={Icon.Eye} onAction={Peek} />
+  );
+  // Raycast binds ⌘Return to the second action. It must remain read-only
+  // when Always Clear is enabled, including on quiet rows and empty views.
+  const inspectAction = picked.length ? (
     <Action
-      title={`Clear Selected Apps (${picked.length})`}
-      style={Action.Style.Destructive}
-      icon={Icon.Trash}
-      onAction={clearPicked}
+      title="Review Selected Apps"
+      icon={Icon.Eye}
+      onAction={() => {
+        setSearch("");
+        setFilter("selected");
+      }}
     />
+  ) : (
+    peekAction
   );
   const selectionActions = picked.length > 0 && (
     <ActionPanel.Section title="Selected Apps">
+      <Action
+        title={`Clear Selected Apps (${picked.length})`}
+        style={Action.Style.Destructive}
+        icon={Icon.Trash}
+        shortcut={{ modifiers: ["cmd", "shift"], key: "return" }}
+        onAction={clearPicked}
+      />
       <Action.Push
         title="Save Selection as Group"
         icon={Icon.Layers}
@@ -335,7 +353,7 @@ export default function Command({
   );
   const tools = (
     <ActionPanel.Submenu title="Notification Tools…" icon={Icon.Layers}>
-      <Action title="Peek at Notifications" icon={Icon.Eye} onAction={Peek} />
+      {picked.length > 0 && peekAction}
       <Action.Push
         title="Notification Groups"
         icon={Icon.Layers}
@@ -415,7 +433,7 @@ export default function Command({
           ) : (
             refreshAction
           )}
-          {reviewSelection}
+          {inspectAction}
           {(row.notifications > 0 || row.hasDeliveredArchive) && (
             <Action
               title={
@@ -493,7 +511,7 @@ export default function Command({
           />
         )}
         {refreshAction}
-        {reviewSelection}
+        {inspectAction}
         {selectionActions}
         {!data?.rulesError && protectOther}
         {tools}
@@ -655,7 +673,7 @@ export default function Command({
       <List.Section
         title={
           picked.length
-            ? `${picked.length} selected · ⌘↵ to review`
+            ? `${picked.length} selected · ⇧⌘↵ to ${alwaysClear ? "clear" : "review"}`
             : filter === "waiting"
               ? "Waiting"
               : filters[filter]

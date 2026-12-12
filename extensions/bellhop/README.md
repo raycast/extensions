@@ -80,7 +80,15 @@ Live cards refresh while visible every 15 seconds by default. Choose 30 seconds,
 
 ## Protect and clear apps together
 
-In **Clear Notifications by App**, filter by readiness, protection, selection or recency. Use **⌘S** to toggle an app. **⌘Return** clears the whole selection, including apps outside the current search. Single-app and selected-app clears override protection for that clear only. **Clear All Notifications** includes every unprotected app, including hidden rows. By default the confirmation describes the scope, and cancelling keeps your selection.
+In **Clear Notifications by App**, filter by readiness, protection, selection or recency.
+
+| Shortcut | Action |
+| --- | --- |
+| **⌘S** | Select or deselect the highlighted app. |
+| **⌘Return** | Review selected apps, including those hidden by search or filters. With no selection, peek at notifications. |
+| **⇧⌘Return** | Clear all selected apps. By default you can confirm or cancel. With **Always Clear** on, this happens immediately after setup. |
+
+Single-app and selected-app clears override protection for that clear only. **Clear All Notifications** includes every unprotected app, including hidden rows. Cancelling a confirmation keeps your selection.
 
 Use **⌘K → Protect Selected Apps** to extend protection for an hour, until the next local midnight or indefinitely. Bulk edits preserve longer rules. An individual edit can shorten a rule. Protection expires even if Raycast was closed.
 
@@ -103,6 +111,7 @@ Statistics are enabled by default. Review lifetime counts, today, or the last 7 
 ## Privacy and storage
 
 - Bellhop runs locally. Its runtime does not send your data to a server or include external analytics.
+- If the notification database is locked, Bellhop reports it as busy. It never copies the database to a temporary folder to get around a lock.
 - Raycast local storage holds protection rules, group membership, widget filters, and the first-clear acknowledgement. A display-name cache lasts one hour.
 - Statistics store bundle identifiers, counts, up to 30 local day buckets, the last nonempty clear and the latest operation timings. They omit message text, titles and sender names. Turning off statistics pauses collection. **Reset Statistics** removes the stored history after confirmation.
 - Raycast can save a widget’s visible content on disk. Select **Show Totals Only** before sharing your screen. Private panel mode alone does not hide the widget.
