@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "daily-karte",
   "title": "Daily Karte",
-  "description": "Record activities and review daily timelines and weekly calendars in Daily Karte. Requires a Google account.",
+  "description": "Record activities in Daily Karte, see today's totals in Root Search, and review your timeline and weekly calendar. Requires a Google account.",
   "icon": "icon.png",
   "author": "ViGeng",
   "license": "MIT",
@@ -41,6 +41,14 @@
       "mode": "view"
     }
   ],
+  "widgets": [
+    {
+      "name": "daily-summary",
+      "title": "Daily Karte Today",
+      "description": "See today's record count, estimated time, and recent activities in Root Search.",
+      "interval": "15m"
+    }
+  ],
   "scripts": {
     "dev": "ray develop",
     "build": "ray build -e dist",
@@ -50,7 +58,7 @@
     "lint:store": "ray lint"
   },
   "dependencies": {
-    "@raycast/api": "2.12.1",
+    "@raycast/api": "2.16.2",
     "@raycast/utils": "2.3.3",
     "daily-karte": "0.1.1",
     "react": "19.3.1"

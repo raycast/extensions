@@ -1,5 +1,10 @@
 # Daily Karte Changelog
 
+## [Daily Karte Today Widget] - {PR_MERGE_DATE}
+
+- You can see today's record count, estimated time, and recent activities in Root Search.
+- You can open Today, Record Activity, or This Week from the widget.
+
 ## [Initial Release] - 2026-11-20
 
 - You can record activities from a searchable card gallery and create or edit your activity cards.
