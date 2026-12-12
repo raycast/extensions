@@ -245,7 +245,11 @@ function Command() {
                     title="Show Click Statistics"
                     icon={Icon.BarChart}
                     target={<LinkStats link={link} />}
-                    shortcut={Keyboard.Shortcut.Common.Save}
+                    // Not ⌘S: Raycast keeps that for saving, and this saves nothing.
+                    shortcut={{
+                      macOS: { modifiers: ["cmd"], key: "i" },
+                      Windows: { modifiers: ["ctrl"], key: "i" },
+                    }}
                   />
                   <Action
                     title={showDetail ? "Hide Details" : "Show Details"}

@@ -50,7 +50,7 @@ Press Enter to copy the short link. Other actions:
 | Open the link's page in Fupi | ⌘O |
 | Copy the destination | ⇧⌘C |
 | Show the QR code (copy the image or show it in Finder) | ⇧⌘R |
-| Show click statistics for 7, 30, 90 or 365 days | ⌘S |
+| Show click statistics for 7, 30, 90 or 365 days | ⌘I |
 | Show or hide the details panel | ⌘D |
 | Edit the destination, ending or note | ⌘E |
 | Turn the link off or back on | ⇧⌘O |

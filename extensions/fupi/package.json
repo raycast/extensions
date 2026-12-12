@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "fupi",
   "title": "Fupi",
-  "description": "Shorten links with Fupi, then search, edit, share and track them, manage custom domains, and ask Raycast AI about your links. Requires a free Fupi account.",
+  "description": "Shorten links with Fupi, then search, edit, share and track them, manage custom domains, and ask Raycast AI about your links; requires a free Fupi account.",
   "icon": "fupi-icon.png",
   "author": "NormC",
   "categories": [
