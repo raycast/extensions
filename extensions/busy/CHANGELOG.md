@@ -8,4 +8,4 @@
 - Open a timeline in the right workspace, switching Busy workspace automatically
 - Today's Bookings widget for your own day
 - Default office and background refresh of people and bookings
-- Tools to review, add and merge users locally
+- Tools to review, hide and merge users locally

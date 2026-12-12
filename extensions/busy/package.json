@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "busy",
   "title": "Busy",
-  "description": "Find colleagues in Busy, see what they are booked on today and open their timeline in the right workspace.",
+  "description": "Find colleagues in Busy, see what they are booked on today and open their timeline in the right workspace. Requires a Busy account.",
   "icon": "icon.png",
   "author": "eaugum",
   "license": "MIT",
@@ -62,6 +62,7 @@
       "title": "Busy Login",
       "description": "Paste the text copied from the browser console at app.busy.no. See the extension README for the one-line snippet.",
       "type": "password",
+      "placeholder": "Paste Busy login JSON",
       "required": true
     }
   ],
@@ -73,8 +74,7 @@
     "build": "ray build",
     "dev": "ray develop",
     "lint": "ray lint",
-    "fix-lint": "ray lint --fix",
-    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"test/**/*.test.ts\""
+    "fix-lint": "ray lint --fix"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
