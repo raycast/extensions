@@ -120,7 +120,7 @@ export const getSummaries = (start: string, end: string) =>
 export function sleepScore(d: SleepDay | undefined): number | undefined {
   const s = d?.sleepScores;
   if (!s) return undefined;
-  return s.overall?.value ?? s.overallScore?.value ?? Object.values(s).find((x) => typeof x?.value === "number")?.value;
+  return s.overall?.value ?? s.overallScore?.value;
 }
 
 export const hours = (seconds: number | undefined) => (seconds ?? 0) / 3600;
