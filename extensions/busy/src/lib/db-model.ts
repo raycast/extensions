@@ -152,9 +152,17 @@ export function isSkippedName(name: string | undefined): boolean {
   return !name || SKIPPED_PREFIXES.some((p) => name.startsWith(p));
 }
 
-/** Names starting with "z " are never shown, as in the Alfred workflow. */
-function isAutoHidden(name: string): boolean {
+/**
+ * Names starting with "z " are extra accounts kept out of the way in Busy. They are hidden
+ * from the list (as in the Alfred workflow) but still belong to their person.
+ */
+export function isAutoHidden(name: string): boolean {
   return name.trim().toLowerCase().startsWith("z ");
+}
+
+/** The name used to match people across offices: normalized, without the "z " prefix. */
+export function matchKey(name: string): string {
+  return normalizeName(name.trim().replace(/^z\s+/i, ""));
 }
 
 function scalarFields(user: BusyApiUser): Record<string, string | number | boolean> {
@@ -227,7 +235,7 @@ export function buildPeople(db: Database, offices: Office[]): Person[] {
   const groups = new Map<string, number>();
   for (const users of Object.values(db.offices)) {
     for (const user of Object.values(users)) {
-      const key = normalizeName(user.name);
+      const key = matchKey(user.name);
       groups.set(key, (groups.get(key) ?? 0) + 1);
     }
   }
@@ -249,8 +257,7 @@ export function buildPeople(db: Database, offices: Office[]): Person[] {
       // Busy lists you as an active user here: a stale "left" from its user list is wrong.
       const user: OfficeUser = me && stored.lifecycle !== "active" ? { ...stored, lifecycle: "active" } : stored;
       const name = user.name;
-      if (isAutoHidden(name) && !me) continue;
-      const key = normalizeName(name);
+      const key = matchKey(name);
       const duplicateGroupId = !ignore.has(key) && (groups.get(key) ?? 0) > 1 ? stableHash(key, "dup_") : undefined;
       const canonicalId =
         db.overrides.canonicalMappings[`${office}:${user.id}`] ??
@@ -265,7 +272,7 @@ export function buildPeople(db: Database, offices: Office[]): Person[] {
       if (!person.sourceNames.includes(name)) person.sourceNames.push(name);
       person.memberships.push({ office, officeId: officeConfig?.id ?? "", userId: user.id, name, user });
       if (me) person.isMe = true;
-      if (user.lifecycle === "active" && !user.hidden) person.isVisible = true;
+      if (user.lifecycle === "active" && !user.hidden && !isAutoHidden(name)) person.isVisible = true;
       for (const former of user.formerNames ?? []) {
         if (!person.previousNames.includes(former)) person.previousNames.push(former);
       }
@@ -274,7 +281,7 @@ export function buildPeople(db: Database, offices: Office[]): Person[] {
 
   for (const person of byId.values()) {
     person.sourceNames.sort();
-    person.hasNameConflict = new Set(person.sourceNames.map(normalizeName)).size > 1;
+    person.hasNameConflict = new Set(person.sourceNames.map(matchKey)).size > 1;
     person.displayName =
       db.overrides.displayNames[person.id] ?? person.sourceNames.find((n) => !isAutoHidden(n)) ?? person.sourceNames[0];
     for (const alias of db.previousNames[person.id] ?? []) {
@@ -306,16 +313,20 @@ function newPerson(byId: Map<string, Person>, id: string, name: string, duplicat
 /**
  * One office tag per office. With several users in an office (an old account, a duplicate you
  * hid) the tag stands for the best one: active and not hidden by you, then active, then any.
+ * Offices the person is no longer active in are left out when they are active elsewhere.
  * The details panel still lists them all.
  */
 export function tagMemberships(person: Person): Membership[] {
-  const rank = (m: Membership) => (m.user.lifecycle === "active" ? (m.user.hidden ? 1 : 2) : 0);
+  const rank = (m: Membership) => (m.user.lifecycle === "active" ? (m.user.hidden || isAutoHidden(m.name) ? 1 : 2) : 0);
   const best = new Map<string, Membership>();
   for (const m of person.memberships) {
     const current = best.get(m.office);
     if (!current || rank(m) > rank(current)) best.set(m.office, m);
   }
-  return person.memberships.filter((m) => best.get(m.office) === m);
+  const tags = person.memberships.filter((m) => best.get(m.office) === m);
+  // An office the person has left says nothing while they are active somewhere else.
+  const active = tags.filter((m) => m.user.lifecycle === "active");
+  return active.length ? active : tags;
 }
 
 /** Updates one row by office and user ID. Returns false when it was not found. */

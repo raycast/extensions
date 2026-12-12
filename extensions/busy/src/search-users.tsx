@@ -45,7 +45,8 @@ import {
   buildPeople,
   changeOfficeUser,
   loadDatabase,
-  normalizeName,
+  isAutoHidden,
+  matchKey,
   tagMemberships,
   updateDatabase,
 } from "./lib/store";
@@ -230,7 +231,7 @@ function filterPeople(people: Person[], filter: Filter, info: Map<string, Person
     case "all":
       return people;
     case "hidden":
-      return people.filter((p) => p.memberships.some((m) => m.user.hidden));
+      return people.filter((p) => p.memberships.some((m) => m.user.hidden || isAutoHidden(m.name)));
     case "gone":
       return people.filter((p) => p.memberships.every((m) => m.user.lifecycle !== "active"));
     default: {
@@ -276,7 +277,7 @@ interface ItemProps {
 function PersonItem({ person, info, db, people, activeOffice, showDetail, setShowDetail, change, reload }: ItemProps) {
   const { main, bookings } = info;
   const status = statusOf(bookings);
-  const isHidden = person.memberships.every((m) => m.user.hidden);
+  const isHidden = person.memberships.every((m) => m.user.hidden || isAutoHidden(m.name));
   const isMerged = person.memberships.some((m) => db?.overrides.canonicalMappings[`${m.office}:${m.userId}`]);
 
   const accessories: List.Item.Accessory[] = showDetail
@@ -408,7 +409,7 @@ function PersonItem({ person, info, db, people, activeOffice, showDetail, setSho
                 icon={Icon.PersonLines}
                 onAction={() =>
                   change((d) => {
-                    const key = normalizeName(person.sourceNames[0]);
+                    const key = matchKey(person.sourceNames[0]);
                     if (!d.overrides.ignoreNormalizedNames.includes(key)) d.overrides.ignoreNormalizedNames.push(key);
                   }, "Kept as separate people")
                 }
