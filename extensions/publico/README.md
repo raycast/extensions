@@ -4,16 +4,18 @@
 ![React](https://img.shields.io/badge/React-black?logo=react&style=flat)
 ![TypeScript](https://img.shields.io/badge/TypeScript-black?logo=typescript&style=flat)
 
-Browse the latest articles, jump straight into a section, search by topic, and read them from [Público](https://www.publico.pt/) directly from your command bar.
+Follow the news from [Público](https://www.publico.pt/) without leaving your command bar: keep the latest headlines at the top of Raycast with a widget, jump straight to a section, or browse by topic.
 
-![Browse Economy: the article list on the left, the selected article's summary, author, date, and topics on the right](./media/publico-hero.png)
+![Browse Popular News: the article list on the left, the selected article's summary, author, date, and topics on the right](./media/publico-hero.png)
 
-Público is a Portuguese daily newspaper. This extension talks to Público's public JSON API (`https://www.publico.pt/api`) and needs no account, key, or binary installed: the two feed commands, the 34 section commands, and search all read the same set of open list endpoints. Each article's summary, author, date, and topics are shown inside Raycast, and Enter opens the full article on publico.pt.
+Público is a Portuguese daily newspaper. This extension talks to Público's public JSON API (`https://www.publico.pt/api`) and needs no account, key, or binary installed: the widget, the two feed commands, the 33 section commands, and search all read the same set of open list endpoints. Each article's summary, author, date, and topics are shown inside Raycast, and Enter opens the full article on publico.pt.
 
 ## Features
 
+- Keep up to 12 headlines at the top of Raycast with a widget, from the latest news, the popular articles, or any section
 - Browse the latest articles and the ones Público is currently featuring
-- Jump straight to any of 34 Público sections, each as its own root command
+- Jump straight to any of 33 Público sections, each as its own root command
+- Choose whether lists load 10, 25, or 50 articles
 - Search by topic, person, place, or team, and get the articles filed under it
 - See each article's summary, author, publication date, and topic tags without leaving the list
 - Copy an article's URL or title, or open it in your browser, without leaving the list
@@ -26,7 +28,7 @@ Público is a Portuguese daily newspaper. This extension talks to Público's pub
 | `Browse Latest News`  | The latest articles from Público, newest first                                                     |
 | `Browse Popular News` | The articles Público is currently featuring                                                        |
 | `Browse Topic`        | Browse by topic, person, place, or team, for example `Benfica`, `Trump`, `inteligência artificial`  |
-| `Browse <Section>`    | 34 commands, one for each Público section, listed below                                            |
+| `Browse <Section>`    | 33 commands, one for each Público section, listed below                                            |
 
 Every list behaves the same way. Select an article to see its summary, author, publication date, and topics in the detail pane, then use one of these actions:
 
@@ -45,22 +47,43 @@ Each section is its own root command, named `Browse <Section>`, so you can bind 
 | -------------------- | ----------------------------------------------------------------------- |
 | News and politics    | Politics, Parliament, World, Europe, Brazil, Economy, Society, Local, Lisbon, Porto |
 | Knowledge and health | Science, Technology, Education, Health, Media                           |
-| Environment          | Environment, Azul, Ecosfera                                             |
+| Environment          | Environment, Azul                                                       |
 | Culture and life     | Culture, Ípsilon, Opinion, Sports, People, Ímpar, P3                    |
 | Travel and living    | Fugas, Travel, Food, Home, Cars                                         |
 | Multimedia           | Multimedia, Videos, Podcasts, Photo Gallery                             |
 
-Six keep their Portuguese names because they are Público mastheads rather than generic sections: `P3` (youth), `Ípsilon` (culture), `Fugas` (travel), `Azul` (oceans), `Ecosfera` (climate), and `Ímpar` (lifestyle). Each is still findable in English, since typing `travel`, `culture`, or `climate` surfaces them.
+Five keep their Portuguese names because they are Público mastheads rather than generic sections: `P3` (youth), `Ípsilon` (culture), `Fugas` (travel), `Azul` (oceans), and `Ímpar` (lifestyle). Each can also be found by what it covers: typing `youth`, `cinema`, `travel`, `oceans`, or `lifestyle` surfaces them in that order.
 
-The list lives in `src/sections.json`. To add or remove one, edit that file and run `npm run generate:sections`, which rewrites both the command components and the `commands` block in `package.json`.
+The list lives in `src/sections.json`. To add or remove one, edit that file and run `npm run generate:sections`, which rewrites the command components, the `commands` block in `package.json`, and the widget's feed list.
+
+## Widget
+
+![The Público widget at the top of Raycast: nine headlines in three columns, each with its picture and how long ago it was published](./media/publico-widget.png)
+
+The Público widget puts up to 12 headlines at the top of Raycast, each with its picture and how long ago it was published (`12m`, `5h`, `3d`, then the date). It refreshes every 15 minutes and needs Raycast 2.16 or later.
+
+1. Open `Manage Widgets` in Raycast and add `Público`.
+2. It shows `Latest` by default. To follow something else, open the card's menu, choose `Configure Widget`, and pick `Popular` or any of the 33 sections.
+
+Click a headline to open it in your browser. Hover over its picture to see what the story is about. The menus offer more:
+
+| Action                   | Where               | What it does                                          |
+| ------------------------ | ------------------- | ----------------------------------------------------- |
+| `Open Browse <Feed>`     | Card and headlines  | Opens the matching `Browse` command inside Raycast    |
+| `Open <Feed> in Browser` | Card                | Opens that feed's page on publico.pt                  |
+| `Open in Browser`        | Headlines           | Opens the article on publico.pt                       |
+| `Copy URL`, `Copy Title` | Headlines           | Copies the article link or title                      |
+
+If you have turned the matching `Browse` command off in Raycast, the card opens the feed's page on publico.pt instead and tells you why.
 
 ## Preferences
 
-Nothing is required to start using the extension. There is a single optional preference.
+Nothing is required to start using the extension. Both preferences are optional.
 
 | Preference     | Value                                                                  |
 | -------------- | ---------------------------------------------------------------------- |
-| `Max Articles` | How many articles a list shows at most: `10`, `25` (default), or `50`. |
+| `Max Articles` | How many articles a list requests: `10` (default), `25`, or `50`. Browse Latest News always shows 10. |
+| `Feed`         | What the widget shows: `Latest` (default), `Popular`, or a section. Set it under `Configure Widget`. |
 
 ## How search works
 
@@ -74,7 +97,9 @@ The extension cannot perform that full-text search itself. Público's search pag
 
 The extension is read-only and anonymous. It sends no credentials, has no telemetry, and contacts no host other than `publico.pt`.
 
-- Público's list endpoints return about 10 articles each and ignore paging parameters, so `Max Articles` is an upper bound rather than a target. Setting it to 50 will not produce more than the API serves.
+- Público's list endpoints accept a `size` parameter and return up to 50 articles on request, except `Browse Latest News`, which ignores it and always returns 10. There is still no working paging, so 50 is the ceiling either way.
+- The widget shows at most 12 headlines, whatever `Max Articles` is set to.
+- Without a connection, the widget keeps showing the last headlines it loaded.
 - `Browse Topic` matches Público topics, not arbitrary text. See the section above.
 - Full article text is not available. Público's API returns only a summary of about 150 characters, and the public article page is protected against non-browser requests, so the extension shows the summary and opens the browser for the rest.
 
@@ -97,9 +122,10 @@ npm install && npm run dev
 Other useful scripts:
 
 ```bash
-npm test                     # 111 unit tests
+npm test                     # unit tests
 npm run test:coverage        # the same, with a coverage report
 npm run test:watch           # the same, in watch mode
+npm run test:mutation        # mutation testing with Stryker
 npm run lint
 npm run build
 ```
@@ -111,7 +137,7 @@ npm run discover             # probe the API and write a local endpoint report u
 npm run generate:sections    # regenerate the section commands from src/sections.json
 ```
 
-Run `npm run discover` first when a section stops returning articles or you want to add a new one: it reports which slugs work and how many items each returns, so you can confirm a slug before wiring a command to it.
+Run `npm run discover` first when a section stops returning articles or you want to add a new one: it reports which slugs work and how many items each returns, so you can confirm a slug before wiring a command to it. Check the article dates too: Público can stop updating a feed that still responds.
 
 ## Contributing
 

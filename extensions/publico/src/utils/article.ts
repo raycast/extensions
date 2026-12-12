@@ -1,5 +1,5 @@
 import { Color, Icon, Image } from "@raycast/api";
-import { formatDate } from "./formatDate";
+import { formatDate, parseApiDate } from "./formatDate";
 import { Article, AuthorLike, TagLike } from "../api/type";
 
 const HTML_ENTITIES: Record<string, string> = {
@@ -13,12 +13,29 @@ const HTML_ENTITIES: Record<string, string> = {
 };
 
 const ENTITY_PATTERN = /&(?:amp|lt|gt|quot|apos|nbsp|#39);/g;
+const NUMERIC_ENTITY_PATTERN = /&#(?:(\d+)|[xX]([0-9a-fA-F]+));/g;
+const MAX_CODE_POINT = 0x10ffff;
+
+// Titles arrive with numeric entities such as "&#129323;" (an emoji).
+// String.fromCodePoint throws past U+10FFFF, so an out-of-range entity is
+// left as written rather than breaking the render.
+function decodeNumericEntity(match: string, dec?: string, hex?: string) {
+  const code = dec !== undefined ? Number(dec) : parseInt(hex ?? "", 16);
+  return Number.isInteger(code) && code >= 0 && code <= MAX_CODE_POINT
+    ? String.fromCodePoint(code)
+    : match;
+}
 
 export function stripHtml(html: string): string {
-  return html
-    .replace(/<[^>]*>/g, "")
-    .replace(ENTITY_PATTERN, (match) => HTML_ENTITIES[match] ?? match)
-    .trim();
+  return (
+    html
+      .replace(/<[^>]*>/g, "")
+      // Numeric first: decoding "&amp;" first would turn "&amp;#233;" into a
+      // real entity and decode it twice.
+      .replace(NUMERIC_ENTITY_PATTERN, decodeNumericEntity)
+      .replace(ENTITY_PATTERN, (match) => HTML_ENTITIES[match] ?? match)
+      .trim()
+  );
 }
 
 export const FALLBACK_URL = "https://www.publico.pt";
@@ -69,6 +86,18 @@ export function resolvePublishedDate(article: Article): string {
   }
 
   return formatDate(timestamp);
+}
+
+/**
+ * The article's publication instant, or null when the API sent none, sent its
+ * "0001-01-01" no-date value, or sent something unparseable.
+ */
+export function getArticleDate(article: Article): Date | null {
+  const timestamp = article.data ?? article.time ?? "";
+  if (!timestamp || timestamp.includes(INVALID_DATE_PREFIX)) {
+    return null;
+  }
+  return parseApiDate(timestamp);
 }
 
 export function cleanDescription(description?: string): string {

@@ -278,7 +278,9 @@
       "keywords": [
         "ambiente",
         "clima",
-        "climate"
+        "climate",
+        "sustentabilidade",
+        "ecosfera"
       ]
     },
     {
@@ -295,19 +297,6 @@
       ]
     },
     {
-      "name": "section-ecosfera",
-      "title": "Browse Ecosfera",
-      "subtitle": "Público",
-      "description": "Browse the latest Ecosfera articles from Público",
-      "mode": "view",
-      "keywords": [
-        "ecosfera",
-        "climate",
-        "clima",
-        "sustentabilidade"
-      ]
-    },
-    {
       "name": "section-parlamento",
       "title": "Browse Parliament",
       "subtitle": "Público",
@@ -319,12 +308,13 @@
       ]
     },
     {
-      "name": "section-gente",
+      "name": "section-pessoas",
       "title": "Browse People",
       "subtitle": "Público",
       "description": "Browse the latest People articles from Público",
       "mode": "view",
       "keywords": [
+        "pessoas",
         "gente",
         "celebridades"
       ]
@@ -484,14 +474,174 @@
       ]
     }
   ],
+  "widgets": [
+    {
+      "name": "headlines",
+      "title": "Público",
+      "description": "The latest Público headlines, or any section you choose, at the top of Raycast.",
+      "interval": "15m",
+      "preferences": [
+        {
+          "name": "feed",
+          "title": "Feed",
+          "description": "Which Público feed the widget shows.",
+          "type": "dropdown",
+          "required": false,
+          "default": "latest",
+          "data": [
+            {
+              "title": "Latest",
+              "value": "latest"
+            },
+            {
+              "title": "Popular",
+              "value": "popular"
+            },
+            {
+              "title": "Politics",
+              "value": "politica"
+            },
+            {
+              "title": "World",
+              "value": "mundo"
+            },
+            {
+              "title": "Economy",
+              "value": "economia"
+            },
+            {
+              "title": "Society",
+              "value": "sociedade"
+            },
+            {
+              "title": "Science",
+              "value": "ciencia"
+            },
+            {
+              "title": "Technology",
+              "value": "tecnologia"
+            },
+            {
+              "title": "Culture",
+              "value": "cultura"
+            },
+            {
+              "title": "Sports",
+              "value": "desporto"
+            },
+            {
+              "title": "Opinion",
+              "value": "opiniao"
+            },
+            {
+              "title": "Local",
+              "value": "local"
+            },
+            {
+              "title": "Lisbon",
+              "value": "lisboa"
+            },
+            {
+              "title": "Porto",
+              "value": "porto"
+            },
+            {
+              "title": "Europe",
+              "value": "europa"
+            },
+            {
+              "title": "Brazil",
+              "value": "brasil"
+            },
+            {
+              "title": "Media",
+              "value": "media"
+            },
+            {
+              "title": "Education",
+              "value": "educacao"
+            },
+            {
+              "title": "Health",
+              "value": "saude"
+            },
+            {
+              "title": "Environment",
+              "value": "ambiente"
+            },
+            {
+              "title": "Azul",
+              "value": "azul"
+            },
+            {
+              "title": "Parliament",
+              "value": "parlamento"
+            },
+            {
+              "title": "People",
+              "value": "pessoas"
+            },
+            {
+              "title": "Ímpar",
+              "value": "impar"
+            },
+            {
+              "title": "P3",
+              "value": "p3"
+            },
+            {
+              "title": "Ípsilon",
+              "value": "ipsilon"
+            },
+            {
+              "title": "Fugas",
+              "value": "fugas"
+            },
+            {
+              "title": "Travel",
+              "value": "viagens"
+            },
+            {
+              "title": "Food",
+              "value": "gastronomia"
+            },
+            {
+              "title": "Home",
+              "value": "casa"
+            },
+            {
+              "title": "Cars",
+              "value": "automoveis"
+            },
+            {
+              "title": "Multimedia",
+              "value": "multimedia"
+            },
+            {
+              "title": "Videos",
+              "value": "videos"
+            },
+            {
+              "title": "Podcasts",
+              "value": "podcasts"
+            },
+            {
+              "title": "Photo Gallery",
+              "value": "fotogaleria"
+            }
+          ]
+        }
+      ]
+    }
+  ],
   "preferences": [
     {
       "name": "maxArticles",
       "title": "Max Articles",
-      "description": "Maximum number of articles to display in the list",
+      "description": "Maximum articles to display. Browse Latest News always shows 10, which is all the API returns for that feed.",
       "type": "dropdown",
       "required": false,
-      "default": "25",
+      "default": "10",
       "data": [
         {
           "title": "10",
@@ -509,19 +659,24 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.104.24",
-    "@raycast/utils": "^1.17.0"
+    "@raycast/api": "^2.16.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "overrides": {
+    "qs": "^6.15.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.0.4",
+    "@stryker-mutator/core": "^10.0.0",
+    "@stryker-mutator/vitest-runner": "^10.0.0",
     "@types/node": "22.13.10",
-    "@types/react": "19.0.10",
-    "@vitest/coverage-v8": "^4.1.10",
+    "@types/react": "19.3.0",
+    "@vitest/coverage-v8": "^4.1.12",
     "eslint": "^9.22.0",
     "eslint-plugin-react-hooks": "^5.1.0",
     "prettier": "^3.5.3",
     "typescript": "^5.8.2",
-    "vitest": "^4.1.0"
+    "vitest": "^4.1.12"
   },
   "scripts": {
     "build": "ray build",
@@ -533,6 +688,7 @@
     "publish": "npx @raycast/api@latest publish",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "test:mutation": "stryker run",
     "test:watch": "vitest"
   }
 }
