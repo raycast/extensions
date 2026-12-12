@@ -1,0 +1,1051 @@
+import { randomUUID } from "node:crypto";
+import { sortWorkspaces } from "../lib/workspaces";
+import { OpenTodoApiError, OpenTodoErrorBody } from "./errors";
+import type {
+  ActivityEvent,
+  Attachment,
+  AwayPeriod,
+  Comment,
+  CommentReaction,
+  CustomFieldDef,
+  HabitDetailResponse,
+  HabitLogInput,
+  HabitListResponse,
+  HealthResponse,
+  HistoryEntry,
+  Label,
+  LabelCreateInput,
+  LabelPatchInput,
+  MeResponse,
+  Note,
+  NoteCreateInput,
+  NotePatchInput,
+  Objective,
+  ObjectiveCreateInput,
+  ObjectivePatchInput,
+  Project,
+  ProjectCreateInput,
+  ProjectPatchInput,
+  QuickAddParseResponse,
+  Reminder,
+  ReminderCreateInput,
+  RoutineProposal,
+  RoutineRule,
+  RoutineRun,
+  SavedPlace,
+  SavedView,
+  SavedViewCreateInput,
+  Section,
+  SectionCreateInput,
+  SectionPatchInput,
+  Task,
+  TaskCreateInput,
+  TaskOccurrence,
+  TaskPatchInput,
+  TimeEntry,
+  Workspace,
+  WorkspaceFeatures,
+} from "./types";
+
+export interface OpenTodoClientConfig {
+  serverUrl: string;
+  apiToken: string;
+  timeoutMs?: number;
+  fetchImpl?: typeof fetch;
+}
+
+export function normalizeServerUrl(raw: string): string {
+  const trimmed = raw.trim().replace(/\/+$/, "");
+  if (!trimmed) {
+    throw new OpenTodoApiError({
+      status: 0,
+      code: "invalid_config",
+      message: "OpenTodo Server URL is not configured.",
+    });
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new OpenTodoApiError({
+      status: 0,
+      code: "invalid_config",
+      message: `Invalid OpenTodo Server URL: "${trimmed}"`,
+    });
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new OpenTodoApiError({
+      status: 0,
+      code: "invalid_config",
+      message: "OpenTodo Server URL must start with http:// or https://",
+    });
+  }
+  return trimmed;
+}
+
+function parseRetryAfter(header: string | null): number | undefined {
+  if (!header) return undefined;
+  const num = Number(header);
+  if (Number.isFinite(num) && num >= 0) return num;
+  const dateMs = Date.parse(header);
+  if (!Number.isNaN(dateMs)) {
+    return Math.max(0, Math.ceil((dateMs - Date.now()) / 1000));
+  }
+  return undefined;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export interface RequestOptions {
+  method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
+  body?: unknown;
+  query?: Record<string, string | number | boolean | undefined | null>;
+  headers?: Record<string, string>;
+  idempotent?: boolean;
+  skipAuth?: boolean;
+}
+
+export class OpenTodoClient {
+  readonly baseUrl: string;
+  private readonly apiToken: string;
+  private readonly timeoutMs: number;
+  private readonly fetchImpl: typeof fetch;
+
+  constructor(config: OpenTodoClientConfig) {
+    this.baseUrl = normalizeServerUrl(config.serverUrl);
+    this.apiToken = config.apiToken.trim();
+    this.timeoutMs = config.timeoutMs ?? 15_000;
+    this.fetchImpl = config.fetchImpl ?? fetch;
+  }
+
+  get isWorkspaceScopedToken(): boolean {
+    return this.apiToken.startsWith("otw_");
+  }
+
+  private buildUrl(path: string, query?: RequestOptions["query"]): string {
+    const url = new URL(`${this.baseUrl}${path}`);
+    if (query) {
+      for (const [key, value] of Object.entries(query)) {
+        if (value !== undefined && value !== null && value !== "") {
+          url.searchParams.set(key, String(value));
+        }
+      }
+    }
+    return url.toString();
+  }
+
+  async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+    const method = options.method ?? "GET";
+    const url = this.buildUrl(path, options.query);
+    const headers: Record<string, string> = {
+      Accept: "application/json",
+      ...options.headers,
+    };
+
+    if (!options.skipAuth) {
+      if (!this.apiToken) {
+        throw new OpenTodoApiError({
+          status: 401,
+          code: "unauthorized",
+          message: "OpenTodo API Token is not configured.",
+        });
+      }
+      headers["Authorization"] = `Bearer ${this.apiToken}`;
+    }
+
+    let encodedBody: string | undefined;
+    if (options.body !== undefined) {
+      headers["Content-Type"] = "application/json";
+      encodedBody = JSON.stringify(options.body);
+    }
+
+    if (
+      options.idempotent &&
+      method === "POST" &&
+      !headers["Idempotency-Key"]
+    ) {
+      headers["Idempotency-Key"] = `rc-${randomUUID()}`;
+    }
+
+    const canRetry = method === "GET" || Boolean(headers["Idempotency-Key"]);
+    const maxAttempts = canRetry ? 3 : 1;
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      const response = await this.fetchImpl(url, {
+        method,
+        headers,
+        body: encodedBody,
+        // Critical security rule from OpenTodo API docs:
+        // Never follow redirects when sending Authorization: Bearer headers.
+        redirect: "manual",
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+
+      if (response.status >= 300 && response.status < 400) {
+        const location = response.headers.get("location") ?? "another URL";
+        throw new OpenTodoApiError({
+          status: response.status,
+          code: "unexpected_redirect",
+          message: `Server redirected to ${location}. Update your OpenTodo Server URL to the final HTTPS origin (redirects are not followed to protect your API token).`,
+        });
+      }
+
+      if (response.status === 204) {
+        return undefined as T;
+      }
+
+      const contentType = response.headers.get("content-type") ?? "";
+      const rawText = await response.text();
+      let parsed: unknown = undefined;
+      if (rawText && contentType.includes("application/json")) {
+        try {
+          parsed = JSON.parse(rawText);
+        } catch {
+          parsed = undefined;
+        }
+      }
+
+      if (response.ok) {
+        return (parsed !== undefined ? parsed : rawText) as T;
+      }
+
+      const errBody = (parsed ?? {}) as OpenTodoErrorBody;
+      const retryAfterSeconds = parseRetryAfter(
+        response.headers.get("retry-after"),
+      );
+      const apiError = new OpenTodoApiError({
+        status: response.status,
+        code: errBody.error?.code ?? `http_${response.status}`,
+        message:
+          errBody.error?.message ??
+          (rawText.slice(0, 240) || `HTTP ${response.status}`),
+        field: errBody.error?.field,
+        bodyVersion: errBody.error?.body_version,
+        retryAfterSeconds,
+      });
+
+      if (apiError.isRateLimited() && attempt < maxAttempts) {
+        const delayMs =
+          retryAfterSeconds !== undefined
+            ? Math.min(retryAfterSeconds * 1000, 5_000)
+            : Math.min(
+                400 * 2 ** (attempt - 1) + Math.floor(Math.random() * 150),
+                3_000,
+              );
+        await sleep(delayMs);
+        continue;
+      }
+
+      throw apiError;
+    }
+
+    throw new OpenTodoApiError({
+      status: 500,
+      code: "retry_exhausted",
+      message: "Request failed after retries.",
+    });
+  }
+
+  // ---- Health & Account ----
+
+  async getHealth(): Promise<HealthResponse> {
+    return this.request<HealthResponse>("/api/v1/health", { skipAuth: true });
+  }
+
+  async getMe(): Promise<MeResponse> {
+    return this.request<MeResponse>("/api/v1/me");
+  }
+
+  // ---- Workspaces ----
+
+  async listWorkspaces(): Promise<Workspace[]> {
+    const res = await this.request<{ workspaces: Workspace[] }>(
+      "/api/v1/workspaces",
+    );
+    return sortWorkspaces(res.workspaces ?? []);
+  }
+
+  async createWorkspace(input: {
+    name: string;
+    icon?: string | null;
+    color?: string | null;
+  }): Promise<Workspace> {
+    return this.request<Workspace>("/api/v1/workspaces", {
+      method: "POST",
+      body: input,
+      idempotent: true,
+    });
+  }
+
+  async updateWorkspace(
+    id: string,
+    patch: {
+      name?: string;
+      icon?: string | null;
+      color?: string | null;
+      features?: WorkspaceFeatures;
+    },
+  ): Promise<Workspace> {
+    return this.request<Workspace>(
+      `/api/v1/workspaces/${encodeURIComponent(id)}`,
+      {
+        method: "PATCH",
+        body: patch,
+      },
+    );
+  }
+
+  async getWorkspaceActivity(
+    workspaceId: string,
+    params?: { cursor?: string; limit?: number; kind?: string },
+  ): Promise<{ events: ActivityEvent[]; cursor?: string; more?: boolean }> {
+    return this.request(
+      `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/activity`,
+      {
+        query: params,
+      },
+    );
+  }
+
+  // ---- Tasks ----
+
+  async listTasks(params?: {
+    project_id?: string;
+    include_deleted?: boolean;
+    completed_after?: string | number;
+    completed_before?: string | number;
+    timezone?: string;
+  }): Promise<Task[]> {
+    const res = await this.request<{ tasks: Task[] }>("/api/v1/tasks", {
+      query: params,
+    });
+    return res.tasks ?? [];
+  }
+
+  async getTask(id: string): Promise<Task> {
+    return this.request<Task>(`/api/v1/tasks/${encodeURIComponent(id)}`);
+  }
+
+  async createTask(
+    input: TaskCreateInput,
+    opts?: { defaultReminder?: boolean },
+  ): Promise<Task> {
+    return this.request<Task>("/api/v1/tasks", {
+      method: "POST",
+      body: input,
+      query: opts?.defaultReminder ? { default_reminder: true } : undefined,
+      idempotent: true,
+    });
+  }
+
+  async updateTask(
+    id: string,
+    patch: TaskPatchInput,
+    opts?: { defaultReminder?: boolean; ifMatch?: string },
+  ): Promise<Task> {
+    return this.request<Task>(`/api/v1/tasks/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: patch,
+      query: opts?.defaultReminder ? { default_reminder: true } : undefined,
+      headers: opts?.ifMatch ? { "If-Match": `"${opts.ifMatch}"` } : undefined,
+    });
+  }
+
+  async deleteTask(id: string): Promise<void> {
+    await this.request<void>(`/api/v1/tasks/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+  }
+
+  async purgeTask(id: string): Promise<void> {
+    await this.request<void>(`/api/v1/tasks/${encodeURIComponent(id)}/purge`, {
+      method: "DELETE",
+    });
+  }
+
+  async appendTaskNote(
+    id: string,
+    text: string,
+  ): Promise<{ append_id: string; body_version?: string }> {
+    return this.request(`/api/v1/tasks/${encodeURIComponent(id)}/note/append`, {
+      method: "POST",
+      body: { text },
+      idempotent: true,
+    });
+  }
+
+  async getTaskOccurrences(
+    id: string,
+    from: string,
+    to: string,
+  ): Promise<TaskOccurrence[]> {
+    const res = await this.request<{ occurrences?: TaskOccurrence[] }>(
+      `/api/v1/tasks/${encodeURIComponent(id)}/occurrences`,
+      { query: { from, to } },
+    );
+    return res.occurrences ?? [];
+  }
+
+  async completeTaskOccurrence(
+    id: string,
+    date: string,
+    completedAt?: number,
+  ): Promise<Task> {
+    return this.request<Task>(
+      `/api/v1/tasks/${encodeURIComponent(id)}/occurrences/${encodeURIComponent(date)}/complete`,
+      {
+        method: "POST",
+        body: completedAt !== undefined ? { completed_at: completedAt } : {},
+      },
+    );
+  }
+
+  async skipTaskOccurrence(id: string, date: string): Promise<Task> {
+    return this.request<Task>(
+      `/api/v1/tasks/${encodeURIComponent(id)}/occurrences/${encodeURIComponent(date)}/skip`,
+      {
+        method: "POST",
+        body: {},
+      },
+    );
+  }
+
+  async getTaskHistory(id: string, limit = 50): Promise<HistoryEntry[]> {
+    const res = await this.request<{
+      history?: HistoryEntry[];
+      entries?: HistoryEntry[];
+    }>(`/api/v1/tasks/${encodeURIComponent(id)}/history`, { query: { limit } });
+    return res.history ?? res.entries ?? [];
+  }
+
+  async getTaskActivity(id: string, limit = 50): Promise<ActivityEvent[]> {
+    const res = await this.request<{ events?: ActivityEvent[] }>(
+      `/api/v1/tasks/${encodeURIComponent(id)}/activity`,
+      {
+        query: { limit },
+      },
+    );
+    return res.events ?? [];
+  }
+
+  // ---- Quick Add NLP ----
+
+  async parseQuickAdd(input: {
+    line: string;
+    url?: string;
+    today?: string;
+    now?: string;
+    day_parts?: boolean;
+  }): Promise<QuickAddParseResponse> {
+    return this.request<QuickAddParseResponse>("/api/v1/quick-add/parse", {
+      method: "POST",
+      body: input,
+    });
+  }
+
+  // ---- Projects ----
+
+  async listProjects(params?: {
+    include_deleted?: boolean;
+  }): Promise<Project[]> {
+    const res = await this.request<{ projects: Project[] }>(
+      "/api/v1/projects",
+      {
+        query: params,
+      },
+    );
+    return res.projects ?? [];
+  }
+
+  async createProject(input: ProjectCreateInput): Promise<Project> {
+    return this.request<Project>("/api/v1/projects", {
+      method: "POST",
+      body: input,
+      idempotent: true,
+    });
+  }
+
+  async updateProject(
+    id: string,
+    patch: ProjectPatchInput,
+    opts?: { ifMatch?: string },
+  ): Promise<Project> {
+    return this.request<Project>(`/api/v1/projects/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: patch,
+      headers: opts?.ifMatch ? { "If-Match": `"${opts.ifMatch}"` } : undefined,
+    });
+  }
+
+  async deleteProject(id: string): Promise<void> {
+    await this.request<void>(`/api/v1/projects/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+  }
+
+  // ---- Sections ----
+
+  async listSections(params?: {
+    project_id?: string;
+    include_deleted?: boolean;
+  }): Promise<Section[]> {
+    const res = await this.request<{ sections: Section[] }>(
+      "/api/v1/sections",
+      {
+        query: params,
+      },
+    );
+    return res.sections ?? [];
+  }
+
+  async createSection(input: SectionCreateInput): Promise<Section> {
+    return this.request<Section>("/api/v1/sections", {
+      method: "POST",
+      body: input,
+      idempotent: true,
+    });
+  }
+
+  async updateSection(id: string, patch: SectionPatchInput): Promise<Section> {
+    return this.request<Section>(`/api/v1/sections/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: patch,
+    });
+  }
+
+  async deleteSection(id: string): Promise<void> {
+    await this.request<void>(`/api/v1/sections/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+  }
+
+  // ---- Labels ----
+
+  async listLabels(params?: { include_deleted?: boolean }): Promise<Label[]> {
+    const res = await this.request<{ labels: Label[] }>("/api/v1/labels", {
+      query: params,
+    });
+    return res.labels ?? [];
+  }
+
+  async createLabel(input: LabelCreateInput): Promise<Label> {
+    return this.request<Label>("/api/v1/labels", {
+      method: "POST",
+      body: input,
+      idempotent: true,
+    });
+  }
+
+  async updateLabel(id: string, patch: LabelPatchInput): Promise<Label> {
+    return this.request<Label>(`/api/v1/labels/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: patch,
+    });
+  }
+
+  async deleteLabel(id: string): Promise<void> {
+    await this.request<void>(`/api/v1/labels/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+  }
+
+  // ---- Custom Fields ----
+
+  async listFields(params?: {
+    project_id?: string;
+  }): Promise<CustomFieldDef[]> {
+    const res = await this.request<{ fields: CustomFieldDef[] }>(
+      "/api/v1/fields",
+      {
+        query: params,
+      },
+    );
+    return res.fields ?? [];
+  }
+
+  // ---- Saved Views ----
+
+  async listViews(params?: {
+    include_deleted?: boolean;
+  }): Promise<SavedView[]> {
+    const res = await this.request<{ views: SavedView[] }>("/api/v1/views", {
+      query: params,
+    });
+    return res.views ?? [];
+  }
+
+  async createView(input: SavedViewCreateInput): Promise<SavedView> {
+    return this.request<SavedView>("/api/v1/views", {
+      method: "POST",
+      body: input,
+      idempotent: true,
+    });
+  }
+
+  async deleteView(id: string): Promise<void> {
+    await this.request<void>(`/api/v1/views/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+  }
+
+  // ---- Notes ----
+
+  async listNotes(params?: {
+    project_id?: string;
+    include_deleted?: boolean;
+  }): Promise<Note[]> {
+    const res = await this.request<{ notes: Note[] }>("/api/v1/notes", {
+      query: params,
+    });
+    return res.notes ?? [];
+  }
+
+  async getNote(id: string): Promise<Note> {
+    return this.request<Note>(`/api/v1/notes/${encodeURIComponent(id)}`);
+  }
+
+  async createNote(input: NoteCreateInput): Promise<Note> {
+    return this.request<Note>("/api/v1/notes", {
+      method: "POST",
+      body: input,
+      idempotent: true,
+    });
+  }
+
+  async updateNote(
+    id: string,
+    patch: NotePatchInput,
+    opts?: { ifMatch?: string },
+  ): Promise<Note> {
+    return this.request<Note>(`/api/v1/notes/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: patch,
+      headers: opts?.ifMatch ? { "If-Match": `"${opts.ifMatch}"` } : undefined,
+    });
+  }
+
+  async deleteNote(id: string): Promise<void> {
+    await this.request<void>(`/api/v1/notes/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+  }
+
+  async purgeNote(id: string): Promise<void> {
+    await this.request<void>(`/api/v1/notes/${encodeURIComponent(id)}/purge`, {
+      method: "DELETE",
+    });
+  }
+
+  async appendNote(
+    id: string,
+    text: string,
+  ): Promise<{ append_id: string; body_version?: string }> {
+    return this.request(`/api/v1/notes/${encodeURIComponent(id)}/append`, {
+      method: "POST",
+      body: { text },
+      idempotent: true,
+    });
+  }
+
+  async convertNoteToTask(id: string): Promise<Task> {
+    return this.request<Task>(
+      `/api/v1/notes/${encodeURIComponent(id)}/to-task`,
+      {
+        method: "POST",
+        body: {},
+      },
+    );
+  }
+
+  // ---- Habits ----
+
+  async listHabits(params?: {
+    graduated?: boolean;
+    timezone?: string;
+  }): Promise<HabitListResponse> {
+    const res = await this.request<HabitListResponse>("/api/v1/habits", {
+      query: params,
+    });
+    return { habits: res.habits ?? [], today: res.today };
+  }
+
+  async getHabit(
+    id: string,
+    params?: { from?: string; to?: string; timezone?: string },
+  ): Promise<HabitDetailResponse> {
+    return this.request<HabitDetailResponse>(
+      `/api/v1/habits/${encodeURIComponent(id)}`,
+      {
+        query: params,
+      },
+    );
+  }
+
+  async logHabit(
+    id: string,
+    input: HabitLogInput,
+  ): Promise<HabitDetailResponse> {
+    return this.request<HabitDetailResponse>(
+      `/api/v1/habits/${encodeURIComponent(id)}/log`,
+      {
+        method: "POST",
+        body: input,
+      },
+    );
+  }
+
+  // ---- Time Entries & Focus ----
+
+  async listTimeEntries(params?: {
+    task?: string;
+    from?: string;
+    to?: string;
+    tz?: string;
+    running?: boolean;
+    limit?: number;
+    cursor?: string;
+  }): Promise<{
+    entries: TimeEntry[];
+    nextCursor?: string;
+    serverTime?: number;
+  }> {
+    return this.request("/api/v1/time-entries", {
+      query: params,
+    });
+  }
+
+  async getTaskTimeEntries(taskId: string): Promise<TimeEntry[]> {
+    const res = await this.request<{ entries: TimeEntry[] }>(
+      `/api/v1/tasks/${encodeURIComponent(taskId)}/time-entries`,
+    );
+    return res.entries ?? [];
+  }
+
+  async getRunningTimeEntry(): Promise<{
+    entry: TimeEntry | null;
+    serverTime?: number;
+  }> {
+    return this.request("/api/v1/time-entries/running");
+  }
+
+  async startTimer(taskId: string, note?: string): Promise<TimeEntry> {
+    return this.request<TimeEntry>("/api/v1/time-entries", {
+      method: "POST",
+      body: { taskId, ...(note ? { note } : {}) },
+      idempotent: true,
+    });
+  }
+
+  async logTimeEntry(input: {
+    taskId: string;
+    startedAt: number;
+    endedAt: number;
+    note?: string;
+  }): Promise<TimeEntry> {
+    return this.request<TimeEntry>("/api/v1/time-entries", {
+      method: "POST",
+      body: input,
+      idempotent: true,
+    });
+  }
+
+  async stopTimer(): Promise<TimeEntry> {
+    return this.request<TimeEntry>("/api/v1/time-entries/stop", {
+      method: "POST",
+      body: {},
+    });
+  }
+
+  async updateTimeEntry(
+    id: string,
+    patch: { startedAt?: number; endedAt?: number; note?: string },
+  ): Promise<TimeEntry> {
+    return this.request<TimeEntry>(
+      `/api/v1/time-entries/${encodeURIComponent(id)}`,
+      {
+        method: "PATCH",
+        body: patch,
+      },
+    );
+  }
+
+  async deleteTimeEntry(id: string): Promise<void> {
+    await this.request<void>(`/api/v1/time-entries/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+  }
+
+  // ---- Comments & Attachments ----
+
+  async listComments(taskId: string): Promise<Comment[]> {
+    const res = await this.request<{ comments: Comment[] }>(
+      `/api/v1/tasks/${encodeURIComponent(taskId)}/comments`,
+    );
+    return res.comments ?? [];
+  }
+
+  async createComment(
+    taskId: string,
+    body: string,
+    parentId?: string | null,
+  ): Promise<Comment> {
+    return this.request<Comment>(
+      `/api/v1/tasks/${encodeURIComponent(taskId)}/comments`,
+      {
+        method: "POST",
+        body: { body, ...(parentId ? { parent_id: parentId } : {}) },
+        idempotent: true,
+      },
+    );
+  }
+
+  async deleteComment(commentId: string): Promise<void> {
+    await this.request<void>(
+      `/api/v1/comments/${encodeURIComponent(commentId)}`,
+      {
+        method: "DELETE",
+      },
+    );
+  }
+
+  async setCommentReactions(
+    commentId: string,
+    reactions: CommentReaction[],
+  ): Promise<Comment> {
+    return this.request<Comment>(
+      `/api/v1/comments/${encodeURIComponent(commentId)}/reactions`,
+      {
+        method: "PUT",
+        body: { reactions },
+      },
+    );
+  }
+
+  async listTaskAttachments(taskId: string): Promise<Attachment[]> {
+    const res = await this.request<{ attachments: Attachment[] }>(
+      `/api/v1/tasks/${encodeURIComponent(taskId)}/attachments`,
+    );
+    return res.attachments ?? [];
+  }
+
+  async attachTaskLink(
+    taskId: string,
+    url: string,
+    name?: string,
+  ): Promise<Attachment> {
+    return this.request<Attachment>(
+      `/api/v1/tasks/${encodeURIComponent(taskId)}/attachments`,
+      {
+        method: "POST",
+        body: { url, ...(name ? { name } : {}) },
+        idempotent: true,
+      },
+    );
+  }
+
+  // ---- Reminders ----
+
+  async listReminders(): Promise<Reminder[]> {
+    const res = await this.request<{ reminders: Reminder[] }>(
+      "/api/v1/reminders",
+    );
+    return res.reminders ?? [];
+  }
+
+  async createReminder(input: ReminderCreateInput): Promise<Reminder> {
+    return this.request<Reminder>("/api/v1/reminders", {
+      method: "POST",
+      body: input,
+      idempotent: true,
+    });
+  }
+
+  async deleteReminder(id: string): Promise<void> {
+    await this.request<void>(`/api/v1/reminders/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+  }
+
+  // ---- Objectives ----
+
+  async listObjectives(params?: {
+    period?: string;
+    open?: boolean;
+  }): Promise<Objective[]> {
+    const res = await this.request<{ objectives: Objective[] }>(
+      "/api/v1/objectives",
+      {
+        query: params,
+      },
+    );
+    return res.objectives ?? [];
+  }
+
+  async createObjective(input: ObjectiveCreateInput): Promise<Objective> {
+    return this.request<Objective>("/api/v1/objectives", {
+      method: "POST",
+      body: input,
+      idempotent: true,
+    });
+  }
+
+  async updateObjective(
+    id: string,
+    patch: ObjectivePatchInput,
+  ): Promise<Objective> {
+    return this.request<Objective>(
+      `/api/v1/objectives/${encodeURIComponent(id)}`,
+      {
+        method: "PATCH",
+        body: patch,
+      },
+    );
+  }
+
+  async deleteObjective(id: string): Promise<void> {
+    await this.request<void>(`/api/v1/objectives/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+  }
+
+  // ---- Routines & Automations ----
+
+  async listRules(): Promise<RoutineRule[]> {
+    const res = await this.request<{ rules: RoutineRule[] }>("/api/v1/rules");
+    return res.rules ?? [];
+  }
+
+  async runRule(
+    id: string,
+    opts?: {
+      task_id?: string;
+      note_id?: string;
+      test?: boolean;
+      call_ai?: boolean;
+    },
+  ): Promise<RoutineRun> {
+    return this.request<RoutineRun>(
+      `/api/v1/rules/${encodeURIComponent(id)}/run`,
+      {
+        method: "POST",
+        body: {
+          run_id: `rc-${randomUUID()}`,
+          device: "raycast",
+          ...opts,
+        },
+      },
+    );
+  }
+
+  async testRule(
+    id: string,
+    opts?: { task_id?: string; note_id?: string },
+  ): Promise<unknown> {
+    return this.request(`/api/v1/rules/${encodeURIComponent(id)}/test`, {
+      method: "POST",
+      body: opts ?? {},
+    });
+  }
+
+  async listRuleRuns(ruleId: string, limit = 20): Promise<RoutineRun[]> {
+    const res = await this.request<{ runs: RoutineRun[] }>(
+      `/api/v1/rules/${encodeURIComponent(ruleId)}/runs`,
+      {
+        query: { limit },
+      },
+    );
+    return res.runs ?? [];
+  }
+
+  async listAllRuleRuns(limit = 30): Promise<RoutineRun[]> {
+    const res = await this.request<{ runs: RoutineRun[] }>(
+      "/api/v1/me/rules/runs",
+      {
+        query: { limit },
+      },
+    );
+    return res.runs ?? [];
+  }
+
+  async undoRuleRun(ruleId: string, runId: string): Promise<unknown> {
+    return this.request(
+      `/api/v1/rules/${encodeURIComponent(ruleId)}/runs/${encodeURIComponent(runId)}/undo`,
+      {
+        method: "POST",
+        body: {},
+      },
+    );
+  }
+
+  async listProposals(): Promise<RoutineProposal[]> {
+    const res = await this.request<{ proposals: RoutineProposal[] }>(
+      "/api/v1/me/rules/proposals",
+    );
+    return res.proposals ?? [];
+  }
+
+  async applyProposal(proposalId: string): Promise<unknown> {
+    return this.request(
+      `/api/v1/me/rules/proposals/${encodeURIComponent(proposalId)}/apply`,
+      {
+        method: "POST",
+        body: {},
+      },
+    );
+  }
+
+  async dismissProposal(proposalId: string): Promise<void> {
+    await this.request<void>(
+      `/api/v1/me/rules/proposals/${encodeURIComponent(proposalId)}`,
+      {
+        method: "DELETE",
+      },
+    );
+  }
+
+  // ---- Away, Activity, Trash, Places ----
+
+  async setAway(
+    away: AwayPeriod,
+  ): Promise<{ away: AwayPeriod; skipped?: number }> {
+    return this.request("/api/v1/away", {
+      method: "POST",
+      body: away,
+    });
+  }
+
+  async clearAway(): Promise<void> {
+    await this.request<void>("/api/v1/away", {
+      method: "DELETE",
+    });
+  }
+
+  async listActivity(params?: {
+    cursor?: string;
+    limit?: number;
+    project?: string;
+    kind?: string;
+  }): Promise<{
+    events: ActivityEvent[];
+    cursor?: string;
+    more?: boolean;
+  }> {
+    return this.request("/api/v1/activity", {
+      query: params,
+    });
+  }
+
+  async purgeTrash(): Promise<void> {
+    await this.request<void>("/api/v1/trash/purge", {
+      method: "POST",
+      body: {},
+    });
+  }
+
+  async listPlaces(): Promise<SavedPlace[]> {
+    const res = await this.request<{ places: SavedPlace[] }>("/api/v1/places");
+    return res.places ?? [];
+  }
+}

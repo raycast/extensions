@@ -1,0 +1,610 @@
+import {
+  Action,
+  ActionPanel,
+  Alert,
+  Color,
+  confirmAlert,
+  Form,
+  Icon,
+  Keyboard,
+  List,
+  openExtensionPreferences,
+  showToast,
+  Toast,
+  useNavigation,
+} from "@raycast/api";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
+import { format } from "date-fns";
+import { useMemo, useState } from "react";
+import { formatErrorMessage } from "./api/errors";
+import { getExtensionPreferences, getOpenTodoClient } from "./api/instance";
+import type { Task, TimeEntry } from "./api/types";
+import { WorkspaceFeatureDisabledView } from "./components/WorkspaceFeatureDisabledView";
+import { WorkspaceSwitcherAction } from "./components/WorkspaceSwitcherAction";
+import { useOpenTodoData } from "./hooks/useOpenTodoData";
+import { useActiveWorkspace } from "./hooks/useWorkspace";
+import {
+  addDaysYmd,
+  formatDurationMinutes,
+  formatElapsedMs,
+  getLocalTimeZone,
+  getLocalToday,
+} from "./lib/dates";
+import { safeText } from "./lib/e2ee";
+import { getFocusWebUrl, getTaskWebUrl } from "./lib/urls";
+import { isWorkspaceFeatureEnabled } from "./lib/workspaces";
+
+function LogManualTimeForm({
+  tasks,
+  onLogged,
+}: {
+  tasks: Task[];
+  onLogged: () => Promise<void>;
+}) {
+  const { pop } = useNavigation();
+  const [taskId, setTaskId] = useState(tasks[0]?.id ?? "");
+  const [minutes, setMinutes] = useState("30");
+  const [note, setNote] = useState("");
+
+  async function handleSubmit() {
+    const mins = Number(minutes);
+    if (!taskId) {
+      await showToast({ style: Toast.Style.Failure, title: "Select a task" });
+      return;
+    }
+    if (!Number.isFinite(mins) || mins <= 0) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Enter valid duration in minutes",
+      });
+      return;
+    }
+    try {
+      const endedAt = Date.now();
+      const startedAt = endedAt - Math.round(mins) * 60_000;
+      await getOpenTodoClient().logTimeEntry({
+        taskId,
+        startedAt,
+        endedAt,
+        ...(note.trim() ? { note: note.trim() } : {}),
+      });
+      await showToast({
+        style: Toast.Style.Success,
+        title: `Logged ${formatDurationMinutes(mins)}`,
+      });
+      await onLogged();
+      pop();
+    } catch (err) {
+      await showFailureToast(err, { title: "Failed to log time" });
+    }
+  }
+
+  return (
+    <Form
+      navigationTitle="Log Time Entry"
+      actions={
+        <ActionPanel>
+          <Action.SubmitForm
+            title="Log Time"
+            icon={Icon.Clock}
+            onSubmit={handleSubmit}
+          />
+        </ActionPanel>
+      }
+    >
+      <Form.Dropdown id="task" title="Task" value={taskId} onChange={setTaskId}>
+        {tasks.map((t) => (
+          <Form.Dropdown.Item
+            key={t.id}
+            value={t.id}
+            title={safeText(t.title)}
+          />
+        ))}
+      </Form.Dropdown>
+      <Form.TextField
+        id="minutes"
+        title="Duration (minutes)"
+        placeholder="e.g. 25, 60"
+        value={minutes}
+        onChange={setMinutes}
+      />
+      <Form.TextField
+        id="note"
+        title="Note (Optional)"
+        placeholder="What did you work on?"
+        value={note}
+        onChange={setNote}
+      />
+    </Form>
+  );
+}
+
+function StartTimerPicker({
+  tasks,
+  onStarted,
+}: {
+  tasks: Task[];
+  onStarted: () => Promise<void>;
+}) {
+  const { pop } = useNavigation();
+
+  return (
+    <List
+      navigationTitle="Start Timer on Task"
+      searchBarPlaceholder="Pick a task to start tracking…"
+    >
+      {tasks.map((task) => (
+        <List.Item
+          key={task.id}
+          title={safeText(task.title)}
+          icon={Icon.Play}
+          accessories={
+            task.estimate_minutes
+              ? [
+                  {
+                    text: `Est. ${formatDurationMinutes(task.estimate_minutes)}`,
+                  },
+                ]
+              : undefined
+          }
+          actions={
+            <ActionPanel>
+              <Action
+                title="Start Timer"
+                icon={Icon.Play}
+                onAction={async () => {
+                  try {
+                    await getOpenTodoClient().startTimer(task.id);
+                    await showToast({
+                      style: Toast.Style.Success,
+                      title: `Timer started: ${safeText(task.title)}`,
+                    });
+                    await onStarted();
+                    pop();
+                  } catch (err) {
+                    await showFailureToast(err, {
+                      title: "Failed to start timer",
+                    });
+                  }
+                }}
+              />
+            </ActionPanel>
+          }
+        />
+      ))}
+    </List>
+  );
+}
+
+export default function TimeTrackerCommand() {
+  const prefs = getExtensionPreferences();
+  const tz = getLocalTimeZone();
+  const today = getLocalToday();
+  const [rangeDays, setRangeDays] = useState<string>("7");
+
+  const {
+    data: coreData,
+    isLoading: coreLoading,
+    revalidate: revalidateCore,
+    optimisticMutate,
+    partitioner,
+  } = useOpenTodoData();
+  const {
+    data: entriesData,
+    isLoading: entriesLoading,
+    error,
+    revalidate: revalidateEntries,
+    mutate: mutateEntries,
+  } = useCachedPromise(
+    async (days: number, zone: string) =>
+      getOpenTodoClient().listTimeEntries({
+        from: addDaysYmd(getLocalToday(), -days),
+        to: getLocalToday(),
+        tz: zone,
+        limit: 200,
+      }),
+    [Number(rangeDays), tz],
+    { keepPreviousData: true },
+  );
+
+  const workspaces = coreData?.workspaces ?? [];
+  const wsState = useActiveWorkspace(workspaces, { allowAll: false });
+  const activeWs = wsState.activeWorkspace;
+  const activeWsId = activeWs?.id ?? partitioner?.defaultWorkspaceId ?? "";
+  const timeEnabled = isWorkspaceFeatureEnabled(activeWs, "time-tracking");
+
+  const wsOpenTasks = useMemo(() => {
+    if (!coreData || !partitioner) return [];
+    return partitioner
+      .filterTasks(coreData.tasks, activeWsId)
+      .filter((t) => !t.deleted_at && !t.completed_at && !t.habit)
+      .slice(0, 100);
+  }, [coreData, partitioner, activeWsId]);
+
+  const wsTaskIdSet = useMemo(() => {
+    if (!coreData || !partitioner) return null;
+    return new Set(
+      partitioner.filterTasks(coreData.tasks, activeWsId).map((t) => t.id),
+    );
+  }, [coreData, partitioner, activeWsId]);
+
+  const running = coreData?.runningEntry ?? null;
+
+  const groupedEntries = useMemo(() => {
+    const entries = (entriesData?.entries ?? []).filter((e) => {
+      if (e.endedAt === null) return false;
+      if (wsTaskIdSet && !wsTaskIdSet.has(e.taskId)) return false;
+      return true;
+    });
+    const byDay = new Map<string, TimeEntry[]>();
+    for (const e of entries) {
+      const day = format(new Date(e.startedAt), "yyyy-MM-dd");
+      const list = byDay.get(day) ?? [];
+      list.push(e);
+      byDay.set(day, list);
+    }
+    return [...byDay.entries()]
+      .sort(([a], [b]) => b.localeCompare(a))
+      .map(([day, list]) => {
+        const totalMin = list.reduce((sum, item) => {
+          const mins =
+            item.minutes ??
+            Math.max(
+              0,
+              Math.round(
+                ((item.endedAt ?? Date.now()) - item.startedAt) / 60_000,
+              ),
+            );
+          return sum + mins;
+        }, 0);
+        return {
+          day,
+          label: day === today ? "Today" : day,
+          totalMin,
+          entries: list,
+        };
+      });
+  }, [entriesData?.entries, wsTaskIdSet, today]);
+
+  const refreshAll = async () => {
+    await Promise.all([revalidateCore(), revalidateEntries()]);
+  };
+
+  async function handleStopTimer() {
+    try {
+      const stopped = await optimisticMutate(
+        getOpenTodoClient().stopTimer(),
+        (prev) => ({ ...prev, runningEntry: null }),
+        { revalidateAfter: false },
+      );
+      const mins =
+        stopped.minutes ??
+        Math.max(
+          1,
+          Math.round(
+            ((stopped.endedAt ?? Date.now()) - stopped.startedAt) / 60_000,
+          ),
+        );
+      await showToast({
+        style: Toast.Style.Success,
+        title: "Timer stopped",
+        message: `${formatDurationMinutes(mins)} logged`,
+      });
+      void revalidateEntries();
+    } catch (err) {
+      await showFailureToast(err, { title: "Failed to stop timer" });
+    }
+  }
+
+  return (
+    <List
+      isLoading={(coreLoading || entriesLoading) && !entriesData && !coreData}
+      searchBarPlaceholder="Search time entries or start a timer… (⌘⇧W switch workspace)"
+      searchBarAccessory={
+        <List.Dropdown
+          tooltip="Date Range"
+          value={rangeDays}
+          onChange={setRangeDays}
+        >
+          <List.Dropdown.Item title="Today" value="0" />
+          <List.Dropdown.Item title="Last 7 Days" value="7" />
+          <List.Dropdown.Item title="Last 30 Days" value="30" />
+        </List.Dropdown>
+      }
+    >
+      {error && !entriesData ? (
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Could not load time entries"
+          description={formatErrorMessage(error)}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Retry"
+                icon={Icon.ArrowClockwise}
+                onAction={refreshAll}
+              />
+              <Action
+                title="Open Extension Preferences"
+                icon={Icon.Gear}
+                onAction={openExtensionPreferences}
+              />
+            </ActionPanel>
+          }
+        />
+      ) : activeWs && !timeEnabled ? (
+        <WorkspaceFeatureDisabledView
+          workspace={activeWs}
+          workspaces={workspaces}
+          feature="time-tracking"
+          onSelectWorkspace={wsState.setActiveWorkspace}
+          onFeatureEnabled={refreshAll}
+        />
+      ) : (
+        <>
+          <List.Section title="Active Timer / Focus Session">
+            {running ? (
+              <List.Item
+                title={safeText(running.taskTitle, "Running Task")}
+                subtitle={
+                  running.focus
+                    ? `${running.focus.mode.toUpperCase()}${running.focus.session ? ` #${running.focus.session}` : ""}${
+                        running.focus.plannedEndAt
+                          ? ` · ends ${format(new Date(running.focus.plannedEndAt), "HH:mm")}`
+                          : ""
+                      }`
+                    : running.projectName
+                      ? safeText(running.projectName)
+                      : "Running"
+                }
+                icon={{ source: Icon.Clock, tintColor: Color.Green }}
+                accessories={[
+                  {
+                    tag: {
+                      value: formatElapsedMs(Date.now() - running.startedAt),
+                      color: Color.Green,
+                    },
+                  },
+                  {
+                    text: `Started ${format(new Date(running.startedAt), "HH:mm")}`,
+                  },
+                ]}
+                actions={
+                  <ActionPanel>
+                    <Action
+                      title="Stop Running Timer"
+                      icon={Icon.Stop}
+                      onAction={handleStopTimer}
+                    />
+                    <Action.OpenInBrowser
+                      title="Open Focus Mode in OpenTodo"
+                      icon={Icon.Clock}
+                      url={getFocusWebUrl(prefs.serverUrl, running.taskId)}
+                    />
+                    <Action.OpenInBrowser
+                      title="Open Task in OpenTodo"
+                      url={getTaskWebUrl(prefs.serverUrl, running.taskId)}
+                      shortcut={Keyboard.Shortcut.Common.Open}
+                    />
+                    <Action.Push
+                      title="Switch Timer to Another Task"
+                      icon={Icon.Play}
+                      target={
+                        <StartTimerPicker
+                          tasks={wsOpenTasks}
+                          onStarted={refreshAll}
+                        />
+                      }
+                    />
+                    <WorkspaceSwitcherAction
+                      workspaces={workspaces}
+                      selectedId={wsState.selectedId}
+                      onSelect={wsState.setActiveWorkspace}
+                    />
+                    <Action
+                      title="Refresh"
+                      icon={Icon.ArrowClockwise}
+                      shortcut={Keyboard.Shortcut.Common.Refresh}
+                      onAction={refreshAll}
+                    />
+                  </ActionPanel>
+                }
+              />
+            ) : (
+              <List.Item
+                title="No timer currently running"
+                subtitle="Press Enter to start tracking a task or ⌘N to log manual time"
+                icon={{ source: Icon.Play, tintColor: Color.Blue }}
+                actions={
+                  <ActionPanel>
+                    <Action.Push
+                      title="Start Timer on a Task"
+                      icon={Icon.Play}
+                      target={
+                        <StartTimerPicker
+                          tasks={wsOpenTasks}
+                          onStarted={refreshAll}
+                        />
+                      }
+                    />
+                    <Action.Push
+                      title="Log Manual Time Entry"
+                      icon={Icon.Plus}
+                      shortcut={Keyboard.Shortcut.Common.New}
+                      target={
+                        <LogManualTimeForm
+                          tasks={wsOpenTasks}
+                          onLogged={refreshAll}
+                        />
+                      }
+                    />
+                    <Action.OpenInBrowser
+                      title="Open Focus Mode in OpenTodo"
+                      url={getFocusWebUrl(prefs.serverUrl)}
+                    />
+                    <WorkspaceSwitcherAction
+                      workspaces={workspaces}
+                      selectedId={wsState.selectedId}
+                      onSelect={wsState.setActiveWorkspace}
+                    />
+                    <Action
+                      title="Refresh"
+                      icon={Icon.ArrowClockwise}
+                      shortcut={Keyboard.Shortcut.Common.Refresh}
+                      onAction={refreshAll}
+                    />
+                  </ActionPanel>
+                }
+              />
+            )}
+          </List.Section>
+
+          {groupedEntries.map((group) => (
+            <List.Section
+              key={group.day}
+              title={group.label}
+              subtitle={`Total: ${formatDurationMinutes(group.totalMin) || "0m"}`}
+            >
+              {group.entries.map((entry) => {
+                const mins =
+                  entry.minutes ??
+                  Math.max(
+                    0,
+                    Math.round(
+                      ((entry.endedAt ?? Date.now()) - entry.startedAt) /
+                        60_000,
+                    ),
+                  );
+                const taskObj = coreData?.tasks.find(
+                  (t) => t.id === entry.taskId,
+                );
+                const taskTitle = safeText(
+                  entry.taskTitle ?? taskObj?.title,
+                  "Task",
+                );
+                const startStr = format(new Date(entry.startedAt), "HH:mm");
+                const endStr = entry.endedAt
+                  ? format(new Date(entry.endedAt), "HH:mm")
+                  : "now";
+
+                return (
+                  <List.Item
+                    key={entry.id}
+                    title={taskTitle}
+                    subtitle={
+                      entry.note
+                        ? safeText(entry.note)
+                        : `${startStr} – ${endStr}`
+                    }
+                    icon={Icon.Stopwatch}
+                    accessories={[
+                      ...(entry.projectName
+                        ? [{ tag: safeText(entry.projectName) }]
+                        : []),
+                      {
+                        tag: {
+                          value: formatDurationMinutes(mins) || "<1m",
+                          color: Color.Blue,
+                        },
+                      },
+                    ]}
+                    actions={
+                      <ActionPanel>
+                        <Action
+                          title="Start Timer on This Task Again"
+                          icon={Icon.Play}
+                          onAction={async () => {
+                            await getOpenTodoClient().startTimer(entry.taskId);
+                            await showToast({
+                              style: Toast.Style.Success,
+                              title: `Tracking: ${taskTitle}`,
+                            });
+                            await refreshAll();
+                          }}
+                        />
+                        <Action.Push
+                          title="Log Manual Time Entry"
+                          icon={Icon.Plus}
+                          shortcut={Keyboard.Shortcut.Common.New}
+                          target={
+                            <LogManualTimeForm
+                              tasks={wsOpenTasks}
+                              onLogged={refreshAll}
+                            />
+                          }
+                        />
+                        <Action.OpenInBrowser
+                          title="Open Task in OpenTodo"
+                          url={getTaskWebUrl(prefs.serverUrl, entry.taskId)}
+                          shortcut={Keyboard.Shortcut.Common.Open}
+                        />
+                        <WorkspaceSwitcherAction
+                          workspaces={workspaces}
+                          selectedId={wsState.selectedId}
+                          onSelect={wsState.setActiveWorkspace}
+                        />
+                        <Action
+                          title="Delete Time Entry"
+                          style={Action.Style.Destructive}
+                          icon={Icon.Trash}
+                          shortcut={Keyboard.Shortcut.Common.Remove}
+                          onAction={async () => {
+                            if (
+                              !(await confirmAlert({
+                                title: "Delete Time Entry?",
+                                message:
+                                  "This permanently removes the logged time entry and cannot be undone.",
+                                primaryAction: {
+                                  title: "Delete",
+                                  style: Alert.ActionStyle.Destructive,
+                                },
+                              }))
+                            ) {
+                              return;
+                            }
+                            try {
+                              await mutateEntries(
+                                getOpenTodoClient().deleteTimeEntry(entry.id),
+                                {
+                                  optimisticUpdate: (prev) =>
+                                    prev
+                                      ? {
+                                          ...prev,
+                                          entries: prev.entries.filter(
+                                            (e) => e.id !== entry.id,
+                                          ),
+                                        }
+                                      : prev,
+                                  rollbackOnError: true,
+                                  shouldRevalidateAfter: false,
+                                },
+                              );
+                              await showToast({
+                                style: Toast.Style.Success,
+                                title: "Time entry deleted",
+                              });
+                            } catch (err) {
+                              await showFailureToast(err, {
+                                title: "Failed to delete time entry",
+                              });
+                            }
+                          }}
+                        />
+                        <Action
+                          title="Refresh"
+                          icon={Icon.ArrowClockwise}
+                          shortcut={Keyboard.Shortcut.Common.Refresh}
+                          onAction={refreshAll}
+                        />
+                      </ActionPanel>
+                    }
+                  />
+                );
+              })}
+            </List.Section>
+          ))}
+        </>
+      )}
+    </List>
+  );
+}

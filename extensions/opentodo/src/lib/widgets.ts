@@ -1,0 +1,133 @@
+import type { Project, Task, TimeEntry } from "../api/types";
+import {
+  addDaysYmd,
+  isTaskDeferred,
+  isTaskInToday,
+  isTaskOverdue,
+  isTaskSomeday,
+  isTaskUpcoming,
+} from "./dates";
+import {
+  ALL_WORKSPACES_ID,
+  isWorkspaceFeatureEnabled,
+  WorkspacePartitioner,
+} from "./workspaces";
+
+function uniqueId(items: { id: string; name: string }[], query: string) {
+  const exact = items.find((item) => item.id === query);
+  if (exact) return exact.id;
+  const matches = items.filter(
+    (item) => item.name.toLowerCase() === query.toLowerCase(),
+  );
+  return matches.length === 1 ? matches[0].id : undefined;
+}
+
+export function widgetScope(
+  partitioner: WorkspacePartitioner,
+  projects: Project[],
+  activeId: string,
+  preferences: { workspace?: string; project?: string },
+) {
+  const name = preferences.workspace?.trim();
+  const workspaceId =
+    name === "*"
+      ? ALL_WORKSPACES_ID
+      : name
+        ? uniqueId(partitioner.workspaces, name)
+        : activeId;
+  if (!workspaceId) return { error: "Check workspace name or ID" } as const;
+  const project = preferences.project?.trim();
+  if (!project) return { workspaceId };
+  const candidates = partitioner
+    .filterProjects(projects, workspaceId)
+    .filter((p) => !p.deleted_at && !p.archived);
+  const projectId = uniqueId(candidates, project);
+  if (!projectId) return { error: "Check project name or ID" } as const;
+  return {
+    workspaceId: partitioner.getProjectWorkspaceId(projectId),
+    projectId,
+  };
+}
+
+export type TaskPeriod = "today" | "tomorrow" | "upcoming" | "all";
+
+export const taskPeriodLabels: Record<TaskPeriod, string> = {
+  today: "Today and Overdue",
+  tomorrow: "Tomorrow",
+  upcoming: "Next 7 Days",
+  all: "All Open Tasks",
+};
+
+export function widgetTasks(
+  tasks: Task[],
+  period: TaskPeriod,
+  today: string,
+  projectId?: string,
+  limit = 12,
+) {
+  const tomorrow = addDaysYmd(today, 1);
+  return tasks
+    .filter((t) => {
+      if (
+        t.habit ||
+        t.deleted_at ||
+        t.completed_at ||
+        (projectId && t.project_id !== projectId)
+      )
+        return false;
+      switch (period) {
+        case "today":
+          return isTaskInToday(t, today);
+        case "tomorrow":
+          return (
+            !isTaskSomeday(t) &&
+            !isTaskDeferred(t, tomorrow) &&
+            (t.due?.date === tomorrow ||
+              t.deadline === tomorrow ||
+              t.start === tomorrow)
+          );
+        case "upcoming":
+          return isTaskUpcoming(t, today, 7);
+        case "all":
+          return true;
+      }
+    })
+    .sort(
+      (a, b) =>
+        Number(isTaskOverdue(b, today)) - Number(isTaskOverdue(a, today)) ||
+        (a.due?.date ?? a.deadline ?? "9999").localeCompare(
+          b.due?.date ?? b.deadline ?? "9999",
+        ) ||
+        (a.priority ?? 4) - (b.priority ?? 4) ||
+        (a.due?.time ?? "24:00").localeCompare(b.due?.time ?? "24:00"),
+    )
+    .slice(0, limit);
+}
+
+export function widgetFocus(
+  partitioner: WorkspacePartitioner,
+  tasks: Task[],
+  running: TimeEntry,
+  scope: { workspaceId: string; projectId?: string },
+) {
+  const task = tasks.find(
+    (t) =>
+      t.id === running.taskId &&
+      (!scope.projectId || t.project_id === scope.projectId) &&
+      !t.deleted_at &&
+      !t.completed_at &&
+      !t.habit,
+  );
+  if (!task) return;
+  const id = partitioner.getTaskWorkspaceId(task);
+  if (scope.workspaceId !== ALL_WORKSPACES_ID && scope.workspaceId !== id)
+    return;
+  const workspace = partitioner.getWorkspaceById(id);
+  if (
+    !workspace ||
+    !isWorkspaceFeatureEnabled(workspace, "time-tracking") ||
+    (running.focus && !isWorkspaceFeatureEnabled(workspace, "focus"))
+  )
+    return;
+  return task;
+}
