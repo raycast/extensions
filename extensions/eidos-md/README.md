@@ -1,6 +1,6 @@
 # Eidos MD for Raycast
 
-Open your [Eidos](https://eidosmd.com) projects in Eidos MD and search inside one, from Raycast, on macOS.
+Open your [Eidos](https://eidosmd.com) projects in Eidos MD and search inside one, from Raycast, on macOS and Windows.
 
 - **Open Project** lists the projects this computer knows: the ones Eidos MD opened lately, the ones in your projects folder (Documents/Eidos unless you chose another), and the folders you add in **Project Folders**. Enter opens one in Eidos MD; ⌘↵ searches it.
 - **Project Folders** keeps the folders that hold your projects, as Raycast keeps its Script Folders: add one or several, remove one, each searched two levels down.
@@ -16,4 +16,4 @@ Eidos MD 0.22 or later. The extension reads each project through the `eidos` com
 
 ## How it reads your projects
 
-The known projects come from the machine's project registry, `projects.json`, which Eidos MD and the `eidos` CLI share (an app from before the registry falls back to its `state.json` recent list), in `~/Library/Application Support/eidosmd/`, and the projects folder from `projects_folder` in the `preferences.yaml` beside it. A result opens in the app by an `eidosmd://open?project=<folder>&to=<page>` link.
+The known projects come from the machine's project registry, `projects.json`, which Eidos MD and the `eidos` CLI share (an app from before the registry falls back to its `state.json` recent list), in `~/Library/Application Support/eidosmd/` on macOS and `%APPDATA%\eidosmd\` on Windows, and the projects folder from `projects_folder` in the `preferences.yaml` beside it. A result opens in the app by an `eidosmd://open?project=<folder>&to=<page>` link.
