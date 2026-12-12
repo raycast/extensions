@@ -1,0 +1,132 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "mipped",
+  "title": "Mipped",
+  "description": "Browse Mipped forums, What's New, and tags, search threads and posts, read paginated discussions, and manage direct messages, alerts, and bookmarks.",
+  "icon": "extension-icon.png",
+  "author": "ooodnakov",
+  "platforms": [
+    "Windows",
+    "macOS"
+  ],
+  "categories": [
+    "News",
+    "Web",
+    "Communication"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "search-forum",
+      "title": "Search Forum",
+      "subtitle": "Mipped",
+      "description": "Search Mipped threads and posts with sort, type, and forum filters or open any thread URL directly",
+      "mode": "view"
+    },
+    {
+      "name": "browse-forums",
+      "title": "Browse Forums",
+      "subtitle": "Mipped",
+      "description": "Browse Mipped forum categories, subforums, What's New feeds, and tags with paginated thread reading",
+      "mode": "view"
+    },
+    {
+      "name": "inspect-thread",
+      "title": "Inspect Thread",
+      "subtitle": "Mipped",
+      "description": "Open any Mipped thread by URL or ID with paginated posts, polls, spoilers, and forum actions",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "thread",
+          "placeholder": "Thread URL, post URL, or ID (optional)",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "my-mipped",
+      "title": "My Mipped",
+      "subtitle": "Mipped",
+      "description": "Access your Mipped direct messages, alerts, bookmarks, verified session status, and cookie manager",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "sessionCookies",
+      "type": "password",
+      "required": false,
+      "title": "Session Cookies",
+      "placeholder": "xf_user=...; xf_session=...",
+      "description": "Optional mipped.com cookies (raw Cookie header, Cookie-Editor JSON, Netscape cookies.txt, Copy as cURL, or DevTools Request Headers) for direct messages, alerts, bookmarks, and posting. You can also manage cookies inside My Mipped."
+    },
+    {
+      "name": "cookieFilePath",
+      "type": "file",
+      "required": false,
+      "title": "Cookie File",
+      "description": "Optional local JSON or Netscape cookies.txt file containing mipped.com cookies (also supports JSON bundles with user_agent and proxy fields)."
+    },
+    {
+      "name": "userAgent",
+      "type": "textfield",
+      "required": false,
+      "title": "Custom User-Agent",
+      "placeholder": "Paste your browser User-Agent string (optional)",
+      "description": "Optional browser User-Agent string matching your cf_clearance cookie when Cloudflare challenges requests."
+    },
+    {
+      "name": "proxyUrl",
+      "type": "textfield",
+      "required": false,
+      "title": "HTTP Proxy URL",
+      "placeholder": "http://127.0.0.1:8080",
+      "description": "Optional HTTP or HTTPS proxy URL used to tunnel connections to mipped.com."
+    },
+    {
+      "name": "defaultSpoilersMode",
+      "type": "dropdown",
+      "required": false,
+      "default": "summary",
+      "title": "Thread Spoilers",
+      "description": "Default display mode for spoilers when reading forum posts.",
+      "data": [
+        {
+          "title": "Summary (Compact)",
+          "value": "summary"
+        },
+        {
+          "title": "Expand All",
+          "value": "expand"
+        },
+        {
+          "title": "Hide Spoilers",
+          "value": "none"
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.13.1",
+    "@raycast/utils": "^2.3.3",
+    "cheerio": "^1.0.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^9.39.0",
+    "prettier": "^3.5.0",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish",
+    "typecheck": "tsc --noEmit"
+  }
+}
