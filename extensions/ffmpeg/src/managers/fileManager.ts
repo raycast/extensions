@@ -149,8 +149,14 @@ class FileManager {
     let entry = this.infoCache.get(filePath);
     if (!entry || entry.size !== stats.size || entry.mtimeMs !== stats.mtimeMs) {
       this.state$.batch(() => {
+        // Clear the previous file's details together with the path, so nothing can mix the two
         this.state$.selectedFilePath.set(filePath);
         this.state$.fileSize.set(stats.size);
+        this.state$.fileInfo.set([]);
+        this.state$.fileType.set(FileType.other);
+        this.state$.hasVideoStream.set(false);
+        this.state$.hasAudioStream.set(false);
+        this.state$.loudness.set(null);
         this.state$.detailLoading.set(true);
       });
       await delay(SELECTION_DEBOUNCE_MS);
@@ -231,9 +237,13 @@ class FileManager {
   };
 
   copy = {
-    fileInfo: () => {
-      Clipboard.copy(this.getFileInfoMarkdown());
-      showHUD("File Info Copied!");
+    fileInfo: async () => {
+      if (this.state$.detailLoading.get()) {
+        await showFailureToast(new Error("File info is still loading."), { title: "Could Not Copy File Info" });
+        return;
+      }
+      await Clipboard.copy(this.getFileInfoMarkdown());
+      await showHUD("File Info Copied!");
     },
     filePath: () => {
       const filePath = this.state$.selectedFilePath.get();

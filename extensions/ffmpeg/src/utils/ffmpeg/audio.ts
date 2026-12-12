@@ -76,14 +76,23 @@ export function loudnessToMarkdown(result: LoudnessResult) {
   ].join("\n");
 }
 
-/** `name_suffix.ext`, or `name_suffix_2.ext` … when that exists. Never overwrites. */
-export function uniqueOutputPath(filePath: string, suffix: string) {
+/**
+ * Creates an empty `name_suffix.ext` (or `name_suffix_2.ext` …) exclusively, so the path belongs to
+ * this job: another program can't take it in between, and cleanup can only ever remove our own file.
+ */
+export async function reserveOutputPath(filePath: string, suffix: string) {
   const { dir, name, ext } = path.parse(filePath);
-  let candidate = path.join(dir, `${name}_${suffix}${ext}`);
-  for (let index = 2; fs.existsSync(candidate); index++) {
-    candidate = path.join(dir, `${name}_${suffix}_${index}${ext}`);
+  for (let index = 1; index < 10000; index++) {
+    const candidate = path.join(dir, `${name}_${suffix}${index === 1 ? "" : `_${index}`}${ext}`);
+    try {
+      const handle = await fs.promises.open(candidate, "wx");
+      await handle.close();
+      return candidate;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    }
   }
-  return candidate;
+  throw new Error("Could not find a free file name next to the original");
 }
 
 const LOSSY_ENCODERS: Record<string, string> = {
@@ -135,7 +144,7 @@ export async function writeProcessedAudio({
   suffix: string;
   duration: number;
 } & JobOptions) {
-  const outputPath = uniqueOutputPath(filePath, suffix);
+  const outputPath = await reserveOutputPath(filePath, suffix);
   // Dither when going back from float filters to 16-bit/8-bit integer samples
   const chain = isSixteenBit(audio) ? `${filter},aresample=dither_method=triangular_hp` : filter;
   const { code, stderr } = await runFFmpeg(
@@ -153,13 +162,14 @@ export async function writeProcessedAudio({
       "-af",
       chain,
       ...encoderArgs(audio),
-      "-n",
+      // -y only replaces the empty file this job just reserved
+      "-y",
       outputPath,
     ],
     { signal, duration, onProgress },
   );
   if (code !== 0 || signal?.aborted) {
-    await fs.promises.rm(outputPath, { force: true });
+    await fs.promises.rm(outputPath, { force: true }); // our own reserved/partial file
     if (signal?.aborted) throw new Error("Cancelled");
     throw failure(stderr, "FFmpeg could not write the file");
   }
@@ -209,13 +219,18 @@ export async function normalizeLoudness({
     throw new AudioActionError("The file is silent or below -70 LUFS, so there is no loudness to normalize.");
   }
   const gainDb = targetLufs - measured.integrated;
-  if (Math.abs(gainDb) < 0.05) {
-    throw new AudioActionError(`Already at ${formatDb(measured.integrated, "LUFS")}, no file written.`);
-  }
   const suffix = `${suffixNumber(targetLufs)}LUFS`;
   const peakAfterGain = measured.truePeak + gainDb;
+  const peaksFit = peakAfterGain <= ceilingDb + 0.05;
 
-  if (peakAfterGain <= ceilingDb + 0.05) {
+  // Nothing to do only when both the loudness and the peak ceiling are already met
+  if (Math.abs(gainDb) < 0.05 && peaksFit) {
+    throw new AudioActionError(
+      `Already at ${formatDb(measured.integrated, "LUFS")} with true peak ${formatDb(measured.truePeak, "dBTP")}, no file written.`,
+    );
+  }
+
+  if (peaksFit) {
     const outputPath = await writeProcessedAudio({
       filePath,
       audio,
@@ -226,6 +241,13 @@ export async function normalizeLoudness({
       onProgress,
     });
     return { outputPath, gainDb, usedLimiter: false };
+  }
+
+  if (!useLimiter && Math.abs(gainDb) < 0.05) {
+    throw new AudioActionError(
+      `Already at ${formatDb(measured.integrated, "LUFS")}, but the true peak (${formatDb(measured.truePeak, "dBTP")}) ` +
+        `is over the ceiling (${formatDb(ceilingDb, "dBTP")}). Choose "Use Limiter" or lower the target.`,
+    );
   }
 
   if (!useLimiter) {

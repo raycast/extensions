@@ -196,6 +196,15 @@ export function RunAction() {
   const fileType = fileState$.fileType.use();
   const hasAudioStream = fileState$.hasAudioStream.use();
   const loudness = fileState$.loudness.use();
+  const detailLoading = fileState$.detailLoading.use();
+  // Wait for the selected file's info, so actions and copied details always belong to it
+  if (detailLoading) {
+    return (
+      <List navigationTitle="FFmpeg" isLoading={true}>
+        <List.EmptyView icon={Icon.Clock} title="Loading File Info…" />
+      </List>
+    );
+  }
   if (fileType === FileType.other) {
     return (
       <List navigationTitle="FFmpeg" isShowingDetail={false}>
