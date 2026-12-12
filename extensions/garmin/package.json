@@ -57,7 +57,6 @@
       ]
     }
   ],
-  "tools": [],
   "dependencies": {
     "@raycast/api": "^2.16.2",
     "@raycast/utils": "^2.2.7"
