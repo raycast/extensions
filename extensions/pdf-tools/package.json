@@ -203,7 +203,7 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.82.3",
+    "@raycast/api": "^1.104.25",
     "universal-selection": "^0.1.10"
   },
   "devDependencies": {
@@ -215,7 +215,7 @@
     "typescript": "^5.5.4"
   },
   "scripts": {
-    "build": "ray build --skip-types -e dist -o dist",
+    "build": "ray build -e dist -o dist",
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
