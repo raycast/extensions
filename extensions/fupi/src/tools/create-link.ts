@@ -1,3 +1,4 @@
+import { Tool } from "@raycast/api";
 import { APP_URL, createLink } from "../api";
 import { needsWebApp } from "../quick";
 import { withAccessToken } from "@raycast/utils";
@@ -22,6 +23,14 @@ type Input = {
    * A private note about the link.
    */
   note?: string;
+};
+
+export const confirmation: Tool.Confirmation<Input> = async (input) => {
+  const info = [{ name: "Goes To", value: input.url }];
+  if (input.domain) info.push({ name: "Domain", value: input.domain });
+  if (input.key) info.push({ name: "Ending", value: input.key });
+  if (input.note) info.push({ name: "Note", value: input.note });
+  return { message: "Make this short link?", info };
 };
 
 /**

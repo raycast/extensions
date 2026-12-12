@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "fupi",
   "title": "Fupi",
-  "description": "Shorten links with Fupi, then search, edit, share and track them, manage custom domains, and ask Raycast AI about your links.",
+  "description": "Shorten links with Fupi, then search, edit, share and track them, manage custom domains, and ask Raycast AI about your links. Requires a free Fupi account.",
   "icon": "fupi-icon.png",
   "author": "NormC",
   "categories": [
@@ -378,6 +378,44 @@
             "callsTool": {
               "name": "list-domains",
               "arguments": {}
+            }
+          }
+        ]
+      },
+      {
+        "input": "@fupi delete my launch link",
+        "mocks": {
+          "get-link": {
+            "id": "7d0c2b8e-3f41-4a8e-9a55-2b6c1f0e9d11",
+            "short_url": "https://fupi.to/launch",
+            "domain": "fupi.to",
+            "key": "launch",
+            "url": "https://example.com/spring-launch",
+            "note": "Spring campaign",
+            "status": "active",
+            "clicks": 42,
+            "created_at": "2026-11-02T15:04:05.000Z",
+            "last_clicked_at": "2026-12-08T10:00:00.000Z"
+          },
+          "delete-link": {
+            "deleted": "https://fupi.to/launch"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-link",
+              "arguments": {
+                "key": "launch"
+              }
+            }
+          },
+          {
+            "callsTool": {
+              "name": "delete-link",
+              "arguments": {
+                "id": "7d0c2b8e-3f41-4a8e-9a55-2b6c1f0e9d11"
+              }
             }
           }
         ]

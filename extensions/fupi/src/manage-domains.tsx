@@ -10,6 +10,7 @@ import {
   List,
   showToast,
   Toast,
+  openExtensionPreferences,
   useNavigation,
   popToRoot,
   showHUD,
@@ -73,21 +74,47 @@ function addAction(onAdded: () => void) {
 }
 
 function Command() {
-  const { data, isLoading, revalidate } = useCachedPromise(listDomains, [], {
-    onError: (e) => {
-      showFailureToast(e, { title: "Could not load your domains" });
+  const { data, error, isLoading, revalidate } = useCachedPromise(
+    listDomains,
+    [],
+    {
+      onError: (e) => {
+        showFailureToast(e, { title: "Could not load your domains" });
+      },
     },
-  });
+  );
   const system = (data ?? []).filter((d) => d.kind === "system");
   const custom = (data ?? []).filter((d) => d.kind === "custom");
 
   return (
     <List isLoading={isLoading} isShowingDetail={custom.length > 0}>
-      <List.EmptyView
-        icon={Icon.Globe}
-        title="No domains"
-        actions={<ActionPanel>{addAction(revalidate)}</ActionPanel>}
-      />
+      {error ? (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Couldn't load your domains"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Try Again"
+                icon={Icon.ArrowClockwise}
+                onAction={revalidate}
+              />
+              <Action
+                title="Open Extension Preferences"
+                icon={Icon.Gear}
+                onAction={openExtensionPreferences}
+              />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <List.EmptyView
+          icon={Icon.Globe}
+          title="No domains"
+          actions={<ActionPanel>{addAction(revalidate)}</ActionPanel>}
+        />
+      )}
       <List.Section title="Fupi Domains">
         {system.map((d) => (
           <List.Item

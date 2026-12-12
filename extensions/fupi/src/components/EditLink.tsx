@@ -80,15 +80,21 @@ export default function EditLink({
       <Form.Description text={link.short_url} />
       <Form.TextField
         title="Destination"
+        placeholder="https://example.com"
         info="Changing it is part of the paid plan."
         {...itemProps.url}
       />
       <Form.TextField
         title="Ending"
+        placeholder="spring-sale"
         info="The part after the slash. Changing it stops the old address working."
         {...itemProps.key}
       />
-      <Form.TextArea title="Note" {...itemProps.note} />
+      <Form.TextArea
+        title="Note"
+        placeholder="Only you see this"
+        {...itemProps.note}
+      />
     </Form>
   );
 }

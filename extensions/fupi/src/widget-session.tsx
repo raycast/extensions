@@ -1,11 +1,6 @@
-import {
-  Action,
-  ActionPanel,
-  Icon,
-  launchCommand,
-  LaunchType,
-} from "@raycast/api";
+import { Action, ActionPanel, Icon } from "@raycast/api";
 import { useEffect, useState } from "react";
+import { openCommand } from "./launch";
 import { APP_URL, FupiError, setToken } from "./api";
 import { authorize, storedToken, usesSignIn } from "./auth";
 
@@ -34,8 +29,10 @@ export function useFupiSession() {
     setState("ready");
   }
 
-  return { state, signIn, signedOut: () => setState("signed-out") };
+  return { state, signIn };
 }
+
+export type FupiSession = ReturnType<typeof useFupiSession>;
 
 /** What to say under an error: Fupi's own message, or a likely cause when Fupi
  * never answered. */
@@ -63,22 +60,12 @@ export function CommonActions() {
       <Action
         title="Shorten Link"
         icon={Icon.Link}
-        onAction={() =>
-          launchCommand({
-            name: "shorten-link",
-            type: LaunchType.UserInitiated,
-          })
-        }
+        onAction={() => openCommand("shorten-link", "Shorten Link")}
       />
       <Action
         title="Search Links"
         icon={Icon.MagnifyingGlass}
-        onAction={() =>
-          launchCommand({
-            name: "search-links",
-            type: LaunchType.UserInitiated,
-          })
-        }
+        onAction={() => openCommand("search-links", "Search Links")}
       />
       <Action.OpenInBrowser title="Open Fupi" url={APP_URL} />
     </ActionPanel.Section>

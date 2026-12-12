@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { openCommand } from "./launch";
 import {
   Action,
   ActionPanel,
@@ -5,9 +7,7 @@ import {
   Form,
   Icon,
   Keyboard,
-  launchCommand,
   LaunchProps,
-  LaunchType,
   open,
   showToast,
   Toast,
@@ -39,18 +39,22 @@ function Command(props: LaunchProps<{ arguments: Arguments.ShortenLink }>) {
   });
   const active = (domains ?? []).filter((d) => d.status === "active");
 
-  async function shorten(values: Values) {
+  // One key per submission, kept for its retries.
+  async function shorten(values: Values, idempotencyKey = randomUUID()) {
     const toast = await showToast({
       style: Toast.Style.Animated,
       title: "Shortening...",
     });
     try {
-      const link = await createLink({
-        url: values.url.trim(),
-        domain: values.domain || undefined,
-        key: values.key.trim() || undefined,
-        note: values.note.trim() || undefined,
-      });
+      const link = await createLink(
+        {
+          url: values.url.trim(),
+          domain: values.domain || undefined,
+          key: values.key.trim() || undefined,
+          note: values.note.trim() || undefined,
+        },
+        idempotencyKey,
+      );
       await Clipboard.copy(link.short_url);
       reset({ url: "", domain: values.domain, key: "", note: "" });
       setFound(undefined);
@@ -68,11 +72,7 @@ function Command(props: LaunchProps<{ arguments: Arguments.ShortenLink }>) {
           macOS: { modifiers: ["cmd"], key: "l" },
           Windows: { modifiers: ["ctrl"], key: "l" },
         },
-        onAction: () =>
-          launchCommand({
-            name: "search-links",
-            type: LaunchType.UserInitiated,
-          }),
+        onAction: () => openCommand("search-links", "Search Links"),
       };
     } catch (e) {
       if (needsWebApp(e, { url: values.url, key: values.key.trim() })) {
@@ -89,7 +89,7 @@ function Command(props: LaunchProps<{ arguments: Arguments.ShortenLink }>) {
         shortcut: Keyboard.Shortcut.Common.Refresh,
         onAction: (t) => {
           t.hide();
-          shorten(values);
+          shorten(values, idempotencyKey);
         },
       };
     }

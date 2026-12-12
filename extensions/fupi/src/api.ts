@@ -119,15 +119,21 @@ export interface CreateLinkInput {
   note?: string;
 }
 
-export function createLink(input: CreateLinkInput): Promise<Link> {
+/**
+ * Makes a link. Pass the same idempotencyKey when retrying one submission, so
+ * a request that reached Fupi but lost its answer cannot make a second link.
+ */
+export function createLink(
+  input: CreateLinkInput,
+  idempotencyKey: string = randomUUID(),
+): Promise<Link> {
   const body = Object.fromEntries(
     Object.entries(input).filter(([, v]) => v !== undefined && v !== ""),
   );
-  // A fresh Idempotency-Key per attempt makes a retried request safe on the server.
   return json<Link>("/links", {
     method: "POST",
     body: JSON.stringify(body),
-    headers: { "Idempotency-Key": randomUUID() },
+    headers: { "Idempotency-Key": idempotencyKey },
   });
 }
 
@@ -153,6 +159,10 @@ export function updateLink(id: string, changes: LinkUpdate): Promise<Link> {
   });
 }
 
+export function getLink(id: string): Promise<Link> {
+  return json<Link>(`/links/${id}`);
+}
+
 export async function deleteLink(id: string): Promise<void> {
   await request(`/links/${id}`, { method: "DELETE" });
 }
@@ -167,7 +177,6 @@ export function findLink(key: string, domain?: string): Promise<Link> {
   return json<Link>(`/links/lookup?${params}`);
 }
 
-/** The link's page in the Fupi web app. */
 /** How much of the plan's allowance of new links is used (GET /v1/usage). */
 export interface Usage {
   plan: string;

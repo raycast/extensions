@@ -13,6 +13,7 @@ import {
   errorHint,
   isSignedOutError,
   SignInAction,
+  FupiSession,
   useFupiSession,
 } from "../widget-session";
 
@@ -30,10 +31,9 @@ const host = (url: string) => {
   }
 };
 
-export default function RecentLinks() {
+function RecentLinksCard({ session }: { session: FupiSession }) {
   const { sort } = getPreferenceValues<Preferences.Widgets.RecentLinks>();
   const byClicks = sort === "clicks";
-  const session = useFupiSession();
 
   const { data, isLoading, error, revalidate } = useCachedPromise(
     async (byClicks: boolean) => {
@@ -48,27 +48,29 @@ export default function RecentLinks() {
     },
     [byClicks],
     {
-      execute: session.state === "ready",
-      // A widget can't show a toast on its own; the empty state says what went wrong.
-      onError: (e) => {
-        if (isSignedOutError(e)) session.signedOut();
-      },
+      // A widget cannot show a toast on its own; the card says what went wrong.
+      onError: () => undefined,
     },
   );
 
-  const signedOut = session.state === "signed-out";
+  // The sign-in or API key stopped working since the card was opened.
+  const signedOut = isSignedOutError(error);
   const links = signedOut ? [] : (data ?? []);
 
   return (
     <Widget.List
       layout={Widget.List.Layout.Rows}
-      isLoading={
-        session.state === "loading" || (session.state === "ready" && isLoading)
-      }
+      // Straight from the data hook: the first render with false completes the run.
+      isLoading={isLoading}
       actions={
         <ActionPanel>
           {signedOut ? (
-            <SignInAction onSignIn={session.signIn} />
+            <SignInAction
+              onSignIn={async () => {
+                await session.signIn();
+                revalidate();
+              }}
+            />
           ) : (
             <Action
               title="Reload"
@@ -138,5 +140,31 @@ function LinkItem({ link }: { link: Link }) {
         </ActionPanel>
       }
     />
+  );
+}
+
+/**
+ * Checks for a saved sign-in first, and only mounts the card that fetches
+ * once there is one, so the card's loading state comes from its data alone.
+ */
+export default function RecentLinks() {
+  const session = useFupiSession();
+  if (session.state === "ready") return <RecentLinksCard session={session} />;
+  return (
+    <Widget.List
+      layout={Widget.List.Layout.Rows}
+      isLoading={session.state === "loading"}
+      actions={
+        <ActionPanel>
+          <SignInAction onSignIn={session.signIn} />
+          <CommonActions />
+        </ActionPanel>
+      }
+    >
+      <Widget.EmptyState
+        title="Signed out"
+        subtitle="Sign in to see your Fupi links"
+      />
+    </Widget.List>
   );
 }

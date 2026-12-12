@@ -11,6 +11,7 @@ import {
   Toast,
   popToRoot,
   showHUD,
+  openExtensionPreferences,
 } from "@raycast/api";
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
@@ -41,23 +42,24 @@ function Command() {
   const [query, setQuery] = useState("");
   const [showDetail, setShowDetail] = useState(true);
 
-  const { data, isLoading, pagination, revalidate, mutate } = useCachedPromise(
-    (q: string) => async (options: { cursor?: string }) => {
-      const page = await listLinks(q, options.cursor);
-      return {
-        data: page.data,
-        hasMore: page.next_cursor !== null,
-        cursor: page.next_cursor ?? undefined,
-      };
-    },
-    [query],
-    {
-      keepPreviousData: true,
-      onError: (e) => {
-        showFailureToast(e, { title: "Could not load your links" });
+  const { data, error, isLoading, pagination, revalidate, mutate } =
+    useCachedPromise(
+      (q: string) => async (options: { cursor?: string }) => {
+        const page = await listLinks(q, options.cursor);
+        return {
+          data: page.data,
+          hasMore: page.next_cursor !== null,
+          cursor: page.next_cursor ?? undefined,
+        };
       },
-    },
-  );
+      [query],
+      {
+        keepPreviousData: true,
+        onError: (e) => {
+          showFailureToast(e, { title: "Could not load your links" });
+        },
+      },
+    );
 
   async function toggle(link: Link) {
     const status = link.status === "active" ? "disabled" : "active";
@@ -109,15 +111,39 @@ function Command() {
       searchBarPlaceholder="Search endings, destinations and notes"
       pagination={pagination}
     >
-      <List.EmptyView
-        icon={Icon.Link}
-        title={query ? "No links match" : "No links yet"}
-        description={
-          query
-            ? "Try another word."
-            : "Make one with the Shorten Link command."
-        }
-      />
+      {error ? (
+        // Stays after the toast is gone, so a failed load never looks like
+        // an empty account.
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Couldn't load your links"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Try Again"
+                icon={Icon.ArrowClockwise}
+                onAction={revalidate}
+              />
+              <Action
+                title="Open Extension Preferences"
+                icon={Icon.Gear}
+                onAction={openExtensionPreferences}
+              />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <List.EmptyView
+          icon={Icon.Link}
+          title={query ? "No links match" : "No links yet"}
+          description={
+            query
+              ? "Try another word."
+              : "Make one with the Shorten Link command."
+          }
+        />
+      )}
       {data?.map((link) => {
         const status = STATUS[link.status];
         return (

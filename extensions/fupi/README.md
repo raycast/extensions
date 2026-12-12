@@ -26,7 +26,7 @@ To sign out or switch accounts, choose **Sign Out of Fupi** from the actions in 
 | --- | --- |
 | **Shorten Link** | A form for the destination, the domain, an optional ending and a private note. The short link is copied when it is made. |
 | **Shorten Clipboard URL** | Shortens the address on the clipboard and copies the short link, with no window. |
-| **Shorten Browser Tab** | Shortens the page open in your browser and copies the short link, with no window. |
+| **Shorten Browser Tab** | Shortens the page open in your browser and copies the short link, with no window. macOS only, since it needs the Raycast browser extension. |
 | **Search Links** | Finds your links by ending, destination or note, and lets you copy, edit, share or turn them off. |
 | **Manage Domains** | Shows your short domains and walks you through adding your own. |
 
@@ -113,4 +113,4 @@ Raycast asks you to confirm before a link is changed or deleted.
 
 ## Privacy
 
-Your sign-in, or your API key, is kept in Raycast's encrypted storage. The extension talks only to Fupi: `app.fupi.to` and Fupi's sign-in service. When it fills in an address from your selection, clipboard or browser tab, nothing is sent until you choose to shorten it.
+Your sign-in, or your API key, is kept in Raycast's encrypted storage. Your links and account are only sent to Fupi: `app.fupi.to` and Fupi's sign-in service at `auth.fupi.to`. To show each link's website icon, Raycast also fetches the icon for the destination's domain from a favicon service. When it fills in an address from your selection, clipboard or browser tab, nothing is sent until you choose to shorten it.

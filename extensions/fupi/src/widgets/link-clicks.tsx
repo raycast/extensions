@@ -21,6 +21,7 @@ import {
   errorHint,
   isSignedOutError,
   SignInAction,
+  FupiSession,
   useFupiSession,
 } from "../widget-session";
 
@@ -33,10 +34,9 @@ const DAY = 24 * 60 * 60 * 1000;
 
 type Chart = { link: Link; stats: Stats };
 
-export default function LinkClicks() {
+function LinkClicksCard({ session }: { session: FupiSession }) {
   const days =
     Number(getPreferenceValues<Preferences.Widgets.LinkClicks>().days) || 7;
-  const session = useFupiSession();
 
   const { data, isLoading, error, revalidate } = useCachedPromise(
     async (days: number): Promise<Chart[]> => {
@@ -54,14 +54,13 @@ export default function LinkClicks() {
     },
     [days],
     {
-      execute: session.state === "ready",
-      onError: (e) => {
-        if (isSignedOutError(e)) session.signedOut();
-      },
+      // A widget cannot show a toast on its own; the card says what went wrong.
+      onError: () => undefined,
     },
   );
 
-  const signedOut = session.state === "signed-out";
+  // The sign-in or API key stopped working since the card was opened.
+  const signedOut = isSignedOutError(error);
   // Click statistics are part of Fupi's paid plan.
   const needsPlan =
     error instanceof FupiError && error.code === "plan_required";
@@ -69,13 +68,17 @@ export default function LinkClicks() {
 
   return (
     <Widget.Charts
-      isLoading={
-        session.state === "loading" || (session.state === "ready" && isLoading)
-      }
+      // Straight from the data hook: the first render with false completes the run.
+      isLoading={isLoading}
       actions={
         <ActionPanel>
           {signedOut ? (
-            <SignInAction onSignIn={session.signIn} />
+            <SignInAction
+              onSignIn={async () => {
+                await session.signIn();
+                revalidate();
+              }}
+            />
           ) : needsPlan ? (
             <Action.OpenInBrowser
               title="See Fupi Plans"
@@ -148,6 +151,31 @@ export default function LinkClicks() {
           }
         />
       ))}
+    </Widget.Charts>
+  );
+}
+
+/**
+ * Checks for a saved sign-in first, and only mounts the card that fetches
+ * once there is one, so the card's loading state comes from its data alone.
+ */
+export default function LinkClicks() {
+  const session = useFupiSession();
+  if (session.state === "ready") return <LinkClicksCard session={session} />;
+  return (
+    <Widget.Charts
+      isLoading={session.state === "loading"}
+      actions={
+        <ActionPanel>
+          <SignInAction onSignIn={session.signIn} />
+          <CommonActions />
+        </ActionPanel>
+      }
+    >
+      <Widget.EmptyState
+        title="Signed out"
+        subtitle="Sign in to see your clicks"
+      />
     </Widget.Charts>
   );
 }

@@ -6,6 +6,7 @@ import {
   errorHint,
   isSignedOutError,
   SignInAction,
+  FupiSession,
   useFupiSession,
 } from "../widget-session";
 
@@ -26,20 +27,18 @@ const resetDay = (iso: string) =>
     timeZone: "UTC",
   });
 
-export default function LinksLeft() {
-  const session = useFupiSession();
+function LinksLeftCard({ session }: { session: FupiSession }) {
   const { data, isLoading, error, revalidate } = useCachedPromise(
     getUsage,
     [],
     {
-      execute: session.state === "ready",
-      onError: (e) => {
-        if (isSignedOutError(e)) session.signedOut();
-      },
+      // A widget cannot show a toast on its own; the card says what went wrong.
+      onError: () => undefined,
     },
   );
 
-  const signedOut = session.state === "signed-out";
+  // The sign-in or API key stopped working since the card was opened.
+  const signedOut = isSignedOutError(error);
   const usage = signedOut ? undefined : data;
   // After a failed refresh the last numbers stay, marked as out of date.
   const stale = !!error && !!usage;
@@ -53,13 +52,17 @@ export default function LinksLeft() {
       // is. (Dials have no room for an icon, and Raycast shows the widget's own
       // icon only on empty and failed cards.)
       variant={Widget.Gauges.Variant.Ring}
-      isLoading={
-        session.state === "loading" || (session.state === "ready" && isLoading)
-      }
+      // Straight from the data hook: the first render with false completes the run.
+      isLoading={isLoading}
       actions={
         <ActionPanel>
           {signedOut ? (
-            <SignInAction onSignIn={session.signIn} />
+            <SignInAction
+              onSignIn={async () => {
+                await session.signIn();
+                revalidate();
+              }}
+            />
           ) : (
             <Action.OpenInBrowser
               title="See Plans in Fupi"
@@ -126,6 +129,32 @@ export default function LinksLeft() {
           isStale={stale}
         />
       )}
+    </Widget.Gauges>
+  );
+}
+
+/**
+ * Checks for a saved sign-in first, and only mounts the card that fetches
+ * once there is one, so the card's loading state comes from its data alone.
+ */
+export default function LinksLeft() {
+  const session = useFupiSession();
+  if (session.state === "ready") return <LinksLeftCard session={session} />;
+  return (
+    <Widget.Gauges
+      variant={Widget.Gauges.Variant.Ring}
+      isLoading={session.state === "loading"}
+      actions={
+        <ActionPanel>
+          <SignInAction onSignIn={session.signIn} />
+          <CommonActions />
+        </ActionPanel>
+      }
+    >
+      <Widget.EmptyState
+        title="Signed out"
+        subtitle="Sign in to see your links left"
+      />
     </Widget.Gauges>
   );
 }
