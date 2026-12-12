@@ -94,6 +94,7 @@ export default function Notifications(): React.JSX.Element {
       {issue?.invalidFilter && (
         <Action
           title="Reset Widget Settings"
+          style={Action.Style.Destructive}
           icon={Icon.ArrowCounterClockwise}
           onAction={() => resetWidget(refresh)}
         />

@@ -123,23 +123,17 @@ async function update(edit: GroupEdit, refresh: () => void): Promise<void> {
 async function reviewClear(entry: Entry, refresh: () => void): Promise<void> {
   const { group, targets } = entry;
   if (!targets.length) return;
-  if (
-    !(await confirmAlert({
-      title: `Clear ${group.name}?`,
-      message:
-        targets
-          .map((app) => app.name + (app.count ? ` (${app.count})` : ""))
-          .join(", ") + ". Protected apps are skipped.",
-      primaryAction: {
-        title: "Clear Group",
-        style: Alert.ActionStyle.Destructive,
-      },
-    }))
-  )
-    return;
   try {
     const summary = await runClearNotifications({
       review: { group, approved: targets.map((t) => t.identifier) },
+      confirmation: {
+        title: `Clear ${group.name}?`,
+        message:
+          targets
+            .map((app) => app.name + (app.count ? ` (${app.count})` : ""))
+            .join(", ") + ". Protected apps are skipped.",
+        action: "Clear Group",
+      },
     });
     if (summary.outcome !== "cancelled") await showToast(toastOptions(summary));
   } catch (error) {
@@ -161,6 +155,7 @@ function Review({ group }: { group: AppGroup }): React.JSX.Element {
         <Action
           title="Review and Clear Group"
           icon={Icon.Trash}
+          style={Action.Style.Destructive}
           onAction={() => reviewClear(entry, revalidate)}
         />
       )}
@@ -309,6 +304,7 @@ export default function Groups(): React.JSX.Element {
           <Action
             title="Review and Clear Group"
             icon={Icon.Trash}
+            style={Action.Style.Destructive}
             onAction={() => reviewClear(entry, revalidate)}
           />
         )}

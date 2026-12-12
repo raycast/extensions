@@ -18,7 +18,10 @@ import Diagnostics from "./notification-diagnostics.tsx";
 import Peek from "./peek-notifications.ts";
 import { AppSelection } from "./app-selection.tsx";
 import { applicationName, installedApplications } from "./applications.ts";
-import { runClearNotifications } from "./clear-notifications.ts";
+import {
+  runClearNotifications,
+  type ClearConfirmation,
+} from "./clear-notifications.ts";
 import { openFullDiskAccessSettings, toastOptions } from "./feedback.ts";
 import { useProtectionExpiry } from "./protection-expiry.ts";
 import { useEffect, useState } from "react";
@@ -163,17 +166,24 @@ export default function Command({
   useProtectionExpiry(data?.nextExpiry, revalidate);
 
   /**
-   * Keep the current selection on failure. Dismiss the progress toast quietly when the
-   * first-use prompt is cancelled.
+   * Start progress only after the scope is approved. A cancelled or failed
+   * operation must leave the selection available for another review.
    */
-  async function clear(title: string, only?: string[]): Promise<void> {
-    const toast = await showToast({ style: Toast.Style.Animated, title });
+  async function clear(
+    title: string,
+    confirmation: ClearConfirmation,
+    only?: string[],
+  ): Promise<void> {
+    let toast: Toast | undefined;
     try {
-      const result = await runClearNotifications({ only });
-      if (result.outcome === "cancelled") {
-        await toast.hide();
-        return;
-      }
+      const result = await runClearNotifications({
+        only,
+        confirmation,
+        onStart: async () => {
+          toast = await showToast({ style: Toast.Style.Animated, title });
+        },
+      });
+      if (result.outcome === "cancelled" || !toast) return;
       const options = toastOptions(result);
       toast.style = options.style ?? Toast.Style.Success;
       toast.title = options.title;
@@ -184,7 +194,7 @@ export default function Command({
         if (filter === "selected") setFilter("waiting");
       }
     } catch (error) {
-      await toast.hide();
+      await toast?.hide();
       await showFailureToast(error, { title: "Could not clear notifications" });
     }
     revalidate();
@@ -246,21 +256,16 @@ export default function Command({
     const message = picked
       .map((row) => row.title + (row.kept ? " (kept)" : ""))
       .join(", ");
-    if (
-      await confirmAlert({
+    await clear(
+      "Clearing selected apps…",
+      {
         title: `Clear notifications from ${picked.length} selected apps?`,
-        message,
-        primaryAction: {
-          title: "Clear Selected",
-          style: Alert.ActionStyle.Destructive,
-        },
-      })
-    ) {
-      await clear(
-        "Clearing selected apps…",
-        picked.map((row) => row.identifier),
-      );
-    }
+        message:
+          message + ". This overrides protection for the selected apps once.",
+        action: "Clear Selected",
+      },
+      picked.map((row) => row.identifier),
+    );
   }
 
   const available = [...(data?.waiting ?? []), ...(data?.keptOnly ?? [])]
@@ -270,6 +275,7 @@ export default function Command({
   const reviewSelection = picked.length > 0 && (
     <Action
       title={`Clear Selected Apps (${picked.length})`}
+      style={Action.Style.Destructive}
       icon={Icon.Trash}
       onAction={clearPicked}
     />
@@ -348,34 +354,28 @@ export default function Command({
     </ActionPanel.Submenu>
   );
   /**
-   * Confirm the wider scope when the current view hides apps. The engine still re-reads
-   * protection at execution.
+   * Always confirm a bulk clear. Mention hidden senders when the current
+   * view is narrower than the set that will be cleared.
    */
   async function clearAll(): Promise<void> {
     const narrowed =
       search.trim() !== "" ||
       picked.length > 0 ||
       (filter !== "waiting" && filter !== "latest");
-    if (
-      narrowed &&
-      !(await confirmAlert({
-        title: "Clear every unprotected app?",
-        message:
-          "This includes apps hidden by the current search, filter or selection.",
-        primaryAction: {
-          title: "Clear All",
-          style: Alert.ActionStyle.Destructive,
-        },
-      }))
-    )
-      return;
-    await clear("Clearing notifications…");
+    await clear("Clearing notifications…", {
+      title: "Clear every unprotected app?",
+      message: narrowed
+        ? "This includes apps hidden by the current search, filter or selection."
+        : "Protected apps keep their notifications.",
+      action: "Clear All",
+    });
   }
 
   // Never the primary action: Return must not clear every app by accident.
   const clearAllAction = (
     <Action
       title="Clear All Notifications"
+      style={Action.Style.Destructive}
       icon={Icon.BellDisabled}
       shortcut={Keyboard.Shortcut.Common.RemoveAll}
       onAction={clearAll}
@@ -391,7 +391,20 @@ export default function Command({
             <Action
               title="Clear Notifications"
               icon={Icon.Trash}
-              onAction={() => clear(`Clearing ${row.title}…`, [row.identifier])}
+              style={Action.Style.Destructive}
+              onAction={() =>
+                clear(
+                  `Clearing ${row.title}…`,
+                  {
+                    title: `Clear notifications from ${row.title}?`,
+                    message: row.kept
+                      ? "This overrides protection for this clear only. The app stays protected."
+                      : "Only notifications from this app will be dismissed.",
+                    action: "Clear Notifications",
+                  },
+                  [row.identifier],
+                )
+              }
             />
           ) : (
             refreshAction
@@ -420,6 +433,7 @@ export default function Command({
         <ActionPanel.Section title="Protection">
           <Action
             title={row.kept ? "Stop Keeping This App" : "Always Keep This App"}
+            style={row.kept ? Action.Style.Destructive : undefined}
             icon={row.kept ? Icon.PinDisabled : Icon.Pin}
             shortcut={Keyboard.Shortcut.Common.Pin}
             onAction={() => protect(row, row.kept ? "remove" : "always")}

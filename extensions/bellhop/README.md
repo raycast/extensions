@@ -22,6 +22,8 @@ Bellhop is for macOS. Use Raycast 2.16 or later for the Root Search widgets. The
 4. Open **Clear Notifications by App**. Highlight an app and use **⌘K → Always Keep This App** to protect it. Choose **Protect Apps…** to include an installed app with nothing waiting.
 5. In **Raycast Settings → Extensions → Bellhop**, assign your preferred hotkey to **Clear Notifications**. The first clear asks for confirmation. Choosing **Allow and Clear** runs that clear and remembers the acknowledgement.
 
+**What happens when you press Return?** In the app picker, clearing one app, a selection or all unprotected apps always opens a confirmation. A group clear shows which apps will be affected. Cancelling keeps your selection. A clear from a hotkey runs immediately after the one-time setup prompt.
+
 Bellhop dismisses delivered notifications. It does not change how future notifications are delivered. A widget filter does not silence an app, change its badge, or protect it from clearing.
 
 ## Choose a command
@@ -113,21 +115,3 @@ Statistics are enabled by default. Review lifetime counts, today, or the last 7 
 | Pinned view is empty | Check **Show Quiet Pins**, hidden apps and the selected group. An empty or removed group never falls back to all apps. |
 | Stored settings are unreadable | Refresh first. Use the matching reset action only if you intend to discard that set of rules, groups or widget preferences. |
 | Another operation is running | Let it finish and try again. Bellhop serializes writes so overlapping invocations cannot overwrite each other. |
-
-## Build and contribute
-
-Use the Node version in `.node-version` (26.12.1), npm and Xcode with Swift 6. Run these from the extension directory.
-
-```sh
-npm ci --ignore-scripts
-npm run build
-npm run typecheck
-npm run lint
-npm run check:quality
-npm run test:coverage
-npm run test:swift
-```
-
-The distribution build generates Raycast types and compiles the Swift package. No prebuilt helper binary is checked in. **npm run dev** registers the extension locally. Read [Contributing](CONTRIBUTING.md) for native integration tests and [Architecture](docs/ARCHITECTURE.md) for the data flow, compatibility boundaries and failure modes.
-
-Report security-sensitive findings privately using the [security policy](SECURITY.md). Bellhop is released under the [MIT License](LICENSE).

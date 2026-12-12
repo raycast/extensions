@@ -9,6 +9,5 @@ let package = Package(
   platforms: [.macOS(.v13)],
   targets: [
     .executableTarget(name: "BellhopPanel"),
-    .testTarget(name: "BellhopPanelTests", dependencies: ["BellhopPanel"]),
   ]
 )

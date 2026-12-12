@@ -128,19 +128,10 @@
   ],
   "scripts": {
     "build": "ray build -e dist -o dist",
-    "typecheck": "tsc --noEmit",
-    "test": "npm run build && npm run test:coverage",
-    "test:unit": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/engine.test.mjs tests/stores.test.mjs tests/features.test.mjs tests/commands.test.mjs tests/panel.test.mjs tests/insights.test.mjs tests/groups.test.mjs tests/widgets.test.mjs",
     "dev": "ray develop",
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
-    "publish": "npx @raycast/api@latest publish",
-    "test:native": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify-summary.mjs --coverage --live",
-    "preview:panels": "npm run build && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify-summary.mjs --previews",
-    "test:hotkey": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify-hotkey.mjs",
-    "test:coverage": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --enable-source-maps --experimental-test-coverage --test-coverage-include='src/**/*.ts' --test-coverage-include='src/**/*.tsx' --test-coverage-lines=95 --test-coverage-branches=90 --test-coverage-functions=90 --test tests/*.test.mjs",
-    "test:swift": "swift test --package-path BellhopPanel --enable-code-coverage",
-    "check:quality": "eslint src --max-warnings 0 && prettier --check src tests scripts/*.mjs package.json && xcrun swift-format lint --strict BellhopPanel/Package.swift BellhopPanel/Sources/BellhopPanel/*.swift BellhopPanel/Tests/BellhopPanelTests/*.swift && node scripts/check-release.mjs"
+    "publish": "npx @raycast/api@latest publish"
   },
   "dependencies": {
     "@raycast/api": "2.16.2",

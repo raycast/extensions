@@ -47,6 +47,18 @@ export type Target =
   | "except-current"
   | "older"
   | "favorite";
+
+/** Scope-specific review for a list action, shown even after the initial disclosure. */
+export interface ClearConfirmation {
+  title: string;
+  message: string;
+  action:
+    | "Clear Notifications"
+    | "Clear Selected"
+    | "Clear All"
+    | "Clear Group";
+}
+
 /**
  * Options supplied by the entry points. An explicit empty selection must remain empty,
  * never mean all apps.
@@ -54,31 +66,48 @@ export type Target =
 interface Request {
   only?: string[];
   review?: GroupReview;
+  confirmation?: ClearConfirmation;
   target?: Target;
   onRefresh?: (snapshot: ClearReport) => void;
-  onStart?: () => void;
+  onStart?: () => void | Promise<void>;
 }
 
 const CONSENT_KEY = "clear-disclosure-v1";
 
 /**
- * The first clear is an explicit decision. A read or write failure here aborts
- * before opening a store, as does dismissal. A future change to the permission
- * boundary must use a new disclosure version.
+ * Combine the first-use permission disclosure and any interactive review into
+ * one decision. A saved decision skips setup only. List actions still confirm
+ * their exact scope. Abort on dismissal or storage failure before showing
+ * progress, acquiring the write lock or opening either store for mutation.
  */
-async function authorizeFirstClear(): Promise<boolean> {
-  if ((await LocalStorage.getItem<boolean>(CONSENT_KEY)) === true) return true;
-  const accepted = await confirmAlert({
-    title: "Allow Bellhop to clear notifications?",
-    message:
-      "Bellhop directly edits macOS notification stores and restarts notification services. Raycast needs Full Disk Access. Dismissals cannot be undone. Future clears run without this setup prompt.",
-    primaryAction: {
-      title: "Allow and Clear",
-      style: Alert.ActionStyle.Destructive,
-    },
-  });
-  if (accepted) await LocalStorage.setItem(CONSENT_KEY, true);
-  return accepted;
+async function authorizeClear(
+  confirmation?: ClearConfirmation,
+): Promise<boolean> {
+  const first = (await LocalStorage.getItem<boolean>(CONSENT_KEY)) !== true;
+  if (!first && !confirmation) return true;
+  const disclosure = first
+    ? "Bellhop edits macOS notification stores and restarts notification services. Raycast needs Full Disk Access. Future hotkey clears skip this setup prompt."
+    : undefined;
+  if (
+    await confirmAlert({
+      title: confirmation?.title ?? "Allow Bellhop to clear notifications?",
+      message: [
+        confirmation?.message,
+        disclosure,
+        "Dismissals cannot be undone.",
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
+      primaryAction: {
+        title: !first && confirmation ? confirmation.action : "Allow and Clear",
+        style: Alert.ActionStyle.Destructive,
+      },
+    })
+  ) {
+    if (first) await LocalStorage.setItem(CONSENT_KEY, true);
+    return true;
+  }
+  return false;
 }
 
 const LAST_REFRESH = "completed-refresh";
@@ -111,7 +140,14 @@ function clearResult(report: ClearReport): ClearResult {
 
 /** Serialize clearing, keep-list edits and aggregate updates across Raycast processes. */
 export async function runClearNotifications(
-  { only, target = "all", onRefresh, onStart, review }: Request = {},
+  {
+    only,
+    target = "all",
+    onRefresh,
+    onStart,
+    review,
+    confirmation,
+  }: Request = {},
   started = performance.now(),
 ): Promise<ClearResult> {
   const prefs = getPreferenceValues<Preferences>();
@@ -122,9 +158,9 @@ export async function runClearNotifications(
   const hours = Number(prefs.age ?? "24");
   if (target === "older" && ![1, 24, 168].includes(hours))
     throw new Error("Choose a valid age in extension preferences.");
-  if (!(await authorizeFirstClear()))
+  if (!(await authorizeClear(confirmation)))
     return { outcome: "cancelled", title: "Clear cancelled", apps: [] };
-  onStart?.();
+  await onStart?.();
   return withNotificationLock(environment.supportPath, async () => {
     let selected = target === "current" && current ? [current] : only;
     if (target === "favorite" || review) {
