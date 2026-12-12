@@ -3,7 +3,7 @@ import _cacheDir from "cachedir";
 import * as fs from "fs";
 import * as path from "path";
 import { fileState$ } from "../managers/fileManager";
-import { getFileType } from "./ffmpeg/fileType";
+import { getFileType } from "./ffmpeg/fileInfo";
 import { FileType } from "../type/file";
 
 function autoCreateDir(dirPath: string) {
@@ -53,7 +53,7 @@ export async function refreshSelectedFiles(options?: { filterFileType: boolean }
 
       if (filePath) {
         if (filterFileType) {
-          const { type } = getFileType(filePath);
+          const type = await getFileType(filePath);
           if (type !== FileType.other) {
             files.push(filePath);
           }

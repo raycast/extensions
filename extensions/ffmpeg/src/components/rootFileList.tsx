@@ -7,16 +7,14 @@ import { FileDetail } from "./fileDetail";
 
 export function RootFileList() {
   const filePaths = fileState$.filePaths.use();
+  const loading = fileState$.loading.use();
+  const detailLoading = fileState$.detailLoading.use();
 
+  // Loading a row's info only marks the detail panel as loading; the list itself stays mounted.
   const onSelect = useCallback((filePath: string | null) => {
-    if (!filePath) {
-      return;
+    if (filePath) {
+      fileManager.selectFile(filePath);
     }
-
-    fileState$.loading.set(true);
-    fileManager.selectFile(filePath).finally(() => {
-      fileState$.loading.set(false);
-    });
   }, []);
 
   const $detail = useMemo(() => <FileDetail />, []);
@@ -25,8 +23,8 @@ export function RootFileList() {
     <List
       navigationTitle="FFmpeg"
       isShowingDetail={true}
+      isLoading={loading || detailLoading}
       onSelectionChange={onSelect}
-      throttle={false}
       filtering={true}
     >
       <List.Section title="Files">

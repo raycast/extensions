@@ -2,13 +2,14 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "ffmpeg",
   "title": "FFmpeg - View, Analyze and Manipulate",
-  "description": "View media file info and metadata with FFmpeg and FFprobe, rotate videos, convert clips to silent video loops, and ask AI about FFmpeg.",
+  "description": "View media file info with FFmpeg, measure and normalize audio loudness, trim silence, rotate videos, make silent loops, and ask AI about FFmpeg.",
   "icon": "command-icon.png",
   "author": "RenderCoder",
   "contributors": [
     "blekmus",
     "truls_aagedal",
-    "EvanZhouDev"
+    "EvanZhouDev",
+    "dimik"
   ],
   "pastContributors": [
     "j3lte"
@@ -212,8 +213,8 @@
     ]
   },
   "dependencies": {
-    "@raycast/api": "^1.103.10",
-    "@raycast/utils": "^2.2.2",
+    "@raycast/api": "^2.16.2",
+    "@raycast/utils": "^2.3.3",
     "cachedir": "^2.4.0",
     "filesize": "^11.0.13",
     "rct-state": "^0.2.4",

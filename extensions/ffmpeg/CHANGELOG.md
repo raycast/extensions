@@ -1,5 +1,23 @@
 # FFmpeg Changelog
 
+## [Audio Tools and Faster File Switching] - {PR_MERGE_DATE}
+
+- Add Measure Loudness: integrated loudness, loudness range, true peak and sample peak (EBU R128). Results also show in the file details and in Copy File Info.
+- Add Normalize to LUFS…: loudness normalization to a custom LUFS target and true-peak ceiling. Uses plain gain when the peaks allow it; otherwise stops and explains, or uses a two-pass limiter if chosen.
+- Add Normalize to dB…: peak normalization to a custom sample-peak or true-peak target with plain gain.
+- Add Trim Silence…: removes silence at the start and/or end below a custom threshold, with optional padding.
+- Audio actions write a new file next to the original in the same format (codec, bit depth, sample rate), keeping metadata and cover art; they never overwrite. Progress shows in a toast with Cancel.
+- Audio files show a waveform or spectrogram preview (Display Setting → Audio Preview).
+- Actions are now filtered by file type: rotate and VideoLoop only show for video files. "Copy Video Info" is now "Copy File Info".
+- Update to Raycast API 2.
+- Switching rows and opening the Action Panel no longer freeze while file info loads: ffmpeg/ffprobe now run in the background instead of blocking the extension.
+- The list stays on screen while a file's info loads; only the detail panel shows loading.
+- Uses one ffprobe run per file (instead of ffmpeg twice plus ffprobe) and keeps the result until the file changes.
+- A newer selection cancels the previous file's work; quickly scrolling past rows no longer starts a probe for each one.
+- Video frame previews are only made for files with a real video stream (embedded cover art doesn't count), and failed previews aren't retried.
+- Preview cache no longer hashes the whole file with `md5`.
+- Rotate and VideoLoop report an error when FFmpeg fails instead of "finished", and handle file names with apostrophes.
+
 ## [Security Fix] - 2026-03-17
 
 - Bump lodash/lodash-es to fix prototype pollution vulnerability (CVE-2025-13465)
