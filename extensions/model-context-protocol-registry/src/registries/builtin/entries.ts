@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "lead-scorer",
+    title: "Lead Scorer",
+    description:
+      "Monitor posts and comments, schedule approved LinkedIn content, score prospects and track sales opportunities in a Lead Scorer workspace. Connect the hosted MCP server with OAuth.",
+    icon: "https://raw.githubusercontent.com/nymphar-ai/lead-scorer-plugin/main/plugins/lead-scorer-outreach/assets/logo.png",
+    homepage: "https://lead-scorer.com/mcp-server",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.lead-scorer.com/mcp"],
+    },
+    remoteUrl: "https://mcp.lead-scorer.com/mcp",
+  },
+  {
     name: "neuro-home",
     title: "Neuro Home",
     description:
