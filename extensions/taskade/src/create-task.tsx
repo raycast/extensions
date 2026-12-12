@@ -45,7 +45,8 @@ export default function CreateTask() {
       toast.style = Toast.Style.Success;
       toast.title = "Created task";
       toast.primaryAction = { title: "Open in Taskade", onAction: () => open(url) };
-      reset({ content: "", note: "" });
+      // Keep the project, so that the next task goes to the same project.
+      reset({ projectId: values.projectId, content: "", note: "" });
       focus("content");
     },
     validation: {
@@ -70,7 +71,7 @@ export default function CreateTask() {
         </ActionPanel>
       }
     >
-      <Form.Dropdown id="projectId" title="Project" storeValue>
+      <Form.Dropdown title="Project" storeValue {...itemProps.projectId}>
         {projects?.map((project) => (
           <Form.Dropdown.Item
             key={project.id}
