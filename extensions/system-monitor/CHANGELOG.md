@@ -1,5 +1,9 @@
 # System Monitor Changelog
 
+## [Widgets] - {PR_MERGE_DATE}
+
+- Add a Root Search widget. Shows CPU utilization and macOS memory pressure with used-memory percentage. Updates every 15 seconds while visible and once a minute in the background.
+
 ## [Fix Unit Rollover] - 2026-11-27
 
 - Show sizes and rates that round up to 1024 in the next unit ("1 MB/s" instead of "1024 KB/s")
