@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "rush",
+    title: "Rush",
+    description:
+      "Hand a task to an agent that works in its own cloud sandbox and get back a pull request with checks, a report, files or an answer, with the record of what it did: review a PR, fix a bug, write tests, run several tasks in parallel, then read, steer or stop each run. Official server run by Phoenix Horizon, Inc. Hosted Streamable HTTP server at https://api.phoenix.so/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in, no API key in the configuration. A Rush account is required (getrush.ai).",
+    icon: "https://raw.githubusercontent.com/phnx-labs/rush-mcp/main/assets/logo-400.png",
+    homepage: "https://getrush.ai/docs/concepts/mcp-server/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.phoenix.so/mcp"],
+    },
+    remoteUrl: "https://api.phoenix.so/mcp",
+  },
+  {
     name: "neuro-home",
     title: "Neuro Home",
     description:
