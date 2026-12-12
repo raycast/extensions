@@ -55,9 +55,7 @@ function Command() {
       [query],
       {
         keepPreviousData: true,
-        onError: (e) => {
-          showFailureToast(e, { title: "Could not load your links" });
-        },
+        failureToastOptions: { title: "Could not load your links" },
       },
     );
 

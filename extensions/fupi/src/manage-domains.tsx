@@ -78,9 +78,7 @@ function Command() {
     listDomains,
     [],
     {
-      onError: (e) => {
-        showFailureToast(e, { title: "Could not load your domains" });
-      },
+      failureToastOptions: { title: "Could not load your domains" },
     },
   );
   const system = (data ?? []).filter((d) => d.kind === "system");

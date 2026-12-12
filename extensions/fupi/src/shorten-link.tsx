@@ -33,9 +33,7 @@ function Command(props: LaunchProps<{ arguments: Arguments.ShortenLink }>) {
   const args = props.arguments;
   const [found, setFound] = useState<string>();
   const { data: domains, isLoading } = useCachedPromise(listDomains, [], {
-    onError: (e) => {
-      showFailureToast(e, { title: "Could not load your domains" });
-    },
+    failureToastOptions: { title: "Could not load your domains" },
   });
   const active = (domains ?? []).filter((d) => d.status === "active");
 
