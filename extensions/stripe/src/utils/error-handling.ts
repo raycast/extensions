@@ -1,30 +1,15 @@
 import { showFailureToast } from "@raycast/utils";
 import type { Environment } from "@src/types";
-import { isStripeError } from "@src/utils/type-guards";
+import { environmentLabel } from "@src/lib/account-switch";
+import { classifyStripeError, PERMISSION_DENIED_MESSAGE } from "@src/lib/key-validation";
+import { redactSecrets } from "@src/lib/redact-secrets";
 
 /**
  * Error handling utilities for Stripe operations.
  * Provides consistent error handling and user-friendly error messages.
  */
 
-/**
- * Parses a Stripe API error and returns a user-friendly message.
- *
- * @param error - The error to parse
- * @param env - The environment where the error occurred (test/live)
- * @returns User-friendly error message
- *
- * @example
- * ```typescript
- * try {
- *   await stripe.customers.retrieve('cus_123');
- * } catch (error) {
- *   const message = parseStripeError(error, 'test');
- *   console.log(message); // "Invalid Test API key. Please check your configuration."
- * }
- * ```
- */
-export const parseStripeError = (error: unknown, env: Environment): string => {
+const parseMessage = (error: unknown, env: Environment): string => {
   // Handle network errors
   if (error instanceof Error && error.message?.includes("fetch")) {
     return "Network error. Check your internet connection.";
@@ -35,7 +20,7 @@ export const parseStripeError = (error: unknown, env: Environment): string => {
     const message = error.message;
 
     if (message?.includes("Invalid API Key")) {
-      return `Invalid ${env === "test" ? "Test" : "Live"} API key. Please check your configuration.`;
+      return `Invalid ${environmentLabel(env)} API key. Please check your configuration.`;
     }
 
     if (message?.includes("Unauthorized")) {
@@ -56,70 +41,35 @@ export const parseStripeError = (error: unknown, env: Environment): string => {
 };
 
 /**
- * Handles Stripe errors by showing a failure toast with a user-friendly message.
+ * Parses a Stripe API error and returns a user-friendly message with anything that looks like an API key redacted
+ * (see `redactSecrets`), so it is safe for toasts, empty views and the clipboard.
+ *
+ * @param error - The error to parse
+ * @param env - The environment where the error occurred (test/live)
+ * @returns User-friendly, key-free error message
+ */
+export const parseStripeError = (error: unknown, env: Environment): string => redactSecrets(parseMessage(error, env));
+
+/**
+ * Handles Stripe errors by showing a failure toast with a user-friendly, key-free message. Only the redacted message
+ * reaches the toast (and its "Copy Logs" action), never the original error or its stack.
  *
  * @param error - The error to handle
  * @param context - Description of what operation failed (e.g., "load customers")
- * @param env - Optional environment context for better error messages
- *
- * @example
- * ```typescript
- * try {
- *   await stripe.customers.list();
- * } catch (error) {
- *   await handleStripeError(error, "load customers", "test");
- * }
- * ```
+ * @param env - The environment, for better error messages
  */
-export const handleStripeError = async (error: unknown, context: string, env?: Environment): Promise<void> => {
-  const message = env ? parseStripeError(error, env) : undefined;
-
-  await showFailureToast(error, {
-    title: `Failed to ${context}`,
-    message,
-  });
-
-  // Log for debugging
-  console.error(`Stripe Error [${context}]:`, error);
+export const handleStripeError = async (error: unknown, context: string, env: Environment): Promise<void> => {
+  await showFailureToast(new Error(parseStripeError(error, env)), { title: `Failed to ${context}` });
 };
 
 /**
- * Type guard to check if an error is a standard Error object.
- *
- * @param error - The value to check
- * @returns True if the value is an Error
+ * Handles a failed Stripe write: a permission error (403, typically a restricted key without write access) gets a
+ * message that says so; anything else goes through {@link handleStripeError}.
  */
-export const isError = (error: unknown): error is Error => {
-  return error instanceof Error;
-};
-
-/**
- * Extracts an error message from an unknown error value.
- *
- * @param error - The error to extract message from
- * @returns Error message string
- *
- * @example
- * ```typescript
- * try {
- *   throw new Error("Something went wrong");
- * } catch (error) {
- *   console.log(getErrorMessage(error)); // "Something went wrong"
- * }
- * ```
- */
-export const getErrorMessage = (error: unknown): string => {
-  if (isError(error)) {
-    return error.message || "Unknown error occurred";
+export const handleMutationError = async (error: unknown, context: string, env: Environment): Promise<void> => {
+  if (classifyStripeError(error) === "permission") {
+    await showFailureToast(new Error(PERMISSION_DENIED_MESSAGE), { title: `Failed to ${context}` });
+    return;
   }
-
-  if (isStripeError(error)) {
-    return error.message || "Unknown error occurred";
-  }
-
-  if (typeof error === "string") {
-    return error;
-  }
-
-  return "Unknown error occurred";
+  await handleStripeError(error, context, env);
 };

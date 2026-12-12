@@ -1,4 +1,11 @@
-export const STRIPE_API_VERSION = "2025-02-24.acacia";
+import type Stripe from "stripe";
+
+/**
+ * The one Stripe API version this extension speaks, pinned on every SDK client (see `createStripeClient`). It must
+ * equal the version the installed `stripe` SDK is typed for, so the compiler flags a mismatch after an SDK upgrade.
+ * Do not hardcode a version anywhere else.
+ */
+export const STRIPE_API_VERSION: Stripe.LatestApiVersion = "2026-11-18.endive";
 
 export const STRIPE_ENDPOINTS = {
   BALANCE: "balance",

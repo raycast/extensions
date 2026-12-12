@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Detail, Icon, openExtensionPreferences } from "@raycast/api";
+import { openManageAccounts } from "./profile-switcher";
 
 const INSTRUCTION = `
 # Stripe API Keys Required
@@ -8,7 +9,7 @@ const INSTRUCTION = `
 1. Open your [Stripe Dashboard](https://dashboard.stripe.com)
 2. Navigate to **Developers → API Keys**
 3. Copy your **Secret key** (starts with \`sk_test_\` or \`sk_live_\`)
-4. Open Extension Preferences (⌘,) and paste your key
+4. Open Extension Preferences and paste your key, or add it to an account in **Manage Stripe Accounts**
 
 
 ## 🧪 Test Environments
@@ -36,7 +37,8 @@ export function StripeGuide() {
       actions={
         <ActionPanel>
           <Action icon={Icon.Gear} title="Open Extension Preferences" onAction={openExtensionPreferences} />
-          <Action.OpenInBrowser title="Get Api Keys" url="https://dashboard.stripe.com/apikeys" icon={Icon.Key} />
+          <Action icon={Icon.PersonLines} title="Manage Stripe Accounts" onAction={openManageAccounts} />
+          <Action.OpenInBrowser title="Get API Keys" url="https://dashboard.stripe.com/apikeys" icon={Icon.Key} />
         </ActionPanel>
       }
     />
