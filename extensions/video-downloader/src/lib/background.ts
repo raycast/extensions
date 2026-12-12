@@ -223,11 +223,16 @@ function backfillRunnerStartTime(status: DownloadStatus): DownloadStatus {
   if (heartbeatAgeMs(status) >= RUNNER_HEARTBEAT_STALE_MS) return status;
   const runnerStartTime = getProcessStartTime(status.runnerPid);
   if (!runnerStartTime) return status;
-  const next = { ...status, runnerStartTime };
+
+  const latest = readDownloadStatus(status.id);
+  if (!latest) return status;
+  if (latest.runnerStartTime || isTerminalState(latest.state)) return latest;
+
+  const next = { ...latest, runnerStartTime };
   try {
-    writeStatusAtomic(status.statusPath, next);
+    writeStatusAtomic(latest.statusPath, next);
   } catch {
-    return status;
+    return latest;
   }
   return next;
 }
