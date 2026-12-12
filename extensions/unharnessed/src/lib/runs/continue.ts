@@ -22,11 +22,14 @@ export interface ContinueTarget {
   run?: RunView;
 }
 
-/** What the user chose in the Continue form; Auto-Continue leaves everything to the defaults. */
+/**
+ * What the user chose in the Continue form; Auto-Continue leaves everything to the defaults. A thinking
+ * left out keeps the stopped run's effort, while "default" asks for the Default Reasoning Effort preference.
+ */
 export interface ContinueChoice {
   message?: string;
   tokenBudget?: number;
-  thinking?: ThinkingLevel;
+  thinking?: ThinkingLevel | "default";
 }
 
 /** A run can be continued once it stopped, reported its session, and no other run continues it yet. */
@@ -118,7 +121,10 @@ export async function continueSpec(
   const run = target.run;
   // Without --model, Unharnessed would resume on its default model rather than the session's.
   const model = (await sessionModel(target.sessionFile)) ?? run?.meta.model;
-  const thinking = choice.thinking ?? (run?.meta.thinking as ThinkingLevel | undefined) ?? settings.defaultThinking;
+  const thinking =
+    choice.thinking === "default"
+      ? settings.defaultThinking
+      : (choice.thinking ?? (run?.meta.thinking as ThinkingLevel | undefined) ?? settings.defaultThinking);
   const objective = target.goal?.objective ?? run?.meta.objective ?? target.title;
   const tokenBudget = mode === "restart" ? (choice.tokenBudget ?? restartBudget(target.goal, settings)) : undefined;
   const autonomous =
@@ -170,6 +176,16 @@ export function previewMessages(target: ContinueTarget, choice: ContinueChoice, 
   });
 }
 
+/**
+ * Whether the session's goal is still the one the target was read with: same goal, same state. A session
+ * that shows no goal now settles nothing (the target may hold the run's record of it), so it passes.
+ */
+function goalUnchanged(current: GoalState | null, read: GoalState | null): boolean {
+  if (!current) return true;
+  if (!read) return false;
+  return current.goalId === read.goalId && current.objective === read.objective && current.status === read.status;
+}
+
 /** Claims the stopped run for one continuation: a second claim, from the form or Auto-Continue, fails. */
 async function claim(run: RunView, auto: boolean): Promise<void> {
   const marker: ContinuedMarker = { at: new Date().toISOString(), auto };
@@ -196,6 +212,14 @@ export async function continueSession(
   if (!fs.existsSync(target.sessionFile)) throw new ContinueError(`Session file not found: ${target.sessionFile}`);
   if (await sessionIsHeld(target.sessionFile)) {
     throw new ContinueError("An Unharnessed process still holds this session. Stop it, or wait until it ends.");
+  }
+  // The goal may have moved on since the target was read (completed in a terminal, for example): the
+  // messages chosen for its old state could then restart finished work.
+  const current = await readSessionFile(target.sessionFile);
+  if (!goalUnchanged(current?.goal ?? null, target.goal)) {
+    throw new ContinueError(
+      `The session's goal changed since this was opened${current?.goal?.status ? ` (now ${current.goal.status})` : ""}. Open Continue again to review what is sent.`,
+    );
   }
   const spec = await continueSpec(target, choice, { auto: options.auto, cwd });
   const run = target.run;

@@ -63,7 +63,13 @@ function explanation(target: ContinueTarget, mode: ContinueMode): string {
   }
 }
 
-function TargetForm({ target, onContinued }: { target: ContinueTarget; onContinued?: () => void }) {
+interface FormProps {
+  onContinued?: () => void;
+  /** The form is the command's root view (opened from a widget): Raycast shows the command title there. */
+  isRoot?: boolean;
+}
+
+function TargetForm({ target, onContinued, isRoot }: FormProps & { target: ContinueTarget }) {
   const { push } = useNavigation();
   const settings = getSettings();
   const mode = modeFor(target);
@@ -89,7 +95,7 @@ function TargetForm({ target, onContinued }: { target: ContinueTarget; onContinu
       const choice: ContinueChoice = {
         message: values.message,
         tokenBudget: mode === "restart" ? parsePositiveInteger(values.tokenBudget) : undefined,
-        thinking: values.thinking === "default" ? undefined : (values.thinking as ThinkingLevel),
+        thinking: values.thinking as ThinkingLevel | "default",
       };
       try {
         const lines = [
@@ -116,7 +122,7 @@ function TargetForm({ target, onContinued }: { target: ContinueTarget; onContinu
   const goal = target.goal;
   return (
     <Form
-      navigationTitle="Continue Run"
+      navigationTitle={isRoot ? undefined : "Continue Run"}
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Continue in Background" icon={Icon.Play} onSubmit={handleSubmit} />
@@ -136,6 +142,7 @@ function TargetForm({ target, onContinued }: { target: ContinueTarget; onContinu
         <Form.TextField
           {...itemProps.tokenBudget}
           title="Token Budget"
+          placeholder={String(settings.goalTokenBudget)}
           info="The restarted goal's budget, counted from zero. After an error it defaults to what the goal had left."
         />
       )}
@@ -147,11 +154,11 @@ function TargetForm({ target, onContinued }: { target: ContinueTarget; onContinu
 }
 
 /** Loads what to continue, then shows the form; a failure to read the session is shown in place. */
-function LoadingForm({ load, onContinued }: { load: () => Promise<ContinueTarget>; onContinued?: () => void }) {
+function LoadingForm({ load, onContinued, isRoot }: FormProps & { load: () => Promise<ContinueTarget> }) {
   const { data, isLoading, error } = usePromise(load, [], { onError: () => undefined });
-  if (data) return <TargetForm target={data} onContinued={onContinued} />;
+  if (data) return <TargetForm target={data} onContinued={onContinued} isRoot={isRoot} />;
   return (
-    <Form isLoading={isLoading} navigationTitle="Continue Run">
+    <Form isLoading={isLoading} navigationTitle={isRoot ? undefined : "Continue Run"}>
       {error && <Form.Description title="Cannot Continue" text={error.message} />}
     </Form>
   );
@@ -165,6 +172,7 @@ export function ContinueRunForm({ run, onContinued }: { run: RunView; onContinue
 export function ContinueRunById({ runId }: { runId: string }) {
   return (
     <LoadingForm
+      isRoot
       load={async () => {
         const run = await readRun(runId);
         if (!run) throw new Error("This run no longer exists.");
