@@ -12,18 +12,21 @@ export function useWidgetData(
   const result = useCachedPromise(
     async ({ loadFocus }: { loadFocus: boolean; scope: string }) => {
       const client = getOpenTodoClient();
-      const [workspaces, projects, tasks, timer, pinnedId] = await Promise.all([
-        client.listWorkspaces(),
-        client.listProjects(),
-        client.listTasks(),
-        loadFocus ? client.getRunningTimeEntry() : undefined,
-        loadFocus ? getFocusedTaskId() : undefined,
-      ]);
+      const [workspaces, projects, tasks, sections, me, pinnedId] =
+        await Promise.all([
+          client.listWorkspaces(),
+          client.listProjects(),
+          client.listTasks(),
+          loadFocus ? client.listSections() : [],
+          loadFocus ? client.getMe() : undefined,
+          loadFocus ? getFocusedTaskId() : undefined,
+        ]);
       return {
         workspaces,
         projects,
         tasks,
-        running: timer?.entry ?? null,
+        sections,
+        focusList: me?.closed_list,
         pinnedId,
       };
     },

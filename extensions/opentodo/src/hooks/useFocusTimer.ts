@@ -1,0 +1,148 @@
+import { Cache } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
+import { useEffect, useRef } from "react";
+import { getOpenTodoClient } from "../api/instance";
+import type { TimeEntry } from "../api/types";
+import { scopePrefix } from "../lib/cache";
+import { activeBlock, finishStretch, FocusBlock } from "../lib/focus";
+import { triggerMenuBarRefresh } from "./useMenuBarConfig";
+
+const cache = new Cache({ namespace: "opentodo-focus-v1" });
+type TimerState = {
+  entry: TimeEntry | null;
+  block?: FocusBlock;
+  offset: number;
+};
+
+function readBlock(key: string) {
+  const value = cache.get(key);
+  if (!value) return;
+  try {
+    const block: FocusBlock = JSON.parse(value);
+    if (
+      typeof block.taskId === "string" &&
+      (block.entryId === null || typeof block.entryId === "string") &&
+      Number.isFinite(block.elapsedMs) &&
+      (block.durationMs === null || Number.isFinite(block.durationMs))
+    )
+      return block;
+  } catch {
+    // The running entry is still usable even if local countdown data was lost.
+  }
+}
+
+async function readTimer(key: string): Promise<TimerState> {
+  const { entry, serverTime } = await getOpenTodoClient().getRunningTimeEntry();
+  return {
+    entry,
+    block: activeBlock(readBlock(key), entry),
+    offset: serverTime ? serverTime - Date.now() : 0,
+  };
+}
+
+export function useFocusTimer() {
+  const key = scopePrefix();
+  const { data, error, isLoading, revalidate, mutate } = usePromise(
+    readTimer,
+    [key],
+    { onError: () => {} },
+  );
+  const busy = useRef(false);
+  useEffect(() => {
+    const poll = setInterval(() => {
+      if (!busy.current) void revalidate();
+    }, 30_000);
+    return () => clearInterval(poll);
+  }, [revalidate]);
+  const { entry, block, offset } = data ?? { entry: null, offset: 0 };
+
+  async function change(
+    next: TimerState,
+    run: (now: number) => Promise<FocusBlock | undefined>,
+  ) {
+    if (busy.current) return;
+    busy.current = true;
+    async function commit() {
+      // A stale click must never stop or replace a timer started on another device.
+      const current = await readTimer(key);
+      if (
+        current.entry?.id !== entry?.id ||
+        current.entry?.startedAt !== entry?.startedAt ||
+        current.block?.taskId !== block?.taskId
+      )
+        throw new Error("Timer changed. Refresh Focus and try again.");
+      const saved = await run(Date.now() + current.offset);
+      if (saved) cache.set(key, JSON.stringify(saved));
+      else cache.remove(key);
+      triggerMenuBarRefresh();
+    }
+    try {
+      await mutate(commit(), {
+        optimisticUpdate: () => next,
+        rollbackOnError: true,
+        shouldRevalidateAfter: true,
+      });
+    } finally {
+      busy.current = false;
+    }
+  }
+
+  function start(taskId: string, durationMs: number | null, elapsedMs = 0) {
+    const draft: FocusBlock = {
+      entryId: "starting",
+      taskId,
+      durationMs,
+      elapsedMs,
+    };
+    return change(
+      {
+        entry: {
+          id: "starting",
+          taskId,
+          startedAt: Date.now() + offset,
+          endedAt: null,
+        },
+        block: draft,
+        offset,
+      },
+      async () => {
+        const started = await getOpenTodoClient().startTimer(taskId);
+        return { ...draft, entryId: started.id };
+      },
+    );
+  }
+
+  function finish(pause = false) {
+    const paused =
+      pause && block && entry
+        ? finishStretch(block, entry, Date.now() + offset).paused
+        : undefined;
+    return change({ entry: null, block: paused, offset }, async (now) => {
+      if (!entry) return;
+      const stretch = block && finishStretch(block, entry, now);
+      // End this exact entry, even if a different device has since started another.
+      await getOpenTodoClient().updateTimeEntry(entry.id, {
+        endedAt: stretch?.endedAt ?? Math.max(now, entry.startedAt),
+      });
+      return pause ? stretch?.paused : undefined;
+    });
+  }
+
+  function extend() {
+    if (!block?.durationMs) return;
+    const extended = { ...block, durationMs: block.durationMs + 5 * 60_000 };
+    return change({ entry, offset, block: extended }, async () => extended);
+  }
+
+  return {
+    entry,
+    block,
+    offset,
+    start,
+    finish,
+    extend,
+    revalidate,
+    error,
+    isLoading,
+  };
+}

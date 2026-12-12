@@ -733,7 +733,7 @@ export class OpenTodoClient {
   async startTimer(taskId: string, note?: string): Promise<TimeEntry> {
     return this.request<TimeEntry>("/api/v1/time-entries", {
       method: "POST",
-      body: { taskId, ...(note ? { note } : {}), stopRunning: true },
+      body: { taskId, ...(note ? { note } : {}) },
       idempotent: true,
     });
   }

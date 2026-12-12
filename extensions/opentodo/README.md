@@ -28,12 +28,20 @@ Run **Manage Widgets** in Raycast and add **Open Tasks**, **Focus**, and **Habit
 | Widget | What it shows | How to use it |
 | --- | --- | --- |
 | **Open Tasks** | Today and overdue by default, or Tomorrow, Next 7 Days, or All Open Tasks | Click a task to open it. Open the full list from the card to see all matches. |
-| **Focus** | A countdown for a timed focus session, elapsed time for a running timer, or your pinned task | Use **Pin as Menu Bar Focus Task** in My Tasks. Start or stop the timer from the widget’s action panel. |
+| **Focus** | A suggested task, countdown or running timer | Click the suggestion or press **Enter** to start. Press **⌘K** to choose another task, change the duration, pause, extend or finish. |
 | **Habits** | Pending Today or All Active, with pending habits first | Click a pending habit to log it. For an amount goal, a click adds one step. |
 
-Use **Configure Widget** on Open Tasks or Habits to set independent filters. Leave **Workspace** blank to follow the active workspace, enter `*` for all accessible workspaces, or enter a workspace name or ID. **Project** takes a name or ID within that scope. If names repeat, use the ID. Opening a widget’s list keeps the filters for that view without changing your saved workspace.
+Use **Configure Widget** on each card to set independent filters. Leave **Workspace** blank to follow the active workspace, enter `*` for all accessible workspaces, or enter a workspace name or ID. **Project** takes a name or ID within that scope. If names repeat, use the ID. Opening a widget’s list keeps the filters for that view without changing your saved workspace.
 
 At one-third width, each list page shows three rows. Use **⌘⇧↓** and **⌘⇧↑** to page through up to 12 items. Raycast refreshes the cards when shown and every five minutes in the background.
+
+### Starting a focus block
+
+Focus first looks for a task pinned with **Pin as Menu Bar Focus Task** in My Tasks. With suggestions enabled, it then checks today’s OpenTodo focus list and finally picks the highest-priority available task in Today. You can turn off suggestions in **Configure Widget** and set a default of 15, 25, 45 or 60 minutes, or choose an open-ended timer. The initial setting is 25 minutes.
+
+Raycast manages the countdown. OpenTodo syncs each work period as a time entry on the task. Pausing closes the entry and resuming starts a new one, so breaks are excluded. **Choose Finish Focus when the countdown reaches zero.** The server timer keeps running until you finish. Finishing in the widget caps the entry at the planned end, including any five-minute extensions.
+
+OpenTodo’s API exposes native Focus sessions as read-only. The widget shows their live countdown or elapsed time and opens OpenTodo to manage them.
 
 ## Commands (15)
 

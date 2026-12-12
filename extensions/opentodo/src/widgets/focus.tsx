@@ -2,99 +2,257 @@ import {
   Action,
   ActionPanel,
   Color,
+  getPreferenceValues,
   Icon,
   launchCommand,
   LaunchType,
+  openCommandPreferences,
   Widget,
 } from "@raycast/api";
-import { getOpenTodoClient } from "../api/instance";
-import { triggerMenuBarRefresh } from "../hooks/useMenuBarConfig";
+import { useEffect, useReducer } from "react";
+import { useFocusTimer } from "../hooks/useFocusTimer";
 import { useWidgetData } from "../hooks/useWidgetData";
+import { getLocalToday } from "../lib/dates";
 import { safeText } from "../lib/e2ee";
+import { blockEnd, focusChoices } from "../lib/focus";
+import { getFocusWebUrl } from "../lib/urls";
 import { widgetFocus } from "../lib/widgets";
 
+const minute = 60_000;
+const presets = [15, 25, 45, 60];
+
 export default function Focus() {
-  const { data, partitioner, error, isLoading, mutate, revalidate } =
-    useWidgetData({}, true);
-  const focus =
-    data && partitioner && !error
-      ? widgetFocus(partitioner, data.tasks, data.running, data.pinnedId)
+  const prefs = getPreferenceValues<Preferences.Widgets.Focus>();
+  const core = useWidgetData(prefs, true);
+  const timer = useFocusTimer();
+  const { data, partitioner, scope } = core;
+  const { entry, block, offset } = timer;
+  const error = core.error || timer.error;
+  const duration =
+    prefs.mode === "open" ? null : Number(prefs.duration) * minute;
+  const label = duration
+    ? `Start ${prefs.duration} min`
+    : "Start Open-Ended Timer";
+  const choices =
+    data && partitioner && scope?.workspaceId
+      ? focusChoices(
+          partitioner,
+          data,
+          { workspaceId: scope.workspaceId, projectId: scope.projectId },
+          getLocalToday(),
+          prefs.suggest,
+        )
       : undefined;
-  const running = focus?.running;
-  const title = safeText(focus?.task.title, "Focus");
-  const end = running?.focus?.plannedEndAt;
+  const selected = choices?.selected;
+  const active =
+    data && partitioner && entry && scope?.workspaceId
+      ? widgetFocus(partitioner, data.tasks, entry, {
+          workspaceId: scope.workspaceId,
+          projectId: scope.projectId,
+        })
+      : undefined;
+  const paused =
+    !entry && block
+      ? choices?.tasks.find((t) => t.id === block.taskId)
+      : undefined;
+  const task = entry ? active : (paused ?? selected);
+  const title = safeText(task?.title, "Focus");
+  const end =
+    entry && block ? blockEnd(block, entry) : entry?.focus?.plannedEndAt;
+  const elapsed = block?.elapsedMs ?? 0;
+  const expired = end != null && end <= Date.now() + offset;
+  // Raycast ticks the clock itself. Update the actions once when time runs out.
+  const [, redraw] = useReducer((tick: number) => tick + 1, 0);
+  useEffect(() => {
+    if (!block || !end || expired) return;
+    const timeout = setTimeout(redraw, Math.max(0, end - offset - Date.now()));
+    return () => clearTimeout(timeout);
+  }, [block, end, offset, expired]);
+  const filterError =
+    scope?.error ??
+    (!entry && choices?.disabled
+      ? "Focus or time tracking disabled"
+      : undefined);
+  const available = !error && !filterError;
+  const pausedAt = available && paused ? Date.now() : undefined;
+  const startedAt =
+    pausedAt !== undefined
+      ? pausedAt - elapsed
+      : available && active && entry
+        ? entry.startedAt - offset - elapsed
+        : undefined;
+  const endsAt =
+    pausedAt !== undefined && block?.durationMs
+      ? pausedAt + block.durationMs - elapsed
+      : available && active && end
+        ? end - offset
+        : undefined;
+  const idle = available && !entry && !paused;
+  const refresh = (
+    <Action
+      title="Refresh Focus"
+      icon={Icon.ArrowClockwise}
+      onAction={async () => {
+        await Promise.all([core.revalidate(), timer.revalidate()]);
+      }}
+    />
+  );
+  const tracker = (
+    <Action
+      title="Open Time Tracking"
+      icon={Icon.Clock}
+      onAction={() =>
+        launchCommand({ name: "time-tracker", type: LaunchType.UserInitiated })
+      }
+    />
+  );
+  const choose = choices?.tasks.length ? (
+    <ActionPanel.Submenu title="Choose Task" icon={Icon.List}>
+      {choices.tasks.map((t) => (
+        <Action
+          key={t.id}
+          title={safeText(t.title, "Untitled Task")}
+          icon={Icon.Play}
+          onAction={() => timer.start(t.id, duration)}
+        />
+      ))}
+    </ActionPanel.Submenu>
+  ) : undefined;
+  const manage =
+    active && entry?.focus ? (
+      <Action.OpenInBrowser
+        title="Manage in OpenTodo"
+        url={getFocusWebUrl(prefs.serverUrl, active.id)}
+      />
+    ) : undefined;
+  const primary = error ? (
+    tracker
+  ) : filterError ? (
+    <Action
+      title="Configure Focus"
+      icon={Icon.Gear}
+      onAction={openCommandPreferences}
+    />
+  ) : entry ? (
+    (manage ?? tracker)
+  ) : paused && block ? (
+    <Action
+      title="Resume Focus"
+      icon={Icon.Play}
+      onAction={() => timer.start(paused.id, block.durationMs, elapsed)}
+    />
+  ) : selected ? (
+    <Action
+      title={duration ? `Start ${prefs.duration} Minutes` : label}
+      icon={Icon.Play}
+      onAction={() => timer.start(selected.id, duration)}
+    />
+  ) : (
+    (choose ?? (
+      <Action
+        title="Create Task"
+        icon={Icon.Plus}
+        onAction={() =>
+          launchCommand({ name: "create-task", type: LaunchType.UserInitiated })
+        }
+      />
+    ))
+  );
+
+  const empty = error
+    ? ["Could not load focus", "Refresh to try again"]
+    : filterError
+      ? [filterError, "Configure Focus"]
+      : entry && !active
+        ? ["Timer unavailable", "Open Time Tracking"]
+        : paused
+          ? [title, "Paused · Resume focus"]
+          : selected
+            ? [title, `▶ ${label}`]
+            : choose
+              ? ["Choose a task", label]
+              : ["Create a task", "Start focusing on your next task"];
+
   return (
     <Widget.Timer
-      isLoading={isLoading}
+      isLoading={core.isLoading || timer.isLoading}
       title={title}
-      subtitle={running?.focus?.mode ?? "Tracking time"}
-      color={Color.Green}
-      startedAt={end ? undefined : running?.startedAt}
-      endsAt={end ?? undefined}
-      duration={end && running ? end - running.startedAt : undefined}
+      subtitle={
+        entry?.focus?.mode ??
+        (paused
+          ? "Paused · Resume focus"
+          : expired
+            ? "Time’s up · Finish or extend"
+            : block
+              ? "Focusing"
+              : "Tracking time")
+      }
+      startedAt={endsAt === undefined ? startedAt : undefined}
+      endsAt={endsAt}
+      pausedAt={pausedAt}
+      duration={endsAt && startedAt ? endsAt - startedAt : undefined}
+      color={expired ? Color.Orange : Color.Green}
       actions={
         <ActionPanel>
-          <Action
-            title="Open Time Tracking"
-            icon={Icon.Clock}
-            onAction={() =>
-              launchCommand({
-                name: "time-tracker",
-                type: LaunchType.UserInitiated,
-              })
-            }
-          />
-          {focus && (
+          {primary}
+          {refresh}
+          {available && active && !entry?.focus && (
+            <>
+              {block && !expired && (
+                <Action
+                  title="Pause Focus"
+                  icon={Icon.Pause}
+                  onAction={() => timer.finish(true)}
+                />
+              )}
+              <Action
+                title={block ? "Finish Focus" : "Stop Timer"}
+                icon={Icon.Stop}
+                onAction={() => timer.finish()}
+              />
+            </>
+          )}
+          {available && paused && (
             <Action
-              title={running ? "Stop Timer" : "Start Timer"}
-              icon={running ? Icon.Stop : Icon.Play}
-              onAction={async () => {
-                const client = getOpenTodoClient();
-                const startedAt = Date.now();
-                await mutate(
-                  running
-                    ? client.stopTimer()
-                    : client.startTimer(focus.task.id),
-                  {
-                    optimisticUpdate: (prev) =>
-                      prev && {
-                        ...prev,
-                        running: running
-                          ? null
-                          : {
-                              id: "starting",
-                              taskId: focus.task.id,
-                              startedAt,
-                              endedAt: null,
-                            },
-                      },
-                    rollbackOnError: true,
-                  },
-                );
-                triggerMenuBarRefresh();
-              }}
+              title="Finish Focus"
+              icon={Icon.Stop}
+              onAction={() => timer.finish()}
             />
           )}
-          <Action
-            title="Refresh Focus"
-            icon={Icon.ArrowClockwise}
-            onAction={revalidate}
-          />
+          {available && (paused || active) && !!block?.durationMs && (
+            <Action
+              title="Extend by 5 Minutes"
+              icon={Icon.Plus}
+              onAction={timer.extend}
+            />
+          )}
+          {idle && selected && (
+            <>
+              {presets
+                .filter((n) => n * minute !== duration)
+                .map((n) => (
+                  <Action
+                    key={n}
+                    title={`Start ${n} Minutes`}
+                    icon={Icon.Play}
+                    onAction={() => timer.start(selected.id, n * minute)}
+                  />
+                ))}
+              {duration !== null && (
+                <Action
+                  title="Start Open-Ended Timer"
+                  icon={Icon.Play}
+                  onAction={() => timer.start(selected.id, null)}
+                />
+              )}
+              {choose}
+            </>
+          )}
+          {primary !== tracker && tracker}
         </ActionPanel>
       }
     >
-      <Widget.EmptyState
-        title={
-          error ? "Could not load focus" : focus ? title : "No focus session"
-        }
-        subtitle={
-          error
-            ? "Refresh to try again"
-            : focus
-              ? "Pinned · Ready to start"
-              : "Pin a task or start a timer"
-        }
-      />
+      <Widget.EmptyState title={empty[0]} subtitle={empty[1]} />
     </Widget.Timer>
   );
 }
