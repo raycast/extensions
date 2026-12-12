@@ -1,0 +1,62 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "internetdata",
+  "title": "InternetData Lookup",
+  "description": "Look up an IP address, ASN or domain with InternetData to see its country, network, reverse DNS, Tor and relays, no API key needed.",
+  "icon": "internetdata.png",
+  "author": "internetdata",
+  "categories": [
+    "Data",
+    "Developer Tools"
+  ],
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "lookup",
+      "title": "Look up IP, ASN or Domain",
+      "subtitle": "InternetData",
+      "description": "Look up an IP address, an ASN or a domain, and open its page on InternetData.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "target",
+          "placeholder": "8.8.8.8, AS15169 or github.com",
+          "required": true,
+          "type": "text"
+        }
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiKey",
+      "title": "API Key",
+      "description": "Optional. With a key, each lookup answers your plan's fields too.",
+      "type": "password",
+      "required": false
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.3.3",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.2",
+    "typescript": "^5.9.3"
+  }
+}
