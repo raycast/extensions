@@ -1,5 +1,27 @@
 # Apple Photos Changelog
 
+## [Search Photos] - {PR_MERGE_DATE}
+
+### Added
+
+- Search Photos runs the search of the Photos app: people, places, scenes, text in pictures, dates, media types and matches by meaning, in the language Photos runs in
+- A dropdown to show all items, photos, videos, screenshots or favorites
+- Videos, with their length, in the grid and in Copy and Paste
+
+### Changed
+
+- Search Recent Photos is now Search Photos; with nothing typed it still shows your latest items
+- Thumbnails come from the ones Photos keeps in the library: the grid opens at once, without exporting every photo
+- Copy and Paste keep your edits, and keep a PNG a PNG
+- Dates read in your language
+- The number of recent items is a dropdown
+
+### Fixed
+
+- The latest items: the library query failed on current macOS and the fallback showed only some of them, in the wrong order
+- Copied exports no longer pile up: only the latest few are kept
+- A System Photo Library moved to another disk or renamed is found
+
 ## [Initial Release] - 2026-03-12
 
 ### Added
