@@ -176,14 +176,14 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.100.2",
-    "@raycast/utils": "^2.0.1",
+    "@raycast/api": "^2.16.2",
+    "@raycast/utils": "^2.3.3",
     "weeknumber": "^1.2.1"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.0.4",
     "@types/node": "22.15.3",
-    "@types/react": "19.1.2",
+    "@types/react": "^19.3.3",
     "eslint": "^9.25.1",
     "prettier": "^3.5.3",
     "typescript": "^5.8.3"
@@ -193,5 +193,19 @@
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint"
-  }
+  },
+  "widgets": [
+    {
+      "name": "calendar-progress",
+      "title": "Calendar Progress",
+      "description": "Current year and month progress",
+      "interval": "1m"
+    },
+    {
+      "name": "countdowns",
+      "title": "Countdowns",
+      "description": "Upcoming custom goals, trips, and events",
+      "interval": "1m"
+    }
+  ]
 }

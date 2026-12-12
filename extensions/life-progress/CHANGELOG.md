@@ -1,5 +1,9 @@
 # Life Progress Changelog
 
+## [Widgets] - {PR_MERGE_DATE}
+
+- Add Calendar Progress, Countdowns widgets.
+
 ## [Menubar Command] - 2025-06-23
 
 - Add a new command to show life progress in the menu bar
