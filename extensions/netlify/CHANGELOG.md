@@ -1,5 +1,16 @@
 # Changelog
 
+## [Widgets, Deploy Actions, Env Editing and Docs Search Fix] - {PR_MERGE_DATE}
+
+- **Deploys and sites**: trigger a deploy, clear the cache and deploy, roll back, publish an earlier deploy, cancel a deploy, and lock or unlock publishing; rolling back, publishing, cancelling and locking ask you to confirm first. Load more than one page of deploys, see deployed branches, and create, trigger and delete build hooks
+- **Environment variables**: add, edit and delete them, with one value for every deploy context or one per context (secrets are edited on Netlify)
+- **Agent runs**: new Search Agent Runs command with a site's Agent Runners runs, waiting for your answer first, with the preview, pull request, diff and credits, and a confirmed Stop. Search Sites opens it with Show Agent Runs
+- **Build Status**: new command with a team's running and queued builds and its build minutes
+- **Widgets**: Deploy Status, Production Status, Ready Previews, Deploy Times, Build Minutes and Build Queue. Each opens the matching deploy, site or team in the extension; Trigger Deploy and Roll Back ask you to confirm there first
+- **AI tools**: list a site's agent runs without their diffs or prompts, check a team's plan, build minutes and monthly credit allowance, and trigger a deploy after you confirm. The docs tool now reads the matching pages
+- **Docs search**: works again and searches the text of every page on docs.netlify.com, keeping existing bookmarks. A result that matched in the text shows the section and sentence and opens at that section. The first search reads the docs in the background in a few seconds; after that they load from a cache and refresh once a day. Results are grouped by product area, tagged by kind of page, previewed beside the list, browsable by area and filtered by part of the docs
+- **Fixes**: Find Local Sites scans every configured path, skips unreadable folders and handles spaces in paths. Create DNS Record handles CAA records, `0` values and subdomain hostnames. Invites trim emails, always use a team and start at the least privileged role the team allows. Search Team Members shows people on Personal teams. Errors no longer show twice. Links to netlify.com pages carry UTM tags naming this extension
+
 ## [New Netlify Logo] - 2026-11-19
 
 - Update extension icons to reflect new Netlify brand

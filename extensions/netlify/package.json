@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "netlify",
   "title": "Netlify",
-  "description": "Search Netlify sites, deploys, domains, DNS records, team members, audit log and docs, find local sites, and invite team members.",
+  "description": "Search Netlify sites, deploys, domains, DNS, team members, audit log, local sites and docs; manage env vars and build hooks; watch builds in widgets.",
   "icon": "logo-netlify-monogram.png",
   "author": "destiner",
   "owner": "netlify",
@@ -11,7 +11,8 @@
     "jonohewitt",
     "jasonbarry",
     "peduarte",
-    "xmok"
+    "xmok",
+    "farisaziz12"
   ],
   "categories": [
     "Developer Tools",
@@ -19,6 +20,24 @@
   ],
   "license": "MIT",
   "commands": [
+    {
+      "name": "agent-runs",
+      "title": "Search Agent Runs",
+      "subtitle": "Netlify",
+      "description": "See a site's Agent Runners runs, waiting for your answer first, with their preview, pull request, diff and credits.",
+      "keywords": [
+        "agent runners",
+        "ai"
+      ],
+      "mode": "view"
+    },
+    {
+      "name": "build-status",
+      "title": "Build Status",
+      "subtitle": "Netlify",
+      "description": "See your team's running and queued builds and build minutes used this billing period.",
+      "mode": "view"
+    },
     {
       "name": "find-local-sites",
       "title": "Find Local Sites",
@@ -61,7 +80,7 @@
       "name": "search-docs",
       "title": "Search Docs",
       "subtitle": "Netlify",
-      "description": "Search Netlify's official documentation.",
+      "description": "Search the full text of Netlify's official documentation.",
       "keywords": [
         "documentation"
       ],
@@ -86,6 +105,122 @@
         "reviewers"
       ],
       "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "deploy-status",
+      "title": "Deploy Status",
+      "description": "The latest deploy of your three most recently updated favorite sites, with its state and age.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "sites",
+          "title": "Sites",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "blog, shop",
+          "description": "Site names or IDs, separated by commas. The card shows the three most recently updated. Leave empty to use your favorite sites, or all your sites if you have none."
+        }
+      ]
+    },
+    {
+      "name": "build-minutes",
+      "title": "Build Minutes",
+      "description": "Build minutes used against your plan's included minutes this billing period.",
+      "interval": "15m",
+      "preferences": [
+        {
+          "name": "team",
+          "title": "Team",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "my-team",
+          "description": "The team's slug. Leave empty to use your first team."
+        }
+      ]
+    },
+    {
+      "name": "build-queue",
+      "title": "Build Queue",
+      "description": "Your team's running, queued and waiting builds.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "team",
+          "title": "Team",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "my-team",
+          "description": "The team's slug. Leave empty to use your first team."
+        }
+      ]
+    },
+    {
+      "name": "production-status",
+      "title": "Production Status",
+      "description": "When a site was last published, and whether publishing is locked.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "site",
+          "title": "Site",
+          "type": "textfield",
+          "required": true,
+          "placeholder": "my-site",
+          "description": "The site's name or ID."
+        }
+      ]
+    },
+    {
+      "name": "ready-previews",
+      "title": "Ready Previews",
+      "description": "Ready deploy previews of a site's three most recent pull requests.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "site",
+          "title": "Site",
+          "type": "textfield",
+          "required": true,
+          "placeholder": "my-site",
+          "description": "The site's name or ID."
+        }
+      ]
+    },
+    {
+      "name": "deploy-times",
+      "title": "Deploy Times",
+      "description": "How long a site's builds took, with the median.",
+      "interval": "1h",
+      "preferences": [
+        {
+          "name": "site",
+          "title": "Site",
+          "type": "textfield",
+          "required": true,
+          "placeholder": "my-site",
+          "description": "The site's name or ID."
+        },
+        {
+          "name": "range",
+          "title": "Range",
+          "type": "dropdown",
+          "required": false,
+          "default": "7d",
+          "description": "How far back to chart builds.",
+          "data": [
+            {
+              "title": "Last 7 Days",
+              "value": "7d"
+            },
+            {
+              "title": "Last 30 Days",
+              "value": "30d"
+            }
+          ]
+        }
+      ]
     }
   ],
   "preferences": [
@@ -117,7 +252,7 @@
     {
       "name": "search-docs",
       "title": "Search Docs",
-      "description": "Search in Netlify Documentation"
+      "description": "Search the text of every page in the Netlify documentation, with the section that matched."
     },
     {
       "name": "get-deployments",
@@ -132,7 +267,22 @@
     {
       "name": "get-dns-records",
       "title": "Get DNS Records",
-      "description": "Get all the DNS records for a Netlify site"
+      "description": "Get the DNS records of a domain managed by Netlify DNS. Takes the domain's DNS zone ID, which get-domains returns as id"
+    },
+    {
+      "name": "trigger-deploy",
+      "title": "Trigger Deploy",
+      "description": "Start a new deploy of a Netlify site, optionally for a branch or with a cleared build cache"
+    },
+    {
+      "name": "get-usage",
+      "title": "Get Usage",
+      "description": "Get each Netlify team's plan, build minutes used and included, and monthly credit allowance with its usage period and auto recharge setting. It does not return credits used or the credit balance, because the API's counters for those are unreliable: for the balance, tell the user to check Usage & billing on the Netlify dashboard, reached from the team page."
+    },
+    {
+      "name": "get-agent-runs",
+      "title": "Get Agent Runs",
+      "description": "Get a Netlify site's Agent Runners runs, those waiting for the user's answer first: each run's state, age, branch, pull request, deploy preview, credits used and current task. It never returns the diff or the full prompt. Answering, publishing and opening pull requests happen on Netlify: point the user to the site dashboard URL it returns."
     }
   ],
   "ai": {
@@ -282,19 +432,12 @@
         "mocks": {
           "search-docs": [
             {
-              "anchor": "add-a-domain",
-              "hierarchy": {
-                "lvl2": "Add a domain"
-              },
-              "url": "https://docs.netlify.com/domains-https/netlify-dns/#add-a-domain"
-            },
-            {
-              "anchor": "add-a-domain-you-own",
-              "hierarchy": {
-                "lvl3": "Add a domain you own",
-                "lvl2": "Add a domain"
-              },
-              "url": "https://docs.netlify.com/domains-https/netlify-dns/#add-a-domain-you-own"
+              "url": "https://docs.netlify.com/manage/domains/get-started-with-domains/",
+              "title": "Get started with domains",
+              "group": "Manage",
+              "area": "Domains",
+              "kind": "Get Started",
+              "content": "# Get started with domains\n\nAdd a domain you already own or buy a new one..."
             }
           ]
         }
@@ -395,7 +538,117 @@
             "callsTool": {
               "name": "get-dns-records",
               "arguments": {
-                "zoneId": "xxxxxx"
+                "zoneId": "xxxxxx-xxxx-xxxx-xxxx-xxxxxxx"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@netlify deploy raycast-frontend again and clear the cache",
+        "mocks": {
+          "get-teams": [
+            {
+              "name": "Raycast's Team",
+              "slug": "raycast"
+            }
+          ],
+          "get-sites": [
+            {
+              "id": "xxxxxx-xxxx-xxxx-xxxx-xxxxxxx",
+              "name": "raycast-frontend"
+            }
+          ],
+          "trigger-deploy": {
+            "id": "XXxxxxxxxxxxxXX",
+            "deploy_id": "XXxxxxxxxxxxxXX"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-sites",
+              "arguments": {
+                "query": "raycast-frontend",
+                "teamSlug": "raycast"
+              }
+            }
+          },
+          {
+            "callsTool": {
+              "name": "trigger-deploy",
+              "arguments": {
+                "siteId": "xxxxxx-xxxx-xxxx-xxxx-xxxxxxx",
+                "clearCache": true
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@netlify how many build minutes has team raycast used this month?",
+        "mocks": {
+          "get-usage": [
+            {
+              "team": "Raycast's Team",
+              "slug": "raycast",
+              "plan": "Pro",
+              "buildMinutes": {
+                "used": 120,
+                "included": 25000,
+                "periodStart": "2026-12-01T00:00:00Z",
+                "periodEnd": "2026-12-31T23:59:59Z"
+              },
+              "credits": {
+                "monthlyAllowance": 3000,
+                "periodStart": "2026-12-01T00:00:00Z",
+                "periodEnd": "2027-01-01T00:00:00Z",
+                "autoRechargeEnabled": false
+              },
+              "teamUrl": "https://app.netlify.com/teams/raycast"
+            }
+          ]
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-usage",
+              "arguments": {
+                "teamSlug": "raycast"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@netlify is any agent run on raycast-frontend waiting for me?",
+        "mocks": {
+          "get-agent-runs": {
+            "site": "raycast-frontend",
+            "siteDashboardUrl": "https://app.netlify.com/sites/raycast-frontend",
+            "runs": [
+              {
+                "id": "xxxxxxxxxxxxxxxxxxxxxxxx",
+                "title": "Add a dark mode toggle to the header",
+                "state": "Waiting for you",
+                "age": "12m ago",
+                "branch": "main",
+                "resultBranch": null,
+                "prUrl": null,
+                "prState": null,
+                "previewUrl": null,
+                "credits": null,
+                "currentTask": "Asking which colour palette to use"
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-agent-runs",
+              "arguments": {
+                "site": "raycast-frontend"
               }
             }
           }
@@ -404,8 +657,8 @@
     ]
   },
   "dependencies": {
-    "@raycast/api": "^2.10.0",
-    "@raycast/utils": "^1.19.1",
+    "@raycast/api": "^2.16.0",
+    "@raycast/utils": "^2.3.3",
     "@web3-storage/parse-link-header": "^3.1.0",
     "axios": "^0.30.3",
     "parse-git-config": "^3.0.0",
