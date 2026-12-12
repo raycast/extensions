@@ -16,6 +16,7 @@ export type Format = {
 };
 
 export type Video = {
+  id: string;
   title: string;
   duration: number;
   live_status: string | null;
