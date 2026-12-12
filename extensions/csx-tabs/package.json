@@ -1,0 +1,83 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "csx-tabs",
+  "title": "CSX Tabs",
+  "description": "Search terminal tabs and AI coding sessions, focus running tabs, and resume closed sessions with the required csx CLI.",
+  "icon": "extension-icon.png",
+  "author": "mysqto",
+  "categories": [
+    "Developer Tools",
+    "Productivity"
+  ],
+  "keywords": [
+    "terminal",
+    "tabs",
+    "claude",
+    "codex",
+    "ghostty",
+    "iterm",
+    "kitty",
+    "wezterm",
+    "rex",
+    "tmux",
+    "herdr"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "search-ai-sessions",
+      "title": "Search AI Sessions",
+      "subtitle": "CSX",
+      "description": "List the terminal tabs that run an AI coding agent, such as Claude Code, Codex or Gemini CLI, and focus one.",
+      "mode": "view"
+    },
+    {
+      "name": "search-terminal-tabs",
+      "title": "Search Terminal Tabs",
+      "subtitle": "CSX",
+      "description": "List every terminal tab and focus one.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "csxPath",
+      "title": "CSX Path",
+      "description": "Full path to the csx binary. Leave empty to look in the Homebrew, MacPorts and Cargo folders.",
+      "type": "file",
+      "required": false
+    },
+    {
+      "name": "showAutomated",
+      "title": "Automated Sessions",
+      "label": "Show automated sessions",
+      "description": "Also list sessions that a program or another AI agent started, such as print mode, SDK runs and subagents.",
+      "type": "checkbox",
+      "required": false,
+      "default": false
+    }
+  ],
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.9.0",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.20.5",
+    "@types/react": "^19.3.0",
+    "eslint": "^10.13.0",
+    "prettier": "^3.9.10",
+    "typescript": "^6.0.3"
+  }
+}
