@@ -24,7 +24,12 @@ interface FormValues {
   site_ids: string[];
 }
 
-const LEAST_PRIVILEGED_FIRST: Role[] = ['Reviewer', 'Developer', 'Owner'];
+const LEAST_PRIVILEGED_FIRST: Role[] = [
+  'Reviewer',
+  'Developer',
+  'Collaborator',
+  'Owner',
+];
 
 const initialValues: FormValues = {
   email: '',

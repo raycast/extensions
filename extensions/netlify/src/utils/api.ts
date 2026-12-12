@@ -110,6 +110,13 @@ class Api {
     return { data, hasMore: !!parseLinkHeader(headers.link)?.next };
   }
 
+  async getDeploy(site: string, deploy: string): Promise<Deploy> {
+    const { data } = await this.netlify.get<Deploy>(
+      path`/sites/${site}/deploys/${deploy}`,
+    );
+    return data;
+  }
+
   async triggerBuild(
     site: string,
     options: { clearCache?: boolean; branch?: string; title?: string } = {},

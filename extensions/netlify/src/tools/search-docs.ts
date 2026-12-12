@@ -1,5 +1,5 @@
 import { fetchDocMarkdown, fetchDocsIndex } from '../utils/docs';
-import { readCorpus, refreshCorpus } from '../utils/docs-body';
+import { isStale, readCorpus, refreshCorpus } from '../utils/docs-body';
 import {
   buildBodyIndex,
   markdownFromAnchor,
@@ -24,8 +24,15 @@ type Input = {
  */
 export default async function ({ query }: Input) {
   const pages = await fetchDocsIndex();
-  const corpus = readCorpus() ?? (await refreshCorpus(pages, undefined)).corpus;
-  const hits = searchDocs(pages, query, 8, buildBodyIndex(corpus));
+  const cached = readCorpus();
+  const corpus =
+    cached && !isStale(cached)
+      ? cached
+      : await refreshCorpus(pages, cached).then(
+          (result) => result.corpus,
+          () => cached,
+        );
+  const hits = searchDocs(pages, query, 8, corpus && buildBodyIndex(corpus));
   return Promise.all(
     hits.map(
       async (

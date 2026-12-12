@@ -80,7 +80,7 @@ export default function DeployListView({
   const publishedId = liveSite.published_deploy?.id;
 
   const {
-    data: deploys = [],
+    data: recentDeploys = [],
     isLoading,
     error,
     pagination,
@@ -92,6 +92,20 @@ export default function DeployListView({
     [site.id],
     { onError: () => {} },
   );
+
+  const selectedIsLoaded = recentDeploys.some((d) => d.id === selectedId);
+  const { data: selectedDeploy } = useCachedPromise(
+    (siteId: string, deployId: string) => api.getDeploy(siteId, deployId),
+    [site.id, selectedId ?? ''],
+    {
+      execute: !!selectedId && !isLoading && !error && !selectedIsLoaded,
+      onError: () => {},
+    },
+  );
+  const deploys =
+    selectedDeploy && !selectedIsLoaded
+      ? [selectedDeploy, ...recentDeploys]
+      : recentDeploys;
 
   function revalidate() {
     revalidateSite();
