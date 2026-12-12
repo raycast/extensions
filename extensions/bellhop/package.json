@@ -1,0 +1,466 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "bellhop",
+  "title": "Bellhop",
+  "description": "Preview and clear macOS notifications by app, age, or group, protect important alerts, and review your clearing history.",
+  "icon": "bellhop.png",
+  "author": "Supremum",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity",
+    "System"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "clear-notifications",
+      "title": "Clear Notifications",
+      "description": "Clear every notification, except those of apps you chose to keep, without opening Notification Center.",
+      "mode": "no-view",
+      "keywords": [
+        "close",
+        "dismiss",
+        "notification center",
+        "close notifications",
+        "bellhop"
+      ],
+      "subtitle": "Bellhop"
+    },
+    {
+      "name": "clear-notifications-by-app",
+      "title": "Clear Notifications by App",
+      "description": "See which apps have notifications waiting, clear them one app at a time, and choose apps to always keep.",
+      "mode": "view",
+      "keywords": [
+        "close",
+        "dismiss",
+        "keep",
+        "notification center"
+      ],
+      "subtitle": "Bellhop"
+    },
+    {
+      "name": "clear-current-app",
+      "title": "Clear Current App Notifications",
+      "description": "Clear only notifications from the frontmost app, even if it is kept.",
+      "mode": "no-view",
+      "subtitle": "Bellhop"
+    },
+    {
+      "name": "clear-except-current",
+      "title": "Clear Except Current App",
+      "description": "Clear notifications except for the frontmost app and any protected apps.",
+      "mode": "no-view",
+      "subtitle": "Bellhop"
+    },
+    {
+      "name": "clear-older",
+      "title": "Clear Older Notifications",
+      "description": "Clear only apps whose notifications are all older than the age in preferences. Skip kept apps and undated archives.",
+      "mode": "no-view",
+      "subtitle": "Bellhop"
+    },
+    {
+      "name": "notification-statistics",
+      "title": "Notification Statistics",
+      "description": "Review locally recorded totals for notifications cleared by app.",
+      "mode": "view",
+      "subtitle": "Bellhop"
+    },
+    {
+      "name": "notification-diagnostics",
+      "title": "Notification Diagnostics",
+      "description": "Check store access, compatibility, notification services and timings without clearing notifications.",
+      "mode": "view",
+      "subtitle": "Bellhop"
+    },
+    {
+      "name": "peek-notifications",
+      "title": "Peek at Notifications",
+      "description": "See what’s waiting, when it arrived, and which apps are protected. Nothing is cleared.",
+      "mode": "no-view",
+      "keywords": [
+        "peek",
+        "preview",
+        "inbox",
+        "notification center"
+      ],
+      "subtitle": "Bellhop"
+    },
+    {
+      "name": "show-last-clear",
+      "title": "Show Last Notification Clear",
+      "description": "Replay the most recent nonempty clear using local counts. Never clears anything.",
+      "mode": "no-view",
+      "keywords": [
+        "history",
+        "last",
+        "replay"
+      ],
+      "subtitle": "Bellhop"
+    },
+    {
+      "name": "notification-groups",
+      "title": "Notification Groups",
+      "mode": "view",
+      "description": "Save a set of apps, review what is waiting and choose a favorite group to clear with a hotkey.",
+      "keywords": [
+        "groups",
+        "presets",
+        "favorites"
+      ],
+      "subtitle": "Bellhop"
+    },
+    {
+      "name": "clear-favorite-group",
+      "title": "Clear Favorite Notification Group",
+      "mode": "no-view",
+      "description": "Clear only your favorite group’s apps, skipping every protected app.",
+      "keywords": [
+        "group",
+        "favorite",
+        "preset"
+      ],
+      "subtitle": "Bellhop"
+    }
+  ],
+  "scripts": {
+    "build": "ray build -e dist -o dist",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && npm run test:coverage",
+    "test:unit": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/engine.test.mjs tests/stores.test.mjs tests/features.test.mjs tests/commands.test.mjs tests/panel.test.mjs tests/insights.test.mjs tests/groups.test.mjs tests/widgets.test.mjs",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish",
+    "test:native": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify-summary.mjs --coverage --live",
+    "preview:panels": "npm run build && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify-summary.mjs --previews",
+    "test:hotkey": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify-hotkey.mjs",
+    "test:coverage": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --enable-source-maps --experimental-test-coverage --test-coverage-include='src/**/*.ts' --test-coverage-include='src/**/*.tsx' --test-coverage-lines=95 --test-coverage-branches=90 --test-coverage-functions=90 --test tests/*.test.mjs",
+    "test:swift": "swift test --package-path BellhopPanel --enable-code-coverage",
+    "check:quality": "eslint src --max-warnings 0 && prettier --check src tests scripts/*.mjs package.json && xcrun swift-format lint --strict BellhopPanel/Package.swift BellhopPanel/Sources/BellhopPanel/*.swift BellhopPanel/Tests/BellhopPanelTests/*.swift && node scripts/check-release.mjs"
+  },
+  "dependencies": {
+    "@raycast/api": "2.16.2",
+    "@raycast/utils": "2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.39.2",
+    "typescript": "^5.9.3",
+    "prettier": "3.8.3"
+  },
+  "preferences": [
+    {
+      "name": "feedback",
+      "title": "Clear Feedback",
+      "description": "Private hides app names and icons in floating panels. Compact uses the Raycast HUD. Warnings are always shown.",
+      "type": "dropdown",
+      "required": false,
+      "default": "detailed",
+      "data": [
+        {
+          "title": "Detailed",
+          "value": "detailed"
+        },
+        {
+          "title": "Private · Totals Only",
+          "value": "private"
+        },
+        {
+          "title": "Compact",
+          "value": "compact"
+        },
+        {
+          "title": "Silent",
+          "value": "silent"
+        }
+      ]
+    },
+    {
+      "name": "placement",
+      "title": "Panel Position",
+      "description": "Where to show results and read-only previews on the active display.",
+      "type": "dropdown",
+      "required": false,
+      "default": "bottom",
+      "data": [
+        {
+          "title": "Bottom Center",
+          "value": "bottom"
+        },
+        {
+          "title": "Top Center",
+          "value": "top"
+        },
+        {
+          "title": "Top Right",
+          "value": "topRight"
+        },
+        {
+          "title": "Bottom Right",
+          "value": "bottomRight"
+        }
+      ]
+    },
+    {
+      "name": "appearance",
+      "title": "Panel Appearance",
+      "description": "Color scheme of the floating panel.",
+      "type": "dropdown",
+      "required": false,
+      "default": "system",
+      "data": [
+        {
+          "title": "Dark",
+          "value": "dark"
+        },
+        {
+          "title": "Light",
+          "value": "light"
+        },
+        {
+          "title": "Follow macOS",
+          "value": "system"
+        }
+      ]
+    },
+    {
+      "name": "duration",
+      "title": "Display Time",
+      "description": "Automatic adapts to the number of rows. Warnings stay visible for six seconds.",
+      "type": "dropdown",
+      "required": false,
+      "default": "automatic",
+      "data": [
+        {
+          "title": "Automatic",
+          "value": "automatic"
+        },
+        {
+          "title": "Quick · 2 Seconds",
+          "value": "quick"
+        },
+        {
+          "title": "Extended · 9 Seconds",
+          "value": "extended"
+        }
+      ]
+    },
+    {
+      "name": "age",
+      "title": "Clear Older Notifications",
+      "description": "Only clear apps whose notifications are all older than this age.",
+      "type": "dropdown",
+      "required": false,
+      "default": "24",
+      "data": [
+        {
+          "title": "1 Hour",
+          "value": "1"
+        },
+        {
+          "title": "24 Hours",
+          "value": "24"
+        },
+        {
+          "title": "7 Days",
+          "value": "168"
+        }
+      ]
+    },
+    {
+      "name": "statistics",
+      "title": "Notification Statistics",
+      "description": "Record app identifiers, counts, the last result, 30 days of daily totals and timings on this Mac. Message content is excluded.",
+      "type": "checkbox",
+      "label": "Track cleared counts on this Mac",
+      "default": true,
+      "required": false
+    },
+    {
+      "name": "alwaysRefresh",
+      "title": "Rapid Clears",
+      "description": "By default, repeat clears within 11 seconds reuse the two background services to avoid macOS restart delays. Turn this on if notifications seem stale.",
+      "type": "checkbox",
+      "label": "Restart all services on every general clear",
+      "default": false,
+      "required": false
+    },
+    {
+      "name": "archiveBackups",
+      "title": "Delivered Archive Backups",
+      "description": "Copies can include private notification content. They cannot restore cleared database records. Turning this off leaves existing copies in place.",
+      "type": "checkbox",
+      "label": "Keep the last five archive backup runs on this Mac",
+      "default": false,
+      "required": false
+    }
+  ],
+  "widgets": [
+    {
+      "name": "notifications",
+      "title": "Bellhop Notifications",
+      "description": "Pin, hide, and filter notification sources in Root Search. Choose how apps are displayed from the widget’s Actions menu.",
+      "icon": "bellhop.png",
+      "preferences": [
+        {
+          "name": "refreshSeconds",
+          "title": "Visible Refresh",
+          "description": "Update while the card is visible. Hidden cards do not poll notification stores.",
+          "type": "dropdown",
+          "required": false,
+          "default": "15",
+          "data": [
+            {
+              "value": "15",
+              "title": "15 Seconds"
+            },
+            {
+              "value": "30",
+              "title": "30 Seconds"
+            },
+            {
+              "value": "60",
+              "title": "One Minute"
+            },
+            {
+              "value": "manual",
+              "title": "Manual"
+            }
+          ]
+        },
+        {
+          "name": "itemAction",
+          "title": "Clicking an App",
+          "description": "Choose what the first action on a widget item does.",
+          "type": "dropdown",
+          "required": false,
+          "default": "review",
+          "data": [
+            {
+              "value": "review",
+              "title": "Review in Bellhop"
+            },
+            {
+              "value": "pin",
+              "title": "Pin or Unpin"
+            },
+            {
+              "value": "open",
+              "title": "Open the App"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "notification-counts",
+      "title": "Bellhop Counts",
+      "description": "See waiting, unprotected, and protected counts without listing app names.",
+      "icon": "bellhop.png",
+      "preferences": [
+        {
+          "name": "refreshSeconds",
+          "title": "Visible Refresh",
+          "description": "Update while the card is visible. Hidden cards do not poll notification stores.",
+          "type": "dropdown",
+          "required": false,
+          "default": "15",
+          "data": [
+            {
+              "value": "15",
+              "title": "15 Seconds"
+            },
+            {
+              "value": "30",
+              "title": "30 Seconds"
+            },
+            {
+              "value": "60",
+              "title": "One Minute"
+            },
+            {
+              "value": "manual",
+              "title": "Manual"
+            }
+          ]
+        },
+        {
+          "name": "countScope",
+          "title": "Count Which Apps",
+          "description": "Use the widget filter, count only pins, or count every app except hidden apps.",
+          "type": "dropdown",
+          "required": false,
+          "default": "follow",
+          "data": [
+            {
+              "value": "follow",
+              "title": "Match Bellhop Notifications"
+            },
+            {
+              "value": "pinned",
+              "title": "Pinned Only"
+            },
+            {
+              "value": "all",
+              "title": "All Visible Apps"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "notification-activity",
+      "title": "Bellhop Activity",
+      "description": "Chart recorded clears on this Mac over seven or thirty days. No notification text is shown.",
+      "icon": "bellhop.png",
+      "preferences": [
+        {
+          "name": "historyDays",
+          "title": "History",
+          "description": "Choose the number of local calendar days to display.",
+          "type": "dropdown",
+          "required": false,
+          "default": "7",
+          "data": [
+            {
+              "value": "7",
+              "title": "Last 7 Days"
+            },
+            {
+              "value": "30",
+              "title": "Last 30 Days"
+            }
+          ]
+        },
+        {
+          "name": "metric",
+          "title": "Charts",
+          "description": "Show cleared notifications, clear operations, or both.",
+          "type": "dropdown",
+          "required": false,
+          "default": "cleared",
+          "data": [
+            {
+              "value": "cleared",
+              "title": "Notifications"
+            },
+            {
+              "value": "runs",
+              "title": "Runs"
+            },
+            {
+              "value": "both",
+              "title": "Both"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
