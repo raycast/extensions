@@ -1,5 +1,24 @@
 # Público Changelog
 
+## [Público Widget and Fixes] - {PR_MERGE_DATE}
+
+### Added
+
+- **A Público widget for the top of Raycast.** Add it from Manage Widgets to see up to 12 headlines, each with its picture and how long ago it was published. It shows the latest news by default; choose Popular or any of the 33 sections under Configure Widget. Click a headline to open it, or use its menu to copy the link or title, or to open the matching Browse command.
+
+### Changed
+
+- **`Browse People` shows current news again.** It was reading a feed that Público has all but stopped updating, and now reads the one it uses today. If you had an alias or hotkey on it, please set it again.
+
+### Removed
+
+- **`Browse Ecosfera`.** Público has published nothing there since December 2023. `Browse Environment` and `Browse Azul` cover the same ground, and typing `ecosfera` now finds `Browse Environment`.
+
+### Fixed
+
+- **`Max Articles` never did anything.** All three settings showed the same 10 articles, because the request never asked Público for more. It now does, so 25 and 50 return 25 and 50. `Browse Latest News` still shows 10, which is all that feed returns. New installs start at 10; if you had chosen a larger value, it now takes effect.
+- **Some headlines showed codes such as `&#129323;`** instead of the character they stand for, usually an emoji. They are now decoded.
+
 ## [Sections, Topics, and a Lot of Fixes] - 2026-08-07
 
 ### Added

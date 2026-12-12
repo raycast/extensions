@@ -1,18 +1,32 @@
 import { describe, it, expect } from "vitest";
 import { SECTIONS } from "../sections";
 
-const BRAND_TITLES = new Set([
-  "P3",
-  "Ípsilon",
-  "Fugas",
-  "Azul",
-  "Ecosfera",
-  "Ímpar",
-]);
+const BRAND_TITLES = new Set(["P3", "Ípsilon", "Fugas", "Azul", "Ímpar"]);
 
 describe("section registry", () => {
-  it("has 34 sections", () => {
-    expect(SECTIONS).toHaveLength(34);
+  it("has 33 sections", () => {
+    expect(SECTIONS).toHaveLength(33);
+  });
+
+  it("leaves out feeds Público stopped updating", () => {
+    // Checked live 2026-12-12: ecosfera's newest article was from 2023-12-05,
+    // and gente had published once since April 2024.
+    const slugs = SECTIONS.map((s) => s.slug);
+    expect(slugs).not.toContain("ecosfera");
+    expect(slugs).not.toContain("gente");
+  });
+
+  it("serves People from the feed Público still updates", () => {
+    const people = SECTIONS.find((s) => s.title === "People");
+    expect(people?.slug).toBe("pessoas");
+    expect(people?.keywords).toEqual(["pessoas", "gente", "celebridades"]);
+  });
+
+  it("keeps Ecosfera's search terms on Environment", () => {
+    const environment = SECTIONS.find((s) => s.slug === "ambiente");
+    expect(environment?.keywords).toEqual(
+      expect.arrayContaining(["ecosfera", "climate", "sustentabilidade"]),
+    );
   });
 
   it("gives every section a non-empty title", () => {
