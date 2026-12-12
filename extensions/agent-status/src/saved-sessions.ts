@@ -8,13 +8,22 @@ import {
   claudeMetadata,
   conversationRefreshInterval,
   openCodeDatabase,
+  reconcileCompletion,
   sessionKey,
   uuid,
 } from "./session-catalog";
+import type { Completion } from "./session-catalog";
 import type { Session } from "./status";
 
+type ThreadRecord = {
+  id: string;
+  parent?: string | null;
+  completion?: Completion;
+};
 type SavedKeys =
-  Set<string> | Map<string, { key: string; ref: string }> | undefined;
+  | Set<string>
+  | Map<string, { key: string; ref: string; completion?: Completion }>
+  | undefined;
 type Catalog = () => Promise<SavedKeys>;
 const catalogs = new Map<
   Catalog,
@@ -72,54 +81,148 @@ async function claudeUnknownKeys() {
   return new Set([...(desktop ?? []), ...(cli ?? [])]);
 }
 
+type AntigravitySummary = {
+  id: string;
+  parent: string;
+  status?: string;
+  last_modified_time?: string;
+  last_user_input_time?: string;
+  not_fully_idle?: number;
+  killed?: number;
+};
+
+function summaryTime(value?: string) {
+  return value ? Date.parse(value.replace(" ", "T")) : NaN;
+}
+
+async function antigravitySummaries(root: string) {
+  const database = join(root, "conversation_summaries.db");
+  const columns = "conversation_id AS id, parent_conversation_id AS parent";
+  try {
+    return await executeSQL<AntigravitySummary>(
+      database,
+      `SELECT ${columns}, status, last_modified_time, last_user_input_time, not_fully_idle, killed FROM conversation_summaries`,
+    );
+  } catch {
+    // Older builds may only expose the conversation IDs and parent links.
+    return executeSQL<AntigravitySummary>(
+      database,
+      `SELECT ${columns} FROM conversation_summaries WHERE parent_conversation_id <> ''`,
+    ).catch(() => []);
+  }
+}
+
 async function antigravityKeys() {
   const stores = await Promise.all(
-    antigravityFolders.map((folder) =>
-      readdir(join(homedir(), ".gemini", folder, "conversations")).catch(
-        () => undefined,
-      ),
+    antigravityFolders.map((folder) => {
+      const root = join(homedir(), ".gemini", folder);
+      return Promise.all([
+        readdir(join(root, "conversations")).catch(() => undefined),
+        antigravitySummaries(root),
+      ]);
+    }),
+  );
+  if (stores.every(([files]) => files === undefined)) return undefined;
+  const ids = new Set(
+    stores.flatMap(([files]) =>
+      (files ?? []).flatMap((name) => uuidFile(name, ["db", "pb"])),
     ),
   );
-  if (stores.every((store) => store === undefined)) return undefined;
-  return new Set(
-    stores.flatMap((store) =>
-      (store ?? []).flatMap((name) =>
-        uuidFile(name, ["db", "pb"]).map((id) => sessionKey("antigravity", id)),
-      ),
-    ),
+  const summaries = new Map<string, AntigravitySummary>();
+  for (const [, rows] of stores) {
+    for (const row of rows) {
+      const previous = summaries.get(row.id);
+      const previousTime = summaryTime(previous?.last_modified_time);
+      const observedTime = summaryTime(row.last_modified_time);
+      if (
+        !previous ||
+        !Number.isFinite(previousTime) ||
+        observedTime >= previousTime
+      )
+        summaries.set(row.id, row);
+    }
+  }
+  return threadKeys(
+    "antigravity",
+    [...ids].flatMap((id) => {
+      const summary = summaries.get(id);
+      const parent =
+        summary?.parent && uuid.test(summary.parent)
+          ? summary.parent
+          : undefined;
+      if (parent && !ids.has(parent)) return [];
+      const updatedAt = summaryTime(summary?.last_modified_time);
+      const completion: Completion | undefined =
+        summary?.status === "CASCADE_RUN_STATUS_IDLE" &&
+        summary.not_fully_idle === 0 &&
+        updatedAt > summaryTime(summary.last_user_input_time)
+          ? { state: summary.killed ? "interrupted" : "done", updatedAt }
+          : undefined;
+      return [{ id, parent, completion }];
+    }),
   );
 }
 
 async function openCodeKeys() {
-  const rows = await executeSQL<{ id: string; parent: string | null }>(
-    openCodeDatabase,
-    "SELECT id, parent_id AS parent FROM session",
-  );
-  return threadKeys("opencode", rows);
+  try {
+    // Only the latest message can confirm completion. A tool call or a newer
+    // user message leaves the status to the live hooks.
+    const rows = await executeSQL<{
+      id: string;
+      parent: string | null;
+      completed: number | null;
+    }>(
+      openCodeDatabase,
+      `SELECT session.id, session.parent_id AS parent,
+        CASE WHEN json_valid(message.data) THEN
+          CASE WHEN json_extract(message.data, '$.role') = 'assistant'
+            AND json_extract(message.data, '$.finish') = 'stop'
+            THEN json_extract(message.data, '$.time.completed')
+          END
+        END AS completed
+       FROM session
+       LEFT JOIN message ON message.id = (
+         SELECT id FROM message WHERE session_id = session.id
+         ORDER BY time_created DESC, id DESC LIMIT 1
+       )`,
+    );
+    return threadKeys(
+      "opencode",
+      rows.map(({ id, parent, completed }) => ({
+        id,
+        parent,
+        completion:
+          typeof completed === "number" && Number.isFinite(completed)
+            ? { state: "done", updatedAt: completed }
+            : undefined,
+      })),
+    );
+  } catch {
+    const rows = await executeSQL<ThreadRecord>(
+      openCodeDatabase,
+      "SELECT id, parent_id AS parent FROM session",
+    );
+    return threadKeys("opencode", rows);
+  }
 }
 
-function threadKeys(
-  provider: string,
-  rows: { id: string; parent?: string | null }[],
-) {
-  const parents = new Map(
-    rows
-      .filter(({ id }) => typeof id === "string")
-      .map(({ id, parent }) => [id, parent]),
+function threadKeys(provider: string, rows: ThreadRecord[]) {
+  const records = new Map(
+    rows.filter(({ id }) => typeof id === "string").map((row) => [row.id, row]),
   );
   return new Map(
-    [...parents.keys()].map((id) => {
+    [...records.values()].map(({ id, completion }) => {
       const seen = new Set([id]);
       let root = id;
-      let parent = parents.get(root);
-      while (parent && parents.has(parent) && !seen.has(parent)) {
+      let parent = records.get(root)?.parent;
+      while (parent && records.has(parent) && !seen.has(parent)) {
         root = parent;
         seen.add(parent);
-        parent = parents.get(root);
+        parent = records.get(root)?.parent;
       }
       return [
         sessionKey(provider, id),
-        { key: sessionKey(provider, root), ref: root },
+        { key: sessionKey(provider, root), ref: root, completion },
       ];
     }),
   );
@@ -257,14 +360,20 @@ export async function filterOtherSessions(sessions: Session[], force: boolean) {
     const id = session.parentId ?? session.id;
     if (!keys.has(id)) return [];
     const root = keys instanceof Map ? keys.get(id) : undefined;
+    const completion =
+      keys instanceof Map ? keys.get(session.id)?.completion : undefined;
+    const current = reconcileCompletion(session, completion);
     return root && root.key !== session.id
       ? [
           {
-            ...session,
+            ...current,
             parentId: root.key,
-            ...(session.surface === "opencode" ? { sessionRef: root.ref } : {}),
+            ...(session.surface === "opencode" ||
+            session.surface === "antigravity-cli"
+              ? { sessionRef: root.ref }
+              : {}),
           },
         ]
-      : [session];
+      : [current];
   });
 }

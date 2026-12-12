@@ -9,6 +9,42 @@
   "platforms": [
     "macOS"
   ],
+  "preferences": [
+    {
+      "name": "resumeTerminal",
+      "title": "Terminal for CLI Sessions",
+      "description": "Choose where Agent Status resumes saved CLI conversations.",
+      "type": "dropdown",
+      "required": false,
+      "default": "terminal",
+      "data": [
+        {
+          "title": "Terminal.app",
+          "value": "terminal"
+        },
+        {
+          "title": "Ghostty",
+          "value": "ghostty"
+        },
+        {
+          "title": "cmux",
+          "value": "cmux"
+        },
+        {
+          "title": "iTerm2",
+          "value": "iterm"
+        },
+        {
+          "title": "Warp (open and copy)",
+          "value": "warp"
+        },
+        {
+          "title": "Copy Command Only",
+          "value": "copy"
+        }
+      ]
+    }
+  ],
   "commands": [
     {
       "name": "agent-sessions",
@@ -22,7 +58,7 @@
       "name": "agent-status",
       "title": "Agent Status",
       "description": "See which agents are working, waiting for you, or finished.",
-      "interval": "30s"
+      "interval": "10s"
     }
   ],
   "dependencies": {

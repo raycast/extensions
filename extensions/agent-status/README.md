@@ -38,21 +38,29 @@ Open desktop, remote, and cloud sessions appear only if an installed hook runs o
 
 Click a session row in the widget or press its number shortcut. Use the row’s action menu for alternatives.
 
+Choose **Hide Until Next Use** in a widget row’s actions to hide that conversation from the widget until you reopen it or start a new turn. It remains searchable in Agent Sessions.
+
 - Codex opens the matching local thread in the desktop app. If a status event has no saved local chat, the action reports that instead of sending a broken link. Claude Desktop Code uses Claude’s local session metadata to find the matching session.
-- For CLI sessions in iTerm2, Raycast can bring the recorded terminal pane to the front. The pane must still be open. CLI rows also offer **Copy Resume Command** when they have a saved session reference.
+- For CLI sessions, use **Resume in Terminal** to open the saved conversation. Choose **Terminal for CLI Sessions** in the Agent Status extension settings. Terminal.app is the default. Ghostty and cmux are supported, and iTerm2 opens its command review dialog before running the command.
+- If the original iTerm2 pane is still open, **Show iTerm2 Session** brings it to the front. With Warp, use **Open Warp and Copy Resume Command**, then paste the command in the new window. **Copy Resume Command** also works with other terminals.
+- Raycast uses the session’s original working folder when available. For older records without that folder, start a new turn in the original session to record it, or copy the resume command and run it from the project folder.
 - An Antigravity desktop or IDE row opens the app. Google does not document a link that selects an existing desktop conversation.
 
 Start a new turn in a session to give older records their navigation references.
 
 ## Data and refresh
 
-Each hook runs briefly and replaces one local JSON status file. It stores a hashed session ID, project folder name, source, state, update time, and a category for input requests. It also keeps a local session reference for direct navigation or resume commands, and the iTerm2 session ID when available. When Claude Code supplies a custom title in a hook, the recorder keeps the title in the same local file. The recorder does not store prompts, messages, tool arguments, or transcript paths. Raycast reads these files directly. The app has no network listener or background service.
+Each hook runs briefly and replaces one local JSON status file. It stores a hashed session ID, project folder name, source, state, update time, and a category for input requests. It also keeps a local session reference and working folder for supported CLI resume commands, plus the iTerm2 session ID when available. When Claude Code supplies a custom title in a hook, the recorder keeps the title in the same local file. The recorder does not store prompts, messages, tool arguments, or transcript paths. Raycast reads these files directly. The app has no network listener or background service.
 
-The widget checks for status updates about every 1.5 seconds while visible. Raycast can refresh its hidden card every 30 seconds. The widget shows up to three sessions updated in the last 24 hours, with input requests, reported errors, and working sessions first.
+The widget checks for status updates about every 1.5 seconds while visible. Raycast can refresh its hidden card every 10 seconds. The widget shows up to three sessions updated in the last 24 hours, with input requests, reported errors, and working sessions first.
 
-The widget shows conversation titles from Claude Code, Codex, Antigravity, and OpenCode when available. If a title is unavailable, the row shows the agent name. Hover over the status icon or choose **Copy Conversation Title** in the row’s actions to get the full title. **Open Agent Sessions** opens the searchable list, which also shows project names.
+The widget shows conversation titles from Claude Code, Codex, Antigravity, and OpenCode when available. Untitled sessions show their project folder or a short session reference. Hover over the status icon to see which agent a row belongs to and read the full title when available. **Copy Conversation Title** also copies the full title. **Open Agent Sessions** opens the searchable list.
 
 **Error** means the agent reported a failure. **Retrying** means OpenCode reported a retry. The widget shows **Check Status** after 30 minutes without an event from a working or retrying session, or after four hours without an update to an input request. Check the source app to see if the session is still active.
+
+Agent Status uses Claude Code’s permission-prompt notification to show **Approval needed**. For Codex and Qoder, it gives permission checks three seconds to resolve before showing the badge. A tool completion clears the badge.
+
+For Antigravity, Codex, and OpenCode, Raycast also checks local history for a later completion when the hook state is stale. A later turn completion can clear a stale approval badge. Questions and other input requests keep their status.
 
 Raycast shows one row per conversation. A subagent that is still working or needs attention can update its parent conversation’s status. Raycast checks local conversation history for Codex, Claude Code, Antigravity, OpenCode, Cursor, Grok Build, Qoder, and Gemini CLI. When Raycast cannot verify a source’s history, it hides expired input or working records and still shows recent activity.
 

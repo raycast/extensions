@@ -4,10 +4,12 @@ import { readdir, readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { useEffect } from "react";
+import type { Session } from "./status";
 
 const home = homedir();
 const uuidPattern = "[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}";
 export const uuid = new RegExp(`^${uuidPattern}$`, "i");
+export const openCodeId = /^(?:ses|session)_[a-z0-9_-]{1,120}$/i;
 const claudeSessionFile = new RegExp(`^(local_${uuidPattern})\\.json$`, "i");
 export const claudeMetadata = join(
   home,
@@ -28,6 +30,30 @@ export const openCodeDatabase = join(
   "opencode",
   "opencode.db",
 );
+
+export type Completion = { state: "done" | "interrupted"; updatedAt: number };
+
+export function needsCompletion(session: Session) {
+  return (
+    session.state === "working" ||
+    session.state === "retrying" ||
+    session.state === "unconfirmed" ||
+    (session.state === "waiting" && session.attention === "approval")
+  );
+}
+
+export function reconcileCompletion(session: Session, completion?: Completion) {
+  return completion &&
+    completion.updatedAt > session.updatedAt &&
+    needsCompletion(session)
+    ? {
+        ...session,
+        ...completion,
+        attention: undefined,
+        approvalPending: undefined,
+      }
+    : session;
+}
 
 export function sessionKey(provider: string, id: string) {
   return createHash("sha256")
@@ -159,7 +185,7 @@ async function openCodeTitles() {
     );
     return entries.flatMap(({ id, title }) => {
       const value = titleText(title);
-      return value && /^(?:ses|session)_[a-z0-9_-]{1,120}$/i.test(id)
+      return value && openCodeId.test(id)
         ? [[sessionKey("opencode", id), value] as const]
         : [];
     });

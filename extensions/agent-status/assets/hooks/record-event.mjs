@@ -8,7 +8,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { basename, join, resolve } from "node:path";
+import { basename, isAbsolute, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -197,6 +197,14 @@ export function recordEvent(provider, name, payload) {
       ? payload.agent_id
       : undefined;
     const attention = attentionFor(event, payload);
+    // Claude confirms visible permission prompts through Notification. The
+    // earlier hook can also run when a host or another hook decides the request.
+    if (
+      provider === "claude" &&
+      event === "PermissionRequest" &&
+      attention === "approval"
+    )
+      return;
     const state = attention ? "waiting" : stateFor(provider, event, payload);
     if (
       state &&
@@ -205,14 +213,29 @@ export function recordEvent(provider, name, payload) {
       (!event.startsWith("Subagent") || subagent)
     ) {
       const owner = source(provider, payload);
-      const parentId = createHash("sha256")
+      const sessionKey = createHash("sha256")
         .update(JSON.stringify([provider, session]))
         .digest("hex");
       const id = subagent
         ? createHash("sha256")
-            .update(JSON.stringify([parentId, subagent]))
+            .update(JSON.stringify([sessionKey, subagent]))
             .digest("hex")
-        : parentId;
+        : sessionKey;
+      const parentSession =
+        payload.parent_conversation_id ??
+        payload.parentConversationId ??
+        payload.parent_session_id ??
+        payload.parentSessionId;
+      const parentId =
+        typeof parentSession === "string" &&
+        parentSession &&
+        parentSession !== session
+          ? createHash("sha256")
+              .update(JSON.stringify([provider, parentSession]))
+              .digest("hex")
+          : subagent
+            ? sessionKey
+            : undefined;
       const cwd =
         payload.cwd ||
         payload.workspaceRoot ||
@@ -245,10 +268,31 @@ export function recordEvent(provider, name, payload) {
       }
       if (prior?.state === "waiting" && event === "SessionBusy") return;
       if (!prior || prior.updatedAt <= observedAt) {
+        const lastUsedAt =
+          event === "SessionStart" ||
+          event === "UserPromptSubmit" ||
+          (provider === "antigravity" &&
+            event === "PreInvocation" &&
+            payload.invocationNum === 0)
+            ? observedAt
+            : prior?.lastUsedAt;
         const surface = owner.surface.endsWith("-unknown")
           ? (prior?.surface ?? owner.surface)
           : owner.surface;
         const terminal = process.env.ITERM_SESSION_ID ?? "";
+        const workdir = [
+          "claude-cli",
+          "codex-cli",
+          "antigravity-cli",
+          "grok-cli",
+          "opencode",
+        ].includes(surface)
+          ? typeof cwd === "string" &&
+            isAbsolute(cwd) &&
+            !/[\x00-\x1f\x7f]/.test(cwd)
+            ? cwd
+            : prior?.workdir
+          : undefined;
         const record = {
           id,
           surface,
@@ -278,10 +322,20 @@ export function recordEvent(provider, name, payload) {
                     : attention,
               }
             : {}),
+          ...(event === "PermissionRequest" &&
+          attention === "approval" &&
+          (provider === "codex" || provider === "qoder")
+            ? { approvalPending: true }
+            : {}),
           updatedAt: observedAt,
+          ...(Number.isFinite(lastUsedAt) ? { lastUsedAt } : {}),
           project: project || prior?.project || "",
+          ...(workdir ? { workdir } : {}),
           ...(title || prior?.title ? { title: title || prior.title } : {}),
-          ...(subagent ? { parentId, kind: kind || "Subagent" } : {}),
+          ...(parentId || prior?.parentId
+            ? { parentId: parentId || prior.parentId }
+            : {}),
+          ...(subagent ? { kind: kind || "Subagent" } : {}),
         };
         const temporary = join(stateDir, "." + randomUUID());
         try {
@@ -314,9 +368,12 @@ if (
   } catch {
     process.stderr.write("Agent Status could not read a hook event.\n");
   }
-  process.stdout.write(
-    provider === "cursor" && name === "beforeSubmitPrompt"
-      ? '{"continue":true}\n'
-      : "{}\n",
-  );
+  if (provider === "antigravity" && name === "PreToolUse") {
+    // Pass through to the next hook or Antigravity's normal permission policy.
+    process.stdout.write('{"decision":"allow"}\n');
+  } else if (provider === "cursor" && name === "beforeSubmitPrompt") {
+    process.stdout.write('{"continue":true}\n');
+  } else {
+    process.stdout.write("{}\n");
+  }
 }

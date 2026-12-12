@@ -2,7 +2,7 @@ import { Color, Icon } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { watch } from "node:fs";
 import type { FSWatcher } from "node:fs";
-import { readdir, readFile, stat } from "node:fs/promises";
+import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { useEffect, useMemo } from "react";
@@ -90,23 +90,27 @@ export type Session = {
   surface: Source;
   project: string;
   updatedAt: number;
+  lastUsedAt?: number;
   sessionRef?: string;
   terminalRef?: string;
+  workdir?: string;
   title?: string;
   parentId?: string;
   kind?: string;
   attention?: keyof typeof attentionLabels;
+  approvalPending?: true;
 };
 
 const minute = 60_000;
 export const day = 24 * 60 * minute;
-const stateDir = join(
+const dataDir = join(
   homedir(),
   "Library",
   "Application Support",
   "Agent Status",
-  "sessions",
 );
+const stateDir = join(dataDir, "sessions");
+const hiddenDir = join(dataDir, "hidden-until-next-use");
 
 function isSession(value: unknown, filename: string): value is Session {
   if (!value || typeof value !== "object") return false;
@@ -118,27 +122,66 @@ function isSession(value: unknown, filename: string): value is Session {
     typeof item.project === "string" &&
     (item.title === undefined || typeof item.title === "string") &&
     Number.isFinite(item.updatedAt) &&
+    (item.lastUsedAt === undefined || Number.isFinite(item.lastUsedAt)) &&
     (item.kind === undefined || typeof item.kind === "string") &&
     (item.attention === undefined ||
       Object.hasOwn(attentionLabels, item.attention)) &&
     (item.sessionRef === undefined || typeof item.sessionRef === "string") &&
+    (item.workdir === undefined || typeof item.workdir === "string") &&
     (item.terminalRef === undefined || typeof item.terminalRef === "string")
   );
 }
 
 const sessionFilename = /^[\da-f]{64}\.json$/;
+const statusPollInterval = 1_500;
+const approvalGracePeriod = 3_000;
+
+export async function hideUntilNextUse(id: string) {
+  if (!sessionFilename.test(id + ".json"))
+    throw new Error("Invalid session ID");
+  await mkdir(hiddenDir, { recursive: true, mode: 0o700 });
+  await writeFile(join(hiddenDir, id), "", { mode: 0o600 });
+}
+
+async function filterHiddenSessions(sessions: Session[]) {
+  const hidden = new Set(
+    await readdir(hiddenDir).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") return [];
+      throw error;
+    }),
+  );
+  const filtered = await Promise.all(
+    sessions.map(async (session) => {
+      if (!hidden.has(session.id)) return session;
+      const marker = await stat(join(hiddenDir, session.id)).catch(
+        (error: NodeJS.ErrnoException) => {
+          if (error.code === "ENOENT") return undefined;
+          throw error;
+        },
+      );
+      if (!marker || (session.lastUsedAt ?? 0) > marker.mtimeMs) return session;
+    }),
+  );
+  return filtered.filter((session) => session !== undefined);
+}
+
+async function directoryRevision() {
+  const info = await stat(stateDir).catch(() => undefined);
+  return info && `${info.ino}:${info.mtimeMs}:${info.ctimeMs}`;
+}
 
 function attentionTimeout(item: Session) {
   if (item.state === "waiting") return 4 * 60 * minute;
   if (item.state === "working" || item.state === "retrying") return 30 * minute;
 }
 
-function createSessionReader(maxAge: number) {
+function createSessionReader(maxAge: number, respectHidden = false) {
   const records = new Map<string, Session>();
   let dirty = new Set<string>();
   let watcher: FSWatcher | undefined;
   let scanAt = 0;
   let refreshAt = 0;
+  let indexedRevision: string | undefined;
   let recheckThreads = false;
   let pending: Promise<Session[]> | undefined;
 
@@ -185,15 +228,17 @@ function createSessionReader(maxAge: number) {
 
   async function update() {
     startWatch();
+    const revision = await directoryRevision();
     const now = Date.now();
     const changed = dirty;
     const force = recheckThreads;
     recheckThreads = false;
     dirty = new Set();
+    if (revision !== indexedRevision && changed.size === 0) scanAt = 0;
     try {
       if (now >= scanAt) {
         // Reconcile periodically in case the filesystem drops a notification.
-        scanAt = watcher ? now + 2 * minute : now + 1_500;
+        scanAt = watcher ? now + 2 * minute : now + statusPollInterval;
         const names = await readdir(stateDir);
         for (const name of names)
           if (sessionFilename.test(name)) changed.add(name);
@@ -209,11 +254,12 @@ function createSessionReader(maxAge: number) {
         );
       }
     } catch (error) {
-      scanAt = now + 1_500;
+      scanAt = now + statusPollInterval;
       refreshAt = scanAt;
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
       records.clear();
     }
+    indexedRevision = revision;
 
     refreshAt = scanAt;
     for (const [id, item] of records) {
@@ -226,6 +272,9 @@ function createSessionReader(maxAge: number) {
       const timeout = attentionTimeout(item);
       if (timeout !== undefined && item.updatedAt + timeout >= now)
         refreshAt = Math.min(refreshAt, item.updatedAt + timeout + 1);
+      const confirmAt = item.updatedAt + approvalGracePeriod;
+      if (item.approvalPending && confirmAt > now)
+        refreshAt = Math.min(refreshAt, confirmAt);
     }
     if (records.size)
       refreshAt = Math.min(refreshAt, now + conversationRefreshInterval);
@@ -233,7 +282,21 @@ function createSessionReader(maxAge: number) {
       currentStates(records, now),
       force,
     );
-    return collapseThreads(await filterOtherSessions(savedSessions, force));
+    const checkedSessions = await filterOtherSessions(savedSessions, force);
+    const sessions = collapseThreads(
+      checkedSessions.map((session) =>
+        session.state === "waiting" &&
+        session.approvalPending &&
+        now < session.updatedAt + approvalGracePeriod
+          ? { ...session, state: "working", attention: undefined }
+          : session,
+      ),
+    );
+    return respectHidden ? filterHiddenSessions(sessions) : sessions;
+  }
+
+  function needsRefresh() {
+    return dirty.size > 0 || Date.now() >= Math.min(scanAt, refreshAt);
   }
 
   return {
@@ -241,8 +304,16 @@ function createSessionReader(maxAge: number) {
       (pending ??= update().finally(() => {
         pending = undefined;
       })),
-    needsRefresh: () =>
-      dirty.size > 0 || Date.now() >= Math.min(scanAt, refreshAt),
+    needsRefresh,
+    checkForChanges: async () => {
+      if (needsRefresh()) return true;
+      // Hook updates replace files atomically, so even a missed event changes the directory.
+      if ((await directoryRevision()) !== indexedRevision && !pending) {
+        scanAt = 0;
+        return true;
+      }
+      return needsRefresh();
+    },
     stop,
     rescan: () => {
       recheckThreads = true;
@@ -331,17 +402,27 @@ function collapseThreads(sessions: Session[]) {
   return visible;
 }
 
-export function useSessions(maxAge = day) {
-  const reader = useMemo(() => createSessionReader(maxAge), [maxAge]);
+export function useSessions(maxAge = day, respectHidden = false) {
+  const reader = useMemo(
+    () => createSessionReader(maxAge, respectHidden),
+    [maxAge, respectHidden],
+  );
   const { data, error, revalidate } = usePromise(reader.read, [], {
     onError: () => {},
   });
   useEffect(() => {
-    const timer = setInterval(() => {
-      if (reader.needsRefresh()) void revalidate();
-    }, 1_500);
+    let stopped = false;
+    let timer = setTimeout(poll, statusPollInterval);
+    async function poll() {
+      try {
+        if ((await reader.checkForChanges()) && !stopped) await revalidate();
+      } finally {
+        if (!stopped) timer = setTimeout(poll, statusPollInterval);
+      }
+    }
     return () => {
-      clearInterval(timer);
+      stopped = true;
+      clearTimeout(timer);
       reader.stop();
     };
   }, [reader, revalidate]);

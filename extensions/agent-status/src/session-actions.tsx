@@ -2,17 +2,20 @@ import {
   Action,
   Icon,
   LaunchType,
+  getPreferenceValues,
   launchCommand,
   open,
   showToast,
   Toast,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { isSavedCodexThread } from "./codex-threads";
-import { claudeDesktopSessions, uuid } from "./session-catalog";
+import { claudeDesktopSessions, openCodeId, uuid } from "./session-catalog";
 import type { Session } from "./status";
+import { resumeInTerminal } from "./terminal-resume";
+import type { ResumeTerminal } from "./terminal-resume";
 
 const iterm = /^w\d+t\d+p\d+:[0-9a-f-]{36}$/i;
-const openCodeId = /^(?:ses|session)_[a-z0-9_-]{1,120}$/i;
 
 function resumeCommand(session: Session, id?: string) {
   if (
@@ -66,6 +69,10 @@ export function SessionActions({ session }: { session: Session }) {
       : undefined;
   const codex = !session.parentId && session.surface.startsWith("codex-") && id;
   const resume = resumeCommand(session, id);
+  const preferredTerminal = resume
+    ? (getPreferenceValues<{ resumeTerminal?: ResumeTerminal }>()
+        .resumeTerminal ?? "terminal")
+    : "copy";
 
   return (
     <>
@@ -76,6 +83,25 @@ export function SessionActions({ session }: { session: Session }) {
           onAction={() =>
             open(`iterm2:reveal?sessionid=${encodeURIComponent(terminal)}`)
           }
+        />
+      )}
+      {resume && preferredTerminal !== "copy" && (
+        <Action
+          title={
+            preferredTerminal === "warp"
+              ? "Open Warp and Copy Resume Command"
+              : "Resume in Terminal"
+          }
+          icon={Icon.Terminal}
+          onAction={async () => {
+            try {
+              await resumeInTerminal(preferredTerminal, resume, session);
+            } catch (error) {
+              await showFailureToast(error, {
+                title: "Could Not Open Terminal",
+              });
+            }
+          }}
         />
       )}
       {session.surface === "claude-desktop" && (

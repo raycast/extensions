@@ -1,9 +1,13 @@
 import { Action, ActionPanel, Icon, Widget } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { OpenAgentSessions, SessionActions } from "../session-actions";
 import { useSessionTitles } from "../session-catalog";
 import {
   byPriority,
   conversationTitle,
+  day,
+  hideUntilNextUse,
+  sessionTitle,
   sources,
   stateIcon,
   stateLabel,
@@ -12,7 +16,7 @@ import {
 } from "../status";
 
 export default function AgentStatusWidget() {
-  const { sessions, loading, error, reload } = useSessions();
+  const { sessions, loading, error, reload } = useSessions(day, true);
   const titles = useSessionTitles();
   const visible = sessions
     .filter(({ state }) => state !== "closed")
@@ -46,15 +50,24 @@ export default function AgentStatusWidget() {
         const title = conversationTitle(session, titles);
         const source = sources[session.surface];
         const icon = stateIcon(session.state);
+        const hasProject = Boolean(session.project || session.kind);
+        const label =
+          title ||
+          (hasProject
+            ? sessionTitle(session)
+            : session.sessionRef
+              ? `Untitled · ${session.sessionRef.slice(-6)}`
+              : "Untitled Session");
         return (
           <Widget.List.Item
             key={session.id}
             id={session.id}
-            title={title || session.kind || source}
-            subtitle={!title && session.kind ? source : undefined}
-            icon={
-              title ? { value: icon, tooltip: `${source} · ${title}` } : icon
-            }
+            title={label}
+            subtitle={!title && !hasProject ? source : undefined}
+            icon={{
+              value: icon,
+              tooltip: `${source} · ${title || "No saved conversation title"}`,
+            }}
             accessories={[
               {
                 text: {
@@ -67,6 +80,20 @@ export default function AgentStatusWidget() {
               <ActionPanel>
                 <SessionActions session={session} />
                 <OpenAgentSessions />
+                <Action
+                  title="Hide Until Next Use"
+                  icon={Icon.EyeDisabled}
+                  onAction={async () => {
+                    try {
+                      await hideUntilNextUse(session.id);
+                      await reload();
+                    } catch (error) {
+                      await showFailureToast(error, {
+                        title: "Could Not Hide Session",
+                      });
+                    }
+                  }}
+                />
                 {title && (
                   <Action.CopyToClipboard
                     title="Copy Conversation Title"

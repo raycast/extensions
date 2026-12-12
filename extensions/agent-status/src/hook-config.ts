@@ -134,7 +134,8 @@ export type ConnectionState =
 type JsonDoc = Record<string, unknown>;
 type Setup = { node: string; recorder: string };
 
-const quote = (value: string) => "'" + value.replaceAll("'", "'\"'\"'") + "'";
+export const quoteShellArgument = (value: string) =>
+  "'" + value.replaceAll("'", "'\"'\"'") + "'";
 
 function configPath(provider: Provider) {
   const home = homedir();
@@ -197,7 +198,7 @@ function owns(hook: unknown) {
     object(hook) &&
     typeof hook.command === "string" &&
     hook.command.includes("/record-event.mjs' ") &&
-    hook.command.endsWith(quote(marker))
+    hook.command.endsWith(quoteShellArgument(marker))
   );
 }
 
@@ -417,7 +418,7 @@ export async function updateConnection(
       const hook = {
         type: "command",
         command: [setup.node, script, provider, event, marker]
-          .map(quote)
+          .map(quoteShellArgument)
           .join(" "),
         timeout:
           provider === "gemini"
