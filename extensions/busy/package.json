@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "busy",
   "title": "Busy",
-  "description": "Find colleagues in Busy, see what they are booked on today and open their timeline in the right workspace. Requires a Busy account.",
+  "description": "Find colleagues and their bookings today with your Busy account, and open their timeline in the right workspace.",
   "icon": "icon.png",
   "author": "eaugum",
   "license": "MIT",

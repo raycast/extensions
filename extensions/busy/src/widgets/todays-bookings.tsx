@@ -1,5 +1,6 @@
 import { Action, ActionPanel, LaunchType, Widget, launchCommand, openExtensionPreferences } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { usePromise } from "@raycast/utils";
+import { useEffect } from "react";
 import { authErrorMessage } from "../lib/api";
 import { localDate } from "../lib/bookings-store";
 import { markUsed, readSavedBookings } from "../lib/busy";
@@ -50,20 +51,13 @@ async function load(): Promise<State> {
 }
 
 export default function TodaysBookings() {
-  const [state, setState] = useState<State>({ kind: "loading" });
+  const { data, error, revalidate } = usePromise(load, [], { onError: (e) => console.error(e) });
+  // "Now" and "Next" move with the clock, also while the card stays visible.
   useEffect(() => {
-    const update = () =>
-      load()
-        .then(setState)
-        .catch((error) => {
-          console.error(error);
-          setState({ kind: "failed" });
-        });
-    update();
-    // "Now" and "Next" move with the clock, also while the card stays visible.
-    const timer = setInterval(update, 60_000);
+    const timer = setInterval(revalidate, 60_000);
     return () => clearInterval(timer);
-  }, []);
+  }, [revalidate]);
+  const state: State = error ? { kind: "failed" } : (data ?? { kind: "loading" });
 
   const refreshAction = (
     <Action
