@@ -1,6 +1,6 @@
 # Vercast Changelog
 
-## [Project Insights Widgets] - {PR_MERGE_DATE}
+## [Project Insights Widgets] - 2026-12-13
 
 - Add Web Analytics, Cron Jobs, and Speed Insights commands and Root Search widgets with saved project selection, traffic comparisons, UTC cron estimates, and production p75 Web Vitals.
 
