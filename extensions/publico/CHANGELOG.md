@@ -1,6 +1,6 @@
 # Público Changelog
 
-## [Público Widget and Fixes] - {PR_MERGE_DATE}
+## [Público Widget and Fixes] - 2026-12-13
 
 ### Added
 
