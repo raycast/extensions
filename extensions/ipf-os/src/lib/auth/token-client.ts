@@ -14,6 +14,7 @@ export async function postForTokens(path: string, body: unknown): Promise<AuthSe
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(8_000),
     });
   } catch (cause) {
     throw new Error(

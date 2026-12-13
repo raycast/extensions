@@ -93,6 +93,21 @@
       "mode": "no-view",
       "keywords": [
         "2fa"
+      ],
+      "preferences": [
+        {
+          "name": "pasteMethod",
+          "type": "dropdown",
+          "title": "Paste Method",
+          "description": "How to enter the code. Use Type as Keystrokes for fields that block paste or use one input per digit.",
+          "default": "paste",
+          "required": false,
+          "data": [
+            { "title": "Paste", "value": "paste" },
+            { "title": "Type as Keystrokes", "value": "type" },
+            { "title": "Copy Only", "value": "copy" }
+          ]
+        }
       ]
     }
   ],

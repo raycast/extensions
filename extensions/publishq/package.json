@@ -1,0 +1,104 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "publishq",
+  "title": "PublishQ",
+  "description": "Create, schedule and publish social media posts with PublishQ, and browse your posts, media library, connected accounts and plan usage.",
+  "icon": "extension-icon.png",
+  "author": "alexand.ro",
+  "categories": [
+    "Communication",
+    "Productivity"
+  ],
+  "keywords": [
+    "social media",
+    "schedule",
+    "post",
+    "twitter",
+    "linkedin",
+    "bluesky",
+    "threads",
+    "instagram",
+    "tiktok",
+    "youtube"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "preferences": [
+    {
+      "name": "apiKey",
+      "title": "API Key",
+      "description": "Your PublishQ API key. Create one at publishq.com/app/api-keys with the posts:read, posts:write, accounts:read, workspaces:read, workspaces:write, media:read and media:write scopes.",
+      "type": "password",
+      "placeholder": "pq_live_...",
+      "required": true
+    }
+  ],
+  "commands": [
+    {
+      "name": "create-post",
+      "title": "Create Post",
+      "subtitle": "PublishQ",
+      "description": "Write a post and save it as a draft, schedule it, or publish it now on your connected accounts.",
+      "mode": "view"
+    },
+    {
+      "name": "search-posts",
+      "title": "Search Posts",
+      "subtitle": "PublishQ",
+      "description": "Browse your posts by status with their media and stats, edit, reschedule, publish or retry them.",
+      "mode": "view"
+    },
+    {
+      "name": "search-media",
+      "title": "Search Media",
+      "subtitle": "PublishQ",
+      "description": "Browse the images and videos in your PublishQ media library and start a post with one.",
+      "mode": "view"
+    },
+    {
+      "name": "list-accounts",
+      "title": "List Accounts",
+      "subtitle": "PublishQ",
+      "description": "See the social accounts connected to PublishQ, by workspace, with their followers and stats.",
+      "mode": "view"
+    },
+    {
+      "name": "create-workspace",
+      "title": "Create Workspace",
+      "subtitle": "PublishQ",
+      "description": "Create a PublishQ workspace to keep a set of accounts together.",
+      "mode": "view"
+    },
+    {
+      "name": "show-usage",
+      "title": "Show Usage",
+      "subtitle": "PublishQ",
+      "description": "See your plan, this cycle's posts, accounts, storage and today's posts per platform.",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@publishq/sdk": "^1.1.1",
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.2",
+    "typescript": "~6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

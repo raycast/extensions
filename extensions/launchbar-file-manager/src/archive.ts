@@ -39,9 +39,13 @@ export async function compressOne(
   const dest = await uniqueDest(destDir, `${base}.zip`);
   const st = await fs.lstat(srcPath);
   if (st.isSymbolicLink() || st.isFile()) {
-    await execFileAsync("ditto", ["-c", "-k", "--sequesterRsrc", base, dest], {
-      cwd: path.dirname(srcPath),
-    });
+    await execFileAsync(
+      "ditto",
+      ["-c", "-k", "--sequesterRsrc", `./${base}`, dest],
+      {
+        cwd: path.dirname(srcPath),
+      },
+    );
     return { dest };
   }
   // Directories: stage so the folder itself (not just its contents) is kept.
@@ -49,9 +53,13 @@ export async function compressOne(
   try {
     const name = await uniqueBasename(stage, base);
     await fs.cp(srcPath, path.join(stage, name), { recursive: true });
-    await execFileAsync("ditto", ["-c", "-k", "--sequesterRsrc", name, dest], {
-      cwd: stage,
-    });
+    await execFileAsync(
+      "ditto",
+      ["-c", "-k", "--sequesterRsrc", `./${name}`, dest],
+      {
+        cwd: stage,
+      },
+    );
     return { dest };
   } finally {
     await fs.rm(stage, { recursive: true, force: true });
@@ -86,9 +94,13 @@ export async function compressMany(
     }
     // ditto -c -k accepts only ONE source, so multi-item archives use
     // `zip -r -y` (symlinks stored as links, spaces handled via argv).
-    await execFileAsync("zip", ["-q", "-r", "-y", dest, ...stagedNames], {
-      cwd: stage,
-    });
+    await execFileAsync(
+      "zip",
+      ["-q", "-r", "-y", dest, ...stagedNames.map((n) => `./${n}`)],
+      {
+        cwd: stage,
+      },
+    );
     return { dest };
   } finally {
     await fs.rm(stage, { recursive: true, force: true });

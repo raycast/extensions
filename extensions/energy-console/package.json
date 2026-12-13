@@ -44,6 +44,84 @@
       "label": "Include offline devices",
       "required": false,
       "default": true
+    },
+    {
+      "name": "batteryDisplay",
+      "title": "Battery Widget Display",
+      "description": "Choose how the Battery Levels widget shows percentages.",
+      "type": "dropdown",
+      "required": false,
+      "default": "ring",
+      "data": [
+        {
+          "value": "ring",
+          "title": "Rings"
+        },
+        {
+          "value": "dial",
+          "title": "Dials"
+        },
+        {
+          "value": "numbers",
+          "title": "Numbers"
+        }
+      ]
+    },
+    {
+      "name": "batteryDeviceFilter",
+      "title": "Battery Widget Devices",
+      "description": "Show reporting devices whose name or serial contains this text. Leave blank for all.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "Device name or serial"
+    },
+    {
+      "name": "batteryShowPower",
+      "title": "Battery Widget Details",
+      "description": "Include reported power in the battery tooltip.",
+      "type": "checkbox",
+      "label": "Show input and output watts",
+      "required": false,
+      "default": true
+    },
+    {
+      "name": "watchedDeviceSerial",
+      "title": "Device Watch Serial Number",
+      "description": "Optional exact serial number. Leave blank to use Choose Watched Device.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "Use device picker"
+    },
+    {
+      "name": "watchReadings",
+      "title": "Device Watch Readings",
+      "description": "Choose the measurements shown for the watched device.",
+      "type": "dropdown",
+      "required": false,
+      "default": "all",
+      "data": [
+        {
+          "value": "all",
+          "title": "Charge, input and output"
+        },
+        {
+          "value": "charge",
+          "title": "Battery charge only"
+        },
+        {
+          "value": "power",
+          "title": "Input and output only"
+        }
+      ]
+    },
+    {
+      "name": "watchShowChargeRing",
+      "title": "Device Watch Display",
+      "description": "Draw a ring beside the battery percentage.",
+      "type": "checkbox",
+      "label": "Show battery charge ring",
+      "required": false,
+      "default": true
     }
   ],
   "commands": [
@@ -83,6 +161,12 @@
       "description": "Keep battery levels and current power flow in the menu bar.",
       "mode": "menu-bar",
       "interval": "5m"
+    },
+    {
+      "name": "choose-watched-device",
+      "title": "Choose Watched Device",
+      "description": "Select the device shown in the Device Watch widget.",
+      "mode": "view"
     }
   ],
   "tools": [
@@ -276,7 +360,8 @@
     ]
   },
   "dependencies": {
-    "@raycast/api": "2.3.1",
+    "@raycast/api": "2.16.0",
+    "@raycast/utils": "2.3.1",
     "react": "19.3.0"
   },
   "devDependencies": {
@@ -293,5 +378,19 @@
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
     "publish": "npx @raycast/api@latest publish"
-  }
+  },
+  "widgets": [
+    {
+      "name": "battery-levels",
+      "title": "Battery Levels",
+      "description": "Check the lowest reported battery levels across your online devices.",
+      "interval": "5m"
+    },
+    {
+      "name": "device-watch",
+      "title": "Device Watch",
+      "description": "Follow the charge and power readings of one selected EcoFlow device.",
+      "interval": "5m"
+    }
+  ]
 }

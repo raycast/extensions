@@ -1,5 +1,12 @@
 # Shape Calendar Changelog
 
+## [Training Widgets] - 2026-12-11
+
+- Add Today & Next, showing today's workouts and the next planned session
+- Add Readiness, Recovery Snapshot, and Training Load widgets to Root Search
+- Open workouts and Training Status from widget actions, or refresh their data
+- Share fresh Training Status readings with widgets and show cached data when refreshes fail
+
 ## [Bundled Shape MCP] - 2026-11-27
 
 - Use Shape's hosted MCP server for Raycast AI, with OAuth sign-in managed by Raycast

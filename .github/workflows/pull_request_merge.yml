@@ -115,7 +115,25 @@ jobs:
         with:
           pull_request_number: "${{ inputs.pr_number }}"
       - name: Checkout PR
-        run: gh pr checkout ${{ github.event.inputs.pr_number }}
+        env:
+          PR_NUMBER: ${{ inputs.pr_number }}
+        run: |
+          pr_head=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.head')
+          repo=$(jq -er .repo.full_name <<< "$pr_head")
+          branch=$(jq -er .ref <<< "$pr_head")
+          expected=$(jq -er .sha <<< "$pr_head")
+
+          # The upstream refs/pull/<number>/head can lag behind the source branch.
+          git remote add pr-head "https://github.com/$repo.git"
+          git fetch --no-tags --depth=1 --filter=blob:none pr-head "refs/heads/$branch"
+          actual=$(git rev-parse FETCH_HEAD)
+          if [[ "$actual" != "$expected" ]]; then
+            echo "::error::PR #$PR_NUMBER expected $expected but fetched $actual. Run the merge again."
+            exit 1
+          fi
+          git checkout --detach "$actual"
+          echo "PR_HEAD_REPO=$repo" >> "$GITHUB_ENV"
+          echo "PR_HEAD_BRANCH=$branch" >> "$GITHUB_ENV"
       - name: Update CHANGELOG.md
         id: update_changelog
         run: |
@@ -219,16 +237,11 @@ jobs:
 
       - name: Commit changes
         id: commit_changes
+        env:
+          PR_NUMBER: ${{ inputs.pr_number }}
         run: |
-          pr_info=$(gh pr view ${{ github.event.inputs.pr_number }} --json headRefName,headRepository,headRepositoryOwner,maintainerCanModify,url)
-          echo "$pr_info"
-
-          can_modify=$(echo "$pr_info" | jq -r .maintainerCanModify)
-          pr_branch=$(echo "$pr_info" | jq -r .headRefName)
-          pr_repo_name=$(echo "$pr_info" | jq -r .headRepository.name)
-          pr_repo_owner=$(echo "$pr_info" | jq -r .headRepositoryOwner.login)
-
           if ! [[ -z $(git status -s .) ]] ; then
+            can_modify=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json maintainerCanModify --jq .maintainerCanModify)
             if [[ "$can_modify" == "false" ]]; then
               error="Edits from maintainers are disabled."
               echo "$error"
@@ -264,8 +277,8 @@ jobs:
             git status .
             git commit --message "$commit_msg"
 
-            if ! git push https://${{ env.GITHUB_TOKEN }}@github.com/"$pr_repo_owner"/"$pr_repo_name".git HEAD:"$pr_branch"; then
-              echo "::error::Couldn't push to $pr_repo_owner/$pr_repo_name. Either the author pushed new commits since this run started (run the merge again), or the PR comes from an organization-owned fork, which never accepts maintainer edits (ask the author to apply these changes or to open the PR from a personal fork)."
+            if ! git push "https://${GITHUB_TOKEN}@github.com/$PR_HEAD_REPO.git" "HEAD:refs/heads/$PR_HEAD_BRANCH"; then
+              echo "::error::Couldn't push to $PR_HEAD_REPO:$PR_HEAD_BRANCH. Either the author pushed new commits while this run was going (run the merge again), or the PR comes from an organization-owned fork, which never accepts maintainer edits (ask the author to apply these changes or to open the PR from a personal fork)."
               exit 1
             fi
             echo "Pushed changes."
@@ -275,10 +288,25 @@ jobs:
             echo "changes_pushed=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Sleep for 30 seconds
+      # The merge below passes --match-head-commit, so GitHub has to report the pushed commit as the
+      # PR head first. Poll for that instead of sleeping a fixed time.
+      - name: Wait for GitHub to register the push
         if: steps.commit_changes.outputs.changes_pushed == 'true'
-        run: sleep 30
-        shell: bash
+        env:
+          PR_NUMBER: ${{ inputs.pr_number }}
+        run: |
+          set -euo pipefail
+          want=$(git rev-parse HEAD)
+          for i in $(seq 1 45); do
+            pr=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json headRefOid,mergeable)
+            if [[ $(jq -r .headRefOid <<< "$pr") == "$want" && $(jq -r .mergeable <<< "$pr") != "UNKNOWN" ]]; then
+              echo "PR head is $want after $i checks"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::GitHub didn't register $want as the PR head within 90s. Run the merge again."
+          exit 1
 
       # --repo stops gh from switching the local checkout to main and pulling it after the merge,
       # which took up to 13 minutes on this repo while holding the merge queue.
