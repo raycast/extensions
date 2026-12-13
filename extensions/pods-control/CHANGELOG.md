@@ -1,5 +1,10 @@
 # Pods Control Changelog
 
+## [New Pods Status widget icons and clearer status subtitle] - {PR_MERGE_DATE}
+
+- Give Listening Mode and Conversation Awareness their own icons in the Pods Status widget
+- Show On or Off next to CA (Conversation Awareness) in the Refresh Pods Status subtitle
+
 ## [Add Pods Status widget] - 2026-12-13
 
 - Add the Pods Status widget, which shows the name, listening mode, and Conversation Awareness of the connected device in Root Search. Click a row to cycle the listening mode or toggle Conversation Awareness
