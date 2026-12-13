@@ -1,6 +1,6 @@
 # TrackTimer Changelog
 
-## [Recent Timers] - {PR_MERGE_DATE}
+## [Recent Timers] - 2026-12-13
 
 - Show the five most recent timers you can restart, skipping the running timer and archived work.
 - Load up to five more distinct timers at a time.
