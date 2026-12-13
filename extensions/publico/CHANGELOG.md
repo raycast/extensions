@@ -1,10 +1,29 @@
 # Público Changelog
 
+## [Read Articles and Follow a Topic] - {PR_MERGE_DATE}
+
+### Changed
+
+- **`Enter` now opens articles inside Raycast.** It used to open them in your browser, which is now `Cmd Enter`. To swap the two back, set `Open Articles In` to `Browser` in the extension's preferences. Widgets still open your browser.
+- **`Browse Topic` is now `Search News`.** It still finds Público's topics, not words inside articles. Typing `browse topic` still brings it up, and your aliases and hotkeys keep working.
+- **`Browse Latest News` follows `Max Articles`.** It always showed 10 articles; now it shows 25 or 50 if you choose them.
+- **Article details show the photo beside the summary.** The keyword tags are now grey.
+- **Widget ages are clearer for older articles.** A date from another year now includes the year, and hovering over any age shows the full date and time.
+
+### Added
+
+- **`Read Article` shows an article inside Raycast.** You see what Público shows a visitor who isn't signed in: free articles in full, and the opening of those for subscribers, with a link to continue on publico.pt.
+- **`Público Topic`, a second widget, follows one topic.** Add it from Manage Widgets, then type a topic such as `Cinema` under Configure Widget.
+
+### Fixed
+
+- **The `Público` widget stopped at 10 headlines on `Latest`.** It now shows up to 12, as it does for the other feeds.
+
 ## [Público Widget and Fixes] - 2026-12-13
 
 ### Added
 
-- **A Público widget for the top of Raycast.** Add it from Manage Widgets to see up to 12 headlines, each with its picture and how long ago it was published. It shows the latest news by default; choose Popular or any of the 33 sections under Configure Widget. Click a headline to open it, or use its menu to copy the link or title, or to open the matching Browse command.
+- **A Público widget for the top of Raycast.** Add it from Manage Widgets to see up to 12 headlines, each with its picture and how long ago it was published. It shows the latest news by default; choose Popular or any of the 33 sections under Configure Widget. Click a headline to open it, or right-click the widget to open the matching Browse command.
 
 ### Changed
 

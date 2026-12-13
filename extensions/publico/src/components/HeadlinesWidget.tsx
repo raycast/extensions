@@ -1,23 +1,25 @@
 import { Action, ActionPanel, Icon, Widget } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { WIDGET_ITEM_LIMIT, WidgetFeed } from "../widgetFeeds";
-import { openBrowseCommand } from "../widgetActions";
+import { openFeedCommand } from "../widgetActions";
 import {
   getArticleDate,
   getArticleIcon,
   getArticleUrl,
+  resolvePublishedDate,
   stripHtml,
 } from "../utils/article";
 import { formatAge } from "../utils/formatDate";
 import { getShortErrorMessage } from "../utils/errors";
 import { UNTITLED_ARTICLE } from "../constants";
 
-function BrowseAction({ feed }: { feed: WidgetFeed }) {
+function commandAction(feed: WidgetFeed) {
   return (
     <Action
-      title={`Open Browse ${feed.label}`}
+      key="command"
+      title={`Open ${feed.commandTitle}`}
       icon={Icon.List}
-      onAction={() => openBrowseCommand(feed)}
+      onAction={() => openFeedCommand(feed)}
     />
   );
 }
@@ -36,6 +38,16 @@ export function HeadlinesWidget({ feed }: { feed: WidgetFeed }) {
   const articles = (data ?? []).slice(0, WIDGET_ITEM_LIMIT);
   const errorMessage = getShortErrorMessage(error);
 
+  // Clicking the card runs its first action.
+  const cardActions = [
+    commandAction(feed),
+    <Action.OpenInBrowser key="web" title={feed.webTitle} url={feed.webUrl} />,
+  ];
+  const isEmpty = !isLoading && !errorMessage && articles.length === 0;
+  if (isEmpty && feed.webFirstWhenEmpty) {
+    cardActions.reverse();
+  }
+
   return (
     <Widget.List
       layout="rows"
@@ -49,11 +61,7 @@ export function HeadlinesWidget({ feed }: { feed: WidgetFeed }) {
               onAction={() => revalidate()}
             />
           ) : null}
-          <BrowseAction feed={feed} />
-          <Action.OpenInBrowser
-            title={`Open ${feed.label} in Browser`}
-            url={feed.webUrl}
-          />
+          {cardActions}
         </ActionPanel>
       }
     >
@@ -64,8 +72,8 @@ export function HeadlinesWidget({ feed }: { feed: WidgetFeed }) {
         />
       ) : (
         <Widget.EmptyState
-          title={`No ${feed.label} Articles Right Now`}
-          subtitle="Check back soon."
+          title={feed.emptyTitle}
+          subtitle={feed.emptySubtitle}
         />
       )}
       {articles.map((article) => {
@@ -83,13 +91,22 @@ export function HeadlinesWidget({ feed }: { feed: WidgetFeed }) {
               value: getArticleIcon(article),
               tooltip: article.rubrica?.trim() || feed.label,
             }}
-            accessories={date ? [{ text: formatAge(date, now) }] : []}
+            accessories={
+              date
+                ? [
+                    {
+                      text: formatAge(date, now),
+                      tooltip: resolvePublishedDate(article),
+                    },
+                  ]
+                : []
+            }
             actions={
               <ActionPanel>
                 <Action.OpenInBrowser url={url} />
                 <Action.CopyToClipboard title="Copy URL" content={url} />
                 <Action.CopyToClipboard title="Copy Title" content={title} />
-                <BrowseAction feed={feed} />
+                {commandAction(feed)}
               </ActionPanel>
             }
           />
