@@ -60,6 +60,20 @@ test("accepts kernel_task (PID 0) and attributes it to the kernel", () => {
   assert.doesNotMatch(result.note ?? "", /exited/);
 });
 
+test("lists kernel_task as its own process although ps has no PID 0", () => {
+  const kernel = (bytesIn: number): Counters => ({ pid: 0, name: "kernel_task", bytesIn, bytesOut: 0 });
+  const session = new UsageSession();
+  session.ingest(sample(0, [kernel(0)]), processes, catalog, 501);
+  const result = session.ingest(sample(1000, [kernel(4000)]), processes, catalog, 501);
+  assert.ok(result);
+  assert.equal(result.apps[0].downloadBps, 4000);
+  assert.deepEqual(
+    result.apps[0].processes.map((info) => [info.name, info.pid, info.downloadBps]),
+    [["kernel_task", 0, 4000]],
+  );
+  assert.equal(canQuitApp(result.apps[0]), false);
+});
+
 test("keeps accepting complete rows after an idle flush until a header or exit", () => {
   const frames: RawSample[] = [];
   const decoder = new NettopDecoder((frame) => frames.push(frame));

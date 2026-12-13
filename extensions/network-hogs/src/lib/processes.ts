@@ -35,6 +35,9 @@ export function outerAppPath(executable: string): string | null {
 
 type Attribution = Pick<AppUsage, "id" | "name" | "identity" | "isSystem" | "note">;
 
+/** Stands in for the ps entry of nettop's kernel_task row: ps does not list PID 0. */
+export const kernelProcess: ProcessInfo = { pid: 0, ppid: 0, uid: 0, startedAt: "", executable: "kernel_task" };
+
 export function attributeProcess(
   row: Counters,
   processes: Map<number, ProcessInfo>,
