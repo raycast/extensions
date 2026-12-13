@@ -4,7 +4,7 @@ import { getBrowserWindows } from "./browsers/client";
 import { createBrowserSnapshot, windowsForInstallation, type BrowserSnapshot } from "./browsers/snapshot";
 import { withEarlySearchTabs } from "./browsers/search-snapshot";
 import type { Window } from "./windows";
-import { observeSearchView, onSearchSessionEnd, searchViewSnapshot } from "./browsers/search-session";
+import { observeSearchView, onSearchSessionEnd, searchViewState } from "./browsers/search-session";
 import type { BrowserConfig, BrowserWindow } from "./browsers/types";
 
 const noSubscription = () => () => {};
@@ -32,7 +32,7 @@ export function useBrowserList<T extends BrowserWindow[] | BrowserWindow | null>
   const isSearch = browser.engine === "search";
   const live = useSyncExternalStore(
     isSearch ? observeSearchView : noSubscription,
-    isSearch ? searchViewSnapshot : noSnapshot,
+    isSearch ? searchViewState : noSnapshot,
   );
   useEffect(() => {
     if (browser.engine !== "search") return;
@@ -43,10 +43,11 @@ export function useBrowserList<T extends BrowserWindow[] | BrowserWindow | null>
   }, [browser.engine, revalidate]);
   if (!isSearch) return { ...result, isPreview: false };
   const { installation } = browser;
-  const selectOwned = (windows: BrowserWindow[]) =>
-    select(installation ? windowsForInstallation(windows, installation) : windows);
   if (live === null) return { ...result, data: undefined, isPreview: false };
-  if (live !== undefined) return { ...result, data: selectOwned(live), isPreview: false };
+  if (live !== undefined) {
+    const windows = installation ? windowsForInstallation(live.windows, installation, live.native) : live.windows;
+    return { ...result, data: select(windows), isPreview: false };
+  }
 
   // A transient failure can reuse this session's last live result, including
   // an empty list. Neither a cached result nor a navigation seed can revive expired tabs.
@@ -56,7 +57,8 @@ export function useBrowserList<T extends BrowserWindow[] | BrowserWindow | null>
       : initialData;
   const data = result.isLoading || result.error ? previous : result.data;
   if (installation && data) {
-    return { ...result, data: selectOwned(Array.isArray(data) ? data : [data]), isPreview: false };
+    const windows = windowsForInstallation(Array.isArray(data) ? data : [data], installation);
+    return { ...result, data: select(windows), isPreview: false };
   }
   const isPreview = data === undefined && result.isLoading && !result.error && preview !== undefined;
   return { ...result, data: isPreview ? preview : data, isPreview };

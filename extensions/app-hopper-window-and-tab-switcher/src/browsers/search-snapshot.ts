@@ -57,7 +57,7 @@ export function withEarlySearchTabs(
   let clear: (() => void) | undefined;
   void readBridge(browser, [owner], wait).then((rows) => {
     if (wait.aborted || rows.length !== 1) return;
-    clear = offerSearchTabs([{ id: String(owner.id), title: owner.title, ...rows[0] }], version);
+    clear = offerSearchTabs([{ id: String(owner.id), title: owner.title, ...rows[0] }], version, [owner]);
   });
   return complete.finally(() => {
     pending.abort();
@@ -101,7 +101,7 @@ export async function readSearchSnapshot(
     const latest = searchSessionSnapshot();
     if (latest && latest !== before && version === searchSessionVersion()) return latest;
     const snapshot = withNativeWindowState(attachSearchBridge(windows, native, rows, counts), native);
-    rememberSearchTabs(snapshot, version);
+    rememberSearchTabs(snapshot, version, native);
     return snapshot;
   } finally {
     pending.abort();

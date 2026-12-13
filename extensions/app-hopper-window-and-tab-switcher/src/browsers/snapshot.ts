@@ -36,8 +36,14 @@ export function createBrowserSnapshot(browser: BrowserConfig, data: BrowserSnaps
 }
 
 /** Root results and live drill-downs must agree on who owns a shared browser row. */
-export function windowsForInstallation(windows: BrowserWindow[], installation: BrowserInstallation) {
-  const owners = new Map(installation.windows.map((win) => [String(win.id), win.pid]));
+export function windowsForInstallation(
+  windows: BrowserWindow[],
+  installation: BrowserInstallation,
+  native = installation.windows,
+) {
+  const owners = new Map(
+    native.filter((win) => installation.pids.includes(win.pid)).map((win) => [String(win.id), win.pid]),
+  );
   return windows.filter((window) => {
     const pid = window.browserProcess?.pid ?? window.windowOnlyPID;
     if (pid !== undefined && !installation.pids.includes(pid)) return false;
