@@ -18,6 +18,7 @@ import { useMemo } from "react";
 
 import { getGitHubClient } from "./api/githubClient";
 import { getBoundedPreferenceNumber } from "./components/Menu";
+import { getGitHubHost } from "./helpers/github-host-preference";
 import {
   getGitHubIcon,
   getGitHubURL,
@@ -26,7 +27,6 @@ import {
   getNotificationTooltip,
   Notification,
 } from "./helpers/notifications";
-import { getGitHubHost } from "./helpers/github-host-preference";
 import { withGitHubClient } from "./helpers/withGithubClient";
 import { useViewer } from "./hooks/useViewer";
 
