@@ -1,6 +1,6 @@
 # TP-Link Router Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-13
 
 - Admin Panel: every page of the router's Advanced menu in one list, with the same names and order, and menus you can show expanded
 - Status, Network, Wireless, Security, NAT Forwarding, VPN Server and System Tools commands that open one menu expanded
