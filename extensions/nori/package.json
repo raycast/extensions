@@ -113,5 +113,5 @@
       "description": "Add a selected song to an existing playlist."
     }
   ],
-  "license": "AGPL-3.0-or-later"
+  "license": "MIT"
 }
