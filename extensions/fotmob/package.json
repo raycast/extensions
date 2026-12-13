@@ -7,10 +7,12 @@
   "icon": "command-icon.png",
   "author": "iamlas",
   "contributors": [
-    "j3lte",
     "Antitoxic9639",
     "guztaver",
     "pernielsentikaer"
+  ],
+  "pastContributors": [
+    "j3lte"
   ],
   "categories": [
     "News",

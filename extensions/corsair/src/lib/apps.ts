@@ -5,7 +5,6 @@ export const HUB_URL = "https://hub.corsair.dev";
 export const hubLinks = {
   home: `${HUB_URL}/me`,
   apps: `${HUB_URL}/me`,
-  routines: `${HUB_URL}/me/workflows`,
   billing: `${HUB_URL}/me/billing`,
   activity: `${HUB_URL}/me/activity`,
 };

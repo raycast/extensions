@@ -271,7 +271,12 @@ export class ArgoClient {
 
     switch (response.status) {
       case 401:
-        return new AuthError(`The session for ${host} is not valid any more. Log in again.`, this.instance.id, host);
+        return new AuthError(
+          `The session for ${host} is not valid any more. Log in again.`,
+          this.instance.id,
+          host,
+          true,
+        );
       case 403:
         return new ForbiddenError(
           `Your account is not allowed to do this on ${this.instance.name}.${detail ? ` ${detail}` : ""}`,

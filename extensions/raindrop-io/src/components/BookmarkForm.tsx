@@ -123,13 +123,22 @@ export const BookmarkForm = (props: BookmarkFormProps) => {
     }
   }, [props.defaultLink, setValue]);
 
+  const defaultTitle = props.defaultValues?.title;
+
   useEffect(() => {
-    if (props.defaultLink) {
-      getLinkTitle(props.defaultLink).then((title) => {
-        setValue("title", title);
-      });
+    if (!props.defaultLink) {
+      return;
     }
-  }, [props.defaultLink]);
+    // Remember the link so blurring the unchanged link field doesn't refetch and overwrite the title
+    linkRef.current = props.defaultLink;
+    if (defaultTitle) {
+      setValue("title", defaultTitle);
+      return;
+    }
+    getLinkTitle(props.defaultLink).then((title) => {
+      setValue("title", title);
+    });
+  }, [props.defaultLink, defaultTitle]);
 
   return (
     <Form

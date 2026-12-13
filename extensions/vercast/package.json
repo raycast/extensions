@@ -504,14 +504,14 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.104.20",
+    "@raycast/api": "^2.16.1",
     "@raycast/utils": "^2.2.7",
     "swr": "^2.4.2"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
-    "@types/node": "^26.0.1",
-    "@types/react": "^19.2.17",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
     "eslint": "^10.6.0",
     "react": "^19.2.7",
     "typescript": "~5.8.3",
@@ -529,5 +529,19 @@
   "platforms": [
     "macOS",
     "Windows"
+  ],
+  "widgets": [
+    {
+      "name": "deployments",
+      "title": "Vercel Deployments",
+      "description": "Latest Production and Preview deployment states.",
+      "interval": "15m"
+    },
+    {
+      "name": "ai-gateway-usage",
+      "title": "AI Gateway Usage",
+      "description": "Team AI Gateway requests, tokens and spend from the last 12 hours.",
+      "interval": "15m"
+    }
   ]
 }

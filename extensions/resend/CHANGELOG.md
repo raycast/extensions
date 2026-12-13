@@ -1,5 +1,16 @@
 # Resend Changelog
 
+## [Unread Emails Widget Improvements] - 2026-12-10
+
+- Clicking an email in the Unread Emails widget opens its thread instead of the inbox list
+- Show each email's sender and inbox in a tooltip on its icon, so the subject gets the full row
+
+## [Widgets] - 2026-12-10
+
+- Add an Unread Emails widget with unread email from every inbox or only the ones you choose, and a Mark as Read action
+- Add an Email Metrics widget with emails sent and delivery, open, click, bounce, and complaint rates
+- Upgrade Raycast API to 2.16.0
+
 ## [Inboxes, Usage, Suppressions, and Automations] - 2026-12-02
 
 - Add an Inboxes command to browse inboxes, filter threads by folder, search, mark threads read or unread, archive or trash them, and reply or reply all
