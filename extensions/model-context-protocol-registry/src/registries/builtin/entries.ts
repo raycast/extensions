@@ -5394,6 +5394,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://calendar.lumman.co/mcp",
   },
   {
+    name: "multi-drive",
+    title: "Multi Drive",
+    description:
+      "Multi Drive puts all your own OneDrives and Dropboxes in Raycast at once. One question searches every drive - by name, by the words inside or by when a file changed. It reads Word, Excel, PowerPoint and PDF files, and moves and renames files and makes folders, never deleting one; any drive can be read only. Hosted remote server with OAuth 2.1 sign-in, no API key to paste.",
+    icon: "https://lumman.co/icon-drive-512.png",
+    homepage: "https://lumman.co/mcp/multi-drive",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://drive.lumman.co/mcp"],
+    },
+    remoteUrl: "https://drive.lumman.co/mcp",
+  },
+  {
     name: "multi-mail",
     title: "Multi Mail",
     description:
