@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Improvado MCP Server] - {PR_MERGE_DATE}
+## [Add Improvado MCP Server] - 2026-12-13
 
 - Add Improvado MCP for comparing ad spend and conversions, with direct Streamable HTTP and OAuth in Raycast and the mcp-remote fallback for other clients.
 
