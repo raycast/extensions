@@ -1,0 +1,4 @@
+# Invalid JSON on purpose: the parser test fixture for a damaged file.
+fixtures/malformed.json
+dist/
+raycast-env.d.ts
