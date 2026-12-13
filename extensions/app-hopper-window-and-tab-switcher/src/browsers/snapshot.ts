@@ -1,5 +1,5 @@
 import type { Window } from "../windows";
-import type { BrowserConfig, BrowserSummary, BrowserWindow } from "./types";
+import type { BrowserConfig, BrowserSummary, BrowserTab, BrowserWindow } from "./types";
 
 interface BrowserSnapshotData {
   /** Omitted data requests live discovery; [] is a known empty native observation. */
@@ -15,12 +15,16 @@ export interface BrowserSnapshot extends BrowserSnapshotData {
 
 /** Keep browser data paired with the native snapshot used to discover it. */
 export function createBrowserSnapshot(browser: BrowserConfig, data: BrowserSnapshotData = {}): BrowserSnapshot {
-  const nativeWindows = data.nativeWindows?.filter((window) => window.app === browser.appName);
+  const nativeWindows = data.nativeWindows?.filter(
+    (window) =>
+      window.app === browser.appName &&
+      (!browser.appPath || !window.bundlePath || window.bundlePath === browser.appPath),
+  );
   return {
     ...data,
     browser,
     nativeWindows,
-    key: JSON.stringify([browser.id, browser.appName, browser.engine, nativeWindows]),
+    key: JSON.stringify([browser.id, browser.appName, browser.engine, browser.appPath, nativeWindows]),
   };
 }
 
@@ -52,6 +56,20 @@ export function summarizeBrowserWindows(windows: BrowserWindow[]): BrowserSummar
   return { windows: windows.length, tabs: single && !single.tabListUnavailable ? single.tabs.length : undefined };
 }
 
+export function samePage(previous: BrowserTab, tab: BrowserTab) {
+  return (
+    tab.title === previous.title &&
+    tab.url === previous.url &&
+    (previous.workspaceId ? tab.workspaceId === previous.workspaceId : tab.workspace === previous.workspace)
+  );
+}
+
+export function uniqueMatchingTab(window: BrowserWindow, previous: BrowserTab) {
+  if (!previous.url) return undefined;
+  const matches = [...window.tabs, ...(window.urlSearchTabs ?? [])].filter((tab) => samePage(previous, tab));
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
 /** Retain enrichment only for the same native window/process identities. */
 export function retainBrowserSnapshot(previous: BrowserSnapshot, nativeWindows: Window[]): BrowserSnapshot {
   const next = createBrowserSnapshot(previous.browser, { nativeWindows });
@@ -78,4 +96,19 @@ export function retainBrowserSnapshot(previous: BrowserSnapshot, nativeWindows: 
       tabs: after.length === 1 && retained.length === 1 ? summarizeBrowserWindows(retained).tabs : undefined,
     },
   };
+}
+
+export function withNativeWindowState(windows: BrowserWindow[], nativeWindows: Window[]) {
+  // Match window state by verified native identity; unmapped bridge IDs receive only app-wide facts.
+  const allHidden = nativeWindows.length > 0 && nativeWindows.every((window) => window.isHidden === true);
+  const allMinimized = nativeWindows.length > 0 && nativeWindows.every((window) => window.isMinimized === true);
+  return windows.map((window) => {
+    const native = nativeWindows.find((candidate) => String(candidate.id) === (window.nativeWindowId ?? window.id));
+    return {
+      ...window,
+      space: window.space ?? (native?.space && native.space > 0 ? native.space : undefined),
+      isHidden: native?.isHidden ?? (allHidden ? true : undefined),
+      isMinimized: native?.isMinimized ?? (allMinimized ? true : undefined),
+    };
+  });
 }

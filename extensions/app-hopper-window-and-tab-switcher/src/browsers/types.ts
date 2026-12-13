@@ -37,8 +37,6 @@ export interface BrowserWindow extends WindowState {
   browserProcess?: BrowserProcessIdentity;
   isLastFocused?: boolean;
   focusRevision?: number;
-  /** Companion focus remained unchanged across the native scan. */
-  focusVerified?: boolean;
   /** Unresolved native observation that may describe one of these companion windows. */
   possibleDuplicateOf?: string[];
 }
