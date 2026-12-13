@@ -1,5 +1,6 @@
 import { Color, Detail, Icon, type Image } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
+import { useRef } from "react";
 import { pathToFileURL } from "url";
 
 import { exportThumbnail } from "./api/export";
@@ -48,15 +49,21 @@ const EXPOSURE_STYLE: Record<keyof Exposure, Omit<Tag, "text">> = {
 export function PhotoDetails({ asset, files, previousApp, locale }: Props) {
   const { data, isLoading, error } = usePromise(assetDetails, [asset]);
   // A photo the library keeps no preview of gets the thumbnail the grid exports, cached on disk.
-  const { data: exported } = usePromise(exportThumbnail, [asset], {
-    execute: !files.preview && !files.thumbnail && asset.kind === "photo",
-    onError: () => undefined,
-  });
+  const needsExport = !files.preview && !files.thumbnail && asset.kind === "photo";
+  const abortable = useRef<AbortController | null>(null);
+  const { data: exported, isLoading: exportRunning } = usePromise(
+    (item: Asset) => exportThumbnail(item, abortable.current?.signal),
+    [asset],
+    { abortable, execute: needsExport, onError: () => undefined },
+  );
+  const exporting = needsExport && exportRunning;
   const image = files.preview ?? files.thumbnail ?? exported;
   // Parentheses would end Markdown's link early: encode them like the spaces pathToFileURL encodes.
   const markdown = image
     ? `![Preview](${pathToFileURL(image).href.replace(/\(/g, "%28").replace(/\)/g, "%29")}?raycast-height=350)`
-    : `Photos keeps no preview of this ${asset.kind} on this Mac.`;
+    : exporting
+      ? "Exporting a preview from Photos…"
+      : `Photos keeps no preview of this ${asset.kind} on this Mac.`;
   const exposure = data ? exposureParts(data.exposure, locale) : [];
   const place = data?.place;
   const hasCamera = Boolean(data?.camera || data?.lens || exposure.length);
@@ -65,7 +72,7 @@ export function PhotoDetails({ asset, files, previousApp, locale }: Props) {
   return (
     <Detail
       navigationTitle={asset.filename}
-      isLoading={isLoading}
+      isLoading={isLoading || exporting}
       markdown={markdown}
       metadata={
         <Detail.Metadata>
