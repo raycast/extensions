@@ -4,4 +4,6 @@
 2. Sign in to Oh Dear in your browser and choose a team.
 3. Choose the monitors Raycast can read and click **Allow access**. Both widgets share this connection. You don't need an API key.
 
-Run **Manage Widgets** to add either widget. **Open Issues** starts with all the monitors you shared. To configure a widget, select it and choose **Edit Widget Settings** from its action panel. For **Response Times**, select a monitor or tag and choose **Save Widget Settings**.
+Run **Manage Widgets** to add **Response Times**, **Open Issues**, or both.
+
+For **Response Times**, open the widget's action panel, choose **Edit Widget Settings**, pick a monitor or tag, and select **Save Widget Settings**. **Open Issues** starts with all the monitors you shared.

@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "ohdear",
   "title": "Oh Dear",
-  "description": "Search Oh Dear monitors and see open issues and response times in Raycast.",
+  "description": "Check uptime and response times, see open issues, and search your Oh Dear monitors in Raycast.",
   "icon": "command-icon.png",
   "author": "andreaselia",
   "owner": "oh-dear",
@@ -19,16 +19,16 @@
   "license": "MIT",
   "widgets": [
     {
-      "name": "open-issues",
-      "title": "Open Issues",
-      "description": "See failing checks and warnings across your monitors. To change monitors or filters, select the widget and choose Edit Widget Settings in its action panel.",
-      "interval": "1m"
-    },
-    {
       "name": "response-times",
       "title": "Response Times",
       "description": "See whether your monitors are up and how quickly they respond. To change monitors or time range, select the widget and choose Edit Widget Settings in its action panel.",
       "interval": "5m"
+    },
+    {
+      "name": "open-issues",
+      "title": "Open Issues",
+      "description": "See failing checks and warnings across your monitors. To change monitors or filters, select the widget and choose Edit Widget Settings in its action panel.",
+      "interval": "1m"
     }
   ],
   "commands": [

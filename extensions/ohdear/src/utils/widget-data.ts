@@ -1,7 +1,7 @@
 import { LocalStorage } from "@raycast/api";
 import { fetchOhDear, Monitor, priority, report } from "../api";
 
-export const widgets = { "open-issues": "Open Issues", "response-times": "Response Times" };
+export const widgets = { "response-times": "Response Times", "open-issues": "Open Issues" };
 export type WidgetName = keyof typeof widgets;
 export type Settings = {
   sites: string[];

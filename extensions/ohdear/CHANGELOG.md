@@ -2,11 +2,11 @@
 
 ## [Monitoring Widgets] - {PR_MERGE_DATE}
 
+- Added Response Times and Open Issues to Root Search.
+- Choose Charts or Compact List in Response Times to see up to four charts or nine readings at once.
 - Connect your team once with OAuth to give Search Monitors and both widgets read-only access.
 - Replaced Show Sites with Search Monitors. Search by name, address, or tag, and open reports directly in Oh Dear.
 - Removed Add Site and Remove Site. Manage monitors in Oh Dear instead.
-- Added Open Issues and Response Times to Root Search.
-- Choose Charts or Compact List in Response Times to see up to four charts or nine readings at once.
 - Added Edit Widget Settings to each widget's action panel to configure monitors, tags, and filters separately.
 
 ## [Windows Support and Reliability] - 2026-10-19
