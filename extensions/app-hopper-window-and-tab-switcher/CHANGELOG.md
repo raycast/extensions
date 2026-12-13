@@ -1,6 +1,6 @@
 # App Hopper Changelog
 
-## [App actions and browser tab switching] - {PR_MERGE_DATE}
+## [App actions and browser tab switching] - 2026-12-13
 
 - Press **⌘K** on an app to hide, quit, or force quit it. App Hopper asks before force quitting or quitting multiple instances.
 - Refresh windows and tabs automatically when you reopen Raycast.
