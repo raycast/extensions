@@ -1,6 +1,6 @@
 # Aktar Changelog
 
-## [New Store Screenshots] - {PR_MERGE_DATE}
+## [New Store Screenshots] - 2026-12-13
 
 - The Store screenshots show the current extension
 
