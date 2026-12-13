@@ -3,6 +3,7 @@ import { openMode, useNowCard } from "./now-card";
 
 export default function MailOverview() {
   const { now, isLoading, actions, empty } = useNowCard("now", "No mail to review");
+  const sorting = now && !now.first_run.complete;
   const counts = [
     {
       mode: "messages",
@@ -34,7 +35,7 @@ export default function MailOverview() {
             id={mode}
             title={title}
             icon={icon}
-            accessories={[{ text: total.toLocaleString() }]}
+            accessories={[{ text: sorting && total === 0 ? "Sorting" : total.toLocaleString() }]}
             actions={<ActionPanel>{openMode(mode)}</ActionPanel>}
           />
         ))}
