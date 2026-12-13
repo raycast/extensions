@@ -1,5 +1,7 @@
 # System Monitor Changelog
 
+## [Stop the Menubar Spinning Forever When a Command Stalls] - {PR_MERGE_DATE}
+- Fix the menubar spinning forever when a helper command stalls: execTail now always settles, using SIGKILL and a fail-safe timeout.
 ## [Fix Unit Rollover] - 2026-11-27
 
 - Show sizes and rates that round up to 1024 in the next unit ("1 MB/s" instead of "1024 KB/s")
