@@ -12,7 +12,7 @@ Find conversations on an [OpenHands Agent Server](https://github.com/OpenHands/s
 
 This integration targets the Agent Server conversations API. It was tested with Agent Server 1.69.0 and Agent Canvas 1.54.0. OpenHands Cloud uses a separate API.
 
-## Commands and widget
+## Commands
 
 | Command | What it shows |
 | --- | --- |
@@ -21,6 +21,10 @@ This integration targets the Agent Server conversations API. It was tested with 
 | Running Agents | Conversations in `running`. |
 
 Use ⌘P to change the filter, ⌘R to refresh, Return to open a chat, or ⌘C to copy its link. The action menu can also copy the ID.
+
+## Widget
+
+![OpenHands Agents Widget showing pending approvals and running agents](media/openhands-widget.png)
 
 The widget queries the two server counts independently. A dash means one count was unavailable. If both calls fail, open the command to check configuration. Click a metric to open its filtered list. On narrow cards, scroll to change the visible metric. Raycast refreshes every minute in the background and every 15 seconds while the widget is visible.
 
