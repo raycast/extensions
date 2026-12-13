@@ -1,6 +1,6 @@
 # Tuple Changelog
 
-## [Widgets] - {PR_MERGE_DATE}
+## [Widgets] - 2026-12-13
 
 - Add four Root Search widgets: Current Call, Recent Calls, Pair Now, and Who’s Pairing.
 - Add Copy Transcript to recorded calls, which copies only what was said.
