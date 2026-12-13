@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "marches-du-maroc",
+    title: "Marchés du Maroc",
+    description:
+      "Moroccan public procurement for your AI: search open and past tenders (appels d'offres) and purchase orders, read tender file documents, profile public buyers and winning companies, compare competitors, find open tenders that fit a company from its website, and get historical price bands by sector. 14 read only tools; every record links to its official notice. Independent site, not the official portal. Free and read only. Official server run by Marchés du Maroc. Hosted Streamable HTTP server at https://marchesdumaroc.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in (dynamic client registration and PKCE) or a free personal key from marchesdumaroc.com as a Bearer header. A free Marchés du Maroc account is required.",
+    icon: "https://raw.githubusercontent.com/walidboulanouar/marches-du-maroc-mcp/main/assets/logo/marches-du-maroc-512.png",
+    homepage: "https://marchesdumaroc.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://marchesdumaroc.com/mcp"],
+    },
+    remoteUrl: "https://marchesdumaroc.com/mcp",
+  },
+  {
     name: "careerboom",
     title: "CareerBoom",
     description:
