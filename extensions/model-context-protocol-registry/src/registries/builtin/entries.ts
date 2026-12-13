@@ -21,6 +21,32 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://app.scaleblogger.com/api/mcp",
   },
   {
+    name: "launch-videos",
+    title: "Launch Videos",
+    description:
+      "Make a launch video teaser for your software product from its website: Launch Videos reads the site, plans a launch film and renders the key stills, a storyboard and the film's first seconds as a moving clip, landscape or vertical. Official server run by Launch Videos. Hosted Streamable HTTP server at https://launchvideos.app/mcp with no account or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://launchvideos.app/icon-512.png",
+    homepage: "https://github.com/Mahad-007/launch-videos-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://launchvideos.app/mcp"],
+    },
+    remoteUrl: "https://launchvideos.app/mcp",
+  },
+  {
+    name: "elaichi",
+    title: "Elaichi",
+    description:
+      "Official server run by Elaichi. Hosted Streamable HTTP server at https://api.elaichi.ai/mcp with OAuth sign-in (PKCE, dynamic client registration). Reach 1300+ apps, such as Salesforce, HubSpot and Slack, with each person's own permissions and an audit log. An Elaichi account is required; Personal is free.",
+    icon: "https://raw.githubusercontent.com/trutohq/elaichi-skills/main/assets/logo-400.png",
+    homepage: "https://elaichi.ai/?utm_source=raycast&utm_medium=listing",
+    remoteUrl: "https://api.elaichi.ai/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.elaichi.ai/mcp"],
+    },
+  },
+  {
     name: "devplan",
     title: "Devplan (devplan.com)",
     description:
@@ -843,6 +869,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     homepage: "https://badgebeacon.com",
     configuration: { command: "npx", args: ["-y", "@badgebeacon/mcp"] },
     remoteUrl: "https://api.badgebeacon.com/api/mcp",
+  },
+  {
+    name: "graviola",
+    title: "Graviola",
+    description:
+      "Hosted MCP server for recruiting and B2B sales prospecting. Search professional profiles by role, company, location, skills, or education; organize candidates and prospects in projects; review available work contact data; and prepare authorized email outreach. Official Graviola server by Heuv Technologies. Connect directly in Raycast over OAuth; other MCP clients use `mcp-remote`. Workspace permissions, data availability and plan limits apply.",
+    icon: "https://graviola.dev/graviola-mcp.png",
+    homepage: "https://graviola.dev/product",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.graviola.dev/api/mcp"],
+    },
+    remoteUrl: "https://mcp.graviola.dev/api/mcp",
   },
   {
     name: "agent-desk",

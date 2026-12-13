@@ -3,6 +3,15 @@
 ## [Add ScaleBlogger MCP Server] - {PR_MERGE_DATE}
 
 - Add ScaleBlogger, a hosted MCP server for SEO and content operations, social, outreach, analytics, approvals, and business-goal recovery. Authentication is required via OAuth or a scoped ScaleBlogger MCP API key.
+
+## [Add Launch Videos MCP Server] - 2026-12-13
+
+- Add Launch Videos to the official registry: make a launch video teaser for a software product from its website (plan, storyboard, key stills and an opening clip). Hosted Streamable HTTP server at https://launchvideos.app/mcp without credentials, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Elaichi MCP Server] - 2026-12-13
+
+- Add Elaichi to the official registry: a hosted MCP gateway that reaches 1300+ apps, such as Salesforce, HubSpot and Slack, with each person's own permissions and an audit log. Hosted Streamable HTTP server at https://api.elaichi.ai/mcp with OAuth sign-in (PKCE, dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Devplan MCP Server] - 2026-12-13
 
 - Add Devplan (devplan.com) to the official registry: product memory for AI agents covering what customers asked for, what the team decided and what shipped, with every answer traced to its source. Hosted Streamable HTTP server at https://app.devplan.com/api/v1/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
@@ -254,6 +263,10 @@
 ## [Add BadgeBeacon MCP Server] - 2026-12-08
 
 - Add BadgeBeacon to the official registry: verify certificates, validate Open Badges, and issue Ed25519-signed digital credentials. Hosted remote MCP server at https://api.badgebeacon.com/api/mcp with a direct HTTP connection in Raycast and an `@badgebeacon/mcp` (npx) fallback for other clients. Free 14-day trial (10 certificates, no credit card); Starter $99/year (200/year); Core $19/month (200/month); no free tier.
+
+## [Add Graviola MCP Server] - 2026-12-08
+
+- Add Graviola to the official registry: professional profile search, recruiting and B2B prospecting, project shortlists, available work contact data, and authorized email outreach. Hosted Streamable HTTP server at https://mcp.graviola.dev/api/mcp with OAuth sign-in, a direct HTTP connection in Raycast, and an `mcp-remote` fallback for other clients.
 
 ## [Update Glasp entry] - 2026-12-08
 
