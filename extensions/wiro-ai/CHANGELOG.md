@@ -1,6 +1,6 @@
 # Wiro AI Changelog
 
-## [Model ID Example] - {PR_MERGE_DATE}
+## [Model ID Example] - 2026-12-13
 
 - The model ID error now gives openai/gpt-image-2-6-sunburst as its example, since OpenAI ends GPT Image 2 on February 10, 2027
 
