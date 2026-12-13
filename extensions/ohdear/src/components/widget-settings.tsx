@@ -64,13 +64,13 @@ function Filters({
 
   return (
     <Form
-      navigationTitle={widgets[name]}
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Save Widget Settings" onSubmit={save} />
         </ActionPanel>
       }
     >
+      <Form.Description title="Widget" text={widgets[name]} />
       <Form.Description title="Team" text={team.name} />
       <Form.TagPicker
         id="sites"

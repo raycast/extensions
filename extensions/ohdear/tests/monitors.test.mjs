@@ -119,6 +119,36 @@ test("concurrent silent refresh rotates tokens once and saves the result in Rayc
   assert.deepEqual(saved, { access_token: "fresh", refresh_token: "new", expires_in: 300 });
 });
 
+test("a late refresh cannot restore a signed-out team or overwrite a new connection", async (t) => {
+  const expired = { accessToken: "expired", refreshToken: "old", isExpired: () => true };
+  let tokens = expired;
+  let replacement;
+  const save = t.mock.fn();
+  class PKCEClient {
+    getTokens() {
+      return tokens;
+    }
+    setTokens = save;
+  }
+  const oauth = loadSource("src/oauth.ts", {
+    "@raycast/api": { ...nativeApi, OAuth: { ...nativeApi.OAuth, PKCEClient } },
+    "@raycast/utils": utils,
+  });
+  t.mock.method(globalThis, "fetch", async () => ({
+    ok: true,
+    async json() {
+      tokens = replacement;
+      return { access_token: "stale" };
+    },
+  }));
+
+  await assert.rejects(oauth.storedToken(), oauth.AccessError);
+  tokens = expired;
+  replacement = { accessToken: "other-team", isExpired: () => false };
+  assert.equal(await oauth.storedToken(), "other-team");
+  assert.equal(save.mock.callCount(), 0);
+});
+
 test("widgets never start sign-in on missing or rejected refresh tokens and offer a command instead", async (t) => {
   let tokens = { accessToken: "expired", refreshToken: "old", isExpired: () => true };
   t.mock.method(nativeApi.OAuth.PKCEClient.prototype, "getTokens", async () => tokens);

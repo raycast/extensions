@@ -46,6 +46,7 @@ async function refresh(tokens: OAuth.TokenSet) {
     }),
     signal: AbortSignal.timeout(15000),
   });
+  const next = response.ok ? ((await response.json()) as OAuth.TokenResponse) : undefined;
   const current = await client.getTokens();
   if (current?.accessToken !== tokens.accessToken) {
     if (current && !current.isExpired()) return current.accessToken;
@@ -55,8 +56,7 @@ async function refresh(tokens: OAuth.TokenSet) {
     await disconnect(tokens.accessToken);
     throw new AccessError();
   }
-  if (!response.ok) throw new Error(`Oh Dear returned HTTP ${response.status}.`);
-  const next = (await response.json()) as OAuth.TokenResponse;
+  if (!next) throw new Error(`Oh Dear returned HTTP ${response.status}.`);
   await client.setTokens({ ...next, refresh_token: next.refresh_token ?? tokens.refreshToken });
   return next.access_token;
 }
