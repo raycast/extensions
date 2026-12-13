@@ -348,6 +348,22 @@ export const getTodosByIdViaJXA = (appId: string, ids: string[]): Promise<Todo[]
   );
 };
 
+export const getOpenTodoCountsViaJXA = async (appId: string, projectIds: string[]): Promise<Record<string, number>> => {
+  if (!projectIds.length) return {};
+  const idList = projectIds.map((id) => `'${escapeJxa(id)}'`).join(', ');
+  const counts = await executeJxa(
+    `const things = Application('${appId}');
+    const counts = {};
+    [${idList}].forEach(id => {
+      const project = things.projects.whose({id: id})()[0];
+      counts[id] = project ? project.toDos.status().filter(s => s === 'open').length : 0;
+    });
+    return counts;`,
+    'Count open to-dos',
+  );
+  return (counts ?? {}) as Record<string, number>;
+};
+
 const jxaFetches = [
   { name: 'tags', needs: ['tags'], expr: `things.tags().map(${mapTagJxa})` },
   { name: 'tagsWithHierarchy', needs: ['tagsWithHierarchy'], expr: `things.tags().map(${mapTagWithHierarchyJxa})` },

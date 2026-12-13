@@ -32,6 +32,7 @@ import {
   getListTodosViaJXA,
   getOpenTodosViaJXA,
   getTodosByIdViaJXA,
+  getOpenTodoCountsViaJXA,
   getCollectionsJxa,
   getQuickFindDataJXA,
   executeJxa,
@@ -59,7 +60,11 @@ export async function getItemDetails(ids: string[]): Promise<AiItemDetails[]> {
     return queryItemDetailsSQL(ids);
   }
   const todos = await getTodosByIdViaJXA(preferences.thingsAppIdentifier, ids);
-  return todos.map((todo) => buildAiDetails(todo, {}));
+  const counts = await getOpenTodoCountsViaJXA(
+    preferences.thingsAppIdentifier,
+    todos.filter((todo) => todo.isProject).map((todo) => todo.id),
+  );
+  return todos.map((todo) => buildAiDetails(todo, { openTodos: counts[todo.id] }));
 }
 
 export async function getOverview(): Promise<AiOverview> {

@@ -102,7 +102,14 @@ function matchesFilter(todo: Todo, filter: AiFilter): boolean {
   if (filter.completedAfter && !(todo.completionDate && todo.completionDate >= filter.completedAfter)) return false;
   if (filter.query) {
     const haystack = normalizeText(
-      [todo.name, todo.notes, todo.tags, todo.project?.name, todo.area?.name, todo.headingName].join(' '),
+      [
+        todo.name,
+        todo.notes,
+        todo.tags,
+        todo.project?.name,
+        (todo.area ?? todo.project?.area)?.name,
+        todo.headingName,
+      ].join(' '),
     );
     const words = normalizeText(filter.query).split(/\s+/).filter(Boolean);
     if (!words.every((w) => haystack.includes(w))) return false;
