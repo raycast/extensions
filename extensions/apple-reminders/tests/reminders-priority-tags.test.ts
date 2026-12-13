@@ -434,6 +434,39 @@ describe("Quick Add Natural Language Resolution with Tags", () => {
     const parsed = parseAIResponse(aiInvalid);
     assert.strictEqual(parsed.recurrence, undefined);
   });
+
+  it("extracts natural-language recurrence and due date in Quick Add when AI is skipped or omits recurrence", () => {
+    const fixedNow = new Date(2026, 8, 24, 23, 0, 0);
+    const resolvedDaily = resolveQuickAddReminder(
+      { title: "every day testing 9am" },
+      "every day testing 9am",
+      [{ id: "list-1", title: "Personal" }],
+      fixedNow,
+    );
+    assert.strictEqual(resolvedDaily.title, "testing");
+    assert.deepStrictEqual(resolvedDaily.recurrence, { frequency: "daily", interval: 1 });
+    assert.ok(resolvedDaily.dueDate?.includes("T"));
+
+    const resolvedEveryday = resolveQuickAddReminder(
+      { title: "everyday testing 9am" },
+      "everyday testing 9am",
+      [{ id: "list-1", title: "Personal" }],
+      fixedNow,
+    );
+    assert.strictEqual(resolvedEveryday.title, "testing");
+    assert.deepStrictEqual(resolvedEveryday.recurrence, { frequency: "daily", interval: 1 });
+    assert.ok(resolvedEveryday.dueDate?.includes("T"));
+
+    const resolvedAiMissingRecurrence = resolveQuickAddReminder(
+      { title: "testing every day", dueDate: "2026-09-25T09:00:00.000Z" },
+      "testing every day 9am",
+      [{ id: "list-1", title: "Personal" }],
+      fixedNow,
+    );
+    assert.strictEqual(resolvedAiMissingRecurrence.title, "testing");
+    assert.strictEqual(resolvedAiMissingRecurrence.dueDate, "2026-09-25T09:00:00.000Z");
+    assert.deepStrictEqual(resolvedAiMissingRecurrence.recurrence, { frequency: "daily", interval: 1 });
+  });
 });
 
 describe("Reminder List Item Tag Display", () => {

@@ -1,6 +1,7 @@
 import { extractTagsFromText, parseTags } from "./helpers";
 import type { Frequency } from "./hooks/useData";
-import { extractDueDateFromText, formatDueDate } from "./parse-due-date";
+import { formatDueDate } from "./parse-due-date";
+import { extractTitleDateAndRecurrence } from "./parse-recurrence";
 
 export type ParsedQuickAddReminder = {
   title: string;
@@ -92,11 +93,28 @@ export function resolveQuickAddReminder(
     }
   }
 
-  if (!dueDate) {
-    const extracted = extractDueDateFromText(inputText, now, dateFormatPreference);
-    if (extracted.dueDate) {
+  let recurrence =
+    reminder.recurrence && typeof reminder.recurrence === "object" && isValidFrequency(reminder.recurrence.frequency)
+      ? reminder.recurrence
+      : undefined;
+
+  if (!dueDate || !recurrence) {
+    const extracted = extractTitleDateAndRecurrence(inputText, now, dateFormatPreference);
+    if (!dueDate && extracted.dueDate) {
       dueDate = formatDueDate(extracted.dueDate);
       title = stripListMentions(extracted.title || title, mentionedList);
+    }
+    if (!recurrence && extracted.recurrence) {
+      recurrence = {
+        frequency: extracted.recurrence.frequency,
+        interval: extracted.recurrence.interval,
+      };
+      if (title.includes(extracted.recurrence.matchedText)) {
+        title = stripListMentions(
+          title.replace(extracted.recurrence.matchedText, " ").replace(/\s+/g, " ").trim() || title,
+          mentionedList,
+        );
+      }
     }
   }
 
@@ -110,6 +128,7 @@ export function resolveQuickAddReminder(
     title: title.replace(/\s+/g, " ").trim() || reminder.title.trim(),
     listId,
     dueDate,
+    recurrence,
     notes,
     priority,
     address,
