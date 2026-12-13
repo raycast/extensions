@@ -1,6 +1,6 @@
 # Noteboxd Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-13
 
 - Search fragrances from the Noteboxd encyclopedia
 - Save to Cabinet, Wishlist, and Collections
