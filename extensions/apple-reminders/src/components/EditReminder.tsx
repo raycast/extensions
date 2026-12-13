@@ -1,6 +1,7 @@
 import { ActionPanel, Action, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
 import { FormValidation, MutatePromise, useForm } from "@raycast/utils";
 import { format } from "date-fns";
+import { useRef, useState } from "react";
 import {
   setTitleAndNotes,
   moveToList,
@@ -10,6 +11,8 @@ import {
 
 import { applyTagsToNotes, extractTagsFromNotes, formatTags, parseReminderDueDate } from "../helpers";
 import { List, Priority, Reminder, useData } from "../hooks/useData";
+import type { ParsedDueDate } from "../parse-due-date";
+import { resolveDueDateFromNlp } from "../parse-recurrence";
 
 import PriorityDropdown from "./PriorityDropdown";
 
@@ -25,8 +28,10 @@ export default function EditReminder({ reminder, mutate }: EditReminderProps) {
 
   const initialNotesData = extractTagsFromNotes(reminder.notes);
   const initialDueDate = parseReminderDueDate(reminder.dueDate);
+  const [dateText, setDateText] = useState("");
+  const nlpParseRef = useRef<ParsedDueDate | null>(null);
 
-  const { itemProps, handleSubmit } = useForm<{
+  const { itemProps, handleSubmit, setValue } = useForm<{
     title: string;
     dueDate: Date | null;
     notes: string;
@@ -43,9 +48,9 @@ export default function EditReminder({ reminder, mutate }: EditReminderProps) {
 
         let newDueDate: string | null = null;
         if (values.dueDate) {
-          newDueDate = Form.DatePicker.isFullDay(values.dueDate)
-            ? format(values.dueDate, "yyyy-MM-dd")
-            : values.dueDate.toISOString();
+          const parsedNlp = nlpParseRef.current;
+          const isDateTime = parsedNlp ? parsedNlp.isDateTime : !Form.DatePicker.isFullDay(values.dueDate);
+          newDueDate = isDateTime ? values.dueDate.toISOString() : format(values.dueDate, "yyyy-MM-dd");
         }
         const dueDateChanged = newDueDate !== (reminder.dueDate ?? null);
 
@@ -146,6 +151,20 @@ export default function EditReminder({ reminder, mutate }: EditReminderProps) {
     },
   });
 
+  function handleDueDateTextChange(value: string) {
+    setDateText(value);
+
+    if (!value.trim()) {
+      nlpParseRef.current = null;
+      setValue("dueDate", null);
+      return;
+    }
+
+    const { dueDate, parsedDueDate } = resolveDueDateFromNlp(value);
+    nlpParseRef.current = parsedDueDate;
+    setValue("dueDate", dueDate);
+  }
+
   return (
     <Form
       actions={
@@ -155,7 +174,23 @@ export default function EditReminder({ reminder, mutate }: EditReminderProps) {
       }
     >
       <Form.TextField {...itemProps.title} title="Title" placeholder="New Reminder" />
-      <Form.DatePicker {...itemProps.dueDate} title="Due Date" type={Form.DatePicker.Type.DateTime} />
+      <Form.TextField
+        id="dueDateText"
+        title="Date"
+        placeholder="tomorrow 12:00 AM, in 2 hours, Friday 3pm"
+        value={dateText}
+        onChange={handleDueDateTextChange}
+        info="Type a natural language date and time (e.g. 'tomorrow 12:00 AM', 'in 2 hours') or pick one below."
+      />
+      <Form.DatePicker
+        {...itemProps.dueDate}
+        title="Calendar"
+        type={Form.DatePicker.Type.DateTime}
+        onChange={(value) => {
+          nlpParseRef.current = null;
+          itemProps.dueDate.onChange?.(value);
+        }}
+      />
       <Form.TextArea {...itemProps.notes} title="Notes" placeholder="Add some notes" />
       <PriorityDropdown {...itemProps.priority} />
       <Form.TextField
