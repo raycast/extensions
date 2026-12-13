@@ -9,7 +9,7 @@ import { getSettings } from "@/lib/preferences";
 import { assertAllowedFolder } from "@/lib/projects";
 import { newRunId, readRun, runDir, runFiles } from "@/lib/runs/store";
 import { supervisorRuntime, supervisorScript } from "@/lib/runs/supervisor";
-import type { RunKind, RunMeta, RunView } from "@/lib/runs/types";
+import type { GoalState, RunKind, RunLink, RunMeta, RunView } from "@/lib/runs/types";
 import { getSpawnEnv } from "@/lib/shell-env";
 
 export class LaunchError extends Error {}
@@ -25,6 +25,8 @@ export interface LaunchSpec {
   limits?: AutonomousLimits;
   model?: string;
   thinking?: ThinkingLevel;
+  continues?: RunLink;
+  startGoal?: GoalState;
 }
 
 async function assertBinary(binary: string): Promise<void> {
@@ -136,6 +138,8 @@ export async function launchRun(spec: LaunchSpec): Promise<RunView> {
       pid,
       identity: await captureIdentity(pid, runtime ?? binary),
       supervised: Boolean(runtime),
+      continues: spec.continues,
+      startGoal: spec.startGoal,
     };
     await writeJsonAtomic(runFiles.meta(dir), meta);
   } catch (error) {

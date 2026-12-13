@@ -79,6 +79,8 @@ export function deriveStatus({ meta, state, killedAt, processAlive, now }: Statu
 export function displayGoal(meta: RunMeta, state: RunState | null): GoalState | null {
   if (meta.kind !== "goal") return state?.goal ?? null;
   if (state?.goal) return state.goal;
+  // A continuation reports its goal only once it changes.
+  if (meta.startGoal) return meta.startGoal;
   return {
     active: true,
     status: "active",
