@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import { Task, twoDo } from "./2do";
+import { paceSummary, projectPace, Task, twoDo } from "./2do";
 import { TaskForm } from "./task-form";
 import { TaskItem } from "./task-item";
 
@@ -12,6 +12,7 @@ export function ItemsView({ parent, onChange }: { parent: Task; onChange: () => 
     [parent.task_id],
   );
   const done = items.data?.filter((t) => t.completed).length ?? 0;
+  const pace = items.data && !parent.completed ? projectPace(parent, items.data) : undefined;
 
   function reload() {
     items.revalidate();
@@ -43,7 +44,9 @@ export function ItemsView({ parent, onChange }: { parent: Task; onChange: () => 
           {!parent.completed && <List.Item title="Add Item" icon={Icon.Plus} actions={addItem} />}
         </>
       )}
-      <List.Section title={items.data ? `${done} of ${items.data.length} done` : undefined}>
+      <List.Section
+        title={items.data ? `${done} of ${items.data.length} done${pace ? ` · ${paceSummary(pace)}` : ""}` : undefined}
+      >
         {items.data?.map((t) => (
           <TaskItem key={t.task_id} task={t} parent={parent} onChange={reload} />
         ))}

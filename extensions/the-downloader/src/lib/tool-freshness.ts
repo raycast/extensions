@@ -121,7 +121,7 @@ export function toolsToCheck(executables: string[]): ToolId[] {
   return [...new Set(tools)];
 }
 
-/** The package a tool is upgraded as: a Homebrew formula, a winget ID, or the managed spotDL binary. */
+/** The package a tool is upgraded as: a Homebrew formula or a winget ID. */
 export function packageFor(tool: ToolId, platform: NodeJS.Platform): string {
   if (platform === "win32") return TOOLS[tool].wingetId ?? tool;
   return tool;

@@ -1,5 +1,35 @@
 # Aktar Changelog
 
+## [Token per Client] - 2026-12-10
+
+- The check that the app is Aktar names the extension's token by its id, so Aktar versions that give each client its own token (Mac 0.29.0, Windows and Linux 0.23.0) prove themselves with this one. Older versions ignore the id and keep working
+
+## [Custom Uploaders, More Destinations, and Stars] - 2026-12-07
+
+- Destinations can be custom uploaders, when your Aktar has them: an HTTP server, like the ones ShareX uploads to, that names each file and sends back its link. Browse Buckets and Upload File show them with their own icon, and you can search destinations by "Custom Uploader"
+- A custom uploader's files have no keys or folders, so Browse Buckets offers Upload Files instead of browsing it, Upload File hides Folder and Delete After when one is picked, and Search Uploads leaves out Copy Key, Show in Bucket, and Replace File for its uploads
+- Delete Upload only shows for uploads Aktar can delete: a custom uploader's upload needs a deletion link from its server
+- Create Short Link only shows for uploads whose destination has a link shortener, and Upload File hides Short Link for a destination without one. The AI tool says so instead of asking first. Aktar versions that don't tell keep offering it
+- When Aktar turns a request down because a custom uploader can't do it, the toast says "Not Available for This Destination" with Aktar's message
+- The AI tools tell custom uploaders apart, and the AI doesn't list their files or make temporary links for them
+- The AI's short link tool takes the file's link as well as its key, so it shortens the right file when two custom uploader files share a key
+- Destinations can be FTP, FTPS, SCP, Nextcloud, GitHub, Immich, pCloud, a folder, or Imgur with Aktar for Mac 0.28.0 or Aktar for Windows and Linux 0.22.0. Each shows its kind by name, with its own icon
+- What Aktar says a destination can do decides what's offered: temporary links, Delete After, Browse Buckets, Folder, Rename or Move, Replace File, Copy Key, and Delete. Older Aktar versions don't say, so the kind decides, and a kind the extension doesn't know gets no temporary links, Delete After, or browsing
+- Search Uploads shows each upload's star and tags (and its note and collections in the details), and Star or Unstar stars it. Aktar versions without stars say so
+- Uploads synced from another device show where they came from. When their destination isn't on this device, Search Uploads leaves out Replace File, Delete Upload, and Show in Bucket
+- The AI tools know the new kinds and what each destination can do, search with Aktar's search syntax (tag:, in:, is:starred, has:, type:, dest:, after:, before:), and get each upload's tags, star, and note
+
+## [More Delete After Durations] - 2026-12-01
+
+- Delete After offers 3, 60, 90, 180 and 365 days next to 1, 7, 14 and 30, in the Upload File form and the Delete After preference. The new durations need Aktar for Mac 0.25.0 or Aktar for Windows 0.19.0; an earlier version turns them down with its own message
+
+## [WebDAV and SFTP Destinations] - 2026-11-30
+
+- Destinations can be WebDAV or SFTP servers as well as S3-compatible buckets (WebDAV needs Aktar for Mac 0.23.0 or Aktar for Windows 0.17.0, SFTP Aktar for Mac 0.24.0 or Aktar for Windows 0.18.0). Browse Buckets shows each destination's kind next to its provider, with its own icon, and you can search destinations by kind
+- WebDAV and SFTP destinations have no temporary links and can't delete files after a while, so Browse Buckets leaves out Copy Temporary Link and the temporary link QR codes for them, and Upload File hides Delete After when one is picked
+- When Aktar turns a request down because the destination can't do it, the toast says "Not Available for This Destination" with Aktar's message, and the rest of a batch isn't tried
+- The AI tools tell the kind of each destination, and the AI doesn't offer temporary links for WebDAV or SFTP destinations
+
 ## [Short Links] - 2026-10-12
 
 - Uploads get the short link from the link shortener set up for their destination in Aktar (Shlink, YOURLS, Kutt, Dub, Short.io, or your own HTTP request), and the extension copies and pastes it like Aktar does. Show QR Code uses it too
@@ -40,6 +70,7 @@
 - Icons no longer download each full-size image: a thumbnail is a few kilobytes. List icons only use thumbnails Aktar already has; the selected file gets one made if needed
 - When thumbnails are off for a destination in Aktar, its files show file-type icons
 - Needs Aktar 0.13.0 for Mac or 0.6.0 for Windows. With older versions, images show as before
+
 ## [Watched Folders] - 2026-10-03
 
 - Watched Folders command: see the folders Aktar uploads from automatically, with their status, files waiting, uploading, or failed, their destination, and when they last uploaded. Enable or disable a folder, pause watching for 1 hour, until tomorrow, or until you resume it, show a folder in Finder, copy its path, or open Aktar's Watched Folders settings

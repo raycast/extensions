@@ -1,5 +1,29 @@
 # Things Changelog
 
+## [Things Today Widget Titles] - 2026-12-11
+
+- The Things Today widget shows full to-do titles. Hover a to-do's icon to see the first line of its notes.
+
+## [Things Today Widget] - 2026-12-10
+
+- Added the Things Today widget to Manage Widgets. See today's to-dos and projects in Root Search, with note previews and color-coded deadline flags.
+- Click an item to open it in Things, or open the full Today list from the card.
+
+## [Show Deadlines List] - 2026-12-10
+
+- Added Show Deadlines List: open to-dos with a real deadline (JXA; skips Trash and Things’ recurring-deadline placeholder), grouped by due date
+
+## [Manage Tags] - 2026-12-07
+
+- Added Show Tags: lists every tag with its parent chain, child tag count and item count (direct items, plus items reached via child tags); filter by All, Used, Unused, Root Level or No Children; sort by Name, Things Order or Usage (⌥⌘S)
+- Added Show Child Tags (⌘→) to scope the list to a tag's child tags; ⌘← or Esc goes back
+- Added Edit Tag (↵) to rename a tag or move it under another parent, including back to the top level
+- Added Add New Tag to create a tag, optionally under a parent; Create Tag and Create Child Tag are also available from Show Tags
+- Added Merge into… (⇧⌘M) to move a tag's items and child tags to another tag, then delete it
+- Added Delete Tag (⌃X), which confirms how many items lose the tag and lists the child tags that are deleted with it
+- Added Open in Things (⌘↵) for a tag
+- Show Tags explains how to grant Raycast permission to control Things when the tags can't be read
+
 ## [Fix Ordering] - 2026-10-30
 
 - Fixed to-dos, projects and areas showing up in the wrong order when the Unofficial API preference is enabled. They now follow the order you set in Things.

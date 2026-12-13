@@ -108,15 +108,44 @@ export interface PasswordScore {
 export type PassCliErrorType =
   | "unsupported_platform"
   | "not_installed"
+  /** The pass-cli at CLI Path is older than the extension supports. */
+  | "outdated_cli"
+  /** CLI Path is a folder, or a file this user can't run. */
+  | "unrunnable_cli"
   | "not_authenticated"
   | "network_error"
   | "keyring_error"
+  /**
+   * pass-cli refuses an item's contents as "not allowed by policy": since 2.7.1, for the vaults shared with a flag
+   * that hides them (HideSensitiveContent).
+   */
+  | "hidden_by_policy"
+  /**
+   * The session has a lock code (`pass-cli session create-lock`) and is locked, after a while unused or by `session
+   * lock`: Proton refuses every command until `pass-cli session unlock`.
+   */
+  | "session_locked"
   | "timeout"
   | "invalid_output"
   | "unknown";
 
+/** pass-cli can't run as CLI Path is set: the extension preferences are where it's fixed. */
+export type CliPathErrorType = "not_installed" | "outdated_cli" | "unrunnable_cli";
+
 export class PassCliError extends Error {
   type: PassCliErrorType;
+
+  static isCliPath(type: string | undefined): type is CliPathErrorType {
+    return type === "not_installed" || type === "outdated_cli" || type === "unrunnable_cli";
+  }
+
+  /**
+   * The session can't be used, logged out or locked: it concerns every command, so it fails a whole listing, and its
+   * screen comes before any item.
+   */
+  static isSessionBlocked(type: string | undefined | null): type is "not_authenticated" | "session_locked" {
+    return type === "not_authenticated" || type === "session_locked";
+  }
 
   constructor(message: string, type: PassCliErrorType) {
     super(message);

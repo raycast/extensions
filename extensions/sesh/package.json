@@ -22,25 +22,7 @@
       "subtitle": "Sesh",
       "description": "Smart terminal session manager.",
       "icon": "command-icon.png",
-      "mode": "view",
-      "preferences": [
-        {
-          "name": "openWithApp",
-          "type": "appPicker",
-          "required": true,
-          "title": "Open With (Required)",
-          "description": "Open with",
-          "default": "Terminal"
-        },
-        {
-          "name": "environmentPath",
-          "type": "textfield",
-          "required": true,
-          "title": "Environment Path",
-          "description": "Colon-separated PATH (Unix-style), e.g /usr/local/bin:/usr/bin",
-          "default": "/usr/local/bin:/usr/bin:/opt/homebrew/bin:/run/current-system/sw/bin"
-        }
-      ]
+      "mode": "view"
     },
     {
       "name": "cmd-connect-window",
@@ -48,25 +30,7 @@
       "subtitle": "Sesh",
       "description": "Search every tmux window across your sessions and jump straight to it.",
       "icon": "command-icon.png",
-      "mode": "view",
-      "preferences": [
-        {
-          "name": "openWithApp",
-          "type": "appPicker",
-          "required": true,
-          "title": "Open With (Required)",
-          "description": "Open with",
-          "default": "Terminal"
-        },
-        {
-          "name": "environmentPath",
-          "type": "textfield",
-          "required": true,
-          "title": "Environment Path",
-          "description": "Colon-separated PATH (Unix-style), e.g /usr/local/bin:/usr/bin",
-          "default": "/usr/local/bin:/usr/bin:/opt/homebrew/bin:/run/current-system/sw/bin"
-        }
-      ]
+      "mode": "view"
     },
     {
       "name": "cmd-search",
@@ -78,25 +42,7 @@
         "all"
       ],
       "icon": "command-icon.png",
-      "mode": "view",
-      "preferences": [
-        {
-          "name": "openWithApp",
-          "type": "appPicker",
-          "required": true,
-          "title": "Open With (Required)",
-          "description": "Open with",
-          "default": "Terminal"
-        },
-        {
-          "name": "environmentPath",
-          "type": "textfield",
-          "required": true,
-          "title": "Environment Path",
-          "description": "Colon-separated PATH (Unix-style), e.g /usr/local/bin:/usr/bin",
-          "default": "/usr/local/bin:/usr/bin:/opt/homebrew/bin:/run/current-system/sw/bin"
-        }
-      ]
+      "mode": "view"
     },
     {
       "name": "cmd-connect-browser-worktree",
@@ -104,25 +50,33 @@
       "subtitle": "Sesh",
       "description": "Open a worktree for the GitHub issue or pull request in your active browser tab, creating it if needed.",
       "icon": "command-icon.png",
-      "mode": "no-view",
-      "preferences": [
-        {
-          "name": "openWithApp",
-          "type": "appPicker",
-          "required": true,
-          "title": "Open With (Required)",
-          "description": "Open with",
-          "default": "Terminal"
-        },
-        {
-          "name": "environmentPath",
-          "type": "textfield",
-          "required": true,
-          "title": "Environment Path",
-          "description": "Colon-separated PATH (Unix-style), e.g /usr/local/bin:/usr/bin",
-          "default": "/usr/local/bin:/usr/bin:/opt/homebrew/bin:/run/current-system/sw/bin"
-        }
-      ]
+      "mode": "no-view"
+    },
+    {
+      "name": "cmd-connect-clipboard-worktree",
+      "title": "Connect to Worktree from Clipboard",
+      "subtitle": "Sesh",
+      "description": "Open a worktree for the issue or pull request link on your clipboard, creating it if needed.",
+      "icon": "command-icon.png",
+      "mode": "no-view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "openWithApp",
+      "type": "appPicker",
+      "required": true,
+      "title": "Open With",
+      "description": "Terminal app to bring to the front after connecting",
+      "default": "Terminal"
+    },
+    {
+      "name": "environmentPath",
+      "type": "textfield",
+      "required": true,
+      "title": "Environment Path",
+      "description": "Colon-separated PATH (Unix-style), e.g /usr/local/bin:/usr/bin",
+      "default": "/usr/local/bin:/usr/bin:/opt/homebrew/bin:/run/current-system/sw/bin"
     }
   ],
   "dependencies": {

@@ -1,5 +1,11 @@
 # awork Changelog
 
+## [Private tasks in search and time tracking] - 2026-12-02
+
+- **Search Tasks** now finds your private tasks by name. Use the dropdown next to the search field to search only **Private Tasks**.
+- **Log Time** now supports private tasks, in the form and with **Raycast AI**. Opened from a task, it keeps that task selected, uses its project's billable default, and checks that the task belongs to the selected project before booking.
+- Update dependencies
+
 ## [New AI Thread] - 2026-10-01
 
 - Added **New AI Thread** to open your workspace's awork AI page in the browser directly from Raycast. Enter an optional prompt to prefill the AI chat, ready to review and send in awork.

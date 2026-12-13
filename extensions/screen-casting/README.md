@@ -28,14 +28,18 @@ TV that supports both Google Cast and AirPlay appears in both sections.
 
 ## Requirements
 
-There is nothing to install. It runs on macOS (Apple silicon and Intel). Windows code paths exist but are untested, so the Store listing is macOS-only for now.
+There is nothing to install. It runs on macOS (Apple silicon and Intel). Screen mirroring to Google Cast uses a small
+native helper (built from the Swift sources in `swift/`) on macOS 13 or later. Windows code paths exist but are untested, so the Store listing is macOS-only for now.
 
 - On macOS, grant Raycast **Screen Recording** permission (System Settings → Privacy & Security).
 - Your computer and the Cast device must be on the same network.
 
 ## Screen encoder (ffmpeg)
 
-The first time you cast, the extension downloads a pinned ffmpeg 9.0.2 build (~30–35 MB on macOS, ~65 MB on Windows) for
+Screen mirroring to Google Cast devices doesn't need ffmpeg on macOS 13 or later: the native helper captures and
+encodes the screen (see [How it works](#how-it-works)). ffmpeg is used for the video stream (DLNA, Roku and the Google
+Cast fallback), for devices that only accept VP8, and on older macOS. The first time one of those is needed, the
+extension downloads a pinned ffmpeg 9.0.2 build (~30–35 MB on macOS, ~65 MB on Windows) for
 your platform and stores it in the extension's support folder. It is not downloaded again.
 
 - **Source:**
@@ -65,38 +69,54 @@ Your screen is streamed only on your local network, and only to the device you p
 - Every stream URL contains a new random 192-bit token, and only the generated stream files can be requested.
 - Screen mirroring to Google Cast devices goes straight to the device over UDP, encrypted with a new AES-128 key
   for each session.
-- Nothing is sent to the internet, apart from the one-time encoder download (from ffmpeg.martin-riedl.de on macOS and
+- Nothing is sent to the internet, apart from the one-time encoder download when ffmpeg is needed (from ffmpeg.martin-riedl.de on macOS and
   GitHub on Windows; see [Screen encoder](#screen-encoder-ffmpeg)).
 - **Stop Casting** stops the encoder and the server, deletes the temporary stream files, and closes the player on the
   device. It only stops what the extension started: if you've since opened another app on the TV, it's left alone.
 
 ## How it works
 
-Devices are found through mDNS (Google Cast, AirPlay) and SSDP (DLNA, Roku). ffmpeg captures the screen (AVFoundation
-on macOS, GDI on Windows) and encodes it.
+Devices are found through mDNS (Google Cast, AirPlay) and SSDP (DLNA, Roku).
 
 **Google Cast – screen mirroring.** It uses Cast Streaming, the protocol Chrome uses for tab and screen casting:
 
-1. It launches the device's mirroring receiver and negotiates a stream (H.264 or VP8).
+1. It launches the device's mirroring receiver and negotiates the streams: H.264 video (or VP8), plus Opus audio.
+   The device's answer says the largest picture, frame rate and bitrate it accepts, and the stream stays within them.
 2. Each encoded frame is encrypted with AES-128 using a per-session key, split into RTP packets and sent over UDP.
 3. The device reports lost packets and the extension re-sends them, so Wi-Fi drops don't corrupt the picture.
 
-The device shows your screen full-screen. On macOS, frames are encoded with the hardware H.264 encoder (falling back to
-software if it isn't available) and sent the moment each one is encoded.
+The device shows your screen full-screen. The screen is captured with ScreenCaptureKit, scaled to the stream size on
+the GPU and encoded by the hardware H.264 encoder (VideoToolbox), with no copies in between, and each frame is sent the
+moment it's encoded:
+
+- **60 fps** by default (the **Frame Rate** preference can lower it to 30). New frames are only made when the screen
+  changes; a still screen sends just a small refresh frame 4 times a second, so it uses almost no bandwidth.
+- **Key frames on request.** Key frames are bursts of 100+ packets that cause Wi-Fi hiccups, so one is made only when
+  the device asks or frames had to be dropped (and at least every 30 seconds, as a safety net).
+- **Adaptive bitrate.** When the device loses many packets (over 10% of them), acknowledges slowly or stops
+  acknowledging, the bitrate drops by 30%. A few lost packets that are re-sent in time don't lower it. After 5 seconds
+  without problems, it rises by 15% again, up to the device's limit.
+- **Audio.** Your Mac's sound is sent along with the screen (Opus), unless you turn off the **Audio** preference. It
+  plays on the device instead of the Mac (macOS 14.2 or later; before that, both play), and the Mac's volume and mute
+  control the device's volume, like an AirPlay speaker. If the device stops playing the sound, the Mac plays it again.
+
+If the helper can't run (macOS older than 13) or the device only accepts VP8, ffmpeg does the capture and encoding
+instead (scaled on the GPU, without audio, adaptive bitrate or on-request key frames).
 
 The **Latency** preference sets how long the device buffers frames before showing them:
 
-| Setting        | Device buffer             | Frame rate | Best for                                               |
-| -------------- | ------------------------- | ---------- | ------------------------------------------------------ |
-| Auto (default) | 0.08–0.6 s, adjusted live | 30 fps     | Any network                                            |
-| Lowest         | ~0.1 s                    | 60 fps     | Strong Wi-Fi or wired; may stutter if packets are lost |
-| Balanced       | ~0.2 s                    | 30 fps     | Most networks                                          |
-| Smooth         | ~0.4 s                    | 30 fps     | Weak or busy Wi-Fi                                     |
+| Setting        | Device buffer             | Best for                                               |
+| -------------- | ------------------------- | ------------------------------------------------------ |
+| Auto (default) | 0.08–0.6 s, adjusted live | Any network                                            |
+| Lowest         | ~0.1 s                    | Strong Wi-Fi or wired; may stutter if packets are lost |
+| Balanced       | ~0.2 s                    | Most networks                                          |
+| Smooth         | ~0.4 s                    | Weak or busy Wi-Fi                                     |
 
 **Auto** starts at 0.2 s. Every second it checks what the device reports: lost packets, and how long frames take to be
-acknowledged. When packets are lost or acknowledgements are slow, it raises the buffer by 50% straight away. After 10
-seconds without problems, it lowers the buffer by 20%. Changes are sent to the device mid-stream, using the same
-adaptive playout delay mechanism Chrome uses, so the cast never restarts. Each change is logged in `cast.log`.
+acknowledged. When acknowledgements are slow (re-sent packets would arrive late), it raises the buffer by 50% straight
+away; lost packets that are re-sent in time don't raise it. After 10 seconds without problems, it lowers the buffer by
+20%. Changes are sent to the device mid-stream, using the same adaptive playout delay mechanism Chrome uses, so the
+cast never restarts. Each change is logged in `cast.log`.
 
 For the lowest delay, also turn on your TV's **Game mode**. TVs often add 50–100 ms of picture processing otherwise.
 
@@ -104,6 +124,6 @@ If a device can't mirror, the extension falls back to the video stream below.
 
 **DLNA, Roku, and Google Cast fallback – video stream.** The screen is encoded as a live HLS stream (and continuous
 MPEG-TS for DLNA TVs), served by a small local HTTP server, and the device plays it like a video. Expect a few seconds
-of delay.
+of delay. ffmpeg captures the screen for it (AVFoundation on macOS, GDI on Windows).
 
 If casting fails, `cast.log` and `ffmpeg.log` in the extension's support folder show what happened.

@@ -12,7 +12,8 @@
     "aliaksandr_zhebit",
     "xilopaint",
     "alexi.build",
-    "luarmr"
+    "luarmr",
+    "radouane-tamouss"
   ],
   "license": "MIT",
   "categories": [
@@ -36,7 +37,7 @@
   ],
   "dependencies": {
     "@raycast/api": "^1.104.0",
-    "extract-zip": "^2.0.1",
+    "@raycast/utils": "^2.3.3",
     "sha256-file": "^1.0.0",
     "tar": "^7.5.22"
   },

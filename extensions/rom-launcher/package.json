@@ -2,8 +2,10 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "rom-launcher",
   "title": "ROM Launcher",
-  "categories": ["Applications"],
-  "description": "Browse and launch your retro game ROM library with cover art, play stats and RetroAchievements, using RetroArch, MAME, DuckStation and other emulators.",
+  "categories": [
+    "Applications"
+  ],
+  "description": "Launch your retro game collection with cover art, achievements, and play stats - supports RetroArch, MAME, DuckStation, and more.",
   "icon": "rllogo.png",
   "author": "glct26",
   "license": "MIT",
@@ -109,10 +111,22 @@
       "default": "monthly",
       "required": false,
       "data": [
-        { "title": "Daily", "value": "daily" },
-        { "title": "Weekly", "value": "weekly" },
-        { "title": "Monthly", "value": "monthly" },
-        { "title": "Never (Manual Only)", "value": "never" }
+        {
+          "title": "Daily",
+          "value": "daily"
+        },
+        {
+          "title": "Weekly",
+          "value": "weekly"
+        },
+        {
+          "title": "Monthly",
+          "value": "monthly"
+        },
+        {
+          "title": "Never (Manual Only)",
+          "value": "never"
+        }
       ]
     },
     {
@@ -124,13 +138,14 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.79.0"
+    "@raycast/api": "^2.14.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "^1.0.11",
-    "@types/node": "20.8.10",
-    "eslint": "^8.57.1",
-    "prettier": "^3.8.3",
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.1",
     "typescript": "^5.9.3"
   },
   "scripts": {
@@ -141,13 +156,36 @@
     "publish": "npx @raycast/api@latest publish"
   },
   "screenshots": [
-    { "path": "metadata/1.png", "title": "Manage Libraries" },
-    { "path": "metadata/2.png", "title": "Game Details" },
-    { "path": "metadata/3.png", "title": "Filters" },
-    { "path": "metadata/4.png", "title": "Achievement Details" },
-    { "path": "metadata/5.png", "title": "Add Library" },
-    { "path": "metadata/6.png", "title": "Searching" },
-    { "path": "metadata/7.png", "title": "Achievements List" }
+    {
+      "path": "metadata/1.png",
+      "title": "Game Details"
+    },
+    {
+      "path": "metadata/2.png",
+      "title": "Add Library"
+    },
+    {
+      "path": "metadata/3.png",
+      "title": "Manage Libraries"
+    },
+    {
+      "path": "metadata/4.png",
+      "title": "Searching"
+    },
+    {
+      "path": "metadata/5.png",
+      "title": "Achievements List"
+    },
+    {
+      "path": "metadata/6.png",
+      "title": "Achievement Details"
+    }
   ],
-  "platforms": ["macOS", "Windows"]
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
 }

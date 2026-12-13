@@ -1,13 +1,14 @@
 import {
   Color,
   Icon,
-  LaunchType,
   MenuBarExtra,
-  launchCommand,
+  getPreferenceValues,
   showHUD,
 } from "@raycast/api";
+import { useEffect } from "react";
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import {
+  Temperatures,
   average,
   mode,
   readStatus,
@@ -15,8 +16,34 @@ import {
   setAutomatic,
   setPercent,
 } from "macos-fan-control-client";
+import { triggerDetail, triggerLabel } from "./labels";
+import { describeError, needsSetup } from "./install";
+import { openCommand } from "./launch";
+import { SETUP_LABEL, openSetup, setupPrimaryAction } from "./setup";
+
+// The menu is often left open while watching a workload, and the `interval` in
+// package.json only restarts the command, which does not re-render an open menu.
+const REFRESH_INTERVAL_MS = 2000;
+
+// The temperature to show in the menu bar, or undefined to show the fan speed: the
+// preference asks for it, or the chosen group reports no sensors (e.g. no GPU).
+function menuBarTemperature(
+  value: Preferences.FanMenuBar["menuBarValue"],
+  temperatures?: Temperatures,
+) {
+  if (!temperatures) return undefined;
+  const cpu = temperatures.cpuSensors > 0 ? temperatures.cpu : undefined;
+  const gpu = temperatures.gpuSensors > 0 ? temperatures.gpu : undefined;
+  if (value === "cpu") return cpu;
+  if (value === "gpu") return gpu;
+  if (value === "hottest" && (cpu !== undefined || gpu !== undefined)) {
+    return Math.max(cpu ?? -Infinity, gpu ?? -Infinity);
+  }
+  return undefined;
+}
 
 export default function Command() {
+  const { menuBarValue } = getPreferenceValues<Preferences.FanMenuBar>();
   // Failures are reported inside the menu; without this the default failure toast
   // would reappear on every `interval` tick while the core is missing.
   const { data, isLoading, error, revalidate } = useCachedPromise(
@@ -34,6 +61,12 @@ export default function Command() {
     0,
   );
   const current = fans.length ? mode(fans) : "";
+  const temperature = menuBarTemperature(menuBarValue, data?.temperatures);
+
+  useEffect(() => {
+    const timer = setInterval(revalidate, REFRESH_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, [revalidate]);
 
   async function apply(action: () => Promise<string>, confirmation: string) {
     try {
@@ -41,7 +74,10 @@ export default function Command() {
       await showHUD(confirmation);
       revalidate();
     } catch (error) {
-      showFailureToast(error, { title: "Failed" });
+      showFailureToast(describeError(error), {
+        title: "Failed",
+        primaryAction: setupPrimaryAction(error),
+      });
     }
   }
 
@@ -49,17 +85,23 @@ export default function Command() {
     <MenuBarExtra
       isLoading={isLoading}
       icon={{
-        source: Icon.Gauge,
+        source: temperature === undefined ? Icon.Gauge : Icon.Temperature,
         tintColor: error
           ? Color.Red
           : current === "Forced"
             ? Color.Blue
             : Color.PrimaryText,
       }}
-      title={fans.length ? String(Math.round(fastest)) : undefined}
+      title={
+        temperature !== undefined
+          ? `${Math.round(temperature)}°`
+          : fans.length
+            ? String(Math.round(fastest))
+            : undefined
+      }
       tooltip={
         error
-          ? error.message
+          ? describeError(error)
           : fans.length
             ? `${current} · ${Math.round(average(fans))}%`
             : "Fan Control"
@@ -68,9 +110,16 @@ export default function Command() {
       {error ? (
         <MenuBarExtra.Section title="Fan Control Unavailable">
           <MenuBarExtra.Item
-            title={error.message}
+            title={describeError(error)}
             icon={Icon.ExclamationMark}
           />
+          {needsSetup(error) ? (
+            <MenuBarExtra.Item
+              title={SETUP_LABEL}
+              icon={Icon.Download}
+              onAction={openSetup}
+            />
+          ) : null}
         </MenuBarExtra.Section>
       ) : null}
       <MenuBarExtra.Section title={current}>
@@ -103,15 +152,35 @@ export default function Command() {
           />
         </MenuBarExtra.Section>
       ) : null}
+      {data?.trigger ? (
+        <MenuBarExtra.Section title="Thermal Trigger">
+          <MenuBarExtra.Item
+            title={triggerLabel(data.trigger)}
+            subtitle={triggerDetail(data.trigger)}
+            icon={Icon.Temperature}
+          />
+        </MenuBarExtra.Section>
+      ) : null}
       <MenuBarExtra.Section>
+        <MenuBarExtra.Item
+          title="Thermal Trigger…"
+          icon={Icon.Temperature}
+          onAction={() =>
+            openCommand("thermal-trigger", "Could not open Thermal Trigger")
+          }
+        />
+        {data?.trigger ? (
+          <MenuBarExtra.Item
+            title="Cancel Trigger"
+            icon={Icon.XMarkCircle}
+            onAction={() => apply(setAutomatic, "Trigger cancelled")}
+          />
+        ) : null}
         <MenuBarExtra.Item
           title="Cool Until Below…"
           icon={Icon.Snowflake}
           onAction={() =>
-            launchCommand({
-              name: "cool-until",
-              type: LaunchType.UserInitiated,
-            })
+            openCommand("cool-until", "Could not open Cool Until Below")
           }
         />
         {data?.cooling ? (
@@ -135,10 +204,7 @@ export default function Command() {
           title="Set Fan Speed…"
           icon={Icon.Gauge}
           onAction={() =>
-            launchCommand({
-              name: "set-fan-speed",
-              type: LaunchType.UserInitiated,
-            })
+            openCommand("set-fan-speed", "Could not open Set Fan Speed")
           }
         />
         <MenuBarExtra.Item

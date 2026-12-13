@@ -1,12 +1,13 @@
 export interface ReferenceSearchResult {
-  url?: URL;
+  url: string;
   passages: BiblePassage[];
+  /** Version abbreviation, e.g. "ESV" */
   version: string;
   copyright: string;
 }
 
 export interface BiblePassage {
-  verses: Verse[] | string;
+  verses: Verse[];
   reference: string;
 }
 

@@ -164,6 +164,54 @@ func luhn(_ digits: String) -> Bool {
 
 let secretExpression = try! NSRegularExpression(pattern: "(?:sk|rk)[_\\s]+(?:live|test)[_\\s]+(?:[A-Za-z]+[ \\t]+[0-9]{8,19}(?![0-9])|[A-Za-z0-9]+)|ghp[_\\s]+[A-Za-z0-9]{20,}|github[_\\s]+pat[_\\s]+[A-Za-z0-9_]+|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]+|eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}")
 
+private let passwordLabelExpression = try! NSRegularExpression(
+  pattern: "^\\s*(?:password|passwort|mot\\s+de\\s+passe|passwd|pwd)\\s*(?::\\s*|\\s+)(\\S.*)$",
+  options: [.caseInsensitive]
+)
+private let passwordLabelOnlyExpression = try! NSRegularExpression(
+  pattern: "^\\s*(?:password|passwort|mot\\s+de\\s+passe|passwd|pwd)\\s*:?\\s*$",
+  options: [.caseInsensitive]
+)
+
+func ocrReadingOrder(_ boxes: [CGRect]) -> [Int] {
+  let topToBottom = boxes.indices.sorted { boxes[$0].midY > boxes[$1].midY }
+  var rows: [[Int]] = []
+  for index in topToBottom {
+    if let anchor = rows.last?.first {
+      let tolerance = max(boxes[anchor].height, boxes[index].height) * 0.5
+      if boxes[anchor].midY - boxes[index].midY <= tolerance {
+        rows[rows.count - 1].append(index)
+        continue
+      }
+    }
+    rows.append([index])
+  }
+  return rows.flatMap { row in
+    row.sorted { boxes[$0].minX < boxes[$1].minX }
+  }
+}
+
+func passwordSecretFlags(_ lines: [String]) -> [Bool] {
+  var redactNextValue = false
+  return lines.map { text in
+    let range = NSRange(text.startIndex..., in: text)
+    if passwordLabelOnlyExpression.firstMatch(in: text, range: range) != nil {
+      redactNextValue = true
+      return false
+    }
+    if passwordLabelExpression.firstMatch(in: text, range: range) != nil {
+      redactNextValue = false
+      return true
+    }
+    let hasValue = !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    if redactNextValue, hasValue {
+      redactNextValue = false
+      return true
+    }
+    return false
+  }
+}
+
 struct NumericDetections {
   let hasCard: Bool
   let hasPhone: Bool

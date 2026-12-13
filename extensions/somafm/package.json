@@ -51,8 +51,14 @@
       "title": "Somafm Menu Bar Player",
       "description": "Control playback and access favorite stations from the menu bar",
       "mode": "menu-bar",
-      "interval": "10m",
+      "interval": "1m",
       "disabledByDefault": false
+    },
+    {
+      "name": "stop-playback",
+      "title": "Stop SomaFM Playback",
+      "description": "Stop the SomaFM station playing in the background in VLC",
+      "mode": "no-view"
     }
   ],
   "preferences": [
@@ -89,7 +95,7 @@
   ],
   "dependencies": {
     "@raycast/api": "^1.100.3",
-    "@raycast/utils": "^1.17.0"
+    "@raycast/utils": "^1.19.1"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.0.4",

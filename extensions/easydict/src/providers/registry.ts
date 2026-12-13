@@ -1,6 +1,7 @@
 /* Copyright (c) 2022~present by tisfeng, maxchang3, All Rights Reserved. */
 
 import { myPreferences } from "@/consts";
+import type { QueryServiceSnapshot } from "@/core/query/QueryRunner";
 import { DictionaryType, TranslationType } from "@/core/results/kinds";
 import type { ProviderIconConfig, QueryInput } from "@/core/results/types";
 import { getAIProviderCacheIdentity } from "@/providers/profiles/cacheIdentity";
@@ -8,16 +9,11 @@ import { isAIDictionaryCandidate } from "@/providers/profiles/dictionaryCandidat
 import { resolveAIProviderRuntimeConfig } from "@/providers/profiles/runtime";
 import type { AIProviderProfile, StoredAIProviderState } from "@/providers/profiles/types";
 
-import { builtinDictionaryServices, type DictionaryServiceConfig } from "./dictionary";
+import { createBuiltinDictionaryServices } from "./dictionary";
 import { createAIDictionaryProvider, type NativeJSONUnsupportedHandler } from "./dictionary/ai";
 import { assignGlobalServiceOrder, getAIProviderKey, getCombinedProviderOrder } from "./order";
-import { builtinTranslationServices as builtinTranslations, type TranslationServiceConfig } from "./translation";
+import { createBuiltinTranslationServices } from "./translation";
 import { createAITranslationProvider } from "./translation/ai";
-
-interface ProviderServiceSnapshot {
-  translationServices: TranslationServiceConfig[];
-  dictionaryServices: DictionaryServiceConfig[];
-}
 
 /**
  * Cache identities carry a prompt version per AI surface, so changing one prompt invalidates
@@ -27,24 +23,22 @@ const AI_TRANSLATION_PROMPT_VERSION = 1;
 const AI_DICTIONARY_PROMPT_VERSION = 2;
 
 export function resolveProviderServices(
-  state: StoredAIProviderState,
+  state?: StoredAIProviderState,
   onNativeJSONUnsupported?: NativeJSONUnsupportedHandler,
-): ProviderServiceSnapshot {
-  const { profiles, providerOrder: savedOrder } = state;
+): QueryServiceSnapshot {
+  const profiles = state?.profiles ?? [];
   const providerOrder = getCombinedProviderOrder(
     profiles,
-    savedOrder,
+    state?.providerOrder,
     myPreferences.servicesOrder ? myPreferences.servicesOrder.split(",") : [],
   );
-  const translationServices = [...builtinTranslations];
-  const dictionaryServices = [...builtinDictionaryServices];
+  const translationServices = createBuiltinTranslationServices(state?.builtinEnabled);
+  const dictionaryServices = createBuiltinDictionaryServices(state?.builtinEnabled);
   for (const profile of profiles) {
+    if (!profile.enabled) continue;
     const runtime = resolveAIProviderRuntimeConfig(profile);
-    const getConfig = () => {
-      if (runtime.kind === "issue") throw new Error(runtime.message);
-      return runtime.config;
-    };
-    const enabled = profile.enabled && runtime.kind === "ready";
+    if (runtime.kind === "issue") continue;
+    const { config } = runtime;
     const isDictionaryQuery = (query: QueryInput) =>
       profile.wordResultMode === "dictionary" && isAIDictionaryCandidate(query);
     const common = {
@@ -58,8 +52,8 @@ export function resolveProviderServices(
       id: `profile:${profile.id}`,
       cacheIdentity: getAIProviderCacheIdentity(profile, AI_TRANSLATION_PROMPT_VERSION),
       type: TranslationType.OpenAI,
-      enabled: (query) => enabled && !isDictionaryQuery(query),
-      createProvider: () => createAITranslationProvider(getConfig()),
+      enabled: (query) => !isDictionaryQuery(query),
+      createProvider: () => createAITranslationProvider(config),
     });
     if (profile.wordResultMode === "dictionary") {
       dictionaryServices.push({
@@ -67,8 +61,8 @@ export function resolveProviderServices(
         id: `profile:${profile.id}:dictionary`,
         cacheIdentity: getAIProviderCacheIdentity(profile, AI_DICTIONARY_PROMPT_VERSION),
         type: DictionaryType.AI,
-        enabled: (query) => enabled && isDictionaryQuery(query),
-        createProvider: () => createAIDictionaryProvider(getConfig(), onNativeJSONUnsupported),
+        enabled: isDictionaryQuery,
+        createProvider: () => createAIDictionaryProvider(config, onNativeJSONUnsupported),
         canTriggerAutomaticAudio: false,
       });
     }
@@ -78,10 +72,6 @@ export function resolveProviderServices(
     dictionaryServices: assignGlobalServiceOrder(dictionaryServices, providerOrder),
   };
 }
-
-const builtinSnapshot = resolveProviderServices({ version: 2, profiles: [], migratedLegacyProviders: [] });
-export const builtinDictionaryProviderServices = builtinSnapshot.dictionaryServices;
-export const builtinTranslationServices = builtinSnapshot.translationServices;
 
 function resolveAIProviderIcon(profile: AIProviderProfile): ProviderIconConfig {
   if (profile.icon.kind !== "favicon" || profile.icon.website || profile.adapter !== "openai-compatible") {

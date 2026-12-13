@@ -1,5 +1,9 @@
 # Obsidian Changelog
 
+## [Expand ~ in vault paths] - 2026-12-03
+
+- Accept vault paths that start with `~` in the Path to Vault preference, e.g. `~/obsidian/Personal`, instead of silently ignoring them
+
 ## [Obsidian AI Skills] - 2026-11-16
 
 - Use Obsidian Markdown, Obsidian Bases, and JSON Canvas skills in Raycast AI to write notes and draft Bases and Canvas files.

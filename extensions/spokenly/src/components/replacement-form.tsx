@@ -8,11 +8,12 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { useForm } from "@raycast/utils";
+import { showFailureToast, useForm } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import { NewReplacement, sameOriginal, Timing } from "../lib/word-replacements";
 import { useSpokenly } from "../lib/use-word-replacements";
 import { ConnectionError } from "./replacements-connection-error";
+import { openSpokenlyURL, replacementFormURL } from "../lib/urls";
 
 type FormValues = {
   original: string;
@@ -116,6 +117,18 @@ export function AddForm({
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Add Replacement" onSubmit={handleSubmit} />
+          {!values.regex && values.timing === "before-ai" && (
+            <Action
+              title="Review Literal Replacement in Spokenly"
+              onAction={() =>
+                openSpokenlyURL(
+                  replacementFormURL(values.original, values.replacement),
+                ).catch((error) =>
+                  showFailureToast(error, { title: "Could not open Spokenly" }),
+                )
+              }
+            />
+          )}
         </ActionPanel>
       }
     >

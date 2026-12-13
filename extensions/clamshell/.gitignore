@@ -1,0 +1,4 @@
+node_modules/
+dist/
+coverage/
+raycast-env.d.ts

@@ -107,8 +107,17 @@ func redact(_ configuration: Configuration, forReview: Bool = false) throws -> R
     expression.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
   }
   let nameTagger = configuration.categories.contains("name") ? NLTagger(tagSchemes: [.nameType]) : nil
-  for observation in request.results ?? [] {
-    guard let candidate = observation.topCandidates(1).first else { continue }
+  let candidates = (request.results ?? []).compactMap { observation in
+    observation.topCandidates(1).first.map { candidate in
+      (observation: observation, candidate: candidate)
+    }
+  }
+  let order = ocrReadingOrder(candidates.map { $0.observation.boundingBox })
+  let recognized = order.map { candidates[$0] }
+  let passwordSecrets = passwordSecretFlags(recognized.map { $0.candidate.string })
+  for (index, item) in recognized.enumerated() {
+    let observation = item.observation
+    let candidate = item.candidate
     let text = candidate.string
     let compact = text.filter { !$0.isWhitespace }
     let rect = observation.boundingBox
@@ -117,7 +126,9 @@ func redact(_ configuration: Configuration, forReview: Bool = false) throws -> R
       try add(kind: "custom", text: text, confidence: confidence, rect: rect)
     }
     if matches(email, compact) { try add(kind: "email", text: text, confidence: confidence, rect: rect) }
-    if matches(secretExpression, text) { try add(kind: "secret", text: text, confidence: confidence, rect: rect) }
+    if matches(secretExpression, text) || passwordSecrets[index] {
+      try add(kind: "secret", text: text, confidence: confidence, rect: rect)
+    }
     let numeric = numericDetections(text)
     if numeric.hasIP { try add(kind: "ip", text: text, confidence: confidence, rect: rect) }
     if numeric.hasCard { try add(kind: "card", text: text, confidence: confidence, rect: rect) }

@@ -1,0 +1,105 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "slashtype",
+  "title": "Slashtype",
+  "description": "Search, paste, and create Slashtype snippets or import Raycast snippets for free, with cross-Mac and team sync on paid plans.",
+  "icon": "extension-icon.png",
+  "author": "slashtype",
+  "categories": [
+    "Productivity",
+    "Communication",
+    "Developer Tools"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "keywords": [
+    "snippets",
+    "text expander",
+    "text expansion",
+    "textexpander",
+    "snippet sync",
+    "team snippets",
+    "support replies",
+    "sales templates",
+    "canned responses",
+    "alfred",
+    "espanso",
+    "macros"
+  ],
+  "commands": [
+    {
+      "name": "search-snippets",
+      "title": "Search Snippets",
+      "subtitle": "Slashtype",
+      "description": "Search the snippets in your Slashtype library, then paste or copy one.",
+      "mode": "view",
+      "keywords": [
+        "text replacement",
+        "email templates",
+        "cloud snippets",
+        "abbreviations",
+        "paste snippet",
+        "atext"
+      ]
+    },
+    {
+      "name": "create-snippet",
+      "title": "Create Snippet",
+      "subtitle": "Slashtype",
+      "description": "Add a snippet to your Slashtype library, so every Mac you connected types it.",
+      "mode": "view",
+      "keywords": [
+        "new snippet",
+        "add snippet",
+        "shortcut",
+        "templates"
+      ]
+    },
+    {
+      "name": "import-raycast-snippets",
+      "title": "Import Raycast Snippets",
+      "subtitle": "Slashtype",
+      "description": "Bring the file Raycast's Export Snippets saves into your Slashtype library.",
+      "mode": "view",
+      "keywords": [
+        "raycast snippets",
+        "sync snippets across macs",
+        "export snippets",
+        "migrate snippets",
+        "typinator"
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiKey",
+      "title": "Slashtype Key",
+      "description": "Leave empty to connect in your browser. Or paste a key made on the Raycast & Alfred page of your Slashtype library.",
+      "type": "password",
+      "required": false,
+      "placeholder": "sla_..."
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.14.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.1",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

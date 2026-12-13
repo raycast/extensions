@@ -8,10 +8,15 @@ import {
   getActualActiveMinutes,
   getSessionSnapshot,
   handleSleepDetected,
+  isSnoozeHardStopReached,
+  nextSnoozeFireDate,
   normalizeRestoredSession,
   pauseSession,
   resumeSession,
   shouldScheduleTimerElapsed,
+  snoozeHardStopMs,
+  snoozeIntervalMs,
+  snoozeRepeatIndex,
   startWorkSession,
   type PomodoroSession,
 } from "./pomodoro-machine";
@@ -21,6 +26,7 @@ const config: PomodoroConfig = {
   shortBreakMinutes: 5,
   longBreakMinutes: 15,
   longBreakEvery: 4,
+  snoozeMinutes: 15,
   workVolume: 60,
   breakVolume: 50,
   alarmVolume: 80,
@@ -150,4 +156,42 @@ test("期限切れ running は normalize 後も pause できる", () => {
   assert.equal(normalized.status, "running");
   assert.equal(paused.status, "paused");
   assert.equal(paused.accumulatedActiveMs, 41 * 60_000);
+});
+
+test("スヌーズ間隔の初期値は 15 分、強制終了は 60 分", () => {
+  assert.equal(config.snoozeMinutes, 15);
+  assert.equal(snoozeIntervalMs(config), 15 * 60_000);
+  assert.equal(snoozeHardStopMs(), 60 * 60_000);
+});
+
+test("スヌーズの repeat index は間隔ごとに進む", () => {
+  assert.equal(snoozeRepeatIndex(0, config), 0);
+  assert.equal(snoozeRepeatIndex(14 * 60_000, config), 0);
+  assert.equal(snoozeRepeatIndex(15 * 60_000, config), 1);
+  assert.equal(snoozeRepeatIndex(30 * 60_000, config), 2);
+});
+
+test("予定終了から 60 分超過で hard stop になる", () => {
+  const startAt = Date.UTC(2026, 0, 1, 0, 0, 0);
+  const session = buildWorkSession(startAt);
+  const before = isSnoozeHardStopReached(session, startAt + 25 * 60_000 + 59 * 60_000);
+  const atLimit = isSnoozeHardStopReached(session, startAt + 25 * 60_000 + 60 * 60_000);
+
+  assert.equal(before, false);
+  assert.equal(atLimit, true);
+});
+
+test("nextSnoozeFireDate は次の間隔か hard stop を返す", () => {
+  const startAt = Date.UTC(2026, 0, 1, 0, 0, 0);
+  const session = buildWorkSession(startAt);
+  const plannedEnd = startAt + 25 * 60_000;
+
+  const first = nextSnoozeFireDate(session, config, plannedEnd + 1_000);
+  assert.equal(first?.getTime(), plannedEnd + 15 * 60_000);
+
+  const nearHardStop = nextSnoozeFireDate(session, config, plannedEnd + 50 * 60_000);
+  assert.equal(nearHardStop?.getTime(), plannedEnd + 60 * 60_000);
+
+  const afterHardStop = nextSnoozeFireDate(session, config, plannedEnd + 60 * 60_000);
+  assert.equal(afterHardStop, null);
 });

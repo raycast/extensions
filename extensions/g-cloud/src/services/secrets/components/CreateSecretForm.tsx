@@ -104,7 +104,7 @@ export default function CreateSecretForm({ projectId, gcloudPath, onSecretCreate
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Create Secret" icon="🔒" onSubmit={handleSubmit} />
-          <Action title="Cancel" onAction={pop} shortcut={{ modifiers: ["cmd"], key: "k" }} />
+          <Action title="Cancel" onAction={pop} />
         </ActionPanel>
       }
     >

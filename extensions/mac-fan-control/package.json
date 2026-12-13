@@ -14,6 +14,13 @@
   ],
   "commands": [
     {
+      "name": "fan-control-setup",
+      "title": "Set up Fan Control",
+      "subtitle": "Mac Fan Control",
+      "description": "Install the root-owned fan helper and its passwordless write rule from Raycast.",
+      "mode": "view"
+    },
+    {
       "name": "fan-status",
       "title": "Fan Status",
       "subtitle": "Mac Fan Control",
@@ -35,6 +42,13 @@
       "mode": "view"
     },
     {
+      "name": "thermal-trigger",
+      "title": "Thermal Trigger",
+      "subtitle": "Mac Fan Control",
+      "description": "Spin the fans up at a trigger temperature and release them below a second one.",
+      "mode": "view"
+    },
+    {
       "name": "maximum",
       "title": "Set Fans to Maximum",
       "subtitle": "Mac Fan Control",
@@ -52,13 +66,41 @@
       "name": "fan-menu-bar",
       "title": "Fan Menu Bar",
       "subtitle": "Mac Fan Control",
-      "description": "Show current fan speed in the menu bar.",
+      "description": "Show the current fan speed or temperature in the menu bar.",
       "mode": "menu-bar",
-      "interval": "1m"
+      "interval": "1m",
+      "preferences": [
+        {
+          "name": "menuBarValue",
+          "type": "dropdown",
+          "title": "Menu Bar Value",
+          "description": "Choose the value shown in the menu bar.",
+          "required": false,
+          "default": "fan",
+          "data": [
+            {
+              "title": "Fan Speed",
+              "value": "fan"
+            },
+            {
+              "title": "Hottest Temperature",
+              "value": "hottest"
+            },
+            {
+              "title": "CPU Temperature",
+              "value": "cpu"
+            },
+            {
+              "title": "GPU Temperature",
+              "value": "gpu"
+            }
+          ]
+        }
+      ]
     }
   ],
   "dependencies": {
-    "macos-fan-control-client": "^1.1.0",
+    "macos-fan-control-client": "^1.2.3",
     "@raycast/api": "^2.6.3",
     "@raycast/utils": "^2.3.2"
   },

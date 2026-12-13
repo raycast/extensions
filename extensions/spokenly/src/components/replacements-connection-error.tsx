@@ -6,6 +6,12 @@ import {
   openCommandPreferences,
 } from "@raycast/api";
 import { CLI_DOCS } from "../lib/word-replacements";
+import {
+  openSpokenlyURL,
+  SPOKENLY_SETTINGS_URL,
+  WORD_REPLACEMENTS_URL,
+} from "../lib/urls";
+import { showFailureToast } from "@raycast/utils";
 
 export function ConnectionError({
   message,
@@ -16,7 +22,7 @@ export function ConnectionError({
 }) {
   return (
     <Detail
-      markdown={`# Spokenly CLI needs attention\n\n${message.replace(/[\\`*_<>]/g, "\\$&")}\n\n1. Update Spokenly to a version with the official CLI.\n2. In Spokenly, open **Settings → Install CLI**.\n3. Keep Spokenly running and choose **Retry Connection**.\n\nIf you use a different CLI location, choose it in this command’s preferences. Your replacements are read from Spokenly when the connection succeeds.`}
+      markdown={`# Spokenly CLI needs attention\n\n${message.replace(/[\\`*_<>]/g, "\\$&")}\n\nIn the Mac app from spokenly.app, open **Settings → Privacy & Updates → Install CLI**. Keep Spokenly running and choose **Retry Connection**.\n\nYou can also open the Word Replacements editor directly.`}
       actions={
         <ActionPanel>
           <Action
@@ -25,6 +31,24 @@ export function ConnectionError({
             onAction={retry}
           />
           <Action.OpenInBrowser title="Read CLI Setup Guide" url={CLI_DOCS} />
+          <Action
+            title="Open Word Replacements in Spokenly"
+            icon={Icon.Text}
+            onAction={() =>
+              openSpokenlyURL(WORD_REPLACEMENTS_URL).catch((error) =>
+                showFailureToast(error, { title: "Could not open Spokenly" }),
+              )
+            }
+          />
+          <Action
+            title="Open Spokenly Settings"
+            icon={Icon.Gear}
+            onAction={() =>
+              openSpokenlyURL(SPOKENLY_SETTINGS_URL).catch((error) =>
+                showFailureToast(error, { title: "Could not open Spokenly" }),
+              )
+            }
+          />
           <Action
             title="Command Preferences"
             icon={Icon.Gear}

@@ -46,6 +46,15 @@
       "required": false
     },
     {
+      "name": "fileFormats",
+      "title": "File Formats",
+      "description": "Only show books in these formats, separated by commas (for example: epub or epub, pdf). Leave blank to show all formats.",
+      "type": "textfield",
+      "placeholder": "epub, pdf",
+      "default": "",
+      "required": false
+    },
+    {
       "name": "zlibDomain",
       "title": "Z-Library Domain Override",
       "description": "Optional. Only set this if your saved login session uses a blocked domain (see `zlib doctor --eapi`).",

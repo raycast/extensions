@@ -22,12 +22,11 @@ async function loadEdgeProfiles(): Promise<EdgeProfile[]> {
   const edgeState = await promises.readFile(path, "utf-8");
   const profiles = JSON.parse(edgeState).profile.info_cache;
 
-  return Object.entries<{ user_name: string }>(profiles)
-    .filter(([, val]) => !!val.user_name)
-    .map(([key, val]) => ({
-      name: val.user_name,
-      id: key,
-    }));
+  // Local profiles have no signed-in account, so fall back to the profile's display name.
+  return Object.entries<{ user_name: string; name: string }>(profiles).map(([key, val]) => ({
+    name: val.user_name || val.name,
+    id: key,
+  }));
 }
 
 export default function EdgeProfileDropDown({ onProfileSelected }: Props) {

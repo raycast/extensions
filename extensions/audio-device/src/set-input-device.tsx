@@ -2,7 +2,7 @@ import { DeviceList } from "./helpers";
 
 interface Props {
   launchContext?: {
-    deviceId?: string;
+    deviceId?: string | number;
     deviceName?: string;
   };
 }

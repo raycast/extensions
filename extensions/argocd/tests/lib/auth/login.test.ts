@@ -34,13 +34,36 @@ describe("runSsoLogin", () => {
   it("resolves once a fresh token appears and spawns the CLI exactly once", async () => {
     const token: CliToken = { token: "fresh", expiresAt: undefined, refreshToken: undefined };
     let calls = 0;
-    const readToken = vi.fn(async () => (++calls >= 3 ? token : undefined));
+    const readToken = vi.fn(async () => (++calls >= 4 ? token : undefined));
     const d = deps({ readToken });
 
     await expect(runSsoLogin("argocd.example.com", "argocd", d)).resolves.toEqual(token);
     expect(d.spawn).toHaveBeenCalledTimes(1);
     expect(d.spawn).toHaveBeenCalledWith("argocd", ssoLoginArgs("argocd.example.com"));
-    expect(readToken).toHaveBeenCalledTimes(3);
+    // One read before the spawn records the previous token, then three polls.
+    expect(readToken).toHaveBeenCalledTimes(4);
+  });
+
+  it("waits for a new token when the old one is refused by the server but not expired locally", async () => {
+    const clock = fakeClock(1_000_000);
+    const refused: CliToken = {
+      token: "refused",
+      expiresAt: new Date(clock.now() + 3_600_000),
+      refreshToken: undefined,
+    };
+    const fresh: CliToken = { ...refused, token: "fresh" };
+    let calls = 0;
+    const readToken = vi.fn(async () => (++calls >= 5 ? fresh : refused));
+
+    const result = await runSsoLogin("argocd.example.com", "argocd", {
+      spawn: vi.fn(),
+      readToken,
+      sleep: clock.sleep,
+      now: clock.now,
+    });
+
+    expect(result.token).toBe("fresh");
+    expect(readToken).toHaveBeenCalledTimes(5);
   });
 
   it("keeps polling while the stored token is still the expired one", async () => {

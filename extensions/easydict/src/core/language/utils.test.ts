@@ -32,8 +32,17 @@ describe("language boundaries", () => {
     expect(getLangCode("zh-CHT", "deepLTargetId")).toBe("ZH-HANT");
     expect(getLanguageFromProviderCode("ZH", "deepLSourceId")).toBe("zh-CHS");
     expect(getLanguageFromProviderCode("cmn", "francLangCode")).toBe("zh-CHS");
-    expect(getLanguageFromProviderCode("jp", "tencentDetectCode")).toBe("ja");
     expect(getLanguageFromProviderCode("zh", "baiduLangCode")).toBe("zh-CHS");
+  });
+
+  it("maps Baidu detection codes that differ from ISO codes", () => {
+    expect(getLanguageFromProviderCode("sk", "baiduLangCode")).toBe("sk");
+    expect(getLanguageFromProviderCode("slo", "baiduLangCode")).toBe("sl");
+    expect(getLanguageFromProviderCode("may", "baiduLangCode")).toBe("ms");
+    expect(getLanguageFromProviderCode("hkm", "baiduLangCode")).toBe("km");
+    expect(getLanguageFromProviderCode("lao", "baiduLangCode")).toBe("lo");
+    expect(getLanguageFromProviderCode("hi", "baiduLangCode")).toBe("hi");
+    expect(getLanguageFromProviderCode("mon", "baiduLangCode")).toBeUndefined();
   });
 
   it.each([

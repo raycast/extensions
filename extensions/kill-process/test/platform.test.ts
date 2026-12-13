@@ -1,21 +1,19 @@
 import * as assert from "node:assert/strict";
 import { test } from "node:test";
-import { getKillGroupCommand, getProcessListCommandSpec, isMac, parseWindowsProcesses } from "../src/utils/platform";
+import {
+  getKillAllCommand,
+  getKillCommand,
+  getProcessListCommandSpec,
+  normalizeWindowsPath,
+} from "../src/utils/platform";
 
 test("uses direct ps invocation for macOS process listing", () => {
-  if (!isMac) {
-    return;
-  }
-
   assert.deepEqual(getProcessListCommandSpec(), {
     executable: "ps",
     args: ["-eo", "pid,ppid,pcpu,rss,comm"],
     env: { LC_ALL: "en_US.UTF-8" },
   });
 });
-
-const windowsProcess = (path: string) =>
-  JSON.stringify([{ pid: 10, ppid: 4, name: "App", cpu: 0, mem: 100, path }]);
 
 test("keeps extended length windows paths pointing at the same file", () => {
   const cases: [string, string][] = [
@@ -27,16 +25,17 @@ test("keeps extended length windows paths pointing at the same file", () => {
   ];
 
   for (const [input, expected] of cases) {
-    assert.equal(parseWindowsProcesses(windowsProcess(input))[0]?.path, expected, input);
+    assert.equal(normalizeWindowsPath(input), expected, input);
   }
 });
 
-test("keeps the parent process id from the windows process list", () => {
-  assert.equal(parseWindowsProcesses(windowsProcess("C:\\App.exe"))[0]?.pid, 4);
+test("quotes a process name for the macOS kill all command", () => {
+  assert.equal(getKillAllCommand("Foo's Bar"), "killall 'Foo'\\''s Bar'");
+  assert.equal(getKillAllCommand("node", true), "PROC_NAME='node' zsh -c 'sudo killall \"$PROC_NAME\"'");
 });
 
-test("names every process in a windows group kill", () => {
-  assert.equal(getKillGroupCommand([120, 121, 122]), "taskkill /T /PID 120 /PID 121 /PID 122");
-  assert.equal(getKillGroupCommand([120, 121, 122], true), "taskkill /F /T /PID 120 /PID 121 /PID 122");
-  assert.equal(getKillGroupCommand([120]), "taskkill /T /PID 120");
+test("builds the kill command for one process id", () => {
+  // Fails if the platform branches are ever swapped; the expected text depends on where it runs.
+  const expected = process.platform === "win32" ? "taskkill /PID 42" : "kill -9 42";
+  assert.equal(getKillCommand(42), expected);
 });

@@ -47,13 +47,98 @@
       ]
     }
   ],
+  "tools": [
+    {
+      "name": "translate-word",
+      "title": "Translate Word",
+      "description": "Translate a word or short expression with the WordReference dictionary. Returns every meaning with its part of speech, definition and example sentences, plus the WordReference page it came from.",
+      "functionalities": [
+        "AI tool"
+      ]
+    },
+    {
+      "name": "search-words",
+      "title": "Search Words",
+      "description": "Find WordReference entries matching what the user types after mentioning the extension, in the user's current dictionary. With no query, lists the user's recent searches.",
+      "functionalities": [
+        "AI mention search"
+      ]
+    }
+  ],
+  "resourceProvider": "word-resource",
+  "ai": {
+    "instructions": "Use WordReference for translations between the languages it covers. Base every translation on the tool result: quote the meanings it returns, keep their order, and include the source link. When a word has several meanings, list them and name the part of speech. If the tool finds no entry, say so instead of inventing a translation. Pass both languages whenever you can, named in English, such as French or Spanish: infer the language of the word from the word itself when the user does not say it.",
+    "evals": [
+      {
+        "input": "@wordreference translate \"chair\" into French",
+        "mocks": {
+          "translate-word": "Dictionary: WordReference English to French\nSource: https://www.wordreference.com/enfr/chair\n\n- **chaise** (nf)\n  *seat with a back*"
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "translate-word",
+              "arguments": {
+                "word": "chair",
+                "from": "English",
+                "to": "French"
+              }
+            }
+          },
+          {
+            "includes": "chaise"
+          }
+        ]
+      },
+      {
+        "input": "@wordreference what does \"empêcher\" mean in English?",
+        "mocks": {
+          "translate-word": "Dictionary: WordReference French to English\nSource: https://www.wordreference.com/fren/empêcher\n\n- **prevent** (vtr)\n  *stop from happening*"
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "translate-word",
+              "arguments": {
+                "word": "empêcher",
+                "from": "French",
+                "to": "English"
+              }
+            }
+          },
+          {
+            "includes": "prevent"
+          }
+        ]
+      },
+      {
+        "input": "@wordreference give me the Spanish for \"table\" with an example",
+        "expected": [
+          {
+            "callsTool": {
+              "name": "translate-word",
+              "arguments": {
+                "word": "table",
+                "from": "English",
+                "to": "Spanish"
+              }
+            }
+          },
+          {
+            "meetsCriteria": "Gives at least one Spanish translation of table and an example sentence taken from the tool result"
+          }
+        ]
+      }
+    ]
+  },
   "dependencies": {
-    "@raycast/api": "^1.104.19",
-    "@raycast/utils": "^2.2.6",
-    "cheerio": "^1.2.0"
+    "@raycast/api": "^2.15.0",
+    "@raycast/utils": "^2.3.3",
+    "cheerio": "^1.2.0",
+    "undici": "^7.30.2"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "2.1.1",
+    "@raycast/eslint-config": "^2.2.0",
     "@types/node": "25.9.3",
     "@types/react": "19.2.17",
     "eslint": "^10.4.1",

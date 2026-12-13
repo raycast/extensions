@@ -38,11 +38,26 @@ function loadSource(filename, dependencies, context = {}, cache = new Map()) {
   return exports;
 }
 
+function makeTempDir(prefix) {
+  const dir = mkdtempSync(path.join(tmpdir(), prefix));
+  after(() => rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
 function createHarness(options = {}) {
-  const supportPath = mkdtempSync(path.join(tmpdir(), "coffee-test-"));
-  after(() => rmSync(supportPath, { recursive: true, force: true }));
+  const supportPath = makeTempDir("coffee-test-");
   const storage = options.storage ?? new Map();
   const table = new Map();
+  // Tests can freeze the wall clock or offset it and the monotonic clock independently.
+  const clock = { now: options.now, wallMs: 0, monotonicMs: 0 };
+  class ShiftedDate extends Date {
+    constructor(...args) {
+      super(...(args.length ? args : [(clock.now ?? Date.now()) + clock.wallMs]));
+    }
+    static now() {
+      return (clock.now ?? Date.now()) + clock.wallMs;
+    }
+  }
   const createdAt = "Wed Oct 21 10:00:00 2026";
   const addProcess = (pid, values = {}) => {
     const row = { pid, uid: 501, createdAt, executable: "/usr/bin/caffeinate", ...values };
@@ -56,6 +71,7 @@ function createHarness(options = {}) {
     pid: 100,
     ppid: 99,
     getuid: () => 501,
+    hrtime: { bigint: () => process.hrtime.bigint() + BigInt(clock.monotonicMs) * 1_000_000n },
     kill: mock.fn((pid) => {
       if (!table.delete(pid)) throw Object.assign(new Error("Process exited"), { code: "ESRCH" });
     }),
@@ -70,23 +86,27 @@ function createHarness(options = {}) {
     queueMicrotask(() => child.emit("spawn"));
     return child;
   };
+  const ps = (executable, args, options, callback) => {
+    assert.equal(executable, "/bin/ps");
+    const pidIndex = args.indexOf("-p");
+    // exitedAfterScan rows appear in full scans but are gone when inspected by PID.
+    const rows = [...table.values()].filter(
+      (p) => pidIndex < 0 || (p.pid === Number(args[pidIndex + 1]) && !p.exitedAfterScan),
+    );
+    const output = args.includes("args=")
+      ? rows.map((p) => p.args ?? p.executable).join("\n")
+      : rows.map((p) => `${p.pid} ${p.uid} ${p.createdAt} ${p.executable}`).join("\n");
+    queueMicrotask(() =>
+      callback(rows.length ? null : Object.assign(new Error("No process"), { code: 1 }), output, ""),
+    );
+  };
   const processes = {
     spawn: mock.fn(makeChild),
     execFileSync: mock.fn((executable) => {
       if (executable === "/usr/bin/lsappinfo") return "pid=99";
       assert.fail(`Unexpected synchronous process query: ${executable}`);
     }),
-    execFile: mock.fn((executable, args, options, callback) => {
-      assert.equal(executable, "/bin/ps");
-      const pidIndex = args.indexOf("-p");
-      const rows = [...table.values()].filter((p) => pidIndex < 0 || p.pid === Number(args[pidIndex + 1]));
-      const output = args.includes("args=")
-        ? rows.map((p) => p.args ?? p.executable).join("\n")
-        : rows.map((p) => `${p.pid} ${p.uid} ${p.createdAt} ${p.executable}`).join("\n");
-      queueMicrotask(() =>
-        callback(rows.length ? null : Object.assign(new Error("No process"), { code: 1 }), output, ""),
-      );
-    }),
+    execFile: mock.fn(ps),
   };
   const preferences = { preventDisplay: true, preventSystem: true, preventDisk: true, ...options.preferences };
   const api = {
@@ -118,16 +138,21 @@ function createHarness(options = {}) {
       totalSeconds: null,
       startTime: null,
     })),
-    windowsStartCaffeinate: mock.fn(async () => "200:123456789012345678"),
+    windowsStartCaffeinate: mock.fn(async () => ({
+      sessionId: "200:123456789012345678",
+      prevention: { display: preferences.preventDisplay, system: preferences.preventSystem, systemOnAC: false },
+    })),
     windowsStopCaffeinate: mock.fn(async () => {}),
     windowsStopCaffeinateIfMatches: mock.fn(async () => false),
   };
   const dependencies = { "@raycast/api": api, "node:child_process": processes, "./windowsApi": windows };
-  const context = { process: fakeProcess };
+  const context = { process: fakeProcess, Date: ShiftedDate };
   const load = (filename, extra = {}) => loadSource(filename, { ...dependencies, ...extra }, context);
   return {
     api,
     processes,
+    ps,
+    clock,
     fakeProcess,
     storage,
     table,
@@ -139,4 +164,5 @@ function createHarness(options = {}) {
     supportPath,
   };
 }
-module.exports = { createHarness, loadSource };
+
+module.exports = { createHarness, loadSource, makeTempDir };

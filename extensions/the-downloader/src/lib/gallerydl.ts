@@ -4,6 +4,12 @@ export type GalleryDownloadOptions = {
   url: string;
   destination: string;
   cookiesFromBrowser?: string;
+  /** Cap how many files gallery-dl downloads in one run (`--range 1-<n>`). */
+  maxFiles?: number;
+  /** Polite pause between files (`--sleep`, e.g. `"1-3"`). */
+  sleep?: string;
+  /** Polite pause between API requests (`--sleep-request`, seconds). */
+  sleepRequest?: number;
   /** Idle-watchdog window in ms. Defaults to DEFAULT_IDLE_MS if omitted. */
   idleMs?: number;
   /** Aborting cancels the download mid-flight. */
@@ -14,6 +20,9 @@ export type GalleryDownloadOptions = {
 export function buildGalleryArgs(o: GalleryDownloadOptions): string[] {
   const args = ["-d", o.destination];
   if (o.cookiesFromBrowser) args.push("--cookies-from-browser", o.cookiesFromBrowser);
+  if (o.maxFiles && Number.isInteger(o.maxFiles) && o.maxFiles > 0) args.push("--range", `1-${o.maxFiles}`);
+  if (o.sleep) args.push("--sleep", o.sleep);
+  if (o.sleepRequest && o.sleepRequest > 0) args.push("--sleep-request", String(o.sleepRequest));
   args.push(o.url);
   return args;
 }
@@ -30,6 +39,17 @@ export function isLoginRequiredError(error: unknown): boolean {
 }
 
 export type GalleryProgress = { files: number };
+
+/** gallery-dl failed after saving `files` files — it exits non-zero when only some of a gallery's items fail. */
+export class GalleryDownloadError extends Error {
+  constructor(
+    message: string,
+    readonly files: number,
+  ) {
+    super(message);
+    this.name = "GalleryDownloadError";
+  }
+}
 
 /** Run gallery-dl; onProgress fires as files land. Resolves with the count or rejects with stderr or a watchdog kill. */
 export async function runGalleryDownload(
@@ -56,5 +76,5 @@ export async function runGalleryDownload(
     abortSignal: options.abortSignal,
   });
   if (code === 0) return { files };
-  throw new Error(stderr.trim() || `gallery-dl exited with code ${code}`);
+  throw new GalleryDownloadError(stderr.trim() || `gallery-dl exited with code ${code}`, files);
 }

@@ -5,24 +5,24 @@ import { join } from "node:path";
 import { PASS_CLI_VERSION, resolveArtifact } from "./artifact";
 import { PassCliError } from "../types";
 
-test("resolves pinned pass-cli 2.5.1 artifacts", () => {
+test("resolves pinned pass-cli 2.8.1 artifacts", () => {
   assert.deepEqual(resolveArtifact("darwin", "arm64"), {
-    url: "https://proton.me/download/pass-cli/2.5.1/pass-cli-macos-aarch64",
-    sha256: "2c5834dd21bef341db70c39eaa0a353d4b9e49a8a0d4e5579c02f62ed70db3d9",
+    url: "https://proton.me/download/pass-cli/2.8.1/pass-cli-macos-aarch64",
+    sha256: "dd601161729ab9df322168da17da8e17d348a5cd8d4d681d938fe36a4dff938b",
     kind: "raw",
     binaryName: "pass-cli",
     requiredFiles: ["pass-cli"],
   });
   assert.deepEqual(resolveArtifact("darwin", "x64"), {
-    url: "https://proton.me/download/pass-cli/2.5.1/pass-cli-macos-x86_64",
-    sha256: "fed0d6a919b8b05921c508cdd4cfe8c05a0b0cf4ccc55ed036e3b51ace6f7373",
+    url: "https://proton.me/download/pass-cli/2.8.1/pass-cli-macos-x86_64",
+    sha256: "c5961c822ea34aecc1d4a2443a3f905d4b7197a7196f4df00b75b24605b4b5ee",
     kind: "raw",
     binaryName: "pass-cli",
     requiredFiles: ["pass-cli"],
   });
   assert.deepEqual(resolveArtifact("win32", "x64"), {
-    url: "https://proton.me/download/pass-cli/2.5.1/pass-cli-windows-x86_64.zip",
-    sha256: "d1000e98de533b3e074e9bebf0f7dd562ee228030dc2dbba2bd454d5c0067511",
+    url: "https://proton.me/download/pass-cli/2.8.1/pass-cli-windows-x86_64.zip",
+    sha256: "69887d1338788cfa522381b31d0770e57d96dcbe541eaa61c3831914ed2fbd67",
     kind: "zip",
     binaryName: "pass-cli.exe",
     requiredFiles: ["pass-cli.exe", "libcrypto-3-x64.dll"],
@@ -43,7 +43,9 @@ test("rejects unsupported platform and architecture pairs", () => {
 });
 
 test("the CLI Path preference and the README name the pass-cli version the extension downloads", () => {
-  const versionsIn = (text: string) => [...text.matchAll(/pass-cli (\d+\.\d+\.\d+)/g)].map(([, version]) => version);
+  // The downloaded one, not the minimum ("version 2.5.1 or later").
+  const versionsIn = (text: string) =>
+    [...text.matchAll(/(?:pass-cli|downloads|downloads version) (\d+\.\d+\.\d+)/g)].map(([, version]) => version);
   const manifest = JSON.parse(readFileSync(join(process.cwd(), "package.json"), "utf8")) as {
     preferences: { name: string; description: string }[];
   };

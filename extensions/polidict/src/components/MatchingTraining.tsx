@@ -14,6 +14,7 @@ import { TrainingType } from "../types";
 import { createApiClient } from "../api";
 import { formatDefinitionText, formatRaycastError, playSpeech } from "../utils";
 import type { TrainingProgress } from "./MixedTrainingRouter";
+import { formatTrainingProgress } from "../utils/training-progress";
 
 interface MatchingTrainingProps {
   items: MixedTrainingItem[];
@@ -221,9 +222,7 @@ export function MatchingTraining({
   }
 
   return (
-    <List
-      navigationTitle={`${title} (${(progress?.offset ?? 0) + currentIndex + 1}/${(progress?.total ?? items.length) + queue.length - items.length})`}
-    >
+    <List navigationTitle={`${title} (${formatTrainingProgress(currentIndex, items.length, progress)})`}>
       <List.Section title={isListening ? "Words (press to play audio)" : "Words"}>
         {learningItems.map((item, index) => {
           const status = getLearningItemStatus(index);

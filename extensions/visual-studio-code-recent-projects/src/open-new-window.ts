@@ -16,6 +16,7 @@ const NewWindowMenuItemIndex: Record<VSCodeBuild, number> = {
   [VSCodeBuild.Code]: 3,
   [VSCodeBuild.CodeInsiders]: 3,
   [VSCodeBuild.Cursor]: 2,
+  [VSCodeBuild.GrokBuild]: 2,
   [VSCodeBuild.IBMBob]: 3,
   [VSCodeBuild.Kiro]: 3,
   [VSCodeBuild.Positron]: 3,

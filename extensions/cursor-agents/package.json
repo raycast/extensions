@@ -1,15 +1,24 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "cursor-agents",
-  "title": "Cursor Agents",
-  "description": "Launch and manage Cursor background agents on your GitHub repositories, open their pull requests, and check agent status in the menu bar.",
+  "title": "Grok Build Agents",
+  "description": "Launch and manage Grok Build background agents on your GitHub repositories, open their pull requests, and check agent status in the menu bar.",
   "icon": "icon.png",
   "author": "thomas",
   "contributors": [
     "samuelkraft",
     "pernielsentikaer",
     "peduarte",
-    "ridemountainpig"
+    "ridemountainpig",
+    "Hadi04"
+  ],
+  "keywords": [
+    "cursor",
+    "grok build",
+    "grok",
+    "agents",
+    "background agents",
+    "anysphere"
   ],
   "owner": "anysphere",
   "access": "public",
@@ -24,22 +33,25 @@
   "commands": [
     {
       "name": "launch-agent",
+      "keywords": ["cursor", "grok build", "launch", "new agent"],
       "title": "Launch Agent",
-      "subtitle": "Cursor Agents",
+      "subtitle": "Grok Build Agents",
       "description": "Start a new background agent to work on your repository.",
       "mode": "view"
     },
     {
       "name": "list-agents",
+      "keywords": ["cursor", "grok build", "agents", "status"],
       "title": "List Agents",
-      "subtitle": "Cursor Agents",
+      "subtitle": "Grok Build Agents",
       "description": "Check all your background agents from anywhere.",
       "mode": "view"
     },
     {
       "name": "menu-bar",
+      "keywords": ["cursor", "grok build", "agents", "menu bar"],
       "title": "Menu Bar Overview",
-      "subtitle": "Cursor Agents",
+      "subtitle": "Grok Build Agents",
       "description": "Check all your background agents from your menu bar.",
       "mode": "menu-bar",
       "refreshInterval": 5
@@ -86,7 +98,7 @@
     {
       "name": "apiKey",
       "title": "API Key",
-      "description": "Your Cursor API key",
+      "description": "Your Grok Build API key",
       "type": "password",
       "placeholder": "key_...",
       "required": true

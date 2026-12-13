@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, LaunchProps, List, environment } from "@raycast/api";
 import { useMemo, useState } from "react";
 import { ceasedLabel, getFlagEmoji, operatingYears } from "./utils";
 import type { Airline } from "soaring-symbols";
@@ -6,15 +6,18 @@ import {
   allianceMark,
   countryName,
   flagCarrierCountries,
+  aliasNames,
   formerNames,
   groupAirlines,
+  previewSource,
   previewUrl,
   searchKeywords,
 } from "./utils/airlines";
 import { allianceIcon, useAllianceFilter } from "./components/alliances";
 import SearchBar from "./components/searchbar";
 
-export default function ViewAirlineInfo() {
+// The widgets open it searched to one airline, through launchContext
+export default function ViewAirlineInfo(props: LaunchProps<{ launchContext: { search?: string } }>) {
   const {
     isLoading,
     airlines: data,
@@ -24,7 +27,10 @@ export default function ViewAirlineInfo() {
     setAlliance,
     filtered: filteredAirlines,
   } = useAllianceFilter();
-  const [searchText, setSearchText] = useState("");
+  // Opened from a widget for one airline: start on every alliance and don't restore the saved filter, which could
+  // hide the airline, the same way a list opened for one alliance doesn't
+  const fromWidget = Boolean(props.launchContext?.search);
+  const [searchText, setSearchText] = useState(props.launchContext?.search ?? "");
 
   // Parents and subsidiaries come from the whole list, whatever the filter
   const groups = useMemo(() => groupAirlines(data), [data]);
@@ -44,14 +50,24 @@ export default function ViewAirlineInfo() {
       searchText={searchText}
       onSearchTextChange={setSearchText}
       searchBarPlaceholder="Search airlines by name, IATA, or ICAO..."
-      searchBarAccessory={<SearchBar type="list" alliances={alliances} selected={alliance} onSelect={setAlliance} />}
+      searchBarAccessory={
+        <SearchBar
+          type="list"
+          alliances={alliances}
+          selected={alliance}
+          onSelect={setAlliance}
+          storeValue={!fromWidget}
+        />
+      }
     >
       {filteredAirlines.map((airline: Airline) => {
         const flags = flagCarrierCountries(airline)
           .map((c) => getFlagEmoji(c))
           .join(" ");
 
-        const logo = previewUrl(airline, "logo");
+        // A markdown image can't follow the theme by itself, so the detail's
+        // logo is picked for the current one: its -dark.svg in dark mode
+        const logo = previewUrl(airline, "logo", { dark: environment.appearance === "dark" });
         const ceased = ceasedLabel(airline);
         const years = operatingYears(airline);
         const parent = groups.parents.get(airline.slug);
@@ -69,6 +85,7 @@ export default function ViewAirlineInfo() {
           { title: "Preceded By", airlines: predecessors },
         ].filter((row) => row.airlines.length > 0);
 
+        const aliases = aliasNames(airline);
         const former = formerNames(airline);
         // The alliance's mark beside its name, once the collection has one
         const memberOf = airline.alliance ? byName.get(airline.alliance) : undefined;
@@ -80,7 +97,7 @@ export default function ViewAirlineInfo() {
             key={airline.slug}
             title={airline.name}
             icon={{
-              source: previewUrl(airline, "icon") ?? "",
+              source: previewSource(airline, "icon") ?? "",
               fallback: Icon.CircleProgress,
             }}
             keywords={searchKeywords(airline)}
@@ -89,6 +106,9 @@ export default function ViewAirlineInfo() {
                 markdown={markdown}
                 metadata={
                   <List.Item.Detail.Metadata>
+                    {aliases.length ? (
+                      <List.Item.Detail.Metadata.Label title="Also Known As" text={aliases.join(", ")} />
+                    ) : null}
                     {airline.branding?.tagline && (
                       <List.Item.Detail.Metadata.Label title="Tagline" text={airline.branding.tagline} />
                     )}
@@ -101,6 +121,7 @@ export default function ViewAirlineInfo() {
                       {airline.flag_carrier && (
                         <List.Item.Detail.Metadata.TagList.Item text={`${flags} Flag Carrier`} color={Color.Blue} />
                       )}
+                      {airline.cargo && <List.Item.Detail.Metadata.TagList.Item text="Cargo" color={Color.Orange} />}
                     </List.Item.Detail.Metadata.TagList>
                     <List.Item.Detail.Metadata.Label title="IATA" text={airline.iata} />
                     <List.Item.Detail.Metadata.Label title="ICAO" text={airline.icao} />

@@ -30,7 +30,10 @@ export async function wifiInfo(): Promise<WiFiInfo> {
   const parsed = JSON.parse(stdout) as { ssid?: unknown; rssi?: unknown };
   const rssi = Number(parsed.rssi);
   const ssid = typeof parsed.ssid === "string" && parsed.ssid.length > 0 ? parsed.ssid : undefined;
-  if (Number.isNaN(rssi) || !ssid) {
+  // An RSSI of 0 means the interface isn't associated with a network. The SSID
+  // can't be used for this: macOS only reveals it to apps with Location
+  // Services access, so it's often missing while connected (#16005).
+  if (Number.isNaN(rssi) || rssi === 0) {
     return {};
   }
 

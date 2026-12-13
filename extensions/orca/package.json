@@ -2,9 +2,12 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "orca",
   "title": "Orca",
-  "description": "See which Claude and Codex agents in the Orca orchestrator are waiting for input, list running agents, and start new agents from saved prompts.",
+  "description": "See which Orca agents wait for input, start agents from saved prompts, ask your bots, and browse automations, projects and past sessions.",
   "icon": "icon.png",
   "author": "dmitry_s",
+  "contributors": [
+    "eromleduk"
+  ],
   "categories": [
     "Developer Tools"
   ],
@@ -45,6 +48,62 @@
           "type": "text",
           "required": false
         }
+      ]
+    },
+    {
+      "name": "ask-bot",
+      "title": "Ask Bot",
+      "subtitle": "Orca",
+      "description": "Pick an Orca bot, send it a prompt and read its reply",
+      "mode": "view"
+    },
+    {
+      "name": "ask-default-bot",
+      "title": "Ask Default Bot",
+      "subtitle": "Orca",
+      "description": "Send a question to your default bot and read its reply in one step",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "prompt",
+          "placeholder": "Your Question",
+          "type": "text",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "list-automations",
+      "title": "List Automations",
+      "subtitle": "Orca",
+      "description": "Browse, inspect and run the scheduled automations of Orca",
+      "mode": "view",
+      "keywords": [
+        "schedule",
+        "cron"
+      ]
+    },
+    {
+      "name": "list-projects",
+      "title": "List Projects",
+      "subtitle": "Orca",
+      "description": "Browse Orca projects and their worktrees, and focus them in Orca",
+      "mode": "view",
+      "keywords": [
+        "repo",
+        "worktree",
+        "workspace"
+      ]
+    },
+    {
+      "name": "search-sessions",
+      "title": "Search Sessions",
+      "subtitle": "Orca",
+      "description": "Search the full text of past Orca agent conversations",
+      "mode": "view",
+      "keywords": [
+        "history",
+        "conversations"
       ]
     }
   ],
@@ -110,6 +169,13 @@
           "value": "everything"
         }
       ]
+    },
+    {
+      "name": "defaultBot",
+      "title": "Default Bot",
+      "description": "The bot folder Ask Default Bot sends its question to, inside ~/.orca/bots (for example ~/.orca/bots/my-bot). Leave empty to pick a bot each time.",
+      "type": "directory",
+      "required": false
     },
     {
       "name": "orcaPath",

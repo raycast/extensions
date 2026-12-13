@@ -16,7 +16,12 @@ import Pokemon from "./components/pokemon";
 import TypeDropdown from "./components/type_dropdown";
 import pokedex from "./statics/pokedex.json";
 import { PokemonSpeciesName } from "./types";
-import { getPokemonImageTag, localeName, nationalDexNumber } from "./utils";
+import {
+  getPokemonImageTag,
+  localeName,
+  matchesSearch,
+  nationalDexNumber,
+} from "./utils";
 import TypeMetadata from "./components/metadata/type";
 
 const { language } = getPreferenceValues();
@@ -31,7 +36,7 @@ export default function PokeWeaknesses(props: {
     if (!search) return 1;
     const found = pokedex.find(
       (p) =>
-        p.name.toLowerCase().includes(search.toLowerCase()) ||
+        matchesSearch(search, p.name, localeName(p, language)) ||
         p.id.toString() === search,
     );
     return found ? found.id : 1;
@@ -66,7 +71,7 @@ export default function PokeWeaknesses(props: {
     if (search) {
       filtered = filtered.filter(
         (p) =>
-          p.name.toLowerCase().includes(search.toLowerCase()) ||
+          matchesSearch(search, p.name, localeName(p, language)) ||
           p.id.toString() === search,
       );
     }

@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "resend",
   "title": "Resend",
-  "description": "Manage Resend email: send and view emails, read received emails, manage contacts and segments, add and verify domains, and manage API keys.",
+  "description": "Send and view Resend email, read and reply from inboxes, manage contacts, segments, domains, and API keys, and check usage.",
   "icon": "resend-extension_icon.png",
   "access": "public",
   "owner": "resend",
@@ -12,7 +12,8 @@
     "peduarte",
     "pernielsentikaer",
     "0xdhrv",
-    "alexi.build"
+    "alexi.build",
+    "jopcmelo"
   ],
   "categories": [
     "Communication",
@@ -79,6 +80,13 @@
       "mode": "view"
     },
     {
+      "name": "inboxes",
+      "title": "Inboxes",
+      "subtitle": "Resend",
+      "description": "Read, search, triage, and reply to threads in your Resend inboxes",
+      "mode": "view"
+    },
+    {
       "name": "contacts",
       "title": "Contacts",
       "subtitle": "Resend",
@@ -91,6 +99,54 @@
       "subtitle": "Resend",
       "description": "Browse open positions at Resend and apply",
       "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "unread-emails",
+      "title": "Unread Emails",
+      "description": "Unread email from your Resend inboxes, newest first.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "inboxes",
+          "title": "Inboxes",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "support@example.com, sales@example.com",
+          "description": "Inbox email addresses or IDs to show, separated by commas. Leave empty to show every inbox."
+        }
+      ]
+    },
+    {
+      "name": "email-metrics",
+      "title": "Email Metrics",
+      "description": "Emails sent and delivery, open, click, bounce, and complaint rates.",
+      "interval": "1h",
+      "preferences": [
+        {
+          "name": "range",
+          "title": "Range",
+          "type": "dropdown",
+          "required": false,
+          "default": "7d",
+          "description": "How far back to count email.",
+          "data": [
+            {
+              "title": "Last 24 Hours",
+              "value": "1d"
+            },
+            {
+              "title": "Last 7 Days",
+              "value": "7d"
+            },
+            {
+              "title": "Last 30 Days",
+              "value": "30d"
+            }
+          ]
+        }
+      ]
     }
   ],
   "tools": [
@@ -190,6 +246,31 @@
       "description": "Get a temporary download URL for an inbound email attachment"
     },
     {
+      "name": "list-inboxes",
+      "title": "List Inboxes",
+      "description": "List inboxes and their unread counts"
+    },
+    {
+      "name": "list-inbox-threads",
+      "title": "List Inbox Threads",
+      "description": "List threads in an inbox, optionally filtered by folder or read status"
+    },
+    {
+      "name": "search-inbox-threads",
+      "title": "Search Inbox Threads",
+      "description": "Search an inbox's threads by text, sender, recipient, attachments, or date"
+    },
+    {
+      "name": "retrieve-inbox-thread",
+      "title": "Retrieve Inbox Thread",
+      "description": "Read every email in an inbox thread"
+    },
+    {
+      "name": "reply-to-inbox-email",
+      "title": "Reply to Inbox Email",
+      "description": "Reply to an email in an inbox thread after confirmation"
+    },
+    {
       "name": "list-domains",
       "title": "List Domains",
       "description": "List sender domains and their verification status"
@@ -245,6 +326,41 @@
       "description": "List webhook endpoints, event subscriptions, and status"
     },
     {
+      "name": "list-suppressions",
+      "title": "List Suppressions",
+      "description": "List addresses Resend will not deliver to, and why"
+    },
+    {
+      "name": "add-suppression",
+      "title": "Add Suppression",
+      "description": "Stop delivering email to an address after confirmation"
+    },
+    {
+      "name": "remove-suppression",
+      "title": "Remove Suppression",
+      "description": "Allow delivery to a suppressed address again after confirmation"
+    },
+    {
+      "name": "list-automations",
+      "title": "List Automations",
+      "description": "List automations and whether they are enabled"
+    },
+    {
+      "name": "list-automation-runs",
+      "title": "List Automation Runs",
+      "description": "List runs of an automation and their status"
+    },
+    {
+      "name": "cancel-automation-run",
+      "title": "Cancel Automation Run",
+      "description": "Cancel a running automation run after confirmation"
+    },
+    {
+      "name": "get-usage",
+      "title": "Get Usage",
+      "description": "Get account usage and plan limits for email, contacts, domains, and more"
+    },
+    {
       "name": "list-logs",
       "title": "List Logs",
       "description": "List recent Resend API requests and response statuses"
@@ -281,14 +397,14 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.8.0",
-    "@raycast/utils": "^2.2.7",
-    "resend": "^6.25.0"
+    "@raycast/api": "^2.16.0",
+    "@raycast/utils": "^2.3.3",
+    "resend": "^6.41.0"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.0.4",
-    "@types/node": "22.13.10",
-    "@types/react": "19.0.10",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
     "eslint": "^9.22.0",
     "prettier": "^3.5.3",
     "typescript": "^5.8.2"

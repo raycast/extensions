@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import {
+  BrowserExtension,
   Clipboard,
   LaunchProps,
   LaunchType,
@@ -13,20 +14,33 @@ import {
   showInFinder,
   showToast,
 } from "@raycast/api";
-import { detectSource } from "./lib/detect.js";
-import { getConfig } from "./lib/config.js";
+import { detectSource, isSpotify, isYouTube, SPOTIFY_REFUSAL } from "./lib/detect.js";
+import { allowChannelDownload, galleryLimits, playlistMaxItems, playlistSleep } from "./lib/limits.js";
+import {
+  isYouTubeChannelTabUrl,
+  isYouTubeChannelUrl,
+  isYouTubePlaylistUrl,
+  isYouTubeRateLimitError,
+  recordYouTubeRateLimitHit,
+  reserveYouTubeDownload,
+  settleYouTubeReservation,
+} from "./lib/rate-limit.js";
+import { plural, progressMessage } from "./lib/format.js";
+import { removeSpotdlLeftovers } from "./lib/removed-spotdl.js";
+import { getConfig, getVideoExtras } from "./lib/config.js";
 import { composeVideoFormat } from "./lib/video-format.js";
-import { LiveStreamError, runVideoDownload } from "./lib/ytdlp.js";
+import { LiveStreamError, outputTemplateIn, runVideoDownload } from "./lib/ytdlp.js";
 import { ensureFreshTools, hintOutdatedTool } from "./lib/tool-updates.js";
-import { isLoginRequiredError, runGalleryDownload } from "./lib/gallerydl.js";
+import { GalleryDownloadError, isLoginRequiredError, runGalleryDownload } from "./lib/gallerydl.js";
 import { resolveBrowser } from "./lib/browsers.js";
-import { AbortError } from "./lib/run.js";
-import { needsRosetta, RosettaRequiredError } from "./lib/managed-binary.js";
-import { runSpotdlDownload, SpotdlDownloadError } from "./lib/spotdl.js";
-import { SPOTDL_SETUP_GUIDE_URL } from "./lib/docs.js";
+import { AbortError, errorSummary } from "./lib/run.js";
 import { reserveWebpagePath, runMonolithSave } from "./lib/monolith.js";
-import { progressMessage } from "./lib/format.js";
+import { MarkdownSaveResult, archiveNote, imagesNote, savePageAsMarkdown } from "./lib/page-markdown.js";
+import { attachLinkedFiles, linkedFilesNote } from "./lib/linked-files.js";
+import { isMarkdownMode, saveModeLabel } from "./lib/filetype.js";
 import { DownloadKind, DownloadSession } from "./lib/download-session.js";
+import { hostOf } from "./lib/kinds.js";
+import { pickLink } from "./lib/url.js";
 import { entryFromSnapshot, recordDownload } from "./lib/history.js";
 import {
   downloadPath,
@@ -34,11 +48,11 @@ import {
   getGalleryDlPath,
   getIdleTimeoutMs,
   getMonolithPath,
-  getSpotdlPath,
   getffmpegPath,
   getffprobePath,
   getytdlPath,
   isValidUrl,
+  markdownPath,
   normalizeUrl,
 } from "./utils.js";
 
@@ -67,6 +81,15 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "Unknown error";
 }
 
+/** What the failure toast shows: the error itself, not the pages of warnings a tool can print before it. */
+function toastError(error: unknown): string {
+  const saved =
+    error instanceof GalleryDownloadError && error.files > 0
+      ? `${error.files} file${error.files === 1 ? "" : "s"} saved before the failure. `
+      : "";
+  return saved + errorSummary(errorMessage(error));
+}
+
 /** True when the error came from the user pressing Stop on the toast. Lets the caller paint a neutral "Cancelled" instead of a red error. */
 function isAbort(error: unknown): boolean {
   return error instanceof AbortError;
@@ -80,14 +103,23 @@ function attachStop(toast: Toast): { signal: AbortSignal } {
 }
 
 /** Track a download without a view, so it lands in the Download History like the form's do. */
-function track(kind: DownloadKind, url: string, format?: string): DownloadSession {
-  return new DownloadSession({ kind, url, folder: downloadPath, format });
+function track(kind: DownloadKind, url: string, format?: string, folder = downloadPath): DownloadSession {
+  return new DownloadSession({ kind, url, folder, format });
 }
 
 /** Record the outcome the toast now shows. Cancelled downloads are not recorded. */
-function settle(session: DownloadSession, toast: Toast, outcome: { filePath?: string; error?: unknown }) {
+function settle(
+  session: DownloadSession,
+  toast: Toast,
+  outcome: { filePath?: string; error?: unknown; list?: { items: number; folder: string } },
+) {
   if (toast.style === Toast.Style.Success) {
-    session.succeed({ filePath: outcome.filePath || undefined, title: toast.title, message: toast.message });
+    session.succeed({
+      filePath: outcome.filePath || undefined,
+      title: toast.title,
+      message: toast.message,
+      ...outcome.list,
+    });
   } else {
     session.fail({ title: toast.title, message: toast.message, cancelled: isAbort(outcome.error) });
   }
@@ -126,26 +158,59 @@ export default async function FastDownload(props: LaunchProps<{ arguments: Argum
   await keepToastActionsAlive(await download(props));
 }
 
+/**
+ * The link to download when none was typed: the one in the clipboard, else the
+ * browser's active tab (when the Raycast browser extension is there). Only a
+ * whole http(s) link counts.
+ */
+async function linkAtHand(): Promise<string | undefined> {
+  let clipboard: string | undefined;
+  try {
+    clipboard = await Clipboard.readText();
+  } catch {
+    /* clipboard unavailable */
+  }
+  const copied = pickLink([clipboard]);
+  if (copied) return copied;
+  if (!environment.canAccess(BrowserExtension)) return undefined;
+  try {
+    return pickLink([(await BrowserExtension.getTabs()).find((tab) => tab.active)?.url]);
+  } catch {
+    return undefined;
+  }
+}
+
 /** Run the download; resolves with the toast left on screen, whose actions may still be used. */
 async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }>): Promise<Toast | undefined> {
-  const { url: rawUrl } = props.arguments;
+  // Spotify downloads are gone: what they kept in the support folder goes too.
+  void removeSpotdlLeftovers(environment.supportPath);
+  // Trimmed: a pasted link often ends with a space or a newline.
+  const typed = (props.arguments.url ?? "").trim();
+  const rawUrl = typed || (await linkAtHand()) || "";
 
+  if (!rawUrl) {
+    await showToast({
+      style: Toast.Style.Failure,
+      title: "No Link to Download",
+      message: "Type a URL, or copy a link first.",
+    });
+    return undefined;
+  }
   if (!isValidUrl(rawUrl)) {
     await showToast({ style: Toast.Style.Failure, title: "Invalid URL", message: rawUrl });
     return undefined;
   }
   // Prefix https:// for scheme-less input before any runner sees it.
   const url = normalizeUrl(rawUrl);
+  if (isSpotify(url)) {
+    await showToast({ style: Toast.Style.Failure, title: SPOTIFY_REFUSAL.title, message: SPOTIFY_REFUSAL.reason });
+    return undefined;
+  }
+  // A link that wasn't typed is named in the toast, so it's clear what is being downloaded.
+  const from = typed ? "" : ` from ${hostOf(url)}`;
 
-  const {
-    cookiesFromBrowser,
-    cookiesFromBrowserCustom,
-    spotifyAudioFormat,
-    spotifyClientId,
-    spotifyClientSecret,
-    spotifyUserAuth,
-    webpageSaveMode,
-  } = getPreferenceValues<ExtensionPreferences>();
+  const { cookiesFromBrowser, cookiesFromBrowserCustom, webpageSaveMode, markdownImages, webpageLinkedFiles } =
+    getPreferenceValues<ExtensionPreferences>();
   const type = detectSource(url);
 
   if (type === "gallery") {
@@ -154,7 +219,11 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
     await ensureFreshTools(["gallery-dl"]);
 
     const browser = resolveBrowser(cookiesFromBrowser, cookiesFromBrowserCustom);
-    const toast = await showToast({ style: Toast.Style.Animated, title: "Downloading Gallery", message: "0 files" });
+    const toast = await showToast({
+      style: Toast.Style.Animated,
+      title: `Downloading Gallery${from}`,
+      message: "0 files",
+    });
 
     if (browser.warning) {
       toast.style = Toast.Style.Failure;
@@ -174,6 +243,7 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
           url,
           destination: downloadPath,
           cookiesFromBrowser: browser.spec || undefined,
+          ...galleryLimits(),
           idleMs: getIdleTimeoutMs(),
           abortSignal: signal,
         },
@@ -204,13 +274,13 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
         toast.title = "Login Required";
         toast.message = browser.label
           ? `Sign in to the site in ${browser.label}, or change the browser in preferences.`
-          : "Set Gallery: Cookies from Browser in preferences to use your browser's session.";
+          : "Set Cookies from Browser in preferences to use your browser's session.";
         toast.primaryAction = { title: "Open Extension Preferences", onAction: () => openExtensionPreferences() };
         toast.secondaryAction = undefined;
       } else {
         toast.style = Toast.Style.Failure;
         toast.title = "Download Failed";
-        toast.message = errorMessage(error);
+        toast.message = toastError(error);
         toast.primaryAction = { title: "Copy Error", onAction: () => Clipboard.copy(errorMessage(error)) };
         toast.secondaryAction = undefined;
         await hintOutdatedTool(toast, "gallery-dl");
@@ -220,138 +290,57 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
     return toast;
   }
 
-  if (type === "spotify") {
-    const spotdlPath = getSpotdlPath();
-    const ffmpegPath = getffmpegPath();
-    if (!fs.existsSync(spotdlPath)) return handOff("spotdl", url);
-    if (!fs.existsSync(ffmpegPath)) return handOff("ffmpeg", url);
-    await ensureFreshTools(["spotdl", "ffmpeg"]);
-
-    const toast = await showToast({
-      style: Toast.Style.Animated,
-      title: "Downloading from Spotify",
-      message: "0 tracks",
-    });
-
-    const clientId = spotifyClientId?.trim();
-    const clientSecret = spotifyClientSecret?.trim();
-    if (!clientId || !clientSecret) {
-      toast.style = Toast.Style.Failure;
-      toast.title = "Spotify credentials missing";
-      toast.message =
-        "Open extension preferences and set Spotify: Client ID and Client Secret. The setup guide explains how to get them.";
-      toast.primaryAction = { title: "Open Extension Preferences", onAction: () => openExtensionPreferences() };
-      toast.secondaryAction = {
-        title: "Open Setup Guide",
-        onAction: () => open(SPOTDL_SETUP_GUIDE_URL),
-      };
-      return toast;
-    }
-
-    const { signal } = attachStop(toast);
-    const session = track("spotify", url, spotifyAudioFormat.toUpperCase());
-    let outcome: { error?: unknown } = {};
-    try {
-      // Surface the friendly Rosetta hint for an already-present x86_64 binary
-      // on an Apple Silicon Mac without Rosetta, instead of a raw "Bad CPU type".
-      if (needsRosetta(spotdlPath)) throw new RosettaRequiredError();
-      const { tracks } = await runSpotdlDownload(
-        spotdlPath,
-        {
-          url,
-          destination: downloadPath,
-          format: spotifyAudioFormat,
-          ffmpegPath,
-          clientId,
-          clientSecret,
-          userAuth: spotifyUserAuth,
-          supportDir: environment.supportPath,
-          idleMs: getIdleTimeoutMs(),
-          abortSignal: signal,
-        },
-        (p) => {
-          toast.message = `${p.tracks} tracks`;
-          session.count(p.tracks);
-        },
-      );
-      if (tracks === 0) {
-        toast.style = Toast.Style.Failure;
-        toast.title = "Nothing downloaded";
-        toast.message =
-          "spotDL saved no tracks. The playlist may be private or empty; for private playlists, turn on Spotify: User Authentication.";
-        toast.primaryAction = { title: "Open Extension Preferences", onAction: () => openExtensionPreferences() };
-      } else {
-        toast.style = Toast.Style.Success;
-        toast.title = "Downloaded";
-        toast.message = `${tracks} tracks`;
-        toast.primaryAction = { title: "Open Folder", onAction: () => open(downloadPath) };
-      }
-      toast.secondaryAction = undefined;
-    } catch (error) {
-      outcome = { error };
-      if (isAbort(error)) {
-        paintCancelled(toast);
-      } else if (error instanceof RosettaRequiredError) {
-        toast.style = Toast.Style.Failure;
-        toast.title = "spotDL needs Rosetta 2";
-        toast.message = error.message;
-        toast.primaryAction = { title: "Copy Error", onAction: () => Clipboard.copy(error.message) };
-        toast.secondaryAction = undefined;
-      } else if (error instanceof SpotdlDownloadError) {
-        const partial =
-          error.tracks > 0 ? `Downloaded ${error.tracks} track${error.tracks === 1 ? "" : "s"} before failure. ` : "";
-        toast.style = Toast.Style.Failure;
-        toast.title = error.summary.title;
-        toast.message = partial + error.summary.message;
-        toast.primaryAction = { title: "Copy Full Error", onAction: () => Clipboard.copy(error.rawOutput) };
-        if (error.summary.action === "open-preferences") {
-          toast.secondaryAction = { title: "Open Extension Preferences", onAction: () => openExtensionPreferences() };
-        } else if (error.summary.action === "open-setup-guide") {
-          toast.secondaryAction = {
-            title: "Open Setup Guide",
-            onAction: () => open(SPOTDL_SETUP_GUIDE_URL),
-          };
-        } else {
-          toast.secondaryAction = undefined;
-        }
-      } else {
-        toast.style = Toast.Style.Failure;
-        toast.title = "Download Failed";
-        toast.message = errorMessage(error);
-        toast.primaryAction = { title: "Copy Error", onAction: () => Clipboard.copy(errorMessage(error)) };
-        toast.secondaryAction = undefined;
-        await hintOutdatedTool(toast, "spotdl");
-      }
-    }
-    await settle(session, toast, outcome);
-    return toast;
-  }
-
   if (type === "webpage") {
+    // The Markdown mode reads the page itself; only the HTML modes need monolith.
+    const markdown = isMarkdownMode(webpageSaveMode);
     const monolithPath = getMonolithPath();
-    if (!fs.existsSync(monolithPath)) return handOff("monolith", url);
-    await ensureFreshTools(["monolith"]);
+    if (!markdown) {
+      if (!fs.existsSync(monolithPath)) return handOff("monolith", url);
+      await ensureFreshTools(["monolith"]);
+    }
 
-    const toast = await showToast({ style: Toast.Style.Animated, title: "Saving Webpage" });
+    const toast = await showToast({ style: Toast.Style.Animated, title: `Saving Webpage${from}` });
     const { signal } = attachStop(toast);
-    const session = track(
-      "website",
-      url,
-      webpageSaveMode === "lightweight" ? "Lightweight (no JavaScript)" : "Complete",
-    );
+    // Markdown notes go to their own folder when one is set (Webpage: Markdown Folder).
+    const folder = markdown ? markdownPath : downloadPath;
+    const session = track("website", url, saveModeLabel(webpageSaveMode), folder);
     let outcome: { filePath?: string; error?: unknown } = {};
     try {
-      const { filePath } = await runMonolithSave(monolithPath, {
-        url,
-        outputPath: reserveWebpagePath(downloadPath, url),
-        noJavaScript: webpageSaveMode === "lightweight",
-        idleMs: getIdleTimeoutMs(),
-        abortSignal: signal,
-      });
+      const saved:
+        MarkdownSaveResult | { filePath: string; archive?: undefined; images?: undefined; assets?: undefined } =
+        markdown
+          ? await savePageAsMarkdown(url, folder, { signal, localImages: !!markdownImages })
+          : await runMonolithSave(monolithPath, {
+              url,
+              outputPath: reserveWebpagePath(downloadPath, url),
+              noJavaScript: webpageSaveMode === "lightweight",
+              idleMs: getIdleTimeoutMs(),
+              abortSignal: signal,
+            });
+      const { filePath } = saved;
+      // With Webpage: Linked Files on, every file the page links to on its own site goes beside it.
+      const linked = webpageLinkedFiles
+        ? await attachLinkedFiles({ filePath, markdown, assets: saved.assets }, undefined, {
+            signal,
+            pageUrl: url,
+            onProgress: ({ index, total, name }) => {
+              toast.title = `Downloading Linked Files${from}`;
+              toast.message = `${index} of ${total} · ${name}`;
+            },
+          })
+        : undefined;
       outcome = { filePath };
       toast.style = Toast.Style.Success;
       toast.title = "Saved";
-      toast.message = path.basename(filePath);
+      // A page the site wouldn't show was read from the Internet Archive: say so.
+      toast.message = [
+        path.basename(filePath),
+        imagesNote(saved.images),
+        linkedFilesNote(linked),
+        archiveNote(saved.archive),
+      ]
+        .filter(Boolean)
+        .join(" · ");
       toast.primaryAction = { title: "Open Folder", onAction: () => showInFinder(filePath) };
       toast.secondaryAction = undefined;
     } catch (error) {
@@ -361,10 +350,10 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
       } else {
         toast.style = Toast.Style.Failure;
         toast.title = "Save Failed";
-        toast.message = errorMessage(error);
+        toast.message = toastError(error);
         toast.primaryAction = { title: "Copy Error", onAction: () => Clipboard.copy(errorMessage(error)) };
         toast.secondaryAction = undefined;
-        await hintOutdatedTool(toast, "monolith");
+        if (!markdown) await hintOutdatedTool(toast, "monolith");
       }
     }
     await settle(session, toast, outcome);
@@ -395,9 +384,43 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
     container: config.videoContainer,
     audioFormat: config.audioFormat,
   });
-  const outputTemplate = path.join(downloadPath, "%(title)s (%(id)s).%(ext)s");
+  const outputTemplate = outputTemplateIn(downloadPath);
+  const extras = getVideoExtras();
+  if (extras.cookieWarning) {
+    return showToast({
+      style: Toast.Style.Failure,
+      title: "Cookies from Browser",
+      message: extras.cookieWarning,
+      primaryAction: { title: "Open Extension Preferences", onAction: () => openExtensionPreferences() },
+    });
+  }
+  if (!allowChannelDownload() && isYouTubeChannelUrl(url)) {
+    return showToast({
+      style: Toast.Style.Failure,
+      title: "Channel Downloads Not Supported",
+      message: "Paste a link to a single video, a playlist or one of the channel's tabs (Videos, say) instead.",
+    });
+  }
+  // A YouTube playlist or channel tab is a list by its link. Any other link can turn out to be one
+  // too (an album, a showcase), and nothing here looks first: the cap goes to yt-dlp either way,
+  // which leaves a single video alone.
+  const knownList = isYouTubePlaylistUrl(url) || isYouTubeChannelTabUrl(url);
+  const maxItems = playlistMaxItems(config.videoMediaType === "audio" ? "audio" : "video");
+  const rateCheck = await reserveYouTubeDownload({
+    url,
+    cookiesFromBrowser: extras.cookiesFromBrowser,
+    count: knownList ? (maxItems ?? 1) : 1,
+  });
+  if (!rateCheck.allowed) {
+    return showToast({ style: Toast.Style.Failure, title: rateCheck.title, message: rateCheck.message });
+  }
 
-  const toast = await showToast({ style: Toast.Style.Animated, title: "Downloading Video", message: "0%" });
+  const noun = config.videoMediaType === "audio" ? "file" : "video";
+  const toast = await showToast({
+    style: Toast.Style.Animated,
+    title: `${knownList ? "Downloading Playlist" : "Downloading Video"}${from}`,
+    message: "0%",
+  });
   const { signal } = attachStop(toast);
   const session = track(
     config.videoMediaType === "audio" ? "audio" : "video",
@@ -406,43 +429,109 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
       ? config.audioFormat.toUpperCase()
       : `${config.videoQuality === "best" ? "Best" : config.videoQuality === "smallest" ? "Smallest" : `${config.videoQuality}p`} · ${config.videoContainer.toUpperCase()}`,
   );
-  let outcome: { filePath?: string; error?: unknown } = {};
+  let outcome: Parameters<typeof settle>[2] = {};
+  let savedCount = 0;
   try {
-    const { filePath } = await runVideoDownload(
+    const { filePath, files, total, failure } = await runVideoDownload(
       ytdlPath,
-      { url, format, outputTemplate, ffmpegPath, denoPath: deno, idleMs: getIdleTimeoutMs(), abortSignal: signal },
+      {
+        url,
+        format,
+        outputTemplate,
+        ffmpegPath,
+        denoPath: deno,
+        idleMs: getIdleTimeoutMs(),
+        abortSignal: signal,
+        cookiesFromBrowser: extras.cookiesFromBrowser,
+        embedMetadata: extras.embedMetadata,
+        sponsorCut: extras.sponsorCut,
+        forceIpv4: extras.forceIpv4,
+        playlist: knownList || maxItems ? { maxItems } : undefined,
+        // The pauses also come before a single video, so only where the link says it is a list.
+        sleep: knownList ? playlistSleep() : undefined,
+        onFileSaved: (count) => {
+          savedCount = count;
+        },
+      },
       () => undefined,
       (event) => {
         session.ytdlp(event);
         if (event.type === "progress") toast.message = progressMessage(session.getSnapshot()) || toast.message;
       },
     );
-    outcome = { filePath };
-    toast.style = Toast.Style.Success;
-    toast.title = "Downloaded";
-    toast.message = filePath ? path.basename(filePath) : "Video";
-    toast.primaryAction = {
-      title: "Open Folder",
-      onAction: () => (filePath ? showInFinder(filePath) : open(downloadPath)),
-    };
-    if (filePath) {
-      toast.secondaryAction = { title: "Copy to Clipboard", onAction: () => Clipboard.copy({ file: filePath }) };
-    } else {
+    savedCount = Math.max(savedCount, files.length || (filePath ? 1 : 0));
+    const wasList = knownList || files.length > 1 || (total ?? 0) > 1;
+    // One video whose file is there although yt-dlp failed after it: a failed download, as before the cap.
+    if (failure && !wasList) throw new Error(failure);
+    const folders = new Set(files.map((file) => path.dirname(file)));
+    const listFolder = folders.size === 1 ? path.dirname(files[0]) : downloadPath;
+    // YouTube cutting a playlist short by rate-limiting is no success, and starts the cooldown.
+    const notice =
+      failure && isYouTube(url) && isYouTubeRateLimitError(failure)
+        ? await recordYouTubeRateLimitHit({ url, cookiesFromBrowser: extras.cookiesFromBrowser, error: failure })
+        : undefined;
+    if (wasList && files.length === 0) {
+      // Exit 0 with nothing saved (every video filtered out) is no success.
+      outcome = { error: new Error("yt-dlp found no videos to download in this playlist.") };
+      toast.style = Toast.Style.Failure;
+      toast.title = "Nothing Downloaded";
+      toast.message = "yt-dlp found no videos to download in this playlist.";
+      toast.primaryAction = undefined;
       toast.secondaryAction = undefined;
+    } else if (failure && notice) {
+      outcome = { error: new Error(failure) };
+      toast.style = Toast.Style.Failure;
+      toast.title = notice.title;
+      toast.message = `${files.length}${total ? ` of ${total}` : ""} ${noun}${files.length === 1 ? "" : "s"} saved. ${notice.message}`;
+      toast.primaryAction = { title: "Open Folder", onAction: () => open(listFolder) };
+      toast.secondaryAction = { title: "Copy Error", onAction: () => Clipboard.copy(failure) };
+    } else if (wasList && (files.length > 1 || failure)) {
+      outcome = { list: { items: files.length, folder: listFolder } };
+      toast.style = Toast.Style.Success;
+      toast.title = "Playlist Downloaded";
+      // Some videos of a playlist are often private or gone: say how many were saved, and why not all.
+      toast.message = failure
+        ? `${files.length}${total ? ` of ${total}` : ""} ${noun}${files.length === 1 ? "" : "s"} saved. ${errorSummary(failure, 200)}`
+        : plural(files.length, noun);
+      toast.primaryAction = { title: "Open Folder", onAction: () => open(listFolder) };
+      toast.secondaryAction = failure ? { title: "Copy Error", onAction: () => Clipboard.copy(failure) } : undefined;
+    } else {
+      outcome = { filePath };
+      toast.style = Toast.Style.Success;
+      toast.title = "Downloaded";
+      toast.message = filePath ? path.basename(filePath) : "Video";
+      toast.primaryAction = {
+        title: "Open Folder",
+        onAction: () => (filePath ? showInFinder(filePath) : open(downloadPath)),
+      };
+      if (filePath) {
+        toast.secondaryAction = { title: "Copy to Clipboard", onAction: () => Clipboard.copy({ file: filePath }) };
+      } else {
+        toast.secondaryAction = undefined;
+      }
     }
   } catch (error) {
     outcome = { error };
     if (isAbort(error)) {
       paintCancelled(toast);
+    } else if (isYouTube(url) && isYouTubeRateLimitError(error)) {
+      const notice = await recordYouTubeRateLimitHit({ url, cookiesFromBrowser: extras.cookiesFromBrowser, error });
+      toast.style = Toast.Style.Failure;
+      toast.title = notice?.title ?? "YouTube Rate Limit";
+      toast.message = notice?.message ?? toastError(error);
+      toast.primaryAction = { title: "Copy Error", onAction: () => Clipboard.copy(errorMessage(error)) };
+      toast.secondaryAction = undefined;
     } else {
       toast.style = Toast.Style.Failure;
       toast.title = "Download Failed";
-      toast.message = errorMessage(error);
+      toast.message = toastError(error);
       toast.primaryAction = { title: "Copy Error", onAction: () => Clipboard.copy(errorMessage(error)) };
       toast.secondaryAction = undefined;
       // A live stream isn't a tool problem, so no "update yt-dlp" hint for it.
       if (!(error instanceof LiveStreamError)) await hintOutdatedTool(toast, "yt-dlp");
     }
+  } finally {
+    await settleYouTubeReservation({ reservationId: rateCheck.reservationId, actualCount: savedCount });
   }
   await settle(session, toast, outcome);
   return toast;

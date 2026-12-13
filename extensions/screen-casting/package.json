@@ -79,14 +79,14 @@
       "required": false,
       "title": "Latency",
       "default": "auto",
-      "description": "Google Cast mirroring only. Auto adjusts the device buffer while you cast: it rises when Wi-Fi drops packets and falls again once the connection is clean.",
+      "description": "Google Cast mirroring only: how long the device buffers video. Auto adjusts the buffer while you cast: it rises when Wi-Fi drops packets and falls again once the connection is clean.",
       "data": [
         {
           "title": "Auto (adjusts to your network)",
           "value": "auto"
         },
         {
-          "title": "Lowest (~0.1 s, 60 fps) – strong Wi-Fi or wired",
+          "title": "Lowest (~0.1 s) – strong Wi-Fi or wired",
           "value": "lowest"
         },
         {
@@ -98,6 +98,33 @@
           "value": "smooth"
         }
       ]
+    },
+    {
+      "name": "frameRate",
+      "type": "dropdown",
+      "required": false,
+      "title": "Frame Rate",
+      "default": "60",
+      "description": "Google Cast mirroring only. The device may lower it if it can't show 60 fps.",
+      "data": [
+        {
+          "title": "60 fps (smoothest)",
+          "value": "60"
+        },
+        {
+          "title": "30 fps (less bandwidth)",
+          "value": "30"
+        }
+      ]
+    },
+    {
+      "name": "castAudio",
+      "type": "checkbox",
+      "required": false,
+      "title": "Audio",
+      "label": "Cast your Mac's sound",
+      "default": true,
+      "description": "Google Cast mirroring only: send system audio to the device along with the screen. The sound plays on the device instead of the Mac (macOS 14.2 or later), and the Mac's volume and mute control the device's volume."
     },
     {
       "name": "ffmpegPath",

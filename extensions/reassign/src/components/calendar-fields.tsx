@@ -83,6 +83,8 @@ export function calendarEditFields(
     hiddenMirrorIds?: string[];
     mirrorStyles?: Record<string, MirrorStyle>;
   },
+  // A split or a fork to Reassign only keeps its copies, so it sends the copy edits too.
+  opts: { keepsCopies?: boolean } = {},
 ): CalendarWriteFields {
   const out: CalendarWriteFields = {};
   // A hidden picker (no writable calendar) changes nothing.
@@ -91,8 +93,8 @@ export function calendarEditFields(
   if (values.calendarId !== currentCal) {
     out.calendarId = values.calendarId === CALENDAR_NONE ? null : values.calendarId;
   }
-  // An unlink of a series removes the mirrors on the server; the form handles a split.
-  if (out.calendarId === null && current.calendarId) return out;
+  // An unlink removes the mirrors on the server and refuses mirror fields.
+  if (out.calendarId === null && current.calendarId && !opts.keepsCopies) return out;
   const home = out.calendarId === undefined ? current.calendarId : out.calendarId;
   // A hidden mirror picker keeps the current mirrors.
   const shown = current.mirrorIds ?? [];
@@ -127,7 +129,7 @@ function mirrorStylesEdit(
 
 /**
  * The "Calendar", "Mirror to", and "Copies show" fields; nothing without a writable calendar.
- * `mirrorsWithoutHome` (default true) shows mirrors for a Reassign-only block: a series needs a home.
+ * A Reassign-only block, also a series, can have copies (reassign#2079).
  */
 export function CalendarFields(props: {
   writable: Calendar[];
@@ -137,19 +139,24 @@ export function CalendarFields(props: {
   mirrorDefault: string[];
   styleDefault?: string;
   allowMixed?: boolean;
-  mirrorsWithoutHome?: boolean;
+  // The home before the edit. A change to Reassign only cannot copy to it in the same op.
+  previousHome?: string | null;
+  // True when Reassign only unlinks the block, which removes every copy.
+  unlinkRemovesCopies?: boolean;
   onChange?: (values: CalendarFormValues) => void;
 }) {
-  const { writable, defaultId, allowDefault, calendarDefault, mirrorDefault, mirrorsWithoutHome = true } = props;
+  const { writable, defaultId, allowDefault, calendarDefault, mirrorDefault } = props;
   // Controlled, so the mirror picker can follow the chosen home.
   const [chosen, setChosen] = useState(calendarDefault);
   const [mirrors, setMirrors] = useState(mirrorDefault);
   const [style, setStyle] = useState(props.styleDefault ?? MIRROR_STYLE_DEFAULT);
   if (writable.length === 0) return null;
   const home = writable.find((c) => c.id === defaultId);
-  const homeId = chosen === CALENDAR_DEFAULT ? home?.id : chosen;
-  const mirrorChoices = writable.filter((c) => c.id !== homeId);
-  const showMirrors = (chosen !== CALENDAR_NONE || mirrorsWithoutHome) && mirrorChoices.length > 0;
+  const homeId =
+    chosen === CALENDAR_DEFAULT ? home?.id : chosen === CALENDAR_NONE ? (props.previousHome ?? undefined) : chosen;
+  const mirrorChoices = copyTargets(writable).filter((c) => c.id !== homeId);
+  const unlinks = Boolean(props.unlinkRemovesCopies && props.previousHome && chosen === CALENDAR_NONE);
+  const showMirrors = mirrorChoices.length > 0 && !unlinks;
   const shownMirrors = mirrors.filter((id) => id !== homeId);
   return (
     <>
@@ -159,10 +166,9 @@ export function CalendarFields(props: {
         value={chosen}
         onChange={(calendarId) => {
           setChosen(calendarId);
-          const nextMirrors =
-            calendarId === CALENDAR_NONE && !mirrorsWithoutHome
-              ? []
-              : mirrors.filter((id) => id !== (calendarId || home?.id));
+          const nextHome =
+            calendarId === CALENDAR_NONE ? props.previousHome : calendarId === CALENDAR_DEFAULT ? home?.id : calendarId;
+          const nextMirrors = mirrors.filter((id) => id !== nextHome);
           setMirrors(nextMirrors);
           props.onChange?.({ calendarId, mirrorIds: nextMirrors, mirrorStyle: style });
         }}
@@ -215,7 +221,7 @@ export function CalendarFields(props: {
             setStyle(mirrorStyle);
             props.onChange?.({ calendarId: chosen, mirrorIds: shownMirrors, mirrorStyle });
           }}
-          info="Choose how much each copy shows. Busy hides the title and the notes."
+          info={MIRROR_STYLE_INFO}
         >
           {props.allowMixed && <Form.Dropdown.Item value={MIRROR_STYLE_MIXED} title="Mixed" />}
           <Form.Dropdown.Item value={MIRROR_STYLE_DEFAULT} title="Calendar default" />
@@ -227,6 +233,14 @@ export function CalendarFields(props: {
     </>
   );
 }
+
+/** The calendars that can take a copy: the server refuses a task list as a copy target. */
+export function copyTargets(writable: Calendar[]): Calendar[] {
+  return writable.filter((c) => c.kind !== "tasks");
+}
+
+// Private and Busy copies hide the details (reassign#2081).
+export const MIRROR_STYLE_INFO = "Choose how much each copy shows. Private and Busy hide the title and the notes.";
 
 /** "Work · leo@example.com" — the account disambiguates same-named calendars. */
 export function calendarTitle(calendar: Calendar): string {

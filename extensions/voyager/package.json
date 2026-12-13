@@ -1,0 +1,128 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "voyager",
+  "title": "Voyager",
+  "description": "Browse folders and collections and open pinned tabs with Voyager 0.15.0 or later installed.",
+  "icon": "extension-icon.png",
+  "author": "paakjong",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "browse-entries",
+      "title": "Browse Entries",
+      "subtitle": "Voyager",
+      "description": "Browse your Voyager locations and pinned folders and view the results of pinned collections.",
+      "mode": "view"
+    },
+    {
+      "name": "search-pinned-tabs",
+      "title": "Search Pinned Tabs",
+      "subtitle": "Voyager",
+      "description": "Search your pinned tabs and open one in Voyager.",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.11.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.13.0",
+    "prettier": "^3.9.10",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "preferences": [
+    {
+      "name": "viewMode",
+      "type": "dropdown",
+      "required": false,
+      "title": "Default View",
+      "description": "Initial layout for Browse Entries.",
+      "default": "list",
+      "data": [
+        {
+          "title": "List",
+          "value": "list"
+        },
+        {
+          "title": "Grid",
+          "value": "grid"
+        }
+      ]
+    },
+    {
+      "name": "gridColumns",
+      "type": "dropdown",
+      "required": false,
+      "title": "Grid Columns",
+      "description": "Number of columns in grid view.",
+      "default": "6",
+      "data": [
+        {
+          "title": "4",
+          "value": "4"
+        },
+        {
+          "title": "5",
+          "value": "5"
+        },
+        {
+          "title": "6",
+          "value": "6"
+        },
+        {
+          "title": "7",
+          "value": "7"
+        },
+        {
+          "title": "8",
+          "value": "8"
+        }
+      ]
+    },
+    {
+      "name": "showTags",
+      "type": "checkbox",
+      "required": false,
+      "title": "List Appearance",
+      "label": "Show Tags",
+      "description": "Show Finder tags as colored chips.",
+      "default": true
+    },
+    {
+      "name": "showSize",
+      "type": "checkbox",
+      "required": false,
+      "title": "",
+      "label": "Show File Size",
+      "description": "Show file size in list rows.",
+      "default": true
+    },
+    {
+      "name": "showModified",
+      "type": "checkbox",
+      "required": false,
+      "title": "",
+      "label": "Show Modified Date",
+      "description": "Show last modified date in list rows.",
+      "default": true
+    }
+  ]
+}
