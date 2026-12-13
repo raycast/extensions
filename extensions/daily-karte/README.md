@@ -5,12 +5,21 @@ Daily Karte is an activity-card journal that syncs with the [Daily Karte Web app
 - **Record Activity** lets you record completed activities from a searchable gallery and create or edit your activity cards.
 - **Today** shows your timeline and activity totals, and lets you edit saved records.
 - **This Week** displays the current Monday through Sunday as a full-width activity calendar.
+- **Daily Karte Today** shows today's totals and recent activities in a Root Search widget.
 
 ## Sign in
 
 You need a Google account. Open any command and continue with Google, using the same account as the Web app to access your existing cards and records. You do not need to enter Firebase project IDs or OAuth client IDs.
 
 Raycast manages your Google authorization. You can sign out through Raycast's OAuth settings.
+
+## Add the widget
+
+Open **Manage Widgets** in Raycast and add **Daily Karte Today**. If you're signed out, select the widget and press Return to sign in with Google.
+
+The first row shows today's record count and total estimated time. The next rows show up to 11 recent activities, newest first, with their ending times and any estimated durations. Untimed activities count toward the record total. Notes stay private to the journal.
+
+Press Return to open **Today** or, if you have no records yet, **Record Activity**. Press Command-K to record an activity, review **This Week**, or refresh the widget. Raycast also refreshes it every 15 minutes while hidden.
 
 ## Record activities
 
@@ -42,7 +51,7 @@ Both clients use your machine's local timezone. Daily totals count records by th
 
 ## Data and connectivity
 
-The extension reads and writes your account's cards and records through the Daily Karte Firebase service. It requires an internet connection and does not provide offline writes or a persistent activity cache. Raycast retains authorization and the selected Today view, while loaded activity data remains in the running command's memory.
+The extension reads and writes your account's cards and records through the Daily Karte Firebase service. It requires an internet connection and does not provide offline writes. Raycast retains authorization and the selected Today view. Commands keep loaded activity data in memory. Raycast saves the last rendered widget on disk and may show it while refreshing.
 
 Record Activity and Today show empty results only after a successful load. If a request fails, they show a connection error with a retry action.
 

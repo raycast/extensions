@@ -2,6 +2,7 @@ import { Action, Color, Icon, type LaunchProps, List } from "@raycast/api";
 import path from "path";
 import { useEffect, useState } from "react";
 import { isAttentionStatus, markSeen, wantsAttention } from "@/lib/attention";
+import { ContinueRunById } from "@/lib/components/ContinueForm";
 import { ElsewhereActions } from "@/lib/components/ElsewhereActions";
 import { RunActions } from "@/lib/components/RunActions";
 import { RunDetail } from "@/lib/components/RunDetail";
@@ -58,13 +59,14 @@ function projectsOf(cwds: string[]): Project[] {
 }
 
 /**
- * Widgets launch this command with a run's id to open its details (and its transcript, with `transcript`),
- * or a session's id to select it in the list.
+ * Widgets launch this command with a run's id to open its details (and its transcript, with `transcript`,
+ * or the Continue form, with `continue`), or a session's id to select it in the list.
  */
-type LaunchContext = { runId?: string; sessionId?: string; transcript?: string };
+type LaunchContext = { runId?: string; sessionId?: string; transcript?: string; continue?: string };
 
 export default function Command(props: LaunchProps<{ launchContext: LaunchContext }>) {
-  const { runId, sessionId, transcript } = props.launchContext ?? {};
+  const { runId, sessionId, transcript, continue: continueRun } = props.launchContext ?? {};
+  if (runId && continueRun === "open") return <ContinueRunById runId={runId} />;
   return runId ? (
     <RunDetail runId={runId} isRoot openTranscript={transcript === "open"} />
   ) : (

@@ -43,6 +43,8 @@ interface LockRecord {
   heartbeatAt: number;
   /** PID of the spawned winget.exe, registered as soon as it is known. */
   wingetPid: number | null;
+  /** PID of a long-lived elevated batch helper (powershell.exe), if active. */
+  helperPid?: number | null;
 }
 
 type LockInspection =
@@ -57,11 +59,13 @@ interface LockEnvironment {
   now: () => number;
   /** True when `pid` is a live winget process (name-checked to defeat PID reuse). */
   isWingetProcessAlive: (pid: number) => boolean;
+  /** True when `pid` is a live elevated batch helper (powershell.exe). */
+  isHelperProcessAlive?: (pid: number) => boolean;
   /** Staleness override for short-lived locks (default STALE_MS). */
   staleMs?: number;
 }
 
-function defaultIsWingetProcessAlive(pid: number): boolean {
+function isNamedProcessAlive(pid: number, processPattern: RegExp): boolean {
   try {
     process.kill(pid, 0);
   } catch (error) {
@@ -76,16 +80,25 @@ function defaultIsWingetProcessAlive(pid: number): boolean {
       timeout: 5_000,
       windowsHide: true,
     });
-    return /winget\.exe/i.test(output);
+    return processPattern.test(output);
   } catch {
     // tasklist unavailable/failed: assume alive (conservative — keeps mutual exclusion).
     return true;
   }
 }
 
+function defaultIsWingetProcessAlive(pid: number): boolean {
+  return isNamedProcessAlive(pid, /winget\.exe/i);
+}
+
+function defaultIsHelperProcessAlive(pid: number): boolean {
+  return isNamedProcessAlive(pid, /powershell\.exe/i);
+}
+
 const DEFAULT_ENV: LockEnvironment = {
   now: () => Date.now(),
   isWingetProcessAlive: defaultIsWingetProcessAlive,
+  isHelperProcessAlive: defaultIsHelperProcessAlive,
 };
 
 function isStale(record: LockRecord, now: number, staleMs: number): boolean {
@@ -147,6 +160,7 @@ function acquireLock(
     startedAt: env.now(),
     heartbeatAt: env.now(),
     wingetPid: null,
+    helperPid: null,
   };
 
   if (createExclusive(lockPath, record) === "created") {
@@ -165,9 +179,11 @@ function acquireLock(
     return { status: "busy", holder: inspection.record };
   }
 
-  // Stale: the previous holder's winget may still be mutating the system.
+  // Stale: the previous holder's winget or elevated batch helper may still be mutating the system.
   const stale = inspection.record;
-  if (stale?.wingetPid != null && env.isWingetProcessAlive(stale.wingetPid)) {
+  const wingetAlive = stale?.wingetPid != null && env.isWingetProcessAlive(stale.wingetPid);
+  const helperAlive = stale?.helperPid != null && Boolean(env.isHelperProcessAlive?.(stale.helperPid));
+  if (wingetAlive || helperAlive) {
     return { status: "orphan-winget-running", holder: stale };
   }
 
@@ -235,6 +251,15 @@ function registerWingetPid(lockPath: string, opId: string, pid: number | null): 
   return rewriteOwnLock(lockPath, { ...record, wingetPid: pid });
 }
 
+/** Record an elevated batch helper PID so stale locks stay protected across per-package gaps. */
+function registerHelperPid(lockPath: string, opId: string, pid: number | null): "ok" | "fenced" {
+  const record = readJson<LockRecord>(lockPath);
+  if (record === null || record.opId !== opId) {
+    return "fenced";
+  }
+  return rewriteOwnLock(lockPath, { ...record, helperPid: pid });
+}
+
 /** Verify-then-unlink. Returns false when the lock was not ours to release. */
 function releaseLock(lockPath: string, opId: string): boolean {
   const record = readJson<LockRecord>(lockPath);
@@ -252,6 +277,7 @@ export {
   HEARTBEAT_MS,
   heartbeatLock,
   inspectLock,
+  registerHelperPid,
   registerWingetPid,
   releaseLock,
   STALE_MS,
