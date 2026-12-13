@@ -1,6 +1,6 @@
 # Unharnessed Changelog
 
-## [Continue Stopped Runs] - {PR_MERGE_DATE}
+## [Continue Stopped Runs] - 2026-12-13
 
 - Continue Run starts a stopped run again in the background over the same session: it answers a blocked goal, resumes a paused one, restarts a goal that ended in error or out of budget, or sends a follow-up
 - Continue in Background in Resume Session does the same for any saved session no process holds
