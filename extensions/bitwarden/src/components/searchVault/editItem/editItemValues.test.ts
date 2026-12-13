@@ -1,13 +1,7 @@
 import { FOLDER_OPTIONS } from "~/constants/general";
 import { FieldType, Item, ItemType, Reprompt, UriMatch } from "~/types/vault";
 import { DisplayableError } from "~/utils/errors";
-import {
-  applyEditItemValues,
-  assertUnchangedSince,
-  getSecretFieldIds,
-  toEditItemValues,
-  withCurrentOption,
-} from "./editItemValues";
+import { applyEditItemValues, assertUnchangedSince, toEditItemValues, withCurrentOption } from "./editItemValues";
 
 const baseItem: Item = {
   object: "item",
@@ -61,12 +55,6 @@ describe("toEditItemValues", () => {
       "field.0": "abc",
       "field.1": true,
     });
-  });
-});
-
-describe("getSecretFieldIds", () => {
-  it("lists secret section fields and hidden custom fields", () => {
-    expect(getSecretFieldIds(loginItem)).toEqual(["login.password", "login.totp", "field.0"]);
   });
 });
 
@@ -162,6 +150,18 @@ describe("applyEditItemValues", () => {
 
     expect(updated.fields?.[0]?.value).toBeNull();
     expect(updated.login?.uris).toEqual(item.login?.uris);
+  });
+
+  it("keeps the match setting of each repeated URI", () => {
+    const uris = [
+      { match: UriMatch.EXACT, uri: "https://example.com" },
+      { match: UriMatch.HOST, uri: "https://example.com" },
+    ];
+    const item: Item = { ...loginItem, login: { ...loginItem.login!, uris } };
+
+    const updated = applyEditItemValues(item, { ...toEditItemValues(item), notes: "unrelated change" });
+
+    expect(updated.login?.uris).toEqual(uris);
   });
 });
 

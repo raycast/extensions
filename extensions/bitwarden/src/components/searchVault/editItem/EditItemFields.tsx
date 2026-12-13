@@ -1,60 +1,47 @@
 import { Form } from "@raycast/api";
 import { Field, FieldType } from "~/types/vault";
-import { customFieldId, EditItemValues, FieldSpec, withCurrentOption } from "./editItemValues";
+import { customFieldId, FieldSpec, withCurrentOption } from "./editItemValues";
 
-export type SecretControl = {
-  isShown: boolean;
-  values: Record<string, string>;
-  onChange: (id: string, value: string) => void;
+export type FieldBinding = {
+  showSecrets: boolean;
+  text: (id: string) => Form.ItemProps<string>;
+  checkbox: (id: string) => Form.ItemProps<boolean>;
 };
 
-type SecretFieldProps = { id: string; title: string; secrets: SecretControl };
+type InputFieldProps = { id: string; title: string; placeholder: string; secret?: boolean; bind: FieldBinding };
 
-function SecretField({ id, title, secrets }: SecretFieldProps) {
-  const InputField = secrets.isShown ? Form.TextField : Form.PasswordField;
-  return (
-    <InputField
-      id={id}
-      title={title}
-      value={secrets.values[id] ?? ""}
-      onChange={(value) => secrets.onChange(id, value)}
-    />
-  );
+function InputField({ id, title, placeholder, secret, bind }: InputFieldProps) {
+  const Input = secret && !bind.showSecrets ? Form.PasswordField : Form.TextField;
+  return <Input {...bind.text(id)} title={title} placeholder={placeholder} />;
 }
 
-type SpecFieldsProps = {
-  fields: FieldSpec[];
-  toId: (key: string) => string;
-  defaults: EditItemValues;
-  secrets: SecretControl;
-};
+type SpecFieldsProps = { fields: FieldSpec[]; toId: (key: string) => string; bind: FieldBinding };
 
-export function SpecFields({ fields, toId, defaults, secrets }: SpecFieldsProps) {
+export function SpecFields({ fields, toId, bind }: SpecFieldsProps) {
   return (
     <>
-      {fields.map(({ key, title, secret, options }) => {
+      {fields.map(({ key, title, placeholder = title, secret, options }) => {
         const id = toId(key);
-        if (secret) return <SecretField key={id} id={id} title={title} secrets={secrets} />;
-        if (options) {
-          const current = String(defaults[id] ?? "");
-          return (
-            <Form.Dropdown key={id} id={id} title={title} defaultValue={current}>
-              <Form.Dropdown.Item value="" title="—" />
-              {withCurrentOption(options, current).map((option) => (
-                <Form.Dropdown.Item key={option} value={option} title={option} />
-              ))}
-            </Form.Dropdown>
-          );
+        if (!options) {
+          return <InputField key={id} id={id} title={title} placeholder={placeholder} secret={secret} bind={bind} />;
         }
-        return <Form.TextField key={id} id={id} title={title} defaultValue={String(defaults[id] ?? "")} />;
+        const props = bind.text(id);
+        return (
+          <Form.Dropdown key={id} {...props} title={title}>
+            <Form.Dropdown.Item value="" title="—" />
+            {withCurrentOption(options, props.value ?? "").map((option) => (
+              <Form.Dropdown.Item key={option} value={option} title={option} />
+            ))}
+          </Form.Dropdown>
+        );
       })}
     </>
   );
 }
 
-type CustomFieldsProps = { fields: Field[]; defaults: EditItemValues; secrets: SecretControl };
+type CustomFieldsProps = { fields: Field[]; bind: FieldBinding };
 
-export function CustomFields({ fields, defaults, secrets }: CustomFieldsProps) {
+export function CustomFields({ fields, bind }: CustomFieldsProps) {
   if (fields.length === 0) return null;
   return (
     <>
@@ -63,12 +50,11 @@ export function CustomFields({ fields, defaults, secrets }: CustomFieldsProps) {
       {fields.map((field, index) => {
         const id = customFieldId(index);
         const title = field.name || `Field ${index + 1}`;
-        if (field.type === FieldType.HIDDEN) return <SecretField key={id} id={id} title={title} secrets={secrets} />;
-        if (field.type === FieldType.BOOLEAN) {
-          return <Form.Checkbox key={id} id={id} title={title} label="" defaultValue={defaults[id] === true} />;
-        }
+        if (field.type === FieldType.BOOLEAN)
+          return <Form.Checkbox key={id} {...bind.checkbox(id)} title={title} label="" />;
         if (field.type === FieldType.LINKED) return <Form.Description key={id} title={title} text="Linked field" />;
-        return <Form.TextField key={id} id={id} title={title} defaultValue={String(defaults[id] ?? "")} />;
+        const secret = field.type === FieldType.HIDDEN;
+        return <InputField key={id} id={id} title={title} placeholder="Value" secret={secret} bind={bind} />;
       })}
     </>
   );

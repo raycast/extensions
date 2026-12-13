@@ -7,6 +7,7 @@ export type EditItemValues = Record<string, string | boolean>;
 export type FieldSpec = {
   key: string;
   title: string;
+  placeholder?: string;
   secret?: boolean;
   options?: readonly string[];
 };
@@ -16,29 +17,29 @@ type EditableSection = "login" | "card" | "identity";
 const MONTHS = Array.from({ length: 12 }, (_, index) => String(index + 1));
 
 const LOGIN_FIELDS: FieldSpec[] = [
-  { key: "username", title: "Username" },
-  { key: "password", title: "Password", secret: true },
-  { key: "totp", title: "TOTP Secret", secret: true },
+  { key: "username", title: "Username", placeholder: "john.doe@mail.com" },
+  { key: "password", title: "Password", placeholder: "Enter password", secret: true },
+  { key: "totp", title: "TOTP Secret", placeholder: "Secret key or otpauth:// URI", secret: true },
 ];
 
 const CARD_FIELDS: FieldSpec[] = [
-  { key: "cardholderName", title: "Cardholder Name" },
+  { key: "cardholderName", title: "Cardholder Name", placeholder: "John Doe" },
   { key: "brand", title: "Brand", options: Object.values(CARD_BRANDS) },
-  { key: "number", title: "Number", secret: true },
+  { key: "number", title: "Number", placeholder: "Card number", secret: true },
   { key: "expMonth", title: "Expiration Month", options: MONTHS },
-  { key: "expYear", title: "Expiration Year" },
-  { key: "code", title: "Security Code", secret: true },
+  { key: "expYear", title: "Expiration Year", placeholder: "2030" },
+  { key: "code", title: "Security Code", placeholder: "123", secret: true },
 ];
 
 const IDENTITY_FIELDS: FieldSpec[] = [
   { key: "title", title: "Title", options: Object.values(IDENTITY_TITLES) },
-  { key: "firstName", title: "First Name" },
+  { key: "firstName", title: "First Name", placeholder: "John" },
   { key: "middleName", title: "Middle Name" },
-  { key: "lastName", title: "Last Name" },
-  { key: "username", title: "Username" },
+  { key: "lastName", title: "Last Name", placeholder: "Doe" },
+  { key: "username", title: "Username", placeholder: "johndoe" },
   { key: "company", title: "Company" },
-  { key: "email", title: "Email" },
-  { key: "phone", title: "Phone" },
+  { key: "email", title: "Email", placeholder: "john.doe@mail.com" },
+  { key: "phone", title: "Phone", placeholder: "+1 555 0100" },
   { key: "ssn", title: "Social Security Number", secret: true },
   { key: "passportNumber", title: "Passport Number", secret: true },
   { key: "licenseNumber", title: "License Number", secret: true },
@@ -70,17 +71,6 @@ const isEditableCustomField = (field: Field) => field.type !== FieldType.LINKED;
 const readSection = (item: Item, section: EditableSection) => (item[section] ?? {}) as Record<string, unknown>;
 
 const textOrNull = (value: string | boolean | undefined) => (typeof value === "string" && value !== "" ? value : null);
-
-export function getSecretFieldIds(item: Item): string[] {
-  const editable = getEditableSection(item.type);
-  const sectionIds = (editable?.fields ?? [])
-    .filter((spec) => spec.secret)
-    .map((spec) => sectionFieldId(editable!.section, spec.key));
-  const hiddenCustomIds = (item.fields ?? []).flatMap((field, index) =>
-    field.type === FieldType.HIDDEN ? [customFieldId(index)] : []
-  );
-  return [...sectionIds, ...hiddenCustomIds];
-}
 
 export function toEditItemValues(item: Item): EditItemValues {
   const editable = getEditableSection(item.type);
@@ -117,11 +107,17 @@ export function assertUnchangedSince(original: Item, current: Item) {
   }
 }
 
+/** Each stored entry is reused at most once, so repeated URIs keep their own match settings */
 function applyUris(existing: Uris[], text: string | boolean | undefined): Uris[] {
   const lines = typeof text === "string" ? text.split("\n").map((line) => line.trim()) : [];
-  const edited = lines
-    .filter(Boolean)
-    .map((uri) => existing.find((entry) => entry.uri === uri) ?? { match: null, uri });
+  const { edited } = lines.filter(Boolean).reduce<{ edited: Uris[]; unused: Uris[] }>(
+    ({ edited, unused }, uri) => {
+      const index = unused.findIndex((entry) => entry.uri === uri);
+      if (index < 0) return { edited: [...edited, { match: null, uri }], unused };
+      return { edited: [...edited, unused[index]!], unused: unused.filter((_, position) => position !== index) };
+    },
+    { edited: [], unused: existing }
+  );
   return [...edited, ...existing.filter((entry) => !entry.uri)];
 }
 
