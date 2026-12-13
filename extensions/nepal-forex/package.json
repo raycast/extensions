@@ -1,0 +1,273 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "nepal-forex",
+  "title": "Nepal Forex",
+  "description": "Nepalese Rupee exchange rates from Nepal Rastra Bank, NMB and Laxmi Sunrise, with a converter, menu bar and widgets.",
+  "icon": "icon.png",
+  "author": "shivapoudel",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "Finance",
+    "Productivity"
+  ],
+  "keywords": [
+    "nepal",
+    "npr",
+    "rupee",
+    "forex",
+    "exchange rate",
+    "currency converter",
+    "nrb",
+    "nmb",
+    "laxmi sunrise"
+  ],
+  "license": "MIT",
+  "preferences": [
+    {
+      "name": "bank",
+      "title": "Rate Source",
+      "description": "Bank used for all rates. No fallback.",
+      "type": "dropdown",
+      "default": "NRB",
+      "required": false,
+      "data": [
+        {
+          "title": "Nepal Rastra Bank",
+          "value": "NRB"
+        },
+        {
+          "title": "NMB Bank Limited",
+          "value": "NMB"
+        },
+        {
+          "title": "Laxmi Sunrise Bank",
+          "value": "LAXMI"
+        }
+      ]
+    },
+    {
+      "name": "currency",
+      "title": "Primary Currency",
+      "description": "Shown first everywhere.",
+      "type": "dropdown",
+      "default": "USD",
+      "required": false,
+      "data": [
+        {
+          "title": "🇮🇳 Indian Rupee (₹) — INR",
+          "value": "INR"
+        },
+        {
+          "title": "🇺🇸 U.S. Dollar ($) — USD",
+          "value": "USD"
+        },
+        {
+          "title": "🇪🇺 Euro (€) — EUR",
+          "value": "EUR"
+        },
+        {
+          "title": "🇬🇧 UK Pound Sterling (£) — GBP",
+          "value": "GBP"
+        },
+        {
+          "title": "🇨🇭 Swiss Franc — CHF",
+          "value": "CHF"
+        },
+        {
+          "title": "🇦🇺 Australian Dollar ($) — AUD",
+          "value": "AUD"
+        },
+        {
+          "title": "🇨🇦 Canadian Dollar ($) — CAD",
+          "value": "CAD"
+        },
+        {
+          "title": "🇸🇬 Singapore Dollar ($) — SGD",
+          "value": "SGD"
+        },
+        {
+          "title": "🇯🇵 Japanese Yen (¥) — JPY",
+          "value": "JPY"
+        },
+        {
+          "title": "🇨🇳 Chinese Yuan (¥) — CNY",
+          "value": "CNY"
+        },
+        {
+          "title": "🇸🇦 Saudi Riyal (ر.س) — SAR",
+          "value": "SAR"
+        },
+        {
+          "title": "🇶🇦 Qatari Riyal (ر.ق) — QAR",
+          "value": "QAR"
+        },
+        {
+          "title": "🇹🇭 Thai Baht (฿) — THB",
+          "value": "THB"
+        },
+        {
+          "title": "🇦🇪 UAE Dirham (د.إ) — AED",
+          "value": "AED"
+        },
+        {
+          "title": "🇲🇾 Malaysian Ringgit (RM) — MYR",
+          "value": "MYR"
+        },
+        {
+          "title": "🇰🇷 South Korean Won (₩) — KRW",
+          "value": "KRW"
+        },
+        {
+          "title": "🇸🇪 Swedish Krona (kr) — SEK",
+          "value": "SEK"
+        },
+        {
+          "title": "🇩🇰 Danish Krone (kr.) — DKK",
+          "value": "DKK"
+        },
+        {
+          "title": "🇭🇰 Hong Kong Dollar ($) — HKD",
+          "value": "HKD"
+        },
+        {
+          "title": "🇰🇼 Kuwaiti Dinar (د.ك) — KWD",
+          "value": "KWD"
+        },
+        {
+          "title": "🇧🇭 Bahraini Dinar (.د.ب) — BHD",
+          "value": "BHD"
+        },
+        {
+          "title": "🇴🇲 Omani Rial (ر.ع.) — OMR",
+          "value": "OMR"
+        }
+      ]
+    },
+    {
+      "name": "smallNote",
+      "label": "Buying (Notes of below Deno 50)",
+      "description": "Uses the bank's below-50 buying rate where allowed.",
+      "type": "checkbox",
+      "default": false,
+      "required": false
+    }
+  ],
+  "commands": [
+    {
+      "name": "convert-currency",
+      "title": "Convert Currency",
+      "subtitle": "Nepal Forex",
+      "description": "Convert NPR and foreign currencies.",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "conversionRate",
+          "title": "Rate",
+          "description": "Rate used to convert.",
+          "type": "dropdown",
+          "default": "buy",
+          "required": false,
+          "data": [
+            {
+              "title": "Buying Rate",
+              "value": "buy"
+            },
+            {
+              "title": "Selling Rate",
+              "value": "sell"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "menu-bar-rate",
+      "title": "Exchange Rate in Menu Bar",
+      "subtitle": "Nepal Forex",
+      "description": "NPR rate in the menu bar.",
+      "mode": "menu-bar",
+      "interval": "1h",
+      "preferences": [
+        {
+          "name": "menuBarRate",
+          "title": "Rate",
+          "description": "Rate shown in the menu bar.",
+          "type": "dropdown",
+          "default": "buy",
+          "required": false,
+          "data": [
+            {
+              "title": "Buying Rate",
+              "value": "buy"
+            },
+            {
+              "title": "Selling Rate",
+              "value": "sell"
+            }
+          ]
+        }
+      ],
+      "platforms": [
+        "macOS"
+      ]
+    }
+  ],
+  "widgets": [
+    {
+      "name": "rate-cards",
+      "title": "Exchange Rate Cards",
+      "description": "Today's buying rate to NPR from your Rate Source bank.",
+      "interval": "1h",
+      "preferences": [
+        {
+          "name": "currencies",
+          "title": "Currencies",
+          "description": "Up to 12 codes, e.g. USD, EUR, GBP.",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "USD, EUR, GBP, AUD"
+        }
+      ]
+    },
+    {
+      "name": "exchange-rates",
+      "title": "Foreign Exchange Rates",
+      "description": "Buying and selling rates from Nepal Rastra Bank only.",
+      "interval": "1h",
+      "preferences": [
+        {
+          "name": "currencies",
+          "title": "Currencies",
+          "description": "Up to 12 codes, e.g. USD, EUR, GBP.",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "USD, EUR, GBP, AUD, SGD, JPY"
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.16.2",
+    "@raycast/utils": "^1.17.0",
+    "cheerio": "^1.0.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^1.0.11",
+    "@types/node": "20.14.10",
+    "@types/react": "^19.3.3",
+    "eslint": "^8.57.0",
+    "prettier": "^3.3.3",
+    "typescript": "^5.5.4"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "typecheck": "tsc --noEmit",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
