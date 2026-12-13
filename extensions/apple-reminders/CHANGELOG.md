@@ -1,6 +1,6 @@
 # Apple Reminders Changelog
 
-## [Widget Primary Action Preference] - {PR_MERGE_DATE}
+## [Widget Primary Action Preference] - 2026-12-13
 
 - Add a **Primary Action (Enter)** preference to the **Reminders** widget so you can choose whether pressing `Enter` opens **Create Reminder**, **Quick Add Reminder**, or **Open Today's View**.
 
