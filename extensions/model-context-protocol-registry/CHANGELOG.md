@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add TiHub MCP Server] - {PR_MERGE_DATE}
+
+- Add TiHub to the official registry: Databricks, Snowflake, Redshift, Glue and AWS cost estimates on public list prices. Hosted Streamable HTTP server at https://mcp.tihub.space/mcp with no authentication, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add CareerBoom MCP Server] - 2026-12-13
 
 - Add CareerBoom to the official registry: AI job search workspace with 93 tools across career profile, live job search and role match scoring, ATS-optimized resumes and cover letters, apply tracker, interview calendar, recruiter mailbox, and auto apply. Hosted Streamable HTTP server at https://mcp.careerboom.ai with OAuth 2.1 sign-in (PKCE, dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

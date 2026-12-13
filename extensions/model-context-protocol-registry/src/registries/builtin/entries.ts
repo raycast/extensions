@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "tihub",
+    title: "TiHub",
+    description:
+      "Cloud and data cost estimates in your AI assistant: monthly Databricks, Snowflake, Amazon Redshift, AWS Glue and common AWS waste on 245 public list prices with official sources (checked 2026-12-12), with savings levers and read-only SQL or CLI commands to get real inputs; also small-business AI ideas and TiHub services. Official server run by TiHub. Hosted Streamable HTTP server at https://mcp.tihub.space/mcp with no authentication, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Read-only except one tool that sends a request to the TiHub team after the user confirms.",
+    icon: "https://tihub.space/logo.svg",
+    homepage: "https://mcp.tihub.space/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.tihub.space/mcp"],
+    },
+    remoteUrl: "https://mcp.tihub.space/mcp",
+  },
+  {
     name: "careerboom",
     title: "CareerBoom",
     description:
