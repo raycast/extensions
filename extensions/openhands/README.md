@@ -20,7 +20,7 @@ This integration targets the Agent Server conversations API. It was tested with 
 | Needs Approval | Conversations in `waiting_for_confirmation`. Idle, paused and finished chats are excluded. |
 | Running Agents | Conversations in `running`. |
 
-Use ⌘P to change the filter, ⌘R to refresh, Return to open a chat, or ⌘C to copy its link. The action menu can also copy the ID.
+Use ⌘P to change the filter, ⌘R to refresh, Return to open a chat, or ⇧⌘C to copy its link. The action menu can also copy the ID.
 
 ## Widget
 
@@ -33,7 +33,3 @@ The widget queries the two server counts independently. A dash means one count w
 The extension uses read-only requests to `/api/conversations/search` and `/api/conversations/count`. It never sends prompts, approves actions or reads the message history. The session key goes in the `X-Session-API-Key` header. It is omitted from browser links and copied URLs. Redirects are disabled on API requests. If the server requires authentication, check your key. If the browser opens the wrong backend, check **Agent Canvas URL** and the browser's active backend.
 
 The [icon](https://github.com/OpenHands/OpenHands/blob/main/public/android-chrome-512x512.png) comes from OpenHands.
-
-## Local development
-
-Run `npm ci` and `npm run dev`. Validate with `npm run build`, `npm run check`, `npm run lint` and `npm test`. The client tests run on Node.js 22.13 or later and use mocked responses.

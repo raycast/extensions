@@ -58,14 +58,16 @@
       "type": "textfield",
       "required": false,
       "description": "Base URL of your OpenHands Agent Server, without /api. Use HTTPS for remote servers.",
-      "default": "http://127.0.0.1:8000"
+      "default": "http://127.0.0.1:8000",
+      "placeholder": "http://127.0.0.1:8000"
     },
     {
       "name": "sessionKey",
       "title": "Session API Key",
       "type": "password",
       "required": false,
-      "description": "Local key file is ~/.openhands/agent-canvas/api-key.txt."
+      "description": "Local key file is ~/.openhands/agent-canvas/api-key.txt.",
+      "placeholder": "Session API key"
     },
     {
       "name": "canvas",
@@ -94,7 +96,6 @@
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
     "check": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test tests/*.test.mts",
     "publish": "npx @raycast/api@latest publish"
   },
   "allowScripts": {
