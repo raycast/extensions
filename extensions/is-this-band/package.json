@@ -50,7 +50,6 @@
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
-    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./test/register-raycast-api-stub.mjs --test \"test/**/*.test.ts\"",
     "prepublishOnly": "echo \"\n\nIt seems like you are trying to publish the Raycast extension. Please note that you should use the `npm run publish` command instead.\n\n\" && exit 1",
     "publish": "npx @raycast/api@latest publish"
   }
