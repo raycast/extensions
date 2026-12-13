@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Color, Icon, Widget } from "@raycast/api";
+import { useCachedState } from "@raycast/utils";
 import type { Check } from "../api";
 import { useWidget } from "../components/widget";
 import { responseCharts, selectSites } from "../utils/widget-data";
@@ -22,13 +23,14 @@ function monitorStatus(
 }
 
 export default function ResponseTimes() {
+  const [compact, setCompact] = useCachedState("response-times:compact", false);
   const { result, isLoading, failure, actions } = useWidget(
     "response-times",
     async (sites, settings, signal, token) => {
+      setCompact(settings.compact ?? false);
       if (!settings.sites.length && !settings.tags.length) return null;
       const hours = settings.compact ? "1" : settings.hours;
-      const data = await responseCharts(selectSites(sites, settings), hours, signal, token);
-      return { ...data, compact: settings.compact };
+      return responseCharts(selectSites(sites, settings), hours, signal, token);
     },
   );
   const empty = (
@@ -51,7 +53,7 @@ export default function ResponseTimes() {
         </ActionPanel>
       ),
     };
-    if (result.compact) {
+    if (compact) {
       return <Widget.List.Item key={chart.id} {...props} icon={icon} accessories={[reading]} />;
     }
     return (
@@ -67,7 +69,7 @@ export default function ResponseTimes() {
       />
     );
   });
-  if (result?.compact) {
+  if (compact) {
     return (
       <Widget.List layout={Widget.List.Layout.Rows} isLoading={isLoading} actions={actions}>
         {empty}

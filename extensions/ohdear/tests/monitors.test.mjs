@@ -346,7 +346,9 @@ test("response charts show current uptime even when historical readings suggest 
     performance_check_settings: { threshold_in_ms: id === 0 ? 125 : 124 },
   }));
   const result = await widgetData.responseCharts(sites, "1", AbortSignal.timeout(1000), "test-token");
+  let compact = false;
   const component = loadSource("src/widgets/response-times.tsx", {
+    "@raycast/utils": { useCachedState: () => [compact] },
     "../components/widget": { useWidget: () => ({ result }) },
     "../utils/widget-data": widgetData,
     "react/jsx-runtime": jsxRuntime,
@@ -373,7 +375,7 @@ test("response charts show current uptime even when historical readings suggest 
     charts[2].props.points.map((point) => point.value),
     [90, 125],
   );
-  result.compact = true;
+  compact = true;
   const list = component();
   assert.equal(list.props.layout, "rows");
   const rows = nodes(list).filter((node) => node.type === "Row");
@@ -410,6 +412,9 @@ test("Search Monitors opens widget settings and saves independent filters that w
     Toast: { Style: {} },
   };
   let draft, pending, data;
+  let refreshing = false;
+  let error;
+  const cache = new Map();
   const mocks = {
     "@raycast/api": api,
     "react/jsx-runtime": jsxRuntime,
@@ -424,9 +429,12 @@ test("Search Monitors opens widget settings and saves independent filters that w
     },
     "@raycast/utils": {
       ...utils,
+      useCachedState(key, initial) {
+        return [cache.get(key) ?? initial, (value) => cache.set(key, value)];
+      },
       usePromise(fn, args) {
-        if (!data) pending = fn(...args);
-        return { data, isLoading: !data };
+        if (!data && !error) pending = fn(...args);
+        return { data, error, isLoading: refreshing || (!data && !error) };
       },
     },
   };
@@ -504,6 +512,20 @@ test("Search Monitors opens widget settings and saves independent filters that w
     ["other.example", "example.com"],
   );
   assert.match(calls.at(-1), /group_by\]=minute/);
+  const responseTimes = loadSource("src/widgets/response-times.tsx", mocks).default;
+  refreshing = true;
+  assert.equal(responseTimes().props.layout, "rows");
+  refreshing = false;
+  data = undefined;
+  error = new Error("Offline");
+  const failed = responseTimes();
+  assert.equal(failed.props.layout, "rows");
+  assert.equal(nodes(failed).find((node) => node.type === "Empty").props.title, "Couldn’t refresh");
+  assert.equal(
+    nodes(failed).some((node) => node.type === "Issue"),
+    false,
+  );
+  error = undefined;
   await edit("response-times", (change, value) => {
     assert.equal(value("display"), "compact");
     change("display", "charts");
