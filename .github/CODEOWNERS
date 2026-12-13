@@ -149,7 +149,7 @@
 /extensions/apple-maps-search                                       @djpowers @ratoru @sebdanielsson
 /extensions/apple-notes                                             @tumispro @ron-myers @mathieudutour @StevenRCE0 @SKaplanOfficial @tylerwince @xilopaint @ridemountainpig @teemusuvinen @saldanaj97 @fanhefeng @charlesharries @janosorcsik @BitForger
 /extensions/apple-passwords                                         @alecharmon
-/extensions/apple-photos                                            @wesbaker
+/extensions/apple-photos                                            @wesbaker @gfazioli
 /extensions/apple-reminders                                         @thomaslombart @tmwrnr @irangarcia @jondelga @michalzuch @ridemountainpig @maxnyby @vmrjnvc @ramith123 @ScH01ar @0xdhrv @kendaniels @isabhiii @shanto462 @SMRehan
 /extensions/apple-stocks-search                                     @haydencbarnes
 /extensions/apple-tv-remote                                         @camschroedes
@@ -171,7 +171,7 @@
 /extensions/are-na                                                  @alvinashiatey @xmok @0xdhrv
 /extensions/area-code-lookup                                        @camerondare
 /extensions/area-code-search                                        @mjking
-/extensions/argo                                                    @MatrixA
+/extensions/argo                                                    @MatrixA @0xdhrv
 /extensions/argocd                                                  @PixiBixi
 /extensions/aria2-download                                          @darkings
 /extensions/array-this                                              @matheus-depaula
@@ -243,6 +243,7 @@
 /extensions/base64                                                  @DanielSinclair @jfkisafk @sammarks @ridemountainpig @lafkpages
 /extensions/base64-to-file                                          @iamforrest
 /extensions/bash-commands                                           @AlessandroCaula
+/extensions/bastion                                                 @Vractos
 /extensions/battery-drain                                           @MuratFe
 /extensions/battery-health                                          @o1y @yz3440
 /extensions/battery-menubar                                         @panrafal @yarnaid @ViGeng @Sean-fn @0xdhrv
@@ -1229,7 +1230,7 @@
 /extensions/github-for-enterprise                                   @Kinbaum @emanguy @theherk @LunaticMuch @pernielsentikaer @perat @Astatine-213-Tian @ViGeng
 /extensions/github-gist                                             @koinzhang @Aayush9029 @LunaticMuch @pernielsentikaer @jfkisafk @nbbaier @ridemountainpig
 /extensions/github-menu-bar                                         @fe9lix
-/extensions/github-profile                                          @ViGeng @kero13ro
+/extensions/github-profile                                          @ViGeng @kero13ro @radouane-tamouss
 /extensions/github-repository-search                                @thomaspaulmann @immint023 @mheidinger @0xdhrv @chrismessina
 /extensions/github-review-requests                                  @resessh @kudrykv @Hephaest @vitoraguila
 /extensions/github-search                                           @webpro @ViGeng

@@ -21,6 +21,58 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://app.scaleblogger.com/api/mcp",
   },
   {
+    name: "devplan",
+    title: "Devplan (devplan.com)",
+    description:
+      "Product memory for AI agents: what customers asked for, what the team decided and what actually shipped, with every answer traced to its source. Ask “why did we build it this way?” and get the decision, who asked for it and whether it shipped, with links to the tickets, calls and PRs behind it. Official server run by Devplan. Hosted Streamable HTTP server at https://app.devplan.com/api/v1/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Devplan account is required.",
+    icon: "https://devplan.com/assets/brand/apple-touch-icon.png",
+    homepage: "https://docs.devplan.com/mcp-integration/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.devplan.com/api/v1/mcp"],
+    },
+    remoteUrl: "https://app.devplan.com/api/v1/mcp",
+  },
+  {
+    name: "daiku",
+    title: "Daiku",
+    description:
+      "Your own browser in the cloud, logged in to your sites, for your AI assistant: tell it the whole job and it does the job there. Daiku holds anything that pays, buys, sends or deletes until you approve it, shows you the live browser so you can take over, replays saved steps and watches pages for changes. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an mcp-remote fallback for other clients. Requires a Daiku account; Daiku is invite only at present.",
+    icon: "https://daiku.ai/icons/daiku-192.png",
+    homepage: "https://daiku.ai",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://daiku.ai/mcp"],
+    },
+    remoteUrl: "https://daiku.ai/mcp",
+  },
+  {
+    name: "publishq",
+    title: "PublishQ",
+    description:
+      "Schedule and publish social media posts to YouTube, TikTok, X, LinkedIn, Instagram, Facebook, Threads and Bluesky from your AI assistant: create, edit, schedule, retry and delete posts, upload media and manage the media library, list connected accounts and workspaces, and read post and account analytics and plan usage. Official server run by PublishQ. Hosted Streamable HTTP server at https://publishq.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration), or a PublishQ API key as a Bearer header. A PublishQ account is required.",
+    icon: "https://publishq.com/images/publishq512.png",
+    homepage: "https://publishq.com/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://publishq.com/mcp"],
+    },
+    remoteUrl: "https://publishq.com/mcp",
+  },
+  {
+    name: "sendforme",
+    title: "SendForMe",
+    description:
+      "SendForMe lets your AI agent mail real paper letters: it writes the letter or takes your PDF, and SendForMe prints it, mails it by USPS First-Class or Certified Mail, and tracks it. Official server run by SendForMe. Hosted Streamable HTTP server at https://sendforme.co/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with dynamic client registration, nothing to fill in. Paid per letter from prepaid credit: $2.49 First-Class, $10.99 Certified, printing and postage included. No subscription or monthly fee.",
+    icon: "https://sendforme.co/icon-512.png",
+    homepage: "https://sendforme.co/docs",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://sendforme.co/mcp"],
+    },
+    remoteUrl: "https://sendforme.co/mcp",
+  },
+  {
     name: "neuro-home",
     title: "Neuro Home",
     description:

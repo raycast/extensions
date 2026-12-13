@@ -9,9 +9,8 @@ Use this skill to brief the user before a meeting from the apps they connected t
 ## Steps
 
 1. Find the meeting. If the user named it, `search` for it; otherwise `search` "my next meeting" with the user's `timeZone`. Open the event with `search` and its `ids` to read attendees and the description.
-2. For each attendee outside the user's own domain (at most five), `search` their name or email for the latest email, chat and documents. Pass `about` with the email address when you have it.
-3. `search` the company name for open issues, CRM deals and recent threads.
-4. `memory_search` the people and company for anything the user asked Corsair to remember.
+2. For each attendee outside the user's own domain (at most five), `search` their name or email for the latest email, chat and documents.
+3. `search` the company name for open issues, deals and recent threads. When the user's link has a Corsair repo, these searches also return what they asked Corsair to remember about these people.
 
 ## Writing the brief
 
