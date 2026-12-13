@@ -15,7 +15,9 @@ Check how much terminal output [RTK](https://github.com/rtk-ai/rtk) removed befo
 - **Command History** searches the recent entries returned by `rtk gain --history --format json`. RTK 1.3.0 returns up to 100. Arguments are omitted. An individual command can increase the output size and show negative savings.
 - Press ⌘R in either command to read a fresh report.
 
-## Root Search
+## Widget
+
+![RTK Savings Widget showing estimated savings and output reduction](media/rtk-widget.png)
 
 **RTK Savings** shows estimated tokens saved and the percentage reduction. The ring represents the fraction of input tokens saved. On a narrow card, scroll to the second metric. Click to open the report or use the action menu for history. **Default Period** controls the widget and the initial view of the command. Raycast refreshes the hidden widget every five minutes.
 
