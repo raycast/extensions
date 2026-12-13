@@ -1,4 +1,5 @@
-import { Action, Icon, LaunchType, launchCommand, openExtensionPreferences, showToast, Toast } from "@raycast/api";
+import { Action, Icon, LaunchType, launchCommand, openExtensionPreferences } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 
 export function OpenTodayCommandAction() {
   return (
@@ -9,11 +10,7 @@ export function OpenTodayCommandAction() {
         try {
           await launchCommand({ name: "prayer-times", type: LaunchType.UserInitiated });
         } catch (error) {
-          await showToast({
-            style: Toast.Style.Failure,
-            title: "Failed to Open Today's Prayer Times",
-            message: error instanceof Error ? error.message : String(error),
-          });
+          await showFailureToast(error, { title: "Failed to Open Today's Prayer Times" });
         }
       }}
     />
@@ -29,11 +26,7 @@ export function OpenQiblaCommandAction() {
         try {
           await launchCommand({ name: "qibla", type: LaunchType.UserInitiated });
         } catch (error) {
-          await showToast({
-            style: Toast.Style.Failure,
-            title: "Failed to Open Qibla Direction",
-            message: error instanceof Error ? error.message : String(error),
-          });
+          await showFailureToast(error, { title: "Failed to Open Qibla Direction" });
         }
       }}
     />

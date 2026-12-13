@@ -116,59 +116,218 @@
       "required": false,
       "default": "none",
       "data": [
-        { "title": "Not Set — Choose a City", "value": "none" },
-        { "title": "Custom Coordinates", "value": "custom" },
-        { "title": "Riyadh, Saudi Arabia", "value": "riyadh" },
-        { "title": "Makkah, Saudi Arabia", "value": "makkah" },
-        { "title": "Madinah, Saudi Arabia", "value": "madinah" },
-        { "title": "Jeddah, Saudi Arabia", "value": "jeddah" },
-        { "title": "Dammam, Saudi Arabia", "value": "dammam" },
-        { "title": "Khobar, Saudi Arabia", "value": "khobar" },
-        { "title": "Taif, Saudi Arabia", "value": "taif" },
-        { "title": "Abha, Saudi Arabia", "value": "abha" },
-        { "title": "Tabuk, Saudi Arabia", "value": "tabuk" },
-        { "title": "Buraidah, Saudi Arabia", "value": "buraidah" },
-        { "title": "Dubai, UAE", "value": "dubai" },
-        { "title": "Abu Dhabi, UAE", "value": "abu-dhabi" },
-        { "title": "Doha, Qatar", "value": "doha" },
-        { "title": "Kuwait City, Kuwait", "value": "kuwait-city" },
-        { "title": "Manama, Bahrain", "value": "manama" },
-        { "title": "Muscat, Oman", "value": "muscat" },
-        { "title": "Amman, Jordan", "value": "amman" },
-        { "title": "Cairo, Egypt", "value": "cairo" },
-        { "title": "Alexandria, Egypt", "value": "alexandria" },
-        { "title": "Beirut, Lebanon", "value": "beirut" },
-        { "title": "Damascus, Syria", "value": "damascus" },
-        { "title": "Baghdad, Iraq", "value": "baghdad" },
-        { "title": "Casablanca, Morocco", "value": "casablanca" },
-        { "title": "Tunis, Tunisia", "value": "tunis" },
-        { "title": "Algiers, Algeria", "value": "algiers" },
-        { "title": "Khartoum, Sudan", "value": "khartoum" },
-        { "title": "Sana'a, Yemen", "value": "sanaa" },
-        { "title": "Istanbul, Turkey", "value": "istanbul" },
-        { "title": "Ankara, Turkey", "value": "ankara" },
-        { "title": "London, UK", "value": "london" },
-        { "title": "Paris, France", "value": "paris" },
-        { "title": "Berlin, Germany", "value": "berlin" },
-        { "title": "Amsterdam, Netherlands", "value": "amsterdam" },
-        { "title": "Toronto, Canada", "value": "toronto" },
-        { "title": "New York, USA", "value": "new-york" },
-        { "title": "Chicago, USA", "value": "chicago" },
-        { "title": "Los Angeles, USA", "value": "los-angeles" },
-        { "title": "Houston, USA", "value": "houston" },
-        { "title": "Washington, D.C., USA", "value": "washington-dc" },
-        { "title": "Kuala Lumpur, Malaysia", "value": "kuala-lumpur" },
-        { "title": "Jakarta, Indonesia", "value": "jakarta" },
-        { "title": "Singapore", "value": "singapore" },
-        { "title": "Karachi, Pakistan", "value": "karachi" },
-        { "title": "Lahore, Pakistan", "value": "lahore" },
-        { "title": "Islamabad, Pakistan", "value": "islamabad" },
-        { "title": "Dhaka, Bangladesh", "value": "dhaka" },
-        { "title": "Delhi, India", "value": "delhi" },
-        { "title": "Mumbai, India", "value": "mumbai" },
-        { "title": "Sydney, Australia", "value": "sydney" },
-        { "title": "Melbourne, Australia", "value": "melbourne" },
-        { "title": "Tokyo, Japan", "value": "tokyo" }
+        {
+          "title": "Not Set — Choose a City",
+          "value": "none"
+        },
+        {
+          "title": "Custom Coordinates",
+          "value": "custom"
+        },
+        {
+          "title": "Riyadh, Saudi Arabia",
+          "value": "riyadh"
+        },
+        {
+          "title": "Makkah, Saudi Arabia",
+          "value": "makkah"
+        },
+        {
+          "title": "Madinah, Saudi Arabia",
+          "value": "madinah"
+        },
+        {
+          "title": "Jeddah, Saudi Arabia",
+          "value": "jeddah"
+        },
+        {
+          "title": "Dammam, Saudi Arabia",
+          "value": "dammam"
+        },
+        {
+          "title": "Khobar, Saudi Arabia",
+          "value": "khobar"
+        },
+        {
+          "title": "Taif, Saudi Arabia",
+          "value": "taif"
+        },
+        {
+          "title": "Abha, Saudi Arabia",
+          "value": "abha"
+        },
+        {
+          "title": "Tabuk, Saudi Arabia",
+          "value": "tabuk"
+        },
+        {
+          "title": "Buraidah, Saudi Arabia",
+          "value": "buraidah"
+        },
+        {
+          "title": "Dubai, UAE",
+          "value": "dubai"
+        },
+        {
+          "title": "Abu Dhabi, UAE",
+          "value": "abu-dhabi"
+        },
+        {
+          "title": "Doha, Qatar",
+          "value": "doha"
+        },
+        {
+          "title": "Kuwait City, Kuwait",
+          "value": "kuwait-city"
+        },
+        {
+          "title": "Manama, Bahrain",
+          "value": "manama"
+        },
+        {
+          "title": "Muscat, Oman",
+          "value": "muscat"
+        },
+        {
+          "title": "Amman, Jordan",
+          "value": "amman"
+        },
+        {
+          "title": "Cairo, Egypt",
+          "value": "cairo"
+        },
+        {
+          "title": "Alexandria, Egypt",
+          "value": "alexandria"
+        },
+        {
+          "title": "Beirut, Lebanon",
+          "value": "beirut"
+        },
+        {
+          "title": "Damascus, Syria",
+          "value": "damascus"
+        },
+        {
+          "title": "Baghdad, Iraq",
+          "value": "baghdad"
+        },
+        {
+          "title": "Casablanca, Morocco",
+          "value": "casablanca"
+        },
+        {
+          "title": "Tunis, Tunisia",
+          "value": "tunis"
+        },
+        {
+          "title": "Algiers, Algeria",
+          "value": "algiers"
+        },
+        {
+          "title": "Khartoum, Sudan",
+          "value": "khartoum"
+        },
+        {
+          "title": "Sana'a, Yemen",
+          "value": "sanaa"
+        },
+        {
+          "title": "Istanbul, Turkey",
+          "value": "istanbul"
+        },
+        {
+          "title": "Ankara, Turkey",
+          "value": "ankara"
+        },
+        {
+          "title": "London, UK",
+          "value": "london"
+        },
+        {
+          "title": "Paris, France",
+          "value": "paris"
+        },
+        {
+          "title": "Berlin, Germany",
+          "value": "berlin"
+        },
+        {
+          "title": "Amsterdam, Netherlands",
+          "value": "amsterdam"
+        },
+        {
+          "title": "Toronto, Canada",
+          "value": "toronto"
+        },
+        {
+          "title": "New York, USA",
+          "value": "new-york"
+        },
+        {
+          "title": "Chicago, USA",
+          "value": "chicago"
+        },
+        {
+          "title": "Los Angeles, USA",
+          "value": "los-angeles"
+        },
+        {
+          "title": "Houston, USA",
+          "value": "houston"
+        },
+        {
+          "title": "Washington, D.C., USA",
+          "value": "washington-dc"
+        },
+        {
+          "title": "Kuala Lumpur, Malaysia",
+          "value": "kuala-lumpur"
+        },
+        {
+          "title": "Jakarta, Indonesia",
+          "value": "jakarta"
+        },
+        {
+          "title": "Singapore",
+          "value": "singapore"
+        },
+        {
+          "title": "Karachi, Pakistan",
+          "value": "karachi"
+        },
+        {
+          "title": "Lahore, Pakistan",
+          "value": "lahore"
+        },
+        {
+          "title": "Islamabad, Pakistan",
+          "value": "islamabad"
+        },
+        {
+          "title": "Dhaka, Bangladesh",
+          "value": "dhaka"
+        },
+        {
+          "title": "Delhi, India",
+          "value": "delhi"
+        },
+        {
+          "title": "Mumbai, India",
+          "value": "mumbai"
+        },
+        {
+          "title": "Sydney, Australia",
+          "value": "sydney"
+        },
+        {
+          "title": "Melbourne, Australia",
+          "value": "melbourne"
+        },
+        {
+          "title": "Tokyo, Japan",
+          "value": "tokyo"
+        }
       ]
     },
     {
@@ -203,18 +362,54 @@
       "required": false,
       "default": "UmmAlQura",
       "data": [
-        { "title": "Umm al-Qura University, Makkah", "value": "UmmAlQura" },
-        { "title": "Muslim World League", "value": "MuslimWorldLeague" },
-        { "title": "Egyptian General Authority of Survey", "value": "Egyptian" },
-        { "title": "University of Islamic Sciences, Karachi", "value": "Karachi" },
-        { "title": "ISNA (North America)", "value": "NorthAmerica" },
-        { "title": "Dubai", "value": "Dubai" },
-        { "title": "Qatar", "value": "Qatar" },
-        { "title": "Kuwait", "value": "Kuwait" },
-        { "title": "Singapore", "value": "Singapore" },
-        { "title": "Turkey (Diyanet)", "value": "Turkey" },
-        { "title": "Tehran", "value": "Tehran" },
-        { "title": "Moonsighting Committee", "value": "MoonsightingCommittee" }
+        {
+          "title": "Umm al-Qura University, Makkah",
+          "value": "UmmAlQura"
+        },
+        {
+          "title": "Muslim World League",
+          "value": "MuslimWorldLeague"
+        },
+        {
+          "title": "Egyptian General Authority of Survey",
+          "value": "Egyptian"
+        },
+        {
+          "title": "University of Islamic Sciences, Karachi",
+          "value": "Karachi"
+        },
+        {
+          "title": "ISNA (North America)",
+          "value": "NorthAmerica"
+        },
+        {
+          "title": "Dubai",
+          "value": "Dubai"
+        },
+        {
+          "title": "Qatar",
+          "value": "Qatar"
+        },
+        {
+          "title": "Kuwait",
+          "value": "Kuwait"
+        },
+        {
+          "title": "Singapore",
+          "value": "Singapore"
+        },
+        {
+          "title": "Turkey (Diyanet)",
+          "value": "Turkey"
+        },
+        {
+          "title": "Tehran",
+          "value": "Tehran"
+        },
+        {
+          "title": "Moonsighting Committee",
+          "value": "MoonsightingCommittee"
+        }
       ]
     },
     {
@@ -225,8 +420,14 @@
       "required": false,
       "default": "standard",
       "data": [
-        { "title": "Standard (Shafi'i, Maliki, Hanbali)", "value": "standard" },
-        { "title": "Hanafi", "value": "hanafi" }
+        {
+          "title": "Standard (Shafi'i, Maliki, Hanbali)",
+          "value": "standard"
+        },
+        {
+          "title": "Hanafi",
+          "value": "hanafi"
+        }
       ]
     },
     {
@@ -237,8 +438,14 @@
       "required": false,
       "default": "12h",
       "data": [
-        { "title": "12-Hour (11:47 AM)", "value": "12h" },
-        { "title": "24-Hour (11:47)", "value": "24h" }
+        {
+          "title": "12-Hour (11:47 AM)",
+          "value": "12h"
+        },
+        {
+          "title": "24-Hour (11:47)",
+          "value": "24h"
+        }
       ]
     },
     {
@@ -258,11 +465,26 @@
       "required": false,
       "default": "0",
       "data": [
-        { "title": "-2 Days", "value": "-2" },
-        { "title": "-1 Day", "value": "-1" },
-        { "title": "0 Days (Default)", "value": "0" },
-        { "title": "+1 Day", "value": "1" },
-        { "title": "+2 Days", "value": "2" }
+        {
+          "title": "-2 Days",
+          "value": "-2"
+        },
+        {
+          "title": "-1 Day",
+          "value": "-1"
+        },
+        {
+          "title": "0 Days (Default)",
+          "value": "0"
+        },
+        {
+          "title": "+1 Day",
+          "value": "1"
+        },
+        {
+          "title": "+2 Days",
+          "value": "2"
+        }
       ]
     },
     {
@@ -273,8 +495,14 @@
       "required": false,
       "default": "maghrib",
       "data": [
-        { "title": "At Maghrib (Default)", "value": "maghrib" },
-        { "title": "At Midnight", "value": "midnight" }
+        {
+          "title": "At Maghrib (Default)",
+          "value": "maghrib"
+        },
+        {
+          "title": "At Midnight",
+          "value": "midnight"
+        }
       ]
     },
     {
@@ -334,6 +562,7 @@
   ],
   "dependencies": {
     "@raycast/api": "2.16.2",
+    "@raycast/utils": "^2.3.3",
     "adhan": "^4.4.6"
   },
   "devDependencies": {
