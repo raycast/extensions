@@ -1,7 +1,7 @@
 import { useCachedPromise } from "@raycast/utils";
 import { type RefObject, useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import { getBrowserWindows } from "./browsers/client";
-import { createBrowserSnapshot, type BrowserSnapshot } from "./browsers/snapshot";
+import { createBrowserSnapshot, windowsForInstallation, type BrowserSnapshot } from "./browsers/snapshot";
 import { withEarlySearchTabs } from "./browsers/search-snapshot";
 import type { Window } from "./windows";
 import { observeSearchView, onSearchSessionEnd, searchViewSnapshot } from "./browsers/search-session";
@@ -42,7 +42,11 @@ export function useBrowserList<T extends BrowserWindow[] | BrowserWindow | null>
     });
   }, [browser.engine, revalidate]);
   if (!isSearch) return { ...result, isPreview: false };
-  if (live !== undefined) return { ...result, data: live === null ? undefined : select(live), isPreview: false };
+  const { installation } = browser;
+  const selectOwned = (windows: BrowserWindow[]) =>
+    select(installation ? windowsForInstallation(windows, installation) : windows);
+  if (live === null) return { ...result, data: undefined, isPreview: false };
+  if (live !== undefined) return { ...result, data: selectOwned(live), isPreview: false };
 
   // A transient failure can reuse this session's last live result, including
   // an empty list. Neither a cached result nor a navigation seed can revive expired tabs.
@@ -51,6 +55,9 @@ export function useBrowserList<T extends BrowserWindow[] | BrowserWindow | null>
       ? last.current.data
       : initialData;
   const data = result.isLoading || result.error ? previous : result.data;
+  if (installation && data) {
+    return { ...result, data: selectOwned(Array.isArray(data) ? data : [data]), isPreview: false };
+  }
   const isPreview = data === undefined && result.isLoading && !result.error && preview !== undefined;
   return { ...result, data: isPreview ? preview : data, isPreview };
 }

@@ -1,5 +1,5 @@
 import type { Window } from "../windows";
-import type { BrowserConfig, BrowserSummary, BrowserTab, BrowserWindow } from "./types";
+import type { BrowserConfig, BrowserInstallation, BrowserSummary, BrowserTab, BrowserWindow } from "./types";
 
 interface BrowserSnapshotData {
   /** Omitted data requests live discovery; [] is a known empty native observation. */
@@ -24,8 +24,28 @@ export function createBrowserSnapshot(browser: BrowserConfig, data: BrowserSnaps
     ...data,
     browser,
     nativeWindows,
-    key: JSON.stringify([browser.id, browser.appName, browser.engine, browser.appPath, nativeWindows]),
+    key: JSON.stringify([
+      browser.id,
+      browser.appName,
+      browser.engine,
+      browser.appPath,
+      nativeWindows,
+      browser.installation,
+    ]),
   };
+}
+
+/** Root results and live drill-downs must agree on who owns a shared browser row. */
+export function windowsForInstallation(windows: BrowserWindow[], installation: BrowserInstallation) {
+  const owners = new Map(installation.windows.map((win) => [String(win.id), win.pid]));
+  return windows.filter((window) => {
+    const pid = window.browserProcess?.pid ?? window.windowOnlyPID;
+    if (pid !== undefined && !installation.pids.includes(pid)) return false;
+    const id = window.nativeWindowId ?? window.id;
+    if (!window.nativeWindowId && !/^\d+$/.test(id)) return window.browserProcess !== undefined;
+    const owner = owners.get(id);
+    return owner !== undefined && (pid === undefined || pid === owner);
+  });
 }
 
 /** Alternate native observations remain reachable without claiming they are extra windows. */

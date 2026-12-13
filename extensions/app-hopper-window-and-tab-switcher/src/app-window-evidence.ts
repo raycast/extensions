@@ -1,5 +1,10 @@
 import { getBrowserByAppName } from "./browsers/registry";
-import { createBrowserSnapshot, summarizeBrowserWindows, type BrowserSnapshot } from "./browsers/snapshot";
+import {
+  createBrowserSnapshot,
+  summarizeBrowserWindows,
+  windowsForInstallation,
+  type BrowserSnapshot,
+} from "./browsers/snapshot";
 import type { BrowserConfig, BrowserSummary, BrowserWindow } from "./browsers/types";
 import type { AppGroup, AXWindow, Window } from "./windows";
 
@@ -71,15 +76,9 @@ function browserEvidence(
   let windows: BrowserWindow[] | undefined = data.browserTabs[config.id];
   let summary: BrowserSummary | undefined = data.browserCounts[config.id];
   if (multipleInstallations) {
-    // A desktop scan covers all installations. An unpaired companion row
-    // needs process evidence before it can be assigned to an app.
-    const nativeIds = new Set(app.windows.map((window) => String(window.id)));
-    windows = windows?.filter((window) => {
-      const nativeId = window.nativeWindowId ?? window.id;
-      if (window.browserProcess && !app.pids.includes(window.browserProcess.pid)) return false;
-      if (window.nativeWindowId || /^\d+$/.test(nativeId)) return nativeIds.has(nativeId);
-      return window.browserProcess !== undefined;
-    });
+    const installation = { pids: app.pids, windows: app.windows.map(({ id, pid }) => ({ id, pid })) };
+    if (config.engine === "search") config = { ...config, installation };
+    if (windows) windows = windowsForInstallation(windows, installation);
     summary = windows ? summarizeBrowserWindows(windows) : undefined;
   }
   return {

@@ -1,10 +1,17 @@
 import type { WindowState } from "../helpers/window-utils";
 import type { BrowserProcessIdentity } from "./browser-process";
 
+export interface BrowserInstallation {
+  pids: number[];
+  windows: { id: number; pid: number }[];
+}
+
 export interface BrowserConfig {
   id: string;
   appName: string;
   appPath?: string;
+  /** Restrict a shared live session to the installation selected in the app list. */
+  installation?: BrowserInstallation;
   engine: "chromium" | "firefox" | "webkit" | "search";
 }
 
