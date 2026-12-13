@@ -18,10 +18,10 @@ export function parseCalendarDay(value: string): Date | null {
 const FIRST_PICKABLE_YEAR = 2006;
 
 export function pickableDateRange(): { min: Date; max: Date } {
-  const year = new Date().getFullYear();
+  const today = new Date();
   return {
     min: new Date(FIRST_PICKABLE_YEAR, 0, 1),
-    max: new Date(year, 11, 31),
+    max: new Date(today.getFullYear(), today.getMonth(), today.getDate()),
   };
 }
 

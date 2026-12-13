@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Detail, Icon, Keyboard, showToast, Toast, useNavigation } from "@raycast/api";
 import { useEffect, useMemo, useState } from "react";
-import { buildArgv, effectiveModel, type RunSpec } from "../lib/argv";
+import { buildArgv, type RunSpec } from "../lib/argv";
 import type { App } from "../lib/input";
 import { tokensText } from "../lib/metadata";
 import { inputSubject, OUTPUT_LABEL, type OutputMode, outputFileName, runLabel } from "../lib/output";
@@ -15,9 +15,15 @@ import {
 } from "../lib/result";
 import type { GroupSignaller } from "../lib/proc";
 import { type AbortOutcome, type RunResult, runFabric, stdinFor } from "../lib/runner";
+import { renderOnly } from "../lib/dry-run";
+import { isRaycastAI } from "../lib/models";
+import { runRaycastAI } from "./raycast-ai";
+import { recordForegroundRun } from "./background";
+import { keepListNumbers, modelUsed } from "../lib/history";
 import { classifyFailure, stateFor } from "../lib/states";
-import { modelLabel, parseStepLine, progressText, stepsText } from "../lib/workflow";
-import { deliverAnswer, errorText, notify, saveAnswer, shownPath, shownText } from "./deliver";
+import { parseStepLine, progressText, stepsText } from "../lib/workflow";
+import { deliverAnswer, errorText, notify, PASTE_KEEP_OPEN, saveAnswer, shownPath, shownText } from "./deliver";
+import { saveFailed } from "./editors";
 import { PinModel } from "./pin-model";
 import { SaveAs } from "./save-as";
 import { stateAction } from "./states";
@@ -37,7 +43,7 @@ export interface ResultProps {
   notice?: (text: string) => unknown;
 }
 
-/** Both Stop actions (here and Show Background Runs) spin with this while the run ends. */
+/** Both Stop actions (here and Fabric History) spin with this while the run ends. */
 export const STOPPING: Toast.Options = { style: Toast.Style.Animated, title: "Stopping…" };
 
 /**
@@ -53,16 +59,6 @@ export function stopToast(outcome: AbortOutcome): Toast.Options | undefined {
       message: "macOS refused the signal (not permitted). The run goes on.",
     };
   return undefined;
-}
-
-/** The model the run sends, with its vendor when one goes with it; a chain step's own model wins over -m and --config (probed on fabric 1.4.527, dry run). */
-export function modelText(spec: RunSpec): string {
-  const { model, vendor } = effectiveModel(spec);
-  const run = model ? modelLabel(model, vendor) : "fabric chooses";
-  const steps = spec.workflow?.steps ?? [];
-  const each = steps.map((s) => (s.model ? modelLabel(s.model, s.vendor) : run));
-  if (new Set(each).size <= 1) return each[0] ?? run;
-  return steps.map((s, i) => `${s.pattern}: ${each[i]}`).join(" · ");
 }
 
 /** fabric's dry run of a chain prints the last step's request, with each earlier one inside the next one's User. */
@@ -82,13 +78,16 @@ export function ResultView({
   notice = notify,
 }: ResultProps) {
   const preview = !!spec.dryRun;
+  const onRaycastAI = isRaycastAI(spec);
   const name = runLabel(spec);
   const chainText = spec.workflow ? `${name}: ${stepsText(spec.workflow.steps)}` : name;
   const { push } = useNavigation();
   // A name fabric lists but argv refuses (a context called "work notes") shows its reason, not a crash.
   const built = useMemo(() => {
     try {
-      return { argv: buildArgv({ ...spec, stream: !preview, showMetadata: true }) };
+      // Raycast AI is never sent to fabric: fabric only renders the prompt (ISC-125), as Preview Prompt does.
+      const sent = onRaycastAI ? renderOnly(spec) : spec;
+      return { argv: buildArgv({ ...sent, stream: !preview, showMetadata: true }) };
     } catch (e) {
       return { error: errorText(e) };
     }
@@ -111,17 +110,21 @@ export function ResultView({
     let ended = false;
     const started = Date.now();
     const tick = setInterval(() => setElapsed(Math.round((Date.now() - started) / 1000)), 1000);
-    const h = runFabric(fabricPath, argv, {
-      stdin: stdinFor(spec.input),
-      onText: (t) => !ignore && setText((prev) => prev + t),
-      onStderr: spec.workflow
-        ? (line) => {
-            const p = parseStepLine(line);
-            if (p && !ignore) setStep(progressText(p));
-          }
-        : undefined,
-      signalGroup,
-    });
+    const onText = (t: string) => !ignore && setText((prev) => prev + t);
+    const h =
+      onRaycastAI && !preview
+        ? runRaycastAI(fabricPath, spec, { onText })
+        : runFabric(fabricPath, argv, {
+            stdin: stdinFor(spec.input),
+            onText,
+            onStderr: spec.workflow
+              ? (line) => {
+                  const p = parseStepLine(line);
+                  if (p && !ignore) setStep(progressText(p));
+                }
+              : undefined,
+            signalGroup,
+          });
     setAbort(() => () => {
       ended = true;
       return h.abort();
@@ -134,6 +137,8 @@ export function ResultView({
       setText(r.stdout);
       setResult(r);
       const status = statusOf(r);
+      // Every run that ends here goes into Fabric History, as background runs do (ISC-131).
+      if (!preview) recordForegroundRun(spec, inputLabel, new Date(started), r);
       if (status === "done" && !preview && r.stdout.trim()) {
         const did = await deliverAnswer(r.stdout, output, where);
         if (!ignore) setDelivered(did ?? NOT_DELIVERED);
@@ -193,6 +198,14 @@ export function ResultView({
         onAction={async () => setDelivered((await deliverAnswer(text, "paste", where)) ?? NOT_DELIVERED)}
       />
       <Action
+        title={PASTE_KEEP_OPEN.title}
+        icon={Icon.Clipboard}
+        shortcut={PASTE_KEEP_OPEN.shortcut}
+        onAction={async () =>
+          setDelivered((await deliverAnswer(text, "paste", { ...where, keepOpen: true })) ?? NOT_DELIVERED)
+        }
+      />
+      <Action
         title="Save to File"
         icon={Icon.SaveDocument}
         shortcut={Keyboard.Shortcut.Common.Save}
@@ -203,7 +216,7 @@ export function ResultView({
             setDelivered(`Saved: ${shown}`);
             await showToast({ style: Toast.Style.Success, title: "Saved", message: shown });
           } catch (e) {
-            await showToast({ style: Toast.Style.Failure, title: "Couldn't save", message: errorText(e) });
+            await saveFailed(e);
           }
         }}
       />
@@ -234,7 +247,7 @@ export function ResultView({
       navigationTitle={[preview ? chainText : name, running, title].filter(Boolean).join(" · ")}
       isLoading={status === "running"}
       // A failure quotes fabric's stderr, which can name a home path.
-      markdown={(status === "failed" ? shownText : String)(
+      markdown={(status === "failed" ? shownText : keepListNumbers)(
         resultMarkdown(
           status,
           text,
@@ -255,7 +268,7 @@ export function ResultView({
           <Detail.Metadata.Label title="Strategy" text={spec.strategy ?? "none"} />
           {spec.context && <Detail.Metadata.Label title="Context" text={spec.context} />}
           {spec.session && <Detail.Metadata.Label title="Session" text={spec.session} />}
-          <Detail.Metadata.Label title="Model" text={modelText(spec)} />
+          <Detail.Metadata.Label title="Model" text={modelUsed(spec)} />
           {spec.thinking && <Detail.Metadata.Label title="Thinking" text={spec.thinking} />}
           {/* A preview's counts are made up (probed on fabric 1.4.518): never shown, even if a line arrived. */}
           {/* fabric streams only a chain's last step, so its counts are that step's. */}
@@ -289,12 +302,14 @@ export function ResultView({
               onAction={() => push(<PinModel pattern={spec.pattern!} />)}
             />
           )}
-          <Action.CopyToClipboard
-            title="Copy Fabric Command"
-            content={shellCommand(fabricPath, argv)}
-            // ⇧⌘C. Not ⇧⌘,: Raycast keeps that for opening the command's settings.
-            shortcut={Keyboard.Shortcut.Common.Copy}
-          />
+          {!onRaycastAI && (
+            <Action.CopyToClipboard
+              title="Copy Fabric Command"
+              content={shellCommand(fabricPath, argv)}
+              // ⇧⌘C. Not ⇧⌘,: Raycast keeps that for opening the command's settings.
+              shortcut={Keyboard.Shortcut.Common.Copy}
+            />
+          )}
         </ActionPanel>
       }
     />

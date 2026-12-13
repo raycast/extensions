@@ -1,5 +1,21 @@
 # monobank Changelog
 
+## [Widgets] - 2026-12-10
+
+- Added seven widgets for the row at the top of Raycast's Root Search. Add them with "Manage Widgets":
+  - "Balances": your total balance in UAH, then your cards and FOP accounts, pinned ones first. Copy a balance or open the account's statement. Turn the total off in the widget's preferences
+  - "Jars": each jar's progress to its goal as a ring, with jars still collecting first. Open or copy a jar's top-up page, or copy its balance. The "Value" preference shows the percentage or the balance
+  - "Currency Rates": the rates you pinned in "Show Currency Rates", or USD and EUR, each with its change since the previous day and a chart of the last 30 days. Works without an access token
+  - "Upcoming Subscriptions": your next subscription charges with their amount and expected date. Open one in "Show Subscriptions" or copy its amount
+  - "Budgets": how much of each budget is spent this month, as a dial colored by its status
+  - "Spending": what you spent, received and saved this month, with the accounts and rows switched on in "Show Statistics"
+  - "Recent Transactions": the latest transactions of the account "Show Statement" opens by default
+- "Budgets", "Spending" and "Recent Transactions" count the statements stored on your device without requesting any, so they are as fresh as the last sync of those accounts, and say when that was
+- The widgets refresh in the background (balances and jars every 10 minutes, the others every hour) and request your accounts at most once in 5 minutes, so they leave monobank's limit to the commands. Reload in a widget's actions updates it right away
+- Currency rates and their changes are shown and copied rounded to 2 decimals everywhere: "Show Currency Rates", "Convert Currency", "Currency Rate Menu Bar", the widget and AI answers, e.g. `42.61` instead of `42.6126`. Conversions still use monobank's exact rates
+- The rate history now keeps 30 days instead of 7, for the charts in "Currency Rates"
+- Updated dependencies to the latest Raycast API, which adds widgets
+
 ## [Visual Statistics, Family Subscriptions and Other Improvements] - 2026-11-13
 
 - Added the "Show Statistics" command: a chart of your cash flow across your cards and FOP accounts, with four views in the search bar: Expenses and Income by category, Savings by jar, and Own Transfers by card. Press `↵` on a category or an account to hide it or show it again, and the chart and the totals of income, spending, savings and net follow at once. Accounts in other currencies are converted to UAH at monobank's rates. Transfers between your own accounts and to or from your jars are recognised in the stored statements and kept out of spending and income. Top-ups of a jar you smashed before installing the extension are Savings too, in "Show Statement" as well, once its payout is in the stored history; a transfer to your own card in another bank can't be told apart, so it stays under "Money transfer"

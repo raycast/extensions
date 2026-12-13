@@ -1,35 +1,62 @@
 import { BrowserExtension, Toast, environment, getFrontmostApplication, showToast } from "@raycast/api";
 import { runAppleScript, usePromise } from "@raycast/utils";
 
+export type BrowserLink = {
+  url: string;
+  title?: string;
+};
+
+const SEPARATOR = "\n";
+
 /**
- * Custom hook to get the current URL from the active browser tab.
+ * Runs an AppleScript expression pair that returns the URL and title joined by a linefeed,
+ * and splits the result into a {@link BrowserLink}.
+ */
+async function runLinkScript(app: string, urlExpr: string, titleExpr: string): Promise<BrowserLink> {
+  const result = await runAppleScript(`
+    tell application "${app}"
+      set theURL to ${urlExpr}
+      set theTitle to ""
+      try
+        set theTitle to ${titleExpr}
+      end try
+      return theURL & linefeed & theTitle
+    end tell
+  `);
+  const index = result.indexOf(SEPARATOR);
+  if (index === -1) {
+    return { url: result };
+  }
+  const title = result.slice(index + SEPARATOR.length).trim();
+  return { url: result.slice(0, index), title: title || undefined };
+}
+
+/**
+ * Custom hook to get the current URL and title from the active browser tab.
  *
- * This hook attempts to retrieve the URL using the following methods in order:
+ * This hook attempts to retrieve the link using the following methods in order:
  * 1. Browser Extension API (if available) - preferred method, works cross-platform
  * 2. AppleScript - fallback for supported browsers (macOS only)
  *
  * On Windows/Linux, the Browser Extension is required as AppleScript is not available.
  *
- * @returns {Promise<string>} The URL of the active browser tab
+ * The title is omitted when it cannot be read (e.g. Firefox and Zen, which only expose the URL bar).
+ *
+ * @returns {Promise<BrowserLink>} The URL and title of the active browser tab
  * @throws {Error} If the browser is not supported or no active tab is found
  */
 export function useBrowserLink() {
   return usePromise(
-    async () => {
+    async (): Promise<BrowserLink> => {
       // Check if Browser Extension API is available
       if (environment.canAccess(BrowserExtension)) {
         try {
           const tabs = await BrowserExtension.getTabs();
-          // Find the active tab
-          const activeTab = tabs.find((tab) => tab.active);
+          // Find the active tab, or fall back to the first tab
+          const tab = tabs.find((t) => t.active && t.url) ?? (tabs[0]?.url ? tabs[0] : undefined);
 
-          if (activeTab && activeTab.url) {
-            return activeTab.url;
-          }
-
-          // If no active tab found, return the first tab's URL
-          if (tabs.length > 0 && tabs[0].url) {
-            return tabs[0].url;
+          if (tab) {
+            return { url: tab.url, title: tab.title?.trim() || undefined };
           }
 
           throw new Error("No active tab found");
@@ -47,23 +74,26 @@ export function useBrowserLink() {
       // Fallback: AppleScript-based processing (macOS only)
       const app = await getFrontmostApplication();
 
+      const chromium = (name: string) =>
+        runLinkScript(name, "URL of active tab of front window", "title of active tab of front window");
+
       switch (app.bundleId) {
         case "company.thebrowser.Browser":
-          return runAppleScript(`tell application "Arc" to return URL of active tab of front window`);
+          return chromium("Arc");
         case "com.vivaldi.Vivaldi":
-          return runAppleScript(`tell application "Vivaldi" to return URL of active tab of front window`);
+          return chromium("Vivaldi");
         case "com.google.Chrome":
-          return runAppleScript(`tell application "Google Chrome" to return URL of active tab of front window`);
+          return chromium("Google Chrome");
         case "com.brave.Browser":
-          return runAppleScript(`tell application "Brave Browser" to return URL of active tab of front window`);
+          return chromium("Brave Browser");
         case "net.imput.helium":
-          return runAppleScript(`tell application "Helium" to return URL of active tab of front window`);
+          return chromium("Helium");
         case "com.apple.Safari":
-          return runAppleScript(`tell application "Safari" to return URL of front document`);
+          return runLinkScript("Safari", "URL of front document", "name of front document");
         case "com.kagi.kagimacOS":
-          return runAppleScript(`tell application "Orion" to return URL of front document`);
-        case "org.mozilla.firefox":
-          return runAppleScript(`
+          return runLinkScript("Orion", "URL of front document", "name of front document");
+        case "org.mozilla.firefox": {
+          const url = await runAppleScript(`
             tell application "System Events"
               set firefox to application process "Firefox"
 
@@ -76,8 +106,10 @@ export function useBrowserLink() {
               get value of UI element 1 of combo box 1 of navigation
             end tell
           `);
-        case "app.zen-browser.zen":
-          return runAppleScript(`
+          return { url };
+        }
+        case "app.zen-browser.zen": {
+          const url = await runAppleScript(`
             tell application "System Events"
                 set zen to application process "Zen"
 
@@ -89,19 +121,21 @@ export function useBrowserLink() {
                 get value of UI element 1 of combo box 1 of group 1 of navigation
             end tell
           `);
+          return { url };
+        }
         case "company.thebrowser.dia":
-          return runAppleScript(`
-            tell application "Dia"
-              return URL of (first tab of front window whose isFocused is true)
-            end tell`);
+          return runLinkScript(
+            "Dia",
+            "URL of (first tab of front window whose isFocused is true)",
+            "title of (first tab of front window whose isFocused is true)",
+          );
         default:
           break;
       }
 
       // Fallback for browsers whose bundleId is not recognized by Raycast API (Vivaldi + Arc)
       if (app?.name === "Vivaldi.app" || app?.name === "Arc") {
-        const scriptName = app.name === "Arc" ? "Arc" : "Vivaldi";
-        return runAppleScript(`tell application "${scriptName}" to return URL of active tab of front window`);
+        return chromium(app.name === "Arc" ? "Arc" : "Vivaldi");
       }
 
       throw new Error(`Unsupported App: ${app.name}`);

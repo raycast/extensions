@@ -6,8 +6,10 @@
   "icon": "command-icon.png",
   "author": "Aayush9029",
   "contributors": [
-    "j3lte",
     "xjo_nd"
+  ],
+  "pastContributors": [
+    "j3lte"
   ],
   "categories": [
     "Media",

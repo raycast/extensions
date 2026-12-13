@@ -1,6 +1,8 @@
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import { useState } from "react";
-import { actionStates } from "./azure/pipelines.ts";
+import { actionStates, activePipeline, matchesPipelineVisibility, pipelineMenuRows } from "./pipeline-state.ts";
+import { useMonitor } from "./hooks/use-monitor.ts";
+import { usePipelineVisibility } from "./hooks/use-visibility.ts";
 import {
   ageFacet,
   branchName,
@@ -11,12 +13,12 @@ import {
   matchesSearch,
   statusIcon,
   useFilters,
-  useMonitor,
 } from "./ui.tsx";
 
 export default function Pipelines() {
   const { filters, change, selected } = useFilters();
   const { snapshot, loading, run, problem } = useMonitor();
+  const { includeApproved, toggle } = usePipelineVisibility();
   const [search, setSearch] = useState("");
   const all = snapshot?.rows ?? [];
   const facets = [
@@ -31,6 +33,7 @@ export default function Pipelines() {
   ];
   const rows = all.filter(
     (row) =>
+      matchesPipelineVisibility(row, includeApproved) &&
       (!filters.pipeline || row.pipeline === filters.pipeline) &&
       (!filters.branch || branchName(row.branch) === filters.branch) &&
       (!filters.state || row.state === filters.state) &&
@@ -41,10 +44,17 @@ export default function Pipelines() {
       matchesAge(row.date, filters.age) &&
       matchesSearch(search, row.title, row.pipeline, row.branch, row.user, row.kind, row.state, row.check),
   );
-  const core = <CoreActions run={() => void run()} project={snapshot?.projectUrl} reset={() => change("", "")} />;
+  const core = (
+    <>
+      <CoreActions run={() => void run()} project={snapshot?.projectUrl} reset={() => change("", "")} />
+      <ActionPanel.Submenu title="Filters" icon={Icon.Filter}>
+        <Action title={toggle.title} icon={Icon.Filter} onAction={toggle.onAction} />
+      </ActionPanel.Submenu>
+    </>
+  );
   const sections = [
-    ["Pipeline Approvals & Requests", rows.filter((row) => actionStates.has(row.state))],
-    ["Runs and Deployments", rows.filter((row) => row.kind !== "Pipeline" && !actionStates.has(row.state))],
+    ["Pipeline Runs, Approvals & Requests", pipelineMenuRows(rows, includeApproved)],
+    ["Runs and Deployments", rows.filter((row) => row.kind !== "Pipeline" && !activePipeline(row))],
     ["All Pipeline Definitions", rows.filter((row) => row.kind === "Pipeline")],
   ] as const;
   return (
@@ -70,6 +80,7 @@ export default function Pipelines() {
               subtitle={row.check ?? row.kind}
               icon={statusIcon(row)}
               accessories={[
+                ...(row.approvedByMe ? [{ text: `${actionStates.has(row.state) ? "✅ " : ""}Approved by you` }] : []),
                 ...(row.user ? [{ text: row.user }] : []),
                 ...(row.branch ? [{ text: branchName(row.branch) }] : []),
                 { tag: row.state },

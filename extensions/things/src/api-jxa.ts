@@ -23,7 +23,7 @@ export class ThingsError extends Error {
   }
 }
 
-export const executeJxa = async (script: string, operation?: string) => {
+export const executeJxa = async (script: string, operation?: string, timeout = 60_000) => {
   try {
     // JSON.stringify runs inside JXA itself (rather than relying on osascript's own
     // object serialization) so undefined-valued keys are dropped per the JSON spec,
@@ -31,7 +31,7 @@ export const executeJxa = async (script: string, operation?: string) => {
     // could mistake for one occurring inside user-authored text (name/notes).
     const result = await runAppleScript(`JSON.stringify((function(){${script}})())`, {
       language: 'JavaScript',
-      timeout: 60 * 1000, // 60 seconds
+      timeout,
     });
 
     // Some calls only update data and don't return anything
@@ -394,10 +394,29 @@ export async function queryAreaDetailsJxa(appId: string, areaId: string): Promis
   return result as AreaDetails;
 }
 
-export const getListTodosViaJXA = (appId: string, commandListName: CommandListName): Promise<Todo[]> => {
+// Run in the same osascript process as the read so macOS checks the same sender.
+const checkBackgroundAutomation = `
+  ObjC.import('CoreServices');
+  ObjC.import('AppKit');
+  ObjC.bindFunction('AEDeterminePermissionToAutomateTarget', ['int', ['void *', 'unsigned int', 'unsigned int', 'bool']]);
+  const target = $.NSAppleEventDescriptor.descriptorWithBundleIdentifier(appId);
+  const anyEvent = 0x2a2a2a2a; // kAEWildCard ('****')
+  const status = $.AEDeterminePermissionToAutomateTarget(target.aeDesc, anyEvent, anyEvent, false);
+  if (status === -600) throw new Error("Application can't be found among running apps");
+  if (status === -1743 || status === -1744) throw new Error('Automation permission required');
+  if (status !== 0) throw new Error('Automation preflight failed (' + status + ')');
+`;
+
+export const getListTodosViaJXA = (
+  appId: string,
+  commandListName: CommandListName,
+  background = false,
+): Promise<Todo[]> => {
   return executeJxa(
     `
-  const things = Application('${appId}');
+  const appId = ${JSON.stringify(appId)};
+  ${background ? checkBackgroundAutomation : ''}
+  const things = Application(appId);
   const todos = things.lists.byId('${commandListNameToListIdMapping[commandListName]}').toDos();
 
   return todos.map(todo => {
@@ -453,6 +472,7 @@ export const getListTodosViaJXA = (appId: string, commandListName: CommandListNa
   });
 `,
     `Get ${commandListName} list`,
+    background ? 25_000 : undefined,
   );
 };
 

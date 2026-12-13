@@ -1,0 +1,77 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "previewplusplus",
+  "title": "Preview++",
+  "description": "Search and open Preview++ workspaces, workspace groups, and independent groups using the required Preview++ app.",
+  "icon": "extension_icon.png",
+  "author": "cptchangotra",
+  "categories": [
+    "Productivity",
+    "Developer Tools"
+  ],
+  "platforms": [
+    "macOS"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "open-workspace-or-group",
+      "title": "Open Workspace or Group",
+      "subtitle": "Preview++",
+      "description": "Search and open any Preview++ workspace, workspace group, or independent group.",
+      "mode": "view"
+    },
+    {
+      "name": "open-workspace",
+      "title": "Open Workspace",
+      "subtitle": "Preview++",
+      "description": "Search and open a saved Preview++ workspace.",
+      "mode": "view"
+    },
+    {
+      "name": "open-group",
+      "title": "Open Group",
+      "subtitle": "Preview++",
+      "description": "Search and open a Preview++ workspace group or independent group.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "defaultOpenMode",
+      "type": "dropdown",
+      "title": "Default Open Behavior",
+      "description": "Choose whether opening a workspace or group switches the front window or opens a new window.",
+      "default": "switch",
+      "required": false,
+      "data": [
+        {
+          "title": "Switch Active Window (Recommended)",
+          "value": "switch"
+        },
+        {
+          "title": "Always Open New Window",
+          "value": "newWindow"
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.92.0",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^10.16.0",
+    "typescript": "^5.7.0"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
