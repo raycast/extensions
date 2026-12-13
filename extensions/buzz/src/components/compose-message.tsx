@@ -7,8 +7,16 @@ import type { BuzzClient } from "../lib/buzz-client";
  * The compose step, shared by every way of picking a destination. A Buzz DM is
  * an ordinary private channel, so sending to a person and sending to a channel
  * are the same publish and deliberately the same form.
+ *
+ * `navigationTitle` is for a composer opened from a list. A widget opens it as
+ * the command's first screen, where Raycast shows the command's own title.
  */
-export function ComposeMessage(props: { client: BuzzClient; channelId: string; destination: string }) {
+export function ComposeMessage(props: {
+  client: BuzzClient;
+  channelId: string;
+  destination: string;
+  navigationTitle?: string;
+}) {
   // A ref rather than state: two Enter presses can land in the same tick, before
   // React has re-rendered, and a state flag would still read false for the
   // second one. The message is publicly visible and this extension offers no
@@ -42,7 +50,7 @@ export function ComposeMessage(props: { client: BuzzClient; channelId: string; d
 
   return (
     <Form
-      navigationTitle={`Message ${props.destination}`}
+      navigationTitle={props.navigationTitle}
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Send" onSubmit={onSubmit} />

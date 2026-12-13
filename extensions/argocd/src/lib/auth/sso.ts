@@ -29,8 +29,8 @@ export interface SsoDeps {
   now: () => number;
 }
 
-function loginRequired(instance: ArgoInstance, host: string, why: string): AuthError {
-  return new AuthError(`${why} Log in to ${host} from Manage Instances.`, instance.id, host);
+function loginRequired(instance: ArgoInstance, host: string, why: string, expired = false): AuthError {
+  return new AuthError(`${why} Log in to ${host} from Manage Instances.`, instance.id, host, expired);
 }
 
 /**
@@ -65,7 +65,7 @@ export function createSsoTokenReader(deps: SsoDeps): (instance: ArgoInstance) =>
     if (!stored.refreshToken) {
       // Nothing to renew from, which is the one case where an expiry has to be someone's
       // problem. It happens when the provider was not asked for offline_access.
-      throw loginRequired(instance, host, "The single sign-on session has expired and carries no refresh token.");
+      throw loginRequired(instance, host, "The single sign-on session has expired and carries no refresh token.", true);
     }
 
     const settings = await deps.readSettings(instance);
@@ -90,7 +90,7 @@ export function createSsoTokenReader(deps: SsoDeps): (instance: ArgoInstance) =>
       // request. Anything else, a provider outage for instance, leaves it alone to be retried.
       if (error instanceof OidcError && error.code === "invalid_grant") {
         await deps.clearSession(instance.id);
-        throw loginRequired(instance, host, "The single sign-on session was revoked or has expired.");
+        throw loginRequired(instance, host, "The single sign-on session was revoked or has expired.", true);
       }
       throw error;
     }

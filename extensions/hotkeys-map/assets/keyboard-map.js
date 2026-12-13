@@ -557,8 +557,9 @@ const keyboardMap = (() => {
     const height = keysBottom + pad + (legendRows ? 14 + 28 * legendRows : 0);
     const gradId = light ? "capGradLight" : "capGradDark";
     const summary = `${layout} · ${PROFILE_NAMES[profile]} · ${count} ${count === 1 ? "shortcut" : "shortcuts"}`;
+    const description = escapeXml(`${MODE_NAMES[mode]} · ${summary}`);
     const parts = [
-      `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${MODE_NAMES[mode]} · ${summary}"><title>${MODE_NAMES[mode]} · ${summary}</title><defs><linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${capTop}"/><stop offset="100%" stop-color="${capBottom}"/></linearGradient></defs><rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="18" fill="${board}" stroke="${boardEdge}" stroke-width="1"/><g font-family="-apple-system,BlinkMacSystemFont,Helvetica Neue,Arial,sans-serif" fill="${ink}">`,
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${description}"><title>${description}</title><defs><linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${capTop}"/><stop offset="100%" stop-color="${capBottom}"/></linearGradient></defs><rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="18" fill="${board}" stroke="${boardEdge}" stroke-width="1"/><g font-family="-apple-system,BlinkMacSystemFont,Helvetica Neue,Arial,sans-serif" fill="${ink}">`,
     ];
     function text(x, y, value, size, attrs = "") {
       parts.push(

@@ -51,15 +51,20 @@ import TransactionListItem from "./TransactionListItem";
 
 /**
  * Transactions of an account or jar. Without `account`, the account is picked in the search bar
- * (the "Show Statement" command); with it, the account is fixed ("View Statement" in "Show Accounts"), and the view
- * is pushed, so it's titled after the account.
+ * (the "Show Statement" command), starting on the one with `initialAccountId` when the command was launched for it;
+ * with it, the account is fixed ("View Statement" in "Show Accounts"), and the view is pushed, so it's titled after
+ * the account.
  */
-export default function StatementView(props: { account?: AccountOrJar }) {
-  return props.account ? <StatementList account={props.account} isPushed /> : <StatementCommand />;
+export default function StatementView(props: { account?: AccountOrJar; initialAccountId?: string }) {
+  return props.account ? (
+    <StatementList account={props.account} isPushed />
+  ) : (
+    <StatementCommand initialAccountId={props.initialAccountId} />
+  );
 }
 
-function StatementCommand() {
-  const { account, setAccountId, sections, isLoading, tokenError } = useStatementAccount();
+function StatementCommand(props: { initialAccountId?: string }) {
+  const { account, setAccountId, sections, isLoading, tokenError } = useStatementAccount(props.initialAccountId);
 
   const dropdown = account && (
     // Rendered only once the account is known, so it starts on it instead of the first item.

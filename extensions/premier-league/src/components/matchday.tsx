@@ -1,6 +1,11 @@
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
 import { Fixture } from "../types";
-import { convertISOToLocalTime, getMatchStatusIcon, isLive } from "../utils";
+import {
+  convertISOToLocalTime,
+  getMatchStatusIcon,
+  getMatchUrl,
+  isLive,
+} from "../utils";
 import MatchCommentary from "./commentary";
 import MatchLineups from "./lineup";
 import MatchReports from "./report";
@@ -86,9 +91,7 @@ export default function Matchday(props: PropsType) {
                     icon={Icon.TwoPeople}
                     target={<MatchLineups match={match} title={subtitle} />}
                   />
-                  <Action.OpenInBrowser
-                    url={`https://www.premierleague.com/en/match/${match.matchId}`}
-                  />
+                  <Action.OpenInBrowser url={getMatchUrl(match.matchId)} />
                 </ActionPanel.Section>
                 {props.actions}
               </ActionPanel>

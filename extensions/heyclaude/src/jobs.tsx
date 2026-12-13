@@ -5,6 +5,7 @@ import {
   Clipboard,
   Color,
   Icon,
+  Keyboard,
   List,
   LocalStorage,
   PopToRootType,
@@ -250,7 +251,7 @@ export default function Command() {
                     title="Open on HeyClaude"
                     url={webUrl}
                     icon={Icon.Globe}
-                    shortcut={{ modifiers: ["cmd"], key: "o" }}
+                    shortcut={Keyboard.Shortcut.Common.Open}
                     onOpen={() => void visitItem(job)}
                   />
                   <Action
@@ -262,7 +263,7 @@ export default function Command() {
                   <Action.CopyToClipboard
                     title="Copy Apply URL"
                     content={job.applyUrl}
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
+                    shortcut={Keyboard.Shortcut.Common.Copy}
                     onCopy={() => void visitItem(job)}
                   />
                   {job.companyUrl ? (
@@ -325,7 +326,7 @@ export default function Command() {
                   <Action
                     title={isFavorite ? "Remove Favorite" : "Add Favorite"}
                     icon={isFavorite ? Icon.StarDisabled : Icon.Star}
-                    shortcut={{ modifiers: ["cmd"], key: "f" }}
+                    shortcut={Keyboard.Shortcut.Common.Pin}
                     onAction={() => void toggleFavorite(job)}
                   />
                   <Action
@@ -353,7 +354,7 @@ export default function Command() {
                   <Action
                     title="Refresh Jobs"
                     icon={Icon.ArrowClockwise}
-                    shortcut={{ modifiers: ["cmd"], key: "r" }}
+                    shortcut={Keyboard.Shortcut.Common.Refresh}
                     onAction={() => void refreshJobs(true)}
                   />
                 </ActionPanel.Section>

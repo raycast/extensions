@@ -1,5 +1,10 @@
 # Pokédex Changelog
 
+## [A Wild Widget Appeared] - 2026-12-11
+
+- Added the **Pokémon of the Day** widget: a new Pokémon every day in Root Search, with its artwork, number and types.
+- Added the **Who's That Pokémon?** widget: guess the Pokémon from its silhouette, then reveal it or skip to the next one.
+
 ## [Mega Polyglot] - 2026-12-08
 
 - Fixed the search argument (quick search from the root) matching only English names: it now also matches names in the selected language, ignoring accents and hyphens (e.g. `Salamèche` or `salameche`).
