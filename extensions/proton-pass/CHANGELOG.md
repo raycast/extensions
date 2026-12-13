@@ -1,5 +1,20 @@
 # proton-pass Changelog
 
+## [Proton Pass CLI 2.8.1] - 2026-12-10
+
+- The extension downloads Proton Pass CLI 2.8.1 instead of 2.7.1. You stay logged in. On Apple silicon Macs, macOS doesn't ask for keychain access again if the extension already ran pass-cli 2.7.1; otherwise it asks once: choose Always Allow
+- pass-cli 2.8.1 locks its saved session while it renews it, so the commands the extension runs at the same time, e.g. one per vault or per TOTP code, no longer overwrite each other's session
+
+## [Session Lock Settings] - 2026-12-10
+
+- The Login command manages the lock of your pass-cli session, the code it asks for after a while unused. On "You're Logged In", its actions are Change Lock Delay, Change Lock Code and Remove Lock, or Create Lock for a session without a lock
+- Change Lock Delay sets how long the session may stay unused before it locks, from 30 seconds to 15 minutes, the most pass-cli allows. Your lock code stays the same
+- Change Lock Code replaces the code, typed twice, and keeps the delay
+- Remove Lock removes the lock: the session no longer locks itself
+- pass-cli has no command that changes a lock, so the extension removes it and creates it again with the code you type. If it can't create it again, it says so, and Create Lock Again restores it
+- These screens say what to do with a forgotten code, and offer it: Logout, then a new login
+- On Windows, they give the commands to run in PowerShell
+
 ## [Actions in the Order of the Details] - 2026-11-30
 
 - An item's Copy actions follow the order of its details: Copy Username, Copy Email, Copy Password and Copy TOTP Code, then Copy Title. Copy Password used to come first

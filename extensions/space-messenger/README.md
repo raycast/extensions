@@ -1,6 +1,6 @@
 # Space Messenger
 
-A Raycast extension for macOS that connects to Webex. Browse spaces, find people, and read or send messages from Raycast.
+A Raycast extension for macOS and Windows that connects to Webex. Browse spaces, find people, and read or send messages from Raycast.
 
 ## Get started
 
@@ -21,15 +21,15 @@ Read the [Privacy Policy](https://github.com/MariooC14/space-messenger/blob/main
 
 ## Cached results and avatars
 
-Browse Spaces shows the last saved first page for your current sign-in while Webex checks the connection. Raycast can show that page for up to 24 hours and refreshes it after one minute. It also saves joined spaces from every page it loads, so those spaces can match a title search after reopening the command. Use **Refresh Results** in the Actions menu to fetch the latest first page. While filtering, **Load More Spaces** is available from the Actions menu.
+Browse Spaces shows the last saved first page for your current sign-in while Webex checks the connection. Raycast can show that page for up to 24 hours and refreshes it after one minute. It also saves joined spaces from every page it loads, so those spaces can match a title search after reopening the command. Use the search bar dropdown to show all spaces, direct conversations, or groups; this combines with the title filter. Use **Refresh Results** in the Actions menu to fetch the latest first page. While filtering, **Load More Spaces** is available from the Actions menu. **Send Message** is hidden for read-only spaces and for announcement spaces where you are not a moderator; a lock icon on the row explains why. [Webex Memberships API](https://developer.webex.com/messaging/docs/api/v1/memberships/list-memberships)
 
-Find People searches saved direct contacts by name and email as you type, then combines them with Webex directory results. It saves people you message from the extension and, while the command is open, checks recent messages in existing direct conversations for others you have messaged. Other directory results stay in memory for up to two minutes. Use **Refresh Results** in the Actions menu to run the current search against Webex again. Saved contacts and spaces are scoped to your Webex account in Raycast's encrypted storage. Message text and list avatars stay in memory.
+Find People searches saved direct contacts by name and email as you type, then combines them with Webex directory results. It saves people you message from the extension. A scheduled background refresh checks up to six direct spaces among the 50 most recently active spaces every five minutes; while the command is open, it also checks existing direct conversations for contacts you have messaged. The first time you open **Send Message**, a prompt offers to open Raycast's background refresh setting. You can also find **Background Refresh Settings** in the Actions menu. Background refresh is best-effort and can be enabled or disabled in Raycast's command preferences. Other directory results stay in memory for up to two minutes. Use **Refresh Results** in the Actions menu to run the current search against Webex again. Saved contacts and spaces are scoped to your Webex account in Raycast's encrypted storage. Message text and list avatars stay in memory.
 
 Webex restricts directory name search for Consumer accounts. You can still search saved contacts by name or enter an exact email address. When there is no directory match for an email address, **Open Chat** opens it in the Webex app. [Webex People API](https://developer.webex.com/messaging/docs/api/v1/people/list-people)
 
 Use **View Profile** on a person in Find People or on a direct space once the other participant has been identified. The profile shows the contact details and presence that Webex returns. Webex limits presence visibility by organization and status-sharing settings. Use **Refresh Profile** to check again. Raycast renders the profile photo from a temporary file that the extension removes when the profile closes. [Webex Get Person Details](https://developer.webex.com/messaging/docs/api/v1/people/get-person-details) · [Webex status sharing](https://help.webex.com/en-us/article/nkzs6wl)
 
-Find People and direct chats in Browse Spaces show Webex profile photos when available. Group spaces and rows without a photo use a gray circle with the first letter of their name. The public Rooms API does not document a field for a custom group-space image. [Webex Rooms API](https://developer.webex.com/messaging/docs/api/v1/rooms)
+Find People and direct chats in Browse Spaces show Webex profile photos when available. Browse Spaces also uses an image if a room response includes an `avatar` URL; otherwise, rows use a gray circle with the first letter of the name. The public Rooms API does not document a custom group-space image field or a way to set one. [Webex Rooms API](https://developer.webex.com/messaging/docs/api/v1/rooms)
 
 Recent messages are cached for 30 seconds and older message pages for five minutes. Use **Reload Messages** to fetch fresh results.
 

@@ -30,9 +30,12 @@ export type PersonDetails = Person & {
 export type Space = {
   id: string;
   title?: string;
+  avatar?: string;
   type: "direct" | "group";
   lastActivity?: string;
   created?: string;
+  isAnnouncementOnly?: boolean;
+  isReadOnly?: boolean;
   errors?: { title?: unknown };
 };
 
@@ -47,7 +50,13 @@ export type Message = {
 
 export type Recipient = { name: string } & ({ roomId: string; direct?: boolean } | { person: Person });
 
-export type Membership = { id: string; personId: string; personEmail?: string; personDisplayName?: string };
+export type Membership = {
+  id: string;
+  personId: string;
+  personEmail?: string;
+  personDisplayName?: string;
+  isModerator?: boolean;
+};
 
 export type Page<T> = {
   items: T[];
@@ -179,6 +188,12 @@ export class WebexClient {
 
   listMemberships(roomId: string, signal: AbortSignal, next?: string): Promise<Page<Membership>> {
     return this.fetchPage<Membership>(next ?? `memberships?${new URLSearchParams({ roomId })}`, signal);
+  }
+
+  async isModerator(roomId: string, personId: string, signal: AbortSignal): Promise<boolean> {
+    const query = new URLSearchParams({ roomId, personId });
+    const { items } = await this.fetchPage<Membership>(`memberships?${query}`, signal);
+    return items.some((membership) => membership.personId === personId && membership.isModerator === true);
   }
 
   getCachedPeople(query: string, byEmail: boolean): Page<Person> | undefined {

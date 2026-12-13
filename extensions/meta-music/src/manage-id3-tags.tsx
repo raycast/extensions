@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Icon, List, getSelectedFinderItems, useNavigation } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 
 import { EditID3Tags } from "@/components/edit-id3-tags-form";
 import { parseError } from "@/utils/error";
@@ -11,11 +12,13 @@ import {
   normalizeFileName,
   normalizePathSegments,
 } from "@/utils/files";
-import { readID3Tags } from "@/utils/id3";
-import { Tags } from "node-id3";
+import { AudioTags, readTags } from "@/utils/tags";
 import { lstatSync } from "node:fs";
 import { homedir } from "node:os";
-import { Dispatch, SetStateAction, useCallback, useEffect, useMemo, useState } from "react";
+import { Dispatch, SetStateAction, useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+/** Errors of a file whose format cannot be read, such as a playlist. */
+const UNREADABLE_FILE_ERRORS = ["CouldNotDetermineFileTypeError", "UnsupportedFileTypeError"];
 
 export default function Command() {
   const { push } = useNavigation();
@@ -33,25 +36,46 @@ export default function Command() {
 
   const [isShowingDetail, setIsShowingDetail] = useState(true);
   const [fileGeneralMetadata, setFileGeneralMetadata] = useState<FileGeneralMetadata>();
-  const [fileAudioMetadata, setFileAudioMetadata] = useState<Tags>();
+  const [fileAudioMetadata, setFileAudioMetadata] = useState<AudioTags>();
+  const selectedPath = useRef<string | undefined>(undefined);
+
+  /** Shows the size, dates and tags of a file; `clear` hides the tags of the file shown before. */
+  const showDetails = useCallback((path: string, isDir: boolean, clear: boolean) => {
+    setFileGeneralMetadata(getFileGeneralMetadata(path));
+    if (clear) setFileAudioMetadata(undefined);
+    selectedPath.current = path;
+
+    if (!isDir) {
+      readTags(path)
+        .then((tags) => {
+          // Ignore the tags of a file which is no longer selected.
+          if (selectedPath.current === path) setFileAudioMetadata(tags);
+        })
+        .catch((error) => {
+          // A file which is not audio music-metadata can read, such as a playlist, has no tags to show.
+          const unreadable = error instanceof Error && UNREADABLE_FILE_ERRORS.includes(error.name);
+          if (selectedPath.current === path && !unreadable) {
+            showFailureToast(error, { title: "Failed to read tags 😥" });
+          }
+        });
+    }
+  }, []);
 
   const onSelectionChange = useCallback(
     (id: string | null) => {
       const foundFile = files.find((file) => String(file.id) === id);
       if (!foundFile) return;
-      const path = `${foundFile.path}/${foundFile.name}`;
-
-      const generalMetadata = getFileGeneralMetadata(path);
-      setFileGeneralMetadata(generalMetadata);
-
-      if (foundFile.isDir) {
-        setFileAudioMetadata(undefined);
-      } else {
-        const tags = readID3Tags(path);
-        setFileAudioMetadata(tags);
-      }
+      showDetails(`${foundFile.path}/${foundFile.name}`, foundFile.isDir, true);
     },
-    [files],
+    [files, showDetails],
+  );
+
+  /** Shows the tags just saved, when the file is still the selected one. */
+  const onSaved = useCallback(
+    (path: string) => {
+      if (selectedPath.current === path) showDetails(path, false, false);
+    },
+    [showDetails],
   );
 
   const getSelectedItems = useCallback(async () => {
@@ -136,10 +160,10 @@ export default function Command() {
                       {fileAudioMetadata?.album ? (
                         <List.Item.Detail.Metadata.Label title="Album" text={fileAudioMetadata.album} />
                       ) : null}
-                      {fileAudioMetadata?.performerInfo ? (
+                      {fileAudioMetadata?.albumArtist ? (
                         <List.Item.Detail.Metadata.Label
                           title="Album Artist"
-                          text={fileAudioMetadata.performerInfo.split("/").join(", ")}
+                          text={fileAudioMetadata.albumArtist.split("/").join(", ")}
                         />
                       ) : null}
                       {fileAudioMetadata?.composer ? (
@@ -148,31 +172,23 @@ export default function Command() {
                       {fileAudioMetadata?.genre ? (
                         <List.Item.Detail.Metadata.Label title="Genre" text={fileAudioMetadata.genre} />
                       ) : null}
-                      {fileAudioMetadata?.year && parseInt(fileAudioMetadata.year, 10) > 0 ? (
+                      {fileAudioMetadata?.year ? (
                         <List.Item.Detail.Metadata.Label title="Year" text={fileAudioMetadata.year} />
                       ) : null}
                       {fileAudioMetadata?.trackNumber ? (
                         <List.Item.Detail.Metadata.Label
                           title="Track Number"
-                          text={
-                            fileAudioMetadata.trackNumber.split("/").length > 1
-                              ? `${fileAudioMetadata.trackNumber.split("/")[0]} of ${fileAudioMetadata.trackNumber.split("/")[1]}`
-                              : fileAudioMetadata.trackNumber
-                          }
+                          text={numberOf(fileAudioMetadata.trackNumber, fileAudioMetadata.trackTotal)}
                         />
                       ) : null}
-                      {fileAudioMetadata?.partOfSet ? (
+                      {fileAudioMetadata?.discNumber ? (
                         <List.Item.Detail.Metadata.Label
                           title="Disc Number"
-                          text={
-                            fileAudioMetadata.partOfSet.split("/").length > 1
-                              ? `${fileAudioMetadata.partOfSet.split("/")[0]} of ${fileAudioMetadata.partOfSet.split("/")[1]}`
-                              : fileAudioMetadata.partOfSet
-                          }
+                          text={numberOf(fileAudioMetadata.discNumber, fileAudioMetadata.discTotal)}
                         />
                       ) : null}
                       {fileAudioMetadata?.comment ? (
-                        <List.Item.Detail.Metadata.Label title="Comment" text={fileAudioMetadata.comment?.text} />
+                        <List.Item.Detail.Metadata.Label title="Comment" text={fileAudioMetadata.comment} />
                       ) : null}
                     </List.Item.Detail.Metadata>
                   }
@@ -185,7 +201,7 @@ export default function Command() {
                       <Action.Push
                         title="Edit Tags"
                         icon={Icon.Pencil}
-                        target={<EditID3Tags file={`${file.path}/${file.name}`} />}
+                        target={<EditID3Tags file={`${file.path}/${file.name}`} onSaved={onSaved} />}
                         shortcut={{ modifiers: ["cmd"], key: "e" }}
                       />
                     </ActionPanel.Section>
@@ -245,4 +261,8 @@ function OpenParentDirAction({ path, setActualDir }: OpenParentDirActionProps) {
       shortcut={{ modifiers: [], key: "arrowLeft" }}
     />
   );
+}
+
+function numberOf(number: string, total: string) {
+  return total ? `${number} of ${total}` : number;
 }

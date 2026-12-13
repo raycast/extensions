@@ -2,11 +2,12 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "wakatime",
   "title": "Wakatime",
-  "description": "View your WakaTime coding stats, top languages and projects over different time ranges, your leaderboard rank, and today's time in the menu bar.",
+  "description": "Track coding time with WakaTime widgets and charts, ask Raycast AI about your activity, and check your leaderboard rank.",
   "icon": "icon.png",
   "author": "iammola",
   "contributors": [
-    "olafvanmidden"
+    "olafvanmidden",
+    "0xdhrv"
   ],
   "categories": [
     "Productivity",
@@ -20,6 +21,19 @@
       "title": "Show Summary",
       "description": "Show your WakaTime Summary",
       "mode": "view"
+    },
+    {
+      "name": "coding-insights",
+      "subtitle": "WakaTime",
+      "title": "Show Coding Insights",
+      "description": "Chart your daily coding time and explore languages, projects, editors, categories, and operating systems.",
+      "mode": "view",
+      "keywords": [
+        "charts",
+        "graphs",
+        "stats",
+        "activity"
+      ]
     },
     {
       "name": "leaderboard",
@@ -39,19 +53,157 @@
       "name": "today-summary",
       "subtitle": "WakaTime",
       "title": "Show Today Summary",
-      "description": "Show Today's Summary in the Menu Bar",
+      "description": "Show today's coding time in the macOS menu bar.",
       "mode": "menu-bar",
       "interval": "1m"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "coding-today",
+      "title": "Coding Today",
+      "description": "See today's coding time, optional goal progress, and your leading language, project, and editor.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "dailyGoal",
+          "title": "Daily Goal",
+          "description": "Show progress toward a daily coding target in this widget.",
+          "type": "dropdown",
+          "required": false,
+          "default": "0",
+          "data": [
+            {
+              "title": "No Goal",
+              "value": "0"
+            },
+            {
+              "title": "1 Hour",
+              "value": "1"
+            },
+            {
+              "title": "2 Hours",
+              "value": "2"
+            },
+            {
+              "title": "3 Hours",
+              "value": "3"
+            },
+            {
+              "title": "4 Hours",
+              "value": "4"
+            },
+            {
+              "title": "5 Hours",
+              "value": "5"
+            },
+            {
+              "title": "6 Hours",
+              "value": "6"
+            },
+            {
+              "title": "7 Hours",
+              "value": "7"
+            },
+            {
+              "title": "8 Hours",
+              "value": "8"
+            },
+            {
+              "title": "9 Hours",
+              "value": "9"
+            },
+            {
+              "title": "10 Hours",
+              "value": "10"
+            },
+            {
+              "title": "12 Hours",
+              "value": "12"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "coding-trend",
+      "title": "Coding Trend",
+      "description": "Chart the last seven days of coding time with your daily average.",
+      "interval": "15m"
+    },
+    {
+      "name": "time-breakdown",
+      "title": "Time Breakdown",
+      "description": "Rank your most used languages, projects, or editors by coding time.",
+      "interval": "10m",
+      "preferences": [
+        {
+          "name": "groupBy",
+          "title": "Group By",
+          "description": "Choose which activity to rank.",
+          "type": "dropdown",
+          "required": false,
+          "default": "languages",
+          "data": [
+            {
+              "title": "Languages",
+              "value": "languages"
+            },
+            {
+              "title": "Projects",
+              "value": "projects"
+            },
+            {
+              "title": "Editors",
+              "value": "editors"
+            }
+          ]
+        },
+        {
+          "name": "period",
+          "title": "Time Range",
+          "description": "Choose the period to summarize.",
+          "type": "dropdown",
+          "required": false,
+          "default": "Last 7 Days",
+          "data": [
+            {
+              "title": "Last 7 Days",
+              "value": "Last 7 Days"
+            },
+            {
+              "title": "Today",
+              "value": "Today"
+            },
+            {
+              "title": "Yesterday",
+              "value": "Yesterday"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "get-coding-activity",
+      "title": "Get Coding Activity",
+      "description": "Get total coding time, daily average, active days, and time per date for a WakaTime range."
+    },
+    {
+      "name": "get-time-breakdown",
+      "title": "Get Time Breakdown",
+      "description": "Rank languages, projects, editors, categories, or operating systems by time and percentage for a WakaTime range."
     }
   ],
   "preferences": [
     {
       "name": "apiKey",
-      "required": true,
-      "title": "WakaTime API Key",
+      "required": false,
+      "title": "Personal Token or API Key",
       "type": "password",
-      "description": "Use your WakaTime API key to use your account",
-      "placeholder": "Enter your API key from https://wakatime.com/settings"
+      "description": "Leave blank to sign in with WakaTime. A personal token overrides sign-in. For a custom server, enter its API key.",
+      "placeholder": "Optional personal token or server key"
     },
     {
       "name": "apiBaseUrl",
@@ -59,12 +211,12 @@
       "type": "textfield",
       "required": false,
       "title": "WakaTime API Base URL",
-      "default": "https://wakatime.com/api/v1"
+      "default": "https://api.wakatime.com/api/v1"
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.96.0",
-    "@raycast/utils": "^1.19.1",
+    "@raycast/api": "^2.16.1",
+    "@raycast/utils": "^2.3.3",
     "date-fns": "^4.1.0"
   },
   "devDependencies": {
@@ -86,6 +238,7 @@
     "publish": "npx @raycast/api@latest publish"
   },
   "platforms": [
-    "macOS"
+    "macOS",
+    "Windows"
   ]
 }
