@@ -36,7 +36,7 @@ async function prepare(input: Input): Promise<LaunchSpec> {
     tokenBudget,
     model,
     thinking,
-    args: goalArgs({ cwd, objective, tokenBudget, model, thinking }),
+    args: goalArgs({ cwd, objective, tokenBudget, model, thinking, backgroundWaitMs: settings.backgroundWaitMs }),
   };
 }
 
