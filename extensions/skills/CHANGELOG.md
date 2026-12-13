@@ -1,5 +1,9 @@
 # Skills Changelog
 
+## [Widgets] - {PR_MERGE_DATE}
+
+- Add a Popular Skills Root Search widget.
+
 ## [Handle Missing Skills With Null Path] - 2026-12-04
 
 - Skip `skills list --json` entries with a null path (status `"missing"`) so Manage Skills loads instead of failing to parse the list
