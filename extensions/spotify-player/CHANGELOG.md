@@ -1,6 +1,6 @@
 # Spotify Player Changelog
 
-## [Now Playing Playlist Status & Cache] - {PR_MERGE_DATE}
+## [Now Playing Playlist Status & Cache] - 2026-12-13
 
 - Cache track-in-playlist membership in memory by playlist `snapshot_id` so revisiting Now Playing avoids re-scanning unchanged playlists
 - Show `Loading…` while checking playlist membership and `None` when the current track is not in any owned playlist in Now Playing
