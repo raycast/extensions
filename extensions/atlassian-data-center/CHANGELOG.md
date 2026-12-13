@@ -1,5 +1,9 @@
 # Atlassian Changelog
 
+## [v1.0.3] - {PR_MERGE_DATE}
+
+- Downgrade to `@raycast/api` v1 to provide support for Raycast v1 users
+
 ## [v1.0.2] - 2026-10-06
 
 - Rename extension to Atlassian
