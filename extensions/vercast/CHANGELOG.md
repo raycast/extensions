@@ -1,6 +1,6 @@
 # Vercast Changelog
 
-## [Widgets] - {PR_MERGE_DATE}
+## [Widgets] - 2026-12-13
 
 - Add Vercel Deployments and AI Gateway Usage Root Search widgets for deployment states and selected-team usage from the last 12 hours.
 
