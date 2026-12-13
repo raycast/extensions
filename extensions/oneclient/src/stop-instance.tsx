@@ -18,7 +18,7 @@ export default function StopInstance() {
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Which instance?">
       {error ? (
-        <OneClientError error={error} />
+        <OneClientError error={error} retry={revalidate} />
       ) : (
         <List.EmptyView icon={Icon.Moon} title="Nothing Is Running" actions={<ActionPanel>{refresh}</ActionPanel>} />
       )}

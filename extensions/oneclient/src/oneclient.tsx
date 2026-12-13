@@ -19,12 +19,24 @@ export function errorDetails(error: Error) {
   return { title: "Could Not Read OneClient", description: error.message };
 }
 
-export const getOneClient = (
-  <ActionPanel>
-    <Action.OpenInBrowser title="Get OneClient" url="https://polyfrost.org/projects/oneclient" />
-  </ActionPanel>
-);
+export function OneClientErrorActions({ error, retry }: { error: Error; retry: () => void }) {
+  return (
+    <ActionPanel>
+      {error.message === NOT_INSTALLED ? (
+        <Action.OpenInBrowser title="Get OneClient" url="https://polyfrost.org/projects/oneclient" />
+      ) : (
+        <Action title="Retry" icon={Icon.ArrowClockwise} onAction={retry} />
+      )}
+    </ActionPanel>
+  );
+}
 
-export function OneClientError({ error }: { error: Error }) {
-  return <List.EmptyView icon={Icon.Warning} {...errorDetails(error)} actions={getOneClient} />;
+export function OneClientError({ error, retry }: { error: Error; retry: () => void }) {
+  return (
+    <List.EmptyView
+      icon={Icon.Warning}
+      {...errorDetails(error)}
+      actions={<OneClientErrorActions error={error} retry={retry} />}
+    />
+  );
 }

@@ -31,7 +31,7 @@ export default function SearchLogs() {
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search by instance or version">
       {error ? (
-        <OneClientError error={error} />
+        <OneClientError error={error} retry={revalidate} />
       ) : (
         <List.EmptyView icon={Icon.Document} title="No Logs" actions={<ActionPanel>{refresh}</ActionPanel>} />
       )}

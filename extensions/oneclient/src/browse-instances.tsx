@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { getRunning, stop } from "./games";
 import { CreateQuickLaunch, getInstances, launch, versionLabel } from "./instances";
 import { LiveLog } from "./live-log";
-import { errorDetails, getOneClient } from "./oneclient";
+import { errorDetails, OneClientErrorActions } from "./oneclient";
 import { gameDir, instanceDir } from "./paths";
 import Screenshots from "./screenshots";
 
@@ -31,7 +31,7 @@ export default function BrowseInstances() {
       <Grid.EmptyView
         icon={error ? Icon.Warning : Icon.Box}
         {...(error ? errorDetails(error) : { title: "No Instances" })}
-        actions={error && getOneClient}
+        actions={error ? <OneClientErrorActions error={error} retry={revalidate} /> : undefined}
       />
       {data?.map((instance) => {
         const folder = gameDir(instance.folder_name, instance.kind);

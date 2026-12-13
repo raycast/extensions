@@ -4,7 +4,7 @@ import { readdir, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { useState } from "react";
 import { byGameDir, getInstances, Instance } from "./instances";
-import { errorDetails, getOneClient } from "./oneclient";
+import { errorDetails, OneClientErrorActions } from "./oneclient";
 
 interface Screenshot {
   path: string;
@@ -30,7 +30,7 @@ async function getScreenshots() {
 /** Browse Instances passes an instance to start on. Otherwise the last choice is remembered. */
 export default function Screenshots({ instance: only }: { instance?: string }) {
   const [instance, setInstance] = useState(only ?? "all");
-  const { data, error, isLoading } = usePromise(getScreenshots, [], { onError: () => {} });
+  const { data, error, isLoading, revalidate } = usePromise(getScreenshots, [], { onError: () => {} });
   const shown = data?.screenshots.filter(
     (s) => instance === "all" || s.instances.some((i) => i.folder_name === instance),
   );
@@ -55,7 +55,7 @@ export default function Screenshots({ instance: only }: { instance?: string }) {
       <Grid.EmptyView
         icon={error ? Icon.Warning : Icon.Image}
         {...(error ? errorDetails(error) : { title: "No Screenshots", description: "Press F2 in game to take one." })}
-        actions={error && getOneClient}
+        actions={error ? <OneClientErrorActions error={error} retry={revalidate} /> : undefined}
       />
       {shown?.map(({ path, instances, taken }) => (
         <Grid.Item
