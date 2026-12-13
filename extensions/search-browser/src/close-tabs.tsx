@@ -5,6 +5,7 @@ import { useOpenTabs, usePinnedSpaceLookup, useSearchInstalled } from "./hooks/u
 import { closeTabWithFeedback, switchToOpenTab } from "./lib/close-tab-action";
 import { PRIVACY_AUTOMATION_URL } from "./lib/constants";
 import { getSiteIcon, getSpaceColor } from "./lib/data";
+import { openUrlInPrivateTabWithFeedback, startNewPrivateTabWithFeedback } from "./lib/private-tab-action";
 import { SearchTab } from "./lib/types";
 import { formatMarkdownLink, getDomain, matchesQuery } from "./lib/utils";
 
@@ -173,6 +174,12 @@ export default function CloseTabsCommand() {
                         icon={Icon.Window}
                         onAction={() => handleSwitchToTab(tab, spaceHasPins)}
                       />
+                      <Action
+                        title="Open in Private Tab"
+                        icon={{ source: Icon.EyeDisabled, tintColor: Color.Purple }}
+                        shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
+                        onAction={() => openUrlInPrivateTabWithFeedback(tab.url)}
+                      />
                     </ActionPanel.Section>
 
                     <ActionPanel.Section title="Copy">
@@ -194,6 +201,12 @@ export default function CloseTabsCommand() {
                     </ActionPanel.Section>
 
                     <ActionPanel.Section>
+                      <Action
+                        title="New Private Tab"
+                        icon={{ source: Icon.EyeDisabled, tintColor: Color.Purple }}
+                        shortcut={{ modifiers: ["cmd", "shift"], key: "n" }}
+                        onAction={startNewPrivateTabWithFeedback}
+                      />
                       <Action
                         title="Refresh"
                         icon={Icon.ArrowClockwise}
@@ -220,6 +233,12 @@ export default function CloseTabsCommand() {
           }
           actions={
             <ActionPanel>
+              <Action
+                title="New Private Tab"
+                icon={{ source: Icon.EyeDisabled, tintColor: Color.Purple }}
+                shortcut={{ modifiers: ["cmd", "shift"], key: "n" }}
+                onAction={startNewPrivateTabWithFeedback}
+              />
               <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />
             </ActionPanel>
           }

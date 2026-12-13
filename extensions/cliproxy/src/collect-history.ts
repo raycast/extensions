@@ -10,7 +10,7 @@ export default async function Command() {
   try {
     const connection = connectionId();
     const accounts = (await listAuthFiles(connection)).filter(supportsQuota);
-    const result = await fetchAllQuotas(connection, accounts);
+    const result = await fetchAllQuotas(connection, accounts, !background);
     const saved = new Set(observations(accounts, result.quotas).map((o) => o.account)).size;
     if (!background) await showHUD(result.historyError ?? `Recorded quota for ${saved} accounts`);
   } catch (error) {

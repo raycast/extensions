@@ -1,5 +1,9 @@
 # Aktar Changelog
 
+## [Token per Client] - 2026-12-10
+
+- The check that the app is Aktar names the extension's token by its id, so Aktar versions that give each client its own token (Mac 0.29.0, Windows and Linux 0.23.0) prove themselves with this one. Older versions ignore the id and keep working
+
 ## [Custom Uploaders, More Destinations, and Stars] - 2026-12-07
 
 - Destinations can be custom uploaders, when your Aktar has them: an HTTP server, like the ones ShareX uploads to, that names each file and sends back its link. Browse Buckets and Upload File show them with their own icon, and you can search destinations by "Custom Uploader"

@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Color, getPreferenceValues, Icon, List, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, Color, getPreferenceValues, Icon, List, showToast, Toast, Keyboard } from "@raycast/api";
 import { runAppleScript } from "run-applescript";
 import { appleScriptTerminalCommand, connectToServerCommand, serversList } from "./utils";
 import { useMemo, useState } from "react";
@@ -16,7 +16,7 @@ async function open(name: string) {
     await runAppleScript(appleScriptTerminalCommand(prefs.terminal.name, connectToServerCommand(name, prefs.username)));
     toast.style = Toast.Style.Success;
     toast.title = "Success !";
-  } catch (err) {
+  } catch {
     toast.style = Toast.Style.Failure;
     toast.title = "Failure !";
   }
@@ -81,7 +81,7 @@ export default function Command() {
                     icon={Icon.Star}
                     onAction={() => toggleFavorite(hostname)}
                   />
-                  <Action.CopyToClipboard content={hostname} shortcut={{ modifiers: ["cmd", "shift"], key: "c" }} />
+                  <Action.CopyToClipboard content={hostname} shortcut={Keyboard.Shortcut.Common.Copy} />
                 </ActionPanel>
               }
             />

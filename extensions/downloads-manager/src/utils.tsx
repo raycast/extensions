@@ -220,6 +220,7 @@ async function getDownloadsInOrderAsync(
   limit?: number,
   offset: number = 0,
   currentFolderPath: string | null = null,
+  countFolderItems: boolean = true,
 ): Promise<Download[]> {
   const folderPath = currentFolderPath ?? downloadsFolder;
   const maximumCandidates = limit === undefined ? undefined : offset + limit;
@@ -257,6 +258,9 @@ async function getDownloadsInOrderAsync(
   }
 
   const page = limit === undefined ? candidates : candidates.slice(offset, offset + limit);
+  if (!countFolderItems) {
+    return page;
+  }
   return Promise.all(
     page.map(async (download) => ({
       ...download,
@@ -276,6 +280,12 @@ export async function getDownloadsAsync(
 export async function getLatestDownloadAsync(): Promise<Download | undefined> {
   const results = await getDownloadsInOrderAsync(latestDownloadOrder, 1);
   return results[0];
+}
+
+// All downloads, newest first, using the "Latest Download Order" preference.
+// Skips counting the items inside each folder, which callers of this do not need.
+export async function getDownloadsByLatestOrderAsync(): Promise<Download[]> {
+  return getDownloadsInOrderAsync(latestDownloadOrder, undefined, 0, null, false);
 }
 
 export function getLatestDownload() {

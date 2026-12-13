@@ -1,6 +1,16 @@
-import { Action, ActionPanel, Color, Icon, Keyboard, List, clearSearchBar, getPreferenceValues } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Color,
+  Icon,
+  Keyboard,
+  LaunchProps,
+  List,
+  clearSearchBar,
+  getPreferenceValues,
+} from "@raycast/api";
 import { useCachedState } from "@raycast/utils";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import CompletedRemindersAction from "./components/CompletedRemindersAction";
 import ReminderListItem from "./components/ReminderListItem";
@@ -9,11 +19,17 @@ import { useData } from "./hooks/useData";
 import { useDebouncedSearchText } from "./hooks/useDebouncedSearchText";
 import useViewReminders from "./hooks/useViewReminders";
 
-export default function Command() {
+export default function Command(props: LaunchProps<{ launchContext?: { listId?: string } }>) {
   const { displayCompletionDate } = getPreferenceValues<Preferences.MyReminders>();
   const [listId, setListId] = useCachedState<string>("view", "today");
   const [searchText, setSearchText] = useState("");
   const { debouncedSearchText, isSearchPending } = useDebouncedSearchText(searchText);
+
+  useEffect(() => {
+    if (props.launchContext?.listId) {
+      setListId(props.launchContext.listId);
+    }
+  }, [props.launchContext?.listId]);
 
   const { data, lists, isLoading, error, mutate } = useData(listId, debouncedSearchText, { execute: !isSearchPending });
 

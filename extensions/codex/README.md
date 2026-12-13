@@ -33,7 +33,16 @@ View your Codex rate limits and token usage.
 - Rate limits per plan window, with percent used and the next reset time.
 - Each available rate limit reset credit with its own expiry date, when your plan includes them.
 - Token usage for today, the last 7 days, and all time, plus your current daily streak. Usage comes from Codex's account statistics and can take time to reflect recent activity.
+- Credit balance and monthly credit spend appear when Codex reports them. These are separate from rate limit reset credits.
 - Refresh on demand, or jump straight to Codex.
+
+### Codex Usage Widget
+
+In Raycast, open **Manage Widgets** and add **Codex Usage** to see your remaining allowance and next reset in Root Search.
+
+- **Nested Rings** and **Numbers Only** also show available credit readings and tokens from the latest local session.
+- **Dials** show the primary allowance and reset time, preferring the weekly window. Use **Configure Widget** to choose a style and accent color.
+- Open the widget to launch **Usage Stats**, or use its **Search Threads** action to reopen a conversation.
 
 ### Search Threads
 
