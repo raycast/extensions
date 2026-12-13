@@ -1,3 +1,6 @@
+/** Where an item was taken. */
+export type Location = { latitude: number; longitude: number };
+
 /** A visible item of the Photos library, as the grid shows it. */
 export type Asset = {
   /** `ZASSET.ZUUID`, the first part of Photos' own id. */
@@ -8,6 +11,7 @@ export type Asset = {
   date: Date;
   kind: "photo" | "video";
   screenshot: boolean;
+  live: boolean;
   favorite: boolean;
   /** The item has edits in Photos, so its original is not what Photos shows. */
   edited: boolean;
@@ -15,7 +19,95 @@ export type Asset = {
   uti: string;
   /** Seconds, for a video. */
   duration: number;
+  location?: Location;
+  /** The original's path inside the library's `originals` folder, when Photos records it. */
+  originalFile?: string;
 };
+
+/** What Show Details adds to an item, read when it opens. */
+export type Details = {
+  width: number;
+  height: number;
+  fileSize?: number;
+  camera?: string;
+  lens?: string;
+  exposure: Exposure;
+  place?: string;
+  people: string[];
+  albums: string[];
+  title?: string;
+  caption?: string;
+};
+
+export type Exposure = { iso?: number; aperture?: number; shutter?: number; focalLength?: number };
+
+/** A location from Photos' coordinates, which are -180 when the item has none. */
+export function locationOf(latitude: number | null, longitude: number | null): Location | undefined {
+  if (latitude === null || longitude === null) return undefined;
+  if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180 || (latitude === 0 && longitude === 0)) return undefined;
+  return { latitude, longitude };
+}
+
+/** Apple Maps at the item's location, with a pin named `label`. */
+export function mapsUrl(location: Location, label?: string): string {
+  const ll = `${location.latitude},${location.longitude}`;
+  return `https://maps.apple.com/?${new URLSearchParams({ ll, q: label ?? ll })}`;
+}
+
+/** The camera as Photos names it: the model, after the make unless the model already says it. */
+export function cameraName(make?: string | null, model?: string | null): string | undefined {
+  const m = model?.trim();
+  const k = make?.trim();
+  if (!m) return k || undefined;
+  return k && !m.toLowerCase().startsWith(k.toLowerCase()) ? `${k} ${m}` : m;
+}
+
+/** The lens without the camera model it often opens with (`iPhone 16 Pro back camera 6.765mm f/1.78`): the Camera row already shows it. */
+export function lensName(lens?: string | null, model?: string | null): string | undefined {
+  const l = lens?.trim();
+  const m = model?.trim();
+  if (!l) return undefined;
+  if (!m || !l.toLowerCase().startsWith(`${m.toLowerCase()} `)) return l;
+  const rest = l.slice(m.length).trim();
+  return rest.charAt(0).toUpperCase() + rest.slice(1);
+}
+
+const oneDecimal = (locale?: string) => new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+
+export type ExposurePart = { part: keyof Exposure; text: string };
+
+/** `ISO 80`, `ƒ/1.8`, `1/120 s`, `6.9 mm`: what is known of the exposure, in the order cameras show it. */
+export function exposureParts(exposure: Exposure, locale?: string): ExposurePart[] {
+  const number = oneDecimal(locale);
+  const { iso, aperture, shutter, focalLength } = exposure;
+  const parts: (ExposurePart | undefined)[] = [
+    iso ? { part: "iso", text: `ISO ${Math.round(iso)}` } : undefined,
+    aperture ? { part: "aperture", text: `ƒ/${number.format(aperture)}` } : undefined,
+    shutter ? { part: "shutter", text: formatShutter(shutter, locale) } : undefined,
+    focalLength ? { part: "focalLength", text: `${number.format(focalLength)} mm` } : undefined,
+  ];
+  return parts.filter((part): part is ExposurePart => part !== undefined);
+}
+
+/** A shutter speed as a camera shows it: `1/120 s` while short, `0.8 s` or `2 s` from 0.3 s up. */
+export function formatShutter(seconds: number, locale?: string): string {
+  if (seconds >= 0.3) return `${oneDecimal(locale).format(seconds)} s`;
+  return `1/${Math.round(1 / seconds)} s`;
+}
+
+/** A file size as Finder shows it, in decimal units. */
+export function formatBytes(bytes: number, locale?: string): string {
+  const [unit, size] =
+    bytes >= 1e9 ? ["gigabyte", bytes / 1e9] : bytes >= 1e6 ? ["megabyte", bytes / 1e6] : ["kilobyte", bytes / 1e3];
+  return new Intl.NumberFormat(locale, { style: "unit", unit, maximumFractionDigits: 1 }).format(size);
+}
+
+/** `4032 × 3024 (12.2 MP)`; the megapixels only for a photo. */
+export function formatDimensions(width: number, height: number, kind: Asset["kind"], locale?: string): string {
+  const size = `${width} × ${height}`;
+  if (kind === "video") return size;
+  return `${size} (${oneDecimal(locale).format((width * height) / 1e6)} MP)`;
+}
 
 export const MEDIA_FILTERS = [
   { value: "all", title: "All Items" },
