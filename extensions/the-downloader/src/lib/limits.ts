@@ -29,9 +29,9 @@ export const YOUTUBE_WINDOW_MS = 60 * 60 * 1000;
  *   ceiling as `account`, and a paid account has more to lose if blocked).
  */
 export const YOUTUBE_HOURLY_LIMIT: Record<YouTubeSessionKind, number> = {
-  guest: 15,
-  account: 30,
-  premium: 30,
+  guest: 30,
+  account: 60,
+  premium: 60,
 };
 
 /**
@@ -51,10 +51,10 @@ export const PLAYLIST_PICK_LIMIT = 100;
 export const PLAYLIST_PICK_LIMIT_UNLIMITED = 300;
 
 /** Most videos downloaded from a playlist in one run (video mode). */
-export const PLAYLIST_MAX_ITEMS = 10;
+export const PLAYLIST_MAX_ITEMS = 20;
 
 /** Most audio tracks downloaded from a playlist in one run (audio mode). */
-export const PLAYLIST_AUDIO_MAX_ITEMS = 5;
+export const PLAYLIST_AUDIO_MAX_ITEMS = 10;
 
 /** Polite yt-dlp delays (seconds) between items of a playlist download. */
 export const PLAYLIST_SLEEP = {
@@ -67,7 +67,7 @@ export const PLAYLIST_SLEEP = {
 export const SUBTITLE_SLEEP_SEC = 2;
 
 /** Most files downloaded from an image gallery in one run (`gallery-dl --range`). */
-export const GALLERY_MAX_FILES = 30;
+export const GALLERY_MAX_FILES = 60;
 
 /** Polite gallery-dl delays (seconds). */
 export const GALLERY_SLEEP = {
