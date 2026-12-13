@@ -1,5 +1,11 @@
 # mymind Changelog
 
+## [Top of Mind] - {PR_MERGE_DATE}
+
+- Browse and filter pinned items in their saved order with the Top of Mind command
+- Open pinned links and cards directly from the mymind menu bar
+- Spot pinned items in search results and add or remove pins from lists and details with full access
+
 ## [Smarter Save to mymind] - 2026-11-17
 
 - No more Type dropdown: paste a URL to save a link, write anything else to save a note, or add files to upload them

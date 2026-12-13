@@ -38,6 +38,14 @@
       ]
     },
     {
+      "name": "top-of-mind",
+      "title": "Top of Mind",
+      "subtitle": "mymind",
+      "description": "Browse and filter your pinned items in their saved order",
+      "mode": "view",
+      "keywords": ["pins", "pinned", "favorites"]
+    },
+    {
       "name": "search-spaces",
       "title": "Search Spaces",
       "subtitle": "mymind",
@@ -89,8 +97,9 @@
       "name": "show-mymind-menu-bar",
       "title": "Show mymind Menu Bar",
       "subtitle": "mymind",
-      "description": "Open quick save and search actions for mymind from the menu bar",
+      "description": "Open Top of Mind, quick save and search from the menu bar",
       "mode": "menu-bar",
+      "interval": "5m",
       "keywords": [
         "mymind",
         "menu bar",

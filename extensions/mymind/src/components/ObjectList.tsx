@@ -1,4 +1,5 @@
-import { Grid, Icon, List, getPreferenceValues } from "@raycast/api";
+import { usePinnedObjects } from "../use-pins";
+import { Action, ActionPanel, Grid, Icon, List, getPreferenceValues } from "@raycast/api";
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useMemo, useState } from "react";
 import { getObjectScreenshotUrls, getObjectThumbnailUrls, listObjects } from "../api";
@@ -53,6 +54,7 @@ function getTypeFilterIcon(typeFilter: TypeFilter): Icon {
 }
 
 export function ObjectList(props: {
+  topOfMind?: boolean;
   datasetKey?: string;
   hiddenAccessoryTagNames?: string[];
   searchBarPlaceholder: string;
@@ -65,17 +67,18 @@ export function ObjectList(props: {
   errorTitle?: string;
   errorEmptyView?: (error: unknown) => { title: string; description: string } | undefined;
 }) {
-  const datasetKey = props.datasetKey ?? "global";
+  const pins = usePinnedObjects(!!props.topOfMind);
+  const datasetKey = pins.scope + ":" + (props.topOfMind ? "pins" : (props.datasetKey ?? "global"));
   const hiddenAccessoryTagNames = new Set((props.hiddenAccessoryTagNames ?? []).map((name) => name.toLowerCase()));
   const [searchText, setSearchText] = useState("");
   const [selectedType, setSelectedType] = useState<TypeFilter>(props.initialType ?? "all");
   const [deletedObjectIds, setDeletedObjectIds] = useState<Set<string>>(new Set());
 
   const {
-    data: objects = [],
-    isLoading,
-    error,
-    revalidate,
+    data: results = [],
+    isLoading: searching,
+    error: searchError,
+    revalidate: reloadResults,
   } = useCachedPromise(
     async (scopeKey: string, query: string, typeFilter: TypeFilter) => {
       const builtQuery = buildObjectQuery(query, typeFilter);
@@ -95,6 +98,7 @@ export function ObjectList(props: {
     },
     [datasetKey, searchText, selectedType],
     {
+      execute: !props.topOfMind,
       onError: (error) => {
         if (props.errorEmptyView?.(error)) {
           return;
@@ -105,17 +109,43 @@ export function ObjectList(props: {
     },
   );
 
+  const objects = props.topOfMind ? pins.objects : results;
+  const error = props.topOfMind ? pins.error : searchError;
+  const isLoading = props.topOfMind ? pins.isLoading : searching;
+  const revalidate = props.topOfMind ? pins.refresh : reloadResults;
+  const filter = props.topOfMind ? searchText.trim().toLowerCase() : "";
+  const hasFilter = filter || selectedType !== "all";
+  const emptyTitle = props.topOfMind && hasFilter ? "No Matching Items" : props.emptyTitle;
+  const emptyDescription = props.topOfMind && hasFilter ? "Try another search or type filter." : props.emptyDescription;
+  const retry =
+    props.topOfMind && error ? (
+      <ActionPanel>
+        <Action title="Retry" icon={Icon.ArrowClockwise} onAction={pins.refresh} />
+      </ActionPanel>
+    ) : undefined;
+
   async function handleObjectDeleted(objectId: string) {
     setDeletedObjectIds((current) => new Set(current).add(objectId));
-    await revalidate();
+    if (!props.topOfMind) await revalidate();
   }
 
   const filteredObjects = useMemo(
     () =>
       objects.filter(
-        (item) => !item.deleted && !deletedObjectIds.has(item.id) && matchesTypeFilter(item, selectedType),
+        (item) =>
+          !item.deleted &&
+          !deletedObjectIds.has(item.id) &&
+          matchesTypeFilter(item, selectedType) &&
+          (!filter ||
+            [
+              getObjectDisplayTitle(item),
+              item.url,
+              item.summary,
+              typeof item.content?.body === "string" ? item.content.body : "",
+              ...item.tags.map((tag) => tag.name),
+            ].some((value) => value?.toLowerCase().includes(filter))),
       ),
-    [deletedObjectIds, objects, selectedType],
+    [deletedObjectIds, objects, selectedType, filter],
   );
   const errorEmptyView = error
     ? (props.errorEmptyView?.(error) ?? getErrorEmptyView(error, props.errorTitle ?? "Couldn't load your mymind items"))
@@ -177,10 +207,11 @@ export function ObjectList(props: {
         searchBarAccessory={dropdown}
         throttle
       >
-        {filteredObjects.length === 0 ? (
+        {filteredObjects.length === 0 && !isLoading ? (
           <Grid.EmptyView
-            title={errorEmptyView?.title ?? props.emptyTitle}
-            description={errorEmptyView?.description ?? props.emptyDescription}
+            title={errorEmptyView?.title ?? emptyTitle}
+            actions={retry}
+            description={errorEmptyView?.description ?? emptyDescription}
           />
         ) : null}
         {filteredObjects.map((item) => {
@@ -199,9 +230,20 @@ export function ObjectList(props: {
               title={getObjectDisplayTitle(item)}
               subtitle={subtitle}
               keywords={[getObjectTypeLabel(item), ...item.tags.map((tag) => tag.name), subtitle ?? ""]}
-              accessory={userTagNames.length > 0 ? { tooltip: userTagNames.join(", ") } : undefined}
+              accessory={
+                !props.topOfMind && pins.ids?.has(item.id)
+                  ? { icon: Icon.Pin, tooltip: ["Top of Mind", ...userTagNames].join(", ") }
+                  : userTagNames.length > 0
+                    ? { tooltip: userTagNames.join(", ") }
+                    : undefined
+              }
               actions={
-                <ObjectActions object={item} onDeleted={() => handleObjectDeleted(item.id)} onRefetch={revalidate} />
+                <ObjectActions
+                  pinned={pins.ids?.has(item.id)}
+                  object={item}
+                  onDeleted={() => handleObjectDeleted(item.id)}
+                  onRefetch={revalidate}
+                />
               }
             />
           );
@@ -220,10 +262,11 @@ export function ObjectList(props: {
       throttle
       searchBarAccessory={dropdown}
     >
-      {filteredObjects.length === 0 ? (
+      {filteredObjects.length === 0 && !isLoading ? (
         <List.EmptyView
-          title={errorEmptyView?.title ?? props.emptyTitle}
-          description={errorEmptyView?.description ?? props.emptyDescription}
+          title={errorEmptyView?.title ?? emptyTitle}
+          actions={retry}
+          description={errorEmptyView?.description ?? emptyDescription}
         />
       ) : null}
       {filteredObjects.map((item) => {
@@ -241,10 +284,18 @@ export function ObjectList(props: {
             })}
             title={getObjectDisplayTitle(item)}
             subtitle={subtitle}
-            accessories={userTagNames.map((tagName) => ({ tag: tagName }))}
+            accessories={[
+              ...userTagNames.map((tagName) => ({ tag: tagName })),
+              ...(!props.topOfMind && pins.ids?.has(item.id) ? [{ icon: Icon.Pin, tooltip: "Top of Mind" }] : []),
+            ]}
             keywords={[getObjectTypeLabel(item), ...item.tags.map((tag) => tag.name), subtitle ?? ""]}
             actions={
-              <ObjectActions object={item} onDeleted={() => handleObjectDeleted(item.id)} onRefetch={revalidate} />
+              <ObjectActions
+                pinned={pins.ids?.has(item.id)}
+                object={item}
+                onDeleted={() => handleObjectDeleted(item.id)}
+                onRefetch={revalidate}
+              />
             }
           />
         );
