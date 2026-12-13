@@ -40,6 +40,40 @@ function deviceNameFromReadError(error: unknown): string | null {
   return error instanceof CliError ? deviceNameFromPayload(error.payload) : null;
 }
 
+function extractDeviceNameFromSettledReport<State>(settledReport: SettledConfirmedStateReport<State>): string | null {
+  return settledReport.status === "fulfilled"
+    ? settledReport.value.deviceName
+    : deviceNameFromReadError(settledReport.reason);
+}
+
+function extractReportedDeviceNames({ listeningMode, conversationAwareness }: SettledConfirmedStateReports): string[] {
+  return [
+    listeningMode ? extractDeviceNameFromSettledReport(listeningMode) : null,
+    conversationAwareness ? extractDeviceNameFromSettledReport(conversationAwareness) : null,
+  ].filter((deviceName) => deviceName !== null);
+}
+
+function isRecordOfAnotherDevice(record: FeatureRecord<unknown>, reportedDeviceNames: string[]): boolean {
+  return (
+    record.deviceName !== null &&
+    reportedDeviceNames.some((reportedDeviceName) => reportedDeviceName !== record.deviceName)
+  );
+}
+
+function discardRecordOfAnotherDevice<State>(
+  record: FeatureRecord<State> | null,
+  reportedDeviceNames: string[],
+): FeatureRecord<State> | null {
+  return record !== null && isRecordOfAnotherDevice(record, reportedDeviceNames) ? null : record;
+}
+
+function discardRecordsOfAnotherDevice(store: ConfirmedStateStore, reportedDeviceNames: string[]): ConfirmedStateStore {
+  return {
+    listeningMode: discardRecordOfAnotherDevice(store.listeningMode, reportedDeviceNames),
+    conversationAwareness: discardRecordOfAnotherDevice(store.conversationAwareness, reportedDeviceNames),
+  };
+}
+
 function createNextFeatureRecord<State>(
   previousRecord: FeatureRecord<State> | null,
   settledReport: SettledConfirmedStateReport<State>,
@@ -76,7 +110,7 @@ function writeConfirmedStateStore(store: ConfirmedStateStore): void {
 export function recordSettledConfirmedStateReports(settledReports: SettledConfirmedStateReports): void {
   try {
     const readFinishedAtEpochMilliseconds = Date.now();
-    const store = readConfirmedStateStore();
+    const store = discardRecordsOfAnotherDevice(readConfirmedStateStore(), extractReportedDeviceNames(settledReports));
     writeConfirmedStateStore({
       listeningMode: settledReports.listeningMode
         ? createNextFeatureRecord(store.listeningMode, settledReports.listeningMode, readFinishedAtEpochMilliseconds)

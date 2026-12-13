@@ -1,5 +1,5 @@
 import { chooseDeviceName } from "./device-row";
-import { chooseCliMissingNotReadYetOrConnectionCard, createNoValueToShowCard } from "./empty-cards";
+import { chooseCliMissingReadingStatusOrConnectionCard, createNoValueToShowCard } from "./empty-cards";
 import { createFeatureRows, showsNoValue } from "./feature-rows";
 import { hasLatestReadFinishedRecently } from "./recent-read";
 import { createRowsCard } from "./rows-card";
@@ -13,7 +13,7 @@ export function mapConfirmedStateToCard(cardSourceFacts: CardSourceFacts): Card 
   const { store, isRefreshPodsStatusTurnedOff, nowEpochMilliseconds } = cardSourceFacts;
   const refreshPodsStatusOrSettingsAction = selectRefreshPodsStatusOrSettingsAction(isRefreshPodsStatusTurnedOff);
 
-  const emptyCard = chooseCliMissingNotReadYetOrConnectionCard(cardSourceFacts, refreshPodsStatusOrSettingsAction);
+  const emptyCard = chooseCliMissingReadingStatusOrConnectionCard(cardSourceFacts, refreshPodsStatusOrSettingsAction);
   if (emptyCard !== null) return emptyCard;
 
   const chosenDeviceName = chooseDeviceName(store);

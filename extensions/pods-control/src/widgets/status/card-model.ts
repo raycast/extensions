@@ -7,7 +7,7 @@ export type CardAction = CommandAction | "open-extension-settings" | "open-bluet
 
 export type EmptyCardState =
   | "cli-missing"
-  | "not-read-yet"
+  | "reading-status"
   | "refresh-pods-status-turned-off"
   | "not-connected"
   | "multiple-devices-connected"
@@ -66,6 +66,7 @@ export type Card = EmptyCard | RowsCard;
 
 export interface CardSourceFacts {
   store: ConfirmedStateStore;
+  isStatusRefreshRequestPending: boolean;
   isRefreshPodsStatusTurnedOff: boolean;
   isCliInstalled: boolean;
   nowEpochMilliseconds: number;

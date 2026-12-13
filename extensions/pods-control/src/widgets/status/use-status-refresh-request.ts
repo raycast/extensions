@@ -1,14 +1,17 @@
 import { useEffect, useState } from "react";
 import { readConfirmedStateStore } from "../../confirmed-state/read";
-import { requestStatusRefreshForWidgetRefresh } from "./status-refresh-request";
+import { requestStatusRefreshForWidgetRefresh, type StatusRefreshRequestOutcome } from "./status-refresh-request";
 
-export function useStatusRefreshRequest(): boolean {
-  const [isRefreshPodsStatusTurnedOff, setIsRefreshPodsStatusTurnedOff] = useState(false);
+type StatusRefreshRequestState = "pending" | StatusRefreshRequestOutcome;
+
+export function useStatusRefreshRequest(onRequestSettled: () => void): StatusRefreshRequestState {
+  const [requestState, setRequestState] = useState<StatusRefreshRequestState>("pending");
   useEffect(() => {
     // The card can show the last confirmed state without waiting for a status refresh.
     void requestStatusRefreshForWidgetRefresh(readConfirmedStateStore(), Date.now()).then((requestOutcome) => {
-      if (requestOutcome === "refresh-pods-status-turned-off") setIsRefreshPodsStatusTurnedOff(true);
+      onRequestSettled();
+      setRequestState(requestOutcome);
     });
   }, []);
-  return isRefreshPodsStatusTurnedOff;
+  return requestState;
 }

@@ -81,10 +81,10 @@ function createCliMissingCard(): EmptyCard {
   };
 }
 
-function createNotReadYetCard(): EmptyCard {
+function createReadingStatusCard(): EmptyCard {
   return {
     kind: "empty",
-    state: "not-read-yet",
+    state: "reading-status",
     rows: [
       { id: "device", text: "Reading status…", emphasis: "secondary", iconTooltip: DEVICE_ICON_TOOLTIP, actions: [] },
     ],
@@ -165,14 +165,15 @@ export function createNoValueToShowCard(
   };
 }
 
-export function chooseCliMissingNotReadYetOrConnectionCard(
-  { store, isRefreshPodsStatusTurnedOff, isCliInstalled }: CardSourceFacts,
+export function chooseCliMissingReadingStatusOrConnectionCard(
+  { store, isStatusRefreshRequestPending, isRefreshPodsStatusTurnedOff, isCliInstalled }: CardSourceFacts,
   refreshPodsStatusOrSettingsAction: CardAction,
 ): EmptyCard | null {
   if (!isCliInstalled) return createCliMissingCard();
 
   if (getLatestReadFinishedAtEpochMilliseconds(store) === null) {
-    return isRefreshPodsStatusTurnedOff ? createRefreshPodsStatusTurnedOffCard() : createNotReadYetCard();
+    if (isRefreshPodsStatusTurnedOff) return createRefreshPodsStatusTurnedOffCard();
+    if (isStatusRefreshRequestPending) return createReadingStatusCard();
   }
 
   const connectionOutcome = selectConnectionOutcome(store);

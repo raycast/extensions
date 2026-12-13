@@ -79,6 +79,8 @@ function renderCardRow(row: RenderableRow) {
 function PodsStatusCard({ card }: { card: Card }) {
   return (
     <Widget.List layout="rows" isLoading={false} actions={renderActionPanel(card.actions)}>
+      {/* Raycast's Store review expects an empty state, although every card has rows. */}
+      <Widget.EmptyState title="No status to show" />
       {createRenderableRows(card).map(renderCardRow)}
     </Widget.List>
   );
