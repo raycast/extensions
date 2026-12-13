@@ -1,19 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 
-// Mock @raycast/api before importing article utilities. Color needs real,
-// distinct values: with an empty mock every palette entry is undefined, so
-// the getTagColor assertions compare undefined === undefined and can never
-// fail (mutation testing caught the palette being replaceable with []).
+// Mock @raycast/api before importing article utilities.
 vi.mock("@raycast/api", () => ({
-  Color: {
-    Red: "red",
-    Purple: "purple",
-    Green: "green",
-    Orange: "orange",
-    Blue: "blue",
-    Magenta: "magenta",
-    Yellow: "yellow",
-  },
   Icon: { Globe: "globe-icon" },
   Image: {},
 }));
@@ -25,8 +13,8 @@ import {
   cleanDescription,
   formatAuthors,
   extractTags,
-  getTagColor,
   getArticleIcon,
+  buildDetailMarkdown,
   getArticleDate,
   FALLBACK_URL,
   DEFAULT_METADATA_PLACEHOLDER,
@@ -52,6 +40,19 @@ describe("stripHtml", () => {
     expect(stripHtml("it&#39;s")).toBe("it's");
     expect(stripHtml("&apos;apos&apos;")).toBe("'apos'");
     expect(stripHtml("no&nbsp;break")).toBe("no break");
+  });
+
+  it("decodes the named accents Público writes in summaries", () => {
+    expect(
+      stripHtml(
+        "<p>H&aacute; n&uacute;meros, &Eacute; a informa&ccedil;&atilde;o</p>",
+      ),
+    ).toBe("Há números, É a informação");
+    expect(stripHtml("&ldquo;1.&ordf;&rdquo;")).toBe("\u201c1.ª\u201d");
+  });
+
+  it("leaves a name that is not an entity as written", () => {
+    expect(stripHtml("R&foo; &constructor;")).toBe("R&foo; &constructor;");
   });
 
   it("handles combined tags and entities", () => {
@@ -89,6 +90,14 @@ describe("stripHtml", () => {
     expect(stripHtml("&#99999999; x")).toBe("&#99999999; x");
     expect(stripHtml("&#x110000;")).toBe("&#x110000;");
     expect(stripHtml("&#xZZ;")).toBe("&#xZZ;");
+  });
+
+  it("shows the replacement character for codes that are not characters", () => {
+    // HTML parsers do the same; decoded as-is, these would be invisible.
+    expect(stripHtml("a&#0;b")).toBe("a\uFFFDb");
+    expect(stripHtml("a&#xD800;b")).toBe("a\uFFFDb");
+    expect(stripHtml("a&#xDFFF;b")).toBe("a\uFFFDb");
+    expect(stripHtml("&#xD7FF;&#xE000;")).toBe("\uD7FF\uE000");
   });
 
   it("does not double-decode an escaped ampersand", () => {
@@ -421,34 +430,6 @@ describe("extractTags", () => {
   });
 });
 
-// --- getTagColor ---
-
-describe("getTagColor", () => {
-  it("cycles through the palette rather than running off the end", () => {
-    // The palette is Raycast's semantic Color tokens, which adapt to the
-    // user's theme. Do not assert specific values: a Raycast reviewer already
-    // replaced hardcoded hex with these once, and the count changed with it.
-    // Assert the periodic behaviour instead, which survives palette edits.
-    const first = getTagColor(0);
-    let period = 0;
-    for (let i = 1; i <= 64; i += 1) {
-      if (getTagColor(i) === first) {
-        period = i;
-        break;
-      }
-    }
-    expect(period).toBeGreaterThan(0);
-    expect(getTagColor(period)).toBe(first);
-    expect(getTagColor(period * 3)).toBe(first);
-  });
-
-  it("never returns undefined, even far out of range", () => {
-    for (const index of [0, 1, 6, 7, 13, 9999]) {
-      expect(getTagColor(index)).toBeDefined();
-    }
-  });
-});
-
 // --- getArticleIcon ---
 
 describe("getArticleIcon", () => {
@@ -548,5 +529,57 @@ describe("getArticleDate", () => {
 
   it("returns null for an unparseable timestamp", () => {
     expect(getArticleDate(makeArticle({ data: "not-a-date" }))).toBeNull();
+  });
+});
+
+// --- buildDetailMarkdown ---
+
+describe("buildDetailMarkdown", () => {
+  const PHOTO = "https://imagens.publico.pt/imagens.aspx/1?tp=UH&db=&type=";
+
+  const spacer = (width: number, height: number) =>
+    `<img src="data:image/png;base64,[\\w+/=]+" width="${width}" height="${height}" align="right" />`;
+
+  // The title line, with the invisible image that keeps its height fixed.
+  const heading = (title: string) =>
+    expect.stringMatching(
+      new RegExp(`^## ${spacer(1, 72)}${title}<br clear="all" />$`),
+    );
+
+  it("puts the title on top and the photo right of the summary, with a gap", () => {
+    const article = makeArticle({ multimediaPrincipal: PHOTO });
+    const [title, photo, summary, ...rest] = buildDetailMarkdown(
+      article,
+      "Title",
+      "Summary",
+    ).split("\n\n");
+    const [image, gap] = photo.split("\n");
+
+    expect(title).toEqual(heading("Title"));
+    expect(image).toBe(
+      `<img src="${PHOTO}" width="120" height="80" align="right" />`,
+    );
+    expect(gap).toMatch(new RegExp(`^${spacer(12, 80)}$`));
+    expect(summary).toBe("Summary\n");
+    expect(rest).toEqual([]);
+  });
+
+  it("escapes characters that would end the image tag early", () => {
+    const article = makeArticle({
+      imagem: { src: 'https://img.com/a "b" <c>.jpg' },
+    });
+    expect(buildDetailMarkdown(article, "T", "S")).toContain(
+      'src="https://img.com/a%20%22b%22%20%3Cc%3E.jpg"',
+    );
+  });
+
+  it.each([
+    ["there is no photo", {}],
+    ["the address is empty", { multimediaPrincipal: "" }],
+    ["the address is not a web link", { multimediaPrincipal: "photo.jpg" }],
+  ])("shows only the title and summary when %s", (_case, over) => {
+    expect(
+      buildDetailMarkdown(makeArticle(over), "Title", "Summary").split("\n\n"),
+    ).toEqual([heading("Title"), "Summary\n"]);
   });
 });
