@@ -1,6 +1,6 @@
 # Apple Photos Changelog
 
-## [Search Photos] - {PR_MERGE_DATE}
+## [Search Photos] - 2026-12-13
 
 ### Added
 
