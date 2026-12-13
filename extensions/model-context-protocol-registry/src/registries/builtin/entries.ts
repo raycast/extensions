@@ -8,6 +8,149 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "homelo",
+    title: "Homelo",
+    description:
+      "Search rooms, flat shares and apartments across Europe in any language, see listing details and photos, and, when you allow it, manage your own listings, messages, viewings and applications from your assistant. Free to use; a free Homelo account is needed to sign in. Official server run by Homelo (Studio 073X e.K.). Hosted Streamable HTTP server at https://homelo.app/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration and client ID metadata documents). On the consent page you can choose search only, which offers the search tools and nothing else.",
+    icon: "https://raw.githubusercontent.com/aaad-studio/homelo-mcp/main/logo.png",
+    homepage: "https://homelo.app/en/ai-agents",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://homelo.app/api/mcp"],
+    },
+    remoteUrl: "https://homelo.app/api/mcp",
+  },
+  {
+    name: "improvado-mcp",
+    title: "Improvado MCP",
+    description:
+      "Compare ad spend and conversions across connected marketing sources. Hosted Streamable HTTP with OAuth and an Improvado account. Workspace permissions can allow changes or deletions.",
+    icon: "https://improvado.io/favicon.ico",
+    homepage: "https://improvado.io/docs-section-topic/improvado-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://ai.improvado.io/experimental/agent/api/mcp-customer/v1/invoke/"],
+    },
+    remoteUrl: "https://ai.improvado.io/experimental/agent/api/mcp-customer/v1/invoke/",
+  },
+  {
+    name: "careerboom",
+    title: "CareerBoom",
+    description:
+      "Connect your AI assistant to your CareerBoom job search workspace: search live jobs, compute role match scores against your Career Profile, generate and tailor ATS-optimized resumes and cover letters, manage your Apply Tracker and interview calendar, read and reply to recruiter emails, and run Auto Apply across 93 tools. Official server run by CareerBoom. Hosted Streamable HTTP server at https://mcp.careerboom.ai with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration) with granular read/write consent. A CareerBoom account is required (free plan available).",
+    icon: "https://careerboom.ai/images/logo/logo-1024.png",
+    homepage: "https://careerboom.ai/en/us/features/mcp-connect",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.careerboom.ai"],
+    },
+    remoteUrl: "https://mcp.careerboom.ai",
+  },
+  {
+    name: "thingweave",
+    title: "ThingWeave",
+    description:
+      "Save hardware requirements, sourced research and build plans across AI sessions in your authorized ThingWeave workspace. Official server run by ThingWeave. Hosted Streamable HTTP server at https://thingweave.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration). A ThingWeave account is required.",
+    icon: "https://raw.githubusercontent.com/Brentbin/cline-mcp-thingweave/v0.1.0/logo.png",
+    homepage: "https://thingweave.com/agent-setup",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://thingweave.com/mcp"],
+    },
+    remoteUrl: "https://thingweave.com/mcp",
+  },
+  {
+    name: "all-ai-data-api",
+    title: "All AI Data API",
+    description:
+      "Hosted tools for documents, PDFs, codes and data (over 1,100 tools). Client configs and docs are MIT. Connect over streamable HTTP at https://allai-api.allaihq.workers.dev/mcp, with direct HTTP in Raycast and an mcp-remote fallback for other clients. No key to connect, or for the 3 free calls a day; then one-time prepaid credits or x402 in USDC on Base. No subscription. Official server run by All AI LLC.",
+    icon: Icon.Document,
+    homepage: "https://allai-api.allaihq.workers.dev/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://allai-api.allaihq.workers.dev/mcp"],
+    },
+    remoteUrl: "https://allai-api.allaihq.workers.dev/mcp",
+  },
+  {
+    name: "launch-videos",
+    title: "Launch Videos",
+    description:
+      "Make a launch video teaser for your software product from its website: Launch Videos reads the site, plans a launch film and renders the key stills, a storyboard and the film's first seconds as a moving clip, landscape or vertical. Official server run by Launch Videos. Hosted Streamable HTTP server at https://launchvideos.app/mcp with no account or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://launchvideos.app/icon-512.png",
+    homepage: "https://github.com/Mahad-007/launch-videos-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://launchvideos.app/mcp"],
+    },
+    remoteUrl: "https://launchvideos.app/mcp",
+  },
+  {
+    name: "elaichi",
+    title: "Elaichi",
+    description:
+      "Official server run by Elaichi. Hosted Streamable HTTP server at https://api.elaichi.ai/mcp with OAuth sign-in (PKCE, dynamic client registration). Reach 1300+ apps, such as Salesforce, HubSpot and Slack, with each person's own permissions and an audit log. An Elaichi account is required; Personal is free.",
+    icon: "https://raw.githubusercontent.com/trutohq/elaichi-skills/main/assets/logo-400.png",
+    homepage: "https://elaichi.ai/?utm_source=raycast&utm_medium=listing",
+    remoteUrl: "https://api.elaichi.ai/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.elaichi.ai/mcp"],
+    },
+  },
+  {
+    name: "devplan",
+    title: "Devplan (devplan.com)",
+    description:
+      "Product memory for AI agents: what customers asked for, what the team decided and what actually shipped, with every answer traced to its source. Ask “why did we build it this way?” and get the decision, who asked for it and whether it shipped, with links to the tickets, calls and PRs behind it. Official server run by Devplan. Hosted Streamable HTTP server at https://app.devplan.com/api/v1/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Devplan account is required.",
+    icon: "https://devplan.com/assets/brand/apple-touch-icon.png",
+    homepage: "https://docs.devplan.com/mcp-integration/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.devplan.com/api/v1/mcp"],
+    },
+    remoteUrl: "https://app.devplan.com/api/v1/mcp",
+  },
+  {
+    name: "daiku",
+    title: "Daiku",
+    description:
+      "Your own browser in the cloud, logged in to your sites, for your AI assistant: tell it the whole job and it does the job there. Daiku holds anything that pays, buys, sends or deletes until you approve it, shows you the live browser so you can take over, replays saved steps and watches pages for changes. Hosted Streamable HTTP server with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an mcp-remote fallback for other clients. Requires a Daiku account; Daiku is invite only at present.",
+    icon: "https://daiku.ai/icons/daiku-192.png",
+    homepage: "https://daiku.ai",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://daiku.ai/mcp"],
+    },
+    remoteUrl: "https://daiku.ai/mcp",
+  },
+  {
+    name: "publishq",
+    title: "PublishQ",
+    description:
+      "Schedule and publish social media posts to YouTube, TikTok, X, LinkedIn, Instagram, Facebook, Threads and Bluesky from your AI assistant: create, edit, schedule, retry and delete posts, upload media and manage the media library, list connected accounts and workspaces, and read post and account analytics and plan usage. Official server run by PublishQ. Hosted Streamable HTTP server at https://publishq.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration), or a PublishQ API key as a Bearer header. A PublishQ account is required.",
+    icon: "https://publishq.com/images/publishq512.png",
+    homepage: "https://publishq.com/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://publishq.com/mcp"],
+    },
+    remoteUrl: "https://publishq.com/mcp",
+  },
+  {
+    name: "sendforme",
+    title: "SendForMe",
+    description:
+      "SendForMe lets your AI agent mail real paper letters: it writes the letter or takes your PDF, and SendForMe prints it, mails it by USPS First-Class or Certified Mail, and tracks it. Official server run by SendForMe. Hosted Streamable HTTP server at https://sendforme.co/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with dynamic client registration, nothing to fill in. Paid per letter from prepaid credit: $2.49 First-Class, $10.99 Certified, printing and postage included. No subscription or monthly fee.",
+    icon: "https://sendforme.co/icon-512.png",
+    homepage: "https://sendforme.co/docs",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://sendforme.co/mcp"],
+    },
+    remoteUrl: "https://sendforme.co/mcp",
+  },
+  {
     name: "neuro-home",
     title: "Neuro Home",
     description:
@@ -778,6 +921,32 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     homepage: "https://badgebeacon.com",
     configuration: { command: "npx", args: ["-y", "@badgebeacon/mcp"] },
     remoteUrl: "https://api.badgebeacon.com/api/mcp",
+  },
+  {
+    name: "graviola",
+    title: "Graviola",
+    description:
+      "Hosted MCP server for recruiting and B2B sales prospecting. Search professional profiles by role, company, location, skills, or education; organize candidates and prospects in projects; review available work contact data; and prepare authorized email outreach. Official Graviola server by Heuv Technologies. Connect directly in Raycast over OAuth; other MCP clients use `mcp-remote`. Workspace permissions, data availability and plan limits apply.",
+    icon: "https://graviola.dev/graviola-mcp.png",
+    homepage: "https://graviola.dev/product",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.graviola.dev/api/mcp"],
+    },
+    remoteUrl: "https://mcp.graviola.dev/api/mcp",
+  },
+  {
+    name: "perspectask",
+    title: "PerspecTask",
+    description:
+      "Manage PerspecTask tasks from your AI assistant: list, create and update tasks across day, week, month, quarter, year and lifetime deadlines, change status, priority, deadlines and parent tasks, start and stop timers, log KPI targets and readings, read task history, link GitHub pull requests, and read or update the system map. Official server run by PerspecTask. Hosted Streamable HTTP server at https://api.perspectask.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration), or a PerspecTask API key as a Bearer header. End-to-end encrypted tasks stay unreadable to the server. A PerspecTask account is required.",
+    icon: "https://perspectask.com/web-app-manifest-512x512.png",
+    homepage: "https://perspectask.com/agents",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.perspectask.com/mcp"],
+    },
+    remoteUrl: "https://api.perspectask.com/mcp",
   },
   {
     name: "agent-desk",
@@ -8018,6 +8187,22 @@ export const COMMUNITY_ENTRIES: RegistryEntry[] = [
     configuration: {
       command: "npx",
       args: ["-y", "@orygn/discord-mcp"],
+      env: {
+        DISCORD_TOKEN: "YOUR_DISCORD_BOT_TOKEN",
+      },
+    },
+  },
+  {
+    name: "discord-mcp-pasympa",
+    title: "Discord MCP (PaSympa)",
+    description:
+      "Read and send messages, moderate members, and manage roles, channels, permissions, forums, threads, webhooks, scheduled events and polls in your Discord servers through your own bot. 108 tools; bulk delete, bulk ban, bulk role changes, prune and channel deletion run as a dry run by default. Local stdio server `@pasympa/discord-mcp` from npm (MIT); needs Node.js 22+ and a Discord bot token. Optional env vars load fewer toolsets (DISCORD_MCP_TOOLSETS), keep only the read tools (DISCORD_MCP_READ_ONLY) or restrict it to listed servers (DISCORD_ALLOWED_GUILDS). Not affiliated with Discord.",
+    icon: "https://raw.githubusercontent.com/PaSympa/discord-mcp/main/.github/assets/logo-512.png",
+    homepage: "https://github.com/PaSympa/discord-mcp",
+    apiKeyUrl: "https://discord.com/developers/applications",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@pasympa/discord-mcp"],
       env: {
         DISCORD_TOKEN: "YOUR_DISCORD_BOT_TOKEN",
       },

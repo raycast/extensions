@@ -1,25 +1,20 @@
 # Kommand for Raycast
 
-Access your Kommand keyboard shortcuts library directly from Raycast.
+Look up a shortcut without leaving the app you're working in. When you learn a new one, open Kommand's editor with that app already selected.
 
-[Website](https://getkommand.com) · [Download for macOS on the Mac App Store](https://apps.apple.com/app/kommand/id6752623076)
-
-## Requirements
-
-This extension requires the **Kommand** macOS app. Install Kommand, open it once, and save shortcuts there. Raycast then reads your library and lets you browse it faster.
+Install [Kommand for macOS](https://apps.apple.com/app/kommand/id6752623076) and open it once. Raycast reads the shortcuts you save in your local Kommand library.
 
 ## Commands
 
-### Show Frontmost App Shortcuts
+- **Show Current App Shortcuts** groups shortcuts by category and puts favorites first. Press Return on a shortcut to see its steps. If the app has no shortcuts yet, press Return to add one.
+- **Search All Shortcuts** finds shortcuts by title, key, app or category. Choose **Global Only** to narrow the results. If nothing matches, open the Actions menu to add a shortcut.
+- **Add Shortcut for Current App** opens Kommand's editor for the app you were using. Kommand adds the app to your library if needed.
+- **Add Global Shortcut** opens Kommand's global editor so you can choose an app and enter the shortcut.
 
-Displays all saved keyboard shortcuts for the currently active application. Shortcuts are grouped by category with favorites sorted to the top.
+Both add commands require Kommand 2.2 or later. Review and save the shortcut in Kommand. On earlier versions you can still browse and search.
 
-### Search All Shortcuts
+Showing a shortcut displays its steps without executing them.
 
-Search through your entire shortcut library across all applications. Useful for quickly finding a specific shortcut when you can't remember which app it belongs to. Use the dropdown in the search bar to switch between **All Shortcuts** and **Global Only**.
+Saving mouse actions requires Kommand 2.3 or later. Once saved, clicks, double-clicks and drags appear alongside keyboard steps and are searchable in Raycast.
 
-## Features
-
-- Favorites pinned to the top with a ⭐ icon; global shortcuts tagged in blue across all views
-- Multi-step shortcut support (e.g. ⌘K → ⌘C)
-- Open Kommand directly from Raycast to add or edit shortcuts
+[Learn more about Kommand](https://getkommand.com)
