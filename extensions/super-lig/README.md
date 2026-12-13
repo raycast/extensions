@@ -35,7 +35,7 @@ Follow the Turkish Süper Lig without leaving Raycast: the league table, fixture
 | **My Club** | Your club's position, points, next opponent and last five results. | Hourly |
 | **Title Race** | The points of the top four clubs, match by match, on one scale. | Hourly |
 
-Set **Favorite Club** in the extension's settings for the League Table and My Club widgets, and the star in Standings.
+Set **Favorite Club** in the extension's settings for the League Table and My Club widgets, and the star in Standings. The list holds the 18 clubs of the current season, and is updated each summer after promotion and relegation.
 
 ## Data
 
