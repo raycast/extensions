@@ -1,6 +1,6 @@
 # Skills Changelog
 
-## [Widgets] - {PR_MERGE_DATE}
+## [Widgets] - 2026-12-13
 
 - Add a Popular Skills Root Search widget.
 
