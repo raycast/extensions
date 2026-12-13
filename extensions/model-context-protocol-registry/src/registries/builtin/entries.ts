@@ -7939,6 +7939,58 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://weeny.cloud/mcp",
   },
+  {
+    name: "ioconnex-web-search",
+    title: "IOConnex Web Search",
+    description:
+      "Web search and fetch-as-clean-text for AI agents. Official server run by IOConnex. Hosted Streamable HTTP server at https://search.ioconnex.dev/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no account or API key. 50 free calls per IP per month, then x402 USDC per call ($0.01) on Base, Solana, Arbitrum or Polygon; live price in the 402 challenge.",
+    icon: "https://ioconnex.dev/ioconnex-connector-icon.png",
+    homepage: "https://ioconnex.dev",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://search.ioconnex.dev/mcp"],
+    },
+    remoteUrl: "https://search.ioconnex.dev/mcp",
+  },
+  {
+    name: "ioconnex-doc-convert",
+    title: "IOConnex Doc Convert",
+    description:
+      "Document conversion and OCR for AI agents: PDF, Office documents and images to text and markdown. Official server run by IOConnex. Hosted Streamable HTTP server at https://convert.ioconnex.dev/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no account or API key. 50 free calls per IP per month, then x402 USDC per call ($0.008) on Base, Solana, Arbitrum or Polygon; live price in the 402 challenge.",
+    icon: "https://ioconnex.dev/ioconnex-connector-icon.png",
+    homepage: "https://ioconnex.dev",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://convert.ioconnex.dev/mcp"],
+    },
+    remoteUrl: "https://convert.ioconnex.dev/mcp",
+  },
+  {
+    name: "ioconnex-price-tracker",
+    title: "IOConnex Price Tracker",
+    description:
+      "Price checking and best-price comparison for AI agents. Official server run by IOConnex. Hosted Streamable HTTP server at https://prices.ioconnex.dev/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no account or API key. 50 free calls per IP per month, then x402 USDC per call ($0.005-$0.03) on Base, Solana, Arbitrum or Polygon; live price in the 402 challenge.",
+    icon: "https://ioconnex.dev/ioconnex-connector-icon.png",
+    homepage: "https://ioconnex.dev",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://prices.ioconnex.dev/mcp"],
+    },
+    remoteUrl: "https://prices.ioconnex.dev/mcp",
+  },
+  {
+    name: "ioconnex-agent-trust",
+    title: "IOConnex Agent Trust",
+    description:
+      "Trust-evidence registry for paid agent services: look up verification evidence before paying an agent service. Official server run by IOConnex. Hosted Streamable HTTP server at https://trust.ioconnex.dev/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no account or API key. Lookups are free; paid writes get 10 free calls per IP per month, then x402 USDC per call (under $0.10) on Base, Solana, Arbitrum or Polygon. Sells verification evidence, never certifies truth.",
+    icon: "https://ioconnex.dev/ioconnex-connector-icon.png",
+    homepage: "https://ioconnex.dev",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://trust.ioconnex.dev/mcp"],
+    },
+    remoteUrl: "https://trust.ioconnex.dev/mcp",
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
