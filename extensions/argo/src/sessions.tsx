@@ -945,7 +945,12 @@ function FullWidthReader({
       }
       actions={
         <ActionPanel>
-          <Action title="Back to Split View" icon={Icon.List} onAction={pop} />
+          <Action
+            title="Back to Split View"
+            icon={Icon.List}
+            shortcut={{ modifiers: ["cmd", "shift"], key: "f" }}
+            onAction={pop}
+          />
           {newer && (
             <Action
               title="Jump to Latest Reply"
