@@ -1,6 +1,6 @@
 # mymind Changelog
 
-## [Top of Mind] - {PR_MERGE_DATE}
+## [Top of Mind] - 2026-12-13
 
 - Browse and filter a grid of pinned items in their saved order with the Top of Mind command
 - Spot pinned items in search results and add or remove pins from lists and details with full access
