@@ -1,6 +1,6 @@
 # Apple Photos Changelog
 
-## [Preview and Details] - {PR_MERGE_DATE}
+## [Preview and Details] - 2026-12-13
 
 - Show Details (⌘I): the item larger, with its date, camera, lens and exposure, dimensions and size, place, people, albums, title and caption
 - Show in Maps (⌘⇧M) for items with a location
