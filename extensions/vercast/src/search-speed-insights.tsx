@@ -29,6 +29,7 @@ function SpeedInsightsView(props: FeatureViewProps) {
   );
   return (
     <List
+      searchBarPlaceholder="Search Performance Metrics…"
       navigationTitle={`${selection.projectName} · Speed Insights`}
       isLoading={isLoading}
       isShowingDetail

@@ -28,6 +28,7 @@ function CronJobsView(props: FeatureViewProps) {
   );
   return (
     <List
+      searchBarPlaceholder="Search Cron Jobs…"
       navigationTitle={`${selection.projectName} · Cron Jobs`}
       isLoading={isLoading}
       isShowingDetail

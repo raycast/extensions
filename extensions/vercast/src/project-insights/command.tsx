@@ -72,7 +72,6 @@ function ProjectPicker({
   const projects = data?.teamId === selectedTeam ? data?.projects : undefined;
   return (
     <List
-      navigationTitle={`Choose Project · ${FEATURES[feature].title}`}
       selectedItemId={savedSelection?.projectId}
       isLoading={isLoading}
       searchBarPlaceholder="Search Projects…"
@@ -141,6 +140,7 @@ function ProjectPicker({
                     });
                   }}
                 />
+                <Action.CopyToClipboard title="Copy Project ID" content={project.id} />
                 <Action
                   title="Use for Widget"
                   icon={Icon.AppWindowGrid3x3}
@@ -161,7 +161,6 @@ function ProjectPicker({
                     await onWidgetSaved();
                   }}
                 />
-                <Action.CopyToClipboard title="Copy Project ID" content={project.id} />
                 <Action title="Refresh Projects" icon={Icon.ArrowClockwise} onAction={revalidate} />
               </ActionPanel>
             }
@@ -193,12 +192,12 @@ export function FeatureActions({
   return (
     <>
       <Action.OpenInBrowser title="Open in Vercel" url={dashboardUrl(feature, selection)} />
+      <Action title="Change Project / Team" icon={Icon.Folder} onAction={changeProject} />
       <Action
         title="Use for Widget"
         icon={Icon.AppWindowGrid3x3}
         onAction={() => saveWidgetSelection(feature, selection)}
       />
-      <Action title="Change Project / Team" icon={Icon.Folder} onAction={changeProject} />
       <Action
         title="Refresh Data"
         icon={Icon.ArrowClockwise}

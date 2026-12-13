@@ -28,6 +28,7 @@ function AnalyticsView(props: FeatureViewProps) {
   );
   return (
     <List
+      searchBarPlaceholder="Search Analytics…"
       navigationTitle={`${selection.projectName} · Web Analytics`}
       isLoading={isLoading}
       searchBarAccessory={<PeriodSelector {...props} />}
