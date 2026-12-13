@@ -39,7 +39,9 @@ const useVercel = () => {
 
           if (selectedTeamId) {
             const selectedTeam = fetchedTeams.find((team) => team.id === selectedTeamId);
-            if (!selectedTeam) {
+            if (selectedTeam) {
+              await LocalStorage.setItem(`teamSlug:${selectedTeam.id}`, selectedTeam.slug);
+            } else {
               setSelectedTeamId(undefined);
             }
           }
@@ -54,6 +56,7 @@ const useVercel = () => {
     if (teamIfExists) {
       setSelectedTeamId(teamIfExists.id);
       await LocalStorage.setItem("selectedTeamId", teamIfExists.id);
+      await LocalStorage.setItem(`teamSlug:${teamIfExists.id}`, teamIfExists.slug);
     } else {
       setSelectedTeamId(undefined);
       await LocalStorage.removeItem("selectedTeamId");

@@ -58,6 +58,7 @@ async function supportsVerb(verb: string): Promise<boolean> {
 
 const supportsWorkspaces = () => supportsVerb("workspaces");
 export const supportsFocus = () => supportsVerb("focus");
+export const supportsJoin = () => supportsVerb("join");
 
 // Fails when the app is not running or is too old to know the verb.
 export async function listWorkspaces(): Promise<Workspace[]> {
@@ -93,17 +94,19 @@ async function ensureRunning(): Promise<void> {
 // `activate` brings infiniterm in front afterwards: the verbs that open a card do not, so with Finder in front
 // the new card would appear behind it and nothing would seem to happen. Bare `ift` focuses the running app.
 // Resolves to whether the action succeeded, so a form can stay open on failure.
+// An action may return its own HUD text, which then replaces `hud`.
 async function perform(
   hud: string,
   failTitle: string,
-  action: () => Promise<void>,
+  action: () => Promise<string | void>,
   activate = false,
+  progress = "Opening in infiniterm…",
 ): Promise<boolean> {
-  const toast = await showToast({ style: Toast.Style.Animated, title: "Opening in infiniterm…" });
+  const toast = await showToast({ style: Toast.Style.Animated, title: progress });
   try {
-    await action();
+    const result = await action();
     if (activate) await ift([]);
-    await showHUD(hud);
+    await showHUD(result || hud);
     return true;
   } catch (e) {
     console.error(`[infiniterm] ${failTitle}:`, e);
@@ -161,6 +164,37 @@ export async function focusCard(card: Card): Promise<void> {
     await ift(["focus", card.id]);
     await ift([]);
   });
+}
+
+// ssh, the host probe and maybe starting `ift serve` there, plus a password or fingerprint dialog to answer.
+const JOIN_TIMEOUT_MS = 180_000;
+
+const lastLine = (text: string) =>
+  text
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .pop();
+
+// Opens a viewer window on a host's canvas, or brings an open one to the front. It does not need the app running.
+// Like the app, report ift's last stdout line on success and its last stderr line, without "ift: ", on failure.
+// The ift must be the one inside infiniterm.app (or a symlink to it): it finds the bundle from its own path.
+export async function joinHost(args: string[]): Promise<boolean> {
+  return perform(
+    `Joined ${args[0]}`,
+    `Could not join ${args[0]}`,
+    async () => {
+      if (!(await supportsJoin())) throw new Error("This ift has no `join` verb yet");
+      try {
+        return lastLine((await run(iftPath(), ["join", ...args], { timeout: JOIN_TIMEOUT_MS })).stdout);
+      } catch (e) {
+        const line = lastLine((e as { stderr?: string }).stderr ?? "");
+        throw line ? new Error(line.replace(/^ift:\s*/, "")) : reason(e);
+      }
+    },
+    false,
+    `Joining ${args[0]}…`,
+  );
 }
 
 // Changes against git HEAD as a card; a file or a directory.

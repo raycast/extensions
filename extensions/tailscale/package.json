@@ -13,11 +13,13 @@
     "itsmingjie",
     "erics118",
     "brandenw",
-    "j3lte",
     "itsmatteomanf",
     "MatteoGauthier",
     "McKeev",
     "csharp"
+  ],
+  "pastContributors": [
+    "j3lte"
   ],
   "categories": [
     "Developer Tools",
@@ -199,6 +201,71 @@
       ]
     }
   ],
+  "widgets": [
+    {
+      "name": "connection-status",
+      "title": "Tailscale Status",
+      "description": "Shows whether Tailscale is connected, with this device's hostname, IP, exit node and tailnet",
+      "interval": "1m",
+      "preferences": [
+        {
+          "name": "showHostname",
+          "type": "checkbox",
+          "required": false,
+          "title": "Status Display",
+          "label": "Show Hostname",
+          "description": "Show the device hostname in the widget",
+          "default": true
+        },
+        {
+          "name": "showIP",
+          "type": "checkbox",
+          "required": false,
+          "label": "Show IP Address",
+          "description": "Show the Tailscale IP address in the widget",
+          "default": false
+        },
+        {
+          "name": "showExitNode",
+          "type": "checkbox",
+          "required": false,
+          "label": "Show Exit Node",
+          "description": "Show the active exit node in the widget",
+          "default": true
+        },
+        {
+          "name": "showTailnetName",
+          "type": "checkbox",
+          "required": false,
+          "label": "Show Tailnet Name",
+          "description": "Show your tailnet name in the widget",
+          "default": true
+        },
+        {
+          "name": "showOnlineCount",
+          "type": "checkbox",
+          "required": false,
+          "label": "Show Online Devices",
+          "description": "Show how many of your tailnet's devices are online",
+          "default": false
+        },
+        {
+          "name": "showHealthWarnings",
+          "type": "checkbox",
+          "required": false,
+          "label": "Show Health Warnings",
+          "description": "Count Tailscale health warnings in the widget title",
+          "default": false
+        }
+      ]
+    },
+    {
+      "name": "tailnet-devices",
+      "title": "Tailscale Devices",
+      "description": "Lists your tailnet's devices, online ones first, with their Tailscale IPs",
+      "interval": "1m"
+    }
+  ],
   "preferences": [
     {
       "name": "tailscalePath",
@@ -216,14 +283,14 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.104.5",
+    "@raycast/api": "^2.16.1",
     "@raycast/utils": "^1.17.0",
     "country-emoji": "^1.5.6"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.0.4",
     "@types/node": "22.13.10",
-    "@types/react": "19.0.10",
+    "@types/react": "^19.3.3",
     "eslint": "^9.22.0",
     "prettier": "^3.5.3",
     "typescript": "^5.8.2"

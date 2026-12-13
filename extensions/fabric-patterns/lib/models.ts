@@ -6,6 +6,12 @@
 // (Anthropic and ClaudeCode share 14), so a model is always kept and sent with its vendor.
 
 import { isPlainName } from "./argv";
+import { MAX_PROMPT_CHARS } from "./dry-run";
+
+/** Raycast AI in the model pickers and pins (ISC-125): never sent to fabric, which only renders the prompt. */
+export const RAYCAST_AI = { vendor: "Raycast AI", model: "Raycast AI" } as const;
+export const isRaycastAI = (p: { vendor?: string } | undefined) => p?.vendor === RAYCAST_AI.vendor;
+
 import { dict } from "./dict";
 import { type KV, serialize } from "./store";
 
@@ -113,4 +119,31 @@ export class ModelStore {
       return next;
     });
   }
+}
+
+/** Room left in Raycast AI's prompt cap for the pattern's own text, so text near the cap goes to fabric (ISC-141.1). */
+const PROMPT_ROOM = 20_000;
+
+/**
+ * The model a pattern run uses (ISC-141): its own model (a pin, the form's pick, a Config's) first; else Raycast
+ * AI when that is the Default Model and the run is one Raycast AI can take; else fabric's default (undefined).
+ * A run Raycast AI can't take falls back without a refusal (ISC-141.1): an image, a background run, text too long
+ * for its prompt cap, no Raycast AI on the account, or `needsFabric` (a chain or session, Thinking, Web Search, a
+ * Config holding settings Raycast AI would drop). fabric's own per-pattern models aren't visible here; a pin is.
+ */
+export function runModel(
+  own: ModelPair | undefined,
+  o: {
+    defaultModel?: "fabric" | "raycast-ai";
+    aiAvailable: boolean;
+    input: { kind: string; text?: string };
+    background: boolean;
+    needsFabric?: boolean;
+  },
+): ModelPair | undefined {
+  if (own) return own;
+  if (o.defaultModel !== "raycast-ai" || !o.aiAvailable) return undefined;
+  if (o.background || o.needsFabric || o.input.kind === "image") return undefined;
+  if ((o.input.text?.length ?? 0) > MAX_PROMPT_CHARS - PROMPT_ROOM) return undefined;
+  return { ...RAYCAST_AI };
 }

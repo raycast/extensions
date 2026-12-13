@@ -140,6 +140,72 @@
       "description": "Get the results for a qualifying by year and round"
     }
   ],
+  "widgets": [
+    {
+      "name": "driver-standings",
+      "title": "Driver Standings",
+      "description": "Current F1 Drivers Championship standings",
+      "interval": "1h"
+    },
+    {
+      "name": "constructor-standings",
+      "title": "Constructor Standings",
+      "description": "Current F1 Constructors Championship standings",
+      "interval": "1h"
+    },
+    {
+      "name": "next-race",
+      "title": "Next Race",
+      "description": "Sessions of the next F1 race weekend",
+      "interval": "1h",
+      "preferences": [
+        {
+          "required": false,
+          "description": "Choose date format",
+          "type": "dropdown",
+          "title": "Date Format",
+          "name": "dateFormat",
+          "data": [
+            {
+              "title": "MM/DD/YYYY",
+              "value": "MM/dd/yyyy"
+            },
+            {
+              "title": "MM.DD.YYYY",
+              "value": "MM.dd.yyyy"
+            },
+            {
+              "title": "DD/MM/YYYY",
+              "value": "dd/MM/yyyy"
+            },
+            {
+              "title": "DD.MM.YYYY",
+              "value": "dd.MM.yyyy"
+            }
+          ],
+          "default": "MM/dd/yyyy"
+        },
+        {
+          "required": false,
+          "description": "Choose time format",
+          "type": "dropdown",
+          "title": "Time Format",
+          "name": "timeFormat",
+          "data": [
+            {
+              "title": "24-Hour Time (eg 16:00)",
+              "value": "HH:mm"
+            },
+            {
+              "title": "12-Hour Time (eg 4:00 PM)",
+              "value": "h:mm a"
+            }
+          ],
+          "default": "HH:mm"
+        }
+      ]
+    }
+  ],
   "ai": {
     "instructions": "\n\n- **Never guess or infer round numbers. Never!!!**\n- If the user requests **qualifying results, race results, or any round- or race-specific information** by mentioning a **race name, location, season, year, or country**, you MUST follow these steps strictly in order:\n1. First, call the tool `f1-standings-race-schedule` to retrieve the exact round number.\n2. ONLY THEN call the appropriate results-related tool (`f1-standings-qualifying-results` or `f1-standings-race-results`) using the round number provided by `f1-standings-race-schedule`.\n**Never(!!!)** try to guess the round by your own knowledge\n\n- When asked about the current season, use the tool 'f1-standings-current-season' first!",
     "evals": [
@@ -3295,23 +3361,23 @@
     ]
   },
   "dependencies": {
-    "@raycast/api": "^1.93.2",
-    "@raycast/utils": "^1.19.1",
-    "cheerio": "^1.0.0-rc.10",
-    "date-fns": "^4.1.0",
-    "moment": "^2.30.1",
+    "@raycast/api": "^2.16.1",
+    "@raycast/utils": "^2.3.3",
+    "cheerio": "^1.2.0",
+    "date-fns": "^4.4.0",
+    "moment": "^2.31.0",
     "node-fetch": "^3.3.2",
     "raycast-toolkit": "^1.0.6",
     "run-applescript": "^7.0.0"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "^1.0.11",
-    "@types/node": "22.13.10",
-    "@types/react": "19.0.10",
-    "eslint": "^8.57.0",
-    "eslint-plugin-react-hooks": "^5.2.0",
-    "prettier": "^3.5.3",
-    "typescript": "^5.8.2"
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.3",
+    "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "prettier": "^3.10.2",
+    "typescript": "^6.0.3"
   },
   "scripts": {
     "build": "ray build -e dist",

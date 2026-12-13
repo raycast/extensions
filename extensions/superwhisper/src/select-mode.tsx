@@ -33,7 +33,7 @@ export default function Command() {
           actions={
             <ActionPanel>
               {error.message.includes("not installed") ? (
-                <Action.OpenInBrowser url="https://superwhisper.com" title={"Install From superwhisper.com"} />
+                <Action.OpenInBrowser url="https://superwhisper.com" title="Install Superwhisper" />
               ) : (
                 <Action icon={Icon.Gear} title={"Open Preferences"} onAction={openCommandPreferences} />
               )}

@@ -1,5 +1,6 @@
 import { finalizeEvent, getPublicKey } from "nostr-tools/pure";
 import * as nip19 from "nostr-tools/nip19";
+import * as nip44 from "nostr-tools/nip44";
 import { createHash, randomUUID } from "node:crypto";
 import type { EventTemplate, NostrEvent } from "./types";
 
@@ -7,10 +8,21 @@ const HEX_64 = /^[0-9a-f]{64}$/i;
 
 /**
  * Parse a Buzz/Nostr secret key from either an nsec1 bech32 string or a
- * 64-character hex string. Throws on any other input. The thrown error never
- * echoes the provided key material.
+ * 64-character hex string. Throws on any other input, and on a key no account
+ * can have: a few values have the right form but are no point on the curve. The
+ * thrown error never echoes the provided key material.
  */
 export function parseSecretKey(input: string): Uint8Array {
+  const key = decodeSecretKey(input);
+  try {
+    getPublicKey(key);
+  } catch {
+    throw new Error("This private key is not valid. Check that you copied all of it.");
+  }
+  return key;
+}
+
+function decodeSecretKey(input: string): Uint8Array {
   const trimmed = (input ?? "").trim();
   if (trimmed.startsWith("nsec1")) {
     let decoded;
@@ -41,6 +53,15 @@ export function getPublicKeyHex(sk: Uint8Array): string {
  */
 export function signEvent(template: EventTemplate, sk: Uint8Array): NostrEvent {
   return finalizeEvent(template, sk) as NostrEvent;
+}
+
+/**
+ * Open NIP-44 content this key encrypted to itself, which is how Buzz stores
+ * private state such as read positions. Throws when it was not sealed by this
+ * key or has been altered.
+ */
+export function decryptFromSelf(content: string, sk: Uint8Array): string {
+  return nip44.decrypt(content, nip44.getConversationKey(sk, getPublicKey(sk)));
 }
 
 /**

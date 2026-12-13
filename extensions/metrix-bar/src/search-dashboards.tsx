@@ -1,108 +1,156 @@
-import {
-  Action,
-  ActionPanel,
-  getPreferenceValues,
-  Icon,
-  type Image,
-  Keyboard,
-  List,
-  openExtensionPreferences,
-} from "@raycast/api";
-import { usePromise } from "@raycast/utils";
-import { useRef } from "react";
-import { AGENT_SETTINGS_URL, APP_URL, dashboardSettingsURL, dashboardURL } from "./lib/deeplinks";
-import { getEmptyView } from "./lib/dashboard-state";
-import { dashboardIconSource } from "./lib/dashboard-icons";
-import { type Dashboard, fetchDashboards } from "./lib/metrix";
+import { ActionPanel, Color, getPreferenceValues, Icon, List } from "@raycast/api";
+import { useMemo, useState } from "react";
 
-function CommonActions({ refresh }: { refresh: () => void }) {
-  return (
-    <ActionPanel.Section>
-      <Action
-        title="Refresh Dashboards"
-        icon={Icon.ArrowClockwise}
-        shortcut={Keyboard.Shortcut.Common.Refresh}
-        onAction={refresh}
-      />
-      <Action.Open title="Open Metrix.Bar" icon="icon.png" target={APP_URL} />
-      <Action.Open title="Open Agent Settings" icon={Icon.Gear} target={AGENT_SETTINGS_URL} />
-      <Action title="Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
-    </ActionPanel.Section>
-  );
-}
+import { CommonActions, DashboardActions } from "./components/dashboard-actions";
+import { DashboardDetailPane } from "./components/dashboard-detail-pane";
+import { MetrixEmptyView } from "./components/settings-actions";
+import { dashboardListIcon, useInlineIcons } from "./hooks/use-inline-icons";
+import { useMetrixQuery } from "./hooks/use-metrix-query";
+import { dashboardDisplayName } from "./lib/deeplinks";
+import { type Dashboard, fetchAppInfo, fetchDashboardDetail, fetchDashboards, fetchGroups } from "./lib/metrix";
+import { type DashboardFilter, dashboardKeywords, dashboardSubtitle, filterAndGroupDashboards } from "./lib/presenters";
+import { resolveDetailState, resolveListStatus } from "./lib/view-state";
 
-function DashboardActions({
-  dashboard,
-  icon,
-  refresh,
-}: {
-  dashboard: Dashboard;
-  icon: Image.ImageLike;
-  refresh: () => void;
-}) {
-  const url = dashboardURL(dashboard);
-  return (
-    <ActionPanel>
-      <ActionPanel.Section>
-        <Action.Open
-          title={dashboard.enabled ? "Open Panel" : "Open Dashboard Settings"}
-          icon={dashboard.enabled ? icon : Icon.Gear}
-          target={url}
-        />
-        {dashboard.enabled && (
-          <>
-            <Action.Open title="Open Dashboard Settings" icon={Icon.Gear} target={dashboardSettingsURL(dashboard.id)} />
-            <Action.CreateQuicklink
-              title="Add to Raycast Search"
-              icon={icon}
-              shortcut={{ modifiers: ["cmd", "shift"], key: "k" }}
-              quicklink={{ name: dashboard.title || dashboard.id, link: url, icon: Icon.AppWindow }}
-            />
-          </>
-        )}
-      </ActionPanel.Section>
-      <CommonActions refresh={refresh} />
-    </ActionPanel>
-  );
+function dashboardAccessories(
+  dashboard: Dashboard,
+  isShowingDetail: boolean,
+  isPinnedSection: boolean,
+): List.Item.Accessory[] {
+  if (isShowingDetail) return [];
+  const accessories: List.Item.Accessory[] = [];
+  if (!isPinnedSection && dashboard.pinned) {
+    accessories.push({ icon: Icon.Pin, tooltip: "Pinned" });
+  }
+  if (!dashboard.enabled) {
+    accessories.push({ tag: "Disabled", tooltip: dashboard.disabled_reason });
+  } else if (dashboard.status === "error") {
+    accessories.push({ tag: { value: "Error", color: Color.Red }, tooltip: "Dashboard reported an error" });
+  }
+  if (dashboard.update_available) {
+    accessories.push({
+      tag: {
+        value: dashboard.update_incompatible ? "App Update" : "Update",
+        color: dashboard.update_incompatible ? Color.Orange : Color.Blue,
+      },
+      tooltip: dashboard.update_incompatible ? "Update requires a newer Metrix.Bar version" : "Update available",
+    });
+  }
+  return accessories;
 }
 
 export default function SearchDashboards() {
-  const { apiUrl, apiToken } = getPreferenceValues<Preferences>();
-  const abortable = useRef<AbortController | null>(null);
-  const state = usePromise(
-    (url: string, token: string) => fetchDashboards({ apiUrl: url, apiToken: token }, abortable.current?.signal),
-    [apiUrl, apiToken],
-    { abortable, onError: () => undefined },
-  );
-  const { data: dashboards = [], error, isLoading, revalidate } = state;
+  const preferences = getPreferenceValues<Preferences>();
+  const [filter, setFilter] = useState<DashboardFilter>("all");
+  const [isShowingDetail, setIsShowingDetail] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  const state = useMetrixQuery(fetchDashboards, preferences, []);
+  const { data: dashboards = [], isLoading, revalidate } = state;
+
+  const appInfoState = useMetrixQuery(fetchAppInfo, preferences, []);
+  const groupsState = useMetrixQuery(fetchGroups, preferences, []);
+  const detailQuery = useMetrixQuery(fetchDashboardDetail, preferences, [selectedId ?? ""], {
+    execute: isShowingDetail && Boolean(selectedId),
+  });
+
+  const rawIcons = useMemo(() => dashboards.map((dashboard) => dashboard.icon), [dashboards]);
+  const inlineIcons = useInlineIcons(rawIcons);
+
+  const groupNames = useMemo(() => {
+    const names = new Set<string>();
+    for (const group of groupsState.data ?? []) {
+      if (group.name.trim()) names.add(group.name.trim());
+    }
+    for (const dashboard of dashboards) {
+      if (dashboard.group?.trim()) names.add(dashboard.group.trim());
+    }
+    return [...names].sort((a, b) => a.localeCompare(b));
+  }, [dashboards, groupsState.data]);
+
+  const hasUpdates = useMemo(() => dashboards.some((dashboard) => dashboard.update_available), [dashboards]);
+  const sections = useMemo(() => filterAndGroupDashboards(dashboards, filter), [dashboards, filter]);
+
+  const refreshAll = () => {
+    void revalidate();
+    void groupsState.revalidate();
+    if (isShowingDetail && selectedId) {
+      void detailQuery.revalidate();
+    }
+  };
 
   return (
-    <List isLoading={isLoading} searchBarPlaceholder="Search dashboards by title or ID…">
-      <List.EmptyView
-        icon={!isLoading && error ? Icon.ExclamationMark : Icon.AppWindowGrid3x3}
-        {...getEmptyView(state)}
+    <List
+      isLoading={isLoading}
+      isShowingDetail={isShowingDetail}
+      onSelectionChange={setSelectedId}
+      searchBarPlaceholder="Search dashboards by name, group, or ID…"
+      searchBarAccessory={
+        <List.Dropdown
+          tooltip="Filter Dashboards"
+          value={filter}
+          onChange={(value) => setFilter(value as DashboardFilter)}
+        >
+          <List.Dropdown.Item title="All Dashboards" value="all" />
+          <List.Dropdown.Item title="Enabled" value="enabled" />
+          <List.Dropdown.Item title="Disabled" value="disabled" />
+          {hasUpdates && <List.Dropdown.Item title="Updates Available" value="updates" />}
+          {groupNames.length > 0 && (
+            <List.Dropdown.Section title="Groups">
+              {groupNames.map((group) => (
+                <List.Dropdown.Item key={group} title={group} value={`group:${group}`} />
+              ))}
+            </List.Dropdown.Section>
+          )}
+        </List.Dropdown>
+      }
+    >
+      <MetrixEmptyView
+        status={resolveListStatus(state, dashboards.length)}
+        icon={Icon.AppWindowGrid3x3}
         actions={
           <ActionPanel>
-            <CommonActions refresh={revalidate} />
+            <CommonActions dashboards={dashboards} preferences={preferences} refresh={refreshAll} />
           </ActionPanel>
         }
       />
-      {dashboards.map((dashboard) => {
-        const source = dashboardIconSource(dashboard.icon);
-        const icon: Image.ImageLike = source ? { source, fallback: Icon.AppWindow } : Icon.AppWindow;
-        return (
-          <List.Item
-            key={dashboard.id}
-            id={dashboard.id}
-            title={dashboard.title || dashboard.id}
-            subtitle={dashboard.title ? dashboard.id : undefined}
-            icon={icon}
-            keywords={[dashboard.id]}
-            accessories={dashboard.enabled ? [] : [{ tag: "Disabled", tooltip: dashboard.disabled_reason }]}
-            actions={<DashboardActions dashboard={dashboard} icon={icon} refresh={revalidate} />}
-          />
-        );
-      })}
+      {sections.map((section) => (
+        <List.Section key={section.id} title={section.title}>
+          {section.items.map((dashboard) => {
+            const icon = dashboardListIcon(dashboard.icon, inlineIcons);
+            const detailState = resolveDetailState(detailQuery, {
+              active: isShowingDetail && selectedId === dashboard.id,
+              matches: (detail) => detail.id === dashboard.id,
+            });
+            return (
+              <List.Item
+                key={dashboard.id}
+                id={dashboard.id}
+                title={dashboardDisplayName(dashboard)}
+                subtitle={isShowingDetail ? undefined : dashboardSubtitle(dashboard)}
+                icon={icon}
+                keywords={dashboardKeywords(dashboard)}
+                accessories={dashboardAccessories(dashboard, isShowingDetail, section.isPinnedSection)}
+                detail={
+                  isShowingDetail ? <DashboardDetailPane dashboard={dashboard} detailState={detailState} /> : undefined
+                }
+                actions={
+                  <DashboardActions
+                    dashboard={dashboard}
+                    dashboards={dashboards}
+                    groups={groupNames}
+                    isPlus={Boolean(appInfoState.data?.plus)}
+                    icon={icon}
+                    preferences={preferences}
+                    isShowingDetail={isShowingDetail}
+                    onToggleDetail={() => setIsShowingDetail((showing) => !showing)}
+                    refresh={refreshAll}
+                  />
+                }
+              />
+            );
+          })}
+        </List.Section>
+      ))}
     </List>
   );
 }
