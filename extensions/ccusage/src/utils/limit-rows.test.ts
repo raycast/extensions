@@ -257,8 +257,18 @@ describe("getLimitRows for a credit-billed account", () => {
       windowHours: null,
       detail: "$300.72 of $1,500.00",
       valueLabel: "$301",
+      remainingLabel: "$1.2K",
       limitLabel: "$1,500.00",
     });
+  });
+
+  it("never reports a negative amount left when spend passes the cap", () => {
+    const rows = getLimitRows({
+      ...creditPayload,
+      extra_usage: { is_enabled: true, used_credits: 160000, monthly_limit: 150000 },
+    });
+
+    expect(rows[0].remainingLabel).toBe("$0");
   });
 
   it("computes the utilization when the API does not send one", () => {

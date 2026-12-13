@@ -21,6 +21,8 @@ type LimitRow = {
   detail?: string;
   /** Short spent amount for the inside of a gauge ring, e.g. "$346". Only on rows that track spend. */
   valueLabel?: string;
+  /** Short amount still available inside the cap, e.g. "$1.2K". Only on rows that track spend. */
+  remainingLabel?: string;
   /** The cap that `valueLabel` counts towards, e.g. "$1,500.00". Only on rows that track spend. */
   limitLabel?: string;
 };
@@ -125,6 +127,7 @@ const getCreditRow = (data: UsageLimitData): LimitRow | null => {
     windowHours: null,
     detail: `${formatMinorUnits(used, currency, decimalPlaces)} of ${formatMinorUnits(extra.monthly_limit, currency, decimalPlaces)}`,
     valueLabel: formatCompactMinorUnits(used, currency, decimalPlaces),
+    remainingLabel: formatCompactMinorUnits(Math.max(0, extra.monthly_limit - used), currency, decimalPlaces),
     limitLabel: formatMinorUnits(extra.monthly_limit, currency, decimalPlaces),
   };
 };
