@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Update Opus Growth MCP Server] - 2026-12-13
+
+- Update the Opus Growth description to cover all nine advertising networks and clarify the seven-day trial.
+
 ## [Add Homelo MCP Server] - 2026-12-13
 
 - Add Homelo to the official registry: search rooms, flat shares and apartments across Europe in any language and, when you allow it, manage your listings, messages, viewings and applications. Hosted Streamable HTTP server at https://homelo.app/api/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free to use.
