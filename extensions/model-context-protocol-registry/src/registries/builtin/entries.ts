@@ -8,6 +8,110 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "neuro-home",
+    title: "Neuro Home",
+    description:
+      "Book a home repair or handyman visit from your AI assistant: describe or photograph the problem, see the matching service, pick a free arrival window and book a technician; then track who is coming, move or cancel the visit and see the final bill. Available in Miami, Tampa, Atlanta, Washington DC, Austin, Raleigh, Charlotte and Houston. Official server run by Neuro Home. Hosted Streamable HTTP server at https://mcp.neurohome.us/neuro-home/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in, no API key in the configuration.",
+    icon: "https://neurohome.us/icon-512.png",
+    homepage: "https://neurohome.us/ai/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.neurohome.us/neuro-home/mcp"],
+    },
+    remoteUrl: "https://mcp.neurohome.us/neuro-home/mcp",
+  },
+  {
+    name: "neurlead-crm",
+    title: "NeurLead AI CRM",
+    description:
+      "Run your home-service business CRM from your AI assistant: see who is waiting for a reply, draft replies and estimates from your own price list, check the schedule, technicians and unpaid invoices. The workspace owner chooses what the AI may look at or change. Official server run by NeurLead. Hosted Streamable HTTP server at https://mcp.neurlead.com/connect/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in, no API key in the configuration. A NeurLead workspace account is required.",
+    icon: "https://neurlead.com/icon-512.png",
+    homepage: "https://neurlead.com/connect",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.neurlead.com/connect/mcp"],
+    },
+    remoteUrl: "https://mcp.neurlead.com/connect/mcp",
+  },
+  {
+    name: "pod-preflight",
+    title: "POD Preflight",
+    description:
+      "Checks print-on-demand artwork and listings before you upload: PNG and JPEG size, transparency, margins and color rules for Amazon Merch on Demand, Redbubble, Printful and TeePublic, plus Merch and Etsy listing text, platform specs, print-size math and Etsy fees. Official server run by its maker. Hosted Streamable HTTP server at https://pod-preflight.vercel.app/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no account and no API key.",
+    homepage: "https://pod-preflight.vercel.app",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://pod-preflight.vercel.app/mcp"],
+    },
+    remoteUrl: "https://pod-preflight.vercel.app/mcp",
+  },
+  {
+    name: "cutfile-preflight",
+    title: "CutFile Preflight",
+    description:
+      "Checks SVG cut files for Cricut Design Space and ZIP packages for Etsy digital downloads before you upload or sell. Free, no account, no API key. Official server run by its maker: three read-only tools, with every rule sourced and dated. Hosted Streamable HTTP server at https://cutfile-preflight.vercel.app/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    homepage: "https://cutfile-preflight.vercel.app",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://cutfile-preflight.vercel.app/mcp"],
+    },
+    remoteUrl: "https://cutfile-preflight.vercel.app/mcp",
+  },
+  {
+    name: "pocketbase-cloud",
+    title: "PocketBase Cloud",
+    description:
+      "Build and ship PocketBase apps from your AI assistant: create PocketBase instances (empty or from starter apps), deploy websites and services, read logs and diagnose failures, and manage collections, records, API rules, backups and cron jobs, with schema and file changes landing on a preview first. Official server run by PocketBase Cloud. Hosted Streamable HTTP server at https://mcp.pocketbasecloud.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration) with read-only or read-and-write access, optionally limited to one project. A PocketBase Cloud account is required.",
+    icon: "https://raw.githubusercontent.com/pocketbasecloud/mcp/main/assets/logo.png",
+    homepage: "https://pocketbasecloud.com/mcp/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.pocketbasecloud.com/mcp"],
+    },
+    remoteUrl: "https://mcp.pocketbasecloud.com/mcp",
+  },
+  {
+    name: "cloudmail",
+    title: "cloudmail",
+    description:
+      "Send and receive email on your own domain from your AI assistant: read, search, draft, send, reply, forward and schedule mail, manage labels, rules, templates and agent inboxes. Sends can be held until you approve them. Official server run by cloudmail. Local stdio server from npm (`@cloudmail/email-mcp-server`) that connects to your cloudmail deployment; set `CLOUDMAIL_URL` to your deployment address and `CLOUDMAIL_TOKEN` to an API token from Settings → Account & security → API tokens. cloudmail runs on your own Cloudflare account; a 7-day free trial is available.",
+    icon: "https://raw.githubusercontent.com/cloudmail-hq/email-mcp-server/main/logo.png",
+    homepage: "https://trycloudmail.com/features/email-mcp-server",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@cloudmail/email-mcp-server"],
+      env: {
+        CLOUDMAIL_URL: "https://mail.example.com",
+        CLOUDMAIL_TOKEN: "YOUR_CLOUDMAIL_API_TOKEN",
+      },
+    },
+  },
+  {
+    name: "butter",
+    title: "Butter",
+    description:
+      "Butter, a hosted social media MCP: turn one video into platform-native variants and post across many TikTok, Instagram, Threads and X accounts, with scheduling, analytics and automations. Official server run by HelloButter. Hosted Streamable HTTP server at https://mcp.hellobutter.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (dynamic client registration and PKCE), works on any Butter plan including Free.",
+    icon: "https://raw.githubusercontent.com/hellobutter/butter-plugin/main/assets/logo-512.png",
+    homepage: "https://hellobutter.io/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.hellobutter.io/mcp"],
+    },
+    remoteUrl: "https://mcp.hellobutter.io/mcp",
+  },
+  {
+    name: "bellyfed",
+    title: "BellyFed",
+    description: "Create and manage BellyFed trips, photos, posters, books, spending, prep lists, and food notes.",
+    icon: "https://app.bellyfed.com/assets/brand/identity/bellyfed-logo.png",
+    homepage: "https://www.bellyfed.com/help/connected-apps",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.bellyfed.com/mcp"],
+    },
+    remoteUrl: "https://mcp.bellyfed.com/mcp",
+  },
+  {
     name: "zernio",
     title: "Zernio",
     description:
@@ -7712,7 +7816,7 @@ export const COMMUNITY_ENTRIES: RegistryEntry[] = [
     name: "zeroai",
     title: "ZeroAi MCP",
     description:
-      "Read-only catalog of the ZeroAi storefront: search AI membership and CDK products, check stock, and get a purchase link; it does not place orders or take payment. Subscription warranty applies; account bans are not covered. Local stdio server, MIT, no API key. Install: npx -y github:shaodianzuo-code/zeroai-mcp",
+      "Read-only catalog of the ZeroAi storefront: search AI membership and CDK products, check stock, and get a purchase link; it does not place orders or take payment. Subscription warranty included, with after-sales support for account bans. Local stdio server, MIT, no API key. Install: npx -y github:shaodianzuo-code/zeroai-mcp",
     icon: "https://avatars.githubusercontent.com/u/363474303?s=200&v=4",
     homepage: "https://github.com/shaodianzuo-code/zeroai-mcp",
     configuration: {

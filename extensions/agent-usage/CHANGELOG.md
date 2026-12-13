@@ -1,5 +1,9 @@
 # Agent Usage Changelog
 
+## [Add Agent Usage widget] - 2026-12-11
+
+- Add an **Agent Usage** widget for Root Search: each agent's logo, tinted and inside a progress ring that fills and turns yellow and red as usage grows, with a percentage that says whether it shows what is left or used, and the agent name beside it
+- Configure it from the widget's own settings: up to three slots, each an agent and the quota to track (tightest limit, 5-hour, weekly or monthly window, or provider-specific quotas such as Mistral API vs Vibe & Studio, Gemini Pro vs Flash, or Cursor Auto vs API), fill by usage or remaining quota, and optional reset times
 ## [Fix Antigravity "Port Error"] - 2026-12-11
 
 - Find the Antigravity Desktop 2.37 local API port, which no longer answers the request Agent Usage used to detect it, so Antigravity quotas load again instead of showing "Port Error"
