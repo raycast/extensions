@@ -1,6 +1,6 @@
 # Board Game Geek Changelog
 
-## [Windows Support] - {PR_MERGE_DATE}
+## [Windows Support] - 2026-12-13
 
 - Added Windows platform support and cross-platform copy shortcut
 
