@@ -98,7 +98,7 @@ function AddWorkspaceForm(props: { onAdded: () => Promise<void> }) {
     >
       <Form.Description
         title="Step 1"
-        text="Press ⌘⇧↩ (Create Slack App). This copies the app manifest and opens Slack in your browser."
+        text="Press ⌘N (Create Slack App). This copies the app manifest and opens Slack in your browser."
       />
       <Form.Description
         title="Step 2"
