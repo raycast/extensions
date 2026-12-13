@@ -17,7 +17,11 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     apiKeyUrl: "https://navly.me/Me?tab=aiConnect",
     configuration: {
       command: "npx",
-      args: ["-y", "--ignore-scripts", "https://navly.me/agent/navly-mcp.tgz"],
+      args: [
+        "-y",
+        "--ignore-scripts",
+        "https://raw.githubusercontent.com/gbxhq/ilinks-mcp/51b815ac3af67d0c0ce65e3072735093f74decef/distributions/navly/1.0.0/navly-mcp-1.0.0.tgz",
+      ],
       env: {
         NAVLY_TOKEN: "YOUR_NAVLY_TOKEN",
       },
