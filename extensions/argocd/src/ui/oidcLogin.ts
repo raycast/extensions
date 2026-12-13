@@ -33,8 +33,12 @@ export const REDIRECT_URI = `http://localhost:${CALLBACK_PORT}${CALLBACK_PATH}`;
 const LOGIN_TIMEOUT_MS = 180_000;
 
 /** What the browser tab shows once the provider has redirected back. */
-function completionPage(message: string): string {
-  return `<!doctype html><meta charset="utf-8"><title>ArgoCD</title><body style="font:16px -apple-system,sans-serif;padding:3rem;color:#222"><p>${escapeHtml(message)}</p><p style="color:#777">You can close this tab and go back to Raycast.</p></body>`;
+function completionPage(message: string, autoClose = false): string {
+  // A browser lets a script close a tab only when the tab has a single history entry, which is
+  // the case when the identity provider redirected straight back (a session still open there).
+  // After an interactive login the call is ignored and the tab stays with the hint below.
+  const script = autoClose ? "<script>setTimeout(function(){window.close()},500)</script>" : "";
+  return `<!doctype html><meta charset="utf-8"><title>ArgoCD</title><body style="font:16px -apple-system,sans-serif;padding:3rem;color:#222"><p>${escapeHtml(message)}</p><p style="color:#777">You can close this tab and go back to Raycast.</p>${script}</body>`;
 }
 
 interface Callback {
@@ -58,7 +62,7 @@ function awaitCallback(signal: AbortSignal): Promise<Callback> {
       try {
         const callback = parseCallback(url);
         response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-        response.end(completionPage("Signed in to ArgoCD."));
+        response.end(completionPage("Signed in to ArgoCD.", true));
         server.close();
         resolve(callback);
       } catch (error) {

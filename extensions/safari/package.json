@@ -23,7 +23,8 @@
     "gumadeiras",
     "adrenalin",
     "jsonMartin",
-    "Berenger"
+    "Berenger",
+    "marckohlbrugge"
   ],
   "pastContributors": [
     "axsuul",
@@ -174,6 +175,20 @@
           "description": "Cleans up the title with AI to make it more readable (Pro only)"
         }
       ]
+    },
+    {
+      "name": "copy-all-tab-urls",
+      "title": "Copy All Tab URLs to Clipboard",
+      "subtitle": "Safari",
+      "description": "Copy the URLs of all tabs in the current Safari window to your clipboard, one per line",
+      "mode": "no-view"
+    },
+    {
+      "name": "copy-all-tabs-as-links",
+      "title": "Copy All Tabs as Links to Clipboard",
+      "subtitle": "Safari",
+      "description": "Copy all tabs in the current Safari window as a Markdown list of links ([title](url)) to your clipboard",
+      "mode": "no-view"
     },
     {
       "name": "close-other-tabs",

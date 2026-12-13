@@ -23,7 +23,7 @@ const ICONS = {
   failed: Icon.ExclamationMark,
 } satisfies Record<ProblemKind, Image.ImageLike>;
 
-function ProblemActions({ problem, onRetry }: { problem: PondProblem; onRetry?: () => void }) {
+export function ProblemActions({ problem, onRetry }: { problem: PondProblem; onRetry?: () => void }) {
   const retry = onRetry ? (
     <Action
       title="Try Again"

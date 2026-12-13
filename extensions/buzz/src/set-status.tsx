@@ -17,6 +17,7 @@ import { ErrorView } from "./components/error-view";
 import { StatusForm } from "./components/status-form";
 import { listPresets, createPreset, updatePreset, deletePreset, StatusPreset } from "./lib/presets";
 import { emojiLabel } from "./lib/emoji";
+import { describeExpiry, durationTitle, expiryOf, type StatusDuration } from "./lib/status-duration";
 
 /**
  * What a preset is called in its row and its delete prompt. The form accepts
@@ -51,10 +52,16 @@ export default function Command() {
     return <ErrorView error={error} />;
   }
 
-  async function apply(emoji: string, text: string): Promise<boolean> {
+  async function apply(emoji: string, text: string, duration: StatusDuration | Date): Promise<boolean> {
     try {
-      await getClient().setStatus(text, emoji || undefined);
-      await showToast({ style: Toast.Style.Success, title: "Status updated" });
+      const now = new Date();
+      const expiresAt = expiryOf(duration, now);
+      await getClient().setStatus(text, emoji || undefined, expiresAt);
+      await showToast({
+        style: Toast.Style.Success,
+        title: "Status updated",
+        ...(expiresAt === undefined ? {} : { message: `Set until ${describeExpiry(expiresAt, now)}` }),
+      });
     } catch (e) {
       await showToast({ style: Toast.Style.Failure, title: "Could not set status", message: errorMessage(e) });
       return false;
@@ -103,9 +110,10 @@ export default function Command() {
       shortcut={Keyboard.Shortcut.Common.New}
       target={
         <StatusForm
+          purpose="status"
           submitTitle="Set Status"
-          onSubmit={async ({ emoji, text }) => {
-            if (await apply(emoji, text)) pop();
+          onSubmit={async ({ emoji, text, duration }) => {
+            if (await apply(emoji, text, duration)) pop();
           }}
         />
       }
@@ -122,10 +130,11 @@ export default function Command() {
       }}
       target={
         <StatusForm
+          purpose="preset"
           submitTitle="Create Preset"
-          onSubmit={async ({ emoji, text }) => {
+          onSubmit={async (values) => {
             try {
-              await createPreset({ emoji, text });
+              await createPreset(values);
             } catch (e) {
               await showToast({
                 style: Toast.Style.Failure,
@@ -168,6 +177,11 @@ export default function Command() {
           title={statusError ? "Could not load status" : status ? status.text || "Status set" : "No status"}
           subtitle={statusError ?? undefined}
           icon={statusError ? Icon.Warning : status?.emoji || undefined}
+          accessories={
+            status?.expiresAt === undefined
+              ? undefined
+              : [{ text: `until ${describeExpiry(status.expiresAt, new Date())}` }]
+          }
           actions={
             <ActionPanel>
               {customStatusAction}
@@ -191,21 +205,28 @@ export default function Command() {
             key={preset.id}
             title={presetLabel(preset)}
             icon={preset.emoji || undefined}
+            accessories={preset.duration && [{ text: durationTitle(preset.duration) }]}
             actions={
               <ActionPanel>
-                <Action title="Set This Status" icon={Icon.Check} onAction={() => apply(preset.emoji, preset.text)} />
+                <Action
+                  title="Set This Status"
+                  icon={Icon.Check}
+                  onAction={() => apply(preset.emoji, preset.text, preset.duration ?? "never")}
+                />
                 <Action.Push
                   title="Edit Preset"
                   icon={Icon.Pencil}
                   shortcut={Keyboard.Shortcut.Common.Edit}
                   target={
                     <StatusForm
+                      purpose="preset"
                       submitTitle="Save Preset"
+                      initialDuration={preset.duration}
                       initialEmoji={preset.emoji}
                       initialText={preset.text}
-                      onSubmit={async ({ emoji, text }) => {
+                      onSubmit={async (values) => {
                         try {
-                          await updatePreset(preset.id, { emoji, text });
+                          await updatePreset(preset.id, values);
                         } catch (e) {
                           await showToast({
                             style: Toast.Style.Failure,

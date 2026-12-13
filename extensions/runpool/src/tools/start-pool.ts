@@ -3,7 +3,7 @@ import { getStatus, runpool } from "../lib/runpool";
 type Input = {
   /**
    * The name of the pool to start, as reported by get-status. This is the
-   * pool's own short name such as "marfa", not the GitHub organisation or
+   * pool's own short name such as "acme", not the GitHub organisation or
    * repository it serves.
    */
   pool: string;
