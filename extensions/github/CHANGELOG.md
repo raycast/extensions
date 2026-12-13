@@ -1,6 +1,6 @@
 # GitHub Changelog
 
-## [SSH Pull Request Checkouts] - {PR_MERGE_DATE}
+## [SSH Pull Request Checkouts] - 2026-12-13
 
 - Check Out Pull Request with Git uses SSH for a folder that was cloned over SSH, so SSH-only access works even when the Repository Clone Protocol preference is HTTPS.
 
