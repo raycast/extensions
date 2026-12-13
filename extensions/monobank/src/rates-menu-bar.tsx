@@ -10,6 +10,7 @@ import { readJson, writeJson } from "./services/storage";
 import { CurrencyRate } from "./types";
 import {
   formatChangeSince,
+  formatRate,
   formatRateChange,
   formatRateChangeTooltip,
   getChangeField,
@@ -37,8 +38,9 @@ async function loadMenuRates() {
   return { ...loaded, previous, pinnedIds: pinnedIds ?? [], selectedId: selectedId ?? "" };
 }
 
+/** Copies a rate as it's shown. */
 async function copy(value: number) {
-  await Clipboard.copy(String(value));
+  await Clipboard.copy(formatRate(value));
   await showHUD("Copied to Clipboard");
 }
 
@@ -110,7 +112,7 @@ export default function Command() {
           {rate.rateCross !== undefined ? (
             <MenuBarExtra.Item
               title="Copy Cross Rate"
-              subtitle={`${rate.rateCross}`}
+              subtitle={formatRate(rate.rateCross)}
               icon={Icon.CopyClipboard}
               shortcut={shortcuts.copyRate}
               onAction={() => copy(rate.rateCross!)}
@@ -120,7 +122,7 @@ export default function Command() {
               {rate.rateSell !== undefined && (
                 <MenuBarExtra.Item
                   title="Copy Sell Rate"
-                  subtitle={`${rate.rateSell}`}
+                  subtitle={formatRate(rate.rateSell)}
                   icon={Icon.CopyClipboard}
                   shortcut={shortcuts.copyRate}
                   onAction={() => copy(rate.rateSell!)}
@@ -129,7 +131,7 @@ export default function Command() {
               {rate.rateBuy !== undefined && (
                 <MenuBarExtra.Item
                   title="Copy Buy Rate"
-                  subtitle={`${rate.rateBuy}`}
+                  subtitle={formatRate(rate.rateBuy)}
                   icon={Icon.CopyClipboard}
                   onAction={() => copy(rate.rateBuy!)}
                 />

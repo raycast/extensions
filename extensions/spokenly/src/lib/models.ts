@@ -6,22 +6,63 @@ export interface ModelInfo {
   label: string;
   provider: string;
   /** Whether the model runs locally on-device (no API key, offline) */
-  local: boolean;
+  local?: boolean;
   /** Whether the provider requires the user to have configured an API key */
-  requiresAPIKey: boolean;
+  requiresAPIKey?: boolean;
 }
 
-/**
- * Curated registry built from the Spokenly binary's string table. Not
- * exhaustive — regenerate periodically with:
- *
- *   strings /Applications/Spokenly.app/Contents/MacOS/Spokenly | \
- *     grep -iE 'parakeet|whisper|qwen|gpt4o|nova|voxtral|soniox|eleven|appleSpeech|nemotron|cartesia|distil|largeV'
- *
- * Unknown models discovered in `recentDictationModels` are appended at runtime
- * via `getAllKnownModels()` so users on newer builds aren't blocked.
- */
+/** Labels for recognized model IDs, including IDs used by older Spokenly builds. */
 export const MODEL_REGISTRY: ModelInfo[] = [
+  {
+    id: "parakeetUltra",
+    label: "Parakeet Ultra",
+    provider: "NVIDIA / Moondream",
+    local: true,
+  },
+  {
+    id: "scribe-v2",
+    label: "ElevenLabs Scribe",
+    provider: "ElevenLabs",
+    local: false,
+  },
+  { id: "soniox-async", label: "Soniox", provider: "Soniox", local: false },
+  {
+    id: "soniox-realtime",
+    label: "Soniox Realtime",
+    provider: "Soniox",
+    local: false,
+  },
+  {
+    id: "gpt-transcribe",
+    label: "GPT Transcribe",
+    provider: "OpenAI",
+    local: false,
+  },
+  {
+    id: "mai-transcribe",
+    label: "MAI-Transcribe 2",
+    provider: "Microsoft",
+    local: false,
+  },
+  { id: "nova-3", label: "Nova-3", provider: "Deepgram", local: false },
+  {
+    id: "universal-3-5-pro",
+    label: "Universal-3.5 Pro",
+    provider: "AssemblyAI",
+    local: false,
+  },
+  {
+    id: "gemini-3.5-transcribe",
+    label: "Gemini 3.5 Transcribe",
+    provider: "Google",
+    local: false,
+  },
+  {
+    id: "nemotron-3.5-transcribe",
+    label: "Nemotron 3.5 Transcribe",
+    provider: "NVIDIA",
+    local: false,
+  },
   // Parakeet (NVIDIA, local)
   {
     id: "parakeetTDT06",
@@ -291,31 +332,32 @@ interface RecentDictationModel {
 }
 
 function modelFromUnknownId(id: string): ModelInfo {
-  return {
-    id,
-    label: id,
-    provider: "Unknown",
-    local: false,
-    requiresAPIKey: false,
-  };
+  if (!id.startsWith("byok:")) return { id, label: id, provider: "" };
+  const provider = id.split(":")[1] || "API model";
+  const label =
+    provider === "official-openai-api"
+      ? "OpenAI API"
+      : provider.replaceAll("-", " ");
+  return { id, label, provider: "Configured provider", requiresAPIKey: true };
 }
 
-export function getAllKnownModels(): ModelInfo[] {
+export function getRecentModels(currentId: string): ModelInfo[] {
   const recent = tryReadJSONPref<RecentDictationModel[]>(
     "recentDictationModels",
   );
-  if (!recent || recent.length === 0) return MODEL_REGISTRY;
-  const known = new Set(MODEL_REGISTRY.map((m) => m.id));
-  const extras: ModelInfo[] = [];
-  for (const r of recent) {
-    if (!r.modelID) continue;
-    if (known.has(r.modelID)) continue;
-    extras.push(modelFromUnknownId(r.modelID));
-    known.add(r.modelID);
-  }
-  return [...MODEL_REGISTRY, ...extras];
+  const ids = new Set([
+    currentId,
+    ...(Array.isArray(recent) ? recent.map((model) => model?.modelID) : []),
+  ]);
+  return [...ids]
+    .filter((id) => typeof id === "string" && id.length > 0)
+    .map((id) => getModel(id) ?? modelFromUnknownId(id));
 }
 
 export function getModel(id: string): ModelInfo | undefined {
-  return getAllKnownModels().find((m) => m.id === id);
+  return MODEL_REGISTRY.find((model) => model.id === id);
+}
+
+export function modelLabel(id: string): string {
+  return (getModel(id) ?? modelFromUnknownId(id)).label;
 }

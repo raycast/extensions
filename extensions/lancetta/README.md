@@ -52,6 +52,17 @@ Claude Code's tokens per day and per project, counted as Lancetta counts them: i
 
 The Codex plugin's app-server trees, the memory each holds, and the orphans whose folder is gone. Lancetta reclaims them safely: it reads every process exactly before it stops one.
 
+## Widgets
+
+Two widgets keep the quota in Root Search, no command needed. Add them from Raycast's widget settings.
+
+![Agent Quota and Quota Trend in Root Search](media/raycast-widgets.png)
+
+- **Agent Quota**: each agent's 5-hour and 7-day windows as rings, used or left as Lancetta shows them; each ring's tooltip carries Lancetta's forecast of when the pace runs out.
+- **Quota Trend**: each window as a line from its opening to now, the percentage on the card, and a warning icon when Lancetta's forecast says the pace runs out before the reset; its tooltip says when.
+
+Both read the same exports as the commands, so Lancetta must be installed; when it has not written its data for a while the widgets say so instead of showing old numbers as current.
+
 ## Ask `@lancetta`
 
 In Raycast AI:

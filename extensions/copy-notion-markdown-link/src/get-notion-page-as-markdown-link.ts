@@ -1,5 +1,6 @@
-import { showHUD, Clipboard, getFrontmostApplication, closeMainWindow } from "@raycast/api";
+import { showHUD, Clipboard, getFrontmostApplication, closeMainWindow, getPreferenceValues } from "@raycast/api";
 import { runAppleScript } from "@raycast/utils";
+import { markdownLinkTitle } from "./page-title";
 
 export default async function main() {
   try {
@@ -91,13 +92,8 @@ export default async function main() {
     url.searchParams.delete("source");
     const cleanedUrl = url.toString();
 
-    // Process title - check if empty first, then escape square brackets
-    let cleanedTitle: string;
-    if (!windowTitle || windowTitle.trim() === "") {
-      cleanedTitle = "Notion Page";
-    } else {
-      cleanedTitle = windowTitle.replace(/\[/g, "\\[").replace(/\]/g, "\\]");
-    }
+    const { includeWorkspaceName } = getPreferenceValues<Preferences.GetNotionPageAsMarkdownLink>();
+    const cleanedTitle = markdownLinkTitle(windowTitle, includeWorkspaceName);
 
     const markdownLink = `[${cleanedTitle}](${cleanedUrl})`;
 

@@ -309,6 +309,23 @@ export function useRecentEntries() {
   return { data: combinedEntries, isLoading, removeEntry, removeAllEntries };
 }
 
+export async function getRecentEntries(): Promise<EntryLike[]> {
+  const databasePath = getStateDatabasePath();
+  const fallbackEntries = getFallbackEntries();
+  if (!fs.existsSync(databasePath)) {
+    return fallbackEntries;
+  }
+
+  const { DatabaseSync } = await import("node:sqlite");
+  const database = new DatabaseSync(databasePath, { readOnly: true });
+  try {
+    const row = database.prepare(recentEntriesQuery).get() as RecentEntriesRow | undefined;
+    return mergeEntries(parseEntryList(row?.entries), fallbackEntries) ?? [];
+  } finally {
+    database.close();
+  }
+}
+
 function getStateDatabasePath() {
   const sharedStateDatabasePath = getSharedStateDatabasePath();
 

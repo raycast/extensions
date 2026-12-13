@@ -1,0 +1,467 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "unharnessed",
+  "title": "Unharnessed",
+  "description": "Launch and monitor Unharnessed coding agent goals and runs, resume sessions, and follow your runs and usage in Root Search widgets.",
+  "icon": "extension-icon.png",
+  "author": "xjo_nd",
+  "categories": [
+    "Developer Tools",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "commands": [
+    {
+      "name": "start-goal",
+      "title": "Start Goal",
+      "subtitle": "Unharnessed",
+      "description": "Start an Unharnessed goal in a project folder. It runs in the background until the goal is complete, blocked or out of budget.",
+      "mode": "view"
+    },
+    {
+      "name": "runs",
+      "title": "Unharnessed Runs",
+      "subtitle": "Unharnessed",
+      "description": "Follow running and finished Unharnessed runs: status, tokens, cost, last message, and actions to resume or stop them.",
+      "mode": "view"
+    },
+    {
+      "name": "runs-menu-bar",
+      "title": "Runs in Menu Bar",
+      "subtitle": "Unharnessed",
+      "description": "Show Unharnessed runs in the macOS menu bar and notify when a run completes, blocks or runs out of budget. macOS only.",
+      "mode": "menu-bar",
+      "interval": "1m"
+    },
+    {
+      "name": "resume-session",
+      "title": "Resume Session",
+      "subtitle": "Unharnessed",
+      "description": "List saved Unharnessed sessions and resume one in the terminal or open its project in VS Code.",
+      "mode": "view"
+    },
+    {
+      "name": "autonomous-run",
+      "title": "Autonomous Run",
+      "subtitle": "Unharnessed",
+      "description": "Start an autonomous Unharnessed run that keeps going until your gate commands pass or a limit is hit.",
+      "mode": "view"
+    },
+    {
+      "name": "quick-ask",
+      "title": "Quick Ask",
+      "subtitle": "Unharnessed",
+      "description": "Ask Unharnessed a one-off question in a project folder and read the answer when it is ready.",
+      "mode": "view"
+    },
+    {
+      "name": "set-default-model",
+      "title": "Set Default Model",
+      "subtitle": "Unharnessed",
+      "description": "Choose the model runs use when none is picked, from the models of the providers Unharnessed is logged in to.",
+      "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "active-runs",
+      "title": "Unharnessed Runs",
+      "description": "The runs working now, the ones that stopped short and need you, then the latest ones, with actions to open, resume or stop them.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "layout",
+          "type": "dropdown",
+          "required": false,
+          "title": "Layout",
+          "description": "Rows fit more runs on the card; tiles give each run more room.",
+          "default": "rows",
+          "data": [
+            {
+              "title": "Rows",
+              "value": "rows"
+            },
+            {
+              "title": "Tiles",
+              "value": "tiles"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "current-run",
+      "title": "Current Run",
+      "description": "The run working now: its objective and elapsed time, what it is doing, its tokens, cost and model. A run that just ended stays with its final time.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "runOrder",
+          "type": "dropdown",
+          "required": false,
+          "title": "Run Shown",
+          "description": "Which run the card follows when several are working.",
+          "default": "newest",
+          "data": [
+            {
+              "title": "Newest",
+              "value": "newest"
+            },
+            {
+              "title": "Oldest",
+              "value": "oldest"
+            }
+          ]
+        },
+        {
+          "name": "project",
+          "type": "textfield",
+          "required": false,
+          "title": "Project",
+          "description": "Only follow runs in this project folder, e.g. radarr-raycast. Leave empty for every project.",
+          "placeholder": "radarr-raycast"
+        }
+      ]
+    },
+    {
+      "name": "goal-budgets",
+      "title": "Goal Budgets",
+      "description": "How much of its token budget each running goal has used, turning yellow then red as it nears the limit. Goals that ended in the last day are shown faded.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "variant",
+          "type": "dropdown",
+          "required": false,
+          "title": "Gauge Style",
+          "description": "Rings or dials.",
+          "default": "ring",
+          "data": [
+            {
+              "title": "Rings",
+              "value": "ring"
+            },
+            {
+              "title": "Dials",
+              "value": "dial"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "usage-today",
+      "title": "Usage Today",
+      "description": "Today's cost and tokens across every Unharnessed session, what is running, and how many of today's runs completed.",
+      "interval": "30m",
+      "preferences": [
+        {
+          "name": "dailyCostBudget",
+          "type": "textfield",
+          "required": false,
+          "title": "Daily Cost Budget",
+          "description": "In US dollars. When set, today's cost is drawn as a ring that fills up toward it.",
+          "placeholder": "50"
+        }
+      ]
+    },
+    {
+      "name": "usage-trends",
+      "title": "Usage Trends",
+      "description": "Charts of the cost, tokens and sessions of every Unharnessed session over the last 14 days, and tokens hour by hour over the last day.",
+      "interval": "1h"
+    }
+  ],
+  "tools": [
+    {
+      "name": "start-goal",
+      "title": "Start Goal",
+      "description": "Start an Unharnessed goal (a long-running coding agent task) in one of the user's project folders. The run starts in the background and this tool returns its run id at once; use get-run-status to follow it."
+    },
+    {
+      "name": "start-autonomous-run",
+      "title": "Start Autonomous Run",
+      "description": "Start an autonomous Unharnessed run in one of the user's project folders. The agent keeps working until every gate command (for example `npm test`) passes or a limit is reached. Returns the run id at once."
+    },
+    {
+      "name": "list-runs",
+      "title": "List Runs",
+      "description": "List Unharnessed runs started from Raycast, newest first, with their status, project, objective, tokens and cost."
+    },
+    {
+      "name": "get-run-status",
+      "title": "Get Run Status",
+      "description": "Get the status of one Unharnessed run: goal state, tokens used, cost, duration, last assistant message, and the block reason or error if any."
+    },
+    {
+      "name": "list-sessions",
+      "title": "List Sessions",
+      "description": "List saved Unharnessed sessions, newest first, optionally only those of one project, with their title, goal state and whether they are running."
+    }
+  ],
+  "ai": {
+    "instructions": "Unharnessed is a coding agent that runs on the user's machine without asking before it runs commands. Start a run only when the user clearly asks for one, and pass the project as the folder name the user gave (for example \"radarr-raycast\") or an absolute path. A run starts in the background and the start tools return a run id immediately: never wait for it, tell the user it started and that they can ask for its status later. To answer questions about progress, call get-run-status (with the run id, or the project name for its latest run) or list-runs. Statuses: starting, running, complete, blocked (the agent needs the user), budget_limited (token budget used up), error, failed, killed, finished (ended without a goal verdict), lost (the process disappeared). Keep answers short: project, status, tokens, and the last message or block reason when relevant.",
+    "evals": [
+      {
+        "input": "@unharnessed start a goal in radarr-raycast: migrate the tests to vitest",
+        "mocks": {
+          "start-goal": {
+            "runId": "mf3k2a-1a2b3c",
+            "folder": "/Users/me/Developer/radarr-raycast",
+            "status": "starting"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "start-goal",
+              "arguments": {
+                "project": "radarr-raycast",
+                "objective": "migrate the tests to vitest"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@unharnessed run an autonomous run on klef to fix the lint errors until npm run lint passes",
+        "mocks": {
+          "start-autonomous-run": {
+            "runId": "mf3k2b-4d5e6f",
+            "folder": "/Users/me/Developer/klef",
+            "status": "starting"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "start-autonomous-run",
+              "arguments": {
+                "project": "klef",
+                "gates": [
+                  "npm run lint"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@unharnessed what is running right now?",
+        "mocks": {
+          "list-runs": [
+            {
+              "runId": "mf3k2a-1a2b3c",
+              "kind": "goal",
+              "project": "radarr-raycast",
+              "status": "running",
+              "objective": "migrate the tests to vitest",
+              "tokens": 120000
+            }
+          ]
+        },
+        "expected": [
+          {
+            "callsTool": "list-runs"
+          }
+        ]
+      },
+      {
+        "input": "@unharnessed where is my goal on Klef?",
+        "mocks": {
+          "get-run-status": {
+            "runId": "mf3k2b-4d5e6f",
+            "project": "klef",
+            "status": "blocked",
+            "blockReason": "Needs the API key for the staging server"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-run-status",
+              "arguments": {
+                "project": "Klef"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@unharnessed which sessions did I have on radarr-raycast?",
+        "mocks": {
+          "list-sessions": [
+            {
+              "id": "0193b5e2-aaaa-7bbb-8ccc-1234567890ab",
+              "project": "radarr-raycast",
+              "title": "Port the tests",
+              "running": false
+            }
+          ]
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "list-sessions",
+              "arguments": {
+                "project": "radarr-raycast"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "preferences": [
+    {
+      "name": "unharnessedPath",
+      "type": "textfield",
+      "required": false,
+      "title": "Unharnessed Binary",
+      "description": "Path to the unharnessed executable. ~ and %VARIABLES% are expanded.",
+      "placeholder": "~/.local/bin/unharnessed",
+      "default": {
+        "macOS": "~/.local/bin/unharnessed",
+        "Windows": "%LOCALAPPDATA%\\unharnessed\\current\\unharnessed.exe"
+      }
+    },
+    {
+      "name": "projectRoots",
+      "type": "textfield",
+      "required": true,
+      "title": "Project Roots",
+      "description": "Folders the extension may start runs in, separated by commas or semicolons, e.g. ~/Developer, ~/Work. Their subfolders are your projects, and a run can only start inside one of them.",
+      "placeholder": "~/Developer, ~/Work",
+      "default": {
+        "macOS": "~/Developer",
+        "Windows": "%USERPROFILE%\\Developer"
+      }
+    },
+    {
+      "name": "goalTokenBudget",
+      "type": "textfield",
+      "required": false,
+      "title": "Goal Token Budget",
+      "description": "Default token budget for every goal started from Raycast (passed as --goal-token-budget).",
+      "placeholder": "2000000",
+      "default": "2000000"
+    },
+    {
+      "name": "defaultThinking",
+      "type": "dropdown",
+      "required": false,
+      "title": "Default Reasoning Effort",
+      "description": "Passed as --thinking. Default keeps Unharnessed's own setting.",
+      "default": "default",
+      "data": [
+        {
+          "title": "Unharnessed Default",
+          "value": "default"
+        },
+        {
+          "title": "Off",
+          "value": "off"
+        },
+        {
+          "title": "Minimal",
+          "value": "minimal"
+        },
+        {
+          "title": "Low",
+          "value": "low"
+        },
+        {
+          "title": "Medium",
+          "value": "medium"
+        },
+        {
+          "title": "High",
+          "value": "high"
+        },
+        {
+          "title": "Extra High",
+          "value": "xhigh"
+        },
+        {
+          "title": "Max",
+          "value": "max"
+        }
+      ]
+    },
+    {
+      "name": "editor",
+      "type": "appPicker",
+      "required": false,
+      "title": "Editor",
+      "description": "App that opens a run's project folder, such as VS Code, Cursor or Zed. Leave empty for VS Code."
+    },
+    {
+      "name": "terminal",
+      "type": "dropdown",
+      "required": false,
+      "title": "Terminal",
+      "description": "Terminal used to resume a session. Ghostty, iTerm2 and Terminal on macOS; Windows Terminal and PowerShell on Windows.",
+      "default": {
+        "macOS": "ghostty",
+        "Windows": "windows-terminal"
+      },
+      "data": [
+        {
+          "title": "Ghostty (macOS)",
+          "value": "ghostty"
+        },
+        {
+          "title": "iTerm2 (macOS)",
+          "value": "iterm"
+        },
+        {
+          "title": "Terminal (macOS)",
+          "value": "terminal"
+        },
+        {
+          "title": "Windows Terminal (Windows)",
+          "value": "windows-terminal"
+        },
+        {
+          "title": "PowerShell (Windows)",
+          "value": "powershell"
+        }
+      ]
+    },
+    {
+      "name": "sessionsDir",
+      "type": "textfield",
+      "required": false,
+      "title": "Sessions Folder",
+      "description": "Override the folder Unharnessed saves sessions in. Leave empty for ~/.unharnessed/sessions.",
+      "placeholder": "~/.unharnessed/sessions"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.16.0",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2",
+    "typescript": "~6.0.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "type-check": "tsc --noEmit",
+    "format": "prettier --write \"src/**/*.{ts,tsx}\"",
+    "format-check": "prettier --check \"src/**/*.{ts,tsx}\"",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

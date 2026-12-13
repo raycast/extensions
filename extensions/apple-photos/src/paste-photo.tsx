@@ -1,22 +1,18 @@
-import { Clipboard, closeMainWindow, showHUD } from "@raycast/api";
-import { runAppleScript } from "@raycast/utils";
+import { Clipboard, showHUD } from "@raycast/api";
 
-import { fetchMostRecentPhotoId, getOrExportOriginal } from "./api/photos";
+import { exportForClipboard, removeLegacyCache } from "./api/export";
+import { recentAssets } from "./api/library";
 
 export default async function Command() {
+  removeLegacyCache();
   try {
-    const photoId = await fetchMostRecentPhotoId();
-    const origPath = await getOrExportOriginal(photoId);
-
-    await Clipboard.copy({ file: origPath });
-    await closeMainWindow();
-
-    await runAppleScript(`
-      tell application "System Events"
-        keystroke "v" using command down
-      end tell
-    `);
+    const [latest] = await recentAssets(1, "photos");
+    if (!latest) {
+      await showHUD("No photos in your library");
+      return;
+    }
+    await Clipboard.paste({ file: await exportForClipboard(latest) });
   } catch (error) {
-    await showHUD(`Failed to paste photo: ${error instanceof Error ? error.message : String(error)}`);
+    await showHUD(`Couldn't paste the latest photo: ${error instanceof Error ? error.message : String(error)}`);
   }
 }

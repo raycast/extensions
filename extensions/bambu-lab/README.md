@@ -32,14 +32,24 @@ Stop running back and forth with the SD card:
 
 ## ⚙️ Configuration
 
-This extension connects directly to your printer. You'll need to grab your credentials from the printer screen (Settings -> LAN Mode Only).
+Enable **LAN Mode Only** on each printer. Open **Manage Printer** or **Print File** in Raycast and choose **Add Printer**. Enter a name, the local IP address, the access code shown on the printer, and its serial number. You can set a default AMS option for each printer.
 
-**Preferences required:**
-1.  **IP Address:** Local IP (e.g., `192.168.1.50`).
-2.  **Access Code:** The code shown on your printer screen.
-3.  **Serial Number:** Your printer ID (e.g., `00M...`).
+Both commands share the same printer list. **Manage Printer** previews each printer's status, temperatures, light state, and AMS filament colors. Select a printer to open its AMS slot list. Use `Cmd+K` for printer controls, including Pause, Resume, Stop, Light, and Preheat, or to add, edit, or remove a printer.
 
-> **Tip:** Make sure "LAN Mode Only" is enabled on your printer for the best experience.
+If you configured a printer in an earlier version, it appears in the list as **Bambu Lab Printer**. Use **Edit Printer** to rename it or update its settings.
+
+## Printer Status Widgets
+
+![Raycast showing the printer overview and two single-printer widgets](docs/printer-widgets.png)
+
+In Raycast 2.16 or later, open **Manage Widgets** to add a printer card.
+
+- **Bambu Lab Printer Status** shows up to 12 printers in one card. Select a printer to open its controls.
+- **Bambu Lab Single Printer 1** through **Bambu Lab Single Printer 4** each monitor one printer. After adding a card, open its action menu and use **Choose Printer** to pick from your configured printers. Each card remembers its own selection. Raycast has four widget slots in total.
+
+Use **Configure Widget** on a card to choose whether to show print progress, time remaining, and temperatures. Each single-printer card can also show the current job, layer count, and AMS filament colors while the printer is idle. Up to four colors appear as separate dots. Larger sets use compact palettes. Hover over the colors to see their slots and materials.
+
+Widgets check printer status every 30 seconds while visible and every minute in the background. Use **Refresh Printer Status** in the action menu to check immediately.
 
 ## 🔥 Daily Use Cases
 

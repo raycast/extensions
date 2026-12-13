@@ -3,78 +3,104 @@ import { usePromise } from "@raycast/utils";
 import { formatDate } from "date-fns";
 import groupBy from "lodash.groupby";
 import { useState } from "react";
-import { getMatchday, getMatches } from "./api";
+import { getMatchdays, getMatches } from "./api";
+import ErrorView from "./components/error_view";
 import MatchdayView from "./components/matchday";
-import SeasonDropdown, { seasons } from "./components/season_dropdown";
+import SeasonDropdown, { useSeasons } from "./components/season_dropdown";
 import { Matchday } from "./types";
 
 export default function Fixture() {
-  const [season, setSeason] = useState<string>(seasons[0]);
+  const seasons = useSeasons();
+  const [selected, setSelected] = useState<string>();
+  // The newest season until one is picked.
+  const seasonId = selected ?? seasons.data?.[0]?.seasonId;
   const [matchday, setMatchday] = useState<Matchday>();
 
-  const { data: matchdays } = usePromise(getMatchday, [season], {
+  const matchdays = usePromise(getMatchdays, [seasonId ?? ""], {
+    execute: Boolean(seasonId),
+    // Open on the first matchday still to be played, or the last one once the season is over.
     onData: (data) => {
-      const currentDay = data.find(
-        (d) =>
-          d.category_status === "LIVE" || d.category_status === "TO BE PLAYED",
+      setMatchday(
+        data.find((d) => d.matchdayStatus !== "Played") ??
+          data[data.length - 1],
       );
-      if (currentDay) {
-        setMatchday(currentDay);
-      } else {
-        setMatchday(data[data.length - 1]);
-      }
     },
   });
 
-  const { data: matches, isLoading } = usePromise(
-    async (matchday) => {
-      return matchday
-        ? getMatches(season, { match_day_id: matchday.id_category })
-        : undefined;
-    },
-    [matchday],
+  const matches = usePromise(
+    getMatches,
+    [seasonId ?? "", matchday?.matchSetId ?? ""],
+    { execute: Boolean(seasonId && matchday) },
   );
 
-  const categories = groupBy(matches, (m) =>
-    formatDate(m.date_time, "dd MMM yyyy"),
+  const categories = groupBy(matches.data, (m) =>
+    m.isUnknownKickOffTime && m.status === "UPCOMING"
+      ? "To be defined"
+      : formatDate(m.matchDateUtc, "dd MMM yyyy"),
   );
+
+  const days = matchdays.data ?? [];
+  const index = matchday ? days.indexOf(matchday) : -1;
+  const previous = index > 0 ? days[index - 1] : undefined;
+  const next = index >= 0 ? days[index + 1] : undefined;
 
   const actionPanel = (
     <ActionPanel.Section title="Matchday">
-      {matchdays && matchday && Number(matchday.description) > 1 && (
+      {previous && (
         <Action
-          title={matchdays[Number(matchday.description) - 2].title}
+          title={previous.name}
           icon={Icon.ArrowLeftCircle}
-          onAction={() => {
-            setMatchday(matchdays[Number(matchday.description) - 2]);
-          }}
+          onAction={() => setMatchday(previous)}
         />
       )}
-      {matchdays && matchday && Number(matchday.description) < 38 && (
+      {next && (
         <Action
-          title={matchdays[Number(matchday.description)].title}
+          title={next.name}
           icon={Icon.ArrowRightCircle}
-          onAction={() => {
-            setMatchday(matchdays[Number(matchday.description)]);
-          }}
+          onAction={() => setMatchday(next)}
         />
       )}
     </ActionPanel.Section>
   );
 
+  // The first request that failed, so the empty view can say what went wrong and try it again.
+  const failure = seasons.error
+    ? { title: "Couldn't Load the Seasons", request: seasons }
+    : matchdays.error
+      ? { title: "Couldn't Load the Matchdays", request: matchdays }
+      : matches.error
+        ? { title: "Couldn't Load the Matches", request: matches }
+        : undefined;
+
   return (
     <List
       throttle
-      isLoading={isLoading}
+      isLoading={seasons.isLoading || matchdays.isLoading || matches.isLoading}
       navigationTitle={
         matchday
-          ? `${matchday.title} | Fixtures & Results`
+          ? `${matchday.name} | Fixtures & Results`
           : "Fixtures & Results"
       }
       searchBarAccessory={
-        <SeasonDropdown selected={season} onSelect={setSeason} />
+        <SeasonDropdown
+          seasons={seasons.data}
+          selected={seasonId}
+          onSelect={(id) => {
+            // The dropdown also reports the season it already shows; only a new one resets the matchday.
+            if (id === seasonId) return;
+            setSelected(id);
+            setMatchday(undefined);
+          }}
+        />
       }
     >
+      {failure?.request.error && (
+        <ErrorView
+          title={failure.title}
+          error={failure.request.error}
+          onRetry={failure.request.revalidate}
+        />
+      )}
       {Object.entries(categories).map(([date, fixtures]) => {
         return (
           <MatchdayView

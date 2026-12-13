@@ -27,7 +27,6 @@
     "dennis_zoma",
     "litomore",
     "dmitrii_mitrofanov",
-    "j3lte",
     "stelo",
     "vlasischar",
     "javalangruntimeexception",
@@ -52,11 +51,13 @@
     "olafvanmidden",
     "Berenger",
     "Robot-Inventor",
-    "ViGeng"
+    "ViGeng",
+    "chrismessina"
   ],
   "pastContributors": [
     "Lemon",
-    "ppy"
+    "ppy",
+    "j3lte"
   ],
   "categories": [
     "Developer Tools",
@@ -338,6 +339,14 @@
           "description": "Show the unread count in the menu bar.",
           "default": true,
           "required": false
+        },
+        {
+          "name": "maxitems",
+          "description": "Maximum notifications shown in the menu.",
+          "type": "textfield",
+          "required": false,
+          "title": "Max Notifications",
+          "placeholder": "10"
         }
       ]
     },
@@ -1300,33 +1309,32 @@
     }
   ],
   "dependencies": {
-    "@octokit/rest": "^21.0.1",
-    "@raycast/api": "^2.10.0",
-    "@raycast/utils": "^1.16.0",
+    "@octokit/rest": "^21.1.1",
+    "@raycast/api": "^2.16.0",
+    "@raycast/utils": "^2.3.3",
     "date-fns": "^3.6.0",
     "graphql-request": "^6.1.0",
     "lodash": "^4.17.23",
-    "node-fetch": "^3.3.2",
-    "yaml": "^2.8.1",
-    "yauzl": "^3.2.0"
+    "yaml": "^2.9.1",
+    "yauzl": "^3.4.0"
   },
   "devDependencies": {
-    "@graphql-codegen/add": "^7.0.0",
-    "@graphql-codegen/cli": "^7.0.0",
-    "@graphql-codegen/typescript": "^6.0.1",
-    "@graphql-codegen/typescript-graphql-request": "^7.0.1",
-    "@graphql-codegen/typescript-operations": "^6.0.2",
-    "@parcel/watcher": "^2.4.1",
-    "@raycast/eslint-config": "^2.1.1",
-    "@types/lodash": "^4.17.5",
-    "@types/node": "26.6.5",
-    "@types/react": "19.3.0",
+    "@graphql-codegen/add": "^7.1.1",
+    "@graphql-codegen/cli": "^7.4.6",
+    "@graphql-codegen/typescript": "^6.1.2",
+    "@graphql-codegen/typescript-graphql-request": "^7.1.0",
+    "@graphql-codegen/typescript-operations": "^6.2.0",
+    "@parcel/watcher": "^2.6.0",
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/lodash": "^4.17.28",
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
     "@types/yauzl": "^2.10.3",
     "concurrently": "^8.2.2",
-    "eslint": "^8.57.0",
-    "eslint-plugin-import": "^2.29.1",
-    "graphql": "^16.8.2",
-    "prettier": "^3.3.2",
+    "eslint": "^9.39.5",
+    "eslint-plugin-import": "^2.32.0",
+    "graphql": "^16.15.0",
+    "prettier": "^3.3.3",
     "react": "19.3.1",
     "typescript": "^5.9.3"
   },
@@ -1343,5 +1351,46 @@
   "platforms": [
     "macOS",
     "Windows"
+  ],
+  "widgets": [
+    {
+      "name": "my-pull-requests-widget",
+      "title": "My Pull Requests",
+      "description": "Your pull requests or reviews waiting for you.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "widgetPullRequestView",
+          "title": "Show Pull Requests",
+          "type": "dropdown",
+          "required": false,
+          "default": "authored",
+          "data": [
+            {
+              "title": "Created by Me",
+              "value": "authored"
+            },
+            {
+              "title": "Assigned to Me",
+              "value": "assigned"
+            },
+            {
+              "title": "Review Requested",
+              "value": "review"
+            }
+          ],
+          "description": "Choose pull requests you created, are assigned to, or need to review."
+        },
+        {
+          "name": "widgetIncludeDrafts",
+          "title": "Drafts",
+          "label": "Include draft pull requests",
+          "type": "checkbox",
+          "required": false,
+          "default": true,
+          "description": "Include draft pull requests in the widget."
+        }
+      ]
+    }
   ]
 }

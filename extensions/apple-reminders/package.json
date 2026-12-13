@@ -499,6 +499,59 @@
       "mode": "view"
     }
   ],
+  "widgets": [
+    {
+      "name": "reminders",
+      "title": "Reminders",
+      "description": "View and complete your Apple Reminders right from Root Search.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "filter",
+          "type": "dropdown",
+          "title": "Reminders to Show",
+          "description": "Which incomplete reminders to display in the widget.",
+          "required": false,
+          "default": "today",
+          "data": [
+            {
+              "title": "Today & Overdue",
+              "value": "today"
+            },
+            {
+              "title": "Scheduled (With Due Date)",
+              "value": "scheduled"
+            },
+            {
+              "title": "High Priority",
+              "value": "high-priority"
+            },
+            {
+              "title": "All Incomplete",
+              "value": "all"
+            }
+          ]
+        },
+        {
+          "name": "listName",
+          "type": "textfield",
+          "title": "Filter by List",
+          "description": "Optional list name to filter reminders (leave empty for all lists).",
+          "placeholder": "e.g. Work, Groceries",
+          "required": false
+        },
+        {
+          "name": "showListTitle",
+          "type": "checkbox",
+          "title": "Display Options",
+          "label": "Show list name",
+          "description": "Show the reminder's list name alongside its due date.",
+          "default": false,
+          "required": false
+        }
+      ]
+    }
+  ],
   "resourceProvider": "read-resource",
   "tools": [
     {
@@ -1062,7 +1115,7 @@
   },
   "dependencies": {
     "@date-fns/utc": "^2.1.1",
-    "@raycast/api": "^2.12.1",
+    "@raycast/api": "^2.16.0",
     "@raycast/utils": "^2.3.0",
     "chrono-node": "^2.10.1",
     "date-fns": "^4.4.0",

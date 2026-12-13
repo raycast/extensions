@@ -1,9 +1,24 @@
-import { open } from "@raycast/api";
+import { closeMainWindow, open } from "@raycast/api";
 import { runAppleScript } from "@raycast/utils";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { BUNDLE_ID } from "./constants";
 
-export function buildStartURL(promptId: string): string {
-  // URL-encode just to be safe; UUIDs don't need it but quick command IDs might
-  // someday contain special chars.
+const execFileAsync = promisify(execFile);
+
+export const SPOKENLY_MODES_URL = "spokenly://tab/modes";
+export const SPOKENLY_MODELS_URL = "spokenly://tab/models";
+export const SPOKENLY_SETTINGS_URL = "spokenly://tab/settings";
+export const WORD_REPLACEMENTS_URL = "spokenly://word-replacements";
+
+export function recordingURL(
+  action: "start" | "stop" | "toggle" | "switch",
+  modeId?: string,
+): string {
+  return `spokenly://${action}${modeId ? `?mode_id=${encodeURIComponent(modeId)}` : ""}`;
+}
+
+export function legacyStartURL(promptId: string): string {
   return `spokenly://start?prompt_id=${encodeURIComponent(promptId)}`;
 }
 
@@ -11,9 +26,21 @@ export async function openSpokenlyURL(url: string): Promise<void> {
   await open(url);
 }
 
+export async function startFromRaycast(url: string): Promise<void> {
+  // Return focus to the user's editor before Spokenly captures the paste target.
+  await closeMainWindow();
+  await execFileAsync("/usr/bin/open", ["-g", "-b", BUNDLE_ID, url]);
+}
+
+export function replacementFormURL(
+  original: string,
+  replacement: string,
+): string {
+  return `${WORD_REPLACEMENTS_URL}/add?from=${encodeURIComponent(original)}&to=${encodeURIComponent(replacement)}`;
+}
+
 // macOS NSEvent modifier flag bits
 const MOD_FLAGS = {
-  CAPS_LOCK: 0x010000,
   SHIFT: 0x020000,
   CONTROL: 0x040000,
   OPTION: 0x080000,
@@ -23,6 +50,29 @@ const MOD_FLAGS = {
 export interface ShortcutKeys {
   keyCode: number;
   rawFlags: number;
+}
+
+export function readShortcutKeys(
+  value: unknown,
+  compact = false,
+): ShortcutKeys | undefined {
+  const keys = value as Partial<ShortcutKeys> | undefined;
+  if (
+    typeof keys?.keyCode !== "number" ||
+    !Number.isInteger(keys.keyCode) ||
+    keys.keyCode < 0 ||
+    keys.keyCode > 127 ||
+    typeof keys.rawFlags !== "number" ||
+    !Number.isInteger(keys.rawFlags) ||
+    keys.rawFlags < 0
+  ) {
+    return undefined;
+  }
+  // Compact modifier flags encode left/right variants. Only use key combinations
+  // whose NSEvent flags can be replayed by System Events.
+  if (compact && keys.rawFlags !== 0 && keys.rawFlags < MOD_FLAGS.SHIFT)
+    return undefined;
+  return { keyCode: keys.keyCode, rawFlags: keys.rawFlags };
 }
 
 export function describeShortcut(keys: ShortcutKeys): string[] {

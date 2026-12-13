@@ -1,6 +1,11 @@
 # Safari Changelog
 
-## [Improve README] - {PR_MERGE_DATE}
+## [Copy All Tab URLs] - 2026-12-11
+
+- Add a `Copy All Tab URLs to Clipboard` command that copies the URLs of all tabs in the current window, one per line.
+- Add a `Copy All Tabs as Links to Clipboard` command that copies all tabs in the current window as a Markdown list of links.
+
+## [Improve README] - 2026-12-11
 
 - Rewrite the README to explain what each command does.
 

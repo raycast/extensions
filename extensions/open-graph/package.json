@@ -8,8 +8,10 @@
   "contributors": [
     "ridemountainpig",
     "tm.wrnr",
-    "j3lte",
     "0xdhrv"
+  ],
+  "pastContributors": [
+    "j3lte"
   ],
   "categories": [
     "Developer Tools",

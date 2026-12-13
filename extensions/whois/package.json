@@ -8,9 +8,11 @@
   "contributors": [
     "snilan",
     "solid-pixel",
-    "j3lte",
     "sebdanielsson",
     "engeldlgado"
+  ],
+  "pastContributors": [
+    "j3lte"
   ],
   "categories": [
     "Web",

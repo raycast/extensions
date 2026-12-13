@@ -1,0 +1,317 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "droppy",
+  "title": "Droppy",
+  "description": "Search clipboard history, browse the shelf, and control music and timers with the paid Droppy macOS app.",
+  "icon": "extension-icon.png",
+  "author": "droppy",
+  "categories": [
+    "Productivity",
+    "Applications"
+  ],
+  "keywords": [
+    "notch",
+    "shelf",
+    "file tray",
+    "clipboard",
+    "dynamic island",
+    "pomodoro",
+    "now playing"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "search-clipboard",
+      "title": "Search Clipboard",
+      "subtitle": "Droppy",
+      "description": "Search, paste, and pin items from Droppy's clipboard history.",
+      "mode": "view",
+      "keywords": [
+        "history",
+        "paste",
+        "copy"
+      ],
+      "preferences": [
+        {
+          "name": "primaryAction",
+          "type": "dropdown",
+          "required": false,
+          "title": "Primary Action",
+          "description": "What pressing Return does on a clipboard item.",
+          "default": "paste",
+          "data": [
+            {
+              "title": "Paste to Active App",
+              "value": "paste"
+            },
+            {
+              "title": "Copy to Clipboard",
+              "value": "copy"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "browse-shelf",
+      "title": "Browse Shelf",
+      "subtitle": "Droppy",
+      "description": "Browse the files on Droppy's shelf and File Tray, then open, share, or transform them.",
+      "mode": "view",
+      "keywords": [
+        "file tray",
+        "files",
+        "notch"
+      ]
+    },
+    {
+      "name": "add-to-shelf",
+      "title": "Add Selection to Shelf",
+      "subtitle": "Droppy",
+      "description": "Add the files selected in Finder to Droppy's shelf.",
+      "mode": "no-view"
+    },
+    {
+      "name": "add-to-file-tray",
+      "title": "Add Selection to File Tray",
+      "subtitle": "Droppy",
+      "description": "Add the files selected in Finder to Droppy's floating File Tray.",
+      "mode": "no-view"
+    },
+    {
+      "name": "share-with-droppy-cloud",
+      "title": "Share with Droppy Cloud",
+      "subtitle": "Droppy",
+      "description": "Upload the files selected in Finder to Droppy Cloud and copy the share link.",
+      "mode": "no-view",
+      "keywords": [
+        "upload",
+        "link"
+      ]
+    },
+    {
+      "name": "transform-files",
+      "title": "Transform Files",
+      "subtitle": "Droppy",
+      "description": "Compress, convert, resize, or combine the files selected in Finder with Droppy's Transform.",
+      "mode": "view",
+      "keywords": [
+        "convert",
+        "compress",
+        "resize",
+        "pdf"
+      ]
+    },
+    {
+      "name": "now-playing",
+      "title": "Now Playing",
+      "subtitle": "Droppy",
+      "description": "See what's playing and control music, volume, and output with Droppy.",
+      "mode": "view",
+      "keywords": [
+        "music",
+        "media",
+        "spotify"
+      ]
+    },
+    {
+      "name": "play-pause",
+      "title": "Play or Pause",
+      "subtitle": "Droppy",
+      "description": "Play or pause what's playing on your Mac.",
+      "mode": "no-view",
+      "keywords": [
+        "music",
+        "media"
+      ]
+    },
+    {
+      "name": "next-track",
+      "title": "Next Track",
+      "subtitle": "Droppy",
+      "description": "Skip to the next track of what's playing on your Mac.",
+      "mode": "no-view",
+      "keywords": [
+        "music",
+        "skip"
+      ]
+    },
+    {
+      "name": "previous-track",
+      "title": "Previous Track",
+      "subtitle": "Droppy",
+      "description": "Go back to the previous track of what's playing on your Mac.",
+      "mode": "no-view",
+      "keywords": [
+        "music",
+        "back"
+      ]
+    },
+    {
+      "name": "timers",
+      "title": "Timers and Stay Awake",
+      "subtitle": "Droppy",
+      "description": "Start, pause, and stop Droppy's timers, Pomodoro sessions, stopwatch, and Stay Awake.",
+      "mode": "view",
+      "keywords": [
+        "pomodoro",
+        "focus",
+        "caffeinate",
+        "stopwatch"
+      ]
+    },
+    {
+      "name": "start-timer",
+      "title": "Start Timer",
+      "subtitle": "Droppy",
+      "description": "Start a countdown in Droppy's notch.",
+      "mode": "no-view",
+      "keywords": [
+        "countdown",
+        "pomodoro"
+      ],
+      "arguments": [
+        {
+          "name": "minutes",
+          "type": "text",
+          "placeholder": "Minutes",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "toggle-stay-awake",
+      "title": "Toggle Stay Awake",
+      "subtitle": "Droppy",
+      "description": "Keep your Mac awake until you turn it off again, or turn Stay Awake off.",
+      "mode": "no-view",
+      "keywords": [
+        "caffeinate",
+        "sleep",
+        "awake"
+      ]
+    },
+    {
+      "name": "search-todos",
+      "title": "Search To-Dos",
+      "subtitle": "Droppy",
+      "description": "Search, create, and complete to-dos in Droppy.",
+      "mode": "view",
+      "keywords": [
+        "todo",
+        "tasks",
+        "reminders"
+      ]
+    },
+    {
+      "name": "create-todo",
+      "title": "Create To-Do",
+      "subtitle": "Droppy",
+      "description": "Add a to-do to Droppy without leaving what you're doing.",
+      "mode": "no-view",
+      "keywords": [
+        "todo",
+        "task"
+      ],
+      "arguments": [
+        {
+          "name": "title",
+          "type": "text",
+          "placeholder": "To-Do",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "search-notes",
+      "title": "Search Notes",
+      "subtitle": "Droppy",
+      "description": "Search, read, and create notes in Droppy.",
+      "mode": "view",
+      "keywords": [
+        "notes",
+        "write"
+      ]
+    },
+    {
+      "name": "capture-screen",
+      "title": "Capture Screen",
+      "subtitle": "Droppy",
+      "description": "Take a screenshot, record the screen, or copy text from the screen with Droppy.",
+      "mode": "view",
+      "keywords": [
+        "screenshot",
+        "record",
+        "ocr",
+        "text"
+      ]
+    },
+    {
+      "name": "manage-droplets",
+      "title": "Manage Droplets",
+      "subtitle": "Droppy",
+      "description": "Turn Droppy's droplets on or off, and find new ones in the Droplet Store.",
+      "mode": "view",
+      "keywords": [
+        "extensions",
+        "store",
+        "plugins"
+      ]
+    }
+  ],
+  "widgets": [
+    {
+      "name": "now-playing",
+      "title": "Now Playing",
+      "description": "What's playing on your Mac, with artwork and playback controls, from Droppy.",
+      "interval": "1m"
+    },
+    {
+      "name": "focus-timer",
+      "title": "Droppy Timer",
+      "description": "The timer, Pomodoro session, or stopwatch running in Droppy's notch.",
+      "interval": "1m"
+    },
+    {
+      "name": "shelf",
+      "title": "Droppy Shelf",
+      "description": "The files waiting on Droppy's shelf, ready to open or reveal.",
+      "interval": "5m"
+    },
+    {
+      "name": "recent-clips",
+      "title": "Recent Clips",
+      "description": "The latest items in Droppy's clipboard history, one click from your clipboard.",
+      "interval": "5m"
+    }
+  ],
+  "ai": {
+    "mcp": {
+      "type": "stdio",
+      "command": "/Applications/Droppy.app/Contents/Helpers/droppy-mcp"
+    },
+    "instructions": "Droppy is a Mac app in the notch: a shelf and File Tray for files, clipboard history, media controls, timers and Pomodoro, Stay Awake, to-dos, notes, Transform for converting files, screen capture, and droplets. Call droppy_status first when a tool is missing or refused: it says which permissions the user turned on in Droppy Settings, Droplet Store, MCP. Droppy asks the user itself before sensitive or destructive actions, so a call can wait for the user's answer. Say File Tray, never basket."
+  },
+  "dependencies": {
+    "@raycast/api": "^2.16.0",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^9.0.0",
+    "prettier": "^3.4.0",
+    "typescript": "^5.7.0"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
