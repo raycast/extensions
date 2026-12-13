@@ -1,9 +1,11 @@
 import { MenuBarExtra, Icon, Clipboard, showHUD } from "@raycast/api";
 import { useCachedState, usePromise } from "@raycast/utils";
+import { isIP } from "node:net";
 import { networkInterfaces } from "os";
 import { getPublicIPv4 } from "./ip";
 
 const PUBLIC_IPS_MAX_AGE_MS = 15 * 60 * 1000;
+const PUBLIC_IPV6_URL = "https://api6.ipify.org";
 
 type Ips = { ipv4?: string; ipv6?: string };
 type Adapter = Ips & { name: string; internal: boolean };
@@ -25,12 +27,27 @@ function readAdapters(): Adapter[] {
   return adapters;
 }
 
-async function fetchPublicIps(): Promise<Ips> {
+async function fetchPublicIPv6(): Promise<string | undefined> {
   try {
-    return { ipv4: await getPublicIPv4() };
+    const response = await fetch(PUBLIC_IPV6_URL, {
+      signal: AbortSignal.timeout(5_000),
+      headers: { "User-Agent": "raycast-myip/1.0" },
+    });
+    if (!response.ok) return undefined;
+
+    const address = (await response.text()).trim();
+    return isIP(address) === 6 ? address : undefined;
   } catch {
-    return {};
+    return undefined;
   }
+}
+
+async function fetchPublicIps(): Promise<Ips> {
+  const [ipv4, ipv6] = await Promise.allSettled([getPublicIPv4(), fetchPublicIPv6()]);
+  return {
+    ipv4: ipv4.status === "fulfilled" ? ipv4.value : undefined,
+    ipv6: ipv6.status === "fulfilled" ? ipv6.value : undefined,
+  };
 }
 
 async function copyIp(label: string, ip: string | undefined) {

@@ -1,9 +1,5 @@
 # MyIP Changelog
 
-## [Security update] - {PR_MERGE_DATE}
-
-- Fixed a security issue in a component the extension relies on.
-
 ## [Rewrite the IP view] - {PR_MERGE_DATE}
 
 - Replace the list view with a two-line Internal IP / External IP view.
@@ -11,6 +7,10 @@
 - Remove the IP Lookup and Torrent History actions.
 - Keep the IP in Menu Bar command.
 - Show IPv4 only in the main view; IPv6 remains available in the menu bar.
+
+## [Security update] - {PR_MERGE_DATE}
+
+- Fixed a security issue in a component the extension relies on
 
 ## [Improve README] - {PR_MERGE_DATE}
 
