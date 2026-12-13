@@ -5,21 +5,12 @@ The extension connects to the open nori profile on this Mac.
 
 ## Connect nori
 
-1. Open a [nori desktop](https://github.com/norifm/nori) build with the
-   `raycast` feature enabled. Standard builds currently omit this feature.
-2. Select your music profile and enable **Remote control and jams**.
+1. Open nori on your Mac and select your music profile.
+2. In **Settings → Library**, turn on **Local API**.
 3. Run **Search Music** in Raycast and type a song title.
 
-To build the desktop client from a checkout with the bridge, follow
-[nori's build instructions](https://github.com/norifm/nori/blob/master/docs/developers/building.md)
-and run these commands from the nori repository root.
-
-```sh
-tools/with-resource.py build cargo build -j4 -p nori-desktop --features raycast
-target/debug/nori-desktop
-```
-
-Quit any other copy of nori using that profile first.
+If you don't see **Local API**, update nori. For playback on another
+device, also enable **Remote control and jams** on both devices.
 
 Open **Manage Widgets** in Raycast and add **Quick Play** and
 **Last 7 Days on This Mac**. Use Raycast's built-in **Now Playing**
@@ -47,12 +38,10 @@ metadata returned by the tools.
 
 ## Connection
 
-The development build listens on a Unix socket in `~/.nori-raycast`
-while a profile is open and remote control is enabled. Programs running
-as your user can also access that socket. The extension uses the open
-session and never needs your server credentials. Closing nori or turning
-off remote control disconnects the extension. Ordinary builds omit the
-bridge.
+The extension uses nori’s local Unix socket at `~/.nori-api/active`.
+While Local API is on, other apps running as your user can also read your
+library and history and control playback. No server credentials are needed
+in Raycast. Turn off Local API or close the profile to disconnect.
 
 Run `npm test` for the socket client and `npm run build` to validate and
 bundle the extension locally.

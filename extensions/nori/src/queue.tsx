@@ -23,7 +23,9 @@ export default function Queue() {
     if (data)
       page.current = data.start ?? (data.next ?? data.total) - data.rows.length;
   }, [data]);
-  useEffect(() => watch("player", refresh), [refresh]);
+  useEffect(() => {
+    if (!error) return watch("player", refresh);
+  }, [error, refresh]);
   const hasCurrent = data?.rows.some((row) => row.current);
   function showPage(offset?: number) {
     page.current = offset;

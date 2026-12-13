@@ -5,7 +5,9 @@ import { Empty, perform, useRead } from "./ui";
 
 export default function Output() {
   const { data, busy, error, refresh } = useRead(() => request("devices"));
-  useEffect(() => watch("outputs", refresh), [refresh]);
+  useEffect(() => {
+    if (!error) return watch("outputs", refresh);
+  }, [error, refresh]);
   return (
     <List isLoading={busy} searchBarPlaceholder="Choose where to play">
       <Empty title="No outputs available" error={error} refresh={refresh} />

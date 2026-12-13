@@ -11,7 +11,7 @@ test("the bridge accepts split replies and reports errors without replaying edit
   const dir = await mkdtemp(join(tmpdir(), "nori-"));
   const home = process.env.HOME;
   process.env.HOME = dir;
-  const folder = join(dir, ".nori-raycast");
+  const folder = join(dir, ".nori-api");
   await mkdir(folder, { mode: 0o700 });
   const seen = [];
   const server = createServer({ allowHalfOpen: true }, (socket) => {
@@ -32,7 +32,10 @@ test("the bridge accepts split replies and reports errors without replaying edit
     server.close();
     await rm(dir, { recursive: true, force: true });
   });
-  await assert.rejects(request("now"), /Open nori/);
+  await assert.rejects(
+    request("now"),
+    /Open nori.*Local API.*Settings → Library/,
+  );
   server.listen(join(folder, "active"));
   await once(server, "listening");
   assert.deepEqual(await request("search", { query: "星" }), [{ title: "星" }]);

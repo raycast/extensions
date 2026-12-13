@@ -40,10 +40,6 @@ type Results = {
   week: {
     ms: number;
     plays: number;
-    artists: number;
-    weekdays: number[];
-    top: string | null;
-    tracks: { song: Song; plays: number }[];
   };
   devices: {
     id: string;
@@ -82,7 +78,7 @@ export function request<K extends keyof Results>(
 ): Promise<Results[K]> {
   return new Promise((resolve, reject) => {
     const socket = createConnection({
-      path: join(homedir(), ".nori-raycast", "active"),
+      path: join(homedir(), ".nori-api", "active"),
       allowHalfOpen: true,
     });
     socket.setEncoding("utf8");
@@ -99,7 +95,7 @@ export function request<K extends keyof Results>(
     socket.once("error", (e: NodeJS.ErrnoException) =>
       reject(
         e.code
-          ? new Error("Open nori with the Raycast bridge and select a profile.")
+          ? new Error("Open nori and enable Local API in Settings → Library.")
           : e,
       ),
     );
@@ -126,12 +122,14 @@ export function time(ms: number) {
 
 export function watch(what: "outputs" | "player", refresh: () => void) {
   const socket = createConnection({
-    path: join(homedir(), ".nori-raycast", "active"),
+    path: join(homedir(), ".nori-api", "active"),
   });
   socket.on("connect", () => socket.write("watch-" + what + "\n"));
   socket.on("data", refresh);
+  socket.once("end", refresh);
   socket.on("error", () => socket.destroy());
   return () => {
+    socket.off("end", refresh);
     socket.destroy();
   };
 }
