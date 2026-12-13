@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, type LaunchProps, List } from "@raycast/api";
 import { useMailList } from "./components/useMailList";
 import { useState } from "react";
 import { getNow, markDone, tickOffTodo } from "./bridge/modes";
@@ -17,7 +17,7 @@ import { useWebBase, web } from "./components/web";
 import Updates from "./updates";
 import { keyFor } from "./components/keys";
 
-export default function Now() {
+export default function Now({ launchContext }: LaunchProps<{ launchContext: { itemId: string } }>) {
   const [account, setAccount] = useState<string>();
   const { data, error, isLoading, revalidate } = useMailList(getNow, [account]);
   const badge = useAccountBadge(account);
@@ -38,6 +38,7 @@ export default function Now() {
   return (
     <List
       isLoading={isLoading || search.isLoading || sync.syncing}
+      selectedItemId={now ? launchContext?.itemId : undefined}
       searchBarPlaceholder="Filter Now and search all mail"
       searchBarAccessory={<AccountDropdown onChange={setAccount} />}
       actions={
@@ -66,6 +67,7 @@ export default function Now() {
           .map(({ row, why }) => (
             <List.Item
               key={`person-${row.thread_id}`}
+              id={row.thread_id}
               icon={senderFace(row.counterparty_name, row.counterparty_email)}
               title={row.counterparty_name ?? row.counterparty_email}
               subtitle={row.subject}
@@ -131,6 +133,7 @@ export default function Now() {
           .map(({ todo, why }) => (
             <List.Item
               key={`todo-${todo.id}`}
+              id={todo.id}
               icon={todo.overdue ? { source: Icon.Alarm, tintColor: Color.Red } : Icon.Circle}
               title={todo.title}
               subtitle={todo.when_label ?? undefined}

@@ -108,6 +108,48 @@
       "icon": "command-archive.png"
     }
   ],
+  "widgets": [
+    {
+      "name": "mail-overview",
+      "title": "Mail Overview",
+      "description": "Check the counts for people waiting on you, tasks due soon and messages in your latest digest.",
+      "icon": "command-now.png"
+    },
+    {
+      "name": "your-turn",
+      "title": "Your Turn",
+      "description": "See the first three conversations in Now and jump to one in Raycast.",
+      "icon": "command-messages.png",
+      "preferences": [
+        {
+          "name": "showNames",
+          "type": "checkbox",
+          "title": "Sender Names",
+          "label": "Show sender names",
+          "description": "Raycast saves the last card to disk, including any names you show.",
+          "required": false,
+          "default": false
+        }
+      ]
+    },
+    {
+      "name": "due-soon",
+      "title": "Due Soon",
+      "description": "See when to act on the first three tasks in Now and open a task in Raycast.",
+      "icon": "command-todo.png",
+      "preferences": [
+        {
+          "name": "showTaskTitles",
+          "type": "checkbox",
+          "title": "Task Titles",
+          "label": "Show task titles",
+          "description": "Raycast saves the last card to disk, including any titles you show.",
+          "required": false,
+          "default": false
+        }
+      ]
+    }
+  ],
   "preferences": [
     {
       "name": "dataDirectory",
@@ -118,7 +160,7 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.15.1",
+    "@raycast/api": "2.16.0",
     "@raycast/utils": "^2.3.3",
     "turndown": "^7.2.4"
   },

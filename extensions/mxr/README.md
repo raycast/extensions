@@ -27,6 +27,22 @@ You can try the extension without connecting an account. If you already have a d
 
 While the demo runs, the CLI uses sample mail. Raycast uses the folder you picked. When you finish, run `mxr demo stop` and restore the previous folder. If the field was blank, clear it.
 
+## Add a widget to Root Search
+
+In Raycast 2.16 or later, run **Manage Widgets** and click a widget below **Add Widgets**. Click **Done**, then open Raycast with an empty search bar.
+
+| Widget | What you see | What a click does |
+| --- | --- | --- |
+| Mail Overview | Counts for people waiting on you, tasks due soon and messages in the latest digest | Opens Messages, To Do or Updates for that count |
+| Your Turn | When the first three conversations in Now arrived | Selects the conversation in Now |
+| Due Soon | When to act on the first three tasks in Now | Selects the task in Now |
+
+All three widgets use the local copy of mail across your accounts. To refresh a widget, select it, press **⌘K** and choose **Refresh**. A widget never marks mail as read or completes a task.
+
+Raycast saves the last card to disk. **Your Turn** hides names and **Due Soon** hides task titles by default. If you want those details on the card, use **Configure Widget** in the widget’s action menu.
+
+![All three widgets in Raycast with sender names and task titles enabled for sample mail](media/widgets.jpg)
+
 ## Pick a command
 
 ![Now shows who needs a reply, what is due and which updates need a look](media/now.jpg)
@@ -49,6 +65,6 @@ Press **⌘K** for actions on the selected item. **⌘D** opens the reading pane
 
 ## Where the data goes
 
-The extension connects to the mxr daemon on this Mac. It reads connection details from `~/Library/Application Support/mxr` unless you choose another data folder. It remembers which reading panes you opened. It keeps mail and sign-in codes out of Raycast’s persistent cache. Copy Latest Code uses Raycast’s concealed clipboard option.
+The extension connects to the mxr daemon on this Mac. It reads connection details from `~/Library/Application Support/mxr` unless you choose another data folder. It remembers which reading panes you opened. The commands keep mail and sign-in codes out of Raycast’s persistent cache. Copy Latest Code uses Raycast’s concealed clipboard option.
 
 If a command cannot connect, start mxr and check the data folder. See the [Raycast guide](https://mxr.sh/guides/raycast/) for shortcuts, replies and settings.

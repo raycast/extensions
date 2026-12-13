@@ -11,14 +11,14 @@ import type {
   UpdatesDigest,
 } from "./types";
 
-function read<T>(path: string, account: string | undefined): Promise<T> {
-  if (!account) return request<T>(path);
+function read<T>(path: string, account: string | undefined, signal?: AbortSignal): Promise<T> {
+  if (!account) return request<T>(path, { signal });
   const separator = path.includes("?") ? "&" : "?";
-  return request<T>(`${path}${separator}account=${encodeURIComponent(account)}`);
+  return request<T>(`${path}${separator}account=${encodeURIComponent(account)}`, { signal });
 }
 
-export async function getNow(account?: string): Promise<NowData> {
-  return (await read<Reply<"Now">>("/api/v1/mail/now", account)).now;
+export async function getNow(account?: string, signal?: AbortSignal): Promise<NowData> {
+  return (await read<Reply<"Now">>("/api/v1/mail/now", account, signal)).now;
 }
 
 export interface MessagesFilter {
