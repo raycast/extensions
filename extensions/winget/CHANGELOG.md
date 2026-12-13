@@ -1,6 +1,6 @@
 # WinGet Changelog
 
-## [Elevated Upgrade All] - {PR_MERGE_DATE}
+## [Elevated Upgrade All] - 2026-12-13
 
 ### Added
 - Optional **Run Upgrade All as Administrator** preference and **Upgrade All as Administrator** action that requests UAC approval once for the entire batch rather than prompting per package
