@@ -1,0 +1,68 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "pocketry",
+  "title": "Pocketry",
+  "description": "Search and paste your Pocketry clipboard history, and send text to the Pocketry Mac app as a suggestion.",
+  "icon": "icon.png",
+  "author": "trueheading",
+  "platforms": ["macOS"],
+  "categories": ["Productivity"],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "search-history",
+      "title": "Search Clipboard History",
+      "subtitle": "Pocketry",
+      "description": "Find an entry in your Pocketry history and paste or copy it.",
+      "mode": "view"
+    },
+    {
+      "name": "recent-copies",
+      "title": "Recent Copies",
+      "subtitle": "Pocketry",
+      "description": "The last things you copied, newest first.",
+      "mode": "view"
+    },
+    {
+      "name": "paste-latest",
+      "title": "Paste Latest Copy",
+      "subtitle": "Pocketry",
+      "description": "Pastes the most recent text entry into the app in front.",
+      "mode": "no-view"
+    },
+    {
+      "name": "suggest-entry",
+      "title": "Suggest Entry",
+      "subtitle": "Pocketry",
+      "description": "Sends text to Pocketry as a suggestion; it is saved only when you choose Add in the Pocketry window.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "cliPath",
+      "title": "pocketry-cli path",
+      "description": "The command-line tool inside the Pocketry app. Settings > Share history with other apps > Copy command path.",
+      "type": "textfield",
+      "required": false,
+      "default": "/Applications/Pocketry.app/Contents/MacOS/pocketry-cli"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.100.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/node": "^22.15.3",
+    "@types/react": "^19.1.2",
+    "eslint": "^9.26.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
