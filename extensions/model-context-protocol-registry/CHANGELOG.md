@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Elaichi MCP Server] - {PR_MERGE_DATE}
+## [Add Elaichi MCP Server] - 2026-12-13
 
 - Add Elaichi to the official registry: a hosted MCP gateway that reaches 1300+ apps, such as Salesforce, HubSpot and Slack, with each person's own permissions and an audit log. Hosted Streamable HTTP server at https://api.elaichi.ai/mcp with OAuth sign-in (PKCE, dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
