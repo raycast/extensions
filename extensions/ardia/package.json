@@ -115,7 +115,7 @@
       "arguments": [
         {
           "name": "url",
-          "placeholder": "URL or search",
+          "placeholder": "URL or Search",
           "type": "text",
           "required": false
         }
