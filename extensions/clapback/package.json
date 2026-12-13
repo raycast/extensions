@@ -42,23 +42,6 @@
   ],
   "preferences": [
     {
-      "name": "appKey",
-      "title": "Developer Key",
-      "description": "Only for Clapback's developer: the Worker's APP_SHARED_SECRET. Leave empty.",
-      "type": "password",
-      "required": false,
-      "placeholder": "Leave empty"
-    },
-    {
-      "name": "apiUrl",
-      "title": "API URL",
-      "description": "Where the Clapback Worker runs.",
-      "type": "textfield",
-      "required": false,
-      "default": "https://clapback.meme",
-      "placeholder": "https://clapback.meme"
-    },
-    {
       "name": "font",
       "title": "Caption Font",
       "description": "Like the app's setting: Auto picks per template.",

@@ -3,6 +3,9 @@
 Memes that reply to whatever is on your screen. Select a chat, a tweet or any picture and Clapback writes 8 captioned
 memes that answer it, ready to copy or paste.
 
+**Pricing:** your first 5 meme batches are free. Unlimited use is $9.99 a month, paid through Stripe:
+[Clapback for Raycast ↗](https://clapback.meme/raycast/upgrade).
+
 ## Commands
 
 - **Make Meme from Screenshot**: select part of the screen, then pick a meme that replies to it.
@@ -24,7 +27,7 @@ In the grid:
 
 - **Free:** 5 meme batches, with no account or API key needed. One picture's 8 memes, or one More or Rewrite, is one
   batch.
-- **Clapback for Raycast:** $9.99/month for unlimited memes on up to 3 Macs, paid on the web through Stripe. After
+- **[Clapback for Raycast](https://clapback.meme/raycast/upgrade):** $9.99/month for unlimited memes on up to 3 Macs, paid on the web through Stripe. After
   paying, the thanks page shows your license key with an **Open in Raycast** button that activates it.
 
 ## Setup
