@@ -1,6 +1,6 @@
 # Corsair Changelog
 
-## [Work With Corsair as It Is Today] - {PR_MERGE_DATE}
+## [Work With Corsair as It Is Today] - 2026-12-13
 
 - Remove My Items, Add Item, Items Needing You, Search Routines and Create Routine. Corsair no longer offers to-dos and routines through these tools, so the commands had stopped working.
 - Search Memories and Save Memory use Corsair's current `memory` tool. Memories are kept in a Corsair repo, which most accounts don't have yet; without one, the commands say so instead of failing.
