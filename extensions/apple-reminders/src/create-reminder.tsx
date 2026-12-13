@@ -107,7 +107,14 @@ export function CreateReminderForm({ draftValues, listId, mutate }: CreateRemind
   const titleNlpStrippedTitleRef = useRef<string | null>(initialTitleNlpRef.current?.strippedTitle ?? null);
   const dueDateSetByTitleNlpRef = useRef<boolean>(Boolean(initialTitleNlpRef.current));
   const dueDateManuallySetRef = useRef<boolean>(Boolean(draftValues?.dueDate));
-  const recurrenceSourceRef = useRef<"title" | "date" | null>(initialTitleNlpRef.current?.recurrence ? "title" : null);
+  const recurrenceSourceRef = useRef<"title" | "date" | "manual" | null>(
+    initialTitleNlpRef.current?.recurrence ? "title" : null,
+  );
+  const lastTitleRecurrenceKeyRef = useRef<string | null>(
+    initialTitleNlpRef.current?.recurrence
+      ? `${initialTitleNlpRef.current.recurrence.frequency}:${initialTitleNlpRef.current.recurrence.interval}:${initialTitleNlpRef.current.recurrence.matchedText.toLowerCase()}`
+      : null,
+  );
 
   const defaultList = data?.lists.find((list) => list.isDefault);
 
@@ -134,9 +141,7 @@ export function CreateReminderForm({ draftValues, listId, mutate }: CreateRemind
 
   async function submitReminder(values: CreateReminderValues, options?: SubmitOptions) {
     try {
-      const strippedTitle =
-        dueDateSetByTitleNlpRef.current && !dateText.trim() ? titleNlpStrippedTitleRef.current : null;
-      const resolvedTitle = strippedTitle?.trim() || values.title;
+      const resolvedTitle = titleNlpStrippedTitleRef.current?.trim() || values.title;
 
       const payload: NewReminder = {
         title: resolvedTitle,
@@ -233,6 +238,7 @@ export function CreateReminderForm({ draftValues, listId, mutate }: CreateRemind
       dueDateSetByTitleNlpRef.current = false;
       dueDateManuallySetRef.current = false;
       recurrenceSourceRef.current = null;
+      lastTitleRecurrenceKeyRef.current = null;
       setValue("dueDate", selectTodayAsDefault ? addMilliseconds(startOfToday(), 1) : null);
 
       focus("title");
@@ -284,16 +290,32 @@ export function CreateReminderForm({ draftValues, listId, mutate }: CreateRemind
     itemProps.title.onChange?.(value);
 
     const { title: strippedTitle, dueDate, recurrence } = extractTitleDateAndRecurrence(value);
+    const nextRecurrenceKey = recurrence
+      ? `${recurrence.frequency}:${recurrence.interval}:${recurrence.matchedText.toLowerCase()}`
+      : null;
+
+    if (dueDate || recurrence) {
+      titleNlpStrippedTitleRef.current = strippedTitle;
+    } else {
+      titleNlpStrippedTitleRef.current = null;
+    }
+
     if (recurrenceSourceRef.current !== "date") {
-      if (recurrence) {
-        setValue("isRecurring", true);
-        setValue("frequency", recurrence.frequency);
-        setValue("interval", recurrence.interval.toString());
-        recurrenceSourceRef.current = "title";
-      } else if (recurrenceSourceRef.current === "title") {
-        setValue("isRecurring", false);
-        recurrenceSourceRef.current = null;
+      const schedulePhraseChanged = nextRecurrenceKey !== lastTitleRecurrenceKeyRef.current;
+      if (recurrenceSourceRef.current !== "manual" || schedulePhraseChanged) {
+        lastTitleRecurrenceKeyRef.current = nextRecurrenceKey;
+        if (recurrence) {
+          setValue("isRecurring", true);
+          setValue("frequency", recurrence.frequency);
+          setValue("interval", recurrence.interval.toString());
+          recurrenceSourceRef.current = "title";
+        } else if (recurrenceSourceRef.current === "title" || recurrenceSourceRef.current === "manual") {
+          setValue("isRecurring", false);
+          recurrenceSourceRef.current = null;
+        }
       }
+    } else {
+      lastTitleRecurrenceKeyRef.current = nextRecurrenceKey;
     }
 
     if (dateText.trim() || dueDateManuallySetRef.current) {
@@ -302,12 +324,10 @@ export function CreateReminderForm({ draftValues, listId, mutate }: CreateRemind
 
     if (dueDate) {
       nlpParseRef.current = dueDate;
-      titleNlpStrippedTitleRef.current = strippedTitle;
       dueDateSetByTitleNlpRef.current = true;
       setValue("dueDate", dueDate.date);
     } else if (dueDateSetByTitleNlpRef.current) {
       nlpParseRef.current = null;
-      titleNlpStrippedTitleRef.current = null;
       dueDateSetByTitleNlpRef.current = false;
       setValue("dueDate", selectTodayAsDefault ? addMilliseconds(startOfToday(), 1) : null);
     }
@@ -315,7 +335,6 @@ export function CreateReminderForm({ draftValues, listId, mutate }: CreateRemind
 
   function handleDueDateTextChange(value: string) {
     setDateText(value);
-    titleNlpStrippedTitleRef.current = null;
     dueDateSetByTitleNlpRef.current = false;
 
     if (!value.trim()) {
@@ -442,7 +461,6 @@ export function CreateReminderForm({ draftValues, listId, mutate }: CreateRemind
             type={Form.DatePicker.Type.DateTime}
             onChange={(value) => {
               nlpParseRef.current = null;
-              titleNlpStrippedTitleRef.current = null;
               dueDateSetByTitleNlpRef.current = false;
               dueDateManuallySetRef.current = value !== null;
               itemProps.dueDate.onChange?.(value);
@@ -460,7 +478,7 @@ export function CreateReminderForm({ draftValues, listId, mutate }: CreateRemind
             {...itemProps.isRecurring}
             label="Is Recurring"
             onChange={(checked) => {
-              recurrenceSourceRef.current = null;
+              recurrenceSourceRef.current = "manual";
               itemProps.isRecurring.onChange?.(checked);
             }}
           />,
@@ -471,7 +489,7 @@ export function CreateReminderForm({ draftValues, listId, mutate }: CreateRemind
                   {...itemProps.frequency}
                   title="Frequency"
                   onChange={(val) => {
-                    recurrenceSourceRef.current = null;
+                    recurrenceSourceRef.current = "manual";
                     itemProps.frequency.onChange?.(val);
                   }}
                 >
@@ -488,7 +506,7 @@ export function CreateReminderForm({ draftValues, listId, mutate }: CreateRemind
                   title="Interval"
                   placeholder="1"
                   onChange={(val) => {
-                    recurrenceSourceRef.current = null;
+                    recurrenceSourceRef.current = "manual";
                     itemProps.interval.onChange?.(val);
                   }}
                 />,

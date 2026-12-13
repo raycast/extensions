@@ -236,7 +236,9 @@ export default function EditReminder({ reminder, mutate }: EditReminderProps) {
           setDateText("");
           setDateTextError(undefined);
           nlpParseRef.current = null;
-          recurrenceRef.current = null;
+          if (value === null) {
+            recurrenceRef.current = null;
+          }
           itemProps.dueDate.onChange?.(value);
         }}
       />

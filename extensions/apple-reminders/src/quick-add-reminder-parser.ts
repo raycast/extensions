@@ -98,8 +98,12 @@ export function resolveQuickAddReminder(
       ? reminder.recurrence
       : undefined;
 
+  let tagsFromNlpInput: string[] = [];
   if (!dueDate || !recurrence) {
-    const extracted = extractTitleDateAndRecurrence(inputText, now, dateFormatPreference);
+    const inputWithoutList = stripListMentions(inputText, mentionedList);
+    const inputTagsResult = extractTagsFromText(inputWithoutList);
+    tagsFromNlpInput = inputTagsResult.tags;
+    const extracted = extractTitleDateAndRecurrence(inputTagsResult.title, now, dateFormatPreference);
     if (!dueDate && extracted.dueDate) {
       dueDate = formatDueDate(extracted.dueDate);
       title = stripListMentions(extracted.title || title, mentionedList);
@@ -121,7 +125,7 @@ export function resolveQuickAddReminder(
   const extractedTags = extractTagsFromText(title);
   title = extractedTags.title;
   const initialTags = parseTags(reminder.tags);
-  const combinedTags = Array.from(new Set([...initialTags, ...extractedTags.tags]));
+  const combinedTags = Array.from(new Set([...initialTags, ...tagsFromNlpInput, ...extractedTags.tags]));
 
   return {
     ...reminder,

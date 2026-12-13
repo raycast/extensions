@@ -467,6 +467,33 @@ describe("Quick Add Natural Language Resolution with Tags", () => {
     assert.strictEqual(resolvedAiMissingRecurrence.dueDate, "2026-09-25T09:00:00.000Z");
     assert.deepStrictEqual(resolvedAiMissingRecurrence.recurrence, { frequency: "daily", interval: 1 });
   });
+
+  it("does not trigger recurrence from list names or hashtags", () => {
+    const fixedNow = new Date(2026, 8, 24, 12, 0, 0);
+    const resolvedList = resolveQuickAddReminder(
+      { title: "Buy milk #Daily" },
+      "Buy milk #Daily",
+      [
+        { id: "list-1", title: "Personal" },
+        { id: "list-daily", title: "Daily" },
+      ],
+      fixedNow,
+    );
+    assert.strictEqual(resolvedList.title, "Buy milk");
+    assert.strictEqual(resolvedList.listId, "list-daily");
+    assert.strictEqual(resolvedList.dueDate, undefined);
+    assert.strictEqual(resolvedList.recurrence, undefined);
+
+    const resolvedTag = resolveQuickAddReminder(
+      { title: "Buy milk #daily" },
+      "Buy milk #daily",
+      [{ id: "list-1", title: "Personal" }],
+      fixedNow,
+    );
+    assert.strictEqual(resolvedTag.title, "Buy milk");
+    assert.deepStrictEqual(resolvedTag.tags, ["daily"]);
+    assert.strictEqual(resolvedTag.recurrence, undefined);
+  });
 });
 
 describe("Reminder List Item Tag Display", () => {
