@@ -396,7 +396,7 @@
     {
       "name": "save-webpage",
       "title": "Save Webpage",
-      "description": "Saves a web page or article to the computer: as a Markdown note with its text, links and images, or as one self-contained HTML file. Use it only when asked to save, keep, archive or download a page; to read or summarize one, use read-link"
+      "description": "Saves a web page or article as a Markdown note with its text, links and images. For HTML, use the manual Download command. Use it only when asked to save, keep, archive or download a page; to read or summarize one, use read-link"
     },
     {
       "name": "download-images",
@@ -850,7 +850,7 @@
     }
   ],
   "ai": {
-    "instructions": "Match the language of the user's message, not of the tool output: an English message gets an English reply, a German one German, a Czech one Czech. When the user gives a link as a source — to answer from, summarize, quote, compare or check — read it with read-link before answering, and answer from what it returns rather than from memory. After downloading a video or its audio, always link the file with [<video title>](<download path>), so the user can easily open it. To save a web page or article to the computer call save-webpage, passing a format only when the user named one (Markdown or HTML), and link the saved file with [<file name>](<saved path>). To download the pictures of a social post or a gallery call download-images, and link the folder it returns. Reading a link saves nothing: call save-webpage, download-images or download-video only when the user asked to save or download. To summarize a link or answer anything about what it says, call read-link once — it returns the details too, so don't also call get-link-info. Call get-link-info only for how a link is doing (views, likes, comments) or basic facts about it. When answering from a video's transcript, show when things are said: the timestamp itself is the link text, like [4:05](https://www.youtube.com/watch?v=ID&t=245s), using the link format the tool output shows — never hide the link behind other words — and every point of a video summary gets its timestamp. For posts and articles there are no timestamps — name the source instead (\"the post's caption\", \"the article\"). Only state what the tool output supports.",
+    "instructions": "Match the language of the user's message, not of the tool output: an English message gets an English reply, a German one German, a Czech one Czech. When the user gives a link as a source — to answer from, summarize, quote, compare or check — read it with read-link before answering, and answer from what it returns rather than from memory. After downloading a video or its audio, always link the file with [<video title>](<download path>), so the user can easily open it. To save a page or article as Markdown, call save-webpage and link the saved file with [<file name>](<saved path>). For HTML, do not call save-webpage. Tell the user to open Download and choose Complete or Lightweight. To download the pictures of a social post or a gallery call download-images, and link the folder it returns. Reading a link saves nothing: call save-webpage, download-images or download-video only when the user asked to save or download. To summarize a link or answer anything about what it says, call read-link once — it returns the details too, so don't also call get-link-info. Call get-link-info only for how a link is doing (views, likes, comments) or basic facts about it. When answering from a video's transcript, show when things are said: the timestamp itself is the link text, like [4:05](https://www.youtube.com/watch?v=ID&t=245s), using the link format the tool output shows — never hide the link behind other words — and every point of a video summary gets its timestamp. For posts and articles there are no timestamps — name the source instead (\"the post's caption\", \"the article\"). Only state what the tool output supports.",
     "skills": [
       {
         "name": "summarize-link",
@@ -1053,8 +1053,7 @@
           {
             "callsTool": {
               "arguments": {
-                "url": "https://www.nasa.gov/news-release/nasa-awards-orbital-safety-analysis-support-services-contract/",
-                "format": "markdown"
+                "url": "https://www.nasa.gov/news-release/nasa-awards-orbital-safety-analysis-support-services-contract/"
               },
               "name": "save-webpage"
             }

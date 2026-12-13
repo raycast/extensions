@@ -33,7 +33,7 @@ export default function DownloadLimits() {
 
   return (
     <Widget.Stats
-      isLoading={isLoading && !stats}
+      isLoading={isLoading}
       actions={
         <ActionPanel>
           <Action title="Change Limits in Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />

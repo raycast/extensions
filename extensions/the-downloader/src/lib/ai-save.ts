@@ -20,24 +20,6 @@ export function aiLink(value: unknown): string {
   return url;
 }
 
-/** How a web page is saved: the Markdown note, or one .html file with or without its scripts. */
-export type WebpageMode = "markdown" | "complete" | "lightweight";
-
-/**
- * The save mode for a page the AI was asked to save. `format` is what the
- * model passed: "markdown", "html", or nothing for the user's own default
- * (Webpage: Save Mode). "html" keeps the user's HTML mode when that is the
- * default, and is the complete page otherwise.
- */
-export function aiWebpageMode(format: unknown, preference: string | undefined): WebpageMode {
-  const saved: WebpageMode =
-    preference === "markdown" || preference === "lightweight" || preference === "complete" ? preference : "complete";
-  const asked = typeof format === "string" ? format.trim().toLowerCase() : "";
-  if (asked === "markdown" || asked === "md") return "markdown";
-  if (asked === "html") return saved === "markdown" ? "complete" : saved;
-  return saved;
-}
-
 /** What each tool does, to point a link at the one that takes it. */
 const TOOL_FOR: Record<SourceType, string> = {
   video: "download-video (the video or its audio)",

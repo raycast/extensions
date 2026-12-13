@@ -23,7 +23,7 @@ export default function DownloadStats() {
 
   return (
     <Widget.Stats
-      isLoading={isLoading && !stats}
+      isLoading={isLoading}
       actions={
         <ActionPanel>
           <Action title="Open Download History" icon={Icon.Clock} onAction={() => openCommand("history")} />

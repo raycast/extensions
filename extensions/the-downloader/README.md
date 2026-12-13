@@ -38,12 +38,12 @@ Chat About Link's settings also set the **Answer Style** (Balanced, Short with a
 In Raycast AI Chat, mention **@the-downloader** to read any link you give it as a source (`read-link`: a video's timestamped transcript, a post's caption or an article) or get its details and statistics (`get-link-info`), and to save what a link holds — each of these asks first and says where the file goes:
 
 - `download-video` — a video, or only its audio as MP3, M4A, Opus, FLAC or WAV; also a video posted on Reddit, Imgur, Tumblr, Flickr, Pinterest or Instagram.
-- `save-webpage` — a page or article as a Markdown note, or as one self-contained HTML file (your **Webpage: Save Mode** unless you name one).
+- `save-webpage` — a page or article as a Markdown note, regardless of **Webpage: Save Mode**. To save HTML, open **Download** and choose **Complete** or **Lightweight**.
 - `download-images` — the images of a social post or a gallery.
 
 A download asked for through Raycast AI runs like one from the Download command: with the same limits and pauses, and with your browser's login exactly where that command would use it (see [BROWSER_COOKIES.md](https://github.com/raycast/extensions/blob/main/extensions/the-downloader/BROWSER_COOKIES.md)). Reading a video for an answer uses no login. The extension also includes three Skills: **Summarize Link**, **Study Notes** and **Performance Check**.
 
-Paste the link into AI Chat directly. The optional Recent Links mention is not registered in this cross-platform build. Browser-backed posts are read again rather than shared through the link cache. Post conversations are separated by browser profile.
+Paste the link into AI Chat directly. The optional Recent Links mention is not registered in this cross-platform build. Browser-backed posts are read again rather than shared through the link cache. Post conversations are separated by browser profile. Open **Earlier Post Chats** in Chat About Link to read or copy conversations saved before profile separation. They are never added to a new chat. **Delete All Chats** clears all profiles and earlier conversations.
 
 Privacy: when `read-link` or `get-link-info` can't read an article (it blocks apps, is gone or needs JavaScript), they look up its saved copy on the Internet Archive automatically, which sends the link to archive.org. Saving or copying a webpage as Markdown does the same when the page blocks apps or is gone. In Chat About Link that only happens when you choose **Read Archived Copy**.
 

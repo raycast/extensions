@@ -44,6 +44,10 @@ function postScope(spec: string): string {
   return `post-v2:${spec ? createHash("sha256").update(spec).digest("hex") : "guest"}:`;
 }
 
+export function isEarlierPostChat(chat: { key: string; kind?: LinkKind }): boolean {
+  return chat.kind === "post" && !chat.key.startsWith("post-v2:");
+}
+
 export function visibleChats<Chat extends { key: string; kind?: LinkKind }>(chats: Chat[]): Chat[] {
   const login = postLogin();
   const scope = postScope(login.spec);
