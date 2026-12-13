@@ -1,6 +1,6 @@
 # Waktu Solat Changelog
 
-## [Widgets and Prayer Preferences Addition + Bug Fixes] - {PR_MERGE_DATE}
+## [Widgets and Prayer Preferences Addition + Bug Fixes] - 2026-12-13
 
 - Add Root Search widgets for a current-prayer countdown and today's prayer schedule.
 - Add a preference to show or hide Imsak across commands and widgets.
