@@ -40,7 +40,7 @@
       "name": "menu-bar",
       "title": "Menu Bar Status",
       "subtitle": "SolidPing",
-      "description": "Show a green or red indicator in the menu bar, with the open incidents and the failing checks.",
+      "description": "Show the status in the menu bar: green when all checks are up, orange when a check fails without an open incident, red with the number of open incidents.",
       "mode": "menu-bar",
       "interval": "1m"
     },
@@ -89,7 +89,6 @@
     "@types/react": "^19.3.0",
     "eslint": "^9.39.5",
     "prettier": "^3.6.2",
-    "tsx": "^4.20.0",
     "typescript": "^5.9.3"
   },
   "scripts": {
@@ -98,7 +97,6 @@
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
     "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
-    "publish": "npx @raycast/api@latest publish",
-    "test:api": "tsx scripts/smoke-test.ts"
+    "publish": "npx @raycast/api@latest publish"
   }
 }

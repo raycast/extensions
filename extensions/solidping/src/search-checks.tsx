@@ -1,8 +1,9 @@
-import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Keyboard, List } from "@raycast/api";
 import { useCachedPromise, usePromise } from "@raycast/utils";
 import { useState } from "react";
 
 import { CheckDetail } from "./components/check-detail";
+import { ErrorActions } from "./components/error-actions";
 import { checkTarget, displayStatus, formatDuration, formatPeriod, isFailing, statusLabel } from "./lib/format";
 import { checkStatusIcon, checkStatusTag, getClient } from "./lib/raycast";
 import { Check } from "./lib/types";
@@ -21,7 +22,7 @@ export default function SearchChecks() {
   const { data: dashboardUrl } = usePromise(() => client.dashboardUrl(), [], {
     onError: () => undefined,
   });
-  const { data, isLoading, revalidate } = useCachedPromise(() => client.listChecks(), [], {
+  const { data, error, isLoading, revalidate } = useCachedPromise(() => client.listChecks(), [], {
     keepPreviousData: true,
     failureToastOptions: { title: "Could not load checks" },
   });
@@ -44,11 +45,20 @@ export default function SearchChecks() {
         </List.Dropdown>
       }
     >
-      <List.EmptyView
-        icon={Icon.MagnifyingGlass}
-        title={data?.length ? "No matching checks" : "No checks yet"}
-        description={data?.length ? undefined : "Create one with the Create Check command."}
-      />
+      {error && !data ? (
+        <List.EmptyView
+          icon={{ source: Icon.Warning, tintColor: Color.Red }}
+          title="Could not load checks"
+          description={error.message}
+          actions={<ErrorActions onRetry={revalidate} />}
+        />
+      ) : (
+        <List.EmptyView
+          icon={Icon.MagnifyingGlass}
+          title={data?.length ? "No matching checks" : "No checks yet"}
+          description={data?.length ? undefined : "Create one with the Create Check command."}
+        />
+      )}
       {checks.map((check) => (
         <CheckItem key={check.uid} check={check} dashboardUrl={dashboardUrl} onRefresh={revalidate} />
       ))}
@@ -62,7 +72,7 @@ function CheckItem(props: { check: Check; dashboardUrl?: string; onRefresh: () =
   const url = dashboardUrl ? `${dashboardUrl}/checks/${check.uid}` : undefined;
   const last = check.lastResult;
   const accessories: List.Item.Accessory[] = [{ tag: check.type.toUpperCase(), tooltip: "Check type" }];
-  if (last?.durationMs !== undefined) {
+  if (last?.durationMs !== undefined && last.status === "up") {
     accessories.push({ text: formatDuration(last.durationMs), tooltip: "Last response time" });
   }
   accessories.push({ tag: checkStatusTag(check), tooltip: `Every ${formatPeriod(check.period)}` });
@@ -92,7 +102,10 @@ function CheckItem(props: { check: Check; dashboardUrl?: string; onRefresh: () =
               <Action.CopyToClipboard
                 title="Copy Target"
                 content={target}
-                shortcut={Keyboard.Shortcut.Common.CopyDeeplink}
+                shortcut={{
+                  macOS: { modifiers: ["cmd", "shift"], key: "t" },
+                  Windows: { modifiers: ["ctrl", "shift"], key: "t" },
+                }}
               />
             )}
             <Action.CopyToClipboard title="Copy Slug" content={check.slug} />

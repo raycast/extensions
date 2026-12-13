@@ -9,7 +9,7 @@ import {
   open,
   openExtensionPreferences,
 } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
 
 import { isFailing } from "./lib/format";
 import { checkStatusIcon, getClient, incidentIcon, incidentTitle } from "./lib/raycast";
@@ -30,6 +30,14 @@ async function loadSummary(): Promise<Summary> {
     client.listChecks(),
   ]);
   return { dashboardUrl, incidents, failing: checks.filter(isFailing), total: checks.filter((c) => c.enabled).length };
+}
+
+async function openCommand(name: string) {
+  try {
+    await launchCommand({ name, type: LaunchType.UserInitiated });
+  } catch (error) {
+    await showFailureToast(error, { title: "Could not open the command (is it enabled in Raycast?)" });
+  }
 }
 
 export default function MenuBar() {
@@ -107,12 +115,12 @@ export default function MenuBar() {
         <MenuBarExtra.Item
           title="Search Checks"
           icon={Icon.MagnifyingGlass}
-          onAction={() => launchCommand({ name: "search-checks", type: LaunchType.UserInitiated })}
+          onAction={() => openCommand("search-checks")}
         />
         <MenuBarExtra.Item
           title="Active Incidents"
           icon={Icon.ExclamationMark}
-          onAction={() => launchCommand({ name: "active-incidents", type: LaunchType.UserInitiated })}
+          onAction={() => openCommand("active-incidents")}
         />
         <MenuBarExtra.Item title="Preferences…" icon={Icon.Gear} onAction={() => openExtensionPreferences()} />
       </MenuBarExtra.Section>

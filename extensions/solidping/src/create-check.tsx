@@ -83,7 +83,7 @@ export default function CreateCheck() {
           <Form.Dropdown.Item key={p.value} value={p.value} title={p.title} />
         ))}
       </Form.Dropdown>
-      <Form.Description text="SSL certificate checks run at most every hour and domain expiry checks at most every 6 hours." />
+      <Form.Description text="SSL certificate checks need an interval of 1 hour or more, domain expiry checks 6 hours or more." />
     </Form>
   );
 }

@@ -2,6 +2,7 @@ import { Action, ActionPanel, Alert, Color, confirmAlert, Icon, Keyboard, List, 
 import { showFailureToast, useCachedPromise, usePromise } from "@raycast/utils";
 import { useState } from "react";
 
+import { ErrorActions } from "./components/error-actions";
 import { capitalize } from "./lib/format";
 import { getClient, incidentIcon, incidentTitle } from "./lib/raycast";
 import { Incident } from "./lib/types";
@@ -16,7 +17,7 @@ export default function ActiveIncidents() {
   const [state, setState] = useState("active");
   const client = getClient();
   const { data: dashboardUrl } = usePromise(() => client.dashboardUrl(), [], { onError: () => undefined });
-  const { data, isLoading, revalidate, mutate } = useCachedPromise(
+  const { data, error, isLoading, revalidate, mutate } = useCachedPromise(
     (s: string) => client.listIncidents(s, s === "active" ? 100 : 50),
     [state],
     { keepPreviousData: true, failureToastOptions: { title: "Could not load incidents" } },
@@ -56,11 +57,20 @@ export default function ActiveIncidents() {
         </List.Dropdown>
       }
     >
-      <List.EmptyView
-        icon={{ source: Icon.CheckCircle, tintColor: Color.Green }}
-        title={state === "active" ? "No active incidents" : "No resolved incidents"}
-        description={state === "active" ? "Everything is running fine." : undefined}
-      />
+      {error && !data ? (
+        <List.EmptyView
+          icon={{ source: Icon.Warning, tintColor: Color.Red }}
+          title="Could not load incidents"
+          description={error.message}
+          actions={<ErrorActions onRetry={revalidate} />}
+        />
+      ) : (
+        <List.EmptyView
+          icon={{ source: Icon.CheckCircle, tintColor: Color.Green }}
+          title={state === "active" ? "No active incidents" : "No resolved incidents"}
+          description={state === "active" ? "Everything is running fine." : undefined}
+        />
+      )}
       {(data ?? []).map((incident) => {
         const url = dashboardUrl ? `${dashboardUrl}/incidents/${incident.uid}` : undefined;
         const checkUrl = dashboardUrl && incident.checkUid ? `${dashboardUrl}/checks/${incident.checkUid}` : undefined;
@@ -94,7 +104,6 @@ export default function ActiveIncidents() {
                   <Action
                     title="Acknowledge"
                     icon={Icon.Eye}
-                    shortcut={{ macOS: { modifiers: ["cmd"], key: "k" }, Windows: { modifiers: ["ctrl"], key: "k" } }}
                     onAction={() => run(incident, "Acknowledging", () => client.acknowledgeIncident(incident.uid))}
                   />
                 )}
@@ -102,7 +111,6 @@ export default function ActiveIncidents() {
                   <Action
                     title="Remove Acknowledgement"
                     icon={Icon.EyeDisabled}
-                    shortcut={{ macOS: { modifiers: ["cmd"], key: "k" }, Windows: { modifiers: ["ctrl"], key: "k" } }}
                     onAction={() =>
                       run(incident, "Removing acknowledgement", () => client.unacknowledgeIncident(incident.uid))
                     }

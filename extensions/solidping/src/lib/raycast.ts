@@ -67,5 +67,5 @@ export function incidentIcon(incident: Incident): Image.ImageLike {
 }
 
 export function incidentTitle(incident: Incident): string {
-  return incident.title || incident.checkName || incident.checkSlug || `Incident #${incident.number ?? ""}`;
+  return incident.checkName || incident.title || incident.checkSlug || `Incident #${incident.number ?? ""}`;
 }
