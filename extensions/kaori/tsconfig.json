@@ -1,7 +1,6 @@
 {
   "include": [
     "src",
-    "test",
     "raycast-env.d.ts"
   ],
   "compilerOptions": {

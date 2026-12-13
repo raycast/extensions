@@ -1,17 +1,17 @@
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import {
   isSearchMode,
   parseDisplayItems,
   requestSearch,
   type DisplayItem,
   type SearchMode,
-} from './contract/search-client';
-import { DEFAULT_INBOX_PATH } from './contract/local';
-import { boundedUncacheableQuery, normalizeQuery, scrubTelemetryQuery } from './contract/query';
+} from "./contract/search-client";
+import { DEFAULT_INBOX_PATH } from "./contract/local";
+import { boundedUncacheableQuery, normalizeQuery, scrubTelemetryQuery } from "./contract/query";
 
-export const DEFAULT_API_URL = 'https://kaori.byungi.dev';
+export const DEFAULT_API_URL = "https://kaori.byungi.dev";
 export const DEBOUNCE_MS = 250;
 export const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 export const SEARCH_LIMIT = 16;
@@ -39,10 +39,10 @@ export function resolveApiUrl(raw: string | undefined): string {
   const value = raw?.trim() || DEFAULT_API_URL;
   const url = URL.canParse(value) ? new URL(value) : null;
   if (!url || !/^https?:\/\/[^/]/i.test(value) || url.username || url.password || /[?#\\\s]/.test(value)) {
-    throw new Error('Set API Base URL to an HTTP(S) address without credentials, a query or a fragment.');
+    throw new Error("Set API Base URL to an HTTP(S) address without credentials, a query or a fragment.");
   }
-  if (url.hostname === 'kaori.spanby.workers.dev') return DEFAULT_API_URL;
-  return url.href.replace(/\/+$/, '');
+  if (url.hostname === "kaori.spanby.workers.dev") return DEFAULT_API_URL;
+  return url.href.replace(/\/+$/, "");
 }
 
 export function readCached(cache: CacheLike, key: string, now = Date.now()): StoredEntry | null {
@@ -50,7 +50,7 @@ export function readCached(cache: CacheLike, key: string, now = Date.now()): Sto
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as Partial<StoredEntry>;
-    if (typeof parsed.expiresAt !== 'number' || parsed.expiresAt <= now || !isSearchMode(parsed.mode)) {
+    if (typeof parsed.expiresAt !== "number" || parsed.expiresAt <= now || !isSearchMode(parsed.mode)) {
       cache.remove(key);
       return null;
     }
@@ -75,10 +75,10 @@ export async function fetchSearch(opts: {
   const now = opts.now ?? Date.now;
   const limit = opts.limit ?? SEARCH_LIMIT;
   const baseUrl = resolveApiUrl(opts.baseUrl);
-  const lang = opts.lang || 'auto';
+  const lang = opts.lang || "auto";
   const locale = opts.locale ?? Intl.DateTimeFormat().resolvedOptions().locale;
   const q = normalizeQuery(opts.rawQuery);
-  const safe = q === '' || scrubTelemetryQuery(opts.rawQuery) !== null;
+  const safe = q === "" || scrubTelemetryQuery(opts.rawQuery) !== null;
   const key = `kaori:v2:${baseUrl}:${lang}:${locale}:${limit}:${q}`;
 
   if (safe) {
@@ -103,8 +103,8 @@ export async function fetchSearch(opts: {
 export function resolveInboxPath(targetPath?: string): string {
   const file = targetPath?.trim();
   if (!file) return DEFAULT_INBOX_PATH;
-  if (file.startsWith('~/')) return path.join(os.homedir(), file.slice(2));
-  if (!path.isAbsolute(file)) throw new Error('Use an absolute path or ~/ for the inbox file.');
+  if (file.startsWith("~/")) return path.join(os.homedir(), file.slice(2));
+  if (!path.isAbsolute(file)) throw new Error("Use an absolute path or ~/ for the inbox file.");
   return file;
 }
 
@@ -119,13 +119,13 @@ export function appendInboxEntry(
   const filePath = resolveInboxPath(targetPath);
   const record = {
     ts: (opts.now?.() ?? new Date()).toISOString(),
-    source: 'raycast',
+    source: "raycast",
     query: entry.query.trim(),
     ...(entry.text?.trim() ? { text: entry.text.trim() } : {}),
     ...(entry.note?.trim() ? { note: entry.note.trim() } : {}),
   };
-  if (!record.query && !record.text) throw new Error('Enter a query or kaomoji before saving to inbox.');
+  if (!record.query && !record.text) throw new Error("Enter a query or kaomoji before saving to inbox.");
   fs.mkdirSync(path.dirname(filePath), { recursive: true, mode: 0o700 });
-  fs.appendFileSync(filePath, JSON.stringify(record) + '\n', { mode: 0o600 });
+  fs.appendFileSync(filePath, JSON.stringify(record) + "\n", { mode: 0o600 });
   return filePath;
 }
