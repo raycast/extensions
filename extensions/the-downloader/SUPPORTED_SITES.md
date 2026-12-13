@@ -14,7 +14,7 @@ In the **Download** command you can also grab just a video's **thumbnail** image
 
 Handled by [gallery-dl](https://codeberg.org/mikf/gallery-dl) — Reddit, Imgur, Pixiv, DeviantArt, Flickr, Instagram and hundreds more.
 
-A post on Reddit, Imgur, Tumblr, Flickr, Pinterest or Instagram that is a video also offers **Video** and **Audio** (yt-dlp) next to **Image**. Instagram reels download as video.
+In the **Download** command, a post on Reddit, Imgur, Tumblr, Flickr, Pinterest or Instagram that is a video also offers **Video** and **Audio** (yt-dlp) next to **Image**. A post that only links a video on another site (a Reddit post of a YouTube video) stays an image post: paste the video's own link instead. Instagram reels download as video.
 
 Full list: <https://codeberg.org/mikf/gallery-dl/src/branch/master/docs/supportedsites.md>
 

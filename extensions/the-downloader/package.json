@@ -573,7 +573,7 @@
       "name": "videoCookies",
       "title": "Video: Browser Cookies",
       "label": "Use Cookies from Browser for Videos",
-      "description": "Give yt-dlp the browser chosen under Cookies from Browser too, for videos that need your login. Off by default: a site can limit an account that downloads a lot.",
+      "description": "Give yt-dlp the browser chosen under Cookies from Browser too, for videos that need your login. Off by default: a site can limit an account that downloads a lot. A video on an image gallery site (an Instagram reel, a Reddit video) uses that browser without it.",
       "type": "checkbox",
       "default": false,
       "required": false
