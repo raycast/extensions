@@ -1,6 +1,6 @@
 # Smart Folder Search Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-13
 
 - Search Smart Folders command that lists the smart folders saved in Finder
 - Show the files a smart folder finds, newest first, 100 at a time
