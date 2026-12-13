@@ -201,7 +201,7 @@ export function ObjectList(props: {
         key={`grid:${datasetKey}`}
         columns={mediaGridColumns}
         aspectRatio="4/3"
-        fit={props.topOfMind ? Grid.Fit.Contain : Grid.Fit.Fill}
+        fit={Grid.Fit.Fill}
         filtering={false}
         isLoading={isLoading}
         onSearchTextChange={setSearchText}
@@ -227,7 +227,7 @@ export function ObjectList(props: {
           const preview = props.topOfMind
             ? (thumbnailUrl ??
               screenshotUrl ?? {
-                source: getObjectKind(item) === "note" ? Icon.Pencil : Icon.Bookmark,
+                source: getObjectKind(item) === "note" ? "grid-pencil.svg" : "grid-bookmark.svg",
                 tintColor: Color.SecondaryText,
               })
             : getObjectPreviewSource(item, { screenshotUrl, thumbnailUrl });
