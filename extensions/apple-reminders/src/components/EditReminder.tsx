@@ -29,6 +29,7 @@ export default function EditReminder({ reminder, mutate }: EditReminderProps) {
   const initialNotesData = extractTagsFromNotes(reminder.notes);
   const initialDueDate = parseReminderDueDate(reminder.dueDate);
   const [dateText, setDateText] = useState("");
+  const [dateTextError, setDateTextError] = useState<string | undefined>();
   const nlpParseRef = useRef<ParsedDueDate | null>(null);
 
   const { itemProps, handleSubmit, setValue } = useForm<{
@@ -40,6 +41,15 @@ export default function EditReminder({ reminder, mutate }: EditReminderProps) {
     listId: string;
   }>({
     async onSubmit(values) {
+      if (dateTextError) {
+        await showToast({
+          style: Toast.Style.Failure,
+          title: "Invalid date",
+          message: dateTextError,
+        });
+        return;
+      }
+
       try {
         const newNotes = applyTagsToNotes(values.notes, values.tags) ?? "";
         const titleOrNotesChanged = values.title !== reminder.title || newNotes !== (reminder.notes ?? "");
@@ -155,12 +165,19 @@ export default function EditReminder({ reminder, mutate }: EditReminderProps) {
     setDateText(value);
 
     if (!value.trim()) {
+      setDateTextError(undefined);
       nlpParseRef.current = null;
       setValue("dueDate", null);
       return;
     }
 
     const { dueDate, parsedDueDate } = resolveDueDateFromNlp(value);
+    if (!dueDate) {
+      setDateTextError("Could not recognize date or time");
+      return;
+    }
+
+    setDateTextError(undefined);
     nlpParseRef.current = parsedDueDate;
     setValue("dueDate", dueDate);
   }
@@ -179,6 +196,7 @@ export default function EditReminder({ reminder, mutate }: EditReminderProps) {
         title="Date"
         placeholder="tomorrow 12:00 AM, in 2 hours, Friday 3pm"
         value={dateText}
+        error={dateTextError}
         onChange={handleDueDateTextChange}
         info="Type a natural language date and time (e.g. 'tomorrow 12:00 AM', 'in 2 hours') or pick one below."
       />
@@ -187,6 +205,8 @@ export default function EditReminder({ reminder, mutate }: EditReminderProps) {
         title="Calendar"
         type={Form.DatePicker.Type.DateTime}
         onChange={(value) => {
+          setDateText("");
+          setDateTextError(undefined);
           nlpParseRef.current = null;
           itemProps.dueDate.onChange?.(value);
         }}
