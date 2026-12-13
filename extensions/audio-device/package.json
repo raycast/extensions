@@ -226,7 +226,7 @@
       "name": "current-devices",
       "title": "Current Audio Devices",
       "description": "Shows the active input and output device with their volume. Click one to switch it.",
-      "interval": "1m"
+      "interval": "5m"
     }
   ],
   "tools": [

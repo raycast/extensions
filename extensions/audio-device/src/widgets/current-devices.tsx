@@ -69,13 +69,14 @@ export default function CurrentDevices() {
         </ActionPanel>
       }
     >
+      {/* After a failed refresh, the last devices stay visible; the error shows only when there are none. */}
       {error ? (
         <Widget.EmptyState title="Couldn't read audio devices" subtitle={error.message} />
       ) : (
         <Widget.EmptyState title="No audio devices" subtitle="Connect a speaker or microphone" />
       )}
-      {!error && data?.input && <DeviceItem ioType="input" current={data.input} />}
-      {!error && data?.output && <DeviceItem ioType="output" current={data.output} />}
+      {data?.input && <DeviceItem ioType="input" current={data.input} />}
+      {data?.output && <DeviceItem ioType="output" current={data.output} />}
     </Widget.List>
   );
 }
