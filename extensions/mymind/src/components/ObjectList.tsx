@@ -1,3 +1,4 @@
+import { getQuotation, textCard } from "../text-card";
 import { usePinnedObjects } from "../use-pins";
 import { Action, ActionPanel, Color, Grid, Icon, List, getPreferenceValues } from "@raycast/api";
 import { getFavicon, showFailureToast, useCachedPromise } from "@raycast/utils";
@@ -175,6 +176,7 @@ export function ObjectList(props: {
               getObjectDisplayTitle(item),
               item.url,
               item.summary,
+              getQuotation(item)?.body,
               typeof item.content?.body === "string" ? item.content.body : "",
               ...item.tags.map((tag) => tag.name),
             ].some((value) => value?.toLowerCase().includes(filter))),
@@ -193,7 +195,12 @@ export function ObjectList(props: {
       previewObjects
         .filter((item) => {
           const kind = getObjectKind(item);
-          return kind === "image" || kind === "video" || kind === "pdf" || (props.topOfMind && kind !== "note");
+          return (
+            kind === "image" ||
+            kind === "video" ||
+            kind === "pdf" ||
+            (props.topOfMind && kind !== "note" && !getQuotation(item))
+          );
         })
         .map((item) => item.id),
     [previewObjects, props.topOfMind],
@@ -266,7 +273,15 @@ export function ObjectList(props: {
           />
         ) : null}
         {filteredObjects.map((item) => {
-          const subtitle = getObjectSubtitle(item) ?? (props.topOfMind ? getObjectTypeLabel(item) : undefined);
+          const quote = props.topOfMind ? getQuotation(item) : undefined;
+          const note =
+            props.topOfMind && getObjectKind(item) === "note" && typeof item.content?.body === "string"
+              ? item.content.body
+              : undefined;
+          const card = quote ? textCard(quote.body, true) : note ? textCard(note, false) : undefined;
+          const subtitle = quote
+            ? "Quote"
+            : (getObjectSubtitle(item) ?? (props.topOfMind ? getObjectTypeLabel(item) : undefined));
           const userTagNames = getUserTagNames(item, 2).filter(
             (tagName) => !hiddenAccessoryTagNames.has(tagName.toLowerCase()),
           );
@@ -274,7 +289,8 @@ export function ObjectList(props: {
           const thumbnailUrl = thumbnailUrls[item.id];
           const screenshotUrl = screenshotUrls[item.id];
           const preview = props.topOfMind
-            ? (thumbnailUrl ??
+            ? (card ??
+              thumbnailUrl ??
               screenshotUrl ??
               favicons[linkOrigins[item.id]] ?? {
                 source: getObjectKind(item) === "note" ? "grid-pencil.svg" : "grid-bookmark.svg",
@@ -286,7 +302,7 @@ export function ObjectList(props: {
             <Grid.Item
               key={item.id}
               content={preview}
-              title={getObjectDisplayTitle(item)}
+              title={quote?.name ?? getObjectDisplayTitle(item)}
               subtitle={subtitle}
               keywords={[getObjectTypeLabel(item), ...item.tags.map((tag) => tag.name), subtitle ?? ""]}
               accessory={
