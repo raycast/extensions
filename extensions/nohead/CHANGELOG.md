@@ -1,6 +1,6 @@
 # Nohead Changelog
 
-## [Record view, asset pickers and sign-out] - {PR_MERGE_DATE}
+## [Record view, asset pickers and sign-out] - 2026-12-13
 
 - Opening a record shows its title, then its text and fields together once they load, rather than plain text and IDs that change a moment later.
 - A record form's asset fields offer only uploaded assets of the types the field takes, and @nohead finds only uploaded assets.
