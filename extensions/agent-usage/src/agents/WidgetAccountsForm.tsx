@@ -2,11 +2,14 @@ import { Action, ActionPanel, Detail, Form, LocalStorage, popToRoot } from "@ray
 import { showFailureToast } from "@raycast/utils";
 import { useState } from "react";
 
-import { parseWidgetAccountSelections, WIDGET_ACCOUNTS_KEY } from "./widget-config.ts";
+import {
+  AUTOMATIC_ACCOUNT,
+  duplicateWidgetPin,
+  parseWidgetAccountSelections,
+  WIDGET_ACCOUNTS_KEY,
+} from "./widget-config.ts";
 import type { WidgetAccountField } from "./widget-config.ts";
 import { WIDGET_AGENT_NAMES } from "./widget-metrics.ts";
-
-const AUTOMATIC_ACCOUNT = "first-available-account";
 
 export function WidgetAccountsForm({ fields }: { fields: WidgetAccountField[] }) {
   const [isSaving, setIsSaving] = useState(false);
@@ -24,6 +27,11 @@ export function WidgetAccountsForm({ fields }: { fields: WidgetAccountField[] })
   }
 
   async function save(values: Record<string, string>): Promise<void> {
+    const duplicate = duplicateWidgetPin(fields, values);
+    if (duplicate) {
+      await showFailureToast(new Error(duplicate), { title: "Duplicate widget account and quota" });
+      return;
+    }
     setIsSaving(true);
     try {
       const current = await LocalStorage.getItem<string>(WIDGET_ACCOUNTS_KEY);
@@ -61,16 +69,8 @@ export function WidgetAccountsForm({ fields }: { fields: WidgetAccountField[] })
           {accountId && !options.some(({ id }) => id === accountId) && (
             <Form.Dropdown.Item value={accountId} title="Previously selected account (unavailable)" />
           )}
-          {options.map(({ id, label }, position) => (
-            <Form.Dropdown.Item
-              key={id}
-              value={id}
-              title={
-                options.some((option) => option.label === label && option.id !== id)
-                  ? `${label} (${position + 1})`
-                  : label
-              }
-            />
+          {options.map(({ id, label }) => (
+            <Form.Dropdown.Item key={id} value={id} title={label} />
           ))}
         </Form.Dropdown>
       ))}

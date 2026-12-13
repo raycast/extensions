@@ -1,4 +1,5 @@
 import type { AccountEntry } from "../accounts/types.ts";
+import { hashAuthKey } from "../agents/usage-cache.ts";
 import { getCodexAccountDedupeKeys, type CodexOAuthAccount } from "./auth.ts";
 
 export type CodexAccountCandidateSource = "codex-home" | "manual";
@@ -8,8 +9,15 @@ export interface CodexAccountCandidate {
   label: string;
   token: string;
   accountId: string | null;
+  userId?: string | null;
   source: CodexAccountCandidateSource;
   needsAccountId: boolean;
+}
+
+// A Codex login can move between the active file and a stored row.
+export function codexAccountKey(account: CodexAccountCandidate): string {
+  if (account.source === "manual" || (!account.userId && !account.accountId)) return account.id;
+  return `oauth:${hashAuthKey(JSON.stringify([account.userId, account.accountId]))}`;
 }
 
 export function buildCodexAccountCandidates(
@@ -51,6 +59,7 @@ export function buildCodexAccountCandidates(
       label: account.label,
       token: account.token,
       accountId: account.accountId?.trim() || null,
+      userId: account.userId,
       source: "codex-home",
       // Discovered OAuth tokens can fetch their default account even without an
       // explicit account ID (matching the single-account useCodexUsage path).

@@ -28,8 +28,36 @@ export interface WidgetAccountSelection {
 export interface WidgetAccountField {
   index: number;
   agentId: AgentId;
+  metric: string;
   accountId?: string;
   options: { id: string; label: string }[];
+}
+
+export const AUTOMATIC_ACCOUNT = "first-available-account";
+
+export function widgetAccountLabels(rows: readonly { accountLabel?: string; accountDisplayName?: string }[]): string[] {
+  const labels = rows.map(({ accountLabel, accountDisplayName }) =>
+    accountDisplayName && accountDisplayName !== accountLabel && accountLabel
+      ? `${accountLabel} (${accountDisplayName})`
+      : (accountLabel ?? accountDisplayName ?? ""),
+  );
+  return labels.map((label, index) =>
+    label && labels.indexOf(label) !== labels.lastIndexOf(label) ? `${label} (${index + 1})` : label,
+  );
+}
+
+export function duplicateWidgetPin(fields: WidgetAccountField[], values: Record<string, string>): string | undefined {
+  const pinned = new Map<string, number>();
+  for (const { index, agentId, metric } of fields) {
+    const accountId = values[`account-${index}`];
+    if (!accountId || accountId === AUTOMATIC_ACCOUNT) continue;
+    const key = JSON.stringify([agentId, metric, accountId]);
+    const previous = pinned.get(key);
+    if (previous !== undefined) {
+      return `Agent ${previous + 1} already shows this account and quota. Choose another account or Automatic for Agent ${index + 1}.`;
+    }
+    pinned.set(key, index);
+  }
 }
 
 export function parseWidgetAccountSelections(raw: string | undefined): (WidgetAccountSelection | undefined)[] {

@@ -114,11 +114,12 @@ function buildSpec(slot: WidgetSlot, agent: WidgetAgentReading, options: WidgetD
       : formatWidgetPercent(remaining, mode);
   const metricName = reading.label ? `${agent.name} ${reading.label}` : agent.name;
   const name = agent.accountLabel ? `${metricName} · ${agent.accountLabel}` : metricName;
-  const accountRow = agent.rowId ?? (slot.accountId && `${slot.agentId}-${slot.accountId}`);
+  const accountRow = agent.rowId;
   const metricId = slot.metric === HEADLINE_METRIC ? slot.agentId : `${slot.agentId}-${slot.metric}`;
 
   const subtitleParts = [
-    options.showName ? name : undefined,
+    options.showName ? agent.accountLabel || metricName : undefined,
+    options.showName && agent.accountLabel ? reading.label : undefined,
     options.showReset && resetsIn ? `↻ ${resetsIn}` : undefined,
   ].filter(Boolean);
 
@@ -154,19 +155,9 @@ export function buildWidgetGauges(
   options: WidgetDisplayOptions,
 ): WidgetGaugeSpec[] {
   const pinned = slots.map((slot) => {
-    const first = readings.get(slot.agentId);
-    if (!first || !slot.accountId) return undefined;
-    const agent = readings.get(`${slot.agentId}-${slot.accountId}`) ?? {
-      id: first.id,
-      name: first.name,
-      hiddenInList: first.hiddenInList,
-      rowId: null,
-      remaining: null,
-      text: "Account not found",
-      windows: [],
-      detail: "Pick an account using Choose Widget Accounts.",
-    };
-    return buildSpec(slot, agent, options);
+    if (!slot.accountId) return undefined;
+    const agent = readings.get(`${slot.agentId}-${slot.accountId}`);
+    return agent && buildSpec(slot, agent, options);
   });
   // Reserve explicit account/quota pairs even when their slots come later.
   const reserved = new Set(pinned.flatMap((gauge) => (gauge ? [gauge.id] : [])));

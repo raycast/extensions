@@ -23,6 +23,7 @@ import {
   parseWidgetSlot,
   resolveWidgetFillMode,
   resolveWidgetSlots,
+  widgetAccountLabels,
   WIDGET_ACCOUNTS_KEY,
 } from "./widget-config.ts";
 import type { WidgetAccountField } from "./widget-config.ts";
@@ -76,7 +77,8 @@ async function loadGauges(force: boolean, colors: WidgetColorTokens): Promise<Wi
       const hiddenInList = !isAgentVisible(id);
       try {
         const rows = await entry.load(force);
-        const options = rows.flatMap(({ accessory, windows, accountId, accountLabel, accountDisplayName }, index) => {
+        const labels = widgetAccountLabels(rows);
+        const options = rows.flatMap(({ accessory, windows, accountId, accountLabel, accountKey }, index) => {
           const rowId = accountId ? `${id}-${accountId}` : id;
           const reading = {
             id,
@@ -86,17 +88,17 @@ async function loadGauges(force: boolean, colors: WidgetColorTokens): Promise<Wi
             windows,
             detail: accessory.tooltip,
             rowId,
-            accountLabel: accountDisplayName ?? accountLabel,
+            accountLabel: labels[index],
             hiddenInList,
           };
           if (index === 0) readings.set(id, rows.length === 1 ? { ...reading, accountLabel: undefined } : reading);
-          if (!accountId || !accountLabel) return [];
-          readings.set(rowId, reading);
-          const label =
-            accountDisplayName && accountDisplayName !== accountLabel
-              ? `${accountLabel} (${accountDisplayName})`
-              : accountLabel;
-          return [{ id: accountId, label }];
+          const key = accountKey ?? accountId;
+          if (!key || !accountLabel) return [];
+          // Multiple profiles can resolve to the same subscription. Keep the first row.
+          const lookup = `${id}-${key}`;
+          if (readings.has(lookup)) return [];
+          readings.set(lookup, reading);
+          return [{ id: key, label: labels[index] }];
         });
         accountOptions.set(id, options);
       } catch (error) {
@@ -110,9 +112,9 @@ async function loadGauges(force: boolean, colors: WidgetColorTokens): Promise<Wi
   const accountFields = agents.flatMap((agent, index): WidgetAccountField[] => {
     const slot = parseWidgetSlot(agent, selections[index]);
     if (!slot || slot === "auto") return [];
-    const { agentId, accountId } = slot;
+    const { agentId, metric, accountId } = slot;
     const options = accountOptions.get(agentId) ?? [];
-    return options.length || accountId ? [{ index, agentId, accountId, options }] : [];
+    return options.length || accountId ? [{ index, agentId, metric, accountId, options }] : [];
   });
 
   return {

@@ -71,6 +71,7 @@ export interface WidgetAgentReading {
   windows: WidgetWindow[];
   /** Account shown by a multi-account provider; its Agent Usage row id is `${agentId}-${accountId}`. */
   accountId?: string;
+  accountKey?: string;
   accountLabel?: string;
   accountDisplayName?: string;
 }
@@ -92,7 +93,7 @@ type AccountsRefresh<TUsage, TError> = (
   force?: boolean,
   background?: boolean,
 ) => Promise<{
-  usage: { accountId: string; label: string; usage: TUsage | null; error: TError | null }[] | null;
+  usage: { accountId: string; accountKey?: string; label: string; usage: TUsage | null; error: TError | null }[] | null;
   timestamp: number;
 }>;
 
@@ -126,6 +127,7 @@ function accounts<TUsage, TError>(
       accessory: getAccessory(row.usage, row.error, false),
       windows: row.usage && !row.error ? getWindows(row.usage, payload.timestamp) : [],
       accountId: row.accountId,
+      accountKey: row.accountKey,
       // The hooks supply a placeholder row when no accounts are configured.
       accountLabel: row.accountId === "none" ? undefined : row.label,
       accountDisplayName: row.usage ? getAccountDisplayName?.(row.usage) : undefined,
