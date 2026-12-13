@@ -1,5 +1,4 @@
 node_modules
 dist
-.test-dist
 .DS_Store
 raycast-env.d.ts
