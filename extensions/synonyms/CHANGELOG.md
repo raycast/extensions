@@ -1,6 +1,6 @@
 # Synonyms Changelog
 
-## [Fix] - {PR_MERGE_DATE}
+## [Fix] - 2026-12-13
 
 - Replace the retired default Anthropic model with Claude Haiku 4.5
 
