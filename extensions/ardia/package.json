@@ -107,10 +107,10 @@
       "subtitle": "Ardia"
     },
     {
-      "name": "open-url",
+      "name": "open-in-ardia",
       "title": "Open URL",
       "subtitle": "Ardia",
-      "description": "Open a URL or a Google search in a new Ardia tab. Uses the URL on the clipboard when nothing is typed.",
+      "description": "Open a URL or a web search in a new Ardia tab. Uses the URL on the clipboard when nothing is typed.",
       "mode": "no-view",
       "arguments": [
         {
@@ -358,6 +358,36 @@
       "type": "textfield",
       "required": false,
       "placeholder": "/Users/you/.local/bin/ardia"
+    },
+    {
+      "name": "searchEngine",
+      "title": "Search Engine",
+      "description": "Used by Open URL when the text is not a URL.",
+      "type": "dropdown",
+      "required": false,
+      "default": "google",
+      "data": [
+        {
+          "title": "Google",
+          "value": "google"
+        },
+        {
+          "title": "DuckDuckGo",
+          "value": "duckduckgo"
+        },
+        {
+          "title": "Bing",
+          "value": "bing"
+        },
+        {
+          "title": "Brave Search",
+          "value": "brave"
+        },
+        {
+          "title": "Ecosia",
+          "value": "ecosia"
+        }
+      ]
     }
   ],
   "contributors": [

@@ -2,7 +2,7 @@ import { Clipboard, closeMainWindow, LaunchProps, showToast, Toast } from "@rayc
 import { showFailureToast } from "@raycast/utils";
 import { isLikelyUrl, openInArdia, toUrl } from "./lib";
 
-export default async function Command(props: LaunchProps<{ arguments: Arguments.OpenUrl }>) {
+export default async function Command(props: LaunchProps<{ arguments: Arguments.OpenInArdia }>) {
   try {
     let target = props.arguments.url?.trim() || props.fallbackText?.trim();
     if (!target) {

@@ -2,7 +2,7 @@ import { execFile } from "child_process";
 import { existsSync } from "fs";
 import { homedir } from "os";
 import { getFavicon, showFailureToast } from "@raycast/utils";
-import { getPreferenceValues, showToast, Toast } from "@raycast/api";
+import { getApplications, getPreferenceValues, open, showToast, Toast } from "@raycast/api";
 
 function bin(): string {
   const custom = (getPreferenceValues<Preferences>().ardiaPath ?? "").trim();
@@ -104,27 +104,38 @@ const ARDIA_BUNDLE_ID = "com.ardia.browser";
 
 /** Bring Ardia to the front without opening anything new. */
 export async function openArdia() {
-  const { open } = await import("@raycast/api");
-  await open("/Applications/Ardia.app").catch(() => open(ARDIA_BUNDLE_ID));
+  const app = (await getApplications()).find((a) => a.bundleId === ARDIA_BUNDLE_ID);
+  if (!app) throw new Error("Ardia is not installed");
+  await open(app.path);
 }
 
 /** Open a URL in a new Ardia tab. */
 export async function openInArdia(url: string) {
-  const { open } = await import("@raycast/api");
   await open(url, ARDIA_BUNDLE_ID);
 }
 
 export function isLikelyUrl(input: string): boolean {
   const s = input.trim();
   if (/\s/.test(s)) return false;
-  if (/^\S+:\/\//.test(s) || /^localhost(:\d+)?/.test(s)) return true;
-  return /^[\w-]+(\.[\w-]+)+(:\d+)?(\/.*)?$/.test(s);
+  if (/^\S+:\/\//.test(s) || /^localhost(:\d+)?([/?#].*)?$/.test(s)) return true;
+  return /^[\w-]+(\.[\w-]+)+(:\d+)?([/?#].*)?$/.test(s);
 }
 
-/** A URL as typed, with https:// added if needed, or a Google search for anything else. */
+const SEARCH_URLS: Record<string, string> = {
+  google: "https://www.google.com/search?q=",
+  duckduckgo: "https://duckduckgo.com/?q=",
+  bing: "https://www.bing.com/search?q=",
+  brave: "https://search.brave.com/search?q=",
+  ecosia: "https://www.ecosia.org/search?q=",
+};
+
+/** A URL as typed, with https:// added if needed, or a web search (engine from preferences) for anything else. */
 export function toUrl(input: string): string {
   const s = input.trim();
-  if (!isLikelyUrl(s)) return `https://www.google.com/search?q=${encodeURIComponent(s)}`;
+  if (!isLikelyUrl(s)) {
+    const base = SEARCH_URLS[getPreferenceValues<Preferences>().searchEngine ?? "google"] ?? SEARCH_URLS.google;
+    return `${base}${encodeURIComponent(s)}`;
+  }
   return /^\S+:\/\//.test(s) ? s : `https://${s}`;
 }
 
