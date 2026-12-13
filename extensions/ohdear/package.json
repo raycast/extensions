@@ -21,24 +21,17 @@
     {
       "name": "open-issues",
       "title": "Open Issues",
-      "description": "See failing checks and warnings across your sites",
+      "description": "See failing checks and warnings across your monitors. To change monitors or filters, select the widget and choose Edit Widget Settings in its action panel.",
       "interval": "1m"
     },
     {
       "name": "response-times",
       "title": "Response Times",
-      "description": "Track response times for your favourite sites",
+      "description": "See whether your monitors are up and how quickly they respond. To change monitors or time range, select the widget and choose Edit Widget Settings in its action panel.",
       "interval": "5m"
     }
   ],
   "commands": [
-    {
-      "name": "choose-sites",
-      "title": "Choose Sites for Widgets",
-      "subtitle": "Oh Dear",
-      "description": "Choose sites, tags, and filters for each Oh Dear widget",
-      "mode": "view"
-    },
     {
       "name": "index",
       "title": "Search Monitors",

@@ -1,42 +1,9 @@
-import {
-  Action,
-  ActionPanel,
-  Form,
-  Icon,
-  LaunchProps,
-  List,
-  LocalStorage,
-  popToRoot,
-  showToast,
-  Toast,
-} from "@raycast/api";
-import { usePromise, withAccessToken } from "@raycast/utils";
+import { Action, ActionPanel, Form, Icon, List, LocalStorage, popToRoot, showToast, Toast } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
 import { useState } from "react";
-import { directory } from "./api";
-import { authorize, changes } from "./oauth";
-import { canChart, selectSites, settingsFor, settingsKey, WidgetName, widgets } from "./utils/widget-data";
-
-export default withAccessToken({ authorize })(ChooseSites);
-
-function ChooseSites({ launchContext }: LaunchProps<{ launchContext: { widget: WidgetName } }>) {
-  if (launchContext?.widget) return <Picker name={launchContext.widget} />;
-  return (
-    <List searchBarPlaceholder="Choose a widget">
-      {(Object.keys(widgets) as WidgetName[]).map((name) => (
-        <List.Item
-          key={name}
-          title={widgets[name]}
-          icon={name === "open-issues" ? Icon.List : Icon.LineChart}
-          actions={
-            <ActionPanel>
-              <Action.Push title="Choose Sites" target={<Picker name={name} />} />
-            </ActionPanel>
-          }
-        />
-      ))}
-    </List>
-  );
-}
+import { directory } from "../api";
+import { changes } from "../oauth";
+import { canChart, selectSites, settingsFor, settingsKey, WidgetName, widgets } from "../utils/widget-data";
 
 async function choices(name: WidgetName) {
   const { sites: all, connection, team } = await directory();
@@ -45,13 +12,13 @@ async function choices(name: WidgetName) {
   return { settings, sites, team, connection };
 }
 
-function Picker({ name }: { name: WidgetName }) {
+export default function WidgetSettings({ name }: { name: WidgetName }) {
   const { data, error, revalidate } = usePromise(choices, [name]);
   if (error)
     return (
       <List>
         <List.EmptyView
-          title="Couldn’t load sites"
+          title="Couldn’t load monitors"
           description={error.message}
           actions={
             <ActionPanel>
@@ -81,11 +48,11 @@ function Filters({
 
   async function save() {
     if (!issues && !count) {
-      await showToast(Toast.Style.Failure, "Choose a site or tag with uptime monitoring");
+      await showToast(Toast.Style.Failure, "Choose a monitor or tag with uptime monitoring");
       return false;
     }
     if (!issues && draft.sites.length > 12) {
-      await showToast(Toast.Style.Failure, "Choose up to 12 sites");
+      await showToast(Toast.Style.Failure, "Choose up to 12 monitors");
       return false;
     }
     const key = settingsKey(name, connection);
@@ -107,7 +74,7 @@ function Filters({
       <Form.Description title="Team" text={team.name} />
       <Form.TagPicker
         id="sites"
-        title="Sites"
+        title="Monitors"
         placeholder="Search by name or address"
         value={draft.sites}
         onChange={(sites) => setDraft({ ...draft, sites })}
@@ -123,7 +90,7 @@ function Filters({
       <Form.TagPicker
         id="tags"
         title="Include Tags"
-        placeholder="Also include sites with any of these tags"
+        placeholder="Also include monitors with any of these tags"
         value={draft.tags}
         onChange={(tags) => setDraft({ ...draft, tags })}
       >
@@ -132,11 +99,11 @@ function Filters({
         ))}
       </Form.TagPicker>
       <Form.Description
-        title={`${count} matching ${count === 1 ? "site" : "sites"}`}
+        title={`${count} matching ${count === 1 ? "monitor" : "monitors"}`}
         text={
           issues
-            ? "Leave sites and tags empty to include all sites on your team."
-            : "Choose up to 12 sites. Tagged sites fill the remaining slots."
+            ? "Leave monitors and tags empty to include all monitors on your team."
+            : "Choose up to 12 monitors. Tagged monitors fill the remaining slots."
         }
       />
       <Form.Separator />
@@ -167,16 +134,36 @@ function Filters({
           />
         </>
       ) : (
-        <Form.Dropdown
-          id="hours"
-          title="Time Range"
-          value={draft.hours}
-          onChange={(hours) => setDraft({ ...draft, hours })}
-        >
-          <Form.Dropdown.Item value="1" title="Last Hour" />
-          <Form.Dropdown.Item value="6" title="Last 6 Hours" />
-          <Form.Dropdown.Item value="24" title="Last 24 Hours" />
-        </Form.Dropdown>
+        <>
+          <Form.Dropdown
+            id="display"
+            title="Display"
+            value={draft.compact ? "compact" : "charts"}
+            onChange={(display) => setDraft({ ...draft, compact: display === "compact" })}
+          >
+            <Form.Dropdown.Item value="charts" title="Charts" icon={Icon.LineChart} />
+            <Form.Dropdown.Item value="compact" title="Compact List" icon={Icon.List} />
+          </Form.Dropdown>
+          <Form.Description
+            text={
+              draft.compact
+                ? "See uptime and the latest response time for up to 9 monitors at once."
+                : "See response time trends for up to 4 monitors at once."
+            }
+          />
+          {!draft.compact && (
+            <Form.Dropdown
+              id="hours"
+              title="Time Range"
+              value={draft.hours}
+              onChange={(hours) => setDraft({ ...draft, hours })}
+            >
+              <Form.Dropdown.Item value="1" title="Last Hour" />
+              <Form.Dropdown.Item value="6" title="Last 6 Hours" />
+              <Form.Dropdown.Item value="24" title="Last 24 Hours" />
+            </Form.Dropdown>
+          )}
+        </>
       )}
     </Form>
   );

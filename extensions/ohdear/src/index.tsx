@@ -1,8 +1,10 @@
-import { Action, ActionPanel, Color, Icon, Keyboard, List, openExtensionPreferences } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Keyboard, LaunchProps, List, openExtensionPreferences } from "@raycast/api";
 import { usePromise, withAccessToken } from "@raycast/utils";
 import { useState } from "react";
 import { directory, priority, report } from "./api";
+import WidgetSettings from "./components/widget-settings";
 import { authorize, ohdearUrl } from "./oauth";
+import { WidgetName } from "./utils/widget-data";
 
 const states = [
   { source: Icon.XMarkCircle, tintColor: Color.Red, text: "Down" },
@@ -13,7 +15,11 @@ const states = [
   { source: Icon.MinusCircle, tintColor: Color.SecondaryText, text: "No checks" },
 ];
 
-export default withAccessToken({ authorize })(SearchMonitors);
+export default withAccessToken({ authorize })(Command);
+
+function Command({ launchContext }: LaunchProps<{ launchContext: { widget: WidgetName } }>) {
+  return launchContext?.widget ? <WidgetSettings name={launchContext.widget} /> : <SearchMonitors />;
+}
 
 function SearchMonitors() {
   const { data, isLoading, error, revalidate } = usePromise(directory, [], { onError: () => {} });

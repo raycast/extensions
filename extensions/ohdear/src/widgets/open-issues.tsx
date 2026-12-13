@@ -12,7 +12,7 @@ export default function OpenIssues() {
         title={failure?.title ?? result?.title ?? "Open Issues"}
         subtitle={
           failure?.subtitle ??
-          (result ? `${result.count} ${result.count === 1 ? "site" : "sites"} · ${updated}` : undefined)
+          (result ? `${result.count} ${result.count === 1 ? "monitor" : "monitors"} · ${updated}` : undefined)
         }
       />
       {result?.issues.map((issue) => {

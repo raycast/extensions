@@ -174,7 +174,7 @@ test("search ranks outages first, includes tag keywords and opens the failing re
     ],
   };
   let filter = "all";
-  const search = loadSource("src/index.tsx", {
+  const command = loadSource("src/index.tsx", {
     "@raycast/api": {
       ...nativeApi,
       Keyboard: { Shortcut: { Common: {} } },
@@ -193,6 +193,10 @@ test("search ranks outages first, includes tag keywords and opens the failing re
     },
     "@raycast/utils": { ...utils, usePromise: () => ({ data }) },
   }).default;
+  const search = () => {
+    const view = command({});
+    return view.type(view.props);
+  };
   const rows = () => nodes(search()).filter((node) => node.type === "Monitor");
   assert.deepEqual(
     rows().map((node) => node.props.id),
@@ -348,7 +352,7 @@ test("response charts show current uptime even when historical readings suggest 
     "react/jsx-runtime": jsxRuntime,
     "@raycast/api": {
       Action: { OpenInBrowser: "Open" },
-      Widget: { Charts: { Item: "Chart" } },
+      Widget: { Charts: { Item: "Chart" }, List: { Layout: { Rows: "rows" }, Item: "Row" } },
       Icon: { CircleFilled: "dot" },
       Color: { Green: "green", Orange: "orange", Red: "red", SecondaryText: "grey" },
     },
@@ -369,12 +373,34 @@ test("response charts show current uptime even when historical readings suggest 
     charts[2].props.points.map((point) => point.value),
     [90, 125],
   );
+  result.compact = true;
+  const list = component();
+  assert.equal(list.props.layout, "rows");
+  const rows = nodes(list).filter((node) => node.type === "Row");
+  assert.deepEqual(
+    rows.map(({ props }) => [
+      props.id,
+      props.icon.tintColor,
+      props.accessories[0],
+      nodes(props.actions).at(-1).props.url,
+    ]),
+    charts.map(({ props }) => [props.id, props.color, props.accessories.at(-1), nodes(props.actions).at(-1).props.url]),
+  );
 });
 
-test("Choose Sites saves independent filters and the widgets read them on launch", async (t) => {
+test("Search Monitors opens widget settings and saves independent filters that widgets read on launch", async (t) => {
   const storage = new Map();
+  const manifest = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
   const api = {
     ...nativeApi,
+    Keyboard: { Shortcut: { Common: {} } },
+    List: { Item: "Monitor", Dropdown: {} },
+    LaunchType: { UserInitiated: "user" },
+    launchCommand({ name, context }) {
+      const command = manifest.commands.find((command) => command.name === name);
+      assert.ok(command, "Widget actions must launch a registered command");
+      return loadSource(`src/${command.name}.tsx`, mocks).default({ launchContext: context });
+    },
     LocalStorage: { getItem: (key) => storage.get(key), setItem: (key, value) => storage.set(key, value) },
     Form: { Dropdown: { Item: "Option" }, TagPicker: { Item: "Token" }, Checkbox: "Checkbox" },
     Action: { SubmitForm: "Submit", OpenInBrowser: "Open" },
@@ -416,10 +442,11 @@ test("Choose Sites saves independent filters and the widgets read them on launch
       links: { next: null },
     });
   });
-  const choose = loadSource("src/choose-sites.tsx", mocks).default;
-  for (const widget of ["open-issues", "response-times"]) {
+  async function edit(widget, update) {
     data = draft = undefined;
-    const picker = choose({ launchContext: { widget } });
+    const widgetNodes = await render(widget);
+    const picker = await widgetNodes.find((node) => node.props?.title === "Edit Widget Settings").props.onAction();
+    data = undefined;
     picker.type(picker.props);
     data = await pending;
     const form = picker.type(picker.props);
@@ -428,15 +455,20 @@ test("Choose Sites saves independent filters and the widgets read them on launch
       fields()
         .find((node) => node.props?.id === id)
         .props.onChange(value);
-    if (widget === "open-issues") change("tags", ["production"]);
-    else {
-      change("sites", ["9"]);
-      change("hours", "24");
-    }
+    update(change, (id) => fields().find((node) => node.props?.id === id)?.props.value);
     await fields()
       .find((node) => node.type === "Submit")
       .props.onSubmit();
   }
+  await edit("open-issues", (change, value) => {
+    assert.equal(value("display"), undefined);
+    change("tags", ["production"]);
+  });
+  await edit("response-times", (change, value) => {
+    assert.equal(value("display"), "charts");
+    change("sites", ["9"]);
+    change("hours", "24");
+  });
   assert.equal(storage.size, 2);
   t.mock.method(nativeApi.OAuth.PKCEClient.prototype, "getTokens", async () => ({
     accessToken: "rotated",
@@ -460,6 +492,26 @@ test("Choose Sites saves independent filters and the widgets read them on launch
     ["other.example"],
   );
   assert.match(calls.at(-1), /\/9\/http-uptime-metrics.*group_by\]=hour/);
+  await edit("response-times", (change, value) => {
+    change("tags", ["production"]);
+    change("display", "compact");
+    assert.equal(value("hours"), undefined);
+  });
+  const compact = await render("response-times");
+  assert.equal(compact[0].props.layout, "rows");
+  assert.deepEqual(
+    compact.filter((node) => node.type === "Issue").map((node) => node.props.title),
+    ["other.example", "example.com"],
+  );
+  assert.match(calls.at(-1), /group_by\]=minute/);
+  await edit("response-times", (change, value) => {
+    assert.equal(value("display"), "compact");
+    change("display", "charts");
+    assert.equal(value("hours"), "24");
+    assert.deepEqual(value("sites"), ["9"]);
+    assert.deepEqual(value("tags"), ["production"]);
+  });
+  assert.equal((await render("response-times")).filter((node) => node.type === "Chart").length, 2);
   connection_id = "second";
   assert.equal((await render("response-times")).filter((node) => node.type === "Chart").length, 0);
   assert.equal((await render("open-issues")).filter((node) => node.type === "Issue").length, 2);

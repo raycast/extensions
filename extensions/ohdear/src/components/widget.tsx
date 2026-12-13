@@ -36,14 +36,13 @@ export function useWidget<T>(
   }, [data?.key, interval, revalidate]);
 
   const search = () => launchCommand({ name: "index", type: LaunchType.UserInitiated });
-  const choose = () =>
-    launchCommand({ name: "choose-sites", type: LaunchType.UserInitiated, context: { widget: name } });
+  const choose = () => launchCommand({ name: "index", type: LaunchType.UserInitiated, context: { widget: name } });
   const actions = (
     <ActionPanel>
       {error instanceof AccessError && <Action title="Connect to Oh Dear" icon={Icon.Link} onAction={search} />}
       {error && <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />}
       {!error && name === "open-issues" && <Action title="Search Monitors" icon={Icon.List} onAction={search} />}
-      <Action title="Choose Sites" icon={Icon.Gear} onAction={choose} />
+      <Action title="Edit Widget Settings" icon={Icon.Gear} onAction={choose} />
       {!error && <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />}
     </ActionPanel>
   );

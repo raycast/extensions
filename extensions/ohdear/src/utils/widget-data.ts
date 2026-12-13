@@ -10,6 +10,7 @@ export type Settings = {
   warnings: boolean;
   snoozed: boolean;
   hours: string;
+  compact?: boolean;
 };
 
 export function settingsKey(name: WidgetName, connection: string) {
@@ -79,7 +80,7 @@ export function issueList(sites: Monitor[], settings: Settings) {
     )
     .sort((a, b) => a.priority - b.priority || a.title.localeCompare(b.title));
   let title = "All checks passed";
-  if (!sites.length) title = "No matching sites";
+  if (!sites.length) title = "No matching monitors";
   else if (!checked) title = "No enabled checks match";
   else if (pending) title = "Waiting for results";
   else if (hidden) title = "No matching issues";

@@ -3,7 +3,7 @@ import type { Check } from "../api";
 import { useWidget } from "../components/widget";
 import { responseCharts, selectSites } from "../utils/widget-data";
 
-function chartStatus(
+function monitorStatus(
   uptime: Check["latest_run_result"] | undefined,
   value: number | null | undefined,
   threshold?: number,
@@ -26,41 +26,59 @@ export default function ResponseTimes() {
     "response-times",
     async (sites, settings, signal, token) => {
       if (!settings.sites.length && !settings.tags.length) return null;
-      return responseCharts(selectSites(sites, settings), settings.hours, signal, token);
+      const hours = settings.compact ? "1" : settings.hours;
+      const data = await responseCharts(selectSites(sites, settings), hours, signal, token);
+      return { ...data, compact: settings.compact };
     },
   );
+  const empty = (
+    <Widget.EmptyState
+      title={failure?.title ?? (result ? "No matching monitors" : "Choose monitors")}
+      subtitle={failure?.subtitle ?? "Select monitors with uptime monitoring"}
+    />
+  );
+  const items = result?.charts.map((chart) => {
+    const value = chart.points[chart.points.length - 1]?.value;
+    const { color, text, tooltip } = monitorStatus(chart.uptime, value, chart.threshold);
+    const icon = { source: Icon.CircleFilled, tintColor: color };
+    const reading = { text: { value: text, color }, tooltip };
+    const props = {
+      id: chart.id,
+      title: chart.title,
+      actions: (
+        <ActionPanel>
+          <Action.OpenInBrowser title="Open Uptime Report" url={chart.url} />
+        </ActionPanel>
+      ),
+    };
+    if (result.compact) {
+      return <Widget.List.Item key={chart.id} {...props} icon={icon} accessories={[reading]} />;
+    }
+    return (
+      <Widget.Charts.Item
+        key={chart.id}
+        {...props}
+        points={chart.points}
+        start={result.start}
+        end={result.end}
+        min={0}
+        color={color}
+        accessories={[{ icon, tooltip }, reading]}
+      />
+    );
+  });
+  if (result?.compact) {
+    return (
+      <Widget.List layout={Widget.List.Layout.Rows} isLoading={isLoading} actions={actions}>
+        {empty}
+        {items}
+      </Widget.List>
+    );
+  }
   return (
     <Widget.Charts isLoading={isLoading} actions={actions}>
-      <Widget.EmptyState
-        title={failure?.title ?? (result ? "No matching sites" : "Choose sites")}
-        subtitle={failure?.subtitle ?? "Select sites with uptime monitoring"}
-      />
-      {result?.charts.map((chart) => {
-        const value = chart.points[chart.points.length - 1]?.value;
-        const { color, text, tooltip } = chartStatus(chart.uptime, value, chart.threshold);
-        return (
-          <Widget.Charts.Item
-            key={chart.id}
-            id={chart.id}
-            title={chart.title}
-            points={chart.points}
-            start={result.start}
-            end={result.end}
-            min={0}
-            color={color}
-            accessories={[
-              { icon: { source: Icon.CircleFilled, tintColor: color }, tooltip },
-              { text: `${result.hours}h` },
-              { text: { value: text, color }, tooltip },
-            ]}
-            actions={
-              <ActionPanel>
-                <Action.OpenInBrowser title="Open Uptime Report" url={chart.url} />
-              </ActionPanel>
-            }
-          />
-        );
-      })}
+      {empty}
+      {items}
     </Widget.Charts>
   );
 }

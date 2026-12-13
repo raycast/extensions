@@ -2,18 +2,19 @@
 
 ## [Monitoring Widgets] - {PR_MERGE_DATE}
 
-- Connect your team once with OAuth to give both commands and widgets read-only access.
+- Connect your team once with OAuth to give Search Monitors and both widgets read-only access.
 - Replaced Show Sites with Search Monitors. Search by name, address, or tag, and open reports directly in Oh Dear.
 - Removed Add Site and Remove Site. Manage monitors in Oh Dear instead.
 - Added Open Issues and Response Times to Root Search.
-- Added Choose Sites for Widgets to configure sites, tags, and filters separately for each widget.
+- Choose Charts or Compact List in Response Times to see up to four charts or nine readings at once.
+- Added Edit Widget Settings to each widget's action panel to configure monitors, tags, and filters separately.
 
 ## [Windows Support and Reliability] - 2026-10-19
 
-- Added Windows support with keyboard shortcuts for site actions and reports.
-- Fixed the initial group filter to show all sites by default.
-- Show errors when adding or removing sites fails and restore sites after rejected deletions.
-- Prevent duplicate site submissions while a request is pending.
+- Added Windows support with keyboard shortcuts for monitor actions and reports.
+- Fixed the initial group filter to show all monitors by default.
+- Show errors when adding or removing monitors fails and restore monitors after rejected deletions.
+- Prevent duplicate monitor submissions while a request is pending.
 - Show pass/fail results for certificate checks.
 - Changed the Performance shortcut to Cmd+P on macOS and Ctrl+P on Windows to avoid conflicting with Open in Oh Dear.
 
