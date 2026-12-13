@@ -1,69 +1,49 @@
-import { Action, ActionPanel, Color, Icon, Keyboard, List, updateCommandMetadata, useNavigation } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Alert,
+  Color,
+  confirmAlert,
+  Icon,
+  Keyboard,
+  List,
+  open,
+  showToast,
+  Toast,
+  updateCommandMetadata,
+  useNavigation,
+} from "@raycast/api";
 import { showFailureToast, useCachedPromise, withAccessToken } from "@raycast/utils";
 import { useEffect, useState } from "react";
-import { fetchHabits, fetchTaskLists, fetchTasks, fetchUser, setHabitCompleted, updateTask } from "./api";
-import { formatDayKey, formatTime, getDayKey } from "./dates";
+import { removeTask, setHabitCompleted, updateTask } from "./api";
+import { formatDayKey, formatTime } from "./dates";
+import { getDeadlineFields, getTomorrow } from "./deadlines";
+import { getDetailMarkdown } from "./details";
 import { withEmoji } from "./emojis";
 import HabitForm from "./habit-form";
+import { refreshMenuBar } from "./menu-bar-refresh";
 import { oauthService } from "./oauth";
+import { createHabitShortcut, moveShortcut, postponeShortcut, setDeadlineShortcut } from "./shortcuts";
 import SignOutAction from "./sign-out-action";
 import TaskForm from "./task-form";
+import { fetchToday, getRemainingSummary, isDueTask } from "./today-data";
 import { getWebUrl } from "./urls";
-
-async function fetchToday(): Promise<TodayData> {
-  const [user, habits, overdueTasks, todayTasks, taskLists] = await Promise.all([
-    fetchUser(),
-    fetchHabits(),
-    fetchTasks({ deadlineScope: "overdue", includeShared: true }),
-    fetchTasks({ deadlineScope: "today", includeShared: true }),
-    fetchTaskLists(),
-  ]);
-
-  const dayKey = getDayKey(user.timeZone);
-
-  const habitsOfToday = habits
-    .filter((habit) => ["completed", "missed"].includes(habit.history[dayKey]?.status))
-    .sort(
-      (left, right) =>
-        Number(left.history[dayKey].completed) - Number(right.history[dayKey].completed) || left.order - right.order,
-    );
-
-  return {
-    dayKey,
-    habits: habitsOfToday,
-    isResting: !!user.restModeStartedAt,
-    taskLists,
-    tasks: [...overdueTasks, ...todayTasks],
-    userId: user.id,
-  };
-}
-
-function pluralize(count: number, word: string) {
-  return `${count} ${word}${count === 1 ? "" : "s"}`;
-}
-
-function getRemainingSummary(pendingHabitsCount: number, pendingTasksCount: number) {
-  const parts = [
-    ...(pendingHabitsCount ? [pluralize(pendingHabitsCount, "habit")] : []),
-    ...(pendingTasksCount ? [pluralize(pendingTasksCount, "task")] : []),
-  ];
-
-  return parts.length ? `${parts.join(" and ")} left` : "All done for today";
-}
 
 function Today() {
   const { pop, push } = useNavigation();
   const [filter, setFilter] = useState<TodayFilter>("all");
+  const [isShowingDetail, setIsShowingDetail] = useState(false);
   const [selectedItemId, setSelectedItemId] = useState<string>();
   const { data, error, isLoading, mutate, revalidate } = useCachedPromise(fetchToday);
 
   const dayKey = data?.dayKey ?? "";
   const habits = data?.habits ?? [];
-  const tasks = data?.tasks ?? [];
+  const tasks = (data?.tasks ?? []).filter((task) => isDueTask(task, dayKey));
   const completedHabitsCount = habits.filter((habit) => habit.history[dayKey].completed).length;
   const overdueTasks = tasks.filter((task) => task.deadline < dayKey);
-  const todayTasks = tasks.filter((task) => task.deadline >= dayKey);
-  const taskLists = new Map((data?.taskLists ?? []).map((taskList) => [taskList.id, taskList]));
+  const todayTasks = tasks.filter((task) => task.deadline === dayKey);
+  const ownTaskLists = data?.taskLists ?? [];
+  const taskLists = new Map(ownTaskLists.map((taskList) => [taskList.id, taskList]));
   const pendingHabitsCount = habits.length - completedHabitsCount;
   const pendingTasksCount = tasks.filter((task) => !task.completedAt).length;
 
@@ -118,8 +98,37 @@ function Today() {
             ),
           },
       });
+
+      if (completed && pendingHabitsCount === 1 && process.platform === "darwin") {
+        await open("raycast://extensions/raycast/raycast/confetti").catch(() => undefined);
+      }
+
+      await refreshMenuBar();
     } catch (error) {
       await showFailureToast(error, { title: "Could not update the habit" });
+    }
+  }
+
+  async function onUpdateTask(task: Task, changes: TaskUpdate, failureTitle: string) {
+    try {
+      await mutate(updateTask(task.id, changes), {
+        shouldRevalidateAfter: false,
+        optimisticUpdate: (current) =>
+          current && {
+            ...current,
+            tasks: current.tasks.map((currentTask) =>
+              currentTask.id === task.id ? { ...currentTask, ...changes } : currentTask,
+            ),
+          },
+      });
+
+      await refreshMenuBar();
+
+      return true;
+    } catch (error) {
+      await showFailureToast(error, { title: failureTitle });
+
+      return false;
     }
   }
 
@@ -130,25 +139,118 @@ function Today() {
       selectNextPendingItem(`task-${task.id}`);
     }
 
+    await onUpdateTask(task, { completedAt }, "Could not update the task");
+  }
+
+  async function onSetDeadline(task: Task, deadline: Date | null) {
+    const previousFields = {
+      deadline: task.deadline,
+      deadlineActive: task.deadlineActive,
+      deadlineTime: task.deadlineTime,
+    };
+
+    const fields = getDeadlineFields(deadline);
+
+    if (!(await onUpdateTask(task, fields, "Could not change the deadline"))) {
+      return;
+    }
+
+    await showToast({
+      message: task.name,
+      primaryAction: {
+        onAction: async (toast) => {
+          await toast.hide();
+          await onUpdateTask(task, previousFields, "Could not restore the deadline");
+        },
+        title: "Undo",
+      },
+      style: Toast.Style.Success,
+      title: fields.deadline ? `Due ${formatDayKey(fields.deadline)}` : "Deadline removed",
+    });
+  }
+
+  async function onMoveTask(task: Task, taskList: TaskList) {
+    const previousTaskListId = task.taskListId;
+
+    if (!(await onUpdateTask(task, { taskListId: taskList.id }, "Could not move the task"))) {
+      return;
+    }
+
+    await showToast({
+      message: task.name,
+      primaryAction: {
+        onAction: async (toast) => {
+          await toast.hide();
+          await onUpdateTask(task, { taskListId: previousTaskListId }, "Could not move the task back");
+        },
+        title: "Undo",
+      },
+      style: Toast.Style.Success,
+      title: `Moved to ${withEmoji(taskList)}`,
+    });
+  }
+
+  async function onRemoveTask(task: Task) {
+    const confirmed = await confirmAlert({
+      icon: { source: Icon.Trash, tintColor: Color.Red },
+      message: "This cannot be undone.",
+      primaryAction: { style: Alert.ActionStyle.Destructive, title: "Delete" },
+      title: `Delete "${task.name}"?`,
+    });
+
+    if (!confirmed) {
+      return;
+    }
+
     try {
-      await mutate(updateTask(task.id, { completedAt }), {
+      await mutate(removeTask(task.id), {
         shouldRevalidateAfter: false,
         optimisticUpdate: (current) =>
-          current && {
-            ...current,
-            tasks: current.tasks.map((currentTask) =>
-              currentTask.id === task.id ? { ...currentTask, completedAt } : currentTask,
-            ),
-          },
+          current && { ...current, tasks: current.tasks.filter((currentTask) => currentTask.id !== task.id) },
       });
+
+      await refreshMenuBar();
+      await showToast({ message: task.name, style: Toast.Style.Success, title: "Task deleted" });
     } catch (error) {
-      await showFailureToast(error, { title: "Could not update the task" });
+      await showFailureToast(error, { title: "Could not delete the task" });
     }
   }
 
-  function onSaveItem() {
+  function onSaveHabit() {
     pop();
     revalidate();
+  }
+
+  function onSaveTask(task: Task, toast: Toast, isNew: boolean) {
+    pop();
+    revalidate();
+
+    const taskList = taskLists.get(task.taskListId);
+
+    if (!isNew || !taskList) {
+      return;
+    }
+
+    toast.title = `Task created in ${withEmoji(taskList)}`;
+
+    toast.primaryAction = {
+      onAction: () => open(getWebUrl(`/tasks/${taskList.slug}`)),
+      shortcut: Keyboard.Shortcut.Common.Open,
+      title: "Open Task List",
+    };
+
+    toast.secondaryAction = {
+      onAction: async () => {
+        await toast.hide();
+
+        await removeTask(task.id)
+          .then(() => refreshMenuBar())
+          .catch((error) => showFailureToast(error, { title: "Could not undo the task" }));
+
+        revalidate();
+      },
+      title: "Undo",
+    };
   }
 
   function renderOpenHabitsAction(shortcut?: Keyboard.Shortcut) {
@@ -157,16 +259,32 @@ function Today() {
     );
   }
 
+  function renderToggleDetailAction() {
+    return (
+      <Action
+        icon={Icon.Sidebar}
+        onAction={() => setIsShowingDetail(!isShowingDetail)}
+        shortcut={Keyboard.Shortcut.Common.ToggleQuickLook}
+        title={isShowingDetail ? "Hide Details" : "Show Details"}
+      />
+    );
+  }
+
   function renderSharedActions(options?: { withOpenHabits?: boolean }) {
     return (
       <ActionPanel.Section>
         <Action
           icon={Icon.Plus}
-          onAction={() => push(<TaskForm onSave={onSaveItem} />)}
+          onAction={() => push(<TaskForm onSave={(task, toast) => onSaveTask(task, toast, true)} />)}
           shortcut={Keyboard.Shortcut.Common.New}
           title="Create Task"
         />
-        <Action icon={Icon.Plus} onAction={() => push(<HabitForm onSave={onSaveItem} />)} title="Create Habit" />
+        <Action
+          icon={Icon.Plus}
+          onAction={() => push(<HabitForm onSave={onSaveHabit} />)}
+          shortcut={createHabitShortcut}
+          title="Create Habit"
+        />
         {options?.withOpenHabits !== false && renderOpenHabitsAction()}
         <Action.OpenInBrowser icon={Icon.Globe} title="Open Tasks" url={getWebUrl("/tasks")} />
         <Action
@@ -182,10 +300,11 @@ function Today() {
 
   function renderHabit(habit: Habit) {
     const completed = habit.history[dayKey].completed;
+    const time = habit.timeActive && habit.time ? formatTime(habit.time) : undefined;
 
     return (
       <List.Item
-        accessories={habit.timeActive && habit.time ? [{ icon: Icon.Clock, text: formatTime(habit.time) }] : []}
+        accessories={time ? [{ icon: Icon.Clock, text: time }] : []}
         actions={
           <ActionPanel>
             <Action
@@ -193,9 +312,25 @@ function Today() {
               onAction={() => onToggleHabit(habit)}
               title={completed ? "Uncheck Habit" : "Complete Habit"}
             />
+            {renderToggleDetailAction()}
             {renderOpenHabitsAction(Keyboard.Shortcut.Common.Open)}
             {renderSharedActions({ withOpenHabits: false })}
           </ActionPanel>
+        }
+        detail={
+          <List.Item.Detail
+            markdown={getDetailMarkdown(habit)}
+            metadata={
+              <List.Item.Detail.Metadata>
+                <List.Item.Detail.Metadata.Label
+                  icon={completed ? { source: Icon.CheckCircle, tintColor: Color.Green } : Icon.Circle}
+                  text={completed ? "Done" : "To do"}
+                  title="Today"
+                />
+                {time && <List.Item.Detail.Metadata.Label text={time} title="Time" />}
+              </List.Item.Detail.Metadata>
+            }
+          />
         }
         icon={completed ? { source: Icon.CheckCircle, tintColor: Color.Green } : Icon.Circle}
         key={`habit-${habit.id}`}
@@ -209,12 +344,13 @@ function Today() {
     const isShared = task.userId !== data?.userId;
     const taskList = isShared ? undefined : taskLists.get(task.taskListId);
     const deadlineText = overdue ? formatDayKey(task.deadline) : task.deadlineTime && formatTime(task.deadlineTime);
+    const otherTaskLists = ownTaskLists.filter((ownTaskList) => ownTaskList.id !== task.taskListId);
 
     return (
       <List.Item
         accessories={[
-          ...(isShared ? [{ icon: Icon.TwoPeople, tag: "Shared" }] : []),
-          ...(taskList ? [{ tag: taskList.name }] : []),
+          ...(isShared && !isShowingDetail ? [{ icon: Icon.TwoPeople, tag: "Shared" }] : []),
+          ...(taskList && !isShowingDetail ? [{ tag: taskList.name }] : []),
           ...(deadlineText
             ? [{ icon: Icon.Calendar, text: { color: overdue ? Color.Red : undefined, value: deadlineText } }]
             : []),
@@ -228,20 +364,84 @@ function Today() {
             />
             <Action
               icon={Icon.Pencil}
-              onAction={() => push(<TaskForm isShared={isShared} onSave={onSaveItem} task={task} />)}
+              onAction={() =>
+                push(
+                  <TaskForm
+                    isShared={isShared}
+                    onSave={(savedTask, toast) => onSaveTask(savedTask, toast, false)}
+                    task={task}
+                  />,
+                )
+              }
               shortcut={Keyboard.Shortcut.Common.Edit}
               title="Edit Task"
             />
-            {taskList && (
-              <Action.OpenInBrowser
-                icon={Icon.Globe}
-                shortcut={Keyboard.Shortcut.Common.Open}
-                title="Open Task List"
-                url={getWebUrl(`/tasks/${taskList.slug}`)}
+            <ActionPanel.Section>
+              <Action
+                icon={Icon.ArrowRight}
+                onAction={() => onSetDeadline(task, getTomorrow())}
+                shortcut={postponeShortcut}
+                title="Postpone to Tomorrow"
               />
-            )}
+              <Action.PickDate
+                onChange={(deadline) => onSetDeadline(task, deadline)}
+                shortcut={setDeadlineShortcut}
+                title="Set Deadline…"
+              />
+              {!isShared && otherTaskLists.length > 0 && (
+                <ActionPanel.Submenu icon={Icon.Tray} shortcut={moveShortcut} title="Move to List…">
+                  {otherTaskLists.map((otherTaskList) => (
+                    <Action
+                      key={otherTaskList.id}
+                      onAction={() => onMoveTask(task, otherTaskList)}
+                      title={withEmoji(otherTaskList)}
+                    />
+                  ))}
+                </ActionPanel.Submenu>
+              )}
+              {renderToggleDetailAction()}
+              {taskList && (
+                <Action.OpenInBrowser
+                  icon={Icon.Globe}
+                  shortcut={Keyboard.Shortcut.Common.Open}
+                  title="Open Task List"
+                  url={getWebUrl(`/tasks/${taskList.slug}`)}
+                />
+              )}
+              {!isShared && (
+                <Action
+                  icon={Icon.Trash}
+                  onAction={() => onRemoveTask(task)}
+                  shortcut={Keyboard.Shortcut.Common.Remove}
+                  style={Action.Style.Destructive}
+                  title="Delete Task"
+                />
+              )}
+            </ActionPanel.Section>
             {renderSharedActions()}
           </ActionPanel>
+        }
+        detail={
+          <List.Item.Detail
+            markdown={getDetailMarkdown(task)}
+            metadata={
+              <List.Item.Detail.Metadata>
+                {taskList && <List.Item.Detail.Metadata.Label text={withEmoji(taskList)} title="List" />}
+                {isShared && (
+                  <List.Item.Detail.Metadata.Label icon={Icon.TwoPeople} text="Shared with you" title="Owner" />
+                )}
+                <List.Item.Detail.Metadata.Label
+                  text={{
+                    color: overdue ? Color.Red : undefined,
+                    value: [formatDayKey(task.deadline), task.deadlineTime && formatTime(task.deadlineTime)]
+                      .filter(Boolean)
+                      .join(", "),
+                  }}
+                  title="Deadline"
+                />
+              </List.Item.Detail.Metadata>
+            }
+          />
         }
         icon={completed ? { source: Icon.CheckCircle, tintColor: Color.Green } : Icon.Circle}
         key={`task-${task.id}`}
@@ -253,6 +453,7 @@ function Today() {
   return (
     <List
       isLoading={isLoading}
+      isShowingDetail={isShowingDetail && visibleItems.length > 0}
       onSelectionChange={(itemId) => setSelectedItemId(itemId ?? undefined)}
       searchBarAccessory={
         <List.Dropdown onChange={(value) => setFilter(value as TodayFilter)} storeValue tooltip="Show">
@@ -296,9 +497,10 @@ function Today() {
                   {renderSharedActions()}
                 </ActionPanel>
               }
+              detail={<List.Item.Detail markdown="Your habits are paused while you rest." />}
               icon={{ source: Icon.Moon, tintColor: Color.Purple }}
               key="rest-mode"
-              subtitle="Your habits are paused while you rest"
+              subtitle={isShowingDetail ? undefined : "Your habits are paused while you rest"}
               title="Rest mode is on"
             />
           ) : (
