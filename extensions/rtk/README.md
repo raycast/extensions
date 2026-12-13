@@ -6,7 +6,7 @@ Check how much terminal output [RTK](https://github.com/rtk-ai/rtk) removed befo
 
 1. Install the RTK CLI with `brew install rtk` or follow the [RTK installation guide](https://github.com/rtk-ai/rtk#installation). The extension was tested with RTK OSS 1.3.0 on macOS.
 2. Run `rtk ls` in a project. Check that `rtk gain --daily --format json` returns the activity.
-3. Open **RTK → Token Savings** in Raycast. If Raycast cannot find the executable, paste the absolute path from `command -v rtk` into **RTK Executable** in extension preferences.
+3. Open **RTK → Token Savings** in Raycast. If Raycast cannot find the executable, choose the file under **RTK Executable** in extension preferences. Run `command -v rtk` in Terminal to find it.
 4. Run **Manage Widgets** and select **RTK Savings**.
 
 ## Commands
@@ -26,7 +26,3 @@ Check how much terminal output [RTK](https://github.com/rtk-ai/rtk) removed befo
 RTK estimates token counts to measure compression. Actual billing depends on the provider. The extension adds RTK’s daily saved-token counts for a date range and divides by total input tokens. It uses RTK’s own summary for all time. RTK can exclude oversized commands from its totals, so the raw history can include additional rows. A dash means there is no denominator.
 
 No hooks are installed or changed. The extension executes only the local CLI's JSON reports. Command arguments, paths and report payloads are not written to extension logs. The [RTK icon](https://www.rtk-ai.app/brand/favicon/favicon-512.png) comes from the project website.
-
-## Local development
-
-Run `npm ci`, then `npm run dev`. Use `npm run build` to generate Raycast types and build, `npm run check` to type-check, `npm run lint` for Raycast validation and `npm test` for the parser and period tests. The tests use Node.js 22.13 or later.

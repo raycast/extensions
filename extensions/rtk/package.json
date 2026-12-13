@@ -75,10 +75,9 @@
     {
       "name": "executable",
       "title": "RTK Executable",
-      "type": "textfield",
+      "type": "file",
       "required": false,
-      "description": "Optional absolute path to the RTK binary. Leave blank for automatic detection.",
-      "placeholder": "/opt/homebrew/bin/rtk"
+      "description": "Select the RTK executable if automatic detection fails."
     }
   ],
   "dependencies": {
@@ -99,7 +98,6 @@
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
     "check": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test tests/*.test.mts",
     "publish": "npx @raycast/api@latest publish"
   },
   "allowScripts": {
