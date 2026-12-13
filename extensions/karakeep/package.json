@@ -41,7 +41,7 @@
           "value": "en"
         },
         {
-          "title": "\u4e2d\u6587",
+          "title": "中文",
           "value": "zh"
         }
       ],
@@ -61,7 +61,7 @@
       "type": "password",
       "required": true,
       "title": "API Key",
-      "description": "Create one in Karakeep under Settings \u2192 API Keys",
+      "description": "Create one in Karakeep under Settings → API Keys",
       "placeholder": "Paste your Karakeep API key",
       "default": ""
     },
@@ -80,7 +80,7 @@
       "label": "Opening a Bookmark",
       "title": "Opening a Bookmark",
       "required": false,
-      "description": "What \u21b5 does on a URL bookmark",
+      "description": "What ↵ does on a URL bookmark",
       "data": [
         {
           "title": "Open in Browser",
@@ -102,7 +102,7 @@
       "label": "Opening a Note",
       "title": "Opening a Note",
       "required": false,
-      "description": "What \u21b5 does on a note",
+      "description": "What ↵ does on a note",
       "data": [
         {
           "title": "View Details",

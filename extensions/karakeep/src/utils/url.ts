@@ -78,7 +78,7 @@ export async function fetchWithSafeRedirects(
   maxRedirects = MAX_REDIRECTS,
 ): Promise<Response> {
   let currentUrl = stripUrlCredentials(rawUrl).url;
-  const initialOrigin = new URL(currentUrl).origin;
+  let trustedUrl = new URL(currentUrl);
   let currentInit: RequestInit = { ...init, redirect: "manual" };
 
   for (let redirectCount = 0; redirectCount <= maxRedirects; redirectCount++) {
@@ -110,9 +110,15 @@ export async function fetchWithSafeRedirects(
       throw new Error(`Blocked redirect to unsupported protocol "${nextParsed.protocol}"`);
     }
 
-    if (nextParsed.origin !== initialOrigin) {
+    const isUpgrade = trustedUrl.protocol === "http:" && nextParsed.protocol === "https:";
+    if (nextParsed.hostname !== trustedUrl.hostname || (nextParsed.protocol !== trustedUrl.protocol && !isUpgrade)) {
       await response.body?.cancel().catch(() => {});
       throw new Error(`Blocked cross-origin redirect to ${nextParsed.origin}`);
+    }
+
+    // Once upgraded to https, a later redirect must not downgrade to http.
+    if (isUpgrade) {
+      trustedUrl = nextParsed;
     }
 
     await response.body?.cancel().catch(() => {});
