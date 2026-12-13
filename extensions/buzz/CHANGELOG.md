@@ -1,6 +1,6 @@
 # Buzz Changelog
 
-## [Widgets, Unread, Mentions and Buzz 1.x Compatibility] - {PR_MERGE_DATE}
+## [Widgets, Unread, Mentions and Buzz 1.x Compatibility] - 2026-12-13
 
 - Four widgets for Root Search: Unread Messages, Recent Mentions, Recent Direct Messages, and Channel
   Feed, which follows a channel you choose. Click a row to open it in Buzz. Add them with Raycast's
