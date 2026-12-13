@@ -1,6 +1,6 @@
 # Público Changelog
 
-## [Read Articles and Follow a Topic] - {PR_MERGE_DATE}
+## [Read Articles and Follow a Topic] - 2026-12-13
 
 ### Changed
 
