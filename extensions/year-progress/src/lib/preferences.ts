@@ -7,14 +7,8 @@ export interface ParsedPreferences {
   weekStandard: WeekStandard;
 }
 
-interface RawPreferences {
-  dotCount?: string;
-  decimalPlaces?: string;
-  weekStandard?: string;
-}
-
 export function getParsedPreferences(): ParsedPreferences {
-  const raw = getPreferenceValues<RawPreferences>();
+  const raw = getPreferenceValues<Preferences>();
   return {
     dotCount: raw.dotCount === "12" ? 12 : 10,
     decimalPlaces: raw.decimalPlaces === "1" ? 1 : 0,
