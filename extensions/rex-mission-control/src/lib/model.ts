@@ -19,6 +19,8 @@ export type Tab = {
   cwd?: string;
   home?: string;
   status?: Status;
+  /** Its program reported being active and has gone quiet since, with when that was */
+  idle?: { updated?: string };
   /** How the terminal's own command ended, once it has; a command typed into a shell leaves none */
   exit?: number;
   /** The working directory of every terminal in the tab */
@@ -86,6 +88,9 @@ function cleanTitle(title?: string) {
   return title?.replace(/^[^\p{L}\p{N}~/.([]+/u, "").trim() || undefined;
 }
 
+const validDate = (value?: string) => (Number.isNaN(Date.parse(value ?? "")) ? undefined : value);
+const idleSince = (record?: StatusRecord) => record && { updated: validDate(record.updated_at) };
+
 function tab(window: Window, blocks: Record<string, Terminal>): Tab {
   const ids = list<{ blocks?: unknown }>(window.layers).flatMap((layer) =>
     list<{ block_id: string }>(layer.blocks).map((b) => b.block_id),
@@ -95,8 +100,10 @@ function tab(window: Window, blocks: Record<string, Terminal>): Tab {
   const foreground = focused?.process?.foreground ?? {};
   const program = programName(foreground);
 
-  const record = terminals
-    .flatMap((t) => list<StatusRecord>(t.program_status?.records).map((r) => ({ ...r, block: t.id })))
+  const records = terminals.flatMap((t) =>
+    list<StatusRecord>(t.program_status?.records).map((r) => ({ ...r, block: t.id })),
+  );
+  const record = records
     .filter((r) => RANK.includes(r.state))
     .sort((a, b) => RANK.indexOf(a.state) - RANK.indexOf(b.state))[0];
 
@@ -116,9 +123,10 @@ function tab(window: Window, blocks: Record<string, Terminal>): Tab {
       progress: record.progress,
       app: record.effective_app ?? record.app,
       msg: record.msg,
-      updated: Number.isNaN(Date.parse(record.updated_at ?? "")) ? undefined : record.updated_at,
+      updated: validDate(record.updated_at),
       block: record.block,
     },
+    idle: record ? undefined : idleSince(records.find((r) => r.state === "idle")),
     exit: focused?.process?.last_exit?.exit_code,
     cwds: terminals.flatMap((t) => t.process?.foreground?.cwd ?? []),
     panes: ids.length,
