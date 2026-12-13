@@ -2,6 +2,7 @@ import { setTimeout } from "node:timers/promises";
 import {
   DirectContact,
   finishConversationSync,
+  finishRecentConversationSync,
   messageTime,
   SavedConversations,
   saveDirectRoomCheck,
@@ -10,8 +11,12 @@ import { findOtherMember } from "./space-members";
 import { Message, Person, Space, WebexClient, WebexResponseError } from "./webex";
 
 const syncInterval = 10 * 60_000;
+// Shorter than the 5m schedule in package.json so a run that Raycast starts slightly early still syncs.
+const recentSyncInterval = 4 * 60_000;
 const requestInterval = 300;
 const maxMessagePages = 3;
+const recentMessagePages = 1;
+const maxRecentDirectSpaces = 6;
 
 function isAuthor(message: Message, person: Person): boolean {
   if (message.personId) return message.personId === person.id;
@@ -42,7 +47,13 @@ async function readOtherMember(webex: WebexClient, space: Space, account: Person
   }
 }
 
-async function checkDirectSpace(webex: WebexClient, space: Space, account: Person, signal: AbortSignal) {
+async function checkDirectSpace(
+  webex: WebexClient,
+  space: Space,
+  account: Person,
+  signal: AbortSignal,
+  maxPages: number,
+) {
   const displayName = space.errors?.title ? undefined : space.title;
   let sent = false;
   let lastMessageAt: number | undefined;
@@ -51,7 +62,7 @@ async function checkDirectSpace(webex: WebexClient, space: Space, account: Perso
   let next: string | undefined;
   const pages = new Set<string>();
 
-  for (let pageCount = 0; pageCount < maxMessagePages; pageCount++) {
+  for (let pageCount = 0; pageCount < maxPages; pageCount++) {
     await setTimeout(requestInterval, undefined, { signal });
     const page = await webex.listMessages(space.id, next, signal);
     lastMessageAt ??= messageTime(page.items[0]?.created);
@@ -61,14 +72,14 @@ async function checkDirectSpace(webex: WebexClient, space: Space, account: Perso
       triedMemberships = true;
       otherPerson = await readOtherMember(webex, space, account, signal);
     }
-    if (sent && otherPerson) return { sent, person: otherPerson, lastMessageAt };
+    if (sent && otherPerson) return { sent, person: otherPerson, lastMessageAt, readAllPages: !page.next };
     next = page.next;
     if (!next) break;
     if (pages.has(next)) throw new Error("Webex returned a repeated message page.");
     pages.add(next);
   }
 
-  return { sent, person: undefined, lastMessageAt };
+  return { sent, person: undefined, lastMessageAt, readAllPages: !next };
 }
 
 function roomIsUnavailable(error: unknown): boolean {
@@ -81,6 +92,7 @@ async function syncSpace(
   account: Person,
   saved: SavedConversations,
   signal: AbortSignal,
+  maxPages = maxMessagePages,
 ) {
   if (space.type !== "direct") return;
   const previous = saved.directRooms.get(space.id);
@@ -101,15 +113,46 @@ async function syncSpace(
       return { ...previous.person, lastMessageAt };
     }
 
-    const { sent, person, lastMessageAt } = await checkDirectSpace(webex, space, account, signal);
+    const { sent, person, lastMessageAt, readAllPages } = await checkDirectSpace(
+      webex,
+      space,
+      account,
+      signal,
+      maxPages,
+    );
     signal.throwIfAborted();
-    if (!sent || person) {
+    // Saved rooms are skipped until their lastActivity changes, so a shallower check
+    // must not record a partly read room as never messaged.
+    const neverMessaged = !sent && (readAllPages || maxPages >= maxMessagePages);
+    if (person || neverMessaged) {
       await saveDirectRoomCheck(account.id, space.id, { lastActivity: space.lastActivity, lastMessageAt, person });
     }
     if (person) return { ...person, lastMessageAt };
   } catch (error) {
     if (!roomIsUnavailable(error)) throw error;
   }
+}
+
+export async function syncRecentConversations(
+  webex: WebexClient,
+  account: Person,
+  saved: SavedConversations,
+  signal: AbortSignal,
+  { force = false } = {},
+) {
+  if (!force && Date.now() - saved.lastRecentSync < recentSyncInterval) return;
+  const startedAt = Date.now();
+
+  // Rooms are sorted by last activity; inspect only this page and this small direct-chat batch.
+  const page = await webex.listSpaces(undefined, signal, true);
+  const recentDirectSpaces = page.items.filter(({ type }) => type === "direct").slice(0, maxRecentDirectSpaces);
+  for (const space of recentDirectSpaces) {
+    signal.throwIfAborted();
+    await syncSpace(webex, space, account, saved, signal, recentMessagePages);
+  }
+
+  signal.throwIfAborted();
+  await finishRecentConversationSync(account.id, startedAt);
 }
 
 export async function syncConversations(

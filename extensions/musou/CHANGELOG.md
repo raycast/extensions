@@ -1,5 +1,9 @@
 # Musou Changelog
 
+## [Search Keywords] - 2026-12-08
+
+- Added high-intent Raycast Store search keywords at the extension root and across all eight commands to improve discovery for focus, blackout, OLED, dimming, clamshell, and video workflows.
+
 ## [Initial Version] - 2026-12-08
 
 - Added **Control Musou** interactive command with live status inspection via `oledctl status inspect` and quick mode/blackout controls.

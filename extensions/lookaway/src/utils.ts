@@ -6,6 +6,10 @@ export const REQUIRED_VERSION = '1.11.3';
 export const REQUIRED_VERSION_FOR_START_STOP = '1.13.5';
 export const APP_BUNDLE_ID_BASE = 'com.mysticalbits.lookaway';
 
+// Break-start commands are no-ops while LookAway is stopped, but AppleScript still
+// succeeds — which previously produced a false success HUD (see #32830).
+const BREAK_COMMANDS_REQUIRING_ACTIVE_SESSION = new Set(['strtlngb', 'strtnxtb']);
+
 // Simple version comparison (e.g., "1.11.3" vs "1.10.0")
 export function compareVersions(v1: string, v2: string): number {
   const parts1 = v1.split('.').map(Number);
@@ -27,6 +31,15 @@ async function findLookAwayApp(): Promise<string | null> {
   return lookAwayApp?.bundleId || null;
 }
 
+async function getInstalledVersion(bundleId: string): Promise<string | null> {
+  try {
+    return await runAppleScript(`tell application id "${bundleId}" to get version`);
+  } catch (error) {
+    console.error('Error getting LookAway version:', error);
+    return null;
+  }
+}
+
 export async function isLookAwayInstalledAndRecent(requiredVersion: string = REQUIRED_VERSION): Promise<boolean> {
   const bundleId = await findLookAwayApp();
 
@@ -40,8 +53,16 @@ export async function isLookAwayInstalledAndRecent(requiredVersion: string = REQ
   }
 
   try {
-    const versionScript = `tell application id "${bundleId}" to get version`;
-    const installedVersion = await runAppleScript(versionScript);
+    const installedVersion = await getInstalledVersion(bundleId);
+
+    if (!installedVersion) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: `Could not verify ${APP_NAME} version`,
+        message: `Please ensure ${APP_NAME} is running and try again.`,
+      });
+      return false;
+    }
 
     if (compareVersions(installedVersion, requiredVersion) < 0) {
       await showToast({
@@ -62,6 +83,39 @@ export async function isLookAwayInstalledAndRecent(requiredVersion: string = REQ
   }
 }
 
+/**
+ * LookAway break/pause/resume AppleScript commands require an active session.
+ * When LookAway is stopped they silently no-op, so start it first when supported.
+ */
+async function ensureLookAwayStarted(bundleId: string): Promise<boolean> {
+  const installedVersion = await getInstalledVersion(bundleId);
+  if (!installedVersion) {
+    await showToast({
+      style: Toast.Style.Failure,
+      title: `Could not verify ${APP_NAME} version`,
+      message: `Please ensure ${APP_NAME} is running and try again.`,
+    });
+    return false;
+  }
+
+  if (compareVersions(installedVersion, REQUIRED_VERSION_FOR_START_STOP) < 0) {
+    // Older LookAway builds can't be started via AppleScript; proceed best-effort.
+    return true;
+  }
+
+  try {
+    await runAppleScript(`tell application id "${bundleId}" to start lookaway`);
+    return true;
+  } catch (error) {
+    console.error('Error starting LookAway before command:', error);
+    await showFailureToast(error, {
+      title: `${APP_NAME} is stopped`,
+      message: `Use "Start Lookaway" first, then try again.`,
+    });
+    return false;
+  }
+}
+
 export async function runLookAwayCommand(
   commandName: string,
   commandCode: string,
@@ -74,6 +128,15 @@ export async function runLookAwayCommand(
   }
 
   const bundleId = await findLookAwayApp();
+  if (!bundleId) {
+    return;
+  }
+
+  if (BREAK_COMMANDS_REQUIRING_ACTIVE_SESSION.has(commandCode)) {
+    if (!(await ensureLookAwayStarted(bundleId))) {
+      return;
+    }
+  }
 
   let script: string;
   let finalSuccessMessage = successMessage;

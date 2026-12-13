@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { callTool } from "../../src/lib/mcp-client";
+import { callTool, isUp } from "../../src/lib/mcp-client";
 
 describe("mcp-client callTool", () => {
   const originalFetch = globalThis.fetch;
@@ -58,5 +58,12 @@ describe("mcp-client callTool", () => {
   it("throws on non-ok HTTP response", async () => {
     mockFetch({ oops: 1 }, false);
     await expect(callTool("x", {})).rejects.toThrow(/MCP HTTP 500/);
+  });
+
+  it("does not treat unrelated HTTP servers as Spokenly", async () => {
+    mockFetch({ result: { tools: [{ name: "unrelated" }] } });
+    await expect(isUp()).resolves.toBe(false);
+    mockFetch({ result: { tools: [{ name: "transcribe_file" }] } });
+    await expect(isUp()).resolves.toBe(true);
   });
 });

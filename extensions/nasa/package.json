@@ -5,7 +5,8 @@
   "description": "View NASA's Astronomy Picture of the Day (APOD), NASA news, astronauts and spacecraft in space, and upcoming rocket launches.",
   "icon": "nasa_logo.png",
   "author": "mSarheed",
-  "contributors": [
+  "contributors": [],
+  "pastContributors": [
     "j3lte"
   ],
   "categories": [

@@ -1,167 +1,215 @@
 import {
   Action,
   ActionPanel,
+  Alert,
   Color,
+  confirmAlert,
   Icon,
+  Keyboard,
   List,
-  showInFinder,
-  showToast,
-  Toast,
   trash,
 } from "@raycast/api";
-import { showFailureToast, useCachedPromise } from "@raycast/utils";
-import { existsSync } from "fs";
-import {
-  fromCachedHistoryEntry,
-  HistoryEntry,
-  listCachedHistory,
-} from "./lib/history";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { existsSync } from "node:fs";
+import { listHistory, type HistoryEntry } from "./lib/history";
+import { modelLabel } from "./lib/models";
+import { openSpokenlyURL } from "./lib/urls";
 
-function formatDuration(seconds: number | null): string {
-  if (seconds == null) return "";
-  if (seconds < 60) return `${seconds.toFixed(1)}s`;
-  const m = Math.floor(seconds / 60);
-  const s = Math.round(seconds - m * 60);
-  return `${m}m ${s}s`;
+function formatDuration(seconds: number): string {
+  if (seconds < 60) return seconds.toFixed(1) + "s";
+  const rounded = Math.round(seconds);
+  return Math.floor(rounded / 60) + "m " + (rounded % 60) + "s";
 }
 
 function previewText(text: string): string {
-  if (!text) return "(empty)";
   const oneLine = text.replace(/\s+/g, " ").trim();
-  return oneLine.length > 80 ? `${oneLine.slice(0, 80)}…` : oneLine;
+  return oneLine.length > 80 ? oneLine.slice(0, 80) + "…" : oneLine;
 }
 
-function entryKey(entry: Pick<HistoryEntry, "id" | "jsonPath">): string {
-  return entry.id || entry.jsonPath;
+function plainMarkdown(text: string): string {
+  return text.replace(/[\\\x60*_{}[\]()#+.!<>|-]/g, "\\$&");
+}
+
+async function loadHistory() {
+  return listHistory();
 }
 
 export default function SearchTranscripts() {
   const {
     isLoading,
-    data: cachedEntries = [],
-    mutate,
-  } = useCachedPromise(listCachedHistory, [], {
-    initialData: [],
-    failureToastOptions: { title: "Could not read history" },
-  });
-
-  const entries = cachedEntries.map(fromCachedHistoryEntry);
+    data: entries = [],
+    revalidate,
+    error,
+  } = usePromise(loadHistory, [], { onError: () => undefined });
 
   async function handleDelete(entry: HistoryEntry) {
-    const key = entryKey(entry);
-    try {
-      const toTrash: string[] = [];
-      if (existsSync(entry.jsonPath)) toTrash.push(entry.jsonPath);
-      if (existsSync(entry.audioPath)) toTrash.push(entry.audioPath);
-
-      await mutate(
-        (async () => {
-          if (toTrash.length > 0) await trash(toTrash);
-        })(),
-        {
-          optimisticUpdate(cached) {
-            return cached.filter((e) => entryKey(e) !== key);
-          },
+    if (
+      !(await confirmAlert({
+        title: "Move this transcript to Trash?",
+        message:
+          "The transcript and its saved recording will move to the Trash.",
+        primaryAction: {
+          title: "Move to Trash",
+          style: Alert.ActionStyle.Destructive,
         },
+      }))
+    )
+      return;
+    try {
+      const paths = [entry.jsonPath, entry.audioPath].filter((path) =>
+        existsSync(path),
       );
-    } catch (err) {
-      await showFailureToast(err, { title: "Could not delete entry" });
+      if (paths.length) await trash(paths);
+      await revalidate();
+    } catch (failure) {
+      await showFailureToast(failure, {
+        title: "Could not move transcript to Trash",
+      });
     }
   }
 
-  async function handleRevealRecording(entry: HistoryEntry) {
-    try {
-      if (!existsSync(entry.audioPath)) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Recording file missing",
-          message: entry.audioPath,
-        });
-        return;
-      }
-      await showInFinder(entry.audioPath);
-    } catch (err) {
-      await showFailureToast(err, { title: "Could not reveal recording" });
-    }
-  }
+  const historyActions = (
+    <>
+      <Action
+        title="Open History in Spokenly"
+        icon={Icon.Clock}
+        onAction={() =>
+          openSpokenlyURL("spokenly://tab/history").catch((error) =>
+            showFailureToast(error, { title: "Could not open Spokenly" }),
+          )
+        }
+      />
+      <Action
+        title="Refresh History"
+        icon={Icon.ArrowClockwise}
+        shortcut={Keyboard.Shortcut.Common.Refresh}
+        onAction={revalidate}
+      />
+    </>
+  );
 
   return (
     <List
       isLoading={isLoading}
       isShowingDetail
-      searchBarPlaceholder="Search transcripts..."
+      searchBarPlaceholder="Search transcripts, modes, or models…"
     >
-      {entries.length === 0 && !isLoading ? (
+      {!entries.length && !isLoading && (
         <List.EmptyView
-          title="No transcriptions yet"
-          description="Press your Spokenly shortcut to dictate something"
+          title={
+            error ? "Could Not Read Spokenly History" : "No Saved Transcripts"
+          }
+          description={
+            error?.message ??
+            "Record a dictation or check the history retention settings in Spokenly."
+          }
+          icon={Icon.Waveform}
+          actions={<ActionPanel>{historyActions}</ActionPanel>}
         />
-      ) : (
-        entries.map((entry) => {
-          const accessories: List.Item.Accessory[] = [];
-          if (entry.modelId) accessories.push({ tag: entry.modelId });
-          if (entry.duration != null)
-            accessories.push({ text: formatDuration(entry.duration) });
-          accessories.push({ date: entry.date });
+      )}
+      {entries.map((entry) => {
+        const title =
+          entry.title ||
+          previewText(entry.text) ||
+          (entry.isError ? "Failed Transcript" : "Empty Transcript");
+        const model = entry.modelId ? modelLabel(entry.modelId) : "";
+        const hasAudio = existsSync(entry.audioPath);
+        const markdown = entry.isError
+          ? "_This recording failed to transcribe._"
+          : plainMarkdown(entry.text) || "_Empty transcript_";
 
-          const md = entry.isError
-            ? "_This recording failed to transcribe._"
-            : entry.text || "_Empty transcript_";
-
-          return (
-            <List.Item
-              key={entryKey(entry)}
-              title={previewText(entry.text)}
-              keywords={[entry.text, entry.modelId ?? ""].filter(Boolean)}
-              icon={
-                entry.isError
-                  ? { source: Icon.ExclamationMark, tintColor: Color.Red }
-                  : Icon.Waveform
-              }
-              accessories={accessories}
-              detail={<List.Item.Detail markdown={md} />}
-              actions={
-                <ActionPanel>
+        return (
+          <List.Item
+            key={entry.jsonPath}
+            title={title}
+            keywords={[entry.text, entry.modeName ?? "", model]}
+            icon={
+              entry.isError
+                ? { source: Icon.ExclamationMark, tintColor: Color.Red }
+                : Icon.Waveform
+            }
+            accessories={[{ date: entry.date }]}
+            detail={
+              <List.Item.Detail
+                markdown={markdown}
+                metadata={
+                  <List.Item.Detail.Metadata>
+                    {entry.modeName && (
+                      <List.Item.Detail.Metadata.Label
+                        title="Mode"
+                        text={entry.modeName}
+                      />
+                    )}
+                    {model && (
+                      <List.Item.Detail.Metadata.Label
+                        title="Speech Model"
+                        text={model}
+                      />
+                    )}
+                    {entry.hadAIEdit && (
+                      <List.Item.Detail.Metadata.Label
+                        title="AI Editing"
+                        text="Applied"
+                      />
+                    )}
+                    {entry.duration !== null && (
+                      <List.Item.Detail.Metadata.Label
+                        title="Audio Length"
+                        text={formatDuration(entry.duration)}
+                      />
+                    )}
+                  </List.Item.Detail.Metadata>
+                }
+              />
+            }
+            actions={
+              <ActionPanel>
+                <ActionPanel.Section>
                   {entry.text && (
-                    <>
-                      <Action.CopyToClipboard
-                        title="Copy Transcript"
-                        content={entry.text}
-                        shortcut={{ modifiers: ["cmd"], key: "return" }}
-                      />
-                      <Action.Paste
-                        title="Paste Transcript"
-                        content={entry.text}
-                        shortcut={{
-                          modifiers: ["cmd", "shift"],
-                          key: "return",
-                        }}
-                      />
-                    </>
+                    <Action.CopyToClipboard
+                      title="Copy Transcript"
+                      content={entry.text}
+                    />
                   )}
-                  <Action
-                    title="Reveal Recording in Finder"
-                    icon={Icon.Finder}
-                    shortcut={{ modifiers: ["cmd"], key: "o" }}
-                    onAction={() => handleRevealRecording(entry)}
-                  />
-                  <Action.CopyToClipboard
-                    title="Copy Recording File"
-                    icon={Icon.Document}
-                    content={{ file: entry.audioPath }}
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
-                  />
-                  <Action.CopyToClipboard
-                    title="Copy Recording Path"
-                    icon={Icon.Link}
-                    content={entry.audioPath}
-                    shortcut={{ modifiers: ["cmd", "opt"], key: "c" }}
-                  />
+                  {entry.text && (
+                    <Action.Paste
+                      title="Paste Transcript"
+                      content={entry.text}
+                    />
+                  )}
+                  {entry.rawText && entry.rawText !== entry.text && (
+                    <Action.CopyToClipboard
+                      title="Copy Raw Transcript"
+                      content={entry.rawText}
+                    />
+                  )}
+                </ActionPanel.Section>
+                <ActionPanel.Section>
+                  {hasAudio && (
+                    <Action.ShowInFinder
+                      title="Reveal Recording in Finder"
+                      path={entry.audioPath}
+                    />
+                  )}
+                  {hasAudio && (
+                    <Action.CopyToClipboard
+                      title="Copy Recording File"
+                      content={{ file: entry.audioPath }}
+                    />
+                  )}
+                  {hasAudio && (
+                    <Action.CopyToClipboard
+                      title="Copy Recording Path"
+                      content={entry.audioPath}
+                    />
+                  )}
                   <Action.ShowInFinder
                     title="Reveal JSON in Finder"
                     path={entry.jsonPath}
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "o" }}
                   />
+                  {historyActions}
+                </ActionPanel.Section>
+                <ActionPanel.Section>
                   <Action
                     title="Delete Transcript"
                     icon={Icon.Trash}
@@ -169,12 +217,12 @@ export default function SearchTranscripts() {
                     shortcut={{ modifiers: ["ctrl"], key: "x" }}
                     onAction={() => handleDelete(entry)}
                   />
-                </ActionPanel>
-              }
-            />
-          );
-        })
-      )}
+                </ActionPanel.Section>
+              </ActionPanel>
+            }
+          />
+        );
+      })}
     </List>
   );
 }

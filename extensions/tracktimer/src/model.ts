@@ -1,15 +1,22 @@
 import type { TimeEntry } from "./api";
 
-export function recentEntries(entries: TimeEntry[]) {
+type TimerChoice = Pick<TimeEntry, "projectId" | "note" | "projectName" | "billable">;
+
+export function timerTitle(timer: TimerChoice) {
+  return timer.note?.trim() || timer.projectName;
+}
+
+function timerKey(timer: TimerChoice) {
+  return JSON.stringify([timer.projectId, timerTitle(timer), timer.billable]);
+}
+
+export function recentEntries(entries: TimeEntry[], running: TimerChoice | null = null) {
+  // Cached pages and optimistic starts can be ahead of or behind the running timer.
   const seen = new Set<string>();
+  if (running) seen.add(timerKey(running));
   return entries.filter((entry) => {
     if (entry.status !== "completed") return false;
-    // Match the visible title, including the project-name fallback for empty notes.
-    const key = JSON.stringify([
-      entry.projectId,
-      entry.note?.trim() || entry.projectName,
-      entry.billable,
-    ]);
+    const key = timerKey(entry);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
