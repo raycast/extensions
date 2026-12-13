@@ -1,6 +1,6 @@
 # Kommand Changelog
 
-## [Add shortcuts from Raycast] - {PR_MERGE_DATE}
+## [Add shortcuts from Raycast] - 2026-12-13
 
 - Open Kommand’s editor for the current app or a global shortcut from Raycast with Kommand 2.2 or later.
 - Search for Caps Lock and Fn and see them in shortcut labels.
