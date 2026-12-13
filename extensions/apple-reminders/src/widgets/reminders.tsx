@@ -8,6 +8,7 @@ import {
   Widget,
   getPreferenceValues,
   launchCommand,
+  open,
   showToast,
 } from "@raycast/api";
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
@@ -40,7 +41,12 @@ async function fetchWidgetData(filter: WidgetFilter, listName?: string): Promise
 }
 
 export default function RemindersWidget() {
-  const { filter = "today", listName, showListTitle = false } = getPreferenceValues<Preferences.Widgets.Reminders>();
+  const {
+    filter = "today",
+    listName,
+    showListTitle = false,
+    primaryAction = "create-reminder",
+  } = getPreferenceValues<Preferences.Widgets.Reminders>();
 
   const { data, isLoading, error, mutate, revalidate } = useCachedPromise(
     (selectedFilter: WidgetFilter, selectedList?: string) => fetchWidgetData(selectedFilter, selectedList),
@@ -88,15 +94,46 @@ export default function RemindersWidget() {
     }
   }
 
-  const cardActions = (
-    <ActionPanel>
-      <Action title="Create Reminder" icon={Icon.Plus} onAction={() => openCommand("create-reminder")} />
+  async function openQuickAdd() {
+    try {
+      // quick-add-reminder is a no-view command with a required `text` argument, so launchCommand
+      // cannot open its Root Search input bar interactively without pre-filling `arguments.text`.
+      await open("raycast://extensions/raycast/apple-reminders/quick-add-reminder");
+    } catch (err) {
+      await showFailureToast(err, { title: "Could not open Quick Add Reminder" });
+    }
+  }
+
+  const primaryActionsMap = {
+    "create-reminder": (
       <Action
+        key="create-reminder"
+        title="Create Reminder"
+        icon={Icon.Plus}
+        onAction={() => openCommand("create-reminder")}
+      />
+    ),
+    "quick-add-reminder": (
+      <Action key="quick-add-reminder" title="Quick Add Reminder" icon={Icon.Bolt} onAction={openQuickAdd} />
+    ),
+    "my-reminders": (
+      <Action
+        key="my-reminders"
         title="Open Today's View"
         icon={Icon.Calendar}
         shortcut={{ modifiers: ["cmd"], key: "return" }}
         onAction={() => openCommand("my-reminders", { listId: "today" })}
       />
+    ),
+  };
+
+  const orderedActionKeys = (
+    ["create-reminder", "quick-add-reminder", "my-reminders"] as (keyof typeof primaryActionsMap)[]
+  ).sort((a, b) => (a === primaryAction ? -1 : b === primaryAction ? 1 : 0));
+
+  const cardActions = (
+    <ActionPanel>
+      {orderedActionKeys.map((key) => primaryActionsMap[key])}
       <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={() => revalidate()} />
     </ActionPanel>
   );
@@ -134,17 +171,22 @@ export default function RemindersWidget() {
               accessories={accessories.length > 0 ? accessories : undefined}
               actions={
                 <ActionPanel>
+                  {reminders.length === 1 &&
+                    (primaryActionsMap[primaryAction as keyof typeof primaryActionsMap] ??
+                      primaryActionsMap["create-reminder"])}
                   <Action
                     title="Complete Reminder"
                     icon={Icon.CheckCircle}
                     onAction={() => completeReminder(reminder)}
                   />
-                  <Action
-                    title="Open Today's View"
-                    icon={Icon.Calendar}
-                    shortcut={{ modifiers: ["cmd"], key: "return" }}
-                    onAction={() => openCommand("my-reminders", { listId: "today" })}
-                  />
+                  {!(reminders.length === 1 && primaryAction === "my-reminders") && (
+                    <Action
+                      title="Open Today's View"
+                      icon={Icon.Calendar}
+                      shortcut={{ modifiers: ["cmd"], key: "return" }}
+                      onAction={() => openCommand("my-reminders", { listId: "today" })}
+                    />
+                  )}
                   <Action.Open
                     title="Open in Apple Reminders"
                     target={reminder.openUrl}
