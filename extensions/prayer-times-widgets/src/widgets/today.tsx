@@ -1,44 +1,29 @@
 import { Action, ActionPanel, getPreferenceValues, Widget } from "@raycast/api";
 import { OpenPreferencesAction, OpenTodayCommandAction, RetryAction } from "../lib/actions";
-import { formatClockTime, formatRelativeDuration } from "../lib/format";
-import { getPrayerName, getStrings } from "../lib/i18n";
+import { formatClockTime, formatRelativeDuration, getPrayerName } from "../lib/format";
 import { getTodayWidgetRows } from "../lib/prayer-times";
 import { parseTodayWidgetOrder } from "../lib/preferences";
-import { rtlDisplay } from "../lib/rtl";
 import { ACCENT_COLOR, getPrayerIcon } from "../lib/theme";
 import { usePrayerSchedule } from "../lib/use-prayer-schedule";
 
-interface TodayWidgetPreferences {
-  order?: string;
-}
-
 export default function TodayWidget() {
   const { state, retry } = usePrayerSchedule("minute");
-  const widgetPrefs = getPreferenceValues<TodayWidgetPreferences>();
+  const widgetPrefs = getPreferenceValues<Preferences.Widgets.Today>();
   const order = parseTodayWidgetOrder(widgetPrefs.order);
-  const { language } = state.settings;
-  const strings = getStrings(language);
 
   if (state.status === "no-location" || state.status === "invalid-coordinates") {
-    const title = rtlDisplay(
-      state.status === "no-location" ? strings.noLocationTitle : strings.invalidCoordsTitle,
-      language,
-    );
-    const subtitle = rtlDisplay(
-      state.status === "no-location" ? strings.noLocationSubtitle : strings.invalidCoordsSubtitle,
-      language,
-    );
+    const subtitle = state.status === "no-location" ? "Choose a city in preferences" : "Check latitude and longitude";
     return (
       <Widget.List
         layout="rows"
         isLoading={false}
         actions={
           <ActionPanel>
-            <OpenPreferencesAction language={language} />
+            <OpenPreferencesAction />
           </ActionPanel>
         }
       >
-        <Widget.EmptyState title={title} subtitle={subtitle} />
+        <Widget.EmptyState title="Set your location" subtitle={subtitle} />
       </Widget.List>
     );
   }
@@ -50,15 +35,12 @@ export default function TodayWidget() {
         isLoading={false}
         actions={
           <ActionPanel>
-            <RetryAction language={language} onRetry={retry} />
-            <OpenPreferencesAction language={language} />
+            <RetryAction onRetry={retry} />
+            <OpenPreferencesAction />
           </ActionPanel>
         }
       >
-        <Widget.EmptyState
-          title={rtlDisplay(strings.calcErrorTitle, language)}
-          subtitle={rtlDisplay(strings.calcErrorSubtitle, language)}
-        />
+        <Widget.EmptyState title="Couldn't calculate times" subtitle="Press ↵ to retry" />
       </Widget.List>
     );
   }
@@ -71,13 +53,14 @@ export default function TodayWidget() {
       isLoading={false}
       actions={
         <ActionPanel>
-          <OpenTodayCommandAction language={language} />
-          <OpenPreferencesAction language={language} />
+          <OpenTodayCommandAction />
+          <OpenPreferencesAction />
         </ActionPanel>
       }
     >
+      <Widget.EmptyState title="No prayer times" subtitle="Choose a city in preferences" />
       {rows.map((row) => {
-        const prayerName = getPrayerName(row.key, language, {
+        const prayerName = getPrayerName(row.key, {
           date: row.date,
           fridayJumah: state.settings.fridayJumah,
         });
@@ -85,7 +68,7 @@ export default function TodayWidget() {
         const subtitle =
           row.state === "next" && row.remainingMs !== null
             ? {
-                value: rtlDisplay(formatRelativeDuration(row.remainingMs, state.settings, "relative"), language),
+                value: formatRelativeDuration(row.remainingMs, "relative"),
                 color: ACCENT_COLOR,
               }
             : undefined;
@@ -94,15 +77,15 @@ export default function TodayWidget() {
           <Widget.List.Item
             key={row.key}
             id={row.key}
-            title={rtlDisplay(prayerName, language)}
+            title={prayerName}
             subtitle={subtitle}
             icon={getPrayerIcon(row.key, row.state)}
-            accessories={[{ text: rtlDisplay(clockTime, language) }]}
+            accessories={[{ text: clockTime }]}
             actions={
               <ActionPanel>
-                <Action.CopyToClipboard title={strings.copyTime} content={`${prayerName}: ${clockTime}`} />
-                <OpenTodayCommandAction language={language} />
-                <OpenPreferencesAction language={language} />
+                <Action.CopyToClipboard title="Copy Time" content={`${prayerName}: ${clockTime}`} />
+                <OpenTodayCommandAction />
+                <OpenPreferencesAction />
               </ActionPanel>
             }
           />

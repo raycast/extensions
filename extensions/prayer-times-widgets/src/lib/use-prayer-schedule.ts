@@ -1,9 +1,10 @@
 import { getPreferenceValues } from "@raycast/api";
 import { useCallback, useEffect, useState } from "react";
+import { getNextLocalMidnight } from "./hijri";
 import { computeScheduleSnapshot } from "./prayer-times";
 import { parseSettings, resolveLocation } from "./preferences";
 import { getRaycastCacheAdapter } from "./theme";
-import type { PrayerScheduleSnapshot, PrayerSettings, RawExtensionPreferences, ResolvedLocation } from "./types";
+import type { PrayerScheduleSnapshot, PrayerSettings, ResolvedLocation } from "./types";
 
 const MAX_TIMEOUT_MS = 6 * 60 * 60 * 1000;
 
@@ -31,9 +32,9 @@ export type ScheduleState =
 export type RefreshMode = "transition" | "minute";
 
 function computeStateNow(now: Date): ScheduleState {
-  const rawPrefs = getPreferenceValues<RawExtensionPreferences>();
+  const rawPrefs = getPreferenceValues<Preferences>();
   const settings = parseSettings(rawPrefs);
-  const locationResult = resolveLocation(rawPrefs, settings.language);
+  const locationResult = resolveLocation(rawPrefs);
 
   if (locationResult.status !== "ok") {
     return { status: locationResult.status, settings };
@@ -62,7 +63,8 @@ function getNextRefreshDelayMs(state: ScheduleState, mode: RefreshMode): number 
     return null;
   }
 
-  const nowMs = Date.now();
+  const now = new Date();
+  const nowMs = now.getTime();
   const candidates: number[] = [];
 
   if (state.snapshot.nextPrayer) {
@@ -70,7 +72,13 @@ function getNextRefreshDelayMs(state: ScheduleState, mode: RefreshMode): number 
     candidates.push(state.snapshot.nextPrayer.time.getTime() - nowMs + 100);
   }
 
-  // Also roll over at sunrise/maghrib if upcoming today (relevant for Prayer Progress daylight gauge).
+  // Always refresh at next local midnight so "Tomorrow" labels clear when midnight passes.
+  const nextMidnightMs = getNextLocalMidnight(now).getTime();
+  if (nextMidnightMs > nowMs) {
+    candidates.push(nextMidnightMs - nowMs + 100);
+  }
+
+  // Also roll over at sunrise if upcoming today.
   const sunriseMs = state.snapshot.today.times.sunrise?.getTime();
   if (sunriseMs && sunriseMs > nowMs) {
     candidates.push(sunriseMs - nowMs + 100);

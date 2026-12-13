@@ -1,46 +1,25 @@
-import { ActionPanel, Color, type Image, Widget } from "@raycast/api";
+import { ActionPanel, Color, Widget } from "@raycast/api";
 import { OpenPreferencesAction, OpenTodayCommandAction, RetryAction } from "../lib/actions";
-import { formatClockTime, formatElapsedDuration, formatRelativeDuration } from "../lib/format";
-import { getPrayerName, getSinceLabel, getStrings, getUntilLabel } from "../lib/i18n";
-import { joinDisplayParts, orderProgressGauges, rtlDisplay } from "../lib/rtl";
+import { formatClockTime, formatElapsedDuration, formatRelativeDuration, getPrayerName } from "../lib/format";
 import { ACCENT_COLOR, getGaugePrayerIcon } from "../lib/theme";
 import { usePrayerSchedule } from "../lib/use-prayer-schedule";
 
-interface GaugeDescriptor {
-  id: string;
-  label: string;
-  value: string;
-  fraction: number;
-  color: Color.ColorLike;
-  icon: Image.ImageLike;
-  tooltip: string;
-}
-
 export default function PrayerProgressWidget() {
   const { state, retry } = usePrayerSchedule("minute");
-  const { language } = state.settings;
-  const strings = getStrings(language);
 
   if (state.status === "no-location" || state.status === "invalid-coordinates") {
-    const title = rtlDisplay(
-      state.status === "no-location" ? strings.noLocationTitle : strings.invalidCoordsTitle,
-      language,
-    );
-    const subtitle = rtlDisplay(
-      state.status === "no-location" ? strings.noLocationSubtitle : strings.invalidCoordsSubtitle,
-      language,
-    );
+    const subtitle = state.status === "no-location" ? "Choose a city in preferences" : "Check latitude and longitude";
     return (
       <Widget.Gauges
         variant="ring"
         isLoading={false}
         actions={
           <ActionPanel>
-            <OpenPreferencesAction language={language} />
+            <OpenPreferencesAction />
           </ActionPanel>
         }
       >
-        <Widget.EmptyState title={title} subtitle={subtitle} />
+        <Widget.EmptyState title="Set your location" subtitle={subtitle} />
       </Widget.Gauges>
     );
   }
@@ -52,69 +31,38 @@ export default function PrayerProgressWidget() {
         isLoading={false}
         actions={
           <ActionPanel>
-            <RetryAction language={language} onRetry={retry} />
-            <OpenPreferencesAction language={language} />
+            <RetryAction onRetry={retry} />
+            <OpenPreferencesAction />
           </ActionPanel>
         }
       >
-        <Widget.EmptyState
-          title={rtlDisplay(strings.calcErrorTitle, language)}
-          subtitle={rtlDisplay(strings.calcErrorSubtitle, language)}
-        />
+        <Widget.EmptyState title="Couldn't calculate times" subtitle="Press ↵ to retry" />
       </Widget.Gauges>
     );
   }
 
   const { nextPrayer } = state.snapshot;
-  const nextPrayerName = getPrayerName(nextPrayer.key, language, {
+  const nextPrayerName = getPrayerName(nextPrayer.key, {
     date: nextPrayer.date,
     fridayJumah: state.settings.fridayJumah,
   });
-  const untilNextLabel = getUntilLabel(nextPrayerName, language);
-  const nextValue = formatRelativeDuration(nextPrayer.remainingMs, state.settings, "gauge");
+  const untilNextLabel = `Until ${nextPrayerName}`;
+  const nextValue = formatRelativeDuration(nextPrayer.remainingMs, "gauge");
   const nextClock = formatClockTime(nextPrayer.time, state.settings);
   const pct = `${Math.round(nextPrayer.fraction * 100)}%`;
 
   const hasPrevious =
     nextPrayer.previousPrayerKey !== null && nextPrayer.previousPrayerTime !== null && nextPrayer.elapsedMs !== null;
 
-  let previousGauge: GaugeDescriptor | null = null;
-  if (hasPrevious) {
-    const previousPrayerName = getPrayerName(nextPrayer.previousPrayerKey!, language, {
-      date: nextPrayer.previousPrayerDate ?? undefined,
-      fridayJumah: state.settings.fridayJumah,
-    });
-    const sincePreviousLabel = getSinceLabel(previousPrayerName, language);
-    const elapsedValue = formatElapsedDuration(nextPrayer.elapsedMs!, state.settings);
-    const previousClock = formatClockTime(nextPrayer.previousPrayerTime!, state.settings);
-
-    previousGauge = {
-      id: "since-previous",
-      label: rtlDisplay(sincePreviousLabel, language),
-      value: rtlDisplay(elapsedValue, language),
-      fraction: nextPrayer.fraction,
-      color: Color.PrimaryText,
-      icon: getGaugePrayerIcon(nextPrayer.previousPrayerKey!),
-      tooltip: joinDisplayParts(
-        [previousPrayerName, `${previousClock} (${pct})`, `${untilNextLabel}: ${nextValue}`],
-        " · ",
-        language,
-      ),
-    };
-  }
-
-  const nextGauge: GaugeDescriptor = {
-    id: "next-prayer",
-    label: rtlDisplay(untilNextLabel, language),
-    value: rtlDisplay(nextValue, language),
-    fraction: nextPrayer.fraction,
-    color: ACCENT_COLOR,
-    icon: getGaugePrayerIcon(nextPrayer.key),
-    tooltip: joinDisplayParts([nextPrayerName, `${nextClock} (${pct})`], " · ", language),
-  };
-
-  // LTR (English): Previous (left) -> Next (right). RTL (Arabic): Next (left) <- Previous (right).
-  const orderedGauges = orderProgressGauges(previousGauge, nextGauge, language);
+  const previousPrayerName = hasPrevious
+    ? getPrayerName(nextPrayer.previousPrayerKey!, {
+        date: nextPrayer.previousPrayerDate ?? undefined,
+        fridayJumah: state.settings.fridayJumah,
+      })
+    : null;
+  const sincePreviousLabel = previousPrayerName ? `Since ${previousPrayerName}` : null;
+  const elapsedValue = hasPrevious ? formatElapsedDuration(nextPrayer.elapsedMs!) : null;
+  const previousClock = hasPrevious ? formatClockTime(nextPrayer.previousPrayerTime!, state.settings) : null;
 
   return (
     <Widget.Gauges
@@ -122,29 +70,34 @@ export default function PrayerProgressWidget() {
       isLoading={false}
       actions={
         <ActionPanel>
-          <OpenTodayCommandAction language={language} />
-          <OpenPreferencesAction language={language} />
+          <OpenTodayCommandAction />
+          <OpenPreferencesAction />
         </ActionPanel>
       }
     >
-      {/*
-        Per @raycast/api@2.16.2 GaugesItemProps: when a ring gauge has an icon, Raycast displays
-        `value` and `subtitle` beside the ring and moves `title` to the hover tooltip.
-        Passing the label to both keeps it visible beside the ring.
-      */}
-      {orderedGauges.map((gauge) => (
+      <Widget.EmptyState title="No prayer progress" subtitle="Choose a city in preferences" />
+      {hasPrevious && sincePreviousLabel && elapsedValue && (
         <Widget.Gauges.Item
-          key={gauge.id}
-          id={gauge.id}
-          title={gauge.label}
-          subtitle={gauge.label}
-          value={gauge.value}
-          fraction={gauge.fraction}
-          color={gauge.color}
-          icon={gauge.icon}
-          tooltip={gauge.tooltip}
+          id="since-previous"
+          title={sincePreviousLabel}
+          subtitle={sincePreviousLabel}
+          value={elapsedValue}
+          fraction={nextPrayer.fraction}
+          color={Color.PrimaryText}
+          icon={getGaugePrayerIcon(nextPrayer.previousPrayerKey!)}
+          tooltip={`${previousPrayerName} · ${previousClock} (${pct}) · ${untilNextLabel}: ${nextValue}`}
         />
-      ))}
+      )}
+      <Widget.Gauges.Item
+        id="next-prayer"
+        title={untilNextLabel}
+        subtitle={untilNextLabel}
+        value={nextValue}
+        fraction={nextPrayer.fraction}
+        color={ACCENT_COLOR}
+        icon={getGaugePrayerIcon(nextPrayer.key)}
+        tooltip={`${nextPrayerName} · ${nextClock} (${pct})`}
+      />
     </Widget.Gauges>
   );
 }

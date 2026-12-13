@@ -4,7 +4,7 @@ import { resolveHijriDisplay, type HijriDisplayInfo } from "./hijri";
 import { computeDayPrayerTimes } from "./prayer-times";
 import { parseSettings, resolveLocation } from "./preferences";
 import { getRaycastCacheAdapter } from "./theme";
-import type { PrayerSettings, RawExtensionPreferences } from "./types";
+import type { PrayerSettings } from "./types";
 
 const MAX_TIMEOUT_MS = 6 * 60 * 60 * 1000;
 
@@ -14,9 +14,9 @@ export interface HijriWidgetState {
 }
 
 function computeHijriState(now: Date): HijriWidgetState {
-  const rawPrefs = getPreferenceValues<RawExtensionPreferences>();
+  const rawPrefs = getPreferenceValues<Preferences>();
   const settings = parseSettings(rawPrefs);
-  const locationResult = resolveLocation(rawPrefs, settings.language);
+  const locationResult = resolveLocation(rawPrefs);
 
   let todayMaghrib: Date | null = null;
   if (settings.hijriDayStart === "maghrib" && locationResult.status === "ok") {
@@ -24,7 +24,6 @@ function computeHijriState(now: Date): HijriWidgetState {
       const today = computeDayPrayerTimes(now, locationResult.location, settings, getRaycastCacheAdapter());
       todayMaghrib = today.times.maghrib;
     } catch {
-      // Fall back to midnight rollover cleanly; Hijri widgets always render a date.
       todayMaghrib = null;
     }
   }

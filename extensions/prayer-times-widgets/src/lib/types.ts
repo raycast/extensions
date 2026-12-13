@@ -28,8 +28,6 @@ export type CalculationMethodId =
 
 export type AsrSchool = "standard" | "hanafi";
 export type TimeFormat = "12h" | "24h";
-export type Language = "en" | "ar";
-export type ArabicNumerals = "latn" | "arab";
 export type HijriDayStart = "maghrib" | "midnight";
 export type TodayWidgetOrder = "next-first" | "chronological";
 
@@ -46,33 +44,10 @@ export interface PrayerSettings {
   method: CalculationMethodId;
   asrSchool: AsrSchool;
   timeFormat: TimeFormat;
-  language: Language;
-  arabicNumerals: ArabicNumerals;
   fridayJumah: boolean;
   hijriAdjustment: number;
   hijriDayStart: HijriDayStart;
   offsets: PrayerOffsets;
-}
-
-export interface RawExtensionPreferences {
-  city?: string;
-  latitude?: string;
-  longitude?: string;
-  locationName?: string;
-  method?: string;
-  asrSchool?: string;
-  timeFormat?: string;
-  language?: string;
-  arabicNumerals?: string;
-  fridayJumah?: boolean;
-  hijriAdjustment?: string;
-  hijriDayStart?: string;
-  offsetFajr?: string;
-  offsetSunrise?: string;
-  offsetDhuhr?: string;
-  offsetAsr?: string;
-  offsetMaghrib?: string;
-  offsetIsha?: string;
 }
 
 export interface ResolvedLocation {

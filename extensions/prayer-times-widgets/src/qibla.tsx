@@ -1,7 +1,6 @@
 import { Action, ActionPanel, Detail, getPreferenceValues, Icon } from "@raycast/api";
 import { OpenPreferencesAction, OpenTodayCommandAction } from "./lib/actions";
-import { localizeDigits } from "./lib/format";
-import { getMethodDisplayName, getStrings } from "./lib/i18n";
+import { getMethodDisplayName } from "./lib/format";
 import { parseSettings, resolveLocation } from "./lib/preferences";
 import {
   buildQiblaCompassSvgDataUri,
@@ -10,31 +9,21 @@ import {
   KAABA_LATITUDE,
   KAABA_LONGITUDE,
 } from "./lib/qibla";
-import { joinDisplayParts, rtlDisplay } from "./lib/rtl";
-import type { RawExtensionPreferences } from "./lib/types";
 
 export default function QiblaCommand() {
-  const rawPrefs = getPreferenceValues<RawExtensionPreferences>();
+  const rawPrefs = getPreferenceValues<Preferences>();
   const settings = parseSettings(rawPrefs);
-  const { language } = settings;
-  const strings = getStrings(language);
-  const locationResult = resolveLocation(rawPrefs, language);
+  const locationResult = resolveLocation(rawPrefs);
 
   if (locationResult.status !== "ok") {
-    const title = rtlDisplay(
-      locationResult.status === "no-location" ? strings.noLocationTitle : strings.invalidCoordsTitle,
-      language,
-    );
-    const subtitle = rtlDisplay(
-      locationResult.status === "no-location" ? strings.noLocationSubtitle : strings.invalidCoordsSubtitle,
-      language,
-    );
+    const subtitle =
+      locationResult.status === "no-location" ? "Choose a city in preferences" : "Check latitude and longitude";
     return (
       <Detail
-        markdown={`# ${title}\n\n${subtitle}`}
+        markdown={`# Set your location\n\n${subtitle}`}
         actions={
           <ActionPanel>
-            <OpenPreferencesAction language={language} />
+            <OpenPreferencesAction />
           </ActionPanel>
         }
       />
@@ -43,55 +32,40 @@ export default function QiblaCommand() {
 
   const { location } = locationResult;
   const info = calculateQiblaInfo(location.latitude, location.longitude);
-  const bearingText = formatQiblaBearing(info, language, settings.arabicNumerals);
-  const cardinalText = language === "ar" ? info.cardinalAr : info.cardinalEn;
+  const bearingText = formatQiblaBearing(info);
 
-  const kmText = localizeDigits(Math.round(info.distanceKm).toLocaleString("en-US"), language, settings.arabicNumerals);
-  const miText = localizeDigits(
-    Math.round(info.distanceMiles).toLocaleString("en-US"),
-    language,
-    settings.arabicNumerals,
-  );
-  const distanceDisplay = info.isAtKaaba
-    ? rtlDisplay(strings.atKaabaNote, language)
-    : joinDisplayParts([`${kmText} ${strings.kmUnit}`, `${miText} ${strings.miUnit}`], " · ", language);
+  const kmText = Math.round(info.distanceKm).toLocaleString("en-US");
+  const miText = Math.round(info.distanceMiles).toLocaleString("en-US");
+  const distanceDisplay = info.isAtKaaba ? "You are at Al-Masjid al-Haram" : `${kmText} km · ${miText} mi`;
 
   const coordsText = `${location.latitude.toFixed(4)}°, ${location.longitude.toFixed(4)}°`;
   const locationTitle = location.displayName || coordsText;
-  const compassLabel = info.isAtKaaba ? (language === "ar" ? "الكعبة" : "Kaaba") : bearingText;
-  const compassUri = buildQiblaCompassSvgDataUri(info.bearingDegrees, compassLabel, language);
+  const compassLabel = info.isAtKaaba ? "Kaaba" : bearingText;
+  const compassUri = buildQiblaCompassSvgDataUri(info.bearingDegrees, compassLabel);
 
   const mapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${location.latitude},${location.longitude}&destination=${KAABA_LATITUDE},${KAABA_LONGITUDE}`;
   const markdown = `![Qibla Compass](${compassUri})`;
 
   return (
     <Detail
-      navigationTitle={joinDisplayParts([strings.qiblaDirection, locationTitle], " — ", language)}
       markdown={markdown}
       metadata={
         <Detail.Metadata>
-          <Detail.Metadata.Label
-            title={strings.qiblaBearing}
-            text={rtlDisplay(bearingText, language)}
-            icon={Icon.Compass}
-          />
-          <Detail.Metadata.Label title={strings.qiblaDirection} text={rtlDisplay(cardinalText, language)} />
-          <Detail.Metadata.Label title={strings.distanceToKaaba} text={distanceDisplay} />
+          <Detail.Metadata.Label title="Bearing" text={bearingText} icon={Icon.Compass} />
+          <Detail.Metadata.Label title="Direction" text={info.cardinal} />
+          <Detail.Metadata.Label title="Distance to Kaaba" text={distanceDisplay} />
           <Detail.Metadata.Separator />
-          <Detail.Metadata.Label title={strings.locationLabel} text={rtlDisplay(locationTitle, language)} />
-          <Detail.Metadata.Label title={strings.coordinatesLabel} text={coordsText} />
-          <Detail.Metadata.Label
-            title={strings.methodLabel}
-            text={rtlDisplay(getMethodDisplayName(settings.method, language), language)}
-          />
+          <Detail.Metadata.Label title="Location" text={locationTitle} />
+          <Detail.Metadata.Label title="Coordinates" text={coordsText} />
+          <Detail.Metadata.Label title="Calculation Method" text={getMethodDisplayName(settings.method)} />
         </Detail.Metadata>
       }
       actions={
         <ActionPanel>
-          <Action.CopyToClipboard title={strings.copyBearing} content={bearingText} />
-          <Action.OpenInBrowser title={strings.openInMaps} url={mapsUrl} icon={Icon.Map} />
-          <OpenTodayCommandAction language={language} />
-          <OpenPreferencesAction language={language} />
+          <Action.CopyToClipboard title="Copy Qibla Bearing" content={bearingText} />
+          <Action.OpenInBrowser title="Open Kaaba in Maps" url={mapsUrl} icon={Icon.Map} />
+          <OpenTodayCommandAction />
+          <OpenPreferencesAction />
         </ActionPanel>
       }
     />

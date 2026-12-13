@@ -1,36 +1,34 @@
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
 import { OpenPreferencesAction, OpenQiblaCommandAction, RetryAction } from "./lib/actions";
-import { formatClockTime, formatDayScheduleText, formatRelativeDuration } from "./lib/format";
+import {
+  formatClockTime,
+  formatDayScheduleText,
+  formatRelativeDuration,
+  getMethodDisplayName,
+  getPrayerName,
+} from "./lib/format";
 import { addCalendarDays, formatGregorianSubtitle, formatHijriDate, resolveHijriDisplay } from "./lib/hijri";
-import { getMethodDisplayName, getPrayerName, getStrings } from "./lib/i18n";
-import { joinDisplayParts, rtlDisplay } from "./lib/rtl";
 import { ACCENT_COLOR, getPrayerIcon } from "./lib/theme";
 import { ALL_PRAYER_KEYS, type PrayerRowState } from "./lib/types";
 import { usePrayerSchedule } from "./lib/use-prayer-schedule";
 
+const SEARCH_PLACEHOLDER = "Search Prayer Times";
+
 export default function PrayerTimesCommand() {
   const { state, retry } = usePrayerSchedule("minute");
-  const { language } = state.settings;
-  const strings = getStrings(language);
 
   if (state.status === "no-location" || state.status === "invalid-coordinates") {
-    const title = rtlDisplay(
-      state.status === "no-location" ? strings.noLocationTitle : strings.invalidCoordsTitle,
-      language,
-    );
-    const subtitle = rtlDisplay(
-      state.status === "no-location" ? strings.noLocationSubtitle : strings.invalidCoordsSubtitle,
-      language,
-    );
+    const description =
+      state.status === "no-location" ? "Choose a city in preferences" : "Check latitude and longitude";
     return (
-      <List>
+      <List searchBarPlaceholder={SEARCH_PLACEHOLDER}>
         <List.EmptyView
           icon={Icon.Pin}
-          title={title}
-          description={subtitle}
+          title="Set your location"
+          description={description}
           actions={
             <ActionPanel>
-              <OpenPreferencesAction language={language} />
+              <OpenPreferencesAction />
             </ActionPanel>
           }
         />
@@ -40,15 +38,15 @@ export default function PrayerTimesCommand() {
 
   if (state.status === "error") {
     return (
-      <List>
+      <List searchBarPlaceholder={SEARCH_PLACEHOLDER}>
         <List.EmptyView
           icon={Icon.ExclamationMark}
-          title={rtlDisplay(strings.calcErrorTitle, language)}
-          description={rtlDisplay(state.message || strings.calcErrorSubtitle, language)}
+          title="Couldn't calculate times"
+          description={state.message || "Press ↵ to retry"}
           actions={
             <ActionPanel>
-              <RetryAction language={language} onRetry={retry} />
-              <OpenPreferencesAction language={language} />
+              <RetryAction onRetry={retry} />
+              <OpenPreferencesAction />
             </ActionPanel>
           }
         />
@@ -59,23 +57,15 @@ export default function PrayerTimesCommand() {
   const { snapshot, settings, location } = state;
   const nowMs = snapshot.now.getTime();
   const hijriToday = resolveHijriDisplay(snapshot.now, snapshot.today.times.maghrib, settings);
-  const tomorrowHijriDate = formatHijriDate(
-    addCalendarDays(snapshot.tomorrow.date, settings.hijriAdjustment),
-    language,
-    settings.arabicNumerals,
-  );
-  const tomorrowGregorian = formatGregorianSubtitle(snapshot.tomorrow.date, language, settings.arabicNumerals);
+  const tomorrowHijriDate = formatHijriDate(addCalendarDays(snapshot.tomorrow.date, settings.hijriAdjustment));
+  const tomorrowGregorian = formatGregorianSubtitle(snapshot.tomorrow.date);
 
-  const methodLabel = getMethodDisplayName(settings.method, language);
-  const ramadanNote = settings.method === "UmmAlQura" && snapshot.today.isRamadan ? strings.ramadanRuleNote : undefined;
+  const methodLabel = getMethodDisplayName(settings.method);
+  const ramadanSuffix = settings.method === "UmmAlQura" && snapshot.today.isRamadan ? " · Ramadan (Isha +120m)" : "";
   const locationLabel = location.displayName || `${location.latitude.toFixed(2)}, ${location.longitude.toFixed(2)}`;
 
-  const todaySectionSubtitle = joinDisplayParts(
-    [hijriToday.hijriTitle, locationLabel, methodLabel, ramadanNote],
-    " · ",
-    language,
-  );
-  const tomorrowSectionSubtitle = joinDisplayParts([tomorrowHijriDate, tomorrowGregorian], " · ", language);
+  const todaySectionSubtitle = `${hijriToday.hijriTitle} · ${locationLabel} · ${methodLabel}${ramadanSuffix}`;
+  const tomorrowSectionSubtitle = `${tomorrowHijriDate} · ${tomorrowGregorian}`;
 
   const todayClipboardSchedule = formatDayScheduleText(
     snapshot.today,
@@ -91,8 +81,8 @@ export default function PrayerTimesCommand() {
   );
 
   return (
-    <List navigationTitle={rtlDisplay(locationLabel, language)}>
-      <List.Section title={rtlDisplay(strings.todaySection, language)} subtitle={todaySectionSubtitle}>
+    <List searchBarPlaceholder={SEARCH_PLACEHOLDER}>
+      <List.Section title="Today" subtitle={todaySectionSubtitle}>
         {ALL_PRAYER_KEYS.map((key) => {
           const time = snapshot.today.times[key];
           const isNext =
@@ -100,7 +90,7 @@ export default function PrayerTimesCommand() {
           const isPassed = !isNext && time !== null && time.getTime() <= nowMs;
           const rowState: PrayerRowState = isNext ? "next" : isPassed ? "passed" : "upcoming";
 
-          const prayerName = getPrayerName(key, language, {
+          const prayerName = getPrayerName(key, {
             date: snapshot.today.date,
             fridayJumah: settings.fridayJumah,
           });
@@ -110,34 +100,31 @@ export default function PrayerTimesCommand() {
           if (isNext && snapshot.nextPrayer) {
             accessories.push({
               tag: {
-                value: rtlDisplay(
-                  formatRelativeDuration(snapshot.nextPrayer.remainingMs, settings, "relative"),
-                  language,
-                ),
+                value: formatRelativeDuration(snapshot.nextPrayer.remainingMs, "relative"),
                 color: ACCENT_COLOR,
               },
             });
           } else if (isPassed) {
             accessories.push({
-              tag: { value: rtlDisplay(strings.passedTag, language), color: Color.SecondaryText },
+              tag: { value: "Passed", color: Color.SecondaryText },
             });
           }
           accessories.push({
-            text: { value: rtlDisplay(clockTime, language), color: isNext ? Color.Orange : Color.PrimaryText },
+            text: { value: clockTime, color: isNext ? Color.Orange : Color.PrimaryText },
           });
 
           return (
             <List.Item
               key={`today-${key}`}
-              title={rtlDisplay(prayerName, language)}
+              title={prayerName}
               icon={getPrayerIcon(key, rowState)}
               accessories={accessories}
               actions={
                 <ActionPanel>
-                  <Action.CopyToClipboard title={strings.copyTime} content={`${prayerName}: ${clockTime}`} />
-                  <Action.CopyToClipboard title={strings.copySchedule} content={todayClipboardSchedule} />
-                  <OpenQiblaCommandAction language={language} />
-                  <OpenPreferencesAction language={language} />
+                  <Action.CopyToClipboard title="Copy Time" content={`${prayerName}: ${clockTime}`} />
+                  <Action.CopyToClipboard title="Copy Today's Schedule" content={todayClipboardSchedule} />
+                  <OpenQiblaCommandAction />
+                  <OpenPreferencesAction />
                 </ActionPanel>
               }
             />
@@ -146,23 +133,21 @@ export default function PrayerTimesCommand() {
       </List.Section>
 
       {(snapshot.today.sunnah.middleOfTheNight || snapshot.today.sunnah.lastThirdOfTheNight) && (
-        <List.Section title={rtlDisplay(strings.sunnahSection, language)}>
+        <List.Section title="Sunnah Times">
           {snapshot.today.sunnah.middleOfTheNight && (
             <List.Item
               key="sunnah-middle"
-              title={rtlDisplay(strings.middleOfNight, language)}
+              title="Middle of the Night"
               icon={{ source: Icon.Moon, tintColor: Color.SecondaryText }}
-              accessories={[
-                { text: rtlDisplay(formatClockTime(snapshot.today.sunnah.middleOfTheNight, settings), language) },
-              ]}
+              accessories={[{ text: formatClockTime(snapshot.today.sunnah.middleOfTheNight, settings) }]}
               actions={
                 <ActionPanel>
                   <Action.CopyToClipboard
-                    title={strings.copyTime}
-                    content={`${strings.middleOfNight}: ${formatClockTime(snapshot.today.sunnah.middleOfTheNight, settings)}`}
+                    title="Copy Time"
+                    content={`Middle of the Night: ${formatClockTime(snapshot.today.sunnah.middleOfTheNight, settings)}`}
                   />
-                  <OpenQiblaCommandAction language={language} />
-                  <OpenPreferencesAction language={language} />
+                  <OpenQiblaCommandAction />
+                  <OpenPreferencesAction />
                 </ActionPanel>
               }
             />
@@ -170,19 +155,17 @@ export default function PrayerTimesCommand() {
           {snapshot.today.sunnah.lastThirdOfTheNight && (
             <List.Item
               key="sunnah-last-third"
-              title={rtlDisplay(strings.lastThirdOfNight, language)}
+              title="Last Third of the Night"
               icon={{ source: Icon.Stars, tintColor: Color.SecondaryText }}
-              accessories={[
-                { text: rtlDisplay(formatClockTime(snapshot.today.sunnah.lastThirdOfTheNight, settings), language) },
-              ]}
+              accessories={[{ text: formatClockTime(snapshot.today.sunnah.lastThirdOfTheNight, settings) }]}
               actions={
                 <ActionPanel>
                   <Action.CopyToClipboard
-                    title={strings.copyTime}
-                    content={`${strings.lastThirdOfNight}: ${formatClockTime(snapshot.today.sunnah.lastThirdOfTheNight, settings)}`}
+                    title="Copy Time"
+                    content={`Last Third of the Night: ${formatClockTime(snapshot.today.sunnah.lastThirdOfTheNight, settings)}`}
                   />
-                  <OpenQiblaCommandAction language={language} />
-                  <OpenPreferencesAction language={language} />
+                  <OpenQiblaCommandAction />
+                  <OpenPreferencesAction />
                 </ActionPanel>
               }
             />
@@ -190,14 +173,14 @@ export default function PrayerTimesCommand() {
         </List.Section>
       )}
 
-      <List.Section title={rtlDisplay(strings.tomorrowSection, language)} subtitle={tomorrowSectionSubtitle}>
+      <List.Section title="Tomorrow" subtitle={tomorrowSectionSubtitle}>
         {ALL_PRAYER_KEYS.map((key) => {
           const time = snapshot.tomorrow.times[key];
           const isNext =
             snapshot.nextPrayer !== null && snapshot.nextPrayer.isTomorrow && snapshot.nextPrayer.key === key;
           const rowState: PrayerRowState = isNext ? "next" : "upcoming";
 
-          const prayerName = getPrayerName(key, language, {
+          const prayerName = getPrayerName(key, {
             date: snapshot.tomorrow.date,
             fridayJumah: settings.fridayJumah,
           });
@@ -207,30 +190,27 @@ export default function PrayerTimesCommand() {
           if (isNext && snapshot.nextPrayer) {
             accessories.push({
               tag: {
-                value: rtlDisplay(
-                  formatRelativeDuration(snapshot.nextPrayer.remainingMs, settings, "relative"),
-                  language,
-                ),
+                value: formatRelativeDuration(snapshot.nextPrayer.remainingMs, "relative"),
                 color: ACCENT_COLOR,
               },
             });
           }
           accessories.push({
-            text: { value: rtlDisplay(clockTime, language), color: isNext ? Color.Orange : Color.PrimaryText },
+            text: { value: clockTime, color: isNext ? Color.Orange : Color.PrimaryText },
           });
 
           return (
             <List.Item
               key={`tomorrow-${key}`}
-              title={rtlDisplay(prayerName, language)}
+              title={prayerName}
               icon={getPrayerIcon(key, rowState)}
               accessories={accessories}
               actions={
                 <ActionPanel>
-                  <Action.CopyToClipboard title={strings.copyTime} content={`${prayerName}: ${clockTime}`} />
-                  <Action.CopyToClipboard title={strings.copySchedule} content={tomorrowClipboardSchedule} />
-                  <OpenQiblaCommandAction language={language} />
-                  <OpenPreferencesAction language={language} />
+                  <Action.CopyToClipboard title="Copy Time" content={`${prayerName}: ${clockTime}`} />
+                  <Action.CopyToClipboard title="Copy Tomorrow's Schedule" content={tomorrowClipboardSchedule} />
+                  <OpenQiblaCommandAction />
+                  <OpenPreferencesAction />
                 </ActionPanel>
               }
             />

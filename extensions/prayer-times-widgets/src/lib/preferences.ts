@@ -1,13 +1,10 @@
-import { getCityPreset, getLocalizedCityName } from "./cities";
+import { getCityPreset } from "./cities";
 import type {
-  ArabicNumerals,
   AsrSchool,
   CalculationMethodId,
   HijriDayStart,
-  Language,
   LocationResolutionResult,
   PrayerSettings,
-  RawExtensionPreferences,
   TimeFormat,
   TodayWidgetOrder,
 } from "./types";
@@ -61,15 +58,13 @@ function parseCoordinate(raw: string | undefined): number | null {
   return Number.isFinite(value) ? value : Number.NaN;
 }
 
-export function parseSettings(prefs: RawExtensionPreferences): PrayerSettings {
+export function parseSettings(prefs: Preferences): PrayerSettings {
   const methodCandidate = prefs.method as CalculationMethodId | undefined;
   const method: CalculationMethodId =
     methodCandidate && VALID_METHODS.has(methodCandidate) ? methodCandidate : "UmmAlQura";
 
   const asrSchool: AsrSchool = prefs.asrSchool === "hanafi" ? "hanafi" : "standard";
   const timeFormat: TimeFormat = prefs.timeFormat === "24h" ? "24h" : "12h";
-  const language: Language = prefs.language === "ar" ? "ar" : "en";
-  const arabicNumerals: ArabicNumerals = prefs.arabicNumerals === "arab" ? "arab" : "latn";
   const fridayJumah = prefs.fridayJumah ?? true;
   const hijriAdjustment = parseHijriAdjustment(prefs.hijriAdjustment);
   const hijriDayStart: HijriDayStart = prefs.hijriDayStart === "midnight" ? "midnight" : "maghrib";
@@ -78,8 +73,6 @@ export function parseSettings(prefs: RawExtensionPreferences): PrayerSettings {
     method,
     asrSchool,
     timeFormat,
-    language,
-    arabicNumerals,
     fridayJumah,
     hijriAdjustment,
     hijriDayStart,
@@ -94,7 +87,7 @@ export function parseSettings(prefs: RawExtensionPreferences): PrayerSettings {
   };
 }
 
-export function resolveLocation(prefs: RawExtensionPreferences, language: Language = "en"): LocationResolutionResult {
+export function resolveLocation(prefs: Preferences): LocationResolutionResult {
   const cityId = prefs.city?.trim() || "none";
   const customLabel = prefs.locationName?.trim() || undefined;
 
@@ -106,7 +99,7 @@ export function resolveLocation(prefs: RawExtensionPreferences, language: Langua
         location: {
           latitude: preset.latitude,
           longitude: preset.longitude,
-          displayName: customLabel || getLocalizedCityName(preset, language),
+          displayName: customLabel || preset.name,
           source: "preset",
           cityId: preset.id,
         },
@@ -117,12 +110,10 @@ export function resolveLocation(prefs: RawExtensionPreferences, language: Langua
   const lat = parseCoordinate(prefs.latitude);
   const lng = parseCoordinate(prefs.longitude);
 
-  // If neither coordinate is provided, location is simply unset.
   if (lat === null && lng === null) {
     return { status: "no-location" };
   }
 
-  // If only one is provided or either fails numeric/range validation, report invalid coordinates.
   if (
     lat === null ||
     lng === null ||

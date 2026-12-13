@@ -1,38 +1,49 @@
-import { Action, Icon, LaunchType, launchCommand, openExtensionPreferences } from "@raycast/api";
-import { getStrings } from "./i18n";
-import type { Language } from "./types";
+import { Action, Icon, LaunchType, launchCommand, openExtensionPreferences, showToast, Toast } from "@raycast/api";
 
-export function OpenTodayCommandAction({ language }: { language: Language }) {
-  const strings = getStrings(language);
+export function OpenTodayCommandAction() {
   return (
     <Action
-      title={strings.openTodayTimes}
+      title="Open Today's Prayer Times"
       icon={Icon.Clock}
       onAction={async () => {
-        await launchCommand({ name: "prayer-times", type: LaunchType.UserInitiated });
+        try {
+          await launchCommand({ name: "prayer-times", type: LaunchType.UserInitiated });
+        } catch (error) {
+          await showToast({
+            style: Toast.Style.Failure,
+            title: "Failed to Open Today's Prayer Times",
+            message: error instanceof Error ? error.message : String(error),
+          });
+        }
       }}
     />
   );
 }
 
-export function OpenQiblaCommandAction({ language }: { language: Language }) {
-  const strings = getStrings(language);
+export function OpenQiblaCommandAction() {
   return (
     <Action
-      title={strings.openQibla}
+      title="Open Qibla Direction"
       icon={Icon.Compass}
       onAction={async () => {
-        await launchCommand({ name: "qibla", type: LaunchType.UserInitiated });
+        try {
+          await launchCommand({ name: "qibla", type: LaunchType.UserInitiated });
+        } catch (error) {
+          await showToast({
+            style: Toast.Style.Failure,
+            title: "Failed to Open Qibla Direction",
+            message: error instanceof Error ? error.message : String(error),
+          });
+        }
       }}
     />
   );
 }
 
-export function OpenPreferencesAction({ language }: { language: Language }) {
-  const strings = getStrings(language);
+export function OpenPreferencesAction() {
   return (
     <Action
-      title={strings.openPreferences}
+      title="Open Preferences"
       icon={Icon.Gear}
       onAction={async () => {
         await openExtensionPreferences();
@@ -41,7 +52,6 @@ export function OpenPreferencesAction({ language }: { language: Language }) {
   );
 }
 
-export function RetryAction({ language, onRetry }: { language: Language; onRetry: () => void }) {
-  const strings = getStrings(language);
-  return <Action title={strings.retry} icon={Icon.ArrowClockwise} onAction={onRetry} />;
+export function RetryAction({ onRetry }: { onRetry: () => void }) {
+  return <Action title="Retry" icon={Icon.ArrowClockwise} onAction={onRetry} />;
 }
