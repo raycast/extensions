@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Color, getPreferenceValues, Icon, launchCommand, LaunchType, Widget } from "@raycast/api";
-import { inbox, letGo, makeNote, makeTask, openTasks, timeAgo, toggleDone, useThoughts } from "../store";
+import { inbox, letGo, makeNote, makeTask, openTasks, setDone, timeAgo, useThoughts } from "../store";
 
 // An error thrown by a widget action already shows a failure toast, so no extra handling is needed here.
 const openInbox = (selectId?: string) =>
@@ -87,7 +87,7 @@ export default function ThoughtsWidget() {
               <Action
                 title="Check off"
                 icon={Icon.Checkmark}
-                onAction={() => act("Checked off", () => toggleDone(t.id))}
+                onAction={() => act("Checked off", () => setDone(t.id, true))}
               />
               <Action title="Open in Inbox" icon={Icon.List} onAction={() => openInbox(t.id)} />
             </ActionPanel>

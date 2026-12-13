@@ -17,40 +17,103 @@ export type Thought = {
   deletedAt?: number;
 };
 
-// Each thought is stored under its own key, so two saves at the same time (say, the widget and the inbox)
-// can never overwrite each other's changes.
+// Storage: each thought has a base record ("thought:<id>", written once when it's created) plus separate parts
+// for the things that change: its text, its state (inbox, task, note, let go, done) and a deleted marker.
+// Every change writes only its own part and never writes back data it read, so two changes to the same
+// thought at the same moment (say, an edit in the inbox and a check-off in the widget) can't undo each other.
+// If two changes set the same part at once, the later one wins.
 const PREFIX = "thought:";
-const keyFor = (id: string) => `${PREFIX}${id}`;
 const STARTER_KEY = "starterAdded";
 const LAST_KEY = "lastChange";
 const UNDO_WINDOW = 2 * 60 * 1000;
 
-function parseThought(raw: unknown): Thought | undefined {
+type Part = "text" | "state" | "deleted";
+type StatePart = Pick<Thought, "status" | "completed" | "taskScope" | "releasedAt" | "processed_at"> & { at: number };
+type TextPart = { text: string; at: number };
+type DeletedPart = { deleted: boolean; at: number };
+
+const baseKey = (id: string) => `${PREFIX}${id}`;
+const partKey = (id: string, part: Part) => `${PREFIX}${id}:${part}`;
+
+function parseJSON<T>(raw: unknown): T | undefined {
   if (typeof raw !== "string") return undefined;
   try {
-    const t = JSON.parse(raw);
-    return t && typeof t.id === "string" && typeof t.text === "string" ? (t as Thought) : undefined;
+    return JSON.parse(raw) as T;
   } catch {
     // One unreadable entry shouldn't hide the others.
     return undefined;
   }
 }
 
+function assemble(base: unknown, text?: TextPart, state?: StatePart, deleted?: DeletedPart): Thought | undefined {
+  const b = base as Thought | undefined;
+  if (!b || typeof b.id !== "string" || typeof b.text !== "string") return undefined;
+  const t: Thought = { ...b };
+  if (text && typeof text.text === "string") t.text = text.text;
+  if (state && state.status) {
+    t.status = state.status;
+    t.completed = state.completed;
+    t.taskScope = state.taskScope;
+    t.releasedAt = state.releasedAt;
+    t.processed_at = state.processed_at;
+  }
+  if (deleted) {
+    if (deleted.deleted) t.deletedAt = deleted.at;
+    else delete t.deletedAt;
+  }
+  t.updatedAt = Math.max(b.updatedAt ?? b.timestamp, text?.at ?? 0, state?.at ?? 0, deleted?.at ?? 0);
+  return t;
+}
+
 export async function loadThoughts(): Promise<Thought[]> {
   const items = await LocalStorage.allItems();
-  return Object.entries(items)
-    .filter(([key]) => key.startsWith(PREFIX))
-    .map(([, value]) => parseThought(value))
+  const groups = new Map<string, { base?: unknown; text?: TextPart; state?: StatePart; deleted?: DeletedPart }>();
+  for (const [key, value] of Object.entries(items)) {
+    if (!key.startsWith(PREFIX)) continue;
+    const rest = key.slice(PREFIX.length);
+    const colon = rest.indexOf(":");
+    const id = colon < 0 ? rest : rest.slice(0, colon);
+    const part = colon < 0 ? "base" : rest.slice(colon + 1);
+    const g = groups.get(id) ?? {};
+    if (part === "base") g.base = parseJSON(value);
+    else if (part === "text") g.text = parseJSON<TextPart>(value);
+    else if (part === "state") g.state = parseJSON<StatePart>(value);
+    else if (part === "deleted") g.deleted = parseJSON<DeletedPart>(value);
+    groups.set(id, g);
+  }
+  return [...groups.values()]
+    .map((g) => assemble(g.base, g.text, g.state, g.deleted))
     .filter((t): t is Thought => t !== undefined)
     .sort((a, b) => b.timestamp - a.timestamp);
 }
 
 async function getThought(id: string): Promise<Thought | undefined> {
-  return parseThought(await LocalStorage.getItem<string>(keyFor(id)));
+  const [base, text, state, deleted] = await Promise.all([
+    LocalStorage.getItem<string>(baseKey(id)),
+    LocalStorage.getItem<string>(partKey(id, "text")),
+    LocalStorage.getItem<string>(partKey(id, "state")),
+    LocalStorage.getItem<string>(partKey(id, "deleted")),
+  ]);
+  return assemble(
+    parseJSON(base),
+    parseJSON<TextPart>(text),
+    parseJSON<StatePart>(state),
+    parseJSON<DeletedPart>(deleted),
+  );
 }
 
-async function saveThought(thought: Thought) {
-  await LocalStorage.setItem(keyFor(thought.id), JSON.stringify(thought));
+// Blind writes: each sets one part outright, without reading the thought first.
+async function writeBase(thought: Thought) {
+  await LocalStorage.setItem(baseKey(thought.id), JSON.stringify(thought));
+}
+async function writeText(id: string, text: string) {
+  await LocalStorage.setItem(partKey(id, "text"), JSON.stringify({ text, at: Date.now() } satisfies TextPart));
+}
+async function writeState(id: string, state: Omit<StatePart, "at">) {
+  await LocalStorage.setItem(partKey(id, "state"), JSON.stringify({ ...state, at: Date.now() } satisfies StatePart));
+}
+async function writeDeleted(id: string, deleted: boolean) {
+  await LocalStorage.setItem(partKey(id, "deleted"), JSON.stringify({ deleted, at: Date.now() } satisfies DeletedPart));
 }
 
 function newId() {
@@ -74,9 +137,9 @@ export async function addStartersOnce() {
   await LocalStorage.setItem(STARTER_KEY, "1");
   const now = Date.now();
   for (const [i, { id, text }] of STARTERS.entries()) {
-    if (await getThought(id)) continue;
+    if (await LocalStorage.getItem<string>(baseKey(id))) continue;
     const at = now - (i + 1) * 1000;
-    await saveThought({ id, text, timestamp: at, status: "unprocessed", type: "text", updatedAt: at });
+    await writeBase({ id, text, timestamp: at, status: "unprocessed", type: "text", updatedAt: at });
   }
 }
 
@@ -90,42 +153,49 @@ export async function addThought(text: string): Promise<Thought> {
     type: "text",
     updatedAt: now,
   };
-  await saveThought(thought);
+  await writeBase(thought);
   return thought;
 }
 
-// Applies a change to one thought and returns how it was before, for Undo.
-async function update(id: string, change: (t: Thought) => Partial<Thought>): Promise<Thought | undefined> {
+// Runs one blind write and returns how the thought was before, for Undo. The read is only for Undo:
+// the write itself never depends on it.
+async function change(id: string, write: () => Promise<void>): Promise<Thought | undefined> {
   const before = await getThought(id);
   if (!before) return undefined;
-  await saveThought({ ...before, ...change(before), updatedAt: Date.now() });
+  await write();
   return before;
 }
 
+// Puts a thought back exactly as it was (each part written outright).
 async function restore(before: Thought) {
-  await saveThought({ ...before, updatedAt: Date.now() });
+  await writeText(before.id, before.text);
+  await writeState(before.id, {
+    status: before.status,
+    completed: before.completed,
+    taskScope: before.taskScope,
+    releasedAt: before.releasedAt,
+    processed_at: before.processed_at,
+  });
+  await writeDeleted(before.id, Boolean(before.deletedAt));
 }
 
 export const letGo = (id: string) =>
-  update(id, () => ({ status: "released", releasedAt: Date.now(), processed_at: Date.now() }));
+  change(id, () => writeState(id, { status: "released", releasedAt: Date.now(), processed_at: Date.now() }));
 export const makeTask = (id: string) =>
-  update(id, () => ({ status: "task", taskScope: "today", completed: false, processed_at: Date.now() }));
-export const makeNote = (id: string) => update(id, () => ({ status: "note", processed_at: Date.now() }));
-export const toggleDone = (id: string) => update(id, (t) => ({ completed: !t.completed }));
-export const editText = (id: string, text: string) => update(id, () => ({ text: text.trim() }));
-export const backToInbox = (id: string) =>
-  update(id, () => ({ status: "unprocessed", completed: false, releasedAt: undefined }));
-export const remove = (id: string) => update(id, () => ({ deletedAt: Date.now() }));
+  change(id, () => writeState(id, { status: "task", taskScope: "today", completed: false, processed_at: Date.now() }));
+export const makeNote = (id: string) => change(id, () => writeState(id, { status: "note", processed_at: Date.now() }));
+// Sets done or not done outright (rather than flipping), so two clicks at once agree.
+export const setDone = (id: string, done: boolean) =>
+  change(id, () => writeState(id, { status: "task", taskScope: "today", completed: done, processed_at: Date.now() }));
+export const editText = (id: string, text: string) => change(id, () => writeText(id, text.trim()));
+export const backToInbox = (id: string) => change(id, () => writeState(id, { status: "unprocessed" }));
+export const remove = (id: string) => change(id, () => writeDeleted(id, true));
 
 // Removes every finished task and returns them as they were, so the whole clear can be undone.
 export async function clearDone(): Promise<Thought[]> {
   const done = (await loadThoughts()).filter((t) => t.status === "task" && t.completed && !t.deletedAt);
-  const befores: Thought[] = [];
-  for (const t of done) {
-    const before = await remove(t.id);
-    if (before) befores.push(before);
-  }
-  return befores;
+  for (const t of done) await writeDeleted(t.id, true);
+  return done;
 }
 
 export const live = (ts: Thought[]) => ts.filter((t) => !t.deletedAt);

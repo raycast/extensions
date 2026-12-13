@@ -1,6 +1,6 @@
 import { Icon, launchCommand, LaunchType, MenuBarExtra } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
-import { inbox, letGo, makeNote, makeTask, openTasks, Thought, toggleDone, useThoughts } from "./store";
+import { inbox, letGo, makeNote, makeTask, openTasks, setDone, Thought, useThoughts } from "./store";
 
 const short = (s: string) => (s.length > 40 ? s.slice(0, 39) + "…" : s);
 
@@ -81,7 +81,7 @@ export default function Command() {
               key={t.id}
               title={titles.get(t.id) ?? short(t.text)}
               icon={Icon.Circle}
-              onAction={run("Checked off", () => toggleDone(t.id))}
+              onAction={run("Checked off", () => setDone(t.id, true))}
             />
           ))}
           {todo.length > 8 && (

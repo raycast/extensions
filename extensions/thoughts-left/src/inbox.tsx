@@ -27,7 +27,7 @@ import {
   tasks,
   Thought,
   timeAgo,
-  toggleDone,
+  setDone,
   useThoughts,
 } from "./store";
 
@@ -299,7 +299,7 @@ export default function Command(props: LaunchProps<{ launchContext?: { selectId?
                   <Action
                     title={t.completed ? "Reopen" : "Check off"}
                     icon={Icon.Checkmark}
-                    onAction={() => act(t.completed ? "Reopened" : "Checked off", () => toggleDone(t.id))}
+                    onAction={() => act(t.completed ? "Reopened" : "Checked off", () => setDone(t.id, !t.completed))}
                   />
                   {editAction(t)}
                 </ActionPanel.Section>
