@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Color, Icon, Widget } from "@raycast/api";
 import { useWidget } from "../components/widget";
+import { ohdearUrl } from "../oauth";
 import { issueList, selectSites } from "../utils/widget-data";
 
 export default function OpenIssues() {
@@ -43,6 +44,20 @@ export default function OpenIssues() {
           />
         );
       })}
+      {result?.healthy?.map((monitor) => (
+        <Widget.List.Item
+          key={`monitor-${monitor.id}`}
+          id={`monitor-${monitor.id}`}
+          title={monitor.title}
+          icon={{ source: Icon.CheckCircle, tintColor: Color.Green }}
+          accessories={[{ text: { value: monitor.label, color: Color.Green } }]}
+          actions={
+            <ActionPanel>
+              <Action.OpenInBrowser title="Open Monitor" url={`${ohdearUrl}/monitors/${monitor.id}/active-checks`} />
+            </ActionPanel>
+          }
+        />
+      ))}
     </Widget.List>
   );
 }

@@ -15,7 +15,7 @@ function monitorStatus(
     return { color: Color.SecondaryText, text, tooltip: `Uptime: ${text}` };
   }
   if (value == null) return { color: Color.Green, text: "Up", tooltip: "Up, no response time available" };
-  const text = `${value} ms`;
+  const text = value < 1 ? "<1 ms" : `${value} ms`;
   if (threshold && value > threshold) {
     return { color: Color.Orange, text, tooltip: `Up, above the ${threshold} ms threshold` };
   }
@@ -40,7 +40,7 @@ export default function ResponseTimes() {
     />
   );
   const items = result?.charts.map((chart) => {
-    const value = chart.points[chart.points.length - 1]?.value;
+    const value = chart.points.reduce<number | null>((latest, point) => point.value ?? latest, null);
     const { color, text, tooltip } = monitorStatus(chart.uptime, value, chart.threshold);
     const icon = { source: Icon.CircleFilled, tintColor: color };
     const reading = { text: { value: text, color }, tooltip };

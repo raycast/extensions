@@ -1,16 +1,16 @@
 # Oh Dear for Raycast
 
-Check uptime and response times as soon as you open Raycast. [Oh Dear](https://ohdear.app) gives you two widgets and a command to find any monitor. The illustrations below use sample data.
+Check uptime and response times as soon as you open Raycast. [Oh Dear](https://ohdear.app) gives you two widgets and a command to find any monitor.
 
 ## Response Times
 
-Is checkout down or just slow? This widget shows the current uptime status alongside the last hour, six hours, or 24 hours of response times. Click a chart to open its uptime report.
+See whether your sites are up and how quickly they respond. Choose the last hour, six hours, or 24 hours. Click a chart to open the uptime report.
 
-![Response Times charts: Checkout is down and Docs is slower than its threshold](media/response-times.png)
+![Response Times shows spatie.be at 277 ms and the Flare homepage at 34 ms](media/response-times.jpg)
 
 **Charts** shows up to four monitors at once. Switch to **Compact List** to see up to nine. Both layouts refresh every five minutes.
 
-![Compact List shows nine monitors in three rows, including a pending check](media/compact.png)
+![Compact List shows uptime and response times for spatie.be, the Flare homepage, and dots.spatie.be](media/compact.jpg)
 
 Green means the monitor is up. Orange means it's up but slower than your performance threshold. Red means it's down. Grey means the result is pending or unknown.
 
@@ -18,15 +18,17 @@ Green means the monitor is up. Orange means it's up but slower than your perform
 
 See outages first, followed by other failures and warnings. Click an issue to open the report that explains what went wrong. The widget refreshes every minute and hides snoozed checks by default.
 
-![Open Issues shows a checkout outage, three broken links on the blog, and a performance warning](media/open-issues.png)
+Want to see the sites that passed, too? Open **Edit Widget Settings** and turn on **Include healthy monitors**. The widget lists up to 12 rows, with issues first. Each green row shows how many enabled checks passed for that site within your filter.
+
+![Open Issues shows broken links on spatie.be and passing checks for freek.dev and mailcoach.app alongside Response Times](media/open-issues.jpg)
 
 ## Search Monitors
 
-Run **Search Monitors** and type a name, address, or tag. In this example, searching for the `production` tag brings Checkout to the top because it's down. Press **Enter** to open its uptime report.
+Run **Search Monitors** and type a name, address, or tag. Here, searching for `flare` finds the Flare homepage, API, and docs.
 
-![Search Monitors results for production with Checkout selected](media/search-monitors.png)
+![Search Monitors shows four passing results and one pending result for flare](media/search-monitors.jpg)
 
-If everything passes, **Enter** opens the monitor. To open a specific report, press **⌘ K** on macOS or **Ctrl K** on Windows and choose **Check Reports**.
+Press **Enter** to open the most urgent issue, or the monitor itself if there are no issues. To open a specific report, press **⌘ K** on macOS or **Ctrl K** on Windows and choose **Check Reports**.
 
 ## Get started
 
@@ -34,8 +36,6 @@ If everything passes, **Enter** opens the monitor. To open a specific report, pr
 2. Run **Search Monitors**. Sign in to Oh Dear in your browser, pick one team, choose the monitors to share, and click **Allow access**. Both widgets use the same read-only connection. You don't need an API key.
 3. Run **Manage Widgets**, search for **Oh Dear**, and add **Response Times**, **Open Issues**, or both.
 4. Select **Response Times**, open the action panel with **⌘ K** or **Ctrl K**, and choose **Edit Widget Settings**. Pick at least one monitor or tag, choose a display, and select **Save Widget Settings**.
-
-![Response Times settings with Checkout pinned, the production tag selected, and charts for the last hour](media/settings.png)
 
 **Open Issues** starts with all the monitors you shared. To see only production outages, edit that widget's settings, leave **Monitors** empty, select your production tag under **Include Tags**, choose **Uptime** under **Checks**, and turn off **Include warnings**.
 

@@ -291,6 +291,32 @@ test("only completed, successful checks give an all-clear", () => {
   }
 });
 
+test("healthy rows only count matching enabled checks and never displace issues", () => {
+  const passed = { ...uptime, latest_run_result: "succeeded" };
+  const settings = { ...defaultSettings, healthy: true, warnings: false };
+  const rows = (checks, options = settings) => widgetData.issueList([{ ...site, checks }], options).healthy;
+  assert.deepEqual(rows([passed], defaultSettings), []);
+  assert.deepEqual(rows([{ ...passed, enabled: false }]), []);
+  for (const check of [
+    uptime,
+    { ...uptime, active_snooze: true },
+    ...[null, "pending", "warning", "errored-or-timed-out"].map((latest_run_result) => ({
+      ...uptime,
+      latest_run_result,
+    })),
+  ]) {
+    assert.deepEqual(rows([passed, { ...check, type: "dns" }]), []);
+  }
+  assert.equal(
+    rows([passed, { ...uptime, type: "dns" }], { ...settings, checks: ["uptime"] })[0].label,
+    "1 check passed",
+  );
+  const sites = Array.from({ length: 12 }, (_, id) => ({ ...site, id: id + 10, checks: [passed] }));
+  const result = widgetData.issueList([...sites, site], settings);
+  assert.equal(result.issues[0].label, "Down");
+  assert.equal(result.healthy.length, 11);
+});
+
 test("monitor loading includes later pages and rejects incomplete results", async (t) => {
   const pages = [];
   let fail = false;
@@ -364,6 +390,8 @@ test("response charts show current uptime even when historical readings suggest 
   const readings = [
     { date: "2026-12-12 11:57:00", total_time_in_seconds: 0.09 },
     { date: "2026-12-12 11:58:00", total_time_in_seconds: 0.125 },
+    { date: "2026-12-12 11:59:00", total_time_in_seconds: 0 },
+    { date: "2026-12-12 12:00:00", total_time_in_seconds: 0 },
   ];
   t.mock.method(globalThis, "fetch", async () => Response.json({ data: readings }));
   const sites = ["succeeded", "warning", "failed", "pending", "errored-or-timed-out", null].map((result, id) => ({
@@ -403,7 +431,7 @@ test("response charts show current uptime even when historical readings suggest 
   );
   assert.deepEqual(
     charts[2].props.points.map((point) => point.value),
-    [90, 125],
+    [90, 125, null, null],
   );
   compact = true;
   const list = component();
@@ -418,6 +446,10 @@ test("response charts show current uptime even when historical readings suggest 
     ]),
     charts.map(({ props }) => [props.id, props.color, props.accessories.at(-1), nodes(props.actions).at(-1).props.url]),
   );
+  readings.splice(0, 2);
+  const empty = await widgetData.responseCharts(sites.slice(0, 1), "1", AbortSignal.timeout(1000), "test-token");
+  result.charts = empty.charts;
+  assert.equal(nodes(component()).find((node) => node.type === "Row").props.accessories[0].text.value, "Up");
 });
 
 test("Search Monitors opens widget settings and saves independent filters that widgets read on launch", async (t) => {
@@ -470,13 +502,14 @@ test("Search Monitors opens widget settings and saves independent filters that w
   };
   const calls = [];
   let connection_id = "first";
+  const other = { ...site, id: 9, label: "other.example", tags: [] };
   t.mock.method(globalThis, "fetch", async (url) => {
     calls.push(url);
     if (url.includes("uptime-metrics")) return Response.json({ data: [] });
     return Response.json({
       team,
       connection_id,
-      data: [site, { ...site, id: 9, label: "other.example", tags: [] }],
+      data: [site, other],
       links: { next: null },
     });
   });
@@ -567,4 +600,15 @@ test("Search Monitors opens widget settings and saves independent filters that w
   connection_id = "second";
   assert.equal((await render("response-times")).filter((node) => node.type === "Chart").length, 0);
   assert.equal((await render("open-issues")).filter((node) => node.type === "Issue").length, 2);
+  other.checks = ["uptime", "dns"].map((type) => ({ ...uptime, type, latest_run_result: "succeeded" }));
+  await edit("open-issues", (change, value) => {
+    assert.equal(value("healthy"), false);
+    change("healthy", true);
+  });
+  const rows = (await render("open-issues")).filter((node) => node.type === "Issue");
+  assert.deepEqual(
+    rows.map((row) => row.props.accessories[0].text.value),
+    ["Down", "2 checks passed"],
+  );
+  assert.match(rows[1].props.actions.props.children.props.url, /\/monitors\/9\/active-checks$/);
 });

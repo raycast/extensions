@@ -9,6 +9,7 @@ export type Settings = {
   checks: string[];
   warnings: boolean;
   snoozed: boolean;
+  healthy?: boolean;
   hours: string;
   compact?: boolean;
 };
@@ -44,11 +45,24 @@ export function issueList(sites: Monitor[], settings: Settings) {
   let checked = 0;
   let pending = 0;
   let hidden = 0;
+  const healthy: { id: string; title: string; label: string }[] = [];
   const issues = sites
-    .flatMap((site) =>
-      site.checks.flatMap((check) => {
-        if (!check.enabled || (settings.checks.length && !settings.checks.includes(check.type))) return [];
-        checked++;
+    .flatMap((site) => {
+      const checks = site.checks.filter(
+        (check) => check.enabled && (!settings.checks.length || settings.checks.includes(check.type)),
+      );
+      if (!checks.length) return [];
+      checked += checks.length;
+      const title = site.label || site.sort_url;
+      if (settings.healthy && checks.every((check) => check.latest_run_result === "succeeded")) {
+        healthy.push({
+          id: String(site.id),
+          title,
+          label: `${checks.length} ${checks.length === 1 ? "check" : "checks"} passed`,
+        });
+        return [];
+      }
+      return checks.flatMap((check) => {
         const result = check.latest_run_result;
         if (result === "succeeded") return [];
         if (!result || result === "pending") {
@@ -68,7 +82,7 @@ export function issueList(sites: Monitor[], settings: Settings) {
         return [
           {
             id: String(check.id),
-            title: site.label || site.sort_url,
+            title,
             url: report(site, check.type),
             label: down ? "Down" : label,
             summary: check.summary,
@@ -76,15 +90,16 @@ export function issueList(sites: Monitor[], settings: Settings) {
             priority: priority(check),
           },
         ];
-      }),
-    )
-    .sort((a, b) => a.priority - b.priority || a.title.localeCompare(b.title));
-  let title = "All checks passed";
+      });
+    })
+    .sort((a, b) => a.priority - b.priority || a.title.localeCompare(b.title))
+    .slice(0, 12);
+  let title = settings.checks.length ? "Matching checks passed" : "All checks passed";
   if (!sites.length) title = "No matching monitors";
   else if (!checked) title = "No enabled checks match";
   else if (pending) title = "Waiting for results";
   else if (hidden) title = "No matching issues";
-  return { title, count: sites.length, issues: issues.slice(0, 12) };
+  return { title, count: sites.length, issues, healthy: healthy.slice(0, 12 - issues.length) };
 }
 
 interface Metric {
@@ -120,7 +135,9 @@ export async function responseCharts(sites: Monitor[], hours: string, signal: Ab
               row.total_time_in_seconds != null
                 ? row.total_time_in_seconds * 1000
                 : (row.average_time_in_ms ?? row.time_to_connect_in_ms ?? null);
-            return { time, value: value == null ? null : Math.round(value) };
+            // ClickHouse fills intervals without measurements with zeroes.
+            if (value == null || value <= 0) return { time, value: null };
+            return { time, value: value < 1 ? value : Math.round(value) };
           })
           .filter((point) => point.time >= start && point.time <= end)
           .sort((a, b) => a.time - b.time);

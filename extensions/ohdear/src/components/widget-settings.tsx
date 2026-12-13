@@ -121,6 +121,13 @@ function Filters({
             ))}
           </Form.TagPicker>
           <Form.Checkbox
+            id="healthy"
+            label="Include healthy monitors"
+            info="Show monitors below issues when all enabled checks matching your filter have passed."
+            value={draft.healthy ?? false}
+            onChange={(healthy) => setDraft({ ...draft, healthy })}
+          />
+          <Form.Checkbox
             id="warnings"
             label="Include warnings"
             value={draft.warnings}
