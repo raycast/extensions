@@ -1,5 +1,11 @@
 # Apple Photos Changelog
 
+## [Preview and Details] - 2026-12-13
+
+- Show Details (⌘I): the item larger, with its date, camera, lens and exposure, dimensions and size, place, people, albums, title and caption
+- Show in Maps (⌘⇧M) for items with a location
+- Quick Look plays videos, with your edits
+
 ## [Search Photos] - 2026-12-13
 
 ### Added

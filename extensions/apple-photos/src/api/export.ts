@@ -56,6 +56,9 @@ export async function exportForClipboard(asset: Asset): Promise<string> {
   }
 }
 
+/** Fallback thumbnails being exported, by item. */
+const pendingThumbnails = new Map<string, Promise<string>>();
+
 /**
  * A 400 px thumbnail exported from Photos, for a photo the library keeps no thumbnail for: slow
  * (an export and a resize), so the grid asks for it only when Photos' own is missing.
@@ -63,7 +66,25 @@ export async function exportForClipboard(asset: Asset): Promise<string> {
 export async function exportThumbnail(asset: Asset, signal?: AbortSignal): Promise<string> {
   const root = folder("fallback-thumbnails");
   const path = join(root, `${asset.uuid}.jpg`);
-  if (existsSync(path)) return path;
+  for (;;) {
+    if (existsSync(path)) return path;
+    // The grid and Show Details may ask for the same one: both wait for a single export.
+    let pending = pendingThumbnails.get(asset.uuid);
+    if (!pending) {
+      // Cleared once settled, whichever way: a failure before the export starts must not stick.
+      pending = exportThumbnailFile(asset, root, path, signal).finally(() => pendingThumbnails.delete(asset.uuid));
+      pendingThumbnails.set(asset.uuid, pending);
+    }
+    try {
+      return await pending;
+    } catch (error) {
+      // Another caller's export was cancelled under this one: while this caller still wants it, start its own.
+      if (signal?.aborted || !(error instanceof Error && error.name === "AbortError")) throw error;
+    }
+  }
+}
+
+async function exportThumbnailFile(asset: Asset, root: string, path: string, signal?: AbortSignal): Promise<string> {
   // A folder of its own: a cancelled export of the same item may still be clearing its folder.
   const temp = mkdtempSync(join(root, `export-${asset.uuid}-`));
   try {
