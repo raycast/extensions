@@ -17,7 +17,9 @@ Tested on macOS with Gopeed Web 2.0.0. Gopeed handles the transfer and chooses t
 - **Manage Downloads** shows the file size, progress, speed and state. Search by filename, switch filters with ⌘P, add another link with ⌘N or refresh with ⌘R.
 - Select a task and press Return to pause, resume or retry it. Completed downloads with a local file path offer **Show in Finder**. A remote server's paths stay on that server.
 
-## Root Search
+## Widget
+
+![Gopeed Downloads Widget showing an active transfer and a paused download](media/gopeed-widget.png)
 
 **Gopeed Downloads** lists unfinished transfers, with running jobs first. Each row opens the matching task in **Manage Downloads**. The action menu also offers **Add Download**. A missing size hides the percentage, and paused items hide the last reported speed. A completed queue and an unreachable server have different empty states.
 
