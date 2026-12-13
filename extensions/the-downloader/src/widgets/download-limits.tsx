@@ -1,18 +1,10 @@
-import {
-  Action,
-  ActionPanel,
-  Color,
-  Icon,
-  LaunchType,
-  Widget,
-  launchCommand,
-  openExtensionPreferences,
-} from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Widget, openExtensionPreferences } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useEffect } from "react";
 import { getVideoExtras } from "../lib/config.js";
 import { limitLines } from "../lib/limits.js";
 import { youTubeBudget } from "../lib/rate-limit.js";
+import { openCommand } from "../lib/command-actions.js";
 import { WidgetStat, limitStats } from "../lib/widget-stats.js";
 
 // While the card is on screen it follows downloads made in the other commands:
@@ -27,8 +19,11 @@ export default function DownloadLimits() {
     isLoading,
     error,
     revalidate,
-  } = usePromise(async () =>
-    limitStats(await youTubeBudget({ cookiesFromBrowser: getVideoExtras().cookiesFromBrowser }), limitLines()),
+  } = usePromise(
+    async () =>
+      limitStats(await youTubeBudget({ cookiesFromBrowser: getVideoExtras().cookiesFromBrowser }), limitLines()),
+    [],
+    { onError: console.error },
   );
 
   useEffect(() => {
@@ -42,11 +37,7 @@ export default function DownloadLimits() {
       actions={
         <ActionPanel>
           <Action title="Change Limits in Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
-          <Action
-            title="Open Check Tools"
-            icon={Icon.Hammer}
-            onAction={() => launchCommand({ name: "doctor", type: LaunchType.UserInitiated })}
-          />
+          <Action title="Open Check Tools" icon={Icon.Hammer} onAction={() => openCommand("doctor")} />
           <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />
         </ActionPanel>
       }

@@ -17,6 +17,7 @@ import {
 } from "@raycast/api";
 import { EnginePreference, engineSettings } from "../lib/ai-engines.js";
 import { StoredChat, deleteChat, loadChats } from "../lib/chat-store.js";
+import { visibleChats } from "../lib/link-loader.js";
 import { LinkKind } from "../lib/link-context.js";
 import { errorText, escapeMarkdown, plural, withoutImages } from "../lib/format.js";
 import { hostOf, safeImageUrl } from "../lib/kinds.js";
@@ -114,11 +115,11 @@ export function ChatHome({ initialText = "" }: { initialText?: string }) {
   }, [chats, typed, typedUrl]);
 
   // Coming back from a chat: it may be new, or have new answers.
-  const refresh = () => void loadChats().then(setChats);
+  const refresh = () => void loadChats().then((items) => setChats(visibleChats(items)));
 
   async function remove(chat: StoredChat) {
     try {
-      setChats(await deleteChat(chat.key));
+      setChats(visibleChats(await deleteChat(chat.key)));
     } catch (error) {
       await showToast({ style: Toast.Style.Failure, title: "Couldn't delete the chat", message: errorText(error) });
     }

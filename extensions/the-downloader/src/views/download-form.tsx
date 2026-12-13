@@ -116,7 +116,7 @@ import {
 import { QUALITY_VALUES, QualityValue, estimateQuality, maxHeight, qualityTitle } from "../lib/estimate.js";
 import { formatCount, qualityName } from "../lib/media-info.js";
 import { formatClock, plural, progressMessage } from "../lib/format.js";
-import extractTranscript from "../transcript.js";
+import extractTranscript, { NoTranscriptError } from "../transcript.js";
 import {
   downloadPath,
   getDenoPath,
@@ -127,7 +127,6 @@ import {
   getMonolithPath,
   getVideoFormats,
   getffmpegPath,
-  getffprobePath,
   getytdlPath,
   isValidUrl,
   markdownPath,
@@ -136,24 +135,17 @@ import {
 } from "../utils.js";
 import { DownloadView } from "./download-view.js";
 import { DownloadHistory, HISTORY_SHORTCUT } from "./history-view.js";
-import { ChatAboutLinkAction } from "./chat-action.js";
+import { ChatAboutLinkAction, openLinkChat } from "./chat-action.js";
 import { MediaPreview } from "./media-preview.js";
 import Installer from "./installer.js";
+import { installed, missingTools } from "../lib/tool-setup.js";
+import { destinationIssue } from "../lib/destination.js";
+import { failureActions } from "../lib/command-actions.js";
 import Updater from "./updater.js";
 import { Doctor } from "./doctor.js";
 
 // Rendered only by the Download command, so it also sees that command's own settings (Exact Format Selection).
 const prefs = getPreferenceValues<Preferences.Index>();
-
-/** Required-tool name → its filesystem-path resolver. */
-const TOOL_PATH: Record<string, () => string> = {
-  "yt-dlp": getytdlPath,
-  ffmpeg: getffmpegPath,
-  ffprobe: getffprobePath,
-  deno: getDenoPath,
-  "gallery-dl": getGalleryDlPath,
-  monolith: getMonolithPath,
-};
 
 const FILETYPE_TITLE: Record<Filetype, string> = {
   video: "Video",
@@ -203,6 +195,7 @@ function succeedSession(
   list?: { items: number; folder: string },
 ) {
   session.succeed({ filePath: filePath || undefined, title: toast.title, message: toast.message, ...list });
+  if (list?.items === 0) return;
   void recordDownload(entryFromSnapshot(session.getSnapshot()));
 }
 
@@ -247,15 +240,14 @@ function failToast(toast: Toast, error: unknown): boolean {
   toast.title = "Download Failed";
   // The toast shows the error itself; Copy Error keeps everything the tool printed.
   toast.message = saved + errorSummary(message);
-  toast.primaryAction = { title: "Copy Error", onAction: () => Clipboard.copy(message) };
-  return true;
+  return failureActions(toast, message);
 }
 
 const CLIP_INFO = [
   "Saves only part of the video. Type the start and the end time with a dash between them:",
   "",
   "• 1:30-2:45 saves from 1:30 to 2:45.",
-  "• 90-120 is the same, in seconds.",
+  "• 90-165 is the same, in seconds.",
   "• 1:30- saves from 1:30 to the end.",
   "• -0:45 saves the first 45 seconds.",
   "",
@@ -313,12 +305,17 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   const [filetypeTouched, setFiletypeTouched] = useState(false);
   // Controlled so the Quality size estimates follow the chosen container.
   const [container, setContainer] = useState<string>(prefs.videoContainer);
+  const [quality, setQuality] = useState<string>(prefs.videoQuality);
+  const [exactFormat, setExactFormat] = useState("auto");
+  const [destination, setDestination] = useState([downloadPath]);
+  const [noteDestination, setNoteDestination] = useState([markdownPath]);
   // Controlled because the Markdown mode needs no monolith: the tool check follows it.
   const [saveMode, setSaveMode] = useState<string>(prefs.webpageSaveMode);
   // Controlled so a mistyped time shows under the field, and so a new link starts without the last one's clip.
   const [clipText, setClipText] = useState(initialClip ?? "");
   const [videoNumbersText, setVideoNumbersText] = useState("");
   const [refresh, setRefresh] = useState(0);
+  const [editingUrl, setEditingUrl] = useState(false);
   // Ref (not state) so a rapid second submit sees the flag synchronously — a
   // re-render would race with the click. Refs update inside the same event
   // loop turn that set them.
@@ -378,11 +375,9 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   // so the Filetype dropdown offers only what this link can give: no Video for
   // an audio-only track, no Transcript without captions, only Website for a
   // page with no media (a Wikipedia article), Video next to Image for a
-  // gallery link that is a video (a Reddit or Instagram video). Deno is
-  // optional here: without it a YouTube probe may fail, which only leaves the
-  // options unfiltered.
+  // gallery link that is a video (a Reddit or Instagram video).
   const shouldFetchMeta = useMemo(
-    () => validUrl && probesWithYtdlp(source, url) && fs.existsSync(getytdlPath()),
+    () => validUrl && probesWithYtdlp(source, url) && installed("yt-dlp") && (!isYouTube(url) || installed("deno")),
     [validUrl, source, url, refresh],
   );
 
@@ -495,7 +490,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
 
   // A playlist or channel link (the probe read its first video): list its
   // videos, so some can be picked instead of downloading all of them.
-  const playlistLink = isPlaylistProbe(video);
+  const playlistLink = isPlaylistProbe(video) || (validUrl && isYouTubeListUrl(url));
   const { data: listed, isLoading: listLoading } = usePromise(
     async (u: string, fetchIt: boolean): Promise<{ url: string; list?: PlaylistInfo } | undefined> => {
       if (!fetchIt) return undefined;
@@ -530,21 +525,25 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         return { url: u };
       }
     },
-    [url, playlistLink],
+    [url, playlistLink && shouldFetchMeta && !metaLoading && !!video],
     { onError: () => undefined, abortable: listAbortable },
   );
-  const listReady = playlistLink && !listLoading && listed?.url === url;
+  const listReady = playlistLink && !metaLoading && (!video || (!listLoading && listed?.url === url));
   const playlist = listReady ? listed?.list : undefined;
   // Video and Audio take the playlist; Transcript and Image read its first video.
   const asPlaylist = playlistLink && ytdlpBound && (filetype === "video" || filetype === "audio");
 
   // The required tools must all exist; otherwise the form is replaced by the Installer.
-  const missingTool = useMemo(
-    () =>
-      validUrl
-        ? requiredTools(source, filetype, url, saveMode).find((name) => !fs.existsSync(TOOL_PATH[name]()))
-        : undefined,
+  const missing = useMemo(
+    () => (validUrl ? missingTools(requiredTools(source, filetype, url, saveMode)) : []),
     [source, filetype, url, validUrl, saveMode, refresh],
+  );
+  const missingTool = missing[0];
+  const { data: budget, revalidate: refreshBudget } = usePromise(
+    async (show: boolean, link: string) =>
+      show ? youTubeBudget({ cookiesFromBrowser: getVideoExtras(link).cookiesFromBrowser }) : undefined,
+    [!missingTool && validUrl && isYouTube(url) && ytdlpBound, url],
+    { onError: () => undefined },
   );
   // Outdated tools are the usual cause of failed downloads (yt-dlp's HTTP 403s,
   // gallery-dl's broken extractors), so the first time the form needs a set of
@@ -594,51 +593,39 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     return session;
   }
 
-  if (missingTool) {
+  if (missingTool && !editingUrl) {
     // Other types that work with what's installed, so a missing tool doesn't trap
     // the user — e.g. an unknown site defaults to Website, but Video may work.
-    const alternatives = installedAlternatives(source, filetype, url, (tool) => fs.existsSync(TOOL_PATH[tool]()));
+    const alternatives = installedAlternatives(source, filetype, url, installed);
     // A webpage can always be saved as Markdown: that mode needs no monolith.
     const markdownInstead = filetype === "website" && !isMarkdownMode(saveMode);
     return (
       <Installer
-        executable={missingTool}
+        tools={missing}
         onRefresh={() => setRefresh((r) => r + 1)}
         alternatives={
-          alternatives.length > 0 || markdownInstead ? (
-            <>
-              {markdownInstead && (
-                <Action
-                  title="Save as Markdown Instead"
-                  icon={Icon.Document}
-                  onAction={() => setSaveMode("markdown")}
-                />
-              )}
-              {alternatives.map((ft) => (
-                <Action
-                  key={ft}
-                  title={`Download as ${FILETYPE_TITLE[ft]} Instead`}
-                  icon={FILETYPE_ICON[ft]}
-                  onAction={() => {
-                    setFiletypeTouched(true);
-                    setFiletype(ft);
-                  }}
-                />
-              ))}
-            </>
-          ) : undefined
+          <>
+            <Action title="Edit URL" icon={Icon.Pencil} onAction={() => setEditingUrl(true)} />
+            {markdownInstead && (
+              <Action title="Save as Markdown Instead" icon={Icon.Document} onAction={() => setSaveMode("markdown")} />
+            )}
+            {alternatives.map((ft) => (
+              <Action
+                key={ft}
+                title={`Download as ${FILETYPE_TITLE[ft]} Instead`}
+                icon={FILETYPE_ICON[ft]}
+                onAction={() => {
+                  setFiletypeTouched(true);
+                  setFiletype(ft);
+                }}
+              />
+            ))}
+          </>
         }
       />
     );
   }
 
-  // What is left of the hourly YouTube limit, read again when a download ends.
-  const { data: budget, revalidate: refreshBudget } = usePromise(
-    async (show: boolean, u: string) =>
-      show ? youTubeBudget({ cookiesFromBrowser: getVideoExtras(u).cookiesFromBrowser }) : undefined,
-    [validUrl && isYouTube(url) && ytdlpBound, url],
-    { onError: () => undefined },
-  );
   const budgetText = budget ? youTubeBudgetLine(budget) : undefined;
 
   // The adaptive status line, plus a details line once yt-dlp metadata is in.
@@ -732,6 +719,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   const soundtracks = metaReady && video && !playlistLink ? audioLanguages(video) : [];
 
   const toMarkdownFolder = filetype === "website" && isMarkdownMode(saveMode) && markdownPath !== downloadPath;
+  const selectedFolder = toMarkdownFolder ? noteDestination : destination;
+  const formats = metaReady && video && !asPlaylist ? getVideoFormats(video) : [];
 
   const urlError = spotifyLink
     ? SPOTIFY_REFUSAL.title
@@ -742,6 +731,10 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         : undefined;
 
   async function handleSubmit(values: Form.Values) {
+    if (missingTool) {
+      setEditingUrl(false);
+      return;
+    }
     // Reject re-entrant submits while a download is in flight — a double-press
     // of ⌘⏎ would otherwise fire two downloads to the same output template,
     // racing for the same file and corrupting both.
@@ -766,8 +759,18 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     // treats a bare host as a local file path).
     const submitUrl = normalizeUrl(rawUrl);
     const ft = values.filetype as Filetype;
+    if ((ft === "video" || ft === "audio") && clipText.trim() && (asPlaylist || isYouTubeListUrl(submitUrl))) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "A Clip Needs One Video",
+        message: "Use a single video URL or clear the clip to download this playlist.",
+        primaryAction: { title: "Clear Clip", onAction: () => setClipText("") },
+      });
+      return;
+    }
     const src = detectSource(submitUrl);
-    const folder = (values.destination as string[] | undefined)?.[0] ?? downloadPath;
+    const markdown = ft === "website" && isMarkdownMode(saveMode);
+    const folder = (values.destination as string[] | undefined)?.[0] ?? (markdown ? markdownPath : downloadPath);
 
     if (liveStream && (ft === "video" || ft === "audio" || ft === "transcript")) {
       await showToast({ style: Toast.Style.Failure, title: "Live streams are not supported" });
@@ -794,6 +797,25 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
 
     submitInFlight.current = true;
     try {
+      let bytes: number | undefined;
+      if (ft === "video" && estimates && !clipText.trim() && submitUrl === normalizeUrl(url)) {
+        if (values.exactFormat && values.exactFormat !== "auto") {
+          const format = formats.find((item) => getFormatValue(item) === values.exactFormat);
+          bytes = format?.filesize ?? format?.filesize_approx;
+        } else {
+          bytes = estimates[String(values.quality ?? quality) as QualityValue]?.bytes;
+        }
+      }
+      const issue = await destinationIssue(folder, bytes, markdown);
+      if (issue) {
+        await showToast({
+          style: Toast.Style.Failure,
+          title: "Check Download Folder",
+          message: issue,
+          primaryAction: { title: "Open Extension Preferences", onAction: openExtensionPreferences },
+        });
+        return;
+      }
       await runSubmit(submitUrl, ft, src, folder, values);
     } finally {
       submitInFlight.current = false;
@@ -881,6 +903,16 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       return;
     }
 
+    const extras = getVideoExtras(submitUrl);
+    if (extras.cookieWarning && !(ft === "image" && src === "gallery")) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Cookies from Browser",
+        message: extras.cookieWarning,
+        primaryAction: { title: "Open Extension Preferences", onAction: openExtensionPreferences },
+      });
+      return;
+    }
     if (ft === "transcript") {
       const toast = await showToast({ style: Toast.Style.Animated, title: "Extracting Transcript" });
       const session = openSession({ kind: "transcript", url: submitUrl, folder, format: "Plain text" }, true);
@@ -888,12 +920,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       session.working();
       try {
         // The same logins the details probe used, so a login-gated video that offered Transcript can give it.
-        const { transcript, title } = await extractTranscript(
-          submitUrl,
-          "en",
-          signal,
-          getVideoExtras(submitUrl).cookiesFromBrowser,
-        );
+        const { transcript, title } = await extractTranscript(submitUrl, "en", signal, extras.cookiesFromBrowser);
         const filePath = uniqueFilePath(folder, title, "txt");
         // Defense in depth: sanitizeVideoTitle already strips separators, but
         // assert the resolved path stays inside the chosen folder before writing
@@ -909,7 +936,12 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         toast.secondaryAction = { title: "Copy Transcript", onAction: () => Clipboard.copy(transcript) };
         succeedSession(session, toast, filePath);
       } catch (error) {
-        if (failToast(toast, error)) await hintOutdatedTool(toast, "yt-dlp");
+        if (error instanceof NoTranscriptError && error.reason !== "failed") {
+          toast.style = Toast.Style.Failure;
+          toast.title = "Transcript Unavailable";
+          toast.message = error.message;
+          toast.primaryAction = { title: "Chat About Link", onAction: () => openLinkChat(submitUrl) };
+        } else if (failToast(toast, error)) await hintOutdatedTool(toast, "yt-dlp");
         failSession(session, toast, error);
       } finally {
         done();
@@ -990,7 +1022,6 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       session.working();
       try {
         const denoPath = getDenoPath();
-        const extras = getVideoExtras(submitUrl);
         const { filePath } = await runThumbnailDownload(getytdlPath(), {
           url: submitUrl,
           outputTemplate: outputTemplateIn(folder),
@@ -1040,16 +1071,6 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
               audioFormat: prefs.audioFormat,
             });
     const denoPath = getDenoPath();
-    const extras = getVideoExtras(submitUrl);
-    if (extras.cookieWarning) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Cookies from Browser",
-        message: extras.cookieWarning,
-        primaryAction: { title: "Open Extension Preferences", onAction: () => openExtensionPreferences() },
-      });
-      return;
-    }
     // The picked videos of a playlist (none picked: all of them, or up to the per-run limit), a clip, a caption track.
     const picked = [
       ...new Set([
@@ -1245,7 +1266,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           more,
         });
         // One video and nothing else to say: the plain "Downloaded" below, with its file.
-        if (!(result.ok && files.length === 1 && !failure && alreadySaved === 0)) {
+        if (!(result.ok && files.length === 1 && !failure && !more && alreadySaved === 0)) {
           toast.style = result.ok ? Toast.Style.Success : Toast.Style.Failure;
           toast.title = result.title;
           toast.message = result.message;
@@ -1321,7 +1342,11 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       isLoading={metaLoading || (playlistLink && listLoading)}
       actions={
         <ActionPanel>
-          <Action.SubmitForm icon={Icon.Download} title="Download" onSubmit={handleSubmit} />
+          <Action.SubmitForm
+            icon={Icon.Download}
+            title={missingTool ? "Review Required Tools" : "Download"}
+            onSubmit={handleSubmit}
+          />
           <ActionPanel.Section>
             {metaReady && video && (
               <Action.Push
@@ -1353,7 +1378,11 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
                 shortcut={Keyboard.Shortcut.Common.Open}
               />
             )}
-            <Action icon={Icon.Folder} title="Open Download Folder" onAction={() => open(downloadPath)} />
+            <Action
+              icon={Icon.Folder}
+              title="Open Download Folder"
+              onAction={() => open(selectedFolder[0] ?? (toMarkdownFolder ? markdownPath : downloadPath))}
+            />
           </ActionPanel.Section>
           <ActionPanel.Section>
             <Action.Push
@@ -1389,6 +1418,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           if (next !== url) {
             setClipText("");
             setVideoNumbersText("");
+            setExactFormat("auto");
           }
           setUrl(next);
         }}
@@ -1420,7 +1450,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
               <Form.Dropdown
                 id="quality"
                 title="Quality"
-                defaultValue={prefs.videoQuality}
+                value={quality}
+                onChange={setQuality}
                 info={
                   estimates
                     ? "Resolution and size of what each choice downloads, estimated from the formats the site lists."
@@ -1448,12 +1479,16 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
                 <Form.Dropdown.Item value="webm" title="WebM" />
               </Form.Dropdown>
               {prefs.exactFormatSelection && !asPlaylist && (
-                <Form.Dropdown id="exactFormat" title="Exact Format" defaultValue="auto">
+                <Form.Dropdown
+                  id="exactFormat"
+                  title="Exact Format"
+                  value={formats.some((item) => getFormatValue(item) === exactFormat) ? exactFormat : "auto"}
+                  onChange={setExactFormat}
+                >
                   <Form.Dropdown.Item value="auto" title="Auto — use Quality + Container above" />
-                  {video &&
-                    getVideoFormats(video).map((f) => (
-                      <Form.Dropdown.Item key={f.format_id} value={getFormatValue(f)} title={getFormatTitle(f)} />
-                    ))}
+                  {formats.map((f) => (
+                    <Form.Dropdown.Item key={f.format_id} value={getFormatValue(f)} title={getFormatTitle(f)} />
+                  ))}
                 </Form.Dropdown>
               )}
               {/* Not with a clip: the captions would keep the whole video's timing. */}
@@ -1527,7 +1562,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
             </Form.Dropdown>
           )}
 
-          {mediaFiletype && !asPlaylist && (
+          {mediaFiletype && (!asPlaylist || !!clipText.trim()) && (
             <Form.TextField
               id="clip"
               title="Clip"
@@ -1679,7 +1714,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
             allowMultipleSelection={false}
             canChooseDirectories
             canChooseFiles={false}
-            defaultValue={[toMarkdownFolder ? markdownPath : downloadPath]}
+            value={selectedFolder}
+            onChange={toMarkdownFolder ? setNoteDestination : setDestination}
           />
         </>
       )}

@@ -90,7 +90,32 @@ export const CHAT_LOGIN_HINT =
  */
 export function needsLogin(text: string): boolean {
   const line = failureLine(text);
-  return /\bUse --cookies\b/.test(line) && !isSiteBlock(line);
+  return (
+    /\bUse --cookies\b|\b(?:login|authentication) required\b|redirect to login/i.test(line) &&
+    !isSiteBlock(text) &&
+    !cookieIssue(text)
+  );
+}
+
+export function cookieIssue(text: string): string | undefined {
+  if (isSiteBlock(text) || !/\bcookies?\b|cookies\.sqlite/i.test(text)) return;
+  if (/could not copy .*cookie database|database is locked|sharing violation|used by another process/i.test(text)) {
+    return "The browser's cookie database may be in use. Quit the browser completely and retry, or change Cookies from Browser in preferences.";
+  }
+  if (
+    /failed to decrypt|could not decrypt|DPAPI|keychain|permission denied|access is denied|operation not permitted/i.test(
+      text,
+    )
+  ) {
+    return "Can't read the browser's cookies. Check permissions or choose another profile under Cookies from Browser in preferences.";
+  }
+  if (
+    /(?:could not find|cannot find|no such file).*?(?:profile|cookies?)|(?:profile|cookie database).*?not found/i.test(
+      text,
+    )
+  ) {
+    return "No cookie database found for this profile. Open the browser once and check Cookies from Browser in preferences.";
+  }
 }
 
 /**
@@ -106,6 +131,10 @@ export function errorSummary(
   max = 500,
   { loginHint = LOGIN_HINT, videoSite = false }: { loginHint?: string; videoSite?: boolean } = {},
 ): string {
+  if (isSiteBlock(text) && /\bsign in\b|cookies?|login required|authentication required|redirect to login/i.test(text))
+    return SITE_BLOCK_MESSAGE;
+  const cookies = cookieIssue(text);
+  if (cookies) return cookies;
   if (isNoMediaError(text, videoSite)) return NO_MEDIA_MESSAGE;
   if (isNoMediaError(text)) return NO_FORMATS_MESSAGE;
   // optparse (yt-dlp) and argparse (gallery-dl) on an option they don't know yet.
@@ -116,11 +145,8 @@ export function errorSummary(
   }
   // A stream the site encrypts: no other format or setting gets past that, whatever yt-dlp's advice says.
   if (/\bDRM\b/i.test(failureLine(text))) return DRM_MESSAGE;
-  // A bot check says "Sign in…" and yt-dlp adds its cookie advice: neither lifts a block.
-  if (isSiteBlock(failureLine(text)) && /\bsign in\b|\bUse --cookies\b/i.test(failureLine(text))) {
-    return SITE_BLOCK_MESSAGE;
-  }
   // yt-dlp's advice is for its command line; here a login comes from a preference.
+  if (needsLogin(text) && !/\bUse --cookies\b/i.test(failureLine(text))) return loginHint;
   const picked = failureLine(text).replace(/\s*Use --cookies\b[\s\S]*$/, ` ${loginHint}`);
   return picked.length > max ? `${picked.slice(0, max)}…` : picked;
 }

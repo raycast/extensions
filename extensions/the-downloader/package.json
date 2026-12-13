@@ -412,14 +412,6 @@
       "name": "get-link-info",
       "title": "Get Link Info",
       "description": "Gets only a link's details and statistics, without its text: title, author or channel, site, date, views, likes, comments, engagement rates, chapters, tags, description and a video's caption languages. Use it only for questions about how a link is doing or what it is, not for summaries or its content (use read-link for those)"
-    },
-    {
-      "name": "recent-links",
-      "title": "Recent Links",
-      "description": "The links you downloaded or chatted about, to mention with @ in Raycast AI Chat. Picking one attaches what it says: a video's transcript, a post's caption or an article",
-      "functionalities": [
-        "AI mention search"
-      ]
     }
   ],
   "preferences": [
@@ -857,7 +849,6 @@
       "required": false
     }
   ],
-  "resourceProvider": "read-mention",
   "ai": {
     "instructions": "Match the language of the user's message, not of the tool output: an English message gets an English reply, a German one German, a Czech one Czech. When the user gives a link as a source — to answer from, summarize, quote, compare or check — read it with read-link before answering, and answer from what it returns rather than from memory. After downloading a video or its audio, always link the file with [<video title>](<download path>), so the user can easily open it. To save a web page or article to the computer call save-webpage, passing a format only when the user named one (Markdown or HTML), and link the saved file with [<file name>](<saved path>). To download the pictures of a social post or a gallery call download-images, and link the folder it returns. Reading a link saves nothing: call save-webpage, download-images or download-video only when the user asked to save or download. To summarize a link or answer anything about what it says, call read-link once — it returns the details too, so don't also call get-link-info. Call get-link-info only for how a link is doing (views, likes, comments) or basic facts about it. When answering from a video's transcript, show when things are said: the timestamp itself is the link text, like [4:05](https://www.youtube.com/watch?v=ID&t=245s), using the link format the tool output shows — never hide the link behind other words — and every point of a video summary gets its timestamp. For posts and articles there are no timestamps — name the source instead (\"the post's caption\", \"the article\"). Only state what the tool output supports.",
     "skills": [

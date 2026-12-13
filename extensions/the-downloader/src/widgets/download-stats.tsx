@@ -1,7 +1,8 @@
-import { Action, ActionPanel, Icon, LaunchType, Widget, launchCommand } from "@raycast/api";
+import { Action, ActionPanel, Icon, Widget } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useEffect } from "react";
 import { loadHistory } from "../lib/history.js";
+import { openCommand } from "../lib/command-actions.js";
 import { downloadStats } from "../lib/widget-stats.js";
 
 // While the card is on screen it picks up downloads as the other commands record them.
@@ -13,7 +14,7 @@ export default function DownloadStats() {
     isLoading,
     error,
     revalidate,
-  } = usePromise(async () => downloadStats(await loadHistory(), Date.now()));
+  } = usePromise(async () => downloadStats(await loadHistory(), Date.now()), [], { onError: console.error });
 
   useEffect(() => {
     const timer = setInterval(revalidate, REFRESH_MS);
@@ -25,16 +26,8 @@ export default function DownloadStats() {
       isLoading={isLoading && !stats}
       actions={
         <ActionPanel>
-          <Action
-            title="Open Download History"
-            icon={Icon.Clock}
-            onAction={() => launchCommand({ name: "history", type: LaunchType.UserInitiated })}
-          />
-          <Action
-            title="Open Download"
-            icon={Icon.Download}
-            onAction={() => launchCommand({ name: "index", type: LaunchType.UserInitiated })}
-          />
+          <Action title="Open Download History" icon={Icon.Clock} onAction={() => openCommand("history")} />
+          <Action title="Open Download" icon={Icon.Download} onAction={() => openCommand("index")} />
           <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />
         </ActionPanel>
       }

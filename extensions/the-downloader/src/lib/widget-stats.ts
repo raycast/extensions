@@ -81,8 +81,9 @@ export function limitStats(budget: YouTubeBudget, lines: LimitLine[]): WidgetSta
   return [youTubeStat(budget), ...perRun];
 }
 
-function startOfDay(time: number): number {
+function startOfDay(time: number, daysAgo = 0): number {
   const day = new Date(time);
+  day.setDate(day.getDate() - daysAgo);
   day.setHours(0, 0, 0, 0);
   return day.getTime();
 }
@@ -103,8 +104,10 @@ function sum(entries: HistoryEntry[], of: (entry: HistoryEntry) => number): numb
  */
 export function downloadStats(entries: HistoryEntry[], now: number): WidgetStat[] {
   const done = entries.filter((entry) => entry.status === "done" && entry.finishedAt <= now);
-  const today = done.filter((entry) => entry.finishedAt >= startOfDay(now));
-  const week = done.filter((entry) => entry.finishedAt >= startOfDay(now) - 6 * 24 * 60 * 60 * 1000);
+  const todayStart = startOfDay(now);
+  const weekStart = startOfDay(now, 6);
+  const today = done.filter((entry) => entry.finishedAt >= todayStart);
+  const week = done.filter((entry) => entry.finishedAt >= weekStart);
   const bytes = (list: HistoryEntry[]) => sum(list, (entry) => entry.bytes ?? 0);
   const size = (list: HistoryEntry[]) => (bytes(list) > 0 ? `${formatBytes(bytes(list))} saved.` : undefined);
   const stats: WidgetStat[] = [

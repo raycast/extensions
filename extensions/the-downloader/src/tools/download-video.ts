@@ -44,6 +44,10 @@ import { isSingleVideo } from "../lib/filetype.js";
 import { recordDownload } from "../lib/history.js";
 import { assertPublicHost } from "../lib/safe-fetch.js";
 import { Tool } from "@raycast/api";
+import { runtimeFor } from "../lib/tool-setup.js";
+import { requireDestination } from "../lib/destination.js";
+import { errorSummary, isNoMediaError } from "../lib/run.js";
+import { isSiteBlock } from "../lib/site-block.js";
 
 type Input = {
   /**
@@ -107,19 +111,18 @@ export default async function tool(input: Input) {
   const ytdlPath = getytdlPath();
   const ffmpegPath = getffmpegPath();
   const ffprobePath = getffprobePath();
-  const denoPath = getDenoPath();
-  const deno = fs.existsSync(denoPath) ? denoPath : undefined;
 
   // Validate executables exist
   if (!fs.existsSync(ytdlPath)) {
-    throw new Error("yt-dlp is not installed");
+    throw new Error("yt-dlp is not installed. Open The Downloader → Check Tools → yt-dlp.");
   }
   if (!fs.existsSync(ffmpegPath)) {
-    throw new Error("ffmpeg is not installed");
+    throw new Error("ffmpeg is not installed. Open The Downloader → Check Tools → ffmpeg.");
   }
   if (!fs.existsSync(ffprobePath)) {
-    throw new Error("ffprobe is not installed");
+    throw new Error("ffprobe is not installed. Open The Downloader → Check Tools → ffprobe.");
   }
+  const deno = runtimeFor(url, getDenoPath());
 
   // The login the Download command would use for this link: the browser under
   // Cookies from Browser, with Video: Browser Cookies on or on a gallery site.
@@ -151,8 +154,9 @@ export default async function tool(input: Input) {
       if (notice) throw new Error(`${notice.title}: ${notice.message}`);
     }
     // A photo, an album or a post that only links a video elsewhere: nothing for yt-dlp.
-    if (source === "gallery") throw new Error(NO_GALLERY_VIDEO);
-    throw error;
+    const message = error instanceof Error ? error.message : String(error);
+    if (source === "gallery" && !isSiteBlock(message) && isNoMediaError(message)) throw new Error(NO_GALLERY_VIDEO);
+    throw new Error(errorSummary(message, 500, { videoSite: source === "video" }));
   }
   if (source === "gallery" && !(isSingleVideo(video) && isGallerySiteVideo(url, video.extractor_key))) {
     throw new Error(NO_GALLERY_VIDEO);
@@ -191,6 +195,7 @@ export default async function tool(input: Input) {
       });
 
   // Reserve a YouTube hourly slot before spawning yt-dlp, for the session these cookies make.
+  await requireDestination(downloadPath, bestFormat?.filesize ?? bestFormat?.filesize_approx);
   const rateCheck = await reserveYouTubeDownload({ url, cookiesFromBrowser, count: 1, video });
   if (!rateCheck.allowed) {
     throw new Error(`${rateCheck.title}: ${rateCheck.message}`);
@@ -228,7 +233,7 @@ export default async function tool(input: Input) {
       if (notice) throw new Error(`${notice.title}: ${notice.message}`);
     }
     throw new Error(
-      `Failed to download ${audioFormat ? "audio" : "video"}: ${error instanceof Error ? error.message : String(error)}`,
+      `Failed to download ${audioFormat ? "audio" : "video"}: ${errorSummary(error instanceof Error ? error.message : String(error))}`,
     );
   } finally {
     await settleYouTubeReservation({ reservationId: rateCheck.reservationId, actualCount: savedCount });

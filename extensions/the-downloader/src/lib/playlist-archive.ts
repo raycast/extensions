@@ -35,9 +35,12 @@ function archiveLines(text: string): string[] {
   return text.split(/\r?\n/).filter(Boolean);
 }
 
-function listNames(folder: string): string[] {
+function listNames(folder: string, includeChildren = false): string[] {
   try {
-    return fs.readdirSync(folder);
+    return fs.readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+      if (entry.isFile()) return [entry.name];
+      return includeChildren && entry.isDirectory() ? listNames(path.join(folder, entry.name)) : [];
+    });
   } catch {
     return [];
   }
@@ -53,22 +56,14 @@ export function playlistArchivePath(supportPath: string, url: string, kind: Arch
  * Keep only the archive's videos that are still saved, as `kind`, in `folder`
  * or a folder directly inside it (where a playlist's own folder is).
  */
-export function pruneArchive(archivePath: string, folder: string, kind: ArchiveKind): void {
+export function pruneArchive(archivePath: string, folder: string, kind: ArchiveKind, listFolder?: string): void {
   let text: string;
   try {
     text = fs.readFileSync(archivePath, "utf8");
   } catch {
     return;
   }
-  const names = listNames(folder);
-  for (const name of [...names]) {
-    const inner = path.join(folder, name);
-    try {
-      if (fs.statSync(inner).isDirectory()) names.push(...listNames(inner));
-    } catch {
-      /* gone meanwhile */
-    }
-  }
+  const names = listFolder ? [...listNames(folder), ...listNames(listFolder)] : listNames(folder, true);
   const present = idsOfFiles(names, kind);
   const lines = archiveLines(text);
   const kept = lines.filter((line) => present.has(line.slice(line.indexOf(" ") + 1)));
@@ -105,7 +100,7 @@ export function playlistFolderIn(folder: string, title: string): string | undefi
   if (!title || /[\\/]/.test(title) || title === "." || title === "..") return undefined;
   const inner = path.join(folder, title);
   try {
-    return fs.statSync(inner).isDirectory() ? inner : undefined;
+    return fs.lstatSync(inner).isDirectory() ? inner : undefined;
   } catch {
     return undefined;
   }
@@ -129,8 +124,8 @@ export function preparePlaylistArchive(o: {
   const archive = playlistArchivePath(o.supportPath, o.url, o.kind);
   try {
     fs.mkdirSync(path.dirname(archive), { recursive: true });
-    pruneArchive(archive, o.folder, o.kind);
     const listFolder = o.seed ? playlistFolderIn(o.folder, o.seed.listTitle) : undefined;
+    pruneArchive(archive, o.folder, o.kind, listFolder);
     if (o.seed && listFolder) seedArchive(archive, listFolder, o.kind, o.seed.extractor);
     return archive;
   } catch {

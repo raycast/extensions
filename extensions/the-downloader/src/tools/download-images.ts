@@ -9,6 +9,7 @@ import { galleryLimits } from "../lib/limits.js";
 import { errorSummary } from "../lib/run.js";
 import { assertPublicHost } from "../lib/safe-fetch.js";
 import { downloadPath, getGalleryDlPath, getIdleTimeoutMs } from "../utils.js";
+import { requireDestination } from "../lib/destination.js";
 
 type Input = {
   /**
@@ -58,6 +59,7 @@ export default async function tool(input: Input) {
   const login = browser();
   if (login.warning) throw new Error(`Cookies from Browser: ${login.warning}`);
 
+  await requireDestination(downloadPath);
   const startedAt = Date.now();
   let files: number;
   let note: string | undefined;

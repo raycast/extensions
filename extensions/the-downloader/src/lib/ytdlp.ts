@@ -171,6 +171,10 @@ async function runForJson(
 /** How many of a playlist's first entries the metadata probe may try before one reads (private ones fail fast). */
 const PROBE_ENTRIES = 25;
 
+export function ytDlpEncoding(platform = process.platform): string[] {
+  return platform === "win32" ? ["--encoding", "utf-8"] : [];
+}
+
 /**
  * Fetch yt-dlp metadata for a URL via --dump-json. `denoPath`, when given,
  * points yt-dlp at its JS runtime. See `runForJson` for `opts`.
@@ -184,6 +188,7 @@ export async function fetchVideoInfo(
 ): Promise<Video> {
   const target = ytdlpTarget(url, opts?.cookiesFromBrowser);
   const args = [
+    ...ytDlpEncoding(),
     forceIpv4 ? "--force-ipv4" : "",
     denoPath ? "--js-runtimes" : "",
     denoPath ? `deno:${denoPath}` : "",
@@ -262,6 +267,7 @@ export function buildPlaylistArgs(o: {
 }): string[] {
   const limit = o.limit ?? PLAYLIST_PICK_LIMIT;
   return [
+    ...ytDlpEncoding(),
     "--flat-playlist",
     // One more than is listed, to know whether there are more.
     "--playlist-end",
@@ -482,6 +488,7 @@ const MAX_DOWNLOADS_EXIT = 101;
 
 export function buildVideoDownloadArgs(a: VideoDownloadArgs): string[] {
   const args = [
+    ...ytDlpEncoding(),
     "-o",
     a.outputTemplate,
     "--ffmpeg-location",
@@ -924,6 +931,7 @@ export type ThumbnailDownloadArgs = {
 /** Build yt-dlp CLI args to fetch only a URL's thumbnail image; the video itself is skipped. */
 export function buildThumbnailArgs(a: ThumbnailDownloadArgs): string[] {
   return [
+    ...ytDlpEncoding(),
     "--write-thumbnail",
     "--skip-download",
     "--no-playlist",

@@ -5,6 +5,7 @@ import { Tool, getPreferenceValues } from "@raycast/api";
 import { WebpageMode, aiLink, aiWebpageMode, assertSource } from "../lib/ai-save.js";
 import { saveModeLabel } from "../lib/filetype.js";
 import { recordDownload } from "../lib/history.js";
+import { requireDestination } from "../lib/destination.js";
 import { reserveWebpagePath, runMonolithSave } from "../lib/monolith.js";
 import { archiveNote, savePageAsMarkdown } from "../lib/page-markdown.js";
 import { assertPublicHost } from "../lib/safe-fetch.js";
@@ -62,6 +63,7 @@ export default async function tool(input: Input) {
   let title: string | undefined;
   let note = "";
   const folder = mode === "markdown" ? markdownPath : downloadPath;
+  await requireDestination(folder, undefined, mode === "markdown");
   if (mode === "markdown") {
     const saved = await savePageAsMarkdown(url, folder, { localImages: !!prefs.markdownImages });
     ({ filePath, title } = saved);
