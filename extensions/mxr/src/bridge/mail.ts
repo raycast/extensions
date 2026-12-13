@@ -46,11 +46,7 @@ export async function getInbox(account: string | undefined, offset: number): Pro
   return page(mailbox, mailbox.counts?.total);
 }
 
-export async function searchMail(
-  q: string,
-  account: string | undefined,
-  offset: number,
-): Promise<MailPage> {
+export async function searchMail(q: string, account: string | undefined, offset: number): Promise<MailPage> {
   const query = new URLSearchParams({
     q,
     mode: "lexical",
@@ -72,11 +68,7 @@ export async function setRead(messageIds: string[], read: boolean): Promise<void
   await request("/api/v1/mail/mutations/read", { body: { message_ids: messageIds, read } });
 }
 
-export async function getCodes(
-  account?: string,
-  limit = 5,
-  signal?: AbortSignal,
-): Promise<OneTimeCode[]> {
+export async function getCodes(account?: string, limit = 5, signal?: AbortSignal): Promise<OneTimeCode[]> {
   const query = new URLSearchParams({ limit: String(limit) });
   if (account) query.set("account", account);
   return (await request<Reply<"OneTimeCodes">>(`/api/v1/mail/codes?${query}`, { signal })).codes;
@@ -93,10 +85,7 @@ type AccountPoll =
   | { kind: "slow"; account: Schemas["SyncAccountResult"] }
   | { kind: "failed"; account: Schemas["SyncAccountResult"]; failure: string };
 
-async function pollSyncRound(
-  accounts: Schemas["SyncAccountResult"][],
-  signal: AbortSignal,
-): Promise<SyncRound> {
+async function pollSyncRound(accounts: Schemas["SyncAccountResult"][], signal: AbortSignal): Promise<SyncRound> {
   const polls = await Promise.all(
     accounts.map(async (account): Promise<AccountPoll> => {
       try {
@@ -138,10 +127,10 @@ export async function getFreshCodes(): Promise<OneTimeCode[]> {
   const startedAt = Date.now();
   const signal = AbortSignal.timeout(30_000);
   try {
-    const { results } = await request<{ results: Schemas["SyncAccountResult"][] }>(
-      "/api/v1/mail/sync/all",
-      { method: "POST", signal },
-    );
+    const { results } = await request<{ results: Schemas["SyncAccountResult"][] }>("/api/v1/mail/sync/all", {
+      method: "POST",
+      signal,
+    });
     if (results.length === 0) throw new Error("No enabled mail accounts are available to sync.");
 
     const failures = results
@@ -208,10 +197,10 @@ export async function syncMailNow(options: SyncNowOptions = {}): Promise<SyncNow
   const refreshed = new Set<string>();
 
   try {
-    const body = await request<{ results?: Schemas["SyncAccountResult"][] }>(
-      "/api/v1/mail/sync/all",
-      { method: "POST", signal },
-    );
+    const body = await request<{ results?: Schemas["SyncAccountResult"][] }>("/api/v1/mail/sync/all", {
+      method: "POST",
+      signal,
+    });
     if (!Array.isArray(body.results)) {
       throw new BridgeError("mxr returned an unexpected sync response.");
     }

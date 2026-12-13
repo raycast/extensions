@@ -80,8 +80,7 @@ export function useSyncNow(onSynced: () => void): SyncNow {
       toast.style = Toast.Style.Failure;
       toast.title = "Sync failed";
       toast.message =
-        failure instanceof BridgeError &&
-        (failure.status === 404 || failure.status === 405 || failure.status === 426)
+        failure instanceof BridgeError && (failure.status === 404 || failure.status === 405 || failure.status === 426)
           ? "Update mxr to the latest version to sync all accounts."
           : message(failure);
     } finally {

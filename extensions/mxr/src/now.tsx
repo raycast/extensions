@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { getNow, markDone, tickOffTodo } from "./bridge/modes";
 import type { NowData } from "./bridge/types";
@@ -7,7 +7,7 @@ import { AccountDropdown } from "./components/AccountDropdown";
 import { senderFace } from "./components/faces";
 import { useAccountBadge } from "./components/accountBadge";
 import { useLiveRefresh } from "./components/live";
-import { SearchSection, useMailSearch } from "./components/MailRow";
+import { MailLoadError, SearchSection, useMailSearch } from "./components/MailRow";
 import { ReplyForm } from "./components/ReplyForm";
 import { SyncAction, useSyncNow } from "./components/SyncAction";
 import { ReadAction } from "./components/ThreadDetail";
@@ -19,9 +19,7 @@ import { keyFor } from "./components/keys";
 
 export default function Now() {
   const [account, setAccount] = useState<string>();
-  const { data, isLoading, revalidate } = useCachedPromise(getNow, [account], {
-    keepPreviousData: true,
-  });
+  const { data, error, isLoading, revalidate } = usePromise(getNow, [account]);
   const badge = useAccountBadge(account);
   useLiveRefresh(revalidate);
   const search = useMailSearch(account);
@@ -33,18 +31,13 @@ export default function Now() {
   const webBase = useWebBase();
   const open = (path: string) =>
     webBase && (
-      <Action.OpenInBrowser
-        title="Open in mxr"
-        url={`${webBase}${path}`}
-        shortcut={keyFor("now.open-email")}
-      />
+      <Action.OpenInBrowser title="Open in mxr" url={`${webBase}${path}`} shortcut={keyFor("now.open-email")} />
     );
   const now: NowData | undefined = data;
 
   return (
     <List
       isLoading={isLoading || search.isLoading || sync.syncing}
-      navigationTitle={now?.header ?? "Now"}
       searchBarPlaceholder="Filter Now and search all mail"
       searchBarAccessory={<AccountDropdown onChange={setAccount} />}
       actions={
@@ -54,6 +47,7 @@ export default function Now() {
       }
       {...search.listProps}
     >
+      {error && !data && <MailLoadError error={error} retry={revalidate} />}
       {now && now.item_count === 0 && !search.searching && (
         <List.EmptyView
           icon={Icon.CheckCircle}
@@ -76,9 +70,7 @@ export default function Now() {
               title={row.counterparty_name ?? row.counterparty_email}
               subtitle={row.subject}
               accessories={[
-                ...(row.overdue
-                  ? [{ tag: { value: "Overdue", color: Color.Orange }, tooltip: why }]
-                  : []),
+                ...(row.overdue ? [{ tag: { value: "Overdue", color: Color.Orange }, tooltip: why }] : []),
                 ...badge(row.account_id),
                 { text: why },
                 arrival(row.since),
@@ -158,9 +150,7 @@ export default function Now() {
                         commit: () => tickOffTodo(todo.id, false),
                         describe: (change) => change.change.summary,
                         failures: (change) =>
-                          (change.change.unchanged ?? []).map(
-                            () => "Already done, or no longer a to-do.",
-                          ),
+                          (change.change.unchanged ?? []).map(() => "Already done, or no longer a to-do."),
                         done: "Ticked off",
                         refresh: revalidate,
                       })
@@ -193,30 +183,29 @@ export default function Now() {
           />
         </List.Section>
       )}
-      {now?.reading &&
-        keep(now.reading.subject, now.reading.sender_name, now.reading.sender_email) && (
-          <List.Section title="Reading">
-            <List.Item
-              icon={senderFace(now.reading.sender_name, now.reading.sender_email)}
-              title={now.reading.subject}
-              subtitle={now.reading.sender_name ?? now.reading.sender_email}
-              accessories={[...badge(now.reading.account_id), { text: now.reading.why }]}
-              actions={
-                <ActionPanel>
-                  <ReadAction
-                    threadId={now.reading.thread_id}
-                    webPath={web.thread("reading", now.reading.thread_id)}
-                    onChange={revalidate}
-                  />
-                  {open(web.thread("reading", now.reading.thread_id))}
-                  <ActionPanel.Section>
-                    <SyncAction sync={sync} />
-                  </ActionPanel.Section>
-                </ActionPanel>
-              }
-            />
-          </List.Section>
-        )}
+      {now?.reading && keep(now.reading.subject, now.reading.sender_name, now.reading.sender_email) && (
+        <List.Section title="Reading">
+          <List.Item
+            icon={senderFace(now.reading.sender_name, now.reading.sender_email)}
+            title={now.reading.subject}
+            subtitle={now.reading.sender_name ?? now.reading.sender_email}
+            accessories={[...badge(now.reading.account_id), { text: now.reading.why }]}
+            actions={
+              <ActionPanel>
+                <ReadAction
+                  threadId={now.reading.thread_id}
+                  webPath={web.thread("reading", now.reading.thread_id)}
+                  onChange={revalidate}
+                />
+                {open(web.thread("reading", now.reading.thread_id))}
+                <ActionPanel.Section>
+                  <SyncAction sync={sync} />
+                </ActionPanel.Section>
+              </ActionPanel>
+            }
+          />
+        </List.Section>
+      )}
       {now?.coming_up && now.coming_up.length > 0 && (
         <List.Section title="Coming Up">
           {now.coming_up

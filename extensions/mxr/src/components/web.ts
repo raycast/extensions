@@ -12,8 +12,7 @@ export const web = {
   todo: (todoId: string) => `/todo?${new URLSearchParams({ row: todoId })}`,
   readingItem: (itemKey: string) => `/reading/item/${encodeURIComponent(itemKey)}`,
   search: (threadId: string) => `/search/${encodeURIComponent(threadId)}`,
-  inbox: (threadId?: string) =>
-    threadId ? `/m/inbox/${encodeURIComponent(threadId)}` : "/m/inbox",
+  inbox: (threadId?: string) => (threadId ? `/m/inbox/${encodeURIComponent(threadId)}` : "/m/inbox"),
   draft: (draftId: string) => `/compose/${encodeURIComponent(draftId)}`,
 };
 

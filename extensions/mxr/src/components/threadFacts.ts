@@ -18,9 +18,7 @@ export function threadLabels(data: Thread): ThreadLabel[] {
 }
 
 export function threadAttachments(data: Thread) {
-  return data.bodies.flatMap((body) =>
-    (body.attachments ?? []).filter((attachment) => !attachment.content_id),
-  );
+  return data.bodies.flatMap((body) => (body.attachments ?? []).filter((attachment) => !attachment.content_id));
 }
 
 export function labelColor(label: ThreadLabel): string | undefined {

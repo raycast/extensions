@@ -27,10 +27,7 @@ export interface MessagesFilter {
   pace?: boolean;
 }
 
-export async function getMessages(
-  account?: string,
-  filter: MessagesFilter = {},
-): Promise<MessagesData> {
+export async function getMessages(account?: string, filter: MessagesFilter = {}): Promise<MessagesData> {
   const query = new URLSearchParams({ limit: "200" });
   if (filter.turn) query.set("turn", filter.turn);
   if (filter.unread) query.set("unread", "true");
@@ -87,10 +84,7 @@ export function resolveTodoCompletion(
   return request(`/api/v1/mail/todos/${encodeURIComponent(todoId)}/resolution`, { body });
 }
 
-export function letGoDigest(
-  digest: UpdatesDigest,
-  dryRun: boolean,
-): Promise<Reply<"UpdatesLetGo">> {
+export function letGoDigest(digest: UpdatesDigest, dryRun: boolean): Promise<Reply<"UpdatesLetGo">> {
   return request("/api/v1/mail/updates/let-go", {
     body: { cut: digest.cut.at, selection_token: digest.selection_token, dry_run: dryRun },
   });

@@ -6,10 +6,6 @@ import { join } from "node:path";
 const DEFAULT_PORT = 42829;
 const TIMEOUT_MS = 20_000;
 
-interface Preferences {
-  dataDirectory?: string;
-}
-
 export class BridgeError extends Error {
   constructor(
     message: string,
@@ -48,9 +44,7 @@ export async function bridgeBase(): Promise<string> {
     return `http://127.0.0.1:${port}`;
   }
   if (getPreferenceValues<Preferences>().dataDirectory?.trim()) {
-    throw new BridgeError(
-      "Check the mxr data folder in Raycast settings and start mxr for that profile.",
-    );
+    throw new BridgeError("Check the mxr data folder in Raycast settings and start mxr for that profile.");
   }
   return `http://127.0.0.1:${DEFAULT_PORT}`;
 }

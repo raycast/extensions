@@ -1,9 +1,5 @@
 import TurndownService from "turndown";
-import {
-  FOLD_QUOTE_MIN_LINES,
-  normalizeSegments,
-  splitMessageText,
-} from "../shared/features/thread/textSegments";
+import { FOLD_QUOTE_MIN_LINES, normalizeSegments, splitMessageText } from "../shared/features/thread/textSegments";
 import type { MessageBody } from "../bridge/mail";
 import { escapeLine } from "./markdown";
 
@@ -15,10 +11,8 @@ turndown.addRule("no-remote-images", {
   filter: "img",
   replacement: (_content, node) => {
     // The extension builds without the DOM lib; turndown's node is an element.
-    const alt = (node as unknown as { getAttribute(name: string): string | null })
-      .getAttribute("alt")
-      ?.trim();
-    return alt ? `[${alt}]` : "";
+    const alt = (node as unknown as { getAttribute(name: string): string | null }).getAttribute("alt")?.trim();
+    return alt ? inline(alt) : "";
   },
 });
 

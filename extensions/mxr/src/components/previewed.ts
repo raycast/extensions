@@ -1,4 +1,5 @@
 import { Alert, Toast, confirmAlert, showToast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { undoMutation } from "../bridge/modes";
 import { keyFor } from "./keys";
 
@@ -72,7 +73,7 @@ export async function runPreviewed<R>(change: Previewed<R>): Promise<void> {
       };
     }
   } catch (error) {
-    await showToast({ style: Toast.Style.Failure, title: "mxr", message: message(error) });
+    await showFailureToast(error, { title: "mxr" });
   }
 }
 

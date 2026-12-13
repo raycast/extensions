@@ -1153,15 +1153,7 @@ export interface components {
       title: string;
     };
     RecordKindData:
-      | "receipt"
-      | "order"
-      | "booking"
-      | "invoice"
-      | "statement"
-      | "ticket"
-      | "contract"
-      | "warranty"
-      | "account";
+      "receipt" | "order" | "booking" | "invoice" | "statement" | "ticket" | "contract" | "warranty" | "account";
     RecordSourceData: {
       date: string;
       filed_by: string;
@@ -1212,8 +1204,7 @@ export interface components {
     DraftSafetyVerdict: "safe" | "warn" | "blocked";
     DraftId: string;
     TextChangeKindData: "kept" | "added" | "removed";
-    AccountColor:
-      "sky" | "amber" | "green" | "yellow" | "blue" | "vermilion" | "purple" | "slate" | "unknown";
+    AccountColor: "sky" | "amber" | "green" | "yellow" | "blue" | "vermilion" | "purple" | "slate" | "unknown";
     GmailCredentialSourceData: "bundled" | "custom";
     AttachmentDisposition: "attachment" | "inline" | "unspecified";
     AttachmentId: string;
@@ -1449,8 +1440,7 @@ export interface components {
     };
     DraftAttachmentId: string;
     SenderKindData: "people" | "reading" | "paper_trail" | "screened_out";
-    Act:
-      "request" | "commitment" | "obligation" | "offer" | "question" | "information" | "pleasantry";
+    Act: "request" | "commitment" | "obligation" | "offer" | "question" | "information" | "pleasantry";
     ActionKind:
       | "pay"
       | "fix_payment"

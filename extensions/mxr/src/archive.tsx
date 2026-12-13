@@ -1,12 +1,12 @@
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { getRecords } from "./bridge/modes";
 import type { RecordRow } from "./bridge/types";
 import { AccountDropdown } from "./components/AccountDropdown";
 import { useAccountBadge } from "./components/accountBadge";
 import { useLiveRefresh } from "./components/live";
-import { SearchSection, useMailSearch } from "./components/MailRow";
+import { MailLoadError, SearchSection, useMailSearch } from "./components/MailRow";
 import { ReadAction } from "./components/ThreadDetail";
 import { SyncAction, useSyncNow } from "./components/SyncAction";
 import { arrival } from "./components/time";
@@ -27,9 +27,7 @@ const KIND_ICONS = {
 
 export default function Archive() {
   const [account, setAccount] = useState<string>();
-  const { data, isLoading, revalidate } = useCachedPromise(getRecords, [account], {
-    keepPreviousData: true,
-  });
+  const { data, error, isLoading, revalidate } = usePromise(getRecords, [account]);
   const badge = useAccountBadge(account);
   useLiveRefresh(revalidate);
   const webBase = useWebBase();
@@ -42,7 +40,6 @@ export default function Archive() {
   return (
     <List
       isLoading={isLoading || search.isLoading || sync.syncing}
-      navigationTitle={data?.header ?? "Archive"}
       searchBarPlaceholder="Filter records and search all mail"
       searchBarAccessory={<AccountDropdown onChange={setAccount} />}
       actions={
@@ -52,6 +49,7 @@ export default function Archive() {
       }
       {...search.listProps}
     >
+      {error && !data && <MailLoadError error={error} retry={revalidate} />}
       {data?.empty_state && !search.searching && (
         <List.EmptyView
           icon={Icon.Box}
@@ -63,14 +61,9 @@ export default function Archive() {
           }
         />
       )}
-      <List.Section
-        title="Records"
-        subtitle={data ? `${data.matching} of ${data.total}` : undefined}
-      >
+      <List.Section title="Records" subtitle={data ? `${data.matching} of ${data.total}` : undefined}>
         {data?.records
-          .filter((record) =>
-            search.keep(record.issuer, record.kind_label, record.detail_line, record.reference),
-          )
+          .filter((record) => search.keep(record.issuer, record.kind_label, record.detail_line, record.reference))
           .map((record) => (
             <List.Item
               key={record.id}
@@ -99,7 +92,7 @@ export default function Archive() {
                     />
                   )}
                   {record.reference && (
-                    <Action.CopyToClipboard title="Copy Reference" content={record.reference} />
+                    <Action.CopyToClipboard title="Copy Reference" icon={Icon.Clipboard} content={record.reference} />
                   )}
                   <ActionPanel.Section>
                     <SyncAction sync={sync} />

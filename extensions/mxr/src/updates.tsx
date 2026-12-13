@@ -1,12 +1,12 @@
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { getUpdates, letGoDigest, markDone } from "./bridge/modes";
 import type { UpdateLine, UpdatesDigest } from "./bridge/types";
 import { AccountDropdown } from "./components/AccountDropdown";
 import { useAccountBadge } from "./components/accountBadge";
 import { useLiveRefresh } from "./components/live";
-import { SearchSection, useMailSearch } from "./components/MailRow";
+import { MailLoadError, SearchSection, useMailSearch } from "./components/MailRow";
 import { senderFace } from "./components/faces";
 import { MailPane, PaneAction, searchRowThread, usePane, usePreview } from "./components/pane";
 import { ReadAction } from "./components/ThreadDetail";
@@ -18,9 +18,7 @@ import { keyFor } from "./components/keys";
 
 export default function Updates() {
   const [account, setAccount] = useState<string>();
-  const { data, isLoading, revalidate } = useCachedPromise(getUpdates, [account], {
-    keepPreviousData: true,
-  });
+  const { data, error, isLoading, revalidate } = usePromise(getUpdates, [account]);
   const webBase = useWebBase();
   const search = useMailSearch(account);
   const sync = useSyncNow(() => {
@@ -34,9 +32,7 @@ export default function Updates() {
   const pane = usePane("updates");
   const lines = [...(data?.needs_a_look ?? []), ...(data?.changed ?? []), ...(data?.routine ?? [])];
   const selectedThread =
-    searchRowThread(pane.selected) ??
-    lines.find((line) => line.id === pane.selected)?.latest_thread_id ??
-    undefined;
+    searchRowThread(pane.selected) ?? lines.find((line) => line.id === pane.selected)?.latest_thread_id ?? undefined;
   const preview = usePreview(pane.showing ? selectedThread : undefined);
 
   const letGo = (digest: UpdatesDigest) =>
@@ -71,9 +67,7 @@ export default function Updates() {
                     },
                   ]
                 : []),
-              ...(line.code
-                ? [{ tag: { value: line.code, color: Color.Green }, tooltip: "One-time code" }]
-                : []),
+              ...(line.code ? [{ tag: { value: line.code, color: Color.Green }, tooltip: "One-time code" }] : []),
               ...badge(line.account_id),
               ...(line.count > 1 ? [{ text: `${line.count}` }] : []),
               arrival(line.latest_at),
@@ -100,23 +94,14 @@ export default function Updates() {
             {line.todo_suggestion ? (
               <List.Item.Detail.Metadata.Label title="Suggested" text={line.todo_suggestion} />
             ) : null}
-            {line.count > 1 ? (
-              <List.Item.Detail.Metadata.Label title="Emails" text={String(line.count)} />
-            ) : null}
+            {line.count > 1 ? <List.Item.Detail.Metadata.Label title="Emails" text={String(line.count)} /> : null}
           </MailPane>
         ) : undefined
       }
       actions={
         <ActionPanel>
           <ActionPanel.Section>
-            {line.code && (
-              <Action.CopyToClipboard
-                title="Copy Code"
-                icon={Icon.Key}
-                content={line.code}
-                concealed
-              />
-            )}
+            {line.code && <Action.CopyToClipboard title="Copy Code" icon={Icon.Key} content={line.code} concealed />}
             {line.latest_thread_id && (
               <ReadAction
                 threadId={line.latest_thread_id}
@@ -180,7 +165,6 @@ export default function Updates() {
       isLoading={isLoading || search.isLoading || sync.syncing}
       isShowingDetail={pane.showing && (lines.length > 0 || search.results.length > 0)}
       onSelectionChange={pane.select}
-      navigationTitle={data?.header ?? "Updates"}
       searchBarPlaceholder="Filter updates and search all mail"
       searchBarAccessory={<AccountDropdown onChange={setAccount} />}
       actions={
@@ -190,6 +174,7 @@ export default function Updates() {
       }
       {...search.listProps}
     >
+      {error && !data && <MailLoadError error={error} retry={revalidate} />}
       {data?.empty_state && !search.searching && (
         <List.EmptyView
           icon={Icon.Bell}
@@ -204,20 +189,9 @@ export default function Updates() {
       <List.Section title="Needs a Look" subtitle={data?.headline}>
         {shown(data?.needs_a_look).map((line) => item(line, true))}
       </List.Section>
-      <List.Section title="Changed">
-        {shown(data?.changed).map((line) => item(line, false))}
-      </List.Section>
-      <List.Section title="Routine">
-        {shown(data?.routine).map((line) => item(line, false))}
-      </List.Section>
-      <SearchSection
-        search={search}
-        badge={badge}
-        pane={pane}
-        preview={preview}
-        sync={sync}
-        onChange={revalidate}
-      />
+      <List.Section title="Changed">{shown(data?.changed).map((line) => item(line, false))}</List.Section>
+      <List.Section title="Routine">{shown(data?.routine).map((line) => item(line, false))}</List.Section>
+      <SearchSection search={search} badge={badge} pane={pane} preview={preview} sync={sync} onChange={revalidate} />
     </List>
   );
 }

@@ -1,12 +1,12 @@
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
-import { getProgressIcon, useCachedPromise } from "@raycast/utils";
+import { getProgressIcon, usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { getReading, markDone, saveForLater } from "./bridge/modes";
 import type { ReadingItem } from "./bridge/types";
 import { AccountDropdown } from "./components/AccountDropdown";
 import { useAccountBadge } from "./components/accountBadge";
 import { useLiveRefresh } from "./components/live";
-import { SearchSection, useMailSearch } from "./components/MailRow";
+import { MailLoadError, SearchSection, useMailSearch } from "./components/MailRow";
 import { senderFace } from "./components/faces";
 import { MailPane, PaneAction, searchRowThread, usePane, usePreview } from "./components/pane";
 import { ReadAction } from "./components/ThreadDetail";
@@ -19,9 +19,7 @@ const PROGRESS_BLUE = "#3b82f6";
 
 export default function Reading() {
   const [account, setAccount] = useState<string>();
-  const { data, isLoading, revalidate } = useCachedPromise(getReading, [account], {
-    keepPreviousData: true,
-  });
+  const { data, error, isLoading, revalidate } = usePromise(getReading, [account]);
   const webBase = useWebBase();
   const search = useMailSearch(account);
   const sync = useSyncNow(() => {
@@ -35,18 +33,11 @@ export default function Reading() {
   const pane = usePane("reading");
   const threads = new Map<string, string>([
     ...(data?.bands ?? []).flatMap((group) =>
-      group.items.map((entry): [string, string] => [
-        `${group.band}-${entry.item_key}`,
-        entry.thread_id,
-      ]),
+      group.items.map((entry): [string, string] => [`${group.band}-${entry.item_key}`, entry.thread_id]),
     ),
-    ...(data?.later ?? []).map((entry): [string, string] => [
-      `later-${entry.item_key}`,
-      entry.thread_id,
-    ]),
+    ...(data?.later ?? []).map((entry): [string, string] => [`later-${entry.item_key}`, entry.thread_id]),
   ]);
-  const selectedThread =
-    searchRowThread(pane.selected) ?? (pane.selected ? threads.get(pane.selected) : undefined);
+  const selectedThread = searchRowThread(pane.selected) ?? (pane.selected ? threads.get(pane.selected) : undefined);
   const preview = usePreview(pane.showing ? selectedThread : undefined);
 
   const item = (entry: ReadingItem, band: string) => (
@@ -94,25 +85,16 @@ export default function Reading() {
           >
             <List.Item.Detail.Metadata.Label title="Reading Time" text={`${entry.minutes} min`} />
             {entry.progress > 0 && entry.progress < 1 ? (
-              <List.Item.Detail.Metadata.Label
-                title="Progress"
-                text={`${Math.round(entry.progress * 100)}% read`}
-              />
+              <List.Item.Detail.Metadata.Label title="Progress" text={`${Math.round(entry.progress * 100)}% read`} />
             ) : null}
-            {entry.fades ? (
-              <List.Item.Detail.Metadata.Label title="Fades" text={entry.fades} />
-            ) : null}
+            {entry.fades ? <List.Item.Detail.Metadata.Label title="Fades" text={entry.fades} /> : null}
           </MailPane>
         ) : undefined
       }
       actions={
         <ActionPanel>
           <ActionPanel.Section>
-            <ReadAction
-              threadId={entry.thread_id}
-              webPath={web.readingItem(entry.item_key)}
-              onChange={revalidate}
-            />
+            <ReadAction threadId={entry.thread_id} webPath={web.readingItem(entry.item_key)} onChange={revalidate} />
             {webBase && (
               <Action.OpenInBrowser
                 title="Read in mxr"
@@ -177,7 +159,6 @@ export default function Reading() {
       isLoading={isLoading || search.isLoading || sync.syncing}
       isShowingDetail={pane.showing && (threads.size > 0 || search.results.length > 0)}
       onSelectionChange={pane.select}
-      navigationTitle={data?.header ?? "Reading"}
       searchBarPlaceholder="Filter reading and search all mail"
       searchBarAccessory={<AccountDropdown onChange={setAccount} />}
       actions={
@@ -187,6 +168,7 @@ export default function Reading() {
       }
       {...search.listProps}
     >
+      {error && !data && <MailLoadError error={error} retry={revalidate} />}
       {data?.empty && !search.searching && (
         <List.EmptyView
           icon={Icon.Book}
@@ -206,14 +188,7 @@ export default function Reading() {
       <List.Section title="Later" subtitle={data ? String(data.later_count) : undefined}>
         {shown(data?.later).map((entry) => item(entry, "later"))}
       </List.Section>
-      <SearchSection
-        search={search}
-        badge={badge}
-        pane={pane}
-        preview={preview}
-        sync={sync}
-        onChange={revalidate}
-      />
+      <SearchSection search={search} badge={badge} pane={pane} preview={preview} sync={sync} onChange={revalidate} />
     </List>
   );
 }

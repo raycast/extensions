@@ -102,11 +102,7 @@ export function splitMessageText(input: string): Segment[] {
   flush();
 
   for (const segment of segments) {
-    if (
-      segment.kind === "quote" &&
-      segment.lines < FOLD_QUOTE_MIN_LINES &&
-      !startsWithAttribution(segment.text)
-    ) {
+    if (segment.kind === "quote" && segment.lines < FOLD_QUOTE_MIN_LINES && !startsWithAttribution(segment.text)) {
       segment.kind = "text";
     }
   }
@@ -125,11 +121,7 @@ function signatureLength(lines: string[], start: number): number {
 
 function startsWithAttribution(text: string): boolean {
   const lines = text.split("\n");
-  return (
-    attributionLength(lines, 0) > 0 ||
-    ORIGINAL_MESSAGE.test(lines[0]?.trim() ?? "") ||
-    isOutlookHeader(lines, 0)
-  );
+  return attributionLength(lines, 0) > 0 || ORIGINAL_MESSAGE.test(lines[0]?.trim() ?? "") || isOutlookHeader(lines, 0);
 }
 
 export function normalizeSegments(segments: Segment[]): Segment[] {

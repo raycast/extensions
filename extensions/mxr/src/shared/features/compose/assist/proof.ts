@@ -11,10 +11,7 @@ export interface ProofRun {
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-export function proofRuns(
-  changes: readonly ComposeAssistChange[],
-  gaps: readonly ComposeAssistGap[],
-): ProofRun[] {
+export function proofRuns(changes: readonly ComposeAssistChange[], gaps: readonly ComposeAssistGap[]): ProofRun[] {
   const runs: ProofRun[] = [];
   let offset = 0;
   for (const change of changes) {
@@ -54,9 +51,7 @@ function attachRemovedToGaps(runs: ProofRun[]): ProofRun[] {
     if (run.kind !== "removed") return run;
     const before = runs.slice(0, index).findLast((other) => other.kind !== "removed");
     const after = runs.slice(index + 1).find((other) => other.kind !== "removed");
-    return before && after && before.gap !== null && before.gap === after.gap
-      ? { ...run, gap: before.gap }
-      : run;
+    return before && after && before.gap !== null && before.gap === after.gap ? { ...run, gap: before.gap } : run;
   });
 }
 

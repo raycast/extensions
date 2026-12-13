@@ -49,6 +49,6 @@ Press **⌘K** for actions on the selected item. **⌘D** opens the reading pane
 
 ## Where the data goes
 
-The extension connects to the mxr daemon on this Mac. It reads connection details from `~/Library/Application Support/mxr` unless you choose another data folder. Raycast caches recent lists locally. The reading pane loads the selected thread from mxr. Copy Latest Code uses Raycast’s concealed clipboard option.
+The extension connects to the mxr daemon on this Mac. It reads connection details from `~/Library/Application Support/mxr` unless you choose another data folder. It remembers which reading panes you opened. It keeps mail and sign-in codes out of Raycast’s persistent cache. Copy Latest Code uses Raycast’s concealed clipboard option.
 
 If a command cannot connect, start mxr and check the data folder. See the [Raycast guide](https://mxr.sh/guides/raycast/) for shortcuts, replies and settings.

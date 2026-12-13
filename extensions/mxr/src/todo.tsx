@@ -1,12 +1,12 @@
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { getTodo, resolveTodoCompletion, tickOffTodo } from "./bridge/modes";
 import type { Todo } from "./bridge/types";
 import { AccountDropdown } from "./components/AccountDropdown";
 import { useAccountBadge } from "./components/accountBadge";
 import { useLiveRefresh } from "./components/live";
-import { SearchSection, useMailSearch } from "./components/MailRow";
+import { MailLoadError, SearchSection, useMailSearch } from "./components/MailRow";
 import { ReadAction } from "./components/ThreadDetail";
 import { SyncAction, useSyncNow } from "./components/SyncAction";
 import { runPreviewed } from "./components/previewed";
@@ -16,9 +16,7 @@ import { keyFor } from "./components/keys";
 
 export default function TodoCommand() {
   const [account, setAccount] = useState<string>();
-  const { data, isLoading, revalidate } = useCachedPromise(getTodo, [account], {
-    keepPreviousData: true,
-  });
+  const { data, error, isLoading, revalidate } = usePromise(getTodo, [account]);
   const webBase = useWebBase();
   const search = useMailSearch(account);
   const sync = useSyncNow(() => {
@@ -30,8 +28,7 @@ export default function TodoCommand() {
 
   const item = (todo: Todo) => {
     const resolution = todo.resolution;
-    const completion =
-      resolution?.status === "pending" && resolution.action === "complete" ? resolution : null;
+    const completion = resolution?.status === "pending" && resolution.action === "complete" ? resolution : null;
     return (
       <List.Item
         key={todo.id}
@@ -97,9 +94,7 @@ export default function TodoCommand() {
                   commit: () => tickOffTodo(todo.id, false),
                   describe: (change) => change.change.summary,
                   failures: (change) =>
-                    (change.change.unchanged ?? []).map(
-                      () => "Already done, or no longer a to-do.",
-                    ),
+                    (change.change.unchanged ?? []).map(() => "Already done, or no longer a to-do."),
                   done: "Ticked off",
                   refresh: revalidate,
                 })
@@ -140,7 +135,6 @@ export default function TodoCommand() {
   return (
     <List
       isLoading={isLoading || search.isLoading || sync.syncing}
-      navigationTitle={data?.header ?? "To Do"}
       searchBarPlaceholder="Filter to-dos and search all mail"
       searchBarAccessory={<AccountDropdown onChange={setAccount} />}
       actions={
@@ -150,6 +144,7 @@ export default function TodoCommand() {
       }
       {...search.listProps}
     >
+      {error && !data && <MailLoadError error={error} retry={revalidate} />}
       {data?.empty_state && !search.searching && (
         <List.EmptyView
           icon={Icon.CheckCircle}

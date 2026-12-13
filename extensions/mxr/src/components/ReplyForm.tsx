@@ -10,6 +10,7 @@ import {
   showToast,
   useNavigation,
 } from "@raycast/api";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import {
   type ReplyDraft,
@@ -25,15 +26,10 @@ import {
   startReply,
   writeBody,
 } from "../bridge/compose";
-import type { ComposeAssistProposal, ComposeModelChoice, SafetyReport } from "../bridge/types";
+import type { ComposeAssistProposal, SafetyReport } from "../bridge/types";
 import { joinTextRegion, splitTextRegion } from "../shared/features/compose/assist/textRegion";
 import { ComposeProof } from "./ComposeProof";
-import {
-  OwnedRequestGate,
-  hasUnfilledGap,
-  proposalStillOwnsReply,
-  shouldDiscardReply,
-} from "./proposalLifecycle";
+import { OwnedRequestGate, hasUnfilledGap, proposalStillOwnsReply, shouldDiscardReply } from "./proposalLifecycle";
 import { message } from "./previewed";
 import { useWebBase, web } from "./web";
 import { keyFor } from "./keys";
@@ -53,7 +49,7 @@ export function ReplyForm({ messageId, kind = "reply", to, onSent }: Props) {
   const [draft, setDraft] = useState<ReplyDraft>();
   const [body, setBody] = useState("");
   const [error, setError] = useState<string>();
-  const [modelChoices, setModelChoices] = useState<ComposeModelChoice[]>([]);
+  const { data: modelChoices = [] } = usePromise(composeModelChoices);
   const selectedModel = useRef<string | undefined>(undefined);
   const current = useRef<ReplyDraft>(undefined);
   const formGeneration = useRef(0);
@@ -64,20 +60,6 @@ export function ReplyForm({ messageId, kind = "reply", to, onSent }: Props) {
   const keepDraft = useRef(false);
   const proposalOpen = useRef(false);
   const assistRequests = useRef(new OwnedRequestGate());
-
-  useEffect(() => {
-    let current = true;
-    void composeModelChoices()
-      .then((choices) => {
-        if (current) setModelChoices(choices);
-      })
-      .catch(() => {
-        if (current) setModelChoices([]);
-      });
-    return () => {
-      current = false;
-    };
-  }, []);
 
   const editBody = (text: string) => {
     latestBody.current = text;
@@ -136,12 +118,7 @@ export function ReplyForm({ messageId, kind = "reply", to, onSent }: Props) {
   }
 
   async function submit() {
-    if (
-      !current.current ||
-      submissions.current.isRunning ||
-      assistRequests.current.isRunning ||
-      proposalOpen.current
-    )
+    if (!current.current || submissions.current.isRunning || assistRequests.current.isRunning || proposalOpen.current)
       return;
     const submission = submissions.current.begin();
     if (submission === undefined) return;
@@ -149,10 +126,7 @@ export function ReplyForm({ messageId, kind = "reply", to, onSent }: Props) {
     let toast: Toast | undefined;
     try {
       toast = await showToast({ style: Toast.Style.Animated, title: "Checking the reply…" });
-      const saved = await saveShownBody(
-        owner,
-        () => submissions.current.isCurrent(submission) && !closed.current,
-      );
+      const saved = await saveShownBody(owner, () => submissions.current.isCurrent(submission) && !closed.current);
       if (!submissions.current.isCurrent(submission) || closed.current) return;
       if (!saved) return;
       const report = await checkSafety(saved.written);
@@ -199,11 +173,7 @@ export function ReplyForm({ messageId, kind = "reply", to, onSent }: Props) {
       if (submissions.current.isCurrent(submission) && !closed.current) pop();
     } catch (failure) {
       if (submissions.current.isCurrent(submission) && !closed.current) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Reply not sent",
-          message: message(failure),
-        });
+        await showFailureToast(failure, { title: "Reply not sent" });
       }
     } finally {
       submissions.current.finish(submission);
@@ -332,9 +302,7 @@ export function ReplyForm({ messageId, kind = "reply", to, onSent }: Props) {
             })
           }
           modelChoices={modelChoices}
-          onRetryModel={(shown, model) =>
-            requestAgain(owner, baseline, region, workspaceKey, shown.action, { model })
-          }
+          onRetryModel={(shown, model) => requestAgain(owner, baseline, region, workspaceKey, shown.action, { model })}
           onRevise={(shown, instruction) =>
             requestAgain(owner, baseline, region, workspaceKey, shown.action, {
               revise: shown.proposal_id,
@@ -373,8 +341,7 @@ export function ReplyForm({ messageId, kind = "reply", to, onSent }: Props) {
     const request = assistRequests.current.begin();
     if (request === undefined) return undefined;
     try {
-      const requestedModel =
-        options && Object.hasOwn(options, "model") ? options.model : selectedModel.current;
+      const requestedModel = options && Object.hasOwn(options, "model") ? options.model : selectedModel.current;
       const proposal = await assistReply(owner, messageId, kind, region.text, {
         action,
         model: requestedModel,
@@ -431,10 +398,7 @@ export function ReplyForm({ messageId, kind = "reply", to, onSent }: Props) {
     let toast: Toast | undefined;
     try {
       toast = await showToast({ style: Toast.Style.Animated, title: "Opening in mxr…" });
-      const saved = await saveShownBody(
-        owner,
-        () => submissions.current.isCurrent(submission) && !closed.current,
-      );
+      const saved = await saveShownBody(owner, () => submissions.current.isCurrent(submission) && !closed.current);
       if (!submissions.current.isCurrent(submission) || closed.current) return;
       if (!saved) return;
       const draftId = await saveForWeb(saved.written);
@@ -466,11 +430,12 @@ export function ReplyForm({ messageId, kind = "reply", to, onSent }: Props) {
         <ActionPanel>
           <Action.SubmitForm title="Send Reply" icon={Icon.Envelope} onSubmit={submit} />
           <ActionPanel.Submenu title="Draft for Me" icon={Icon.Pencil}>
-            <Action title="Use Default Model" onAction={() => draftForMe()} />
+            <Action title="Use Default Model" icon={Icon.Gear} onAction={() => draftForMe()} />
             {modelChoices.map((choice) => {
               return (
                 <Action
                   key={choice.id}
+                  icon={choice.cloud ? Icon.Cloud : Icon.Desktop}
                   title={`${choice.label}${choice.cloud ? " · cloud" : " · this Mac"} · ${choice.sees}`}
                   onAction={() =>
                     choice.available
@@ -485,12 +450,7 @@ export function ReplyForm({ messageId, kind = "reply", to, onSent }: Props) {
             })}
           </ActionPanel.Submenu>
           {webBase && draft && (
-            <Action
-              title="Open in mxr"
-              icon={Icon.Globe}
-              shortcut={keyFor("list.open")}
-              onAction={openInMxr}
-            />
+            <Action title="Open in mxr" icon={Icon.Globe} shortcut={keyFor("list.open")} onAction={openInMxr} />
           )}
         </ActionPanel>
       }
@@ -502,6 +462,7 @@ export function ReplyForm({ messageId, kind = "reply", to, onSent }: Props) {
       <Form.TextArea
         id="body"
         title="Reply"
+        placeholder="Write your reply…"
         value={body}
         onChange={editBody}
         enableMarkdown
@@ -516,9 +477,7 @@ async function confirmIssues(report: SafetyReport): Promise<boolean> {
   const blocked = !report.allowed;
   return confirmAlert({
     title: blocked ? "mxr would block this reply" : "Before you send",
-    message: report.issues
-      .map((issue) => `• ${issue.message}${issue.detail ? ` (${issue.detail})` : ""}`)
-      .join("\n"),
+    message: report.issues.map((issue) => `• ${issue.message}${issue.detail ? ` (${issue.detail})` : ""}`).join("\n"),
     primaryAction: {
       title: blocked ? "Send Anyway" : "Send",
       style: blocked ? Alert.ActionStyle.Destructive : Alert.ActionStyle.Default,

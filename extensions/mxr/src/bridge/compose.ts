@@ -24,9 +24,7 @@ export async function composeModelChoices(): Promise<ComposeModelChoice[]> {
 }
 
 async function workspace(): Promise<Workspace> {
-  const result = await request<{ workspace?: Workspace }>(
-    "/api/v1/mail/archive-operations/workspace",
-  );
+  const result = await request<{ workspace?: Workspace }>("/api/v1/mail/archive-operations/workspace");
   if (!result.workspace?.workspace_id) {
     throw new Error("This mxr daemon cannot open private compose work; upgrade mxr.");
   }

@@ -1,12 +1,12 @@
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { getMessages, markDone, type MessagesFilter } from "./bridge/modes";
 import type { MessagesRow } from "./bridge/types";
 import { AccountDropdown } from "./components/AccountDropdown";
 import { useAccountBadge } from "./components/accountBadge";
 import { useLiveRefresh } from "./components/live";
-import { SearchSection, UNREAD, useMailSearch } from "./components/MailRow";
+import { MailLoadError, SearchSection, UNREAD, useMailSearch } from "./components/MailRow";
 import { senderFace } from "./components/faces";
 import { MailPane, PaneAction, searchRowThread, usePane, usePreview } from "./components/pane";
 import { ReplyForm } from "./components/ReplyForm";
@@ -40,12 +40,9 @@ function rowId(band: string, row: MessagesRow): string {
 export default function Messages() {
   const [account, setAccount] = useState<string>();
   const [filter, setFilter] = useState<MessagesFilter>({});
-  const { data, isLoading, revalidate } = useCachedPromise(getMessages, [account, filter], {
-    keepPreviousData: false,
-  });
+  const { data, error, isLoading, revalidate } = usePromise(getMessages, [account, filter]);
   const label = filterLabel(filter);
-  const narrowedEmpty =
-    Boolean(label) && data !== undefined && (data.matched ?? data.row_count) === 0;
+  const narrowedEmpty = Boolean(label) && data !== undefined && (data.matched ?? data.row_count) === 0;
   const badge = useAccountBadge(account);
   useLiveRefresh(revalidate);
   const pane = usePane("messages");
@@ -57,9 +54,7 @@ export default function Messages() {
   ];
   const topicThreads = new Map(
     bands.flatMap(([band, rows]) =>
-      (rows ?? []).flatMap((row) =>
-        row.topics[0] ? [[rowId(band, row), row.topics[0].thread_id] as const] : [],
-      ),
+      (rows ?? []).flatMap((row) => (row.topics[0] ? [[rowId(band, row), row.topics[0].thread_id] as const] : [])),
     ),
   );
   const selectedThread =
@@ -74,11 +69,7 @@ export default function Messages() {
   });
   const shown = (rows: MessagesRow[] | undefined) =>
     (rows ?? []).filter((row) =>
-      search.keep(
-        row.title,
-        ...(row.person?.addresses ?? []),
-        ...row.topics.map((topic) => topic.subject),
-      ),
+      search.keep(row.title, ...(row.person?.addresses ?? []), ...row.topics.map((topic) => topic.subject)),
     );
 
   const filterMenu = (
@@ -109,9 +100,7 @@ export default function Messages() {
     data !== undefined &&
     (data.matched ?? data.row_count) > 0 &&
     !narrowedEmpty &&
-    [data.your_turn, data.pinned, data.recent, data.quiet].every(
-      (rows) => shown(rows).length === 0,
-    );
+    [data.your_turn, data.pinned, data.recent, data.quiet].every((rows) => shown(rows).length === 0);
   const item = (row: MessagesRow, band: string) => {
     const topic = row.topics[0];
     const name = row.person?.name ?? row.title;
@@ -128,9 +117,7 @@ export default function Messages() {
             ? undefined
             : [
                 ...(row.unread ? [UNREAD] : []),
-                ...(row.overdue
-                  ? [{ tag: { value: "Overdue", color: Color.Orange }, tooltip: row.why }]
-                  : []),
+                ...(row.overdue ? [{ tag: { value: "Overdue", color: Color.Orange }, tooltip: row.why }] : []),
                 ...badge(row.account_id),
                 ...(row.pace_label ? [{ text: row.pace_label }] : []),
                 arrival(row.last_at, row.why),
@@ -174,13 +161,7 @@ export default function Messages() {
                   title="Reply"
                   icon={Icon.Reply}
                   shortcut={keyFor("messages.reply")}
-                  target={
-                    <ReplyForm
-                      messageId={topic.reply_to_message_id}
-                      to={name}
-                      onSent={revalidate}
-                    />
-                  }
+                  target={<ReplyForm messageId={topic.reply_to_message_id} to={name} onSent={revalidate} />}
                 />
               )}
               {topic && row.kind !== "person" && (
@@ -189,12 +170,7 @@ export default function Messages() {
                   icon={Icon.Reply}
                   shortcut={keyFor("messages.reply-all")}
                   target={
-                    <ReplyForm
-                      messageId={topic.reply_to_message_id}
-                      kind="reply_all"
-                      to={name}
-                      onSent={revalidate}
-                    />
+                    <ReplyForm messageId={topic.reply_to_message_id} kind="reply_all" to={name} onSent={revalidate} />
                   }
                 />
               )}
@@ -245,8 +221,7 @@ export default function Messages() {
       isLoading={isLoading || search.isLoading || sync.syncing}
       isShowingDetail={pane.showing && (topicThreads.size > 0 || search.results.length > 0)}
       onSelectionChange={pane.select}
-      navigationTitle={label ? `Messages · ${label}` : (data?.header ?? "Messages")}
-      searchBarPlaceholder="Filter people and search all mail"
+      searchBarPlaceholder={label ? `Filter people · ${label}` : "Filter people and search all mail"}
       searchBarAccessory={<AccountDropdown onChange={setAccount} />}
       actions={
         <ActionPanel>
@@ -256,7 +231,8 @@ export default function Messages() {
       }
       {...search.listProps}
     >
-      {hiddenByText && (
+      {error && !data && <MailLoadError error={error} retry={revalidate} />}
+      {hiddenByText && !search.error && (
         <List.EmptyView
           icon={Icon.MagnifyingGlass}
           title="No people match this search"
@@ -275,35 +251,22 @@ export default function Messages() {
           description={data.empty_state?.split("\n").slice(1).join("\n") || undefined}
           actions={
             <ActionPanel>
-              {label && (
-                <Action title="Clear Filters" icon={Icon.Eraser} onAction={() => setFilter({})} />
-              )}
+              {label && <Action title="Clear Filters" icon={Icon.Eraser} onAction={() => setFilter({})} />}
               <SyncAction sync={sync} />
               {label && <ActionPanel.Section>{filterMenu}</ActionPanel.Section>}
             </ActionPanel>
           }
         />
       )}
-      <List.Section title="Your Turn">
-        {shown(data?.your_turn).map((row) => item(row, "turn"))}
-      </List.Section>
-      <List.Section title="Pinned">
-        {shown(data?.pinned).map((row) => item(row, "pinned"))}
-      </List.Section>
+      <List.Section title="Your Turn">{shown(data?.your_turn).map((row) => item(row, "turn"))}</List.Section>
+      <List.Section title="Pinned">{shown(data?.pinned).map((row) => item(row, "pinned"))}</List.Section>
       <List.Section title="Recent" subtitle={data ? String(data.recent_total) : undefined}>
         {shown(data?.recent).map((row) => item(row, "recent"))}
       </List.Section>
       <List.Section title="Quiet" subtitle={data ? String(data.quiet_total) : undefined}>
         {shown(data?.quiet).map((row) => item(row, "quiet"))}
       </List.Section>
-      <SearchSection
-        search={search}
-        badge={badge}
-        pane={pane}
-        preview={preview}
-        sync={sync}
-        onChange={revalidate}
-      />
+      <SearchSection search={search} badge={badge} pane={pane} preview={preview} sync={sync} onChange={revalidate} />
     </List>
   );
 }

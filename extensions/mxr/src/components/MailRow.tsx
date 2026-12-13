@@ -1,9 +1,9 @@
-import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, List, openExtensionPreferences } from "@raycast/api";
 import type { AccountTag, useAccountBadge } from "./accountBadge";
 import { senderFace } from "./faces";
 import { MailPane, type Pane, PaneAction, type Preview, searchRowId } from "./pane";
 import { SyncAction, type SyncNow } from "./SyncAction";
-import { useCachedPromise } from "@raycast/utils";
+import { usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { type MailRow, searchMail } from "../bridge/mail";
 import { ReplyForm } from "./ReplyForm";
@@ -58,9 +58,7 @@ export function MailRowItem({
           : [
               ...(row.unread ? [UNREAD] : []),
               ...badge,
-              ...(row.starred
-                ? [{ icon: { source: Icon.Star, tintColor: Color.Yellow }, tooltip: "Starred" }]
-                : []),
+              ...(row.starred ? [{ icon: { source: Icon.Star, tintColor: Color.Yellow }, tooltip: "Starred" }] : []),
               ...(row.has_attachments ? [{ icon: Icon.Paperclip, tooltip: "Attachments" }] : []),
               ...(count > 1 ? [{ text: String(count), tooltip: `${count} messages` }] : []),
               arrival(row.date),
@@ -98,11 +96,7 @@ export function MailRowItem({
           </ActionPanel.Section>
           <ActionPanel.Section>
             {webBase && (
-              <Action.OpenInBrowser
-                title="Open in mxr"
-                url={`${webBase}${path}`}
-                shortcut={keyFor("list.open")}
-              />
+              <Action.OpenInBrowser title="Open in mxr" url={`${webBase}${path}`} shortcut={keyFor("list.open")} />
             )}
             {pane ? <PaneAction pane={pane} /> : null}
             {sync ? <SyncAction sync={sync} /> : null}
@@ -113,18 +107,35 @@ export function MailRowItem({
   );
 }
 
+export function MailLoadError({ error, retry }: { error: Error; retry: () => void }) {
+  return (
+    <List.EmptyView
+      title="Could not load mail"
+      description={error.message}
+      icon={Icon.ExclamationMark}
+      actions={
+        <ActionPanel>
+          <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={retry} />
+          <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+        </ActionPanel>
+      }
+    />
+  );
+}
+
 export function useMailSearch(account: string | undefined) {
   const [query, setQuery] = useState("");
   const q = query.trim();
   const searching = q.length >= MIN_QUERY;
-  const { data, isLoading, revalidate } = useCachedPromise(
+  const { data, error, isLoading, revalidate } = usePromise(
     (text: string, scope: string | undefined) => searchMail(text, scope, 0),
     [q, account],
-    { execute: searching, keepPreviousData: true },
+    { execute: searching },
   );
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   return {
     searching,
+    error: searching ? error : undefined,
     isLoading: searching && isLoading,
     revalidate,
     /** For the List: Raycast stops filtering and throttles the text. */
@@ -155,11 +166,9 @@ export function SearchSection({
   onChange?: () => void;
 }) {
   if (!search.searching) return null;
+  if (search.error) return <MailLoadError error={search.error} retry={search.revalidate} />;
   return (
-    <List.Section
-      title="All Mail"
-      subtitle={search.total === undefined ? undefined : `${search.total} found`}
-    >
+    <List.Section title="All Mail" subtitle={search.total === undefined ? undefined : `${search.total} found`}>
       {search.results.map((row) => (
         <MailRowItem
           key={searchRowId(row.thread_id)}

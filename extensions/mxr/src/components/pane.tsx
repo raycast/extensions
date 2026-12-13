@@ -123,12 +123,8 @@ export function MailPane({
           ) : null}
           {unread || count > 1 ? (
             <List.Item.Detail.Metadata.TagList title="Conversation">
-              {unread ? (
-                <List.Item.Detail.Metadata.TagList.Item text="Unread" color={Color.Blue} />
-              ) : null}
-              {count > 1 ? (
-                <List.Item.Detail.Metadata.TagList.Item text={`${count} messages`} />
-              ) : null}
+              {unread ? <List.Item.Detail.Metadata.TagList.Item text="Unread" color={Color.Blue} /> : null}
+              {count > 1 ? <List.Item.Detail.Metadata.TagList.Item text={`${count} messages`} /> : null}
             </List.Item.Detail.Metadata.TagList>
           ) : null}
         </List.Item.Detail.Metadata>
