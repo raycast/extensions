@@ -21,6 +21,45 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://app.scaleblogger.com/api/mcp",
   },
   {
+    name: "careerboom",
+    title: "CareerBoom",
+    description:
+      "Connect your AI assistant to your CareerBoom job search workspace: search live jobs, compute role match scores against your Career Profile, generate and tailor ATS-optimized resumes and cover letters, manage your Apply Tracker and interview calendar, read and reply to recruiter emails, and run Auto Apply across 93 tools. Official server run by CareerBoom. Hosted Streamable HTTP server at https://mcp.careerboom.ai with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration) with granular read/write consent. A CareerBoom account is required (free plan available).",
+    icon: "https://careerboom.ai/images/logo/logo-1024.png",
+    homepage: "https://careerboom.ai/en/us/features/mcp-connect",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.careerboom.ai"],
+    },
+    remoteUrl: "https://mcp.careerboom.ai",
+  },
+  {
+    name: "thingweave",
+    title: "ThingWeave",
+    description:
+      "Save hardware requirements, sourced research and build plans across AI sessions in your authorized ThingWeave workspace. Official server run by ThingWeave. Hosted Streamable HTTP server at https://thingweave.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration). A ThingWeave account is required.",
+    icon: "https://raw.githubusercontent.com/Brentbin/cline-mcp-thingweave/v0.1.0/logo.png",
+    homepage: "https://thingweave.com/agent-setup",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://thingweave.com/mcp"],
+    },
+    remoteUrl: "https://thingweave.com/mcp",
+  },
+  {
+    name: "all-ai-data-api",
+    title: "All AI Data API",
+    description:
+      "Hosted tools for documents, PDFs, codes and data (over 1,100 tools). Client configs and docs are MIT. Connect over streamable HTTP at https://allai-api.allaihq.workers.dev/mcp, with direct HTTP in Raycast and an mcp-remote fallback for other clients. No key to connect, or for the 3 free calls a day; then one-time prepaid credits or x402 in USDC on Base. No subscription. Official server run by All AI LLC.",
+    icon: Icon.Document,
+    homepage: "https://allai-api.allaihq.workers.dev/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://allai-api.allaihq.workers.dev/mcp"],
+    },
+    remoteUrl: "https://allai-api.allaihq.workers.dev/mcp",
+  },
+  {
     name: "launch-videos",
     title: "Launch Videos",
     description:
@@ -882,6 +921,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://mcp.graviola.dev/api/mcp"],
     },
     remoteUrl: "https://mcp.graviola.dev/api/mcp",
+  },
+  {
+    name: "perspectask",
+    title: "PerspecTask",
+    description:
+      "Manage PerspecTask tasks from your AI assistant: list, create and update tasks across day, week, month, quarter, year and lifetime deadlines, change status, priority, deadlines and parent tasks, start and stop timers, log KPI targets and readings, read task history, link GitHub pull requests, and read or update the system map. Official server run by PerspecTask. Hosted Streamable HTTP server at https://api.perspectask.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration), or a PerspecTask API key as a Bearer header. End-to-end encrypted tasks stay unreadable to the server. A PerspecTask account is required.",
+    icon: "https://perspectask.com/web-app-manifest-512x512.png",
+    homepage: "https://perspectask.com/agents",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.perspectask.com/mcp"],
+    },
+    remoteUrl: "https://api.perspectask.com/mcp",
   },
   {
     name: "agent-desk",
@@ -8109,6 +8161,22 @@ export const COMMUNITY_ENTRIES: RegistryEntry[] = [
     configuration: {
       command: "npx",
       args: ["-y", "@orygn/discord-mcp"],
+      env: {
+        DISCORD_TOKEN: "YOUR_DISCORD_BOT_TOKEN",
+      },
+    },
+  },
+  {
+    name: "discord-mcp-pasympa",
+    title: "Discord MCP (PaSympa)",
+    description:
+      "Read and send messages, moderate members, and manage roles, channels, permissions, forums, threads, webhooks, scheduled events and polls in your Discord servers through your own bot. 108 tools; bulk delete, bulk ban, bulk role changes, prune and channel deletion run as a dry run by default. Local stdio server `@pasympa/discord-mcp` from npm (MIT); needs Node.js 22+ and a Discord bot token. Optional env vars load fewer toolsets (DISCORD_MCP_TOOLSETS), keep only the read tools (DISCORD_MCP_READ_ONLY) or restrict it to listed servers (DISCORD_ALLOWED_GUILDS). Not affiliated with Discord.",
+    icon: "https://raw.githubusercontent.com/PaSympa/discord-mcp/main/.github/assets/logo-512.png",
+    homepage: "https://github.com/PaSympa/discord-mcp",
+    apiKeyUrl: "https://discord.com/developers/applications",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@pasympa/discord-mcp"],
       env: {
         DISCORD_TOKEN: "YOUR_DISCORD_BOT_TOKEN",
       },

@@ -4,6 +4,26 @@
 
 - Add ScaleBlogger, a hosted MCP server for SEO and content operations, social, outreach, analytics, approvals, and business-goal recovery. Authentication is required via OAuth or a scoped ScaleBlogger MCP API key.
 
+## [Add CareerBoom MCP Server] - 2026-12-13
+
+- Add CareerBoom to the official registry: AI job search workspace with 93 tools across career profile, live job search and role match scoring, ATS-optimized resumes and cover letters, apply tracker, interview calendar, recruiter mailbox, and auto apply. Hosted Streamable HTTP server at https://mcp.careerboom.ai with OAuth 2.1 sign-in (PKCE, dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add PerspecTask MCP Server] - 2026-12-13
+
+- Add PerspecTask to the official registry: create and update tasks across day to lifetime deadlines, track time, log KPIs, read history and link pull requests. Hosted Streamable HTTP server at https://api.perspectask.com/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add ThingWeave MCP Server] - 2026-12-13
+
+- Add ThingWeave to the official registry: save hardware requirements, sourced research and build plans across AI sessions in your authorized ThingWeave workspace. Hosted Streamable HTTP server at https://thingweave.com/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add All AI Data API MCP Server] - 2026-12-13
+
+- Add All AI Data API to the official registry: hosted tools for documents, PDFs, codes and data (over 1,100 tools). Hosted Streamable HTTP server at https://allai-api.allaihq.workers.dev/mcp with a direct HTTP connection in Raycast and an mcp-remote fallback for other clients. 3 free calls a day; then one-time prepaid credits or x402 in USDC on Base.
+
+## [Add Discord MCP (PaSympa)] - 2026-12-13
+
+- Add Discord MCP (PaSympa) to the community registry: read and send messages, moderate members, and manage roles, channels, permissions, forums, webhooks and scheduled events in your Discord servers through your own bot. 108 tools; mass actions run as a dry run by default. Local stdio server `@pasympa/discord-mcp` from npm (MIT) that needs Node.js 22+ and a Discord bot token. Not affiliated with Discord.
+
 ## [Add Launch Videos MCP Server] - 2026-12-13
 
 - Add Launch Videos to the official registry: make a launch video teaser for a software product from its website (plan, storyboard, key stills and an opening clip). Hosted Streamable HTTP server at https://launchvideos.app/mcp without credentials, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

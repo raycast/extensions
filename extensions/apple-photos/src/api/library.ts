@@ -4,7 +4,17 @@ import { homedir } from "os";
 import { join } from "path";
 import { fileURLToPath } from "url";
 
-import { type Asset, type MediaFilter, isUuid, photosId } from "./model";
+import {
+  type Asset,
+  type Details,
+  type MediaFilter,
+  cameraName,
+  isUuid,
+  lensName,
+  locationOf,
+  photosId,
+} from "./model";
+import { readPlace } from "./place";
 
 /** Where photolibraryd records the System Photo Library, the one Photos opens, searches and exports from. */
 const PHOTOLIBRARYD_PREFERENCES = join(
@@ -81,6 +91,9 @@ type Row = {
   adjusted: number | null;
   uti: string | null;
   duration: number | null;
+  latitude: number | null;
+  longitude: number | null;
+  originalFile: string | null;
 };
 
 /** What Photos shows in its Library: not trashed, not hidden, not a shared-album copy. */
@@ -97,7 +110,8 @@ const FILTER_CONDITION: Record<MediaFilter, string> = {
 
 const SELECT = `SELECT a.ZUUID AS uuid, COALESCE(aa.ZORIGINALFILENAME, a.ZFILENAME) AS filename,
   CAST(a.ZDATECREATED + 978307200 AS INTEGER) AS created, a.ZKIND AS kind, a.ZKINDSUBTYPE AS subtype,
-  a.ZFAVORITE AS favorite, a.ZADJUSTMENTSSTATE AS adjusted, a.ZUNIFORMTYPEIDENTIFIER AS uti, a.ZDURATION AS duration
+  a.ZFAVORITE AS favorite, a.ZADJUSTMENTSSTATE AS adjusted, a.ZUNIFORMTYPEIDENTIFIER AS uti, a.ZDURATION AS duration,
+  a.ZLATITUDE AS latitude, a.ZLONGITUDE AS longitude, a.ZDIRECTORY || '/' || a.ZFILENAME AS originalFile
   FROM ZASSET a LEFT JOIN ZADDITIONALASSETATTRIBUTES aa ON aa.Z_PK = a.ZADDITIONALATTRIBUTES`;
 
 /**
@@ -120,12 +134,12 @@ function sqlite(database: string, sql: string, signal?: AbortSignal): Promise<st
 }
 
 /** Runs a query on the library's database, errors told apart by what the user can do about them. */
-async function query(sql: string, signal?: AbortSignal): Promise<Row[]> {
+async function query<T = Row>(sql: string, signal?: AbortSignal): Promise<T[]> {
   const library = libraryPath();
   if (!existsSync(library)) throw new LibraryMissingError();
   try {
     const stdout = await sqlite(join(library, "database", "Photos.sqlite"), sql, signal);
-    return stdout.trim() ? (JSON.parse(stdout) as Row[]) : [];
+    return stdout.trim() ? (JSON.parse(stdout) as T[]) : [];
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     const schema = /no such (column|table): [\w.]+/i.exec(message);
@@ -145,10 +159,13 @@ function toAsset(row: Row): Asset {
     date: new Date((row.created ?? 0) * 1000),
     kind: row.kind === 1 ? "video" : "photo",
     screenshot: row.subtype === 10,
+    live: row.subtype === 2,
     favorite: row.favorite === 1,
     edited: (row.adjusted ?? 0) > 0,
     uti: row.uti ?? "",
     duration: row.duration ?? 0,
+    location: locationOf(row.latitude, row.longitude),
+    originalFile: row.originalFile ?? undefined,
   };
 }
 
@@ -197,13 +214,130 @@ export function derivativePaths(libraryPath: string, uuid: string): { small: str
   };
 }
 
-/** Photos' own thumbnail (the small one first) and preview (the large one first), when the library has them. */
-export function derivatives(uuid: string): { thumbnail?: string; preview?: string } {
-  const { small, large } = derivativePaths(libraryPath(), uuid);
+/**
+ * Where a video plays from: Photos' render of an edited one (`resources/renders`), the original
+ * of an unedited one. Neither is on the Mac when iCloud keeps the original.
+ */
+export function moviePath(
+  libraryPath: string,
+  asset: Pick<Asset, "uuid" | "edited" | "originalFile">,
+): string | undefined {
+  if (asset.edited) return join(libraryPath, "resources", "renders", asset.uuid[0], `${asset.uuid}_2_0_a.mov`);
+  return asset.originalFile ? join(libraryPath, "originals", asset.originalFile) : undefined;
+}
+
+export type LibraryFiles = { thumbnail?: string; preview?: string; movie?: string };
+
+/**
+ * Photos' own files for an item, when the library has them: its thumbnail (the small one first),
+ * its preview (the large one first) and, for a video, the movie Quick Look plays.
+ */
+export function libraryFiles(asset: Asset): LibraryFiles {
+  const library = libraryPath();
+  const { small, large } = derivativePaths(library, asset.uuid);
   const hasSmall = existsSync(small);
   const hasLarge = existsSync(large);
+  const movie = asset.kind === "video" ? moviePath(library, asset) : undefined;
   return {
     thumbnail: hasSmall ? small : hasLarge ? large : undefined,
     preview: hasLarge ? large : hasSmall ? small : undefined,
+    movie: movie && existsSync(movie) ? movie : undefined,
+  };
+}
+
+type AlbumJoin = { tbl: string; albums: string; assets: string };
+let albumJoin: Promise<AlbumJoin | undefined> | undefined;
+
+/**
+ * The table that puts items in albums. Core Data names it after the entity numbers it records in
+ * `Z_PRIMARYKEY`, which change between versions of Photos (`Z_34ASSETS`, joining `Z_34ALBUMS` to
+ * `Z_3ASSETS`, on macOS 27); undefined when it isn't there.
+ */
+function findAlbumJoin(signal?: AbortSignal): Promise<AlbumJoin | undefined> {
+  albumJoin ??= query<AlbumJoin>(
+    `SELECT t.tbl, t.albums, t.assets FROM (
+        SELECT 'Z_' || al.Z_ENT || 'ASSETS' AS tbl, 'Z_' || al.Z_ENT || 'ALBUMS' AS albums, 'Z_' || a.Z_ENT || 'ASSETS' AS assets
+        FROM Z_PRIMARYKEY al, Z_PRIMARYKEY a WHERE al.Z_NAME = 'Album' AND a.Z_NAME = 'Asset') t
+      WHERE (SELECT COUNT(*) FROM pragma_table_info(t.tbl) WHERE name IN (t.albums, t.assets)) = 2;`,
+    signal,
+  ).then(
+    ([join]) => join,
+    (error) => {
+      albumJoin = undefined;
+      throw error;
+    },
+  );
+  return albumJoin;
+}
+
+type DetailsRow = {
+  width: number | null;
+  height: number | null;
+  fileSize: number | null;
+  make: string | null;
+  model: string | null;
+  lens: string | null;
+  iso: number | null;
+  aperture: number | null;
+  shutter: number | null;
+  focalLength: number | null;
+  place: string | null;
+  title: string | null;
+  caption: string | null;
+  people: string | null;
+  albums: string | null;
+};
+
+const clean = (value: string | null) => value?.trim() || undefined;
+const positive = (value: number | null) => (value && value > 0 ? value : undefined);
+
+const names = (json: string | null) => {
+  const list = json ? (JSON.parse(json) as unknown[]) : [];
+  return list.filter((name): name is string => typeof name === "string" && name.trim() !== "");
+};
+
+/** What Show Details adds to an item: camera, size, place, people, albums, title and caption. */
+export async function assetDetails(asset: Asset, signal?: AbortSignal): Promise<Details> {
+  if (!isUuid(asset.uuid)) throw new Error("Not a Photos item");
+  const join = await findAlbumJoin(signal);
+  const albums = join
+    ? `(SELECT json_group_array(title) FROM (SELECT DISTINCT g.ZTITLE AS title FROM ${join.tbl} j
+        JOIN ZGENERICALBUM g ON g.Z_PK = j.${join.albums}
+        WHERE j.${join.assets} = a.Z_PK AND g.ZKIND = 2 AND g.ZTRASHEDSTATE = 0 AND g.ZTITLE IS NOT NULL ORDER BY g.ZTITLE))`
+    : "NULL";
+  const [row] = await query<DetailsRow>(
+    `SELECT a.ZWIDTH AS width, a.ZHEIGHT AS height, aa.ZORIGINALFILESIZE AS fileSize,
+      e.ZCAMERAMAKE AS make, e.ZCAMERAMODEL AS model, e.ZLENSMODEL AS lens, e.ZISO AS iso, e.ZAPERTURE AS aperture,
+      e.ZSHUTTERSPEED AS shutter, e.ZFOCALLENGTH AS focalLength, hex(aa.ZREVERSELOCATIONDATA) AS place,
+      aa.ZTITLE AS title, d.ZLONGDESCRIPTION AS caption,
+      (SELECT json_group_array(name) FROM (SELECT DISTINCT COALESCE(NULLIF(p.ZDISPLAYNAME, ''), p.ZFULLNAME) AS name
+        FROM ZDETECTEDFACE f JOIN ZPERSON p ON p.Z_PK = f.ZPERSONFORFACE
+        WHERE f.ZASSETFORFACE = a.Z_PK AND COALESCE(f.ZHIDDEN, 0) = 0 AND COALESCE(f.ZISINTRASH, 0) = 0) WHERE name IS NOT NULL) AS people,
+      ${albums} AS albums
+    FROM ZASSET a
+    LEFT JOIN ZADDITIONALASSETATTRIBUTES aa ON aa.Z_PK = a.ZADDITIONALATTRIBUTES
+    LEFT JOIN ZEXTENDEDATTRIBUTES e ON e.Z_PK = a.ZEXTENDEDATTRIBUTES
+    LEFT JOIN ZASSETDESCRIPTION d ON d.ZASSETATTRIBUTES = aa.Z_PK
+    WHERE a.ZUUID = '${asset.uuid}';`,
+    signal,
+  );
+  if (!row) throw new Error("Photos no longer has this item");
+  return {
+    width: row.width ?? 0,
+    height: row.height ?? 0,
+    fileSize: positive(row.fileSize),
+    camera: cameraName(row.make, row.model),
+    lens: lensName(row.lens, row.model),
+    exposure: {
+      iso: positive(row.iso),
+      aperture: positive(row.aperture),
+      shutter: positive(row.shutter),
+      focalLength: positive(row.focalLength),
+    },
+    place: row.place ? readPlace(Buffer.from(row.place, "hex")) : undefined,
+    people: names(row.people),
+    albums: names(row.albums),
+    title: clean(row.title),
+    caption: clean(row.caption),
   };
 }

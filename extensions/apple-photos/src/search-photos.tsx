@@ -1,35 +1,31 @@
 import {
   Action,
   ActionPanel,
-  Clipboard,
   Color,
   Grid,
   Icon,
-  Keyboard,
-  Toast,
-  closeMainWindow,
   getFrontmostApplication,
   getPreferenceValues,
   open,
-  showHUD,
-  showToast,
 } from "@raycast/api";
-import { showFailureToast, usePromise } from "@raycast/utils";
+import { usePromise } from "@raycast/utils";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { exportForClipboard, exportThumbnail, removeLegacyCache } from "./api/export";
+import { exportThumbnail, removeLegacyCache } from "./api/export";
 import {
   LibraryAccessError,
   LibraryMissingError,
   OtherLibraryError,
   LibrarySchemaError,
   assetsByUuid,
-  derivatives,
+  libraryFiles,
   recentAssets,
 } from "./api/library";
 import { systemLocale } from "./api/locale";
 import { type Asset, MEDIA_FILTERS, type MediaFilter, formatDate, formatDuration } from "./api/model";
-import { PhotosAutomationError, revealInPhotos, searchPhotos } from "./api/photos-app";
+import { PhotosAutomationError, searchPhotos } from "./api/photos-app";
+import { AssetActions } from "./asset-actions";
+import { PhotoDetails } from "./photo-details";
 
 /** A shorter query matches too much to be worth a search in Photos. */
 const MIN_QUERY_LENGTH = 2;
@@ -72,14 +68,27 @@ export default function Command() {
     { abortable, onError: () => undefined },
   );
 
-  const items = useMemo(() => (data?.assets ?? []).map((asset) => ({ asset, ...derivatives(asset.uuid) })), [data]);
+  const found = useMemo(() => (data?.assets ?? []).map((asset) => ({ asset, files: libraryFiles(asset) })), [data]);
+  // A thumbnail exported for an item the library keeps none for stands in for Photos' own.
+  const items = useMemo(
+    () =>
+      found.map(({ asset, files }) => {
+        const fallback = exported[asset.uuid];
+        if (!fallback) return { asset, files };
+        return {
+          asset,
+          files: { ...files, thumbnail: files.thumbnail ?? fallback, preview: files.preview ?? fallback },
+        };
+      }),
+    [found, exported],
+  );
 
   // Photos keeps a thumbnail of nearly every item; export one for the rare photo it has none for,
   // and stop as soon as the results change, so an export never holds up the next search.
   useEffect(() => {
     const controller = new AbortController();
-    const missing = items
-      .filter((item) => !item.thumbnail && item.asset.kind === "photo")
+    const missing = found
+      .filter((item) => !item.files.thumbnail && item.asset.kind === "photo")
       .slice(0, MAX_EXPORTED_THUMBNAILS);
     (async () => {
       for (const { asset } of missing) {
@@ -93,7 +102,7 @@ export default function Command() {
       }
     })();
     return () => controller.abort();
-  }, [items]);
+  }, [found]);
 
   const refresh = () => {
     searches.current.clear();
@@ -126,60 +135,30 @@ export default function Command() {
             title={searching ? `Results for “${data?.query ?? query}”` : "Recent"}
             subtitle={data && !isLoading ? String(items.length) : undefined}
           >
-            {items.map(({ asset, thumbnail, preview = exported[asset.uuid] }) => (
-              <Grid.Item
-                key={asset.uuid}
-                content={thumbnail ?? exported[asset.uuid] ?? (asset.kind === "video" ? Icon.Video : Icon.Image)}
-                title={formatDate(asset.date, data?.locale)}
-                subtitle={asset.kind === "video" ? formatDuration(asset.duration) : asset.filename}
-                accessory={badge(asset)}
-                quickLook={preview ? { path: preview, name: asset.filename } : undefined}
-                actions={
-                  <ActionPanel>
-                    <ActionPanel.Section>
-                      <Action
-                        title="Copy to Clipboard"
-                        icon={Icon.Clipboard}
-                        onAction={() =>
-                          withExport(asset, "Couldn't copy the item", async (file) => {
-                            await Clipboard.copy({ file });
-                            await showHUD("Copied to Clipboard");
-                          })
-                        }
-                      />
-                      <Action
-                        title={previousApp ? `Paste to ${previousApp}` : "Paste to Active App"}
-                        icon={Icon.ArrowRight}
-                        shortcut={{ modifiers: ["cmd"], key: "return" }}
-                        onAction={() =>
-                          withExport(asset, "Couldn't paste the item", async (file) => {
-                            await closeMainWindow();
-                            await Clipboard.paste({ file });
-                          })
-                        }
-                      />
-                      <Action
-                        title="Open in Photos"
-                        icon={Icon.AppWindow}
-                        shortcut={Keyboard.Shortcut.Common.Open}
-                        onAction={() =>
-                          revealInPhotos(asset.id).catch((e) => showFailureToast(e, { title: "Couldn't open Photos" }))
-                        }
-                      />
-                      {preview ? <Action.ToggleQuickLook shortcut={Keyboard.Shortcut.Common.ToggleQuickLook} /> : null}
-                    </ActionPanel.Section>
-                    <ActionPanel.Section>
-                      <Action
-                        title="Refresh"
-                        icon={Icon.ArrowClockwise}
-                        shortcut={Keyboard.Shortcut.Common.Refresh}
-                        onAction={refresh}
-                      />
-                    </ActionPanel.Section>
-                  </ActionPanel>
-                }
-              />
-            ))}
+            {items.map(({ asset, files }) => {
+              const quickLook = files.movie ?? files.preview;
+              return (
+                <Grid.Item
+                  key={asset.uuid}
+                  content={files.thumbnail ?? (asset.kind === "video" ? Icon.Video : Icon.Image)}
+                  title={formatDate(asset.date, data?.locale)}
+                  subtitle={asset.kind === "video" ? formatDuration(asset.duration) : asset.filename}
+                  accessory={badge(asset)}
+                  quickLook={quickLook ? { path: quickLook, name: asset.filename } : undefined}
+                  actions={
+                    <AssetActions
+                      asset={asset}
+                      previousApp={previousApp}
+                      quickLook={Boolean(quickLook)}
+                      details={
+                        <PhotoDetails asset={asset} files={files} previousApp={previousApp} locale={data?.locale} />
+                      }
+                      onRefresh={refresh}
+                    />
+                  }
+                />
+              );
+            })}
           </Grid.Section>
           {!isLoading && (
             <Grid.EmptyView
@@ -208,18 +187,6 @@ function badge(asset: Asset): Grid.Item.Accessory | undefined {
   if (asset.favorite) return { icon: { source: Icon.Heart, tintColor: Color.Red }, tooltip: "Favorite" };
   if (asset.screenshot) return { icon: Icon.Desktop, tooltip: "Screenshot" };
   return undefined;
-}
-
-/** Exports the item from Photos, with a toast while Photos works, and hands the file on. */
-async function withExport(asset: Asset, failure: string, use: (file: string) => Promise<void>) {
-  const toast = await showToast({ style: Toast.Style.Animated, title: "Exporting from Photos…" });
-  try {
-    const file = await exportForClipboard(asset);
-    await toast.hide();
-    await use(file);
-  } catch (error) {
-    await showFailureToast(error, { title: failure });
-  }
 }
 
 function ErrorView({ error, onRetry }: { error: Error; onRetry: () => void }) {
