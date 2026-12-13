@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Icon, Widget, open } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import { findCatalogArtwork, loadSpotifyPlayback, WidgetSetupRequired } from "./spotify-playback";
 import { togglePlayback } from "../togglePlayPause";
@@ -21,6 +21,13 @@ export default function SpotifyPlayerWidget() {
     // Widgets can't show a toast on their own, so the card shows the error instead.
     onError: () => {},
   });
+
+  // Raycast hides the empty state while loading. Only the first check should block the card.
+  const [hasLoaded, setHasLoaded] = useState(false);
+  useEffect(() => {
+    if (!isLoading) setHasLoaded(true);
+  }, [isLoading]);
+
   // Only search the catalog when Spotify has no artwork for the track. It stays out of `isLoading`, so a slow
   // search never holds back play/pause changes.
   const { data: catalogArtwork } = useCachedPromise(
@@ -89,7 +96,7 @@ export default function SpotifyPlayerWidget() {
   );
   return (
     <Widget.Media
-      isLoading={isLoading}
+      isLoading={isLoading && !hasLoaded}
       media={
         playback
           ? {
