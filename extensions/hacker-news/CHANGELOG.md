@@ -1,6 +1,6 @@
 # Hacker News Changelog
 
-## [Widgets] - {PR_MERGE_DATE}
+## [Widgets] - 2026-12-13
 
 - Add Latest Hacker News, Top Hacker News Root Search widgets.
 
