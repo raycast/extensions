@@ -92,6 +92,17 @@ function preferences(): Partial<ExtensionPreferences> {
   }
 }
 
+/** A whole number, or thousands grouped with a space, a comma or an underscore ("1,000"). */
+const LIMIT_TEXT = /^(?:\d+|\d{1,3}(?:[\s,_]\d{3})+)$/;
+
+/** The number a limit's text says, or `undefined` when it isn't one. */
+function limitNumber(raw: unknown): number | undefined {
+  const text = typeof raw === "number" ? String(raw) : typeof raw === "string" ? raw.trim() : "";
+  if (!LIMIT_TEXT.test(text)) return undefined;
+  const n = Number(text.replace(/[\s,_]/g, ""));
+  return Number.isSafeInteger(n) ? n : undefined;
+}
+
 /**
  * A limit typed in preferences: a whole number from 0 up, where 0 means no limit
  * (`undefined`). Thousands may be grouped with a space, a comma or an underscore
@@ -99,10 +110,7 @@ function preferences(): Partial<ExtensionPreferences> {
  * `fallback`, so a typo never removes a limit.
  */
 export function parseLimit(raw: unknown, fallback: number): number | undefined {
-  const text = typeof raw === "number" ? String(raw) : typeof raw === "string" ? raw.trim() : "";
-  if (!/^(?:\d+|\d{1,3}(?:[\s,_]\d{3})+)$/.test(text)) return fallback;
-  const n = Number(text.replace(/[\s,_]/g, ""));
-  if (!Number.isSafeInteger(n)) return fallback;
+  const n = limitNumber(raw) ?? fallback;
   return n === 0 ? undefined : n;
 }
 
@@ -175,4 +183,48 @@ export function galleryLimits(): { maxFiles?: number; sleep?: string; sleepReque
     sleep: GALLERY_SLEEP.download,
     sleepRequest: GALLERY_SLEEP.request,
   };
+}
+
+/** One limit as it applies now, for Check Tools and the widget. */
+export type LimitLine = {
+  name: LimitPreference;
+  label: string;
+  /** "30", or "No limit". */
+  value: string;
+  /** The preference's own text, when it couldn't be read and the default applies instead. */
+  unreadable?: string;
+};
+
+const LIMIT_LINES: { label: string; name: LimitPreference; fallback: number }[] = [
+  { label: "YouTube Videos per Hour (Guest)", name: "limitYouTubeGuestPerHour", fallback: YOUTUBE_HOURLY_LIMIT.guest },
+  {
+    label: "YouTube Videos per Hour (Signed In)",
+    name: "limitYouTubeSignedInPerHour",
+    fallback: YOUTUBE_HOURLY_LIMIT.account,
+  },
+  { label: "Playlist Videos per Run", name: "limitPlaylistVideos", fallback: PLAYLIST_MAX_ITEMS },
+  { label: "Playlist Audio Tracks per Run", name: "limitPlaylistAudio", fallback: PLAYLIST_AUDIO_MAX_ITEMS },
+  { label: "Gallery Files per Run", name: "limitGalleryFiles", fallback: GALLERY_MAX_FILES },
+];
+
+/**
+ * The limits in force: what each preference comes to, and which ones hold
+ * text that couldn't be read (preferences can't refuse a typo, so this is
+ * where it shows). Every one is "Off" with the limits disabled.
+ */
+export function limitLines(): LimitLine[] {
+  const prefs = preferences();
+  const enabled = limitsEnabled();
+  return LIMIT_LINES.map(({ label, name, fallback }) => {
+    if (!enabled) return { name, label, value: "Off" };
+    const raw = prefs[name];
+    const typed = typeof raw === "string" ? raw.trim() : "";
+    const limit = parseLimit(raw, fallback);
+    return {
+      name,
+      label,
+      value: limit === undefined ? "No limit" : String(limit),
+      ...(typed && limitNumber(typed) === undefined ? { unreadable: typed } : {}),
+    };
+  });
 }

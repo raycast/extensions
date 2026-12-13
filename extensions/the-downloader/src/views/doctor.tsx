@@ -32,6 +32,7 @@ import { TOOL_INFO, ToolId, toolInfoFor } from "../lib/tools.js";
 import { displayVersion } from "../lib/tool-status.js";
 import { fetchVideoInfo } from "../lib/ytdlp.js";
 import { saveModeLabel } from "../lib/filetype.js";
+import { limitLines } from "../lib/limits.js";
 import {
   downloadPath,
   getDenoPath,
@@ -112,6 +113,10 @@ function settings(): Diagnostics["settings"] {
     { label: "Force IPv4", value: onOff(prefs.forceIpv4) },
     { label: "Network Idle Timeout", value: `${Math.round(getIdleTimeoutMs() / 1000)}s` },
     { label: "Check for Tool Updates", value: onOff(prefs.checkToolUpdates) },
+    ...limitLines().map((line) => ({
+      label: `Limits: ${line.label}`,
+      value: line.unreadable ? `${line.value} (default: the preference isn't a number)` : line.value,
+    })),
   ];
 }
 
@@ -288,6 +293,27 @@ export function Doctor() {
             />
           );
         })}
+      </List.Section>
+      <List.Section title="Limits" subtitle="What the Limits preferences come to">
+        {limitLines().map((line) => (
+          <List.Item
+            key={line.label}
+            title={line.label}
+            subtitle={line.unreadable ? `“${line.unreadable}” isn't a whole number, so the default applies` : undefined}
+            icon={
+              line.unreadable
+                ? { source: Icon.ExclamationMark, tintColor: Color.Yellow }
+                : { source: Icon.Gauge, tintColor: Color.SecondaryText }
+            }
+            accessories={[{ tag: { value: line.value, color: line.unreadable ? Color.Yellow : Color.SecondaryText } }]}
+            actions={
+              <ActionPanel>
+                <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+                {shared}
+              </ActionPanel>
+            }
+          />
+        ))}
       </List.Section>
       <List.Section title="This Computer">
         <List.Item

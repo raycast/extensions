@@ -84,6 +84,8 @@ import {
   rememberYouTubeSession,
   reserveYouTubeDownload,
   settleYouTubeReservation,
+  youTubeBudget,
+  youTubeBudgetLine,
 } from "../lib/rate-limit.js";
 import { SPONSOR_CUTS, parseSponsorCut } from "../lib/sponsorblock.js";
 import { ensureFreshTools, hintOutdatedTool } from "../lib/tool-updates.js";
@@ -630,6 +632,15 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     );
   }
 
+  // What is left of the hourly YouTube limit, read again when a download ends.
+  const { data: budget, revalidate: refreshBudget } = usePromise(
+    async (show: boolean, u: string) =>
+      show ? youTubeBudget({ cookiesFromBrowser: getVideoExtras(u).cookiesFromBrowser }) : undefined,
+    [validUrl && isYouTube(url) && ytdlpBound, url],
+    { onError: () => undefined },
+  );
+  const budgetText = budget ? youTubeBudgetLine(budget) : undefined;
+
   // The adaptive status line, plus a details line once yt-dlp metadata is in.
   let statusLabel = "Status";
   let statusText = "Paste a link to download.";
@@ -787,6 +798,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     } finally {
       submitInFlight.current = false;
       activeSession.current = null;
+      refreshBudget();
     }
   }
 
@@ -1160,6 +1172,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         failure,
         alreadySaved = 0,
         blocked,
+        more,
       } = await runVideoDownload(
         getytdlPath(),
         {
@@ -1220,7 +1233,6 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
                 error: failure,
               })
             : undefined;
-        const firstOnly = list?.maxItems && picked.length === 0 && (playlistTotal ?? Infinity) > list.maxItems;
         const result = playlistOutcome({
           saved: files.length,
           alreadySaved,
@@ -1230,10 +1242,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           notice,
           noun,
           verb: "Download",
-          firstOnly:
-            firstOnly && list?.maxItems
-              ? { count: list.maxItems, hint: "Type later ones in Video Numbers." }
-              : undefined,
+          more,
         });
         // One video and nothing else to say: the plain "Downloaded" below, with its file.
         if (!(result.ok && files.length === 1 && !failure && alreadySaved === 0)) {
@@ -1366,6 +1375,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     >
       <Form.Description title={statusLabel} text={statusText} />
       {detailsText && <Form.Description title="Details" text={detailsText} />}
+      {budgetText && <Form.Description title="Limit" text={budgetText} />}
       <Form.TextField
         id="url"
         title="URL"
@@ -1554,12 +1564,12 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
                 typedVideos.length > 0
                   ? `${describeVideoNumbers(typedVideos)} (Video Numbers)`
                   : maxPlaylistForForm && (playlist.truncated || playlist.entries.length > maxPlaylistForForm)
-                    ? `First ${maxPlaylistForForm} of ${playlist.truncated ? `${playlistPickLimit()}+` : playlist.entries.length} videos`
+                    ? `Up to ${maxPlaylistForForm} of ${playlist.truncated ? `${playlistPickLimit()}+` : playlist.entries.length} videos`
                     : `All ${playlist.truncated ? "" : `${playlist.entries.length} `}videos`
               }
               info={
                 maxPlaylistForForm
-                  ? `Leave empty for the first ${maxPlaylistForForm}, or pick up to ${maxPlaylistForForm} ${filetype === "audio" ? "tracks" : "videos"} per download.${playlist.truncated ? ` Only the first ${playlistPickLimit()} are listed; type later ones in Video Numbers.` : ""}`
+                  ? `Leave empty for the next ${maxPlaylistForForm} that aren't saved yet, or pick up to ${maxPlaylistForForm} ${filetype === "audio" ? "tracks" : "videos"} per download.${playlist.truncated ? ` Only the first ${playlistPickLimit()} are listed; type later ones in Video Numbers.` : ""}`
                   : `Leave empty to download the whole playlist, or pick the videos you want.${playlist.truncated ? ` Only the first ${playlistPickLimit()} are listed; type later ones in Video Numbers.` : ""}`
               }
             >
@@ -1598,7 +1608,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
               title="Videos"
               text={
                 maxPlaylistForForm
-                  ? `Couldn't list this playlist's videos, so up to the first ${maxPlaylistForForm} will be downloaded.`
+                  ? `Couldn't list this playlist's videos, so up to ${maxPlaylistForForm} that aren't saved yet will be downloaded.`
                   : "Couldn't list this playlist's videos, so all of them will be downloaded."
               }
             />

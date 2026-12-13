@@ -28,12 +28,8 @@ export type PlaylistResult = {
   noun: string;
   /** How the command says to ask for the rest: "Download" in the form, "Run" in Fast Download. */
   verb: string;
-  /**
-   * Set when the run took only the list's first videos (a per-run limit, and
-   * nothing picked): how many, and where later ones are picked. Running it
-   * again takes the same first videos, so "all are there" would be wrong.
-   */
-  firstOnly?: { count: number; hint: string };
+  /** The per-run limit ended the run, so the list may have more videos (see `VideoDownloadResult.more`). */
+  more?: boolean;
 };
 
 /**
@@ -47,6 +43,12 @@ export function playlistOutcome(o: PlaylistResult): PlaylistOutcome {
     ? `${plural(saved, noun)} saved, ${alreadySaved} already there.`
     : `${saved}${o.total ? ` of ${o.total}` : ""} ${noun}${(o.total ?? saved) === 1 ? "" : "s"} saved.`;
   const again = ` ${o.verb} it again for the rest: saved ones are skipped.`;
+  // The limit ended the run before the list did: the next run goes on from here.
+  const left = o.total === undefined ? undefined : o.total - saved - alreadySaved;
+  const next =
+    o.more && (left === undefined || left > 0)
+      ? ` ${o.verb} it again for the next ones${left ? ` (${left} left)` : ""}.`
+      : "";
   const fail = (title: string, message: string): PlaylistOutcome => ({ ok: false, title, message });
   const done = (message: string): PlaylistOutcome => ({ ok: true, title: "Playlist Downloaded", message });
 
@@ -64,7 +66,7 @@ export function playlistOutcome(o: PlaylistResult): PlaylistOutcome {
     return fail("Nothing Downloaded", "yt-dlp found no videos to download in this playlist.");
   }
   if (!failure) {
-    if (saved > 0) return done(alreadySaved ? savedText : plural(saved, noun));
+    if (saved > 0) return done(alreadySaved || next ? `${savedText}${next}` : plural(saved, noun));
     return { ok: true, title: "Already Downloaded", message: alreadyThere(o) };
   }
   // Some videos of a playlist are often private or gone: say how many were saved, and why not all.
@@ -73,7 +75,7 @@ export function playlistOutcome(o: PlaylistResult): PlaylistOutcome {
     return {
       ok: true,
       title: saved > 0 ? "Playlist Downloaded" : "Already Downloaded",
-      message: `${savedText} ${plural(gone, noun)} ${gone === 1 ? "is" : "are"} private or removed: skipped.`,
+      message: `${savedText} ${plural(gone, noun)} ${gone === 1 ? "is" : "are"} private or removed: skipped.${next}`,
     };
   }
   const message = `${savedText} ${errorSummary(failure, 200)}${again}`;
@@ -81,9 +83,6 @@ export function playlistOutcome(o: PlaylistResult): PlaylistOutcome {
 }
 
 function alreadyThere(o: PlaylistResult): string {
-  const { alreadySaved: n, noun, firstOnly } = o;
-  if (firstOnly && n >= firstOnly.count) {
-    return `The first ${n === 1 ? noun : plural(n, noun)} ${n === 1 ? "is" : "are"} in the folder already. ${firstOnly.hint}`;
-  }
+  const { alreadySaved: n, noun } = o;
   return n === 1 ? `The ${noun} is in the folder already.` : `All ${plural(n, noun)} are in the folder already.`;
 }

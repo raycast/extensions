@@ -464,6 +464,64 @@ export function checkYouTubeCooldown(opts: {
   });
 }
 
+/** Where the hourly YouTube limit stands for one kind of session: for the form's status and the widget. */
+export type YouTubeBudget = {
+  session: YouTubeSessionKind;
+  /** False when every limit is turned off (Advanced: Disable Download Limits). */
+  enabled: boolean;
+  /** Downloads allowed per hour; unset for no hourly limit. */
+  limit?: number;
+  /** Downloads counted in the last hour, with the ones running now. */
+  used: number;
+  /** What is left of `limit`; unset for no hourly limit. */
+  remaining?: number;
+  /** Minutes until the first of the hour's downloads stops counting, when none are left. */
+  freeInMinutes?: number;
+  /** Minutes a cooldown after a YouTube block still runs, when one is on. */
+  cooldownMinutes?: number;
+};
+
+/**
+ * Read where the hourly YouTube limit stands, without reserving anything or
+ * waiting for the lock: a look, for the form and the widget. `cookiesFromBrowser`
+ * is the browser yt-dlp would get, which decides between guest and signed in.
+ */
+export async function youTubeBudget(opts: { cookiesFromBrowser?: string; now?: number } = {}): Promise<YouTubeBudget> {
+  const now = opts.now ?? Date.now();
+  const spec = opts.cookiesFromBrowser?.trim();
+  const state = await loadState();
+  const session = detectYouTubeSession(spec, undefined, getRememberedSession(state, spec, now));
+  if (!limitsEnabled()) return { session, enabled: false, used: 0 };
+  const bucket = bucketFor(session);
+  const timestamps = pruneTimestamps(state[bucket], now);
+  const used = timestamps.length + reservedCount(pruneReservations(state.reservations, now), bucket);
+  const limit = youtubeHourlyLimit(session);
+  const remaining = limit === undefined ? undefined : Math.max(0, limit - used);
+  const cooldownUntil = cooldownEnd(state, Boolean(spec));
+  const minutes = (until: number) => Math.max(1, Math.ceil((until - now) / 60_000));
+  return {
+    session,
+    enabled: true,
+    limit,
+    used,
+    remaining,
+    freeInMinutes: remaining === 0 && timestamps.length > 0 ? minutes(timestamps[0] + YOUTUBE_WINDOW_MS) : undefined,
+    cooldownMinutes: cooldownUntil > now ? minutes(cooldownUntil) : undefined,
+  };
+}
+
+/**
+ * The budget in a few words, or `undefined` when there is nothing to say (no
+ * hourly limit, and no cooldown): "12 of 30 YouTube downloads left this hour".
+ */
+export function youTubeBudgetLine(budget: YouTubeBudget): string | undefined {
+  if (!budget.enabled) return undefined;
+  if (budget.cooldownMinutes) return `YouTube downloads are paused for ${formatWaitMinutes(budget.cooldownMinutes)}`;
+  if (budget.limit === undefined || budget.remaining === undefined) return undefined;
+  const left = `${budget.remaining} of ${budget.limit} YouTube downloads left this hour`;
+  return budget.freeInMinutes ? `${left} (more in ${formatWaitMinutes(budget.freeInMinutes)})` : left;
+}
+
 export type RateLimitCheck =
   | {
       allowed: true;

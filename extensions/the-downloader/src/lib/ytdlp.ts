@@ -459,6 +459,27 @@ const FILEPATH_LINE_RE = new RegExp(`^${FILEPATH_TAG}(.+)$`);
  * `[download] Destination` and `[Merger]` lines the view uses to tell streams
  * and the merge step apart; `--no-quiet` (yt-dlp 2023.07+) brings them back.
  */
+function playlistMax(a: VideoDownloadArgs): number | undefined {
+  const max = a.playlist?.maxItems;
+  return max && Number.isInteger(max) && max > 0 ? max : undefined;
+}
+
+function pickedItems(a: VideoDownloadArgs): number[] {
+  return (a.playlist?.items ?? []).filter((n) => Number.isInteger(n) && n > 0);
+}
+
+/**
+ * The most new videos this run may save (`--max-downloads`), when the list is
+ * downloaded by itself with a per-run limit and has its archive. yt-dlp then
+ * ends with `MAX_DOWNLOADS_EXIT` once that many are saved.
+ */
+function downloadCap(a: VideoDownloadArgs): number | undefined {
+  return a.playlist && a.downloadArchive && pickedItems(a).length === 0 ? playlistMax(a) : undefined;
+}
+
+/** yt-dlp's exit code when `--max-downloads` ended the run: it did as asked. */
+const MAX_DOWNLOADS_EXIT = 101;
+
 export function buildVideoDownloadArgs(a: VideoDownloadArgs): string[] {
   const args = [
     "-o",
@@ -490,18 +511,20 @@ export function buildVideoDownloadArgs(a: VideoDownloadArgs): string[] {
   if (a.clip) args.push("--download-sections", sectionArg(a.clip), "--force-keyframes-at-cuts");
   if (a.playlist && a.downloadArchive) args.push("--download-archive", a.downloadArchive);
   if (a.playlist) {
-    const max =
-      a.playlist.maxItems && Number.isInteger(a.playlist.maxItems) && a.playlist.maxItems > 0
-        ? a.playlist.maxItems
-        : undefined;
-    const picked = (a.playlist.items ?? []).filter((n) => Number.isInteger(n) && n > 0);
+    const max = playlistMax(a);
+    const picked = pickedItems(a);
     if (picked.length > 0) {
       const unique = [...new Set(picked)].sort((x, y) => x - y);
       const capped = max ? unique.slice(0, max) : unique;
       // A long pick (Video Numbers like 1-20000) goes as ranges: one by one it
       // could pass Windows' 32,767-character command line. Same videos either way.
       args.push("--playlist-items", capped.length > 50 ? compressNumbers(capped) : capped.join(","));
+    } else if (downloadCap(a)) {
+      // With the archive the limit counts the videos this run saves: the saved ones are
+      // skipped without a request, so each run goes on with the next ones.
+      args.push("--max-downloads", String(max));
     } else if (max) {
+      // Without it, the list's first videos: a count would only meet the same files again.
       args.push("--playlist-items", `1-${max}`);
     }
   }
@@ -560,6 +583,8 @@ export type VideoDownloadResult = {
    * playlist was stopped there instead of failing each of the remaining videos.
    */
   blocked?: boolean;
+  /** The per-run limit ended the run: the list may have more videos, which the next run takes. */
+  more?: boolean;
 };
 
 /** `[download] … has already been recorded in the archive` — a saved video `--download-archive` skipped. */
@@ -871,9 +896,14 @@ export async function runVideoDownload(
   if (code === 0 && skippedLive && !filePath && alreadySaved === 0) throw new LiveStreamError();
   if (severalLists) total = undefined;
   if (code === 0) return { filePath, files, total, alreadySaved: alreadySaved || undefined };
+  // The per-run limit was reached. Videos that failed on the way are still reported.
+  const more = code === MAX_DOWNLOADS_EXIT && downloadCap(options) !== undefined;
+  if (more && !/^ERROR:/m.test(stderr)) {
+    return { filePath, files, total, alreadySaved: alreadySaved || undefined, more };
+  }
   const failure = stderr.trim() || `yt-dlp exited with code ${code}`;
   if ((options.playlist || listed) && (files.length > 0 || alreadySaved > 0))
-    return { filePath, files, total, failure, alreadySaved: alreadySaved || undefined };
+    return { filePath, files, total, failure, alreadySaved: alreadySaved || undefined, more: more || undefined };
   throw new Error(failure);
 }
 

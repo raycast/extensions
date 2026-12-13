@@ -449,6 +449,7 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
       failure,
       alreadySaved = 0,
       blocked,
+      more,
     } = await runVideoDownload(
       ytdlPath,
       {
@@ -500,8 +501,7 @@ async function download(props: LaunchProps<{ arguments: Arguments.FastDownload }
         notice,
         noun,
         verb: "Run",
-        firstOnly:
-          knownList && maxItems ? { count: maxItems, hint: "Pick later ones in the Download command." } : undefined,
+        more,
       });
       outcome = result.ok
         ? { list: { items: files.length, folder: listFolder } }
