@@ -1,5 +1,9 @@
 # WeChat DevTool Changelog
 
+## [v1.4.2] - {PR_MERGE_DATE}
+
+- Downgrade to `@raycast/api` v1 to provide support for Raycast v1 users
+
 ## [1.4.1] - 2026-10-06
 
 - Update Action Keybindings on Windows
