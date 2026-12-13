@@ -26,7 +26,6 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Lookup
     <Detail
       isLoading={isLoading}
       markdown={markdown}
-      navigationTitle={target}
       metadata={data ? <Fields answer={data} /> : undefined}
       actions={
         <ActionPanel>

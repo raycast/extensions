@@ -37,6 +37,7 @@
       "title": "API Key",
       "description": "Optional. With a key, each lookup answers your plan's fields too.",
       "type": "password",
+      "placeholder": "Optional API key",
       "required": false
     }
   ],
