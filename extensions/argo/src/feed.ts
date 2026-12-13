@@ -30,7 +30,7 @@ const feeds = new Map<string, BridgeStream>();
 class BridgeStream {
   readonly resources = new Map<string, Resource>();
   readonly controller = new AbortController();
-  private watching = false;
+  private watchFloor?: number;
   private connection: Connection = "connecting";
   constructor(readonly client: Hub) {}
 
@@ -79,8 +79,16 @@ class BridgeStream {
     );
     const cursors = active.filter((r) => r.listeners.size && !r.error).map((r) => r.applied);
     if (!cursors.length) throw new Error("No fresh bridge snapshot");
-    return Math.min(...cursors);
+    return (this.watchFloor = Math.min(...cursors));
   };
+  private needsCatchUp(r: Resource, cursor: number) {
+    if (this.watchFloor === undefined || cursor >= this.watchFloor) return false;
+    // A pending read can finish behind the cursor another resource used to start the watch.
+    // Nothing before that cursor will be replayed, so read this resource again.
+    r.received = Math.max(r.received, this.watchFloor);
+    r.error = undefined;
+    return true;
+  }
   read(r: Resource, reset = false): Promise<void> {
     if (r.pending) return r.pending;
     clearTimeout(r.timer);
@@ -93,18 +101,20 @@ class BridgeStream {
         if (r.binding) {
           const result = await this.client.snapshot(r.binding, undefined, reset ? null : (r.snapshot ?? null));
           if (!r.listeners.size) return;
+          if (!reset && this.needsCatchUp(r, result.cursor)) return;
           r.snapshot = result;
           r.applied = result.cursor;
         } else {
           const result = await this.client.sessions();
           if (!r.listeners.size) return;
+          if (!reset && this.needsCatchUp(r, result.cursor)) return;
           r.sessions = result.sessions;
           r.applied = result.cursor;
         }
         r.error = undefined;
         this.notify(r);
-        if (!this.watching && r.listeners.size) {
-          this.watching = true;
+        if (this.watchFloor === undefined && r.listeners.size) {
+          this.watchFloor = r.applied;
           void this.client
             .watch(r.applied, this.controller.signal, this.change, this.reset, this.status)
             .catch(() => this.status("offline"));

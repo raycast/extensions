@@ -737,7 +737,7 @@ function RequestHistory({
   const client = feed.hub.current;
   const [page, setPage] = useState<{ items: Interaction[]; next?: number }>({ items: [] });
   const [reading, setReading] = useState(false);
-  const [failure, setFailure] = useState<string>();
+  const [failure, setFailure] = useState<{ before?: number }>();
   const seq = useRef(0);
   const loadPage = async (before?: number) => {
     if (!client || !sync) return;
@@ -753,7 +753,7 @@ function RequestHistory({
         next: result.next,
       }));
     } catch {
-      if (id === seq.current) setFailure("Could not load request history. Refresh to try again.");
+      if (id === seq.current) setFailure({ before });
     } finally {
       if (id === seq.current) setReading(false);
     }
@@ -761,6 +761,7 @@ function RequestHistory({
   useEffect(() => {
     if (!sync || !client) return;
     setPage({ items: [] });
+    setFailure(undefined);
     const timer = setTimeout(() => void loadPage(), search ? 150 : 0);
     return () => {
       clearTimeout(timer);
@@ -773,6 +774,17 @@ function RequestHistory({
         .history.reverse()
         .filter((request) => `${request.title} ${request.detail}`.toLowerCase().includes(search.toLowerCase()));
   const more = sync ? page.next !== undefined : requests.length > visible;
+  const failureMessage = failure
+    ? failure.before === undefined
+      ? "Could not load request history. Retry to try again."
+      : "Could not load more requests. Earlier results are still shown."
+    : undefined;
+  const retry = () => {
+    if (reading) return;
+    if (sync && client) void loadPage(failure?.before);
+    else feed.reconnect();
+  };
+  const retryAction = <Action title="Refresh History" icon={Icon.ArrowClockwise} onAction={retry} />;
   return (
     <List
       navigationTitle="Approval & Question History"
@@ -780,6 +792,7 @@ function RequestHistory({
       isShowingDetail
       searchBarPlaceholder="Search all completed requests…"
       filtering={false}
+      actions={<ActionPanel>{retryAction}</ActionPanel>}
       searchText={search}
       onSearchTextChange={(value) => {
         setSearch(value);
@@ -787,9 +800,18 @@ function RequestHistory({
       }}
     >
       <List.EmptyView
-        title={feed.error ? "History Unavailable" : "No Completed Requests"}
-        description={failure || feed.error || "Pending and submitted requests stay in the conversation."}
+        title={failure || feed.error ? "History Unavailable" : "No Completed Requests"}
+        description={failureMessage || feed.error || "Pending and submitted requests stay in the conversation."}
       />
+      {failure && requests.length > 0 ? (
+        <List.Item
+          id="history-load-error"
+          title="Could Not Load More Requests"
+          icon={Icon.Warning}
+          detail={<List.Item.Detail markdown={failureMessage} />}
+          actions={<ActionPanel>{retryAction}</ActionPanel>}
+        />
+      ) : null}
       {(sync ? requests : requests.slice(0, visible)).map((request) => (
         <List.Item
           key={request.requestId}
@@ -805,11 +827,7 @@ function RequestHistory({
           actions={
             <ActionPanel>
               <OriginalParametersAction request={request} />
-              <Action
-                title="Refresh History"
-                icon={Icon.ArrowClockwise}
-                onAction={sync ? () => loadPage() : feed.refresh}
-              />
+              {retryAction}
             </ActionPanel>
           }
         />
@@ -887,6 +905,68 @@ export function sendUnavailable(session: Session | undefined, live: boolean): st
   return state.kind === "blocked" ? state.hint : undefined;
 }
 
+function FullWidthReader({
+  bindingId,
+  profileId,
+  connectionKey,
+  generation,
+  initialMessage,
+}: {
+  bindingId: string;
+  profileId: string;
+  connectionKey?: string;
+  generation: string;
+  initialMessage: Message;
+}) {
+  const feed = useHub(bindingId, profileId, connectionKey);
+  const { pop } = useNavigation();
+  const [selected, setSelected] = useState(initialMessage);
+  const snapshot = feed.snapshot;
+  const session = snapshot?.session;
+  const unavailable =
+    Boolean(feed.error) ||
+    feed.connection === "offline" ||
+    Boolean(connectionKey && feed.connectionKey && connectionKey !== feed.connectionKey) ||
+    Boolean(session && (session.generation !== generation || session.revoked || session.uncertainMessageId));
+  const liveMessage = unavailable ? undefined : snapshot?.messages.find((message) => message.id === selected.id);
+  const message = liveMessage ?? selected;
+  useEffect(() => {
+    if (liveMessage) setSelected(liveMessage);
+  }, [liveMessage]);
+  const latestReply = unavailable ? undefined : snapshot?.messages.findLast((message) => message.role === "assistant");
+  const newer = latestReply && latestReply.createdAt > message.createdAt;
+  return (
+    <Detail
+      navigationTitle={newer ? "Full Width · New Reply" : "Full Width"}
+      markdown={
+        unavailable
+          ? "This conversation is no longer available. Return to the split view to reconnect or review its state."
+          : messageMarkdown(message.text) + (message.image ? "\n\n📎 Image attached" : "")
+      }
+      actions={
+        <ActionPanel>
+          <Action title="Back to Split View" icon={Icon.List} onAction={pop} />
+          {newer && (
+            <Action
+              title="Jump to Latest Reply"
+              icon={Icon.ArrowDown}
+              shortcut={{ modifiers: ["cmd"], key: "j" }}
+              onAction={() => setSelected(latestReply)}
+            />
+          )}
+          {!unavailable && (
+            <Action.CopyToClipboard
+              title="Copy Selected Message"
+              content={message.text}
+              shortcut={{ modifiers: ["cmd"], key: "c" }}
+            />
+          )}
+        </ActionPanel>
+      }
+    />
+  );
+}
+
 function Conversation({
   onUnavailable,
   bindingId,
@@ -909,7 +989,6 @@ function Conversation({
   const navigation = useRef(0);
   const activeDraft = useRef(draft);
   activeDraft.current = draft;
-  const [fullWidth, setFullWidth] = useState(false);
   const [progress, setProgress] = useState<string>();
   const latestSend = useRef<(text: string, generation?: string, imageId?: string) => Promise<boolean>>(
     async () => false,
@@ -996,7 +1075,6 @@ function Conversation({
   useEffect(() => {
     setOlder([]);
     setMore(undefined);
-    setFullWidth(false);
   }, [generation, identity]);
   useEffect(() => {
     if (!identity || connectionChanged || !session || session.revoked) return;
@@ -1262,6 +1340,7 @@ function Conversation({
     );
   }, [allMessages, cache]);
   const selectedIndex = allMessages.findIndex((m) => m.id === currentSelection.selectedItemId);
+  const selectedMessage = allMessages[selectedIndex];
   const latestIndex = allMessages.findIndex((m) => m.role === "assistant");
   const newer = latestIndex >= 0 && selectedIndex > latestIndex;
   async function loadOlder() {
@@ -1463,17 +1542,26 @@ function Conversation({
             openCompose();
           }}
         />
-        {selectedIndex >= 0 &&
+        {selectedMessage &&
+        generation &&
         !session?.uncertainMessageId &&
         !draft.uncertain &&
         !draft.issue &&
         canAct &&
         !requests.active.length ? (
-          <Action
-            title={fullWidth ? "Back to Split View" : "Read Full Width"}
+          <Action.Push
+            title="Read Full Width"
             icon={Icon.List}
             shortcut={{ modifiers: ["cmd", "shift"], key: "f" }}
-            onAction={() => setFullWidth((value) => !value)}
+            target={
+              <FullWidthReader
+                bindingId={bindingId}
+                profileId={profileId}
+                connectionKey={identity}
+                generation={generation}
+                initialMessage={selectedMessage}
+              />
+            }
           />
         ) : null}
         {draft.ready && !busy && !connectionChanged && !draft.uncertain ? (
@@ -1596,8 +1684,8 @@ function Conversation({
     busy,
     canSend,
     canAct,
-    fullWidth,
-    selectedIndex >= 0,
+    selectedMessage,
+    generation,
     pendingReview,
     requests.active.length,
     feed.connection,
@@ -1670,33 +1758,6 @@ function Conversation({
       }),
     [allMessages, display, actions],
   );
-  if (
-    fullWidth &&
-    selectedIndex >= 0 &&
-    !unavailable &&
-    !draft.uncertain &&
-    !draft.issue &&
-    canAct &&
-    !requests.active.length
-  ) {
-    const message = allMessages[selectedIndex]!;
-    return (
-      <Detail
-        navigationTitle={`${session ? title(session) : "Conversation"} · ${newer ? "New reply · ⌘J" : "Full Width"}`}
-        markdown={display[selectedIndex]!.markdown}
-        actions={
-          <ActionPanel>
-            {actions}
-            <Action.CopyToClipboard
-              title="Copy Selected Message"
-              content={message.text}
-              shortcut={{ modifiers: ["cmd"], key: "c" }}
-            />
-          </ActionPanel>
-        }
-      />
-    );
-  }
   return (
     <List
       navigationTitle={session ? `${title(session)} · ${project(session)}` : "Argo Conversation"}
