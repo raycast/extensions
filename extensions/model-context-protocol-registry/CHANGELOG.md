@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Discord MCP (PaSympa)] - {PR_MERGE_DATE}
+## [Add Discord MCP (PaSympa)] - 2026-12-13
 
 - Add Discord MCP (PaSympa) to the community registry: read and send messages, moderate members, and manage roles, channels, permissions, forums, webhooks and scheduled events in your Discord servers through your own bot. 108 tools; mass actions run as a dry run by default. Local stdio server `@pasympa/discord-mcp` from npm (MIT) that needs Node.js 22+ and a Discord bot token. Not affiliated with Discord.
 
