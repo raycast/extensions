@@ -22,10 +22,16 @@ export default function SpotifyPlayerWidget() {
     onError: () => {},
   });
 
-  // Raycast hides the empty state while loading. Only the first check should block the card.
-  const [hasLoaded, setHasLoaded] = useState(false);
+  // Raycast needs the initial loading signal, but fast polls should keep the empty state visible.
+  const [showLoading, setShowLoading] = useState(true);
   useEffect(() => {
-    if (!isLoading) setHasLoaded(true);
+    if (!isLoading) {
+      setShowLoading(false);
+      return;
+    }
+
+    const timer = setTimeout(() => setShowLoading(true), 250);
+    return () => clearTimeout(timer);
   }, [isLoading]);
 
   // Only search the catalog when Spotify has no artwork for the track. It stays out of `isLoading`, so a slow
@@ -96,7 +102,7 @@ export default function SpotifyPlayerWidget() {
   );
   return (
     <Widget.Media
-      isLoading={isLoading && !hasLoaded}
+      isLoading={isLoading && showLoading}
       media={
         playback
           ? {
