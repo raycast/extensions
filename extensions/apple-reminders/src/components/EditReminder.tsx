@@ -171,7 +171,11 @@ export default function EditReminder({ reminder, mutate }: EditReminderProps) {
       return;
     }
 
-    const { dueDate, parsedDueDate } = resolveDueDateFromNlp(value);
+    const { dueDate, parsedDueDate, recurrence } = resolveDueDateFromNlp(value);
+    if (recurrence) {
+      setDateTextError("Repeating schedules aren't supported when editing");
+      return;
+    }
     if (!dueDate) {
       setDateTextError("Could not recognize date or time");
       return;
