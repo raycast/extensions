@@ -10,8 +10,10 @@ Type to run the same search as the Search field in Photos: people, places, thing
 
 - **Copy to Clipboard** (↵): exports the item from Photos with your edits and copies the file
 - **Paste to [App]** (⌘↵): the same, pasted into the app you were using before Raycast
+- **Show Details** (⌘I): the item larger, with what Photos' Info shows: date, camera, lens and exposure, dimensions and size, place, people, albums, title and caption
 - **Open in Photos** (⌘O): shows the item in Photos
-- **Quick Look** (⌘Y): a larger preview without leaving Raycast
+- **Show in Maps** (⌘⇧M): where the item was taken, for items with a location
+- **Quick Look** (⌘Y): a larger preview without leaving Raycast; a video plays, with your edits
 - **Refresh** (⌘R)
 
 Edited items and HEIC photos are copied as Photos renders them, a JPEG with your edits; an unedited PNG, JPEG, GIF or video is copied as its original file.

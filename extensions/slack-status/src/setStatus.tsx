@@ -1,6 +1,15 @@
-import { ActionPanel, Icon, LaunchProps, List, closeMainWindow, getPreferenceValues, popToRoot } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Icon,
+  LaunchProps,
+  List,
+  closeMainWindow,
+  getPreferenceValues,
+  popToRoot,
+} from "@raycast/api";
 import { OAuthService, withAccessToken, showFailureToast } from "@raycast/utils";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ClearStatusAction,
   CopyDeeplinkPresetAction,
@@ -16,8 +25,9 @@ import {
 import { getTitleForDuration } from "./durations";
 import { getEmojiForCode } from "./emojis";
 import { usePresets } from "./presets";
-import { CommandLinkParams } from "./types";
-import { useSlack, useSlackProfileAndDndInfo } from "./slack";
+import { ManageWorkspaces } from "./manage-workspaces";
+import { CommandLinkParams, SlackWorkspace } from "./types";
+import { useSlackWorkspaces } from "./slack";
 import {
   getStatusIcon,
   getStatusSubtitle,
@@ -37,16 +47,46 @@ function accessories(isPaused: boolean) {
   return isPaused ? [{ icon: Icon.BellDisabled, tooltip: "Notifications Paused" }] : [];
 }
 
+function workspaceAccessories(workspace: SlackWorkspace) {
+  if (workspace.error) {
+    return [{ icon: Icon.Warning, tooltip: workspace.error }, { tag: workspace.name }];
+  }
+  return [
+    ...accessories(!!getStatusPausedNotifications(workspace.dnd)),
+    ...(workspace.enabled ? [] : [{ icon: Icon.Circle, tooltip: "Skipped when setting a status" }]),
+    { tag: workspace.name },
+  ];
+}
+
+function ManageWorkspacesAction(props: { primaryName: string; revalidate: () => Promise<unknown> }) {
+  return (
+    <Action.Push
+      title="Manage Workspaces"
+      icon={Icon.TwoPeople}
+      shortcut={{ modifiers: ["cmd", "shift"], key: "w" }}
+      target={<ManageWorkspaces primaryName={props.primaryName} onChange={props.revalidate} />}
+    />
+  );
+}
+
 function StatusList(props: LaunchProps<{ launchContext: CommandLinkParams }>) {
   const [searchText, setSearchText] = useState<string>();
-  const { isLoading, data, mutate } = useSlackProfileAndDndInfo(slackAuth);
-  const { profile, dnd } = data || {};
+  const { isLoading, data, mutate, revalidate } = useSlackWorkspaces(slackAuth);
+  const workspaces = data?.workspaces ?? [];
+  const primary = workspaces.find((workspace) => workspace.isPrimary);
+  const isMultiWorkspace = workspaces.length > 1;
   const [presets, setPresets] = usePresets();
-  const slack = useSlack();
+  const didLaunchPreset = useRef(false);
+  const slack = { workspaces, mutate };
+  const manageAction = (
+    <ManageWorkspacesAction primaryName={primary?.name ?? "Main Workspace"} revalidate={revalidate} />
+  );
 
   useEffect(() => {
     (async () => {
-      if (props.launchContext?.presetId) {
+      // Wait for the workspaces, so the preset is applied to every selected one.
+      if (props.launchContext?.presetId && data && !didLaunchPreset.current) {
+        didLaunchPreset.current = true;
         const presetId = props.launchContext.presetId;
         const presetToLaunch = presets.find((p) => p.id === presetId);
 
@@ -59,13 +99,13 @@ function StatusList(props: LaunchProps<{ launchContext: CommandLinkParams }>) {
             },
           );
         } else {
-          await setStatusToPreset({ preset: presetToLaunch, slack, mutate });
+          await setStatusToPreset({ preset: presetToLaunch, ...slack });
           popToRoot();
           closeMainWindow();
         }
       }
     })();
-  }, [slack]);
+  }, [data]);
 
   return (
     <List isLoading={isLoading} onSearchTextChange={setSearchText} filtering>
@@ -74,23 +114,35 @@ function StatusList(props: LaunchProps<{ launchContext: CommandLinkParams }>) {
         title={searchText ? `Set status to '${searchText}'` : undefined}
         description="Raycast AI picks the best emoji, text and duration for your status"
         actions={
-          <ActionPanel>{searchText && <SetStatusWithAIAction statusText={searchText} mutate={mutate} />}</ActionPanel>
+          <ActionPanel>{searchText && <SetStatusWithAIAction statusText={searchText} {...slack} />}</ActionPanel>
         }
       />
-      <List.Section title="Current Status">
-        <List.Item
-          key="current-status"
-          icon={getStatusIcon(profile)}
-          title={getStatusTitle(profile)}
-          subtitle={getStatusSubtitle(profile)}
-          accessories={accessories(!!getStatusPausedNotifications(dnd))}
-          actions={
-            <ActionPanel>
-              {profile?.status_text ? <ClearStatusAction mutate={mutate} /> : <SetCustomStatusAction mutate={mutate} />}
-              <CreateStatusPresetAction onCreate={(newPreset) => setPresets([...presets, newPreset])} />
-            </ActionPanel>
-          }
-        />
+      <List.Section title={isMultiWorkspace ? "Current Statuses" : "Current Status"}>
+        {workspaces.map((workspace) => (
+          <List.Item
+            key={workspace.id}
+            keywords={[workspace.name]}
+            icon={workspace.error ? Icon.Warning : getStatusIcon(workspace.profile)}
+            title={workspace.error ? "Could not load status" : getStatusTitle(workspace.profile)}
+            subtitle={workspace.error ?? getStatusSubtitle(workspace.profile)}
+            accessories={
+              isMultiWorkspace
+                ? workspaceAccessories(workspace)
+                : accessories(!!getStatusPausedNotifications(workspace.dnd))
+            }
+            actions={
+              <ActionPanel>
+                {workspaces.some((item) => item.enabled && item.profile?.status_text) ? (
+                  <ClearStatusAction {...slack} />
+                ) : (
+                  <SetCustomStatusAction {...slack} />
+                )}
+                <CreateStatusPresetAction onCreate={(newPreset) => setPresets([...presets, newPreset])} />
+                {manageAction}
+              </ActionPanel>
+            }
+          />
+        ))}
       </List.Section>
       <List.Section title="Presets">
         {presets.map((preset) => (
@@ -103,8 +155,8 @@ function StatusList(props: LaunchProps<{ launchContext: CommandLinkParams }>) {
             actions={
               <ActionPanel>
                 <ActionPanel.Section>
-                  <SetStatusAction preset={preset} mutate={mutate} />
-                  <SetStatusWithDuration preset={preset} mutate={mutate} />
+                  <SetStatusAction preset={preset} {...slack} />
+                  <SetStatusWithDuration preset={preset} {...slack} />
                 </ActionPanel.Section>
                 <ActionPanel.Section>
                   <EditStatusPresetAction
@@ -119,8 +171,9 @@ function StatusList(props: LaunchProps<{ launchContext: CommandLinkParams }>) {
                 </ActionPanel.Section>
                 <ActionPanel.Section>
                   <CreateStatusPresetAction onCreate={(newPreset) => setPresets([...presets, newPreset])} />
-                  <SetCustomStatusAction mutate={mutate} />
-                  <ClearStatusAction mutate={mutate} />
+                  <SetCustomStatusAction {...slack} />
+                  <ClearStatusAction {...slack} />
+                  {manageAction}
                 </ActionPanel.Section>
               </ActionPanel>
             }
