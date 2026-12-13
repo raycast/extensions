@@ -64,7 +64,7 @@ export function sanitizeUrlForDisplay(rawUrl: string): string {
 }
 
 /**
- * Fetch while following same-origin redirects only.
+ * Fetch while following same-host redirects only (including http to https upgrades).
  *
  * Node's automatic redirect handling strips `Authorization` across hosts but
  * preserves custom headers such as proxy tokens (`P-Access-Token`,
