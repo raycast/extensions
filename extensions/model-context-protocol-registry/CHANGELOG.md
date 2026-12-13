@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add PerspecTask MCP Server] - 2026-12-13
+
+- Add PerspecTask to the official registry: create and update tasks across day to lifetime deadlines, track time, log KPIs, read history and link pull requests. Hosted Streamable HTTP server at https://api.perspectask.com/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add ThingWeave MCP Server] - 2026-12-13
 
 - Add ThingWeave to the official registry: save hardware requirements, sourced research and build plans across AI sessions in your authorized ThingWeave workspace. Hosted Streamable HTTP server at https://thingweave.com/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
