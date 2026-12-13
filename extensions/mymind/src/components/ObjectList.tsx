@@ -150,17 +150,19 @@ export function ObjectList(props: {
   const errorEmptyView = error
     ? (props.errorEmptyView?.(error) ?? getErrorEmptyView(error, props.errorTitle ?? "Couldn't load your mymind items"))
     : undefined;
-  const shouldUseGrid = isGridType(selectedType);
+  const shouldUseGrid = props.topOfMind || isGridType(selectedType);
   const mediaGridColumns = getMediaGridColumns();
+  // Keep the preview requests stable while filtering the saved pins locally.
+  const previewObjects = props.topOfMind ? objects : filteredObjects;
   const mediaObjectIds = useMemo(
     () =>
-      filteredObjects
+      previewObjects
         .filter((item) => {
           const kind = getObjectKind(item);
-          return kind === "image" || kind === "video" || kind === "pdf";
+          return kind === "image" || kind === "video" || kind === "pdf" || (props.topOfMind && kind !== "note");
         })
         .map((item) => item.id),
-    [filteredObjects],
+    [previewObjects, props.topOfMind],
   );
   const { data: thumbnailUrls = {} } = useCachedPromise(
     async (scopeKey: string, ids: string[]) => await getObjectThumbnailUrls(ids, "1000x1000"),
@@ -215,18 +217,21 @@ export function ObjectList(props: {
           />
         ) : null}
         {filteredObjects.map((item) => {
-          const subtitle = getObjectSubtitle(item);
+          const subtitle = getObjectSubtitle(item) ?? (props.topOfMind ? getObjectTypeLabel(item) : undefined);
           const userTagNames = getUserTagNames(item, 2).filter(
             (tagName) => !hiddenAccessoryTagNames.has(tagName.toLowerCase()),
           );
 
+          const thumbnailUrl = thumbnailUrls[item.id];
+          const screenshotUrl = screenshotUrls[item.id];
+          const preview = props.topOfMind
+            ? (thumbnailUrl ?? screenshotUrl ?? (getObjectKind(item) === "note" ? "note-card.svg" : "saved-card.svg"))
+            : getObjectPreviewSource(item, { screenshotUrl, thumbnailUrl });
+
           return (
             <Grid.Item
               key={item.id}
-              content={getObjectPreviewSource(item, {
-                screenshotUrl: screenshotUrls[item.id],
-                thumbnailUrl: thumbnailUrls[item.id],
-              })}
+              content={preview}
               title={getObjectDisplayTitle(item)}
               subtitle={subtitle}
               keywords={[getObjectTypeLabel(item), ...item.tags.map((tag) => tag.name), subtitle ?? ""]}

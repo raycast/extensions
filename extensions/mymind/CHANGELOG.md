@@ -2,7 +2,7 @@
 
 ## [Top of Mind] - {PR_MERGE_DATE}
 
-- Browse and filter pinned items in their saved order with the Top of Mind command
+- Browse and filter a grid of pinned items in their saved order with the Top of Mind command
 - Open pinned links and cards directly from the mymind menu bar
 - Spot pinned items in search results and add or remove pins from lists and details with full access
 
