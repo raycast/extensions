@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { usePromise, showFailureToast } from "@raycast/utils";
 import {
   Action,
   ActionPanel,
@@ -13,35 +13,15 @@ import {
 } from "@raycast/api";
 import { request, Music, Song, Mode } from "./nori";
 
-export function useRead<T>(load: () => Promise<T>, key = "", delay = 0) {
-  const [state, set] = useState<{
-    key: string;
-    data?: T;
-    error?: string;
-    busy: boolean;
-  }>({ key, busy: true });
-  const sequence = useRef(0);
-  const refresh = useCallback(async () => {
-    const id = ++sequence.current;
-    set((s) => ({ ...s, busy: true }));
-    try {
-      const data = await load();
-      if (id === sequence.current) set({ key, data, busy: false });
-    } catch (e) {
-      if (id === sequence.current)
-        set({ key, error: (e as Error).message, busy: false });
-    }
-  }, [key]);
-  useEffect(() => {
-    const timer = setTimeout(refresh, delay);
-    return () => {
-      clearTimeout(timer);
-      sequence.current++;
-    };
-  }, [refresh, delay]);
-  return state.key === key
-    ? { ...state, refresh }
-    : { key, busy: true, data: undefined, error: undefined, refresh };
+// Commands and widgets display connection errors inline with their setup instructions.
+export const inlineErrors = { onError: () => undefined };
+export function useRead<T>(load: () => Promise<T>) {
+  const { data, isLoading, error, revalidate } = usePromise(
+    load,
+    [],
+    inlineErrors,
+  );
+  return { data, busy: isLoading, error: error?.message, refresh: revalidate };
 }
 
 export async function perform(task: () => Promise<unknown>, message?: string) {
@@ -51,10 +31,7 @@ export async function perform(task: () => Promise<unknown>, message?: string) {
       await showToast({ style: Toast.Style.Success, title: message });
     return true;
   } catch (e) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: (e as Error).message,
-    });
+    await showFailureToast(e, { title: "Could Not Complete Action" });
     return false;
   }
 }
@@ -101,7 +78,6 @@ export function PlayActions({ item }: { item: Music }) {
       <Action
         title="Play Next"
         icon={Icon.Forward}
-        shortcut={{ modifiers: ["cmd"], key: "return" }}
         onAction={() => play("next")}
       />
       <Action
@@ -126,6 +102,7 @@ export function SongActions({
     <ActionPanel.Section>
       <Action
         title={title}
+        icon={{ source: "seal.svg", tintColor: Color.PrimaryText }}
         shortcut={{ modifiers: ["cmd"], key: "f" }}
         onAction={async () => {
           if (

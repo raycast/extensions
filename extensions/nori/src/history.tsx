@@ -1,55 +1,46 @@
-import { Action, ActionPanel, List } from "@raycast/api";
+import { List } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { Cursor, request, Song } from "./nori";
-import { Empty, MusicRow, useRead } from "./ui";
+import { Empty, MusicRow, inlineErrors } from "./ui";
 
 export default function History() {
-  const [after, setAfter] = useState<Cursor>();
-  const [earlierPages, setEarlierPages] = useState<Song[]>([]);
-  const { data, error, busy, refresh } = useRead(
-    () => request("history", { after }),
-    String(after),
+  const {
+    data: rows = [],
+    error,
+    isLoading,
+    pagination,
+    revalidate,
+  } = usePromise(
+    () =>
+      async ({ cursor }: { cursor?: Cursor }) => {
+        const { rows, next } = await request("history", { after: cursor });
+        return { data: rows, hasMore: next !== null, cursor: next };
+      },
+    [],
+    inlineErrors,
   );
   // Keep the scroll position and update every occurrence of the edited song.
   const [edits, setEdits] = useState<Record<string, Song>>({});
   function update(song: Song) {
     setEdits((previous) => ({ ...previous, [song.id]: song }));
   }
-  const rows = earlierPages.concat(data?.rows ?? []);
   return (
     <List
-      isLoading={busy}
+      isLoading={isLoading}
       searchBarPlaceholder="Find a song in listening history"
-      pagination={{
-        pageSize: 100,
-        hasMore: !!data?.next && !busy,
-        onLoadMore() {
-          if (!data?.next || busy) return;
-          setEarlierPages(rows);
-          setAfter(data.next);
-        },
-      }}
+      pagination={pagination}
     >
-      {!busy && (
+      {!isLoading && (
         <Empty
           title="No plays on this Mac yet"
-          error={error}
-          refresh={refresh}
+          error={error?.message}
+          refresh={revalidate}
         />
       )}
       {rows.map((song, i) => (
         <MusicRow key={i} item={edits[song.id] ?? song} refresh={update} />
       ))}
-      {error && rows.length > 0 && (
-        <List.Item
-          title={error}
-          actions={
-            <ActionPanel>
-              <Action title="Retry" onAction={refresh} />
-            </ActionPanel>
-          }
-        />
-      )}
     </List>
   );
 }

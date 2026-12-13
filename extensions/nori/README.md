@@ -5,7 +5,7 @@ The extension connects to the open nori profile on this Mac.
 
 ## Connect nori
 
-1. Open nori on your Mac and select your music profile.
+1. Open nori 1.3.5 or newer on your Mac and select your music profile.
 2. In **Settings → Library**, turn on **Local API**.
 3. Run **Search Music** in Raycast and type a song title.
 
@@ -16,7 +16,9 @@ Open **Manage Widgets** in Raycast and add **Quick Play** and
 **Last 7 Days on This Mac**. Use Raycast's built-in **Now Playing**
 for playback controls.
 
-## Try it
+## Commands
+
+**Toggle Favorite** adds the current song to favorites or removes it. You can run it without opening Search Music.
 
 In **Search Music**, press Return to play, ⌘ Return to play next or
 ⇧ ⌘ Return to append. Press ⌘ K for favorites and playlists.
@@ -42,6 +44,3 @@ The extension uses nori’s local Unix socket at `~/.nori-api/active`.
 While Local API is on, other apps running as your user can also read your
 library and history and control playback. No server credentials are needed
 in Raycast. Turn off Local API or close the profile to disconnect.
-
-Run `npm test` for the socket client and `npm run build` to validate and
-bundle the extension locally.

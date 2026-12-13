@@ -1,9 +1,9 @@
 {
   "name": "nori",
-  "version": "1.0.0",
   "private": true,
   "dependencies": {
-    "@raycast/api": "2.16.2"
+    "@raycast/api": "2.16.2",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
@@ -28,7 +28,6 @@
     "build": "ray build -e dist",
     "dev": "ray develop",
     "check": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test test/*.mjs",
     "lint": "ray lint",
     "fix-lint": "ray lint --fix"
   },
@@ -37,31 +36,36 @@
       "name": "search",
       "title": "Search Music",
       "description": "Play songs, albums, artists and playlists or add them to the queue",
-      "mode": "view"
+      "mode": "view",
+      "subtitle": "nori"
     },
     {
       "name": "queue",
       "title": "Manage Queue",
       "description": "Jump to a song, reorder or remove it",
-      "mode": "view"
+      "mode": "view",
+      "subtitle": "nori"
     },
     {
       "name": "output",
       "title": "Change Output",
       "description": "Move the current queue to another device or bring it here",
-      "mode": "view"
+      "mode": "view",
+      "subtitle": "nori"
     },
     {
       "name": "favorite",
       "title": "Toggle Favorite",
       "description": "Change the current song’s favorite status",
-      "mode": "no-view"
+      "mode": "no-view",
+      "subtitle": "nori"
     },
     {
       "name": "history",
       "title": "Listening History",
       "description": "Browse songs played on this Mac, newest first",
-      "mode": "view"
+      "mode": "view",
+      "subtitle": "nori"
     }
   ],
   "widgets": [

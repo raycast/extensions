@@ -32,11 +32,7 @@ export default function Queue() {
     return refresh();
   }
   return (
-    <List
-      isLoading={busy}
-      searchBarPlaceholder="Find a song in the queue"
-      navigationTitle={data ? "Queue · " + data.total : "Queue"}
-    >
+    <List isLoading={busy} searchBarPlaceholder="Find a song in the queue">
       <Empty title="Nothing queued" error={error} refresh={refresh} />
       {data?.rows.map(({ song, index, current: playing }, i) => {
         const edit = async (action: Edit) => {

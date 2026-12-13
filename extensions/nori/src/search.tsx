@@ -1,8 +1,9 @@
 import { List } from "@raycast/api";
-import { useState } from "react";
+import { usePromise } from "@raycast/utils";
+import { useEffect, useState } from "react";
 import { request } from "./nori";
 import { rank } from "./rank";
-import { Empty, MusicRow, useRead } from "./ui";
+import { Empty, MusicRow, inlineErrors } from "./ui";
 
 const categories = {
   all: "All",
@@ -16,11 +17,27 @@ export default function Search() {
   const [text, setText] = useState("");
   const [kind, setKind] = useState("all");
   const query = text.trim();
-  const { data, busy, error, refresh } = useRead(
-    () => (query ? request("search", { query }) : request("quick")),
-    query,
-    query ? 220 : 0,
+  const [settled, setSettled] = useState("");
+  useEffect(() => {
+    if (!query) {
+      setSettled("");
+      return;
+    }
+    const timer = setTimeout(() => setSettled(query), 220);
+    return () => clearTimeout(timer);
+  }, [query]);
+  const { data, isLoading, error, revalidate } = usePromise(
+    async (term: string) => ({
+      term,
+      items: await (term
+        ? request("search", { query: term })
+        : request("quick")),
+    }),
+    [settled],
+    inlineErrors,
   );
+  const busy =
+    query !== settled || isLoading || (!error && data?.term !== query);
   return (
     <List
       isLoading={busy}
@@ -44,12 +61,16 @@ export default function Search() {
       {!busy && (
         <Empty
           title={query ? "No matches" : "Search your library"}
-          error={error}
-          refresh={refresh}
+          error={error?.message}
+          refresh={revalidate}
         />
       )}
-      {rank(data ?? [], query, query ? kind : "all").map((item) => (
-        <MusicRow key={item.id} item={item} refresh={refresh} showPin />
+      {rank(
+        data?.term === query ? data.items : [],
+        query,
+        query ? kind : "all",
+      ).map((item) => (
+        <MusicRow key={item.id} item={item} refresh={revalidate} showPin />
       ))}
     </List>
   );

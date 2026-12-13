@@ -121,15 +121,33 @@ export function time(ms: number) {
 }
 
 export function watch(what: "outputs" | "player", refresh: () => void) {
-  const socket = createConnection({
-    path: join(homedir(), ".nori-api", "active"),
-  });
-  socket.on("connect", () => socket.write("watch-" + what + "\n"));
-  socket.on("data", refresh);
-  socket.once("end", refresh);
-  socket.on("error", () => socket.destroy());
+  let stopped = false;
+  let delay = 500;
+  let retry: ReturnType<typeof setTimeout>;
+  let socket: ReturnType<typeof createConnection>;
+  function connect(reconnecting: boolean) {
+    socket = createConnection({ path: join(homedir(), ".nori-api", "active") });
+    socket.once("connect", () => {
+      socket.write("watch-" + what + "\n");
+      if (reconnecting) refresh();
+    });
+    socket.on("data", () => {
+      delay = 500;
+      refresh();
+    });
+    // Both EOF and socket errors reach close. Only retry the subscription, never an edit.
+    socket.on("error", () => socket.destroy());
+    socket.once("close", () => {
+      if (stopped) return;
+      retry = setTimeout(() => connect(true), delay);
+      delay = Math.min(delay * 2, 10000);
+      refresh();
+    });
+  }
+  connect(false);
   return () => {
-    socket.off("end", refresh);
+    stopped = true;
+    clearTimeout(retry);
     socket.destroy();
   };
 }
