@@ -1,5 +1,25 @@
 # Público Changelog
 
+## [Read Articles and Follow a Topic] - 2026-12-13
+
+### Changed
+
+- **`Enter` now opens articles inside Raycast.** It used to open them in your browser, which is now `Cmd Enter`. To swap the two back, set `Open Articles In` to `Browser` in the extension's preferences. Widgets still open your browser.
+- **`Browse Topic` is now `Search News`.** It still finds Público's topics, not words inside articles. Typing `browse topic` still brings it up, and your aliases and hotkeys keep working.
+- **`Browse Latest News` follows `Max Articles`.** It always showed 10 articles; now it shows 25 or 50 if you choose them.
+- **Article details show the photo beside the summary.** The keyword tags are now grey.
+- **Widget ages are clearer for older articles.** A date from another year now includes the year, and hovering over any age shows the full date and time.
+
+### Added
+
+- **`Read Article` shows an article inside Raycast.** You see what Público shows a visitor who isn't signed in: free articles in full, and the opening of those for subscribers, with a link to continue on publico.pt.
+- **`Público Topic`, a second widget, follows one topic.** Add it from Manage Widgets, then type a topic such as `Cinema` under Configure Widget.
+
+### Fixed
+
+- **The `Público` widget stopped at 10 headlines on `Latest`.** It now shows up to 12, as it does for the other feeds.
+- **The notes for the `Público` widget were wrong.** Its menu can't copy a headline's link or title. Choose `Open Browse <Feed>` in the menu and copy them from the list.
+
 ## [Público Widget and Fixes] - 2026-12-13
 
 ### Added

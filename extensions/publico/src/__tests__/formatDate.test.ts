@@ -134,7 +134,17 @@ describe("formatAge", () => {
 
   it("shows the date from 7 days on, never a large day count", () => {
     expect(formatAge(new Date(2026, 11, 4, 12, 0), now)).toBe("04/12");
-    expect(formatAge(new Date(2023, 11, 5, 7, 1), now)).toBe("05/12");
+    expect(formatAge(new Date(2026, 0, 1, 0, 0), now)).toBe("01/01");
+  });
+
+  it("adds the year when the date is from another year", () => {
+    expect(formatAge(new Date(2023, 11, 5, 7, 1), now)).toBe("05/12/23");
+    expect(formatAge(new Date(2025, 11, 31, 23, 59), now)).toBe("31/12/25");
+  });
+
+  it("still counts days across New Year", () => {
+    const january = new Date(2027, 0, 2, 12, 0);
+    expect(formatAge(new Date(2026, 11, 30, 12, 0), january)).toBe("3d");
   });
 
   it("clamps a future timestamp to 0m", () => {
