@@ -1,5 +1,9 @@
 # MyIP Changelog
 
+## [Security update] - {PR_MERGE_DATE}
+
+- Fixed a security issue in a component the extension relies on.
+
 ## [Rewrite the IP view] - {PR_MERGE_DATE}
 
 - Replace the list view with a two-line Internal IP / External IP view.
