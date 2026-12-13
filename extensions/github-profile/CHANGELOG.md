@@ -1,6 +1,6 @@
 # GitHub Profile Changelog
 
-## [Replace Retired OSS Insight Charts] - {PR_MERGE_DATE}
+## [Replace Retired OSS Insight Charts] - 2026-12-13
 
 - Replaced retired OSS Insight chart images in **Show Public Activity Charts** with self-rendered SVG monthly and weekday contribution charts plus a recent repository and language breakdown from GitHub's APIs.
 
