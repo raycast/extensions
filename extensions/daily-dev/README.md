@@ -14,6 +14,8 @@ Every post can be opened, opened on daily.dev to read the discussion, bookmarked
 
 ## Setup
 
+The extension needs a free daily.dev account and a Personal Access Token.
+
 1. Sign in at [daily.dev](https://app.daily.dev).
 2. Open [daily.dev/settings/api](https://daily.dev/settings/api) and create a Personal Access Token.
 3. Paste the token when Raycast asks for it the first time you run a command. You can change it later in the extension's preferences.

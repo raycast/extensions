@@ -2,12 +2,14 @@ import { PostList } from "./components/PostList";
 import { usePosts } from "./lib/usePosts";
 
 export default function Command() {
-  const { data, isLoading, pagination, revalidate } = usePosts("/bookmarks/", {}, true, true);
+  const { data, isLoading, pagination, error, revalidate } = usePosts("/bookmarks/", {}, true, true);
   return (
     <PostList
       posts={data}
       isLoading={isLoading}
       pagination={pagination}
+      error={error}
+      onRetry={revalidate}
       bookmarks
       onChanged={revalidate}
       searchBarPlaceholder="Filter your bookmarks"

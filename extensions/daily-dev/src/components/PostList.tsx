@@ -1,6 +1,6 @@
-import { Color, Icon, List } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Keyboard, List, openExtensionPreferences } from "@raycast/api";
 import { useState } from "react";
-import { Post } from "../lib/api";
+import { Post, TOKEN_SETTINGS_URL } from "../lib/api";
 import { postMarkdown, postTitle, relativeDate } from "../lib/format";
 import { PostActions } from "./PostActions";
 
@@ -14,6 +14,8 @@ interface Props {
   filtering?: boolean;
   bookmarks?: boolean;
   onChanged?: () => void;
+  error?: Error;
+  onRetry?: () => void;
   emptyTitle: string;
   emptyDescription?: string;
   searchBarAccessory?: List.Props["searchBarAccessory"];
@@ -33,7 +35,29 @@ export function PostList(props: Props) {
       filtering={props.filtering}
       searchBarAccessory={props.searchBarAccessory}
     >
-      <List.EmptyView icon="extension-icon.png" title={props.emptyTitle} description={props.emptyDescription} />
+      {props.error && !props.isLoading ? (
+        <List.EmptyView
+          icon={{ source: Icon.Warning, tintColor: Color.Red }}
+          title="Could not load posts"
+          description={props.error.message}
+          actions={
+            <ActionPanel>
+              {props.onRetry && (
+                <Action
+                  title="Try Again"
+                  icon={Icon.ArrowClockwise}
+                  shortcut={Keyboard.Shortcut.Common.Refresh}
+                  onAction={props.onRetry}
+                />
+              )}
+              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+              <Action.OpenInBrowser title="Manage API Tokens" icon={Icon.Key} url={TOKEN_SETTINGS_URL} />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <List.EmptyView icon="extension-icon.png" title={props.emptyTitle} description={props.emptyDescription} />
+      )}
       {props.posts.map((post) => (
         <List.Item
           key={post.id}

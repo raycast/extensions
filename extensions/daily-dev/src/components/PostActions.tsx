@@ -46,7 +46,10 @@ export function PostActions({ post, isBookmarked, isShowingDetail, onToggleDetai
           title="Open Discussion"
           icon={Icon.Bubble}
           url={post.commentsPermalink}
-          shortcut={{ macOS: { modifiers: ["cmd"], key: "d" }, Windows: { modifiers: ["ctrl"], key: "d" } }}
+          shortcut={{
+            macOS: { modifiers: ["cmd", "shift"], key: "d" },
+            Windows: { modifiers: ["ctrl", "shift"], key: "d" },
+          }}
         />
         {onToggleDetail && (
           <Action
@@ -82,7 +85,10 @@ export function PostActions({ post, isBookmarked, isShowingDetail, onToggleDetai
         <Action.CopyToClipboard
           title="Copy Discussion Link"
           content={post.commentsPermalink}
-          shortcut={Keyboard.Shortcut.Common.CopyDeeplink}
+          shortcut={{
+            macOS: { modifiers: ["cmd", "shift"], key: "l" },
+            Windows: { modifiers: ["ctrl", "shift"], key: "l" },
+          }}
         />
       </ActionPanel.Section>
       <ActionPanel.Section>

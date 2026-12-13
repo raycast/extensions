@@ -7,12 +7,14 @@ const TAGS = ["", "ai", "javascript", "python", "react", "devops", "rust", "gola
 
 export default function Command() {
   const [tag, setTag] = useState("");
-  const { data, isLoading, pagination } = usePosts("/feeds/popular", { tags: tag || undefined });
+  const { data, isLoading, pagination, error, revalidate } = usePosts("/feeds/popular", { tags: tag || undefined });
   return (
     <PostList
       posts={data}
       isLoading={isLoading}
       pagination={pagination}
+      error={error}
+      onRetry={revalidate}
       searchBarPlaceholder="Filter popular posts"
       emptyTitle="No popular posts right now"
       searchBarAccessory={

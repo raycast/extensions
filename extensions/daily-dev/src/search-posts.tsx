@@ -15,7 +15,7 @@ export default function Command() {
   const [query, setQuery] = useState("");
   const [time, setTime] = useState("");
   const trimmed = query.trim();
-  const { data, isLoading, pagination } = usePosts(
+  const { data, isLoading, pagination, error, revalidate } = usePosts(
     "/search/posts",
     { q: trimmed, time: time || undefined },
     trimmed.length > 1,
@@ -26,6 +26,8 @@ export default function Command() {
       posts={trimmed.length > 1 ? data : []}
       isLoading={trimmed.length > 1 && isLoading}
       pagination={trimmed.length > 1 ? pagination : undefined}
+      error={trimmed.length > 1 ? error : undefined}
+      onRetry={revalidate}
       searchBarPlaceholder="Search developer articles on daily.dev"
       onSearchTextChange={setQuery}
       throttle
