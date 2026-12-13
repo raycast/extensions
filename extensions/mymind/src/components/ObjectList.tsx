@@ -14,7 +14,7 @@ import {
 } from "../helpers";
 import { getObjectDisplayTitle } from "../display-title";
 import { getErrorEmptyView } from "../error-utils";
-import { buildObjectQuery, TypeFilter } from "../object-query";
+import { buildObjectQuery, matchesLocalFilter, TypeFilter } from "../object-query";
 import { ObjectActions } from "./ObjectActions";
 import { getObjectKind, matchesTypeFilter } from "../object-kind";
 
@@ -171,15 +171,7 @@ export function ObjectList(props: {
           !item.deleted &&
           !deletedObjectIds.has(item.id) &&
           matchesTypeFilter(item, selectedType) &&
-          (!filter ||
-            [
-              getObjectDisplayTitle(item),
-              item.url,
-              item.summary,
-              getQuotation(item)?.body,
-              typeof item.content?.body === "string" ? item.content.body : "",
-              ...item.tags.map((tag) => tag.name),
-            ].some((value) => value?.toLowerCase().includes(filter))),
+          (!filter || matchesLocalFilter(item, filter)),
       ),
     [deletedObjectIds, objects, selectedType, filter],
   );
