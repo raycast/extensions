@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Devplan MCP Server] - {PR_MERGE_DATE}
+## [Add Devplan MCP Server] - 2026-12-13
 
 - Add Devplan (devplan.com) to the official registry: product memory for AI agents covering what customers asked for, what the team decided and what shipped, with every answer traced to its source. Hosted Streamable HTTP server at https://app.devplan.com/api/v1/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
