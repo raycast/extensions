@@ -1,5 +1,9 @@
 # Vercast Changelog
 
+## [Project Insights Widgets] - 2026-12-13
+
+- Add Web Analytics, Cron Jobs, and Speed Insights commands and Root Search widgets with saved project selection, traffic comparisons, UTC cron estimates, and production p75 Web Vitals.
+
 ## [Widgets] - 2026-12-13
 
 - Add Vercel Deployments and AI Gateway Usage Root Search widgets for deployment states and selected-team usage from the last 12 hours.
