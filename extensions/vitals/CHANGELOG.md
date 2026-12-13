@@ -1,6 +1,6 @@
 # Vitals Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-13
 
 - Top Apps by CPU, memory, energy, disk or network, live, with Quit, Suspend, Resume and Show in Vitals
 - Check My Mac: the Mac at a glance and anything Vitals has noticed
