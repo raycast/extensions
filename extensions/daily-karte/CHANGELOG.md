@@ -1,6 +1,6 @@
 # Daily Karte Changelog
 
-## [Daily Karte Today Widget] - {PR_MERGE_DATE}
+## [Daily Karte Today Widget] - 2026-12-13
 
 - You can see today's record count, estimated time, and recent activities in Root Search.
 - You can open Today, Record Activity, or This Week from the widget.
