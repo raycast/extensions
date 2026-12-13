@@ -207,5 +207,8 @@
       "description": "Upcoming custom goals, trips, and events",
       "interval": "1m"
     }
+  ],
+  "platforms": [
+    "macOS"
   ]
 }
