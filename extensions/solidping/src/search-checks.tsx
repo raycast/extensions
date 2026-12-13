@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Color, Icon, Keyboard, List } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Keyboard, LaunchProps, List } from "@raycast/api";
 import { useCachedPromise, usePromise } from "@raycast/utils";
 import { useState } from "react";
 
@@ -16,8 +16,10 @@ const FILTERS = [
   { value: "paused", title: "Paused" },
 ];
 
-export default function SearchChecks() {
+export default function SearchChecks(props: LaunchProps) {
   const [filter, setFilter] = useState("all");
+  // Prefilled with the root search text when run as a fallback command.
+  const [searchText, setSearchText] = useState(props.fallbackText ?? "");
   const client = getClient();
   const { data: dashboardUrl } = usePromise(() => client.dashboardUrl(), [], {
     onError: () => undefined,
@@ -36,6 +38,9 @@ export default function SearchChecks() {
   return (
     <List
       isLoading={isLoading}
+      searchText={searchText}
+      onSearchTextChange={setSearchText}
+      filtering
       searchBarPlaceholder="Search checks by name, slug, target or type"
       searchBarAccessory={
         <List.Dropdown tooltip="Filter by status" storeValue onChange={setFilter}>

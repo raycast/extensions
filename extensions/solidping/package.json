@@ -42,7 +42,35 @@
       "subtitle": "SolidPing",
       "description": "Show the status in the menu bar: green when all checks are up, orange when a check fails without an open incident, red with the number of open incidents.",
       "mode": "menu-bar",
-      "interval": "1m"
+      "interval": "30s",
+      "preferences": [
+        {
+          "name": "refreshInterval",
+          "title": "Refresh Every",
+          "description": "How often the menu bar status is refreshed in the background. Opening the menu always refreshes it.",
+          "type": "dropdown",
+          "required": false,
+          "default": "60",
+          "data": [
+            {
+              "title": "30 seconds",
+              "value": "30"
+            },
+            {
+              "title": "1 minute",
+              "value": "60"
+            },
+            {
+              "title": "5 minutes",
+              "value": "300"
+            },
+            {
+              "title": "15 minutes",
+              "value": "900"
+            }
+          ]
+        }
+      ]
     },
     {
       "name": "create-check",

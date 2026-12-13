@@ -1,6 +1,9 @@
 import {
+  Cache,
   Clipboard,
   Color,
+  environment,
+  getPreferenceValues,
   Icon,
   Keyboard,
   LaunchType,
@@ -10,6 +13,7 @@ import {
   openExtensionPreferences,
 } from "@raycast/api";
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
+import { useState } from "react";
 
 import { isFailing } from "./lib/format";
 import { checkStatusIcon, getClient, incidentIcon, incidentTitle } from "./lib/raycast";
@@ -22,6 +26,21 @@ interface Summary {
   total: number;
 }
 
+// Raycast runs this command every 30s (the manifest interval); the "Refresh Every"
+// preference decides which of these background runs actually call the API.
+const cache = new Cache();
+const LAST_FETCH_KEY = "menu-bar-last-fetch";
+// Background runs do not land exactly on the interval: without this margin, a 1 minute
+// period would only refresh every 90s.
+const MARGIN_MS = 10_000;
+
+function refreshDue(): boolean {
+  if (environment.launchType === LaunchType.UserInitiated) return true;
+  const periodMs = Number(getPreferenceValues<Preferences.MenuBar>().refreshInterval || 60) * 1000;
+  const last = Number(cache.get(LAST_FETCH_KEY) ?? 0);
+  return Date.now() - last >= periodMs - MARGIN_MS;
+}
+
 async function loadSummary(): Promise<Summary> {
   const client = getClient();
   const [dashboardUrl, incidents, checks] = await Promise.all([
@@ -29,6 +48,7 @@ async function loadSummary(): Promise<Summary> {
     client.listIncidents("active"),
     client.listChecks(),
   ]);
+  cache.set(LAST_FETCH_KEY, String(Date.now()));
   return { dashboardUrl, incidents, failing: checks.filter(isFailing), total: checks.filter((c) => c.enabled).length };
 }
 
@@ -41,7 +61,12 @@ async function openCommand(name: string) {
 }
 
 export default function MenuBar() {
-  const { data, isLoading, error } = useCachedPromise(loadSummary, [], { keepPreviousData: true });
+  // Decided once per run: the fetch updates the timestamp, which must not cancel it.
+  const [due] = useState(refreshDue);
+  const { data, isLoading, error } = useCachedPromise(loadSummary, [], {
+    keepPreviousData: true,
+    execute: due,
+  });
 
   const openIncidents = data?.incidents.length ?? 0;
   const failing = data?.failing.length ?? 0;
