@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Multi Drive MCP Server] - 2026-12-13
+
+- Add Multi Drive to the official registry: your own OneDrives and Dropboxes, several at once with one search across all of them - find, read and organise files, never deleting one. Hosted Streamable HTTP server at https://drive.lumman.co/mcp with OAuth 2.1 sign-in (dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Homelo MCP Server] - 2026-12-13
 
 - Add Homelo to the official registry: search rooms, flat shares and apartments across Europe in any language and, when you allow it, manage your listings, messages, viewings and applications. Hosted Streamable HTTP server at https://homelo.app/api/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free to use.
