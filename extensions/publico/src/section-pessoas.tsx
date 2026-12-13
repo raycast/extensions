@@ -5,7 +5,7 @@ import { NewsListView } from "./components/NewsListView";
 export default function Command() {
   return (
     <NewsListView
-      fetchFn={() => fetchSection("gente")}
+      fetchFn={(size) => fetchSection("pessoas", size)}
       searchBarPlaceholder="Search People…"
       errorToastTitle="Unable to load People"
       emptyTitle="No People articles right now"
