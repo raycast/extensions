@@ -1,6 +1,6 @@
 # MightyBench Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-13
 
 - Run MightyBench Tool: pick a tool for the files selected in Finder, or for the copied text.
 - Compress Selected Files: compress videos, images and PDFs with MightyBench's default settings.
