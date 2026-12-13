@@ -15,6 +15,7 @@ import {
 import { TaskSettings } from "../../api/taskSettings";
 import { lastUndo } from "../../api/taskUndo";
 import { runUndoable, UNDO_SHORTCUT, undoAndReload } from "./undoUi";
+import { ConvertDatesAction } from "./convertDates";
 import { EditTaskForm } from "./EditTaskForm";
 import { launchSafely } from "./launch";
 import { SearchTasks } from "./SearchTasks";
@@ -385,6 +386,7 @@ export function TaskActions(props: { task: MarkdownTask; ctx: TaskActionContext 
           shortcut={Keyboard.Shortcut.Common.Refresh}
           onAction={reload}
         />
+        <ConvertDatesAction root={root} settings={ctx.settings} reload={reload} />
       </ActionPanel.Section>
     </ActionPanel>
   );

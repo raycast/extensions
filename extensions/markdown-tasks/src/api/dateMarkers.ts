@@ -57,3 +57,14 @@ export function lineFormat(line: string): DateFormat {
 export function dateToken(field: DateField, value: string, format: DateFormat = writeFormat): string {
   return format === "dataview" ? `[${DATAVIEW_KEYS[field]}:: ${value}]` : `${MARKERS[field]} ${value}`;
 }
+
+/** Rewrites every date on `line` in `format`. */
+export function convertDates(line: string, format: DateFormat): string {
+  let out = line;
+  for (const field of FIELDS) {
+    out = out.replace(new RegExp(markerSource(field), "gu"), (_m, a?: string, b?: string) =>
+      dateToken(field, (a ?? b) as string, format)
+    );
+  }
+  return out;
+}

@@ -17,6 +17,7 @@ import {
 export type { TaskListName };
 import { AddTaskAction, SearchAllTasksAction, TaskActions, TaskActionContext } from "./TaskActions";
 import { useTaskData } from "./useTaskData";
+import { useDateFormatOffer } from "./convertDates";
 import { LoadErrorView } from "./LoadErrorView";
 import { TaskListDetail, useDetailToggle } from "./taskDetailContent";
 import {
@@ -95,6 +96,7 @@ export function TaskList(props: { list?: TaskListName }) {
   const { groupBy, showCompletedToday } = getPreferenceValues<Preferences.ViewTasksCommand>();
   const data = useTaskData();
   const { root, tasks, projects, settings, loading, error, reload, patch } = data;
+  useDateFormatOffer(data);
   const [searchText, setSearchText] = useState("");
   const [showingDetail, toggleDetail] = useDetailToggle();
   const [selection, setSelection] = useState<string>(props.list ? ALL_PROJECTS : "today");

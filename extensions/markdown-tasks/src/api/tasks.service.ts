@@ -1,7 +1,7 @@
 import { promises as fs } from "fs";
 import path from "path";
 import { DateTime } from "luxon";
-import { ANY_MARKER, dateToken, FIELDS, lineFormat, markerSource } from "./dateMarkers";
+import { ANY_MARKER, convertDates, dateToken, DateFormat, FIELDS, lineFormat, markerSource } from "./dateMarkers";
 import type { DateField } from "./dateMarkers";
 import { fenceTracker } from "./fence";
 import { updateNote } from "./noteWrite";
@@ -320,6 +320,43 @@ async function updateTaskNote(rootPath: string, task: MarkdownTask, edit: (b: Lo
     edit(b);
     return b.lines.join(b.eol);
   });
+}
+
+/** A note's content with every task's dates rewritten in `format`, and how many tasks changed. */
+export function convertNoteDates(content: string, format: DateFormat): { content: string; tasks: number } {
+  const eol = content.includes("\r\n") ? "\r\n" : "\n";
+  const inCode = fenceTracker();
+  let tasks = 0;
+  const lines = content.split(/\r?\n/).map((line) => {
+    if (inCode(line) || !TASK_LINE.test(line)) return line;
+    const converted = convertDates(line, format);
+    if (converted !== line) tasks++;
+    return converted;
+  });
+  return { content: lines.join(eol), tasks };
+}
+
+/**
+ * Rewrites the dates of every task in the folder in `format`. With `dryRun`, only counts.
+ * Each note is written through its lock, so callers can wrap this in withUndo.
+ */
+export async function convertAllDates(
+  rootPath: string,
+  format: DateFormat,
+  excludedFolders: string[] = [],
+  dryRun = false
+): Promise<{ tasks: number; notes: number }> {
+  let tasks = 0;
+  let notes = 0;
+  for (const file of await getMarkdownFilePaths(rootPath, [...excludedFolders])) {
+    const content = await fs.readFile(file, "utf8");
+    const result = convertNoteDates(content, format);
+    if (!result.tasks) continue;
+    tasks += result.tasks;
+    notes++;
+    if (!dryRun) await updateNote(file, (current) => convertNoteDates(current, format).content);
+  }
+  return { tasks, notes };
 }
 
 /** Re-reads a task after an edit: same line if it is still a task there, else the first task with the same title. */
