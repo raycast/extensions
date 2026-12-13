@@ -18,3 +18,9 @@ The extension drives the SnapApp app, so SnapApp has to be installed. It is free
 SnapApp asks for Screen Recording permission the first time it captures. Capture Area starts a capture at any time with SnapApp versions that register the `snapapp://` address; with older versions it starts one when SnapApp is not already open, and otherwise asks you to update.
 
 Capturing and annotating are free. SnapApp Pro, an optional purchase in the app, adds blur and pixelate, redaction, text selection with on-device text recognition, and numbered steps.
+
+## Install SnapApp
+
+- **Direct notarized download (macOS 14+):** [snapapp.im/download](https://snapapp.im/download)
+- **Homebrew Cask:** `brew tap founden-bot/tap && brew install --cask snapapp`
+- **Mac App Store & Pricing (Free + optional Lifetime Pro):** [snapapp.im/pricing](https://snapapp.im/pricing)
