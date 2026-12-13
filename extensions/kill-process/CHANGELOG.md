@@ -1,6 +1,6 @@
 # Kill Process Changelog
 
-## [Widgets] - {PR_MERGE_DATE}
+## [Widgets] - 2026-12-13
 
 - Add Top CPU Processes, Top Memory Processes Root Search widgets.
 
