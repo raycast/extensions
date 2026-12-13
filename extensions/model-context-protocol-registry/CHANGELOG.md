@@ -4,6 +4,14 @@
 
 - Add the hosted Lead Scorer MCP server for market monitoring, LinkedIn scheduling, prospect scoring and sales opportunities. Connect with OAuth over Streamable HTTP, with an `mcp-remote` fallback for other clients.
 
+## [Add Homelo MCP Server] - 2026-12-13
+
+- Add Homelo to the official registry: search rooms, flat shares and apartments across Europe in any language and, when you allow it, manage your listings, messages, viewings and applications. Hosted Streamable HTTP server at https://homelo.app/api/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free to use.
+
+## [Add Improvado MCP Server] - 2026-12-13
+
+- Add Improvado MCP for comparing ad spend and conversions, with direct Streamable HTTP and OAuth in Raycast and the mcp-remote fallback for other clients.
+
 ## [Add CareerBoom MCP Server] - 2026-12-13
 
 - Add CareerBoom to the official registry: AI job search workspace with 93 tools across career profile, live job search and role match scoring, ATS-optimized resumes and cover letters, apply tracker, interview calendar, recruiter mailbox, and auto apply. Hosted Streamable HTTP server at https://mcp.careerboom.ai with OAuth 2.1 sign-in (PKCE, dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

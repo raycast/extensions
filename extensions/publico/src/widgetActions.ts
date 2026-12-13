@@ -6,23 +6,24 @@ import { WidgetFeed } from "./widgetFeeds";
 const COMMAND_DISABLED = "No enabled command";
 
 /**
- * Open the feed's Browse command. `launchCommand` rejects when the user has
- * turned that command off, so fall back to the feed's page on publico.pt and
- * say why. The HUD is allowed here because this runs inside a widget action.
+ * Open the feed's command. `launchCommand` rejects when the user has turned
+ * that command off, so fall back to the feed's page on publico.pt and say why.
+ * The HUD is allowed here because this runs inside a widget action.
  */
-export async function openBrowseCommand(feed: WidgetFeed): Promise<void> {
+export async function openFeedCommand(feed: WidgetFeed): Promise<void> {
   try {
     await launchCommand({
-      name: feed.browseCommand,
+      name: feed.command,
       type: LaunchType.UserInitiated,
+      ...(feed.commandContext ? { context: feed.commandContext } : {}),
     });
   } catch (error) {
     const isDisabled = getErrorMessage(error)?.includes(COMMAND_DISABLED);
     await open(feed.webUrl);
     await showHUD(
       isDisabled
-        ? `Browse ${feed.label} is turned off in Raycast, so this opened publico.pt`
-        : `Couldn't open Browse ${feed.label}, so this opened publico.pt`,
+        ? `${feed.commandTitle} is turned off in Raycast, so this opened publico.pt`
+        : `Couldn't open ${feed.commandTitle}, so this opened publico.pt`,
     );
   }
 }

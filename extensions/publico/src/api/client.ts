@@ -108,18 +108,67 @@ export async function fetchArticleList(
   }
 }
 
+// Five pages of the latest feed are 50 articles, the most Max Articles offers.
+const MAX_PAGES = 5;
+
+/**
+ * Fetch `?page=2`, `?page=3` and so on until there are `wanted` articles.
+ *
+ * Stops as soon as a page adds nothing new, so a route that ignores `page`
+ * costs one extra request rather than five. Stories are matched by id: one
+ * published between two requests pushes another onto the next page, and a
+ * repeated id breaks the list.
+ */
+async function fetchPages(
+  url: string,
+  context: string,
+  wanted: number,
+): Promise<Article[]> {
+  const seen = new Map<string, Article>();
+
+  for (let page = 1; page <= MAX_PAGES && seen.size < wanted; page++) {
+    const pageUrl = page === 1 ? url : `${url}?page=${page}`;
+
+    let articles: Article[];
+    try {
+      articles = await fetchArticleList(pageUrl, context);
+    } catch (error) {
+      if (page === 1) {
+        throw error;
+      }
+      // A shorter list beats an error screen over articles already loaded.
+      break;
+    }
+
+    const before = seen.size;
+    for (const article of articles) {
+      const key = getArticleId(article) ?? article.url ?? "";
+      if (!seen.has(key)) {
+        seen.set(key, article);
+      }
+    }
+    if (seen.size === before) {
+      break;
+    }
+  }
+
+  return [...seen.values()].slice(0, wanted);
+}
+
 // --- Public API ---
 
 /**
- * The latest feed takes NO size. `ultimas` ignores every paging parameter
- * tried: size, n, limit, pageSize, maxResults, perPage, take, size combined
- * with page, and a path segment. All returned 10. Verified live 2026-08-12.
- * Sending one would imply an effect it does not have.
+ * The latest feed ignores `size` and always returns 10, so anything more comes
+ * from further pages. `page` works since some time between August and December
+ * 2026; checked live 2026-12-12.
  */
-export async function fetchLatestHeadlines(): Promise<Article[]> {
-  return fetchArticleList(
+export async function fetchLatestHeadlines(
+  size: number = DEFAULT_MAX_ARTICLES,
+): Promise<Article[]> {
+  return fetchPages(
     `${BASE_URL}/list/ultimas`,
     "Unable to load latest headlines",
+    clampSize(size),
   );
 }
 
@@ -148,11 +197,12 @@ export async function fetchSection(
 
 // --- Tag-based search ---
 //
-// Público's `/pesquisa` HTML search is WAF-blocked and the JSON search endpoint
-// ignores its query. But `/api/list/{slug}` accepts TAG slugs, not just
-// sections: slugify the query and it returns topic-filtered articles. Unknown
-// slugs return an empty array, which we use as the no-results signal.
-// See docs/endpoints.md for the full investigation.
+// `/api/list/{slug}` accepts TAG slugs, not just sections: slugify the query
+// and it returns the articles filed under that topic. Unknown slugs return an
+// empty array, which we use as the no-results signal.
+//
+// `/api/search?q=` is not used on purpose. It matches words up to two letters
+// apart and sorts by date, so "ramalho" returns articles about "trabalho".
 
 // prettier-ignore
 const PT_STOPWORDS = new Set([
@@ -229,6 +279,61 @@ export async function searchArticlesByTag(
  */
 export function getArticleId(article: Article): string | null {
   return article?.id ? String(article.id) : null;
+}
+
+/** Whether this is an article's address on publico.pt, and safe to read. */
+function isArticlePage(url: string): boolean {
+  try {
+    const { protocol, hostname, pathname } = new URL(url);
+    return (
+      protocol === "https:" &&
+      (hostname === "publico.pt" || hostname.endsWith(".publico.pt")) &&
+      // robots.txt asks every automated reader to stay off the search page.
+      !pathname.startsWith("/pesquisa")
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Fetch an article's public page, as a visitor who isn't signed in gets it.
+ * Only for the one article the user asked to read, never ahead of time.
+ */
+export async function fetchArticlePage(url: string): Promise<string> {
+  const context = "Unable to load article";
+
+  try {
+    if (!isArticlePage(url)) {
+      throw new FeedError(
+        `${context}: ${url} is not on publico.pt`,
+        "This address can't be read in Raycast.",
+      );
+    }
+
+    const response = await fetch(url, {
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      headers: { ...REQUEST_HEADERS, Accept: "text/html" },
+      credentials: "omit",
+    });
+
+    // The firewall answers with an empty 202 that only a browser can solve.
+    if (response.status === 202 || response.headers.has("x-amzn-waf-action")) {
+      throw new FeedError(
+        `${context}: blocked by Público's firewall`,
+        "Público only opens this page in a browser right now.",
+      );
+    }
+    if (!response.ok) {
+      throw new FeedError(
+        `${context}: HTTP ${response.status} ${response.statusText}`,
+        `Público returned HTTP ${response.status}.`,
+      );
+    }
+    return await response.text();
+  } catch (error) {
+    throw classifyError(error, context);
+  }
 }
 
 // Fetch article detail by ID
