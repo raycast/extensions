@@ -236,7 +236,7 @@
     }
   ],
   "ai": {
-    "instructions": "Ardia is a browser with profiles. Use list-profiles to resolve profile names to ids before other tools. Prefer specific tools; use the call-method tool (method 'methods' lists everything) for anything else. To summarize a page or answer questions about it, call get-tab-contents (no tab for the page the user is looking at); never answer from a tab title or URL alone. If the text ends with \"[truncated]\", say the answer is based on the start of the page.",
+    "instructions": "Ardia is a browser with profiles. Use list-profiles to resolve profile names to ids before other tools. Prefer specific tools; use the call-method tool (method 'methods' lists everything) for anything else. To summarize a page or answer questions about it, call list-tabs, pick the tab (the one marked current is the page the user is looking at), then call get-tab-contents with its id; never answer from a tab title or URL alone. If the text ends with \"[truncated]\", say the answer is based on the start of the page.",
     "evals": [
       {
         "input": "@ardia which profiles do I have?",
@@ -343,7 +343,34 @@
         "expected": [
           {
             "callsTool": {
-              "name": "get-tab-contents"
+              "name": "list-tabs"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@ardia summarize the page I am on",
+        "mocks": {
+          "list-tabs": [
+            {
+              "id": "tab-7",
+              "profile": "default",
+              "url": "https://example.com/article",
+              "title": "Example article",
+              "pinned": null,
+              "group": null,
+              "active": true,
+              "current": true
+            }
+          ]
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-tab-contents",
+              "arguments": {
+                "tab": "tab-7"
+              }
             }
           }
         ]
