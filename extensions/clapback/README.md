@@ -41,7 +41,6 @@ In the grid:
 - **Caption Font:** Auto (picked per template), Impact or TikTok.
 - **Caption Layout:** text on the picture, or one caption in a white strip above it.
 - **Add the clapback.meme credit:** a small credit in the corner of each meme.
-- **API URL** and **Developer Key:** leave as they are.
 
 ## Privacy
 
