@@ -15,6 +15,11 @@ import {
 } from "../utils/article";
 import { TRANSPARENT_PIXEL } from "../utils/sidePhoto";
 import { opensArticlesInRaycast } from "../preferences";
+import {
+  COPY_TITLE_SHORTCUT,
+  COPY_URL_SHORTCUT,
+  REFRESH_SHORTCUT,
+} from "../shortcuts";
 import { ReadArticle } from "./ReadArticle";
 import { MAX_TAGS, SUMMARY_PLACEHOLDER, UNTITLED_ARTICLE } from "../constants";
 
@@ -158,18 +163,18 @@ function ArticleListItemComponent({
           <Action.CopyToClipboard
             title="Copy URL"
             content={articleUrl}
-            shortcut={{ modifiers: ["cmd"], key: "c" }}
+            shortcut={COPY_URL_SHORTCUT}
           />
           <Action.CopyToClipboard
             title="Copy Title"
             content={cleanTitle}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
+            shortcut={COPY_TITLE_SHORTCUT}
           />
           <Action
             title="Refresh"
             icon={Icon.RotateClockwise}
             onAction={onRefresh}
-            shortcut={{ modifiers: ["cmd"], key: "r" }}
+            shortcut={REFRESH_SHORTCUT}
           />
         </ActionPanel>
       }

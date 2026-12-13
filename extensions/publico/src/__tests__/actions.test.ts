@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = process.cwd();
@@ -34,5 +34,18 @@ describe("action panel", () => {
 
   it("drops the unreachable savedSummary prop", () => {
     expect(source()).not.toContain("savedSummary");
+  });
+});
+
+describe("shortcuts", () => {
+  it("names the keys for macOS and Windows in every component", () => {
+    // Raycast can't tell what a bare "cmd" means on Windows.
+    const folder = join(ROOT, "src", "components");
+    const bare = readdirSync(folder).filter((file) =>
+      /shortcut=\{\{\s*modifiers/.test(
+        readFileSync(join(folder, file), "utf8"),
+      ),
+    );
+    expect(bare).toEqual([]);
   });
 });

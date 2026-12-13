@@ -3,6 +3,7 @@ import { usePromise } from "@raycast/utils";
 import { fetchArticlePage } from "../api/client";
 import { Article } from "../api/type";
 import { UNTITLED_ARTICLE } from "../constants";
+import { COPY_TITLE_SHORTCUT, COPY_URL_SHORTCUT } from "../shortcuts";
 import {
   cleanDescription,
   DEFAULT_METADATA_PLACEHOLDER,
@@ -54,12 +55,12 @@ export function ReadArticle({ article }: { article: Article }) {
           <Action.CopyToClipboard
             title="Copy URL"
             content={url}
-            shortcut={{ modifiers: ["cmd"], key: "c" }}
+            shortcut={COPY_URL_SHORTCUT}
           />
           <Action.CopyToClipboard
             title="Copy Title"
             content={title}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
+            shortcut={COPY_TITLE_SHORTCUT}
           />
         </ActionPanel>
       }

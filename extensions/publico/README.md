@@ -48,6 +48,8 @@ Select an article in any list to see its details, then use one of these actions:
 
 If you'd rather go straight to publico.pt, set `Open Articles In` to `Browser` in the extension's preferences. `Enter` and `Cmd Enter` then swap.
 
+On Windows, press `Ctrl` instead of `Cmd`.
+
 ### Reading an article
 
 `Read Article` shows what Público shows a visitor who isn't signed in. A free article appears in full. One for subscribers stops where Público stops it, with a link to continue on publico.pt. Press `Enter` in either one to open it in your browser.

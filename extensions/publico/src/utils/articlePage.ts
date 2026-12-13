@@ -87,7 +87,7 @@ function photoMarkdown(raw: string | undefined): string | null {
 }
 
 /** Put marks around text, leaving outer spaces outside: "**bem** agora". */
-function wrap(text: string, mark: string): string {
+function wrap(text: string, before: string, after = before): string {
   const inner = text.trim();
   if (!inner) {
     return text;
@@ -95,9 +95,9 @@ function wrap(text: string, mark: string): string {
   const start = text.indexOf(inner);
   return (
     text.slice(0, start) +
-    mark +
+    before +
     inner +
-    mark +
+    after +
     text.slice(start + inner.length)
   );
 }
@@ -231,7 +231,7 @@ class Converter {
     }
     if (tag === "a") {
       const url = webAddress(node.getAttribute("href"));
-      return url && text.trim() ? `[${text.trim()}](${url})` : text;
+      return url ? wrap(text, "[", `](${url})`) : text;
     }
     return text;
   }

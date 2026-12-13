@@ -48,6 +48,13 @@ describe("parseArticlePage text", () => {
     ).toBe("[um](https://www.publico.pt/b) dois três");
   });
 
+  it("keeps spaces outside the links", () => {
+    // "Veja[esta](…)agora" would join the words.
+    expect(text('<p>Veja<a href="/a"> esta notícia </a>agora.</p>')).toBe(
+      "Veja [esta notícia](https://www.publico.pt/a) agora.",
+    );
+  });
+
   it("keeps the words of inline tags it does not know", () => {
     expect(
       text('<p>A <span class="concept-word">espécie</span> vive.</p>'),
