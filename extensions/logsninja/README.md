@@ -2,11 +2,13 @@
 
 See your [LogsNinja](https://logsninja.com) metrics at a glance in Raycast's Root Search.
 
+LogsNinja is a freemium service. The free plan covers one project, up to 3 members and 3,000 events a month; paid plans add more events, projects and members. See [the pricing](https://logsninja.com/en/#pricing).
+
 ![The Metrics widget in Root Search](media/widget.png)
 
 ## Requirements
 
-A [LogsNinja](https://logsninja.com) account, the free plan is enough. Metrics are sent to LogsNinja with its API, see [the documentation](https://logsninja.com/docs).
+A [LogsNinja](https://logsninja.com) account, on the free plan or a paid one. Metrics are sent to LogsNinja with its API, see [the documentation](https://logsninja.com/en/docs).
 
 ## Widget
 
