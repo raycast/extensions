@@ -1,5 +1,14 @@
 # Apple Photos Changelog
 
+## [Browse] - {PR_MERGE_DATE}
+
+- Items grouped by date as in Photos: Today, Yesterday, the days of the past week, then months
+- Scroll for more: your latest items go back through your whole library, and search results come a page at a time
+- More filters: Live Photos, Portraits, Selfies, Panoramas, Slo-mo and Time-lapse, your albums and the people you named
+- Filenames and dates typed as `2024`, `2024-05` or `2024-05-17` match at once, while Photos searches
+- Larger and Smaller Thumbnails (⌘+ and ⌘−), remembered between launches
+- A List layout with each item's details beside it (preference Layout)
+
 ## [Preview and Details] - 2026-12-13
 
 - Show Details (⌘I): the item larger, with its date, camera, lens and exposure, dimensions and size, place, people, albums, title and caption

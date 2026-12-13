@@ -27,10 +27,20 @@ export type AssetActionsProps = {
   /** The item has something for Quick Look to show (a grid item's `quickLook`). */
   quickLook?: boolean;
   onRefresh?: () => void;
+  /** Actions on the view rather than the item, shown with Refresh. */
+  viewActions?: ReactNode;
 };
 
 /** What can be done with an item, the same in the grid and in its details. */
-export function AssetActions({ asset, previousApp, place, details, quickLook, onRefresh }: AssetActionsProps) {
+export function AssetActions({
+  asset,
+  previousApp,
+  place,
+  details,
+  quickLook,
+  onRefresh,
+  viewActions,
+}: AssetActionsProps) {
   return (
     <ActionPanel>
       <ActionPanel.Section>
@@ -79,14 +89,17 @@ export function AssetActions({ asset, previousApp, place, details, quickLook, on
         ) : null}
         {quickLook ? <Action.ToggleQuickLook shortcut={Keyboard.Shortcut.Common.ToggleQuickLook} /> : null}
       </ActionPanel.Section>
-      {onRefresh ? (
+      {onRefresh || viewActions ? (
         <ActionPanel.Section>
-          <Action
-            title="Refresh"
-            icon={Icon.ArrowClockwise}
-            shortcut={Keyboard.Shortcut.Common.Refresh}
-            onAction={onRefresh}
-          />
+          {viewActions}
+          {onRefresh ? (
+            <Action
+              title="Refresh"
+              icon={Icon.ArrowClockwise}
+              shortcut={Keyboard.Shortcut.Common.Refresh}
+              onAction={onRefresh}
+            />
+          ) : null}
         </ActionPanel.Section>
       ) : null}
     </ActionPanel>
