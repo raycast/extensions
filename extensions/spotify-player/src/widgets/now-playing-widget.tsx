@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Icon, Widget, open } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
 import { findCatalogArtwork, loadSpotifyPlayback, WidgetSetupRequired } from "./spotify-playback";
 import { togglePlayback } from "../togglePlayPause";
@@ -22,18 +22,6 @@ export default function SpotifyPlayerWidget() {
     onError: () => {},
   });
 
-  // Raycast needs the initial loading signal, but fast polls should keep the empty state visible.
-  const [showLoading, setShowLoading] = useState(true);
-  useEffect(() => {
-    if (!isLoading) {
-      setShowLoading(false);
-      return;
-    }
-
-    const timer = setTimeout(() => setShowLoading(true), 250);
-    return () => clearTimeout(timer);
-  }, [isLoading]);
-
   // Only search the catalog when Spotify has no artwork for the track. It stays out of `isLoading`, so a slow
   // search never holds back play/pause changes.
   const { data: catalogArtwork } = useCachedPromise(
@@ -42,11 +30,29 @@ export default function SpotifyPlayerWidget() {
     { execute: Boolean(playback && !playback.media.artwork), onError: () => {} },
   );
 
-  // Raycast keeps the widget running while its card is visible, so follow playback while it's on screen.
+  const idle = playback === null && !error;
   useEffect(() => {
-    const timer = setInterval(revalidate, 2_000);
-    return () => clearInterval(timer);
-  }, [revalidate]);
+    if (isLoading) return;
+
+    let cancelled = false;
+    let checking = false;
+    const timer = setInterval(async () => {
+      if (checking) return;
+      // Revalidating hides the empty state. Only refresh it when playback starts or the check fails.
+      if (idle) {
+        checking = true;
+        const result = await loadSpotifyPlayback().catch(() => undefined);
+        checking = false;
+        if (cancelled || result === null) return;
+      }
+      revalidate();
+    }, 2_000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [idle, isLoading, revalidate]);
 
   const perform = async (command: PlaybackCommand) => {
     try {
@@ -102,7 +108,7 @@ export default function SpotifyPlayerWidget() {
   );
   return (
     <Widget.Media
-      isLoading={isLoading && showLoading}
+      isLoading={isLoading}
       media={
         playback
           ? {
