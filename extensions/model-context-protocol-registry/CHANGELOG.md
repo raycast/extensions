@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add ClawGuard MCP Server] - 2026-12-13
+
+- Add ClawGuard to the official registry: a zero-dependency security scanner for AI agent infrastructure that audits harness configs, MCP server definitions, and SKILL.md skills. Local stdio server via `npx -p github:ApatheticMioz/clawguard clawguard-mcp`; also runs as a CLI and a GitHub Action.
+
 ## [Add CareerBoom MCP Server] - 2026-12-13
 
 - Add CareerBoom to the official registry: AI job search workspace with 93 tools across career profile, live job search and role match scoring, ATS-optimized resumes and cover letters, apply tracker, interview calendar, recruiter mailbox, and auto apply. Hosted Streamable HTTP server at https://mcp.careerboom.ai with OAuth 2.1 sign-in (PKCE, dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

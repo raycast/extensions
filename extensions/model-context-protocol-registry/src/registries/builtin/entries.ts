@@ -8662,4 +8662,15 @@ export const COMMUNITY_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-efile-mock"],
     },
   },
+  {
+    name: "clawguard",
+    title: "ClawGuard",
+    description:
+      "Security scanner for AI agent infrastructure: audits harness configs (Claude Code, Codex, Cursor, and more), MCP server definitions, and SKILL.md skills for plaintext credentials, unpinned or typosquatted packages, curl-piped installs, permission wildcards, and risky hooks. Also runs as a CLI and a GitHub Action. Local stdio server.",
+    homepage: "https://apatheticmioz.github.io/clawguard/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "-p", "github:ApatheticMioz/clawguard", "clawguard-mcp"],
+    },
+  },
 ];
