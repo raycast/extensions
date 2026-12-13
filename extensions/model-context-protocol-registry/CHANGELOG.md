@@ -4,6 +4,50 @@
 
 - Add Tanqory Store and Partners with native HTTP connections in Raycast and a pinned local OAuth proxy fallback for other clients. Both endpoints require Tanqory sign-in and account-specific access.
 
+## [Add CareerBoom MCP Server] - 2026-12-13
+
+- Add CareerBoom to the official registry: AI job search workspace with 93 tools across career profile, live job search and role match scoring, ATS-optimized resumes and cover letters, apply tracker, interview calendar, recruiter mailbox, and auto apply. Hosted Streamable HTTP server at https://mcp.careerboom.ai with OAuth 2.1 sign-in (PKCE, dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add PerspecTask MCP Server] - 2026-12-13
+
+- Add PerspecTask to the official registry: create and update tasks across day to lifetime deadlines, track time, log KPIs, read history and link pull requests. Hosted Streamable HTTP server at https://api.perspectask.com/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add ThingWeave MCP Server] - 2026-12-13
+
+- Add ThingWeave to the official registry: save hardware requirements, sourced research and build plans across AI sessions in your authorized ThingWeave workspace. Hosted Streamable HTTP server at https://thingweave.com/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add All AI Data API MCP Server] - 2026-12-13
+
+- Add All AI Data API to the official registry: hosted tools for documents, PDFs, codes and data (over 1,100 tools). Hosted Streamable HTTP server at https://allai-api.allaihq.workers.dev/mcp with a direct HTTP connection in Raycast and an mcp-remote fallback for other clients. 3 free calls a day; then one-time prepaid credits or x402 in USDC on Base.
+
+## [Add Discord MCP (PaSympa)] - 2026-12-13
+
+- Add Discord MCP (PaSympa) to the community registry: read and send messages, moderate members, and manage roles, channels, permissions, forums, webhooks and scheduled events in your Discord servers through your own bot. 108 tools; mass actions run as a dry run by default. Local stdio server `@pasympa/discord-mcp` from npm (MIT) that needs Node.js 22+ and a Discord bot token. Not affiliated with Discord.
+
+## [Add Launch Videos MCP Server] - 2026-12-13
+
+- Add Launch Videos to the official registry: make a launch video teaser for a software product from its website (plan, storyboard, key stills and an opening clip). Hosted Streamable HTTP server at https://launchvideos.app/mcp without credentials, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Elaichi MCP Server] - 2026-12-13
+
+- Add Elaichi to the official registry: a hosted MCP gateway that reaches 1300+ apps, such as Salesforce, HubSpot and Slack, with each person's own permissions and an audit log. Hosted Streamable HTTP server at https://api.elaichi.ai/mcp with OAuth sign-in (PKCE, dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Devplan MCP Server] - 2026-12-13
+
+- Add Devplan (devplan.com) to the official registry: product memory for AI agents covering what customers asked for, what the team decided and what shipped, with every answer traced to its source. Hosted Streamable HTTP server at https://app.devplan.com/api/v1/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Daiku MCP Server] - 2026-12-13
+
+- Add Daiku to the official registry: your own browser in the cloud, logged in to your sites, which your AI assistant uses to do whole jobs and which holds anything that pays, buys, sends or deletes until you approve it. Hosted Streamable HTTP server at https://daiku.ai/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add PublishQ MCP Server] - 2026-12-13
+
+- Add PublishQ to the official registry: schedule and publish social media posts to YouTube, TikTok, X, LinkedIn, Instagram, Facebook, Threads and Bluesky, manage media, accounts and workspaces, and read analytics and usage. Hosted Streamable HTTP server at https://publishq.com/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add SendForMe MCP Server] - 2026-12-13
+
+- Add SendForMe to the official registry: SendForMe lets your AI agent mail real paper letters: it writes the letter or takes your PDF, and SendForMe prints it, mails it by USPS First-Class or Certified Mail, and tracks it. Hosted Streamable HTTP server at https://sendforme.co/mcp with OAuth 2.1 sign-in (dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Paid per letter from prepaid credit: $2.49 First-Class, $10.99 Certified, printing and postage included. No subscription or monthly fee.
+
 ## [Add Neuro Home and NeurLead AI CRM MCP Servers] - 2026-12-11
 
 - Add Neuro Home (book, track, move or cancel a home repair or handyman visit from your AI assistant) and NeurLead AI CRM (run a home-service business CRM from your AI assistant) to the official registry. Both are hosted Streamable HTTP servers with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
@@ -239,6 +283,10 @@
 ## [Add BadgeBeacon MCP Server] - 2026-12-08
 
 - Add BadgeBeacon to the official registry: verify certificates, validate Open Badges, and issue Ed25519-signed digital credentials. Hosted remote MCP server at https://api.badgebeacon.com/api/mcp with a direct HTTP connection in Raycast and an `@badgebeacon/mcp` (npx) fallback for other clients. Free 14-day trial (10 certificates, no credit card); Starter $99/year (200/year); Core $19/month (200/month); no free tier.
+
+## [Add Graviola MCP Server] - 2026-12-08
+
+- Add Graviola to the official registry: professional profile search, recruiting and B2B prospecting, project shortlists, available work contact data, and authorized email outreach. Hosted Streamable HTTP server at https://mcp.graviola.dev/api/mcp with OAuth sign-in, a direct HTTP connection in Raycast, and an `mcp-remote` fallback for other clients.
 
 ## [Update Glasp entry] - 2026-12-08
 
