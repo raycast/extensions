@@ -4,6 +4,14 @@
 
 - Add the hosted Lead Scorer MCP server for market monitoring, LinkedIn scheduling, prospect scoring and sales opportunities. Connect with OAuth over Streamable HTTP, with an `mcp-remote` fallback for other clients.
 
+## [Add Devplan MCP Server] - 2026-12-13
+
+- Add Devplan (devplan.com) to the official registry: product memory for AI agents covering what customers asked for, what the team decided and what shipped, with every answer traced to its source. Hosted Streamable HTTP server at https://app.devplan.com/api/v1/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Daiku MCP Server] - 2026-12-13
+
+- Add Daiku to the official registry: your own browser in the cloud, logged in to your sites, which your AI assistant uses to do whole jobs and which holds anything that pays, buys, sends or deletes until you approve it. Hosted Streamable HTTP server at https://daiku.ai/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add PublishQ MCP Server] - 2026-12-13
 
 - Add PublishQ to the official registry: schedule and publish social media posts to YouTube, TikTok, X, LinkedIn, Instagram, Facebook, Threads and Bluesky, manage media, accounts and workspaces, and read analytics and usage. Hosted Streamable HTTP server at https://publishq.com/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
