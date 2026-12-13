@@ -1,5 +1,5 @@
 import { usePinnedObjects } from "../use-pins";
-import { Action, ActionPanel, Grid, Icon, List, getPreferenceValues } from "@raycast/api";
+import { Action, ActionPanel, Color, Grid, Icon, List, getPreferenceValues } from "@raycast/api";
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useMemo, useState } from "react";
 import { getObjectScreenshotUrls, getObjectThumbnailUrls, listObjects } from "../api";
@@ -201,7 +201,7 @@ export function ObjectList(props: {
         key={`grid:${datasetKey}`}
         columns={mediaGridColumns}
         aspectRatio="4/3"
-        fit={Grid.Fit.Fill}
+        fit={props.topOfMind ? Grid.Fit.Contain : Grid.Fit.Fill}
         filtering={false}
         isLoading={isLoading}
         onSearchTextChange={setSearchText}
@@ -225,7 +225,11 @@ export function ObjectList(props: {
           const thumbnailUrl = thumbnailUrls[item.id];
           const screenshotUrl = screenshotUrls[item.id];
           const preview = props.topOfMind
-            ? (thumbnailUrl ?? screenshotUrl ?? (getObjectKind(item) === "note" ? "note-card.svg" : "saved-card.svg"))
+            ? (thumbnailUrl ??
+              screenshotUrl ?? {
+                source: getObjectKind(item) === "note" ? Icon.Pencil : Icon.Bookmark,
+                tintColor: Color.SecondaryText,
+              })
             : getObjectPreviewSource(item, { screenshotUrl, thumbnailUrl });
 
           return (
