@@ -89,6 +89,24 @@
       "description": "Where New Project creates notes, relative to the tasks folder. Leave empty for the top level."
     },
     {
+      "name": "dateFormat",
+      "type": "dropdown",
+      "title": "Date Format",
+      "required": false,
+      "default": "emoji",
+      "description": "How dates are written on new and edited tasks. Both formats are always read, and a task keeps the format it already uses.",
+      "data": [
+        {
+          "title": "Emoji (📅 2026-12-15)",
+          "value": "emoji"
+        },
+        {
+          "title": "Dataview ([due:: 2026-12-15])",
+          "value": "dataview"
+        }
+      ]
+    },
+    {
       "name": "taskCreationDate",
       "type": "checkbox",
       "label": "Append creation date to new tasks",

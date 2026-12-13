@@ -4,6 +4,7 @@ import { parseCommaSeparatedValues } from "./string/string.service";
 import { findProjects, ProjectQuery } from "./captureTask.service";
 import { scanTasks } from "./tasks.service";
 import { OpenWith, parseOpenWith } from "./opener";
+import { DateFormat, setDateFormat } from "./dateMarkers";
 
 /** Extension-level preferences shared by every command and widget. */
 export interface TaskSettings {
@@ -20,6 +21,8 @@ export interface TaskSettings {
   openWith: OpenWith;
   /** Days until a new waiting task's follow-up; null for no default */
   waitingFollowUpDays: number | null;
+  /** How new dates are written; both formats are always read */
+  dateFormat: DateFormat;
 }
 
 function waitingDays(value: string): number | null {
@@ -29,6 +32,8 @@ function waitingDays(value: string): number | null {
 
 export function getTaskSettings(): TaskSettings {
   const p = getPreferenceValues<Preferences>();
+  const dateFormat: DateFormat = p.dateFormat === "dataview" ? "dataview" : "emoji";
+  setDateFormat(dateFormat);
   return {
     folder: p.tasksFolder || "",
     inboxNotePath: p.inboxNotePath || "Inbox.md",
@@ -40,6 +45,7 @@ export function getTaskSettings(): TaskSettings {
     excludedFolders: parseCommaSeparatedValues(p.excludedFolders ?? ""),
     openWith: parseOpenWith(p.openWith),
     waitingFollowUpDays: waitingDays(p.waitingFollowUp || "3"),
+    dateFormat,
   };
 }
 

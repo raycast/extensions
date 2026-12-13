@@ -2,6 +2,7 @@ import { promises as fs } from "fs";
 import path from "path";
 import { DateTime } from "luxon";
 import YAML from "yaml";
+import { dateToken } from "./dateMarkers";
 import { fenceTracker } from "./fence";
 import { updateNote } from "./noteWrite";
 import { parsedYAMLFrontmatter } from "./frontmatter";
@@ -132,15 +133,15 @@ function isoDate(date: Date): string {
   return DateTime.fromJSDate(date).toISODate() ?? "";
 }
 
-/** Builds an Obsidian Tasks-style line (scheduled, due, created markers) plus notes as child bullets. */
+/** Builds an Obsidian Tasks-style line (scheduled, due, created dates) plus notes as child bullets. */
 export function formatTask(input: TaskInput): string {
   const title = input.title.trim().replace(/\s*\r?\n\s*/g, " ");
   if (!title) throw new Error("Enter a task before saving.");
 
   let line = `- [ ] ${title}`;
-  if (input.when) line += ` ⏳ ${isoDate(input.when)}`;
-  if (input.due) line += ` 📅 ${isoDate(input.due)}`;
-  if (input.created) line += ` ➕ ${isoDate(input.created)}`;
+  if (input.when) line += ` ${dateToken("scheduled", isoDate(input.when))}`;
+  if (input.due) line += ` ${dateToken("due", isoDate(input.due))}`;
+  if (input.created) line += ` ${dateToken("created", isoDate(input.created))}`;
 
   const notes = (input.notes ?? "")
     .split(/\r?\n/)

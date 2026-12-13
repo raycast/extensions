@@ -19,6 +19,7 @@ Tasks are Markdown checkboxes with [Obsidian Tasks](https://publish.obsidian.md/
 
 - **When:** `⏳` (scheduled) or `🛫` (start)
 - **Deadline:** `📅`
+- **Dataview format:** set **Date Format** to Dataview to write `[scheduled:: 2026-12-12] [due:: 2026-12-15]` instead. Both formats are always read, and a task keeps the format it already uses.
 - **Waiting For:** a `#waiting` tag; the When date is the follow-up day
 - **Projects:** notes whose frontmatter has `type: project` (both configurable). Create one from Capture Task's project menu with **New Project…** (saved in `Projects/` by default). Tasks with no project go to the inbox note (`Inbox.md` by default).
 

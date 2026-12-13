@@ -1,24 +1,14 @@
 import { promises as fs } from "fs";
 import path from "path";
 import { DateTime } from "luxon";
+import { ANY_MARKER, dateToken, FIELDS, lineFormat, markerSource } from "./dateMarkers";
+import type { DateField } from "./dateMarkers";
 import { fenceTracker } from "./fence";
 import { updateNote } from "./noteWrite";
 import { parsedYAMLFrontmatter } from "./frontmatter";
 import { getMarkdownFilePaths } from "./taskRoot";
 import { ensureNote, insertTask, isOpenProject, ProjectQuery, resolveNote, TaskPosition } from "./captureTask.service";
 
-/** Obsidian Tasks markers. Kept as data: this is the format the files already use. */
-export const MARKERS = {
-  start: "🛫",
-  scheduled: "⏳",
-  due: "📅",
-  created: "➕",
-  done: "✅",
-  cancelled: "❌",
-} as const;
-type DateField = keyof typeof MARKERS;
-
-const DATE = "(\\d{4}-\\d{2}-\\d{2})";
 const TASK_LINE = /^(\s*)([-*+]|\d+[.)])\s+\[([ xX-])\]\s?(.*)$/;
 const URL_REGEX = /\b[a-zA-Z][a-zA-Z0-9.+-]+:\/\/[^\s)>\]]+/g;
 
@@ -83,15 +73,12 @@ function indentWidth(line: string): number {
 }
 
 function readMarker(text: string, field: DateField): string | undefined {
-  return text.match(new RegExp(`${MARKERS[field]}\\uFE0F?\\s*${DATE}`, "u"))?.[1];
+  const match = text.match(new RegExp(markerSource(field), "u"));
+  return match?.[1] ?? match?.[2];
 }
 
 function stripMarkers(text: string): string {
-  let out = text;
-  for (const marker of Object.values(MARKERS)) {
-    out = out.replace(new RegExp(`\\s*${marker}\\uFE0F?\\s*${DATE}`, "gu"), "");
-  }
-  return out.trim();
+  return text.replace(new RegExp(`\\s*(?:${ANY_MARKER.source})`, "gu"), "").trim();
 }
 
 /** Index one past the last child line of the item at `index` (lines indented deeper, no blank lines). */
@@ -243,17 +230,14 @@ export function closedToday(task: MarkdownTask, now = today()): boolean {
 }
 
 function setMarker(line: string, field: DateField, value: string | null): string {
-  const re = new RegExp(`\\s*${MARKERS[field]}\\uFE0F?\\s*${DATE}`, "u");
-  const without = line.replace(re, "");
+  const without = line.replace(new RegExp(`\\s*${markerSource(field)}`, "u"), "");
   if (!value) return without;
   // Keep canonical order: start, scheduled, due, then created/done/cancelled.
-  const order: DateField[] = ["start", "scheduled", "due", "created", "done", "cancelled"];
-  const later = order.slice(order.indexOf(field) + 1).map((f) => MARKERS[f]);
-  const idx = later
-    .map((m) => without.search(new RegExp(`\\s*${m}\\uFE0F?\\s*\\d{4}`, "u")))
+  const idx = FIELDS.slice(FIELDS.indexOf(field) + 1)
+    .map((f) => without.search(new RegExp(`\\s*${markerSource(f)}`, "u")))
     .filter((i) => i >= 0)
     .sort((a, b) => a - b)[0];
-  const token = ` ${MARKERS[field]} ${value}`;
+  const token = ` ${dateToken(field, value, lineFormat(line))}`;
   return idx === undefined ? without.trimEnd() + token : without.slice(0, idx) + token + without.slice(idx);
 }
 
@@ -292,9 +276,7 @@ export const lineEdits = {
   setTitle(line: string, title: string): string {
     const match = line.match(TASK_LINE);
     if (!match) return line;
-    const markers = [...match[4].matchAll(new RegExp(`(${Object.values(MARKERS).join("|")})\\uFE0F?\\s*${DATE}`, "gu"))]
-      .map((m) => m[0])
-      .join(" ");
+    const markers = [...match[4].matchAll(ANY_MARKER)].map((m) => m[0]).join(" ");
     return `${match[1]}${match[2]} [${match[3]}] ${title.trim().replace(/\s*\n\s*/g, " ")}${
       markers ? " " + markers : ""
     }`;
