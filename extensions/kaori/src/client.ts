@@ -15,6 +15,8 @@ export const DEFAULT_API_URL = "https://kaori.byungi.dev";
 export const DEBOUNCE_MS = 250;
 export const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 export const SEARCH_LIMIT = 16;
+const MEME_LIMIT = 3;
+const HOME_TTL_MS = 60 * 60 * 1000;
 
 export interface SearchPayload {
   query: string;
@@ -79,7 +81,7 @@ export async function fetchSearch(opts: {
   const locale = opts.locale ?? Intl.DateTimeFormat().resolvedOptions().locale;
   const q = normalizeQuery(opts.rawQuery);
   const safe = q === "" || scrubTelemetryQuery(opts.rawQuery) !== null;
-  const key = `kaori:v2:${baseUrl}:${lang}:${locale}:${limit}:${q}`;
+  const key = `kaori:${q ? "v2" : "home"}:${baseUrl}:${lang}:${locale}:${limit}:${q}`;
 
   if (safe) {
     const hit = readCached(opts.cache, key, now());
@@ -88,14 +90,31 @@ export async function fetchSearch(opts: {
 
   // Forward rawQuery when scrub fails so the Worker applies its identical PII/obfuscation short-circuit.
   const wireQuery = safe ? q : boundedUncacheableQuery(opts.rawQuery);
-  const { mode, items, cacheable } = await requestSearch(wireQuery, lang, limit, {
-    ...opts,
-    baseUrl,
-    locale,
-    doNotTrack: true,
-  });
-  if (safe && cacheable) {
-    opts.cache.set(key, JSON.stringify({ expiresAt: now() + CACHE_TTL_MS, mode, items } satisfies StoredEntry));
+  const options = { ...opts, baseUrl, locale, doNotTrack: true };
+  // A release can fill the entire home feed. Fetch a short preview alongside the regular picks.
+  const [results, preview] = await Promise.all([
+    requestSearch(wireQuery, lang, limit, options),
+    q
+      ? undefined
+      : requestSearch("", lang, MEME_LIMIT, {
+          ...options,
+          home: true,
+          signal: AbortSignal.any([...(opts.signal ? [opts.signal] : []), AbortSignal.timeout(1500)]),
+        }).catch(() => undefined),
+  ]);
+  opts.signal?.throwIfAborted();
+  const { mode } = results;
+  // The home endpoint fills unused slots with ordinary picks. Only named memes belong at the top.
+  const recent = preview?.items.filter((item) => item.meme).slice(0, MEME_LIMIT) ?? [];
+  const items = recent.length
+    ? [
+        ...recent,
+        ...results.items.filter((item) => !recent.some((m) => m.id === item.id || m.text === item.text)),
+      ].slice(0, limit)
+    : results.items;
+  if (safe && results.cacheable && (q || preview?.cacheable)) {
+    const expiresAt = now() + (q ? CACHE_TTL_MS : HOME_TTL_MS);
+    opts.cache.set(key, JSON.stringify({ expiresAt, mode, items } satisfies StoredEntry));
   }
   return { query: q, mode, items, fromCache: false };
 }

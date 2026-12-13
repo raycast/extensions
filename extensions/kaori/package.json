@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "kaori",
   "title": "Kaori – Semantic Kaomoji Search",
-  "description": "Find kaomoji by describing a mood or situation in English, Korean, Japanese, or Chinese, then copy or paste them into any app.",
+  "description": "Search Kaori’s online catalog by describing a reaction in English, Korean, Japanese, or Chinese. Browse new memes and paste a kaomoji into any app.",
   "icon": "command-icon.png",
   "author": "byungi",
   "platforms": [
@@ -17,6 +17,7 @@
     "emoticons",
     "text faces",
     "semantic search",
+    "memes",
     "顔文字",
     "카오모지",
     "颜文字"
@@ -27,7 +28,7 @@
       "name": "search",
       "title": "Search Kaomoji",
       "subtitle": "Kaori",
-      "description": "Describe a mood or situation to find a kaomoji to paste.",
+      "description": "Browse recently added memes or describe a mood to find a kaomoji to paste.",
       "mode": "view"
     }
   ],
@@ -44,7 +45,7 @@
     {
       "name": "lang",
       "title": "Result Language",
-      "description": "Choose the language for categories, tags, and captions. Auto uses your search and Mac locale.",
+      "description": "Choose the language for meme picks, categories, tags, and captions. Auto uses your search and Mac locale.",
       "type": "dropdown",
       "required": false,
       "default": "auto",

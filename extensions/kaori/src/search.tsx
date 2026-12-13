@@ -108,20 +108,15 @@ export default function SearchKaomojiCommand() {
           ? "Semantic (Cached 24h)"
           : "Semantic";
 
-  return (
-    <List
-      filtering={false}
-      isLoading={isLoading}
-      searchText={searchText}
-      onSearchTextChange={setSearchText}
-      searchBarPlaceholder="Describe a mood or situation… (awkward silence, 고마워, あざす)"
-    >
-      <List.Section title={sectionTitle} subtitle={`${items.length}`}>
-        {items.map((item) => (
+  function renderSection(title: string, rows: typeof items) {
+    if (!rows.length) return null;
+    return (
+      <List.Section title={title} subtitle={String(rows.length)}>
+        {rows.map((item) => (
           <List.Item
             key={item.id}
             title={item.text}
-            subtitle={item.tags.slice(0, 4).join(" · ")}
+            subtitle={item.meme ?? item.tags.slice(0, 4).join(" · ")}
             accessories={[
               { tag: item.category_label ?? item.category, tooltip: item.caption || undefined },
               ...(typeof item.score === "number" && mode === "semantic" ? [{ text: item.score.toFixed(2) }] : []),
@@ -146,6 +141,22 @@ export default function SearchKaomojiCommand() {
           />
         ))}
       </List.Section>
+    );
+  }
+
+  const recent = result?.query === "" ? items.filter((item) => item.meme) : [];
+  const remaining = recent.length ? items.filter((item) => !item.meme) : items;
+
+  return (
+    <List
+      filtering={false}
+      isLoading={isLoading}
+      searchText={searchText}
+      onSearchTextChange={setSearchText}
+      searchBarPlaceholder="Describe a mood or situation… (awkward silence, 고마워, あざす)"
+    >
+      {renderSection("Recently Added Memes", recent)}
+      {renderSection(sectionTitle, remaining)}
       <List.EmptyView
         title={isLoading ? "Searching…" : error ? "Search unavailable" : "No matching kaomoji"}
         description={
