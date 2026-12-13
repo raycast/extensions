@@ -48,7 +48,6 @@ export default function YearProgressDetailCommand() {
 
   return (
     <Detail
-      navigationTitle={`${metrics.year} Year Progress · ${yearPercent}`}
       markdown={markdown}
       metadata={
         <Detail.Metadata>
