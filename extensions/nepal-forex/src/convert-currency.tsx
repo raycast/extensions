@@ -9,6 +9,7 @@ import {
   openExtensionPreferences,
   showToast,
   Toast,
+  Keyboard,
 } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useMemo, useState } from "react";
@@ -27,15 +28,10 @@ import {
 } from "./lib/convert";
 import { currencyIcon, currencyLabel, currencyName, formatMoney, formatRate, NPR } from "./lib/currency";
 import { describeAge } from "./lib/dates";
+import { ConverterContext } from "./lib/launch";
 import { MAX_MENU_CURRENCIES, readMenuCurrencies, writeMenuCurrencies } from "./lib/menu-currencies";
 import { commonPreferences } from "./lib/preferences";
 import { BankId, Rate, RateKind } from "./lib/types";
-
-export interface ConverterContext {
-  currency?: string;
-  /** Bank to show first; the user can still switch from the actions. */
-  bank?: BankId;
-}
 
 /** Both rates the bank publishes for the currency. */
 function rateTooltip(rate: Rate, showSmall: boolean): string {
@@ -83,8 +79,10 @@ export default function ConvertCurrency({
 
   const query = useMemo(() => parseQuery(searchText), [searchText]);
   const amount = query?.amount ?? 1;
-  // "100 eur" converts from EUR without touching the dropdown.
+  // "100 eur" converts from EUR without touching the dropdown. A code the bank doesn't publish is rejected
+  // rather than silently converting the dropdown currency instead.
   const typedCode = query?.code && (query.code === NPR || sheetRates.has(query.code)) ? query.code : undefined;
+  const unknownCode = sheet && query?.code && !typedCode ? query.code : undefined;
   const sourceCode = typedCode ?? selectedCode;
   const sourceName = currencyName(sourceCode, sheetRates.get(sourceCode)?.name);
   const invalidInput = searchText.trim() !== "" && !query;
@@ -113,7 +111,7 @@ export default function ConvertCurrency({
 
   const bankName = BANKS[bank].name;
   const activeRate = smallRate === undefined ? rateLabel(kind) : below50 ? SMALL_NOTE_SHORT : LARGE_NOTE_SHORT;
-  // Bank name is already in the navigation title, so the header keeps to date and rate.
+  // Section header: bank, rate in use and the day the rates are from.
   const sectionSubtitle = published
     ? `${published.label}${published.ageDays > 0 ? ` (${describeAge(published.ageDays)})` : ""}`
     : undefined;
@@ -134,13 +132,13 @@ export default function ConvertCurrency({
         <Action
           title="Refresh Rates"
           icon={Icon.ArrowClockwise}
-          shortcut={{ macOS: { modifiers: ["cmd"], key: "r" }, Windows: { modifiers: ["ctrl"], key: "r" } }}
+          shortcut={Keyboard.Shortcut.Common.Refresh}
           onAction={revalidate}
         />
         <Action.OpenInBrowser
           title={`Open ${bankName} Website`}
           url={BANKS[bank].website}
-          shortcut={{ macOS: { modifiers: ["cmd"], key: "o" }, Windows: { modifiers: ["ctrl"], key: "o" } }}
+          shortcut={Keyboard.Shortcut.Common.Open}
         />
         <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
       </ActionPanel.Section>
@@ -153,7 +151,6 @@ export default function ConvertCurrency({
       filtering={false}
       searchText={searchText}
       onSearchTextChange={setSearchText}
-      navigationTitle={`Convert Currency — ${bankName}`}
       searchBarPlaceholder={`Amount in ${sourceName}, e.g. 1600, 2.5k or 100 usd`}
       searchBarAccessory={
         <List.Dropdown tooltip="Convert From" value={selectedCode} onChange={setSelectedCode}>
@@ -198,12 +195,19 @@ export default function ConvertCurrency({
           description="Examples: 1600 · 1,250.50 · 2.5k · 1l · 1cr · 100 usd"
           actions={<ActionPanel>{commonActions}</ActionPanel>}
         />
+      ) : unknownCode ? (
+        <List.EmptyView
+          icon={{ source: Icon.QuestionMarkCircle, tintColor: Color.Orange }}
+          title={`${bankName} doesn't publish ${unknownCode}`}
+          description="Check the currency code, pick a currency from the dropdown or choose another rate source from the actions."
+          actions={<ActionPanel>{commonActions}</ActionPanel>}
+        />
       ) : (
         <List.Section
           title={`${formatMoney(amount, sourceCode, 0)} ${sourceCode}`}
           subtitle={
             sheet
-              ? [activeRate, sectionSubtitle && `Rates of ${sectionSubtitle}`].filter(Boolean).join(" • ")
+              ? [bankName, activeRate, sectionSubtitle && `Rates of ${sectionSubtitle}`].filter(Boolean).join(" • ")
               : undefined
           }
         >
@@ -229,19 +233,13 @@ export default function ConvertCurrency({
                       <Action.CopyToClipboard
                         title="Copy with Currency"
                         content={formatted}
-                        shortcut={{
-                          macOS: { modifiers: ["cmd", "shift"], key: "c" },
-                          Windows: { modifiers: ["ctrl", "shift"], key: "c" },
-                        }}
+                        shortcut={Keyboard.Shortcut.Common.Copy}
                       />
                       <Action.Paste content={plain} />
                       <Action
                         title={`Convert from ${row.code}`}
                         icon={Icon.Switch}
-                        shortcut={{
-                          macOS: { modifiers: ["cmd"], key: "s" },
-                          Windows: { modifiers: ["ctrl"], key: "s" },
-                        }}
+                        shortcut={Keyboard.Shortcut.Common.Save}
                         onAction={() => {
                           setSelectedCode(row.code);
                           setSearchText(query ? String(Number(row.value.toFixed(4))) : "");

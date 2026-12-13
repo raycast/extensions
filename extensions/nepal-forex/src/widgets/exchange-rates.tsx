@@ -1,17 +1,10 @@
-import {
-  Action,
-  ActionPanel,
-  getPreferenceValues,
-  Icon,
-  launchCommand,
-  LaunchType,
-  openExtensionPreferences,
-  Widget,
-} from "@raycast/api";
+import { Action, ActionPanel, getPreferenceValues, Icon, openExtensionPreferences, Widget } from "@raycast/api";
 import { useRateSheet } from "../hooks/use-rate-sheet";
 import { BANKS } from "../lib/banks";
 import { buyLabel, rateHover } from "../lib/convert";
 import { currencyIcon, formatRate } from "../lib/currency";
+import { ratesOfLabel } from "../lib/dates";
+import { openConverter } from "../lib/launch";
 import { parseCodeList } from "../lib/preferences";
 import { BankId, Rate } from "../lib/types";
 
@@ -38,51 +31,56 @@ export default function ExchangeRatesWidget() {
   const codes = typed.length > 0 ? typed : DEFAULT_CODES;
   const bankInfo = BANKS[bank];
 
-  const { sheet, rates, isLoading, error, revalidate } = useRateSheet(bank, { silent: true });
+  const { sheet, rates, published, isLoading, error, revalidate } = useRateSheet(bank, { silent: true });
 
   const shown = codes
     .map((code) => rates.get(code))
     .filter((r): r is Rate => Boolean(r))
     .slice(0, MAX_ITEMS);
 
-  const openConverter = (code?: string) =>
-    launchCommand({
-      name: "convert-currency",
-      type: LaunchType.UserInitiated,
-      context: code ? { currency: code } : undefined,
-    });
+  const ratesOf = ratesOfLabel(published);
+  const openConverterFor = (code?: string) => openConverter({ bank, ...(code ? { currency: code } : {}) });
 
   return (
     <Widget.List
-      isLoading={isLoading && !sheet}
+      isLoading={isLoading}
       layout="rows"
       actions={
         <ActionPanel>
-          <Action title="Convert Currency" icon={Icon.Calculator} onAction={() => openConverter()} />
+          <Action title="Convert Currency" icon={Icon.Calculator} onAction={() => openConverterFor()} />
           <Action title="Refresh Rates" icon={Icon.ArrowClockwise} onAction={revalidate} />
           <Action.OpenInBrowser title={`Open ${bankInfo.name} Website`} url={bankInfo.website} />
           <Action title="Configure Widget" icon={Icon.Gear} onAction={openExtensionPreferences} />
         </ActionPanel>
       }
     >
-      {error && !sheet ? (
-        <Widget.EmptyState title={`${bankInfo.name} rates unavailable`} subtitle={error.message} />
-      ) : sheet && shown.length === 0 ? (
-        <Widget.EmptyState
-          title="No matching currencies"
-          subtitle={`${bankInfo.name} doesn't publish ${codes.join(", ")}. Enter other currency codes in the widget settings.`}
-        />
-      ) : null}
+      <Widget.EmptyState
+        title={error ? `${bankInfo.name} rates unavailable` : sheet ? "No matching currencies" : "Loading rates"}
+        subtitle={
+          error
+            ? error.message
+            : sheet
+              ? `${bankInfo.name} doesn't publish ${codes.join(", ")}. Enter other currency codes in the widget settings.`
+              : `Fetching the latest ${bankInfo.name} rates.`
+        }
+      />
       {shown.map((rate) => (
         <Widget.List.Item
           key={rate.code}
           id={rate.code}
-          icon={{ value: currencyIcon(rate.code), tooltip: rateHover(rate, false) }}
+          icon={{
+            value: currencyIcon(rate.code),
+            tooltip: [rateHover(rate, false), ratesOf].filter(Boolean).join("\n"),
+          }}
           title={title(rate)}
           subtitle={subtitle(rate)}
           actions={
             <ActionPanel>
-              <Action title={`Convert ${rate.code}`} icon={Icon.Calculator} onAction={() => openConverter(rate.code)} />
+              <Action
+                title={`Convert ${rate.code}`}
+                icon={Icon.Calculator}
+                onAction={() => openConverterFor(rate.code)}
+              />
               <Action.CopyToClipboard title={`Copy ${buyLabel(rate)} Rate`} content={String(rate.buy)} />
               <Action.CopyToClipboard title="Copy Selling Rate" content={String(rate.sell)} />
             </ActionPanel>

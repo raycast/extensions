@@ -47,3 +47,9 @@ export function describeAge(ageDays: number): string {
   if (ageDays === 1) return "yesterday";
   return `${ageDays} days old`;
 }
+
+/** `Rates of Fri, 11 Dec 2026 · 10:00 AM (yesterday)`: which day the rates are from, for tooltips. */
+export function ratesOfLabel(published: PublishedInfo | undefined): string | undefined {
+  if (!published) return undefined;
+  return `Rates of ${published.label}${published.ageDays > 0 ? ` (${describeAge(published.ageDays)})` : ""}`;
+}

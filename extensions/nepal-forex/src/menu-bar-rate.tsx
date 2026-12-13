@@ -3,11 +3,10 @@ import {
   Color,
   getPreferenceValues,
   Icon,
-  launchCommand,
-  LaunchType,
   MenuBarExtra,
   openCommandPreferences,
   showHUD,
+  Keyboard,
 } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useRateSheet } from "./hooks/use-rate-sheet";
@@ -15,6 +14,7 @@ import { BANKS } from "./lib/banks";
 import { rateLabel, rateValue } from "./lib/convert";
 import { currencyIcon, formatRate } from "./lib/currency";
 import { describeAge } from "./lib/dates";
+import { openConverter } from "./lib/launch";
 import { readMenuCurrencies, MAX_MENU_CURRENCIES } from "./lib/menu-currencies";
 import { commonPreferences } from "./lib/preferences";
 import { Rate, RateKind } from "./lib/types";
@@ -27,14 +27,6 @@ function shortDay(label: string): string {
 async function copy(value: number, label: string) {
   await Clipboard.copy(String(value));
   await showHUD(`Copied ${label} ${formatRate(value)}`);
-}
-
-function convert(code?: string) {
-  return launchCommand({
-    name: "convert-currency",
-    type: LaunchType.UserInitiated,
-    context: code ? { currency: code } : undefined,
-  });
 }
 
 export default function MenuBarRate() {
@@ -99,7 +91,7 @@ export default function MenuBarRate() {
                 <MenuBarExtra.Item
                   icon={Icon.Calculator}
                   title={`Convert ${rate.code}…`}
-                  onAction={() => convert(rate.code)}
+                  onAction={() => openConverter({ bank, currency: rate.code })}
                 />
               }
             />
@@ -111,23 +103,17 @@ export default function MenuBarRate() {
         <MenuBarExtra.Item
           title="Convert Currency…"
           icon={Icon.Calculator}
-          shortcut={{ modifiers: ["cmd"], key: "k" }}
-          onAction={() => convert(featured?.code)}
+          onAction={() => openConverter({ bank, ...(featured ? { currency: featured.code } : {}) })}
         />
         <MenuBarExtra.Item
           title="Refresh"
           icon={Icon.ArrowClockwise}
-          shortcut={{ modifiers: ["cmd"], key: "r" }}
+          shortcut={Keyboard.Shortcut.Common.Refresh}
           onAction={revalidate}
         />
       </MenuBarExtra.Section>
       <MenuBarExtra.Section>
-        <MenuBarExtra.Item
-          title="Settings…"
-          icon={Icon.Gear}
-          shortcut={{ modifiers: ["cmd"], key: "," }}
-          onAction={openCommandPreferences}
-        />
+        <MenuBarExtra.Item title="Settings…" icon={Icon.Gear} onAction={openCommandPreferences} />
       </MenuBarExtra.Section>
     </MenuBarExtra>
   );

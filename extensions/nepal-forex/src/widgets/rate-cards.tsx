@@ -1,17 +1,10 @@
-import {
-  Action,
-  ActionPanel,
-  getPreferenceValues,
-  Icon,
-  launchCommand,
-  LaunchType,
-  openExtensionPreferences,
-  Widget,
-} from "@raycast/api";
+import { Action, ActionPanel, getPreferenceValues, Icon, openExtensionPreferences, Widget } from "@raycast/api";
 import { useRateSheet } from "../hooks/use-rate-sheet";
 import { BANKS } from "../lib/banks";
 import { buyLabel, rateHover } from "../lib/convert";
 import { formatRate, inNrbOrder } from "../lib/currency";
+import { openConverter } from "../lib/launch";
+import { ratesOfLabel } from "../lib/dates";
 import { commonPreferences, parseCodeList } from "../lib/preferences";
 import { Rate } from "../lib/types";
 
@@ -46,33 +39,31 @@ export default function RateCardsWidget() {
 
   // Banks skip weekends and holidays, so only flag rates older than a day as stale.
   const stale = (published?.ageDays ?? 0) > 1;
-  const openConverter = (code?: string) =>
-    launchCommand({
-      name: "convert-currency",
-      type: LaunchType.UserInitiated,
-      context: code ? { currency: code } : undefined,
-    });
+  const ratesOf = ratesOfLabel(published);
+  const openConverterFor = (code?: string) => openConverter({ bank, ...(code ? { currency: code } : {}) });
 
   return (
     <Widget.Stats
-      isLoading={isLoading && !sheet}
+      isLoading={isLoading}
       actions={
         <ActionPanel>
-          <Action title="Convert Currency" icon={Icon.Calculator} onAction={() => openConverter()} />
+          <Action title="Convert Currency" icon={Icon.Calculator} onAction={() => openConverterFor()} />
           <Action title="Refresh Rates" icon={Icon.ArrowClockwise} onAction={revalidate} />
           <Action.OpenInBrowser title={`Open ${bankInfo.name} Website`} url={bankInfo.website} />
           <Action title="Configure Widget" icon={Icon.Gear} onAction={openExtensionPreferences} />
         </ActionPanel>
       }
     >
-      {error && !sheet ? (
-        <Widget.EmptyState title={`${bankInfo.name} rates unavailable`} subtitle={error.message} />
-      ) : sheet && cards.length === 0 ? (
-        <Widget.EmptyState
-          title="No matching currencies"
-          subtitle={`${bankInfo.name} doesn't publish these currencies. Enter other currency codes in the widget settings.`}
-        />
-      ) : null}
+      <Widget.EmptyState
+        title={error ? `${bankInfo.name} rates unavailable` : sheet ? "No matching currencies" : "Loading rates"}
+        subtitle={
+          error
+            ? error.message
+            : sheet
+              ? `${bankInfo.name} doesn't publish these currencies. Enter other currency codes in the widget settings.`
+              : `Fetching the latest ${bankInfo.name} rates.`
+        }
+      />
       {cards.map((rate) => (
         <Widget.Stats.Item
           key={rate.code}
@@ -80,10 +71,14 @@ export default function RateCardsWidget() {
           title={cardTitle(rate)}
           value={`Rs ${formatRate(rate.buy)}`}
           isStale={stale}
-          tooltip={rateHover(rate, showSmall)}
+          tooltip={[rateHover(rate, showSmall), ratesOf].filter(Boolean).join("\n")}
           actions={
             <ActionPanel>
-              <Action title={`Convert ${rate.code}`} icon={Icon.Calculator} onAction={() => openConverter(rate.code)} />
+              <Action
+                title={`Convert ${rate.code}`}
+                icon={Icon.Calculator}
+                onAction={() => openConverterFor(rate.code)}
+              />
               <Action.CopyToClipboard title={`Copy ${buyLabel(rate)} Rate`} content={String(rate.buy)} />
               <Action.CopyToClipboard title="Copy Selling Rate" content={String(rate.sell)} />
             </ActionPanel>

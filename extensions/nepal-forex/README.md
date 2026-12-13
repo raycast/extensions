@@ -34,11 +34,11 @@ Choose **Buying Rate** or **Selling Rate** for the menu bar in the command's set
 
 ### Exchange Rate Cards
 
-Big rate cards — `Rs 190.51` over `GBP → NPR` — from your Rate Source bank. Enter up to 12 currency codes in the widget settings (default `USD, EUR, GBP, AUD`); your Primary Currency comes first. Hover a card for buying and selling rates.
+Big rate cards — `Rs 190.51` over `GBP → NPR` — from your Rate Source bank. Enter up to 12 currency codes in the widget settings (default `USD, EUR, GBP, AUD`); your Primary Currency comes first. Hover a card for buying and selling rates and the day they're from.
 
 ### Foreign Exchange Rates
 
-Nepal Rastra Bank's official rates, whatever your Rate Source. Each row shows `Rs buying / selling`, in the order you type the codes (default `USD, EUR, GBP, AUD, SGD, JPY`, up to 12).
+Nepal Rastra Bank's official rates, whatever your Rate Source. Each row shows `Rs buying / selling` (hover the flag for the day the rates are from), in the order you type the codes (default `USD, EUR, GBP, AUD, SGD, JPY`, up to 12).
 
 ## Settings
 
@@ -57,4 +57,4 @@ Some currencies are quoted per 10 or 100 units (e.g. `10 JPY`, `100 KRW`); conve
 
 ## Disclaimer
 
-Rates are read from each bank's public website and are for information only. Confirm with the bank before making a transaction. This extension isn't affiliated with any of the banks.
+Rates are read from each bank's public website (Nepal Rastra Bank's public forex API, the data behind NMB's forex page, and Laxmi Sunrise's forex page) and are for information only. Confirm with the bank before making a transaction. This extension isn't affiliated with any of the banks.
