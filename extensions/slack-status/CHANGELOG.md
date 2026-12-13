@@ -1,6 +1,6 @@
 # Slack Status Change
 
-## [Multiple Workspaces] - {PR_MERGE_DATE}
+## [Multiple Workspaces] - 2026-12-13
 
 - Connect additional Slack workspaces with **Manage Workspaces** (`⌘ + ⇧ + W`) and set, clear, or pause notifications in all of them at once
 - Choose which workspaces get status updates; the choice is remembered
