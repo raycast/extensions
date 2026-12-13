@@ -412,6 +412,12 @@
       ]
     },
     {
+      "name": "convertTaskDatesCommand",
+      "title": "Convert Task Dates",
+      "description": "Rewrite every task's dates in Emoji or Dataview format.",
+      "mode": "view"
+    },
+    {
       "name": "showTodayTasksCommand",
       "title": "Show Today",
       "description": "Tasks starting or due today, plus overdue and completed today.",
