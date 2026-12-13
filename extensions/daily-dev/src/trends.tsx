@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Detail, Icon, Keyboard, openExtensionPreferences } from "@raycast/api";
 import { useFetch } from "@raycast/utils";
-import { API_BASE, authHeaders, parseResponse, Trends } from "./lib/api";
+import { API_BASE, authHeaders, errorMessage, parseResponse, Trends } from "./lib/api";
 
 export default function Command() {
   const { data, isLoading, error, revalidate } = useFetch(`${API_BASE}/trends/`, {
@@ -13,7 +13,7 @@ export default function Command() {
   return (
     <Detail
       isLoading={isLoading}
-      markdown={failed ? `## Could not load the developer trends\n\n${error?.message ?? ""}` : markdown}
+      markdown={failed ? `## Could not load the developer trends\n\n${error ? errorMessage(error) : ""}` : markdown}
       actions={
         <ActionPanel>
           {failed ? (

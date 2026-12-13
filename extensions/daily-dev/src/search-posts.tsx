@@ -1,4 +1,5 @@
 import { List } from "@raycast/api";
+import { useCachedState } from "@raycast/utils";
 import { useState } from "react";
 import { PostList } from "./components/PostList";
 import { usePosts } from "./lib/usePosts";
@@ -13,7 +14,7 @@ const TIME_RANGES = [
 
 export default function Command() {
   const [query, setQuery] = useState("");
-  const [time, setTime] = useState("");
+  const [time, setTime] = useCachedState("search-time", "");
   const trimmed = query.trim();
   const { data, isLoading, pagination, error, revalidate } = usePosts(
     "/search/posts",
@@ -35,7 +36,7 @@ export default function Command() {
       emptyTitle={trimmed.length > 1 ? "No posts found" : "Search daily.dev"}
       emptyDescription={trimmed.length > 1 ? "Try other words or a wider time range." : "Type at least two characters."}
       searchBarAccessory={
-        <List.Dropdown tooltip="Published" storeValue onChange={setTime}>
+        <List.Dropdown tooltip="Published" value={time} onChange={setTime}>
           {TIME_RANGES.map((range) => (
             <List.Dropdown.Item key={range.title} title={range.title} value={range.value} />
           ))}

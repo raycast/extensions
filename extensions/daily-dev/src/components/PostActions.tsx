@@ -31,6 +31,13 @@ export function PostActions({ post, isBookmarked, isShowingDetail, onToggleDetai
       await removeBookmark(post.id);
       toast.style = Toast.Style.Success;
       toast.title = "Bookmark removed";
+      toast.primaryAction = {
+        title: "Undo",
+        onAction: async (undoToast) => {
+          undoToast.hide();
+          await save();
+        },
+      };
       onChanged?.();
     } catch (error) {
       toast.hide();
@@ -42,15 +49,17 @@ export function PostActions({ post, isBookmarked, isShowingDetail, onToggleDetai
     <ActionPanel>
       <ActionPanel.Section>
         <Action.OpenInBrowser title={post.url ? "Open Article" : "Open Post"} url={postLink(post)} />
-        <Action.OpenInBrowser
-          title="Open Discussion"
-          icon={Icon.Bubble}
-          url={post.commentsPermalink}
-          shortcut={{
-            macOS: { modifiers: ["cmd", "shift"], key: "d" },
-            Windows: { modifiers: ["ctrl", "shift"], key: "d" },
-          }}
-        />
+        {post.url ? (
+          <Action.OpenInBrowser
+            title="Open Discussion"
+            icon={Icon.Bubble}
+            url={post.commentsPermalink}
+            shortcut={{
+              macOS: { modifiers: ["cmd", "shift"], key: "d" },
+              Windows: { modifiers: ["ctrl", "shift"], key: "d" },
+            }}
+          />
+        ) : null}
         {onToggleDetail && (
           <Action
             title={isShowingDetail ? "Hide Details" : "Show Details"}
@@ -77,11 +86,13 @@ export function PostActions({ post, isBookmarked, isShowingDetail, onToggleDetai
             onAction={save}
           />
         )}
-        <Action.CopyToClipboard
-          title="Copy Article Link"
-          content={postLink(post)}
-          shortcut={Keyboard.Shortcut.Common.Copy}
-        />
+        {post.url ? (
+          <Action.CopyToClipboard
+            title="Copy Article Link"
+            content={post.url}
+            shortcut={Keyboard.Shortcut.Common.Copy}
+          />
+        ) : null}
         <Action.CopyToClipboard
           title="Copy Discussion Link"
           content={post.commentsPermalink}

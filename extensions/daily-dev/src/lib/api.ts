@@ -98,6 +98,12 @@ export async function parseResponse<T>(response: Response): Promise<T> {
   throw new DailyDevError(detail || `daily.dev returned ${response.status} ${response.statusText}`, response.status);
 }
 
+/** Errors from the API already read well; anything else is a network failure before daily.dev answered. */
+export function errorMessage(error: Error): string {
+  if (error instanceof DailyDevError) return error.message;
+  return `Could not reach daily.dev. Check your connection and try again. (${error.message})`;
+}
+
 export function postsUrl(path: string, params: Record<string, string | number | undefined>, cursor?: string | null) {
   const url = new URL(`${API_BASE}${path}`);
   for (const [key, value] of Object.entries(params)) {
@@ -121,6 +127,7 @@ export async function removeBookmark(postId: string): Promise<void> {
     method: "DELETE",
     headers: authHeaders(),
   });
-  if (response.status === 204) return;
+  // 404 means the bookmark is already gone, which is the outcome the user asked for.
+  if (response.status === 204 || response.status === 404) return;
   await parseResponse<unknown>(response);
 }

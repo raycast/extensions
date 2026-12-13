@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Color, Icon, Keyboard, List, openExtensionPreferences } from "@raycast/api";
-import { useState } from "react";
-import { Post, TOKEN_SETTINGS_URL } from "../lib/api";
+import { useMemo, useState } from "react";
+import { errorMessage, Post, TOKEN_SETTINGS_URL } from "../lib/api";
 import { postMarkdown, postTitle, relativeDate } from "../lib/format";
 import { PostActions } from "./PostActions";
 
@@ -23,6 +23,14 @@ interface Props {
 
 export function PostList(props: Props) {
   const [isShowingDetail, setIsShowingDetail] = useState(false);
+  // Feeds are paginated by cursor and a post can show up on two pages; React keys must stay unique.
+  const posts = useMemo(() => {
+    const byId = new Map<string, Post>();
+    for (const post of props.posts) {
+      if (!byId.has(post.id)) byId.set(post.id, post);
+    }
+    return [...byId.values()];
+  }, [props.posts]);
 
   return (
     <List
@@ -35,11 +43,11 @@ export function PostList(props: Props) {
       filtering={props.filtering}
       searchBarAccessory={props.searchBarAccessory}
     >
-      {props.error && !props.isLoading ? (
+      {props.isLoading ? null : props.error ? (
         <List.EmptyView
           icon={{ source: Icon.Warning, tintColor: Color.Red }}
           title="Could not load posts"
-          description={props.error.message}
+          description={errorMessage(props.error)}
           actions={
             <ActionPanel>
               {props.onRetry && (
@@ -58,7 +66,7 @@ export function PostList(props: Props) {
       ) : (
         <List.EmptyView icon="extension-icon.png" title={props.emptyTitle} description={props.emptyDescription} />
       )}
-      {props.posts.map((post) => (
+      {posts.map((post) => (
         <List.Item
           key={post.id}
           icon={post.source?.image ? { source: post.source.image } : Icon.Document}
