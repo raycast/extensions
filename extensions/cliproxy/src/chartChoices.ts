@@ -1,4 +1,5 @@
 import { providerTitle } from "./providers";
+import { displayWindowLabel } from "./windowLabels";
 export type ChartChoice = {
   value: string;
   title: string;
@@ -27,7 +28,7 @@ export function chartChoices(providers: string[], windows: string[]): ChartChoic
     })),
     ...windows.map((window) => ({
       value: `window:${window}`,
-      title: window,
+      title: displayWindowLabel(window),
       group: "Quota Window",
       icon: "window" as const,
     })),

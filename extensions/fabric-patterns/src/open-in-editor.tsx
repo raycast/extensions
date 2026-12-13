@@ -1,4 +1,5 @@
-import { Action, closeMainWindow, Icon, type Keyboard, showToast, Toast } from "@raycast/api";
+import { Action, closeMainWindow, Icon, type Keyboard } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { execFile } from "node:child_process";
 import { openInEditorArgv } from "../lib/macos";
 import { errorText } from "./deliver";
@@ -16,7 +17,7 @@ export function OpenInEditor({ target, shortcut }: { target: string; shortcut?: 
       onAction={() => {
         const [cmd, args] = openInEditorArgv(target);
         execFile(cmd, args, async (err) => {
-          if (err) await showToast({ style: Toast.Style.Failure, title: "Couldn't open it", message: errorText(err) });
+          if (err) await showFailureToast(err, { title: "Couldn't open it", message: errorText(err) });
           else await closeMainWindow();
         });
       }}

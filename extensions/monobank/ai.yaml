@@ -71,7 +71,7 @@ evals:
             amount: 500
             result: 10.88
             rateType: sell
-            quote: "1 USD = 45.9495 UAH"
+            quote: "1 USD = 45.95 UAH"
             ratesDate: "2026-11-09T09:05"
         stale: false
         updatedAt: "2026-11-09T09:10:00.000Z"
@@ -97,7 +97,7 @@ evals:
             amount: 15
             result: 13.36
             rateType: sell
-            quote: "1 EUR = 1.123 USD"
+            quote: "1 EUR = 1.12 USD"
             ratesDate: "2026-11-09T09:05"
         stale: false
         updatedAt: "2026-11-09T09:10:00.000Z"

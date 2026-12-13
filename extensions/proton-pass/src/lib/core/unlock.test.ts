@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { CommandDescriptor } from "./exec";
-import { checkLockState, unlockCommandLine, unlockSession } from "./unlock";
+import { checkLockState, typeCode, UNLOCK_ARGS, unlockCommandLine, unlockSession } from "./unlock";
 import { PassCliError } from "../types";
 
 const fakeCli = resolve("src/lib/testing/fake-pass-cli.mjs");
@@ -64,6 +64,12 @@ test(
     );
   },
 );
+
+test("nothing but the code is typed: the end of the input could come before it, as an empty code", onMac, async () => {
+  const run = await typeCode(fakeCommand("unlock-echo"), UNLOCK_ARGS, LOCK_CODE);
+  assert.ok(run.output.includes(LOCK_CODE), run.output);
+  assert.ok(!run.output.includes("^D"), run.output);
+});
 
 test("a session that isn't locked anymore, or has no lock anymore, needs no code", onMac, async () => {
   const started = Date.now();

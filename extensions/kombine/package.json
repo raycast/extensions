@@ -1,0 +1,115 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "kombine",
+  "title": "Kombine",
+  "description": "Search, add, complete and reschedule Kombine tasks with Today and quick add; requires a Kombine account and personal access token.",
+  "icon": "extension-icon.png",
+  "author": "adam_swiderski",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "keywords": [
+    "todo",
+    "to-do",
+    "task manager",
+    "pomodoro"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "today",
+      "title": "Today",
+      "subtitle": "Kombine",
+      "description": "Overdue and today's open tasks.",
+      "keywords": [
+        "due",
+        "overdue",
+        "todo"
+      ],
+      "mode": "view"
+    },
+    {
+      "name": "tasks",
+      "title": "Search Tasks",
+      "subtitle": "Kombine",
+      "description": "Search all open tasks by title, description and tags.",
+      "keywords": [
+        "find",
+        "todo"
+      ],
+      "mode": "view"
+    },
+    {
+      "name": "quick-add",
+      "title": "Quick Add Task",
+      "subtitle": "Kombine",
+      "description": "Add a task from one line: #tag, !high/!med/!low, today/tomorrow.",
+      "keywords": [
+        "new",
+        "todo"
+      ],
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "title",
+          "placeholder": "Buy milk #home !high tomorrow",
+          "type": "text",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "create-task",
+      "title": "Create Task",
+      "subtitle": "Kombine",
+      "description": "Create a task with priority, energy, due date and tags.",
+      "keywords": [
+        "new",
+        "todo"
+      ],
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "token",
+      "title": "Personal Access Token",
+      "description": "Create one at https://app.kombine.dev, Settings > Account > Personal access tokens, with Tasks read & write.",
+      "type": "password",
+      "required": true,
+      "placeholder": "kmb_pat_…"
+    },
+    {
+      "name": "apiUrl",
+      "title": "API URL",
+      "description": "Kombine API base URL.",
+      "type": "textfield",
+      "required": false,
+      "default": "https://api.kombine.dev/v1",
+      "placeholder": "https://api.kombine.dev/v1"
+    }
+  ],
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.2",
+    "typescript": "~6.0.3"
+  }
+}

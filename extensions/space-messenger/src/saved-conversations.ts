@@ -5,13 +5,16 @@ import type { Person, Space } from "./webex";
 const accountKey = "webex-conversation-account";
 const conversationsPrefix = "webex-conversations:";
 
-export type DirectContact = Person & { lastMessageAt?: number };
+const missingAvatarLifetime = 24 * 60 * 60_000;
+
+export type DirectContact = Person & { lastMessageAt?: number; avatarMissing?: boolean };
 export type DirectRoomCheck = { lastActivity?: string; lastMessageAt?: number; person?: Person };
 export type SavedConversations = {
   people: DirectContact[];
   spaces: Space[];
   directRooms: Map<string, DirectRoomCheck>;
   lastSync: number;
+  lastRecentSync: number;
 };
 
 function accountPrefix(accountId: string): string {
@@ -112,21 +115,45 @@ export async function readSavedConversations(accountId: string, signal?: AbortSi
     const lastMessageAt = Math.max(previous?.lastMessageAt ?? 0, person.lastMessageAt ?? 0);
     people.set(person.id, { ...previous, ...person, lastMessageAt });
   }
-  for (const [id, { url }] of readEntries<{ url: string }>(entries, `${prefix}avatar:`)) {
+  for (const [id, { url, checkedAt }] of readEntries<{ url?: string | null; checkedAt?: number }>(
+    entries,
+    `${prefix}avatar:`,
+  )) {
     const person = people.get(id);
-    if (person && url) people.set(id, { ...person, avatar: url });
+    if (!person) continue;
+    if (typeof url === "string" && url) {
+      people.set(id, { ...person, avatar: url });
+    } else if (url === null && typeof checkedAt === "number" && Date.now() - checkedAt < missingAvatarLifetime) {
+      people.set(id, { ...person, avatarMissing: true });
+    }
   }
 
   const lastSync = values[`${prefix}last-sync`];
-  return { people: [...people.values()], spaces, directRooms, lastSync: typeof lastSync === "number" ? lastSync : 0 };
+  const lastRecentSync = values[`${prefix}last-recent-sync`];
+  return {
+    people: [...people.values()],
+    spaces,
+    directRooms,
+    lastSync: typeof lastSync === "number" ? lastSync : 0,
+    lastRecentSync: typeof lastRecentSync === "number" ? lastRecentSync : 0,
+  };
 }
 
 export async function saveJoinedSpaces(accountId: string, spaces: Space[]) {
   await saveForAccount(
     accountId,
-    spaces.map(({ id, title, type, lastActivity, created, errors }) => [
+    spaces.map(({ id, title, avatar, type, lastActivity, created, isAnnouncementOnly, isReadOnly, errors }) => [
       `space:${id}`,
-      { id, title: errors?.title ? undefined : title, type, lastActivity, created },
+      {
+        id,
+        title: errors?.title ? undefined : title,
+        avatar,
+        type,
+        lastActivity,
+        created,
+        isAnnouncementOnly,
+        isReadOnly,
+      },
     ]),
   );
 }
@@ -140,8 +167,8 @@ export async function saveDirectRoomMessageTime(accountId: string, roomId: strin
   await saveForAccount(accountId, [[`message-time:${roomId}`, sentAt]]);
 }
 
-export async function saveContactAvatar(accountId: string, personId: string, url: string) {
-  await saveForAccount(accountId, [[`avatar:${personId}`, { url }]]);
+export async function saveContactAvatar(accountId: string, personId: string, url: string | null) {
+  await saveForAccount(accountId, [[`avatar:${personId}`, { url, checkedAt: Date.now() }]]);
 }
 
 export async function saveDirectRoomCheck(accountId: string, roomId: string, check: DirectRoomCheck) {
@@ -153,4 +180,8 @@ export async function finishConversationSync(accountId: string, removedSpaces: S
   const removed = removedSpaces.map(({ id }) => `space:${id}`);
   await Promise.all(removed.map((key) => LocalStorage.removeItem(prefix + key).catch(() => undefined)));
   await saveForAccount(accountId, [["last-sync", Date.now()]]);
+}
+
+export async function finishRecentConversationSync(accountId: string, startedAt: number) {
+  await saveForAccount(accountId, [["last-recent-sync", startedAt]]);
 }

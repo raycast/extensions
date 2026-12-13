@@ -1,6 +1,7 @@
 import { Action, ActionPanel, Form, Icon, open, showToast, Toast } from "@raycast/api";
-import { FormValidation, useForm } from "@raycast/utils";
-import { LIBRARY_PAGE, slashtype, SlashtypeError } from "./api";
+import { FormValidation, useForm, usePromise } from "@raycast/utils";
+import { currentKey, LIBRARY_PAGE, slashtype, SlashtypeError } from "./api";
+import { Connect } from "./connect";
 
 type Values = { keyword: string; name: string; text: string };
 
@@ -13,7 +14,7 @@ function keywordProblem(value: string | undefined): string | undefined {
   return undefined;
 }
 
-export default function Command(props: { onCreated?: () => void }) {
+function CreateSnippetForm(props: { onCreated?: () => void }) {
   const { handleSubmit, itemProps, reset } = useForm<Values>({
     async onSubmit(values) {
       const keyword = values.keyword.trim();
@@ -66,4 +67,11 @@ export default function Command(props: { onCreated?: () => void }) {
       />
     </Form>
   );
+}
+
+export default function Command(props: { onCreated?: () => void }) {
+  const { data: key, isLoading, revalidate } = usePromise(currentKey, []);
+  if (isLoading) return <Form isLoading />;
+  if (!key) return <Connect onConnected={revalidate} />;
+  return <CreateSnippetForm {...props} />;
 }

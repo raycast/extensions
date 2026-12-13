@@ -27,7 +27,8 @@ export function spaceLink(roomId: string): string {
 }
 
 export function chatLink(email: string): string {
-  return `webexteams://im?email=${encodeURIComponent(email)}`;
+  // Webex's desktop deep link expects the @ in an email address literally.
+  return `webexteams://im?email=${encodeURIComponent(email).replace(/%40/gi, "@")}`;
 }
 
 export function plainTextMarkdown(text: string): string {

@@ -36,8 +36,8 @@ export function readCachedArticles(limit: number): Article[] | undefined {
   }
 }
 
-export async function refreshArticleCache(limit: number): Promise<Article[]> {
-  const articles = await fetchArticles(limit);
+export async function refreshArticleCache(limit: number, signal?: AbortSignal): Promise<Article[]> {
+  const articles = await fetchArticles(limit, signal);
   const cached: CachedArticles = {
     articles: articles.map((article) => ({ ...article, publishedAt: article.publishedAt.toISOString() })),
     updatedAt: new Date().toISOString(),
