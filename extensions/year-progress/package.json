@@ -5,6 +5,9 @@
   "description": "Track your year with a dot grid and see how many days and weeks remain.",
   "icon": "extension-icon.png",
   "author": "jony",
+  "platforms": [
+    "macOS"
+  ],
   "categories": [
     "Productivity"
   ],
