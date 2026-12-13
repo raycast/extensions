@@ -1,19 +1,22 @@
 import * as PodsControlCli from "../cli/client";
 import { type SubtitleRevision } from "../commands/launch-context";
+import { recordSettledConfirmedStateReports, type SettledConfirmedStateReport } from "../confirmed-state/write";
 import { conversationAwarenessSubtitle, listeningModeSubtitle } from "../features/presentation";
 import { publishCommandSubtitle, resetCommandSubtitle, withSubtitleOperation } from "../subtitles/coordination";
-import type { ConversationAwarenessState, ListeningModes } from "../features/types";
+import type { ConfirmedStateReport, ConversationAwarenessState, ListeningModes } from "../features/types";
 
-async function refreshCommandSubtitle<State>(
-  readState: () => Promise<State>,
-  publishState: (state: State | null, revision?: SubtitleRevision) => Promise<void>,
-  revision?: SubtitleRevision,
-): Promise<void> {
+async function settleConfirmedStateReport<State>(
+  requestConfirmedStateReport: () => Promise<ConfirmedStateReport<State>>,
+): Promise<SettledConfirmedStateReport<State>> {
   try {
-    await publishState(await readState(), revision);
-  } catch {
-    await publishState(null, revision);
+    return { status: "fulfilled", value: await requestConfirmedStateReport() };
+  } catch (error) {
+    return { status: "rejected", reason: error };
   }
+}
+
+function extractConfirmedState<State>(settledReport: SettledConfirmedStateReport<State>): State | null {
+  return settledReport.status === "fulfilled" ? settledReport.value.state : null;
 }
 
 export async function publishListeningModeSubtitle(
@@ -41,7 +44,9 @@ export async function publishConversationAwarenessSubtitle(
 export async function refreshListeningModeSubtitle(): Promise<void> {
   try {
     await withSubtitleOperation("listening-mode", async (revision) => {
-      await refreshCommandSubtitle(PodsControlCli.getListeningMode, publishListeningModeSubtitle, revision);
+      const settledListeningModeReport = await settleConfirmedStateReport(PodsControlCli.getListeningMode);
+      recordSettledConfirmedStateReports({ listeningMode: settledListeningModeReport });
+      await publishListeningModeSubtitle(extractConfirmedState(settledListeningModeReport), revision);
     });
   } catch (error) {
     console.error("Failed to coordinate listening-mode refresh", error);
@@ -51,11 +56,11 @@ export async function refreshListeningModeSubtitle(): Promise<void> {
 export async function refreshConversationAwarenessSubtitle(): Promise<void> {
   try {
     await withSubtitleOperation("conversation-awareness", async (revision) => {
-      await refreshCommandSubtitle(
+      const settledConversationAwarenessReport = await settleConfirmedStateReport(
         PodsControlCli.getConversationAwareness,
-        publishConversationAwarenessSubtitle,
-        revision,
       );
+      recordSettledConfirmedStateReports({ conversationAwareness: settledConversationAwarenessReport });
+      await publishConversationAwarenessSubtitle(extractConfirmedState(settledConversationAwarenessReport), revision);
     });
   } catch (error) {
     console.error("Failed to coordinate Conversation Awareness refresh", error);
