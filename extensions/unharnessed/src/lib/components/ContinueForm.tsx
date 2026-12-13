@@ -4,7 +4,7 @@ import path from "path";
 import type { ContinueMode } from "@/lib/cli";
 import { RunDetail } from "@/lib/components/RunDetail";
 import { ThinkingDropdown } from "@/lib/components/ThinkingDropdown";
-import { formatTokens } from "@/lib/format";
+import { ALERT_TEXT_MAX, formatTokens, oneLine } from "@/lib/format";
 import { displayPath } from "@/lib/platform";
 import { type ThinkingLevel, getSettings, parsePositiveInteger } from "@/lib/preferences";
 import {
@@ -101,7 +101,9 @@ function TargetForm({ target, onContinued, isRoot }: FormProps & { target: Conti
         const lines = [
           `Folder: ${target.cwd}`,
           `Session: ${target.sessionId}`,
-          ...previewMessages(target, choice, settings).map((message, index) => `Message ${index + 1}: ${message}`),
+          ...previewMessages(target, choice, settings).map(
+            (message, index) => `Message ${index + 1}: ${oneLine(message, ALERT_TEXT_MAX)}`,
+          ),
         ];
         const confirmed = await confirmAlert({
           title: "Continue in the background?",

@@ -13,6 +13,7 @@ import {
 import { showFailureToast } from "@raycast/utils";
 import type { ReactNode } from "react";
 import { ContinueRunForm } from "@/lib/components/ContinueForm";
+import { ALERT_TEXT_MAX, oneLine } from "@/lib/format";
 import { editorName, openInEditor, openTranscript, resumeInTerminal } from "@/lib/handoff";
 import { fileManagerName } from "@/lib/platform";
 import { canContinue } from "@/lib/runs/continue";
@@ -69,7 +70,7 @@ export function RunActions({ run, onChange, primary, transcriptAction, continueA
   async function stop() {
     const confirmed = await confirmAlert({
       title: "Stop this run?",
-      message: `${run.meta.objective}\n\nThe agent and every command it started are stopped.`,
+      message: `${oneLine(run.meta.objective, ALERT_TEXT_MAX)}\n\nThe agent and every command it started are stopped.`,
       primaryAction: { title: "Stop Run", style: Alert.ActionStyle.Destructive },
     });
     if (!confirmed) return;
