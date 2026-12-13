@@ -10,16 +10,15 @@ import {
   Image,
   Keyboard,
   List,
-  Toast,
   confirmAlert,
   getPreferenceValues,
-  showToast,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { EnginePreference, engineSettings } from "../lib/ai-engines.js";
 import { StoredChat, deleteAllChats, deleteChat, loadChats } from "../lib/chat-store.js";
 import { isEarlierPostChat, linkKindOf, visibleChats } from "../lib/link-loader.js";
 import { LinkKind } from "../lib/link-context.js";
-import { errorText, escapeMarkdown, plural, withoutImages } from "../lib/format.js";
+import { escapeMarkdown, plural, withoutImages } from "../lib/format.js";
 import { hostOf, safeImageUrl } from "../lib/kinds.js";
 import { isValidUrl, normalizeUrl } from "../utils.js";
 import { EngineNotice, useEngineStatus } from "./engine-notice.js";
@@ -60,27 +59,44 @@ function chatMarkdown(chat: StoredChat): string {
     .join("\n\n");
 }
 
-function EarlierPostChats({ items }: { items: StoredChat[] }) {
-  const [chats, setChats] = useState(items);
-  async function remove(key: string) {
+async function removeChat(chat: StoredChat, onDeleted: (remaining: StoredChat[]) => void) {
+  if (
+    await confirmAlert({
+      title: "Delete this chat?",
+      message: `This permanently deletes all questions and answers in “${chat.title}”.`,
+      icon: Icon.Trash,
+      primaryAction: { title: "Delete Chat", style: Alert.ActionStyle.Destructive },
+    })
+  ) {
     try {
-      setChats((await deleteChat(key)).filter(isEarlierPostChat));
+      onDeleted(await deleteChat(chat.key));
     } catch (error) {
-      await showToast({ style: Toast.Style.Failure, title: "Couldn't delete the chat", message: errorText(error) });
+      await showFailureToast(error, { title: "Couldn't delete the chat" });
     }
   }
+}
+
+function EarlierPostChats({ items }: { items: StoredChat[] }) {
+  const [chats, setChats] = useState(items);
+  const updateArchive = (remaining: StoredChat[]) => setChats(remaining.filter(isEarlierPostChat));
   return (
     <List navigationTitle="Earlier Post Chats" isShowingDetail={chats.length > 0}>
       <List.EmptyView title="No Earlier Post Chats" />
       {chats.map((chat) => {
         const text = chat.turns.map((turn) => `${turn.question}\n\n${turn.answer}`).join("\n\n");
+        const markdown = chat.turns
+          .map(
+            (turn) =>
+              `**Question**\n\n${escapeMarkdown(turn.question)}\n\n**Answer**\n\n${escapeMarkdown(turn.answer)}`,
+          )
+          .join("\n\n---\n\n");
         return (
           <List.Item
             key={chat.key}
             title={chat.title}
             icon={Icon.SpeechBubble}
             accessories={[{ date: new Date(chat.updatedAt) }]}
-            detail={<List.Item.Detail markdown={escapeMarkdown(text)} />}
+            detail={<List.Item.Detail markdown={markdown} />}
             actions={
               <ActionPanel>
                 <Action.CopyToClipboard title="Copy Conversation" content={text} />
@@ -88,7 +104,8 @@ function EarlierPostChats({ items }: { items: StoredChat[] }) {
                   title="Delete Chat"
                   icon={Icon.Trash}
                   style={Action.Style.Destructive}
-                  onAction={() => remove(chat.key)}
+                  shortcut={Keyboard.Shortcut.Common.Remove}
+                  onAction={() => removeChat(chat, updateArchive)}
                 />
               </ActionPanel>
             }
@@ -142,7 +159,7 @@ export function ChatHome({ initialText = "" }: { initialText?: string }) {
   }, []);
 
   const typed = searchText.trim();
-  const showArchive = !typed && (earlier.length > 0 || (!!saved?.length && !chats?.length));
+  const showArchive = earlier.length > 0 || (!!saved?.length && !chats?.length);
   const typedUrl = isValidUrl(typed) ? normalizeUrl(typed) : undefined;
   const starts = [
     ...(typedUrl ? [{ url: typedUrl, title: "Pasted Link", icon: Icon.Link }] : []),
@@ -158,27 +175,21 @@ export function ChatHome({ initialText = "" }: { initialText?: string }) {
   // Coming back from a chat: it may be new, or have new answers.
   const refresh = () => void loadChats().then(setSaved);
 
-  async function remove(chat: StoredChat) {
-    try {
-      setSaved(await deleteChat(chat.key));
-    } catch (error) {
-      await showToast({ style: Toast.Style.Failure, title: "Couldn't delete the chat", message: errorText(error) });
-    }
-  }
-
   async function removeAll() {
-    const confirmed = await confirmAlert({
-      title: "Delete all chats?",
-      message:
-        "This removes all saved conversations, including earlier chats and chats from other browser profiles. Downloads are not affected.",
-      icon: Icon.Trash,
-      primaryAction: { title: "Delete All", style: Alert.ActionStyle.Destructive },
-    });
-    if (!confirmed) return;
-    try {
-      setSaved(await deleteAllChats());
-    } catch (error) {
-      await showToast({ style: Toast.Style.Failure, title: "Couldn't delete every chat", message: errorText(error) });
+    if (
+      await confirmAlert({
+        title: "Delete all chats?",
+        message:
+          "This removes all saved conversations, including earlier chats and chats from other browser profiles. Downloads are not affected.",
+        icon: Icon.Trash,
+        primaryAction: { title: "Delete All", style: Alert.ActionStyle.Destructive },
+      })
+    ) {
+      try {
+        setSaved(await deleteAllChats());
+      } catch (error) {
+        await showFailureToast(error, { title: "Couldn't delete every chat" });
+      }
     }
   }
 
@@ -288,7 +299,7 @@ export function ChatHome({ initialText = "" }: { initialText?: string }) {
                       icon={Icon.Trash}
                       style={Action.Style.Destructive}
                       shortcut={Keyboard.Shortcut.Common.Remove}
-                      onAction={() => remove(chat)}
+                      onAction={() => removeChat(chat, setSaved)}
                     />
                     {deleteAllAction}
                   </ActionPanel.Section>
@@ -299,31 +310,34 @@ export function ChatHome({ initialText = "" }: { initialText?: string }) {
         </List.Section>
       )}
       {showArchive && (
-        <List.Item
-          title={earlier.length ? "Earlier Post Chats" : "Manage Saved Chats"}
-          icon={Icon.Clock}
-          detail={
-            <List.Item.Detail
-              markdown={
-                earlier.length
-                  ? "Read conversations saved before browser profiles were separated. They won't be used in new chats."
-                  : "Switch to the original browser profile to see its chats, or delete all saved chats across profiles."
-              }
-            />
-          }
-          actions={
-            <ActionPanel>
-              {earlier.length > 0 && (
-                <Action.Push
-                  title="View Earlier Post Chats"
-                  target={<EarlierPostChats items={earlier} />}
-                  onPop={refresh}
-                />
-              )}
-              {deleteAllAction}
-            </ActionPanel>
-          }
-        />
+        <List.Section title="Saved Chats">
+          <List.Item
+            id="saved-chats"
+            title={earlier.length ? "Earlier Post Chats" : "Manage Saved Chats"}
+            icon={Icon.Clock}
+            detail={
+              <List.Item.Detail
+                markdown={
+                  earlier.length
+                    ? "Read conversations saved before browser profiles were separated. They won't be used in new chats."
+                    : "Switch to the original browser profile to see its chats, or delete all saved chats across profiles."
+                }
+              />
+            }
+            actions={
+              <ActionPanel>
+                {earlier.length > 0 && (
+                  <Action.Push
+                    title="View Earlier Post Chats"
+                    target={<EarlierPostChats items={earlier} />}
+                    onPop={refresh}
+                  />
+                )}
+                {deleteAllAction}
+              </ActionPanel>
+            }
+          />
+        </List.Section>
       )}
     </List>
   );
