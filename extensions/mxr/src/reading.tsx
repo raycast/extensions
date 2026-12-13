@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
-import { getProgressIcon, usePromise } from "@raycast/utils";
+import { getProgressIcon } from "@raycast/utils";
+import { useMailList } from "./components/useMailList";
 import { useState } from "react";
 import { getReading, markDone, saveForLater } from "./bridge/modes";
 import type { ReadingItem } from "./bridge/types";
@@ -19,7 +20,7 @@ const PROGRESS_BLUE = "#3b82f6";
 
 export default function Reading() {
   const [account, setAccount] = useState<string>();
-  const { data, error, isLoading, revalidate } = usePromise(getReading, [account]);
+  const { data, error, isLoading, revalidate } = useMailList(getReading, [account]);
   const webBase = useWebBase();
   const search = useMailSearch(account);
   const sync = useSyncNow(() => {

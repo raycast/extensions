@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { useMailList } from "./components/useMailList";
 import { useState } from "react";
 import { getTodo, resolveTodoCompletion, tickOffTodo } from "./bridge/modes";
 import type { Todo } from "./bridge/types";
@@ -16,7 +16,7 @@ import { keyFor } from "./components/keys";
 
 export default function TodoCommand() {
   const [account, setAccount] = useState<string>();
-  const { data, error, isLoading, revalidate } = usePromise(getTodo, [account]);
+  const { data, error, isLoading, revalidate } = useMailList(getTodo, [account]);
   const webBase = useWebBase();
   const search = useMailSearch(account);
   const sync = useSyncNow(() => {

@@ -21,16 +21,17 @@ export default function Inbox() {
         const offset = cursor ?? 0;
         const result = text ? await searchMail(text, scope, offset) : await getInbox(scope, offset);
         return {
-          data: result.rows,
+          data: result.rows.map((row) => ({ row, text, scope })),
           hasMore: result.nextOffset !== undefined,
           cursor: result.nextOffset,
         };
       },
     [q, account],
   );
-  const rows = [...new Map((data ?? []).map((row) => [row.thread_id, row])).values()];
+  const matches = (data ?? []).filter(({ text, scope }) => text === q && scope === account);
+  const rows = [...new Map(matches.map(({ row }) => [row.thread_id, row])).values()];
   const badge = useAccountBadge(account);
-  useLiveRefresh(revalidate, (data?.length ?? 0) <= PAGE_SIZE);
+  useLiveRefresh(revalidate, matches.length <= PAGE_SIZE);
   const pane = usePane("inbox");
   const preview = usePreview(pane.showing ? pane.selected : undefined);
   const sync = useSyncNow(() => {
@@ -55,7 +56,7 @@ export default function Inbox() {
         </ActionPanel>
       }
     >
-      {error && rows.length === 0 && <MailLoadError error={error} retry={revalidate} />}
+      {error && !isLoading && rows.length === 0 && <MailLoadError error={error} retry={revalidate} />}
       {!error && !isLoading && rows.length === 0 && (
         <List.EmptyView
           icon={q ? Icon.MagnifyingGlass : Icon.Tray}

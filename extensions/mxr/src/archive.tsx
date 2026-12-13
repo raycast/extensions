@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { useMailList } from "./components/useMailList";
 import { useState } from "react";
 import { getRecords } from "./bridge/modes";
 import type { RecordRow } from "./bridge/types";
@@ -27,7 +27,7 @@ const KIND_ICONS = {
 
 export default function Archive() {
   const [account, setAccount] = useState<string>();
-  const { data, error, isLoading, revalidate } = usePromise(getRecords, [account]);
+  const { data, error, isLoading, revalidate } = useMailList(getRecords, [account]);
   const badge = useAccountBadge(account);
   useLiveRefresh(revalidate);
   const webBase = useWebBase();

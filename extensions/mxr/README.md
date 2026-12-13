@@ -21,11 +21,11 @@ brew install planetaryescape/mxr/mxr
 You can try the extension without connecting an account. If you already have a demo, check `mxr demo status` first. Changing the message count resets the demo.
 
 1. Run `mxr demo --messages 2000 --no-tui` in Terminal.
-2. Run `mxr demo status`. In Raycast’s extension settings, set **mxr data directory** to the folder on the `data` line.
+2. In Raycast’s extension settings, note the current **mxr data directory**. Run `mxr demo status` and set the preference to the folder on the `data` line.
 3. Open **Inbox** in Raycast. Search for `from:notifications@github.com subject:failed`.
 4. Press **⌘D** to read beside the results. Use the arrow keys to switch between the two failed builds.
 
-While the demo runs, the CLI uses sample mail. Raycast uses the folder you picked. When you finish, run `mxr demo stop` and clear the folder preference to return to your usual mailbox.
+While the demo runs, the CLI uses sample mail. Raycast uses the folder you picked. When you finish, run `mxr demo stop` and restore the previous folder. If the field was blank, clear it.
 
 ## Pick a command
 

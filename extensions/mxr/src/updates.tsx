@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { useMailList } from "./components/useMailList";
 import { useState } from "react";
 import { getUpdates, letGoDigest, markDone } from "./bridge/modes";
 import type { UpdateLine, UpdatesDigest } from "./bridge/types";
@@ -18,7 +18,7 @@ import { keyFor } from "./components/keys";
 
 export default function Updates() {
   const [account, setAccount] = useState<string>();
-  const { data, error, isLoading, revalidate } = usePromise(getUpdates, [account]);
+  const { data, error, isLoading, revalidate } = useMailList(getUpdates, [account]);
   const webBase = useWebBase();
   const search = useMailSearch(account);
   const sync = useSyncNow(() => {

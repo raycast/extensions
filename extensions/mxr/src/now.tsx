@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { useMailList } from "./components/useMailList";
 import { useState } from "react";
 import { getNow, markDone, tickOffTodo } from "./bridge/modes";
 import type { NowData } from "./bridge/types";
@@ -19,7 +19,7 @@ import { keyFor } from "./components/keys";
 
 export default function Now() {
   const [account, setAccount] = useState<string>();
-  const { data, error, isLoading, revalidate } = usePromise(getNow, [account]);
+  const { data, error, isLoading, revalidate } = useMailList(getNow, [account]);
   const badge = useAccountBadge(account);
   useLiveRefresh(revalidate);
   const search = useMailSearch(account);

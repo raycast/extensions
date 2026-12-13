@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { useMailList } from "./components/useMailList";
 import { useState } from "react";
 import { getMessages, markDone, type MessagesFilter } from "./bridge/modes";
 import type { MessagesRow } from "./bridge/types";
@@ -40,7 +40,7 @@ function rowId(band: string, row: MessagesRow): string {
 export default function Messages() {
   const [account, setAccount] = useState<string>();
   const [filter, setFilter] = useState<MessagesFilter>({});
-  const { data, error, isLoading, revalidate } = usePromise(getMessages, [account, filter]);
+  const { data, error, isLoading, revalidate } = useMailList(getMessages, [account, filter]);
   const label = filterLabel(filter);
   const narrowedEmpty = Boolean(label) && data !== undefined && (data.matched ?? data.row_count) === 0;
   const badge = useAccountBadge(account);
