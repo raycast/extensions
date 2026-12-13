@@ -1,5 +1,6 @@
 import { spawn, ChildProcess } from "node:child_process";
 import { StringDecoder } from "node:string_decoder";
+import { SITE_BLOCK_MESSAGE, isSiteBlock } from "./site-block.js";
 
 /**
  * Default watchdog idle window. Real downloads emit progress lines well within
@@ -67,9 +68,13 @@ export const NO_FORMATS_MESSAGE =
 /** What a failure says when the site's streams are encrypted (yt-dlp's "This format is DRM protected"). */
 export const DRM_MESSAGE = "This video is DRM-protected by the site, so it can't be downloaded.";
 
-/** What takes the place of yt-dlp's `Use --cookies, --cookies-from-browser…` advice. */
+/**
+ * What takes the place of yt-dlp's `Use --cookies, --cookies-from-browser…` advice.
+ * Cookies from Browser alone covers a video on a gallery site (an Instagram reel,
+ * a Reddit video); any other video needs Video: Browser Cookies as well.
+ */
 export const LOGIN_HINT =
-  "To use your login, turn on Video: Browser Cookies in the extension's preferences and choose the browser you're signed in with.";
+  "To use your login, choose the browser you're signed in with under Cookies from Browser in the extension's preferences, and for a video site turn on Video: Browser Cookies too.";
 
 /**
  * The same where no login is ever used: Chat About Link and the Raycast AI
@@ -77,11 +82,15 @@ export const LOGIN_HINT =
  * on changes nothing for them. Download does use it.
  */
 export const CHAT_LOGIN_HINT =
-  "Chat About Link and Raycast AI read a video without your login, so they can't open this one. The Download command can: turn on Video: Browser Cookies in the extension's preferences, then download it there.";
+  "Chat About Link and Raycast AI read a video without your login, so they can't open this one. The Download command can: choose your browser under Cookies from Browser in the extension's preferences (and for a video site turn on Video: Browser Cookies), then download it there.";
 
-/** True when the tool failed because the site wants a login (yt-dlp's `Use --cookies…` advice). */
+/**
+ * True when the tool failed because the site wants a login (yt-dlp's `Use --cookies…` advice).
+ * A bot check carries the same advice and is no login problem (see `SITE_BLOCK_MESSAGE`).
+ */
 export function needsLogin(text: string): boolean {
-  return /\bUse --cookies\b/.test(failureLine(text));
+  const line = failureLine(text);
+  return /\bUse --cookies\b/.test(line) && !isSiteBlock(line);
 }
 
 /**
@@ -107,6 +116,10 @@ export function errorSummary(
   }
   // A stream the site encrypts: no other format or setting gets past that, whatever yt-dlp's advice says.
   if (/\bDRM\b/i.test(failureLine(text))) return DRM_MESSAGE;
+  // A bot check says "Sign in…" and yt-dlp adds its cookie advice: neither lifts a block.
+  if (isSiteBlock(failureLine(text)) && /\bsign in\b|\bUse --cookies\b/i.test(failureLine(text))) {
+    return SITE_BLOCK_MESSAGE;
+  }
   // yt-dlp's advice is for its command line; here a login comes from a preference.
   const picked = failureLine(text).replace(/\s*Use --cookies\b[\s\S]*$/, ` ${loginHint}`);
   return picked.length > max ? `${picked.slice(0, max)}…` : picked;

@@ -10,6 +10,13 @@
 /** Most videos one entry may name, so a typo like `1-99999999` can't build a huge list. */
 const MAX_VIDEOS = 20_000;
 
+/**
+ * Longest `--playlist-items` value a pick may come to. Thousands of separate
+ * numbers (every other video, say) don't shrink into ranges, and Windows takes
+ * a command line of 32,767 characters at most.
+ */
+const MAX_ARGUMENT_LENGTH = 8_000;
+
 export type VideoNumbers = { items: number[]; error?: string };
 
 /** Turns the ways people write a list of ranges into `533-618,700` tokens. */
@@ -19,11 +26,11 @@ function normalize(text: string): string {
       .toLowerCase()
       .replace(/#/g, "")
       // Labels around the numbers: "videos 533-618", "č. 533", "od 533 do 618".
-      .replace(/(?:^|\s)(?:videos?|videa|video|č|no|nr|from|od)\.?(?=\s|\d|$)/g, " ")
+      .replace(/(?:^|\s)(?:videos?|videa|č|no|nr|from|od)\.?(?=\s|\d|$)/g, " ")
       // Range marks between (or around) numbers: dashes, dots, colon, words.
       .replace(/\s*(?:[-–—]|\.{2,3}|:|\bto\b|\buntil\b|až|\baz\b|\bdo\b)\s*/g, "-")
-      // "600+" runs to the end.
-      .replace(/(\d)\s*\+/g, "$1-")
+      // "600+" runs to the end. Not "1+5": a plus between two numbers isn't a range, and is refused.
+      .replace(/(\d)\s*\+(?!\s*\d)/g, "$1-")
       // List words: "1 a 5", "1 and 5", "1 & 5".
       .replace(/\s+(?:a|and)\s+|\s*&\s*/g, ",")
       .trim()
@@ -35,10 +42,14 @@ function normalize(text: string): string {
  * range (`600-`) run to the end and catches numbers past the last video.
  */
 export function parseVideoNumbers(text: string, total?: number): VideoNumbers {
-  const normalized = normalize(text);
-  if (!normalized) return { items: [] };
+  if (!text.trim()) return { items: [] };
+  const parts = normalize(text)
+    .split(/[\s,;]+/)
+    .filter(Boolean);
+  // Something typed that holds no number ("#", "videos"): an empty pick would download the whole playlist.
+  if (parts.length === 0) return { items: [], error: `"${text.trim()}" isn't a number or a range like 533-618.` };
   const picked = new Set<number>();
-  for (const part of normalized.split(/[\s,;]+/).filter(Boolean)) {
+  for (const part of parts) {
     const match = /^(\d*)-(\d*)$|^(\d+)$/.exec(part);
     if (!match || part === "-") {
       return { items: [], error: `"${part}" isn't a number or a range like 533-618.` };
@@ -60,6 +71,10 @@ export function parseVideoNumbers(text: string, total?: number): VideoNumbers {
         };
       }
     }
+    // Past this a number can't be counted up from, one by one (and no playlist is that long).
+    if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to)) {
+      return { items: [], error: `"${part}" is too large a number.` };
+    }
     if (from < 1) return { items: [], error: "Video numbers start at 1." };
     if (to < from) return { items: [], error: `"${part}" counts backwards; write the smaller number first.` };
     if (total && to > total) {
@@ -70,7 +85,11 @@ export function parseVideoNumbers(text: string, total?: number): VideoNumbers {
     }
     for (let n = from; n <= to; n++) picked.add(n);
   }
-  return { items: [...picked].sort((a, b) => a - b) };
+  const items = [...picked].sort((a, b) => a - b);
+  if (compressNumbers(items).length > MAX_ARGUMENT_LENGTH) {
+    return { items: [], error: "Too many separate numbers at a time. Write runs of videos as ranges, like 533-618." };
+  }
+  return { items };
 }
 
 /** `[1, 3, 4, 5, 10]` → `1,3-5,10`: runs of numbers as ranges (sorted, no repeats expected). */

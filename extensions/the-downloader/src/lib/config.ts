@@ -30,7 +30,7 @@ export function getConfig(): DownloaderConfig {
 
 /** The yt-dlp options that come straight from preferences, for every video, audio and thumbnail download. */
 export type VideoExtras = {
-  /** The browser whose logins yt-dlp uses, when Video: Browser Cookies is on and a browser is chosen. */
+  /** The browser whose logins yt-dlp uses: with Video: Browser Cookies on, or for a video on a gallery site. */
   cookiesFromBrowser?: string;
   /** Why the chosen browser can't be used (no profile found, empty custom spec). The download shouldn't start. */
   cookieWarning?: string;

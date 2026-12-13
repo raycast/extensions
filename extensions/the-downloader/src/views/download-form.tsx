@@ -20,7 +20,14 @@ import {
 } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { Video } from "../types.js";
-import { detectSource, isSpotify, isYouTube, SPOTIFY_REFUSAL } from "../lib/detect.js";
+import {
+  detectSource,
+  galleryVideoExtractors,
+  isGallerySiteVideo,
+  isSpotify,
+  isYouTube,
+  SPOTIFY_REFUSAL,
+} from "../lib/detect.js";
 import {
   Filetype,
   LinkProbe,
@@ -50,11 +57,11 @@ import {
   playlistTemplateIn,
   runThumbnailDownload,
   runVideoDownload,
-  unavailableVideos,
 } from "../lib/ytdlp.js";
 import { clipLabel, clipSuffix, parseClip } from "../lib/clip.js";
 import { describeVideoNumbers, parseVideoNumbers } from "../lib/video-numbers.js";
-import { playlistArchivePath, pruneArchive, seedArchive } from "../lib/playlist-archive.js";
+import { playlistFolderIn, preparePlaylistArchive } from "../lib/playlist-archive.js";
+import { playlistOutcome } from "../lib/playlist-outcome.js";
 import { audioLanguages, languageSuffix, takesAudioLanguage } from "../lib/audio-language.js";
 import { parseSubtitleValue, subtitleTracks, subtitleValue } from "../lib/subtitles.js";
 import { getVideoExtras } from "../lib/config.js";
@@ -69,7 +76,10 @@ import {
 import {
   checkYouTubeCooldown,
   isYouTubeChannelUrl,
+  isYouTubeListUrl,
   isYouTubeRateLimitError,
+  listMaxItems,
+  planListReservation,
   recordYouTubeRateLimitHit,
   rememberYouTubeSession,
   reserveYouTubeDownload,
@@ -402,6 +412,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
             // probed too — whatever is picked — and reading the browser's cookie
             // store for every pasted article would bring up its Keychain prompt.
             cookiesFromBrowser,
+            // A gallery link is read by its own site's extractors (see `galleryVideoExtractors`).
+            extractors: galleryVideoExtractors(u),
           },
         );
         if (cookiesFromBrowser && isYouTube(u)) void rememberYouTubeSession(u, cookiesFromBrowser, data);
@@ -420,8 +432,13 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   );
   // Only this link's finished probe counts: while a new one runs, `probed` is the previous link's.
   const probe = shouldFetchMeta && !metaLoading && probed?.url === url ? probed : undefined;
-  // On a gallery site only one video counts: an album, a carousel or a photo stays gallery-dl's Image.
-  const video = probe?.video && (source !== "gallery" || isSingleVideo(probe.video)) ? probe.video : undefined;
+  // On a gallery site only one video of the site's own counts: an album, a carousel, a photo or
+  // a video found on a page the post links to stays gallery-dl's Image.
+  const video =
+    probe?.video &&
+    (source !== "gallery" || (isSingleVideo(probe.video) && isGallerySiteVideo(url, probe.video.extractor_key)))
+      ? probe.video
+      : undefined;
   const probeFailure = probe?.error;
   // A gallery link where yt-dlp finds nothing still has its images: it isn't a page to save.
   const noMedia = source !== "gallery" && !!probeFailure && isNoMediaError(probeFailure.message, source === "video");
@@ -618,7 +635,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   let statusText = "Paste a link to download.";
   let detailsText = "";
   const metaReady = ytdlpBound && !!video && !metaLoading;
-  const listTitle = playlist?.title ?? video?.playlist_title ?? video?.playlist ?? "Playlist";
+  const knownListTitle = playlist?.title ?? video?.playlist_title ?? video?.playlist ?? undefined;
+  const listTitle = knownListTitle ?? "Playlist";
   if (validUrl) {
     // While a new URL's metadata loads, `video` still belongs to the previous URL.
     if (metaReady && video && asPlaylist) {
@@ -691,7 +709,10 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   const maxPlaylistForForm = asPlaylist ? playlistMaxItems(filetype === "audio" ? "audio" : "video") : undefined;
   const { clip, error: clipError } = mediaFiletype && !asPlaylist ? parseClip(clipText, video?.duration) : {};
   // Videos typed by number (`533-618`), also past the ones the picker lists.
-  const playlistTotal = playlist && !playlist.truncated ? playlist.entries.length : video?.playlist_count || undefined;
+  // A cut-off list has more videos than it shows: a count that says otherwise is of the part that was read.
+  const countedTotal =
+    playlist?.truncated && (video?.playlist_count ?? 0) <= playlist.entries.length ? undefined : video?.playlist_count;
+  const playlistTotal = playlist && !playlist.truncated ? playlist.entries.length : countedTotal || undefined;
   const { items: typedVideos, error: videoNumbersError } = asPlaylist
     ? parseVideoNumbers(videoNumbersText, playlistTotal)
     : { items: [] as number[], error: undefined };
@@ -747,6 +768,11 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     }
     if (videoNumbersError) {
       await showToast({ style: Toast.Style.Failure, title: "Video Numbers", message: videoNumbersError });
+      return;
+    }
+    // A playlist link is known as one only once it is read: sent before that, it would start as a single video.
+    if ((ft === "video" || ft === "audio") && shouldFetchMeta && metaLoading && isYouTubeListUrl(submitUrl)) {
+      await showToast({ style: Toast.Style.Failure, title: "Still reading the playlist…" });
       return;
     }
     // Not yet: with no list to pick from, this would start the whole playlist.
@@ -1012,16 +1038,19 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       });
       return;
     }
-    // The picked videos of a playlist (none picked: all of them, or up to the Store cap), a clip, a caption track.
+    // The picked videos of a playlist (none picked: all of them, or up to the per-run limit), a clip, a caption track.
     const picked = [
       ...new Set([
         ...((values.playlistItems as string[] | undefined) ?? []).map(Number).filter(Number.isInteger),
         ...typedVideos,
       ]),
     ].sort((a, b) => a - b);
-    const maxItems = asPlaylist ? playlistMaxItems(ft === "audio" ? "audio" : "video") : undefined;
+    // A YouTube playlist or channel tab is a list by its address, also when the probe couldn't
+    // say so (none of its first videos could be read): it gets the limit, the pauses and the archive too.
+    const isList = asPlaylist || isYouTubeListUrl(submitUrl);
+    const maxItems = isList ? playlistMaxItems(ft === "audio" ? "audio" : "video") : undefined;
     const noun = ft === "audio" ? "file" : "video";
-    if (!allowChannelDownload() && asPlaylist && (playlist?.lists?.length || isYouTubeChannelUrl(submitUrl))) {
+    if (!allowChannelDownload() && ((asPlaylist && playlist?.lists?.length) || isYouTubeChannelUrl(submitUrl))) {
       await showToast({
         style: Toast.Style.Failure,
         title: "Channel Downloads Not Supported",
@@ -1029,7 +1058,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       });
       return;
     }
-    if (asPlaylist && maxItems && picked.length > maxItems) {
+    if (isList && maxItems && picked.length > maxItems) {
       await showToast({
         style: Toast.Style.Failure,
         title: `Pick at Most ${plural(maxItems, noun)}`,
@@ -1037,7 +1066,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       });
       return;
     }
-    const list = asPlaylist ? { items: picked, maxItems } : undefined;
+    const list = isList ? { items: picked, maxItems } : undefined;
     const cut = list ? undefined : clip;
     // The soundtrack picked from the ones this link offered (the original comes first), and whether it is a dub.
     const track = list ? undefined : (soundtracks.find((s) => s.code === values.audioLanguage) ?? soundtracks[0]);
@@ -1053,15 +1082,13 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       return;
     }
     // Reserve YouTube hourly slots before spawning yt-dlp so concurrent commands cannot exceed the cap.
-    const plannedCount = list
-      ? picked.length > 0
-        ? picked.length
-        : Math.min(playlist?.entries.length ?? maxItems ?? 1, maxItems ?? playlist?.entries.length ?? 1)
-      : 1;
+    const plan = list
+      ? planListReservation({ picked: picked.length, cap: maxItems, listed: playlistTotal })
+      : { count: 1, upTo: false };
     const rateCheck = await reserveYouTubeDownload({
       url: submitUrl,
       cookiesFromBrowser: extras.cookiesFromBrowser,
-      count: plannedCount,
+      ...plan,
       video,
     });
     if (!rateCheck.allowed) {
@@ -1072,8 +1099,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       });
       return;
     }
-    // A whole playlist with no per-run cap still stops at the videos the hourly YouTube limit reserved.
-    if (list && !list.maxItems && picked.length === 0 && rateCheck.granted) list.maxItems = rateCheck.granted;
+    // A playlist left to download by itself stops at the videos the hourly YouTube limit had left for it.
+    if (list && picked.length === 0) list.maxItems = listMaxItems(maxItems, rateCheck.granted);
     const suffix = `${cut ? clipSuffix(cut) : ""}${dub ? languageSuffix(dub) : ""}`;
     const wanted = ft === "video" && !list && !cut ? parseSubtitleValue(values.subtitles) : undefined;
     // Only a track this link offered: the dropdown's value could be an earlier link's.
@@ -1114,16 +1141,17 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     // A playlist remembers its finished videos, so downloading it again (after
     // Stop, a block or a failure) skips them without asking the site about each.
     const kind = ft === "audio" ? "audio" : "video";
-    const archive = list ? playlistArchivePath(environment.supportPath, submitUrl, kind) : undefined;
-    if (archive) {
-      try {
-        pruneArchive(archive, folder, kind);
-        // Videos saved by a run before the archive existed, in the playlist's own folder.
-        if (isYouTube(submitUrl)) seedArchive(archive, path.join(folder, listTitle), kind, "youtube");
-      } catch {
-        /* without the archive, yt-dlp still skips files that are there: only slower */
-      }
-    }
+    const archive = list
+      ? preparePlaylistArchive({
+          supportPath: environment.supportPath,
+          url: submitUrl,
+          kind,
+          folder,
+          // Videos saved by a run before the archive existed, in the playlist's own folder.
+          seed:
+            isYouTube(submitUrl) && knownListTitle ? { listTitle: knownListTitle, extractor: "youtube" } : undefined,
+        })
+      : undefined;
     try {
       const {
         filePath,
@@ -1149,6 +1177,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           subtitles,
           playlist: list,
           downloadArchive: archive,
+          extractors: galleryVideoExtractors(submitUrl),
           sleep: list ? playlistSleep() : undefined,
           sleepSubtitles: subtitles ? subtitleSleepSec() : undefined,
           ffmpegPath: getffmpegPath(),
@@ -1171,43 +1200,17 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         },
       );
       savedCount = Math.max(savedCount, files.length || (filePath ? 1 : 0));
-      if (list && files.length === 0 && alreadySaved > 0 && !failure) {
-        const listFolder = fs.existsSync(path.join(folder, listTitle)) ? path.join(folder, listTitle) : folder;
-        toast.style = Toast.Style.Success;
-        toast.title = "Already Downloaded";
-        toast.message = `All ${plural(alreadySaved, noun)} are in the folder already.`;
-        toast.primaryAction = { title: "Open Folder", onAction: () => open(listFolder) };
-        toast.secondaryAction = undefined;
-        succeedSession(session, toast, undefined, { items: 0, folder: listFolder });
-        return;
-      }
-      if (list && files.length === 0 && alreadySaved === 0) {
-        // Exit 0 with nothing saved (every video filtered out) is no success.
-        toast.style = Toast.Style.Failure;
-        toast.title = "Nothing downloaded";
-        toast.message = "yt-dlp found no videos to download in this playlist.";
-        toast.primaryAction = undefined;
-        toast.secondaryAction = undefined;
-        failSession(session, toast);
-        return;
-      }
       // `failure` with files saved, or several files: the link was a list even when
       // the form took it for one video (none of its first videos could be read).
-      if ((list && alreadySaved > 0) || files.length > 1 || failure) {
+      if (list || files.length > 1 || failure) {
         // The playlist's own folder, which yt-dlp named; a link with several lists
         // (a channel's tabs) has one for each, inside the chosen folder.
         const folders = new Set(files.map((file) => path.dirname(file)));
         const listFolder =
           folders.size === 1
             ? path.dirname(files[0])
-            : files.length === 0 && fs.existsSync(path.join(folder, listTitle))
-              ? path.join(folder, listTitle)
-              : folder;
-        const savedText = alreadySaved
-          ? `${plural(files.length, noun)} saved, ${alreadySaved} already there.`
-          : `${files.length}${total ? ` of ${total}` : ""} ${noun}${files.length === 1 ? "" : "s"} saved.`;
-        const again = " Download it again for the rest: saved ones are skipped.";
-        // YouTube cutting the playlist short by rate-limiting is no success, and starts the cooldown.
+            : (files.length === 0 && playlistFolderIn(folder, listTitle)) || folder;
+        // YouTube cutting the playlist short by rate-limiting starts the cooldown.
         const notice =
           failure && isYouTube(submitUrl) && isYouTubeRateLimitError(failure)
             ? await recordYouTubeRateLimitHit({
@@ -1217,42 +1220,37 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
                 error: failure,
               })
             : undefined;
-        if (failure && notice) {
-          toast.style = Toast.Style.Failure;
-          toast.title = notice.title;
-          toast.message = `${savedText} ${notice.message}${again}`;
-          toast.primaryAction = { title: "Open Folder", onAction: () => open(listFolder) };
-          toast.secondaryAction = { title: "Copy Error", onAction: () => Clipboard.copy(failure) };
-          failSession(session, toast);
-          return;
-        }
-        if (blocked) {
-          // The site refused further requests: the rest would only have failed, one by one.
-          toast.style = Toast.Style.Failure;
-          toast.title = "Site Stopped the Download";
-          toast.message = `${savedText} ${errorSummary(failure ?? "", 160)} Try again later: saved ones are skipped.`;
-          toast.primaryAction = { title: "Open Folder", onAction: () => open(listFolder) };
+        const firstOnly = list?.maxItems && picked.length === 0 && (playlistTotal ?? Infinity) > list.maxItems;
+        const result = playlistOutcome({
+          saved: files.length,
+          alreadySaved,
+          total,
+          failure,
+          blocked,
+          notice,
+          noun,
+          verb: "Download",
+          firstOnly:
+            firstOnly && list?.maxItems
+              ? { count: list.maxItems, hint: "Type later ones in Video Numbers." }
+              : undefined,
+        });
+        // One video and nothing else to say: the plain "Downloaded" below, with its file.
+        if (!(result.ok && files.length === 1 && !failure && alreadySaved === 0)) {
+          toast.style = result.ok ? Toast.Style.Success : Toast.Style.Failure;
+          toast.title = result.title;
+          toast.message = result.message;
+          toast.primaryAction =
+            files.length > 0 || alreadySaved > 0
+              ? { title: "Open Folder", onAction: () => open(listFolder) }
+              : undefined;
           toast.secondaryAction = failure
             ? { title: "Copy Error", onAction: () => Clipboard.copy(failure) }
             : undefined;
-          failSession(session, toast);
+          if (result.ok) succeedSession(session, toast, undefined, { items: files.length, folder: listFolder });
+          else failSession(session, toast);
           return;
         }
-        toast.style = Toast.Style.Success;
-        toast.title = "Playlist Downloaded";
-        // Some videos of a playlist are often private or gone: say how many were saved, and why not all.
-        const gone = failure ? unavailableVideos(failure) : undefined;
-        toast.message = failure
-          ? gone
-            ? `${savedText} ${plural(gone, noun)} ${gone === 1 ? "is" : "are"} private or removed: skipped.`
-            : `${savedText} ${errorSummary(failure, 200)}${again}`
-          : alreadySaved
-            ? savedText
-            : plural(files.length, noun);
-        toast.primaryAction = { title: "Open Folder", onAction: () => open(listFolder) };
-        toast.secondaryAction = failure ? { title: "Copy Error", onAction: () => Clipboard.copy(failure) } : undefined;
-        succeedSession(session, toast, undefined, { items: files.length, folder: listFolder });
-        return;
       }
       toast.style = Toast.Style.Success;
       toast.title = "Downloaded";
@@ -1298,6 +1296,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       // A stopped playlist keeps what it saved: say so, and how to get the rest.
       if (list && savedCount > 0) {
         toast.message = `${plural(savedCount, noun)} saved. Download it again for the rest: saved ones are skipped.${toast.message ? ` ${toast.message}` : ""}`;
+        // Copy Error stays, behind the folder.
+        toast.secondaryAction ??= toast.primaryAction;
         toast.primaryAction = { title: "Open Folder", onAction: () => open(folder) };
       }
       failSession(session, toast, error);
@@ -1579,8 +1579,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
               value={videoNumbersText}
               onChange={setVideoNumbersText}
               error={videoNumbersError}
-              placeholder="533-618, 700, 600- … — or pick above"
-              info={`The playlist's videos by number: a range like 533-618 (or 533–618, 533..618, 533 to 618), single numbers, 600- or 600+ for the rest, -50 from the start. Counts from 1, like the list above${playlistTotal ? ` (${playlistTotal} videos)` : ""}, and reaches past the videos it shows. Used together with any picked above.`}
+              placeholder="533-552, 700, 600- … — or pick above"
+              info={`The playlist's videos by number: a range like 533-618 (or 533–618, 533..618, 533 to 618), single numbers, 600- or 600+ for the rest, -50 from the start. Counts from 1, like the list above${playlistTotal ? ` (${playlistTotal} videos)` : ""}, and reaches past the videos it shows. Used together with any picked above${maxPlaylistForForm ? `, up to ${maxPlaylistForForm} per download` : ""}.`}
             />
           )}
           {asPlaylist && listReady && playlist?.lists && (

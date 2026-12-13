@@ -14,14 +14,15 @@ import { getPreferenceValues } from "@raycast/api";
 
 export type YouTubeSessionKind = "guest" | "account" | "premium";
 
-/** Default master switch (also overridden when `Advanced: Disable Download Limits` is enabled in preferences). */
+/** Master switch in code. The `Advanced: Disable Download Limits` preference turns the limits off too. */
 export const LIMITS_ENABLED = true;
 
 /** Rolling window used to count recent YouTube downloads (1 hour). */
 export const YOUTUBE_WINDOW_MS = 60 * 60 * 1000;
 
 /**
- * Maximum YouTube downloads allowed per rolling hour for each detected session:
+ * Default YouTube downloads allowed per rolling hour for each detected session
+ * (the `Limits: YouTube Videos per Hour` preferences change them):
  * - `guest`: no browser cookies (YouTube's guest IP limit is ~300/hr; stay far below bot checks).
  * - `account`: browser cookies enabled (YouTube's account limit is ~2,000/hr, but hitting it
  *   causes an account-wide CDN block across devices — stay conservative).
@@ -44,16 +45,16 @@ export const YOUTUBE_COOLDOWN_MS: Record<YouTubeSessionKind, number> = {
   premium: 60 * 60 * 1000,
 };
 
-/** Default number of videos listed in the playlist picker when limits are on. */
+/** Videos listed in the playlist picker with the default per-run limits (see `playlistPickLimit`). */
 export const PLAYLIST_PICK_LIMIT = 100;
 
-/** Number of videos listed in the playlist picker when limits are disabled. */
+/** Most videos the playlist picker ever lists: with no per-run limit, or one raised this high. */
 export const PLAYLIST_PICK_LIMIT_UNLIMITED = 300;
 
-/** Most videos downloaded from a playlist in one run (video mode). */
+/** Default for the most videos downloaded from a playlist in one run (video mode). */
 export const PLAYLIST_MAX_ITEMS = 20;
 
-/** Most audio tracks downloaded from a playlist in one run (audio mode). */
+/** Default for the most audio tracks downloaded from a playlist in one run (audio mode). */
 export const PLAYLIST_AUDIO_MAX_ITEMS = 10;
 
 /** Polite yt-dlp delays (seconds) between items of a playlist download. */
@@ -66,7 +67,7 @@ export const PLAYLIST_SLEEP = {
 /** Polite yt-dlp delay (seconds) before downloading subtitles (YouTube rate-limits captions aggressively). */
 export const SUBTITLE_SLEEP_SEC = 2;
 
-/** Most files downloaded from an image gallery in one run (`gallery-dl --range`). */
+/** Default for the most files downloaded from an image gallery in one run (`gallery-dl --range`). */
 export const GALLERY_MAX_FILES = 60;
 
 /** Polite gallery-dl delays (seconds). */
@@ -93,14 +94,14 @@ function preferences(): Partial<ExtensionPreferences> {
 
 /**
  * A limit typed in preferences: a whole number from 0 up, where 0 means no limit
- * (`undefined`). Spaces, commas and underscores between digits are ignored
- * ("1,000"). Empty or unreadable text ("abc", "-3", "2.5") keeps `fallback`, so a
- * typo never removes a limit.
+ * (`undefined`). Thousands may be grouped with a space, a comma or an underscore
+ * ("1,000"). Empty or unreadable text ("abc", "-3", "2.5", "2,5", "0,") keeps
+ * `fallback`, so a typo never removes a limit.
  */
 export function parseLimit(raw: unknown, fallback: number): number | undefined {
-  const text = typeof raw === "number" ? String(raw) : typeof raw === "string" ? raw.replace(/[\s,_]/g, "") : "";
-  if (!/^\d+$/.test(text)) return fallback;
-  const n = Number(text);
+  const text = typeof raw === "number" ? String(raw) : typeof raw === "string" ? raw.trim() : "";
+  if (!/^(?:\d+|\d{1,3}(?:[\s,_]\d{3})+)$/.test(text)) return fallback;
+  const n = Number(text.replace(/[\s,_]/g, ""));
   if (!Number.isSafeInteger(n)) return fallback;
   return n === 0 ? undefined : n;
 }

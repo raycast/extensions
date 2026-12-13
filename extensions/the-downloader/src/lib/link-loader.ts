@@ -1,6 +1,6 @@
 import { Cache, getPreferenceValues } from "@raycast/api";
 import { resolveBrowser } from "./browsers.js";
-import { detectSource, isSpotify, SPOTIFY_UNSUPPORTED } from "./detect.js";
+import { detectSource, isInstagram, isSpotify, SPOTIFY_UNSUPPORTED } from "./detect.js";
 import { LinkContext, LinkKind, LinkLoadError, hasBody } from "./link-context.js";
 import { loadArchivedPage } from "./sources/archive.js";
 import { loadPageLink } from "./sources/page.js";
@@ -16,8 +16,14 @@ import { isValidUrl, normalizeUrl } from "./url.js";
 const cache = new Cache({ namespace: "link-context" });
 const TTL_MS = 6 * 60 * 60 * 1000;
 
-/** Which reader a link goes to: the Download command's routing, with galleries read as posts. */
+/**
+ * Which reader a link goes to: the Download command's routing, with galleries
+ * read as posts. An Instagram reel is a video to download, and a post to
+ * read: its caption, with the login Cookies from Browser gives (a video is
+ * read without one, and Instagram shows little to a guest).
+ */
 export function linkKindOf(url: string): LinkKind {
+  if (isInstagram(url)) return "post";
   switch (detectSource(url)) {
     case "video":
       return "video";

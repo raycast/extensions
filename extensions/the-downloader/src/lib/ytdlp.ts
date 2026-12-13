@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { StringDecoder } from "node:string_decoder";
 import { execa } from "execa";
 import { Video } from "../types.js";
 import { withAudioLanguage } from "./audio-language.js";
@@ -19,6 +20,7 @@ import {
 } from "./run.js";
 import { SponsorCut, sponsorCategories } from "./sponsorblock.js";
 import { PLAYLIST_PICK_LIMIT } from "./limits.js";
+import { isSiteBlock, isSiteBlockError } from "./site-block.js";
 import { ytdlpTarget } from "./url.js";
 
 export { PLAYLIST_PICK_LIMIT };
@@ -86,15 +88,27 @@ export function playlistTemplateIn(folder: string): string {
 /** What a probe fails with when yt-dlp answers without any video; `isNoMediaError` knows it. */
 export const NO_MEDIA_FOUND = "No media found at this link.";
 
-type ProbeOptions = { signal?: AbortSignal; timeoutMs?: number; knownSitesOnly?: boolean; cookiesFromBrowser?: string };
+type ProbeOptions = {
+  signal?: AbortSignal;
+  timeoutMs?: number;
+  knownSitesOnly?: boolean;
+  /** Only these yt-dlp extractors (see `extractorArgs`). */
+  extractors?: string;
+  cookiesFromBrowser?: string;
+};
 
 /**
  * Run yt-dlp for a JSON answer and return its stdout. `opts.signal` cancels the
  * run (so a stale probe is killed when the URL changes or the form unmounts),
  * and `opts.timeoutMs` caps total runtime so a wedged extractor can't hang forever.
- * A stderr line matching `stopOn` ends the run too, failing with that line.
+ * A stderr line `stopOn` accepts ends the run too, failing with that line.
  */
-async function runForJson(ytdlPath: string, args: string[], opts?: ProbeOptions, stopOn?: RegExp): Promise<string> {
+async function runForJson(
+  ytdlPath: string,
+  args: string[],
+  opts?: ProbeOptions,
+  stopOn?: (line: string) => boolean,
+): Promise<string> {
   if (opts?.signal?.aborted) throw new AbortError();
   // Cancel and time out by ending the whole process tree: execa's own
   // cancelSignal and timeout kill only yt-dlp itself, which leaves its deno
@@ -127,10 +141,12 @@ async function runForJson(ytdlPath: string, args: string[], opts?: ProbeOptions,
   let refused: string | undefined;
   if (stopOn) {
     let pending = "";
+    // A character can arrive in two chunks (the ’ of "you’re not a bot").
+    const decoder = new StringDecoder("utf8");
     subprocess.stderr?.on("data", (chunk: Buffer | string) => {
-      const lines = (pending + chunk.toString()).split(/\r?\n/);
+      const lines = (pending + (typeof chunk === "string" ? chunk : decoder.write(chunk))).split(/\r?\n/);
       pending = lines.pop() ?? "";
-      const hit = lines.find((line) => stopOn.test(line.trim()));
+      const hit = lines.find(stopOn);
       if (hit && !refused) {
         refused = hit.trim();
         stop();
@@ -181,7 +197,7 @@ export async function fetchVideoInfo(
     "--ignore-errors",
     "--max-downloads",
     "1",
-    ...(opts?.knownSitesOnly ? KNOWN_SITES_ONLY : []),
+    ...extractorArgs(opts),
     ...cookieArgs(opts?.cookiesFromBrowser),
     "--no-warnings",
     "--quiet",
@@ -192,12 +208,18 @@ export async function fetchVideoInfo(
   try {
     // A site refusing every request (429, YouTube's bot check) would refuse the
     // next entries too: one request each, all failing, deepening the block.
-    stdout = await runForJson(ytdlPath, args, opts, BLOCKED_RE);
+    stdout = await runForJson(ytdlPath, args, opts, isSiteBlockError);
   } catch (error) {
     // `--max-downloads` ends yt-dlp with code 101 once a video is read, and an
     // unreadable entry before it leaves code 1: the JSON printed is the answer.
     const printed = (error as { stdout?: unknown }).stdout;
-    if (typeof printed !== "string" || !printed.includes("{")) throw error;
+    if (typeof printed !== "string") throw error;
+    try {
+      extractDumpJson(printed);
+    } catch {
+      // Nothing was read (stdout may still hold yt-dlp's debug lines): the failure is the answer.
+      throw error;
+    }
     stdout = printed;
   }
   // Success with nothing printed: yt-dlp knows the site and found no video on
@@ -322,6 +344,16 @@ export class LiveStreamError extends Error {
  */
 const KNOWN_SITES_ONLY = ["--use-extractors", "default,-generic"];
 
+/**
+ * `--use-extractors` for a run: the named `extractors` alone, or every site
+ * extractor without the generic one (`knownSitesOnly`). `extractors` is for a
+ * video on a gallery site (see `galleryVideoExtractors`).
+ */
+function extractorArgs(o: { extractors?: string; knownSitesOnly?: boolean } | undefined): string[] {
+  if (o?.extractors) return ["--use-extractors", o.extractors];
+  return o?.knownSitesOnly ? KNOWN_SITES_ONLY : [];
+}
+
 /** `--cookies-from-browser <spec>` for a resolved browser spec; nothing when none is set. */
 function cookieArgs(spec: string | undefined): string[] {
   return spec ? ["--cookies-from-browser", spec] : [];
@@ -342,6 +374,8 @@ export type VideoDownloadArgs = {
   abortSignal?: AbortSignal;
   /** Leave out yt-dlp's generic page reader (see `KNOWN_SITES_ONLY`). */
   knownSitesOnly?: boolean;
+  /** Only these yt-dlp extractors (see `extractorArgs`). */
+  extractors?: string;
   /** A browser spec whose logins yt-dlp uses for videos that need a login. */
   cookiesFromBrowser?: string;
   /** Write the title, artist, date and chapters into the file, and the thumbnail as its cover where the format has one. */
@@ -434,7 +468,7 @@ export function buildVideoDownloadArgs(a: VideoDownloadArgs): string[] {
     "--no-playlist",
     "--match-filter",
     "!is_live",
-    ...(a.knownSitesOnly ? KNOWN_SITES_ONLY : []),
+    ...extractorArgs(a),
     ...cookieArgs(a.cookiesFromBrowser),
     ...(a.forceIpv4 ? ["--force-ipv4"] : []),
   ];
@@ -528,17 +562,14 @@ export type VideoDownloadResult = {
   blocked?: boolean;
 };
 
-/** yt-dlp's error when a site refuses every further request for now: no later video of the playlist would download. */
-const BLOCKED_RE = /^ERROR:.*(?:HTTP Error 429|Too Many Requests|confirm you['’]?re not a bot)/i;
-
 /** `[download] … has already been recorded in the archive` — a saved video `--download-archive` skipped. */
 const ARCHIVED_RE = /has already been recorded in the archive/;
 
 /** A video no one can download: private, removed, members-only, blocked in this country. */
 const GONE_RE =
   /private|video unavailable|no longer available|been removed|been deleted|been terminated|members[- ]only|join this channel|not available in your country|copyright/i;
-/** …but not one the site only refuses for now ("This content isn't available, try again later"). */
-const FOR_NOW_RE = /try again later|429|too many requests|not a bot|timed? ?out|connection/i;
+/** …but not one that only failed for now: a site block (see `isSiteBlock`), or the connection. */
+const FOR_NOW_RE = /try again later|timed? ?out|connection/i;
 
 /**
  * How many of a playlist's videos failed because they are private or removed,
@@ -548,7 +579,8 @@ const FOR_NOW_RE = /try again later|429|too many requests|not a bot|timed? ?out|
 export function unavailableVideos(failure: string): number | undefined {
   const errors = failure.split(/\r?\n/).filter((line) => /^ERROR:/.test(line.trim()));
   if (errors.length === 0) return undefined;
-  return errors.every((line) => GONE_RE.test(line) && !FOR_NOW_RE.test(line)) ? errors.length : undefined;
+  const gone = (line: string) => GONE_RE.test(line) && !FOR_NOW_RE.test(line) && !isSiteBlock(line);
+  return errors.every(gone) ? errors.length : undefined;
 }
 
 /** How much longer than a download ffmpeg's silent merge, conversion or cut may take. */
@@ -713,7 +745,7 @@ export async function runVideoDownload(
   // yt-dlp counted the link's videos: a list, even one the form took for a single video.
   let listed = false;
   let alreadySaved = 0;
-  // The line yt-dlp refused further downloads with (a playlist stops there; see `BLOCKED_RE`).
+  // The line yt-dlp refused further downloads with (a playlist stops there; see `isSiteBlockError`).
   let blockedLine: string | undefined;
   const blockStop = new AbortController();
   let stderrBuffer = "";
@@ -797,19 +829,19 @@ export async function runVideoDownload(
       idleScale: () => (postProcessing || options.clip ? POSTPROCESS_IDLE_SCALE : 1),
       env: { ...process.env, PYTHONUNBUFFERED: "1" },
       onStdoutLine: handleLine,
-      // A playlist the site has stopped serving: every video left would only fail, one request each.
-      onStderrChunk: options.playlist
-        ? (chunk) => {
-            stderrBuffer += chunk;
-            const lines = stderrBuffer.split(/\r?\n/);
-            stderrBuffer = lines.pop() ?? "";
-            const blocked = lines.find((line) => BLOCKED_RE.test(line.trim()));
-            if (blocked && !blockedLine) {
-              blockedLine = blocked.trim();
-              blockStop.abort();
-            }
-          }
-        : undefined,
+      // A list the site has stopped serving: every video left would only fail, one request
+      // each. A single video just fails with the error.
+      onStderrChunk: (chunk) => {
+        stderrBuffer += chunk;
+        const lines = stderrBuffer.split(/\r?\n/);
+        stderrBuffer = lines.pop() ?? "";
+        if (!options.playlist && !listed) return;
+        const blocked = lines.find(isSiteBlockError);
+        if (blocked && !blockedLine) {
+          blockedLine = blocked.trim();
+          blockStop.abort();
+        }
+      },
       abortSignal: options.abortSignal ? AbortSignal.any([options.abortSignal, blockStop.signal]) : blockStop.signal,
     });
   } catch (error) {
@@ -835,7 +867,8 @@ export async function runVideoDownload(
     restoreImages?.([...deleted, ...thumbnails]);
   }
   const { code, stderr } = result;
-  if (code === 0 && skippedLive && !filePath) throw new LiveStreamError();
+  // Not when the list's other videos are there from an earlier run: that is "already downloaded".
+  if (code === 0 && skippedLive && !filePath && alreadySaved === 0) throw new LiveStreamError();
   if (severalLists) total = undefined;
   if (code === 0) return { filePath, files, total, alreadySaved: alreadySaved || undefined };
   const failure = stderr.trim() || `yt-dlp exited with code ${code}`;
