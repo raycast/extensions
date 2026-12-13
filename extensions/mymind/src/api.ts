@@ -1,4 +1,4 @@
-import { Cache, getPreferenceValues, launchCommand, LaunchType } from "@raycast/api";
+import { Cache, getPreferenceValues } from "@raycast/api";
 import { createHmac, randomUUID } from "crypto";
 import { readFile } from "fs/promises";
 import { basename } from "path";
@@ -484,13 +484,8 @@ export function loadPinnedObjects(pins: Pin[]): Promise<MyMindObject[]> {
   return resolvePins(pins, listObjects);
 }
 
-async function invalidatePins(scope: string) {
+function invalidatePins(scope: string) {
   pinRevisionCache.set(scope, randomUUID());
-  try {
-    await launchCommand({ name: "show-mymind-menu-bar", type: LaunchType.Background });
-  } catch {
-    // The menu bar command may be disabled or unavailable on this platform.
-  }
 }
 
 export async function pinObjectToTopOfMind(id: string, position?: number): Promise<void> {
@@ -499,19 +494,19 @@ export async function pinObjectToTopOfMind(id: string, position?: number): Promi
     method: "POST",
     json: position === undefined ? {} : { position },
   });
-  await invalidatePins(scope);
+  invalidatePins(scope);
 }
 
 export async function unpinObjectFromTopOfMind(id: string): Promise<void> {
   const scope = getCurrentAccessKeyScope();
   await request(`/objects/${id}/pin`, { method: "DELETE" });
-  await invalidatePins(scope);
+  invalidatePins(scope);
 }
 
 export async function deleteObject(id: string): Promise<void> {
   const scope = getCurrentAccessKeyScope();
   await request(`/objects/${id}`, { method: "DELETE" });
-  await invalidatePins(scope);
+  invalidatePins(scope);
 }
 
 export async function createObjectNote(objectId: string, markdown: string): Promise<void> {

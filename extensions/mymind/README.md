@@ -19,7 +19,7 @@ Search, save, upload, and organize your mymind library with the official mymind 
 - `Search Spaces` browses your spaces, opens the items inside them, and lets you manage spaces.
 - `Search Tags` browses your manual tags and the items inside each tag.
 - `Save to mymind` saves links, notes, and files with optional tags, spaces, and attached notes.
-- `Show mymind Menu Bar` includes Top of Mind alongside quick save, search, and spaces. Pinned links open their original URL. Other pins open their card in mymind. The menu refreshes after pin changes in Raycast and every five minutes.
+- `Show mymind Menu Bar` adds quick save, search, spaces, and open-mymind actions to the menu bar.
 
 ## AI
 
