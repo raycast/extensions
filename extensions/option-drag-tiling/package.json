@@ -1,0 +1,51 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "option-drag-tiling",
+  "title": "Option-Drag Tiling",
+  "description": "Toggle the Option key shortcut for tiling windows as you drag them on your Mac.",
+  "icon": "extension-icon.png",
+  "author": "itsdanielsultan",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "System",
+    "Productivity"
+  ],
+  "keywords": [
+    "window snapping",
+    "option key",
+    "accelerator",
+    "tiling",
+    "window manager"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "toggle-option-drag-tiling",
+      "title": "Toggle Option-Drag Tiling",
+      "description": "Toggle the Option key shortcut for tiling windows as you drag them on your Mac.",
+      "mode": "no-view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.16.2",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.0.0",
+    "@types/react": "^19.3.3",
+    "eslint": "^10.17.0",
+    "prettier": "^3.0.0",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish",
+    "prepublishOnly": "echo \"Use npm run publish to submit to the Raycast Store.\" && exit 1"
+  }
+}
