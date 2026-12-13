@@ -95,10 +95,10 @@ export async function queryAreaDetails(areaId: string): Promise<AreaDetails | nu
   return queryAreaDetailsJxa(preferences.thingsAppIdentifier, areaId);
 }
 
-export const getListTodos = async (commandListName: CommandListName): Promise<Todo[]> => {
+export const getListTodos = async (commandListName: CommandListName, { background = false } = {}): Promise<Todo[]> => {
   return preferences.useUnofficialApi
     ? getListTodosFromDB(commandListName)
-    : getListTodosViaJXA(preferences.thingsAppIdentifier, commandListName);
+    : getListTodosViaJXA(preferences.thingsAppIdentifier, commandListName, background);
 };
 
 export async function getCollections<K extends keyof CollectionMap>(...keys: K[]): Promise<Pick<CollectionMap, K>> {

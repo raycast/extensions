@@ -1,5 +1,9 @@
 # Changelog
 
+## [Add Widget] - {PR_MERGE_DATE}
+
+- Add a Top Network Apps widget that shows the busiest apps and their current network rates above Root Search.
+
 ## [Initial Version] - 2026-10-29
 
 - View live per-app download and upload rates with helper processes grouped under their app.

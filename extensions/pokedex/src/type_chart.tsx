@@ -2,7 +2,7 @@ import { List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useMemo } from "react";
 import { fetchTypes } from "./api";
-import { getLocalizedName } from "./utils";
+import { getLocalizedName, matchesSearch } from "./utils";
 import WeaknessMetadata from "./components/metadata/weakness";
 import StrengthMetadata from "./components/metadata/strength";
 
@@ -14,7 +14,7 @@ export default function TypeChart(props: { arguments: { search?: string } }) {
     if (!search || !types) return types;
     return types.filter((t) => {
       const typeName = getLocalizedName(t.typenames, t.name);
-      return typeName.toLowerCase().includes(search.toLowerCase());
+      return matchesSearch(search, t.name, typeName);
     });
   }, [search, types]);
 

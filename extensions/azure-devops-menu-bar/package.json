@@ -1,0 +1,206 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "azure-devops-menu-bar",
+  "private": true,
+  "title": "Azure DevOps Menu Bar",
+  "description": "Monitor Azure DevOps PR reviews, pipelines, and approvals from the menu bar with an Azure DevOps account and personal access token.",
+  "icon": "icon.png",
+  "author": "niwre",
+  "license": "MIT",
+  "platforms": ["macOS"],
+  "categories": ["Developer Tools"],
+  "keywords": ["Azure DevOps", "Pipelines", "Pull Requests", "Builds", "Approvals"],
+  "commands": [
+    {
+      "name": "menu-bar",
+      "title": "Azure DevOps Menu Bar",
+      "description": "See review assignments, pipeline approvals, and other pipeline requests in the menu bar.",
+      "mode": "menu-bar",
+      "interval": "1m"
+    },
+    {
+      "name": "pull-requests",
+      "title": "Pull Requests",
+      "subtitle": "Azure DevOps",
+      "description": "Find active pull requests assigned to you or your groups for review.",
+      "mode": "view"
+    },
+    {
+      "name": "pipelines",
+      "title": "Pipelines",
+      "subtitle": "Azure DevOps",
+      "description": "Browse pipeline definitions, runs, approvals, and other requests.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "platform",
+      "title": "Platform",
+      "description": "Choose Azure DevOps Services or a self-hosted Azure DevOps Server.",
+      "type": "dropdown",
+      "required": false,
+      "default": "services",
+      "data": [
+        { "title": "Azure DevOps Services", "value": "services" },
+        { "title": "Azure DevOps Server 2022.1+", "value": "server" }
+      ]
+    },
+    {
+      "name": "organization",
+      "title": "Organization or Collection",
+      "description": "Enter the organization name or the Server collection name, not a URL.",
+      "placeholder": "contoso",
+      "type": "textfield",
+      "required": true
+    },
+    {
+      "name": "baseUrl",
+      "title": "Server Base URL",
+      "description": "For Server only. Enter the HTTPS installation URL before the collection segment.",
+      "type": "textfield",
+      "placeholder": "https://devops.example.com/tfs",
+      "required": false
+    },
+    {
+      "name": "pat",
+      "title": "Personal Access Token",
+      "description": "Enter an organization-scoped Azure DevOps PAT with the read scopes listed in Help.",
+      "placeholder": "Paste your read-only personal access token",
+      "type": "password",
+      "required": true
+    },
+    {
+      "name": "project",
+      "title": "Project",
+      "description": "Enter the exact project name or GUID.",
+      "placeholder": "Platform Tools",
+      "type": "textfield",
+      "required": true
+    },
+    {
+      "name": "prOnlyProjects",
+      "title": "PR-Only Projects",
+      "description": "Additional project names or GUIDs in the same organization or collection, separated by commas. Only PRs assigned to one of your groups appear; pipelines stay in the main project.",
+      "placeholder": "Shared Libraries, Mobile",
+      "type": "textfield",
+      "required": false
+    },
+    {
+      "name": "refreshMinutes",
+      "title": "Minimum Background Refresh Interval",
+      "description": "The minimum time between refresh starts when the last refresh succeeded. Raycast's schedule is approximate.",
+      "type": "dropdown",
+      "required": false,
+      "default": "1",
+      "data": [
+        { "title": "1 Minute", "value": "1" },
+        { "title": "5 Minutes", "value": "5" },
+        { "title": "10 Minutes", "value": "10" },
+        { "title": "20 Minutes", "value": "20" },
+        { "title": "30 Minutes", "value": "30" },
+        { "title": "60 Minutes", "value": "60" }
+      ]
+    },
+    {
+      "name": "notifyDirect",
+      "title": "Pull Request Notifications",
+      "label": "New direct reviewer assignment",
+      "description": "Notify when you become a direct reviewer.",
+      "type": "checkbox",
+      "required": false,
+      "default": true
+    },
+    {
+      "name": "notifyGroup",
+      "label": "New group reviewer assignment",
+      "description": "Notify when a group you belong to is assigned.",
+      "type": "checkbox",
+      "required": false,
+      "default": true
+    },
+    {
+      "name": "notifyApproval",
+      "title": "Pipeline Notifications",
+      "label": "Approval requested",
+      "description": "Notify when an approval is detected.",
+      "type": "checkbox",
+      "required": false,
+      "default": true
+    },
+    {
+      "name": "notifyPermission",
+      "label": "Permission or permit requested",
+      "description": "Notify when a run reports a resource authorization problem.",
+      "type": "checkbox",
+      "required": false,
+      "default": true
+    },
+    {
+      "name": "notifyIntervention",
+      "label": "Resume or intervention requested",
+      "description": "Notify about detected manual validations and interventions.",
+      "type": "checkbox",
+      "required": false,
+      "default": true
+    },
+    {
+      "name": "notifyCancellation",
+      "label": "Cancellation requested",
+      "description": "Notify when a run starts canceling.",
+      "type": "checkbox",
+      "required": false,
+      "default": true
+    },
+    {
+      "name": "notifyFailed",
+      "label": "Pipeline failed",
+      "description": "Notify when a monitored run fails.",
+      "type": "checkbox",
+      "required": false,
+      "default": true
+    },
+    {
+      "name": "notifySucceeded",
+      "label": "Pipeline succeeded",
+      "description": "Notify when a monitored run succeeds.",
+      "type": "checkbox",
+      "required": false,
+      "default": false
+    },
+    {
+      "name": "notifyCanceled",
+      "label": "Pipeline canceled",
+      "description": "Notify when a monitored run finishes canceled.",
+      "type": "checkbox",
+      "required": false,
+      "default": false
+    },
+    {
+      "name": "apiVersions",
+      "title": "REST API Version Overrides",
+      "description": "Optional troubleshooting overrides, e.g. build=7.0,release=7.0. Leave blank normally.",
+      "placeholder": "build=7.0,release=7.0",
+      "type": "textfield",
+      "required": false
+    }
+  ],
+  "engines": { "node": ">=22.22.2", "npm": ">=7" },
+  "scripts": {
+    "dev": "ray develop",
+    "build": "ray build --environment dist --output dist",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": { "@raycast/api": "2.15.1", "@raycast/utils": "2.3.3", "react": "19.3.1", "zod": "4.6.7" },
+  "devDependencies": {
+    "@raycast/eslint-config": "2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "10.4.1",
+    "prettier": "3.10.2",
+    "typescript": "6.0.3"
+  },
+  "overrides": { "brace-expansion@^5": "5.0.12", "@oclif/core": "5.1.9" }
+}

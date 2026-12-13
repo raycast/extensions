@@ -1,8 +1,16 @@
-import fetch from "node-fetch";
-import { Octokit } from "octokit";
-import { useEffect, useState } from "react";
-import { getPreferenceValues } from "@raycast/api";
+import { logger } from "@chrismessina/raycast-logger";
+import { useMemo, useRef } from "react";
+import { useCachedPromise } from "@raycast/utils";
 import type { SearchRepositoriesResponse } from "@/types";
+import { errorMessage } from "@/lib/failure";
+import {
+  type CacheScope,
+  type GitHubConnection,
+  GitHubError,
+  type GitHubErrorKind,
+  cacheScope,
+  githubGraphQL,
+} from "@/lib/github";
 
 const SEARCH_REPOSITORIES_QUERY = `
 query SearchRepositories($searchText: String!) {
@@ -16,6 +24,7 @@ query SearchRepositories($searchText: String!) {
           avatarUrl(size: 64)
         }
         viewerHasStarred
+        isFork
         stargazerCount
         primaryLanguage {
           name
@@ -33,87 +42,69 @@ query SearchRepositories($searchText: String!) {
   }
 }`;
 
-function buildSearchText(
-  baseSearchText: string | undefined,
-  prefs: { users?: string; includeForks?: boolean; additionalFilters?: string },
-): string | undefined {
-  if (!baseSearchText) {
-    return;
+export type RepositorySearchResult = SearchRepositoriesResponse["search"] & { query: string };
+
+/** A failed search, tagged with the query it was for so a stale failure is never shown for a newer query. */
+export class SearchFailure extends Error {
+  readonly kind: GitHubErrorKind;
+
+  constructor(
+    readonly query: string,
+    cause: unknown,
+  ) {
+    super(errorMessage(cause));
+    this.name = "SearchFailure";
+    this.kind = cause instanceof GitHubError ? cause.kind : "other";
   }
-
-  const searchTextParts: string[] = [];
-  if (prefs.users) {
-    const users = prefs.users
-      .split(",")
-      .map((user) => user.trim())
-      .filter((user) => user.length > 0);
-    if (users.length > 0) {
-      const usersSearchText = users.map((user) => `user:${user}`).join(" ");
-      searchTextParts.push(usersSearchText);
-    }
-  }
-
-  if (prefs.includeForks) {
-    searchTextParts.push("fork:true");
-  }
-
-  if (prefs.additionalFilters) {
-    searchTextParts.push(prefs.additionalFilters);
-  }
-
-  searchTextParts.push(baseSearchText);
-
-  return searchTextParts.join(" ");
 }
 
-export function useRepositories(baseSearchText: string | undefined, token: string, baseUrl?: string) {
-  const prefs = getPreferenceValues<{ users?: string; includeForks?: boolean; additionalFilters?: string }>();
-  const [state, setState] = useState<{
-    data?: SearchRepositoriesResponse["search"];
-    error?: Error;
-    isLoading: boolean;
-  }>({ isLoading: false });
-
-  useEffect(() => {
-    if (!baseSearchText || !token) {
-      setState({ isLoading: false });
-      return;
+async function searchRepositories(
+  query: string,
+  connection: GitHubConnection,
+  signal?: AbortSignal,
+): Promise<RepositorySearchResult> {
+  logger.log("Searching repositories", { query });
+  try {
+    const { search } = await githubGraphQL<SearchRepositoriesResponse>(
+      SEARCH_REPOSITORIES_QUERY,
+      { searchText: query },
+      connection,
+      signal,
+    );
+    logger.log("Search results", { query, total: search.repositoryCount, shown: search.nodes.length });
+    return { ...search, query };
+  } catch (error) {
+    // usePromise ignores errors named AbortError: keep it intact.
+    if (error instanceof Error && error.name === "AbortError") {
+      throw error;
     }
+    throw new SearchFailure(query, error);
+  }
+}
 
-    let isCanceled = false;
-    const octokit = new Octokit({ request: { fetch }, auth: token, baseUrl: baseUrl ?? undefined });
+/**
+ * `query` is the full GitHub search query. Only results and failures for that query are returned:
+ * `useCachedPromise` flips `isLoading` in an effect after `query` changes, so for one render the
+ * previous outcome is still there and the hook reports "not loading".
+ */
+export function useRepositories(query: string, connection: GitHubConnection) {
+  const abortable = useRef<AbortController>(null);
+  const scope = useMemo(() => cacheScope(connection), [connection]);
+  const { data, error, isLoading, revalidate } = useCachedPromise(
+    // The token stays out of the args: they become the on-disk cache key. `scope` keys it per account.
+    (q: string, { baseUrl }: CacheScope) =>
+      searchRepositories(q, { token: connection.token, baseUrl }, abortable.current?.signal),
+    [query, scope],
+    {
+      execute: query.length > 0 && Boolean(connection.token),
+      abortable,
+      onError: () => {},
+    },
+  );
 
-    async function fetchData() {
-      setState((oldState) => ({ ...oldState, isLoading: true }));
+  const failure = error instanceof SearchFailure && error.query === query ? error : undefined;
+  const current = data?.query === query ? data : undefined;
+  const isPending = query.length > 0 && !current && !failure;
 
-      try {
-        const { search } = await octokit.graphql<SearchRepositoriesResponse>(SEARCH_REPOSITORIES_QUERY, {
-          searchText: buildSearchText(baseSearchText, prefs),
-        });
-
-        if (!isCanceled) {
-          setState((oldState) => ({ ...oldState, data: search }));
-        }
-      } catch (e) {
-        if (!isCanceled) {
-          setState((oldState) => ({
-            ...oldState,
-            error: e instanceof Error ? e : new Error("Something went wrong"),
-          }));
-        }
-      } finally {
-        if (!isCanceled) {
-          setState((oldState) => ({ ...oldState, isLoading: false }));
-        }
-      }
-    }
-
-    fetchData();
-
-    return () => {
-      isCanceled = true;
-    };
-  }, [baseSearchText, token, baseUrl]);
-
-  return { ...state };
+  return { current, failure, isLoading: isLoading || isPending, revalidate };
 }

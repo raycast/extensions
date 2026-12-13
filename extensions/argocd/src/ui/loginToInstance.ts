@@ -18,10 +18,36 @@ import { ssoLogin, writeSsoSession } from "./deps";
 import { loginWithSso } from "./oidcLogin";
 
 /**
+ * The login in progress, if any. Every browser login listens on the same loopback port, so a
+ * second one started while the first waits for the browser fails with "port in use". The
+ * automatic sign-in after an expiry and the manual action can both start one, so they share it.
+ */
+let inFlight: { instanceId: string; result: Promise<boolean> } | undefined;
+
+/**
  * Runs the login the instance's mode calls for and reports it in a toast. Resolves true when
  * the caller should refresh, false when nothing was attempted.
  */
-export async function loginToInstance(instance: ArgoInstance): Promise<boolean> {
+export function loginToInstance(instance: ArgoInstance): Promise<boolean> {
+  if (inFlight) {
+    if (inFlight.instanceId === instance.id) {
+      return inFlight.result;
+    }
+    return showToast({
+      style: Toast.Style.Failure,
+      title: "Another sign-in is in progress",
+      message: "Finish it in your browser, then try again.",
+    }).then(() => false);
+  }
+
+  const result = runLogin(instance).finally(() => {
+    inFlight = undefined;
+  });
+  inFlight = { instanceId: instance.id, result };
+  return result;
+}
+
+async function runLogin(instance: ArgoInstance): Promise<boolean> {
   const host = instanceHost(instance);
 
   if (instance.authMode === "token") {

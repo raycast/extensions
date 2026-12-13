@@ -1,5 +1,5 @@
-import { describe, it, expect } from "vitest";
-import { formatDate, parseApiDate } from "../utils/formatDate";
+import { describe, it, expect, vi } from "vitest";
+import { formatAge, formatDate, parseApiDate } from "../utils/formatDate";
 
 describe("formatDate", () => {
   it("formats a valid ISO date string", () => {
@@ -61,6 +61,40 @@ describe("parseApiDate", () => {
     expect(parseApiDate("not-a-date")).toBeNull();
     expect(parseApiDate("")).toBeNull();
   });
+
+  it("recognizes an offset written without a colon", () => {
+    // The offset regex makes the colon optional; requiring it would send
+    // "+0100" down the append-Z path and produce null.
+    expect(parseApiDate("2026-08-06T00:30:00+0100")?.toISOString()).toBe(
+      "2026-08-05T23:30:00.000Z",
+    );
+  });
+
+  it("trims surrounding whitespace before parsing", () => {
+    expect(parseApiDate("  2026-08-06T00:30:00Z  ")?.toISOString()).toBe(
+      "2026-08-06T00:30:00.000Z",
+    );
+  });
+
+  it("returns null for a missing value instead of throwing", () => {
+    expect(parseApiDate(undefined as unknown as string)).toBeNull();
+    expect(parseApiDate(null as unknown as string)).toBeNull();
+  });
+});
+
+describe("formatDate error handling", () => {
+  it("logs and returns the input when given a non-string", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect(formatDate(123 as unknown as string)).toBe(123);
+      expect(spy).toHaveBeenCalledWith(
+        "Error formatting date:",
+        expect.any(TypeError),
+      );
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });
 
 describe("formatDate output shape", () => {
@@ -77,5 +111,33 @@ describe("formatDate output shape", () => {
     expect(formatDate("2026-08-04T18:30:03+01:00")).toBe(
       formatDate("2026-08-04T18:30:03"),
     );
+  });
+});
+
+describe("formatAge", () => {
+  // Local-time dates, so the dd/MM case does not depend on the machine's zone.
+  const now = new Date(2026, 11, 11, 12, 0);
+
+  it("shows minutes under an hour", () => {
+    expect(formatAge(new Date(2026, 11, 11, 11, 1), now)).toBe("59m");
+  });
+
+  it("switches to hours at 60 minutes", () => {
+    expect(formatAge(new Date(2026, 11, 11, 11, 0), now)).toBe("1h");
+    expect(formatAge(new Date(2026, 11, 10, 12, 1), now)).toBe("23h");
+  });
+
+  it("switches to days at 24 hours", () => {
+    expect(formatAge(new Date(2026, 11, 10, 12, 0), now)).toBe("1d");
+    expect(formatAge(new Date(2026, 11, 4, 12, 1), now)).toBe("6d");
+  });
+
+  it("shows the date from 7 days on, never a large day count", () => {
+    expect(formatAge(new Date(2026, 11, 4, 12, 0), now)).toBe("04/12");
+    expect(formatAge(new Date(2023, 11, 5, 7, 1), now)).toBe("05/12");
+  });
+
+  it("clamps a future timestamp to 0m", () => {
+    expect(formatAge(new Date(2026, 11, 11, 12, 5), now)).toBe("0m");
   });
 });

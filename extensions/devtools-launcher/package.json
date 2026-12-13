@@ -85,7 +85,10 @@
         "match",
         "replace",
         "capture group",
-        "regex generator"
+        "regex generator",
+        "cheatsheet",
+        "lookbehind",
+        "named group"
       ]
     },
     {
@@ -161,6 +164,40 @@
         "fingerprint",
         "chain",
         "san"
+      ]
+    },
+    {
+      "name": "tool-meta-tags",
+      "title": "Meta Tag Generator",
+      "subtitle": "DevTools",
+      "description": "Open Meta Tag Generator in DevTools.",
+      "mode": "no-view",
+      "keywords": [
+        "meta tags",
+        "open graph",
+        "og:image",
+        "twitter card",
+        "seo",
+        "head",
+        "social preview",
+        "canonical"
+      ]
+    },
+    {
+      "name": "tool-keycode-info",
+      "title": "Keycode Info",
+      "subtitle": "DevTools",
+      "description": "Open Keycode Info in DevTools.",
+      "mode": "no-view",
+      "keywords": [
+        "keycode",
+        "key code",
+        "keyboard event",
+        "event.key",
+        "event.code",
+        "which",
+        "keydown",
+        "javascript key"
       ]
     },
     {
@@ -256,7 +293,11 @@
       "keywords": [
         "password",
         "passphrase",
-        "secure"
+        "secure",
+        "password strength",
+        "zxcvbn",
+        "crack time",
+        "entropy"
       ]
     },
     {
@@ -272,7 +313,11 @@
         "fake data",
         "name",
         "email",
-        "url"
+        "url",
+        "placeholder image",
+        "svg placeholder",
+        "dummy image",
+        "image placeholder"
       ]
     },
     {
@@ -312,7 +357,11 @@
         "nano id",
         "token",
         "random",
-        "id"
+        "id",
+        "mac address",
+        "mac generator",
+        "hardware address",
+        "ethernet"
       ]
     },
     {
@@ -337,6 +386,26 @@
       ]
     },
     {
+      "name": "tool-otp-generator",
+      "title": "OTP Generator",
+      "subtitle": "DevTools",
+      "description": "Open OTP Generator in DevTools.",
+      "mode": "no-view",
+      "keywords": [
+        "otp",
+        "totp",
+        "hotp",
+        "2fa",
+        "two-factor",
+        "mfa",
+        "authenticator",
+        "google authenticator",
+        "otpauth",
+        "rfc 6238",
+        "rfc 4226"
+      ]
+    },
+    {
       "name": "tool-base64",
       "title": "Base64",
       "subtitle": "DevTools",
@@ -348,7 +417,12 @@
         "decode",
         "data uri",
         "base32",
-        "totp"
+        "totp",
+        "basic auth",
+        "authorization header",
+        "http auth",
+        "rfc 7617",
+        "curl -u"
       ]
     },
     {
@@ -421,7 +495,13 @@
         "percent",
         "encode",
         "decode",
-        "query string"
+        "query string",
+        "safelinks",
+        "safe links",
+        "unwrap",
+        "redirect",
+        "proofpoint",
+        "urldefense"
       ]
     },
     {
@@ -570,6 +650,24 @@
       ]
     },
     {
+      "name": "tool-docker-compose",
+      "title": "Docker Run to Compose",
+      "subtitle": "DevTools",
+      "description": "Open Docker Run to Compose in DevTools.",
+      "mode": "no-view",
+      "keywords": [
+        "docker",
+        "docker run",
+        "compose",
+        "docker compose",
+        "compose.yaml",
+        "docker-compose.yml",
+        "podman",
+        "container",
+        "composerize"
+      ]
+    },
+    {
       "name": "tool-ip-cidr",
       "title": "IP / CIDR Calculator",
       "subtitle": "DevTools",
@@ -647,6 +745,57 @@
         "hops",
         "spam",
         "phishing"
+      ]
+    },
+    {
+      "name": "tool-http-status",
+      "title": "HTTP Status Codes",
+      "subtitle": "DevTools",
+      "description": "Open HTTP Status Codes in DevTools.",
+      "mode": "no-view",
+      "keywords": [
+        "http status",
+        "status code",
+        "404",
+        "500",
+        "502",
+        "response code",
+        "rest",
+        "error code",
+        "rfc 9110"
+      ]
+    },
+    {
+      "name": "tool-mime-types",
+      "title": "MIME Types",
+      "subtitle": "DevTools",
+      "description": "Open MIME Types in DevTools.",
+      "mode": "no-view",
+      "keywords": [
+        "mime",
+        "content-type",
+        "media type",
+        "file extension",
+        "mimetype",
+        "content type header",
+        "magic bytes"
+      ]
+    },
+    {
+      "name": "tool-user-agent",
+      "title": "User-Agent Parser",
+      "subtitle": "DevTools",
+      "description": "Open User-Agent Parser in DevTools.",
+      "mode": "no-view",
+      "keywords": [
+        "user agent",
+        "ua",
+        "browser",
+        "os",
+        "device",
+        "bot",
+        "crawler",
+        "user-agent string"
       ]
     },
     {
@@ -870,6 +1019,24 @@
       ]
     },
     {
+      "name": "tool-ascii-art",
+      "title": "ASCII Art",
+      "subtitle": "DevTools",
+      "description": "Open ASCII Art in DevTools.",
+      "mode": "no-view",
+      "keywords": [
+        "ascii art",
+        "figlet",
+        "banner",
+        "text art",
+        "big text",
+        "cli banner",
+        "readme banner",
+        "toilet",
+        "code comment banner"
+      ]
+    },
+    {
       "name": "tool-unit-converter",
       "title": "Unit Converter",
       "subtitle": "DevTools",
@@ -1025,7 +1192,31 @@
         "crc16",
         "modbus",
         "luhn",
-        "check digit"
+        "check digit",
+        "iban",
+        "bank account",
+        "mod 97",
+        "iso 13616",
+        "bban"
+      ]
+    },
+    {
+      "name": "tool-text-encryption",
+      "title": "Text Encryption",
+      "subtitle": "DevTools",
+      "description": "Open Text Encryption in DevTools.",
+      "mode": "no-view",
+      "keywords": [
+        "aes",
+        "encrypt",
+        "decrypt",
+        "cipher",
+        "aes-gcm",
+        "aes-256",
+        "openssl enc",
+        "password",
+        "pbkdf2",
+        "symmetric"
       ]
     },
     {

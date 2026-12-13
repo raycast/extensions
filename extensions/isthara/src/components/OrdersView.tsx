@@ -4,15 +4,7 @@ import { getOrders } from "../lib/api";
 import { openCommand, showError } from "../lib/errors";
 import { plural, rupees } from "../lib/format";
 import { orderAgain } from "../lib/order";
-import {
-  ParsedOrder,
-  STATE_COLOR,
-  STATE_LABEL,
-  formatPlaced,
-  orderTypeLabel,
-  parseOrder,
-  stateIcon,
-} from "../lib/orders";
+import { ParsedOrder, STATE_LABEL, formatOrderTime, formatPlaced, orderTypeLabel, parseOrder } from "../lib/orders";
 import { LogOutAction, useAuth } from "./Authenticated";
 import { CartView } from "./CartView";
 
@@ -80,7 +72,7 @@ export function OrdersView({ navigationTitle }: { navigationTitle?: string }) {
             <Action.Push
               title="View Cart"
               icon={Icon.Cart}
-              shortcut={{ modifiers: ["cmd"], key: "b" }}
+              shortcut={{ macOS: { modifiers: ["cmd"], key: "b" }, Windows: { modifiers: ["ctrl"], key: "b" } }}
               target={<CartView navigationTitle="Cart" />}
             />
             <ActionPanel.Section>
@@ -117,6 +109,7 @@ function OrderRow({ order: o, showingDetail, onToggleDetail, onRefresh }: RowPro
   const multi = o.vendors.length > 1;
   const count = o.vendors.reduce((n, v) => n + v.items.reduce((m, i) => m + i.qty, 0), 0);
   const viewCart = () => push(<CartView navigationTitle="Cart" />);
+  const when = o.placed ? { value: formatOrderTime(o.placed), tooltip: formatPlaced(o.placed) } : undefined;
 
   const markdown = [
     ...o.vendors.map((v) =>
@@ -132,27 +125,17 @@ function OrderRow({ order: o, showingDetail, onToggleDetail, onRefresh }: RowPro
 
   return (
     <List.Item
-      icon={{ value: stateIcon(o.state), tooltip: STATE_LABEL[o.state] }}
       title={title}
+      subtitle={when}
       keywords={[o.number, ...restaurants, ...o.vendors.flatMap((v) => v.items.map((i) => i.name))]}
-      accessories={
-        showingDetail
-          ? undefined
-          : [
-              { text: `${plural(count, "item")} · ${rupees(o.total)}` },
-              ...(o.placed ? [{ date: o.placed, tooltip: formatPlaced(o.placed) }] : []),
-            ]
-      }
+      accessories={showingDetail ? undefined : [{ text: rupees(o.total), tooltip: plural(count, "item") }]}
       detail={
         <List.Item.Detail
           markdown={markdown}
           metadata={
             <List.Item.Detail.Metadata>
-              <List.Item.Detail.Metadata.TagList title="Status">
-                <List.Item.Detail.Metadata.TagList.Item text={STATE_LABEL[o.state]} color={STATE_COLOR[o.state]} />
-              </List.Item.Detail.Metadata.TagList>
+              <List.Item.Detail.Metadata.Label title="Status" text={STATE_LABEL[o.state]} />
               <List.Item.Detail.Metadata.Label title="Order Number" text={`#${o.number}`} />
-              <List.Item.Detail.Metadata.Label title="Total" text={rupees(o.total)} />
               <List.Item.Detail.Metadata.Separator />
               {o.placed ? <List.Item.Detail.Metadata.Label title="Placed" text={formatPlaced(o.placed)} /> : null}
               {o.foodCourt ? <List.Item.Detail.Metadata.Label title="Food Court" text={o.foodCourt} /> : null}
@@ -168,13 +151,13 @@ function OrderRow({ order: o, showingDetail, onToggleDetail, onRefresh }: RowPro
             <Action.Push
               title="View Cart"
               icon={Icon.Cart}
-              shortcut={{ modifiers: ["cmd"], key: "b" }}
+              shortcut={{ macOS: { modifiers: ["cmd"], key: "b" }, Windows: { modifiers: ["ctrl"], key: "b" } }}
               target={<CartView navigationTitle="Cart" />}
             />
             <Action
               title={showingDetail ? "Hide Details" : "Show Details"}
               icon={Icon.Sidebar}
-              shortcut={{ modifiers: ["cmd"], key: "d" }}
+              shortcut={{ macOS: { modifiers: ["cmd"], key: "d" }, Windows: { modifiers: ["ctrl"], key: "d" } }}
               onAction={onToggleDetail}
             />
           </ActionPanel.Section>

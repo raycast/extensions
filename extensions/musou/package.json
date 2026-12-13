@@ -14,17 +14,17 @@
     "macOS"
   ],
   "keywords": [
-    "oled",
-    "blackout",
-    "dim",
     "focus",
-    "screen",
+    "blackout",
+    "oled",
+    "dim",
     "monitor",
-    "burn-in",
-    "cinema",
-    "distraction",
+    "clamshell",
     "video",
-    "spotlight",
+    "hazeover",
+    "distraction",
+    "screen",
+    "cinema",
     "display"
   ],
   "commands": [
@@ -33,6 +33,16 @@
       "title": "Control Musou",
       "subtitle": "Musou",
       "description": "Browse and run Musou blackout, focus, and video actions from one view.",
+      "keywords": [
+        "focus",
+        "blackout",
+        "oled",
+        "dim",
+        "monitor",
+        "display",
+        "cinema",
+        "status"
+      ],
       "mode": "view"
     },
     {
@@ -40,6 +50,15 @@
       "title": "Toggle Work Focus",
       "subtitle": "Musou",
       "description": "Turn everything outside your active window pure black inside your current Space.",
+      "keywords": [
+        "focus",
+        "distraction",
+        "dim",
+        "window",
+        "hazeover",
+        "blackout",
+        "spotlight"
+      ],
       "mode": "no-view"
     },
     {
@@ -47,6 +66,16 @@
       "title": "Black Out Screens",
       "subtitle": "Musou",
       "description": "Immediately drop all covered Mac displays to pure #000000 black.",
+      "keywords": [
+        "blackout",
+        "screen",
+        "monitor",
+        "oled",
+        "clamshell",
+        "display",
+        "dim",
+        "dark"
+      ],
       "mode": "no-view"
     },
     {
@@ -54,6 +83,13 @@
       "title": "Toggle Pin Active Window",
       "subtitle": "Musou",
       "description": "Keep your current window lit beside your active work during Work Focus.",
+      "keywords": [
+        "pin",
+        "window",
+        "keep",
+        "focus",
+        "reference"
+      ],
       "mode": "no-view"
     },
     {
@@ -61,6 +97,15 @@
       "title": "Enable Video Mode",
       "subtitle": "Musou",
       "description": "Black out browser clutter and sidebars around your playing video.",
+      "keywords": [
+        "video",
+        "cinema",
+        "youtube",
+        "twitch",
+        "movie",
+        "browser",
+        "blackout"
+      ],
       "mode": "no-view"
     },
     {
@@ -68,6 +113,15 @@
       "title": "Wake Screens",
       "subtitle": "Musou",
       "description": "Instantly restore your desktop and lift any active Musou blackout.",
+      "keywords": [
+        "wake",
+        "restore",
+        "unblackout",
+        "unhide",
+        "screen",
+        "monitor",
+        "display"
+      ],
       "mode": "no-view"
     },
     {
@@ -75,6 +129,15 @@
       "title": "Send Agent Alert",
       "subtitle": "Musou",
       "description": "Send a local oledctl alert so an AI agent or script can gently wake Musou.",
+      "keywords": [
+        "alert",
+        "notify",
+        "oledctl",
+        "agent",
+        "build",
+        "wake",
+        "cli"
+      ],
       "mode": "no-view",
       "arguments": [
         {
@@ -90,6 +153,14 @@
       "title": "Open Musou Settings",
       "subtitle": "Musou",
       "description": "Open Musou preferences to configure displays, effects, shortcuts, and alerts.",
+      "keywords": [
+        "settings",
+        "preferences",
+        "config",
+        "shortcuts",
+        "effects",
+        "displays"
+      ],
       "mode": "no-view"
     }
   ],

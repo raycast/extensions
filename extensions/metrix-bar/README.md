@@ -1,72 +1,100 @@
 # Metrix.Bar for Raycast
 
-Search your installed [Metrix.Bar](https://metrix.bar/) dashboards in [Raycast](https://www.raycast.com/) on macOS. Open dashboard panels or settings, and create Quicklinks to open frequently used dashboards directly from Raycast's root search.
+Control your [Metrix.Bar](https://metrix.bar/) dashboards directly from [Raycast](https://www.raycast.com/) on macOS. Find and open dashboards in any window mode, refresh or organize them without leaving the keyboard, discover new dashboards from registries, check Plus Inboxes, or ask `@metrix-bar` in Raycast AI.
 
-## Requirements
+## Screenshots
 
-Install and launch [Raycast](https://www.raycast.com/) and [Metrix.Bar](https://metrix.bar/) on your Mac.
+|              Search Dashboards               |              Dashboard Actions               |
+| :------------------------------------------: | :------------------------------------------: |
+| ![Search Dashboards](media/metrix-bar-1.png) | ![Dashboard Actions](media/metrix-bar-2.png) |
+
+|              Dashboard Details               |              Browse Registries               |
+| :------------------------------------------: | :------------------------------------------: |
+| ![Dashboard Details](media/metrix-bar-3.png) | ![Browse Registries](media/metrix-bar-4.png) |
+
+|              Plus Inbox Messages               |
+| :--------------------------------------------: |
+| ![Plus Inbox Messages](media/metrix-bar-5.png) |
+
+## What You Can Do
+
+- **Search Dashboards**: Find installed dashboards by display name, author title, custom group, category, or ID. Open panels in place, in a window, full screen, or as a standalone Plus app; refresh, enable or disable, pin, rename, move across groups, inspect live status and documentation, copy panel links, or create Quicklinks.
+- **Refresh All Dashboards**: Refresh every enabled dashboard in the background with quick HUD feedback and without switching focus to Metrix.Bar.
+- **Browse Registries**: Explore Official, Awesome, and custom registries configured in Metrix.Bar, filter by registry, check install or update status, refresh catalogs, and start confirmed installations.
+- **Search Inboxes** _(Metrix.Bar Plus)_: Copy Plus Inbox email addresses or webhook URLs, pause or resume incoming deliveries, and read recent email or webhook messages and attachment details.
+- **Ask Raycast AI (`@metrix-bar`)**: Check which dashboards are disabled or have updates, open/close/toggle/refresh/enable/disable dashboards (with confirmation before enabling or disabling), and review recent Plus Inbox messages without exposing secrets.
+
+## Requirements & Installation
+
+Install and launch [Raycast](https://www.raycast.com/) and [Metrix.Bar](https://metrix.bar/) (v0.4.6 or newer) on your Mac, then [install Metrix.Bar from the Raycast Store](https://www.raycast.com/miantiao/metrix-bar).
 
 ## Connect to Metrix.Bar
 
-The extension fetches your installed dashboards from Metrix.Bar's local HTTP API. Configure the connection before your first use:
+Configure the connection once before first use:
 
-1. Launch Metrix.Bar and go to **Settings → Agent**.
-2. Enable Local API, then copy the actual API base URL (**Local API URL**) and Bearer token (**API Token**) shown in the interface.
-3. In Raycast, run the **Search Dashboards** command and open extension preferences when prompted.
-4. Enter your **Local API URL** and **API Token**.
-
-Configuration notes:
-
-- **URL format**: Only HTTP loopback base URLs are supported, using `127.0.0.1`, `localhost`, or `[::1]`. The example `http://127.0.0.1:6387` shows the format only; use the actual port displayed on your Agent settings page. Do not include subpaths such as `/v0/dashboards`, query parameters (`?`), usernames, or passwords.
-- **Token storage**: The API token is stored using Raycast's password preference and is used solely for authenticating with the local API.
-
-## Search and open dashboards
-
-Open the **Search Dashboards** command in Raycast to list all dashboards installed in your local Metrix.Bar. Type in the search bar to filter by title or instance ID. If a dashboard does not have a title, its instance ID is displayed instead.
-
-Press `Enter` to open a dashboard. The default action depends on whether the dashboard is enabled:
-
-| Status                       | Press Enter             | Action menu (`⌘K`)                             |
-| :--------------------------- | :---------------------- | :--------------------------------------------- |
-| Enabled                      | Open panel              | Add to Raycast Search, Open Dashboard Settings |
-| Disabled (tagged `Disabled`) | Open dashboard settings | Open Dashboard Settings                        |
-
-Keyboard shortcuts and actions:
-
-- `⌘R`: Manually refresh the dashboard list. The list does not poll automatically.
-- `⌘K`: Open the Raycast action menu. In addition to dashboard actions, common actions are always available: **Refresh Dashboards**, **Open Metrix.Bar**, **Open Agent Settings**, and **Extension Preferences**. These common actions remain accessible even when connection fails or the list is empty.
-
-## Add dashboards to Raycast search
-
-Raycast does not automatically index items from extension lists in its root search. To open an enabled dashboard directly from root search, create a Quicklink:
-
-1. Select any enabled dashboard in **Search Dashboards**.
-2. Press `⌘⇧K`, or choose **Add to Raycast Search** from the action menu (`⌘K`).
-3. Check the Quicklink name and press `⌘↵` to save.
-
-Once saved, typing the Quicklink name in Raycast root search opens the dashboard panel directly. You can also assign an alias or hotkey in Raycast preferences.
+1. Open Metrix.Bar and go to **Settings → Agent**.
+2. Turn on **Local API**, then copy your **Local API URL** and **API Token**.
+3. Run any Metrix.Bar command in Raycast and open extension preferences when prompted.
+4. Paste your **Local API URL** and **API Token**.
 
 Notes:
 
-- Save each frequently used dashboard once.
-- Saved Quicklinks launch Metrix.Bar directly without querying the local API first.
-- If a dashboard is later disabled, opening its Quicklink falls back to the dashboard's settings only if your Metrix.Bar version supports panel link fallback.
+- **Local API URL**: Enter the exact local HTTP address shown on your Agent settings page (`http://127.0.0.1:<port>`, `http://localhost:<port>`, or `http://[::1]:<port>`). Do not add a path, query string, username, or password.
+- **API Token**: Stored in Raycast's password preference field and used only to authenticate requests to Metrix.Bar on your Mac.
+
+## Search & Control Dashboards
+
+Open **Search Dashboards** to view dashboards grouped into Pinned items and your custom sidebar groups. Press `⌘P` to filter by **All Dashboards**, **Enabled**, **Disabled**, **Updates Available**, or any sidebar group.
+
+Press `Enter` to act on the selected dashboard:
+
+| Dashboard State              | Press Enter             | Key Actions (`⌘K`)                                                                                                                                                                                                                                                                             |
+| :--------------------------- | :---------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Enabled                      | Open panel              | Open Dashboard Settings, Panel Actions (`Open in Window`, `Toggle Panel`, `Close Panel`, `Open in Full Screen`, `Launch Standalone App` on Plus), Refresh Dashboard, Show Details, Add to Raycast Search, Copy Panel Link, Pin/Unpin, Manage Dashboard (`Rename…`, `Move to Group`, `Disable`) |
+| Disabled (tagged `Disabled`) | Open dashboard settings | Show Details, Enable Dashboard, Pin/Unpin, Manage Dashboard (`Rename…`, `Move to Group`)                                                                                                                                                                                                       |
+
+### Keyboard Shortcuts
+
+- `⌘R`: Reload the current list.
+- `⌘⇧R`: Refresh the selected enabled dashboard (or refresh the selected registry in **Browse Registries**).
+- `⌘D`: Show or hide the live details pane (status, errors, version, group, last update time, and documentation).
+- `⌘⇧K`: Create a Quicklink (**Add to Raycast Search**) for the selected enabled dashboard.
+- `⌘⇧C`: Copy the selected dashboard's panel link, registry install link, or inbox webhook URL.
+- `⌘.`: Pin or unpin the selected dashboard in Metrix.Bar's sidebar.
+- `⌘E`: Rename the selected dashboard instance locally.
+- `⌘⇧P`: Pause or resume delivery in **Search Inboxes**.
+
+Common actions (`⌘K`) remain available even when the list is empty or Metrix.Bar is offline: **Refresh List**, **Open Metrix.Bar**, **Open Metrix.Bar Settings** (Agent, Registries, Account, General), and **Extension Preferences**. When at least one enabled dashboard is loaded, **Refresh All Dashboards** is also available.
+
+## Open Dashboards Directly from Raycast Search
+
+Create a Quicklink to launch any enabled dashboard straight from Raycast's root search:
+
+1. Select an enabled dashboard in **Search Dashboards**.
+2. Press `⌘⇧K` or choose **Add to Raycast Search** (`⌘K`).
+3. Confirm the display name and press `⌘↵` to save.
+
+Saved Quicklinks open Metrix.Bar directly without querying the list first, and you can assign an alias or hotkey in Raycast preferences.
+
+## Browse Registries & Inspect Plus Inboxes
+
+- **Browse Registries**: Filter across Official, Awesome, and custom registries (`⌘P`), press `Enter` to launch Metrix.Bar's install confirmation sheet, open already-installed instances directly, copy install links (`⌘⇧C`), or refresh a registry catalog (`⌘⇧R`).
+- **Search Inboxes**: Browse Plus Inboxes, press `Enter` to inspect recent email and webhook messages with live preview and full-screen view, copy email addresses or webhook URLs (`⌘⇧C`), or pause and resume incoming deliveries (`⌘⇧P`).
 
 ## Troubleshooting
 
-When an error message appears or the list is empty, open the action menu (`⌘K`) to quickly open Metrix.Bar or relevant settings:
+| Message                                                        | Common Cause                                                                            | What to Do                                                                                            |
+| :------------------------------------------------------------- | :-------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------- |
+| **Could Not Connect to Metrix.Bar** / **Connection Timed Out** | Metrix.Bar is not running, Local API is turned off, or the local port changed.          | Launch Metrix.Bar, enable Local API in **Settings → Agent**, check **Local API URL**, and press `⌘R`. |
+| **Check Connection Preferences**                               | Local API URL or API Token format is invalid.                                           | Open extension preferences and paste the exact local HTTP URL and token shown in Agent settings.      |
+| **Authentication Failed**                                      | API Token does not match or was regenerated.                                            | Copy the current token from Metrix.Bar **Settings → Agent** and update **API Token** in preferences.  |
+| **Metrix.Bar Plus Required**                                   | Action requires Plus (for example, Plus Inboxes or exceeding the Free dashboard limit). | Choose **Open Account Settings** to review or activate Metrix.Bar Plus.                               |
+| **Action Unavailable**                                         | Dashboard has no interactive panel, is disabled, or Standalone App mode is turned off.  | Enable the dashboard or its standalone app mode in Metrix.Bar dashboard settings.                     |
+| **No Dashboards Installed**                                    | No dashboards are installed yet.                                                        | Use **Browse Registries** or open Metrix.Bar to install a dashboard, then press `⌘R`.                 |
 
-| Message                                                        | Common Cause                                                           | Resolution                                                                                                                                       |
-| :------------------------------------------------------------- | :--------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Could Not Connect to Metrix.Bar** / **Connection Timed Out** | Metrix.Bar is not running, local API is disabled, or URL is incorrect. | Make sure Metrix.Bar is running, enable Local API in **Settings → Agent**, verify the port in **Local API URL** matches the app, and press `⌘R`. |
-| **Check Connection Preferences**                               | API URL or token format is invalid.                                    | Check extension preferences and enter the HTTP base URL and token shown in Agent settings.                                                       |
-| **Authentication Failed**                                      | API token does not match or was reset.                                 | Copy the current token from **Settings → Agent** in Metrix.Bar and paste it into **API Token** in extension preferences.                         |
-| **No Dashboards Installed**                                    | No dashboards are installed locally.                                   | Install a dashboard in Metrix.Bar, then press `⌘R` in Raycast.                                                                                   |
-| **No Matching Dashboards**                                     | No dashboards match the current search query.                          | Check for typos, search by title or instance ID, or clear the search query.                                                                      |
+### Privacy & Network Access
 
-### Privacy and network access
-
-Quicklinks and connection error messages never contain the API token. The dashboard list is retrieved from the local API; when a dashboard uses a named icon or remote image, Raycast also requests the icon from Iconify or the corresponding image URL.
+Quicklinks, copied panel/install links, AI tool outputs, and error messages never expose your API token or inbox webhook secrets. **Copy Webhook URL** copies the inbox's full secret-bearing webhook URL to your clipboard as concealed text (keeping it out of Clipboard History); treat copied webhook URLs as secrets and do not share them publicly. All dashboard, registry, and inbox requests stay on your Mac via Metrix.Bar's local API; dashboard icons are fetched from Iconify or the dashboard's icon URL when needed.
 
 ## License
 
