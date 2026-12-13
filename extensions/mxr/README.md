@@ -33,15 +33,17 @@ In Raycast 2.16 or later, run **Manage Widgets** and click a widget below **Add 
 
 | Widget | What you see | What a click does |
 | --- | --- | --- |
-| Mail Overview | Counts for people waiting on you, tasks due soon and messages in the latest digest | Opens Messages, To Do or Updates for that count |
-| Your Turn | When the first three conversations in Now arrived | Selects the conversation in Now |
+| Mail Overview | Counts for Your Turn, tasks due soon and messages in the latest digest | Opens Messages, To Do or Updates for that count |
+| Your Turn | Up to three conversations from Now, each with a message time | Selects the conversation in Now |
 | Due Soon | When to act on the first three tasks in Now | Selects the task in Now |
 
-All three widgets use the local copy of mail across your accounts. To refresh a widget, select it, press **⌘K** and choose **Refresh**. A widget never marks mail as read or completes a task.
+All three widgets use the local copy of mail across your accounts. Selecting a row leaves unread mail unread and tasks open.
+
+To refresh a widget, select it, press **⌘K** and choose **Refresh**. If the card says **Mail unavailable**, start mxr, check the data folder and choose **Retry**.
 
 Raycast saves the last card to disk. **Your Turn** hides names and **Due Soon** hides task titles by default. If you want those details on the card, use **Configure Widget** in the widget’s action menu.
 
-![All three widgets in Raycast with sender names and task titles enabled for sample mail](media/widgets.jpg)
+![All three widgets in Raycast with names and task titles enabled for sample mail](media/widgets.jpg)
 
 ## Pick a command
 

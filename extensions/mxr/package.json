@@ -112,7 +112,7 @@
     {
       "name": "mail-overview",
       "title": "Mail Overview",
-      "description": "Check the counts for people waiting on you, tasks due soon and messages in your latest digest.",
+      "description": "Check the counts for Your Turn, tasks due soon and messages in your latest digest.",
       "icon": "command-now.png"
     },
     {
@@ -124,8 +124,8 @@
         {
           "name": "showNames",
           "type": "checkbox",
-          "title": "Sender Names",
-          "label": "Show sender names",
+          "title": "Names",
+          "label": "Show names",
           "description": "Raycast saves the last card to disk, including any names you show.",
           "required": false,
           "default": false
