@@ -1,9 +1,10 @@
 import { usePinnedObjects } from "../use-pins";
 import { Action, ActionPanel, Color, Grid, Icon, List, getPreferenceValues } from "@raycast/api";
-import { showFailureToast, useCachedPromise } from "@raycast/utils";
+import { getFavicon, showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useMemo, useState } from "react";
 import { getObjectScreenshotUrls, getObjectThumbnailUrls, listObjects } from "../api";
 import {
+  getObjectUrl,
   getObjectListIcon,
   getObjectPreviewSource,
   getObjectSubtitle,
@@ -15,6 +16,39 @@ import { getErrorEmptyView } from "../error-utils";
 import { buildObjectQuery, TypeFilter } from "../object-query";
 import { ObjectActions } from "./ObjectActions";
 import { getObjectKind, matchesTypeFilter } from "../object-kind";
+
+// Grid.Fit.Fill applies to every tile. Pad only the favicon, leaving previews full size.
+async function loadGridFavicons(_scope: string, origins: string[]): Promise<Record<string, string>> {
+  const icons: Record<string, string> = {};
+  await Promise.all(
+    origins.map(async (origin) => {
+      const icon = getFavicon(origin);
+      if (
+        typeof icon !== "object" ||
+        !("source" in icon) ||
+        typeof icon.source !== "string" ||
+        !icon.source.startsWith("https://")
+      )
+        return;
+      try {
+        const response = await fetch(icon.source, { signal: AbortSignal.timeout(5000) });
+        const type = response.headers.get("content-type")?.split(";")[0];
+        if (
+          !response.ok ||
+          !type ||
+          !["image/png", "image/jpeg", "image/webp", "image/x-icon", "image/vnd.microsoft.icon"].includes(type)
+        )
+          return;
+        const data = Buffer.from(await response.arrayBuffer()).toString("base64");
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="320" height="240"><image x="125" y="85" width="70" height="70" xlink:href="data:${type};base64,${data}"/></svg>`;
+        icons[origin] = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+      } catch {
+        // Keep the bookmark when the provider is unavailable.
+      }
+    }),
+  );
+  return icons;
+}
 
 const OBJECT_FETCH_LIMIT = 200;
 
@@ -164,20 +198,35 @@ export function ObjectList(props: {
         .map((item) => item.id),
     [previewObjects, props.topOfMind],
   );
-  const { data: thumbnailUrls = {} } = useCachedPromise(
+  const { data: thumbnailUrls = {}, isLoading: loadingThumbnails } = useCachedPromise(
     async (scopeKey: string, ids: string[]) => await getObjectThumbnailUrls(ids, "1000x1000"),
     [datasetKey, mediaObjectIds],
     {
       initialData: {},
     },
   );
-  const { data: screenshotUrls = {} } = useCachedPromise(
+  const { data: screenshotUrls = {}, isLoading: loadingScreenshots } = useCachedPromise(
     async (scopeKey: string, ids: string[]) => await getObjectScreenshotUrls(ids),
     [datasetKey, mediaObjectIds],
     {
       initialData: {},
     },
   );
+  const linkOrigins = useMemo(() => {
+    const origins: Record<string, string> = {};
+    if (props.topOfMind && !loadingThumbnails && !loadingScreenshots) {
+      for (const item of objects) {
+        if (thumbnailUrls[item.id] || screenshotUrls[item.id] || getObjectKind(item) !== "link") continue;
+        const url = getObjectUrl(item);
+        if (url) origins[item.id] = new URL(url).origin;
+      }
+    }
+    return origins;
+  }, [props.topOfMind, objects, loadingThumbnails, loadingScreenshots, thumbnailUrls, screenshotUrls]);
+  const origins = [...new Set(Object.values(linkOrigins))];
+  const { data: favicons = {} } = useCachedPromise(loadGridFavicons, [datasetKey, origins], {
+    execute: origins.length > 0,
+  });
   const dropdown = (
     <List.Dropdown
       tooltip="Filter Results"
@@ -226,7 +275,8 @@ export function ObjectList(props: {
           const screenshotUrl = screenshotUrls[item.id];
           const preview = props.topOfMind
             ? (thumbnailUrl ??
-              screenshotUrl ?? {
+              screenshotUrl ??
+              favicons[linkOrigins[item.id]] ?? {
                 source: getObjectKind(item) === "note" ? "grid-pencil.svg" : "grid-bookmark.svg",
                 tintColor: Color.SecondaryText,
               })
