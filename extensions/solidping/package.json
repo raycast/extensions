@@ -1,0 +1,104 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "solidping",
+  "title": "SolidPing",
+  "description": "Search your SolidPing checks, follow and acknowledge incidents, and watch your uptime from the menu bar.",
+  "icon": "icon.png",
+  "author": "fclairamb",
+  "categories": [
+    "Developer Tools",
+    "Web"
+  ],
+  "keywords": [
+    "uptime",
+    "monitoring",
+    "status",
+    "incident",
+    "ping"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "commands": [
+    {
+      "name": "search-checks",
+      "title": "Search Checks",
+      "subtitle": "SolidPing",
+      "description": "Search your checks and see their status and recent results.",
+      "mode": "view"
+    },
+    {
+      "name": "active-incidents",
+      "title": "Active Incidents",
+      "subtitle": "SolidPing",
+      "description": "List open incidents, acknowledge and resolve them.",
+      "mode": "view"
+    },
+    {
+      "name": "menu-bar",
+      "title": "Menu Bar Status",
+      "subtitle": "SolidPing",
+      "description": "Show a green or red indicator in the menu bar, with the open incidents and the failing checks.",
+      "mode": "menu-bar",
+      "interval": "1m"
+    },
+    {
+      "name": "create-check",
+      "title": "Create Check",
+      "subtitle": "SolidPing",
+      "description": "Create a new check (HTTP, TCP, ping, DNS, SSL certificate or domain expiry).",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiToken",
+      "title": "API Token",
+      "description": "A personal access token, created in SolidPing under Account > API Tokens.",
+      "type": "password",
+      "required": true,
+      "placeholder": "pat_..."
+    },
+    {
+      "name": "serverUrl",
+      "title": "SolidPing URL",
+      "description": "URL of your SolidPing server. Change it only if you host SolidPing yourself.",
+      "type": "textfield",
+      "required": false,
+      "default": "https://solidping.io",
+      "placeholder": "https://solidping.io"
+    },
+    {
+      "name": "organization",
+      "title": "Organization",
+      "description": "Organization slug. Leave empty to use the organization of the token.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "my-org"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.16.2",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.3.0",
+    "eslint": "^9.39.5",
+    "prettier": "^3.6.2",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish",
+    "test:api": "tsx scripts/smoke-test.ts"
+  }
+}
