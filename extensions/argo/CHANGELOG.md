@@ -1,6 +1,6 @@
 # Argo Changelog
 
-## [Faster Conversations and Safer Delivery] - {PR_MERGE_DATE}
+## [Faster Conversations and Safer Delivery] - 2026-12-13
 
 - Restore the recent draft while connecting. Read native replies full width with Command-Shift-F and jump to the latest reply with Command-J.
 - Follow replies to your own message until you browse history. See when the Agent is working, needs input or is waiting for delivery verification.
