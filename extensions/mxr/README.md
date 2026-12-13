@@ -1,0 +1,54 @@
+# mxr for Raycast
+
+Search your mail, read a conversation or reply without leaving Raycast. [mxr](https://mxr.sh/) syncs Gmail, Outlook and IMAP to your Mac. Raycast searches that local copy.
+
+![Two failed builds in Inbox with one GitHub message open beside the results](media/search.jpg)
+
+## Set up mxr on your Mac
+
+If you already use mxr, open the Mac app or start the daemon with `mxr daemon`. Then run **Inbox** in Raycast.
+
+If you’re new to mxr, [download the Mac app](https://mxr.sh/guides/desktop-app/) or install the CLI with Homebrew.
+
+```sh
+brew install planetaryescape/mxr/mxr
+```
+
+[Connect an account](https://mxr.sh/getting-started/quick-start/#2-add-your-account) in mxr. Run `mxr status` to check the sync. The extension uses the local HTTP bridge, which mxr enables by default. You do not need to sign in again in Raycast.
+
+## Try it with sample mail
+
+You can try the extension without connecting an account. If you already have a demo, check `mxr demo status` first. Changing the message count resets the demo.
+
+1. Run `mxr demo --messages 2000 --no-tui` in Terminal.
+2. Run `mxr demo status`. In Raycast’s extension settings, set **mxr data directory** to the folder on the `data` line.
+3. Open **Inbox** in Raycast. Search for `from:notifications@github.com subject:failed`.
+4. Press **⌘D** to read beside the results. Use the arrow keys to switch between the two failed builds.
+
+While the demo runs, the CLI uses sample mail. Raycast uses the folder you picked. When you finish, run `mxr demo stop` and clear the folder preference to return to your usual mailbox.
+
+## Pick a command
+
+![Now shows who needs a reply, what is due and which updates need a look](media/now.jpg)
+
+| Command | Use it to |
+| --- | --- |
+| Now | See who’s waiting for a reply and what’s due. |
+| Inbox | Search across mail, open a thread or reply. |
+| Messages | Work through conversations with people. |
+| To Do | Find tasks in your mail and mark them complete. |
+| Updates | Review alerts, delivery updates and automated mail. |
+| Reading | Read newsletters or save them for later. |
+| Archive | Find receipts, bookings and documents. |
+| Copy Latest Code | Copy the latest valid sign-in code to the clipboard. |
+| Sync Now | Fetch new mail for all enabled accounts. |
+
+Press **⌘K** for actions on the selected item. **⌘D** opens the reading pane in Inbox, Messages, Updates and Reading. The pane leaves unread mail unread.
+
+![The Inbox actions menu in Raycast](media/actions.jpg)
+
+## Where the data goes
+
+The extension connects to the mxr daemon on this Mac. It reads connection details from `~/Library/Application Support/mxr` unless you choose another data folder. Raycast caches recent lists locally. The reading pane loads the selected thread from mxr. Copy Latest Code uses Raycast’s concealed clipboard option.
+
+If a command cannot connect, start mxr and check the data folder. See the [Raycast guide](https://mxr.sh/guides/raycast/) for shortcuts, replies and settings.
