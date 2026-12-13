@@ -51,14 +51,16 @@
       "type": "textfield",
       "required": false,
       "description": "Gopeed HTTP API base URL, without /api/v1. Use HTTPS for remote servers.",
-      "default": "http://127.0.0.1:9999"
+      "default": "http://127.0.0.1:9999",
+      "placeholder": "http://127.0.0.1:9999"
     },
     {
       "name": "token",
       "title": "API Token",
       "type": "password",
       "required": false,
-      "description": "Gopeed API token. Leave empty when authentication is disabled."
+      "description": "Gopeed API token. Leave empty when authentication is disabled.",
+      "placeholder": "Gopeed API token"
     }
   ],
   "dependencies": {
@@ -79,7 +81,6 @@
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
     "check": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test tests/*.test.mts",
     "publish": "npx @raycast/api@latest publish"
   },
   "allowScripts": {

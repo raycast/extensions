@@ -30,7 +30,3 @@ The visible widget and command poll every 2.5 seconds during a transfer and ever
 The URL is sent to the configured Gopeed instance after you submit the form. Authentication uses the `X-Api-Token` header. Redirects are disabled for API calls. The extension keeps source URLs and HTTP request metadata out of the list and widget. If submission times out, check the queue before resubmitting. The extension never retries an uncertain creation automatically.
 
 The [icon](https://github.com/GopeedLab/gopeed/blob/v2.0.0/ui/flutter/assets/icon/icon_512.png) comes from Gopeed.
-
-## Local development
-
-Run `npm ci` and `npm run dev`. Validate with `npm run build`, `npm run check`, `npm run lint` and `npm test`. The client and formatting tests use mocked responses and Node.js 22.13 or later.

@@ -10,6 +10,7 @@ import {
   openExtensionPreferences,
   showToast,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useRef, useState } from "react";
 import { type Task, updateTask } from "./client";
 import { describe, useDownloads } from "./downloads-api";
@@ -90,11 +91,7 @@ export default function Downloads({
         title: op === "pause" ? "Download Paused" : "Download Resumed",
       });
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could Not Update Download",
-        message: error instanceof Error ? error.message : "Check Gopeed.",
-      });
+      await showFailureToast(error, { title: "Could Not Update Download" });
     } finally {
       pending.current.delete(task.id);
       revalidate();

@@ -9,53 +9,54 @@ import {
   openExtensionPreferences,
   showToast,
 } from "@raycast/api";
+import { showFailureToast, useForm } from "@raycast/utils";
 import { useRef, useState } from "react";
 import { addTask, validLink } from "./client";
 import { showCommand } from "./launch";
 
 export default function AddDownload() {
-  const [url, setURL] = useState("");
-  const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
+  const { handleSubmit, itemProps, reset, setValidationError } = useForm<{
+    url: string;
+  }>({
+    initialValues: { url: "" },
+    validation: {
+      url: (value) =>
+        value && validLink(value)
+          ? undefined
+          : "Enter an HTTP, HTTPS or magnet link without embedded credentials.",
+    },
+    onSubmit: async ({ url }) => {
+      if (sending.current) return false;
+      sending.current = true;
+      setBusy(true);
+      let id: string;
+      try {
+        id = await addTask(getPreferenceValues<Preferences>(), url);
+      } catch (error) {
+        await showFailureToast(error, { title: "Could Not Confirm Download" });
+        return false;
+      } finally {
+        sending.current = false;
+        setBusy(false);
+      }
+      reset({ url: "" });
+      await showToast({ style: Toast.Style.Success, title: "Added to Gopeed" });
+      await showCommand("downloads", id);
+    },
+  });
 
-  function change(text: string) {
-    setURL(text);
-    setError(undefined);
-  }
   async function fromClipboard() {
     const text = await Clipboard.readText();
-    if (text && validLink(text)) change(text.trim());
-    else setError("The clipboard does not contain a supported link.");
-  }
-  async function submit(values: { url: string }) {
-    if (sending.current) return;
-    if (!validLink(values.url)) {
-      setError(
-        "Enter an HTTP, HTTPS or magnet link without embedded credentials.",
+    if (text && validLink(text)) {
+      reset({ url: text.trim() });
+    } else {
+      setValidationError(
+        "url",
+        "The clipboard does not contain a supported link.",
       );
-      return;
     }
-    sending.current = true;
-    setBusy(true);
-    let id: string;
-    try {
-      id = await addTask(getPreferenceValues<Preferences>(), values.url);
-    } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could Not Confirm Download",
-        message:
-          error instanceof Error ? error.message : "Check the Gopeed queue.",
-      });
-      return;
-    } finally {
-      sending.current = false;
-      setBusy(false);
-    }
-    change("");
-    await showToast({ style: Toast.Style.Success, title: "Added to Gopeed" });
-    await showCommand("downloads", id);
   }
 
   return (
@@ -66,7 +67,7 @@ export default function AddDownload() {
           <Action.SubmitForm
             title="Add Download"
             icon={Icon.Plus}
-            onSubmit={submit}
+            onSubmit={handleSubmit}
           />
           <Action
             title="Use Link from Clipboard"
@@ -88,11 +89,8 @@ export default function AddDownload() {
       }
     >
       <Form.TextField
-        id="url"
+        {...itemProps.url}
         title="URL"
-        value={url}
-        onChange={change}
-        error={error}
         placeholder="https://example.com/file.zip or magnet:?xt=…"
         autoFocus
       />
