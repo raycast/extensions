@@ -1,6 +1,6 @@
 # Bambu Lab Controller Changelog
 
-## [Printer Widget Improvements] - {PR_MERGE_DATE}
+## [Printer Widget Improvements] - 2026-12-13
 
 - Match the status text color to the printer icon in both **Printer Status** and **Single Printer** widgets.
 - Show nozzle and bed temperatures with separate icons and tooltips in both widgets.
