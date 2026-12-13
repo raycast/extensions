@@ -2,10 +2,17 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "points-or-cash",
   "title": "Points or Cash",
-  "description": "Credit card transfer partners and ratios by card country, and typical saver award prices by route and cabin, from pointsorcash.app.",
+  "description": "Look up credit card transfer partners by card country and typical saver award prices by route and cabin with Points or Cash.",
   "icon": "icon.png",
   "author": "gertjandewilde",
-  "categories": ["Finance", "Productivity"],
+  "categories": [
+    "Finance",
+    "Productivity"
+  ],
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
   "license": "MIT",
   "commands": [
     {

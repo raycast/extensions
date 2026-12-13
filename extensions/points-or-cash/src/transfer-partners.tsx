@@ -101,7 +101,7 @@ const POINTS = 10000;
 
 export default function Command() {
   const [bank, setBank] = useCachedState<string>("bank", "amex_mr");
-  const { data, isLoading, error } = useCachedPromise(
+  const { data, isLoading, error, revalidate } = useCachedPromise(
     (b: string) =>
       callTool<Result>("transfer_options", { target_programs: [], balances: [{ bank: b, points: POINTS }], cards: [] }),
     [bank],
@@ -128,7 +128,16 @@ export default function Command() {
       }
     >
       {error ? (
-        <List.EmptyView icon={Icon.Warning} title="Could not load partners" description={error.message} />
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Could not load partners"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
       ) : null}
       {groups.map(([title, list]) =>
         list.length ? (

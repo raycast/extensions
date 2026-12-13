@@ -113,7 +113,7 @@ const num = (p: string | null) => (p && /^\d+$/.test(p) ? Number(p) : null);
 export default function Command() {
   const [choice, setChoice] = useCachedState<string>("route", "us_europe|business");
   const [market, cabin] = choice.split("|");
-  const { data, isLoading, error } = useCachedPromise(
+  const { data, isLoading, error, revalidate } = useCachedPromise(
     (m: string, c: string) => callTool<Result>("award_chart", { market: m, cabin: c, programs: [] }),
     [market, cabin],
   );
@@ -141,7 +141,16 @@ export default function Command() {
       }
     >
       {error ? (
-        <List.EmptyView icon={Icon.Warning} title="Could not load award prices" description={error.message} />
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Could not load award prices"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
       ) : null}
       <List.Section title={data ? `${data.market_label}, ${data.cabin}: one way, saver` : ""}>
         {priced.map((p) => (
