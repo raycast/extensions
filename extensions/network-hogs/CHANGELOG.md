@@ -1,5 +1,10 @@
 # Changelog
 
+## [Fix Sampling Errors] - {PR_MERGE_DATE}
+
+- Fix "nettop returned an invalid PID." when the macOS kernel has network connections, such as SMB, NFS or FUSE-T mounts. Their traffic now shows as kernel_task.
+- Fix "Unable to read the macOS process list." when a process runs as the `nobody` user.
+
 ## [Add Widget] - {PR_MERGE_DATE}
 
 - Add a Top Network Apps widget that shows the busiest apps and their current network rates above Root Search.

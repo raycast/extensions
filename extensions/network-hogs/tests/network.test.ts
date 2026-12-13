@@ -48,6 +48,18 @@ test("reads counters by header name, CSV quoting, and the final dot before PID",
   assert.deepEqual(frames[0].rows, [{ pid: 42, name: "My, App.Helper", bytesIn: 120, bytesOut: 20 }]);
 });
 
+test("accepts kernel_task (PID 0) and attributes it to the kernel", () => {
+  const frames: RawSample[] = [];
+  const decoder = new NettopDecoder((frame) => frames.push(frame));
+  decoder.push(",bytes_in,bytes_out,\nkernel_task.0,5,6,\nlaunchd.1,0,0,\n", 1000, 0);
+  decoder.end();
+  assert.deepEqual(frames[0].rows[0], { pid: 0, name: "kernel_task", bytesIn: 5, bytesOut: 6 });
+  const result = attributeProcess(frames[0].rows[0], processes, catalog, 501);
+  assert.equal(result.name, "kernel_task");
+  assert.equal(result.isSystem, true);
+  assert.doesNotMatch(result.note ?? "", /exited/);
+});
+
 test("keeps accepting complete rows after an idle flush until a header or exit", () => {
   const frames: RawSample[] = [];
   const decoder = new NettopDecoder((frame) => frames.push(frame));
@@ -114,6 +126,12 @@ test("parses spaced process paths, UID and launch identity", () => {
   assert.equal(result.get(101)?.uid, 501);
   assert.equal(result.get(101)?.executable, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome");
   assert.throws(() => parseProcesses("broken output"));
+});
+
+test("parses processes running as nobody, which ps prints with UID -2", () => {
+  const result = parseProcesses("55685     1    -2 Fri Oct 16 10:00:00 2026     /usr/libexec/dhcp6d\n");
+  assert.equal(result.get(55685)?.uid, -2);
+  assert.equal(result.get(55685)?.executable, "/usr/libexec/dhcp6d");
 });
 
 test("attributes helpers to the outer app and command-line children through their parent", () => {
