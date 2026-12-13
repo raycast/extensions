@@ -33,6 +33,12 @@ import { MAX_MENU_CURRENCIES, readMenuCurrencies, writeMenuCurrencies } from "./
 import { commonPreferences } from "./lib/preferences";
 import { BankId, Rate, RateKind } from "./lib/types";
 
+// Not Common.Save: this action switches the source currency, it doesn't save anything.
+const CONVERT_FROM_SHORTCUT: Keyboard.Shortcut = {
+  macOS: { modifiers: ["cmd"], key: "s" },
+  Windows: { modifiers: ["ctrl"], key: "s" },
+};
+
 /** Both rates the bank publishes for the currency. */
 function rateTooltip(rate: Rate, showSmall: boolean): string {
   const per = rate.unit > 1 ? ` (per ${rate.unit} ${rate.code})` : "";
@@ -239,7 +245,7 @@ export default function ConvertCurrency({
                       <Action
                         title={`Convert from ${row.code}`}
                         icon={Icon.Switch}
-                        shortcut={Keyboard.Shortcut.Common.Save}
+                        shortcut={CONVERT_FROM_SHORTCUT}
                         onAction={() => {
                           setSelectedCode(row.code);
                           setSearchText(query ? String(Number(row.value.toFixed(4))) : "");
