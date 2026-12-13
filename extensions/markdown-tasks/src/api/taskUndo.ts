@@ -47,11 +47,22 @@ export async function undoLast(): Promise<UndoEntry | undefined> {
     const current = await fs.readFile(f.file, "utf8");
     if (current !== f.after) throw new Error("The note changed since, so this can't be undone.");
   }
-  for (const f of entry.files) {
-    await updateNote(f.file, (content) => {
-      if (content !== f.after) throw new Error("The note changed since, so this can't be undone.");
-      return f.before;
-    });
+  // Restore in reverse order, so a move puts the task back in its source before removing the copy
+  // it made. If a restore fails, put back the notes already restored, so the task is never lost.
+  const restored: FileSnapshot[] = [];
+  try {
+    for (const f of [...entry.files].reverse()) {
+      await updateNote(f.file, (content) => {
+        if (content !== f.after) throw new Error("The note changed since, so this can't be undone.");
+        return f.before;
+      });
+      restored.push(f);
+    }
+  } catch (error) {
+    for (const f of restored.reverse()) {
+      await updateNote(f.file, (content) => (content === f.before ? f.after : content)).catch(() => undefined);
+    }
+    throw error;
   }
   stack.pop();
   return entry;
