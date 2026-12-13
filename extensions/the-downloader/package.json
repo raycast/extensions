@@ -373,6 +373,20 @@
       ]
     }
   ],
+  "widgets": [
+    {
+      "name": "download-limits",
+      "title": "Download Limits",
+      "description": "What is left of the hourly YouTube limit, and the per-run limits in force",
+      "interval": "5m"
+    },
+    {
+      "name": "download-stats",
+      "title": "Download Stats",
+      "description": "How many files you downloaded today, in the last 7 days and in your history",
+      "interval": "15m"
+    }
+  ],
   "tools": [
     {
       "name": "download-video",
@@ -1028,7 +1042,7 @@
   },
   "dependencies": {
     "@mozilla/readability": "^0.6.0",
-    "@raycast/api": "^2.14.0",
+    "@raycast/api": "^2.16.2",
     "@raycast/utils": "^2.3.3",
     "execa": "^10.2.1",
     "linkedom": "^0.18.15",
