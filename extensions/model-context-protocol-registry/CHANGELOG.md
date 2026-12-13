@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Navly MCP server] - {PR_MERGE_DATE}
+
+- Add Navly for bookmark and folder management, Markdown notes, account limits, and static Vibe site publishing. The local server requires a Navly account token.
+
 ## [Add Launch Videos MCP Server] - 2026-12-13
 
 - Add Launch Videos to the official registry: make a launch video teaser for a software product from its website (plan, storyboard, key stills and an opening clip). Hosted Streamable HTTP server at https://launchvideos.app/mcp without credentials, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

@@ -8,6 +8,22 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "navly",
+    title: "Navly",
+    description:
+      "Find and organize bookmarks and Markdown notes, check account limits, and publish or take down static Vibe sites. Runs locally with Node.js and a personal Navly token. Publishing requires a site screenshot and makes the selected files public.",
+    icon: getFavicon("https://navly.me"),
+    homepage: "https://github.com/gbxhq/ilinks-mcp/blob/main/NAVLY.md",
+    apiKeyUrl: "https://navly.me/Me?tab=aiConnect",
+    configuration: {
+      command: "npx",
+      args: ["-y", "--ignore-scripts", "https://navly.me/agent/navly-mcp.tgz"],
+      env: {
+        NAVLY_TOKEN: "YOUR_NAVLY_TOKEN",
+      },
+    },
+  },
+  {
     name: "launch-videos",
     title: "Launch Videos",
     description:
