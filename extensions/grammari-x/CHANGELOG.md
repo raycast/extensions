@@ -1,6 +1,6 @@
 # GrammariX Changelog
 
-## [Model Update] - {PR_MERGE_DATE}
+## [Model Update] - 2026-12-13
 
 - Change model from GPT-5 nano to GPT-6 Luna, as GPT-5 nano was retired by OpenAI on December 11, 2026
 
