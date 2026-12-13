@@ -1,8 +1,9 @@
+import { lockSync } from "proper-lockfile";
 import {
   mkdirSync,
   readFileSync,
   renameSync,
-  unlinkSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -58,14 +59,17 @@ export function saveMappings(
 ) {
   validate(next);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
+  // The lock is independent of the staging file. Only its current owner
+  // can discard a partial save left by a crash. Never promote it on startup.
+  const release = lockSync(file(dir), { realpath: false, stale: 10000 });
   const tmp = file(dir) + ".tmp";
-  writeFileSync(tmp, JSON.stringify(next), { flag: "wx", mode: 0o600 });
   try {
     if (JSON.stringify(readMappings(dir)) !== JSON.stringify(previous))
       throw Error("映射已更改，请重新打开 zhapp");
+    rmSync(tmp, { force: true });
+    writeFileSync(tmp, JSON.stringify(next), { flag: "wx", mode: 0o600 });
     renameSync(tmp, file(dir));
-  } catch (error) {
-    unlinkSync(tmp);
-    throw error;
+  } finally {
+    release();
   }
 }

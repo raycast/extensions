@@ -8,6 +8,8 @@ export type App = {
   path: string;
   bundleId?: string;
   systemCategory?: string;
+  // Set only after metadata has been parsed, never by a quick path scan.
+  metadataStamp?: string;
 };
 export const roots = [
   "/Applications",
@@ -36,7 +38,11 @@ export function visible(path: string) {
 
 // Raycast covers registered apps outside the standard directories. Walk the
 // common roots too, stopping at bundle boundaries and skipping directory links.
-export async function scan(registered: App[], locations = roots) {
+export async function scan(
+  registered: App[],
+  locations = roots,
+  stamps?: Map<string, string>,
+) {
   const paths = new Map<string, App>();
   async function walk(path: string, depth = 0): Promise<void> {
     if (/\.app$/i.test(path)) {
@@ -80,11 +86,15 @@ export async function scan(registered: App[], locations = roots) {
       list.slice(i, i + 24).map(async (app) => {
         try {
           const canonical = await realpath(app.path);
-          if (
-            !visible(canonical) ||
-            !(await stat(join(canonical, "Contents", "Info.plist"))).isFile()
-          )
-            return;
+          if (!visible(canonical)) return;
+          const file = await stat(join(canonical, "Contents", "Info.plist"));
+          if (!file.isFile()) return;
+          stamps?.set(
+            app.path,
+            [file.dev, file.ino, file.size, file.mtimeMs, file.ctimeMs].join(
+              ":",
+            ),
+          );
           return { canonical, app };
         } catch {
           return;

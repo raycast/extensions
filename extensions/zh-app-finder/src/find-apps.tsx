@@ -1,3 +1,4 @@
+import { showFailureToast, usePromise } from "@raycast/utils";
 import {
   Action,
   ActionPanel,
@@ -114,12 +115,15 @@ function Filters({
 }
 
 export default function FindApps() {
-  const [settings, setSettings] = useState<typeof defaults>();
-  const config = useMemo(() => configuration(settings), [settings]);
-  const reload = useCallback(async () => {
-    setSettings(await preferences());
-    setWarning(undefined);
-  }, []);
+  const {
+    data: settings,
+    error: settingsError,
+    revalidate,
+  } = usePromise(preferences);
+  const config = useMemo(
+    () => configuration(settings ?? { ...defaults, recognition: "offline" }),
+    [settings],
+  );
   const [rows, setRows] = useState<Row[]>(
     () => load(environment.supportPath).rows,
   );
@@ -139,8 +143,10 @@ export default function FindApps() {
       if (running.current) {
         if (manual)
           await showToast({
-            style: Toast.Style.Success,
-            title: "已有更新正在进行",
+            style: Toast.Style.Failure,
+            title: approved
+              ? "未发送识别请求，请在更新完成后重试"
+              : "已有更新正在进行",
           });
         return;
       }
@@ -149,8 +155,8 @@ export default function FindApps() {
       setWarning(undefined);
       try {
         if (manual && !approved) {
-          const current = await preferences();
-          setSettings(current);
+          const current = await revalidate();
+          if (!current) return;
           const result = await updateIndex(current, true, (next, n) => {
             if (active.current) {
               setRows(next);
@@ -183,6 +189,14 @@ export default function FindApps() {
         });
         if (!active.current) return;
         if (res.busy) {
+          if (approved) {
+            await showToast({
+              style: Toast.Style.Failure,
+              title: "索引正在更新，未发送识别请求",
+              message: "更新完成后请重新选择 AI 识别。",
+            });
+            return;
+          }
           // Another command owns the writer lock. Read its atomic checkpoints.
           while (active.current) {
             const snapshot = load(environment.supportPath);
@@ -210,13 +224,10 @@ export default function FindApps() {
               ? "按 ⌘ K 检查设置或重新选择识别操作"
               : config.label,
           });
-      } catch {
+      } catch (error) {
         setWarning("扫描失败，按 ⌘ R 重试");
         if (active.current)
-          await showToast({
-            style: Toast.Style.Failure,
-            title: "扫描失败，已保留本地索引",
-          });
+          await showFailureToast(error, { title: "扫描失败，已保留本地索引" });
       } finally {
         running.current = false;
         if (active.current) {
@@ -225,21 +236,15 @@ export default function FindApps() {
         }
       }
     },
-    [config],
+    [config, revalidate],
   );
   useEffect(() => {
-    void reload().catch(() => {
-      setSettings({ ...defaults, recognition: "offline" });
-      setWarning("设置读取失败，请检查扩展设置");
-    });
-  }, [reload]);
-  useEffect(() => {
     active.current = true;
-    if (settings) void run();
+    if (settings || settingsError) void run();
     return () => {
       active.current = false;
     };
-  }, [run, settings]);
+  }, [run, settings, settingsError]);
   const items = useMemo(
     () =>
       rows.map((row) => {
@@ -360,9 +365,8 @@ export default function FindApps() {
               setRows([]);
               setWarning(undefined);
               await showToast({ title: "已清除本地索引" });
-            } catch {
-              await showToast({
-                style: Toast.Style.Failure,
+            } catch (error) {
+              await showFailureToast(error, {
                 title: "索引正在更新或不可写，请稍后再试",
               });
             }
@@ -536,9 +540,8 @@ export default function FindApps() {
                               ? "已解除标记"
                               : "已禁止 AI 识别同名应用",
                           });
-                        } catch {
-                          await showToast({
-                            style: Toast.Style.Failure,
+                        } catch (error) {
+                          await showFailureToast(error, {
                             title: "无法更改隐私设置",
                           });
                         }

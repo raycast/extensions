@@ -42,7 +42,7 @@ export async function readMetadata(app: App) {
     if (id) app.bundleId = id;
     const category = clean(info?.LSApplicationCategoryType);
     if (category) app.systemCategory = category;
-    if (han(app.localizedName)) return;
+    if (han(app.localizedName)) return !!info;
     for (const locale of [
       "zh-Hans",
       "zh_CN",
@@ -60,15 +60,16 @@ export async function readMetadata(app: App) {
         .find(han);
       if (label) {
         app.localizedName = label;
-        return;
+        return !!info;
       }
     }
     const label = [info?.CFBundleDisplayName, info?.CFBundleName]
       .map(clean)
       .find(han);
     if (label) app.localizedName = label;
+    return !!info;
   } catch {
-    /* The app may have moved mid-scan. */
+    return false; // Retry on the next pass if the app moved mid-scan.
   }
 }
 
@@ -101,10 +102,67 @@ async function spotlight(): Promise<App[]> {
   }
 }
 
-export async function discoverLocal(old: App[]) {
-  const apps = await scan([...(await spotlight()), ...old]);
-  for (let i = 0; i < apps.length; i += 8) {
-    await Promise.all(apps.slice(i, i + 8).map(readMetadata));
+// Keep discovery independent of metadata parsing. Spotlight still finds new
+// bundles outside the standard roots, even when no known path has changed.
+export async function discoverLocal(
+  previous: App[],
+  registered: App[] = [],
+  incremental = false,
+) {
+  return scanMetadata(
+    previous,
+    [...(await spotlight()), ...registered],
+    incremental,
+  );
+}
+
+export async function scanMetadata(
+  previous: App[],
+  registered: App[],
+  incremental: boolean,
+  locations?: string[],
+  read = readMetadata,
+) {
+  const stamps = new Map<string, string>();
+  const known = previous.map(({ path, name }) => ({ path, name }));
+  const apps = await scan([...known, ...registered], locations, stamps);
+  const byPath = new Map(previous.map((app) => [app.path, app]));
+  const changed: App[] = [];
+  for (const app of apps) {
+    const old = byPath.get(app.path);
+    const stamp = stamps.get(app.path);
+    if (
+      incremental &&
+      stamp &&
+      old?.metadataStamp === stamp &&
+      app.name === old.name &&
+      (!app.bundleId || app.bundleId === old.bundleId) &&
+      (!han(app.localizedName) || app.localizedName === old.localizedName)
+    ) {
+      app.bundleId = old.bundleId;
+      app.systemCategory = old.systemCategory;
+      app.localizedName = old.localizedName;
+      app.metadataStamp = stamp;
+    } else {
+      changed.push(app);
+    }
+  }
+  // null means the locked snapshot is still current, including retry times.
+  if (
+    incremental &&
+    previous.length &&
+    !changed.length &&
+    apps.length === previous.length
+  )
+    return null;
+  for (let i = 0; i < changed.length; i += 8) {
+    await Promise.all(
+      changed.slice(i, i + 8).map(async (app) => {
+        app.metadataStamp = (await read(app))
+          ? stamps.get(app.path)
+          : undefined;
+      }),
+    );
   }
   return apps;
 }

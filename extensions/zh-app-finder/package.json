@@ -29,7 +29,8 @@
         "中文找应用",
         "pinyin"
       ],
-      "mode": "view"
+      "mode": "view",
+      "subtitle": "Chinese App Finder"
     },
     {
       "name": "sync-apps",
@@ -46,7 +47,8 @@
         "sync apps",
         "refresh apps",
         "更新应用索引"
-      ]
+      ],
+      "subtitle": "Chinese App Finder"
     }
   ],
   "scripts": {
@@ -58,10 +60,13 @@
   },
   "dependencies": {
     "@raycast/api": "^2.16.2",
-    "pinyin-pro": "^3.29.5"
+    "@raycast/utils": "^2.3.3",
+    "pinyin-pro": "^3.29.5",
+    "proper-lockfile": "^4.1.2"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",
+    "@types/proper-lockfile": "^4.1.4",
     "@types/react": "^19.3.0",
     "prettier": "^3.10.2",
     "typescript": "^5.9.3",
@@ -108,7 +113,8 @@
       "type": "password",
       "title": "API Key（自定义 AI）",
       "description": "仅用于自定义 AI。更换服务地址时请同时更换或清空密钥。",
-      "required": false
+      "required": false,
+      "placeholder": "Enter API Key"
     },
     {
       "name": "model",

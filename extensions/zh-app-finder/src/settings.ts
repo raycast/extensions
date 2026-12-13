@@ -57,12 +57,21 @@ export function candidates(
   return new Map(selected.map((r) => [r.path, publicName(r)!]));
 }
 
-export type NativeSettings = {
-  recognition?: Provider;
-  endpoint?: string;
-  apiKey?: string;
-  model?: string;
-  automaticUpdates?: boolean;
-  updateMinutes?: string;
-  recognizeNew?: boolean;
-};
+export function nativeOptions(native: Partial<Preferences>): Options {
+  const recognition = native.recognition ?? defaults.recognition;
+  const raw = native.updateMinutes?.trim() ?? "";
+  const minutes =
+    /^\d+$/.test(raw) && Number(raw) >= 1 && Number(raw) <= 1440
+      ? Number(raw)
+      : defaults.minutes;
+  const automatic = native.automaticUpdates ?? defaults.automatic;
+  const options: Options = { recognition, automatic, minutes };
+  if (recognition === "custom") {
+    options.endpoint = native.endpoint?.trim();
+    options.apiKey = native.apiKey?.trim();
+  }
+  if (recognition === "custom" || recognition === "ollama")
+    options.model = native.model?.trim();
+
+  return options;
+}

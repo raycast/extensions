@@ -1,27 +1,14 @@
 import { getPreferenceValues, LocalStorage } from "@raycast/api";
 import { hash } from "./privacy";
-import { defaults, NativeSettings, Options } from "./settings";
+import { nativeOptions, Options } from "./settings";
 
 export const lastScan = "last-scan";
 const cutoffKey = "recognition-cutoff";
 
 export async function preferences(): Promise<Options> {
-  const native = getPreferenceValues<NativeSettings>();
-  const recognition = native.recognition ?? defaults.recognition;
-  const raw = native.updateMinutes?.trim() ?? "";
-  const minutes =
-    /^\d+$/.test(raw) && Number(raw) >= 1 && Number(raw) <= 1440
-      ? Number(raw)
-      : defaults.minutes;
-  const automatic = native.automaticUpdates ?? defaults.automatic;
-  const options: Options = { recognition, automatic, minutes };
-  if (recognition === "custom") {
-    options.endpoint = native.endpoint?.trim();
-    options.apiKey = native.apiKey?.trim();
-  }
-  if (recognition === "custom" || recognition === "ollama")
-    options.model = native.model?.trim();
-
+  const native = getPreferenceValues<Preferences>();
+  const options = nativeOptions(native);
+  const { recognition, automatic } = options;
   // Store only a destination fingerprint and a timestamp. The API key
   // stays in Raycast's password preference.
   const cutoff = await LocalStorage.getItem<string>(cutoffKey);

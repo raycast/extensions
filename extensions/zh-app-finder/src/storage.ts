@@ -1,3 +1,4 @@
+import { setInterval, clearInterval } from "node:timers";
 import {
   existsSync,
   mkdirSync,
@@ -78,6 +79,12 @@ export function merge(old: Cached[], apps: App[]): Cached[] {
     };
     return {
       ...enriched,
+      // A list refresh checks paths only. It must not mark changed metadata as read.
+      metadataStamp: Object.hasOwn(app, "metadataStamp")
+        ? app.metadataStamp
+        : same
+          ? previous.metadataStamp
+          : undefined,
       bundleId: app.bundleId || (same ? previous.bundleId : undefined),
       source: cached?.source || "",
       info: cached?.source ? cached.info : defaultInfo(enriched),
@@ -91,12 +98,34 @@ export function merge(old: Cached[], apps: App[]): Cached[] {
   });
 }
 
+// All Raycast AI calls run under sync.lock. Count attempts before sending,
+// across foreground, scheduled and retried requests, even after an index reset.
+export function reserveAIRequest(dir: string, now = Date.now()) {
+  const path = join(dir, "raycast-ai-requests.json");
+  const history: number[] = existsSync(path)
+    ? JSON.parse(readFileSync(path, "utf8"))
+    : [];
+  if (!Array.isArray(history) || !history.every(Number.isSafeInteger))
+    throw Error("请求记录无效");
+  const hour = history.filter((t) => t > now - 3600000);
+  if (hour.length >= 100 || hour.filter((t) => t > now - 60000).length >= 10)
+    return false;
+  const tmp = path + "." + randomUUID();
+  writeFileSync(tmp, JSON.stringify([...hour, now]), {
+    flag: "wx",
+    mode: 0o600,
+  });
+  renameSync(tmp, path);
+  return true;
+}
+
 type Options = {
   dir: string;
-  discover: () => Promise<App[]>;
+  discover: (previous: Cached[]) => Promise<App[] | null>;
   engine?: Engine;
   // Only files and names shown to the user in the confirmation dialog.
   approved?: ReadonlyMap<string, string>;
+  apply?: (rows: Cached[]) => void;
   retry?: boolean;
   target?: string;
   update?: (rows: Cached[], pending: number) => void;
@@ -106,6 +135,7 @@ export async function synchronize({
   discover,
   engine,
   approved,
+  apply,
   retry,
   target,
   update,
@@ -133,12 +163,29 @@ export async function synchronize({
       return false;
     }
   };
+  // Discovery can take longer than the two-minute stale-lock threshold.
+  const heartbeat = setInterval(() => {
+    try {
+      if (owns()) {
+        const now = new Date();
+        utimesSync(lock, now, now);
+      }
+    } catch {
+      /* Recheck ownership before sending or committing. */
+    }
+  }, 30000);
+  heartbeat.unref();
   try {
     const old = load(dir);
-    const apps = await discover();
+    const apps = await discover(old.rows);
+    if (apps === null) {
+      if (engine || apply) throw Error("刷新操作需要完整的应用列表");
+      return { ...old, busy: false, generated: 0 };
+    }
     if (!apps.length && old.rows.length)
       throw Error("未能读取应用，保留上次索引");
     const rows = merge(old.rows, apps);
+    apply?.(rows);
     let generated = 0;
     const pending =
       engine && approved
@@ -187,6 +234,15 @@ export async function synchronize({
         .splice(0, engine.name === "Ollama" ? 4 : 10)
         .filter((r) => canShare(dir, r));
       if (!batch.length) continue;
+      if (!owns()) throw Error("索引已由另一个任务更新");
+      if (engine.name === "Raycast AI" && !reserveAIRequest(dir)) {
+        // Leave unsent apps unclassified. Scheduled work is reconsidered
+        // at the next eligible refresh. Manual consent is not persisted.
+        lastError = "Raycast AI 请求已达上限，剩余应用请稍后重试";
+        pending.length = 0;
+        commit();
+        break;
+      }
       let stop = false;
       try {
         const reply = await engine.ask(
@@ -225,6 +281,7 @@ export async function synchronize({
     }
     return { rows, busy: false, generated, lastError };
   } finally {
+    clearInterval(heartbeat);
     if (owns()) unlinkSync(lock);
   }
 }
@@ -242,7 +299,12 @@ export function clearIndex(dir: string) {
   const lock = join(dir, "sync.lock");
   writeFileSync(lock, randomUUID(), { flag: "wx", mode: 0o600 });
   try {
-    for (const f of [pathFor(dir), pathFor(dir) + ".tmp"])
+    for (const f of [
+      pathFor(dir),
+      pathFor(dir) + ".tmp",
+      join(dir, "zhup-pending.json"),
+      join(dir, "zhup-result.json"),
+    ])
       if (existsSync(f)) unlinkSync(f);
   } finally {
     unlinkSync(lock);

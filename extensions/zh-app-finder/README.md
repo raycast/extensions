@@ -21,6 +21,8 @@ Type what an app does in Chinese, even if its name is in English. Search by piny
 - **后台识别** is off by default. If enabled with automatic updates and Raycast Background Refresh, newly discovered eligible names are sent without a prompt at the selected interval (default 10 minutes). Providers receive application filenames, numeric IDs, and classification instructions. Their data policies and usage charges apply.
 - ⌘ K → **清除本地索引** removes cached metadata and AI results. Manual mappings and exclusions persist. No analytics are collected.
 
+The extension limits Raycast AI to 10 requests per rolling minute and 100 per rolling hour. Unprocessed apps remain eligible. Run the update again later to review them, or allow background recognition to retry eligible new apps. Only timestamps are stored for these limits.
+
 ## 中文使用说明
 
 在 Raycast 搜索 **zhapp**，输入中文用途、拼音或首字母，按回车启动。选中应用后按 **⌘ ⇧ K** 添加置顶关键词。映射仅由你手动修改，清除索引也会保留。

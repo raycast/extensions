@@ -1,3 +1,4 @@
+import { FormValidation, showFailureToast, useForm } from "@raycast/utils";
 import {
   Action,
   ActionPanel,
@@ -8,7 +9,6 @@ import {
   Icon,
   List,
   showToast,
-  Toast,
   useNavigation,
 } from "@raycast/api";
 import { useState } from "react";
@@ -23,11 +23,7 @@ function commit({ entries, onChange }: Props, next: Mapping[]) {
     onChange(next);
     return true;
   } catch (error) {
-    void showToast({
-      style: Toast.Style.Failure,
-      title: "未能保存自定义映射",
-      message: error instanceof Error ? error.message : "请重试",
-    });
+    void showFailureToast(error, { title: "未能保存自定义映射" });
     return false;
   }
 }
@@ -37,14 +33,23 @@ export function MappingEditor(
 ) {
   const { entries, app, original, query } = props;
   const { pop } = useNavigation();
-  const [error, setError] = useState<string>();
+  const { handleSubmit, itemProps, setValidationError } = useForm<{
+    keyword: string;
+  }>({
+    initialValues: { keyword: original?.keyword ?? query ?? "" },
+    validation: { keyword: FormValidation.Required },
+    onSubmit: submit,
+  });
   async function submit(values: { keyword: string }) {
     const keyword = values.keyword.trim();
-    if (!keyword) return setError("请输入关键词");
+    if (!keyword) return setValidationError("keyword", "请输入关键词");
     const existing = lookup(entries, keyword);
     if (existing && existing !== original) {
       if (original || matchesTarget(existing, app))
-        return setError("该关键词已绑定到 " + existing.name);
+        return setValidationError(
+          "keyword",
+          "该关键词已绑定到 " + existing.name,
+        );
       if (
         !(await confirmAlert({
           title: "更改「" + keyword + "」的目标应用？",
@@ -73,18 +78,15 @@ export function MappingEditor(
       navigationTitle={original ? "修改关键词" : "添加自定义映射"}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="保存映射" onSubmit={submit} />
+          <Action.SubmitForm title="保存映射" onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
       <Form.Description title={app.name} text={app.path} />
       <Form.TextField
-        id="keyword"
+        {...itemProps.keyword}
         title="关键词"
         autoFocus
-        defaultValue={original?.keyword ?? query}
-        error={error}
-        onChange={() => setError(undefined)}
         placeholder="例如：写作"
       />
       <Form.Description text="输入完整关键词时，此应用置顶。英文不区分大小写。可为同一应用多次添加不同关键词。映射只在本机保存，须手动修改或删除。" />
