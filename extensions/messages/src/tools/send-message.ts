@@ -30,12 +30,24 @@ async function resolveTarget(to: string): Promise<Target> {
   const resolution = resolveChat(chats, value);
   if (resolution.kind === "match") {
     const chat = resolution.chat;
+    let index = chat.guids.indexOf(value);
+    if (index < 0 && chat.type === "direct") {
+      const digits = digitsOf(value);
+      index = chat.handles.findIndex(
+        (handle) =>
+          handle.toLowerCase() === value.toLowerCase() ||
+          (digits.length >= 7 && digitsOf(handle).endsWith(digits.slice(-9))),
+      );
+    }
+    if (index < 0 || chat.type === "group") index = 0;
+    const guid = chat.guids[index];
+    const service = guid.split(";")[0];
     return {
       name: chat.name,
-      detail: chat.type === "group" ? `Group: ${chat.participants.join(", ")}` : chat.identifier,
-      address: chat.identifier,
-      chatGuid: chat.guid,
-      service: chat.service === "iMessage" || chat.service === "SMS" ? chat.service : "auto",
+      detail: chat.type === "group" ? `Group: ${chat.participants.join(", ")}` : chat.handles[index],
+      address: chat.type === "group" ? chat.identifier : chat.handles[index],
+      chatGuid: guid,
+      service: service === "iMessage" || service === "SMS" ? service : "auto",
     };
   }
   if (resolution.kind === "ambiguous") {

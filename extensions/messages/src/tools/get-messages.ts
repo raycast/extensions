@@ -59,7 +59,7 @@ export default async function tool(input: Input) {
       { chats, query: input.query, fromMs, toMs, unreadOnly: input.unreadOnly, limit, cursor: input.cursor },
       allChats,
     );
-    if (result.messages.length === 0) return "No messages were found.";
+    if (result.messages.length === 0 && !result.nextCursor) return "No messages were found.";
 
     return {
       ...timeHeader(),
