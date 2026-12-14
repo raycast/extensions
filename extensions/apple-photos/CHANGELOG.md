@@ -1,5 +1,11 @@
 # Apple Photos Changelog
 
+## [AI Tools] - {PR_MERGE_DATE}
+
+- Ask Ray with `@apple-photos`: it searches your library as Photos does, by media type, album, person and dates, and counts what matches
+- Ray reads an item's details, copies it, or pastes it into the app you're in
+- Ray adds items to Favorites or to an album, or makes a new album with them, after asking you
+
 ## [Actions] - 2026-12-14
 
 - Add to Favorites and Remove from Favorites (⌘⇧F): the heart in the grid and in Show Details changes at once
