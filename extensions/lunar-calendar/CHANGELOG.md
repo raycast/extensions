@@ -4,7 +4,6 @@
 
 - Add a widget showing today's solar/lunar date, workday or holiday status, and festivals/solar terms
 - Make clicking the widget or any of its items open the calendar on today's month
-- Upgrade to Raycast API 2.16 and share holiday data between the calendar command and the widget
 - Fix missing holiday badges for next-year dates shown at the end of the December view
 - Guard widget refreshes against slow holiday requests with a timeout so the card completes with cached or local data
 
