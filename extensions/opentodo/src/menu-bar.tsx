@@ -279,15 +279,7 @@ export default function MenuBarCommand() {
       } else if (sec.type === "saved-view") {
         const viewId = viewSections.get(sec.id);
         const result = viewId && views?.[viewId];
-        if (result) {
-          map.set(
-            sec.id,
-            partitioner.filterTasks(
-              result.tasks,
-              sec.workspaceId ?? strictWsId,
-            ),
-          );
-        }
+        if (result) map.set(sec.id, result.tasks);
       } else if (sec.type === "custom-filter" && sec.query) {
         const matched = evaluateFilterQuery(sec.query, {
           tasks: data.tasks,
