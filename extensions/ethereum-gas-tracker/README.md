@@ -16,7 +16,7 @@ You will need an API Key:
 
 **Gas Price** shows the current Ethereum gas price in Gwei: average, low and high, from the Etherscan gas oracle. It uses the same API key as the menu bar command and refreshes every 10 minutes while Raycast is hidden.
 
-- **Open Etherscan Gas Tracker** (primary action) opens etherscan.io/gastracker in your browser.
+- **Open Etherscan Gas Tracker** (primary action, unless the API key is rejected) opens etherscan.io/gastracker in your browser.
 - **Copy Average Gas Price** copies the average gas price in Gwei as a plain number.
 - **Refresh** loads the gas price again.
 

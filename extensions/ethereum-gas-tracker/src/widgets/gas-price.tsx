@@ -16,8 +16,15 @@ const CACHE_KEY = "gas-price-widget:last-prices";
 
 function settle(result: GasPriceResult): GasPriceCard {
   const now = Date.now();
-  if (result.ok) cache.set(CACHE_KEY, JSON.stringify({ prices: result.prices, fetchedAt: now }));
-  return cardFor(result, result.ok ? undefined : parseCachedPrices(cache.get(CACHE_KEY), now));
+  if (result.ok) {
+    try {
+      cache.set(CACHE_KEY, JSON.stringify({ prices: result.prices, fetchedAt: now }));
+    } catch {
+      // The fresh card does not need the cache.
+    }
+    return cardFor(result, undefined);
+  }
+  return cardFor(result, parseCachedPrices(cache.get(CACHE_KEY), now));
 }
 
 export default function GasPriceWidget() {

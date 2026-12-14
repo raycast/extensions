@@ -68,7 +68,7 @@ export const FAILURE_TEXT: Record<GasPriceFailure, { title: string; subtitle: st
   unavailable: { title: "Gas price unavailable", subtitle: "Try again later" },
 };
 
-// Last good prices, kept in the widget's Cache so a failed run can show them as stale.
+// Last good prices, kept in the extension Cache under a widget key so a failed run can show them as stale.
 export type CachedPrices = { prices: GasPrices; fetchedAt: number };
 
 // Older cached prices are not a useful gas price any more.
