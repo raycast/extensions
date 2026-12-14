@@ -1,6 +1,6 @@
 # Eidos MD Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-14
 
 - Open Project: the Eidos projects on this computer, from the project registry Eidos MD and the CLI share, starred first, opened in Eidos MD.
 - Project Folders: the folders that hold your projects, added and removed like Raycast's Script Folders.
