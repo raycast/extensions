@@ -15,7 +15,8 @@ export default function Command() {
     failureToastOptions: { title: "Could not search KBBI" },
   });
 
-  const lemmas = query.length > 0 ? (data ?? []) : [];
+  // Hide results kept from an earlier query when the latest request failed, so the Retry view shows.
+  const lemmas = query.length > 0 && !error ? (data ?? []) : [];
 
   return (
     <List
