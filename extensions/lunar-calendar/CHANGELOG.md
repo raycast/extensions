@@ -1,6 +1,6 @@
 # Chinese Lunar Calendar Changelog
 
-## [New Widget & Fixes] - {PR_MERGE_DATE}
+## [New Widget & Fixes] - 2026-12-14
 
 - Add a widget showing today's solar/lunar date, workday or holiday status, and festivals/solar terms
 - Make clicking the widget or any of its items open the calendar on today's month
