@@ -1,12 +1,12 @@
 import { Clipboard, showHUD } from "@raycast/api";
 
 import { exportForClipboard, removeLegacyCache } from "./api/export";
-import { recentAssets } from "./api/library";
+import { findAssets } from "./api/library";
 
 export default async function Command() {
   removeLegacyCache();
   try {
-    const [latest] = await recentAssets(1, "photos");
+    const [latest] = await findAssets({ filter: { type: "media", media: "photos" }, limit: 1 });
     if (!latest) {
       await showHUD("No photos in your library");
       return;

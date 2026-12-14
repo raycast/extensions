@@ -41,6 +41,12 @@ export type Details = {
 
 export type Exposure = { iso?: number; aperture?: number; shutter?: number; focalLength?: number };
 
+/** A whole number, at least `least`; `least` for anything that isn't a number. */
+export const whole = (value: number, least: number) => Math.max(least, Math.floor(value) || least);
+
+/** For a promise whose failure the view shows another way, or not at all. */
+export const ignore = () => undefined;
+
 /** A location from Photos' coordinates, which are -180 when the item has none. */
 export function locationOf(latitude: number | null, longitude: number | null): Location | undefined {
   if (latitude === null || longitude === null) return undefined;
@@ -109,15 +115,63 @@ export function formatDimensions(width: number, height: number, kind: Asset["kin
   return `${size} (${oneDecimal(locale).format((width * height) / 1e6)} MP)`;
 }
 
-export const MEDIA_FILTERS = [
+/** The dropdown's first filters: everything, one kind, the favorites. */
+export const LIBRARY_FILTERS = [
   { value: "all", title: "All Items" },
   { value: "photos", title: "Photos" },
   { value: "videos", title: "Videos" },
-  { value: "screenshots", title: "Screenshots" },
   { value: "favorites", title: "Favorites" },
 ] as const;
 
+/** Photos' Media Types. */
+export const MEDIA_TYPE_FILTERS = [
+  { value: "live", title: "Live Photos" },
+  { value: "portraits", title: "Portraits" },
+  { value: "selfies", title: "Selfies" },
+  { value: "panoramas", title: "Panoramas" },
+  { value: "slomo", title: "Slo-mo" },
+  { value: "timelapse", title: "Time-lapse" },
+  { value: "screenshots", title: "Screenshots" },
+] as const;
+
+export const MEDIA_FILTERS = [...LIBRARY_FILTERS, ...MEDIA_TYPE_FILTERS];
+
 export type MediaFilter = (typeof MEDIA_FILTERS)[number]["value"];
+
+/** What the dropdown narrows to: a media filter, one of the user's albums, or a person they named. */
+export type Filter = { type: "media"; media: MediaFilter } | { type: "album" | "person"; id: number };
+
+/** An album or a person in the dropdown, by its row in the library. */
+export type Choice = { id: number; title: string };
+
+export type Choices = { albums: Choice[]; people: Choice[] };
+
+/** Everything: no filter. */
+export const ALL_ITEMS: Filter = { type: "media", media: "all" };
+
+/** A filter as the dropdown's value: `favorites`, `album:12`, `person:3`. */
+export const filterValue = (filter: Filter) => (filter.type === "media" ? filter.media : `${filter.type}:${filter.id}`);
+
+/**
+ * A dropdown value read back as a filter. An album's or a person's id goes into SQL, so it must be
+ * a plain row number, and once `choices` are read one the library still has; anything else shows
+ * everything.
+ */
+export function parseFilter(value: string, choices?: Choices): Filter {
+  const media = MEDIA_FILTERS.find((filter) => filter.value === value);
+  if (media) return { type: "media", media: media.value };
+  const match = /^(album|person):([1-9][0-9]{0,14})$/.exec(value);
+  if (!match) return ALL_ITEMS;
+  const filter = { type: match[1] as "album" | "person", id: Number(match[2]) };
+  const known = choices?.[filter.type === "album" ? "albums" : "people"];
+  return !known || known.some((choice) => choice.id === filter.id) ? filter : ALL_ITEMS;
+}
+
+/** Albums and people in the order of the user's language, numbers by value ("Trip 2" before "Trip 10"). */
+export function sortChoices(choices: Choice[], locale?: string): Choice[] {
+  const collator = new Intl.Collator(locale, { sensitivity: "base", numeric: true });
+  return [...choices].sort((a, b) => collator.compare(a.title, b.title));
+}
 
 const UUID = /^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/;
 
@@ -184,19 +238,60 @@ function daysAgo(date: Date, now: Date): number {
   return Math.round((midnight(now) - midnight(date)) / DAY_MS);
 }
 
+const capitalize = (text: string, locale?: string) => text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
+
+/** The date styles the extension shows. */
+const DATE_STYLES = {
+  time: { timeStyle: "short" },
+  weekday: { weekday: "long" },
+  dayMonth: { day: "numeric", month: "short" },
+  dayMonthYear: { day: "numeric", month: "short", year: "numeric" },
+  monthYear: { month: "long", year: "numeric" },
+  dateTime: { dateStyle: "medium", timeStyle: "short" },
+} satisfies Record<string, Intl.DateTimeFormatOptions>;
+
+const dateFormats = new Map<string, Intl.DateTimeFormat>();
+const dayFormats = new Map<string, Intl.RelativeTimeFormat>();
+
+/**
+ * A date in the user's language, with one formatter per locale and style: making a formatter
+ * costs more than using it, and a library of thousands of items formats a date for each.
+ */
+function formatWith(date: Date, locale: string | undefined, style: keyof typeof DATE_STYLES): string {
+  const key = `${locale ?? ""} ${style}`;
+  let format = dateFormats.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale, DATE_STYLES[style]);
+    dateFormats.set(key, format);
+  }
+  return format.format(date);
+}
+
+/** Taken within the last seven days, today included: named by its weekday, or Today and Yesterday. */
+const withinWeek = (days: number) => days >= 0 && days < 7;
+
+/** "Today" or "Yesterday" in the user's language, capitalised; undefined for any other day. */
+function relativeDay(days: number, locale?: string): string | undefined {
+  if (days !== 0 && days !== 1) return undefined;
+  let format = dayFormats.get(locale ?? "");
+  if (!format) {
+    format = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+    dayFormats.set(locale ?? "", format);
+  }
+  return capitalize(format.format(-days, "day"), locale);
+}
+
 /** When an item was taken, in the user's language: "Oggi, 14:32", "martedì", "3 dic", "3 dic 2024". */
 export function formatDate(date: Date, locale?: string, now = new Date()): string {
   const days = daysAgo(date, now);
-  const time = date.toLocaleTimeString(locale, { timeStyle: "short" });
-  if (days === 0 || days === 1) {
-    const day = new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-days, "day");
-    return `${day.charAt(0).toLocaleUpperCase(locale) + day.slice(1)}, ${time}`;
-  }
-  if (days > 1 && days < 7) return date.toLocaleDateString(locale, { weekday: "long" });
-  if (date.getFullYear() === now.getFullYear())
-    return date.toLocaleDateString(locale, { day: "numeric", month: "short" });
-  return date.toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" });
+  const relative = relativeDay(days, locale);
+  if (relative) return `${relative}, ${formatWith(date, locale, "time")}`;
+  if (withinWeek(days)) return formatWith(date, locale, "weekday");
+  return formatWith(date, locale, date.getFullYear() === now.getFullYear() ? "dayMonth" : "dayMonthYear");
 }
+
+/** The date and time as Show Details gives it, short enough for its panel: "11 dic 2026, 10:00". */
+export const formatDateTime = (date: Date, locale?: string) => formatWith(date, locale, "dateTime");
 
 /** A video's length as `m:ss` or `h:mm:ss`. */
 export function formatDuration(seconds: number): string {
@@ -205,4 +300,65 @@ export function formatDuration(seconds: number): string {
   const m = Math.floor((total % 3600) / 60);
   const s = String(total % 60).padStart(2, "0");
   return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
+}
+
+export type Section<T> = { key: string; title: string; items: T[] };
+
+/**
+ * Items grouped by when they were taken, as in Photos: Today, Yesterday, the weekday within the
+ * last week, then the month ("November 2026"), in the user's language. Takes items newest first
+ * and keeps their order; a date in the future goes to its month.
+ */
+export function dateSections<T>(
+  items: T[],
+  dateOf: (item: T) => Date,
+  locale?: string,
+  now = new Date(),
+): Section<T>[] {
+  const sections = new Map<string, Section<T>>();
+  for (const item of items) {
+    const date = dateOf(item);
+    const days = daysAgo(date, now);
+    const recent = withinWeek(days);
+    // A date still to come keeps to itself, rather than pulling the rest of its month above Today.
+    const month = `${days < 0 ? "later" : "month"} ${date.getFullYear()}-${date.getMonth() + 1}`;
+    const key = recent ? `day ${days}` : month;
+    let section = sections.get(key);
+    if (!section) {
+      const title =
+        relativeDay(days, locale) ?? capitalize(formatWith(date, locale, recent ? "weekday" : "monthYear"), locale);
+      section = { key, title, items: [] };
+      sections.set(key, section);
+    }
+    section.items.push(item);
+  }
+  return [...sections.values()];
+}
+
+/**
+ * `text` as a SQL string literal for `LIKE … ESCAPE '\'` that finds it anywhere: its own `%`, `_`
+ * and backslashes match themselves, quotes are doubled and control characters dropped.
+ */
+export function likeContains(text: string): string {
+  const escaped = text
+    .replace(/\p{Cc}/gu, "")
+    .replace(/[\\%_]/g, "\\$&")
+    .replace(/'/g, "''");
+  return `'%${escaped}%'`;
+}
+
+/** The span a typed `YYYY`, `YYYY-MM` or `YYYY-MM-DD` names, in local time; undefined for anything else. */
+export function parseDateQuery(text: string): { start: Date; end: Date } | undefined {
+  const match = /^([1-9][0-9]{3})(?:-([0-9]{1,2})(?:-([0-9]{1,2}))?)?$/.exec(text.trim());
+  if (!match) return undefined;
+  const year = Number(match[1]);
+  if (match[2] === undefined) return { start: new Date(year, 0, 1), end: new Date(year + 1, 0, 1) };
+  const month = Number(match[2]) - 1;
+  if (month < 0 || month > 11) return undefined;
+  if (match[3] === undefined) return { start: new Date(year, month, 1), end: new Date(year, month + 1, 1) };
+  const day = Number(match[3]);
+  const start = new Date(year, month, day);
+  // 2026-02-30 would roll over into March.
+  if (start.getMonth() !== month || start.getDate() !== day) return undefined;
+  return { start, end: new Date(year, month, day + 1) };
 }
