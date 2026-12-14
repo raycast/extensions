@@ -205,7 +205,7 @@
 /extensions/audio-writer                                            @pradeepb28
 /extensions/audiocast-control                                       @RomiC
 /extensions/auth0-management                                        @SegFault2017
-/extensions/auto-quit-app                                           @koinzhang @alejandrot96
+/extensions/auto-quit-app                                           @koinzhang @alejandrot96 @radouane-tamouss
 /extensions/autumn                                                  @xmok
 /extensions/avatar                                                  @koinzhang @madza91
 /extensions/aven                                                    @Infonautica
@@ -480,6 +480,7 @@
 /extensions/cl-indicators                                           @rodrigoherera
 /extensions/cl1p                                                    @meslva
 /extensions/clamshell                                               @matyasrathonyi
+/extensions/clapback                                                @nazihkalo
 /extensions/clarify                                                 @akramarev
 /extensions/clash                                                   @ciiiii
 /extensions/claude                                                  @florisdobber @alejandrot96 @FelixLisczyk @gcordalis @rortan134 @ridemountainpig @pernielsentikaer @ridjis @mhrmsn
@@ -567,7 +568,7 @@
 /extensions/codex-sessions                                          @jomatsu
 /extensions/codexbar                                                @05bmckay
 /extensions/codexrunway-reset-tracker                               @EvilMouth
-/extensions/coffee                                                  @mooxl @bibixx @GastroGeek @pernielsentikaer @pernielsentikaer @xilopaint @ridemountainpig @zakj @IKatsuba @alexi-build @mbuvarp @frederikobermaier-lab @bsradcliffe @adbcodes @muhammadrizo-y @aaronjensen @DimiM99 @Ghoul0718
+/extensions/coffee                                                  @mooxl @bibixx @GastroGeek @pernielsentikaer @pernielsentikaer @xilopaint @ridemountainpig @zakj @IKatsuba @alexi-build @mbuvarp @frederikobermaier-lab @bsradcliffe @adbcodes @muhammadrizo-y @aaronjensen @DimiM99 @Ghoul0718 @danulqua
 /extensions/coffee-notes                                            @PTthe13
 /extensions/cognimemo                                               @Sami-Ullah-Tufail
 /extensions/coin-caster                                             @chase-manning
@@ -931,6 +932,7 @@
 /extensions/edits-by-instagram                                      @0xdhrv
 /extensions/effect-docs                                             @rvaccone
 /extensions/ego-lite                                                @virtualcca
+/extensions/eidos-md                                                @iUngerTime
 /extensions/eject-disk-images                                       @Dimik2
 /extensions/ejection-seat                                           @chrismessina
 /extensions/ekstraklasa                                             @szarbartosz
@@ -1777,6 +1779,7 @@
 /extensions/logos-launcher                                          @Marvive
 /extensions/logseq                                                  @futantan @sawhney17 @hadret @jonatan-petursson @d3chapma
 /extensions/logsnag                                                 @xmok
+/extensions/logsninja                                               @JulesMandoX
 /extensions/logtail                                                 @Cavallando
 /extensions/lokalbot                                                @stevyhacker
 /extensions/lokalise                                                @ikupenov
@@ -1865,6 +1868,7 @@
 /extensions/markdown-slides                                         @dnnsmnstrr @pernielsentikaer
 /extensions/markdown-styler                                         @qcrao
 /extensions/markdown-table-generator                                @Visual-Studio-Coder
+/extensions/markdown-tasks                                          @jenningsb2
 /extensions/markdown-this                                           @aravindballa @chihkang
 /extensions/markdown-to-jira                                        @theo-brlle
 /extensions/markdown-to-plain-text                                  @skyline-123 @LitoMore
@@ -2226,6 +2230,7 @@
 /extensions/one-time-password                                       @lacherogwu @SoulEvans07 @BalliAsghar @midskyey @Ernest0-Production
 /extensions/one-time-secret                                         @LarsaSolidor @xmok @hllvc
 /extensions/onecal-unified-calendar                                 @keito4
+/extensions/oneclient                                               @simply-sunny
 /extensions/oneko                                                   @michaelwautier
 /extensions/onelook-thesaurus                                       @FelipeCortez
 /extensions/onenote                                                 @alewandows @0xdhrv
@@ -2263,6 +2268,7 @@
 /extensions/opencode-sessions                                       @mike182uk @mormubis @0xdhrv
 /extensions/opencodex-usage                                         @list-jonas @AviralSaxena
 /extensions/openfortivpn                                            @rafalpetryka
+/extensions/openhands                                               @Existsq
 /extensions/openhue                                                 @thibauult
 /extensions/openqr                                                  @sam-moreton
 /extensions/openrouter-manager                                      @ClaPalo
@@ -2817,8 +2823,9 @@
 /extensions/row-counter                                             @imcarvalho
 /extensions/royal-tsx                                               @carceneaux
 /extensions/rpass                                                   @rxtsel
-/extensions/rss-reader                                              @fuksman @pernielsentikaer @pomdtr @xmok @alexi-build @degouville @MassimilianoPasquini97 @ridemountainpig @Astatine-213-Tian
+/extensions/rss-reader                                              @fuksman @pernielsentikaer @pomdtr @xmok @alexi-build @degouville @MassimilianoPasquini97 @ridemountainpig @Astatine-213-Tian @sasivarnan
 /extensions/rsync-commands                                          @maxfahl
+/extensions/rtk                                                     @Existsq
 /extensions/rtl-reader                                              @Xoshbin
 /extensions/rubiks-cube-timer                                       @nokoniko
 /extensions/ruby-evaluate                                           @obahareth
@@ -3058,6 +3065,7 @@
 /extensions/snippetsurfer                                           @mkitane @mkitane @ridemountainpig
 /extensions/snow-report                                             @jonathanjhunt
 /extensions/soaring-symbols                                         @anhthang
+/extensions/social-media-follower-count                             @sasivarnan
 /extensions/social-network-trends                                   @koinzhang
 /extensions/socialfaktory                                           @adifsgaid
 /extensions/solana-explorer                                         @TrGiLong @AnishDe12020
@@ -3176,6 +3184,7 @@
 /extensions/supabase-cron-monitor                                   @duhman
 /extensions/supabase-docs                                           @Isaiah-Hamilton @xmok
 /extensions/supahabits                                              @gon250
+/extensions/super-lig                                               @cnkbekir
 /extensions/super-productivity                                      @pvnkmnk @xmok @raulriverarojas
 /extensions/superhuman                                              @jlokos
 /extensions/supermemory                                             @MaheshtheDev @xmok
@@ -3321,7 +3330,7 @@
 /extensions/threads-video-downloader                                @ridemountainpig
 /extensions/tibia-helper                                            @kjbakke
 /extensions/ticker-bar                                              @kays0x @osikany
-/extensions/ticktick                                                @viduycheung @viduycheung @Alireza29675 @Yakitrak @ridemountainpig @Iron0utlaw
+/extensions/ticktick                                                @viduycheung @viduycheung @Alireza29675 @Yakitrak @ridemountainpig @Iron0utlaw @ViGeng
 /extensions/ticktick-plus                                           @ysrazsingh @0xdhrv
 /extensions/tidal                                                   @Ek2100
 /extensions/tidal-controller                                        @0xDreamWeaver @srcurran
@@ -3345,6 +3354,7 @@
 /extensions/timecrowd-tracker                                       @machamp0714
 /extensions/timely                                                  @jakedohm
 /extensions/timers                                                  @ThatNerdSquared @GastroGeek @pernielsentikaer @lokot0k @ThatNerdSquared @a-laughlin
+/extensions/timesheet                                               @FlorianRauscha
 /extensions/timeular                                                @kudrykv
 /extensions/timezone-buddy                                          @andrebreia @jelias @michaelreinhard1 @pernielsentikaer @TakenMC @EduardoGomezPueyo @sdquinn
 /extensions/timezone-converter                                      @joaom182 @pernielsentikaer @ridemountainpig

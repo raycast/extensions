@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Form, Icon, LocalStorage, Toast, showToast, useNavigation } from "@raycast/api";
 import { useMemo } from "react";
-import { type Feed, getFeeds } from "./feeds";
+import { getFeeds, type Feed } from "./utils/feed-data";
 
 const LOCAL_TIME = "";
 

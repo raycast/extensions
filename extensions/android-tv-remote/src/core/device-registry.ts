@@ -7,6 +7,8 @@ const STORAGE_ACTIVE_ID_KEY = "android_tv_active_id_v1";
 const STORAGE_CUSTOM_APPS_KEY = "android_tv_custom_apps_v1";
 const STORAGE_SCANNED_APPS_PREFIX = "android_tv_scanned_apps_v1:";
 const STORAGE_SONY_PSK_PREFIX = "android_tv_sony_psk_v1:";
+const STORAGE_RECENT_TYPED_TEXTS_KEY = "android_tv_recent_typed_texts_v1";
+const STORAGE_AUTO_KEYBOARD_OVERRIDE_KEY = "android_tv_auto_keyboard_override_v1";
 
 const CACHE_ACTIVE_TV_KEY = "sync_active_tv_v1";
 const CACHE_STATUS_PREFIX = "sync_tv_status_v1:";
@@ -61,6 +63,8 @@ export interface CachedTvStatusSnapshot {
   mediaTitle?: string;
   mediaSubtitle?: string;
   playerState?: "IDLE" | "PLAYING" | "PAUSED" | "BUFFERING";
+  currentTimeSeconds?: number;
+  durationSeconds?: number;
 }
 
 function toPublicCacheEntry(record: UnifiedDeviceRecord): PublicActiveTvCacheEntry {
@@ -284,4 +288,44 @@ export async function saveCustomApp(app: TvAppDefinition): Promise<void> {
 export async function removeCustomApp(appId: string): Promise<void> {
   const existing = (await listCustomApps()).filter((a) => a.id !== appId);
   await LocalStorage.setItem(STORAGE_CUSTOM_APPS_KEY, JSON.stringify(existing));
+}
+
+const MAX_RECENT_TYPED_TEXTS = 8;
+
+export async function listRecentTypedTexts(): Promise<string[]> {
+  const raw = await LocalStorage.getItem<string>(STORAGE_RECENT_TYPED_TEXTS_KEY);
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+      .slice(0, MAX_RECENT_TYPED_TEXTS);
+  } catch {
+    return [];
+  }
+}
+
+export async function recordRecentTypedText(text: string): Promise<string[]> {
+  const normalized = text.trim();
+  if (!normalized) return listRecentTypedTexts();
+  const existing = await listRecentTypedTexts();
+  const next = [normalized, ...existing.filter((item) => item !== normalized)].slice(0, MAX_RECENT_TYPED_TEXTS);
+  await LocalStorage.setItem(STORAGE_RECENT_TYPED_TEXTS_KEY, JSON.stringify(next));
+  return next;
+}
+
+export async function clearRecentTypedTexts(): Promise<void> {
+  await LocalStorage.removeItem(STORAGE_RECENT_TYPED_TEXTS_KEY);
+}
+
+export async function getAutoKeyboardOverride(): Promise<boolean | undefined> {
+  const raw = await LocalStorage.getItem<string>(STORAGE_AUTO_KEYBOARD_OVERRIDE_KEY);
+  if (raw === "true") return true;
+  if (raw === "false") return false;
+  return undefined;
+}
+
+export async function setAutoKeyboardOverride(enabled: boolean): Promise<void> {
+  await LocalStorage.setItem(STORAGE_AUTO_KEYBOARD_OVERRIDE_KEY, enabled ? "true" : "false");
 }

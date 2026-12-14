@@ -1,5 +1,5 @@
 import React from "react";
-import { Action, ActionPanel, Application, Icon } from "@raycast/api";
+import { Action, ActionPanel, Application, Icon, launchCommand, LaunchType } from "@raycast/api";
 import { CacheKey, defaultCache } from "../utils/constants";
 import { ActionOpenPreferences } from "./action-open-preferences";
 
@@ -19,13 +19,20 @@ export function ActionOnApp(props: {
         onAction={async () => {
           const newApps = [...apps];
           if (isExist) {
-            const _newApps = newApps.filter((a) => a.path !== app.path);
+            const _newApps = newApps.filter((a) =>
+              a.bundleId && app.bundleId ? a.bundleId !== app.bundleId : a.path !== app.path,
+            );
             defaultCache.set(CacheKey.QUIT_APP, JSON.stringify(_newApps));
           } else {
             newApps.push(app);
             defaultCache.set(CacheKey.QUIT_APP, JSON.stringify(newApps));
           }
           setRefresh(Date.now());
+          try {
+            await launchCommand({ name: "auto-quit-app-menubar", type: LaunchType.Background });
+          } catch {
+            // Menu bar command may be disabled by the user
+          }
         }}
       />
       <ActionOpenPreferences />

@@ -195,49 +195,58 @@ function readInteger(xml: string, key: string): number | null {
 }
 
 /**
- * Describe the schedule stored in a Things plist XML recurrence rule in plain
- * English, for example "every 2 weeks on Wednesday" or "every month on the last
- * day, counted from completion". Returns null when the rule cannot be read.
+ * Describe the schedule stored in a Things plist XML recurrence rule with the
+ * same sentences Things shows, for example "Repeat every week on Tuesday and
+ * Thursday" or "Repeat 1 day after the previous to-do has been completed".
+ * Returns null when the rule cannot be read.
  *
  * Keys: `fu` frequency unit (16 day, 256 week, 8 month, 4 year), `fa` interval,
  * `tp` 1 = repeat after completion, `of` offsets (`wd` weekday 0 = Sunday,
  * `dy` zero-based day of month where -1 is the last day, `mo` zero-based month).
+ * The end date (`ed`) is not described because Things does not show it.
  */
-export function describeRecurrence(plistXml: unknown): string | null {
+export function describeRecurrence(plistXml: unknown, kind: 'to-do' | 'project' = 'to-do'): string | null {
   if (!plistXml || typeof plistXml !== 'string') return null;
 
   const unit = { 16: 'day', 256: 'week', 8: 'month', 4: 'year' }[readInteger(plistXml, 'fu') ?? -1];
   if (!unit) return null;
 
   const interval = readInteger(plistXml, 'fa') ?? 1;
-  let text = interval > 1 ? `every ${interval} ${unit}s` : `every ${unit}`;
+  const units = `${interval} ${unit}${interval === 1 ? '' : 's'}`;
 
-  const offsets = [
-    ...(plistXml.match(/<key>of<\/key>\s*<array>([\s\S]*?)<\/array>/)?.[1] ?? '').matchAll(/<dict>([\s\S]*?)<\/dict>/g),
-  ].map((match) => match[1]);
-  const days = offsets
-    .map((xml) => {
+  let text: string;
+  if (readInteger(plistXml, 'tp') === 1) {
+    text = `Repeat ${units} after the previous ${kind} has been completed`;
+  } else {
+    const offsets = [
+      ...(plistXml.match(/<key>of<\/key>\s*<array>([\s\S]*?)<\/array>/)?.[1] ?? '').matchAll(
+        /<dict>([\s\S]*?)<\/dict>/g,
+      ),
+    ].map((match) => match[1]);
+    const weekdays: number[] = [];
+    const days: string[] = [];
+    for (const xml of offsets) {
       const weekday = readInteger(xml, 'wd');
       const day = readInteger(xml, 'dy');
       const month = readInteger(xml, 'mo');
-      if (unit === 'week' && weekday !== null) return WEEKDAYS[weekday];
-      if (unit === 'month' && day !== null && weekday === null)
-        return day === -1 ? 'the last day' : `the ${ordinal(day + 1)}`;
-      if (unit === 'year' && day !== null && month !== null && weekday === null) {
-        return day === -1 ? `the last day of ${MONTHS[month]}` : `${MONTHS[month]} ${day + 1}`;
+      if (unit === 'week' && weekday !== null) weekdays.push(weekday);
+      else if (unit === 'month' && day !== null && weekday === null)
+        days.push(day === -1 ? 'last day' : `${ordinal(day + 1)} day`);
+      else if (unit === 'year' && day !== null && month !== null && weekday === null) {
+        days.push(`${day === -1 ? 'last' : ordinal(day + 1)} day, ${MONTHS[month]}`);
       }
-      return null;
-    })
-    .filter((day): day is string => Boolean(day));
-  if (days.length) text += ` on ${joinList(days)}`;
+    }
+    const weekdaySet = [...new Set(weekdays)].sort((x, y) => x - y);
+    if (weekdaySet.length === 5 && weekdaySet.join() === '1,2,3,4,5') days.push('weekdays');
+    else if (weekdaySet.length === 2 && weekdaySet.join() === '0,6') days.push('weekends');
+    else
+      days.push(
+        ...[...weekdaySet.filter((d) => d !== 0), ...weekdaySet.filter((d) => d === 0)].map((d) => WEEKDAYS[d]),
+      );
 
-  if (readInteger(plistXml, 'tp') === 1) text += ', counted from completion';
-
-  const ended = plistXml.match(/<key>ed<\/key>\s*<real>([\d.]+)<\/real>/);
-  if (ended) {
-    // Core Data seconds since 2001-01-01; year 4001 is the "never ends" sentinel.
-    const end = new Date((parseFloat(ended[1]) + 978307200) * 1000);
-    if (end.getUTCFullYear() < 3000) text += `, until ${end.toISOString().slice(0, 10)}`;
+    if (interval === 1 && unit === 'day') text = 'Repeat daily';
+    else text = interval === 1 ? `Repeat every ${unit}` : `Repeat every ${units}`;
+    if (days.length) text += unit === 'week' ? ` on ${joinList(days)}` : ` on the ${joinList(days)}`;
   }
 
   return text;

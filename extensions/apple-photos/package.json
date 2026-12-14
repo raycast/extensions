@@ -30,6 +30,20 @@
       "subtitle": "Apple Photos",
       "description": "Paste your latest photo into the frontmost app",
       "mode": "no-view"
+    },
+    {
+      "name": "paste-screenshot",
+      "title": "Paste Recent Screenshot",
+      "subtitle": "Apple Photos",
+      "description": "Paste your latest screenshot from Photos into the frontmost app",
+      "mode": "no-view"
+    },
+    {
+      "name": "import-to-photos",
+      "title": "Import to Photos",
+      "subtitle": "Apple Photos",
+      "description": "Import the files selected in Finder, or the clipboard's image, into Photos, optionally into an album",
+      "mode": "view"
     }
   ],
   "preferences": [
@@ -76,6 +90,13 @@
           "value": "list"
         }
       ]
+    },
+    {
+      "name": "exportFolder",
+      "title": "Export Folder",
+      "description": "Where Export puts the items it exports: Downloads when none is chosen",
+      "type": "directory",
+      "required": false
     }
   ],
   "dependencies": {
