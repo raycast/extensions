@@ -259,7 +259,7 @@ export function JobDetail({ id, initial }: { id: string; initial?: Job }) {
     Date.now() - Date.parse(job.finished_at) < 60_000;
   usePolling(
     remote.refresh,
-    Boolean(job && (activeJob(job) || waitingForPreview)),
+    !job || activeJob(job) || waitingForPreview,
     remote.busy,
   );
   return (
