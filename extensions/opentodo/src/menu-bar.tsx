@@ -15,7 +15,7 @@ import { useHabits } from "./hooks/useHabits";
 import type { Task } from "./api/types";
 import { useMenuBarConfig } from "./hooks/useMenuBarConfig";
 import { useOpenTodoData } from "./hooks/useOpenTodoData";
-import { useSavedViewTasks } from "./hooks/useSavedViewTasks";
+import { useTaskLists } from "./hooks/useTaskLists";
 import {
   getCachedFocusedTaskIdSync,
   getFocusedTaskId,
@@ -32,7 +32,7 @@ import {
 } from "./lib/dates";
 import { safeText } from "./lib/e2ee";
 import { isHabitDueToday } from "./lib/habits";
-import { evaluateFilterQuery } from "./lib/filters";
+import { taskListKey, type TaskListRequest } from "./lib/task-lists";
 import {
   isCountableSection,
   MenuBarSectionConfig,
@@ -115,10 +115,22 @@ export default function MenuBarCommand() {
   }, [data, partitioner, strictWsId]);
 
   const viewSections = useMemo(() => {
-    const sections = new Map<string, string>();
+    const sections = new Map<string, TaskListRequest>();
     if (!data || !partitioner) return sections;
     for (const sec of config.sections) {
-      if (!sec.enabled || sec.type !== "saved-view" || !sec.targetId) continue;
+      if (!sec.enabled) continue;
+      if (
+        sec.type === "custom-filter" &&
+        sec.query &&
+        wsState.isLoaded &&
+        wsState.selectedId
+      ) {
+        sections.set(sec.id, {
+          query: sec.query,
+          workspaceId: wsState.selectedId,
+        });
+      }
+      if (sec.type !== "saved-view" || !sec.targetId) continue;
       const view = data.views.find((v) => v.id === sec.targetId);
       if (
         view &&
@@ -130,12 +142,19 @@ export default function MenuBarCommand() {
       }
     }
     return sections;
-  }, [config.sections, data, partitioner, strictWsId]);
+  }, [
+    config.sections,
+    data,
+    partitioner,
+    strictWsId,
+    wsState.selectedId,
+    wsState.isLoaded,
+  ]);
   const {
     views,
     isLoading: viewsLoading,
     optimisticMutate,
-  } = useSavedViewTasks(core, [...viewSections.values()]);
+  } = useTaskLists(core, [...viewSections.values()]);
 
   const pendingHabits = useMemo(() => {
     if (!hasHabitsSection || !partitioner) return [];
@@ -276,24 +295,10 @@ export default function MenuBarCommand() {
             t.labels?.includes(sec.targetId!),
         );
         map.set(sec.id, sortDefault(list));
-      } else if (sec.type === "saved-view") {
-        const viewId = viewSections.get(sec.id);
-        const result = viewId && views?.[viewId];
+      } else {
+        const request = viewSections.get(sec.id);
+        const result = request ? views?.[taskListKey(request)] : undefined;
         if (result) map.set(sec.id, result.tasks);
-      } else if (sec.type === "custom-filter" && sec.query) {
-        const matched = evaluateFilterQuery(sec.query, {
-          tasks: data.tasks,
-          projects: data.projects,
-          sections: data.sections,
-          labels: data.labels,
-          workspaces: data.workspaces,
-          fields: data.fields,
-          activeWorkspaceId: wsState.selectedId,
-          today,
-          partitioner,
-          availability,
-        });
-        map.set(sec.id, sortDefault(matched));
       }
     }
 
@@ -675,9 +680,10 @@ export default function MenuBarCommand() {
     }
 
     // Task-based sections (today, inbox, upcoming, anytime, someday, sectors, project, label, saved-view, custom-filter)
-    const savedId = viewSections.get(sec.id);
+    const request = viewSections.get(sec.id);
+    const savedId = typeof request === "string" ? request : undefined;
     if (sec.type === "saved-view" && !savedId) return null;
-    const saved = savedId ? views?.[savedId] : undefined;
+    const saved = request ? views?.[taskListKey(request)] : undefined;
     const message =
       saved?.error || saved?.warnings.map((w) => safeText(w)).join(" · ");
     const items = tasksBySectionId.get(sec.id) ?? [];
@@ -697,13 +703,23 @@ export default function MenuBarCommand() {
 
     return (
       <MenuBarExtra.Section key={sec.id} title={headerTitle}>
-        {savedId && message && (
+        {message && (
           <MenuBarExtra.Item
             icon={Icon.ExclamationMark}
-            title="Open Saved View in OpenTodo"
+            title={
+              savedId ? "Open Saved View in OpenTodo" : "Check Custom Filter"
+            }
             subtitle={safeText(message)}
             onAction={() =>
-              open(getSavedViewWebUrl(extPrefs.serverUrl, savedId))
+              savedId
+                ? open(getSavedViewWebUrl(extPrefs.serverUrl, savedId))
+                : safeLaunchCommand(
+                    {
+                      name: "configure-menu-bar",
+                      type: LaunchType.UserInitiated,
+                    },
+                    "Customize Menu Bar Sections",
+                  )
             }
           />
         )}
@@ -711,8 +727,8 @@ export default function MenuBarCommand() {
           !message && (
             <MenuBarExtra.Item
               title={
-                savedId && viewsLoading
-                  ? "Loading saved view…"
+                request && viewsLoading
+                  ? "Loading tasks…"
                   : sec.type === "today"
                     ? "All caught up"
                     : "No tasks"

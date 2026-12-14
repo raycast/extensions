@@ -24,7 +24,7 @@ import { TaskForm } from "./components/TaskForm";
 import { TaskListItem } from "./components/TaskListItem";
 import { WorkspaceSwitcherAction } from "./components/WorkspaceSwitcherAction";
 import { useOpenTodoData } from "./hooks/useOpenTodoData";
-import { useSavedViewTasks } from "./hooks/useSavedViewTasks";
+import { useTaskLists } from "./hooks/useTaskLists";
 import { getFocusedTaskId, useActiveWorkspace } from "./hooks/useWorkspace";
 import { clearLegacyCaches } from "./lib/cache";
 import {
@@ -220,7 +220,7 @@ function CreateSavedViewForm({
         value={query}
         onChange={setQuery}
       />
-      <Form.Description text="Supports &, |, !, (), #project, ##project, @label, p1-p4, overdue, available, energy:, sector:, workspace:, and custom fields." />
+      <Form.Description text="OpenTodo evaluates the filter in the selected workspace. Try p1 & available or overdue | @urgent." />
     </Form>
   );
 }
@@ -386,7 +386,7 @@ export default function MyTasksCommand({
     isLoading: viewsLoading,
     optimisticMutate,
     revalidate,
-  } = useSavedViewTasks(core, savedView ? [savedView.id] : []);
+  } = useTaskLists(core, savedView ? [savedView.id] : []);
   const savedResult = savedView && views?.[savedView.id];
   const warnings = savedResult?.warnings.map((w) => safeText(w)).join(" · ");
   const missingView = view.startsWith("view_") && !savedView;

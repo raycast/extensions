@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { sortWorkspaces } from "../lib/workspaces";
+import { ALL_WORKSPACES_ID, sortWorkspaces } from "../lib/workspaces";
 import { OpenTodoApiError, OpenTodoErrorBody } from "./errors";
 import type {
   ActivityEvent,
@@ -40,6 +40,7 @@ import type {
   SectionPatchInput,
   Task,
   TaskCreateInput,
+  TaskState,
   TaskOccurrence,
   TaskPatchInput,
   TimeEntry,
@@ -331,16 +332,21 @@ export class OpenTodoClient {
   // ---- Tasks ----
 
   async listTasks(params?: {
+    workspace_id?: string;
     project_id?: string;
     include_deleted?: boolean;
     completed_after?: string | number;
     completed_before?: string | number;
     timezone?: string;
   }): Promise<Task[]> {
-    const res = await this.request<{ tasks: Task[] }>("/api/v1/tasks", {
-      query: params,
-    });
-    return res.tasks ?? [];
+    const { tasks, task_state } = await this.request<{
+      tasks: Task[];
+      task_state?: Record<string, TaskState>;
+    }>("/api/v1/tasks", { query: { ...params, include_state: true } });
+    if (!Array.isArray(tasks))
+      throw new Error("OpenTodo did not return a task list.");
+    if (!task_state) return tasks;
+    return tasks.map((task) => ({ ...task, task_state: task_state[task.id] }));
   }
 
   async getTask(id: string): Promise<Task> {
@@ -596,12 +602,37 @@ export class OpenTodoClient {
   }
 
   async listViewTasks(id: string) {
+    return this.taskResults(`/api/v1/views/${encodeURIComponent(id)}/tasks`);
+  }
+
+  async queryTasks(query: string, workspaceId: string) {
+    if (!workspaceId) throw new Error("Select a workspace first.");
+    try {
+      return await this.taskResults("/api/v1/tasks/query", {
+        query,
+        workspace_id:
+          workspaceId === ALL_WORKSPACES_ID ? undefined : workspaceId,
+      });
+    } catch (error) {
+      if (error instanceof OpenTodoApiError && error.status === 405) {
+        throw new Error("Update OpenTodo to use live filters.");
+      }
+      throw error;
+    }
+  }
+
+  private async taskResults(
+    path: string,
+    body?: { query: string; workspace_id?: string },
+  ) {
     const result = await this.request<{
       tasks: Task[];
       warnings?: string[] | null;
-    }>(`/api/v1/views/${encodeURIComponent(id)}/tasks`);
+    }>(path, body ? { method: "POST", body } : {});
     if (!Array.isArray(result?.tasks)) {
-      throw new Error("This OpenTodo server did not return a saved task list.");
+      throw new Error(
+        "This OpenTodo server did not return a filtered task list.",
+      );
     }
     return { tasks: result.tasks, warnings: result.warnings ?? [] };
   }

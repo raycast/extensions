@@ -16,7 +16,8 @@ import { WorkspaceSwitcherAction } from "./components/WorkspaceSwitcherAction";
 import { useOpenTodoData } from "./hooks/useOpenTodoData";
 import { useActiveWorkspace } from "./hooks/useWorkspace";
 import { safeText } from "./lib/e2ee";
-import { evaluateFilterQuery } from "./lib/filters";
+import { useTaskLists } from "./hooks/useTaskLists";
+import { taskListKey } from "./lib/task-lists";
 import { renderNoteMarkdownForPreview } from "./lib/notes";
 import { getProjectIcon, resolveColor } from "./lib/ui";
 import {
@@ -34,15 +35,8 @@ export default function SearchCommand() {
   const prefs = getExtensionPreferences();
   const [scope, setScope] = useState<SearchScope>("all");
   const [query, setQuery] = useState("");
-  const {
-    data,
-    isLoading,
-    error,
-    revalidate,
-    optimisticMutate,
-    partitioner,
-    availability,
-  } = useOpenTodoData();
+  const core = useOpenTodoData();
+  const { data, isLoading, error, partitioner, availability } = core;
 
   const workspaces = data?.workspaces ?? [];
   const wsState = useActiveWorkspace(workspaces, { allowAll: true });
@@ -51,22 +45,28 @@ export default function SearchCommand() {
 
   const qLower = query.trim().toLowerCase();
 
+  const request =
+    scope === "filter" &&
+    query.trim() &&
+    data &&
+    wsState.isLoaded &&
+    selectedWsId
+      ? { query: query.trim(), workspaceId: selectedWsId }
+      : undefined;
+  const {
+    views,
+    isLoading: filterLoading,
+    revalidate,
+    optimisticMutate,
+  } = useTaskLists(core, request ? [request] : []);
+  const result = request && views?.[taskListKey(request)];
+  const warnings = result?.warnings.map((w) => safeText(w)).join(" · ");
+
   const matchedTasks = useMemo(() => {
-    if (!data || !partitioner || !availability) return [];
-    if (scope === "filter") {
-      return evaluateFilterQuery(query, {
-        tasks: data.tasks,
-        projects: data.projects,
-        sections: data.sections,
-        labels: data.labels,
-        workspaces: data.workspaces,
-        fields: data.fields,
-        activeWorkspaceId: selectedWsId,
-        partitioner,
-        availability,
-      }).slice(0, 100);
-    }
-    if (scope !== "all" && scope !== "tasks") return [];
+    if (!data || !partitioner) return [];
+    if (scope === "filter" && query.trim())
+      return result?.tasks.slice(0, 100) ?? [];
+    if (scope !== "all" && scope !== "tasks" && scope !== "filter") return [];
     return partitioner
       .filterTasks(data.tasks, selectedWsId)
       .filter((t) => {
@@ -78,7 +78,7 @@ export default function SearchCommand() {
         );
       })
       .slice(0, scope === "all" ? 30 : 100);
-  }, [data, partitioner, availability, scope, query, qLower, selectedWsId]);
+  }, [data, partitioner, result, scope, query, qLower, selectedWsId]);
 
   const workspaceById = useMemo(
     () => new Map(workspaces.map((w) => [w.id, w])),
@@ -146,9 +146,14 @@ export default function SearchCommand() {
       .slice(0, 30);
   }, [data, partitioner, scope, qLower, selectedWsId]);
 
+  const failure =
+    result?.error || (error && !data ? formatErrorMessage(error) : undefined);
+  const emptyFilter = result && !matchedTasks.length && !filterLoading;
+
   return (
     <List
-      isLoading={isLoading}
+      isLoading={isLoading || filterLoading}
+      throttle={scope === "filter"}
       filtering={false}
       onSearchTextChange={setQuery}
       searchBarPlaceholder={
@@ -196,13 +201,33 @@ export default function SearchCommand() {
         </List.Dropdown>
       }
     >
-      {error && !data ? (
+      {failure || emptyFilter ? (
         <List.EmptyView
-          icon={Icon.ExclamationMark}
-          title="Search unavailable"
-          description={formatErrorMessage(error)}
+          icon={
+            failure || warnings ? Icon.ExclamationMark : Icon.MagnifyingGlass
+          }
+          title={
+            failure
+              ? result?.error
+                ? "Filter unavailable"
+                : "Search unavailable"
+              : warnings
+                ? "Check your filter"
+                : "No matching tasks"
+          }
+          description={
+            safeText(failure) ||
+            warnings ||
+            "Try a different filter or switch workspaces."
+          }
           actions={
             <ActionPanel>
+              <WorkspaceSwitcherAction
+                workspaces={workspaces}
+                selectedId={selectedWsId}
+                allowAll
+                onSelect={wsState.setActiveWorkspace}
+              />
               <Action
                 title="Retry"
                 icon={Icon.ArrowClockwise}
@@ -220,6 +245,7 @@ export default function SearchCommand() {
         <>
           {matchedTasks.length > 0 && data && partitioner && availability && (
             <List.Section
+              subtitle={warnings}
               title={
                 scope === "filter"
                   ? `Filter Matches (${matchedTasks.length})`

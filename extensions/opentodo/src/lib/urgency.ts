@@ -27,6 +27,8 @@ export interface UrgencyResult {
 }
 
 export interface TaskAvailabilityMap {
+  /** OpenTodo's logical day and availability rules, when supplied. */
+  availableIds?: Set<string>;
   /** Tasks blocked by at least one open live task in `blocked_by` */
   blockedByDepIds: Set<string>;
   /** Tasks waiting behind an earlier sibling in a sequential project/section/parent */
@@ -66,6 +68,26 @@ export function computeTaskAvailability(
   projects: Project[],
   sections: Section[],
 ): TaskAvailabilityMap {
+  if (tasks.length && tasks.every((t) => t.task_state)) {
+    const availableIds = new Set<string>();
+    const blockedByDepIds = new Set<string>();
+    const waitingInSequenceIds = new Set<string>();
+    const blocksCountById = new Map<string, number>();
+    for (const { id, task_state } of tasks) {
+      if (task_state?.available) availableIds.add(id);
+      if (task_state?.blocked) blockedByDepIds.add(id);
+      if (task_state?.waiting_in_sequence) waitingInSequenceIds.add(id);
+      if (task_state?.blocks) blocksCountById.set(id, task_state.blocks);
+    }
+    return {
+      availableIds,
+      blockedByDepIds,
+      waitingInSequenceIds,
+      blocksCountById,
+    };
+  }
+
+  // Older servers omit task_state. Keep built-in lists and Focus usable there.
   const openTasks = tasks.filter((t) => !t.completed_at && !t.deleted_at);
   const openById = new Map(openTasks.map((t) => [t.id, t]));
   const projectById = new Map(projects.map((p) => [p.id, p]));
@@ -143,6 +165,7 @@ export function isTaskAvailable(
   today: string = getLocalToday(),
 ): boolean {
   if (task.completed_at || task.deleted_at) return false;
+  if (availability.availableIds) return availability.availableIds.has(task.id);
   if (isTaskSomeday(task) || isTaskDeferred(task, today)) return false;
   if (availability.blockedByDepIds.has(task.id)) return false;
   if (availability.waitingInSequenceIds.has(task.id)) return false;

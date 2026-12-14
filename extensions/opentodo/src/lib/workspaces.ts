@@ -105,11 +105,8 @@ export function getWriteWorkspaceId(
 }
 
 /**
- * Exact implementation of OpenTodo's client-side workspace partitioner
- * (matching `internal/cli/cmd_workspaces.go` and `docs/workspaces.md`).
- *
- * OpenTodo's REST API returns all collections accessible to the token without a workspace header
- * or query parameter, so clients partition strictly using:
+ * Use the server's effective workspace for tasks. Resolve other collections,
+ * older servers and optimistic rows with the same inheritance rules:
  *   1. `own(wsId)`: null, empty, or unknown foreign workspace ID -> default workspace ID.
  *   2. Project: follows its root ancestor project's `workspace_id`.
  *   3. Task: follows `project_id` -> `parent_id` chain -> `own(task.workspace_id)`.
@@ -177,6 +174,11 @@ export class WorkspacePartitioner {
     const task =
       typeof taskOrId === "string" ? this.taskById.get(taskOrId) : taskOrId;
     if (!task) return this.defaultWorkspaceId;
+
+    const effective =
+      task.task_state?.workspace_id ??
+      this.taskById.get(task.id)?.task_state?.workspace_id;
+    if (effective) return effective;
 
     const cached = this.taskWorkspaceCache.get(task.id);
     if (cached !== undefined) return cached;
