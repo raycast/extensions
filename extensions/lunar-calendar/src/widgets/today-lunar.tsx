@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Color, Icon, LaunchType, Widget, launchCommand } from "@raycast/api";
+import { useCachedPromise } from "@raycast/utils";
 import { useEffect, useMemo, useState } from "react";
 import { type HolidayMap, dateKey, getTodayInfo, loadHolidaysForYear } from "../lib/calendar";
 
@@ -9,9 +10,26 @@ import { type HolidayMap, dateKey, getTodayInfo, loadHolidaysForYear } from "../
 
 /**
  * Widget run 超过 30 秒会被 Raycast 判为刷新失败。
- * 略大于共享层的 10 秒请求超时，让正常路径带回网络数据，只在加载意外挂起时兜底。
+ * loader 自带 deadline（略大于共享层的 10 秒请求超时），异常挂起时也能用本地日历数据完成卡片。
  */
 const LOAD_DEADLINE_MS = 15_000;
+
+/** useCachedPromise 的 loader：deadline 放在这里，保证 hook 的 isLoading 会在 30 秒内变 false */
+async function loadWidgetHolidays(year: number): Promise<HolidayMap> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<HolidayMap>((resolve) => {
+    timer = setTimeout(() => {
+      console.log("[Lunar Widget] Load deadline reached, completing with cached or local calendar data");
+      resolve({});
+    }, LOAD_DEADLINE_MS);
+  });
+
+  try {
+    return await Promise.race([loadHolidaysForYear(year, { logTag: "Widget" }), deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 // Widget 的主动作：打开月历命令并定位到今天。
 // Raycast 规定 launchCommand(LaunchType.UserInitiated) 只能在 action 中调用；
@@ -33,45 +51,15 @@ function itemActions(copyTitle: string, copyContent: string) {
 
 export default function TodayLunar() {
   const [now, setNow] = useState(() => new Date());
-  const [holidays, setHolidays] = useState<HolidayMap>({});
-  const [isLoading, setIsLoading] = useState(true);
-
   const year = now.getFullYear();
 
-  // 节假日数据（先读缓存秒开，必要时再请求 holiday-cn）
-  useEffect(() => {
-    let isMounted = true;
-    let finished = false;
-
-    // 无论数据正常返回、报错还是超时，都必须让 isLoading 变 false 以完成本次 run
-    const finish = (map?: HolidayMap) => {
-      if (!isMounted || finished) return;
-      finished = true;
-      clearTimeout(deadline);
-      if (map) setHolidays(map);
-      setIsLoading(false);
-    };
-
-    // 独立兜底：即使共享层的加载意外挂起，也用已有的缓存 / 本地日历数据完成卡片
-    const deadline = setTimeout(() => {
-      console.log("[Lunar Widget] Load deadline reached, completing with cached or local calendar data");
-      finish();
-    }, LOAD_DEADLINE_MS);
-
-    loadHolidaysForYear(year, {
-      logTag: "Widget",
-      onData: (map) => {
-        if (isMounted && !finished) setHolidays(map);
-      },
-    })
-      .then(finish)
-      .catch(() => finish());
-
-    return () => {
-      isMounted = false;
-      clearTimeout(deadline);
-    };
-  }, [year]);
+  // 异步数据统一交给 @raycast/utils 的 data hook：先返回缓存再校验，isLoading 直接传给 Widget.List
+  const { data, isLoading } = useCachedPromise(loadWidgetHolidays, [year], {
+    keepPreviousData: true,
+    // hook 默认的 onError 会弹 toast，而 widget 中只有 action 能弹反馈，这里只记录日志
+    onError: (error) => console.error("[Lunar Widget] Failed to load holidays:", error),
+  });
+  const holidays = data ?? {};
 
   // Widget 可见期间会持续运行，每分钟检查一次是否跨日，跨日则刷新卡片
   useEffect(() => {
