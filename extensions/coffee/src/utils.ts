@@ -33,6 +33,27 @@ type Updates = {
   status: boolean;
 };
 
+/** The durations the menu bar and the widget offer. */
+export const DURATION_PRESETS: { label: string; seconds: number }[] = [
+  { label: "10 Minutes", seconds: 10 * 60 },
+  { label: "30 Minutes", seconds: 30 * 60 },
+  { label: "1 Hour", seconds: 1 * 3600 },
+  { label: "2 Hours", seconds: 2 * 3600 },
+  { label: "4 Hours", seconds: 4 * 3600 },
+  { label: "8 Hours", seconds: 8 * 3600 },
+  { label: "12 Hours", seconds: 12 * 3600 },
+];
+
+/** What the menu bar and the widget build on before the first scan lands. */
+export const EMPTY_STATE: CaffeinationState = {
+  isRunning: false,
+  isManaged: false,
+  sessionId: null,
+  externalCount: process.platform === "win32" ? null : 0,
+  totalSeconds: null,
+  startTime: null,
+};
+
 const CAFFEINATION_REASON_KEY = "caffeinationReason";
 
 type WindowsSessionInfo = Pick<CaffeinationState, "reason" | "prevention">;
@@ -226,7 +247,8 @@ export async function stopCaffeinateIfMatches(
   return result;
 }
 
-async function update(updates: Updates) {
+/** Refresh the menu bar and the status command after something changed what they show. */
+export async function update(updates: Updates) {
   const tasks: Promise<void>[] = [];
   if (updates.menubar) {
     tasks.push(tryLaunchCommand("index", {}));

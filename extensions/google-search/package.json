@@ -25,32 +25,32 @@
       "title": "Google Search",
       "description": "Google search with autosuggestions",
       "mode": "view",
-      "preferences": [
-        {
-          "name": "returnAction",
-          "type": "dropdown",
-          "required": false,
-          "default": "default",
-          "title": "Return Key Action",
-          "description": "Choose what pressing Return does for search results.",
-          "data": [
-            {
-              "title": "Open in Browser",
-              "value": "default"
-            },
-            {
-              "title": "Search in AI Mode",
-              "value": "ai"
-            }
-          ]
-        }
-      ],
       "arguments": [
         {
           "name": "query",
           "placeholder": "Query",
           "type": "text",
           "required": false
+        },
+        {
+          "name": "mode",
+          "placeholder": "Mode",
+          "type": "dropdown",
+          "required": false,
+          "data": [
+            {
+              "title": "All Results",
+              "value": "default"
+            },
+            {
+              "title": "AI Mode",
+              "value": "ai"
+            },
+            {
+              "title": "Classic",
+              "value": "classic"
+            }
+          ]
         }
       ]
     },
@@ -93,12 +93,39 @@
       "required": false,
       "default": true,
       "label": "Remember Search History",
-      "description": "Enable this checkbox to locally store Google search history."
+      "description": "Keep past searches on this device and show them in results."
+    },
+    {
+      "name": "suggestionLanguage",
+      "type": "textfield",
+      "required": false,
+      "title": "Suggestion Language",
+      "placeholder": "System language",
+      "description": "A code like fr or pt-BR, or leave empty for the system language."
+    },
+    {
+      "name": "verboseLogging",
+      "title": "Debug Logging",
+      "label": "Enable extra diagnostics in the console",
+      "description": "Show detailed logs in the console for debugging.",
+      "type": "checkbox",
+      "required": false,
+      "default": false
+    },
+    {
+      "name": "strictRedaction",
+      "type": "checkbox",
+      "required": false,
+      "title": "Strict Redaction",
+      "label": "Also hide URL query strings and fragments in logs",
+      "description": "Turn on before reproducing an issue, then share only the new log lines.",
+      "default": false
     }
   ],
   "dependencies": {
+    "@chrismessina/raycast-logger": "^1.5.0",
     "@raycast/api": "^1.104.25",
-    "nanoid": "^5.1.6"
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",

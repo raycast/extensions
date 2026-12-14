@@ -1,5 +1,5 @@
 /**
- * The one way this extension turns a caught `unknown` into text for a toast or
+ * How this extension turns a caught `unknown` into text for a toast or
  * an error view.
  *
  * A rejection is not guaranteed to be an Error: `fetch`, the relay plumbing and

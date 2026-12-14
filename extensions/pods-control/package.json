@@ -186,8 +186,8 @@
     },
     {
       "name": "pods-status",
-      "title": "Pods Status",
-      "description": "Refresh the listening mode and Conversation Awareness shown in command subtitles.",
+      "title": "Refresh Pods Status",
+      "description": "Refresh the listening mode and Conversation Awareness shown in command subtitles and the Pods Status widget.",
       "mode": "no-view",
       "interval": "1m",
       "keywords": [
@@ -226,6 +226,13 @@
       ]
     }
   ],
+  "widgets": [
+    {
+      "name": "status",
+      "title": "Pods Status",
+      "description": "Shows the listening mode and Conversation Awareness of the connected device."
+    }
+  ],
   "preferences": [
     {
       "name": "cliPath",
@@ -237,16 +244,16 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.12.1",
+    "@raycast/api": "^2.16.2",
     "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",
-    "eslint": "^10.15.0",
-    "eslint-plugin-import-x": "^4.18.1",
-    "prettier": "^3.10.1",
+    "eslint": "^10.17.0",
+    "eslint-plugin-import-x": "^4.20.1",
+    "prettier": "^3.10.2",
     "react": "19.3.1",
     "typescript": "~6.0.3"
   },

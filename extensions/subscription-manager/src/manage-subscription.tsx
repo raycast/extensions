@@ -1,9 +1,9 @@
 import { Action, ActionPanel, Detail, Icon, getPreferenceValues } from "@raycast/api";
-import { useFetch } from "@raycast/utils";
 import { useState } from "react";
 import { AddSubscriptionForm } from "./add-subscription";
 import { SubscriptionDetail } from "./subscription-detail";
 import { SubscriptionList } from "./subscription-list";
+import { useRates } from "./rates";
 import { useSubscriptions } from "./storage";
 import {
   buildCalendarMarkdown,
@@ -16,27 +16,20 @@ import {
   getSubscriptionIcon,
 } from "./utils";
 
-interface RatesResponse {
-  rates: Record<string, number>;
-}
-
 export default function ManageSubscription() {
   const [currentDate, setCurrentDate] = useState(new Date());
   const { subscriptions, isLoading } = useSubscriptions();
   const { primaryCurrency } = getPreferenceValues<Preferences>();
 
-  const { data: ratesData, isLoading: ratesLoading } = useFetch<RatesResponse>(
-    `https://api.frankfurter.app/latest?from=${primaryCurrency}`,
-    { keepPreviousData: true },
-  );
+  const { data: ratesData, isLoading: ratesLoading } = useRates(primaryCurrency);
 
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth();
   const monthName = currentDate.toLocaleString("default", { month: "long" });
 
   const monthSubs = getMonthSubscriptions(month, year, subscriptions);
-  const monthTotal = getMonthlyTotal(subscriptions, month, year, primaryCurrency, ratesData?.rates);
-  const missingRateCurrencies = getMissingRateCurrencies(subscriptions, month, year, primaryCurrency, ratesData?.rates);
+  const monthTotal = getMonthlyTotal(subscriptions, month, year, primaryCurrency, ratesData);
+  const missingRateCurrencies = getMissingRateCurrencies(subscriptions, month, year, primaryCurrency, ratesData);
 
   const markdown = buildCalendarMarkdown(year, month, subscriptions);
 

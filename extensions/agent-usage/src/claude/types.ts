@@ -1,6 +1,8 @@
 export interface ClaudeRateWindow {
   percentageRemaining: number;
   resetsIn: string | null;
+  /** Absolute reset time (ISO), so consumers can count down from cached data. Absent in older caches. */
+  resetsAt?: string | null;
 }
 
 export interface ClaudeExtraUsage {
@@ -11,6 +13,8 @@ export interface ClaudeExtraUsage {
 
 /** Who a config dir is signed in as, read from Claude Code's own config. */
 export interface ClaudeAccountIdentity {
+  accountUuid?: string;
+  organizationUuid?: string;
   email: string | null;
   displayName: string | null;
   organizationName: string | null;
