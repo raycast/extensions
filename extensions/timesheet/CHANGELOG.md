@@ -1,6 +1,6 @@
 # Timesheet Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-14
 
 - Menu bar timer showing the running timer and today's total, with pause, resume, and stop
 - Start/Stop timer for any project
