@@ -40,8 +40,12 @@ export function formatNumber(value: number, code: string): string {
   return new Intl.NumberFormat(undefined, { useGrouping: false, ...precision(value, code) }).format(value);
 }
 
+/** The configured amount as typed: "1", "250,5", and significant digits for tiny crypto amounts. */
 export function formatAmount(value: number): string {
-  return new Intl.NumberFormat(undefined, { maximumFractionDigits: 8 }).format(value);
+  return new Intl.NumberFormat(
+    undefined,
+    Math.abs(value) < 1 ? { maximumSignificantDigits: 8 } : { maximumFractionDigits: 8 },
+  ).format(value);
 }
 
 const names = new Intl.DisplayNames(["en"], { type: "currency" });

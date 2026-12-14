@@ -62,27 +62,30 @@ async function settle<T>(promise: Promise<T>): Promise<{ value: T } | { error: u
   }
 }
 
+/** Rate for `to` in a source's map; a same-code pair is 1 as long as the source knows the code. */
+function lookup(rates: RateMap | null, from: string, to: string): number | undefined {
+  if (!rates) return undefined;
+  return from === to ? 1 : rates[to];
+}
+
 /**
  * Resolves the rate for 1 `from` → `to`.
- * Returns `{ ok: false }` for codes neither source knows (a setup problem).
- * Throws only when no source could be reached (a network problem).
+ * Returns `{ ok: false }` only when every source answered and none knows a code (a setup problem).
+ * Throws when a source that might know the pair couldn't be reached (a network problem).
  */
 export async function getRate(from: string, to: string): Promise<RateResult> {
-  if (from === to) return { ok: true, rate: 1, source: "Coinbase", fetchedAt: Date.now() };
-
   const coinbase = await settle(coinbaseRates(from));
-  if ("value" in coinbase && coinbase.value?.[to]) {
-    return { ok: true, rate: coinbase.value[to], source: "Coinbase", fetchedAt: Date.now() };
-  }
+  const coinbaseRate = "value" in coinbase ? lookup(coinbase.value, from, to) : undefined;
+  if (coinbaseRate) return { ok: true, rate: coinbaseRate, source: "Coinbase", fetchedAt: Date.now() };
 
   const fallback = await settle(currencyApiRates(from));
-  if ("value" in fallback && fallback.value?.[to]) {
-    return { ok: true, rate: fallback.value[to], source: "currency-api", fetchedAt: Date.now() };
-  }
+  const fallbackRate = "value" in fallback ? lookup(fallback.value, from, to) : undefined;
+  if (fallbackRate) return { ok: true, rate: fallbackRate, source: "currency-api", fetchedAt: Date.now() };
 
-  if ("error" in coinbase && "error" in fallback) throw coinbase.error;
+  // An unreachable source might have known the pair, so this isn't a settings problem.
+  if ("error" in coinbase) throw coinbase.error;
+  if ("error" in fallback) throw fallback.error;
 
-  const knowsFrom =
-    ("value" in coinbase && coinbase.value !== null) || ("value" in fallback && fallback.value !== null);
+  const knowsFrom = coinbase.value !== null || fallback.value !== null;
   return { ok: false, problem: `Unknown currency "${knowsFrom ? to : from}"` };
 }

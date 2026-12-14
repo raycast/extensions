@@ -21,8 +21,8 @@ export function parseAmount(raw: string | undefined): number | null {
     // Both present: whichever comes last is the decimal separator.
     s = lastComma > lastDot ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
   } else if (lastComma !== -1) {
-    // Only commas: "1,000" / "1,000,000" are thousands, anything else ("1,5") is a decimal comma.
-    s = /^\d{1,3}(,\d{3})+$/.test(s) ? s.replace(/,/g, "") : s.replace(",", ".");
+    // Only commas: "1,000" / "1,000,000" are thousands, anything else ("1,5", "0,001") is a decimal comma.
+    s = /^[1-9]\d{0,2}(,\d{3})+$/.test(s) ? s.replace(/,/g, "") : s.replace(",", ".");
   }
 
   if (!/^\d*\.?\d+$|^\d+\.$/.test(s)) return null;
