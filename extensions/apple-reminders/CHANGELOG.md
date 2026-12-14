@@ -1,6 +1,6 @@
 # Apple Reminders Changelog
 
-## [Natural-Language Repeating Reminders] - {PR_MERGE_DATE}
+## [Natural-Language Repeating Reminders] - 2026-12-14
 
 - Support natural-language repeating schedules across **Create Reminder** (Title and Date fields), **Edit Reminder** (Date field), and **Quick Add Reminder** (both when AI is disabled / falls back and when AI omits recurrence).
 - Preserve title-derived recurrence when refining the due date or time in **Create Reminder**'s **Date** field (and vice versa), and keep manual recurrence overrides intact until the schedule phrase changes.
