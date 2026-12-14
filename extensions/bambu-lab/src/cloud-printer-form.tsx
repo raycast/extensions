@@ -281,8 +281,27 @@ export function CloudPrinterForm({
   );
 
   const accounts = Object.values(sessions ?? {});
-  const session = (username && sessions?.[username]) || accounts[0];
-  if (!session) return <CloudSignInForm onSignedIn={onSignedIn} extraActions={switchToLan} />;
+  // A printer whose account was signed out never falls back to another account; the user signs in or picks one.
+  const session = username ? sessions?.[username] : accounts[0];
+  if (!session) {
+    return (
+      <CloudSignInForm
+        onSignedIn={onSignedIn}
+        extraActions={
+          <>
+            {accounts.length > 0 && (
+              <Action
+                title="Use Another Signed-In Account"
+                icon={Icon.TwoPeople}
+                onAction={() => setUsername(accounts[0].username)}
+              />
+            )}
+            {switchToLan}
+          </>
+        }
+      />
+    );
+  }
   return (
     <CloudDeviceForm
       session={session}
