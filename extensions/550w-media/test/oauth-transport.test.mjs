@@ -1,12 +1,12 @@
-import {version as packageVersion} from "../src/generated/version.mjs";
+import {version as packageVersion} from "../src/version.mjs";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {request} from '../src/transport.mjs';
-const auth={mode:'oauth',region:'cn',session:{accessToken:async()=> 'fixture-token'}};
+const auth={mode:'oauth',region:'global',session:{accessToken:async()=> 'fixture-token'}};
 test('image and video upload use HTTP multipart without API Key fields',async()=>{
   for(const [endpoint,name] of [['removeImageWatermark','image.png'],['eraseVideo','video.mp4']]) {
     await request(endpoint,auth,{operationId:'fixture-operation'},new File(['test'],name),async(url,options)=>{
-      assert.equal(url,'https://www.550wai.cn/media-api/cn/v1/media');assert.equal(options.headers.Authorization,'Bearer fixture-token');assert.equal(options.body.has('apiKey'),false);assert.equal(options.body.get('file').name,name);if(endpoint==='eraseVideo')assert.equal(options.body.get('area'),'0,0,0,0');return Response.json({code:200,status:'accepted',taskId:'task'});
+      assert.equal(url,'https://www.550wai.cn/media-api/global/v1/media');assert.equal(options.headers.Authorization,'Bearer fixture-token');assert.equal(options.body.has('apiKey'),false);assert.equal(options.body.get('file').name,name);if(endpoint==='eraseVideo')assert.equal(options.body.get('area'),'0,0,0,0');return Response.json({code:200,status:'accepted',taskId:'task'});
     });
   }
 });

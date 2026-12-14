@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resultSummary } from '../src/result-summary.mjs';
+import { confirmedSubmission, resultSummary } from '../src/result-summary.mjs';
 import { taskQuery } from '../src/task-query.mjs';
 
 test('actual nested image contract retains accepted ID and opens completed query result', () => {
@@ -22,4 +22,37 @@ test('unsafe, pending, expired and rejected results never expose actionable link
 test('share result uses official data.video field; arbitrary URL fields are ignored', () => {
   assert.equal(resultSummary('share', { code: 200, data: { video: 'https://example.com/video.mp4' } }).url, 'https://example.com/video.mp4');
   assert.equal(resultSummary('video_query', { code: 200, status: 'success', originalUrl: 'https://example.com/input', downloadUrl: 'https://example.com/unknown' }).url, undefined);
+});
+
+test("only confirmed new operations rotate the form ID", () => {
+  assert.ok(
+    confirmedSubmission("image", { code: 200, task: { taskId: "image_1" } }),
+  );
+  assert.ok(confirmedSubmission("video", { code: 200, taskId: "v-1" }));
+  assert.ok(
+    confirmedSubmission("share", {
+      code: 200,
+      data: { video: "https://example.org/result" },
+    }),
+  );
+  for (const action of ["image_query", "video_query", "receipt_query"])
+    assert.equal(
+      confirmedSubmission(action, { code: 200, taskId: "old" }),
+      false,
+    );
+  for (const result of [
+    undefined,
+    { code: 200 },
+    { code: 200, status: "unknown" },
+    { code: 403, taskId: "old" },
+    { code: 200, taskId: " " },
+  ])
+    assert.equal(confirmedSubmission("video", result), false);
+  assert.equal(
+    confirmedSubmission("share", {
+      code: 200,
+      data: { video: "file:///tmp/x" },
+    }),
+    false,
+  );
 });

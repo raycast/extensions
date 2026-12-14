@@ -1,5 +1,5 @@
-import { version } from "./generated/version.mjs";
-import { request as openRequest, token, publicUrl } from "./generated/api.mjs";
+import { version } from "./version.mjs";
+import { request as openRequest, token, publicUrl } from "./api.mjs";
 export class OAuthAccessError extends Error {
   constructor(status) {
     super(
@@ -30,8 +30,7 @@ export async function request(
         },
       }),
     );
-  if (!["cn", "global"].includes(auth.region))
-    throw new Error("Invalid region");
+  if (!["global"].includes(auth.region)) throw new Error("Invalid region");
   let route, body;
   if (endpoint === "taskDetail" || endpoint === "imageWatermarkTaskDetail") {
     if (!/^[A-Za-z0-9_-]{1,128}$/.test(values.taskId ?? ""))

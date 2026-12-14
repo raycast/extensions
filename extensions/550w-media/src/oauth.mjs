@@ -1,4 +1,4 @@
-import { version } from "./generated/version.mjs";
+import { version } from "./version.mjs";
 export const host = "https://www.550wai.cn";
 export const scope = "credits:read tasks:read tasks:submit media:upload";
 class OAuthFailure extends Error {
@@ -22,9 +22,9 @@ async function atStage(stage, action) {
   }
 }
 export function regionalRedirect(region) {
-  if (!["cn", "global"].includes(region))
+  if (!["global"].includes(region))
     throw new OAuthFailure("callback", "invalid_region");
-  return `https://raycast.com/redirect?packageName=${region === "cn" ? "550w-media-cn" : "550w-media"}`;
+  return `https://raycast.com/redirect?packageName=${"550w-media"}`;
 }
 export function validateRedirect(value, region) {
   try {
@@ -68,7 +68,7 @@ export function effectiveAuthorizationRequest(request, region) {
   return { ...request, redirectURI, toURL: () => url.toString() };
 }
 export function createSession({ client, storage, region, fetcher = fetch }) {
-  if (!["cn", "global"].includes(region)) throw new Error("Invalid region");
+  if (!["global"].includes(region)) throw new Error("Invalid region");
   const resource = `${host}/media-api/${region}`;
   const key = `oauth-client-${region}`;
   const redirect = validateRedirect(regionalRedirect(region), region);
@@ -122,10 +122,7 @@ export function createSession({ client, storage, region, fetcher = fetch }) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        client_name:
-          region === "cn"
-            ? "550W AI去字幕去水印"
-            : "550W Watermark & Text Eraser",
+        client_name: "550W Watermark & Text Eraser",
         resource,
         redirect_uris: [redirect],
         grant_types: ["authorization_code", "refresh_token"],
@@ -203,7 +200,7 @@ export function createSession({ client, storage, region, fetcher = fetch }) {
         extraParameters: {
           resource,
           redirect_uri: redirect,
-          ui_locales: region === "cn" ? "zh-CN" : "en",
+          ui_locales: "en",
         },
       }),
     );

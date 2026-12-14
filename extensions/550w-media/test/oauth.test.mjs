@@ -1,4 +1,4 @@
-import {version as packageVersion} from "../src/generated/version.mjs";
+import {version as packageVersion} from "../src/version.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -28,7 +28,7 @@ function fixture(region = "global", initial) {
     authorizationRequest: async (options) => {
       assert.equal(
         options.extraParameters.ui_locales,
-        region === "cn" ? "zh-CN" : "en",
+        "en",
       );
       return {
         redirectURI: "https://raycast.com/redirect",
@@ -178,7 +178,7 @@ test("interactive reconnect recovers invalid grant but not network failure", asy
   }
 });
 test("native PKCE, DCR and secure token storage isolate regional resources", async () => {
-  for (const region of ["global", "cn"]) {
+  for (const region of ["global"]) {
     const f = fixture(region);
     assert.equal(await f.session.accessToken(true), "access");
     const metadata = JSON.parse(f.calls[0].options.body);
@@ -258,7 +258,7 @@ test("invalid or cross-region token is never stored; provider content redacted",
   assert.equal(await f.client.getTokens(), undefined);
 });
 test("effective request replaces native redirect in both object and closed-over URL", () => {
-  for (const region of ["global", "cn"]) {
+  for (const region of ["global"]) {
     const native = {
       redirectURI: "https://raycast.com/redirect",
       state: "native-state",
@@ -283,7 +283,7 @@ test("effective request replaces native redirect in both object and closed-over 
   }
 });
 test("callback validation rejects unsafe and other-region URLs", () => {
-  for (const region of ["cn", "global"]) {
+  for (const region of ["global"]) {
     assert.equal(
       validateRedirect(regionalRedirect(region), region),
       regionalRedirect(region),
@@ -294,7 +294,7 @@ test("callback validation rejects unsafe and other-region URLs", () => {
       "https://user@raycast.com/redirect?packageName=550w-media",
       "https://raycast.com:443/redirect?packageName=550w-media",
       "https://raycast.com/other?packageName=550w-media",
-      regionalRedirect(region === "cn" ? "global" : "cn"),
+      regionalRedirect("global") + "-cn",
       regionalRedirect(region) + "&extra=1",
       regionalRedirect(region) + "#fragment",
     ]) {
@@ -340,15 +340,15 @@ test("diagnostics expose only fixed stages and codes, never provider content", a
   );
 });
 test("refresh responses without rotation retain native stored refresh token", async () => {
-  const f = fixture("cn", {
+  const f = fixture("global", {
     accessToken: "expired",
     refreshToken: "original",
     isExpired: () => true,
   });
-  f.cache.set("oauth-client-cn", "id");
+  f.cache.set("oauth-client-global", "id");
   const session = createSession({
     ...f,
-    region: "cn",
+    region: "global",
     fetcher: async () =>
       Response.json({
         access_token: "new",

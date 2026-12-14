@@ -14,13 +14,19 @@ import { useRef, useState } from "react";
 import { randomUUID } from "node:crypto";
 import { open } from "node:fs/promises";
 import path from "node:path";
-import { token, rectangle, publicUrl } from "./generated/api.mjs";
+import { token, rectangle, publicUrl } from "./api.mjs";
 import { request } from "./transport.mjs";
 import { createSession, oauthDiagnostic } from "./oauth.mjs";
 import { taskQuery, refreshTaskResult } from "./task-query.mjs";
-import { resultSummary } from "./result-summary.mjs";
+import { confirmedSubmission, resultSummary } from "./result-summary.mjs";
+import { matchesSnapshot } from "./media-snapshot.mjs";
 import { videoRegion } from "./video-region.mjs";
-import { region, links } from "./region.mjs";
+const region = "global";
+const links = {
+  home: "https://eraser.550wai.com/",
+  key: "https://eraser.550wai.com/api/",
+  purchase: "https://eraser.550wai.com/purchase/",
+};
 type Values = {
   action: string;
   files: string[];
@@ -54,7 +60,6 @@ function TaskResult({
   initial,
   query: initialQuery,
   auth,
-  cn,
   home,
   action,
   operation,
@@ -63,7 +68,6 @@ function TaskResult({
   initial: unknown;
   query: ReturnType<typeof taskQuery>;
   auth: Auth;
-  cn: boolean;
   home: string;
   action: string;
   operation?: string;
@@ -91,7 +95,7 @@ function TaskResult({
     } catch {
       await showToast({
         style: Toast.Style.Failure,
-        title: cn ? "查询失败；可再次查询" : "Query Failed; Try Again",
+        title: "Query Failed; Try Again",
       });
     } finally {
       pending.current = false;
@@ -112,70 +116,43 @@ function TaskResult({
     result,
     query?.taskId,
   );
-  const labels: Record<string, string> = cn
-    ? {
-        waiting: "已受理，等待处理",
-        preparing: "准备中",
-        processing: "处理中",
-        security_checking: "安全检查中",
-        success: "已完成",
-        failed: "处理失败",
-        rejected: "请求被拒绝",
-        expired: "结果已过期",
-        unknown: "状态未确认",
-      }
-    : {
-        waiting: "Accepted — Waiting",
-        preparing: "Preparing",
-        processing: "Processing",
-        security_checking: "Checking",
-        success: "Completed",
-        failed: "Processing Failed",
-        rejected: "Request Rejected",
-        expired: "Result Expired",
-        unknown: "Status Unconfirmed",
-      };
+  const labels: Record<string, string> = {
+    waiting: "Accepted — Waiting",
+    preparing: "Preparing",
+    processing: "Processing",
+    security_checking: "Checking",
+    success: "Completed",
+    failed: "Processing Failed",
+    rejected: "Request Rejected",
+    expired: "Result Expired",
+    unknown: "Status Unconfirmed",
+  };
   const status = labels[summary.status] ?? labels.unknown;
   const guidance =
     uncertain && auth.mode === "api-key"
-      ? cn
-        ? "提交结果未确认。保留操作 ID，到网站任务记录核查，或联系支持。取得任务 ID 后使用图片/视频任务查询。不要换操作 ID 重新提交；API Key 接口不提供按操作 ID 查询回执。"
-        : "Submission outcome is unconfirmed. Keep the operation ID and check your task history on the website or contact support. Once you have a task ID, use Image Task or Video Task. Do not resubmit with a new ID; the API Key API has no operation receipt lookup."
+      ? "Submission outcome is unconfirmed. Keep the operation ID and check your task history on the website or contact support. Once you have a task ID, use Image Task or Video Task. Do not resubmit with a new ID; the API Key API has no operation receipt lookup."
       : summary.url
-        ? cn
-          ? "结果已就绪。使用“打开结果”查看或下载；打开链接不代表文件已保存。"
-          : "Your result is ready. Open it to view or download; opening a link does not confirm a saved file."
+        ? "Your result is ready. Open it to view or download; opening a link does not confirm a saved file."
         : summary.status === "success"
-          ? cn
-            ? "处理已完成，但没有可用的结果链接。可再次查询或到网站查看。"
-            : "Processing completed, but no valid result link is available. Check again or visit the website."
+          ? "Processing completed, but no valid result link is available. Check again or visit the website."
           : summary.failure
-            ? cn
-              ? "请查看失败说明，再决定下一步。"
-              : "Review the failure details before continuing."
+            ? "Review the failure details before continuing."
             : summary.status === "expired"
-              ? cn
-                ? "结果已过期，请到网站查看。"
-                : "The result has expired. Visit the website for details."
-              : cn
-                ? "受理不等于完成。可手动查询状态，不会重新提交任务。"
-                : "Acceptance is not completion. Check status manually without resubmitting.";
+              ? "The result has expired. Visit the website for details."
+              : "Acceptance is not completion. Check status manually without resubmitting.";
   return (
     <Detail
       isLoading={loading}
       markdown={"# " + status + "\n\n" + guidance}
       metadata={
         <Detail.Metadata>
-          <Detail.Metadata.Label title={cn ? "状态" : "Status"} text={status} />
+          <Detail.Metadata.Label title={"Status"} text={status} />
           {summary.taskId && (
-            <Detail.Metadata.Label
-              title={cn ? "任务 ID" : "Task ID"}
-              text={summary.taskId}
-            />
+            <Detail.Metadata.Label title={"Task ID"} text={summary.taskId} />
           )}
           {summary.failure && (
             <Detail.Metadata.Label
-              title={cn ? "失败说明" : "Failure Details"}
+              title={"Failure Details"}
               text={summary.failure}
             />
           )}
@@ -184,36 +161,27 @@ function TaskResult({
       actions={
         <ActionPanel>
           {summary.url && (
-            <Action.OpenInBrowser
-              title={cn ? "打开结果" : "Open Result"}
-              url={summary.url}
-            />
+            <Action.OpenInBrowser title={"Open Result"} url={summary.url} />
           )}
           {(query || (operation && auth.mode === "oauth")) && (
-            <Action
-              title={cn ? "查询任务状态" : "Check Task Status"}
-              onAction={refresh}
-            />
+            <Action title={"Check Task Status"} onAction={refresh} />
           )}
           {summary.taskId && (
             <Action.CopyToClipboard
-              title={cn ? "复制任务 ID" : "Copy Task ID"}
+              title={"Copy Task ID"}
               content={summary.taskId}
             />
           )}
-          <Action.OpenInBrowser
-            title={cn ? "网页处理" : "Web Processing"}
-            url={home}
-          />
+          <Action.OpenInBrowser title={"Web Processing"} url={home} />
           {operation && (
             <Action.CopyToClipboard
-              title={cn ? "复制操作 ID" : "Copy Operation ID"}
+              title={"Copy Operation ID"}
               content={operation}
             />
           )}
-          <ActionPanel.Section title={cn ? "高级" : "Advanced"}>
+          <ActionPanel.Section title={"Advanced"}>
             <Action.CopyToClipboard
-              title={cn ? "复制响应 JSON" : "Copy Response JSON"}
+              title={"Copy Response JSON"}
               content={JSON.stringify(result)}
             />
           </ActionPanel.Section>
@@ -224,8 +192,7 @@ function TaskResult({
 }
 export default function Command() {
   const prefs = getPreferenceValues<Preferences>();
-  const cn = region === "cn",
-    home = links.home;
+  const home = links.home;
   const [busy, setBusy] = useState(false),
     [id, setId] = useState<string>(randomUUID());
   const [action, setAction] = useState("image");
@@ -242,28 +209,21 @@ export default function Command() {
         ["image", "video", "share"].includes(values.action) &&
         !values.confirmCharge
       )
-        throw new Error(cn ? "请确认积分使用" : "Confirm credit usage");
+        throw new Error("Confirm credit usage");
       const auth: Auth =
         prefs.authMode === "api-key"
           ? { mode: "api-key", apiKey: prefs.apiKey, userNo: prefs.userNo }
           : { mode: "oauth", region, session };
       if (auth.mode === "api-key") {
         if (!auth.apiKey?.trim() || !auth.userNo?.trim())
-          throw new Error(
-            cn
-              ? "请先配置 API Key 和 User No"
-              : "Configure API Key and User No first",
-          );
+          throw new Error("Configure API Key and User No first");
       } else {
         await session.accessToken(false);
       }
       let result;
       if (values.action === "image" || values.action === "video") {
         token(values.operationId, values.action === "image" ? 64 : 128);
-        if (values.files.length !== 1)
-          throw new Error(
-            cn ? "请选择一个图片或视频文件" : "Select one media file",
-          );
+        if (values.files.length !== 1) throw new Error("Select one media file");
         const selected = values.files[0];
         if (
           !(
@@ -272,7 +232,7 @@ export default function Command() {
               : /\.(mp4|mov)$/i
           ).test(selected)
         )
-          throw new Error(cn ? "不支持的文件格式" : "Unsupported file format");
+          throw new Error("Unsupported file format");
         const handle = await open(selected, "r");
         let file;
         try {
@@ -283,11 +243,7 @@ export default function Command() {
             metadata.size < 1 ||
             metadata.size > (values.action === "image" ? 52428800 : 209715200)
           )
-            throw new Error(
-              (cn
-                ? "文件为空、无效或超过上限。请使用网页："
-                : "File empty, invalid or too large. Use ") + home,
-            );
+            throw new Error("File empty, invalid or too large. Use " + home);
           const bytes = new Uint8Array(metadata.size);
           let offset = 0;
           while (offset < bytes.length) {
@@ -296,19 +252,11 @@ export default function Command() {
               offset,
               bytes.length - offset,
             );
-            if (!read.bytesRead)
-              throw new Error(cn ? "文件读取不完整" : "Incomplete file");
+            if (!read.bytesRead) throw new Error("Incomplete file");
             offset += read.bytesRead;
           }
-          const after = await handle.stat();
-          if (
-            after.size !== metadata.size ||
-            after.mtimeMs !== metadata.mtimeMs ||
-            after.ctimeMs !== metadata.ctimeMs
-          )
-            throw new Error(
-              cn ? "读取期间文件发生变化" : "File changed during upload",
-            );
+          if (!(await matchesSnapshot(handle, metadata, bytes)))
+            throw new Error("File changed during upload");
           file = new File([bytes], path.basename(selected));
         } finally {
           await handle.close();
@@ -359,7 +307,7 @@ export default function Command() {
               Math.min(width, height) > 1080 ||
               !Number.isFinite(duration) ||
               duration < 1 ||
-              duration > 600
+              duration > 1800
             )
               throw new Error("Unsupported video metadata");
             const parameters = {
@@ -377,9 +325,7 @@ export default function Command() {
       } else if (values.action === "share") {
         const urls = values.shareText.match(/https?:\/\/[^\s]+/g);
         if (urls?.length !== 1)
-          throw new Error(
-            cn ? "请提供一个平台分享链接" : "Provide exactly one share URL",
-          );
+          throw new Error("Provide exactly one share URL");
         const parameters = {
           operationId: token(values.operationId, 64),
           videoUrl: publicUrl(urls[0].replace(/[，。；;！!）)】\]]+$/, "")),
@@ -393,7 +339,7 @@ export default function Command() {
         });
       } else {
         if (!values.taskId.trim() || values.taskId.length > 128)
-          throw new Error(cn ? "请提供有效任务 ID" : "Task ID required");
+          throw new Error("Task ID required");
         requested = true;
         result = await request(
           values.action === "image_query"
@@ -404,23 +350,31 @@ export default function Command() {
         );
       }
       const query = taskQuery(values.action, result, values.taskId);
+      const confirmed = confirmedSubmission(values.action, result);
+      const uncertain =
+        ["image", "video", "share"].includes(values.action) &&
+        !confirmed &&
+        result?.code === 200;
       push(
         <TaskResult
           initial={result}
           query={query}
           auth={auth}
-          cn={cn}
           home={home}
           action={values.action}
+          uncertain={uncertain}
           operation={
-            auth.mode === "oauth" && !query
-              ? values.action === "receipt_query"
-                ? values.taskId
-                : values.operationId
-              : undefined
+            uncertain
+              ? values.operationId
+              : auth.mode === "oauth" && !query
+                ? values.action === "receipt_query"
+                  ? values.taskId
+                  : values.operationId
+                : undefined
           }
         />,
       );
+      if (confirmed) setId(randomUUID());
     } catch (error) {
       if (requested && ["image", "video", "share"].includes(values.action)) {
         const auth: Auth =
@@ -432,7 +386,6 @@ export default function Command() {
             initial={{ code: 200, status: "unknown" }}
             query={undefined}
             auth={auth}
-            cn={cn}
             home={home}
             action={values.action}
             operation={values.operationId}
@@ -444,20 +397,12 @@ export default function Command() {
       await showToast({
         style: Toast.Style.Failure,
         title: uploading
-          ? cn
-            ? "视频上传未确认"
-            : "Video Upload Not Confirmed"
+          ? "Video Upload Not Confirmed"
           : requested
-            ? cn
-              ? "请求未确认；先查询任务再重试"
-              : "Request Not Confirmed; Query Before Retrying"
-            : cn
-              ? "请检查输入"
-              : "Check Input",
+            ? "Request Not Confirmed; Query Before Retrying"
+            : "Check Input",
         message: uploading
-          ? cn
-            ? "尚未发送处理请求。请检查上传并重新选择文件；不要查询不存在的处理任务。"
-            : "No processing request was sent. Check the upload and select the file again; there is no processing task to query."
+          ? "No processing request was sent. Check the upload and select the file again; there is no processing task to query."
           : requested
             ? home
             : error instanceof Error
@@ -478,18 +423,12 @@ export default function Command() {
       else await session.accessToken(true);
       await showToast({
         style: Toast.Style.Success,
-        title: cn
-          ? disconnect
-            ? "已断开授权"
-            : "授权成功"
-          : disconnect
-            ? "Disconnected"
-            : "Connected",
+        title: disconnect ? "Disconnected" : "Connected",
       });
     } catch (error) {
       await showToast({
         style: Toast.Style.Failure,
-        title: cn ? "授权操作未确认" : "Authorization Not Confirmed",
+        title: "Authorization Not Confirmed",
         message: oauthDiagnostic(error),
       });
     } finally {
@@ -502,62 +441,51 @@ export default function Command() {
       isLoading={busy}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title={cn ? "提交" : "Submit"} onSubmit={submit} />
+          <Action.SubmitForm title={"Submit"} onSubmit={submit} />
           {prefs.authMode !== "api-key" && (
             <>
               <Action
-                title={cn ? "连接 550W 账户" : "Connect 550W Account"}
+                title={"Connect 550W Account"}
                 onAction={() => authorize()}
               />
               <Action
-                title={cn ? "断开授权" : "Disconnect Authorization"}
+                title={"Disconnect Authorization"}
                 onAction={() => authorize(true)}
               />
             </>
           )}
           {!busy && (
             <Action
-              title={cn ? "新操作" : "New Operation"}
+              title={"New Operation"}
               onAction={() => {
                 if (!pending.current) setId(randomUUID());
               }}
             />
           )}
-          <Action.OpenInBrowser
-            title={cn ? "API Key 管理" : "Manage API Keys"}
-            url={links.key}
-          />
-          <Action.OpenInBrowser
-            title={cn ? "积分充值" : "Credits"}
-            url={links.purchase}
-          />
+          <Action.OpenInBrowser title={"Manage API Keys"} url={links.key} />
+          <Action.OpenInBrowser title={"Credits"} url={links.purchase} />
         </ActionPanel>
       }
     >
       <Form.Description
         text={
-          (cn ? "550W AI去字幕去水印。" : "550W Watermark & Text Eraser. ") +
-          (cn
-            ? "支持 OAuth 或 API Key。OAuth 请先连接账户。图片上限50 MiB，视频200 MiB。默认全屏擦除；受理后手动查询。"
-            : "OAuth or API Key. Connect first for OAuth. Images: 50 MiB. Videos: 200 MiB. Full-frame erase by default; check status manually.")
+          "550W Watermark & Text Eraser. " +
+          "OAuth or API Key. Connect first for OAuth. Images: 50 MiB. Videos: 200 MiB. Full-frame erase by default; check status manually."
         }
       />
       <Form.Dropdown
         id="action"
-        title={cn ? "功能" : "Action"}
+        title={"Action"}
         value={action}
         onChange={setAction}
       >
-        {(cn
-          ? ["图片擦除", "本地视频擦除", "分享链接解析", "图片任务", "视频任务"]
-          : [
-              "Image Erase",
-              "Video Erase",
-              "Resolve Share Link",
-              "Image Task",
-              "Video Task",
-            ]
-        ).map((title, i) => (
+        {[
+          "Image Erase",
+          "Video Erase",
+          "Resolve Share Link",
+          "Image Task",
+          "Video Task",
+        ].map((title, i) => (
           <Form.Dropdown.Item
             key={title}
             value={["image", "video", "share", "image_query", "video_query"][i]}
@@ -567,14 +495,14 @@ export default function Command() {
         {prefs.authMode !== "api-key" && (
           <Form.Dropdown.Item
             value="receipt_query"
-            title={cn ? "查询原操作回执" : "Recover Original Operation"}
+            title={"Recover Original Operation"}
           />
         )}
       </Form.Dropdown>
       {["image", "video"].includes(action) && (
         <Form.FilePicker
           id="files"
-          title={cn ? "图片或视频" : "Image or Video"}
+          title={"Image or Video"}
           allowMultipleSelection={false}
           canChooseDirectories={false}
         />
@@ -583,14 +511,12 @@ export default function Command() {
         <>
           <Form.Description
             text={
-              cn
-                ? "从抖音、快手、哔哩哔哩、微博等 App 或网站点击分享，复制视频或内容分享链接。"
-                : "Use Share in TikTok or X to copy a video or content share link."
+              "Use Share in TikTok or X to copy a video or content share link."
             }
           />
           <Form.TextArea
             id="shareText"
-            title={cn ? "分享文案或链接" : "Share Text or URL"}
+            title={"Share Text or URL"}
             placeholder="https://…"
           />
         </>
@@ -598,7 +524,7 @@ export default function Command() {
       {!action.endsWith("_query") && (
         <Form.TextField
           id="operationId"
-          title={cn ? "操作 ID / 幂等键" : "Stable Operation ID"}
+          title={"Stable Operation ID"}
           value={id}
           onChange={(value) => {
             if (!pending.current) setId(value);
@@ -609,30 +535,22 @@ export default function Command() {
         <Form.TextField
           id="taskId"
           title={
-            action === "receipt_query"
-              ? cn
-                ? "原操作 ID"
-                : "Original Operation ID"
-              : cn
-                ? "任务 ID"
-                : "Task ID"
+            action === "receipt_query" ? "Original Operation ID" : "Task ID"
           }
-          placeholder={
-            cn ? "提交使用的标识" : "ID used for the original submission"
-          }
+          placeholder={"ID used for the original submission"}
         />
       )}
       {action === "video" && (
         <Form.TextField
           id="rectangle"
-          title={cn ? "可选区域" : "Optional Rectangle"}
+          title={"Optional Rectangle"}
           placeholder="[x1,y1,x2,y2]"
         />
       )}
       {!action.endsWith("_query") && (
         <Form.Checkbox
           id="confirmCharge"
-          label={cn ? "确认使用积分" : "Approve Credit Usage"}
+          label={"Approve Credit Usage"}
           defaultValue={false}
         />
       )}

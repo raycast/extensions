@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { videoRegion } from '../src/video-region.mjs';
-import { request } from '../src/generated/api.mjs';
+import { request } from '../src/api.mjs';
 
 test('empty region explicitly sends four zero coordinates in multipart submission', async () => {
   for (const value of [undefined, '', '   ']) {

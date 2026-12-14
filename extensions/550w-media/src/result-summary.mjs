@@ -1,4 +1,5 @@
-import { publicUrl } from "./generated/api.mjs";
+import { taskQuery } from "./task-query.mjs";
+import { publicUrl } from "./api.mjs";
 
 // Only consume documented result fields, never original/upload/thumbnail URLs.
 export function resultSummary(action, result, fallbackId = "") {
@@ -40,4 +41,14 @@ export function resultSummary(action, result, fallbackId = "") {
         : undefined,
     url,
   };
+}
+
+// A transport success alone does not confirm a billable operation.
+export function confirmedSubmission(action, result) {
+  if (result?.code !== 200) return false;
+  if (action === "share") return Boolean(resultSummary(action, result).url);
+  return (
+    (action === "video" || action === "image") &&
+    Boolean(taskQuery(action, result))
+  );
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { request } from '../src/generated/api.mjs';
+import { request } from '../src/api.mjs';
 
 test('image upload remains asynchronous and preserves operation ID and account', async () => {
   const file = new File(['image'], 'sample.png');

@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "550w-media",
   "title": "550W Watermark & Text Eraser",
-  "description": "Erase image watermarks and text, local video subtitles and watermarks, and resolve TikTok and X share links.",
+  "description": "Erase image watermarks and text, video subtitles and watermarks, and resolve share videos.",
   "version": "3.1.6",
   "icon": "icon.png",
   "author": "sunshinehu",
@@ -18,7 +18,7 @@
     {
       "name": "media",
       "title": "Process Media",
-      "description": "Upload images and videos or resolve copied TikTok and X share links",
+      "description": "Upload images and videos or resolve copied share links",
       "mode": "view"
     }
   ],
@@ -46,7 +46,7 @@
       "type": "password",
       "required": false,
       "title": "API Key",
-      "description": "Get and manage your key: https://eraser.550wai.com/api/"
+      "description": "Get and manage your key at https://eraser.550wai.com/api/"
     },
     {
       "name": "userNo",
@@ -57,10 +57,11 @@
     }
   ],
   "scripts": {
-    "build": "node prepare.mjs && ray build -e dist -o staging/build --non-interactive --exit-on-error",
-    "lint": "ray lint --non-interactive --exit-on-error",
-    "lint:source": "eslint 'src/**' && prettier --check 'src/**'",
-    "typecheck": "node prepare.mjs && tsc --noEmit",
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish",
     "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
