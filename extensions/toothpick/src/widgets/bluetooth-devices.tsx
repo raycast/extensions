@@ -2,9 +2,12 @@ import { Action, ActionPanel, Color, Icon, LaunchType, Widget, getPreferenceValu
 import { useCallback, useEffect, useState } from "react";
 import { Device } from "../core/devices/devices.model";
 import { getDevicesService } from "../core/devices/devices.service";
-import { connectDevice } from "../core/devices/handlers/connect-device";
-import { disconnectDevice } from "../core/devices/handlers/disconnect-device";
-import { batteryAccessories, selectWidgetDevices } from "../core/devices/widget-devices";
+import {
+  batteryAccessories,
+  changeConnection,
+  sameWidgetDevices,
+  selectWidgetDevices,
+} from "../core/devices/widget-devices";
 
 type State = { devices: Device[]; failed: boolean };
 
@@ -32,13 +35,25 @@ function loadDevices(): State {
   }
 }
 
+function currentService() {
+  return getDevicesService(getPreferenceValues<ExtensionPreferences>().bluetoothBackend);
+}
+
 function openManageBluetoothConnections() {
   return launchCommand({ name: "manage-bluetooth-connections", type: LaunchType.UserInitiated });
 }
 
 export default function BluetoothDevices() {
   const [state, setState] = useState<State>();
-  const refresh = useCallback(() => setState(loadDevices()), []);
+  const refresh = useCallback(() => {
+    const next = loadDevices();
+    // Keep the old state when nothing on the card changed, so the 15 s poll does not re-render.
+    setState((previous) =>
+      previous && previous.failed === next.failed && sameWidgetDevices(previous.devices, next.devices)
+        ? previous
+        : next,
+    );
+  }, []);
 
   useEffect(() => {
     refresh();
@@ -63,7 +78,7 @@ export default function BluetoothDevices() {
     >
       <Widget.EmptyState
         title={state?.failed ? "Bluetooth Unavailable" : "No Connected Devices"}
-        subtitle={state?.failed ? "Check the Bluetooth backend preference" : "Connected devices appear here"}
+        subtitle={state?.failed ? "Open Manage Bluetooth Connections for details" : "Connected devices appear here"}
       />
       {state?.devices.map((device) => (
         <Widget.List.Item
@@ -82,19 +97,13 @@ export default function BluetoothDevices() {
                   <Action
                     title="Disconnect"
                     icon={{ source: "icons/disconnect.svg", tintColor: Color.PrimaryText }}
-                    onAction={async () => {
-                      await disconnectDevice(device);
-                      refresh();
-                    }}
+                    onAction={() => changeConnection("disconnect", device, currentService, refresh)}
                   />
                 ) : (
                   <Action
                     title="Connect"
                     icon={{ source: "icons/connect.svg", tintColor: Color.PrimaryText }}
-                    onAction={async () => {
-                      await connectDevice(device);
-                      refresh();
-                    }}
+                    onAction={() => changeConnection("connect", device, currentService, refresh)}
                   />
                 ))}
             </ActionPanel>

@@ -1,10 +1,11 @@
-import { Color, Widget } from "@raycast/api";
+import { Color, Toast, Widget, showToast } from "@raycast/api";
 import { DevicesMap } from "./constants/specifications";
 import { Device } from "./devices.model";
+import { DevicesService } from "./devices.service";
 import { DeviceBatteryLevels } from "./devices.types";
 import { findDevice } from "./find-device";
 
-export const MAX_WIDGET_DEVICES = 12;
+const MAX_WIDGET_DEVICES = 12;
 const LOW_BATTERY_PERCENT = 20;
 
 // Same order and icons as the accessories in Manage Bluetooth Connections.
@@ -72,4 +73,61 @@ export function batteryAccessories(device: Device): Widget.Accessory[] {
       },
     ];
   });
+}
+
+const batteryKeys = batteryParts.map(({ key }) => key);
+
+/** Whether two device lists would render the same card, so an unchanged refresh can keep the old state. */
+export function sameWidgetDevices(a: Device[], b: Device[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every((device, index) => {
+      const other = b[index];
+      return (
+        device.macAddress === other.macAddress &&
+        device.name === other.name &&
+        device.connected === other.connected &&
+        device.controllable === other.controllable &&
+        String(device.icon.source) === String(other.icon.source) &&
+        batteryKeys.every((key) => device.batteryLevels[key] === other.batteryLevels[key])
+      );
+    })
+  );
+}
+
+/**
+ * Connects or disconnects one device from a widget action. Feedback is a toast, so Raycast stays open
+ * and the card shows the new state; failures show a fixed title, never the raw error.
+ */
+export async function changeConnection(
+  action: "connect" | "disconnect",
+  device: Device,
+  getService: () => Pick<DevicesService, "connectDevice" | "disconnectDevice"> | undefined,
+  onDone: () => void,
+): Promise<boolean> {
+  const connect = action === "connect";
+  const toast = await showToast({
+    style: Toast.Style.Animated,
+    title: connect ? "Connecting…" : "Disconnecting…",
+    message: device.name,
+  });
+  let succeeded = false;
+  try {
+    const service = getService();
+    succeeded =
+      !!service && (connect ? service.connectDevice(device.macAddress) : service.disconnectDevice(device.macAddress));
+  } catch {
+    succeeded = false;
+  } finally {
+    toast.style = succeeded ? Toast.Style.Success : Toast.Style.Failure;
+    toast.title = succeeded
+      ? connect
+        ? "Connected"
+        : "Disconnected"
+      : connect
+        ? "Failed to Connect"
+        : "Failed to Disconnect";
+    onDone();
+  }
+  return succeeded;
 }

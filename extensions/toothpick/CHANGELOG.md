@@ -1,9 +1,10 @@
 # Toothpick Changelog
 
-## [Add Bluetooth Devices widget] - {PR_MERGE_DATE}
+## [Bluetooth Devices Widget] - {PR_MERGE_DATE}
 
 - Added a **Bluetooth Devices** widget that lists connected devices with the battery levels they report (main, case, left and right), followed by favorite devices that are not connected.
 - Clicking a device opens **Manage Bluetooth Connections**. On macOS, each device also has a **Connect** or **Disconnect** action that uses the selected Bluetooth backend.
+- Updated `@raycast/api` to 2.16.
 
 ## [Windows Support] - 2026-09-11
 
