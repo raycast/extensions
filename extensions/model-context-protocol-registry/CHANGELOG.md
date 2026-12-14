@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Alta MCP Server] - {PR_MERGE_DATE}
+
+- Add Alta to the official registry: the AI platform built for go-to-market teams. Hosted Streamable HTTP server at https://api.altahq.com/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Sinapsi.wiki MCP Server] - 2026-12-17
 
 - Add Sinapsi.wiki to the official registry: verified public wikis with cited sections. Hosted Streamable HTTP server at https://sinapsi.wiki/mcp/hub/, no sign-in to connect.
