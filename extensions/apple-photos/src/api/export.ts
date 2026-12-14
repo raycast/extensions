@@ -154,12 +154,18 @@ export async function exportToFolder(asset: Asset, destination: string, original
     if (names.length === 0) throw new Error("Photos exported no file for this item");
     const targets = freeNames(names, (candidate) => existsSync(join(destination, candidate)));
     const written: string[] = [];
-    for (const [i, name] of names.entries()) {
-      const target = join(destination, targets[i]);
-      // A clone where the disk allows it, never over a file that appeared meanwhile, and off the
-      // extension's thread: a long video copied to another disk takes a while.
-      await copyFile(join(staging, name), target, constants.COPYFILE_EXCL | constants.COPYFILE_FICLONE);
-      written.push(target);
+    try {
+      for (const [i, name] of names.entries()) {
+        const target = join(destination, targets[i]);
+        // A clone where the disk allows it, never over a file that appeared meanwhile, and off the
+        // extension's thread: a long video copied to another disk takes a while.
+        await copyFile(join(staging, name), target, constants.COPYFILE_EXCL | constants.COPYFILE_FICLONE);
+        written.push(target);
+      }
+    } catch (error) {
+      // All or nothing: a Live Photo's still without its movie would be half an export, and a retry another copy.
+      for (const file of written) rmSync(file, { force: true });
+      throw error;
     }
     return written;
   } finally {
@@ -207,8 +213,8 @@ function moveInto(file: string, folder: string): string {
 const isImportedClipboardImage = (file: string) => dirname(file) === clipboardFolder(true);
 
 /**
- * After an import Photos refused or that failed: its clipboard images go back to wait, where the
- * next Import removes them, so `imported` holds only what Photos took. Returns the files as they are now.
+ * After an import Photos refused: its clipboard images go back to wait, where the next Import
+ * removes them, so `imported` holds only what Photos took. Returns the files as they are now.
  */
 export function returnUnimported(files: string[]): string[] {
   return files.map((file) =>

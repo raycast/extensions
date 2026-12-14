@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Form, Icon, Toast, getSelectedFinderItems, open } from "@raycast/api";
-import { useCachedState, usePromise } from "@raycast/utils";
+import { useCachedState, useForm, usePromise } from "@raycast/utils";
 import { useEffect, useMemo, useState } from "react";
 
 import {
@@ -11,16 +11,25 @@ import {
 } from "./api/export";
 import { type Album, libraryHoldsOriginal, userAlbums } from "./api/library";
 import { systemLocale } from "./api/locale";
-import { counted, ignore, importable, photosId, sortChoices } from "./api/model";
-import { type ImportResult, type ImportTarget, importIntoPhotos, importTarget, revealInPhotos } from "./api/photos-app";
+import { albumNameError, counted, importable, photosId, sortChoices } from "./api/model";
+import {
+  type ImportResult,
+  PhotosAutomationError,
+  importIntoPhotos,
+  importTarget,
+  revealInPhotos,
+} from "./api/photos-app";
 import { readClipboardForImport } from "./api/system";
-import { messageOf, runWithToast, showActionFailure } from "./failure";
+import { runWithToast, showActionFailure } from "./failure";
 
 /** How long an import with the duplicate check runs before the toast says Photos may be asking about one. */
 const DUPLICATE_HINT_MS = 8000;
 const PHOTOS_APP = "/System/Applications/Photos.app";
 
 type Source = { from: "finder" | "clipboard" | "none"; files: string[]; skipped: number };
+
+/** The form's fields, as Raycast submits them: the album is the dropdown's, kept apart to be remembered. */
+type ImportValues = { files: string[]; albumName?: string; skipDuplicateCheck: boolean };
 
 const NOTHING: Source = { from: "none", files: [], skipped: 0 };
 
@@ -34,13 +43,23 @@ async function findSource(): Promise<Source> {
   const finder: Source = { from: "finder", ...importable(selected.map((item) => item.path)) };
   if (finder.files.length > 0) return finder;
   removeWaitingClipboardImages();
-  const clipboard = await readClipboardForImport(clipboardImagePath()).catch(() => ({ files: [], image: undefined }));
+  const clipboard = await readClipboardForImport(clipboardImagePath()).catch(async (error) => {
+    // Said, not swallowed: the form still opens, to choose the files by hand.
+    await showActionFailure(error, "Couldn't read the clipboard");
+    return { files: [], image: undefined };
+  });
   const copied: Source = {
     from: "clipboard",
     ...importable(clipboard.image ? [clipboard.image] : clipboard.files),
   };
   if (copied.files.length > 0) return copied;
   return [finder, copied].find((source) => source.skipped > 0) ?? NOTHING;
+}
+
+/** Why the chosen files can't be imported, for the form's validation; undefined when some can. */
+function filesError(files: string[] = []): string | undefined {
+  if (importable(files).files.length > 0) return undefined;
+  return files.length > 0 ? "Photos can't import these files" : "Choose photos or videos";
 }
 
 const FROM: Record<Source["from"], string> = {
@@ -67,7 +86,8 @@ export default function Command() {
     isLoading: readingAlbums,
     revalidate: readAlbumsAgain,
   } = usePromise(readAlbums, [], {
-    onError: ignore,
+    // The import doesn't need them: a toast says why the list has none, and the form stays.
+    onError: (error) => void showActionFailure(error, "Couldn't read your albums"),
   });
   // Albums made by an import here: in the list at once, though Photos writes its database a moment later.
   const [made, setMade] = useState<Album[]>([]);
@@ -76,35 +96,31 @@ export default function Command() {
     const missing = made.filter((album) => !read.albums.some((known) => known.uuid === album.uuid));
     return missing.length > 0 ? sortChoices([...read.albums, ...missing], read.locale) : read.albums;
   }, [read, made]);
-  const [files, setFiles] = useState<string[]>([]);
   const [storedAlbum, setAlbum] = useCachedState("import-album", "none");
-  const [albumName, setAlbumName] = useState("");
-  const [skipDuplicateCheck, setSkipDuplicateCheck] = useState(false);
-  const [errors, setErrors] = useState<{ files?: string; albumName?: string }>({});
-
-  useEffect(() => {
-    if (source) setFiles(source.files);
-  }, [source]);
-
   // An album remembered from the last import that is gone since reads as none.
   const album =
     storedAlbum === "none" || storedAlbum === "new" || albums?.some((known) => known.uuid === storedAlbum)
       ? storedAlbum
       : "none";
+  const { handleSubmit, itemProps, setValue, setValidationError } = useForm<ImportValues>({
+    initialValues: { files: [], albumName: "", skipDuplicateCheck: false },
+    validation: {
+      files: filesError,
+      albumName: (value) => (album === "new" ? albumNameError(value) : undefined),
+    },
+    onSubmit: submit,
+  });
 
-  async function submit() {
+  useEffect(() => {
+    if (!source) return;
+    setValue("files", source.files);
+    // A blur while Finder and the clipboard were read may have said the field was empty.
+    if (source.files.length > 0) setValidationError("files", undefined);
+  }, [source, setValue, setValidationError]);
+
+  async function submit({ files, albumName, skipDuplicateCheck }: ImportValues) {
     const { files: chosen, skipped } = importable(files);
-    if (chosen.length === 0) {
-      setErrors({ files: files.length > 0 ? "Photos can't import these files" : "Choose photos or videos" });
-      return;
-    }
-    let target: ImportTarget;
-    try {
-      target = importTarget(album, albumName);
-    } catch (error) {
-      setErrors({ albumName: messageOf(error) });
-      return;
-    }
+    const target = importTarget(album, albumName ?? "");
     const into = target.mode === "new" ? target.target : albums?.find((known) => known.uuid === album)?.title;
     await runWithToast(
       {
@@ -122,17 +138,22 @@ export default function Command() {
             }, DUPLICATE_HINT_MS);
         try {
           const paths = filesToImport(chosen);
-          setFiles(paths);
+          setValue("files", paths);
+          // Only what this import moved goes back to wait: a file already moved by an earlier import that
+          // ended unsure may be one Photos points at.
+          const unimported = () => paths.map((file, i) => (file === chosen[i] ? file : returnUnimported([file])[0]));
           let result: ImportResult;
           try {
             result = await importIntoPhotos(paths, { ...target, skipDuplicateCheck });
           } catch (error) {
-            setFiles(returnUnimported(paths));
+            // Photos never ran the import: its files go back to wait. Any other failure can come after
+            // Photos imported (making the album, say), so they stay, and the form keeps them for a retry.
+            if (error instanceof PhotosAutomationError) setValue("files", unimported());
             throw error;
           }
           const { items, album: madeAlbum } = result;
           if (items.length === 0) {
-            setFiles(returnUnimported(paths));
+            setValue("files", unimported());
             const message = skipDuplicateCheck ? undefined : "Photos may already have these items";
             return { style: Toast.Style.Failure, title: "Nothing Imported", message };
           }
@@ -142,11 +163,11 @@ export default function Command() {
             // The album now exists: a second import goes into it, not into another album of the same name.
             setMade((current) => [...current, { id: 0, uuid: madeAlbum, title: target.target }]);
             setAlbum(madeAlbum);
-            setAlbumName("");
+            setValue("albumName", "");
             readAlbumsAgain();
           }
           // Done: submitting again would import the same files twice.
-          setFiles([]);
+          setValue("files", []);
           return {
             title: `Imported ${counted(items.length, "item")}`,
             message:
@@ -171,7 +192,7 @@ export default function Command() {
       isLoading={finding || readingAlbums}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Import to Photos" icon={Icon.Download} onSubmit={submit} />
+          <Action.SubmitForm title="Import to Photos" icon={Icon.Download} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
@@ -179,18 +200,7 @@ export default function Command() {
         title="From"
         text={finding ? "Looking at Finder and the clipboard…" : describe(source ?? NOTHING)}
       />
-      <Form.FilePicker
-        id="files"
-        title="Files"
-        allowMultipleSelection
-        canChooseDirectories={false}
-        value={files}
-        error={errors.files}
-        onChange={(value) => {
-          setFiles(value);
-          setErrors((current) => ({ ...current, files: undefined }));
-        }}
-      />
+      <Form.FilePicker title="Files" allowMultipleSelection canChooseDirectories={false} {...itemProps.files} />
       <Form.Dropdown id="album" title="Album" value={album} onChange={setAlbum}>
         <Form.Dropdown.Item value="none" title="None" icon={Icon.Minus} />
         <Form.Dropdown.Item value="new" title="New Album…" icon={Icon.Plus} />
@@ -202,26 +212,12 @@ export default function Command() {
           </Form.Dropdown.Section>
         ) : null}
       </Form.Dropdown>
-      {album === "new" ? (
-        <Form.TextField
-          id="albumName"
-          title="Album Name"
-          placeholder="Album name"
-          value={albumName}
-          error={errors.albumName}
-          onChange={(value) => {
-            setAlbumName(value);
-            setErrors((current) => ({ ...current, albumName: undefined }));
-          }}
-        />
-      ) : null}
+      {album === "new" ? <Form.TextField title="Album Name" placeholder="Album name" {...itemProps.albumName} /> : null}
       <Form.Checkbox
-        id="skipDuplicateCheck"
         title="Duplicates"
         label="Import duplicates without asking"
         info="Off: Photos checks whether it already has each item, and asks in its own window when it does."
-        value={skipDuplicateCheck}
-        onChange={setSkipDuplicateCheck}
+        {...itemProps.skipDuplicateCheck}
       />
     </Form>
   );

@@ -1,13 +1,14 @@
 import { Action, ActionPanel, Form, Icon, List, Toast, showToast, useNavigation } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
-import { useMemo, useState } from "react";
+import { useForm, usePromise } from "@raycast/utils";
+import { useMemo } from "react";
 
 import { type Album, albumsHolding, userAlbums } from "./api/library";
 import { systemLocale } from "./api/locale";
-import { type Asset, albumName, sortChoices } from "./api/model";
+import { type Asset, albumName, albumNameError, ignore, sortChoices } from "./api/model";
 import { addToAlbum, addToNewAlbum } from "./api/photos-app";
 import { recordAlbum, useEdit } from "./edits";
-import { messageOf, runWithToast } from "./failure";
+import { ErrorView } from "./error-view";
+import { runWithToast } from "./failure";
 
 /** The user's albums in their language's order, and those that already hold the item. */
 async function readAlbums(asset: Asset): Promise<{ albums: Album[]; holding: string[] }> {
@@ -18,7 +19,8 @@ async function readAlbums(asset: Asset): Promise<{ albums: Album[]; holding: str
 /** Add to Album: the user's albums, those already holding the item checked, and New Album. */
 export function AlbumPicker({ asset }: { asset: Asset }) {
   const { pop } = useNavigation();
-  const { data, isLoading } = usePromise(readAlbums, [asset]);
+  // A failed read shows in the view, with Try Again, rather than as a list that only offers New Album.
+  const { data, isLoading, error, revalidate } = usePromise(readAlbums, [asset], { onError: ignore });
   const { albums: added } = useEdit(asset.uuid);
   const holding = useMemo(
     () => new Set([...(data?.holding ?? []), ...(added ?? []).map((album) => album.uuid)]),
@@ -38,6 +40,14 @@ export function AlbumPicker({ asset }: { asset: Asset }) {
         pop();
         return { title: "Added to Album", message: album.title };
       },
+    );
+  }
+
+  if (error) {
+    return (
+      <List isLoading={isLoading} navigationTitle="Add to Album">
+        <ErrorView EmptyView={List.EmptyView} error={error} onRetry={revalidate} title="Couldn't read your albums" />
+      </List>
     );
   }
 
@@ -76,45 +86,33 @@ export function AlbumPicker({ asset }: { asset: Asset }) {
 /** A new album with the item in it; `onAdded` leaves the picker too. */
 function NewAlbumForm({ asset, onAdded }: { asset: Asset; onAdded: () => void }) {
   const { pop } = useNavigation();
-  const [nameError, setNameError] = useState<string>();
-
-  async function submit({ name }: { name: string }) {
-    let title: string;
-    try {
-      title = albumName(name);
-    } catch (error) {
-      setNameError(messageOf(error));
-      return;
-    }
-    await runWithToast(
-      { progress: "Making the Album…", failure: "Couldn't make the album", key: `album ${asset.uuid}` },
-      async () => {
-        const uuid = await addToNewAlbum(asset.id, title);
-        if (uuid) recordAlbum(asset.uuid, { uuid, title });
-        pop();
-        onAdded();
-        return { title: "Added to New Album", message: title };
-      },
-    );
-  }
+  const { handleSubmit, itemProps } = useForm<{ name: string }>({
+    validation: { name: albumNameError },
+    async onSubmit({ name }) {
+      const title = albumName(name);
+      await runWithToast(
+        { progress: "Making the Album…", failure: "Couldn't make the album", key: `album ${asset.uuid}` },
+        async () => {
+          const uuid = await addToNewAlbum(asset.id, title);
+          if (uuid) recordAlbum(asset.uuid, { uuid, title });
+          pop();
+          onAdded();
+          return { title: "Added to New Album", message: title };
+        },
+      );
+    },
+  });
 
   return (
     <Form
       navigationTitle="New Album"
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Make Album and Add" icon={Icon.Plus} onSubmit={submit} />
+          <Action.SubmitForm title="Make Album and Add" icon={Icon.Plus} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
-      <Form.TextField
-        id="name"
-        title="Name"
-        placeholder="Album name"
-        error={nameError}
-        onChange={() => setNameError(undefined)}
-        autoFocus
-      />
+      <Form.TextField title="Name" placeholder="Album name" autoFocus {...itemProps.name} />
     </Form>
   );
 }

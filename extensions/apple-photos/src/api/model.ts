@@ -198,10 +198,13 @@ export const isMediaItemId = (value: string) =>
 
 /** An album's name as Photos gets it, trimmed; the one check that it has one. */
 export function albumName(name: string): string {
-  const title = name.trim();
-  if (!title) throw new Error("The album needs a name");
-  return title;
+  const error = albumNameError(name);
+  if (error) throw new Error(error);
+  return name.trim();
 }
+
+/** Why a name can't be an album's, for a form's validation; undefined when it can. */
+export const albumNameError = (name: string | undefined) => (name?.trim() ? undefined : "The album needs a name");
 
 /** The UUIDs a pattern's first group finds in a script's answer, uppercase, each once and in the order given. */
 function uuidsIn(output: string, pattern: RegExp): string[] {

@@ -45,6 +45,7 @@ import {
 } from "./api/model";
 import { AssetActions } from "./asset-actions";
 import { forgetEdits, useEdits, withEdit } from "./edits";
+import { type EmptyViewComponent, ErrorView } from "./error-view";
 import { explainFailure } from "./failure";
 import { ListItemDetail, PhotoDetails } from "./photo-details";
 
@@ -183,7 +184,13 @@ export default function Command() {
     ) : undefined,
   };
   const content = results.error ? (
-    <ErrorView EmptyView={Kit.EmptyView} error={results.error} onRetry={refresh} />
+    <ErrorView
+      EmptyView={Kit.EmptyView}
+      error={results.error}
+      onRetry={refresh}
+      title="Photos didn't answer"
+      message="Photos didn't return the search. Try again, or open Photos once."
+    />
   ) : items.length === 0 ? (
     <EmptyStates
       EmptyView={Kit.EmptyView}
@@ -552,8 +559,6 @@ function ThumbnailSizeActions({ columns, onChange }: { columns: number; onChange
   );
 }
 
-type EmptyViewComponent = typeof List.EmptyView;
-
 /** What an empty view says: still reading, nothing found, or nothing to show. */
 function EmptyStates({
   EmptyView,
@@ -605,37 +610,6 @@ function EmptyStates({
       icon={Icon.MagnifyingGlass}
       title={filtered ? "Nothing matches this filter" : "Your library has no items to show"}
       actions={actions}
-    />
-  );
-}
-
-function ErrorView({
-  EmptyView,
-  error,
-  onRetry,
-}: {
-  EmptyView: EmptyViewComponent;
-  error: Error;
-  onRetry: () => void;
-}) {
-  const failure = explainFailure(
-    error,
-    "Photos didn't answer",
-    "Photos didn't return the search. Try again, or open Photos once.",
-  );
-  return (
-    <EmptyView
-      icon={failure.icon}
-      title={failure.title}
-      description={failure.message}
-      actions={
-        <ActionPanel>
-          {failure.action ? (
-            <Action title={failure.action.title} icon={Icon.Gear} onAction={failure.action.onAction} />
-          ) : null}
-          <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={onRetry} />
-        </ActionPanel>
-      }
     />
   );
 }

@@ -40,7 +40,7 @@ Pastes your latest screenshot in Photos into the frontmost app, as Paste Recent 
 
 Imports photos and videos into Photos: the files selected in Finder when you start it from Finder, otherwise the files or the image on the clipboard. The form shows the files before anything is imported, and you can change them. Choose one of your albums, or New Album, to put them in an album too.
 
-Photos checks for duplicates and asks in its own window when it finds one; turn on Import duplicates without asking to skip the check. An image from the clipboard is saved first, as it is when it is a HEIC, JPEG or PNG and as a PNG otherwise, in the extension's support folder. Once Photos has imported it, it is removed when your library keeps its own copy, and stays when the library is set not to copy what it imports, as Photos then points at that file; an image Photos didn't import is removed by the next Import.
+Photos checks for duplicates and asks in its own window when it finds one; turn on Import duplicates without asking to skip the check. An image from the clipboard is saved first, as it is when it is a HEIC, JPEG or PNG and as a PNG otherwise, in the extension's support folder. Once Photos has imported it, it is removed when your library keeps its own copy, and stays when the library is set not to copy what it imports, as Photos then points at that file. An image Photos didn't import is removed by the next Import; after an import that failed partway, when Photos may have taken it, it stays.
 
 ## Preferences
 
