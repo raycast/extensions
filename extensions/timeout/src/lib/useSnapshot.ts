@@ -1,28 +1,25 @@
-import { useCallback, useEffect, useState } from "react";
-import { getSnapshot, Snapshot } from "./scheduler";
+import { usePromise } from "@raycast/utils";
+import { useEffect, useState } from "react";
+import { getSnapshot } from "./scheduler";
 
 /**
  * Loads timeouts and state and reloads them every `refreshMs` while the view is mounted.
- * `reload` re-reads right away, e.g. after an action.
+ * `snapshot` stays undefined until the first successful read; check `error` for a failed one.
  */
 export function useSnapshot(refreshMs: number) {
-  const [snapshot, setSnapshot] = useState<Snapshot>();
+  const { data, error, isLoading, revalidate } = usePromise(getSnapshot);
   const [now, setNow] = useState(Date.now());
 
-  const reload = useCallback(async () => {
-    try {
-      setSnapshot(await getSnapshot());
-    } catch {
-      setSnapshot((current) => current ?? { timeouts: [], state: { timeouts: {} } });
-    }
-    setNow(Date.now());
-  }, []);
-
   useEffect(() => {
-    reload();
-    const interval = setInterval(reload, refreshMs);
+    const interval = setInterval(() => {
+      setNow(Date.now());
+      revalidate();
+    }, refreshMs);
     return () => clearInterval(interval);
-  }, [reload, refreshMs]);
+  }, [refreshMs]);
 
-  return { snapshot, now, reload, isLoading: snapshot === undefined };
+  // Keep `now` in step with the data it is compared against.
+  useEffect(() => setNow(Date.now()), [data]);
+
+  return { snapshot: data, error, isLoading, reload: revalidate, now };
 }

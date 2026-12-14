@@ -1,4 +1,5 @@
-import { execFile, execFileSync } from "node:child_process";
+import { runAppleScript } from "@raycast/utils";
+import { execFileSync } from "node:child_process";
 
 /** Seconds since the last keyboard / mouse input, or 0 when it cannot be determined. */
 export function getSystemIdleSeconds(): number {
@@ -18,20 +19,12 @@ export function getSystemIdleSeconds(): number {
 
 /** Shows a macOS notification. Fire and forget. */
 export function showNotification(title: string, message: string) {
-  execFile(
-    "/usr/bin/osascript",
-    [
-      "-e",
-      "on run argv",
-      "-e",
-      "display notification (item 2 of argv) with title (item 1 of argv)",
-      "-e",
-      "end run",
-      title,
-      message,
-    ],
-    () => undefined,
-  );
+  runAppleScript(
+    `on run argv
+      display notification (item 2 of argv) with title (item 1 of argv)
+    end run`,
+    [title, message],
+  ).catch((error) => console.error("Could not show notification", error));
 }
 
 /** Returns true when a process (group) with the given id is still running. */

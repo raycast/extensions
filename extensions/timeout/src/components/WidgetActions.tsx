@@ -1,5 +1,6 @@
-import { Action, ActionPanel, Icon, launchCommand, LaunchType, showHUD } from "@raycast/api";
-import { refreshInBackground } from "../lib/refresh";
+import { Action, ActionPanel, Icon, showHUD } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
+import { openCommand, refreshInBackground } from "../lib/refresh";
 import {
   isPaused,
   pauseAll,
@@ -12,25 +13,21 @@ import {
 import { Timeout } from "../lib/types";
 
 /** Runs an action from a widget, confirms it with a HUD and refreshes everything that shows the state. */
-export async function runWidgetAction(hud: string, action: () => Promise<unknown>, reload: () => Promise<void>) {
+export async function runWidgetAction(hud: string, action: () => Promise<unknown>, reload: () => unknown) {
   try {
     await action();
     await showHUD(hud);
   } catch (error) {
-    await showHUD(`Timeout: ${String(error)}`);
+    await showFailureToast(error, { title: "Timeout action failed" });
   }
   await reload();
   await refreshInBackground();
 }
 
-export function openCommand(name: "manage-timeouts" | "create-timeout") {
-  return launchCommand({ name, type: LaunchType.UserInitiated });
-}
-
 interface Props {
   snapshot: Snapshot;
   now: number;
-  reload: () => Promise<void>;
+  reload: () => unknown;
   /** The timeout "Take Break Now" applies to. */
   timeout?: Timeout;
 }

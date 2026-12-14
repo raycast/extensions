@@ -15,9 +15,18 @@ function progress(timeout: Timeout, state: RuntimeState, secondsLeft: number) {
 
 /** One ring per timeout that fills up until its next break. */
 export default function TimeoutsWidget() {
-  const { snapshot, now, reload, isLoading } = useSnapshot(15_000);
+  const { snapshot, error, now, reload, isLoading } = useSnapshot(15_000);
 
-  if (!snapshot) return <Widget.Gauges isLoading={isLoading} />;
+  if (!snapshot) {
+    return (
+      <Widget.Gauges isLoading={isLoading}>
+        <Widget.EmptyState
+          title={error ? "Could not load timeouts" : "Loading…"}
+          subtitle={error ? String(error) : undefined}
+        />
+      </Widget.Gauges>
+    );
+  }
 
   const { timeouts, state } = snapshot;
   const paused = isPaused(state, now);

@@ -71,11 +71,3 @@ export interface BreakResult {
   /** Epoch ms the action happened. */
   at: number;
 }
-
-export interface Preferences {
-  playSound: boolean;
-  overlayOpacity: string;
-  resetWhenIdle: boolean;
-  idleResetMinutes: string;
-  defaultPauseMinutes: string;
-}

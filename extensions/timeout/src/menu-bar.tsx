@@ -1,7 +1,7 @@
-import { Color, Icon, launchCommand, LaunchType, MenuBarExtra, openExtensionPreferences, showHUD } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { Color, Icon, MenuBarExtra, openExtensionPreferences, showHUD } from "@raycast/api";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { formatRemaining } from "./lib/duration";
-import { refreshInBackground } from "./lib/refresh";
+import { openCommand, refreshInBackground } from "./lib/refresh";
 import {
   getSnapshot,
   isPaused,
@@ -19,18 +19,22 @@ async function act(hud: string, action: () => Promise<unknown>) {
     await showHUD(hud);
     await refreshInBackground();
   } catch (error) {
-    await showHUD(`Timeout: ${String(error)}`);
+    await showFailureToast(error, { title: "Timeout action failed" });
   }
 }
 
 export default function MenuBar() {
-  const { data, isLoading } = usePromise(getSnapshot);
+  const { data, error, isLoading } = usePromise(getSnapshot);
   const now = Date.now();
   const timeouts = data?.timeouts ?? [];
   const state = data?.state ?? { timeouts: {} };
   const paused = isPaused(state, now);
   const next = getNextBreak(timeouts, state, now);
-  const activeTimeout = timeouts.find((t) => t.id === state.activeBreak?.timeoutId);
+  // Only a break whose screen is already showing; a queued one counts down like any other.
+  const activeTimeout =
+    state.activeBreak && state.activeBreak.startsAt <= now
+      ? timeouts.find((t) => t.id === state.activeBreak?.timeoutId)
+      : undefined;
 
   let title: string | undefined;
   let icon = Icon.Clock;
@@ -61,11 +65,12 @@ export default function MenuBar() {
       )}
 
       <MenuBarExtra.Section title={describePause(state, now) ?? "Next Breaks"}>
-        {timeouts.length === 0 && (
+        {error && <MenuBarExtra.Item title="Could not load timeouts" subtitle={String(error)} icon={Icon.Warning} />}
+        {!error && timeouts.length === 0 && (
           <MenuBarExtra.Item
             title="Create a Timeout…"
             icon={Icon.Plus}
-            onAction={() => launchCommand({ name: "create-timeout", type: LaunchType.UserInitiated })}
+            onAction={() => openCommand("create-timeout")}
           />
         )}
         {timeouts.map((timeout) => {
@@ -109,11 +114,7 @@ export default function MenuBar() {
       </MenuBarExtra.Section>
 
       <MenuBarExtra.Section>
-        <MenuBarExtra.Item
-          title="Manage Timeouts…"
-          icon={Icon.List}
-          onAction={() => launchCommand({ name: "manage-timeouts", type: LaunchType.UserInitiated })}
-        />
+        <MenuBarExtra.Item title="Manage Timeouts…" icon={Icon.List} onAction={() => openCommand("manage-timeouts")} />
         <MenuBarExtra.Item title="Preferences…" icon={Icon.Gear} onAction={openExtensionPreferences} />
       </MenuBarExtra.Section>
     </MenuBarExtra>

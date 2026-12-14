@@ -1,13 +1,12 @@
 import { Action, ActionPanel, Alert, Color, confirmAlert, Icon, Keyboard, List, showToast, Toast } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
-import { ReactNode, useEffect, useState } from "react";
+import { showFailureToast } from "@raycast/utils";
+import { ReactNode, useEffect } from "react";
 import { TimeoutForm } from "./components/TimeoutForm";
-import { formatDuration } from "./lib/duration";
+import { formatDuration, formatRemaining } from "./lib/duration";
 import { createTimeout, PRESETS } from "./lib/presets";
 import { refreshInBackground } from "./lib/refresh";
 import {
   deleteTimeout,
-  getSnapshot,
   isPaused,
   pauseAll,
   resetAllTimeouts,
@@ -21,6 +20,7 @@ import {
 } from "./lib/scheduler";
 import { describePause, describeSchedule, getTimeoutStatus, PAUSE_OPTIONS } from "./lib/status";
 import { Timeout } from "./lib/types";
+import { useSnapshot } from "./lib/useSnapshot";
 
 const REFRESH_MS = 5_000;
 
@@ -29,30 +29,42 @@ async function run(title: string, action: () => Promise<unknown>, after: () => v
     await action();
     await showToast({ style: Toast.Style.Success, title });
   } catch (error) {
-    await showToast({ style: Toast.Style.Failure, title: "Something went wrong", message: String(error) });
+    await showFailureToast(error, { title: "Something went wrong" });
   } finally {
     after();
   }
 }
 
 export default function ManageTimeouts() {
-  const { data, isLoading, revalidate } = usePromise(getSnapshot);
-  const [now, setNow] = useState(Date.now());
+  const { snapshot: data, error, isLoading, reload, now } = useSnapshot(REFRESH_MS);
 
   useEffect(() => {
     // Make sure the background scheduler is running and picks up changes right away.
     refreshInBackground();
-    const interval = setInterval(() => {
-      setNow(Date.now());
-      revalidate();
-    }, REFRESH_MS);
-    return () => clearInterval(interval);
   }, []);
 
   const refresh = () => {
-    revalidate();
+    reload();
     refreshInBackground();
   };
+
+  if (error && !data) {
+    // A failed read must not look like an empty list of timeouts.
+    return (
+      <List>
+        <List.EmptyView
+          icon={{ source: Icon.Warning, tintColor: Color.Red }}
+          title="Could not load timeouts"
+          description={String(error)}
+          actions={
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.RotateClockwise} onAction={refresh} />
+            </ActionPanel>
+          }
+        />
+      </List>
+    );
+  }
 
   const snapshot: Snapshot = data ?? { timeouts: [], state: { timeouts: {} } };
   const { timeouts, state } = snapshot;
@@ -121,7 +133,11 @@ export default function ManageTimeouts() {
         <List.Section title="Status">
           {activeTimeout && (
             <List.Item
-              title={`${activeTimeout.name} break is running`}
+              title={
+                activeBreak && activeBreak.startsAt > now
+                  ? `${activeTimeout.name} break starts in ${formatRemaining((activeBreak.startsAt - now) / 1000)}`
+                  : `${activeTimeout.name} break is running`
+              }
               icon={{ source: Icon.Mug, tintColor: Color.Orange }}
               actions={
                 <ActionPanel>

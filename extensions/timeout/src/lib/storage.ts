@@ -105,9 +105,11 @@ export async function withLock<T>(fn: () => T | Promise<T>): Promise<T> {
     await new Promise((resolve) => setTimeout(resolve, 50));
     acquired = tryAcquireLock();
   }
+  // Never touch the files unprotected: the caller retries (the scheduler on its next run) or reports the error.
+  if (!acquired) throw new Error("Could not acquire the timeout state lock");
   try {
     return await fn();
   } finally {
-    if (acquired) fs.rmSync(lockDir(), { recursive: true, force: true });
+    fs.rmSync(lockDir(), { recursive: true, force: true });
   }
 }

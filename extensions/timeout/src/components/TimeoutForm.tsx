@@ -9,7 +9,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { useForm } from "@raycast/utils";
+import { showFailureToast, useForm } from "@raycast/utils";
 import { useRef } from "react";
 import { formatDuration, parseDuration } from "../lib/duration";
 import { createTimeout, DEFAULT_TIMEOUT, TimeoutDraft, WEEKDAYS } from "../lib/presets";
@@ -110,7 +110,7 @@ export function TimeoutForm({ timeout, draft, onSaved, isRoot }: Props) {
           pop();
         }
       } catch (error) {
-        await showToast({ style: Toast.Style.Failure, title: "Could not save timeout", message: String(error) });
+        await showFailureToast(error, { title: "Could not save timeout" });
       }
     },
   });

@@ -59,11 +59,6 @@ After every run the scheduler also refreshes the menu bar command, because Rayca
 
 As a safety net the break screen is always terminated one minute after it should have ended, so it can never lock you out of your Mac.
 
-## Development
+## Setup
 
-```bash
-npm install
-npm run dev
-```
-
-After `npm run dev`, open _Manage Timeouts_ once. Check in Raycast's extension settings that _Timeout Scheduler_ is enabled.
+After installing, open _Manage Timeouts_ once. Check in Raycast's extension settings that _Timeout Scheduler_ is enabled.

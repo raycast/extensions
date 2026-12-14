@@ -17,10 +17,17 @@ export function describeSchedule(timeout: Timeout): string {
 export function getTimeoutStatus(timeout: Timeout, state: RuntimeState, now = Date.now()): TimeoutStatus {
   const runtime = state.timeouts[timeout.id];
   if (!timeout.enabled) return { text: "Disabled", icon: { source: Icon.Circle, tintColor: Color.SecondaryText } };
-  if (state.activeBreak?.timeoutId === timeout.id) {
-    const text = state.activeBreak.startsAt > now ? "Starting…" : "On break";
-    return { text, icon: { source: Icon.Mug, tintColor: Color.Orange } };
+  const active = state.activeBreak?.timeoutId === timeout.id ? state.activeBreak : undefined;
+  if (active && active.startsAt > now) {
+    // The break screen is queued and appears at `startsAt`.
+    const secondsLeft = (active.startsAt - now) / 1000;
+    return {
+      text: `in ${formatRemaining(secondsLeft)}`,
+      icon: { source: Icon.Clock, tintColor: Color.Orange },
+      secondsLeft,
+    };
   }
+  if (active) return { text: "On break", icon: { source: Icon.Mug, tintColor: Color.Orange } };
   if (isPaused(state, now)) return { text: "Paused", icon: { source: Icon.Pause, tintColor: Color.Yellow } };
   if (!runtime || runtime.outsideSchedule) {
     return { text: "Outside schedule", icon: { source: Icon.Moon, tintColor: Color.SecondaryText } };

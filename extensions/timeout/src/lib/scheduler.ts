@@ -5,7 +5,7 @@ import { formatDuration, formatRemaining } from "./duration";
 import { launchOverlay } from "./overlay";
 import { loadState, loadTimeouts, resultsDir, saveState, saveTimeouts, takeBreakResults, withLock } from "./storage";
 import { getSystemIdleSeconds, isProcessAlive, killProcessGroup, showNotification } from "./system";
-import { BreakResult, Preferences, RuntimeState, Timeout, TimeoutRuntime } from "./types";
+import { BreakResult, RuntimeState, Timeout, TimeoutRuntime } from "./types";
 
 /** The background scheduler runs once a minute; breaks due within this window are started with a delay. */
 const LOOKAHEAD_MS = 75_000;
@@ -136,6 +136,13 @@ function reconcile(timeouts: Timeout[], state: RuntimeState, now: number) {
     state.activeBreak = undefined;
   }
 
+  // A break screen that is queued (it waits up to a minute before it appears) but should no longer appear.
+  const pending = state.activeBreak;
+  if (pending && pending.startsAt > now) {
+    const timeout = timeouts.find((t) => t.id === pending.timeoutId);
+    if (!timeout || !timeout.enabled || !isWithinSchedule(timeout, new Date(pending.startsAt))) cancelBreak(state);
+  }
+
   // Expired pause: start fresh.
   if (state.pausedUntil !== undefined && !isPaused(state, now)) {
     state.pausedUntil = undefined;
@@ -208,6 +215,17 @@ function startBreak(timeout: Timeout, state: RuntimeState, now: number, delayMs:
   };
 }
 
+/**
+ * Removes a queued or running break screen without counting it as a break, e.g. because its countdown restarts.
+ * With `timeoutId`, only a break of that timeout is cancelled.
+ */
+function cancelBreak(state: RuntimeState, timeoutId?: string) {
+  const active = state.activeBreak;
+  if (!active || (timeoutId !== undefined && active.timeoutId !== timeoutId)) return;
+  killProcessGroup(active.pid);
+  state.activeBreak = undefined;
+}
+
 function stopBreak(timeouts: Timeout[], state: RuntimeState, now: number) {
   if (!state.activeBreak) return;
   killProcessGroup(state.activeBreak.pid);
@@ -220,7 +238,7 @@ function stopBreak(timeouts: Timeout[], state: RuntimeState, now: number) {
 
 /** One run of the background scheduler: reconciles state and starts due breaks. */
 export async function runSchedulerTick() {
-  const prefs = getPreferenceValues<Preferences>();
+  const prefs = getPreferenceValues<Preferences.Scheduler>();
   await withLock(() => {
     const now = Date.now();
     const timeouts = loadTimeouts();
@@ -233,11 +251,16 @@ export async function runSchedulerTick() {
     if (!isPaused(state, now)) {
       const eligible = timeouts.filter((t) => t.enabled && !state.timeouts[t.id].outsideSchedule);
 
+      // Only breaks whose screen would appear inside the timeout's active days and hours.
+      const startsInSchedule = (timeout: Timeout) =>
+        isWithinSchedule(timeout, new Date(Math.max(now, state.timeouts[timeout.id].nextBreakAt)));
+
       for (const timeout of eligible) {
         const runtime = state.timeouts[timeout.id];
         const dueIn = runtime.nextBreakAt - now;
         if (
           timeout.notifyBefore &&
+          startsInSchedule(timeout) &&
           dueIn > 0 &&
           dueIn <= LOOKAHEAD_MS + NOTIFY_AHEAD_MS &&
           runtime.notifiedFor !== runtime.nextBreakAt &&
@@ -253,7 +276,7 @@ export async function runSchedulerTick() {
 
       if (!state.activeBreak) {
         const due = eligible
-          .filter((t) => state.timeouts[t.id].nextBreakAt - now <= LOOKAHEAD_MS)
+          .filter((t) => state.timeouts[t.id].nextBreakAt - now <= LOOKAHEAD_MS && startsInSchedule(t))
           // Prefer the longest break; it counts for the shorter ones too.
           .sort(
             (a, b) =>
@@ -307,6 +330,13 @@ export function saveTimeout(timeout: Timeout) {
     const existing = timeouts.find((t) => t.id === timeout.id);
     const timingChanged =
       !existing || existing.intervalSeconds !== timeout.intervalSeconds || (!existing.enabled && timeout.enabled);
+    const active = state.activeBreak?.timeoutId === timeout.id ? state.activeBreak : undefined;
+    if (active && !timeout.enabled) {
+      stopBreak(timeouts, state, now);
+    } else if (active && (timingChanged || active.startsAt > now)) {
+      // A queued screen still has the old settings; the scheduler queues it again with the new ones.
+      cancelBreak(state, timeout.id);
+    }
     if (timingChanged) resetRuntime(state, timeout, now);
     return existing ? timeouts.map((t) => (t.id === timeout.id ? timeout : t)) : [...timeouts, timeout];
   });
@@ -332,12 +362,15 @@ export function setTimeoutEnabled(id: string, enabled: boolean) {
 export function resetTimeout(id: string) {
   return mutate((timeouts, state, now) => {
     const timeout = timeouts.find((t) => t.id === id);
-    if (timeout) resetRuntime(state, timeout, now);
+    if (!timeout) return;
+    cancelBreak(state, id);
+    resetRuntime(state, timeout, now);
   });
 }
 
 export function resetAllTimeouts() {
   return mutate((timeouts, state, now) => {
+    cancelBreak(state);
     for (const timeout of timeouts) resetRuntime(state, timeout, now);
   });
 }
