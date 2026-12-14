@@ -1,6 +1,6 @@
 # DevTools Launcher Changelog
 
-## [8 New Tools] - {PR_MERGE_DATE}
+## [8 New Tools] - 2026-12-14
 
 - Add commands for 8 new DevTools tools: Hex Viewer, File Inspector, Extractor, Classic Ciphers, Charset Converter, Binary Format Decoder, Recipe, and PGP Tools.
 - Update the bundled tool list that Search Tools uses when the app has not written its own list. The list now has 79 tools.
