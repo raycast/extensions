@@ -219,7 +219,8 @@ export function queryUsesWorkspaceTerm(query: string): boolean {
 }
 
 /**
- * Evaluates an OpenTodo filter query locally against tasks.
+ * Only for unsaved queries. Saved lists use GET /views/{id}/tasks, including
+ * on servers where a query uses terms this local subset cannot interpret.
  * Respects OpenTodo's workspace rule: scoped to activeWorkspaceId unless query contains a `workspace:` term.
  */
 export function evaluateFilterQuery(

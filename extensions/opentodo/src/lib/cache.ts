@@ -1,4 +1,5 @@
 import { Cache } from "@raycast/api";
+import { connectionScope } from "../api/client";
 import { getExtensionPreferences } from "../api/instance";
 import type {
   CustomFieldDef,
@@ -35,25 +36,25 @@ export interface OpenTodoCoreSnapshot {
   runningEntry: TimeEntry | null;
 }
 
-const raycastCache = new Cache({ namespace: "opentodo-v1" });
+// Retire the pre-release caches that used token fragments as keys. Workspace,
+// pin and menu preferences are backed by LocalStorage, time entries by OpenTodo.
+for (const namespace of ["opentodo-v1", "opentodo-focus-v1"]) {
+  const legacy = new Cache({ namespace });
+  if (!legacy.isEmpty) legacy.clear();
+}
+
+const raycastCache = new Cache({ namespace: "opentodo-v2" });
 
 export function scopePrefix(): string {
-  try {
-    const prefs = getExtensionPreferences();
-    const url = (prefs.serverUrl || "").trim().replace(/\/+$/, "");
-    const tokenHint = (prefs.apiToken || "").trim().slice(0, 12);
-    return `${url}::${tokenHint}`;
-  } catch {
-    return "default";
-  }
+  return connectionScope(getExtensionPreferences());
 }
 
-function metaKey(): string {
-  return `meta::${scopePrefix()}`;
+function metaKey(scope: string): string {
+  return `meta::${scope}`;
 }
 
-function snapshotKey(includeDeleted: boolean): string {
-  return `snap::${includeDeleted ? "all" : "live"}::${scopePrefix()}`;
+function snapshotKey(includeDeleted: boolean, scope = scopePrefix()): string {
+  return `snap::${includeDeleted ? "all" : "live"}::${scope}`;
 }
 
 const ACTIVE_WS_CACHE_KEY = "active-workspace-id";
@@ -79,8 +80,10 @@ export function writeCachedFocusedTaskId(taskId: string | null): void {
   }
 }
 
-export function readCachedMetadata(): OpenTodoMetadataCache | undefined {
-  const raw = raycastCache.get(metaKey());
+export function readCachedMetadata(
+  scope = scopePrefix(),
+): OpenTodoMetadataCache | undefined {
+  const raw = raycastCache.get(metaKey(scope));
   if (!raw) return undefined;
   try {
     return JSON.parse(raw) as OpenTodoMetadataCache;
@@ -91,10 +94,11 @@ export function readCachedMetadata(): OpenTodoMetadataCache | undefined {
 
 export function writeCachedMetadata(
   meta: Omit<OpenTodoMetadataCache, "updatedAt">,
+  scope = scopePrefix(),
 ): void {
   try {
     const payload: OpenTodoMetadataCache = { ...meta, updatedAt: Date.now() };
-    raycastCache.set(metaKey(), JSON.stringify(payload));
+    raycastCache.set(metaKey(scope), JSON.stringify(payload));
   } catch {
     // Ignore cache serialization/quota errors
   }
@@ -102,8 +106,9 @@ export function writeCachedMetadata(
 
 export function readCachedSnapshot(
   includeDeleted = false,
+  scope = scopePrefix(),
 ): OpenTodoCoreSnapshot | undefined {
-  const raw = raycastCache.get(snapshotKey(includeDeleted));
+  const raw = raycastCache.get(snapshotKey(includeDeleted, scope));
   if (!raw) return undefined;
   try {
     return JSON.parse(raw) as OpenTodoCoreSnapshot;
@@ -146,17 +151,21 @@ function persistEffectiveSnapshot(
 export function writeCachedSnapshot(
   snapshot: OpenTodoCoreSnapshot,
   includeDeleted = false,
+  scope = scopePrefix(),
 ): void {
-  const key = snapshotKey(includeDeleted);
+  const key = snapshotKey(includeDeleted, scope);
   baseSnapshots.set(key, snapshot);
   persistEffectiveSnapshot(key, snapshot);
-  writeCachedMetadata({
-    me: snapshot.me,
-    workspaces: snapshot.workspaces,
-    projects: snapshot.projects,
-    sections: snapshot.sections,
-    labels: snapshot.labels,
-  });
+  writeCachedMetadata(
+    {
+      me: snapshot.me,
+      workspaces: snapshot.workspaces,
+      projects: snapshot.projects,
+      sections: snapshot.sections,
+      labels: snapshot.labels,
+    },
+    scope,
+  );
 }
 
 /**

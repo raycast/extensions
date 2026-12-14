@@ -26,8 +26,8 @@
       "type": "password",
       "required": true,
       "title": "API Token",
-      "description": "Personal Access Token (ot_\u2026) or Workspace-scoped Token (otw_\u2026) from OpenTodo \u2192 Settings \u2192 Integrations \u2192 API tokens.",
-      "placeholder": "ot_..."
+      "description": "Start with a workspace-scoped token (otw_\u2026) from OpenTodo Settings \u2192 Integrations \u2192 API tokens. Use an account-wide token only for features that require it.",
+      "placeholder": "otw_..."
     },
     {
       "name": "defaultWorkspace",

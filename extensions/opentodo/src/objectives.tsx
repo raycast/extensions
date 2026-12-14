@@ -17,6 +17,7 @@ import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { format } from "date-fns";
 import { useMemo, useState } from "react";
 import { formatErrorMessage, isOpenTodoApiError } from "./api/errors";
+import { scopePrefix } from "./lib/cache";
 import {
   celebrateIfEnabled,
   getExtensionPreferences,
@@ -216,19 +217,22 @@ export default function ObjectivesReviewCommand() {
     error: objError,
     revalidate: revalidateObj,
     mutate: mutateObj,
-  } = useCachedPromise(async () => {
-    try {
-      return {
-        items: await getOpenTodoClient().listObjectives(),
-        restricted: false,
-      };
-    } catch (err) {
-      if (isOpenTodoApiError(err) && err.isTokenRestricted()) {
-        return { items: [] as Objective[], restricted: true };
+  } = useCachedPromise(
+    async (scope: string) => {
+      try {
+        return {
+          items: await getOpenTodoClient(scope).listObjectives(),
+          restricted: false,
+        };
+      } catch (err) {
+        if (isOpenTodoApiError(err) && err.isTokenRestricted()) {
+          return { items: [] as Objective[], restricted: true };
+        }
+        throw err;
       }
-      throw err;
-    }
-  });
+    },
+    [scopePrefix()],
+  );
 
   const {
     data: activityData,
@@ -236,10 +240,10 @@ export default function ObjectivesReviewCommand() {
     error: actError,
     revalidate: revalidateAct,
   } = useCachedPromise(
-    async (wsId: string) => {
+    async (wsId: string, scope: string) => {
       if (!wsId) return [];
       try {
-        const res = await getOpenTodoClient().getWorkspaceActivity(wsId, {
+        const res = await getOpenTodoClient(scope).getWorkspaceActivity(wsId, {
           limit: 40,
         });
         return res.events ?? [];
@@ -255,7 +259,7 @@ export default function ObjectivesReviewCommand() {
         throw err;
       }
     },
-    [activeWsId],
+    [activeWsId, scopePrefix()],
     { execute: section === "activity" && Boolean(activeWsId) },
   );
 

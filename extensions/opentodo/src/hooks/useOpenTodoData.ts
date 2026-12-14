@@ -6,6 +6,7 @@ import {
   applyOptimisticCachedSnapshot,
   OpenTodoCoreSnapshot,
   readCachedSnapshot,
+  scopePrefix,
   writeCachedSnapshot,
 } from "../lib/cache";
 import { computeTaskAvailability, TaskAvailabilityMap } from "../lib/urgency";
@@ -29,8 +30,9 @@ async function safeCall<T>(fn: () => Promise<T>, fallback: T): Promise<T> {
 
 export async function fetchOpenTodoSnapshot(
   includeDeleted = false,
+  scope = scopePrefix(),
 ): Promise<OpenTodoCoreSnapshot> {
-  const client = getOpenTodoClient();
+  const client = getOpenTodoClient(scope);
   const [
     me,
     workspaces,
@@ -70,7 +72,7 @@ export async function fetchOpenTodoSnapshot(
     notes,
     runningEntry: runningRes.entry ?? null,
   };
-  writeCachedSnapshot(snapshot, includeDeleted);
+  writeCachedSnapshot(snapshot, includeDeleted, scope);
   return snapshot;
 }
 
@@ -94,17 +96,17 @@ export function useOpenTodoData(options?: {
   silentError?: boolean;
 }) {
   const includeDeleted = options?.includeDeleted ?? false;
+  const scope = scopePrefix();
   const initialData = useMemo(
-    () => readCachedSnapshot(includeDeleted),
-    [includeDeleted],
+    () => readCachedSnapshot(includeDeleted, scope),
+    [includeDeleted, scope],
   );
 
   const { data, isLoading, error, revalidate, mutate } = useCachedPromise(
-    async (withDeleted: boolean) => fetchOpenTodoSnapshot(withDeleted),
-    [includeDeleted],
+    fetchOpenTodoSnapshot,
+    [includeDeleted, scope],
     {
       initialData,
-      keepPreviousData: true,
       ...(options?.silentError
         ? { onError: () => {} }
         : { failureToastOptions: { title: "Failed to sync with OpenTodo" } }),

@@ -9,7 +9,7 @@ import {
 
 const STORAGE_KEY = "opentodo:menu-bar-config-v1";
 const CACHE_KEY = "menu-bar-config-v1";
-const cache = new Cache({ namespace: "opentodo-v1" });
+const cache = new Cache({ namespace: "opentodo-v2" });
 
 export function readCachedMenuBarConfig(): MenuBarConfig {
   const raw = cache.get(CACHE_KEY);

@@ -64,7 +64,7 @@ export default async function createTaskTool(input: Input) {
       workspaceLabels: partitioner
         .filterLabels(labels, wsId)
         .filter((l) => !l.deleted_at),
-      dayPartsEnabled: Boolean(me.day_parts),
+      dayPartsEnabled: Boolean(me?.day_parts),
     });
     return {
       id: res.task.id,

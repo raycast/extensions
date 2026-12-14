@@ -17,6 +17,7 @@ import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { format } from "date-fns";
 import { useMemo, useState } from "react";
 import { formatErrorMessage } from "./api/errors";
+import { scopePrefix } from "./lib/cache";
 import { getExtensionPreferences, getOpenTodoClient } from "./api/instance";
 import type { Task, TimeEntry } from "./api/types";
 import { WorkspaceFeatureDisabledView } from "./components/WorkspaceFeatureDisabledView";
@@ -196,15 +197,14 @@ export default function TimeTrackerCommand() {
     revalidate: revalidateEntries,
     mutate: mutateEntries,
   } = useCachedPromise(
-    async (days: number, zone: string) =>
-      getOpenTodoClient().listTimeEntries({
+    async (days: number, zone: string, scope: string) =>
+      getOpenTodoClient(scope).listTimeEntries({
         from: addDaysYmd(getLocalToday(), -days),
         to: getLocalToday(),
         tz: zone,
         limit: 200,
       }),
-    [Number(rangeDays), tz],
-    { keepPreviousData: true },
+    [Number(rangeDays), tz, scopePrefix()],
   );
 
   const workspaces = coreData?.workspaces ?? [];

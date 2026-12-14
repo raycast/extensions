@@ -13,13 +13,17 @@ An **unofficial OpenTodo client** for Raycast — a fast, workspace-isolated Typ
 
 ## Setup
 
-1. In OpenTodo, open **Settings → Integrations → API tokens** and create a token:
-   - **`full` scope (`ot_…`)**: Recommended for full access across workspaces, notes, habits, objectives, away mode, and routines.
-   - **Workspace-scoped token (`otw_…`)**: Supported — strictly limits Raycast to your chosen workspaces while gracefully handling restricted account-wide routes.
-2. Open any **OpenTodo** command in Raycast and configure Extension Preferences:
-   - **OpenTodo Server URL**: Final HTTPS origin of your instance (e.g. `https://todo.example.com`, no trailing slash).
-   - **API Token**: Your `ot_…` or `otw_…` token.
-   - **Default Workspace** *(optional)*: Workspace name or ID; leave blank to remember your last switched workspace and fall back to OpenTodo's `default: true` workspace.
+1. In OpenTodo, open **Settings → Integrations → API tokens → New token**. Start with a **workspace-scoped token** (`otw_…`). Choose **Workspaces → Only these** and select the workspaces Raycast needs. Use **Read** if you only browse.
+2. Open an OpenTodo command in Raycast. Enter the final HTTPS URL of your server (for example `https://todo.example.com`) and paste the token into **API Token**.
+3. Optionally enter a workspace name or ID in **Default Workspace**. Leave it blank to use your last selection or OpenTodo’s default workspace.
+
+Use an account-wide token (`ot_…`) only for routes that require it. OpenTodo currently restricts account preferences, saved view results, Quick Add parsing, habits, timers, objectives, activity and Away mode for workspace-scoped tokens. Choose **Read** for account-wide browsing and **Full** only for account-wide actions that need write access. See [OpenTodo’s token scopes](https://github.com/OpenTodoApp/OpenTodo/blob/main/docs/api.md#token-scopes).
+
+### Saved views and filters
+
+My Tasks and the menu bar load [saved list results](https://github.com/OpenTodoApp/OpenTodo/blob/main/docs/api.md#a-views-tasks) from OpenTodo. The server decides which tasks match, including completed tasks, and supplies their order and any query warnings. If your server, token or encryption settings prevent evaluation, use **Open Saved View in OpenTodo**.
+
+The REST API currently has no equivalent for unsaved queries, workspace selection within a token’s reach, or task availability. Raycast handles those locally for live searches, custom menu filters, task lists and suggestions. For exact OpenTodo query behavior, save the query as a list view.
 
 ## Root Search widgets
 
@@ -47,7 +51,7 @@ OpenTodo’s API exposes native Focus sessions as read-only. The widget shows th
 
 | Command | Mode | Description |
 | --- | --- | --- |
-| **My Tasks** | View | Today (Focus, Overdue, Day Parts, Blocked, Capacity & Today Limit, Done Today + Log a Win), Inbox, Upcoming, Anytime (Available), Time Sectors, Someday, Completed, Trash (Restore/Purge), Projects, Labels, Saved Views (evaluated locally), Urgency sorting, Quicklinks |
+| **My Tasks** | View | Today (Focus, Overdue, Day Parts, Blocked, Capacity & Today Limit, Done Today + Log a Win), Inbox, Upcoming, Anytime (Available), Time Sectors, Someday, Completed, Trash (Restore/Purge), Projects, Labels, Saved Views (evaluated by OpenTodo), Urgency sorting, Quicklinks |
 | **Quick Add Task** | No-View | Native 10-language NLP (`POST /api/v1/quick-add/parse`): dates, times, `#project`, `@label` (auto-created in active workspace), `p1–p4`, `+estimate`, `spent/estimate`, `~energy`, recurrence, reminders, inline links, and `reuse: true` on reusable lists |
 | **Create Task** | View | Non-blocking form supporting all OpenTodo task fields, OpenTodo API defaults (`workspace.default`, `/me` opt-in features, `project.billable`, `default_reminder`), optional clipboard/selection title prefill, and draft preservation until saved |
 | **Projects & Reusable Lists** | View | Nested projects, Flow Modes (`parallel`, `sequential`, `area`), Reusable Lists with batch auto-reopen, Sections, Project Notes, Archive |
@@ -58,7 +62,7 @@ OpenTodo’s API exposes native Focus sessions as read-only. The widget shows th
 | **Stop / Start Timer** | No-View | Immediately stops the running timer, or opens Time Tracking if none is running |
 | **Objectives, Review & Away** | View | Quarterly & Weekly Objectives (5-open cap), Workspace Activity feed, Quick Stats, and Away Mode (vacation/sick skip + pause reminders) |
 | **Routines & Automations** | View | Run workspace/global routines, dry-run tests, apply/dismiss AI Proposals, and Undo recent runs |
-| **Search Everywhere** | View | Search across Tasks, Notes, Projects, Labels, and Saved Views — plus **Live OpenTodo Filter Query** mode (`p1 & !blocked & energy: deep`) |
+| **Search Everywhere** | View | Search across Tasks, Notes, Projects, Labels, and Saved Views — plus **Live Filter Query** mode (`p1 & !blocked & energy: deep`) |
 | **Menu Bar Tasks & Timer** | Menu Bar | Live running timer, pinned Focus task, customizable task/project/saved-view/filter sections, pending Habits, inline Quick Switch View, and Workspace Switcher |
 | **Customize Menu Bar Sections** | View | Enable/disable (`Enter`), reorder (`⌘⇧↑` / `⌘⇧↓`), set title-count source (`⌘T`), set max items (`⌘E`), and add any Project, Saved View, Label, or Custom Filter (`⌘N`) to the Menu Bar |
 | **Switch Workspace** | View | Switch active workspace (or **All Workspaces** for Today/Upcoming/Search/Menu Bar), inspect per-workspace stats, toggle the 8 workspace feature flags, or create a workspace |
@@ -79,6 +83,6 @@ Mention `@opentodo` in Raycast AI with full workspace awareness:
 
 ## License & Brand Attribution
 
-Extension source code is licensed under the MIT License.
+The extension source code is licensed under the MIT License.
 
-The OpenTodo app icon (`assets/extension-icon.png`, unmodified `brand/png/icon-512.png`) and one-colour marks (`assets/menubar-light.png` / `assets/menubar-dark.png`, unmodified `brand/png/mark-black-256.png` and `mark-white-256.png`) are OpenTodo's icons from the [OpenTodo](https://github.com/OpenTodoApp/OpenTodo) project, included and published under the MIT License in this Raycast extension with permission from OpenTodo's copyright holder.
+The app icon and both menu bar marks are unmodified images from the [OpenTodo brand kit](https://github.com/OpenTodoApp/OpenTodo/tree/main/brand). The OpenTodo mark is licensed under [AGPL-3.0](https://github.com/OpenTodoApp/OpenTodo/blob/main/LICENSE). See [NOTICE](NOTICE) and the [press kit](https://open-todo.app/press-kit/) for attribution and usage guidance.

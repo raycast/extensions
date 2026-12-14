@@ -14,6 +14,7 @@ import {
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useMemo, useState } from "react";
 import { formatErrorMessage, isOpenTodoApiError } from "./api/errors";
+import { scopePrefix } from "./lib/cache";
 import { getExtensionPreferences, getOpenTodoClient } from "./api/instance";
 import type { RoutineProposal, RoutineRule, RoutineRun } from "./api/types";
 import { WorkspaceFeatureDisabledView } from "./components/WorkspaceFeatureDisabledView";
@@ -57,15 +58,18 @@ export default function RoutinesCommand() {
     isLoading: routinesLoading,
     error,
     revalidate: revalidateRoutines,
-  } = useCachedPromise(async () => {
-    const client = getOpenTodoClient();
-    const [rules, proposals, runs] = await Promise.all([
-      safeRoutineCall(() => client.listRules(), [] as RoutineRule[]),
-      safeRoutineCall(() => client.listProposals(), [] as RoutineProposal[]),
-      safeRoutineCall(() => client.listAllRuleRuns(30), [] as RoutineRun[]),
-    ]);
-    return { rules, proposals, runs };
-  });
+  } = useCachedPromise(
+    async (scope: string) => {
+      const client = getOpenTodoClient(scope);
+      const [rules, proposals, runs] = await Promise.all([
+        safeRoutineCall(() => client.listRules(), [] as RoutineRule[]),
+        safeRoutineCall(() => client.listProposals(), [] as RoutineProposal[]),
+        safeRoutineCall(() => client.listAllRuleRuns(30), [] as RoutineRun[]),
+      ]);
+      return { rules, proposals, runs };
+    },
+    [scopePrefix()],
+  );
 
   const workspaces = coreData?.workspaces ?? [];
   const wsState = useActiveWorkspace(workspaces, { allowAll: false });
