@@ -18,13 +18,13 @@ Use any of the commands except the "Toggle All Lights" command and follow the in
 
 ## Widgets
 
-**Rooms and Zones** shows up to 12 rooms, then zones, each sorted by name, as Control Groups lists them. Each row
+**Hue Rooms and Zones** shows up to 12 rooms, then zones, each sorted by name, as Control Groups lists them. Each row
 shows whether the group's lights are on and their brightness, and how many are on when only some are. The card
 connects to the bridge the extension already linked with. It never links or looks for the bridge again. If the
 bridge isn't set up or doesn't answer, the card says so, and Open Control Groups links or reconnects it.
 
 - **Open Control Groups**: the card's and each row's first action
-- **Turn <Room> On** and **Turn <Room> Off**: switch that room or zone on or off, whatever the card showed
+- **Turn [Room] On** and **Turn [Room] Off**: switch that room or zone on or off, whatever the card showed
 - **Turn All Lights Off**: switches every light off
 - **Refresh**: reads the bridge again. The card also refreshes every 30 seconds while it's on screen, and every 15
   minutes while Raycast is hidden

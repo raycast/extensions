@@ -10,8 +10,12 @@ import { getGroupedLightId, Resources } from "../helpers/tools";
 
 // A card shows up to 12 items.
 const MAX_ROWS = 12;
-// While the card is on screen, picks up changes made elsewhere, like in the Hue app.
+// While the card is on screen, picks up changes made elsewhere, like in the Hue app. Polls on the widget's one session
+// also keep the bridge from closing it, which it does after 180 seconds without a request.
 const VISIBLE_REFRESH_MS = 30_000;
+// Connecting and each of a load's GETs time out after 5 seconds, so a dead bridge could hold a load past a widget run's
+// 30 seconds. The card says it's unreachable well before.
+export const LOAD_DEADLINE_MS = 20_000;
 
 export type GroupRow = {
   id: string;
@@ -34,12 +38,15 @@ export function getGroupRows({ rooms, zones, lights }: Pick<Resources, "rooms" |
     const groupLights = getLightsFromGroup(lights, group);
     const groupedLight = getGroupedLightFromGroup(lights, group);
     const on = groupedLight?.on?.on ?? false;
+    // A plug that is on next to dimmable lights that are off has no brightness to show.
+    const isDimmedOn = groupLights.some((light) => light.on.on && light.dimming);
     return {
       id: group.id,
       name: group.metadata.name,
       groupedLightId: groupedLight?.id,
       on,
-      brightness: on && groupedLight?.dimming ? Math.max(1, Math.round(groupedLight.dimming.brightness)) : undefined,
+      brightness:
+        isDimmedOn && groupedLight?.dimming ? Math.max(1, Math.round(groupedLight.dimming.brightness)) : undefined,
       color: getColorsFromGroup(lights, group)[0],
       lightCount: groupLights.length,
       lightsOn: groupLights.filter((light) => light.on.on).length,
@@ -53,43 +60,81 @@ export function getStateText({ on, brightness, lightCount }: GroupRow): string {
   return brightness === undefined ? "On" : `${brightness}%`;
 }
 
-// Only the saved bridge, without looking for one that moved: MeetHue's discovery allows one request per 15 minutes, and
-// every connection and request times out after 5 seconds, so a run stays well within a widget's 30 seconds.
-async function withSavedBridge<T>(run: (hueClient: HueClient) => Promise<T>): Promise<T> {
-  const bridgeConfig = await loadBridgeConfig().catch(() => undefined);
-  if (bridgeConfig === undefined) throw new NotSetUpError("No Hue Bridge configured");
-  const hueClient = await createHueClient(bridgeConfig);
-  try {
-    return await run(hueClient);
-  } finally {
-    hueClient.close();
-  }
+// The card until the next load: a group turned on keeps its brightness only if it was already on.
+export const switchRow = (row: GroupRow, on: boolean): GroupRow =>
+  row.lightCount === 0
+    ? row
+    : { ...row, on, lightsOn: on ? row.lightCount : 0, brightness: on && row.on ? row.brightness : undefined };
+
+// One session to the saved bridge while the widget runs, as each command run has one. It connects on first use, without
+// looking for a bridge that moved (MeetHue's discovery allows one request per 15 minutes), and again after it drops.
+let hueClient: HueClient | undefined;
+// Loads and changes run one at a time, so a change never goes out while a load's GETs are in flight.
+let queue: Promise<unknown> = Promise.resolve();
+
+export function closeHueClient() {
+  hueClient?.close();
+  hueClient = undefined;
 }
 
+function enqueue<T>(task: () => Promise<T>): Promise<T> {
+  const result = queue.then(task, task);
+  queue = result.catch(() => {});
+  return result;
+}
+
+const withHueClient = <T,>(run: (client: HueClient) => Promise<T>) =>
+  enqueue(async () => {
+    if (hueClient === undefined) {
+      const bridgeConfig = await loadBridgeConfig().catch(() => undefined);
+      if (bridgeConfig === undefined) throw new NotSetUpError("No Hue Bridge configured");
+      const client = await createHueClient(bridgeConfig);
+      client.onDisconnect(() => {
+        if (hueClient === client) hueClient = undefined;
+      });
+      hueClient = client;
+    }
+    try {
+      return await run(hueClient);
+    } catch (error) {
+      // The next task connects again.
+      closeHueClient();
+      throw error;
+    }
+  });
+
 // Never throws, so the card shows a fixed empty state instead of an error.
-export async function loadCardData(): Promise<CardData> {
-  try {
-    return await withSavedBridge(async (hueClient) => ({
-      status: "ok",
-      rows: getGroupRows(await hueClient.getResources()),
-    }));
-  } catch (error) {
+export async function loadCardData(deadlineMs = LOAD_DEADLINE_MS): Promise<CardData> {
+  let timer: NodeJS.Timeout | undefined;
+  const deadline = new Promise<CardData>((resolve) => {
+    timer = setTimeout(() => resolve({ status: "unreachable" }), deadlineMs);
+  });
+  const load = withHueClient(async (client): Promise<CardData> => ({
+    status: "ok",
+    rows: getGroupRows(await client.getResources()),
+  })).catch((error): CardData => {
     if (error instanceof NotSetUpError) return { status: "notSetUp" };
     logError(error);
     return { status: error instanceof UnauthorizedError ? "unauthorized" : "unreachable" };
+  });
+  try {
+    return await Promise.race([load, deadline]);
+  } finally {
+    clearTimeout(timer);
   }
 }
 
 // Sends the state the action names, whatever the bridge reports now, to the group's grouped light, as Control Groups does.
 export const setGroupOn = (groupedLightId: string, on: boolean) =>
-  withSavedBridge((hueClient) => hueClient.updateGroupedLight({ id: groupedLightId }, { on: { on } }));
+  withHueClient((client) => client.updateGroupedLight({ id: groupedLightId }, { on: { on } }));
 
 // The bridge_home grouped light holds every light, as Control Group's allLights uses it.
 export const turnOffAllLights = () =>
-  withSavedBridge(async (hueClient) => {
-    const groupedLightId = getGroupedLightId(await hueClient.getBridgeHome());
-    if (groupedLightId === undefined) throw new Error("The bridge has no lights");
-    return hueClient.updateGroupedLight({ id: groupedLightId }, { on: { on: false } });
+  withHueClient(async (client) => {
+    const home = await client.getBridgeHome();
+    const groupedLightId = home && getGroupedLightId(home);
+    if (groupedLightId === undefined) throw new Error("The bridge reports no lights");
+    return client.updateGroupedLight({ id: groupedLightId }, { on: { on: false } });
   });
 
 const EMPTY_STATES = {
@@ -102,17 +147,29 @@ const EMPTY_STATES = {
 const openControlGroups = () => launchCommand({ name: "controlGroups", type: LaunchType.UserInitiated });
 
 export default function RoomsAndZones() {
-  const { data, isLoading, revalidate } = useCachedPromise(loadCardData, [], { keepPreviousData: true });
+  // loadCardData's argument is the deadline, so the hook passes none.
+  const { data, isLoading, revalidate, mutate } = useCachedPromise(() => loadCardData(), []);
 
   useEffect(() => {
     const timer = setInterval(() => void revalidate(), VISIBLE_REFRESH_MS);
     return () => clearInterval(timer);
   }, [revalidate]);
 
-  async function run(change: () => Promise<unknown>, onOrOff: "on" | "off", name: string) {
+  useEffect(() => closeHueClient, []);
+
+  // Shows the change at once, undoes it if the bridge refuses, and loads the card again after.
+  async function run(
+    request: () => Promise<unknown>,
+    update: (row: GroupRow) => GroupRow,
+    onOrOff: "on" | "off",
+    name: string,
+  ) {
     const toast = await showToast({ style: Toast.Style.Animated, title: `Turning ${onOrOff} ${name}…` });
     try {
-      await change();
+      await mutate(request(), {
+        optimisticUpdate: (current) =>
+          current?.status === "ok" ? { ...current, rows: current.rows.map(update) } : current!,
+      });
       toast.style = Toast.Style.Success;
       toast.title = `Turned ${onOrOff} ${name}`;
     } catch (error) {
@@ -121,7 +178,6 @@ export default function RoomsAndZones() {
       toast.title = `Failed turning ${onOrOff} ${name}`;
       toast.message = error instanceof Error ? error.message : undefined;
     }
-    revalidate();
   }
 
   const rows = data?.status === "ok" ? data.rows : [];
@@ -137,9 +193,11 @@ export default function RoomsAndZones() {
           {openAction}
           {data?.status === "ok" && rows.length > 0 && (
             <Action
+              // Matches Control Groups' "Turn <Room> Off"; the rule lowercases "off" in every phrasing.
+              // eslint-disable-next-line @raycast/prefer-title-case
               title="Turn All Lights Off"
               icon={Icon.LightBulbOff}
-              onAction={() => run(turnOffAllLights, "off", "all lights")}
+              onAction={() => run(turnOffAllLights, (row) => switchRow(row, false), "off", "all lights")}
             />
           )}
           {refreshAction}
@@ -152,12 +210,19 @@ export default function RoomsAndZones() {
         const switchActions =
           groupedLightId === undefined || row.lightCount === 0
             ? []
-            : (["on", "off"] as const).map((onOrOff) => (
+            : ([true, false] as const).map((on) => (
                 <Action
-                  key={onOrOff}
-                  title={`Turn ${row.name} ${onOrOff === "on" ? "On" : "Off"}`}
-                  icon={onOrOff === "on" ? Icon.LightBulb : Icon.LightBulbOff}
-                  onAction={() => run(() => setGroupOn(groupedLightId, onOrOff === "on"), onOrOff, row.name)}
+                  key={String(on)}
+                  title={`Turn ${row.name} ${on ? "On" : "Off"}`}
+                  icon={on ? Icon.LightBulb : Icon.LightBulbOff}
+                  onAction={() =>
+                    run(
+                      () => setGroupOn(groupedLightId, on),
+                      (other) => (other.id === row.id ? switchRow(other, on) : other),
+                      on ? "on" : "off",
+                      row.name,
+                    )
+                  }
                 />
               ));
         const partly = row.on && row.lightsOn < row.lightCount;

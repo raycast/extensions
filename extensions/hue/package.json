@@ -79,7 +79,7 @@
   "widgets": [
     {
       "name": "rooms-and-zones",
-      "title": "Rooms and Zones",
+      "title": "Hue Rooms and Zones",
       "description": "Your rooms and zones, with whether their lights are on and how bright",
       "interval": "15m"
     }
