@@ -264,3 +264,50 @@ export function describeToggle(
     : 0;
   return { current, next, subtitle: `${current} · ${highest}% → ${next}` };
 }
+
+/**
+ * Switches all fans between macOS control and the manual profile, as Toggle
+ * Fan Speed does. Returns the state from before the switch.
+ */
+export async function toggleFanProfile(
+  manualProfile: ToggleTarget,
+  options: { refreshToggle?: boolean } = {},
+): Promise<ToggleState> {
+  const { fans } = await getFanSnapshot();
+  const state = describeToggle(fans, manualProfile);
+  await setFanProfile(
+    state.current === "Auto" ? manualProfile : "auto",
+    options,
+  );
+  return state;
+}
+
+export interface FanGauge {
+  readonly id: string;
+  /** "Fan 1 · Auto": the fan and its control mode. */
+  readonly title: string;
+  /** Actual speed, e.g. "1,533 RPM". */
+  readonly value: string;
+  /** Actual speed / maximum RPM, from 0 to 1; undefined without a reading. */
+  readonly fraction: number | undefined;
+  readonly subtitle: string;
+  readonly tooltip: string;
+  readonly isManual: boolean;
+}
+
+/** One widget gauge for a fan: actual RPM as a fraction of its maximum. */
+export function describeFanGauge(fan: Fan): FanGauge {
+  const isManual = fan.mode === "manual";
+  const hasReading = Number.isFinite(fan.actualRPM) && fan.maximumRPM > 0;
+  return {
+    id: `fan-${fan.index}`,
+    title: `Fan ${fan.index + 1} · ${isManual ? "Manual" : "Auto"}`,
+    value: formatRPM(fan.actualRPM),
+    fraction: hasReading
+      ? Math.min(Math.max(fan.actualRPM / fan.maximumRPM, 0), 1)
+      : undefined,
+    subtitle: `${percentOfMax(fan.actualRPM, fan.maximumRPM)}% of ${formatRPM(fan.maximumRPM)}`,
+    tooltip: `Target ${formatRPM(fan.targetRPM)}`,
+    isManual,
+  };
+}
