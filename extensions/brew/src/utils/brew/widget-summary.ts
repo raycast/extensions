@@ -26,13 +26,15 @@ export interface BrewWidgetSummary {
   pinnedCasks: number;
   /** Absent when the services list could not be read, or no service is installed. */
   services?: { running: number; total: number };
-  /** When the data was read, in milliseconds since the epoch. */
+  /** When the read started, in milliseconds since the epoch. */
   checkedAt: number;
 }
 
-/** The last summary read, with the greedy setting it was read with. */
+/** The last summary read, with the settings it was read with. */
 export interface SavedBrewWidgetSummary {
   greedy: boolean;
+  /** The Custom Brew Path preference, empty for the default installation. */
+  brewPath: string;
   summary: BrewWidgetSummary;
 }
 
@@ -87,7 +89,8 @@ export function parseSavedSummary(raw: string | undefined): SavedBrewWidgetSumma
     ];
     const services = summary?.services;
     const servicesValid = services === undefined || (isCount(services?.running) && isCount(services?.total));
-    return typeof saved?.greedy === "boolean" && counts.every(isCount) && servicesValid ? saved : undefined;
+    const settingsValid = typeof saved?.greedy === "boolean" && typeof saved?.brewPath === "string";
+    return settingsValid && counts.every(isCount) && servicesValid ? saved : undefined;
   } catch {
     return undefined;
   }
@@ -95,16 +98,17 @@ export function parseSavedSummary(raw: string | undefined): SavedBrewWidgetSumma
 
 /**
  * Whether the saved summary can be shown again without starting brew: read
- * less than five minutes ago, with the same greedy setting, and no upgrade run
- * since then. `outdatedChangedAt` is when an upgrade run last finished changing
+ * less than five minutes ago, with the same greedy setting and Homebrew
+ * installation, and no upgrade run since then. `outdatedChangedAt` is when an upgrade run last finished changing
  * what is outdated; it stays set after Show Upgrades fetches fresh data and
  * clears the dirty flag, so a run is noticed either way.
  */
 export function isSummaryFresh(
   saved: SavedBrewWidgetSummary | undefined,
-  context: { now: number; greedy: boolean; snapshotDirty: boolean; outdatedChangedAt?: number },
+  context: { now: number; greedy: boolean; brewPath: string; snapshotDirty: boolean; outdatedChangedAt?: number },
 ): saved is SavedBrewWidgetSummary {
-  if (!saved || context.snapshotDirty || saved.greedy !== context.greedy) return false;
+  if (!saved || context.snapshotDirty) return false;
+  if (saved.greedy !== context.greedy || saved.brewPath !== context.brewPath) return false;
   if (context.outdatedChangedAt !== undefined && context.outdatedChangedAt > saved.summary.checkedAt) return false;
   const age = context.now - saved.summary.checkedAt;
   return age >= 0 && age < WIDGET_FRESH_FOR_MS;

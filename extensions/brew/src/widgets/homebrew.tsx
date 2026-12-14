@@ -24,13 +24,16 @@ async function readSummary(): Promise<BrewWidgetSummary> {
   const force = skipFreshnessCheck;
   skipFreshnessCheck = false;
   const greedy = Boolean(preferences.greedyUpgrades);
+  const brewPath = preferences.customBrewPath ?? "";
 
   // Raycast starts the widget each time the card is shown. Within a few
   // minutes of the last read, show that read instead of starting brew again.
   const saved = loadSavedSummary();
+  const now = Date.now();
   const context = {
-    now: Date.now(),
+    now,
     greedy,
+    brewPath,
     snapshotDirty: isOutdatedSnapshotDirty(),
     outdatedChangedAt: outdatedChangedAt(),
   };
@@ -45,8 +48,10 @@ async function readSummary(): Promise<BrewWidgetSummary> {
       // The upgrade counts still help when only the services list fails.
       brewFetchServices(signal, WIDGET_BREW_ENV).catch(() => undefined),
     ]);
-    const summary = summarizeBrew(outdated, services, Date.now());
-    saveSummary({ greedy, summary });
+    // Dated from the start of the read: an upgrade that finishes while the
+    // reads run is then later than the summary, and the next card reads again.
+    const summary = summarizeBrew(outdated, services, now);
+    saveSummary({ greedy, brewPath, summary });
     return summary;
   } catch (error) {
     throw readFailure(error, signal);

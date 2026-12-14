@@ -49,6 +49,7 @@ const { isSummaryFresh, summarizeBrew } = await import("./widget-summary");
 
 const saved = (checkedAt: number) => ({
   greedy: false,
+  brewPath: "",
   summary: summarizeBrew({ formulae: [], casks: [] }, undefined, checkedAt),
 });
 
@@ -91,7 +92,13 @@ describe("outdatedChangedAt", () => {
     markOutdatedSnapshotDirty();
     clearOutdatedSnapshotDirty(); // Show Upgrades fetched fresh data
     vi.useRealTimers();
-    const context = { now: 6_000, greedy: false, snapshotDirty: false, outdatedChangedAt: outdatedChangedAt() };
+    const context = {
+      now: 6_000,
+      greedy: false,
+      brewPath: "",
+      snapshotDirty: false,
+      outdatedChangedAt: outdatedChangedAt(),
+    };
     expect(isSummaryFresh(saved(4_000), context)).toBe(false);
     expect(isSummaryFresh(saved(5_500), context)).toBe(true);
   });
