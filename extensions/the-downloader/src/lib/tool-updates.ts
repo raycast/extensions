@@ -218,8 +218,11 @@ export async function hintOutdatedTool(toast: Toast, executable: string): Promis
     const name = nameOf(update.tool);
     toast.message = `${error}\n\n${describeUpdate(update)}: an outdated ${name} is a common cause of failed downloads.`;
     if (isUpgradable(update.tool)) {
+      toast.secondaryAction =
+        toast.primaryAction?.title === "Copy Error"
+          ? toast.primaryAction
+          : { title: "Copy Error", onAction: () => Clipboard.copy(error) };
       toast.primaryAction = { title: `Update ${name}`, onAction: () => void updateTools([update]) };
-      toast.secondaryAction = { title: "Copy Error", onAction: () => Clipboard.copy(error) };
     }
   } catch {
     /* keep the original failure toast */

@@ -89,6 +89,374 @@
       "mode": "view"
     }
   ],
+  "widgets": [
+    {
+      "name": "upcoming-events",
+      "title": "Agenda",
+      "description": "What's on now and next in Leaf Calendar, with Join Meeting one click away.",
+      "interval": "15m",
+      "preferences": [
+        {
+          "name": "daysAhead",
+          "title": "Agenda Length",
+          "description": "How many days the widget looks ahead, starting today. It shows up to 12 events.",
+          "type": "dropdown",
+          "required": false,
+          "default": "3",
+          "data": [
+            {
+              "title": "Today",
+              "value": "1"
+            },
+            {
+              "title": "3 Days",
+              "value": "3"
+            },
+            {
+              "title": "7 Days",
+              "value": "7"
+            },
+            {
+              "title": "14 Days",
+              "value": "14"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "get-calendars",
+      "title": "Get Calendars",
+      "description": "List the user's calendars in Leaf Calendar with their IDs, accounts, and whether new events can be added to them."
+    },
+    {
+      "name": "get-events",
+      "title": "Get Events",
+      "description": "List the user's events between two dates or times, optionally only in some calendars or with a title containing some text. Use it to find an event's ID."
+    },
+    {
+      "name": "get-event-details",
+      "title": "Get Event Details",
+      "description": "Get one event with its description and guests, by ID."
+    },
+    {
+      "name": "search-people",
+      "title": "Search People",
+      "description": "Find people's email addresses by name among the people the user meets with and their Google contacts."
+    },
+    {
+      "name": "find-free-times",
+      "title": "Find Free Times",
+      "description": "Find the stretches of free time in the user's calendars between two dates or times, optionally at least some minutes long."
+    },
+    {
+      "name": "create-event",
+      "title": "Create Event",
+      "description": "Add an event to one of the user's calendars, with optional location, notes, guests, and Google Meet link."
+    },
+    {
+      "name": "update-event",
+      "title": "Update Event",
+      "description": "Change an event's title, time, calendar, location, notes, guests, or Google Meet link. Moving the start alone keeps its length."
+    },
+    {
+      "name": "delete-event",
+      "title": "Delete Event",
+      "description": "Delete an event from the user's calendar, by ID."
+    },
+    {
+      "name": "join-meeting",
+      "title": "Join Meeting",
+      "description": "Open an event's meeting link, or the next meeting Leaf Calendar would pick when no ID is given."
+    }
+  ],
+  "ai": {
+    "instructions": "Times without an offset are in the user's time zone. All-day events use dates, and their end is the last day they cover. When the user names a guest without an email address, find it with Search People and never guess one; if several people match, ask which one. Find an event's ID with Get Events before changing, deleting, or joining it. For a repeating event, change or delete only that occurrence unless the user asks for more. If a tool says Leaf Calendar isn't reachable or Raycast isn't allowed to connect, pass on what it says to do instead of trying again.",
+    "evals": [
+      {
+        "input": "@leaf-calendar what's on my calendar tomorrow?",
+        "mocks": {
+          "get-events": [
+            {
+              "id": "evt-standup",
+              "title": "Team Standup",
+              "start": "2026-12-11T09:00:00-06:00",
+              "end": "2026-12-11T09:15:00-06:00",
+              "allDay": false,
+              "calendar": "Work",
+              "location": null,
+              "meetingLink": "https://meet.google.com/abc-defg-hij",
+              "myResponse": "accepted"
+            }
+          ]
+        },
+        "expected": [
+          {
+            "callsTool": "get-events"
+          },
+          {
+            "meetsCriteria": "Mentions Team Standup at 9:00 AM"
+          }
+        ]
+      },
+      {
+        "input": "@leaf-calendar add lunch with Sam tomorrow at noon for an hour",
+        "mocks": {
+          "search-people": [
+            {
+              "name": "Sam Rivera",
+              "email": "sam@example.com"
+            }
+          ],
+          "create-event": {
+            "id": "evt-lunch",
+            "title": "Lunch with Sam",
+            "start": "2026-12-11T12:00:00-06:00",
+            "end": "2026-12-11T13:00:00-06:00",
+            "allDay": false
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "search-people"
+          },
+          {
+            "callsTool": {
+              "name": "create-event",
+              "arguments": {
+                "guests": {
+                  "eq": [
+                    "sam@example.com"
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@leaf-calendar cancel my dentist appointment on Friday",
+        "mocks": {
+          "get-events": [
+            {
+              "id": "evt-dentist",
+              "title": "Dentist",
+              "start": "2026-12-11T14:00:00-06:00",
+              "end": "2026-12-11T15:00:00-06:00",
+              "allDay": false,
+              "calendar": "Personal",
+              "location": "Main Street Dental",
+              "meetingLink": null,
+              "myResponse": "accepted"
+            }
+          ],
+          "delete-event": {
+            "deleted": "Dentist"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-events"
+          },
+          {
+            "callsTool": {
+              "name": "delete-event",
+              "arguments": {
+                "id": "evt-dentist"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@leaf-calendar when am I free for 30 minutes on Friday?",
+        "mocks": {
+          "find-free-times": [
+            {
+              "start": "2026-12-11T10:00:00-06:00",
+              "end": "2026-12-11T11:30:00-06:00"
+            }
+          ]
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "find-free-times",
+              "arguments": {
+                "minutes": 30
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@leaf-calendar join my next meeting",
+        "mocks": {
+          "join-meeting": {
+            "joined": "Team Standup"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "join-meeting"
+          }
+        ]
+      },
+      {
+        "input": "@leaf-calendar which calendars can I add events to?",
+        "mocks": {
+          "get-calendars": [
+            {
+              "id": "cal-work",
+              "name": "Work",
+              "account": "me@example.com",
+              "canEdit": true,
+              "isDefault": true
+            },
+            {
+              "id": "cal-holidays",
+              "name": "Holidays",
+              "account": "me@example.com",
+              "canEdit": false,
+              "isDefault": false
+            }
+          ]
+        },
+        "expected": [
+          {
+            "callsTool": "get-calendars"
+          },
+          {
+            "meetsCriteria": "Says events can be added to Work but not to Holidays"
+          }
+        ]
+      },
+      {
+        "input": "@leaf-calendar who's coming to my Design Review tomorrow?",
+        "mocks": {
+          "get-events": [
+            {
+              "id": "evt-review",
+              "title": "Design Review",
+              "start": "2026-12-11T13:00:00-06:00",
+              "end": "2026-12-11T14:00:00-06:00",
+              "allDay": false,
+              "calendar": "Work",
+              "location": null,
+              "meetingLink": "https://meet.google.com/abc-defg-hij",
+              "myResponse": "accepted"
+            }
+          ],
+          "get-event-details": {
+            "id": "evt-review",
+            "title": "Design Review",
+            "start": "2026-12-11T13:00:00-06:00",
+            "end": "2026-12-11T14:00:00-06:00",
+            "allDay": false,
+            "calendar": "Work",
+            "location": null,
+            "meetingLink": "https://meet.google.com/abc-defg-hij",
+            "myResponse": "accepted",
+            "description": "Review the new onboarding screens.",
+            "guests": [
+              {
+                "name": "Ana Lopez",
+                "email": "ana@example.com",
+                "response": "accepted",
+                "organizer": true
+              },
+              {
+                "name": "Ben Kim",
+                "email": "ben@example.com",
+                "response": "tentative",
+                "organizer": false
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-events"
+          },
+          {
+            "callsTool": {
+              "name": "get-event-details",
+              "arguments": {
+                "id": "evt-review"
+              }
+            }
+          },
+          {
+            "meetsCriteria": "Names Ana Lopez and Ben Kim as guests"
+          }
+        ]
+      },
+      {
+        "input": "@leaf-calendar move my Design Review tomorrow to 3 PM and invite ben@example.com",
+        "mocks": {
+          "get-events": [
+            {
+              "id": "evt-review",
+              "title": "Design Review",
+              "start": "2026-12-11T13:00:00-06:00",
+              "end": "2026-12-11T14:00:00-06:00",
+              "allDay": false,
+              "calendar": "Work",
+              "location": null,
+              "meetingLink": null,
+              "myResponse": "accepted"
+            }
+          ],
+          "update-event": {
+            "id": "evt-review",
+            "title": "Design Review",
+            "start": "2026-12-11T15:00:00-06:00",
+            "end": "2026-12-11T16:00:00-06:00",
+            "allDay": false,
+            "calendar": "Work",
+            "location": null,
+            "meetingLink": null,
+            "myResponse": "accepted"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-events"
+          },
+          {
+            "callsTool": {
+              "name": "update-event",
+              "arguments": {
+                "id": "evt-review",
+                "start": {
+                  "includes": "2026-12-11T15:00"
+                },
+                "addGuests": {
+                  "eq": [
+                    "ben@example.com"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "not": {
+              "callsTool": {
+                "name": "update-event",
+                "arguments": {
+                  "end": {
+                    "matches": "."
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
   "preferences": [
     {
       "name": "daysAhead",
@@ -122,13 +490,13 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.7.3",
-    "@raycast/utils": "^2.3.2"
+    "@raycast/api": "^2.16.0",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
-    "@types/node": "22.19.17",
-    "@types/react": "19.0.10",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
     "eslint": "^10.12.0",
     "prettier": "^3.9.10",
     "typescript": "^5.9.3"

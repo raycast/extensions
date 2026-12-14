@@ -25,3 +25,12 @@ Play the number-merging game, now beautifully recreated in Raycast! See if you c
 ### 🐍 Snake
 
 Eat apples and grow! Play classic snake with WASD, and see how far you can get.
+
+## Widgets
+
+Four games you can add to the top of root search with **Manage Widgets**. The card is the game: it redraws itself while it's visible, and pauses when Raycast hides.
+
+- **Flappy**: Enter, the play button or the card's primary action flaps. Best score kept.
+- **Snake**: ⌥ and the arrow keys steer, and the first turn starts the game. Enter pauses, resumes, or starts again after a crash.
+- **Tetris**: ⌥ left and right move, ⌥↑ rotates, ⌥↓ nudges a row down and Enter drops the piece. The play button pauses.
+- **Pac-Man**: ⌥ and the arrow keys steer through a small maze with four ghosts and power pellets. Enter pauses, resumes, or starts again.

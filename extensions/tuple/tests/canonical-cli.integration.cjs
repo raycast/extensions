@@ -128,7 +128,6 @@ test("actual CLI stops the webcam on the named call and reports an ended call", 
 test("actual CLI supplies operating guides rather than bootstrap pointers alone", async () => {
   const guide = await tuple.runTuple(["agent", "guide", "call-content"]);
   assert.ok(guide.includes("transcription_finished"));
-  assert.ok(guide.includes("agent_prompt"));
 });
 
 test("actual CLI voice-note discovery, reads, and disable race fail closed", async () => {

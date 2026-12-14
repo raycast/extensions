@@ -4,7 +4,7 @@ import { BREW_SEARCH_PATHS, CLI_BREW_FORMULA, HOMEBREW_URL } from "./constants";
 import { acquireBrewLock, brewLockSupervisorCommand, openBrewLock } from "./lock";
 import { runProcessWithLifetime } from "./process-lifetime";
 
-// The tap builds from source. Include time for downloads and compilation.
+// Allow time for downloads and compilation.
 const BREW_INSTALL_TIMEOUT_MS = 10 * 60 * 1000;
 const BREW_PATH_ENV = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"].join(":");
 
@@ -14,7 +14,7 @@ export function findBrewPath(): string | null {
       accessSync(candidate, constants.X_OK);
       if (statSync(candidate).isFile()) return candidate;
     } catch {
-      // Try the next installation prefix.
+      // An inaccessible prefix does not rule out another Homebrew install.
     }
   }
   return null;
@@ -55,10 +55,7 @@ function brewLinkedKeg(value: unknown): boolean | null {
   return linked.trim().length > 0;
 }
 
-/**
- * Report whether Homebrew has the formula linked into its prefix.
- * Null means Homebrew could not answer; callers keep their filesystem evidence.
- */
+// Unknown link status must not override filesystem evidence.
 export async function findBrewLinkedKeg(brewPath: string): Promise<boolean | null> {
   try {
     const stdout = await runBrewCommand(brewPath, ["info", "--json=v2", CLI_BREW_FORMULA]);
@@ -69,10 +66,6 @@ export async function findBrewLinkedKeg(brewPath: string): Promise<boolean | nul
   }
 }
 
-/**
- * Return the local tap's current stable version without running `brew update`.
- * The tap can be stale until the user updates Homebrew in Terminal.
- */
 export async function findBrewLatestVersion(brewPath: string): Promise<string | null> {
   try {
     const stdout = await runBrewCommand(brewPath, ["info", "--json=v2", CLI_BREW_FORMULA]);

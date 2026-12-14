@@ -7,7 +7,6 @@ import { openRecord, type FullRecord } from "../lib/corsair";
 import { fullDate } from "../lib/format";
 import { CorsairSection } from "./actions";
 import { errorMarkdown } from "./ErrorView";
-import { AddItemAction } from "./item-actions";
 import { shortcut } from "../lib/shortcuts";
 
 const MAX_FIELD = 300;
@@ -85,7 +84,6 @@ export function RecordDetail({ id, title, url }: { id: string; title: string; ur
               onAction={() => setPage((p) => p - 1)}
             />
           )}
-          <AddItemAction title={record?.title || title} recordId={id} />
           <ActionPanel.Section>
             {record?.text && (
               <Action.CopyToClipboard

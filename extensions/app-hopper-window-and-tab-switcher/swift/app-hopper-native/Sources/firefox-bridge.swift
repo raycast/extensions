@@ -2,10 +2,12 @@ import Darwin
 import Foundation
 
 enum FirefoxBridge {
-  // Firefox owns this process. Only framed JSON is written to stdout.
+  // The companion's browser owns this process. Only framed JSON is written to stdout.
   static let maxBytes = 1024 * 1024
   static let timeoutSeconds = 5
   static var directory = ""
+  static var searchOwner: BrowserProcessIdentity?
+  static var label: String { searchOwner == nil ? "Firefox" : "Search" }
   static let session = String(UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased().prefix(16))
   static var socketPath: String { directory + "/" + session + ".sock" }
 
@@ -61,9 +63,9 @@ enum FirefoxBridge {
       respond(client, ["data": true])
       exit(0)
     }
-    guard let name = command["command"] as? String,
-      ["list", "focus", "status", "uninstallZenCompanion", "uninstallFirefoxCompanion"].contains(name) else {
-      respond(client, ["error": "Unsupported Firefox command"])
+    let commands = ["list", "focus", "status"] + (searchOwner == nil ? ["uninstallZenCompanion", "uninstallFirefoxCompanion"] : [])
+    guard let name = command["command"] as? String, commands.contains(name) else {
+      respond(client, ["error": "Unsupported \(label) command"])
       return
     }
     let requestId = UUID().uuidString
@@ -85,7 +87,7 @@ enum FirefoxBridge {
     let sent = writeAll(STDOUT_FILENO, header + body)
     outputLock.unlock()
     guard sent else {
-      respond(client, ["error": "Firefox disconnected"])
+      respond(client, ["error": "\(label) disconnected"])
       return
     }
     let received = reply.semaphore.wait(timeout: .now() + .seconds(timeoutSeconds)) == .success
@@ -95,7 +97,7 @@ enum FirefoxBridge {
     if received, let response = response {
       _ = writeAll(client, response + Data([10]))
     } else {
-      respond(client, ["error": "Firefox request timed out"])
+      respond(client, ["error": "\(label) request timed out"])
     }
   }
 
@@ -114,14 +116,14 @@ enum FirefoxBridge {
       if data.count > maxBytes { break }
       if let newline = data.firstIndex(of: 10) {
         guard let command = (try? JSONSerialization.jsonObject(with: data.prefix(upTo: newline))) as? [String: Any] else {
-          respond(client, ["error": "Invalid Firefox request"])
+          respond(client, ["error": "Invalid \(label) request"])
           return
         }
         forward(command, client: client)
         return
       }
     }
-    respond(client, ["error": "Firefox request is too large"])
+    respond(client, ["error": "\(label) request is too large"])
   }
 
   static func withSocketAddress(
@@ -159,7 +161,7 @@ enum FirefoxBridge {
     guard chmod(socketPath, 0o600) == 0, listen(listener, 16) == 0 else {
       throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
     }
-    // Remove this session's socket on normal Firefox termination, including SIGTERM.
+    // Remove this session's socket on normal browser termination, including SIGTERM.
     signal(SIGTERM, SIG_IGN)
     let termination = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .global())
     termination.setEventHandler { unlink(socketPath); exit(0) }
@@ -183,8 +185,8 @@ enum FirefoxBridge {
       var response: [String: Any] = [:]
       if let error = message["error"] as? String { response["error"] = error }
       else if let data = message["data"] { response["data"] = data }
-      else { response["error"] = "Invalid Firefox response" }
-      if let browserProcess = browserProcessIdentity(getppid()) {
+      else { response["error"] = "Invalid \(label) response" }
+      if let browserProcess = searchOwner ?? browserProcessIdentity(getppid()) {
         response["browserProcess"] = browserProcess.json
       }
       let encoded = encode(response)
@@ -197,7 +199,12 @@ enum FirefoxBridge {
     }
   }
 
-  static func start(args: [String]) throws {
+  static func start(args: [String], search: Bool = false) throws {
+    if search {
+      // Search reads Chrome's native manifests. Refuse callers from any other browser.
+      guard let owner = browserProcessIdentity(getppid(), search: true) else { throw POSIXError(.EACCES) }
+      searchOwner = owner
+    }
     guard args.count == 2, args[0] == "--directory", args[1].hasPrefix("/") else {
       throw POSIXError(.EINVAL)
     }
