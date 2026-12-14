@@ -1,6 +1,6 @@
 # Social Media Follower Count changelog
 
-## [Initial release] - {PR_MERGE_DATE}
+## [Initial release] - 2026-12-14
 
 - Add **Audience Overview** to compare follower and subscriber counts for up to 12 accounts.
 - Add **Featured Account** to show one large count.
