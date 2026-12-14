@@ -109,7 +109,8 @@ export default function Command() {
   const paths = data?.paths ?? [];
   const groups: [string, Path[]][] = [
     ["Airlines", paths.filter((p) => p.type === "airline")],
-    ["Hotels", paths.filter((p) => p.type !== "airline")],
+    ["Hotels", paths.filter((p) => p.type === "hotel")],
+    ["Other", paths.filter((p) => p.type !== "airline" && p.type !== "hotel")],
   ];
   return (
     <List
