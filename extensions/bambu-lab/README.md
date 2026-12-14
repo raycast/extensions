@@ -6,7 +6,7 @@
 
 - **Zero Friction:** Check your print status in milliseconds. No need to wait for Bambu Studio to load.
 - **Workflow Booster:** Send files from your computer and start printing without touching the SD card.
-- **Privacy First:** Works exclusively via **LAN Mode**. Your data stays on your local network.
+- **Privacy First:** Works via **LAN Mode** by default, so your data stays on your local network. Signing in to **Bambu Cloud** is optional.
 - **Universal Control:** Manage your printer without leaving your keyboard.
 
 ## ⚡️ What can it do?
@@ -32,7 +32,19 @@ Stop running back and forth with the SD card:
 
 ## ⚙️ Configuration
 
-Enable **LAN Mode Only** on each printer. Open **Manage Printer** or **Print File** in Raycast and choose **Add Printer**. Enter a name, the local IP address, the access code shown on the printer, and its serial number. You can set a default AMS option for each printer.
+Each printer connects over your local network or through Bambu Cloud.
+
+### LAN Mode
+
+Enable **LAN Mode Only** on the printer. Open **Manage Printer** or **Print File** in Raycast and choose **Add Printer**. Enter a name, the local IP address, the access code shown on the printer, and its serial number. You can set a default AMS option for each printer.
+
+### Bambu Cloud
+
+Use this connection when the printer stays connected to Bambu Cloud and Bambu Handy. In **Manage Printer**, choose **Add Cloud Printer** and sign in with the email and password of your Bambu Lab account. If you signed up with Google, Apple, or Facebook, leave the password empty. When Bambu asks for verification, it emails you a code to enter in the same form. Then pick the printer from your account.
+
+Raycast stores the sign-in token on your Mac. To use another account, open **Edit Printer** on a cloud printer and choose **Sign out of Bambu Cloud**.
+
+A cloud printer reports the same status, temperatures, and AMS colors as a LAN printer. Current Bambu Lab firmware accepts only the light command from third-party apps through the cloud, so Pause, Resume, Stop, and Preheat are hidden for cloud printers. **Print File** copies files over the local network and lists LAN printers only.
 
 Both commands share the same printer list. **Manage Printer** previews each printer's status, temperatures, light state, and AMS filament colors. Select a printer to open its AMS slot list. Use `Cmd+K` for printer controls, including Pause, Resume, Stop, Light, and Preheat, or to add, edit, or remove a printer.
 
@@ -65,6 +77,8 @@ Verified and tested on:
 - **Bambu Lab A1 Mini**
 
 *Should also work with P1 and X1 series (uses standard Bambu MQTT protocol).*
+
+The Bambu Cloud connection was tested on a **Bambu Lab P2S**.
 
 ## 👥 Contributors
 

@@ -12,6 +12,7 @@ import {
 } from "@raycast/api";
 import { showFailureToast, useForm, usePromise } from "@raycast/utils";
 import { type ReactElement, type ReactNode, useRef } from "react";
+import { CloudPrinterForm } from "./cloud-printer-form";
 import { getAMSPreviewRows } from "./utils/ams";
 import { getAMSPaletteAccessory } from "./utils/ams-palette";
 import { formatTime } from "./utils/format";
@@ -154,7 +155,13 @@ function PrinterRow({ printer, showStatusPreview, renderActions }: PrinterRowPro
       id={printer.id}
       icon={Icon.Print}
       title={printer.name}
-      subtitle={printer.ipAddress}
+      subtitle={
+        printer.connection === "cloud"
+          ? printer.cloud
+            ? "Bambu Cloud"
+            : "Bambu Cloud · Sign In Needed"
+          : printer.ipAddress
+      }
       keywords={[printer.serialNumber]}
       accessories={
         showStatusPreview
@@ -189,6 +196,8 @@ interface PrinterListProps {
   showStatusPreview?: boolean;
   renderPrinter: (printer: Printer, refreshStatus?: () => void) => ReactElement;
   renderStatusActions?: (printer: Printer, status: PrinterStatus | undefined, refreshStatus: () => void) => ReactNode;
+  /** Hides cloud printers, for commands that need the printer's LAN services. */
+  lanOnly?: boolean;
 }
 
 export function PrinterList({
@@ -198,18 +207,27 @@ export function PrinterList({
   showStatusPreview = false,
   renderPrinter,
   renderStatusActions,
+  lanOnly = false,
 }: PrinterListProps) {
-  const { data, error, isLoading, revalidate } = usePromise(getPrinters);
+  const { data, error, isLoading, revalidate } = usePromise(async () => {
+    const printers = await getPrinters();
+    return lanOnly ? printers.filter((printer) => printer.connection !== "cloud") : printers;
+  });
   const initialPrinter = initialPrinterId && data?.find((printer) => printer.id === initialPrinterId);
   if (initialPrinter) return renderPrinter(initialPrinter);
 
   const addPrinter = (
-    <Action.Push
-      title="Add Printer"
-      icon={Icon.Plus}
-      shortcut={Keyboard.Shortcut.Common.New}
-      target={<PrinterForm onSaved={revalidate} />}
-    />
+    <>
+      <Action.Push
+        title="Add Printer"
+        icon={Icon.Plus}
+        shortcut={Keyboard.Shortcut.Common.New}
+        target={<PrinterForm onSaved={revalidate} />}
+      />
+      {!lanOnly && (
+        <Action.Push title="Add Cloud Printer" icon={Icon.Cloud} target={<CloudPrinterForm onSaved={revalidate} />} />
+      )}
+    </>
   );
 
   return (
@@ -251,7 +269,13 @@ export function PrinterList({
               <Action.Push
                 title="Edit Printer"
                 icon={Icon.Pencil}
-                target={<PrinterForm printer={printer} onSaved={revalidate} />}
+                target={
+                  printer.connection === "cloud" ? (
+                    <CloudPrinterForm printer={printer} onSaved={revalidate} />
+                  ) : (
+                    <PrinterForm printer={printer} onSaved={revalidate} />
+                  )
+                }
               />
               <Action
                 title="Remove Printer"
