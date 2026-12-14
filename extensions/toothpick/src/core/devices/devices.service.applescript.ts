@@ -155,7 +155,7 @@ export default class ApplescriptDevicesService implements DevicesService {
   }
 
   private _getPath(path: string): string {
-    if (__dirname.endsWith("/tools")) {
+    if (__dirname.endsWith("/tools") || __dirname.endsWith("/widgets")) {
       return `../${path}`;
     }
     return path;
