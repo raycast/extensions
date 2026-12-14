@@ -26,8 +26,8 @@ function formatGwei(value: string) {
   const gwei = Number(value);
   if (!/^\d+(\.\d+)?$/.test(value) || !Number.isFinite(gwei)) throw new Error("Unexpected gas price");
   return gwei >= 100
-    ? gwei.toLocaleString("en-US", { maximumFractionDigits: 0 })
-    : gwei.toLocaleString("en-US", { maximumSignificantDigits: 3 });
+    ? gwei.toLocaleString("en-US", { maximumFractionDigits: 0, useGrouping: false })
+    : gwei.toLocaleString("en-US", { maximumSignificantDigits: 3, useGrouping: false });
 }
 
 export default function Command() {
