@@ -53,8 +53,9 @@ export function EditOrgForm({ org, onSave }: { org: SalesforceOrg; onSave: () =>
       const stored = await LocalStorage.getItem<string>(ORG_METADATA_KEY);
       const allMetadata = stored ? JSON.parse(stored) : {};
 
-      // Update metadata for this org
+      // Merge into the existing entry so fields not on this form are kept
       allMetadata[org.username] = {
+        ...allMetadata[org.username],
         label: values.label,
         color: values.color,
         openTo: values.openTo,

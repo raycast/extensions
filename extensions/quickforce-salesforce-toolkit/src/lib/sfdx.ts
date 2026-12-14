@@ -1,5 +1,5 @@
 import { open, LocalStorage } from "@raycast/api";
-import { AuthInfo, Connection, Org, StateAggregator } from "@salesforce/core";
+import { AuthInfo, ConfigAggregator, Connection, Org, StateAggregator } from "@salesforce/core";
 import { execFile } from "child_process";
 import { promisify } from "util";
 import path from "path";
@@ -22,6 +22,16 @@ const SF_CANDIDATE_PATHS = [
 ];
 let resolvedSfPath: string | undefined;
 
+export const SALESFORCE_CLI_INSTALL_URL = "https://developer.salesforce.com/tools/salesforcecli";
+
+// Thrown when the `sf` CLI can't be found, so callers can tell the user to install it.
+export class SfCliNotFoundError extends Error {
+  constructor() {
+    super("Could not find the `sf` CLI. Make sure the Salesforce CLI is installed.");
+    this.name = "SfCliNotFoundError";
+  }
+}
+
 async function resolveSfPath(): Promise<string> {
   if (resolvedSfPath) return resolvedSfPath;
 
@@ -39,7 +49,7 @@ async function resolveSfPath(): Promise<string> {
     }
   }
 
-  throw new Error("Could not find the `sf` CLI. Make sure the Salesforce CLI is installed.");
+  throw new SfCliNotFoundError();
 }
 
 async function sfCli(args: string[], opts: { maxBuffer?: number } = {}): Promise<string> {
@@ -53,7 +63,7 @@ async function sfCli(args: string[], opts: { maxBuffer?: number } = {}): Promise
 // processes are short-lived, so staleness is not a concern.
 const connectionCache = new Map<string, Connection>();
 
-async function getConnection(usernameOrAlias: string): Promise<Connection> {
+export async function getConnection(usernameOrAlias: string): Promise<Connection> {
   const cached = connectionCache.get(usernameOrAlias);
   if (cached) return cached;
   const org = await Org.create({ aliasOrUsername: usernameOrAlias });
@@ -93,6 +103,11 @@ export interface SalesforceOrg {
   orgId: string;
   instanceUrl: string;
   isDefaultUsername: boolean;
+  // Every alias of the org (alias above is the first one).
+  aliases?: string[];
+  // From the local auth file (true when it was created from a Dev Hub on this
+  // machine). Undefined when the auth file couldn't be read.
+  isScratchOrg?: boolean;
 }
 
 export interface OrgLimit {
@@ -126,7 +141,7 @@ export interface EnhancedOrgDetails {
   alias?: string;
 
   // New fields
-  orgType?: string; // "Production", "Sandbox", "Scratch"
+  orgType?: string; // "Production", "Sandbox", "Scratch Org", "Developer Edition"
   edition?: string; // "Developer Edition", "Enterprise Edition", etc.
   isSandbox?: boolean;
   namespace?: string;
@@ -176,21 +191,39 @@ export interface UserDetailInfo extends SalesforceUser {
 const RECENT_ORGS_KEY = "recent-orgs";
 const MAX_RECENT_ORGS = 5;
 
-// List Org: AuthInfo + single CLI call for default org
+// Reads the `target-org` config value the same way `sf config get target-org`
+// does (env var, then local project config, then global config), without
+// starting a CLI process. The aggregator is cached per process, so clear it
+// first to pick up changes such as "Set as Default Org".
+async function getTargetOrgConfigValue(): Promise<string | undefined> {
+  try {
+    await ConfigAggregator.clearInstance();
+    const config = await ConfigAggregator.create();
+    const value = config.getPropertyValue("target-org");
+    return typeof value === "string" && value ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+// `target-org` may hold a username or an alias. Returns the matching username.
+function findDefaultUsername(
+  targetOrg: string | undefined,
+  orgs: { username: string; aliases?: string[] | null }[],
+): string | undefined {
+  if (!targetOrg) return undefined;
+  if (orgs.some((org) => org.username === targetOrg)) return targetOrg;
+  return orgs.find((org) => org.aliases?.includes(targetOrg))?.username;
+}
+
+// List orgs from the local auth files. No CLI process is started.
 export async function listOrgs(): Promise<SalesforceOrg[]> {
   try {
-    // Fast: Get all orgs from AuthInfo
+    // Read the config first: it refreshes the cached aggregator that
+    // listAllAuthorizations also uses.
+    const targetOrg = await getTargetOrgConfigValue();
     const authInfos = await AuthInfo.listAllAuthorizations();
-
-    // Single CLI call to get default org (fast)
-    let defaultUsername: string | undefined;
-    try {
-      const stdout = await sfCli(["config", "get", "target-org", "--json"]);
-      const result = JSON.parse(stdout);
-      defaultUsername = result.result?.[0]?.value;
-    } catch {
-      // No default org set
-    }
+    const defaultUsername = findDefaultUsername(targetOrg, authInfos);
 
     return authInfos.map((auth) => ({
       alias: auth.aliases && auth.aliases.length > 0 ? auth.aliases[0] : auth.username,
@@ -198,6 +231,8 @@ export async function listOrgs(): Promise<SalesforceOrg[]> {
       orgId: auth.orgId || "",
       instanceUrl: auth.instanceUrl || "",
       isDefaultUsername: auth.username === defaultUsername,
+      aliases: auth.aliases ?? [],
+      isScratchOrg: auth.isScratchOrg,
     }));
   } catch (error) {
     throw new Error(`Failed to list orgs: ${error instanceof Error ? error.message : String(error)}`);
@@ -208,22 +243,22 @@ function escapeHtml(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-function escapeSoqlString(value: string): string {
+export function escapeSoqlString(value: string): string {
   return value.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
 }
 
-function escapeSoqlLike(value: string): string {
+export function escapeSoqlLike(value: string): string {
   return escapeSoqlString(value).replace(/([%_])/g, "\\$1");
 }
 
-function escapeSoslSearchTerm(value: string): string {
+export function escapeSoslSearchTerm(value: string): string {
   return value
     .trim()
     .replace(/\\/g, "\\\\")
     .replace(/([?&|!{}[\]()^~*:"'+-])/g, "\\$1");
 }
 
-function isSalesforceId(value: string): boolean {
+export function isSalesforceId(value: string): boolean {
   return /^[a-zA-Z0-9]{15,18}$/.test(value);
 }
 
@@ -371,6 +406,15 @@ export async function openOrgToPage(
   }
 }
 
+// Opens a record's Lightning page through the frontdoor bridge, so the user is
+// signed in even without an existing browser session.
+export async function openRecordInOrg(usernameOrAlias: string, objectType: string, recordId: string): Promise<void> {
+  if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(objectType) || !isSalesforceId(recordId)) {
+    throw new Error("Invalid record link");
+  }
+  await openOrgToPage(usernameOrAlias, "custom", `/lightning/r/${objectType}/${recordId}/view`);
+}
+
 // Logout from org
 export async function logoutOrg(usernameOrAlias: string): Promise<void> {
   try {
@@ -471,6 +515,8 @@ export async function getEnhancedOrgDetails(usernameOrAlias: string): Promise<En
       orgType = "Sandbox";
     } else if (baseDetails.instanceUrl && baseDetails.instanceUrl.includes(".scratch.")) {
       orgType = "Scratch Org";
+    } else if (orgRecord.OrganizationType === "Developer Edition") {
+      orgType = "Developer Edition";
     }
 
     return {
@@ -636,17 +682,31 @@ async function getUserLoginForFreeze(
   };
 }
 
-// Reset user password
+// Reset a user's password the way Setup's "Reset Password" button does: Salesforce emails the user a link to set
+// a new one. Apex System.resetPassword(userId, true) is the documented way. The REST alternative
+// (DELETE /sobjects/User/{id}/password) returns the new password to the caller instead, which QuickForce must
+// never handle. The result (which holds the temporary password) is discarded inside Apex and never logged.
+// Needs the "Author Apex" permission (to run anonymous Apex) and "Reset User Passwords".
 export async function resetUserPassword(userId: string, usernameOrAlias: string): Promise<void> {
+  if (!isSalesforceId(userId) || !userId.startsWith("005")) {
+    throw new Error("Invalid user ID");
+  }
   try {
-    // Note: This requires admin permissions
     const conn = await getConnection(usernameOrAlias);
-    const result = await conn.sobject("User").update({ Id: userId, UserPreferencesResetPasswordOnLogin: true });
+    // userId is checked above (letters and digits only), so it's safe inside the Apex string.
+    const result = await conn.tooling.executeAnonymous(`System.resetPassword('${userId}', true);`);
+    if (!result.compiled) {
+      throw new Error(result.compileProblem || "Salesforce couldn't run the reset");
+    }
     if (!result.success) {
-      throw new Error(result.errors.map((e) => e.message).join(", ") || "Failed to reset password");
+      throw new Error(result.exceptionMessage || "Salesforce refused the reset");
     }
   } catch (error) {
-    throw new Error(`Failed to reset password: ${error instanceof Error ? error.message : String(error)}`);
+    const message = error instanceof Error ? error.message : String(error);
+    const hint = /INSUFFICIENT_ACCESS|not authorized|Author Apex|insufficient privileges/i.test(message)
+      ? " Resetting passwords from QuickForce needs the Author Apex and Reset User Passwords permissions."
+      : "";
+    throw new Error(`Failed to reset password: ${message}.${hint}`.replace("..", "."));
   }
 }
 

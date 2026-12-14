@@ -129,7 +129,7 @@ ${
   async function handleResetPassword() {
     const confirmed = await confirmAlert({
       title: "Reset Password",
-      message: `Force ${user.Name} to reset password on next login?\n\nEmail: ${user.Email}`,
+      message: `Reset ${user.Name}'s password? Salesforce emails them a link to set a new one, and their current password stops working.\n\nEmail: ${user.Email}`,
       primaryAction: {
         title: "Reset Password",
         style: Alert.ActionStyle.Destructive,
@@ -143,7 +143,7 @@ ${
         await showToast({
           style: Toast.Style.Success,
           title: "Password Reset",
-          message: `${user.Name} will be prompted to reset password on next login`,
+          message: `Salesforce emailed ${user.Name} a link to set a new password`,
         });
       } catch (error) {
         await showToast({
@@ -298,7 +298,7 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.UserLo
   async function handleResetPassword(user: SalesforceUser) {
     const confirmed = await confirmAlert({
       title: "Reset Password",
-      message: `Force ${user.Name} to reset password on next login?\n\nEmail: ${user.Email}`,
+      message: `Reset ${user.Name}'s password? Salesforce emails them a link to set a new one, and their current password stops working.\n\nEmail: ${user.Email}`,
       primaryAction: {
         title: "Reset Password",
         style: Alert.ActionStyle.Destructive,
@@ -312,7 +312,7 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.UserLo
         await showToast({
           style: Toast.Style.Success,
           title: "Password Reset",
-          message: `${user.Name} will be prompted to reset password on next login`,
+          message: `Salesforce emailed ${user.Name} a link to set a new password`,
         });
         revalidate();
       } catch (error) {

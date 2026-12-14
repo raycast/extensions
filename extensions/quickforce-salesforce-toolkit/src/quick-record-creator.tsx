@@ -1,4 +1,16 @@
-import { Action, ActionPanel, Color, Form, Icon, List, showToast, Toast, useNavigation } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  closeMainWindow,
+  Color,
+  Form,
+  Icon,
+  List,
+  PopToRootType,
+  showToast,
+  Toast,
+  useNavigation,
+} from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useState, useEffect } from "react";
 import {
@@ -7,6 +19,7 @@ import {
   addToRecentCreatedRecords,
   getRecentCreatedRecords,
   getPicklistValues,
+  openRecordInOrg,
   CreatedRecord,
 } from "./lib/sfdx";
 import { cmdShortcut } from "./lib/utils";
@@ -352,6 +365,21 @@ function RecentRecordsView() {
     return org ? `${org.instanceUrl}/lightning/r/${record.objectType}/${record.id}/view` : null;
   };
 
+  const handleOpenRecord = async (record: CreatedRecord) => {
+    await showToast({ style: Toast.Style.Animated, title: "Opening record…" });
+
+    try {
+      await openRecordInOrg(record.org, record.objectType, record.id);
+      await closeMainWindow({ popToRootType: PopToRootType.Suspended });
+    } catch (error) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Failed to open record",
+        message: String(error),
+      });
+    }
+  };
+
   const getIconForType = (objectType: string): Icon => {
     const type = RECORD_TYPES.find((t) => t.objectType === objectType);
     return type?.icon || Icon.Document;
@@ -372,7 +400,9 @@ function RecentRecordsView() {
             accessories={[{ text: createdDate }]}
             actions={
               <ActionPanel>
-                {url && <Action.OpenInBrowser title="Open in Salesforce" url={url} />}
+                {url && (
+                  <Action title="Open in Salesforce" icon={Icon.Globe} onAction={() => handleOpenRecord(record)} />
+                )}
                 <Action.CopyToClipboard title="Copy Record ID" content={record.id} shortcut={cmdShortcut("i")} />
                 {url && <Action.CopyToClipboard title="Copy URL" content={url} shortcut={cmdShortcut("u")} />}
               </ActionPanel>

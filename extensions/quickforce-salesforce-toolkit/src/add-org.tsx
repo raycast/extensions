@@ -1,6 +1,6 @@
-import { Action, ActionPanel, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
+import { Action, ActionPanel, Form, Icon, open, showToast, Toast, useNavigation } from "@raycast/api";
 import { useState } from "react";
-import { loginOrg, saveOrgMetadata } from "./lib/sfdx";
+import { loginOrg, saveOrgMetadata, SALESFORCE_CLI_INSTALL_URL, SfCliNotFoundError } from "./lib/sfdx";
 import { ORG_COLOR_PRESETS } from "./lib/utils";
 
 function normalizeSalesforceLoginUrl(value: string): string | null {
@@ -91,6 +91,18 @@ export default function AddOrgForm({ onOrgAdded }: { onOrgAdded: () => void }) {
       onOrgAdded();
       pop();
     } catch (error) {
+      if (error instanceof SfCliNotFoundError) {
+        await showToast({
+          style: Toast.Style.Failure,
+          title: "Salesforce CLI Not Installed",
+          message: "Install the Salesforce CLI to add orgs, then try again.",
+          primaryAction: {
+            title: "Download Salesforce CLI",
+            onAction: () => open(SALESFORCE_CLI_INSTALL_URL),
+          },
+        });
+        return;
+      }
       await showToast({
         style: Toast.Style.Failure,
         title: "Login Failed",
