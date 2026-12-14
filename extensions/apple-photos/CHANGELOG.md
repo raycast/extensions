@@ -1,6 +1,6 @@
 # Apple Photos Changelog
 
-## [Browse] - {PR_MERGE_DATE}
+## [Browse] - 2026-12-14
 
 - Items grouped by date as in Photos: Today, Yesterday, the days of the past week, then months
 - Scroll for more: your latest items go back through your whole library, and search results come a page at a time
