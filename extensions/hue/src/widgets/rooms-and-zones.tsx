@@ -227,9 +227,7 @@ export default function RoomsAndZones() {
           {openAction}
           {data?.status === "ok" && rows.length > 0 && (
             <Action
-              // Matches Control Groups' "Turn <Room> Off"; the rule lowercases "off" in every phrasing.
-              // eslint-disable-next-line @raycast/prefer-title-case
-              title="Turn All Lights Off"
+              title="Turn All Lights off"
               icon={Icon.LightBulbOff}
               onAction={() => run(turnOffAllLights, (row) => switchRow(row, false), "off", "all lights")}
             />

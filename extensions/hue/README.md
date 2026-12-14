@@ -25,7 +25,7 @@ bridge isn't set up or doesn't answer, the card says so, and Open Control Groups
 
 - **Open Control Groups**: the card's and each row's first action
 - **Turn [Room] On** and **Turn [Room] Off**: switch that room or zone on or off, whatever the card showed
-- **Turn All Lights Off**: switches every light off
+- **Turn All Lights off**: switches every light off
 - **Refresh**: reads the bridge again. The card also refreshes every 30 seconds while it's on screen, and every 15
   minutes while Raycast is hidden
 
