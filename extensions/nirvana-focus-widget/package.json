@@ -1,0 +1,688 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "nirvana-focus-widget",
+  "title": "Nirvana GTD",
+  "description": "Capture, find, and manage your Nirvana tasks and projects with customizable Root Search widgets. Editing existing items requires Nirvana Pro.",
+  "icon": "icon.png",
+  "author": "hikuma",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "commands": [
+    {
+      "name": "focus",
+      "title": "Browse Nirvana",
+      "description": "Browse and filter Nirvana lists by Area and tag",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "showArea",
+          "title": "Show Area (All Areas Only)",
+          "description": "Show Area (All Areas Only)",
+          "type": "checkbox",
+          "label": "Show Area (All Areas Only)",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "showTags",
+          "title": "Show Other Tags",
+          "description": "Show Other Tags",
+          "type": "checkbox",
+          "label": "Show Other Tags",
+          "default": false,
+          "required": false
+        },
+        {
+          "name": "showProject",
+          "title": "Show Project",
+          "description": "Show Project",
+          "type": "checkbox",
+          "label": "Show Project",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "showDates",
+          "title": "Show Due and Start Dates",
+          "description": "Show Due and Start Dates",
+          "type": "checkbox",
+          "label": "Show Due and Start Dates",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "showWaiting",
+          "title": "Show Waiting For",
+          "description": "Show Waiting For",
+          "type": "checkbox",
+          "label": "Show Waiting For",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "sort",
+          "title": "Sort Order",
+          "description": "Keep Nirvana order or sort by date or title.",
+          "type": "dropdown",
+          "required": false,
+          "default": "native",
+          "data": [
+            {
+              "title": "Nirvana Order",
+              "value": "native"
+            },
+            {
+              "title": "Due Date",
+              "value": "due"
+            },
+            {
+              "title": "Task Name",
+              "value": "name"
+            }
+          ]
+        }
+      ],
+      "subtitle": "Nirvana"
+    },
+    {
+      "name": "quick-add",
+      "title": "Quick Add",
+      "subtitle": "Nirvana",
+      "description": "Send a task straight to your Nirvana Inbox",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "title",
+          "type": "text",
+          "placeholder": "Task name",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "create",
+      "title": "New Task",
+      "subtitle": "Nirvana",
+      "description": "Create a task or project with notes, tags and dates",
+      "mode": "view"
+    },
+    {
+      "name": "find",
+      "title": "Quick Find",
+      "subtitle": "Nirvana",
+      "description": "Search open tasks, projects, and references across lists",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "showArea",
+          "title": "Show Area (All Areas Only)",
+          "description": "Show Area (All Areas Only)",
+          "type": "checkbox",
+          "label": "Show Area (All Areas Only)",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "showTags",
+          "title": "Show Other Tags",
+          "description": "Show Other Tags",
+          "type": "checkbox",
+          "label": "Show Other Tags",
+          "default": false,
+          "required": false
+        },
+        {
+          "name": "showProject",
+          "title": "Show Project",
+          "description": "Show Project",
+          "type": "checkbox",
+          "label": "Show Project",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "showDates",
+          "title": "Show Due and Start Dates",
+          "description": "Show Due and Start Dates",
+          "type": "checkbox",
+          "label": "Show Due and Start Dates",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "showWaiting",
+          "title": "Show Waiting For",
+          "description": "Show Waiting For",
+          "type": "checkbox",
+          "label": "Show Waiting For",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "sort",
+          "title": "Sort Order",
+          "description": "Keep Nirvana order or sort by date or title.",
+          "type": "dropdown",
+          "required": false,
+          "default": "native",
+          "data": [
+            {
+              "title": "Nirvana Order",
+              "value": "native"
+            },
+            {
+              "title": "Due Date",
+              "value": "due"
+            },
+            {
+              "title": "Task Name",
+              "value": "name"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "widgets": [
+    {
+      "name": "focus-widget",
+      "title": "Nirvana Focus",
+      "description": "A customizable Nirvana list, with independent Area and tag filters.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "showArea",
+          "title": "Show Area (All Areas Only)",
+          "description": "Show Area (All Areas Only)",
+          "type": "checkbox",
+          "label": "Show Area (All Areas Only)",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "showTags",
+          "title": "Show Other Tags",
+          "description": "Show Other Tags",
+          "type": "checkbox",
+          "label": "Show Other Tags",
+          "default": false,
+          "required": false
+        },
+        {
+          "name": "showProject",
+          "title": "Show Project",
+          "description": "Show Project",
+          "type": "checkbox",
+          "label": "Show Project",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "showDates",
+          "title": "Show Due and Start Dates",
+          "description": "Show Due and Start Dates",
+          "type": "checkbox",
+          "label": "Show Due and Start Dates",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "showWaiting",
+          "title": "Show Waiting For",
+          "description": "Show Waiting For",
+          "type": "checkbox",
+          "label": "Show Waiting For",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "maxItems",
+          "title": "Widget Rows",
+          "description": "Set the preview size. The full list shows every matching item.",
+          "type": "dropdown",
+          "required": false,
+          "default": "12",
+          "data": [
+            {
+              "title": "3",
+              "value": "3"
+            },
+            {
+              "title": "6",
+              "value": "6"
+            },
+            {
+              "title": "9",
+              "value": "9"
+            },
+            {
+              "title": "12",
+              "value": "12"
+            }
+          ]
+        },
+        {
+          "name": "sort",
+          "title": "Sort Order",
+          "description": "Keep Nirvana order or sort by date or title.",
+          "type": "dropdown",
+          "required": false,
+          "default": "native",
+          "data": [
+            {
+              "title": "Nirvana Order",
+              "value": "native"
+            },
+            {
+              "title": "Due Date",
+              "value": "due"
+            },
+            {
+              "title": "Task Name",
+              "value": "name"
+            }
+          ]
+        },
+        {
+          "name": "showSummary",
+          "title": "View Summary",
+          "label": "Show the active list, Area and matching count as the first row",
+          "description": "Uses one row of the widget.",
+          "type": "checkbox",
+          "required": false,
+          "default": false
+        }
+      ],
+      "icon": "icon.png"
+    },
+    {
+      "name": "next-widget",
+      "title": "Nirvana Next",
+      "description": "A customizable Nirvana list, with independent Area and tag filters.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "showArea",
+          "title": "Show Area (All Areas Only)",
+          "description": "Show Area (All Areas Only)",
+          "type": "checkbox",
+          "label": "Show Area (All Areas Only)",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "showTags",
+          "title": "Show Other Tags",
+          "description": "Show Other Tags",
+          "type": "checkbox",
+          "label": "Show Other Tags",
+          "default": false,
+          "required": false
+        },
+        {
+          "name": "showProject",
+          "title": "Show Project",
+          "description": "Show Project",
+          "type": "checkbox",
+          "label": "Show Project",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "showDates",
+          "title": "Show Due and Start Dates",
+          "description": "Show Due and Start Dates",
+          "type": "checkbox",
+          "label": "Show Due and Start Dates",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "showWaiting",
+          "title": "Show Waiting For",
+          "description": "Show Waiting For",
+          "type": "checkbox",
+          "label": "Show Waiting For",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "maxItems",
+          "title": "Widget Rows",
+          "description": "Set the preview size. The full list shows every matching item.",
+          "type": "dropdown",
+          "required": false,
+          "default": "12",
+          "data": [
+            {
+              "title": "3",
+              "value": "3"
+            },
+            {
+              "title": "6",
+              "value": "6"
+            },
+            {
+              "title": "9",
+              "value": "9"
+            },
+            {
+              "title": "12",
+              "value": "12"
+            }
+          ]
+        },
+        {
+          "name": "sort",
+          "title": "Sort Order",
+          "description": "Keep Nirvana order or sort by date or title.",
+          "type": "dropdown",
+          "required": false,
+          "default": "native",
+          "data": [
+            {
+              "title": "Nirvana Order",
+              "value": "native"
+            },
+            {
+              "title": "Due Date",
+              "value": "due"
+            },
+            {
+              "title": "Task Name",
+              "value": "name"
+            }
+          ]
+        },
+        {
+          "name": "showSummary",
+          "title": "View Summary",
+          "label": "Show the active list, Area and matching count as the first row",
+          "description": "Uses one row of the widget.",
+          "type": "checkbox",
+          "required": false,
+          "default": false
+        }
+      ],
+      "icon": "icon.png"
+    },
+    {
+      "name": "waiting-widget",
+      "title": "Nirvana Waiting",
+      "description": "A customizable Nirvana list, with independent Area and tag filters.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "showArea",
+          "title": "Show Area (All Areas Only)",
+          "description": "Show Area (All Areas Only)",
+          "type": "checkbox",
+          "label": "Show Area (All Areas Only)",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "showTags",
+          "title": "Show Other Tags",
+          "description": "Show Other Tags",
+          "type": "checkbox",
+          "label": "Show Other Tags",
+          "default": false,
+          "required": false
+        },
+        {
+          "name": "showProject",
+          "title": "Show Project",
+          "description": "Show Project",
+          "type": "checkbox",
+          "label": "Show Project",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "showDates",
+          "title": "Show Due and Start Dates",
+          "description": "Show Due and Start Dates",
+          "type": "checkbox",
+          "label": "Show Due and Start Dates",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "showWaiting",
+          "title": "Show Waiting For",
+          "description": "Show Waiting For",
+          "type": "checkbox",
+          "label": "Show Waiting For",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "maxItems",
+          "title": "Widget Rows",
+          "description": "Set the preview size. The full list shows every matching item.",
+          "type": "dropdown",
+          "required": false,
+          "default": "12",
+          "data": [
+            {
+              "title": "3",
+              "value": "3"
+            },
+            {
+              "title": "6",
+              "value": "6"
+            },
+            {
+              "title": "9",
+              "value": "9"
+            },
+            {
+              "title": "12",
+              "value": "12"
+            }
+          ]
+        },
+        {
+          "name": "sort",
+          "title": "Sort Order",
+          "description": "Keep Nirvana order or sort by date or title.",
+          "type": "dropdown",
+          "required": false,
+          "default": "native",
+          "data": [
+            {
+              "title": "Nirvana Order",
+              "value": "native"
+            },
+            {
+              "title": "Due Date",
+              "value": "due"
+            },
+            {
+              "title": "Task Name",
+              "value": "name"
+            }
+          ]
+        },
+        {
+          "name": "showSummary",
+          "title": "View Summary",
+          "label": "Show the active list, Area and matching count as the first row",
+          "description": "Uses one row of the widget.",
+          "type": "checkbox",
+          "required": false,
+          "default": false
+        }
+      ],
+      "icon": "icon.png"
+    },
+    {
+      "name": "custom-widget",
+      "title": "Nirvana Custom",
+      "description": "A customizable Nirvana list, with independent Area and tag filters.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "showArea",
+          "title": "Show Area (All Areas Only)",
+          "description": "Show Area (All Areas Only)",
+          "type": "checkbox",
+          "label": "Show Area (All Areas Only)",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "showTags",
+          "title": "Show Other Tags",
+          "description": "Show Other Tags",
+          "type": "checkbox",
+          "label": "Show Other Tags",
+          "default": false,
+          "required": false
+        },
+        {
+          "name": "showProject",
+          "title": "Show Project",
+          "description": "Show Project",
+          "type": "checkbox",
+          "label": "Show Project",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "showDates",
+          "title": "Show Due and Start Dates",
+          "description": "Show Due and Start Dates",
+          "type": "checkbox",
+          "label": "Show Due and Start Dates",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "showWaiting",
+          "title": "Show Waiting For",
+          "description": "Show Waiting For",
+          "type": "checkbox",
+          "label": "Show Waiting For",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "maxItems",
+          "title": "Widget Rows",
+          "description": "Set the preview size. The full list shows every matching item.",
+          "type": "dropdown",
+          "required": false,
+          "default": "12",
+          "data": [
+            {
+              "title": "3",
+              "value": "3"
+            },
+            {
+              "title": "6",
+              "value": "6"
+            },
+            {
+              "title": "9",
+              "value": "9"
+            },
+            {
+              "title": "12",
+              "value": "12"
+            }
+          ]
+        },
+        {
+          "name": "sort",
+          "title": "Sort Order",
+          "description": "Keep Nirvana order or sort by date or title.",
+          "type": "dropdown",
+          "required": false,
+          "default": "native",
+          "data": [
+            {
+              "title": "Nirvana Order",
+              "value": "native"
+            },
+            {
+              "title": "Due Date",
+              "value": "due"
+            },
+            {
+              "title": "Task Name",
+              "value": "name"
+            }
+          ]
+        },
+        {
+          "name": "showSummary",
+          "title": "View Summary",
+          "label": "Show the active list, Area and matching count as the first row",
+          "description": "Uses one row of the widget.",
+          "type": "checkbox",
+          "required": false,
+          "default": false
+        }
+      ],
+      "icon": "icon.png"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "token",
+      "title": "Nirvana Personal Access Token (Optional)",
+      "description": "Fallback only. Leave empty to sign in with your browser. Stored in Raycast secure preferences.",
+      "type": "password",
+      "required": false
+    },
+    {
+      "name": "includeUnassigned",
+      "title": "Area Filtering",
+      "label": "Include unassigned items when an Area is selected",
+      "description": "Off by default for strict Area separation.",
+      "type": "checkbox",
+      "default": false,
+      "required": false
+    },
+    {
+      "name": "captureArea",
+      "type": "textfield",
+      "required": false,
+      "title": "Default Capture Area",
+      "description": "Optional exact Area name for Quick Add and New Task. An explicit Area on the current list takes priority.",
+      "placeholder": "Area name"
+    }
+  ],
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.25.0",
+    "@raycast/api": "2.16.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "typescript": "^5.9.0"
+  },
+  "scripts": {
+    "dev": "ray develop",
+    "build": "ray build",
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "publish": "npx @raycast/api@latest publish",
+    "lint": "ray lint"
+  },
+  "version": "3.0.1",
+  "keywords": [
+    "nirvana",
+    "gtd",
+    "tasks",
+    "projects",
+    "widgets"
+  ]
+}

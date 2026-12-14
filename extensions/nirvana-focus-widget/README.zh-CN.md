@@ -1,0 +1,61 @@
+# Nirvana GTD for Raycast
+
+在 Raycast 里收集、查找和处理 Nirvana 任务。支持 macOS、Raycast 2.16+ 和 Node.js 22.13+。
+
+## 安装与升级
+
+解压后在含有 package.json 的目录里运行以下命令。旧版开发进程若仍在运行，先按 Control C 结束。升级时可以将新版文件合并到原项目目录，保留一份自己的代码改动备份。
+
+```sh
+npm ci
+npm run dev
+```
+
+在 Raycast 中搜索 **Browse Nirvana**。首次使用选 **Sign in to Nirvana** 并完成浏览器授权。也可以在扩展设置中填写 [Nirvana Personal Access Token](https://mcp.nirvanahq.com/developers)。OAuth 优先。退出 OAuth 后，如已配置个人令牌，会使用该令牌。
+
+看到 **Quick Find** 和 **New Task** 即可确认新命令已加载。可按 Control C 结束开发进程。应用包名、原 Browse 命令、四个 Widget ID 与 2.x 的筛选存储键兼容。
+
+免费账号可以浏览、搜索和创建事项。完成、编辑、重新打开、移动和调整已有任务需要 [Nirvana Pro](https://www.nirvanahq.com/mcp)。
+
+## 四个入口
+
+| 入口 | 适用场景 |
+| --- | --- |
+| Quick Add | 输入标题直接放进 Inbox。按原文保存，适合单独绑定热键。 |
+| New Task | 指定清单、项目、Area、标签和 Focus。展开附加字段填写备注、截止日和提醒。用 ⌘ K 切换为新建项目。 |
+| Quick Find | 跨清单搜索开放任务、项目、参考资料，包含暂停项目里的任务。标题、备注、项目名和标签都可匹配。 |
+| Browse Nirvana | 日常处理。右上角选 Area，⌘ K 切换清单和标签。在 Projects 中回车进入项目，在 Completed 中可找回近 90 天的已完成任务。 |
+
+**Default Capture Area** 可填账号里已有的 Area 全名，留空时快速收集进未分配的 Inbox。在指定 Area 内通过列表新建时，优先带入当前选择。Unassigned 默认不加 Area。项目下方的 From Project 显示继承标签。
+
+## 常用操作
+
+| 在完整列表中 | 操作 |
+| --- | --- |
+| ↩ | 展开或收起任务详情，进入选中的项目 |
+| ⌘ ↩ | 完成任务，或在 Completed 中重新打开 |
+| ⌘ N / ⌘ E | 新建 / 编辑 |
+| ⌘ S | 手动加入或移出 Focus。自动进入 Focus 的任务可在详情查看原因 |
+| ⌘ D | 选择开始日期、截止日或提醒时间 |
+| ⇧ ⌘ M | 移到 Next、Later 或 Someday |
+| ⌘ P / ⌘ R | 选择 Area / 刷新 |
+
+安排开始日期会设为 Scheduled，并取消手动星标。已有截止日独立保留。日期按 Mac 的本地日历输入，提醒按实际时刻发送。编辑 Waiting 可填写等待对象。项目支持编辑标题、备注、标签与期限。参考资料和重复模板提供查阅，重复规则、归档和删除请在 Nirvana 中管理。
+
+## Widget
+
+运行 **Manage Widgets** 添加 Focus、Next、Waiting 或 Custom。选中卡片按 ⌘ K，可独立配置 List、Area 和 Tag。默认严格筛选，包含项目继承的 Area。选定 Area 后隐藏重复名称。开启 Include unassigned 后，未分配任务仍有标记。
+
+**Configure Widget** 可以更改行数、元数据、排序和摘要。卡片最多容纳 12 行，每页显示 3、6 或 9 行。按 ⇧ ⌘ ↓ / ↑ 翻页。View More 从首条未展示记录继续，Open Full List 打开全部筛选结果。点击任务进入对应列表。卡片菜单中的 Mark a Task as Completed 可直接勾选预览内的任务。
+
+扩展通过 Nirvana MCP 读取和写入。完整列表会请求备注，Widget 仅获取任务元数据。筛选配置、OAuth 注册信息和变更标识保存在 Raycast LocalStorage，令牌使用 Raycast 的 OAuth 存储或密码偏好。Raycast 自身会缓存卡片画面。后台卡片刷新间隔为 5 分钟，显示时会检查扩展内的操作变更。若写入结果未确认，请先检查 Nirvana 的实际状态再重试。
+
+## 开发
+
+```sh
+npm test
+npm run typecheck
+npm run build
+```
+
+自动化测试覆盖筛选、日期、变更字段、卡片展示和 OAuth 协议。真实 macOS 交互及账号授权请参阅 PUBLISHING.md。扩展源码采用 MIT 许可证。Nirvana 品牌与[官方图标](https://www.nirvanahq.com/press)属于 Nirvanahq, Inc.。这是社区扩展。
