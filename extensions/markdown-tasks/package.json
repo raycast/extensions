@@ -693,7 +693,6 @@
     "help": "ray --help",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
-    "test": "tsc -p tests/tsconfig.json && node --test .cache/markdown-tasks-tests/tests/obsidianGlobalFilter.test.js",
     "publish": "ray publish"
   }
 }

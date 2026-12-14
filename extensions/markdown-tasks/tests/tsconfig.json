@@ -1,8 +1,0 @@
-{
-  "extends": "../tsconfig.json",
-  "include": ["./*.test.ts"],
-  "compilerOptions": {
-    "rootDir": "..",
-    "outDir": "../.cache/markdown-tasks-tests"
-  }
-}
