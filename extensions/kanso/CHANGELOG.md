@@ -1,6 +1,6 @@
 # Kanso Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-14
 
 - Quick Capture: write a note into any Kanso notebook.
 - Add Task: add a task with a typed due date and repeat ("fri 3pm every week") to today's daily note, the Inbox or a chosen note.
