@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "polycool-polymarket",
+    title: "Polycool Polymarket",
+    description:
+      "Free read-only Polymarket data: live market odds, top traders by category, trader profiles, live trades, smart money moves, whale trades, the profit leaderboard and market statistics. 13 read-only tools; it places no orders and needs no wallet. Official server run by Polycool. Hosted Streamable HTTP server at https://polycoolapp.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in or API key required.",
+    icon: "https://polycoolapp.com/favicon.png",
+    homepage: "https://polycoolapp.com/polymarket-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://polycoolapp.com/mcp"],
+    },
+    remoteUrl: "https://polycoolapp.com/mcp",
+  },
+  {
     name: "blia",
     title: "BLIA - Bank Product Terms",
     description:
