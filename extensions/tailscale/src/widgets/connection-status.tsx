@@ -1,11 +1,15 @@
-import { Action, ActionPanel, Icon, LaunchType, Widget, getPreferenceValues, launchCommand } from "@raycast/api";
+import { Action, ActionPanel, Icon, Widget, getPreferenceValues } from "@raycast/api";
 import { useWidgetStatus } from "../hooks/useWidgetStatus";
-import { type StatusResponse, MULLVAD_DEVICE_TAG, getDevices, sleep, tailscale } from "../shared";
+import { resolveCli, tailscaleSync } from "../lib/cli";
+import { TimedOutError } from "../lib/cli-errors";
+import { openCommand } from "../lib/errors";
+import { getDevices, isMullvad } from "../lib/tailscale";
+import type { StatusResponse } from "../lib/types";
 
 function select(status: StatusResponse) {
   const all = getDevices(status);
   // mullvad exit nodes aren't tailnet devices, so they're left out of the counts but can still be the exit node
-  const devices = all.filter((d) => !d.tags?.includes(MULLVAD_DEVICE_TAG));
+  const devices = all.filter((d) => !isMullvad(d));
   return {
     // the tailscale machine name, as in the device lists, not the os computer name
     hostname: devices[0].name,
@@ -24,15 +28,15 @@ export default function ConnectionStatus() {
   async function run(command: "up" | "down") {
     try {
       // widget actions are stopped after about 30s, and `up` waits while a login is pending
-      tailscale(command, 20_000);
+      tailscaleSync([command], resolveCli().path, 20_000);
     } catch (err) {
-      if ((err as NodeJS.ErrnoException).code === "ETIMEDOUT") {
+      if (err instanceof TimedOutError) {
         throw new Error(`tailscale ${command} timed out. Finish logging in from the Tailscale app.`);
       }
       throw err;
     }
     // `up` can take some time to complete, checking status before it's done can report the device is still offline
-    if (command === "up") await sleep(2000);
+    if (command === "up") await new Promise((resolve) => setTimeout(resolve, 2000));
     refresh();
   }
 
@@ -83,7 +87,7 @@ export default function ConnectionStatus() {
           <Action
             title="Open My Devices"
             icon={Icon.List}
-            onAction={() => launchCommand({ name: "my-devices", type: LaunchType.UserInitiated })}
+            onAction={() => openCommand("my-devices", "Couldn’t open My Devices")}
           />
           <Action title="Disconnect" icon={Icon.Eject} onAction={() => run("down")} />
         </ActionPanel>

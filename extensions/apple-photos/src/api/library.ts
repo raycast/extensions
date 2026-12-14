@@ -6,14 +6,21 @@ import { fileURLToPath } from "url";
 
 import {
   type Asset,
+  type Choice,
   type Details,
+  type Filter,
   type MediaFilter,
   cameraName,
   isUuid,
   lensName,
+  likeContains,
   locationOf,
+  parseDateQuery,
   photosId,
+  whole,
 } from "./model";
+import { APPLE_EPOCH } from "./bplist";
+import { searchPhotos } from "./photos-app";
 import { readPlace } from "./place";
 
 /** Where photolibraryd records the System Photo Library, the one Photos opens, searches and exports from. */
@@ -99,17 +106,46 @@ type Row = {
 /** What Photos shows in its Library: not trashed, not hidden, not a shared-album copy. */
 const VISIBLE = "a.ZTRASHEDSTATE = 0 AND a.ZHIDDEN = 0 AND a.ZVISIBILITYSTATE = 0";
 
-/** The condition each media filter adds, on `ZASSET a`. */
-const FILTER_CONDITION: Record<MediaFilter, string> = {
+/**
+ * The condition each media filter adds, on `ZASSET a`. Portraits and Selfies follow the indexes
+ * Photos keeps for those albums (`Z_Asset_forPortraitAlbum`, `Z_Asset_forSelfiesAlbum`).
+ */
+const MEDIA_CONDITION: Record<MediaFilter, string> = {
   all: "1",
   photos: "a.ZKIND = 0",
   videos: "a.ZKIND = 1",
-  screenshots: "a.ZKINDSUBTYPE = 10",
   favorites: "a.ZFAVORITE = 1",
+  live: "a.ZKIND = 0 AND a.ZKINDSUBTYPE = 2",
+  // A photo with depth; a video with depth is Cinematic, not a Portrait.
+  portraits: "a.ZKIND = 0 AND a.ZDEPTHTYPE <> 0",
+  selfies: "a.ZDERIVEDCAMERACAPTUREDEVICE IN (1, 2)",
+  panoramas: "a.ZKIND = 0 AND a.ZKINDSUBTYPE = 1",
+  slomo: "a.ZKIND = 1 AND a.ZKINDSUBTYPE = 101",
+  timelapse: "a.ZKIND = 1 AND a.ZKINDSUBTYPE = 102",
+  screenshots: "a.ZKINDSUBTYPE = 10",
 };
 
+/** Faces Photos shows, on `ZDETECTEDFACE f`: not hidden, not in the trash. */
+const SHOWN_FACE = "COALESCE(f.ZHIDDEN, 0) = 0 AND COALESCE(f.ZISINTRASH, 0) = 0";
+
+/**
+ * Newest first, ties in a fixed order: a page starts after the last item of the one before, so
+ * items added or removed while someone scrolls neither repeat nor skip one. Only an item deleted
+ * for good from Recently Deleted while it ends a page ends the list there, until a refresh.
+ */
+const NEWEST_FIRST = "a.ZDATECREATED DESC, a.Z_PK DESC";
+
+/** Photos' dates count seconds from 2001-01-01, as a plist's do. */
+const coreDataTime = (date: Date) => date.getTime() / 1000 - APPLE_EPOCH;
+
+/** An album the user made, on `ZGENERICALBUM g`: not a smart or shared one, not in the trash, titled. */
+const USER_ALBUM = "g.ZKIND = 2 AND g.ZTRASHEDSTATE = 0 AND TRIM(COALESCE(g.ZTITLE, '')) <> ''";
+
+/** A person's name as Photos shows it, on `ZPERSON p`: the display name, else the full name, else ''. */
+const PERSON_NAME = "TRIM(COALESCE(NULLIF(TRIM(p.ZDISPLAYNAME), ''), p.ZFULLNAME, ''))";
+
 const SELECT = `SELECT a.ZUUID AS uuid, COALESCE(aa.ZORIGINALFILENAME, a.ZFILENAME) AS filename,
-  CAST(a.ZDATECREATED + 978307200 AS INTEGER) AS created, a.ZKIND AS kind, a.ZKINDSUBTYPE AS subtype,
+  CAST(a.ZDATECREATED + ${APPLE_EPOCH} AS INTEGER) AS created, a.ZKIND AS kind, a.ZKINDSUBTYPE AS subtype,
   a.ZFAVORITE AS favorite, a.ZADJUSTMENTSSTATE AS adjusted, a.ZUNIFORMTYPEIDENTIFIER AS uti, a.ZDURATION AS duration,
   a.ZLATITUDE AS latitude, a.ZLONGITUDE AS longitude, a.ZDIRECTORY || '/' || a.ZFILENAME AS originalFile
   FROM ZASSET a LEFT JOIN ZADDITIONALASSETATTRIBUTES aa ON aa.Z_PK = a.ZADDITIONALATTRIBUTES`;
@@ -169,30 +205,75 @@ function toAsset(row: Row): Asset {
   };
 }
 
-/** The newest visible items, newest first. */
-export async function recentAssets(limit: number, filter: MediaFilter, signal?: AbortSignal): Promise<Asset[]> {
+/**
+ * The condition a filter adds, on `ZASSET a`: a media filter, an album's items, or the items where
+ * a person's face shows. Ids reach the SQL only as the numbers `parseFilter` allows.
+ */
+async function filterCondition(filter: Filter): Promise<string> {
+  if (filter.type === "media") return MEDIA_CONDITION[filter.media];
+  if (filter.type === "person") {
+    return `a.Z_PK IN (SELECT f.ZASSETFORFACE FROM ZDETECTEDFACE f WHERE f.ZPERSONFORFACE = ${filter.id} AND ${SHOWN_FACE})`;
+  }
+  const join = await findAlbumJoin();
+  if (!join) throw new LibrarySchemaError("no table of album items");
+  return `a.Z_PK IN (SELECT j.${join.assets} FROM ${join.tbl} j WHERE j.${join.albums} = ${filter.id})`;
+}
+
+/** What the view reads: the items that pass a filter, and for a search those that match it. */
+export type AssetQuery = {
+  filter: Filter;
+  /** A search: items whose filename contains it, or taken in the year, month or day it names (`2024`, `2024-05`, `2024-05-17`). */
+  text?: string;
+  /** Photos' own answer to the search: these items match too. */
+  uuids?: string[];
+  limit: number;
+  /** The UUID of the last item of the page before: this page starts after it. */
+  after?: string;
+};
+
+const quoted = (uuids: string[]) =>
+  uuids
+    .filter(isUuid)
+    .map((uuid) => `'${uuid}'`)
+    .join(",");
+
+/** A page of the visible items `query` asks for, newest first, each once. */
+export async function findAssets(
+  { filter, text, uuids, limit, after }: AssetQuery,
+  signal?: AbortSignal,
+): Promise<Asset[]> {
+  const where = [VISIBLE, await filterCondition(filter)];
+  const matches: string[] = [];
+  if (text !== undefined) {
+    matches.push(`COALESCE(aa.ZORIGINALFILENAME, a.ZFILENAME) LIKE ${likeContains(text)} ESCAPE '\\'`);
+    const span = parseDateQuery(text);
+    if (span) {
+      matches.push(`(a.ZDATECREATED >= ${coreDataTime(span.start)} AND a.ZDATECREATED < ${coreDataTime(span.end)})`);
+    }
+  }
+  if (uuids) matches.push(`a.ZUUID IN (${quoted(uuids)})`);
+  if (matches.length > 0) where.push(`(${matches.join(" OR ")})`);
+  if (after !== undefined) {
+    if (!isUuid(after)) throw new Error("Not a Photos item");
+    where.push(`(a.ZDATECREATED, a.Z_PK) < (SELECT b.ZDATECREATED, b.Z_PK FROM ZASSET b WHERE b.ZUUID = '${after}')`);
+  }
   const rows = await query(
-    `${SELECT} WHERE ${VISIBLE} AND ${FILTER_CONDITION[filter]} ORDER BY a.ZDATECREATED DESC LIMIT ${Math.max(1, Math.floor(limit))};`,
+    `${SELECT} WHERE ${where.join(" AND ")} ORDER BY ${NEWEST_FIRST} LIMIT ${whole(limit, 1)};`,
     signal,
   );
   return rows.map(toAsset);
 }
 
-/** The visible items among `uuids` that pass `filter`, newest first. */
-export async function assetsByUuid(uuids: string[], filter: MediaFilter, signal?: AbortSignal): Promise<Asset[]> {
-  const valid = uuids.filter(isUuid);
-  if (valid.length === 0) return [];
-  const list = valid.map((uuid) => `'${uuid}'`).join(",");
-  const rows = await query(
-    `${SELECT} WHERE a.ZUUID IN (${list}) AND ${VISIBLE} AND ${FILTER_CONDITION[filter]} ORDER BY a.ZDATECREATED DESC;`,
-    signal,
-  );
-  if (rows.length === 0) {
-    // None shown: a filter or hidden items, unless the library holds none of them at all.
-    const held = await query(`SELECT a.ZUUID AS uuid FROM ZASSET a WHERE a.ZUUID IN (${list}) LIMIT 1;`, signal);
-    if (held.length === 0) throw new OtherLibraryError();
-  }
-  return rows.map(toAsset);
+/**
+ * Photos' own search (`searchPhotos`): the UUIDs it found, once the System Photo Library is known
+ * to hold them. It holds none of them when Photos is showing another library.
+ */
+export async function photosMatches(text: string, signal?: AbortSignal): Promise<string[]> {
+  const uuids = await searchPhotos(text, signal);
+  if (uuids.length === 0) return uuids;
+  const held = await query(`SELECT 1 FROM ZASSET a WHERE a.ZUUID IN (${quoted(uuids)}) LIMIT 1;`, signal);
+  if (held.length === 0) throw new OtherLibraryError();
+  return uuids;
 }
 
 /** Whether the item holds edits now, or undefined when the library no longer has it. */
@@ -228,22 +309,34 @@ export function moviePath(
 
 export type LibraryFiles = { thumbnail?: string; preview?: string; movie?: string };
 
+const knownFiles = new Map<string, LibraryFiles>();
+
 /**
  * Photos' own files for an item, when the library has them: its thumbnail (the small one first),
- * its preview (the large one first) and, for a video, the movie Quick Look plays.
+ * its preview (the large one first) and, for a video, the movie Quick Look plays. Looked up once
+ * per item until `forgetFiles`: a few checks on disk each, a third of a second over a few thousand.
  */
 export function libraryFiles(asset: Asset): LibraryFiles {
+  // An edit changes where a video plays from.
+  const key = `${asset.uuid} ${asset.edited}`;
+  const known = knownFiles.get(key);
+  if (known) return known;
   const library = libraryPath();
   const { small, large } = derivativePaths(library, asset.uuid);
   const hasSmall = existsSync(small);
   const hasLarge = existsSync(large);
   const movie = asset.kind === "video" ? moviePath(library, asset) : undefined;
-  return {
+  const files = {
     thumbnail: hasSmall ? small : hasLarge ? large : undefined,
     preview: hasLarge ? large : hasSmall ? small : undefined,
     movie: movie && existsSync(movie) ? movie : undefined,
   };
+  knownFiles.set(key, files);
+  return files;
 }
+
+/** Looks each item's files up again: Photos may have made a thumbnail or downloaded a video since. */
+export const forgetFiles = () => knownFiles.clear();
 
 type AlbumJoin = { tbl: string; albums: string; assets: string };
 let albumJoin: Promise<AlbumJoin | undefined> | undefined;
@@ -251,15 +344,15 @@ let albumJoin: Promise<AlbumJoin | undefined> | undefined;
 /**
  * The table that puts items in albums. Core Data names it after the entity numbers it records in
  * `Z_PRIMARYKEY`, which change between versions of Photos (`Z_34ASSETS`, joining `Z_34ALBUMS` to
- * `Z_3ASSETS`, on macOS 27); undefined when it isn't there.
+ * `Z_3ASSETS`, on macOS 27); undefined when it isn't there. Read once for every caller, so no
+ * caller's signal stops it.
  */
-function findAlbumJoin(signal?: AbortSignal): Promise<AlbumJoin | undefined> {
+function findAlbumJoin(): Promise<AlbumJoin | undefined> {
   albumJoin ??= query<AlbumJoin>(
     `SELECT t.tbl, t.albums, t.assets FROM (
         SELECT 'Z_' || al.Z_ENT || 'ASSETS' AS tbl, 'Z_' || al.Z_ENT || 'ALBUMS' AS albums, 'Z_' || a.Z_ENT || 'ASSETS' AS assets
         FROM Z_PRIMARYKEY al, Z_PRIMARYKEY a WHERE al.Z_NAME = 'Album' AND a.Z_NAME = 'Asset') t
       WHERE (SELECT COUNT(*) FROM pragma_table_info(t.tbl) WHERE name IN (t.albums, t.assets)) = 2;`,
-    signal,
   ).then(
     ([join]) => join,
     (error) => {
@@ -299,20 +392,20 @@ const names = (json: string | null) => {
 /** What Show Details adds to an item: camera, size, place, people, albums, title and caption. */
 export async function assetDetails(asset: Asset, signal?: AbortSignal): Promise<Details> {
   if (!isUuid(asset.uuid)) throw new Error("Not a Photos item");
-  const join = await findAlbumJoin(signal);
+  const join = await findAlbumJoin();
   const albums = join
-    ? `(SELECT json_group_array(title) FROM (SELECT DISTINCT g.ZTITLE AS title FROM ${join.tbl} j
+    ? `(SELECT json_group_array(title) FROM (SELECT DISTINCT TRIM(g.ZTITLE) AS title FROM ${join.tbl} j
         JOIN ZGENERICALBUM g ON g.Z_PK = j.${join.albums}
-        WHERE j.${join.assets} = a.Z_PK AND g.ZKIND = 2 AND g.ZTRASHEDSTATE = 0 AND g.ZTITLE IS NOT NULL ORDER BY g.ZTITLE))`
+        WHERE j.${join.assets} = a.Z_PK AND ${USER_ALBUM} ORDER BY title))`
     : "NULL";
   const [row] = await query<DetailsRow>(
     `SELECT a.ZWIDTH AS width, a.ZHEIGHT AS height, aa.ZORIGINALFILESIZE AS fileSize,
       e.ZCAMERAMAKE AS make, e.ZCAMERAMODEL AS model, e.ZLENSMODEL AS lens, e.ZISO AS iso, e.ZAPERTURE AS aperture,
       e.ZSHUTTERSPEED AS shutter, e.ZFOCALLENGTH AS focalLength, hex(aa.ZREVERSELOCATIONDATA) AS place,
       aa.ZTITLE AS title, d.ZLONGDESCRIPTION AS caption,
-      (SELECT json_group_array(name) FROM (SELECT DISTINCT COALESCE(NULLIF(p.ZDISPLAYNAME, ''), p.ZFULLNAME) AS name
+      (SELECT json_group_array(name) FROM (SELECT DISTINCT ${PERSON_NAME} AS name
         FROM ZDETECTEDFACE f JOIN ZPERSON p ON p.Z_PK = f.ZPERSONFORFACE
-        WHERE f.ZASSETFORFACE = a.Z_PK AND COALESCE(f.ZHIDDEN, 0) = 0 AND COALESCE(f.ZISINTRASH, 0) = 0) WHERE name IS NOT NULL) AS people,
+        WHERE f.ZASSETFORFACE = a.Z_PK AND ${SHOWN_FACE}) WHERE name <> '') AS people,
       ${albums} AS albums
     FROM ZASSET a
     LEFT JOIN ZADDITIONALASSETATTRIBUTES aa ON aa.Z_PK = a.ZADDITIONALATTRIBUTES
@@ -340,4 +433,19 @@ export async function assetDetails(asset: Asset, signal?: AbortSignal): Promise<
     title: clean(row.title),
     caption: clean(row.caption),
   };
+}
+
+/** The user's own albums with a title, not in the trash; none when this version can't read what they hold. */
+export async function userAlbums(): Promise<Choice[]> {
+  if (!(await findAlbumJoin())) return [];
+  return query<Choice>(`SELECT g.Z_PK AS id, TRIM(g.ZTITLE) AS title FROM ZGENERICALBUM g WHERE ${USER_ALBUM};`);
+}
+
+/** The people the user named whose face Photos shows on a visible item. */
+export async function namedPeople(): Promise<Choice[]> {
+  return query<Choice>(
+    `SELECT p.Z_PK AS id, ${PERSON_NAME} AS title FROM ZPERSON p
+      WHERE title <> '' AND EXISTS (SELECT 1 FROM ZDETECTEDFACE f JOIN ZASSET a ON a.Z_PK = f.ZASSETFORFACE
+        WHERE f.ZPERSONFORFACE = p.Z_PK AND ${SHOWN_FACE} AND ${VISIBLE});`,
+  );
 }
