@@ -5,6 +5,9 @@
 ### Improved
 - "Send an Email from an Alias" now lets you search the sender alias dropdown by the alias description
 
+### Fixed
+- "Send an Email from an Alias" no longer shows a "Failed to fetch latest data" error when no text is selected
+
 ## [AI Alias Creation] - 2026-05-07
 
 ### Added

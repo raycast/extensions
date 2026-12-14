@@ -15,7 +15,8 @@ const isValidEmail = (email: string): boolean => {
 
 const CreateSender = () => {
   const aliases = useAliases();
-  const candidate = usePromise(getSelectedText);
+  // No selection (or no accessibility access) is normal: fall back to an empty recipient silently
+  const candidate = usePromise(() => getSelectedText().catch(() => ""));
 
   const { handleSubmit, itemProps } = useForm<FormValues>({
     initialValues: {
