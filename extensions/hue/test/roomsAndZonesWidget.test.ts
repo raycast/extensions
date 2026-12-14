@@ -181,38 +181,8 @@ describe("loadCardData", () => {
   });
 });
 
-// Answers nothing on the given session, like a connection that died during sleep, and normally on the others.
-function silenceSession(bridge: Awaited<ReturnType<typeof startBridge>>, route: string, session: number) {
-  const original = bridge.routes[route];
-  bridge.routes[route] = (stream, body, headers) => {
-    if (stream.session !== bridge.sessions[session]) original(stream, body, headers);
-  };
-}
-
 describe("one client per widget run", () => {
-  it("retries a load once on a new session when the kept one died silently", async () => {
-    const bridge = await link();
-    await loadCardData();
-    silenceSession(bridge, "GET /clip/v2/resource/room", 0);
-    expect((await loadCardData()).status).toBe("ok");
-    expect(bridge.sessions).toHaveLength(2);
-    expect(gets(bridge, "/clip/v2/resource/room")).toBe(3);
-  });
-
-  it("retries a change once on a new session when the kept one died silently", async () => {
-    const bridge = await link();
-    await loadCardData();
-    silenceSession(bridge, "PUT /clip/v2/resource/", 0);
-    const groupedLightId = getGroupedLightId(fixtures.rooms[0])!;
-    await setGroupOn(groupedLightId, false);
-    const sent = bridge.requests.filter(({ method }) => method === "PUT");
-    expect(sent.map(({ session, body }) => [session, JSON.parse(body)])).toEqual([
-      [0, { on: { on: false } }],
-      [1, { on: { on: false } }],
-    ]);
-  });
-
-  it("doesn't retry when the bridge rejects the username on the kept session", async () => {
+  it("is unauthorized when the bridge rejects the username on the kept session", async () => {
     const bridge = await link();
     await loadCardData();
     bridge.routes["GET /clip/v2/resource/room"] = (stream) => html(stream, 403);

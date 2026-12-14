@@ -86,38 +86,25 @@ function enqueue<T>(task: () => Promise<T>): Promise<T> {
 // The last task in the queue, so a change still waiting goes out first.
 export const closeHueClientWhenIdle = () => enqueue(async () => closeHueClient());
 
-async function attempt<T>(run: (client: HueClient) => Promise<T>): Promise<T> {
-  let client = hueClient;
-  if (client === undefined) {
-    const bridgeConfig = await loadBridgeConfig().catch(() => undefined);
-    if (bridgeConfig === undefined) throw new NotSetUpError("No Hue Bridge configured");
-    const connected = await createHueClient(bridgeConfig);
-    // Assigned first, so a session that already closed, for which onDisconnect calls back at once, is dropped.
-    hueClient = client = connected;
-    connected.onDisconnect(() => {
-      if (hueClient === connected) hueClient = undefined;
-    });
-  }
-  try {
-    return await run(client);
-  } catch (error) {
-    // The next attempt connects again.
-    closeHueClient();
-    throw error;
-  }
-}
-
-// A session kept from an earlier task may have died silently, after sleep or a network change, so a task that fails on
-// one runs once more on a new session. Changes name the state they set, so sending one twice is safe. A rejected
-// username isn't retried.
+// A task that fails drops the client, so the next one connects again.
 const withHueClient = <T,>(run: (client: HueClient) => Promise<T>) =>
   enqueue(async () => {
-    const isReused = hueClient !== undefined;
+    let client = hueClient;
+    if (client === undefined) {
+      const bridgeConfig = await loadBridgeConfig().catch(() => undefined);
+      if (bridgeConfig === undefined) throw new NotSetUpError("No Hue Bridge configured");
+      const connected = await createHueClient(bridgeConfig);
+      // Assigned first, so a session that already closed, for which onDisconnect calls back at once, is dropped.
+      hueClient = client = connected;
+      connected.onDisconnect(() => {
+        if (hueClient === connected) hueClient = undefined;
+      });
+    }
     try {
-      return await attempt(run);
+      return await run(client);
     } catch (error) {
-      if (!isReused || error instanceof UnauthorizedError) throw error;
-      return attempt(run);
+      closeHueClient();
+      throw error;
     }
   });
 
