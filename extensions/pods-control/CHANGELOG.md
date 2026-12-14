@@ -1,6 +1,6 @@
 # Pods Control Changelog
 
-## [New Pods Status widget icons and clearer status subtitle] - {PR_MERGE_DATE}
+## [New Pods Status widget icons and clearer status subtitle] - 2026-12-14
 
 - Give Listening Mode and Conversation Awareness their own icons in the Pods Status widget
 - Show On or Off next to CA (Conversation Awareness) in the Refresh Pods Status subtitle
