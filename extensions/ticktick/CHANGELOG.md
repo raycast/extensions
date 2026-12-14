@@ -1,6 +1,6 @@
 # TickTick Changelog
 
-## [Added Tasks Widget] - {PR_MERGE_DATE}
+## [Added Tasks Widget] - 2026-12-14
 
 - View Today or Next 7 Days in Raycast's Root Search and open individual tasks in TickTick.
 
