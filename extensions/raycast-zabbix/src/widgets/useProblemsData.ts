@@ -73,7 +73,10 @@ export function useProblemsData(mode: ProblemsDataMode) {
           SelectedZabbixServer,
           params,
           {
-            skipEvents: mode === "counter",
+            /* Widgets never read event details */
+            skipEvents: true,
+            /* Keep widget data in its own cache, separate from the command's full results */
+            cacheId: "problems-widget",
             onCachedData: (cached) => {
               if (!Cancelled) SetData(cached);
             },

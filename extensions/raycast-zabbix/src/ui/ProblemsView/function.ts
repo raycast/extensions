@@ -25,6 +25,8 @@ export interface LoadProblemsError {
 interface LoadProblemsOptions {
   /* Skip event.get requests. Acknowledged messages and tags won't be loaded */
   skipEvents?: boolean;
+  /* Cache Id where data is stored. Keeps lighter data (e.g. widget data without event details) separate from the command's full results */
+  cacheId?: string;
   /* Called with cached data as soon as it's read from Cache, before fresh data arrives */
   onCachedData?: (data: Types.DataProblemsView[]) => void;
 }
@@ -111,7 +113,7 @@ export async function LoadProblems(
     promisesTriggerGet.push(client.MethodTriggerGet(Params));
 
     /* Load Data from Cache */
-    const cacheKey = CacheKey.Problems(item.uuid, Params);
+    const cacheKey = CacheKey.Problems(item.uuid, Params, options.cacheId);
     if (cache.has(cacheKey)) {
       try {
         const d: Types.DataProblemsView[] = JSON.parse(cache.get(cacheKey)!);
@@ -209,7 +211,11 @@ export async function LoadProblems(
     });
 
     /* Save on Cache */
-    if (uuid) cache.set(CacheKey.Problems(uuid, Params), JSON.stringify(d));
+    if (uuid)
+      cache.set(
+        CacheKey.Problems(uuid, Params, options.cacheId),
+        JSON.stringify(d),
+      );
 
     /* Replace Cached Data with Fresh Data */
     const startIndex = data.findIndex((v) => v.server_uuid === uuid);

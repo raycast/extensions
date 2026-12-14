@@ -9,6 +9,7 @@ import {
   launchCommand,
 } from "@raycast/api";
 import { useProblemsData } from "./useProblemsData";
+import { UpdateWarningItem } from "./update-warning";
 
 export default function ProblemsCounterWidget(): React.JSX.Element {
   /* Hook: Problems Data (counter mode: every current problem) */
@@ -55,6 +56,11 @@ export default function ProblemsCounterWidget(): React.JSX.Element {
       }),
     [],
   );
+
+  /* Show Warning when some Servers failed but data is retained */
+  const ShowWarning = React.useMemo(() => {
+    return !!Errors?.length && !!Data?.length;
+  }, [Errors, Data]);
 
   /* Empty State text */
   const EmptyState = React.useMemo(() => {
@@ -103,6 +109,9 @@ export default function ProblemsCounterWidget(): React.JSX.Element {
         title={EmptyState.title}
         subtitle={EmptyState.subtitle}
       />
+      {ShowWarning && Errors !== undefined && (
+        <UpdateWarningItem errors={Errors} />
+      )}
       {Tiles?.map(({ meta, count }) => (
         <Widget.List.Item
           key={meta.value}

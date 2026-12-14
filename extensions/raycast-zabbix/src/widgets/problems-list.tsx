@@ -14,6 +14,7 @@ import {
 } from "@raycast/api";
 import { useLocalStorage } from "@raycast/utils";
 import { useProblemsData } from "./useProblemsData";
+import { UpdateWarningItem } from "./update-warning";
 
 /* Max items a Widget.List shows */
 const MaxItems = 12;
@@ -117,6 +118,11 @@ export default function ProblemsWidget(): React.JSX.Element {
     return Data.filter((v) => v.lastEvent?.acknowledged === "0");
   }, [Data, ShowAck]);
 
+  /* Show Warning when some Servers failed but problems are retained */
+  const ShowWarning = React.useMemo(() => {
+    return !!Errors?.length && !!Items?.length;
+  }, [Errors, Items]);
+
   /* Empty State text */
   const EmptyState = React.useMemo(() => {
     if (!ZabbixServer?.length)
@@ -169,7 +175,10 @@ export default function ProblemsWidget(): React.JSX.Element {
         title={EmptyState.title}
         subtitle={EmptyState.subtitle}
       />
-      {Items?.slice(0, MaxItems).map((item) => (
+      {ShowWarning && Errors !== undefined && (
+        <UpdateWarningItem errors={Errors} />
+      )}
+      {Items?.slice(0, ShowWarning ? MaxItems - 1 : MaxItems).map((item) => (
         <ProblemWidgetItem
           key={`${item.server_uuid}:${item.triggerid}`}
           item={item}
