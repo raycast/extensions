@@ -6,13 +6,49 @@ import { responseCharts, selectSites } from "../utils/widget-data";
 
 const MAX_CHART_POINTS = 120;
 
-function sampleChartPoints<T>(points: T[]): T[] {
+function sampleChartPoints<T extends { value: number | null }>(points: T[]): T[] {
   if (points.length <= MAX_CHART_POINTS) return points;
-  // Keep both ends of the series instead of letting Raycast discard the older readings.
-  return Array.from(
-    { length: MAX_CHART_POINTS },
-    (_, index) => points[Math.round((index * (points.length - 1)) / (MAX_CHART_POINTS - 1))],
+
+  const gapCount = points.reduce(
+    (count, point, index) => count + Number(point.value === null && index > 0 && points[index - 1].value !== null),
+    0,
   );
+  // Reserve room for breaks, then keep each bucket's highest real reading.
+  const bucketCount = MAX_CHART_POINTS - Math.min(gapCount, MAX_CHART_POINTS / 2) - 2;
+  const lastIndex = points.length - 1;
+  const selected = [0];
+  for (let bucket = 0; bucket < bucketCount; bucket++) {
+    const start = 1 + Math.floor((bucket * (lastIndex - 1)) / bucketCount);
+    const end = 1 + Math.floor(((bucket + 1) * (lastIndex - 1)) / bucketCount);
+    let peakIndex: number | undefined;
+    let peak = -Infinity;
+    for (let index = start; index < end; index++) {
+      const value = points[index].value;
+      if (value !== null && value > peak) {
+        peak = value;
+        peakIndex = index;
+      }
+    }
+    if (peakIndex !== undefined) selected.push(peakIndex);
+  }
+  selected.push(lastIndex);
+
+  // Never join two retained readings across a missing interval.
+  const result = [points[0]];
+  for (let index = 1; index < selected.length; index++) {
+    const previous = selected[index - 1];
+    const current = selected[index];
+    if (points[previous].value !== null && points[current].value !== null) {
+      for (let skipped = previous + 1; skipped < current; skipped++) {
+        if (points[skipped].value === null) {
+          result.push(points[skipped]);
+          break;
+        }
+      }
+    }
+    result.push(points[current]);
+  }
+  return result;
 }
 
 function monitorStatus(
