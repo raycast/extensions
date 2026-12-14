@@ -8,6 +8,32 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "touchdrop-b2b-postcards",
+    title: "TouchDrop B2B Postcards",
+    description:
+      "Generate print-ready DL and US Jumbo postcard previews for Shopify stores, estimate win-back ROI across AU, UK, US, and NL, and draft direct-mail campaigns with no sign-in or API key required. Tool calls only create previews and campaign drafts and never charge money or mail cards. Official server run by TouchDrop (TOUCHDROP MAIL PTY LTD). Hosted Streamable HTTP server at https://touchdrop-studio-v3-829732776334.us-central1.run.app/mcp/b2b with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://touchdrop.co/favicon.png",
+    homepage: "https://touchdrop.co",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://touchdrop-studio-v3-829732776334.us-central1.run.app/mcp/b2b"],
+    },
+    remoteUrl: "https://touchdrop-studio-v3-829732776334.us-central1.run.app/mcp/b2b",
+  },
+  {
+    name: "touchdrop-b2c-postcards",
+    title: "TouchDrop B2C Postcards",
+    description:
+      "Design and prepare printed personal postcards for birthdays, holidays, thank-you notes, anniversaries, and travel with custom artwork and a personal note, check flat domestic postage for US, UK, NL, EU, and AU, and generate a hosted browser checkout link. No account or API key required; tool calls never charge money or mail a card until you pay on the checkout page. Official server run by TouchDrop (TOUCHDROP MAIL PTY LTD). Hosted Streamable HTTP server at https://touchdrop-studio-v3-829732776334.us-central1.run.app/mcp/b2c with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://touchdrop.co/favicon.png",
+    homepage: "https://touchdrop.co",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://touchdrop-studio-v3-829732776334.us-central1.run.app/mcp/b2c"],
+    },
+    remoteUrl: "https://touchdrop-studio-v3-829732776334.us-central1.run.app/mcp/b2c",
+  },
+  {
     name: "peeve",
     title: "Peeve",
     description:
