@@ -108,8 +108,8 @@ export async function changeConnection(
   const connect = action === "connect";
   const toast = await showToast({
     style: Toast.Style.Animated,
-    title: connect ? "Connecting…" : "Disconnecting…",
-    message: device.name,
+    title: connect ? "Connecting..." : "Disconnecting...",
+    message: device.name || device.macAddress,
   });
   let succeeded = false;
   try {
