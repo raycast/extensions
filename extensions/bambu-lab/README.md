@@ -42,7 +42,9 @@ Enable **LAN Mode Only** on the printer. Open **Manage Printer** or **Print File
 
 Use this connection when the printer stays connected to Bambu Cloud and Bambu Handy. In **Manage Printer**, choose **Add Cloud Printer** and sign in with the email and password of your Bambu Lab account. If you signed up with Google, Apple, or Facebook, leave the password empty. When Bambu asks for verification, it emails you a code to enter in the same form. Then pick the printer from your account.
 
-Raycast stores the sign-in token on your Mac. To use another account, open **Edit Printer** on a cloud printer and choose **Sign out of Bambu Cloud**.
+Raycast stores a sign-in token for each account on your Mac. To add printers from more than one account, choose **Sign in to Another Account** in the same form, then pick the account above the printer list. **Sign out** of an account removes its token and the cached status of its printers.
+
+To move a printer between LAN and Bambu Cloud, open **Edit Printer** and choose **Switch to Bambu Cloud** or **Switch to LAN Connection**. The printer keeps its place in your widgets.
 
 A cloud printer reports the same status, temperatures, and AMS colors as a LAN printer. Current Bambu Lab firmware accepts only the light command from third-party apps through the cloud, so Pause, Resume, Stop, and Preheat are hidden for cloud printers. **Print File** copies files over the local network and lists LAN printers only.
 

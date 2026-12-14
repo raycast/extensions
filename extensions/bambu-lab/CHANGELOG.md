@@ -3,6 +3,8 @@
 ## [Bambu Cloud Connection] - {PR_MERGE_DATE}
 
 - Add printers through **Bambu Cloud** with **Add Cloud Printer**, so a printer does not need **LAN Mode Only**. Sign in with your Bambu Lab account email and password, or with a code that Bambu emails you, then pick the printer from your account.
+- Sign in to more than one Bambu Lab account and add printers from each.
+- Move a printer between LAN and Bambu Cloud from **Edit Printer** without losing its widget selection.
 - Cloud printers show status, temperatures, print progress, and AMS colors in **Manage Printer** and in all widgets.
 - Cloud printers offer only the light control, because current firmware rejects other commands from third-party apps through the cloud. **Print File** lists LAN printers only.
 

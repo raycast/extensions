@@ -4,13 +4,15 @@ import { useRef, useState } from "react";
 import {
   CloudRegion,
   CloudSession,
-  getCloudSession,
+  getCloudSessions,
   listCloudDevices,
   signIn,
   signInWithCode,
   signOutOfCloud,
 } from "./utils/cloud";
-import { savePrinter } from "./utils/printers";
+import { PrinterForm } from "./printer-list";
+import { removeCachedPrinterPreview } from "./utils/printer-status-cache";
+import { getPrinters, savePrinter } from "./utils/printers";
 import { Printer } from "./utils/types";
 
 interface SignInValues {
@@ -20,7 +22,7 @@ interface SignInValues {
   code: string;
 }
 
-function CloudSignInForm({ onSignedIn }: { onSignedIn: () => void }) {
+function CloudSignInForm({ onSignedIn }: { onSignedIn: (username: string) => void }) {
   const [codeSent, setCodeSent] = useState(false);
   const isSubmitting = useRef(false);
   const { handleSubmit, itemProps } = useForm<SignInValues>({
@@ -35,9 +37,10 @@ function CloudSignInForm({ onSignedIn }: { onSignedIn: () => void }) {
       const toast = await showToast({ style: Toast.Style.Animated, title: "Signing In…" });
       try {
         const cloudRegion = region as CloudRegion;
-        if (codeSent) {
-          await signInWithCode(cloudRegion, email.trim(), code.trim());
-        } else if ((await signIn(cloudRegion, email.trim(), password)) === "code-sent") {
+        const username = codeSent
+          ? await signInWithCode(cloudRegion, email.trim(), code.trim())
+          : (await signIn(cloudRegion, email.trim(), password)).username;
+        if (!username) {
           setCodeSent(true);
           toast.style = Toast.Style.Success;
           toast.title = "Verification Code Sent";
@@ -45,7 +48,7 @@ function CloudSignInForm({ onSignedIn }: { onSignedIn: () => void }) {
           return;
         }
         await toast.hide();
-        onSignedIn();
+        onSignedIn(username);
       } catch (error) {
         await showFailureToast(error, { title: "Could Not Sign In" });
       } finally {
@@ -71,6 +74,7 @@ function CloudSignInForm({ onSignedIn }: { onSignedIn: () => void }) {
       <Form.TextField title="Email" placeholder="you@example.com" {...itemProps.email} />
       <Form.PasswordField
         title="Password"
+        placeholder="Bambu Lab account password"
         info="Leave empty if you sign in with Google, Apple or Facebook. Bambu will email you a code instead."
         {...itemProps.password}
       />
@@ -87,17 +91,27 @@ interface DeviceValues {
 
 function CloudDeviceForm({
   session,
+  accounts,
   printer,
+  onAccountChange,
   onSaved,
+  closeParent,
+  onSignedIn,
   onSignedOut,
 }: {
   session: CloudSession;
+  accounts: CloudSession[];
   printer?: Printer;
+  onAccountChange: (username: string) => void;
   onSaved: () => void;
+  closeParent?: () => void;
+  onSignedIn: (username: string) => void;
   onSignedOut: () => void;
 }) {
-  const { pop } = useNavigation();
+  const { pop, push } = useNavigation();
   const isSaving = useRef(false);
+  // A saved cloud printer stays selectable in its own account even when the cloud no longer lists it.
+  const keepsMissingPrinter = printer?.connection === "cloud" && printer.cloudUsername === session.username;
   const { handleSubmit, itemProps, setValue, values } = useForm<DeviceValues>({
     initialValues: {
       serialNumber: printer?.serialNumber ?? "",
@@ -123,6 +137,7 @@ function CloudDeviceForm({
           printer?.id,
         );
         onSaved();
+        closeParent?.();
         pop();
       } catch (error) {
         await showFailureToast(error, { title: "Could Not Save Printer" });
@@ -132,9 +147,14 @@ function CloudDeviceForm({
     },
   });
 
-  const { data: devices, isLoading } = usePromise(listCloudDevices, [session], {
+  const {
+    data: devices,
+    isLoading,
+    revalidate,
+  } = usePromise(listCloudDevices, [session], {
     onData: (list) => {
-      if (!values.serialNumber && list[0]) setValue("serialNumber", list[0].dev_id);
+      const known = list.some(({ dev_id }) => dev_id === values.serialNumber);
+      if (!known && !keepsMissingPrinter) setValue("serialNumber", list[0]?.dev_id ?? "");
     },
     onError: (error) => {
       void showFailureToast(error, { title: "Could Not Load Printers" });
@@ -148,19 +168,53 @@ function CloudDeviceForm({
       actions={
         <ActionPanel>
           <Action.SubmitForm title={printer ? "Save Printer" : "Add Printer"} onSubmit={handleSubmit} />
+          <Action title="Reload Printers" icon={Icon.ArrowClockwise} onAction={revalidate} />
           <Action
-            title="Sign out of Bambu Cloud"
+            title="Sign in to Another Account"
+            icon={Icon.AddPerson}
+            onAction={() =>
+              push(
+                <CloudSignInForm
+                  onSignedIn={(username) => {
+                    onSignedIn(username);
+                    pop();
+                  }}
+                />,
+              )
+            }
+          />
+          {printer?.connection === "cloud" && (
+            <Action
+              title="Switch to LAN Connection"
+              icon={Icon.Network}
+              onAction={() => push(<PrinterForm printer={printer} onSaved={onSaved} closeParent={pop} />)}
+            />
+          )}
+          <Action
+            title={`Sign out of ${session.email}`}
             icon={Icon.Logout}
+            style={Action.Style.Destructive}
             onAction={async () => {
-              await signOutOfCloud();
+              const printers = await getPrinters();
+              printers
+                .filter(({ cloudUsername }) => cloudUsername === session.username)
+                .forEach(removeCachedPrinterPreview);
+              await signOutOfCloud(session.username);
               onSignedOut();
             }}
           />
         </ActionPanel>
       }
     >
+      {accounts.length > 1 && (
+        <Form.Dropdown id="account" title="Account" value={session.username} onChange={onAccountChange}>
+          {accounts.map(({ username, email }) => (
+            <Form.Dropdown.Item key={username} value={username} title={email} />
+          ))}
+        </Form.Dropdown>
+      )}
       <Form.Dropdown title="Printer" {...itemProps.serialNumber}>
-        {printer && !devices?.some(({ dev_id }) => dev_id === printer.serialNumber) && (
+        {printer && keepsMissingPrinter && !devices?.some(({ dev_id }) => dev_id === printer.serialNumber) && (
           <Form.Dropdown.Item value={printer.serialNumber} title={`${printer.name} · Not in This Account`} />
         )}
         {devices?.map(({ dev_id, name, dev_product_name, online }) => (
@@ -177,27 +231,43 @@ function CloudDeviceForm({
   );
 }
 
-export function CloudPrinterForm({ printer, onSaved }: { printer?: Printer; onSaved: () => void }) {
-  const { data: session, isLoading, revalidate } = usePromise(getCloudSession);
-  if (isLoading) return <Form isLoading />;
-  if (!session)
-    return (
-      <CloudSignInForm
-        onSignedIn={() => {
-          onSaved();
-          revalidate();
-        }}
-      />
-    );
+export function CloudPrinterForm({
+  printer,
+  onSaved,
+  closeParent,
+}: {
+  printer?: Printer;
+  onSaved: () => void;
+  /** Closes the form that opened this one, so saving returns to the printer list. */
+  closeParent?: () => void;
+}) {
+  const { data: sessions, isLoading, revalidate } = usePromise(getCloudSessions);
+  const [username, setUsername] = useState(printer?.cloudUsername);
+  if (isLoading && !sessions) return <Form isLoading />;
+
+  // Account changes also change which printers have a session, so the list refreshes too.
+  function onAccountsChanged() {
+    onSaved();
+    revalidate();
+  }
+  function onSignedIn(signedIn: string) {
+    setUsername(signedIn);
+    onAccountsChanged();
+  }
+
+  const accounts = Object.values(sessions ?? {});
+  const session = (username && sessions?.[username]) || accounts[0];
+  if (!session) return <CloudSignInForm onSignedIn={onSignedIn} />;
   return (
     <CloudDeviceForm
       session={session}
+      accounts={accounts}
       printer={printer}
+      onAccountChange={setUsername}
       onSaved={onSaved}
-      onSignedOut={() => {
-        onSaved();
-        revalidate();
-      }}
+      closeParent={closeParent}
+      onSignedIn={onSignedIn}
+      onSignedOut={onAccountsChanged}
     />
   );
 }

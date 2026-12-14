@@ -7,6 +7,8 @@ export interface CloudSession {
   region: CloudRegion;
   username: string;
   token: string;
+  /** Shown to tell accounts apart; the username is only a numeric ID. */
+  email: string;
 }
 
 export interface CloudDevice {
@@ -16,7 +18,7 @@ export interface CloudDevice {
   dev_product_name?: string;
 }
 
-const SESSION_KEY = "cloud-session";
+const SESSIONS_KEY = "cloud-sessions";
 
 function apiHost(region: CloudRegion) {
   return region === "china" ? "https://api.bambulab.cn" : "https://api.bambulab.com";
@@ -58,30 +60,34 @@ export function usernameFromToken(token: string): string | undefined {
   }
 }
 
-async function saveSession(region: CloudRegion, token: string) {
+async function saveSession(region: CloudRegion, token: string, email: string): Promise<string> {
   let username = usernameFromToken(token);
   if (!username) {
     const { data } = await request(region, "/v1/design-user-service/my/preference", { token });
     if (data.uid !== undefined && data.uid !== null) username = `u_${data.uid}`;
   }
   if (!username) throw new Error("Bambu Cloud did not return the account ID.");
-  const session: CloudSession = { region, username, token };
-  await LocalStorage.setItem(SESSION_KEY, JSON.stringify(session));
-  return session;
+  const sessions = await getCloudSessions();
+  sessions[username] = { region, username, token, email };
+  await LocalStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions));
+  return username;
 }
 
-export async function getCloudSession(): Promise<CloudSession | undefined> {
-  const value = await LocalStorage.getItem<string>(SESSION_KEY);
-  if (!value) return undefined;
+/** Signed-in accounts, keyed by MQTT username. */
+export async function getCloudSessions(): Promise<Record<string, CloudSession>> {
+  const value = await LocalStorage.getItem<string>(SESSIONS_KEY);
+  if (!value) return {};
   try {
     return JSON.parse(value);
   } catch {
-    return undefined;
+    return {};
   }
 }
 
-export function signOutOfCloud() {
-  return LocalStorage.removeItem(SESSION_KEY);
+export async function signOutOfCloud(username: string) {
+  const sessions = await getCloudSessions();
+  delete sessions[username];
+  await LocalStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions));
 }
 
 // shortcut: email codes only; accounts that sign in with a phone number need the SMS endpoint on bambulab.cn.
@@ -93,14 +99,14 @@ async function sendEmailCode(region: CloudRegion, email: string) {
 }
 
 /**
- * Signs in with a password. Returns "code-sent" when Bambu asks for a verification code,
+ * Signs in with a password and returns the account's username. Returns no username when Bambu asks for a verification code,
  * which it emails to the account. Accounts without a password (Google, Apple, Facebook)
  * go straight to the code.
  */
-export async function signIn(region: CloudRegion, email: string, password: string): Promise<"signed-in" | "code-sent"> {
+export async function signIn(region: CloudRegion, email: string, password: string): Promise<{ username?: string }> {
   if (!password) {
     await sendEmailCode(region, email);
-    return "code-sent";
+    return {};
   }
 
   const { status, data } = await request(region, "/v1/user-service/user/login", {
@@ -110,18 +116,17 @@ export async function signIn(region: CloudRegion, email: string, password: strin
   if (status !== 200) throw new Error(`Bambu Cloud refused the sign-in (HTTP ${status}).`);
 
   if (typeof data.accessToken === "string" && data.accessToken) {
-    await saveSession(region, data.accessToken);
-    return "signed-in";
+    return { username: await saveSession(region, data.accessToken, email) };
   }
   // "tfa" accounts can also sign in with an emailed code, which avoids the website's CSRF flow.
   if (data.loginType === "verifyCode" || data.loginType === "tfa") {
     await sendEmailCode(region, email);
-    return "code-sent";
+    return {};
   }
   throw new Error("Bambu Cloud answered the sign-in with an unknown login type.");
 }
 
-export async function signInWithCode(region: CloudRegion, email: string, code: string) {
+export async function signInWithCode(region: CloudRegion, email: string, code: string): Promise<string> {
   const { status, data } = await request(region, "/v1/user-service/user/login", { body: { account: email, code } });
   if (status === 400 && data.code === 1) {
     await sendEmailCode(region, email);
@@ -132,7 +137,7 @@ export async function signInWithCode(region: CloudRegion, email: string, code: s
   if (status !== 200 || typeof data.accessToken !== "string") {
     throw new Error(`Bambu Cloud refused the code (HTTP ${status}).`);
   }
-  await saveSession(region, data.accessToken);
+  return saveSession(region, data.accessToken, email);
 }
 
 export async function listCloudDevices(session: CloudSession): Promise<CloudDevice[]> {

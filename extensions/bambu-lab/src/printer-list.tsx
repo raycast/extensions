@@ -31,8 +31,17 @@ import {
 import { getPrinters, removePrinter, savePrinter } from "./utils/printers";
 import { Printer, PrinterSettings, PrinterStatus } from "./utils/types";
 
-function PrinterForm({ printer, onSaved }: { printer?: Printer; onSaved: () => void }) {
-  const { pop } = useNavigation();
+export function PrinterForm({
+  printer,
+  onSaved,
+  closeParent,
+}: {
+  printer?: Printer;
+  onSaved: () => void;
+  /** Closes the form that opened this one, so saving returns to the printer list. */
+  closeParent?: () => void;
+}) {
+  const { pop, push } = useNavigation();
   const isSaving = useRef(false);
   const required = (value: string | undefined) => (value?.trim() ? undefined : "This field is required.");
   const { handleSubmit, itemProps } = useForm<PrinterSettings>({
@@ -59,6 +68,7 @@ function PrinterForm({ printer, onSaved }: { printer?: Printer; onSaved: () => v
           printer?.id,
         );
         onSaved();
+        closeParent?.();
         pop();
       } catch (error) {
         await showFailureToast(error, { title: "Could Not Save Printer" });
@@ -74,6 +84,13 @@ function PrinterForm({ printer, onSaved }: { printer?: Printer; onSaved: () => v
       actions={
         <ActionPanel>
           <Action.SubmitForm title={printer ? "Save Printer" : "Add Printer"} onSubmit={handleSubmit} />
+          {printer && printer.connection !== "cloud" && (
+            <Action
+              title="Switch to Bambu Cloud"
+              icon={Icon.Cloud}
+              onAction={() => push(<CloudPrinterForm printer={printer} onSaved={onSaved} closeParent={pop} />)}
+            />
+          )}
         </ActionPanel>
       }
     >
