@@ -8,7 +8,7 @@ type Answer = Record<string, unknown>;
 
 export default function Command(props: LaunchProps<{ arguments: Arguments.Lookup }>) {
   const { apiKey } = getPreferenceValues<Preferences.Lookup>();
-  const target = props.arguments.target.trim();
+  const target = hostOf(props.arguments.target.trim());
   const { data, error, isLoading } = useFetch<Answer>(`${API}/${encodeURIComponent(target)}`, {
     headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : undefined,
     parseResponse: parseAnswer,
@@ -20,6 +20,9 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Lookup
   if (error) {
     markdown += error.message;
   } else if (data) {
+    if (data.is_bogon === true) {
+      markdown += "A private or reserved address, which no network on the internet routes to.\n\n";
+    }
     markdown += "```json\n" + json + "\n```";
   }
   return (
@@ -39,15 +42,17 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Lookup
 }
 
 // Fields lists every value the answer carries, one level of nesting flattened ("Location Country"),
-// so a field a plan gains or loses shows or goes without a release.
+// so a field a plan gains or loses shows or goes without a release. An empty value gets no row.
 function Fields(props: { answer: Answer }) {
   const rows: { title: string; text: string }[] = [];
   for (const [key, value] of Object.entries(props.answer)) {
     if (value !== null && typeof value === "object" && !Array.isArray(value)) {
       for (const [inner, innerValue] of Object.entries(value)) {
-        pushRow(rows, `${label(key)} ${label(inner)}`, innerValue);
+        if (!isEmpty(inner, innerValue)) {
+          pushRow(rows, `${label(key)} ${label(inner)}`, innerValue);
+        }
       }
-    } else {
+    } else if (!isEmpty(key, value)) {
       pushRow(rows, label(key), value);
     }
   }
@@ -60,6 +65,11 @@ function Fields(props: { answer: Answer }) {
   );
 }
 
+// isEmpty is true of a field the answer has no value for: an empty string, or AS 0, which is no AS.
+function isEmpty(key: string, value: unknown): boolean {
+  return value === "" || (key === "asn" && value === 0);
+}
+
 function pushRow(rows: { title: string; text: string }[], title: string, value: unknown) {
   if (typeof value === "boolean") {
     rows.push({ title: title, text: value ? "Yes" : "No" });
@@ -70,6 +80,18 @@ function pushRow(rows: { title: string; text: string }[], title: string, value: 
       title: title,
       text: value.map((v) => (typeof v === "object" ? JSON.stringify(v) : String(v))).join(", "),
     });
+  }
+}
+
+// hostOf reads a pasted link as its host, so https://github.com/foo looks up github.com.
+function hostOf(target: string): string {
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(target)) {
+    return target;
+  }
+  try {
+    return new URL(target).hostname.replace(/^\[(.*)\]$/, "$1");
+  } catch {
+    return target;
   }
 }
 

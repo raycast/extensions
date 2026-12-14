@@ -2,8 +2,10 @@
 
 Look up an IP address, an ASN or a domain with [InternetData](https://internetdata.io), from Raycast.
 
-Type `8.8.8.8`, `2001:4860:4860::8888`, `AS15169` or `github.com` after the command. With no key, each answer carries what InternetData's free plan answers: an address's country, network, reverse DNS, Tor and relays; an AS's registration; whether a domain is registered and which record types it has. Each answer opens on its page on internetdata.io.
+InternetData is free to start, with paid plans. With no key or a free one, an answer carries the core fields: an address's country, network, reverse DNS, Tor, relays and anycast; an AS's registration; whether a domain is registered and which record types it has. The company, the abuse contact and the VPN, proxy, hosting, carrier and satellite flags need the paid Data plan. The plans are on the [pricing page](https://internetdata.io/pricing).
+
+Type `8.8.8.8`, `2001:4860:4860::8888`, `AS15169` or `github.com` after the command, or paste a link to look up its host. Each answer opens on its page on internetdata.io.
 
 ## API Key
 
-The key is optional. With one, each lookup answers your plan's fields too. Create a key at [app.internetdata.io](https://app.internetdata.io), then paste it into the extension's preferences in Raycast.
+The key is optional. A free key answers the core fields on its quota, and a Data plan's key answers every field. Create a key at [app.internetdata.io](https://app.internetdata.io), then paste it into the extension's preferences in Raycast.
