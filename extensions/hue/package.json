@@ -80,8 +80,19 @@
     {
       "name": "rooms-and-zones",
       "title": "Hue Rooms and Zones",
-      "description": "Your rooms and zones, with whether their lights are on and how bright",
-      "interval": "15m"
+      "description": "Your rooms and zones, and lights you choose, with whether they are on and how bright",
+      "interval": "15m",
+      "preferences": [
+        {
+          "name": "lights",
+          "title": "Lights",
+          "description": "Lights to show first, each switched on or off with one click. Light names as in the Hue app, separated by commas.",
+          "placeholder": "Desk Lamp, Hue Go",
+          "type": "textfield",
+          "default": {},
+          "required": false
+        }
+      ]
     }
   ],
   "preferences": [

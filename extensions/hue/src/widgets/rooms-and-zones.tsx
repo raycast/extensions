@@ -1,11 +1,28 @@
-import { Action, ActionPanel, Color, Icon, launchCommand, LaunchType, showToast, Toast, Widget } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Color,
+  getPreferenceValues,
+  Icon,
+  launchCommand,
+  LaunchType,
+  showToast,
+  Toast,
+  Widget,
+} from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useEffect } from "react";
 import { createHueClient, loadBridgeConfig } from "../lib/hueBridge";
 import HueClient, { UnauthorizedError } from "../lib/HueClient";
+import type { Light } from "../lib/types";
 import { byName } from "../helpers/collections";
 import { logError } from "../helpers/errors";
-import { getColorsFromGroup, getGroupedLightFromGroup, getLightsFromGroup } from "../helpers/hueResources";
+import {
+  getColorFromLight,
+  getColorsFromGroup,
+  getGroupedLightFromGroup,
+  getLightsFromGroup,
+} from "../helpers/hueResources";
 import { getGroupedLightId, Resources } from "../helpers/tools";
 
 // A card shows up to 12 items.
@@ -20,6 +37,8 @@ export const LOAD_DEADLINE_MS = 20_000;
 export type GroupRow = {
   id: string;
   name: string;
+  // Set on a row for one light the widget's Lights preference names; clicking it switches the light.
+  lightId?: string;
   groupedLightId?: string;
   on: boolean;
   brightness?: number;
@@ -52,6 +71,31 @@ export function getGroupRows({ rooms, zones, lights }: Pick<Resources, "rooms" |
       lightsOn: groupLights.filter((light) => light.on.on).length,
     };
   });
+}
+
+// The Lights preference: light names separated by commas, matched case-insensitively on the whole trimmed name.
+export const parseLightNames = (value = "") =>
+  value
+    .split(",")
+    .map((name) => name.trim().toLowerCase())
+    .filter(Boolean);
+
+// The named lights, in the preference's order. A name that matches no light is left out.
+export function getLightRows({ lights }: Pick<Resources, "lights">, names: string[]): GroupRow[] {
+  return names.flatMap((name) =>
+    lights
+      .filter((light) => light.metadata.name.trim().toLowerCase() === name)
+      .map((light) => ({
+        id: light.id,
+        name: light.metadata.name,
+        lightId: light.id,
+        on: light.on.on,
+        brightness: light.on.on && light.dimming ? Math.max(1, Math.round(light.dimming.brightness)) : undefined,
+        color: getColorFromLight(light),
+        lightCount: 1,
+        lightsOn: light.on.on ? 1 : 0,
+      })),
+  );
 }
 
 export function getStateText({ on, brightness, lightCount }: GroupRow): string {
@@ -112,15 +156,19 @@ const withHueClient = <T,>(run: (client: HueClient) => Promise<T>) =>
 let pendingLoad: Promise<CardData> | undefined;
 
 // Never throws, so the card shows a fixed empty state instead of an error.
-export async function loadCardData(deadlineMs = LOAD_DEADLINE_MS): Promise<CardData> {
+export async function loadCardData(deadlineMs = LOAD_DEADLINE_MS, lightNames: string[] = []): Promise<CardData> {
   let timer: NodeJS.Timeout | undefined;
   const deadline = new Promise<CardData>((resolve) => {
     timer = setTimeout(() => resolve({ status: "unreachable" }), deadlineMs);
   });
-  pendingLoad ??= withHueClient(async (client): Promise<CardData> => ({
-    status: "ok",
-    rows: getGroupRows(await client.getResources()),
-  }))
+  pendingLoad ??= withHueClient(async (client): Promise<CardData> => {
+    const resources = await client.getResources();
+    // The chosen lights come first, so a narrow card still shows them.
+    return {
+      status: "ok",
+      rows: [...getLightRows(resources, lightNames), ...getGroupRows(resources)].slice(0, MAX_ROWS),
+    };
+  })
     .catch((error): CardData => {
       if (error instanceof NotSetUpError) return { status: "notSetUp" };
       logError(error);
@@ -137,6 +185,10 @@ export async function loadCardData(deadlineMs = LOAD_DEADLINE_MS): Promise<CardD
 // Sends the state the action names, whatever the bridge reports now, to the group's grouped light, as Control Groups does.
 export const setGroupOn = (groupedLightId: string, on: boolean) =>
   withHueClient((client) => client.updateGroupedLight({ id: groupedLightId }, { on: { on } }));
+
+// updateLight reads only the light's id.
+export const setLightOn = (lightId: string, on: boolean) =>
+  withHueClient((client) => client.updateLight({ id: lightId } as Light, { on: { on } }));
 
 // The bridge_home grouped light holds every light, as Control Group's allLights uses it.
 export const turnOffAllLights = () =>
@@ -195,10 +247,17 @@ const EMPTY_STATES = {
 } as const;
 
 const openControlGroups = () => launchCommand({ name: "controlGroups", type: LaunchType.UserInitiated });
+const openControlLights = () => launchCommand({ name: "controlLights", type: LaunchType.UserInitiated });
 
 export default function RoomsAndZones() {
-  // loadCardData's argument is the deadline, so the hook passes none.
-  const { data, isLoading, revalidate, mutate } = useCachedPromise(() => loadCardData(), []);
+  const preference: unknown = getPreferenceValues<Preferences.Widgets.RoomsAndZones>().lights;
+  // A textfield without a default can read as something other than a string.
+  const lights = typeof preference === "string" ? preference : "";
+  // The default deadline; the preference's string is the argument, so the hook loads again when it changes.
+  const { data, isLoading, revalidate, mutate } = useCachedPromise(
+    (lights: string) => loadCardData(undefined, parseLightNames(lights)),
+    [lights],
+  );
 
   useEffect(() => {
     const timer = setInterval(() => void revalidate(), VISIBLE_REFRESH_MS);
@@ -238,7 +297,38 @@ export default function RoomsAndZones() {
     >
       <Widget.EmptyState {...EMPTY_STATES[data?.status ?? "ok"]} />
       {rows.map((row) => {
-        const { groupedLightId } = row;
+        const { groupedLightId, lightId } = row;
+        const switchRowOf = (on: boolean) => (other: GroupRow) => (other.id === row.id ? switchRow(other, on) : other);
+        if (lightId !== undefined) {
+          const on = !row.on;
+          return (
+            <Widget.List.Item
+              key={row.id}
+              id={row.id}
+              title={row.name}
+              icon={{
+                value: {
+                  source: row.on ? Icon.LightBulb : Icon.LightBulbOff,
+                  tintColor: row.on ? (row.color ?? Color.Yellow) : Color.SecondaryText,
+                },
+                tooltip: row.on ? "On" : "Off",
+              }}
+              accessories={[{ text: getStateText(row) }]}
+              actions={
+                <ActionPanel>
+                  {/* First, so clicking the light switches it. */}
+                  <Action
+                    title={`Turn ${row.name} ${on ? "On" : "Off"}`}
+                    icon={on ? Icon.LightBulb : Icon.LightBulbOff}
+                    onAction={() => run(() => setLightOn(lightId, on), switchRowOf(on), on ? "on" : "off", row.name)}
+                  />
+                  <Action title="Open Control Lights" icon={Icon.LightBulb} onAction={openControlLights} />
+                  {refreshAction}
+                </ActionPanel>
+              }
+            />
+          );
+        }
         const switchActions =
           groupedLightId === undefined || row.lightCount === 0
             ? []
@@ -248,12 +338,7 @@ export default function RoomsAndZones() {
                   title={`Turn ${row.name} ${on ? "On" : "Off"}`}
                   icon={on ? Icon.LightBulb : Icon.LightBulbOff}
                   onAction={() =>
-                    run(
-                      () => setGroupOn(groupedLightId, on),
-                      (other) => (other.id === row.id ? switchRow(other, on) : other),
-                      on ? "on" : "off",
-                      row.name,
-                    )
+                    run(() => setGroupOn(groupedLightId, on), switchRowOf(on), on ? "on" : "off", row.name)
                   }
                 />
               ));

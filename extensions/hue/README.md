@@ -23,7 +23,10 @@ shows whether the group's lights are on and their brightness, and how many are o
 connects to the bridge the extension already linked with. It never links or looks for the bridge again. If the
 bridge isn't set up or doesn't answer, the card says so, and Open Control Groups links or reconnects it.
 
-- **Open Control Groups**: the card's and each row's first action
+To switch single lights with one click, name them in the widget's **Lights** preference, separated by commas, as in
+the Hue app. They come first on the card. Clicking one turns it on or off; its other action opens Control Lights.
+
+- **Open Control Groups**: the card's and each room's and zone's first action
 - **Turn [Room] On** and **Turn [Room] Off**: switch that room or zone on or off, whatever the card showed
 - **Turn All Lights off**: switches every light off
 - **Refresh**: reads the bridge again. The card also refreshes every 30 seconds while it's on screen, and every 15

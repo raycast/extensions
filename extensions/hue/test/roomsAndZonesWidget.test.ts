@@ -4,11 +4,14 @@ import {
   closeHueClient,
   closeHueClientWhenIdle,
   getGroupRows,
+  getLightRows,
   getStateText,
   GroupRow,
   loadCardData,
+  parseLightNames,
   runChange,
   setGroupOn,
+  setLightOn,
   switchRow,
   turnOffAllLights,
 } from "../src/widgets/rooms-and-zones";
@@ -107,6 +110,38 @@ it.each([
   expect(getStateText(row as GroupRow)).toBe(text);
 });
 
+describe("parseLightNames", () => {
+  it("splits on commas, trims, lowercases and drops empty names", () => {
+    expect(parseLightNames(" Desk Lamp ,, hue go,")).toEqual(["desk lamp", "hue go"]);
+    expect(parseLightNames("")).toEqual([]);
+    expect(parseLightNames()).toEqual([]);
+  });
+});
+
+describe("getLightRows", () => {
+  const [kitchen, , plug] = fixtures.lights;
+
+  it("lists the named lights in the preference's order, matching the whole name in any case", () => {
+    const rows = getLightRows(fixtures, parseLightNames("living room PLUG, Kitchen pendant, Kitchen"));
+    expect(rows.map(({ lightId }) => lightId)).toEqual([plug.id, kitchen.id]);
+  });
+
+  it("shows each light's own state, with brightness only while it is on", () => {
+    const off = { ...kitchen, on: { on: false } };
+    const on = { ...kitchen, on: { on: true }, dimming: { ...kitchen.dimming!, brightness: 0.2 } };
+    const [offRow] = getLightRows({ lights: [off] }, ["kitchen pendant"]);
+    const [onRow] = getLightRows({ lights: [on] }, ["kitchen pendant"]);
+    expect(offRow).toMatchObject({ id: kitchen.id, lightId: kitchen.id, on: false, lightCount: 1, lightsOn: 0 });
+    expect(getStateText(offRow)).toBe("Off");
+    expect(onRow).toMatchObject({ on: true, brightness: 1, lightsOn: 1 });
+    expect(getStateText(onRow)).toBe("1%");
+  });
+
+  it("leaves out names that match no light", () => {
+    expect(getLightRows(fixtures, ["no such light"])).toEqual([]);
+  });
+});
+
 describe("switchRow", () => {
   const row: GroupRow = { id: "a", name: "A", on: true, brightness: 40, lightCount: 3, lightsOn: 1 };
 
@@ -137,6 +172,16 @@ describe("loadCardData", () => {
     expect(await loadCardData()).toEqual({ status: "ok", rows: getGroupRows(fixtures) });
     expect(bridge.requests.map(({ method }) => method)).toEqual(Array(6).fill("GET"));
     expect(bridge.sessions).toHaveLength(1);
+  });
+
+  it("puts the named lights first and keeps 12 rows", async () => {
+    await link();
+    const names = parseLightNames("Office candle, Bedroom candle");
+    const card = await loadCardData(undefined, names);
+    expect(card).toEqual({
+      status: "ok",
+      rows: [...getLightRows(fixtures, names), ...getGroupRows(fixtures)].slice(0, 12),
+    });
   });
 
   it("reuses its session for later loads, and closes it with closeHueClient", async () => {
@@ -300,6 +345,13 @@ describe("actions", () => {
     expect(bridge.sessions).toHaveLength(1);
     const methods = bridge.requests.map(({ method }) => method);
     expect(methods).toEqual([...Array(6).fill("GET"), "PUT"]);
+  });
+
+  it.each([true, false])("setLightOn(%s) sends exactly that state to the light", async (on) => {
+    const bridge = await link();
+    const [light] = fixtures.lights;
+    await setLightOn(light.id, on);
+    expect(puts(bridge)).toEqual([{ path: `/clip/v2/resource/light/${light.id}`, body: { on: { on } } }]);
   });
 
   it("turnOffAllLights turns off the bridge_home grouped light", async () => {
