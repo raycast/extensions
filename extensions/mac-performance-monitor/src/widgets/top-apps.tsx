@@ -75,25 +75,18 @@ export default function TopApps() {
   const loader = usePromise(loadTopApps, [metric], { onError: () => {} });
   usePolling(loader.revalidate, cadenceToMs(prefs.refreshCadence));
 
-  // Loading only until the first result (data or an error) arrives
-  if (loader.data === undefined && loader.error === undefined) {
-    return <Widget.List isLoading={true} />;
-  }
-  let status: MonitorStatus | undefined = undefined;
-  if (loader.data !== undefined) {
-    status = loader.data.status;
-  }
-  const notice = widgetNotice(status, loader.error);
-  if (notice !== null || loader.data === undefined) {
-    return notice;
-  }
+  const cardActions = openCommandActions(info.command, info.commandTitle);
+  const hasResult = loader.data !== undefined || loader.error !== undefined;
+  const notice = hasResult ? widgetNotice(loader.data?.status, loader.error) : null;
+  const apps = notice === null && loader.data !== undefined ? loader.data.apps : [];
 
-  const apps = loader.data.apps;
-  const actions = openCommandActions(info.command, info.commandTitle);
+  const emptyTitle = notice !== null ? notice.title : "No app activity";
+  const emptySubtitle = notice !== null ? notice.subtitle : "No app is using this right now.";
+  const actions = notice !== null ? notice.actions : cardActions;
 
   return (
-    <Widget.List layout={Widget.List.Layout.Rows} isLoading={false} actions={actions}>
-      {apps.length === 0 && <Widget.EmptyState title="No app activity" subtitle="No app is using this right now." />}
+    <Widget.List layout={Widget.List.Layout.Rows} isLoading={loader.isLoading} actions={actions}>
+      <Widget.EmptyState title={emptyTitle} subtitle={emptySubtitle} />
       {apps.map((app) => (
         <Widget.List.Item
           key={app.appName}
@@ -101,7 +94,7 @@ export default function TopApps() {
           title={app.appName}
           icon={appIcon(app, info.icon)}
           accessories={[{ text: formatMetric(app, metric) }]}
-          actions={actions}
+          actions={cardActions}
         />
       ))}
     </Widget.List>

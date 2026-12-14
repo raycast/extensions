@@ -70,27 +70,21 @@ export default function HistoryCharts() {
   });
   usePolling(loader.revalidate, cadenceToMs(prefs.refreshCadence));
 
-  // Loading only until the first result (data or an error) arrives
-  if (loader.data === undefined && loader.error === undefined) {
-    return <Widget.Charts isLoading={true} />;
-  }
-  let status: MonitorStatus | undefined = undefined;
-  if (loader.data !== undefined) {
-    status = loader.data.status;
-  }
-  const notice = widgetNotice(status, loader.error);
-  if (notice !== null || loader.data === undefined) {
-    return notice;
-  }
-
-  const history = loader.data.history;
   const cardActions = openCommandActions("dashboard", "Performance Dashboard");
-  if (history.length === 0) {
-    return (
-      <Widget.Charts isLoading={false} actions={cardActions}>
-        <Widget.EmptyState title="No history yet" subtitle="Mac Performance Monitor hasn't recorded anything yet." />
-      </Widget.Charts>
-    );
+  const hasResult = loader.data !== undefined || loader.error !== undefined;
+  const notice = hasResult ? widgetNotice(loader.data?.status, loader.error) : null;
+  const history = notice === null && loader.data !== undefined ? loader.data.history : [];
+
+  let emptyTitle = "No history yet";
+  let emptySubtitle: string | undefined = "Mac Performance Monitor hasn't recorded anything yet.";
+  let actions = cardActions;
+  if (notice !== null) {
+    emptyTitle = notice.title;
+    emptySubtitle = notice.subtitle;
+    actions = notice.actions;
+  } else if (history.length > 0) {
+    emptyTitle = "No charts selected";
+    emptySubtitle = "Pick charts in the widget's preferences.";
   }
 
   //* Charts in the same order as the preferences
@@ -181,34 +175,27 @@ export default function HistoryCharts() {
     },
   ];
 
-  const shownCharts: ChartDefinition[] = [];
-  for (const chart of charts) {
-    if (chart.isShown) {
-      shownCharts.push(chart);
-    }
-  }
-
-  const latest = history[history.length - 1];
+  const shownCharts = history.length > 0 ? charts.filter((chart) => chart.isShown) : [];
+  const latest = history.length > 0 ? history[history.length - 1] : null;
 
   return (
-    <Widget.Charts isLoading={false} actions={cardActions}>
-      {shownCharts.length === 0 && (
-        <Widget.EmptyState title="No charts selected" subtitle="Pick charts in the widget's preferences." />
-      )}
-      {shownCharts.map((chart) => (
-        <Widget.Charts.Item
-          key={chart.id}
-          id={chart.id}
-          title={chart.title}
-          color={chart.color}
-          // Widget charts take times in milliseconds, the database stores seconds
-          points={history.map((p) => ({ time: p.timestamp * 1000, value: chart.value(p) }))}
-          min={chart.min}
-          max={chart.max}
-          accessories={[{ text: chart.format(chart.value(latest)), tooltip: "Latest" }]}
-          actions={openCommandActions(chart.command, chart.commandTitle)}
-        />
-      ))}
+    <Widget.Charts isLoading={loader.isLoading} actions={actions}>
+      <Widget.EmptyState title={emptyTitle} subtitle={emptySubtitle} />
+      {latest !== null &&
+        shownCharts.map((chart) => (
+          <Widget.Charts.Item
+            key={chart.id}
+            id={chart.id}
+            title={chart.title}
+            color={chart.color}
+            // Widget charts take times in milliseconds, the database stores seconds
+            points={history.map((p) => ({ time: p.timestamp * 1000, value: chart.value(p) }))}
+            min={chart.min}
+            max={chart.max}
+            accessories={[{ text: chart.format(chart.value(latest)), tooltip: "Latest" }]}
+            actions={openCommandActions(chart.command, chart.commandTitle)}
+          />
+        ))}
     </Widget.Charts>
   );
 }
