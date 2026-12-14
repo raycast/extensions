@@ -29,7 +29,7 @@ export default function ConvertTaskDatesCommand() {
   };
 
   return (
-    <List isLoading={isLoading}>
+    <List isLoading={isLoading} searchBarPlaceholder="Filter date formats">
       {error ? (
         <LoadErrorView error={error} onRetry={revalidate} />
       ) : (

@@ -14,10 +14,8 @@ export interface NoteChange {
 /** Collects the writes made inside `work`, as captured under the lock, for undo. */
 const recorder = new AsyncLocalStorage<NoteChange[]>();
 
-export async function recordChanges(work: () => Promise<void>): Promise<NoteChange[]> {
-  const changes: NoteChange[] = [];
-  await recorder.run(changes, work);
-  return changes;
+export function recordChanges(changes: NoteChange[], work: () => Promise<void>): Promise<void> {
+  return recorder.run(changes, work);
 }
 
 /** Runs `work` after every earlier write to `file` from this command has finished. */

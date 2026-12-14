@@ -229,7 +229,7 @@ export function closedToday(task: MarkdownTask, now = today()): boolean {
   return (task.status === "completed" && task.done === now) || (task.status === "cancelled" && task.cancelled === now);
 }
 
-function setMarker(line: string, field: DateField, value: string | null): string {
+function setMarker(line: string, field: DateField, value: string | null, format = lineFormat(line)): string {
   const without = line.replace(new RegExp(`\\s*${markerSource(field)}`, "u"), "");
   if (!value) return without;
   // Keep canonical order: start, scheduled, due, then created/done/cancelled.
@@ -237,7 +237,7 @@ function setMarker(line: string, field: DateField, value: string | null): string
     .map((f) => without.search(new RegExp(`\\s*${markerSource(f)}`, "u")))
     .filter((i) => i >= 0)
     .sort((a, b) => a - b)[0];
-  const token = ` ${dateToken(field, value, lineFormat(line))}`;
+  const token = ` ${dateToken(field, value, format)}`;
   return idx === undefined ? without.trimEnd() + token : without.slice(0, idx) + token + without.slice(idx);
 }
 
@@ -248,20 +248,20 @@ function setStatusChar(line: string, char: " " | "x" | "-"): string {
 /** Pure line edits, exported for tests. */
 export const lineEdits = {
   complete(line: string, on = today()): string {
-    return setMarker(setMarker(setStatusChar(line, "x"), "cancelled", null), "done", on);
+    return setMarker(setMarker(setStatusChar(line, "x"), "cancelled", null), "done", on, lineFormat(line));
   },
   cancel(line: string, on = today()): string {
-    return setMarker(setMarker(setStatusChar(line, "-"), "done", null), "cancelled", on);
+    return setMarker(setMarker(setStatusChar(line, "-"), "done", null), "cancelled", on, lineFormat(line));
   },
   reopen(line: string): string {
     return setMarker(setMarker(setStatusChar(line, " "), "done", null), "cancelled", null);
   },
-  setDate(line: string, field: "start" | "due", date: Date | null): string {
-    return setMarker(line, field, date ? toISO(date) : null);
+  setDate(line: string, field: "start" | "due", date: Date | null, format = lineFormat(line)): string {
+    return setMarker(line, field, date ? toISO(date) : null, format);
   },
   /** Sets Things' "When" as the scheduled date, clearing any older start date so the two never disagree. */
   setWhen(line: string, date: Date | null): string {
-    return setMarker(setMarker(line, "start", null), "scheduled", date ? toISO(date) : null);
+    return setMarker(setMarker(line, "start", null), "scheduled", date ? toISO(date) : null, lineFormat(line));
   },
   /** Adds or removes the #waiting tag. Removing it also clears the follow-up date so the task is active again. */
   setWaiting(line: string, waiting: boolean, followUp?: Date | null): string {

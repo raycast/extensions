@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
 import { DateTime } from "luxon";
+import { lineFormat } from "../../api/dateMarkers";
 import { TaskRoot } from "../../api/taskRoot";
 import {
   applyLineEdit,
@@ -38,7 +39,12 @@ export function EditTaskForm(props: {
       return;
     }
     const editLine = (line: string) =>
-      lineEdits.setDate(lineEdits.setWhen(lineEdits.setTitle(line, values.title), values.start), "due", values.due);
+      lineEdits.setDate(
+        lineEdits.setWhen(lineEdits.setTitle(line, values.title), values.start),
+        "due",
+        values.due,
+        lineFormat(line)
+      );
     // Close only after the write succeeds, so a failed save keeps the form and its input.
     const saved = await runUndoable({
       work: () =>

@@ -88,8 +88,11 @@ export function projectTag(task: MarkdownTask): List.Item.Accessory {
   return { tag: { value: task.note, color: Color.SecondaryText }, tooltip: task.relativePath };
 }
 
-/** Things 3 shortcuts: Cmd+S opens When, Cmd+T schedules Today, Cmd+R moves to Anytime. */
-export const SCHEDULE_SHORTCUT: Keyboard.Shortcut = Keyboard.Shortcut.Common.Save;
+/** Use a dedicated shortcut for Schedule; leave the standard Save shortcut alone. */
+export const SCHEDULE_SHORTCUT: Keyboard.Shortcut = {
+  macOS: { modifiers: ["cmd", "shift"], key: "s" },
+  Windows: { modifiers: ["ctrl", "shift"], key: "s" },
+};
 export const TODAY_SHORTCUT: Keyboard.Shortcut = {
   macOS: { modifiers: ["cmd"], key: "t" },
   Windows: { modifiers: ["ctrl"], key: "t" },

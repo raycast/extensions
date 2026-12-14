@@ -1,6 +1,6 @@
 import { Keyboard, showToast, Toast } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
-import { undoLast, withUndo } from "../../api/taskUndo";
+import { lastUndo, PartialTaskUpdateError, undoLast, withUndo } from "../../api/taskUndo";
 
 /** Undoes the most recent task change, then refreshes the list. */
 export async function undoAndReload(reload: () => Promise<void>): Promise<void> {
@@ -46,7 +46,27 @@ export async function runUndoable(opts: {
     });
     return true;
   } catch (error) {
-    await showFailureToast(error, { title: "Couldn't update task" });
+    if (error instanceof PartialTaskUpdateError) {
+      await showFailureToast(error, {
+        title: "Only Some Note Changes Were Saved",
+        primaryAction: {
+          title: "Undo Saved Changes",
+          onAction: async (toast) => {
+            if (lastUndo() !== error.entry) {
+              await showFailureToast(new Error("Undo the more recent change first."), {
+                title: "Couldn't undo this update",
+              });
+              return;
+            }
+            toast.hide();
+            await undoAndReload(opts.reload);
+          },
+        },
+      });
+      await opts.reload().catch(() => undefined);
+    } else {
+      await showFailureToast(error, { title: "Couldn't update task" });
+    }
     return false;
   }
 }

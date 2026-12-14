@@ -1,5 +1,5 @@
 import { promises as fs } from "fs";
-import { recordChanges, updateNote } from "./noteWrite";
+import { NoteChange, recordChanges, updateNote } from "./noteWrite";
 
 interface FileSnapshot {
   file: string;
@@ -16,20 +16,38 @@ const MAX_ENTRIES = 20;
 // Lives for the command session: undo covers changes made in the list you're looking at.
 const stack: UndoEntry[] = [];
 
-/**
- * Runs `work`, recording the notes it changes so the change can be undone. Each note's before and
- * after are taken inside its write lock, so a concurrent edit to the same note is never folded in.
- */
-export async function withUndo(label: string, work: () => Promise<void>): Promise<void> {
+export class PartialTaskUpdateError extends Error {
+  constructor(readonly entry: UndoEntry, readonly cause: unknown) {
+    super(cause instanceof Error ? cause.message : String(cause));
+    this.name = "PartialTaskUpdateError";
+  }
+}
+
+function addUndoEntry(label: string, changes: NoteChange[]): UndoEntry | undefined {
   const byFile = new Map<string, FileSnapshot>();
-  for (const change of await recordChanges(work)) {
+  for (const change of changes) {
     const first = byFile.get(change.file);
     byFile.set(change.file, { file: change.file, before: first?.before ?? change.before, after: change.after });
   }
-  const changed = [...byFile.values()].filter((f) => f.after !== f.before);
-  if (!changed.length) return;
-  stack.push({ label, files: changed });
+  const files = [...byFile.values()].filter((f) => f.after !== f.before);
+  if (!files.length) return undefined;
+  const entry = { label, files };
+  stack.push(entry);
   if (stack.length > MAX_ENTRIES) stack.shift();
+  return entry;
+}
+
+/** Retains the completed writes for undo even if a later write fails. */
+export async function withUndo(label: string, work: () => Promise<void>): Promise<void> {
+  const changes: NoteChange[] = [];
+  try {
+    await recordChanges(changes, work);
+  } catch (cause) {
+    const entry = addUndoEntry(`Partial update: ${label}`, changes);
+    if (entry) throw new PartialTaskUpdateError(entry, cause);
+    throw cause;
+  }
+  addUndoEntry(label, changes);
 }
 
 export function lastUndo(): UndoEntry | undefined {
