@@ -1,5 +1,11 @@
 # Apple Reminders Changelog
 
+## [Natural-Language Date Parsing in Create & Edit Forms] - 2026-12-14
+
+- Support natural-language date and time parsing directly in the **Create Reminder** title field (e.g. `tomorrow 12:00 AM drive to Poland`), updating the due date live and stripping the matched phrase from the saved title.
+- Add a natural-language **Date** input field above the **Calendar** picker in **Edit Reminder** so dates and times can be typed in one place.
+- Parse weekday phrases in `extractDueDateFromText` with `forwardDate: true` so upcoming weekdays are selected instead of past ones.
+
 ## [Widget Primary Action Preference] - 2026-12-13
 
 - Add a **Primary Action (Enter)** preference to the **Reminders** widget so you can choose whether pressing `Enter` opens **Create Reminder**, **Quick Add Reminder**, or **Open Today's View**.

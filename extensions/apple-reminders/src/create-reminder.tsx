@@ -26,7 +26,7 @@ import { Frequency, List, Reminder, useData } from "./hooks/useData";
 import useLocations, { Location } from "./hooks/useLocations";
 import usePostCreateActions from "./hooks/usePostCreateActions";
 import ManageCreateActions from "./manage-create-actions";
-import type { ParsedDueDate } from "./parse-due-date";
+import { extractDueDateFromText, type ParsedDueDate } from "./parse-due-date";
 import { resolveDueDateFromNlp } from "./parse-recurrence";
 import { runPostCreateActions } from "./post-create-shortcuts";
 
@@ -88,7 +88,23 @@ export function CreateReminderForm({ draftValues, listId, mutate }: CreateRemind
   const { locations, addLocation } = useLocations();
   const [dateText, setDateText] = useState("");
   const [draftUrl, setDraftUrl] = useState(draftValues?.url ?? "");
-  const nlpParseRef = useRef<ParsedDueDate | null>(null);
+
+  const initialTitleNlpRef = useRef<{ strippedTitle: string; dueDate: ParsedDueDate } | null | undefined>(undefined);
+  if (initialTitleNlpRef.current === undefined) {
+    if (!draftValues?.dueDate && draftValues?.title) {
+      const extracted = extractDueDateFromText(draftValues.title);
+      initialTitleNlpRef.current = extracted.dueDate
+        ? { strippedTitle: extracted.title, dueDate: extracted.dueDate }
+        : null;
+    } else {
+      initialTitleNlpRef.current = null;
+    }
+  }
+
+  const nlpParseRef = useRef<ParsedDueDate | null>(initialTitleNlpRef.current?.dueDate ?? null);
+  const titleNlpStrippedTitleRef = useRef<string | null>(initialTitleNlpRef.current?.strippedTitle ?? null);
+  const dueDateSetByTitleNlpRef = useRef<boolean>(Boolean(initialTitleNlpRef.current));
+  const dueDateManuallySetRef = useRef<boolean>(Boolean(draftValues?.dueDate));
   const recurrenceSetByNlpRef = useRef<boolean>(false);
 
   const defaultList = data?.lists.find((list) => list.isDefault);
@@ -106,6 +122,8 @@ export function CreateReminderForm({ draftValues, listId, mutate }: CreateRemind
   let initialDueDate;
   if (draftValues?.dueDate) {
     initialDueDate = draftValues?.dueDate;
+  } else if (initialTitleNlpRef.current) {
+    initialDueDate = initialTitleNlpRef.current.dueDate.date;
   } else if (selectTodayAsDefault) {
     initialDueDate = addMilliseconds(startOfToday(), 1);
   }
@@ -114,8 +132,12 @@ export function CreateReminderForm({ draftValues, listId, mutate }: CreateRemind
 
   async function submitReminder(values: CreateReminderValues, options?: SubmitOptions) {
     try {
+      const strippedTitle =
+        dueDateSetByTitleNlpRef.current && !dateText.trim() ? titleNlpStrippedTitleRef.current : null;
+      const resolvedTitle = strippedTitle?.trim() || values.title;
+
       const payload: NewReminder = {
-        title: values.title,
+        title: resolvedTitle,
         listId: values.listId,
       };
 
@@ -205,6 +227,9 @@ export function CreateReminderForm({ draftValues, listId, mutate }: CreateRemind
       setDateText("");
       setDraftUrl("");
       nlpParseRef.current = null;
+      titleNlpStrippedTitleRef.current = null;
+      dueDateSetByTitleNlpRef.current = false;
+      dueDateManuallySetRef.current = false;
       setValue("dueDate", selectTodayAsDefault ? addMilliseconds(startOfToday(), 1) : null);
 
       focus("title");
@@ -252,11 +277,35 @@ export function CreateReminderForm({ draftValues, listId, mutate }: CreateRemind
     },
   });
 
+  function handleTitleChange(value: string) {
+    itemProps.title.onChange?.(value);
+
+    if (dateText.trim() || dueDateManuallySetRef.current) {
+      return;
+    }
+
+    const { title: strippedTitle, dueDate } = extractDueDateFromText(value);
+    if (dueDate) {
+      nlpParseRef.current = dueDate;
+      titleNlpStrippedTitleRef.current = strippedTitle;
+      dueDateSetByTitleNlpRef.current = true;
+      setValue("dueDate", dueDate.date);
+    } else if (dueDateSetByTitleNlpRef.current) {
+      nlpParseRef.current = null;
+      titleNlpStrippedTitleRef.current = null;
+      dueDateSetByTitleNlpRef.current = false;
+      setValue("dueDate", selectTodayAsDefault ? addMilliseconds(startOfToday(), 1) : null);
+    }
+  }
+
   function handleDueDateTextChange(value: string) {
     setDateText(value);
+    titleNlpStrippedTitleRef.current = null;
+    dueDateSetByTitleNlpRef.current = false;
 
     if (!value.trim()) {
       nlpParseRef.current = null;
+      dueDateManuallySetRef.current = false;
       setValue("dueDate", null);
       if (recurrenceSetByNlpRef.current) {
         setValue("isRecurring", false);
@@ -265,6 +314,7 @@ export function CreateReminderForm({ draftValues, listId, mutate }: CreateRemind
       return;
     }
 
+    dueDateManuallySetRef.current = true;
     const { dueDate, parsedDueDate, recurrence } = resolveDueDateFromNlp(value);
 
     if (recurrence) {
@@ -333,7 +383,15 @@ export function CreateReminderForm({ draftValues, listId, mutate }: CreateRemind
   const renderFieldNodes = (fieldId: string) => {
     switch (fieldId) {
       case "title":
-        return [<Form.TextField key="title" {...itemProps.title} title="Title" placeholder="New Reminder" />];
+        return [
+          <Form.TextField
+            key="title"
+            {...itemProps.title}
+            title="Title"
+            placeholder="New Reminder (e.g. tomorrow 12:00 AM drive to Poland)"
+            onChange={handleTitleChange}
+          />,
+        ];
       case "list":
         return [
           <Form.Dropdown key="listId" {...itemProps.listId} title="List" storeValue>
@@ -369,6 +427,9 @@ export function CreateReminderForm({ draftValues, listId, mutate }: CreateRemind
             type={Form.DatePicker.Type.DateTime}
             onChange={(value) => {
               nlpParseRef.current = null;
+              titleNlpStrippedTitleRef.current = null;
+              dueDateSetByTitleNlpRef.current = false;
+              dueDateManuallySetRef.current = value !== null;
               itemProps.dueDate.onChange?.(value);
             }}
           />,
