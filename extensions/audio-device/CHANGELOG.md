@@ -1,6 +1,6 @@
 # Audio Device Changelog
 
-## [Current Audio Devices Widget] - {PR_MERGE_DATE}
+## [Current Audio Devices Widget] - 2026-12-14
 
 - New Current Audio Devices widget for Root Search: shows the active input and output device with their volume or mute state, even at the smallest size. Click a device, or press ⌘1 or ⌘2, to open Set Input Device or Set Output Device.
 - Set Output Device now shows a speaker icon, not a microphone, for devices that do both input and output, such as USB headsets.
