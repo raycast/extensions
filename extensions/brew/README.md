@@ -17,6 +17,17 @@ Search and manage your brew casks and formulae from [Raycast](https://raycast.co
 - **Clean up** — clean files and packages from the cache that are older than 120 days
 - **Clear Cache** — clear the cached formulae, casks, and installed packages files
 
+## Widgets
+
+- **Homebrew** — shows how many formulae and casks are outdated, and how many Homebrew services are running
+  (left out when none is installed). Hover a count to see how many of those packages are pinned. The card
+  reads what Homebrew already knows and never runs `brew update`, so a newer release shows after something
+  updates Homebrew, such as Show Upgrades. It refreshes about once an hour while Raycast is hidden, and
+  follows the Upgrades preference for auto-updating casks.
+  - **Show Upgrades** opens the Show Upgrades command.
+  - **Manage Services** opens the Manage Services command.
+  - **Refresh** reads the counts again.
+
 ## Third-Party Taps
 
 A tap is a git repository of formulae and casks maintained by someone other than Homebrew.
