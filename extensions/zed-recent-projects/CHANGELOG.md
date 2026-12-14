@@ -1,6 +1,6 @@
 # Zed Recent Projects Changelog
 
-## [Zed Nightly Build] - {PR_MERGE_DATE}
+## [Zed Nightly Build] - 2026-12-14
 
 - Add Zed Nightly to the Build preference, so recent projects can be searched and opened in Zed Nightly.
 
