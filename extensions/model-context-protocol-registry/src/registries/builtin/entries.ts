@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "nano-studio-pro",
+    title: "Nano Studio Pro",
+    description:
+      "Search your own images and videos by what is inside them (objects, colors, textures and scenes, with bounding boxes), and make new ones: pictures on Nano Banana 3 and a layer canvas (8K, real transparency, up to 14 layers, depth maps), image-to-video on eight models, sprite and sticker sheets with frame coordinates, cutouts, 3D models, AI fonts, sounds and short films planned as storyboards. Every paid action can be quoted first with dry_run, and each token can carry a daily credit cap. Official server run by Nano Studio Pro. Hosted Streamable HTTP server at https://nanostudiopro.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration), or a personal access token as a Bearer header. A Nano Studio Pro account is required (7-day free trial).",
+    icon: "https://nanostudiopro.com/brand/app-icon-512.png",
+    homepage: "https://nanostudiopro.com/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://nanostudiopro.com/api/mcp"],
+    },
+    remoteUrl: "https://nanostudiopro.com/api/mcp",
+  },
+  {
     name: "homelo",
     title: "Homelo",
     description:
