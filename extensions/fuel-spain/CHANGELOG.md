@@ -1,6 +1,6 @@
 # Fuel Spain Changelog
 
-## [Initial Release] - {PR_MERGE_DATE}
+## [Initial Release] - 2026-12-14
 
 - Search public fuel stations in Spain using official data.
 - Compare prices and estimate net refueling savings.
