@@ -7,6 +7,7 @@ import {
   LaunchType,
   Toast,
   Widget,
+  getPreferenceValues,
   launchCommand,
   showToast,
 } from "@raycast/api";
@@ -18,20 +19,24 @@ import {
   INSTALL_DAEMON_COMMAND,
   INSTALL_SMCTL_COMMAND,
   SmctlNotFoundError,
+  ToggleState,
+  ToggleTarget,
   describeFanGauge,
   describeToggle,
   getFanSnapshot,
-  toggleFanProfile,
+  profileForToggle,
+  setFanProfile,
 } from "../lib/smctl";
 
 /** A widget card shows at most twelve gauges. */
 const MAX_FANS = 12;
 /** While the card is visible, the widget keeps running: refresh it live. */
 const VISIBLE_REFRESH_MS = 5_000;
+/** A widget action has about 30 s; keep the smctl write well under it. */
+const ACTION_SMCTL_TIMEOUT_MS = 10_000;
 
 type LoadResult =
-  | { ok: true; fans: Fan[] }
-  | { ok: false; missingSmctl: boolean; message: string };
+  { ok: true; fans: Fan[] } | { ok: false; missingSmctl: boolean };
 
 /**
  * Reads the fans. A failure is returned, not thrown: an automatic widget run
@@ -42,11 +47,7 @@ async function loadFans(): Promise<LoadResult> {
     const { fans } = await getFanSnapshot();
     return { ok: true, fans: fans.slice(0, MAX_FANS) };
   } catch (error) {
-    return {
-      ok: false,
-      missingSmctl: error instanceof SmctlNotFoundError,
-      message: error instanceof Error ? error.message : String(error),
-    };
+    return { ok: false, missingSmctl: error instanceof SmctlNotFoundError };
   }
 }
 
@@ -54,7 +55,17 @@ function openControlFans(): Promise<void> {
   return launchCommand({ name: "fans", type: LaunchType.UserInitiated });
 }
 
+const TOGGLE_TITLES: Record<ToggleState["next"], string> = {
+  Auto: "Return Fans to Auto",
+  Max: "Set Fans to Full Speed",
+  Quiet: "Set Fans to Quiet",
+};
+
 export default function FanSpeedsWidget() {
+  const { toggleProfile } =
+    getPreferenceValues<Preferences.Widgets.FanSpeeds>();
+  const profile: ToggleTarget = toggleProfile === "quiet" ? "quiet" : "full";
+
   const { data, isLoading, revalidate } = useCachedPromise(loadFans, [], {
     keepPreviousData: true,
   });
@@ -65,11 +76,14 @@ export default function FanSpeedsWidget() {
   }, [revalidate]);
 
   const fans = data?.ok ? data.fans : [];
-  const toggle = fans.length > 0 ? describeToggle(fans, "full") : undefined;
+  const toggle = fans.length > 0 ? describeToggle(fans, profile) : undefined;
 
-  async function toggleFans(): Promise<void> {
+  /** Applies exactly what the action's title says, from the state on the card. */
+  async function applyToggle(state: ToggleState): Promise<void> {
     try {
-      const state = await toggleFanProfile("full");
+      await setFanProfile(profileForToggle(state, profile), {
+        timeoutMs: ACTION_SMCTL_TIMEOUT_MS,
+      });
       await showToast({
         style: Toast.Style.Success,
         title: `Fans: ${state.current} → ${state.next}`,
@@ -94,22 +108,18 @@ export default function FanSpeedsWidget() {
       isLoading={isLoading}
       actions={
         <ActionPanel>
-          {toggle ? (
-            <Action
-              title={
-                toggle.next === "Auto"
-                  ? "Return Fans to Auto"
-                  : "Set Fans to Full Speed"
-              }
-              icon={toggle.next === "Auto" ? Icon.Leaf : Icon.Bolt}
-              onAction={toggleFans}
-            />
-          ) : null}
           <Action
             title="Open Control Fans"
             icon={Icon.Gauge}
             onAction={openControlFans}
           />
+          {toggle ? (
+            <Action
+              title={TOGGLE_TITLES[toggle.next]}
+              icon={toggle.next === "Auto" ? Icon.Leaf : Icon.Bolt}
+              onAction={() => applyToggle(toggle)}
+            />
+          ) : null}
           {data?.ok === false && data.missingSmctl ? (
             <Action.CopyToClipboard
               title="Copy Install Command"
@@ -127,7 +137,9 @@ export default function FanSpeedsWidget() {
               : "Fan state unavailable"
           }
           subtitle={
-            data.missingSmctl ? `Run: ${INSTALL_SMCTL_COMMAND}` : data.message
+            data.missingSmctl
+              ? `Run: ${INSTALL_SMCTL_COMMAND}`
+              : "Open Control Fans for details"
           }
         />
       ) : (

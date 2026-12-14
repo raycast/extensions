@@ -13,7 +13,7 @@ import {
   ToggleTarget,
   describeToggle,
   getFanSnapshot,
-  toggleFanProfile,
+  setFanProfile,
 } from "./lib/smctl";
 
 const UNAVAILABLE = "Fan state unavailable";
@@ -46,7 +46,11 @@ export default async function Command(props: LaunchProps): Promise<void> {
   }
 
   try {
-    const state = await toggleFanProfile(profile, { refreshToggle: false });
+    const { fans } = await getFanSnapshot();
+    const state = describeToggle(fans, profile);
+    await setFanProfile(state.current === "Auto" ? profile : "auto", {
+      refreshToggle: false,
+    });
     await updateSubtitle(profile);
     await showHUD(`Fans: ${state.current} → ${state.next}`);
   } catch (error) {

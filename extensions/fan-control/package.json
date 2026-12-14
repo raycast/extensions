@@ -74,8 +74,28 @@
     {
       "name": "fan-speeds",
       "title": "Fans",
-      "description": "Live speed of each fan as a share of its maximum RPM, with its control mode. Click to switch all fans between auto and full speed.",
-      "interval": "1m"
+      "description": "Live speed of each fan as a share of its maximum RPM, with its control mode. Click to open Control Fans; an action switches all fans between auto and the manual profile.",
+      "interval": "1m",
+      "preferences": [
+        {
+          "name": "toggleProfile",
+          "type": "dropdown",
+          "title": "Manual Profile",
+          "description": "Profile the widget's toggle action applies when leaving auto.",
+          "required": false,
+          "default": "full",
+          "data": [
+            {
+              "title": "Full Speed",
+              "value": "full"
+            },
+            {
+              "title": "Quiet",
+              "value": "quiet"
+            }
+          ]
+        }
+      ]
     }
   ],
   "preferences": [
