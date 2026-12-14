@@ -99,7 +99,7 @@
         {
           "name": "title",
           "type": "text",
-          "placeholder": "Task name",
+          "placeholder": "Task Name",
           "required": true
         }
       ]
