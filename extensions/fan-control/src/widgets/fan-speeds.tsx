@@ -61,6 +61,13 @@ const TOGGLE_TITLES: Record<ToggleState["next"], string> = {
   Quiet: "Set Fans to Quiet",
 };
 
+/** Same icons as the profile actions in Control Fans. */
+const TOGGLE_ICONS: Record<ToggleState["next"], Icon> = {
+  Auto: Icon.Leaf,
+  Max: Icon.Bolt,
+  Quiet: Icon.SpeakerOff,
+};
+
 export default function FanSpeedsWidget() {
   const { toggleProfile } =
     getPreferenceValues<Preferences.Widgets.FanSpeeds>();
@@ -116,7 +123,7 @@ export default function FanSpeedsWidget() {
           {toggle ? (
             <Action
               title={TOGGLE_TITLES[toggle.next]}
-              icon={toggle.next === "Auto" ? Icon.Leaf : Icon.Bolt}
+              icon={TOGGLE_ICONS[toggle.next]}
               onAction={() => applyToggle(toggle)}
             />
           ) : null}
