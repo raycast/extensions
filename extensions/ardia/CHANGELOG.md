@@ -1,6 +1,6 @@
 # Ardia Changelog
 
-## [Page Text and Quick Commands] - {PR_MERGE_DATE}
+## [Page Text and Quick Commands] - 2026-12-14
 
 - AI: new Get Tab Contents tool reads a tab's visible text in the background, waking sleeping tabs, so Ardia can summarize the page you're on
 - New Open URL command: opens a URL or a web search (engine selectable in preferences) in a new tab, or the URL on the clipboard
