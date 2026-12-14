@@ -14,6 +14,13 @@ const client = new OAuth.PKCEClient({
 
 const { token } = getPreferenceValues<Preferences>();
 
+export function createTodoistApi(token: string) {
+  return axios.create({
+    baseURL: "https://api.todoist.com/api/v1",
+    headers: { authorization: `Bearer ${token}` },
+  });
+}
+
 export const todoist = new OAuthService({
   client,
   clientId: "9c06463da9ea494aa21fd881140b9dd4",
@@ -22,10 +29,7 @@ export const todoist = new OAuthService({
   tokenUrl: "https://todoist.oauth-proxy.raycast.com/token",
   personalAccessToken: token || undefined,
   onAuthorize({ token }) {
-    todoistApi = axios.create({
-      baseURL: "https://api.todoist.com/api/v1",
-      headers: { authorization: `Bearer ${token}` },
-    });
+    todoistApi = createTodoistApi(token);
   },
 });
 
