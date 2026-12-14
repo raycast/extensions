@@ -1,5 +1,9 @@
 # JWT-Decoder Changelog
 
+## [Add a sample JWT and Quick Link] - {PR_MERGE_DATE}
+
+- Open a built-in unsigned JWT from View Decoded JWT and save a Quick Link that contains only the sample ID.
+
 ## [JWT Debugger] - 2026-07-28
 
 - Added a **JWT Debugger** command: a token.dev-style workbench to decode, encode, edit, re-sign, and verify JSON Web Tokens locally
