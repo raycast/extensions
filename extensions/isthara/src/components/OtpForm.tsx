@@ -10,7 +10,7 @@ import {
   showToast,
 } from "@raycast/api";
 import { useEffect, useRef, useState } from "react";
-import { resendOtp, sendOtp, verifyOtp } from "../lib/api";
+import { IstharaError, resendOtp, sendOtp, verifyOtp } from "../lib/api";
 import { showError } from "../lib/errors";
 import { Session, getDeviceId, saveSession } from "../lib/session";
 
@@ -55,7 +55,13 @@ export function OtpForm({ mobile, onLoggedIn }: { mobile: string; onLoggedIn: (s
     setBusy(true);
     const toast = await showToast({ style: Toast.Style.Animated, title: again ? "Sending OTP again" : "Sending OTP" });
     try {
-      await (again ? resendOtp(mobile) : sendOtp(mobile));
+      if (again) {
+        // Isthara refuses a resend once the first OTP has expired ("OTP Expired"); a fresh login sends a new one.
+        await resendOtp(mobile).catch((e) => {
+          if (e instanceof IstharaError && /expired/i.test(e.message)) return sendOtp(mobile);
+          throw e;
+        });
+      } else await sendOtp(mobile);
       await LocalStorage.setItem(SENT_KEY, JSON.stringify({ mobile, at: Date.now() }));
       setSent(true);
       toast.style = Toast.Style.Success;

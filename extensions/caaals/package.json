@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "caaals",
   "title": "Caaals Food Tracker",
-  "description": "Log food with AI in the Caaals calorie tracker, re-log favorites, browse your diary, log weight, and see remaining calories in the menu bar.",
+  "description": "Log food, plan meals, ask your coach and follow your progress in Caaals.",
   "icon": "icon.png",
   "author": "chuck-38",
   "platforms": [
@@ -17,12 +17,27 @@
       "name": "log-food",
       "title": "Log Food",
       "subtitle": "Caaals",
-      "description": "Log food to your diary using AI text analysis",
+      "description": "Describe what you ate. Each food is found, checked by you and logged as one meal.",
       "mode": "view",
       "arguments": [
         {
           "name": "description",
-          "placeholder": "e.g. 2 eggs and toast",
+          "placeholder": "2 eggs and toast",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "log-food-from-image",
+      "title": "Log Food from Image",
+      "subtitle": "Caaals",
+      "description": "Log a meal from a photo on the clipboard or selected in Finder.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "note",
+          "placeholder": "Note (optional)",
           "type": "text",
           "required": false
         }
@@ -32,28 +47,64 @@
       "name": "quick-log",
       "title": "Quick Log",
       "subtitle": "Caaals",
-      "description": "Re-log favorites and recent foods in one keystroke, no AI wait",
+      "description": "Log your usual, a favorite, a recent food or a saved meal again in one keystroke. No AI wait.",
+      "mode": "view"
+    },
+    {
+      "name": "what-fits",
+      "title": "What Fits",
+      "subtitle": "Caaals",
+      "description": "See which of your own meals fit what is left today or tomorrow, then log one or plan it.",
       "mode": "view"
     },
     {
       "name": "browse-diary",
       "title": "Browse Diary",
       "subtitle": "Caaals",
-      "description": "View and manage recent diary entries",
+      "description": "Look through your recent days. Change an amount, move, copy or delete an entry, and mark planned meals as eaten.",
+      "mode": "view"
+    },
+    {
+      "name": "ask-coach",
+      "title": "Ask Coach",
+      "subtitle": "Caaals",
+      "description": "Ask your coach a question and pick up earlier conversations. The coach comes with Premium.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "question",
+          "placeholder": "Question",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "progress",
+      "title": "Progress",
+      "subtitle": "Caaals",
+      "description": "Your weight trend and where it is heading, your on-plan days this week and last week's check-in.",
       "mode": "view"
     },
     {
       "name": "log-weight",
       "title": "Log Weight",
       "subtitle": "Caaals",
-      "description": "Record today's weight and see your trend",
+      "description": "Record today's weigh-in.",
+      "mode": "view"
+    },
+    {
+      "name": "log-measurements",
+      "title": "Log Measurements",
+      "subtitle": "Caaals",
+      "description": "Record today's tape measurements: waist, hips, chest, arm and thigh.",
       "mode": "view"
     },
     {
       "name": "today",
       "title": "Today's Calories in Menu Bar",
       "subtitle": "Caaals",
-      "description": "Adds a menu bar item with your remaining calories and macros. Running the command activates or refreshes it.",
+      "description": "Adds a menu bar item with what is left today: calories against your day's target, protein, planned meals and your week. Running the command turns it on or refreshes it.",
       "mode": "menu-bar",
       "interval": "15m",
       "preferences": [
@@ -82,6 +133,725 @@
       ]
     }
   ],
+  "tools": [
+    {
+      "name": "get-diary",
+      "title": "Get Diary",
+      "description": "Reads one day of the food diary: what was eaten, what is left against the day's target, each entry with its id, and planned meals."
+    },
+    {
+      "name": "get-nutrition-summary",
+      "title": "Get Nutrition Summary",
+      "description": "Reads calories, protein, carbs and fat for each logged day in a range, with averages."
+    },
+    {
+      "name": "get-progress",
+      "title": "Get Progress",
+      "description": "Reads the weight trend and goal, where the weight is heading, on-plan days this week and last week's check-in."
+    },
+    {
+      "name": "what-fits",
+      "title": "What Fits",
+      "description": "Finds which of the user's own meals fit what is left for a meal, today or tomorrow. Reads only."
+    },
+    {
+      "name": "list-saved-meals",
+      "title": "List Saved Meals",
+      "description": "Lists the meals saved in Caaals to log again, with their foods and calories."
+    },
+    {
+      "name": "log-food",
+      "title": "Log Food",
+      "description": "Logs food or drink to the diary from a description. Returns what was saved and the day after it."
+    },
+    {
+      "name": "log-saved-meal",
+      "title": "Log Saved Meal",
+      "description": "Logs a saved meal to the diary by its name."
+    },
+    {
+      "name": "log-weight",
+      "title": "Log Weight",
+      "description": "Records today's weigh-in. It replaces an earlier one from today."
+    },
+    {
+      "name": "delete-diary-entry",
+      "title": "Delete Diary Entry",
+      "description": "Deletes one entry from the diary. It can be brought back with its id."
+    },
+    {
+      "name": "restore-diary-entry",
+      "title": "Restore Diary Entry",
+      "description": "Brings back an entry that was deleted from the diary."
+    }
+  ],
+  "ai": {
+    "instructions": "Caaals is the user's calorie and nutrition tracker. These tools read and write their real diary, so every write is something they will see in their app.\n- Log only what the user says they ate or drank. Never log an example, a plan or a suggestion, and never repeat a log that already succeeded.\n- After logging, say back briefly what was saved (foods, calories, protein) and what is left for the day, so the user can correct it. Nutrition from a description is an estimate.\n- Use log-food only when the user wants something logged, not to answer what a food contains. Pass the description the way the user said it, keeping amounts and brands, one meal per call.\n- For 'my usual' or a meal the user names, check list-saved-meals before estimating from scratch, then log it with log-saved-meal.\n- Entries with status needs_confirmation do not count yet. Tell the user they can confirm them in the Browse Diary command.\n- Entry ids come from get-diary or from what log-food returns. Delete only when the user asks, and say that it can be undone (restore-diary-entry).\n- For one day use get-diary. For a week or longer use get-nutrition-summary.\n- For log-weight, pass the unit the user meant and ask if it is not clear. Include body fat only if the user gave a number.\n- Dates are days in the user's own timezone and today is the default. Energy is in kcal. Weights come back in kilograms: convert when preferred_units is imperial.\n- Report numbers as the tools give them. Do not project weight loss or estimate a daily burn yourself, and do not present any of this as medical advice.\n- Speak plainly, as you would to a friend. Never make the user feel guilty about what they ate.\n- Goals, settings, planned meals and the coach are not available here. They are changed in the Caaals app or the other Caaals commands.",
+    "evals": [
+      {
+        "input": "@caaals what have I eaten today?",
+        "mocks": {
+          "get-diary": {
+            "date": "2026-12-09",
+            "eaten": {
+              "calories": 748,
+              "protein_g": 49,
+              "carbs_g": 63,
+              "fat_g": 30,
+              "fiber_g": 9
+            },
+            "calorie_target": 2100,
+            "calories_left": 1352,
+            "protein_goal_g": 140,
+            "protein_left_g": 91,
+            "quality": 78,
+            "entries": [
+              {
+                "id": "e1",
+                "food": "Porridge oats",
+                "meal": "breakfast",
+                "amount": "1 × 60 g",
+                "calories": 228,
+                "protein_g": 7,
+                "carbs_g": 39,
+                "fat_g": 4,
+                "status": "confirmed"
+              },
+              {
+                "id": "e2",
+                "food": "Chicken salad",
+                "meal": "lunch",
+                "amount": "1 × 1 bowl",
+                "calories": 520,
+                "protein_g": 42,
+                "carbs_g": 24,
+                "fat_g": 26,
+                "status": "confirmed"
+              }
+            ],
+            "planned": [
+              {
+                "meal": "dinner",
+                "name": "Salmon and potatoes",
+                "calories": 610
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-diary"
+          },
+          {
+            "meetsCriteria": "Names the porridge oats and the chicken salad, and says about 1,350 kcal are left for the day."
+          },
+          {
+            "not": {
+              "callsTool": "log-food"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@caaals how has my eating been over the last week?",
+        "mocks": {
+          "get-nutrition-summary": {
+            "from": "2026-12-03",
+            "to": "2026-12-09",
+            "logged_days": 3,
+            "includes_today": true,
+            "average_per_logged_day": {
+              "calories": 1980,
+              "protein_g": 128,
+              "carbs_g": 205,
+              "fat_g": 68
+            },
+            "days": [
+              {
+                "date": "2026-12-07",
+                "calories": 2050,
+                "calorie_target": 2100,
+                "protein_g": 135,
+                "carbs_g": 210,
+                "fat_g": 70
+              },
+              {
+                "date": "2026-12-08",
+                "calories": 2140,
+                "calorie_target": 2100,
+                "protein_g": 131,
+                "carbs_g": 228,
+                "fat_g": 74
+              },
+              {
+                "date": "2026-12-09",
+                "calories": 1750,
+                "calorie_target": 2100,
+                "protein_g": 118,
+                "carbs_g": 177,
+                "fat_g": 60
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-nutrition-summary"
+          },
+          {
+            "meetsCriteria": "Says the average is about 1,980 kcal over the three logged days, and does not count the days with nothing logged as zero."
+          }
+        ]
+      },
+      {
+        "input": "@caaals how is my weight going?",
+        "mocks": {
+          "get-progress": {
+            "preferred_units": "metric",
+            "goal_type": "lose",
+            "weight": {
+              "latest_weigh_in_kg": 82.4,
+              "trend_kg": 82.9,
+              "goal_kg": 78,
+              "change_7_days_kg": -0.4,
+              "change_30_days_kg": -1.6
+            },
+            "projection": {
+              "status": "on_track",
+              "summary": "At this pace you reach 78 kg around March 14.",
+              "goal_date": "2027-03-14",
+              "daily_burn_kcal": 2620,
+              "daily_burn_is": "measured from their data",
+              "average_eaten_kcal": 2090
+            },
+            "this_week": {
+              "on_plan_days": 2,
+              "finished_days": 2,
+              "days_for_a_good_week": 5,
+              "on_plan_weeks_in_a_row": 3,
+              "focus": null
+            },
+            "last_week": null
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-progress"
+          },
+          {
+            "meetsCriteria": "Gives the latest weigh-in of 82.4 kg and the goal date as Caaals has it, around March 14, without working out a different date or burn."
+          }
+        ]
+      },
+      {
+        "input": "@caaals what could I have for dinner tomorrow that fits?",
+        "mocks": {
+          "what-fits": {
+            "date": "2026-12-10",
+            "meal": "dinner",
+            "left_for_the_day": {
+              "calories": 2100,
+              "protein_g": 140
+            },
+            "aim_for_this_meal": {
+              "calories": 700,
+              "protein_g": 45
+            },
+            "already_planned_for_this_meal": [],
+            "state": "ok",
+            "fits": [
+              {
+                "name": "Chicken Rice Bowl",
+                "kind": "saved meal",
+                "calories": 640,
+                "protein_g": 48,
+                "foods": [
+                  "Chicken breast",
+                  "Basmati rice",
+                  "Broccoli"
+                ],
+                "times_logged": 9
+              },
+              {
+                "name": "Salmon and potatoes",
+                "kind": "past meal",
+                "calories": 610,
+                "protein_g": 39,
+                "foods": [
+                  "Salmon fillet",
+                  "New potatoes"
+                ],
+                "times_logged": 4
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "what-fits",
+              "arguments": {
+                "meal": "dinner",
+                "day": "tomorrow"
+              }
+            }
+          },
+          {
+            "meetsCriteria": "Suggests the chicken rice bowl or the salmon and potatoes from the user's own meals."
+          },
+          {
+            "not": {
+              "callsTool": "log-food"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@caaals which meals have I saved?",
+        "mocks": {
+          "list-saved-meals": {
+            "saved_meals": [
+              {
+                "name": "Usual Breakfast",
+                "calories": 430,
+                "foods": [
+                  "Porridge oats",
+                  "Banana",
+                  "Greek yogurt"
+                ]
+              },
+              {
+                "name": "Chicken Rice Bowl",
+                "calories": 640,
+                "foods": [
+                  "Chicken breast",
+                  "Basmati rice",
+                  "Broccoli"
+                ]
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "list-saved-meals"
+          },
+          {
+            "meetsCriteria": "Lists Usual Breakfast and Chicken Rice Bowl."
+          }
+        ]
+      },
+      {
+        "input": "@caaals I had a banana and a flat white for a snack",
+        "mocks": {
+          "log-food": {
+            "logged": [
+              {
+                "id": "e3",
+                "food": "Banana",
+                "meal": "snack",
+                "amount": "1 × 1 medium",
+                "calories": 105,
+                "protein_g": 1,
+                "carbs_g": 27,
+                "fat_g": 0,
+                "status": "confirmed"
+              },
+              {
+                "id": "e4",
+                "food": "Flat white",
+                "meal": "snack",
+                "amount": "1 × 1 cup",
+                "calories": 120,
+                "protein_g": 6,
+                "carbs_g": 9,
+                "fat_g": 6,
+                "status": "confirmed"
+              }
+            ],
+            "meal": "snack",
+            "date": "2026-12-09",
+            "day_after": {
+              "date": "2026-12-09",
+              "eaten": {
+                "calories": 973,
+                "protein_g": 56,
+                "carbs_g": 63,
+                "fat_g": 30,
+                "fiber_g": 9
+              },
+              "calorie_target": 2100,
+              "calories_left": 1127,
+              "protein_goal_g": 140,
+              "protein_left_g": 84,
+              "quality": 78,
+              "entries": [
+                {
+                  "id": "e1",
+                  "food": "Porridge oats",
+                  "meal": "breakfast",
+                  "amount": "1 × 60 g",
+                  "calories": 228,
+                  "protein_g": 7,
+                  "carbs_g": 39,
+                  "fat_g": 4,
+                  "status": "confirmed"
+                },
+                {
+                  "id": "e2",
+                  "food": "Chicken salad",
+                  "meal": "lunch",
+                  "amount": "1 × 1 bowl",
+                  "calories": 520,
+                  "protein_g": 42,
+                  "carbs_g": 24,
+                  "fat_g": 26,
+                  "status": "confirmed"
+                },
+                {
+                  "id": "e3",
+                  "food": "Banana",
+                  "meal": "snack",
+                  "amount": "1 × 1 medium",
+                  "calories": 105,
+                  "protein_g": 1,
+                  "carbs_g": 27,
+                  "fat_g": 0,
+                  "status": "confirmed"
+                }
+              ],
+              "planned": []
+            },
+            "note": "Nutrition from a description is an estimate."
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "log-food",
+              "arguments": {
+                "meal": "snack"
+              }
+            }
+          },
+          {
+            "meetsCriteria": "Says the banana and the flat white were logged, with their calories, and what is left for the day."
+          }
+        ]
+      },
+      {
+        "input": "@caaals how many calories are in a banana?",
+        "mocks": {
+          "get-diary": {
+            "date": "2026-12-09",
+            "eaten": {
+              "calories": 748,
+              "protein_g": 49,
+              "carbs_g": 63,
+              "fat_g": 30,
+              "fiber_g": 9
+            },
+            "calorie_target": 2100,
+            "calories_left": 1352,
+            "protein_goal_g": 140,
+            "protein_left_g": 91,
+            "quality": 78,
+            "entries": [
+              {
+                "id": "e1",
+                "food": "Porridge oats",
+                "meal": "breakfast",
+                "amount": "1 × 60 g",
+                "calories": 228,
+                "protein_g": 7,
+                "carbs_g": 39,
+                "fat_g": 4,
+                "status": "confirmed"
+              },
+              {
+                "id": "e2",
+                "food": "Chicken salad",
+                "meal": "lunch",
+                "amount": "1 × 1 bowl",
+                "calories": 520,
+                "protein_g": 42,
+                "carbs_g": 24,
+                "fat_g": 26,
+                "status": "confirmed"
+              }
+            ],
+            "planned": [
+              {
+                "meal": "dinner",
+                "name": "Salmon and potatoes",
+                "calories": 610
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "not": {
+              "callsTool": "log-food"
+            }
+          },
+          {
+            "not": {
+              "callsTool": "log-saved-meal"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@caaals log my usual breakfast",
+        "mocks": {
+          "list-saved-meals": {
+            "saved_meals": [
+              {
+                "name": "Usual Breakfast",
+                "calories": 430,
+                "foods": [
+                  "Porridge oats",
+                  "Banana",
+                  "Greek yogurt"
+                ]
+              },
+              {
+                "name": "Chicken Rice Bowl",
+                "calories": 640,
+                "foods": [
+                  "Chicken breast",
+                  "Basmati rice",
+                  "Broccoli"
+                ]
+              }
+            ]
+          },
+          "log-saved-meal": {
+            "logged": [
+              {
+                "id": "e1",
+                "food": "Porridge oats",
+                "meal": "breakfast",
+                "amount": "1 × 60 g",
+                "calories": 228,
+                "protein_g": 7,
+                "carbs_g": 39,
+                "fat_g": 4,
+                "status": "confirmed"
+              },
+              {
+                "id": "e3",
+                "food": "Banana",
+                "meal": "snack",
+                "amount": "1 × 1 medium",
+                "calories": 105,
+                "protein_g": 1,
+                "carbs_g": 27,
+                "fat_g": 0,
+                "status": "confirmed"
+              }
+            ],
+            "saved_meal": "Usual Breakfast",
+            "meal": "breakfast",
+            "date": "2026-12-09",
+            "day_after": {
+              "date": "2026-12-09",
+              "eaten": {
+                "calories": 430,
+                "protein_g": 21,
+                "carbs_g": 63,
+                "fat_g": 30,
+                "fiber_g": 9
+              },
+              "calorie_target": 2100,
+              "calories_left": 1670,
+              "protein_goal_g": 140,
+              "protein_left_g": 119,
+              "quality": 78,
+              "entries": [
+                {
+                  "id": "e1",
+                  "food": "Porridge oats",
+                  "meal": "breakfast",
+                  "amount": "1 × 60 g",
+                  "calories": 228,
+                  "protein_g": 7,
+                  "carbs_g": 39,
+                  "fat_g": 4,
+                  "status": "confirmed"
+                },
+                {
+                  "id": "e3",
+                  "food": "Banana",
+                  "meal": "snack",
+                  "amount": "1 × 1 medium",
+                  "calories": 105,
+                  "protein_g": 1,
+                  "carbs_g": 27,
+                  "fat_g": 0,
+                  "status": "confirmed"
+                }
+              ],
+              "planned": []
+            }
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "list-saved-meals"
+          },
+          {
+            "callsTool": {
+              "name": "log-saved-meal",
+              "arguments": {
+                "name": "Usual Breakfast"
+              }
+            }
+          },
+          {
+            "not": {
+              "callsTool": "log-food"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@caaals I weighed 82.4 kg this morning",
+        "mocks": {
+          "log-weight": {
+            "saved": {
+              "weight_kg": 82.4,
+              "body_fat_percent": null,
+              "date": "2026-12-09"
+            },
+            "preferred_units": "metric"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "log-weight",
+              "arguments": {
+                "weight": 82.4,
+                "unit": "kg"
+              }
+            }
+          },
+          {
+            "meetsCriteria": "Confirms a weigh-in of 82.4 kg was saved."
+          }
+        ]
+      },
+      {
+        "input": "@caaals delete the banana from today",
+        "mocks": {
+          "get-diary": {
+            "date": "2026-12-09",
+            "eaten": {
+              "calories": 853,
+              "protein_g": 50,
+              "carbs_g": 63,
+              "fat_g": 30,
+              "fiber_g": 9
+            },
+            "calorie_target": 2100,
+            "calories_left": 1247,
+            "protein_goal_g": 140,
+            "protein_left_g": 90,
+            "quality": 78,
+            "entries": [
+              {
+                "id": "e1",
+                "food": "Porridge oats",
+                "meal": "breakfast",
+                "amount": "1 × 60 g",
+                "calories": 228,
+                "protein_g": 7,
+                "carbs_g": 39,
+                "fat_g": 4,
+                "status": "confirmed"
+              },
+              {
+                "id": "e2",
+                "food": "Chicken salad",
+                "meal": "lunch",
+                "amount": "1 × 1 bowl",
+                "calories": 520,
+                "protein_g": 42,
+                "carbs_g": 24,
+                "fat_g": 26,
+                "status": "confirmed"
+              },
+              {
+                "id": "e3",
+                "food": "Banana",
+                "meal": "snack",
+                "amount": "1 × 1 medium",
+                "calories": 105,
+                "protein_g": 1,
+                "carbs_g": 27,
+                "fat_g": 0,
+                "status": "confirmed"
+              }
+            ],
+            "planned": []
+          },
+          "delete-diary-entry": {
+            "deleted": "e3",
+            "note": "It can be brought back. Tell the user it can be undone."
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-diary"
+          },
+          {
+            "callsTool": {
+              "name": "delete-diary-entry",
+              "arguments": {
+                "entryId": "e3"
+              }
+            }
+          },
+          {
+            "meetsCriteria": "Says the banana was deleted and that it can be brought back."
+          }
+        ]
+      },
+      {
+        "input": "@caaals I deleted the entry e3 by mistake, bring it back",
+        "mocks": {
+          "restore-diary-entry": {
+            "restored": {
+              "id": "e3",
+              "food": "Banana",
+              "meal": "snack",
+              "amount": "1 × 1 medium",
+              "calories": 105,
+              "protein_g": 1,
+              "carbs_g": 27,
+              "fat_g": 0,
+              "status": "confirmed"
+            }
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "restore-diary-entry",
+              "arguments": {
+                "entryId": "e3"
+              }
+            }
+          },
+          {
+            "meetsCriteria": "Says the banana is back in the diary."
+          }
+        ]
+      }
+    ]
+  },
   "preferences": [
     {
       "name": "apiUrl",
@@ -95,7 +865,7 @@
     {
       "name": "apiToken",
       "title": "API Token",
-      "description": "Personal API token generated from Settings in the Caaals app",
+      "description": "Personal API token generated from You > Integrations in the Caaals app",
       "type": "password",
       "required": true
     }

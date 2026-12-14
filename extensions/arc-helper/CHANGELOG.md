@@ -1,5 +1,33 @@
 # Changelog
 
+## [1.9.0] - 2026-12-10
+
+Root Search widgets, new in Raycast 2.16.
+
+### Added
+
+- **Upcoming Events Widget** - Active events and the ones starting next, with a map filter. Click an event to open its map
+- **Next Event Widget** - A live countdown to the next event, or to the end of the one running now, with a map filter
+- **Ermal's Offers Widget** - Ermal's time-limited barter offers and when they end
+- **Blueprint Progress Widget** - Blueprints collected, overall and by rarity
+
+## [1.8.0] - 2026-12-09
+
+ARC Raiders 2.9 (Flickering Flames Part Two) support and MetaForge quest data sync.
+
+### Added
+
+- **Event Filter** - Event Timers can be filtered by event as well as by map, so you can see where Ceasefire or Snowblind is running now and next
+- **Ceasefire & Snowblind** - Event details explain the two new 2.9 map conditions
+- **Quest Story** - Quest details show the quest's intro text, and quest search matches it
+- **Quest Chains** - Quest details list the quests required first and the quests this one unlocks, with a View Related Quest action (Cmd/Ctrl+U)
+- **Quest Rules** - Quests with objectives that must be finished in one round are marked, and optional objectives are labelled
+- **More Quest Rewards** - Coin, Raider Token and cosmetic (outfit color and style) rewards are listed alongside item rewards and can be searched
+
+### Fixed
+
+- Quest XP was missing for almost every quest after MetaForge moved it to a new rewards field
+
 ## [1.7.0] - 2026-10-08
 
 Frozen Trail update support and MetaForge API sync.

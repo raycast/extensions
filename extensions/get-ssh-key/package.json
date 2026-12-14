@@ -10,9 +10,11 @@
   ],
   "contributors": [
     "pernielsentikaer",
-    "j3lte",
     "icebrick",
     "xmok"
+  ],
+  "pastContributors": [
+    "j3lte"
   ],
   "platforms": [
     "macOS",

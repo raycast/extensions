@@ -41,6 +41,15 @@ Add a Hugeicons API key (Universal License Token) only if you want Pro access.
 | Configure Settings     | Configure grid size, colors, primary actions, and bookmark folders |
 | Create Bookmark Folder | Create a new bookmark folder                                       |
 
+## Widget
+
+**Bookmarked Icons** puts the icons you bookmark on the Raycast widget row, newest first, so the ones you use most are a click away.
+
+- **Click to copy:** clicking an icon copies it as SVG by default. Configure Widget can change that to React (JSX), PNG, Download SVG, View All Styles, or the same primary action as Browse Hugeicons.
+- **More from the action panel:** Vue and Svelte components, PNG, download, the icon name, or View All Styles, which opens that icon’s styles directly.
+- **Choose what it shows:** Favorites, All Bookmarks (mixed across folders, each tagged with its folder’s icon and color), or one folder by name.
+- **Tiles or rows:** tiles show the icon large; rows fit more icons with their names. Half or full width shows the most.
+
 ## Raycast AI
 
 If you use Raycast AI, you can mention `@Hugeicons UI` to:

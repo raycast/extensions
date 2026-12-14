@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
+import { useState } from "react";
 import type { ConnectionPreview, Session } from "./auth";
 import { avatarIcon } from "./avatars";
 import { ComposeMessage } from "./compose-message";
@@ -7,6 +8,7 @@ import { Conversation } from "./conversation";
 import { ViewProfileAction } from "./person-profile";
 import { spaceLink, spaceName } from "./presentation";
 import { useBrowseSpaces } from "./use-browse-spaces";
+import { useSpacePosting } from "./use-space-posting";
 
 export default function BrowseSpaces() {
   return (
@@ -15,12 +17,14 @@ export default function BrowseSpaces() {
 }
 
 function Spaces({ session, preview }: Readonly<{ session?: Session; preview?: ConnectionPreview }>) {
+  const [spaceType, setSpaceType] = useState<"all" | "direct" | "group">("all");
   const {
     search,
     setSearch,
     spaces,
     peopleByRoom,
     avatars,
+    spaceAvatars,
     isLoading,
     connecting,
     hasSearched,
@@ -29,9 +33,24 @@ function Spaces({ session, preview }: Readonly<{ session?: Session; preview?: Co
     reload,
     loadMore,
   } = useBrowseSpaces(session, preview);
-  const emptyTitle = spaceListTitle(error, showEmptyResult, hasSearched, isLoading, connecting);
+  const filteredSpaces = spaces.filter((space) => spaceType === "all" || space.type === spaceType);
+  const posting = useSpacePosting(session?.webex, session?.person, filteredSpaces);
+  const noSpacesOfType = spaces.length > 0 && filteredSpaces.length === 0;
+  const typeEmptyTitle = spaceType === "direct" ? "No Direct Spaces" : "No Group Spaces";
+  const emptyTitle = noSpacesOfType
+    ? typeEmptyTitle
+    : spaceListTitle(error, showEmptyResult, hasSearched, isLoading, connecting);
 
-  const refreshAction = <Action title="Refresh Results" icon={Icon.ArrowClockwise} onAction={reload} />;
+  const refreshAction = (
+    <Action
+      title="Refresh Results"
+      icon={Icon.ArrowClockwise}
+      onAction={() => {
+        posting.reload();
+        void reload();
+      }}
+    />
+  );
   const loadMoreAction = loadMore && <Action title="Load More Spaces" icon={Icon.ArrowDown} onAction={loadMore} />;
   const showLoadMoreRow = !hasSearched && !!loadMore;
   const viewActions = session && (
@@ -50,6 +69,19 @@ function Spaces({ session, preview }: Readonly<{ session?: Session; preview?: Co
       searchText={search}
       onSearchTextChange={setSearch}
       searchBarPlaceholder="Filter loaded spaces"
+      searchBarAccessory={
+        <List.Dropdown
+          tooltip="Filter by space type"
+          value={spaceType}
+          onChange={(value) => {
+            if (value === "all" || value === "direct" || value === "group") setSpaceType(value);
+          }}
+        >
+          <List.Dropdown.Item title="All Spaces" value="all" />
+          <List.Dropdown.Item title="Direct" value="direct" />
+          <List.Dropdown.Item title="Groups" value="group" />
+        </List.Dropdown>
+      }
     >
       <List.EmptyView
         title={emptyTitle}
@@ -57,16 +89,20 @@ function Spaces({ session, preview }: Readonly<{ session?: Session; preview?: Co
         description={error}
         actions={viewActions}
       />
-      {spaces.map((space) => {
+      {filteredSpaces.map((space) => {
         const name = spaceName(space);
         const person = peopleByRoom.get(space.id);
+        const postingAccess = posting.accessFor(space);
+        const accessories: List.Item.Accessory[] = [];
+        if (!postingAccess.canPost) accessories.push({ icon: Icon.Lock, tooltip: postingAccess.reason });
+        if (space.lastActivity) accessories.push({ date: new Date(space.lastActivity), tooltip: "Last activity" });
         return (
           <List.Item
             key={space.id}
             title={name}
-            icon={avatarIcon(name, person && avatars.get(person.id))}
+            icon={avatarIcon(name, spaceAvatars.get(space.id) ?? (person && avatars.get(person.id)))}
             subtitle={space.type === "direct" ? "Direct" : "Group"}
-            accessories={space.lastActivity ? [{ date: new Date(space.lastActivity), tooltip: "Last activity" }] : []}
+            accessories={accessories}
             actions={
               session && (
                 <ActionPanel>
@@ -76,17 +112,19 @@ function Spaces({ session, preview }: Readonly<{ session?: Session; preview?: Co
                     icon={Icon.Message}
                     target={<Conversation space={space} person={session.person} webex={session.webex} />}
                   />
-                  <Action.Push
-                    title="Send Message"
-                    icon={Icon.Pencil}
-                    target={
-                      <ComposeMessage
-                        webex={session.webex}
-                        recipient={{ name, roomId: space.id, direct: space.type === "direct" }}
-                        onSent={() => void reload()}
-                      />
-                    }
-                  />
+                  {postingAccess.canPost && (
+                    <Action.Push
+                      title="Send Message"
+                      icon={Icon.Pencil}
+                      target={
+                        <ComposeMessage
+                          webex={session.webex}
+                          recipient={{ name, roomId: space.id, direct: space.type === "direct" }}
+                          onSent={() => void reload()}
+                        />
+                      }
+                    />
+                  )}
                   {person && (
                     <ViewProfileAction
                       person={{ ...person, displayName: person.displayName || name }}

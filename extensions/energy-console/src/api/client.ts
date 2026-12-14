@@ -31,11 +31,13 @@ export class EcoFlowClient {
   private readonly credentials: EcoFlowCredentials;
   private readonly dependencies: RequestDependencies;
   private readonly baseUrl: string;
+  private readonly signal: AbortSignal | undefined;
 
   constructor(
     credentials: EcoFlowCredentials,
     options: {
       baseUrl?: string;
+      signal?: AbortSignal;
       dependencies?: Partial<RequestDependencies>;
     } = {},
   ) {
@@ -44,6 +46,7 @@ export class EcoFlowClient {
     }
 
     this.credentials = credentials;
+    this.signal = options.signal;
     this.baseUrl = options.baseUrl ?? ECOFLOW_API_BASE_URL;
     this.dependencies = {
       fetch: options.dependencies?.fetch ?? fetch,
@@ -91,6 +94,7 @@ export class EcoFlowClient {
   }
 
   private async request<T>(method: HttpMethod, path: string, options: RequestOptions = {}): Promise<T | undefined> {
+    this.signal?.throwIfAborted();
     const timestamp = String(this.dependencies.now());
     const nonce = this.dependencies.nonce();
     const signingInput = method === "GET" ? (options.query ?? {}) : (options.body ?? {});
@@ -111,10 +115,11 @@ export class EcoFlowClient {
       }
     }
 
+    const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
     const requestInit: RequestInit = {
       method,
       headers,
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      signal: this.signal ? AbortSignal.any([this.signal, timeout]) : timeout,
     };
 
     if (options.body) {

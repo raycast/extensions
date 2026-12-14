@@ -1,71 +1,109 @@
-import { Action, ActionPanel, Form, Icon, popToRoot, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, Form, Icon, useNavigation } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import { useState } from "react";
-import { getProfile, getWeightStats, logWeight } from "./api";
-import { kgToLb, lbToKg } from "./utils";
+import { useRef, useState } from "react";
+import { deleteWeight, getProfile, getWeightEntries, getWeightStats, logWeight } from "./api";
+import { Saved, SavedChange } from "./components/Saved";
+import { gone, inSteps, withReceipt } from "./receipts";
+import type { WeightEntry } from "./types";
+import { formatDayInSentence, formatWeight, formatWeightChange, lbToKg, parseNumber } from "./utils";
 
 export default function LogWeight() {
   const [weightError, setWeightError] = useState<string | undefined>();
   const [bodyFatError, setBodyFatError] = useState<string | undefined>();
+  const { push, pop } = useNavigation();
+  // Whether the saved screen is still on top of this form. Undo takes it off
+  // once, whichever Undo is pressed (the screen's or the receipt's).
+  const savedOpen = useRef(false);
 
-  const { data, isLoading } = useCachedPromise(async () => {
-    const [profile, stats] = await Promise.all([getProfile(), getWeightStats()]);
-    return { profile, stats };
+  const { data, isLoading, revalidate } = useCachedPromise(async () => {
+    const [profile, stats, weighIns] = await Promise.all([
+      getProfile(),
+      getWeightStats(),
+      // For the form's own lines. What a save replaces is read again when it is saved.
+      getWeightEntries().catch((): WeightEntry[] | null => null),
+    ]);
+    return { profile, stats, weighIns };
   });
 
-  const isImperial = data?.profile.unitSystem === "imperial";
-  const unit = isImperial ? "lb" : "kg";
+  const afterUndo = () => {
+    if (savedOpen.current) {
+      savedOpen.current = false;
+      pop();
+    }
+    revalidate();
+  };
+
+  const units = data?.profile.unitSystem ?? "metric";
+  const unit = units === "imperial" ? "lb" : "kg";
   const stats = data?.stats;
+  const last = data?.weighIns?.[0] ?? null;
 
-  const currentDisplay =
-    stats?.current != null ? `${isImperial ? kgToLb(stats.current) : stats.current} ${unit}` : null;
-
-  const statusParts = [
-    ...(currentDisplay ? [`Current: ${currentDisplay}`] : []),
-    ...(stats?.change7d != null
-      ? [`7-day change: ${formatDelta(isImperial ? kgToLb(stats.change7d) : stats.change7d, unit)}`]
-      : []),
-    ...(stats?.goal != null ? [`Goal: ${isImperial ? kgToLb(stats.goal) : stats.goal} ${unit}`] : []),
+  const facts = [
+    ...(last ? [`Last weigh-in ${formatWeight(last.weightKg, units)}, ${formatDayInSentence(last.loggedDate)}`] : []),
+    ...(stats?.change7d != null ? [`${formatWeightChange(stats.change7d, units)} in 7 days`] : []),
+    ...(stats?.goal != null ? [`Goal ${formatWeight(stats.goal, units)}`] : []),
   ];
 
   async function handleSubmit(values: { weight: string; bodyFat: string; note: string }) {
-    const weightInput = parseFloat(values.weight.replace(",", "."));
-    if (Number.isNaN(weightInput)) {
+    const typed = parseNumber(values.weight);
+    if (Number.isNaN(typed)) {
       setWeightError("Enter your weight as a number");
       return;
     }
-    const weightKg = isImperial ? lbToKg(weightInput) : Math.round(weightInput * 10) / 10;
+    const weightKg = units === "imperial" ? lbToKg(typed) : Math.round(typed * 10) / 10;
     if (weightKg < 20 || weightKg > 500) {
-      setWeightError(`Weight must be between ${isImperial ? "44 and 1100 lb" : "20 and 500 kg"}`);
+      setWeightError(
+        units === "imperial" ? "Enter a weight between 44 and 1,100 lb" : "Enter a weight between 20 and 500 kg",
+      );
       return;
     }
 
     let bodyFatPct: number | undefined;
     if (values.bodyFat.trim() !== "") {
-      bodyFatPct = parseFloat(values.bodyFat.replace(",", "."));
+      bodyFatPct = parseNumber(values.bodyFat);
       if (Number.isNaN(bodyFatPct) || bodyFatPct < 3 || bodyFatPct > 70) {
-        setBodyFatError("Body fat must be between 3 and 70%");
+        setBodyFatError("Enter a number between 3 and 70");
         return;
       }
     }
 
-    const toast = await showToast({ style: Toast.Style.Animated, title: "Logging weight..." });
-    try {
-      await logWeight({ weightKg, bodyFatPct, note: values.note.trim() || undefined });
-      toast.style = Toast.Style.Success;
-      toast.title = `Logged ${isImperial ? `${kgToLb(weightKg)} lb` : `${weightKg} kg`}`;
-      if (stats?.current != null) {
-        const deltaKg = Math.round((weightKg - stats.current) * 10) / 10;
-        if (deltaKg !== 0) {
-          toast.message = `${formatDelta(isImperial ? kgToLb(deltaKg) : deltaKg, unit)} since last entry`;
-        }
-      }
-      await popToRoot();
-    } catch (err) {
-      toast.style = Toast.Style.Failure;
-      toast.title = "Failed to Log Weight";
-      toast.message = err instanceof Error ? err.message : "Unknown error";
-    }
+    await withReceipt("Logging", "Couldn't log that", async () => {
+      // Read now, not when the form opened: a weigh-in from the phone since then
+      // is what this one replaces, and what Undo has to put back.
+      const weighIns = await getWeightEntries().catch((): WeightEntry[] | null => null);
+      const { entry: written, created } = await logWeight({
+        weightKg,
+        bodyFatPct,
+        note: values.note.trim() || undefined,
+      });
+      // A day holds one weigh-in. The API says whether this one took another's
+      // place, so "nothing was there" is never a guess from a list.
+      const replaced = created ? null : (weighIns?.find((entry) => entry.loggedDate === written.loggedDate) ?? null);
+      const before = (weighIns ?? data?.weighIns)?.find((entry) => entry.loggedDate !== written.loggedDate) ?? null;
+
+      const title = `Logged ${formatWeight(written.weightKg, units)}`;
+      const line = replaced
+        ? `It replaces ${formatWeight(replaced.weightKg, units)} from earlier that day.`
+        : !created
+          ? "It replaces your earlier weigh-in that day."
+          : before
+            ? `${sentence(formatWeightChange(written.weightKg - before.weightKg, units))} from last time.`
+            : undefined;
+
+      const undo = undoFor(written, created, replaced);
+      const change: SavedChange = {
+        title,
+        line,
+        undo,
+        undone: created ? "Weigh-in removed" : "Back to your earlier weigh-in",
+      };
+      savedOpen.current = true;
+      push(<Saved change={change} onUndone={afterUndo} />, () => {
+        savedOpen.current = false;
+        revalidate();
+      });
+      return { title, message: line, undo, undone: change.undone, after: afterUndo };
+    });
   }
 
   return (
@@ -77,12 +115,11 @@ export default function LogWeight() {
         </ActionPanel>
       }
     >
-      {statusParts.length > 0 && <Form.Description title="Trend" text={statusParts.join("  ·  ")} />}
-      {stats?.weeklyInsight && <Form.Description text={stats.weeklyInsight} />}
+      {facts.length > 0 && <Form.Description text={facts.join("  ·  ")} />}
       <Form.TextField
         id="weight"
         title={`Weight (${unit})`}
-        placeholder={stats?.current != null ? String(isImperial ? kgToLb(stats.current) : stats.current) : "e.g. 72.5"}
+        placeholder="–"
         error={weightError}
         onChange={() => {
           if (weightError) setWeightError(undefined);
@@ -91,19 +128,65 @@ export default function LogWeight() {
       />
       <Form.TextField
         id="bodyFat"
-        title="Body Fat % (optional)"
-        placeholder="e.g. 18.5"
+        title="Body Fat (%)"
+        placeholder="–"
+        info="Optional."
         error={bodyFatError}
         onChange={() => {
           if (bodyFatError) setBodyFatError(undefined);
         }}
       />
-      <Form.TextField id="note" title="Note (optional)" placeholder="e.g. after vacation" />
+      <Form.TextField id="note" title="Note" info="Optional." />
     </Form>
   );
 }
 
-function formatDelta(value: number, unit: string): string {
-  const rounded = Math.round(value * 10) / 10;
-  return `${rounded > 0 ? "+" : ""}${rounded} ${unit}`;
+/**
+ * How to take a weigh-in back, when it can be put back exactly.
+ * Nothing that day before (the API says so): remove it. A weigh-in typed in
+ * earlier that day: remove this one, then write the earlier one back at its own
+ * time, as two steps, so trying again after the second one failed does not
+ * start by removing what is already gone. One that came from Apple Health
+ * cannot be written back as it was, and one that was replaced but could not be
+ * read first is not known: no Undo is offered for either. And a weigh-in that
+ * was changed after this one was saved (on the phone, say) is not this one any
+ * more: Undo leaves it alone.
+ */
+function undoFor(
+  written: WeightEntry,
+  created: boolean,
+  replaced: WeightEntry | null,
+): (() => Promise<void>) | undefined {
+  const remove = async () => {
+    const now = (await getWeightEntries()).find((entry) => entry.id === written.id);
+    if (!now) return;
+    // A day keeps one row, so a later weigh-in lands on this id. Its time tells
+    // it apart even when the numbers are the same.
+    if (
+      Date.parse(now.loggedAt) !== Date.parse(written.loggedAt) ||
+      now.weightKg !== written.weightKg ||
+      (now.bodyFatPct ?? null) !== (written.bodyFatPct ?? null) ||
+      (now.note ?? null) !== (written.note ?? null)
+    ) {
+      throw new Error("That weigh-in has changed since. It's left as it is.");
+    }
+    await gone(deleteWeight(written.id));
+  };
+  if (created) return inSteps([remove]);
+  if (!replaced) return undefined;
+  if (replaced.source && replaced.source !== "manual") return undefined;
+  return inSteps([
+    remove,
+    () =>
+      logWeight({
+        weightKg: replaced.weightKg,
+        bodyFatPct: replaced.bodyFatPct,
+        note: replaced.note,
+        loggedAt: replaced.loggedAt,
+      }),
+  ]);
+}
+
+function sentence(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }

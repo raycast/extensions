@@ -4,7 +4,7 @@ Some image galleries require you to be logged in — private subreddits, Patreon
 
 ## Videos
 
-Videos don't use your browser's cookies unless you turn on **Video: Browser Cookies**. With it on, yt-dlp gets the same browser for videos that need your login. It is off by default because a site can limit an account that downloads a lot — turn it on when a video asks you to sign in. The AI tools never use your cookies.
+A video on an image gallery site (an Instagram reel, a Reddit or Pinterest video) uses the same browser as the site's images, and only on that site. Other videos don't use your browser's cookies unless you turn on **Video: Browser Cookies**. With it on, yt-dlp gets the same browser for videos that need your login. It is off by default because a site can limit an account that downloads a lot — turn it on when a video asks you to sign in. A download asked for through Raycast AI follows the same settings as the Download command, and asks before it starts; reading a video for a summary or an answer uses no cookies.
 
 ## Pick your browser
 
