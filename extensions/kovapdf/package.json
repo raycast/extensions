@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "kovapdf",
   "title": "KovaPDF",
-  "description": "Compress and merge PDFs, check PDF signatures and convert Bijoy text to Unicode Bangla with KovaPDF. Requires a KovaPDF account and API key.",
+  "description": "Compress and merge PDFs, check PDF signatures and convert Bijoy text to Unicode Bangla with your KovaPDF account and API key.",
   "icon": "icon.png",
   "author": "kovapdf",
   "categories": ["Productivity", "Documentation"],
