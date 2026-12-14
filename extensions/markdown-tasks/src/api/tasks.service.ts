@@ -7,6 +7,13 @@ import { fenceTracker } from "./fence";
 import { updateNote } from "./noteWrite";
 import { parsedYAMLFrontmatter } from "./frontmatter";
 import { getMarkdownFilePaths } from "./taskRoot";
+import {
+  hideGlobalFilter,
+  loadObsidianGlobalFilter,
+  matchesGlobalFilter,
+  withGlobalFilter,
+} from "./obsidianGlobalFilter";
+import type { ObsidianGlobalFilter } from "./obsidianGlobalFilter";
 import { ensureNote, insertTask, isOpenProject, ProjectQuery, resolveNote, TaskPosition } from "./captureTask.service";
 
 const TASK_LINE = /^(\s*)([-*+]|\d+[.)])\s+\[([ xX-])\]\s?(.*)$/;
@@ -36,6 +43,8 @@ export function withoutWaitingTag(title: string): string {
 export interface MarkdownTask {
   /** Task text without the checkbox and date markers */
   title: string;
+  /** Vault filter used to parse this task; kept for display and optimistic edits. */
+  globalFilter?: ObsidianGlobalFilter;
   /** Exact line as read from disk, used to find the line again before writing */
   raw: string;
   line: number;
@@ -103,15 +112,57 @@ export function taskUrls(task: MarkdownTask): string[] {
   return [...new Set([task.title, ...task.children].join("\n").match(URL_REGEX) ?? [])];
 }
 
+type TaskTitle = Pick<MarkdownTask, "title" | "globalFilter">;
+
+/** Title without the hidden filter, without changing the raw title used to identify the task. */
+export function taskTitle(task: TaskTitle): string {
+  return hideGlobalFilter(task.title, task.globalFilter);
+}
+
+/** Give a task whose title was entirely hidden a label in lists and tooltips. */
+export function taskDisplayTitle(task: TaskTitle): string {
+  return taskTitle(task) || (task.title ? "Untitled Task" : "");
+}
+
+function normalizeTaskTitle(title: string): string {
+  return title.trim().replace(/\s*\n\s*/g, " ");
+}
+
+export function canSaveTaskTitle(task: TaskTitle, title: string): boolean {
+  const next = normalizeTaskTitle(title);
+  // Allow notes and dates to be edited on an already hidden-only task, without clearing a visible title.
+  if (!next) return Boolean(task.title && !taskTitle(task));
+  return !task.globalFilter?.hide || Boolean(hideGlobalFilter(stripMarkers(next), task.globalFilter));
+}
+
+function matchTaskLine(line: string, filter?: ObsidianGlobalFilter): RegExpMatchArray | null {
+  const match = line.match(TASK_LINE);
+  return match && matchesGlobalFilter(match[4], filter) ? match : null;
+}
+
+/** Preserves the marker if a Raycast edit would otherwise make this cease to be a task. */
+function preserveTaskFilter(line: string, filter?: ObsidianGlobalFilter): string {
+  if (!filter) return line;
+  const body = line.match(TASK_LINE)?.[4];
+  if (body === undefined || matchesGlobalFilter(body, filter)) return line;
+  const prefix = line.slice(0, line.length - body.length);
+  return `${prefix.trimEnd()} ${withGlobalFilter(body, filter)}`;
+}
+
 /** Parses tasks out of one note's content, skipping code fences. */
-export function parseTasks(content: string, relativePath: string, inProject: boolean): MarkdownTask[] {
+export function parseTasks(
+  content: string,
+  relativePath: string,
+  inProject: boolean,
+  globalFilter?: ObsidianGlobalFilter
+): MarkdownTask[] {
   const lines = content.split(/\r?\n/);
   const note = path.basename(relativePath, path.extname(relativePath));
   const tasks: MarkdownTask[] = [];
   const inCode = fenceTracker();
   lines.forEach((raw, line) => {
     if (inCode(raw)) return;
-    const match = raw.match(TASK_LINE);
+    const match = matchTaskLine(raw, globalFilter);
     if (!match) return;
     const body = match[4];
     const title = stripMarkers(body);
@@ -120,6 +171,7 @@ export function parseTasks(content: string, relativePath: string, inProject: boo
     const status: TaskStatus = char === "x" ? "completed" : char === "-" ? "cancelled" : "open";
     tasks.push({
       title,
+      globalFilter,
       raw,
       line,
       status,
@@ -146,8 +198,8 @@ export function parseTasks(content: string, relativePath: string, inProject: boo
  * Re-parses the edited line so status and dates match what a reload would show.
  */
 export function applyLineEdit(task: MarkdownTask, edit: (line: string) => string): MarkdownTask {
-  const raw = edit(task.raw);
-  const [parsed] = parseTasks(raw, task.relativePath, task.inProject);
+  const raw = preserveTaskFilter(edit(task.raw), task.globalFilter);
+  const [parsed] = parseTasks(raw, task.relativePath, task.inProject, task.globalFilter);
   if (!parsed) return task;
   return { ...parsed, line: task.line, children: task.children, note: task.note, indent: task.indent };
 }
@@ -158,13 +210,17 @@ export async function scanTasks(
   query: ProjectQuery,
   excludedFolders: string[] = []
 ): Promise<MarkdownTask[]> {
-  const files = await getMarkdownFilePaths(rootPath, [...excludedFolders]);
+  const [files, globalFilter] = await Promise.all([
+    getMarkdownFilePaths(rootPath, [...excludedFolders]),
+    // Listing can fall back to plain Markdown; capture and bulk conversion must not.
+    loadObsidianGlobalFilter(rootPath).catch(() => undefined),
+  ]);
   const perFile = await Promise.all(
     files.map(async (file) => {
       const content = await fs.readFile(file, "utf8");
       if (!/\[[ xX-]\]/.test(content)) return [];
       const inProject = content.startsWith("---") && isOpenProject(parsedYAMLFrontmatter(content), query);
-      return parseTasks(content, path.relative(rootPath, file), inProject);
+      return parseTasks(content, path.relative(rootPath, file), inProject, globalFilter);
     })
   );
   return perFile.flat();
@@ -273,13 +329,21 @@ export const lineEdits = {
     return followUp === undefined ? tagged : lineEdits.setWhen(tagged, followUp);
   },
   /** Replaces the title text, keeping indent, status and markers. */
-  setTitle(line: string, title: string): string {
+  setTitle(line: string, title: string, filter?: ObsidianGlobalFilter): string {
     const match = line.match(TASK_LINE);
     if (!match) return line;
+    let nextTitle = normalizeTaskTitle(title);
+    if (filter?.hide) {
+      const original = stripMarkers(match[4]);
+      const visible = hideGlobalFilter(original, filter);
+      // A hidden standalone marker belongs to the task, not to the user's editable text.
+      if (nextTitle === visible) return line;
+      if (visible !== original && hideGlobalFilter(nextTitle, filter) === nextTitle) {
+        nextTitle = `${filter.marker} ${nextTitle}`;
+      }
+    }
     const markers = [...match[4].matchAll(ANY_MARKER)].map((m) => m[0]).join(" ");
-    return `${match[1]}${match[2]} [${match[3]}] ${title.trim().replace(/\s*\n\s*/g, " ")}${
-      markers ? " " + markers : ""
-    }`;
+    return `${match[1]}${match[2]} [${match[3]}] ${nextTitle}${markers ? " " + markers : ""}`;
   },
 };
 
@@ -323,14 +387,20 @@ async function updateTaskNote(rootPath: string, task: MarkdownTask, edit: (b: Lo
 }
 
 /** A note's content with every task's dates rewritten in `format`, and how many tasks changed. */
-export function convertNoteDates(content: string, format: DateFormat): { content: string; tasks: number } {
-  const eol = content.includes("\r\n") ? "\r\n" : "\n";
+export function convertNoteDates(
+  content: string,
+  format: DateFormat,
+  filter?: ObsidianGlobalFilter
+): { content: string; tasks: number } {
   const inCode = fenceTracker();
   let tasks = 0;
-  const lines = content.split(/\r?\n/).map((line) => {
-    if (inCode(line) || !TASK_LINE.test(line)) return line;
+  // Preserve separators with a filter; otherwise keep the legacy note-wide normalization.
+  const eol = filter ? "" : content.includes("\r\n") ? "\r\n" : "\n";
+  const lines = content.split(filter ? /(\r?\n)/ : /\r?\n/).map((line, i) => {
+    if ((filter && i % 2) || inCode(line) || !matchTaskLine(line, filter)) return line;
     const converted = convertDates(line, format);
-    if (converted !== line) tasks++;
+    if (converted === line || (filter && !matchTaskLine(converted, filter))) return line;
+    tasks++;
     return converted;
   });
   return { content: lines.join(eol), tasks };
@@ -348,13 +418,14 @@ export async function convertAllDates(
 ): Promise<{ tasks: number; notes: number }> {
   let tasks = 0;
   let notes = 0;
+  const filter = await loadObsidianGlobalFilter(rootPath);
   for (const file of await getMarkdownFilePaths(rootPath, [...excludedFolders])) {
     const content = await fs.readFile(file, "utf8");
-    const result = convertNoteDates(content, format);
+    const result = convertNoteDates(content, format, filter);
     if (!result.tasks) continue;
     tasks += result.tasks;
     notes++;
-    if (!dryRun) await updateNote(file, (current) => convertNoteDates(current, format).content);
+    if (!dryRun) await updateNote(file, (current) => convertNoteDates(current, format, filter).content);
   }
   return { tasks, notes };
 }
@@ -362,14 +433,14 @@ export async function convertAllDates(
 /** Re-reads a task after an edit: same line if it is still a task there, else the first task with the same title. */
 export async function refetchTask(rootPath: string, task: MarkdownTask): Promise<MarkdownTask | undefined> {
   const file = await resolveNote(rootPath, task.relativePath);
-  const tasks = parseTasks(await fs.readFile(file, "utf8"), task.relativePath, task.inProject);
+  const tasks = parseTasks(await fs.readFile(file, "utf8"), task.relativePath, task.inProject, task.globalFilter);
   return tasks.find((t) => t.line === task.line) ?? tasks.find((t) => t.title === task.title);
 }
 
 /** Re-reads the note, finds the task's exact line (preferring its last known index), and rewrites it. */
 export function editTaskLine(rootPath: string, task: MarkdownTask, edit: (line: string) => string): Promise<void> {
   return updateTaskNote(rootPath, task, (b) => {
-    b.lines[b.start] = edit(b.lines[b.start]);
+    b.lines[b.start] = preserveTaskFilter(edit(b.lines[b.start]), task.globalFilter);
   });
 }
 
@@ -380,7 +451,9 @@ export function editTaskBlock(
   edit: (block: string[]) => string[]
 ): Promise<void> {
   return updateTaskNote(rootPath, task, (b) => {
-    b.lines.splice(b.start, b.end - b.start, ...edit(b.lines.slice(b.start, b.end)));
+    const block = edit(b.lines.slice(b.start, b.end));
+    if (block.length) block[0] = preserveTaskFilter(block[0], task.globalFilter);
+    b.lines.splice(b.start, b.end - b.start, ...block);
   });
 }
 

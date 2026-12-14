@@ -7,6 +7,8 @@ import { fenceTracker } from "./fence";
 import { updateNote } from "./noteWrite";
 import { parsedYAMLFrontmatter } from "./frontmatter";
 import { getMarkdownFilePaths } from "./taskRoot";
+import { loadObsidianGlobalFilter, withGlobalFilter } from "./obsidianGlobalFilter";
+import type { ObsidianGlobalFilter } from "./obsidianGlobalFilter";
 
 export interface Project {
   title: string;
@@ -134,11 +136,11 @@ function isoDate(date: Date): string {
 }
 
 /** Builds an Obsidian Tasks-style line (scheduled, due, created dates) plus notes as child bullets. */
-export function formatTask(input: TaskInput): string {
+export function formatTask(input: TaskInput, filter?: ObsidianGlobalFilter): string {
   const title = input.title.trim().replace(/\s*\r?\n\s*/g, " ");
   if (!title) throw new Error("Enter a task before saving.");
 
-  let line = `- [ ] ${title}`;
+  let line = `- [ ] ${withGlobalFilter(title, filter)}`;
   if (input.when) line += ` ${dateToken("scheduled", isoDate(input.when))}`;
   if (input.due) line += ` ${dateToken("due", isoDate(input.due))}`;
   if (input.created) line += ` ${dateToken("created", isoDate(input.created))}`;
@@ -289,7 +291,8 @@ export async function captureTask(
   heading: string,
   position: TaskPosition = "prepend"
 ): Promise<void> {
-  const task = formatTask(input);
+  const filter = await loadObsidianGlobalFilter(rootPath);
+  const task = formatTask(input, filter);
   const note = await resolveNote(rootPath, relativeNotePath);
   await updateNote(note, (content) => insertTask(content, task, heading || "Tasks", position));
 }

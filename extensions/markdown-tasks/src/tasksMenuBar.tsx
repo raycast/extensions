@@ -25,11 +25,12 @@ import {
   lineEdits,
   moveTask,
   sortKey,
+  taskDisplayTitle,
   taskUrls,
   today,
   MarkdownTask,
-  withoutWaitingTag,
   followUpDate,
+  withoutWaitingTag,
 } from "./api/tasks.service";
 import { useTaskData } from "./components/tasks/useTaskData";
 import { launchByName } from "./components/tasks/launch";
@@ -51,7 +52,8 @@ const MENU_BAR_TITLE_LIMIT = 30;
 const ROW_TITLE_LIMIT = 60;
 const ALL = "all";
 const cache = new Cache();
-const TASKS_KEY = "tasks-menu-bar";
+// Older cache entries may contain unfiltered checkboxes.
+const TASKS_KEY = "tasks-menu-bar-v2";
 const FILTER_KEY = "tasks-menu-bar-project";
 
 const mac = (modifiers: ("cmd" | "opt" | "shift")[], key: Keyboard.KeyEquivalent): Keyboard.Shortcut => ({
@@ -61,6 +63,10 @@ const mac = (modifiers: ("cmd" | "opt" | "shift")[], key: Keyboard.KeyEquivalent
 
 function truncate(text: string, limit: number) {
   return text.length > limit ? text.substring(0, limit) + "…" : text;
+}
+
+function menuTaskTitle(task: MarkdownTask): string {
+  return withoutWaitingTag(taskDisplayTitle(task));
 }
 
 function readCachedTasks(): MarkdownTask[] {
@@ -135,7 +141,7 @@ export default function TasksMenuBar() {
       ? `${counts.overdue} · ${counts.today} · ${counts.done}`
       : `${counts.overdue} · ${counts.today}`;
   } else if (titleMode === "firstTask" && firstTask) {
-    title = truncate(withoutWaitingTag(firstTask.title), MENU_BAR_TITLE_LIMIT);
+    title = truncate(menuTaskTitle(firstTask), MENU_BAR_TITLE_LIMIT);
   }
   const statusIcon: Image.ImageLike | undefined =
     counts.overdue > 0
@@ -156,7 +162,7 @@ export default function TasksMenuBar() {
       const v = await getRoot();
       const confirmed = await confirmAlert({
         title: "Delete Task",
-        message: `Delete "${withoutWaitingTag(task.title)}" and its sub-items from ${task.note}?`,
+        message: `Delete "${menuTaskTitle(task)}" and its sub-items from ${task.note}?`,
         icon: { source: Icon.Trash, tintColor: Color.Red },
         primaryAction: { title: "Delete", style: Alert.ActionStyle.Destructive },
       });
@@ -176,7 +182,7 @@ export default function TasksMenuBar() {
     return (
       <MenuBarExtra.Submenu key={taskKey(task)} title={rowTitle} icon={task.waiting ? waitingIcon : Icon.Circle}>
         <MenuBarExtra.Section>
-          <MenuBarExtra.Item title={withoutWaitingTag(task.title)} subtitle={task.note} onAction={show} />
+          <MenuBarExtra.Item title={menuTaskTitle(task)} subtitle={task.note} onAction={show} />
         </MenuBarExtra.Section>
         <MenuBarExtra.Section>
           <MenuBarExtra.Item
@@ -305,23 +311,21 @@ export default function TasksMenuBar() {
           {overdue.map((t) =>
             renderTask(
               t,
-              `${truncate(withoutWaitingTag(t.title), ROW_TITLE_LIMIT)}  (${DateTime.fromISO(t.due ?? now).toFormat(
-                "LLL d"
-              )})`
+              `${truncate(menuTaskTitle(t), ROW_TITLE_LIMIT)}  (${DateTime.fromISO(t.due ?? now).toFormat("LLL d")})`
             )
           )}
         </MenuBarExtra.Section>
       ) : null}
       <MenuBarExtra.Section title="Today">
         {dueToday.length > 0 ? (
-          dueToday.map((t) => renderTask(t, truncate(withoutWaitingTag(t.title), ROW_TITLE_LIMIT)))
+          dueToday.map((t) => renderTask(t, truncate(menuTaskTitle(t), ROW_TITLE_LIMIT)))
         ) : (
           <MenuBarExtra.Item title="Nothing due today" />
         )}
       </MenuBarExtra.Section>
       {followUps.length > 0 ? (
         <MenuBarExtra.Section title="Follow Up">
-          {followUps.map((t) => renderTask(t, truncate(withoutWaitingTag(t.title), ROW_TITLE_LIMIT)))}
+          {followUps.map((t) => renderTask(t, truncate(menuTaskTitle(t), ROW_TITLE_LIMIT)))}
         </MenuBarExtra.Section>
       ) : null}
       {doneToday.length > 0 ? (
@@ -329,8 +333,8 @@ export default function TasksMenuBar() {
           {doneToday.map((t) => (
             <MenuBarExtra.Item
               key={taskKey(t)}
-              title={truncate(withoutWaitingTag(t.title), ROW_TITLE_LIMIT)}
-              tooltip={t.title}
+              title={truncate(menuTaskTitle(t), ROW_TITLE_LIMIT)}
+              tooltip={taskDisplayTitle(t)}
               icon={statusIcons[t.status]}
               onAction={() => runAction(async () => open(openTaskUrl(await getRoot(), t)))}
             />

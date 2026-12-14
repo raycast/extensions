@@ -14,6 +14,7 @@ import {
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { captureTask, cleanProjectName, createProject, ensureNote, Project } from "./api/captureTask.service";
+import { loadObsidianGlobalFilter } from "./api/obsidianGlobalFilter";
 import { getTaskSettings, getTaskRoot, loadProjects } from "./api/taskSettings";
 
 const INBOX = "__inbox__";
@@ -80,6 +81,8 @@ export default function CaptureTaskCommand(
     let target = values.project === INBOX ? settings.inboxNotePath : values.project;
     let label = projects.find((p) => p.relativePath === target)?.title ?? "Inbox";
     try {
+      // Check before creating a destination note; captureTask checks before writing the task.
+      if (values.project === INBOX || values.project === NEW_PROJECT) await loadObsidianGlobalFilter(root.path);
       if (values.project === INBOX) await ensureNote(root.path, target);
       if (values.project === NEW_PROJECT) {
         const project = await createProject(

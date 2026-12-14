@@ -4,11 +4,13 @@ import { lineFormat } from "../../api/dateMarkers";
 import { TaskRoot } from "../../api/taskRoot";
 import {
   applyLineEdit,
+  canSaveTaskTitle,
   childNotes,
   editTaskBlock,
   lineEdits,
   notesToChildren,
   MarkdownTask,
+  taskTitle,
   whenOf,
 } from "../../api/tasks.service";
 import { taskKey } from "./taskUi";
@@ -32,15 +34,16 @@ export function EditTaskForm(props: {
 }) {
   const { task, root, onSaved, patch } = props;
   const { pop } = useNavigation();
+  const title = taskTitle(task);
 
   async function submit(values: Values) {
-    if (!values.title.trim()) {
+    if (!canSaveTaskTitle(task, values.title)) {
       await showToast({ style: Toast.Style.Failure, title: "Title can't be empty" });
       return;
     }
     const editLine = (line: string) =>
       lineEdits.setDate(
-        lineEdits.setWhen(lineEdits.setTitle(line, values.title), values.start),
+        lineEdits.setWhen(lineEdits.setTitle(line, values.title, task.globalFilter), values.start),
         "due",
         values.due,
         lineFormat(line)
@@ -75,7 +78,7 @@ export function EditTaskForm(props: {
         </ActionPanel>
       }
     >
-      <Form.TextField id="title" title="Title" placeholder="Task title" defaultValue={task.title} />
+      <Form.TextField id="title" title="Title" placeholder="Task title" defaultValue={title} />
       <Form.TextArea
         id="notes"
         title="Notes"

@@ -10,6 +10,7 @@ import {
   lineEdits,
   moveTask,
   taskUrls,
+  taskTitle,
   MarkdownTask,
 } from "../../api/tasks.service";
 import { TaskSettings } from "../../api/taskSettings";
@@ -133,6 +134,7 @@ export function TaskActions(props: { task: MarkdownTask; ctx: TaskActionContext 
   const urls = taskUrls(task);
   const notes = childNotes(task).join("\n");
   const taskUrl = openTaskUrl(root, task);
+  const copyTitle = taskTitle(task);
 
   return (
     <ActionPanel>
@@ -355,13 +357,13 @@ export function TaskActions(props: { task: MarkdownTask; ctx: TaskActionContext 
       <ActionPanel.Section>
         <Action.CopyToClipboard
           title="Copy Formatted Task Link"
-          content={{ html: `<a href="${taskUrl}" title="${task.title}">${task.title}</a>`, text: task.title }}
+          content={{ html: `<a href="${taskUrl}" title="${copyTitle}">${copyTitle}</a>`, text: copyTitle }}
           shortcut={Keyboard.Shortcut.Common.CopyPath}
         />
         <Action.CopyToClipboard title="Copy Task URL" content={taskUrl} />
         <Action.CopyToClipboard
           title="Copy Task Title"
-          content={task.title}
+          content={copyTitle}
           shortcut={Keyboard.Shortcut.Common.CopyName}
         />
         {notes ? <Action.CopyToClipboard title="Copy Task Notes" content={notes} /> : null}

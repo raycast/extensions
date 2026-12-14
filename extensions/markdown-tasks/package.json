@@ -5,6 +5,9 @@
   "description": "Create, search, and complete tasks in Markdown files, capture tasks with AI, and track them in lists, widgets, and the macOS menu bar.",
   "icon": "extension_icon.png",
   "author": "bailey_jennings",
+  "contributors": [
+    "wesbaker"
+  ],
   "categories": [
     "Productivity"
   ],
@@ -690,6 +693,7 @@
     "help": "ray --help",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
+    "test": "tsc -p tests/tsconfig.json && node --test .cache/markdown-tasks-tests/tests/obsidianGlobalFilter.test.js",
     "publish": "ray publish"
   }
 }

@@ -4,7 +4,7 @@ import { getTaskSettings } from "../../api/taskSettings";
 import { openTarget, OPENER_NAMES } from "../../api/opener";
 import { DateTime } from "luxon";
 import { TaskRoot } from "../../api/taskRoot";
-import { childNotes, TaskStatus, MarkdownTask, withoutWaitingTag } from "../../api/tasks.service";
+import { childNotes, TaskStatus, MarkdownTask, taskDisplayTitle, withoutWaitingTag } from "../../api/tasks.service";
 
 /** Things-style schedule options. */
 export const scheduleItems = {
@@ -23,8 +23,9 @@ export const statusIcons: Record<TaskStatus, Image.ImageLike> = {
 export const waitingIcon: Image.ImageLike = { source: Icon.Hourglass, tintColor: Color.Orange };
 
 /** Row title: the #waiting tag is shown as the hourglass icon instead. */
-export function displayTitle(task: Pick<MarkdownTask, "title" | "waiting">): string {
-  return task.waiting ? withoutWaitingTag(task.title) : task.title;
+export function displayTitle(task: Pick<MarkdownTask, "title" | "globalFilter" | "waiting">): string {
+  const title = taskDisplayTitle(task);
+  return task.waiting ? withoutWaitingTag(title) : title;
 }
 
 export function relativeDay(offset: number): Date {
