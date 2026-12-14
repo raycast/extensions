@@ -591,3 +591,17 @@ test("temperature accepts both endpoints and rejects empty, nonfinite and out-of
     assert.equal(validateTemperature(value), "Enter a number between 0 and 2", String(value));
   }
 });
+
+test("preserves supported reasoning efforts including minimal, xhigh and max and falls back for unknown values", async () => {
+  const store = await configured(storage());
+  const efforts = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
+  for (const effort of efforts) {
+    await store.saveModel({ ...base, id: `model-${effort}`, reasoningEffort: effort });
+  }
+  await store.saveModel({ ...base, id: "unknown-effort", reasoningEffort: "extreme" });
+  const models = store.getSnapshot().models;
+  for (const effort of efforts) {
+    assert.equal(models[`model-${effort}`].reasoningEffort, effort, effort);
+  }
+  assert.equal(models["unknown-effort"].reasoningEffort, "medium");
+});

@@ -43,7 +43,7 @@ export interface Model {
   vision?: boolean;
 }
 
-export type ReasoningEffort = "none" | "low" | "medium" | "high" | "xhigh" | "max";
+export type ReasoningEffort = "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
 
 export type CommandContentSource = "clipboard" | "selectedText" | "browserTab";
 
