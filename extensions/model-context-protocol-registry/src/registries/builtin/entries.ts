@@ -21,6 +21,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://a7s.ai/mcp",
   },
   {
+    name: "blia",
+    title: "BLIA - Bank Product Terms",
+    description:
+      "Bank account terms as banks publish them, dated: fees, waivers, offers. Read-only. Canada today. Ask about checking accounts at Canadian banks and financial institutions: monthly fees and the balances that waive them, transaction limits, Interac e-Transfer and ATM fees, welcome offers and announced changes, each with the date it takes effect. Official server run by BLIA. Hosted Streamable HTTP server at https://mcp.bliahub.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-up or API key. Free tier, rate-limited.",
+    icon: "https://www.bliahub.com/blia-icon-512.png",
+    homepage: "https://www.bliahub.com/mcp-guide.html",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.bliahub.com/mcp"],
+    },
+    remoteUrl: "https://mcp.bliahub.com/mcp",
+  },
+  {
     name: "capgo",
     title: "Capgo",
     description:
