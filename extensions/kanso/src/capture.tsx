@@ -18,6 +18,9 @@ export default function Command() {
   return <Gate>{(session) => <CaptureForm session={session} />}</Gate>;
 }
 
+const TEXT = "capture.text";
+const BOOK = "capture.book";
+
 function CaptureForm({ session }: { session: Session }) {
   const [error, setError] = useState<string | undefined>();
   const [saving, setSaving] = useState(false);
@@ -38,6 +41,8 @@ function CaptureForm({ session }: { session: Session }) {
       toast.style = Toast.Style.Success;
       toast.title = `Saved to ${notebookName(books, values.book)}`;
       if (id) toast.primaryAction = { title: "Open in Kanso", onAction: () => void open(noteLink(id)) };
+      session.drafts.delete(TEXT);
+      session.drafts.delete(BOOK);
       await popToRoot({ clearSearchBar: true });
     } catch (e) {
       if (await session.reconnect(e)) {
@@ -67,10 +72,19 @@ function CaptureForm({ session }: { session: Session }) {
         title="Note"
         placeholder="First line is the title. The rest is the note."
         error={error}
-        onChange={() => setError(undefined)}
+        defaultValue={session.drafts.get(TEXT)}
+        onChange={(value) => {
+          session.drafts.set(TEXT, value);
+          setError(undefined);
+        }}
         autoFocus
       />
-      <Form.Dropdown id="book" title="Notebook" defaultValue={INBOX_ID}>
+      <Form.Dropdown
+        id="book"
+        title="Notebook"
+        defaultValue={session.drafts.get(BOOK) ?? INBOX_ID}
+        onChange={(value) => session.drafts.set(BOOK, value)}
+      >
         {books.map((b) => (
           <Form.Dropdown.Item key={b.id} value={b.id} title={b.name} />
         ))}

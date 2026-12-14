@@ -25,7 +25,9 @@ export default function Command() {
 
 /** The form. `note` preselects one note in "Put it in" (Search Notes: Add Task Here). */
 export function TaskForm({ session, note }: { session: Session; note?: NoteChoice }) {
-  const [text, setText] = useState("");
+  // A pushed form (Add Task Here) keeps its own draft, apart from the command's.
+  const draftKey = note ? `task.${note.id}` : "task";
+  const [text, setText] = useState(session.drafts.get(`${draftKey}.text`) ?? "");
   const [when, setWhen] = useState<When | undefined>();
   const [pending, setPending] = useState(false);
   const [whenFailed, setWhenFailed] = useState(false);
@@ -78,6 +80,8 @@ export function TaskForm({ session, note }: { session: Session; note?: NoteChoic
       toast.style = Toast.Style.Success;
       toast.title = done.title;
       const id = done.noteId;
+      session.drafts.delete(`${draftKey}.text`);
+      session.drafts.delete(`${draftKey}.destination`);
       if (id) toast.primaryAction = { title: "Open in Kanso", onAction: () => void open(noteLink(id)) };
       await popToRoot({ clearSearchBar: true });
     } catch (e) {
@@ -113,12 +117,18 @@ export function TaskForm({ session, note }: { session: Session; note?: NoteChoic
         error={error}
         onChange={(value) => {
           setText(value);
+          session.drafts.set(`${draftKey}.text`, value);
           setError(undefined);
         }}
         autoFocus
       />
       <Form.Description title="When" text={whenFailed ? WHEN_FAILED : previewLine(text, when, pending)} />
-      <Form.Dropdown id="destination" title="Put it in" defaultValue={note ? note.id : "daily"}>
+      <Form.Dropdown
+        id="destination"
+        title="Put it in"
+        defaultValue={session.drafts.get(`${draftKey}.destination`) ?? (note ? note.id : "daily")}
+        onChange={(value) => session.drafts.set(`${draftKey}.destination`, value)}
+      >
         <Form.Dropdown.Item value="daily" title="Today's daily note" />
         <Form.Dropdown.Item value="inbox" title="Inbox task list" />
         {notes.length > 0 && (

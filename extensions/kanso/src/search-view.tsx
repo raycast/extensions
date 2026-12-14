@@ -47,7 +47,9 @@ function Notes({ session, live }: { session: Session; live: boolean }) {
   const rows: NoteRow[] = noteRows(search.data ?? []);
 
   function load(id: string | null) {
-    if (!id || full[id]) return;
+    // A failed read is tried again when the note is selected again.
+    const known = id ? full[id] : undefined;
+    if (!id || (known && !("failed" in known))) return;
     readNote(env, session.port, session.key, id)
       .then((doc) => {
         const read = readBody(doc);

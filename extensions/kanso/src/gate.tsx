@@ -5,18 +5,28 @@
 
 import { Detail } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
-import { ReactNode, useCallback, useEffect, useState } from "react";
+import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Env, KansoError } from "./client";
 import { BadPreferenceKey, Connect } from "./connect-view";
 import { StoredKey, afterRejection, currentKey, env, port } from "./session";
 
-export type Session = { key: string; port: number; reconnect: (e: unknown) => Promise<boolean> };
+export type Session = {
+  key: string;
+  port: number;
+  reconnect: (e: unknown) => Promise<boolean>;
+  /**
+   * What the user typed, kept by the Gate: a 401 swaps the form for setup and
+   * back, and the form picks its text up again from here.
+   */
+  drafts: Map<string, string>;
+};
 
 type GateState =
   { step: "checking" } | { step: "needs-key" } | { step: "bad-preference" } | { step: "ready"; stored: StoredKey };
 
 export function Gate(props: { children: (session: Session) => ReactNode }) {
   const [state, setState] = useState<GateState>({ step: "checking" });
+  const drafts = useRef(new Map<string, string>()).current;
 
   const load = useCallback(async () => {
     const stored = await currentKey();
@@ -48,7 +58,7 @@ export function Gate(props: { children: (session: Session) => ReactNode }) {
   } catch (e) {
     return <Detail markdown={`# ${(e as Error).message}`} />;
   }
-  return <>{props.children({ key: state.stored.key, port: portNumber, reconnect })}</>;
+  return <>{props.children({ key: state.stored.key, port: portNumber, reconnect, drafts })}</>;
 }
 
 /**
