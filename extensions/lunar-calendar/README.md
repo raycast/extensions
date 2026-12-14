@@ -31,4 +31,4 @@ Run **Manage Widgets** in Raycast and add the widget to pin a card at the top of
 - Lunar day, lunar month and Gan-Zhi year, e.g. `冬月`, `农历 · 丙午年`
 - Today's festival or solar term, or "无" when there is none
 
-Resize the card with `⌘ +` / `⌘ −` (`Ctrl` on Windows). Clicking or pressing Enter opens the full monthly calendar, and the action panel can copy today's details. The widget refreshes hourly in the background and detects midnight rollover while visible.
+Resize the card with `⌘ +` / `⌘ −` (`Ctrl` on Windows). Clicking or pressing Enter opens the full monthly calendar, and the action panel can copy today's details. The widget refreshes every four hours in the background and detects midnight rollover while visible.

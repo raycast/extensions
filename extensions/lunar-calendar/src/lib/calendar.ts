@@ -52,6 +52,9 @@ export interface LoadHolidaysOptions {
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
+/** holiday-cn 请求的最长等待时间：Raycast 规定 widget run 超过 30 秒即失败，这里留足余量 */
+const FETCH_TIMEOUT_MS = 10_000;
+
 // 全局请求去重锁，避免同一年份在并发时重复下载
 const inFlightRequests: { [year: number]: Promise<HolidayMap> } = {};
 
@@ -160,15 +163,17 @@ export async function loadHolidaysForYear(targetYear: number, options: LoadHolid
       return cachedWrapper?.holidays ?? {};
     }
 
-    console.log(
-      `${prefix} Conclusion: Fetching from API -> https://cdn.jsdelivr.net/gh/NateScarlet/holiday-cn@master/${targetYear}.json`
-    );
+    const url = `https://cdn.jsdelivr.net/gh/NateScarlet/holiday-cn@master/${targetYear}.json`;
+    console.log(`${prefix} Conclusion: Fetching from API -> ${url}`);
 
     // 记录本次尝试时间（无论成功与否，24 小时内不再频繁重试）
     await LocalStorage.setItem(attemptKey, now.toString());
 
+    // 给请求设置 deadline：网络挂起时及时放弃，让调用方用缓存或本地日历数据完成渲染
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
     try {
-      const response = await fetch(`https://cdn.jsdelivr.net/gh/NateScarlet/holiday-cn@master/${targetYear}.json`);
+      const response = await fetch(url, { signal: controller.signal });
       if (!response.ok) {
         console.log(`${prefix} Holiday data not published yet (HTTP ${response.status}), skip this time.`);
         return cachedWrapper?.holidays ?? {};
@@ -199,7 +204,9 @@ export async function loadHolidaysForYear(targetYear: number, options: LoadHolid
         console.log(`${prefix} Official holiday data not yet published or empty.`);
       }
     } catch (error) {
-      console.error(`${prefix} Network error fetching holiday data:`, error);
+      console.error(`${prefix} Network error or deadline exceeded while fetching holiday data:`, error);
+    } finally {
+      clearTimeout(timeout);
     }
     return cachedWrapper?.holidays ?? {};
   })();
