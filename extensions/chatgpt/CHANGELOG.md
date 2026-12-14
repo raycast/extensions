@@ -1,5 +1,12 @@
 # Changelog
 
+## [Reasoning Effort] - {PR_MERGE_DATE}
+
+- Add a global `Reasoning Effort` preference (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`). Models without an override follow it for ChatGPT sign-in, OpenAI Responses API and Chat Completions (Azure or custom endpoints) requests; `none` leaves the effort to the model or provider, which keeps the previous default behavior.
+- Change the per-model and per-command reasoning toggle to an override of the global setting. An enabled override keeps using the model's own effort; when it is disabled, the global preference applies.
+- Show in Models whether the effective reasoning effort comes from the model override or from the global setting.
+- Image commands are unchanged.
+
 ## [Fix] - 2026-12-11
 
 - Fix: Creating or editing a model no longer stays open without saving. The temperature field is not shown, but submit still required it, so validation failed with no error on screen. A saved model keeps its temperature, and a new model uses `1`.
