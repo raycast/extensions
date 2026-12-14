@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "dessn",
+    title: "Dessn",
+    description:
+      "Visualize your codebase and build as a team. Dessn renders your real app on a canvas: map user journeys, see each page's states, spot design-system drift and explore variations side by side. Official server run by Dessn. Hosted Streamable HTTP server at https://mcp.dessn.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration). A Dessn account is required.",
+    icon: "https://www.dessn.com/brand/dessn-icon-512.png",
+    homepage: "https://www.dessn.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.dessn.ai/mcp"],
+    },
+    remoteUrl: "https://mcp.dessn.ai/mcp",
+  },
+  {
     name: "blia",
     title: "BLIA - Bank Product Terms",
     description:

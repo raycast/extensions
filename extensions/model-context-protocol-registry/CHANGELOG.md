@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Dessn MCP Server] - {PR_MERGE_DATE}
+
+- Add Dessn to the official registry: visualize your codebase and build as a team on a canvas of your real app (user journeys, each page's states, design-system drift, variations side by side). Hosted Streamable HTTP server at https://mcp.dessn.ai/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add BLIA MCP Server] - 2026-12-14
 
 - Add BLIA to the official registry: checking account terms as Canadian banks and financial institutions publish them, dated (monthly fees and waivers, transaction limits, e-Transfer and ATM fees, welcome offers, announced changes). Read-only. Hosted Streamable HTTP server at https://mcp.bliahub.com/mcp with no sign-up, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
