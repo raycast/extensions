@@ -10,7 +10,9 @@ import {
   sendKeyEventViaAdb,
   sendTextViaAdb,
   setSonyBraviaPower,
+  setVolumePercentViaAdb,
   switchSonyBraviaHdmi,
+  toggleSystemCaptionsViaAdb,
 } from "../protocols/adb/adb-scanner";
 import { CastNowPlayingStatus, CastV2Client } from "../protocols/cast-v2/cast-client";
 import { getOrCreateClientCertificate } from "../protocols/remote-v2/cert-gen";
@@ -781,6 +783,8 @@ export async function fetchRichTvStatus(targetTv?: UnifiedDeviceRecord): Promise
       mediaTitle: castStatus.title,
       mediaSubtitle: castStatus.subtitle,
       playerState: castStatus.playerState,
+      currentTimeSeconds: castStatus.currentTime,
+      durationSeconds: castStatus.duration,
     };
     setCachedStatusSnapshot(snapshot);
     return { tv, snapshot, castStatus };
@@ -825,4 +829,245 @@ export function formatDuration(totalSeconds: number): string {
     return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   }
   return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+export async function setTvVolumePercent(
+  percent: number,
+  targetTv?: UnifiedDeviceRecord,
+  existingClient?: AtvRemoteClient | null
+): Promise<{ tv: UnifiedDeviceRecord; percent: number; volumeLevel?: number; volumeMax?: number; method: string }> {
+  const tv = targetTv ?? (await requireActiveTv());
+  const clamped = Math.max(0, Math.min(100, Math.round(percent)));
+  const prefs = getPreferenceValues<Preferences>();
+  const adbPath = resolveAdbBinaryPath(prefs.adbPath);
+
+  if (adbPath && tv.endpoints.adbPort) {
+    try {
+      const res = await setVolumePercentViaAdb(adbPath, tv.endpoints.ip, tv.endpoints.adbPort, clamped);
+      return {
+        tv,
+        percent: res.percent,
+        volumeLevel: res.level,
+        volumeMax: res.max,
+        method: "Wireless ADB",
+      };
+    } catch {
+      // Fall through to CastV2 / Remote v2 stepping
+    }
+  }
+
+  const beforeLevel = existingClient?.isConnected ? existingClient.state.volumeLevel : undefined;
+  const knownMax = existingClient?.isConnected ? existingClient.state.volumeMax : undefined;
+
+  const cast = new CastV2Client(tv.endpoints.ip, tv.endpoints.castPort);
+  let castSucceeded = false;
+  try {
+    await cast.setVolume(clamped / 100);
+    castSucceeded = true;
+  } catch {
+    // Fall through to Remote v2 stepping if connected
+  } finally {
+    cast.disconnect();
+  }
+
+  if (existingClient?.isConnected && knownMax && knownMax > 0) {
+    const targetStep = Math.max(0, Math.min(knownMax, Math.round((clamped / 100) * knownMax)));
+
+    if (castSucceeded) {
+      await new Promise<void>((resolve) => {
+        if (existingClient.state.volumeLevel === targetStep) {
+          resolve();
+          return;
+        }
+        const onVol = () => {
+          if (existingClient.state.volumeLevel === targetStep || existingClient.state.volumeLevel !== beforeLevel) {
+            clearTimeout(timer);
+            existingClient.removeListener("volumeState", onVol);
+            resolve();
+          }
+        };
+        const timer = setTimeout(() => {
+          existingClient.removeListener("volumeState", onVol);
+          resolve();
+        }, 260);
+        existingClient.on("volumeState", onVol);
+      });
+
+      if (
+        existingClient.state.volumeLevel !== undefined &&
+        (existingClient.state.volumeLevel === targetStep || existingClient.state.volumeLevel !== beforeLevel)
+      ) {
+        return {
+          tv,
+          percent: Math.round((existingClient.state.volumeLevel / knownMax) * 100),
+          volumeLevel: existingClient.state.volumeLevel,
+          volumeMax: knownMax,
+          method: "Cast Volume",
+        };
+      }
+    }
+
+    if (beforeLevel !== undefined) {
+      const steps = Math.min(35, Math.abs(targetStep - beforeLevel));
+      const stepAction: RemoteActionName = targetStep > beforeLevel ? "volume_up" : "volume_down";
+      for (let i = 0; i < steps; i++) {
+        if (existingClient.state.volumeLevel === targetStep) break;
+        await existingClient.sendAction(stepAction);
+        if (i < steps - 1) {
+          await new Promise((r) => setTimeout(r, 50));
+        }
+      }
+      const finalLevel = existingClient.state.volumeLevel ?? targetStep;
+      return {
+        tv,
+        percent: Math.round((finalLevel / knownMax) * 100),
+        volumeLevel: finalLevel,
+        volumeMax: knownMax,
+        method: "Remote v2 Step",
+      };
+    }
+  }
+
+  if (castSucceeded) {
+    return { tv, percent: clamped, method: "Cast Volume" };
+  }
+
+  throw new Error(
+    `Could not set volume on ${tv.name}. Make sure the TV is awake or pair Wireless ADB for direct volume control.`
+  );
+}
+
+function isCustomPlayerApp(packageName?: string): boolean {
+  const pkg = packageName?.toLowerCase() ?? "";
+  if (!pkg) return false;
+  return (
+    pkg.includes("youtube") ||
+    pkg.includes("netflix") ||
+    pkg.includes("amazon.avod") ||
+    pkg.includes("prime") ||
+    pkg.includes("disney") ||
+    pkg.includes("hotstar") ||
+    pkg.includes("jio") ||
+    pkg.includes("hulu") ||
+    pkg.includes("wbd") ||
+    pkg.includes("max")
+  );
+}
+
+export async function executeSmartMediaAction(
+  action: "captions" | "audio_track" | "stop",
+  targetTv?: UnifiedDeviceRecord,
+  existingClient?: AtvRemoteClient | null
+): Promise<{ method: string; label: string; note?: string }> {
+  const tv = targetTv ?? (await requireActiveTv());
+  const prefs = getPreferenceValues<Preferences>();
+  const adbPath = resolveAdbBinaryPath(prefs.adbPath);
+
+  const cast = new CastV2Client(tv.endpoints.ip, tv.endpoints.castPort);
+  try {
+    if (action === "captions") {
+      const castRes = await cast.toggleCaptions(1000).catch(() => ({ handled: false as const }));
+      if (castRes.handled) {
+        return {
+          method: "Cast Subtitles",
+          label: castRes.enabled ? `CC: ${castRes.trackLabel ?? "On"}` : "CC Off",
+        };
+      }
+    } else if (action === "audio_track") {
+      const castRes = await cast.cycleAudioTrack(1000).catch(() => ({ handled: false as const }));
+      if (castRes.handled) {
+        return {
+          method: "Cast Audio",
+          label: `Audio: ${castRes.trackLabel ?? "Next"}`,
+        };
+      }
+    } else if (action === "stop") {
+      const stopped = await cast.controlMedia("STOP").catch(() => false);
+      if (stopped) {
+        return { method: "Cast Stop", label: "⏹ Stopped" };
+      }
+    }
+  } finally {
+    cast.disconnect();
+  }
+
+  let ownClient = false;
+  let client = existingClient ?? null;
+  if (!client || !client.isConnected) {
+    const conn = await connectResilientRemote(tv, 1300);
+    client = conn.client;
+    ownClient = true;
+  }
+
+  try {
+    await client.sendAction(action);
+
+    if (action === "stop") {
+      return { method: "Remote v2 Key", label: "⏹ Stop" };
+    }
+
+    const customApp = isCustomPlayerApp(client.state.currentAppPackage);
+    if (action === "captions") {
+      if (customApp && adbPath && tv.endpoints.adbPort) {
+        try {
+          const adbRes = await toggleSystemCaptionsViaAdb(adbPath, tv.endpoints.ip, tv.endpoints.adbPort);
+          return {
+            method: "Android TV Captions",
+            label: adbRes.enabled ? "CC On" : "CC Off",
+          };
+        } catch {
+          // Fall through to honest Remote v2 note
+        }
+      }
+      if (customApp) {
+        return {
+          method: "Remote v2 Key",
+          label: "CC Key Sent",
+          note: "YouTube/Netflix/Prime often ignore the hardware CC key — toggle CC in the app's on-screen player or pair Wireless ADB.",
+        };
+      }
+      return { method: "Remote v2 Key", label: "CC Subtitles" };
+    }
+
+    if (customApp) {
+      return {
+        method: "Remote v2 Key",
+        label: "Audio Key Sent",
+        note: "YouTube/Netflix/Prime often ignore the hardware Audio Track key — switch audio inside the app's player menu (or via Cast).",
+      };
+    }
+    return { method: "Remote v2 Key", label: "Audio Track" };
+  } finally {
+    if (ownClient) {
+      client.disconnect();
+    }
+  }
+}
+
+export async function seekTvMediaRelative(
+  deltaSeconds: number,
+  targetTv?: UnifiedDeviceRecord
+): Promise<{ usedCastSeek: boolean; currentTimeSeconds?: number; tv: UnifiedDeviceRecord }> {
+  const tv = targetTv ?? (await requireActiveTv());
+  const cast = new CastV2Client(tv.endpoints.ip, tv.endpoints.castPort);
+  try {
+    const status = await cast.getStatus(1000).catch(() => undefined);
+    if (status?.transportId && status.mediaSessionId !== undefined && typeof status.currentTime === "number") {
+      const unclamped = Math.max(0, Math.round(status.currentTime + deltaSeconds));
+      const nextTime =
+        typeof status.duration === "number" && status.duration > 0
+          ? Math.min(unclamped, Math.floor(status.duration))
+          : unclamped;
+      const ok = await cast.controlMedia("SEEK", nextTime).catch(() => false);
+      if (ok) {
+        return { usedCastSeek: true, currentTimeSeconds: nextTime, tv };
+      }
+    }
+  } finally {
+    cast.disconnect();
+  }
+
+  const fallbackAction: RemoteActionName = deltaSeconds < 0 ? "rewind" : "fast_forward";
+  await dispatchQuickRemoteAction(fallbackAction, tv);
+  return { usedCastSeek: false, tv };
 }
