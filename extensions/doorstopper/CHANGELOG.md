@@ -2,7 +2,7 @@
 
 ## [Fix Menu Bar Icon Refresh] - {PR_MERGE_DATE}
 
-- Fixed the menu bar icon not changing after choosing Enable or Disable from the menu. It used to update only at the next 1-minute check or the next time the menu was opened.
+- Fixed the menu bar icon not changing after choosing Enable or Disable from the menu. It used to update only at the next 1-minute check or the next time the menu was opened. This uses the Doorstopper Status command, which is enabled by default. If it is disabled, the icon updates as before.
 - Fixed the icon briefly showing a closed door when opening the menu while Doorstopper is enabled. The menu bar now draws the last known status until the new one is read.
 
 ## [Widget Support] - 2026-12-11

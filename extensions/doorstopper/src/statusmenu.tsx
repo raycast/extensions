@@ -16,7 +16,8 @@ import { showCommandFailure } from "./lib/feedback";
 
 // Clicking a menu item closes the menu, and Raycast unloads this command then, so revalidate() after the action never
 // reaches the icon. Raycast also rejects a command launching itself. So after the action, ask the Status command to
-// relaunch the menu bar in the background, which redraws the icon.
+// relaunch the menu bar in the background, which redraws the icon. Doorstopper Status is enabled by default. If the
+// user disabled it, the launch is rejected and the icon updates at the next 1-minute check or menu opening, as before.
 async function redrawFromOutside() {
   await launchCommand({ name: "status", type: LaunchType.Background, context: { refreshMenuBar: true } }).catch(
     () => undefined,
