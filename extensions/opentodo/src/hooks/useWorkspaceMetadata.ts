@@ -1,16 +1,11 @@
 import { useCachedPromise } from "@raycast/utils";
 import { useMemo } from "react";
 import { getOpenTodoClient } from "../api/instance";
-import type {
-  Label,
-  MeResponse,
-  Project,
-  Section,
-  Workspace,
-} from "../api/types";
+import type { Label, Project, Section, Workspace } from "../api/types";
 import {
   OpenTodoMetadataCache,
   readCachedMetadata,
+  scopePrefix,
   writeCachedMetadata,
 } from "../lib/cache";
 import { WorkspacePartitioner } from "../lib/workspaces";
@@ -24,10 +19,12 @@ const EMPTY_METADATA: OpenTodoMetadataCache = {
   updatedAt: 0,
 };
 
-export async function fetchWorkspaceMetadata(): Promise<OpenTodoMetadataCache> {
-  const client = getOpenTodoClient();
+export async function fetchWorkspaceMetadata(
+  scope = scopePrefix(),
+): Promise<OpenTodoMetadataCache> {
+  const client = getOpenTodoClient(scope);
   const [me, workspaces, projects, sections, labels] = await Promise.all([
-    client.getMe().catch(() => null as MeResponse | null),
+    client.getMe(),
     client.listWorkspaces(),
     client.listProjects(),
     client.listSections(),
@@ -41,7 +38,7 @@ export async function fetchWorkspaceMetadata(): Promise<OpenTodoMetadataCache> {
     labels,
     updatedAt: Date.now(),
   };
-  writeCachedMetadata(meta);
+  writeCachedMetadata(meta, scope);
   return meta;
 }
 
@@ -50,15 +47,15 @@ export async function fetchWorkspaceMetadata(): Promise<OpenTodoMetadataCache> {
  * on frame 0 and refreshes asynchronously in the background via `useCachedPromise`.
  */
 export function useWorkspaceMetadata() {
-  const initialData = useMemo(() => readCachedMetadata(), []);
+  const scope = scopePrefix();
+  const initialData = useMemo(() => readCachedMetadata(scope), [scope]);
   const hasCache = Boolean(initialData);
 
   const { data, isLoading, error } = useCachedPromise(
     fetchWorkspaceMetadata,
-    [],
+    [scope],
     {
       initialData,
-      keepPreviousData: true,
       failureToastOptions: { title: "Failed to load OpenTodo workspaces" },
     },
   );

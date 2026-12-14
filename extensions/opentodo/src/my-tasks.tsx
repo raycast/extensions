@@ -24,6 +24,7 @@ import { TaskForm } from "./components/TaskForm";
 import { TaskListItem } from "./components/TaskListItem";
 import { WorkspaceSwitcherAction } from "./components/WorkspaceSwitcherAction";
 import { useOpenTodoData } from "./hooks/useOpenTodoData";
+import { useSavedViewTasks } from "./hooks/useSavedViewTasks";
 import { getFocusedTaskId, useActiveWorkspace } from "./hooks/useWorkspace";
 import {
   formatDueLabel,
@@ -39,7 +40,6 @@ import {
   isTaskUpcoming,
 } from "./lib/dates";
 import { safeText } from "./lib/e2ee";
-import { evaluateFilterQuery } from "./lib/filters";
 import { getProjectIcon, resolveColor } from "./lib/ui";
 import { computeUrgencyScore, isTaskAvailable } from "./lib/urgency";
 import {
@@ -305,6 +305,7 @@ export default function MyTasksCommand({
 }: LaunchProps<{
   launchContext?: {
     view?: ViewId;
+    workspaceId?: string;
     widget?: { workspaceId: string; projectId?: string; period: TaskPeriod };
   };
 }>) {
@@ -326,26 +327,24 @@ export default function MyTasksCommand({
   };
 
   const includeDeleted = view === "trash";
-  const {
-    data,
-    isLoading,
-    error,
-    revalidate,
-    optimisticMutate,
-    partitioner,
-    availability,
-  } = useOpenTodoData({ includeDeleted });
+  const core = useOpenTodoData({ includeDeleted });
+  const { data, isLoading, error, partitioner, availability } = core;
 
   const widget = launchContext?.widget;
   const allowAll = view === "today" || view === "upcoming" || view === "widget";
   const workspaces = data?.workspaces ?? [];
   const wsState = useActiveWorkspace(workspaces, {
     allowAll,
-    overrideWorkspaceId: view === "widget" ? widget?.workspaceId : undefined,
+    overrideWorkspaceId:
+      view === "widget"
+        ? widget?.workspaceId
+        : view.startsWith("view_") && view === launchContext?.view
+          ? launchContext.workspaceId
+          : undefined,
   });
   async function switchWorkspace(id: string) {
     await wsState.setActiveWorkspace(id);
-    if (view === "widget") setView("today");
+    if (view === "widget" || view.startsWith("view_")) setView("today");
   }
 
   const today = getLocalToday();
@@ -376,6 +375,23 @@ export default function MyTasksCommand({
       .filter((v) => !v.deleted_at && v.kind !== "dashboard")
       .sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
   }, [data, partitioner, strictWsId]);
+
+  const savedView = view.startsWith("view_")
+    ? wsSavedViews.find((v) => view === `view_${v.id}`)
+    : undefined;
+  const {
+    views,
+    isLoading: viewsLoading,
+    optimisticMutate,
+    revalidate,
+  } = useSavedViewTasks(core, savedView ? [savedView.id] : []);
+  const savedResult = savedView && views?.[savedView.id];
+  const warnings = savedResult?.warnings.map((w) => safeText(w)).join(" · ");
+  const missingView = view.startsWith("view_") && !savedView;
+  const viewError =
+    missingView && !core.isRefreshing && wsState.isLoaded
+      ? "This saved list is unavailable in the selected workspace."
+      : savedResult?.error;
 
   const sortTasks = useMemo(() => {
     return (list: Task[]): Task[] => {
@@ -775,35 +791,26 @@ export default function MyTasksCommand({
     }
 
     if (view.startsWith("view_")) {
-      const savedViewId = view.slice("view_".length);
-      const savedView = data.views.find((v) => v.id === savedViewId);
-      const matched = savedView?.query
-        ? evaluateFilterQuery(savedView.query, {
-            tasks: data.tasks,
-            projects: data.projects,
-            sections: data.sections,
-            labels: data.labels,
-            workspaces: data.workspaces,
-            fields: data.fields,
-            activeWorkspaceId: strictWsId,
-            today,
-            partitioner,
-            availability,
-          })
-        : [];
+      const matched = partitioner.filterTasks(
+        savedResult?.tasks ?? [],
+        strictWsId,
+      );
       return {
         groups:
           matched.length > 0
             ? [
                 {
                   title: safeText(savedView?.name, "Saved View"),
-                  subtitle: savedView?.query,
-                  tasks: sortTasks(matched),
+                  subtitle: warnings || safeText(savedView?.query),
+                  tasks: sortMode === "default" ? matched : sortTasks(matched),
                 },
               ]
             : [],
         viewTitle: safeText(savedView?.name, "Saved View"),
-        webUrl: getSavedViewWebUrl(extPrefs.serverUrl, savedViewId),
+        webUrl: getSavedViewWebUrl(
+          extPrefs.serverUrl,
+          view.slice("view_".length),
+        ),
       };
     }
 
@@ -821,6 +828,9 @@ export default function MyTasksCommand({
     strictWsId,
     widget,
     wsProjects,
+    savedView,
+    savedResult,
+    warnings,
     sortMode,
     view,
     today,
@@ -938,7 +948,7 @@ export default function MyTasksCommand({
         title={`Create Quicklink to "${viewTitle}"`}
         quicklink={{
           name: `OpenTodo · ${viewTitle}`,
-          link: `raycast://extensions/sibbl/opentodo/my-tasks?context=${encodeURIComponent(JSON.stringify({ view, widget: view === "widget" ? widget : undefined }))}`,
+          link: `raycast://extensions/sibbl/opentodo/my-tasks?context=${encodeURIComponent(JSON.stringify({ view, workspaceId: savedView ? strictWsId : undefined, widget: view === "widget" ? widget : undefined }))}`,
         }}
       />
     </>
@@ -946,7 +956,7 @@ export default function MyTasksCommand({
 
   return (
     <List
-      isLoading={isLoading}
+      isLoading={isLoading || viewsLoading}
       searchBarPlaceholder={`Filter ${viewTitle.toLowerCase()} tasks… (⌘⇧W switch workspace)`}
       searchBarAccessory={
         <List.Dropdown
@@ -954,6 +964,14 @@ export default function MyTasksCommand({
           value={view}
           onChange={(v) => setView(v as ViewId)}
         >
+          {/* Keep a deep-linked selection while the workspace and view list load. */}
+          {missingView && (
+            <List.Dropdown.Item
+              title="Saved View"
+              value={view}
+              icon={Icon.Filter}
+            />
+          )}
           {widget && (
             <List.Dropdown.Item
               title={taskPeriodLabels[widget.period]}
@@ -1077,16 +1095,47 @@ export default function MyTasksCommand({
             </ActionPanel>
           }
         />
+      ) : viewError ? (
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Could not load saved view"
+          description={safeText(viewError)}
+          actions={
+            <ActionPanel>
+              <Action.OpenInBrowser
+                title="Open Saved View in OpenTodo"
+                url={webUrl}
+              />
+              <Action
+                title="Retry"
+                icon={Icon.ArrowClockwise}
+                shortcut={Keyboard.Shortcut.Common.Refresh}
+                onAction={revalidate}
+              />
+            </ActionPanel>
+          }
+        />
       ) : groups.length === 0 ? (
         <List.EmptyView
-          icon={view === "trash" ? Icon.Trash : Icon.CheckCircle}
+          icon={
+            warnings
+              ? Icon.ExclamationMark
+              : view === "trash"
+                ? Icon.Trash
+                : Icon.CheckCircle
+          }
           title={
-            view === "trash" ? "Trash is empty" : `No tasks in ${viewTitle}`
+            viewsLoading
+              ? "Loading saved view…"
+              : view === "trash"
+                ? "Trash is empty"
+                : `No tasks in ${viewTitle}`
           }
           description={
-            wsState.activeWorkspace
-              ? `Workspace: ${allowAll && wsState.isAllWorkspaces ? "All Workspaces" : wsState.activeWorkspace.name}. Press ⌘N to create a task or ⌘⇧W to switch workspace.`
-              : "Press ⌘N to create a task."
+            warnings ||
+            (wsState.activeWorkspace
+              ? `Workspace: ${allowAll && wsState.isAllWorkspaces ? "All Workspaces" : safeText(wsState.activeWorkspace.name)}. Press ⌘N to create a task or ⌘⇧W to switch workspace.`
+              : "Press ⌘N to create a task.")
           }
           actions={
             <ActionPanel>

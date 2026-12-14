@@ -10,8 +10,8 @@ export function useWidgetData(
   focus = false,
 ) {
   const result = useCachedPromise(
-    async ({ loadFocus }: { loadFocus: boolean; scope: string }) => {
-      const client = getOpenTodoClient();
+    async ({ loadFocus, scope }: { loadFocus: boolean; scope: string }) => {
+      const client = getOpenTodoClient(scope);
       const [workspaces, projects, tasks, sections, me, pinnedId] =
         await Promise.all([
           client.listWorkspaces(),

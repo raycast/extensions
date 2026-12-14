@@ -1,5 +1,5 @@
 import { getPreferenceValues, open } from "@raycast/api";
-import { OpenTodoClient } from "./client";
+import { connectionScope, OpenTodoClient } from "./client";
 
 export function getExtensionPreferences(): Preferences {
   return getPreferenceValues<Preferences>();
@@ -8,9 +8,12 @@ export function getExtensionPreferences(): Preferences {
 let cachedClient: OpenTodoClient | null = null;
 let cachedKey = "";
 
-export function getOpenTodoClient(): OpenTodoClient {
+export function getOpenTodoClient(expectedScope?: string): OpenTodoClient {
   const prefs = getExtensionPreferences();
-  const key = `${prefs.serverUrl}::${prefs.apiToken}`;
+  const key = connectionScope(prefs);
+  if (expectedScope && expectedScope !== key) {
+    throw new Error("OpenTodo connection changed. Refresh to reload.");
+  }
   if (!cachedClient || cachedKey !== key) {
     cachedClient = new OpenTodoClient({
       serverUrl: prefs.serverUrl,

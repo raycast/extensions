@@ -15,6 +15,7 @@ import {
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useMemo, useState } from "react";
 import { formatErrorMessage } from "./api/errors";
+import { scopePrefix } from "./lib/cache";
 import {
   celebrateIfEnabled,
   getExtensionPreferences,
@@ -384,13 +385,19 @@ export default function HabitsCommand({
   } = useHabits(coreData?.tasks, { graduated: true });
 
   const { data: habitDetail, revalidate: revalidateDetail } = useCachedPromise(
-    async (id: string, fromDate: string, toDate: string, zone: string) =>
-      getOpenTodoClient().getHabit(id, {
+    async (
+      id: string,
+      fromDate: string,
+      toDate: string,
+      zone: string,
+      scope: string,
+    ) =>
+      getOpenTodoClient(scope).getHabit(id, {
         from: fromDate,
         to: toDate,
         timezone: zone,
       }),
-    [selectedHabitId ?? "", addDaysYmd(today, -27), today, tz],
+    [selectedHabitId ?? "", addDaysYmd(today, -27), today, tz, scopePrefix()],
     { execute: Boolean(selectedHabitId) },
   );
 

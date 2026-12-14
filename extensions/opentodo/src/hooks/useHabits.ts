@@ -14,13 +14,14 @@ export function useHabits(
   const result = useCachedPromise(
     async ({
       zone,
+      scope,
       includeGraduated,
     }: {
       zone: string;
       includeGraduated: boolean;
       scope: string;
     }) =>
-      getOpenTodoClient().listHabits({
+      getOpenTodoClient(scope).listHabits({
         timezone: zone,
         graduated: includeGraduated,
       }),

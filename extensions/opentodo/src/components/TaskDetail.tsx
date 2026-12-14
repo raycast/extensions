@@ -20,6 +20,7 @@ import {
   getExtensionPreferences,
   getOpenTodoClient,
 } from "../api/instance";
+import { scopePrefix } from "../lib/cache";
 import type {
   Comment,
   CommentReaction,
@@ -184,8 +185,9 @@ function TaskCommentsView({ task }: { task: Task }) {
     isLoading,
     revalidate,
   } = useCachedPromise(
-    async (id: string) => getOpenTodoClient().listComments(id),
-    [task.id],
+    async (id: string, scope: string) =>
+      getOpenTodoClient(scope).listComments(id),
+    [task.id, scopePrefix()],
   );
 
   async function toggleReaction(comment: Comment, reaction: CommentReaction) {
@@ -438,7 +440,10 @@ function TaskRemindersView({ task }: { task: Task }) {
     data: allReminders = [],
     isLoading,
     revalidate,
-  } = useCachedPromise(async () => getOpenTodoClient().listReminders());
+  } = useCachedPromise(
+    async (scope: string) => getOpenTodoClient(scope).listReminders(),
+    [scopePrefix()],
+  );
   const reminders: Reminder[] = allReminders.filter(
     (r) => r.task_id === task.id && !r.deleted_at,
   );
@@ -707,7 +712,8 @@ export function TaskDetail({
   const client = getOpenTodoClient();
 
   const { data: extra, revalidate: revalidateExtra } = useCachedPromise(
-    async (id: string) => {
+    async (id: string, scope: string) => {
+      const client = getOpenTodoClient(scope);
       const [comments, timeEntries, attachments] = await Promise.all([
         client.listComments(id).catch(() => []),
         client.getTaskTimeEntries(id).catch(() => []),
@@ -715,7 +721,7 @@ export function TaskDetail({
       ]);
       return { comments, timeEntries, attachments };
     },
-    [task.id],
+    [task.id, scopePrefix()],
   );
 
   const wsId = partitioner.getTaskWorkspaceId(task);

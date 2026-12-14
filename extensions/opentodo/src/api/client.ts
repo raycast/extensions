@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { sortWorkspaces } from "../lib/workspaces";
 import { OpenTodoApiError, OpenTodoErrorBody } from "./errors";
 import type {
@@ -52,6 +52,18 @@ export interface OpenTodoClientConfig {
   apiToken: string;
   timeoutMs?: number;
   fetchImpl?: typeof fetch;
+}
+
+// Keep credentials and server names out of persistent keys. The full token
+// separates connections even when two tokens share the same prefix.
+export function connectionScope({
+  serverUrl,
+  apiToken,
+}: OpenTodoClientConfig): string {
+  const url = serverUrl.trim().replace(/\/+$/, "");
+  return createHash("sha256")
+    .update(JSON.stringify([url, apiToken.trim()]))
+    .digest("hex");
 }
 
 export function normalizeServerUrl(raw: string): string {
@@ -254,8 +266,15 @@ export class OpenTodoClient {
     return this.request<HealthResponse>("/api/v1/health", { skipAuth: true });
   }
 
-  async getMe(): Promise<MeResponse> {
-    return this.request<MeResponse>("/api/v1/me");
+  async getMe(): Promise<MeResponse | null> {
+    try {
+      return await this.request<MeResponse>("/api/v1/me");
+    } catch (error) {
+      // Account preferences are optional for workspace-scoped reads.
+      if (error instanceof OpenTodoApiError && error.isTokenRestricted())
+        return null;
+      throw error;
+    }
   }
 
   // ---- Workspaces ----
@@ -574,6 +593,17 @@ export class OpenTodoClient {
       query: params,
     });
     return res.views ?? [];
+  }
+
+  async listViewTasks(id: string) {
+    const result = await this.request<{
+      tasks: Task[];
+      warnings?: string[] | null;
+    }>(`/api/v1/views/${encodeURIComponent(id)}/tasks`);
+    if (!Array.isArray(result?.tasks)) {
+      throw new Error("This OpenTodo server did not return a saved task list.");
+    }
+    return { tasks: result.tasks, warnings: result.warnings ?? [] };
   }
 
   async createView(input: SavedViewCreateInput): Promise<SavedView> {

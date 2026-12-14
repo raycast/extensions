@@ -71,7 +71,7 @@ export class OpenTodoApiError extends Error {
       return "This action is restricted by your workspace-scoped API token (otw_…).";
     }
     if (this.isInsufficientScope()) {
-      return "Your API token lacks permission for this action. Create a 'full' scope token in OpenTodo Settings.";
+      return "This action needs additional permissions. Check the token scope in OpenTodo Settings.";
     }
     if (this.isEncryptionBlocked()) {
       return "This account has End-to-End Encryption enabled, which blocks this server-side text operation.";

@@ -7,7 +7,7 @@ import { scopePrefix } from "../lib/cache";
 import { activeBlock, finishStretch, FocusBlock } from "../lib/focus";
 import { triggerMenuBarRefresh } from "./useMenuBarConfig";
 
-const cache = new Cache({ namespace: "opentodo-focus-v1" });
+const cache = new Cache({ namespace: "opentodo-focus-v2" });
 type TimerState = {
   entry: TimeEntry | null;
   block?: FocusBlock;
@@ -32,7 +32,8 @@ function readBlock(key: string) {
 }
 
 async function readTimer(key: string): Promise<TimerState> {
-  const { entry, serverTime } = await getOpenTodoClient().getRunningTimeEntry();
+  const { entry, serverTime } =
+    await getOpenTodoClient(key).getRunningTimeEntry();
   return {
     entry,
     block: activeBlock(readBlock(key), entry),
@@ -106,7 +107,7 @@ export function useFocusTimer() {
         offset,
       },
       async () => {
-        const started = await getOpenTodoClient().startTimer(taskId);
+        const started = await getOpenTodoClient(key).startTimer(taskId);
         return { ...draft, entryId: started.id };
       },
     );
@@ -121,7 +122,7 @@ export function useFocusTimer() {
       if (!entry) return;
       const stretch = block && finishStretch(block, entry, now);
       // End this exact entry, even if a different device has since started another.
-      await getOpenTodoClient().updateTimeEntry(entry.id, {
+      await getOpenTodoClient(key).updateTimeEntry(entry.id, {
         endedAt: stretch?.endedAt ?? Math.max(now, entry.startedAt),
       });
       return pause ? stretch?.paused : undefined;

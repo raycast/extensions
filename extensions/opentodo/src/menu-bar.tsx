@@ -15,6 +15,7 @@ import { useHabits } from "./hooks/useHabits";
 import type { Task } from "./api/types";
 import { useMenuBarConfig } from "./hooks/useMenuBarConfig";
 import { useOpenTodoData } from "./hooks/useOpenTodoData";
+import { useSavedViewTasks } from "./hooks/useSavedViewTasks";
 import {
   getCachedFocusedTaskIdSync,
   getFocusedTaskId,
@@ -38,7 +39,7 @@ import {
   selectPrimaryMenuBarView,
 } from "./lib/menu-bar-config";
 import { isTaskAvailable } from "./lib/urgency";
-import { getFocusWebUrl, getTaskWebUrl } from "./lib/urls";
+import { getFocusWebUrl, getSavedViewWebUrl, getTaskWebUrl } from "./lib/urls";
 import { ALL_WORKSPACES_ID, isWorkspaceFeatureEnabled } from "./lib/workspaces";
 
 function truncate(text: string, max: number): string {
@@ -78,13 +79,8 @@ export default function MenuBarCommand() {
     });
   };
 
-  const {
-    data,
-    isRefreshing: isLoading,
-    optimisticMutate,
-    partitioner,
-    availability,
-  } = useOpenTodoData({ silentError: true });
+  const core = useOpenTodoData({ silentError: true });
+  const { data, isRefreshing: isLoading, partitioner, availability } = core;
   const hasHabitsSection = config.sections.some(
     (s) => s.type === "habits" && s.enabled,
   );
@@ -117,6 +113,29 @@ export default function MenuBarCommand() {
       .filter((v) => !v.deleted_at && v.kind !== "dashboard")
       .sort((a, b) => safeText(a.name).localeCompare(safeText(b.name)));
   }, [data, partitioner, strictWsId]);
+
+  const viewSections = useMemo(() => {
+    const sections = new Map<string, string>();
+    if (!data || !partitioner) return sections;
+    for (const sec of config.sections) {
+      if (!sec.enabled || sec.type !== "saved-view" || !sec.targetId) continue;
+      const view = data.views.find((v) => v.id === sec.targetId);
+      if (
+        view &&
+        !view.deleted_at &&
+        view.kind !== "dashboard" &&
+        partitioner.getViewWorkspaceId(view) === (sec.workspaceId ?? strictWsId)
+      ) {
+        sections.set(sec.id, view.id);
+      }
+    }
+    return sections;
+  }, [config.sections, data, partitioner, strictWsId]);
+  const {
+    views,
+    isLoading: viewsLoading,
+    optimisticMutate,
+  } = useSavedViewTasks(core, [...viewSections.values()]);
 
   const pendingHabits = useMemo(() => {
     if (!hasHabitsSection || !partitioner) return [];
@@ -257,24 +276,17 @@ export default function MenuBarCommand() {
             t.labels?.includes(sec.targetId!),
         );
         map.set(sec.id, sortDefault(list));
-      } else if (sec.type === "saved-view" && sec.targetId) {
-        const sv = data.views.find((v) => v.id === sec.targetId);
-        if (sv?.query) {
-          const matched = evaluateFilterQuery(sv.query, {
-            tasks: data.tasks,
-            projects: data.projects,
-            sections: data.sections,
-            labels: data.labels,
-            workspaces: data.workspaces,
-            fields: data.fields,
-            activeWorkspaceId: sec.workspaceId ?? strictWsId,
-            today,
-            partitioner,
-            availability,
-          });
-          map.set(sec.id, sortDefault(matched));
-        } else {
-          map.set(sec.id, []);
+      } else if (sec.type === "saved-view") {
+        const viewId = viewSections.get(sec.id);
+        const result = viewId && views?.[viewId];
+        if (result) {
+          map.set(
+            sec.id,
+            partitioner.filterTasks(
+              result.tasks,
+              sec.workspaceId ?? strictWsId,
+            ),
+          );
         }
       } else if (sec.type === "custom-filter" && sec.query) {
         const matched = evaluateFilterQuery(sec.query, {
@@ -298,6 +310,8 @@ export default function MenuBarCommand() {
     data,
     partitioner,
     availability,
+    viewSections,
+    views,
     config.sections,
     wsState.selectedId,
     strictWsId,
@@ -407,14 +421,22 @@ export default function MenuBarCommand() {
       <MenuBarExtra.Submenu
         key={task.id}
         title={truncate(safeText(task.title), maxWidth)}
-        icon={overdue ? Icon.ExclamationMark : Icon.Circle}
+        icon={
+          task.completed_at
+            ? Icon.CheckCircle
+            : overdue
+              ? Icon.ExclamationMark
+              : Icon.Circle
+        }
       >
-        <MenuBarExtra.Item
-          title="Complete Task"
-          icon={Icon.CheckCircle}
-          onAction={() => completeTask(task)}
-        />
-        {canTrackTime && (
+        {!task.completed_at && (
+          <MenuBarExtra.Item
+            title="Complete Task"
+            icon={Icon.CheckCircle}
+            onAction={() => completeTask(task)}
+          />
+        )}
+        {!task.completed_at && canTrackTime && (
           <MenuBarExtra.Item
             title="Start Timer"
             icon={Icon.Play}
@@ -448,15 +470,17 @@ export default function MenuBarCommand() {
             }}
           />
         )}
-        <MenuBarExtra.Item
-          title="Pin as Focus Task"
-          icon={Icon.Star}
-          onAction={async () => {
-            await setFocusedTaskId(task.id);
-            setFocusedId(task.id);
-            await showHUD(`Focused: ${safeText(task.title)}`);
-          }}
-        />
+        {!task.completed_at && (
+          <MenuBarExtra.Item
+            title="Pin as Focus Task"
+            icon={Icon.Star}
+            onAction={async () => {
+              await setFocusedTaskId(task.id);
+              setFocusedId(task.id);
+              await showHUD(`Focused: ${safeText(task.title)}`);
+            }}
+          />
+        )}
         <MenuBarExtra.Item
           title="Open in OpenTodo Web"
           icon={Icon.Globe}
@@ -659,6 +683,11 @@ export default function MenuBarCommand() {
     }
 
     // Task-based sections (today, inbox, upcoming, anytime, someday, sectors, project, label, saved-view, custom-filter)
+    const savedId = viewSections.get(sec.id);
+    if (sec.type === "saved-view" && !savedId) return null;
+    const saved = savedId ? views?.[savedId] : undefined;
+    const message =
+      saved?.error || saved?.warnings.map((w) => safeText(w)).join(" · ");
     const items = tasksBySectionId.get(sec.id) ?? [];
     const limit = sec.limit ?? 10;
     const wsLabel =
@@ -676,10 +705,28 @@ export default function MenuBarCommand() {
 
     return (
       <MenuBarExtra.Section key={sec.id} title={headerTitle}>
-        {items.length === 0 ? (
+        {savedId && message && (
           <MenuBarExtra.Item
-            title={sec.type === "today" ? "All caught up" : "No tasks"}
+            icon={Icon.ExclamationMark}
+            title="Open Saved View in OpenTodo"
+            subtitle={safeText(message)}
+            onAction={() =>
+              open(getSavedViewWebUrl(extPrefs.serverUrl, savedId))
+            }
           />
+        )}
+        {items.length === 0 ? (
+          !message && (
+            <MenuBarExtra.Item
+              title={
+                savedId && viewsLoading
+                  ? "Loading saved view…"
+                  : sec.type === "today"
+                    ? "All caught up"
+                    : "No tasks"
+              }
+            />
+          )
         ) : (
           <>
             {items.slice(0, limit).map(renderTaskItem)}
@@ -698,7 +745,10 @@ export default function MenuBarCommand() {
                           : sec.type === "label" && sec.targetId
                             ? { view: `label_${sec.targetId}` }
                             : sec.type === "saved-view" && sec.targetId
-                              ? { view: `view_${sec.targetId}` }
+                              ? {
+                                  view: `view_${sec.targetId}`,
+                                  workspaceId: sec.workspaceId,
+                                }
                               : sec.type === "today" ||
                                   sec.type === "inbox" ||
                                   sec.type === "upcoming" ||
@@ -721,7 +771,9 @@ export default function MenuBarCommand() {
 
   return (
     <MenuBarExtra
-      isLoading={isLoading || (hasHabitsSection && habitsLoading)}
+      isLoading={
+        isLoading || viewsLoading || (hasHabitsSection && habitsLoading)
+      }
       icon={{
         source: { light: "menubar-light.png", dark: "menubar-dark.png" },
       }}
