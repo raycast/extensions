@@ -21,8 +21,17 @@ import {
   Link,
   linkPage,
   listLinks,
+  listTags,
+  lockLink,
+  unlockLink,
   updateLink,
 } from "./api";
+import { runLockedChange } from "./locks";
+import {
+  perWorkspace,
+  SwitchWorkspaceAction,
+  useWorkspaces,
+} from "./workspaces";
 import EditLink from "./components/EditLink";
 import QrCode from "./components/QrCode";
 import LinkStats from "./components/LinkStats";
@@ -40,60 +49,129 @@ const when = (iso: string | null) =>
 
 function Command() {
   const [query, setQuery] = useState("");
+  const [tag, setTag] = useState("");
   const [showDetail, setShowDetail] = useState(true);
+  const ws = useWorkspaces(() => setTag(""));
+  // Part of each cache key, so one workspace's links never show in another.
+  const wsId = ws.current?.id ?? "";
+
+  const { data: tagList, revalidate: revalidateTags } = useCachedPromise(
+    perWorkspace(listTags),
+    [wsId],
+    { keepPreviousData: true, onError: () => undefined },
+  );
 
   const { data, error, isLoading, pagination, revalidate, mutate } =
     useCachedPromise(
-      (q: string) => async (options: { cursor?: string }) => {
-        const page = await listLinks(q, options.cursor);
-        return {
-          data: page.data,
-          hasMore: page.next_cursor !== null,
-          cursor: page.next_cursor ?? undefined,
-        };
-      },
-      [query],
+      // The workspace id is only part of the cache key.
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      (q: string, t: string, _workspaceId: string) =>
+        async (options: { cursor?: string }) => {
+          const page = await listLinks(q, options.cursor, 50, t || undefined);
+          return {
+            data: page.data,
+            hasMore: page.next_cursor !== null,
+            cursor: page.next_cursor ?? undefined,
+          };
+        },
+      [query, tag, wsId],
       {
         keepPreviousData: true,
         failureToastOptions: { title: "Could not load your links" },
       },
     );
 
-  async function toggle(link: Link) {
-    const status = link.status === "active" ? "disabled" : "active";
+  function reload() {
+    revalidate();
+    revalidateTags();
+  }
+
+  async function setLocked(link: Link, locked: boolean) {
     const toast = await showToast({
       style: Toast.Style.Animated,
-      title: status === "active" ? "Turning on..." : "Turning off...",
+      title: locked ? "Locking..." : "Unlocking...",
     });
     try {
-      await mutate(updateLink(link.id, { status }), {
+      await mutate(locked ? lockLink(link.id) : unlockLink(link.id), {
         optimisticUpdate: (links) =>
-          links?.map((l) => (l.id === link.id ? { ...l, status } : l)),
+          links?.map((l) => (l.id === link.id ? { ...l, locked } : l)),
       });
       toast.style = Toast.Style.Success;
-      toast.title = status === "active" ? "Link turned on" : "Link turned off";
+      toast.title = locked ? "Link locked" : "Link unlocked";
+      toast.message = locked
+        ? "Changing or deleting it now asks first."
+        : undefined;
+    } catch (e) {
+      await showFailureToast(e, {
+        title: locked ? "Could not lock the link" : "Could not unlock the link",
+      });
+    }
+  }
+
+  async function toggle(link: Link) {
+    const status = link.status === "active" ? "disabled" : "active";
+    try {
+      await runLockedChange(
+        link,
+        status === "active"
+          ? { question: "Turn it on anyway?", button: "Turn On" }
+          : {
+              question: "Turn it off anyway?",
+              button: "Turn Off",
+              warning: "It stops forwarding at once.",
+            },
+        async (confirmLocked) => {
+          const toast = await showToast({
+            style: Toast.Style.Animated,
+            title: status === "active" ? "Turning on..." : "Turning off...",
+          });
+          await mutate(updateLink(link.id, { status }, confirmLocked), {
+            optimisticUpdate: (links) =>
+              links?.map((l) => (l.id === link.id ? { ...l, status } : l)),
+          });
+          toast.style = Toast.Style.Success;
+          toast.title =
+            status === "active" ? "Link turned on" : "Link turned off";
+        },
+      );
     } catch (e) {
       await showFailureToast(e, { title: "Could not change the link" });
     }
   }
 
   async function remove(link: Link) {
-    const sure = await confirmAlert({
-      title: `Delete ${link.short_url}?`,
-      message: "The short link stops working at once. This cannot be undone.",
-      primaryAction: { title: "Delete", style: Alert.ActionStyle.Destructive },
-    });
-    if (!sure) return;
-    const toast = await showToast({
-      style: Toast.Style.Animated,
-      title: "Deleting...",
-    });
-    try {
-      await mutate(deleteLink(link.id), {
-        optimisticUpdate: (links) => links?.filter((l) => l.id !== link.id),
+    // A locked link gets one alert that says so; runLockedChange asks it.
+    if (!link.locked) {
+      const sure = await confirmAlert({
+        title: `Delete ${link.short_url}?`,
+        message: "The short link stops working at once. This cannot be undone.",
+        primaryAction: {
+          title: "Delete",
+          style: Alert.ActionStyle.Destructive,
+        },
       });
-      toast.style = Toast.Style.Success;
-      toast.title = "Link deleted";
+      if (!sure) return;
+    }
+    try {
+      await runLockedChange(
+        link,
+        {
+          question: "Delete it anyway?",
+          button: "Delete",
+          warning: "It stops working at once, and this cannot be undone.",
+        },
+        async (confirmLocked) => {
+          const toast = await showToast({
+            style: Toast.Style.Animated,
+            title: "Deleting...",
+          });
+          await mutate(deleteLink(link.id, confirmLocked), {
+            optimisticUpdate: (links) => links?.filter((l) => l.id !== link.id),
+          });
+          toast.style = Toast.Style.Success;
+          toast.title = "Link deleted";
+        },
+      );
     } catch (e) {
       await showFailureToast(e, { title: "Could not delete the link" });
     }
@@ -106,8 +184,27 @@ function Command() {
       filtering={false}
       throttle
       onSearchTextChange={setQuery}
-      searchBarPlaceholder="Search endings, destinations and notes"
+      searchBarPlaceholder="Search endings, destinations, notes and tags"
+      navigationTitle={
+        ws.currentName ? `Search Links in ${ws.currentName}` : undefined
+      }
       pagination={pagination}
+      searchBarAccessory={
+        tagList && tagList.length > 0 ? (
+          <List.Dropdown tooltip="Filter by Tag" value={tag} onChange={setTag}>
+            <List.Dropdown.Item title="All Tags" value="" icon={Icon.Tag} />
+            <List.Dropdown.Section>
+              {tagList.map((t) => (
+                <List.Dropdown.Item
+                  key={t.name}
+                  title={`${t.name} (${t.links})`}
+                  value={t.name}
+                />
+              ))}
+            </List.Dropdown.Section>
+          </List.Dropdown>
+        ) : undefined
+      }
     >
       {error ? (
         // Stays after the toast is gone, so a failed load never looks like
@@ -128,17 +225,34 @@ function Command() {
                 icon={Icon.Gear}
                 onAction={openExtensionPreferences}
               />
+              <SwitchWorkspaceAction ws={ws} />
             </ActionPanel>
           }
         />
       ) : (
         <List.EmptyView
           icon={Icon.Link}
-          title={query ? "No links match" : "No links yet"}
+          title={query || tag ? "No links match" : "No links yet"}
           description={
             query
               ? "Try another word."
-              : "Make one with the Shorten Link command."
+              : tag
+                ? `No links are tagged ${tag}.`
+                : "Make one with the Shorten Link command."
+          }
+          actions={
+            ws.many || tag ? (
+              <ActionPanel>
+                {tag ? (
+                  <Action
+                    title="Show All Tags"
+                    icon={Icon.Tag}
+                    onAction={() => setTag("")}
+                  />
+                ) : null}
+                <SwitchWorkspaceAction ws={ws} />
+              </ActionPanel>
+            ) : undefined
           }
         />
       )}
@@ -151,6 +265,17 @@ function Command() {
             title={`${link.domain}/${link.key}`}
             subtitle={showDetail ? undefined : link.url}
             accessories={[
+              ...(link.locked
+                ? [
+                    {
+                      icon: Icon.Lock,
+                      tooltip: "Locked: changing or deleting it asks first",
+                    },
+                  ]
+                : []),
+              ...(!showDetail
+                ? (link.tags ?? []).map((t) => ({ tag: t, tooltip: "Tag" }))
+                : []),
               ...(link.status !== "active"
                 ? [{ tag: { value: status.label, color: status.color } }]
                 : []),
@@ -176,6 +301,24 @@ function Command() {
                         color={status.color}
                       />
                     </List.Item.Detail.Metadata.TagList>
+                    {link.locked ? (
+                      <List.Item.Detail.Metadata.Label
+                        title="Locked"
+                        text="Changing or deleting it asks first"
+                        icon={Icon.Lock}
+                      />
+                    ) : null}
+                    {link.tags?.length ? (
+                      <List.Item.Detail.Metadata.TagList title="Tags">
+                        {link.tags.map((t) => (
+                          <List.Item.Detail.Metadata.TagList.Item
+                            key={t}
+                            text={t}
+                            onAction={() => setTag(t)}
+                          />
+                        ))}
+                      </List.Item.Detail.Metadata.TagList>
+                    ) : null}
                     <List.Item.Detail.Metadata.Separator />
                     <List.Item.Detail.Metadata.Label
                       title="Clicks"
@@ -265,13 +408,22 @@ function Command() {
                       title="Edit Link"
                       icon={Icon.Pencil}
                       shortcut={Keyboard.Shortcut.Common.Edit}
-                      target={<EditLink link={link} onSaved={revalidate} />}
+                      target={<EditLink link={link} onSaved={reload} />}
                     />
                     <Action
                       title={link.status === "active" ? "Turn off" : "Turn on"}
                       icon={link.status === "active" ? Icon.Pause : Icon.Play}
                       shortcut={Keyboard.Shortcut.Common.OpenWith}
                       onAction={() => toggle(link)}
+                    />
+                    <Action
+                      title={link.locked ? "Unlock Link" : "Lock Link"}
+                      icon={link.locked ? Icon.LockUnlocked : Icon.Lock}
+                      shortcut={{
+                        macOS: { modifiers: ["cmd", "shift"], key: "l" },
+                        Windows: { modifiers: ["ctrl", "shift"], key: "l" },
+                      }}
+                      onAction={() => setLocked(link, !link.locked)}
                     />
                     <Action
                       title="Delete Link"
@@ -287,8 +439,9 @@ function Command() {
                     title="Refresh"
                     icon={Icon.ArrowClockwise}
                     shortcut={Keyboard.Shortcut.Common.Refresh}
-                    onAction={revalidate}
+                    onAction={reload}
                   />
+                  <SwitchWorkspaceAction ws={ws} />
                   <Action.OpenInBrowser title="Open Fupi" url={APP_URL} />
                   <SignOutAction />
                 </ActionPanel.Section>
