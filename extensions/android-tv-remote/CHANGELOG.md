@@ -1,6 +1,6 @@
 # Android TV Remote Changelog
 
-## [Dedicated Media Remote, Live Keyboard Sync & Accurate Volume] - {PR_MERGE_DATE}
+## [Dedicated Media Remote, Live Keyboard Sync & Accurate Volume] - 2026-12-14
 
 - Added a standalone **Android TV Media Remote** command and instant `⌘M` mode switcher featuring a frosted-glass iOS Control Center deck with live Now Playing telemetry, progress scrubber, floating transport controls, volume slider, and utility capsules
 - Fixed Remote v2 proto3 volume decoding (`volumeLevel` / `volumeMax` / `volumeMuted`), eliminated idle Cast `100%` overwrites, replaced guessed step math with exact per-step tracking, and added multi-protocol `⌥1` / `⌥2` / `⌥3` volume presets (15% / 35% / 60%) across Wireless ADB, CastV2, and Remote v2
