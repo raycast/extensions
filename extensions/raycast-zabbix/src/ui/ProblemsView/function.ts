@@ -1,7 +1,8 @@
 import type * as Types from "@ui/types";
 import * as CacheKey from "@ui/cache";
+import * as LocalStorageKey from "@ui/localstorage";
 import { ZabbixClient } from "@api/zabbix/main";
-import { Cache, showToast, Toast } from "@raycast/api";
+import { Cache, LocalStorage, showToast, Toast } from "@raycast/api";
 import {
   ZabbixParamsTriggerGet,
   ZabbixResponseEventGet,
@@ -11,15 +12,85 @@ import {
 
 const cache = new Cache();
 
-/* Load Problems Data */
-export async function LoadData(
+/* Error reported by LoadProblems for a single request to a Zabbix Server */
+export interface LoadProblemsError {
+  /* Failed request: "data" for trigger.get, "event" for event.get */
+  kind: "data" | "event";
+  /* Zabbix Server Name */
+  name: string;
+  /* Error reason */
+  reason: string;
+}
+
+interface LoadProblemsOptions {
+  /* Skip event.get requests. Acknowledged messages and tags won't be loaded */
+  skipEvents?: boolean;
+  /* Called with cached data as soon as it's read from Cache, before fresh data arrives */
+  onCachedData?: (data: Types.DataProblemsView[]) => void;
+}
+
+interface LoadProblemsResult {
+  data: Types.DataProblemsView[];
+  errors: LoadProblemsError[];
+}
+
+/**
+ * Get the trigger.get params used by the Problems view and by the widgets.
+ *
+ * When params is given (custom problems) it's used with forced output and
+ * selects. Otherwise the default params are used and min_severity is
+ * overridden with the per-server LocalStorage value.
+ *
+ * @param server - Zabbix Server uuid or "all".
+ * @param params - Custom Zabbix API POST Trigger, if any.
+ */
+export async function GetProblemsParams(
+  server: string,
+  params?: ZabbixParamsTriggerGet,
+): Promise<ZabbixParamsTriggerGet> {
+  /* Set Params */
+  const output =
+    params ??
+    ({
+      output: ["triggerid"],
+      monitored: true,
+      only_true: true,
+      min_severity: 3,
+      selectItems: ["itemid", "name_resolved", "lastvalue", "units"],
+      selectLastEvent: ["name", "severity", "clock", "acknowledged"],
+      selectHosts: ["name", "description"],
+      sortfield: "lastchange",
+      sortorder: "DESC",
+    } as ZabbixParamsTriggerGet);
+  if (params) {
+    /* Override User Defined Params */
+    output.output = ["triggerid"];
+    output.selectItems = ["itemid", "name_resolved", "lastvalue", "units"];
+    output.selectLastEvent = ["name", "severity", "clock", "acknowledged"];
+    output.selectHosts = ["name", "description"];
+  } else {
+    /* Change min_severity */
+    try {
+      const minSeverity = await LocalStorage.getItem<number>(
+        LocalStorageKey.KeyProblemsMinSeverity(server),
+      );
+      if (minSeverity) output.min_severity = minSeverity;
+    } catch (error) {
+      console.warn(error);
+    }
+  }
+
+  return output;
+}
+
+/* Load Problems Data without toasts, so it can also run inside widgets
+   (showToast throws during a widget run) */
+export async function LoadProblems(
   ZabbixServer: Types.LocalStorageZabbixServer[],
   SelectedZabbixServer: string,
   Params: ZabbixParamsTriggerGet,
-  SetData: React.Dispatch<
-    React.SetStateAction<Types.DataProblemsView[] | undefined>
-  >,
-): Promise<void> {
+  options: LoadProblemsOptions = {},
+): Promise<LoadProblemsResult> {
   /* Deep Clone Config */
   let config = structuredClone(ZabbixServer);
 
@@ -28,6 +99,7 @@ export async function LoadData(
     config = config.filter((v) => v.uuid === SelectedZabbixServer);
 
   let data: Types.DataProblemsView[] = [];
+  const errors: LoadProblemsError[] = [];
 
   /* Promises */
   const promisesTriggerGet: Promise<ZabbixResponseTriggerGet>[] = [];
@@ -52,29 +124,58 @@ export async function LoadData(
   }
 
   /* Set Cached Data */
-  SetData(data);
+  options.onCachedData?.(data);
 
-  /* Set Fresh Data */
-  let lastIndex = 0;
-  for (const [index, p] of (
-    await Promise.allSettled(promisesTriggerGet)
-  ).entries()) {
-    const name = config.at(index)?.name;
-    const uuid = config.at(index)?.uuid;
+  /* Wait for all trigger.get */
+  const settledTriggers = await Promise.allSettled(promisesTriggerGet);
+
+  /* Log trigger.get Errors */
+  for (const [index, p] of settledTriggers.entries()) {
+    if (p.status === "rejected") {
+      const name = config.at(index)?.name;
+      console.warn(`Zabbix Server "${name}"`, p.reason);
+      errors.push({
+        kind: "data",
+        name: name ?? "",
+        reason: p.reason instanceof Error ? p.reason.message : String(p.reason),
+      });
+    }
+  }
+
+  /* Load Event Data (parallel per server, non-mutating lookup) */
+  const promisesEventGet = settledTriggers.map((p, index) => {
+    if (p.status !== "fulfilled" || options.skipEvents) return undefined;
     const url = config.at(index)?.url;
     const key = config.at(index)?.key;
+    const eventIds = p.value.result
+      .map((v) => v.lastEvent?.eventid)
+      .filter((v) => v !== undefined);
+    if (!url || !key || !eventIds.length) return undefined;
+    return LoadEvent(new ZabbixClient({ url: url, key: key }), eventIds);
+  });
+  const settledEvents = await Promise.allSettled(promisesEventGet);
 
-    /* Log Error */
-    if (p.status === "rejected") {
-      console.warn(`Zabbix Server "${name}"`, p.reason);
-      const reason =
-        p.reason instanceof Error ? p.reason.message : String(p.reason);
-      await showToast({
-        style: Toast.Style.Failure,
-        title: `Error Loading Zabbix Data from "${name}"`,
-        message: reason,
+  /* Map, Cache and Merge Data */
+  let lastIndex = 0;
+  for (const [index, p] of settledTriggers.entries()) {
+    const name = config.at(index)?.name;
+    const uuid = config.at(index)?.uuid;
+
+    /* Skip Rejected Servers */
+    if (p.status !== "fulfilled") continue;
+
+    /* Log event.get Errors */
+    const settledEvent = settledEvents.at(index);
+    if (settledEvent?.status === "rejected") {
+      console.warn(`Zabbix Server "${name}"`, settledEvent.reason);
+      errors.push({
+        kind: "event",
+        name: name ?? "",
+        reason:
+          settledEvent.reason instanceof Error
+            ? settledEvent.reason.message
+            : String(settledEvent.reason),
       });
-      continue;
     }
 
     /* Remove Trigger with lowered severity */
@@ -85,19 +186,11 @@ export async function LoadData(
           v.lastEvent.severity >= Params.min_severity!,
       );
 
-    /* Get Event Data (parallel per server, non-mutating lookup) */
-    let events: ZabbixResponseEventGet | undefined;
+    /* Get Event Data */
+    const events =
+      settledEvent?.status === "fulfilled" ? settledEvent.value : undefined;
     let eventsMap: Map<string, ZabbixResponseEventGetResult> | undefined =
       undefined;
-    const eventIds = p.value.result
-      .map((v) => v.lastEvent?.eventid)
-      .filter((v) => v !== undefined);
-    if (name && url && key && eventIds.length)
-      events = await LoadEvent(
-        name,
-        new ZabbixClient({ url: url, key: key }),
-        eventIds,
-      );
     if (events) eventsMap = new Map(events.result.map((e) => [e.eventid, e]));
 
     /* Map to DataProblemsView */
@@ -118,7 +211,7 @@ export async function LoadData(
     /* Save on Cache */
     if (uuid) cache.set(CacheKey.Problems(uuid, Params), JSON.stringify(d));
 
-    /* Replace Cached Data with Fesh Data */
+    /* Replace Cached Data with Fresh Data */
     const startIndex = data.findIndex((v) => v.server_uuid === uuid);
     if (startIndex === -1) {
       data = data.toSpliced(lastIndex, 0, ...d);
@@ -141,29 +234,49 @@ export async function LoadData(
       return 0;
     });
 
-  /* Set Merged Data */
-  SetData(data);
+  return { data, errors };
 }
 
 /* Load Event Data */
 async function LoadEvent(
-  name: string,
   client: ZabbixClient,
   ids: string[],
-): Promise<ZabbixResponseEventGet | undefined> {
-  try {
-    return await client.MethodEventGet({
-      eventids: ids,
-      selectAcknowledges: "extend",
-      selectTags: "extend",
-    });
-  } catch (error) {
-    console.warn(error);
-    const msg = error instanceof Error ? error.message : String(error);
+): Promise<ZabbixResponseEventGet> {
+  return await client.MethodEventGet({
+    eventids: ids,
+    selectAcknowledges: "extend",
+    selectTags: "extend",
+  });
+}
+
+/* Load Problems Data for the Problems command. Shows toasts on errors */
+export async function LoadData(
+  ZabbixServer: Types.LocalStorageZabbixServer[],
+  SelectedZabbixServer: string,
+  Params: ZabbixParamsTriggerGet,
+  SetData: React.Dispatch<
+    React.SetStateAction<Types.DataProblemsView[] | undefined>
+  >,
+): Promise<void> {
+  const { data, errors } = await LoadProblems(
+    ZabbixServer,
+    SelectedZabbixServer,
+    Params,
+    { onCachedData: SetData },
+  );
+
+  /* Set Merged Data */
+  SetData(data);
+
+  /* Toast Errors */
+  for (const error of errors) {
     await showToast({
       style: Toast.Style.Failure,
-      title: `Error Loading Zabbix Event Data from "${name}"`,
-      message: msg,
+      title:
+        error.kind === "data"
+          ? `Error Loading Zabbix Data from "${error.name}"`
+          : `Error Loading Zabbix Event Data from "${error.name}"`,
+      message: error.reason,
     });
   }
 }
