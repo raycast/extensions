@@ -1,6 +1,6 @@
 # Things Changelog
 
-## [Repeat Descriptions] - {PR_MERGE_DATE}
+## [Repeat Descriptions] - 2026-12-14
 
 - Repeating to-dos and projects now say how they repeat in the same words Things uses, for example "Repeat every week on Tuesday and Thursday" or "Repeat 1 day after the previous to-do has been completed".
 - Fixed repeating to-dos showing a plain "repeating" and relative deadlines being missed when reading from the Things database.
