@@ -1,28 +1,27 @@
 import { Action, ActionPanel, Icon, Keyboard, List, PopToRootType, closeMainWindow } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
-import { type ReactElement, useCallback, useRef, useState } from "react";
+import { type ReactElement, useCallback, useEffect, useRef, useState } from "react";
 import { browserEmptyState, tabsEmptyState } from "./browser-empty-state";
 
 import type { BrowserConfig, BrowserTab, BrowserWindow } from "./browsers/types";
-import { getBrowserById } from "./browsers/registry";
 import { getBrowserWindows, focusBrowserTab } from "./browsers/client";
 import { partitionBrowserWindows, type BrowserSnapshot } from "./browsers/snapshot";
+import { resolvePreviewSelection } from "./browsers/search-preview";
 import { useBrowserList, useBrowserSnapshot } from "./use-browser-snapshot";
-import { focusNativeWindowById } from "./windows";
+import { focusNativeWindowById, type Window } from "./windows";
 import { FirefoxIntegrationAction } from "./firefox-integration";
 import { getWindowAccessories } from "./helpers/window-presentation";
 import { getBrowserTabProps, tabActionTitle } from "./helpers/browser-tab-presentation";
 import { rankSearch, remainingSearch, searchTerms } from "./helpers/search";
 import { useListSearch } from "./helpers/use-list-search";
+import { useRaycastReappear } from "./helpers/use-raycast-reappear";
 import { searchableTabs, searchBrowserWindows, tabSearchFields } from "./search-results";
 
 async function loadBrowserWindow(
-  browserId: string,
+  browser: BrowserConfig,
   windowId: string,
   signal?: AbortSignal,
 ): Promise<BrowserWindow | null> {
-  const browser = getBrowserById(browserId);
-  if (!browser) throw new Error(`Unsupported browser: ${browserId}`);
   const windows = await getBrowserWindows(browser, undefined, signal);
   return windows.find((window) => window.id === windowId) ?? null;
 }
@@ -115,15 +114,23 @@ export function BrowserTabsView({
   const search = useListSearch(remainingSearch(initialSearchText, [browser.appName, window.title]));
   const abortable = useRef<AbortController | null>(null);
   const load = useCallback(
-    (browserId: string, windowId: string) => loadBrowserWindow(browserId, windowId, abortable.current?.signal),
+    (config: BrowserConfig, windowId: string) => loadBrowserWindow(config, windowId, abortable.current?.signal),
     [],
   );
   const {
-    data: currentWindow = window,
+    data: currentWindow = browser.engine === "search" ? null : window,
     isLoading,
     error,
     revalidate,
-  } = useBrowserList(browser, window.id, load, window, abortable);
+  } = useBrowserList(
+    browser,
+    window.id,
+    load,
+    window,
+    (windows) => windows.find((item) => item.id === window.id) ?? null,
+    abortable,
+  );
+  useRaycastReappear(revalidate);
   const errorMessage = error ? (error instanceof Error ? error.message : String(error)) : "";
 
   function renderRefreshAction() {
@@ -199,14 +206,31 @@ export function BrowserTabsView({
 export function BrowserWindowsView({
   browser,
   initialSnapshot,
+  initialPreview,
+  searchOwner,
   initialSearchText = "",
 }: {
   browser: BrowserConfig;
   initialSnapshot?: BrowserSnapshot;
+  initialPreview?: BrowserWindow[];
+  searchOwner?: Window;
   initialSearchText?: string;
 }) {
   const search = useListSearch(remainingSearch(initialSearchText, [browser.appName]));
-  const { data: windows = [], isLoading, error, revalidate } = useBrowserSnapshot(browser, initialSnapshot);
+  const {
+    data: windows = [],
+    isLoading,
+    error,
+    revalidate,
+    isPreview,
+  } = useBrowserSnapshot(browser, initialSnapshot, initialPreview, searchOwner);
+  const selectedItemId =
+    initialPreview && !isPreview
+      ? resolvePreviewSelection(search.selectedItemId, initialPreview, windows)
+      : search.selectedItemId;
+  useEffect(() => {
+    if (selectedItemId !== search.selectedItemId) search.onSelectionChange(selectedItemId ?? null);
+  }, [selectedItemId, search.selectedItemId, search.onSelectionChange]);
   const [showUnmatchedWindows, setShowUnmatchedWindows] = useState(false);
   const { primaryWindows, unmatchedWindows } = partitionBrowserWindows(windows);
 
@@ -228,6 +252,7 @@ export function BrowserWindowsView({
       ]
     : unmatchedWindows;
 
+  useRaycastReappear(revalidate);
   const errorMessage = error ? (error instanceof Error ? error.message : String(error)) : "";
 
   function renderRefreshAction() {
@@ -258,11 +283,14 @@ export function BrowserWindowsView({
   }
 
   function renderTab(window: BrowserWindow, tab: BrowserTab, showWorkspace = true) {
+    const id = `tab:${window.id}:${tab.id}`;
+    const props = getBrowserTabProps(browser, window, tab, showWorkspace);
+    if (isPreview) return <List.Item key={id} id={id} {...props} />;
     return (
       <List.Item
-        key={`tab:${window.id}:${tab.id}`}
-        id={`tab:${window.id}:${tab.id}`}
-        {...getBrowserTabProps(browser, window, tab, showWorkspace)}
+        key={id}
+        id={id}
+        {...props}
         actions={
           <ActionPanel>
             <Action
@@ -285,6 +313,16 @@ export function BrowserWindowsView({
   }
 
   function renderWindow(window: BrowserWindow, unmatched = false) {
+    if (isPreview) {
+      return (
+        <List.Item
+          key={window.id}
+          id={`window:${window.id}`}
+          title={window.title || "Untitled Window"}
+          icon={Icon.Globe}
+        />
+      );
+    }
     return (
       <List.Item
         key={`window:${window.id}`}
@@ -376,6 +414,7 @@ export function BrowserWindowsView({
     <List
       navigationTitle={browser.appName}
       {...search}
+      selectedItemId={selectedItemId}
       searchBarPlaceholder={
         singleWindow ? "Search tabs or URLs..." : `Search ${browser.appName} windows, tabs or URLs...`
       }
@@ -384,20 +423,22 @@ export function BrowserWindowsView({
     >
       {renderContents()}
       {renderUnmatchedWindows()}
-      <List.EmptyView
-        {...browserEmptyState(browser, singleWindow, hasQuery, errorMessage)}
-        actions={
-          <ActionPanel>
-            {renderRefreshAction()}
-            {browser.engine === "firefox" && (
-              <FirefoxIntegrationAction
-                browserId={browser.id === "zen" ? "zen" : "firefox"}
-                appPath={browser.appPath}
-              />
-            )}
-          </ActionPanel>
-        }
-      />
+      {!isPreview && (
+        <List.EmptyView
+          {...browserEmptyState(browser, singleWindow, hasQuery, errorMessage)}
+          actions={
+            <ActionPanel>
+              {renderRefreshAction()}
+              {browser.engine === "firefox" && (
+                <FirefoxIntegrationAction
+                  browserId={browser.id === "zen" ? "zen" : "firefox"}
+                  appPath={browser.appPath}
+                />
+              )}
+            </ActionPanel>
+          }
+        />
+      )}
     </List>
   );
 }

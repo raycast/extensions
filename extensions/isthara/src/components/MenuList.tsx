@@ -92,7 +92,7 @@ export function MenuList({ vendorId, vendorName, foodCourtId }: Props) {
     <Action.Push
       title="View Cart"
       icon={Icon.Cart}
-      shortcut={{ modifiers: ["cmd"], key: "b" }}
+      shortcut={{ macOS: { modifiers: ["cmd"], key: "b" }, Windows: { modifiers: ["ctrl"], key: "b" } }}
       target={<CartView navigationTitle="Cart" />}
       onPop={cart.revalidate}
     />
@@ -107,19 +107,19 @@ export function MenuList({ vendorId, vendorName, foodCourtId }: Props) {
       searchBarPlaceholder={vendorName ? `Search ${clean(vendorName)}` : `Search ${courtName}`}
       searchBarAccessory={
         <List.Dropdown tooltip="Filter" value={filter} onChange={(v) => setFilter(v as Filter)}>
-          <List.Dropdown.Item title="All Items" value="all" icon={Icon.List} />
-          <List.Dropdown.Item title="Orderable Now" value="available" icon={Icon.CheckCircle} />
-          <List.Dropdown.Item title="Ready to Serve" value="ready" icon={Icon.Bolt} />
-          <List.Dropdown.Item title="Best Rated" value="top" icon={Icon.Star} />
+          <List.Dropdown.Item title="All Items" value="all" />
+          <List.Dropdown.Item title="Orderable Now" value="available" />
+          <List.Dropdown.Item title="Ready to Serve" value="ready" />
+          <List.Dropdown.Item title="Best Rated" value="top" />
           <List.Dropdown.Section title="Type">
             <List.Dropdown.Item title="Veg" value="veg" />
             <List.Dropdown.Item title="Non-Veg" value="nonveg" />
           </List.Dropdown.Section>
           <List.Dropdown.Section title="Meal">
-            <List.Dropdown.Item title="Breakfast" value="BREAKFAST" icon={Icon.Sunrise} />
-            <List.Dropdown.Item title="Lunch" value="LUNCH" icon={Icon.Sun} />
-            <List.Dropdown.Item title="Snacks" value="SNACKS" icon={Icon.MugSteam} />
-            <List.Dropdown.Item title="Dinner" value="DINNER" icon={Icon.Moon} />
+            <List.Dropdown.Item title="Breakfast" value="BREAKFAST" />
+            <List.Dropdown.Item title="Lunch" value="LUNCH" />
+            <List.Dropdown.Item title="Snacks" value="SNACKS" />
+            <List.Dropdown.Item title="Dinner" value="DINNER" />
           </List.Dropdown.Section>
         </List.Dropdown>
       }
@@ -152,6 +152,8 @@ export function MenuList({ vendorId, vendorName, foodCourtId }: Props) {
               key={item.id}
               item={item}
               showVendor={!vendorId}
+              showSubtitle={filter === "top"}
+              inOneRestaurant={Boolean(vendorId)}
               showingDetail={showingDetail}
               onAdd={async (options) => {
                 await addToCart(session, foodCourtId, item, options, () =>
@@ -196,6 +198,10 @@ function matches(i: MenuItem, f: Filter, canOrder: boolean, closed: Set<string>)
 export type RowProps = {
   item: MenuItem;
   showVendor: boolean;
+  /** False when the section header already names the category or restaurant. */
+  showSubtitle?: boolean;
+  /** True inside one restaurant's menu, where the detail pane needn't name the restaurant again. */
+  inOneRestaurant?: boolean;
   showingDetail: boolean;
   /** Called with the picked options for a dish that has them. */
   onAdd: (options?: OrderedOption[]) => void;
@@ -215,6 +221,8 @@ export type RowProps = {
 export function MenuItemRow({
   item,
   showVendor,
+  showSubtitle = true,
+  inOneRestaurant = false,
   showingDetail,
   onAdd,
   onToggleDetail,
@@ -230,6 +238,9 @@ export function MenuItemRow({
   const price = itemPrice(item);
   const rating = ratingText(item.rating, item.reviewCount);
   const name = clean(item.name);
+  // The rating sits in the subtitle so the price is the one column at the right edge of every row.
+  const where = showSubtitle ? (showVendor ? clean(item.vendorName) : titleCase(item.itemCategory)) : "";
+  const subtitle = [where, rating].filter(Boolean).join(" · ") || undefined;
 
   // With the detail pane open the accessories move into it, as Raycast recommends.
   const accessories: List.Item.Accessory[] = showingDetail
@@ -237,22 +248,13 @@ export function MenuItemRow({
     : [
         ...(avail.orderable ? [] : [{ tag: { value: avail.label ?? "Unavailable", color: Color.SecondaryText } }]),
         ...(inCart ? [{ icon: Icon.Cart, text: `${inCart}`, tooltip: `${inCart} in your cart` }] : []),
-        ...(rating
-          ? [
-              {
-                text: { value: rating, color: Color.SecondaryText },
-                icon: { source: Icon.Star, tintColor: Color.Yellow },
-                tooltip: "Rating (reviews)",
-              },
-            ]
-          : []),
         { text: rupees(price) },
       ];
 
   return (
     <List.Item
       title={name}
-      subtitle={showingDetail ? undefined : showVendor ? clean(item.vendorName) : titleCase(item.itemCategory)}
+      subtitle={showingDetail ? undefined : subtitle}
       keywords={[
         vegLabel(item),
         clean(item.vendorName),
@@ -261,7 +263,7 @@ export function MenuItemRow({
         ...(item.subCategoryMenuItem ?? []),
       ].filter(Boolean)}
       accessories={accessories}
-      detail={<MenuItemDetail item={item} avail={avail} inCart={inCart} />}
+      detail={<MenuItemDetail item={item} avail={avail} inCart={inCart} showVendor={!inOneRestaurant} />}
       actions={
         <ActionPanel title={name}>
           <ActionPanel.Section>
@@ -276,7 +278,7 @@ export function MenuItemRow({
             <Action
               title={showingDetail ? "Hide Details" : "Show Details"}
               icon={Icon.Sidebar}
-              shortcut={{ modifiers: ["cmd"], key: "d" }}
+              shortcut={{ macOS: { modifiers: ["cmd"], key: "d" }, Windows: { modifiers: ["ctrl"], key: "d" } }}
               onAction={onToggleDetail}
             />
           </ActionPanel.Section>
@@ -351,7 +353,18 @@ function optionLevel(
   );
 }
 
-function MenuItemDetail({ item, avail, inCart }: { item: MenuItem; avail: Availability; inCart: number }) {
+function MenuItemDetail({
+  item,
+  avail,
+  inCart,
+  showVendor,
+}: {
+  item: MenuItem;
+  avail: Availability;
+  inCart: number;
+  /** False inside one restaurant's menu, where the title already names it. */
+  showVendor: boolean;
+}) {
   const img = safeImage(item.itemImageUrl);
   const stars = item.reviewCount
     ? `${(item.rating ?? 0).toFixed(1)} from ${plural(item.reviewCount, "review")}`
@@ -370,26 +383,17 @@ function MenuItemDetail({ item, avail, inCart }: { item: MenuItem; avail: Availa
       metadata={
         <List.Item.Detail.Metadata>
           <List.Item.Detail.Metadata.Label title="Price" text={`${rupees(itemPrice(item))} incl. tax`} />
-          <List.Item.Detail.Metadata.Label title="Restaurant" text={clean(item.vendorName)} />
-          <List.Item.Detail.Metadata.TagList title="Type">
-            <List.Item.Detail.Metadata.TagList.Item
-              text={vegLabel(item)}
-              color={isVeg(item) ? Color.Green : Color.Red}
-            />
-            {avail.orderable ? null : (
-              <List.Item.Detail.Metadata.TagList.Item text={avail.label ?? "Unavailable"} color={Color.SecondaryText} />
-            )}
-          </List.Item.Detail.Metadata.TagList>
+          {showVendor ? <List.Item.Detail.Metadata.Label title="Restaurant" text={clean(item.vendorName)} /> : null}
+          <List.Item.Detail.Metadata.Label title="Type" text={vegLabel(item)} />
+          {avail.orderable ? null : (
+            <List.Item.Detail.Metadata.Label title="Availability" text={avail.label ?? "Unavailable"} />
+          )}
           <List.Item.Detail.Metadata.Label
             title="Serving"
             text={readyToServe(item) ? "Ready to Serve" : "Made to Order"}
           />
-          <List.Item.Detail.Metadata.Label
-            title="Rating"
-            text={stars}
-            icon={item.reviewCount ? { source: Icon.Star, tintColor: Color.Yellow } : undefined}
-          />
-          {inCart ? <List.Item.Detail.Metadata.Label title="In Cart" text={`${inCart}`} icon={Icon.Cart} /> : null}
+          <List.Item.Detail.Metadata.Label title="Rating" text={stars} />
+          {inCart ? <List.Item.Detail.Metadata.Label title="In Cart" text={`${inCart}`} /> : null}
           <List.Item.Detail.Metadata.Separator />
           {item.itemCategory ? (
             <List.Item.Detail.Metadata.Label title="Category" text={titleCase(item.itemCategory)} />

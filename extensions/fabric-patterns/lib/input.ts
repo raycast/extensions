@@ -24,7 +24,31 @@ export type Resolved =
   | { source: "finder"; paths: string[]; app?: App }
   | { source: "selection"; text: string; app?: App }
   | { source: "clipboard"; text: string; app?: App }
+  // Only from Run on Current Tab (ISC-122), never from resolveInput: ↵ never reads the browser.
+  | { source: "tab"; text: string; url: string; title?: string; app?: App }
   | { source: "none"; app?: App };
+
+/**
+ * A tab's site as runs are saved with it (ISC-142, 142.8): its host, never its path or title; a local file
+ * or an address that won't parse says so instead of quoting it.
+ */
+export function tabSite(url: string): string {
+  const host = hostOf(url, "");
+  if (host) return host;
+  if (url.startsWith("file:")) return "local file";
+  // A page with no host (about:blank, a reader view, a data: URL) is named by its kind, never its address.
+  const kind = /^([a-z][a-z0-9+.-]*):/i.exec(url)?.[1];
+  return kind ? `${kind.toLowerCase()} page` : "unknown site";
+}
+
+/** A URL's host; an address that won't parse gives `fallback` (the address itself unless one is named). */
+export function hostOf(url: string, fallback = url): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return fallback;
+  }
+}
 
 const FINDER = "com.apple.finder";
 
@@ -53,9 +77,19 @@ export function sourceLabel(r: Resolved): string {
       return r.app ? `Selected text (${r.app.name})` : "Selected text";
     case "clipboard":
       return "Clipboard";
+    case "tab":
+      return `Current tab (${r.title || hostOf(r.url)})`;
     case "none":
       return "Nothing selected";
   }
+}
+
+/**
+ * The label a run is saved with (History, the menu, the record, 7 days): a tab by its site's name, never its
+ * page title, which can carry an email subject or a document's name (ISC-142). The form keeps sourceLabel.
+ */
+export function savedLabel(r: Resolved): string {
+  return r.source === "tab" ? `Current tab (${tabSite(r.url)})` : sourceLabel(r);
 }
 
 /** True when the text is exactly one http(s) URL, so it is classified as a URL rather than piped as text. */

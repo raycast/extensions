@@ -5,6 +5,9 @@
   "description": "Continue AI coding agent sessions through self-hosted Argo bridges or Herdr terminals: view output, send tasks and answer prompts.",
   "icon": "icon.png",
   "author": "fernando_jacob",
+  "contributors": [
+    "0xdhrv"
+  ],
   "license": "MIT",
   "type": "module",
   "categories": [

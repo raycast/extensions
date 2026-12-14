@@ -1,10 +1,11 @@
-import { Action, ActionPanel, Icon, List } from "@raycast/api";
+import { Action, ActionPanel, Icon, List, LaunchProps } from "@raycast/api";
 import { useState } from "react";
 
 import { getMyIssuesByView, MyIssuesView } from "./api/getIssues";
 import CreateIssueForm from "./components/CreateIssueForm";
 import StateIssueList from "./components/StateIssueList";
 import View from "./components/View";
+import WidgetIssueDetail from "./components/WidgetIssueDetail";
 import useIssues from "./hooks/useIssues";
 import useMe from "./hooks/useMe";
 import usePriorities from "./hooks/usePriorities";
@@ -76,10 +77,10 @@ function MyIssues() {
   );
 }
 
-export default function Command() {
+export default function Command({ launchContext }: LaunchProps<{ launchContext: { widgetIssueId?: string } }>) {
   return (
     <View>
-      <MyIssues />
+      {launchContext?.widgetIssueId ? <WidgetIssueDetail issueId={launchContext.widgetIssueId} /> : <MyIssues />}
     </View>
   );
 }

@@ -4,18 +4,25 @@ export interface LightReport {
 }
 
 export interface AMSTray {
-  id: string;
+  id: string | number;
   tray_type?: string;
   tray_color?: string;
   remain?: number;
 }
 
 export interface AMSUnit {
-  tray: AMSTray[];
+  id?: string | number;
+  tray?: AMSTray[];
+}
+
+export interface AMSReport {
+  ams?: AMSUnit[];
 }
 
 export interface PrinterStatus {
+  msg?: number;
   gcode_state?: string;
+  mc_percent?: number;
   mc_remaining_time?: number;
   layer_num?: number;
   total_layer_num?: number;
@@ -23,9 +30,7 @@ export interface PrinterStatus {
   nozzle_temper?: number;
   bed_temper?: number;
   lights_report?: number | string | LightReport[];
-  ams?: {
-    ams: AMSUnit[];
-  };
+  ams?: AMSReport | null;
 }
 
 export interface SDFile {
@@ -34,9 +39,17 @@ export interface SDFile {
   date: Date;
 }
 
-export interface BambuPreferences {
+export interface PrinterConnection {
   ipAddress: string;
   accessCode: string;
   serialNumber: string;
+}
+
+export interface PrinterSettings extends PrinterConnection {
+  name: string;
   useAmsDefault: boolean;
+}
+
+export interface Printer extends PrinterSettings {
+  id: string;
 }

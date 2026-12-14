@@ -56,8 +56,16 @@ import {
   type TableParseResult,
 } from "./parser";
 import { WingetProgressDetector } from "./progress";
-import { runWinget, runWingetElevated, UAC_DECLINED_EXIT_CODE, withQuerySlot } from "./spawn";
 import {
+  runWinget,
+  runWingetElevated,
+  runWingetUpgradeBatchElevated,
+  UAC_DECLINED_EXIT_CODE,
+  withQuerySlot,
+} from "./spawn";
+import {
+  type BatchUpgradeResult,
+  type BatchUpgradeTarget,
   type ExecutorResult,
   type WingetExecutorOptions,
   type WingetInstalledPackage,
@@ -856,6 +864,54 @@ async function importPackages(
   return executeOperation(args, options);
 }
 
+const ELEVATED_BATCH_UPGRADE_FLAGS = [...BASE_FLAGS, ...PACKAGE_AGREEMENT_FLAGS, ...SILENT_FLAGS];
+
+interface ElevatedBatchUpgradeOptions<T extends BatchUpgradeTarget = BatchUpgradeTarget> {
+  signal?: AbortSignal;
+  onHelperPid?: (pid: number | null) => void;
+  onChildPid?: (pid: number | null) => void;
+  onPackageStart?: (index: number, target: T) => void | Promise<void>;
+  onPackageComplete?: (index: number, target: T, result: WingetOperationResult) => void | Promise<void>;
+}
+
+/**
+ * Run Upgrade All in a single elevated helper process (one UAC prompt).
+ * Each package's stdout/exit-code is passed back through the normal
+ * interpreter and failure-enrichment pipeline.
+ */
+async function upgradePackagesElevatedBatch<T extends BatchUpgradeTarget>(
+  targets: T[],
+  options: ElevatedBatchUpgradeOptions<T> = {},
+): Promise<BatchUpgradeResult> {
+  return runWingetUpgradeBatchElevated(targets, {
+    flags: ELEVATED_BATCH_UPGRADE_FLAGS,
+    signal: options.signal,
+    onHelperPid: options.onHelperPid,
+    onChildPid: options.onChildPid,
+    onPackageStart: async (index) => {
+      const target = targets[index];
+      if (target) {
+        await options.onPackageStart?.(index, target);
+      }
+    },
+    onPackageResult: async (index, raw) => {
+      const target = targets[index];
+      if (!target) return;
+      const interpreted = interpretOperationResult(raw.exitCode, raw.stdout);
+      const enriched = await enrichFailureMessage(interpreted, options.signal);
+      let result = remapUpgradeNotFound(enriched);
+      if (raw.usedForce && result.success && !result.noop) {
+        const note = "modified portable package, used --force";
+        result = {
+          ...result,
+          message: result.message ? `${result.message} (${note})` : note.charAt(0).toUpperCase() + note.slice(1),
+        };
+      }
+      await options.onPackageComplete?.(index, target, result);
+    },
+  });
+}
+
 export {
   ensureTableQuerySucceeded,
   isElevationFailure,
@@ -882,5 +938,6 @@ export {
   uninstallPackage,
   unpinPackage,
   upgradePackage,
+  upgradePackagesElevatedBatch,
   type MutableData,
 };

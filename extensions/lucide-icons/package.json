@@ -14,8 +14,10 @@
     "lin",
     "xilopaint",
     "ridemountainpig",
-    "j3lte",
     "muhammadrizo"
+  ],
+  "pastContributors": [
+    "j3lte"
   ],
   "platforms": [
     "macOS",

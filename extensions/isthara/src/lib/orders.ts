@@ -1,4 +1,3 @@
-import { Color, Icon, Image } from "@raycast/api";
 import { friendlyCourtName } from "./foodcourts";
 import { clean } from "./format";
 import { Order } from "./types";
@@ -66,11 +65,17 @@ export function istDate(s: unknown): Date | undefined {
   return Number.isNaN(d.getTime()) ? undefined : d;
 }
 
+const istDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+
 export function parseOrder(o: Order): ParsedOrder {
+  const placed = istDate(o.createdTimestamp);
+  // Isthara leaves most orders at READY for good once they're handed over (seen on 2026-12-09: READY on
+  // orders from 1 to 8 December), so READY from an earlier day means collected.
+  const stale = placed !== undefined && istDay(placed) !== istDay(new Date());
   const vendors = ((o.vendorOrderDetails as RawVendor[] | undefined) ?? []).map((v) => ({
     id: v.vendorId,
     name: clean(v.vendorName) || "Restaurant",
-    state: stateOf(v.orderStatus),
+    state: ((s) => (s === "ready" && stale ? "collected" : s))(stateOf(v.orderStatus)),
     items: (v.items ?? []).map((i) => ({
       id: i.itemId,
       name: clean(i.itemName),
@@ -84,7 +89,7 @@ export function parseOrder(o: Order): ParsedOrder {
   return {
     id: String(o.orderId ?? ""),
     number: String(o.orderNum ?? "").replace(/^#/, ""),
-    placed: istDate(o.createdTimestamp),
+    placed,
     total: typeof o.totalPrice === "number" ? o.totalPrice : 0,
     foodCourtId: typeof o.foodCourtId === "string" ? o.foodCourtId : undefined,
     foodCourt: friendlyCourtName(typeof o.foodCourtName === "string" ? o.foodCourtName : undefined),
@@ -100,20 +105,6 @@ export const STATE_LABEL: Record<OrderState, string> = {
   collected: "Collected",
   cancelled: "Cancelled",
 };
-
-export const STATE_COLOR: Record<OrderState, Color> = {
-  preparing: Color.Orange,
-  ready: Color.Green,
-  collected: Color.SecondaryText,
-  cancelled: Color.Red,
-};
-
-export function stateIcon(state: OrderState): Image.ImageLike {
-  const source = { preparing: Icon.Clock, ready: Icon.CheckCircle, collected: Icon.Check, cancelled: Icon.XMarkCircle }[
-    state
-  ];
-  return { source, tintColor: STATE_COLOR[state] };
-}
 
 /** "Dine In", "Pick Up", "Delivery". */
 export function orderTypeLabel(t?: string): string | undefined {
@@ -132,13 +123,14 @@ export function isActive(o: ParsedOrder, now = Date.now()): boolean {
   return !o.placed || now - o.placed.getTime() < window;
 }
 
+/** "Mon 7:30 pm": tells apart orders from one restaurant on the same list. */
+export function formatOrderTime(d: Date): string {
+  const day = d.toLocaleDateString("en-IN", { weekday: "short" });
+  const time = d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true }).toLowerCase();
+  return `${day} ${time}`;
+}
+
+/** "Tue 7:30 pm · 8 Dec": the row's own time, then the date, so both read the same way. */
 export function formatPlaced(d: Date): string {
-  return d.toLocaleString("en-IN", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  });
+  return `${formatOrderTime(d)} · ${d.toLocaleDateString("en-IN", { day: "numeric", month: "short" })}`;
 }
