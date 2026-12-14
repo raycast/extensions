@@ -120,7 +120,7 @@ function statusLine(state: MenuState): string {
 
 function mullvadTitle(node: Device): string {
   if (!node.location) return node.name;
-  return `${countryFlag(node.location.CountryCode) ?? ""} ${placeName(node.location)}`.trim();
+  return `${countryFlag(node.location.CountryCode) ?? ""} ${placeName(node.location)} · ${node.name}`.trim();
 }
 
 function DeviceSubmenu({ device }: { device: Device }) {

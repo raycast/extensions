@@ -5,14 +5,7 @@ import { accessSync, constants, existsSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import {
-  BufferTooSmallError,
-  firstLine,
-  InvalidPathError,
-  NotInstalledError,
-  NotRunningError,
-  TimedOutError,
-} from "./cli-errors";
+import { BufferTooSmallError, InvalidPathError, NotInstalledError, NotRunningError, TimedOutError } from "./cli-errors";
 
 const APP_PATH = "/Applications/Tailscale.app";
 const APP_CLI_PATH = `${APP_PATH}/Contents/MacOS/Tailscale`;
@@ -94,7 +87,7 @@ function classify(err: unknown, path: string): Error {
     return new NotRunningError();
   }
   if (killed || code === "ETIMEDOUT") return new TimedOutError({ cause: err });
-  return new Error(firstLine(errText) || err.message, { cause: err });
+  return new Error(errText || err.message, { cause: err });
 }
 
 function fail(err: unknown, path: string, args: string[], level: "warn" | "debug" = "warn"): never {

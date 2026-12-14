@@ -16,6 +16,11 @@ export function installCommand(brew = findHomebrew() ?? "brew"): string {
   return `${brew} install --cask ${CASK}`;
 }
 
+// The Homebrew formula has no app; its daemon runs as a root service.
+export function startServiceCommand(brew = findHomebrew() ?? "brew"): string {
+  return `sudo ${brew} services start tailscale`;
+}
+
 /** The cask is a .pkg that asks for an administrator password, so it runs in Terminal. */
 export async function installInTerminal(brew: string): Promise<void> {
   await runAppleScript(

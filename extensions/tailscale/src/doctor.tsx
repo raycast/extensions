@@ -17,7 +17,14 @@ import { type ReactNode, useEffect, useState } from "react";
 import { appBundleFor, type CliLocation, detectCliPath, resolveCli, tailscale } from "./lib/cli";
 import { errorMessage, firstLine, InvalidPathError, NotRunningError } from "./lib/cli-errors";
 import { type DoctorLaunchContext, showFailure } from "./lib/errors";
-import { APP_STORE_URL, DOWNLOAD_URL, findHomebrew, installCommand, installInTerminal } from "./lib/install";
+import {
+  APP_STORE_URL,
+  DOWNLOAD_URL,
+  findHomebrew,
+  installCommand,
+  installInTerminal,
+  startServiceCommand,
+} from "./lib/install";
 import { connectAndWait, connectionLabel, getRawStatus, isOnline } from "./lib/tailscale";
 import type { BackendState, StatusResponse } from "./lib/types";
 
@@ -220,7 +227,14 @@ export function DoctorView({ failure }: { failure?: DoctorLaunchContext["failure
 
   function connectionRow({ status, statusError }: Report): Row {
     if (statusError instanceof NotRunningError) {
-      return { icon: bad, title: "Tailscale isn’t running", subtitle: "Open Tailscale to start it", actions: openApp };
+      return openApp
+        ? { icon: bad, title: "Tailscale isn’t running", subtitle: "Open Tailscale to start it", actions: openApp }
+        : {
+            icon: bad,
+            title: "Tailscale isn’t running",
+            subtitle: "Start the Tailscale service in Terminal",
+            actions: <Action.CopyToClipboard title="Copy Start Command" content={startServiceCommand()} />,
+          };
     }
     if (statusError || !status) {
       return {
@@ -276,7 +290,7 @@ export function DoctorView({ failure }: { failure?: DoctorLaunchContext["failure
   }
 
   return (
-    <List isLoading={isLoading || installing}>
+    <List isLoading={isLoading || installing} searchBarPlaceholder="Search checks...">
       {failure && (
         <List.Section title="Last Error">
           <List.Item
