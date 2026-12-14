@@ -7,6 +7,7 @@ import {
   deleteTask,
   editTaskLine,
   followUpDate,
+  formattedTaskLink,
   lineEdits,
   moveTask,
   taskUrls,
@@ -357,7 +358,7 @@ export function TaskActions(props: { task: MarkdownTask; ctx: TaskActionContext 
       <ActionPanel.Section>
         <Action.CopyToClipboard
           title="Copy Formatted Task Link"
-          content={{ html: `<a href="${taskUrl}" title="${copyTitle}">${copyTitle}</a>`, text: copyTitle }}
+          content={formattedTaskLink(task, taskUrl)}
           shortcut={Keyboard.Shortcut.Common.CopyPath}
         />
         <Action.CopyToClipboard title="Copy Task URL" content={taskUrl} />

@@ -124,6 +124,11 @@ export function displayTitle(task: TaskTitle & { waiting?: boolean }, hideWaitin
   return hideWaiting ? withoutWaitingTag(title) : title;
 }
 
+export function formattedTaskLink(task: TaskTitle, url: string): { html: string; text: string } {
+  const title = displayTitle(task, false);
+  return { html: `<a href="${url}" title="${title}">${title}</a>`, text: title };
+}
+
 function normalizeTaskTitle(title: string): string {
   return title.trim().replace(/\s*\n\s*/g, " ");
 }

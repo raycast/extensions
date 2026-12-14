@@ -139,6 +139,22 @@ test("filtered date conversion leaves nonmatching and fenced lines byte-for-byte
   assert.deepEqual(await convert(root), { tasks: 0, notes: 0 });
 });
 
+test("formatted task links label a hidden-only title without exposing the marker", () => {
+  const url = "obsidian://open?vault=Work&file=Inbox";
+  const [hidden, waiting] = tasks.parseTasks("- [ ] #task\n- [ ] #task Call Sam #waiting", note, true, {
+    marker: "#task",
+    hide: true,
+  });
+  assert.deepEqual(tasks.formattedTaskLink(waiting, url), {
+    html: `<a href="${url}" title="Call Sam #waiting">Call Sam #waiting</a>`,
+    text: "Call Sam #waiting",
+  });
+  assert.deepEqual(tasks.formattedTaskLink(hidden, url), {
+    html: `<a href="${url}" title="Untitled Task">Untitled Task</a>`,
+    text: "Untitled Task",
+  });
+});
+
 test("Ramble's project examples use the original parsed titles", () => {
   const project = { title: "Inbox", relativePath: note, aliases: [], lastModified: 0 };
   const parsed = tasks.parseTasks("- [ ] #task Call Sam", note, true, { marker: "#task", hide: true });
