@@ -1,6 +1,6 @@
 # Kagi News Changelog
 
-## [1.6] - {PR_MERGE_DATE}
+## [1.6] - 2026-12-14
 
 - Added two Headlines widgets (Headlines and Headlines 2) showing today's top stories for a category of your choice (World and France by default), configurable in each widget's settings
 - Added the Coming Up category to Daily News: upcoming events grouped by date, each linking to the stories covering it
