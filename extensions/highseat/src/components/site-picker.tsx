@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Icon } from "@raycast/api"
+import { Action, ActionPanel, Icon, Image } from "@raycast/api"
 import { getFavicon, useCachedPromise, useCachedState } from "@raycast/utils"
 import type { ApiResult } from "highseat/api"
 import { useEffect, useState } from "react"
@@ -7,8 +7,9 @@ import { api } from "../lib/highseat"
 export type Site = ApiResult<"/sites">["data"][number]
 export type SiteOverview = ApiResult<"/sites/overview">["data"][number]
 
+/** A site's favicon, its corners rounded, since a square favicon reads as a hard tile beside text. */
 export function getSiteIcon(site: Site) {
-  return getFavicon(`https://${site.domain}`, { fallback: Icon.Globe })
+  return getFavicon(`https://${site.domain}`, { fallback: Icon.Globe, mask: Image.Mask.RoundedRectangle })
 }
 
 export function useSites() {

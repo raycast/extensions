@@ -431,7 +431,6 @@ export async function fetchAIGatewayLogs(ownerId: string, limit = 100) {
       startTime: formatDateTime(startTime),
       endTime: formatDateTime(endTime),
       limit: limit.toString(),
-      offset: "0",
       sortBy: "timestamp",
       sortDir: "DESC",
     });
