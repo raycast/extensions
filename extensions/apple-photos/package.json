@@ -36,7 +36,7 @@
     {
       "name": "photoCount",
       "title": "Recent Items",
-      "description": "How many of your latest items to show before you search",
+      "description": "How many items to show at a time, before you search and as you scroll",
       "type": "dropdown",
       "required": false,
       "default": "24",
@@ -56,6 +56,24 @@
         {
           "title": "96",
           "value": "96"
+        }
+      ]
+    },
+    {
+      "name": "layout",
+      "title": "Layout",
+      "description": "Thumbnails in a grid, or a list with each item's details beside it",
+      "type": "dropdown",
+      "required": false,
+      "default": "grid",
+      "data": [
+        {
+          "title": "Grid",
+          "value": "grid"
+        },
+        {
+          "title": "List",
+          "value": "list"
         }
       ]
     }

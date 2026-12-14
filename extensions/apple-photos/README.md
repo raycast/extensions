@@ -6,7 +6,11 @@ Search your Photos library from Raycast the way the Photos app does, then copy o
 
 ### Search Photos
 
-Type to run the same search as the Search field in Photos: people, places, things and scenes ("beach", "drawing"), text in your pictures, dates, media types ("screenshot", "video"), and Photos' own matches by meaning, in the language Photos runs in. With nothing typed, the grid shows your latest items. The dropdown narrows either to photos, videos, screenshots or favorites.
+Type to run the same search as the Search field in Photos: people, places, things and scenes ("beach", "drawing"), text in your pictures, dates, media types ("screenshot", "video"), and Photos' own matches by meaning, in the language Photos runs in. While Photos searches, the items whose filename contains what you typed show at once, and so do those taken in a year, month or day typed as `2024`, `2024-05` or `2024-05-17`. With nothing typed, you see your latest items; scroll to go back through your whole library. Items are grouped by date as in Photos: Today, Yesterday, the days of the past week, then months.
+
+The dropdown narrows either to photos, videos or favorites, to one of Photos' media types (Live Photos, Portraits, Selfies, Panoramas, Slo-mo, Time-lapse, Screenshots), to one of your albums, or to a person you named in Photos.
+
+With the Layout preference set to List, the selected item's preview and details show beside the list.
 
 - **Copy to Clipboard** (↵): exports the item from Photos with your edits and copies the file
 - **Paste to [App]** (⌘↵): the same, pasted into the app you were using before Raycast
@@ -14,6 +18,7 @@ Type to run the same search as the Search field in Photos: people, places, thing
 - **Open in Photos** (⌘O): shows the item in Photos
 - **Show in Maps** (⌘⇧M): where the item was taken, for items with a location
 - **Quick Look** (⌘Y): a larger preview without leaving Raycast; a video plays, with your edits
+- **Larger Thumbnails** (⌘+) and **Smaller Thumbnails** (⌘−): in the grid, remembered between launches
 - **Refresh** (⌘R)
 
 Edited items and HEIC photos are copied as Photos renders them, a JPEG with your edits; an unedited PNG, JPEG, GIF or video is copied as its original file.
@@ -24,9 +29,10 @@ Pastes your latest photo into the frontmost app, with no window in between. Give
 
 ## Preferences
 
-| Preference   | Default | Description                                             |
-| ------------ | ------- | ------------------------------------------------------- |
-| Recent Items | 24      | How many of your latest items to show before you search |
+| Preference   | Default | Description                                                           |
+| ------------ | ------- | --------------------------------------------------------------------- |
+| Recent Items | 24      | How many items to show at a time, before you search and as you scroll |
+| Layout       | Grid    | Thumbnails in a grid, or a list with each item's details beside it    |
 
 ## Permissions
 
