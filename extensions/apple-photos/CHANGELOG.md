@@ -1,5 +1,15 @@
 # Apple Photos Changelog
 
+## [Actions] - 2026-12-14
+
+- Add to Favorites and Remove from Favorites (⌘⇧F): the heart in the grid and in Show Details changes at once
+- Add to Album (⌘⇧A): one of your albums, or a new one
+- Export (⌘⇧E) and Export Unmodified Original (⌘⌥⇧E), into Downloads or the folder of the new Export Folder preference
+- Open with (⌘⇧O): a copy of the item in another app, such as Preview or an editor
+- Set as Desktop Picture (⌘⇧D)
+- New command: Paste Recent Screenshot
+- New command: Import to Photos, from the Finder selection or the clipboard, optionally into an album
+
 ## [Browse] - 2026-12-14
 
 - Items grouped by date as in Photos: Today, Yesterday, the days of the past week, then months

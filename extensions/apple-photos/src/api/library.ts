@@ -1,5 +1,5 @@
 import { execFile, execFileSync } from "child_process";
-import { existsSync } from "fs";
+import { existsSync, readdirSync } from "fs";
 import { homedir } from "os";
 import { join } from "path";
 import { fileURLToPath } from "url";
@@ -54,6 +54,19 @@ let resolvedLibrary: string | undefined;
 /** The System Photo Library, resolved once per command. */
 function libraryPath(): string {
   return (resolvedLibrary ??= systemLibraryPath());
+}
+
+/**
+ * Whether the library keeps its own copy of the item's original (`originals/<U>/<UUID>.<ext>`): a
+ * library that copies what it imports does; one set not to copy points at the file it imported.
+ */
+export function libraryHoldsOriginal(uuid: string): boolean {
+  if (!isUuid(uuid)) return false;
+  try {
+    return readdirSync(join(libraryPath(), "originals", uuid[0])).some((name) => name.startsWith(`${uuid}.`));
+  } catch {
+    return false;
+  }
 }
 
 /** The System Photo Library is not where macOS records it, or not in Pictures when it records none. */
@@ -197,7 +210,7 @@ function toAsset(row: Row): Asset {
     screenshot: row.subtype === 10,
     live: row.subtype === 2,
     favorite: row.favorite === 1,
-    edited: (row.adjusted ?? 0) > 0,
+    edited: isAdjusted(row.adjusted),
     uti: row.uti ?? "",
     duration: row.duration ?? 0,
     location: locationOf(row.latitude, row.longitude),
@@ -276,11 +289,19 @@ export async function photosMatches(text: string, signal?: AbortSignal): Promise
   return uuids;
 }
 
-/** Whether the item holds edits now, or undefined when the library no longer has it. */
-export async function isEdited(uuid: string): Promise<boolean | undefined> {
+/** Whether Photos' adjustments state says the item holds edits. */
+const isAdjusted = (adjusted: number | null) => (adjusted ?? 0) > 0;
+
+/** What an item's edits are now: whether it holds any, and when they last changed when the library says. */
+export type EditState = { edited: boolean; revision?: number | null };
+
+/** The item's edits as the library holds them now; undefined when the library no longer has it. */
+export async function editState(uuid: string): Promise<EditState | undefined> {
   if (!isUuid(uuid)) return undefined;
-  const [row] = await query(`${SELECT} WHERE a.ZUUID = '${uuid}';`);
-  return row && toAsset(row).edited;
+  const [row] = await query<{ adjusted: number | null; revision: number | null }>(
+    `SELECT a.ZADJUSTMENTSSTATE AS adjusted, a.ZADJUSTMENTTIMESTAMP AS revision FROM ZASSET a WHERE a.ZUUID = '${uuid}';`,
+  );
+  return row && { edited: isAdjusted(row.adjusted), revision: row.revision };
 }
 
 /**
@@ -363,6 +384,10 @@ function findAlbumJoin(): Promise<AlbumJoin | undefined> {
   return albumJoin;
 }
 
+/** `FROM … WHERE …` for the user's albums (`g`) that hold the item whose row is `asset`. */
+const albumsOf = (join: AlbumJoin, asset: string) =>
+  `FROM ${join.tbl} j JOIN ZGENERICALBUM g ON g.Z_PK = j.${join.albums} WHERE j.${join.assets} = ${asset} AND ${USER_ALBUM}`;
+
 type DetailsRow = {
   width: number | null;
   height: number | null;
@@ -390,13 +415,11 @@ const names = (json: string | null) => {
 };
 
 /** What Show Details adds to an item: camera, size, place, people, albums, title and caption. */
-export async function assetDetails(asset: Asset, signal?: AbortSignal): Promise<Details> {
-  if (!isUuid(asset.uuid)) throw new Error("Not a Photos item");
+export async function assetDetails(uuid: string, signal?: AbortSignal): Promise<Details> {
+  if (!isUuid(uuid)) throw new Error("Not a Photos item");
   const join = await findAlbumJoin();
   const albums = join
-    ? `(SELECT json_group_array(title) FROM (SELECT DISTINCT TRIM(g.ZTITLE) AS title FROM ${join.tbl} j
-        JOIN ZGENERICALBUM g ON g.Z_PK = j.${join.albums}
-        WHERE j.${join.assets} = a.Z_PK AND ${USER_ALBUM} ORDER BY title))`
+    ? `(SELECT json_group_array(title) FROM (SELECT DISTINCT TRIM(g.ZTITLE) AS title ${albumsOf(join, "a.Z_PK")} ORDER BY title))`
     : "NULL";
   const [row] = await query<DetailsRow>(
     `SELECT a.ZWIDTH AS width, a.ZHEIGHT AS height, aa.ZORIGINALFILESIZE AS fileSize,
@@ -411,7 +434,7 @@ export async function assetDetails(asset: Asset, signal?: AbortSignal): Promise<
     LEFT JOIN ZADDITIONALASSETATTRIBUTES aa ON aa.Z_PK = a.ZADDITIONALATTRIBUTES
     LEFT JOIN ZEXTENDEDATTRIBUTES e ON e.Z_PK = a.ZEXTENDEDATTRIBUTES
     LEFT JOIN ZASSETDESCRIPTION d ON d.ZASSETATTRIBUTES = aa.Z_PK
-    WHERE a.ZUUID = '${asset.uuid}';`,
+    WHERE a.ZUUID = '${uuid}';`,
     signal,
   );
   if (!row) throw new Error("Photos no longer has this item");
@@ -435,10 +458,25 @@ export async function assetDetails(asset: Asset, signal?: AbortSignal): Promise<
   };
 }
 
+/** One of the user's albums: its row for the dropdown, its UUID for Photos. */
+export type Album = Choice & { uuid: string };
+
 /** The user's own albums with a title, not in the trash; none when this version can't read what they hold. */
-export async function userAlbums(): Promise<Choice[]> {
+export async function userAlbums(): Promise<Album[]> {
   if (!(await findAlbumJoin())) return [];
-  return query<Choice>(`SELECT g.Z_PK AS id, TRIM(g.ZTITLE) AS title FROM ZGENERICALBUM g WHERE ${USER_ALBUM};`);
+  return query<Album>(
+    `SELECT g.Z_PK AS id, TRIM(g.ZTITLE) AS title, g.ZUUID AS uuid FROM ZGENERICALBUM g WHERE ${USER_ALBUM};`,
+  );
+}
+
+/** The UUIDs of the user's albums that hold the item. */
+export async function albumsHolding(asset: Asset): Promise<string[]> {
+  if (!isUuid(asset.uuid)) throw new Error("Not a Photos item");
+  const join = await findAlbumJoin();
+  if (!join) return [];
+  const item = `(SELECT Z_PK FROM ZASSET WHERE ZUUID = '${asset.uuid}')`;
+  const rows = await query<{ uuid: string }>(`SELECT g.ZUUID AS uuid ${albumsOf(join, item)};`);
+  return rows.map((row) => row.uuid);
 }
 
 /** The people the user named whose face Photos shows on a visible item. */
