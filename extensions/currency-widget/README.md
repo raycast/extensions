@@ -1,6 +1,8 @@
 # Currency Converter
 
-A Raycast widget that shows a live conversion between any two currencies or crypto tokens at the top of Root Search.
+A Raycast widget that keeps a live conversion between any two currencies or crypto tokens at the top of Root Search, so you see the rate every time you open Raycast without typing a query.
+
+Unlike a one-off calculator lookup, the widget refreshes in the background, works with about 660 fiat currencies and crypto tokens (EUR, KRW, BTC, ETH, SOL…), and copies the result in one click.
 
 ## Setup
 

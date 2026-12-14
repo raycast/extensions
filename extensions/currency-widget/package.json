@@ -8,6 +8,9 @@
   "categories": [
     "Finance"
   ],
+  "platforms": [
+    "macOS"
+  ],
   "license": "MIT",
   "commands": [],
   "widgets": [
