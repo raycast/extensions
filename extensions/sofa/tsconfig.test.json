@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "src/sofa/types.ts",
+    "src/sofa/platforms.ts",
+    "src/sofa/normalize.ts",
+    "src/sofa/query.ts",
+    "src/sofa/format.ts",
+    "test/**/*.ts"
+  ],
+  "compilerOptions": {
+    "outDir": ".test-build",
+    "rootDir": ".",
+    "types": ["node"]
+  }
+}

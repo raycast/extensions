@@ -1,0 +1,631 @@
+{
+ "SchemaVersion": "2026.11.15.1",
+ "Version": "2.0",
+ "UpdateHash": "726dbf34d32f264b409f47c0ab8d63f86862d02905d816d4239c7636f19e2acc",
+ "LastCheck": "2026-12-14T01:00:39.763784858+00:00",
+ "OSVersions": [
+  {
+   "OSVersion": "visionOS 27",
+   "Latest": {
+    "UpdateName": "visionOS 27.2.1",
+    "ProductName": "visionOS",
+    "ProductVersion": "27.2.1",
+    "Build": "24N6124",
+    "AllBuilds": [
+     "24N6124",
+     "24N124"
+    ],
+    "ReleaseDate": "2026-11-09T00:00:00Z",
+    "ExpirationDate": "2027-03-14",
+    "ReleaseType": "OS",
+    "SecurityInfo": "https://support.apple.com/en-us/149724",
+    "SecurityInfoContext": "visionOS has been updated to version 27.2.1, released on November 09, 2026. This update addresses 9 security issues (including one exploited in other products, per CISA KEV) and is the most recent approved version.",
+    "SupportedDevices": [
+     "RealityDevice14,1",
+     "RealityDevice17,1"
+    ],
+    "CVEs": {
+     "CVE-2026-111497": {
+      "NISTURL": "https://nvd.nist.gov/vuln/detail/CVE-2026-111497",
+      "ActivelyExploited": true,
+      "InKEV": true
+     },
+     "CVE-2026-113960": {},
+     "CVE-2026-113961": {},
+     "CVE-2026-113963": {},
+     "CVE-2026-113964": {},
+     "CVE-2026-113965": {},
+     "CVE-2026-113968": {},
+     "CVE-2026-113969": {},
+     "CVE-2026-113970": {}
+    },
+    "ActivelyExploitedCVEs": [
+     "CVE-2026-111497"
+    ],
+    "UniqueCVEsCount": 9,
+    "DaysSincePreviousRelease": 14,
+    "UpdateSummary": {
+     "Priority": "high",
+     "Summary": "Fixes 1 vulnerability exploited in other products (CISA KEV: Google Brotli)",
+     "Recommendation": "Update soon - Apple reports no attacks on visionOS",
+     "Stats": {
+      "Exploited": 1,
+      "ExploitedElsewhere": 1,
+      "Critical": 0,
+      "High": 0,
+      "Medium": 0,
+      "Low": 0,
+      "Remote": 0,
+      "Total": 9
+     }
+    },
+    "Advisory": {
+     "Severity": "Medium",
+     "URL": "https://support.apple.com/en-us/149724"
+    }
+   },
+   "SecurityReleases": [
+    {
+     "UpdateName": "visionOS 27.2.1",
+     "ProductName": "visionOS",
+     "ProductVersion": "27.2.1",
+     "Build": "24N6124",
+     "AllBuilds": [
+      "24N6124",
+      "24N124"
+     ],
+     "ReleaseDate": "2026-11-09T00:00:00Z",
+     "ExpirationDate": "2027-03-14",
+     "ReleaseType": "OS",
+     "SecurityInfo": "https://support.apple.com/en-us/149724",
+     "SecurityInfoContext": "visionOS has been updated to version 27.2.1, released on November 09, 2026. This update addresses 9 security issues (including one exploited in other products, per CISA KEV) and is the most recent approved version.",
+     "SupportedDevices": [
+      "RealityDevice14,1",
+      "RealityDevice17,1"
+     ],
+     "CVEs": {
+      "CVE-2026-111497": {
+       "NISTURL": "https://nvd.nist.gov/vuln/detail/CVE-2026-111497",
+       "ActivelyExploited": true,
+       "InKEV": true
+      },
+      "CVE-2026-113960": {},
+      "CVE-2026-113961": {},
+      "CVE-2026-113963": {},
+      "CVE-2026-113964": {},
+      "CVE-2026-113965": {},
+      "CVE-2026-113968": {},
+      "CVE-2026-113969": {},
+      "CVE-2026-113970": {}
+     },
+     "ActivelyExploitedCVEs": [
+      "CVE-2026-111497"
+     ],
+     "UniqueCVEsCount": 9,
+     "DaysSincePreviousRelease": 14,
+     "UpdateSummary": {
+      "Priority": "high",
+      "Summary": "Fixes 1 vulnerability exploited in other products (CISA KEV: Google Brotli)",
+      "Recommendation": "Update soon - Apple reports no attacks on visionOS",
+      "Stats": {
+       "Exploited": 1,
+       "ExploitedElsewhere": 1,
+       "Critical": 0,
+       "High": 0,
+       "Medium": 0,
+       "Low": 0,
+       "Remote": 0,
+       "Total": 9
+      }
+     },
+     "Advisory": {
+      "Severity": "Medium",
+      "URL": "https://support.apple.com/en-us/149724"
+     }
+    },
+    {
+     "UpdateName": "visionOS 27.2",
+     "ProductName": "visionOS",
+     "ProductVersion": "27.2",
+     "Build": "24N6120",
+     "AllBuilds": [
+      "24N6120",
+      "24N120"
+     ],
+     "ReleaseDate": "2026-10-26T00:00:00Z",
+     "ExpirationDate": "2027-02-07",
+     "ReleaseType": "OS",
+     "SecurityInfo": "https://support.apple.com/en-us/149526",
+     "SecurityInfoContext": "visionOS 27.2 was released on October 26, 2026. This release addressed 130 security issues. Newer updates are now available, so please check to see if they apply to your devices.",
+     "SupportedDevices": [
+      "RealityDevice14,1",
+      "RealityDevice17,1"
+     ],
+     "CVEs": {
+      "CVE-2022-26704": {},
+      "CVE-2026-112413": {},
+      "CVE-2026-112414": {},
+      "CVE-2026-112415": {},
+      "CVE-2026-112416": {},
+      "CVE-2026-112417": {},
+      "CVE-2026-112423": {},
+      "CVE-2026-112425": {},
+      "CVE-2026-112432": {},
+      "CVE-2026-112446": {},
+      "CVE-2026-112449": {},
+      "CVE-2026-112454": {}
+     },
+     "ActivelyExploitedCVEs": [],
+     "UniqueCVEsCount": 130,
+     "DaysSincePreviousRelease": 28,
+     "SupersededBy": {
+      "ProductVersion": "27.2.1",
+      "Build": "24N6124",
+      "ReleaseDate": "2026-11-09T00:00:00Z",
+      "DaysLater": 14
+     },
+     "UpdateSummary": {
+      "Priority": "high",
+      "Summary": "Addresses 130 security issues",
+      "Recommendation": "Update to stay secure - security fixes available",
+      "Stats": {
+       "Exploited": 0,
+       "Critical": 0,
+       "High": 0,
+       "Medium": 0,
+       "Low": 0,
+       "Remote": 0,
+       "Total": 130
+      }
+     },
+     "Advisory": {
+      "Severity": "Medium",
+      "URL": "https://support.apple.com/en-us/149526"
+     }
+    },
+    {
+     "UpdateName": "visionOS 27.0.1",
+     "ProductName": "visionOS",
+     "ProductVersion": "27.0.1",
+     "Build": "24M6372",
+     "AllBuilds": [
+      "24M6372",
+      "24M372"
+     ],
+     "ReleaseDate": "2026-09-28T00:00:00Z",
+     "ExpirationDate": "2027-01-24",
+     "ReleaseType": "OS",
+     "SecurityInfo": "https://support.apple.com/en-us/100100",
+     "SecurityInfoContext": "visionOS 27.0.1 was released on September 28, 2026. This update has no published CVE entries. Newer updates are now available, so please check to see if they apply to your devices.",
+     "SupportedDevices": [
+      "RealityDevice14,1",
+      "RealityDevice17,1"
+     ],
+     "CVEs": {},
+     "ActivelyExploitedCVEs": [],
+     "UniqueCVEsCount": 0,
+     "DaysSincePreviousRelease": 14,
+     "SupersededBy": {
+      "ProductVersion": "27.2",
+      "Build": "24N6120",
+      "ReleaseDate": "2026-10-26T00:00:00Z",
+      "DaysLater": 28
+     },
+     "UpdateSummary": {
+      "Priority": "low",
+      "Summary": "Maintenance update with no published CVE entries",
+      "Recommendation": "Update recommended - may include unpublished security improvements",
+      "Stats": {
+       "Exploited": 0,
+       "Critical": 0,
+       "High": 0,
+       "Medium": 0,
+       "Low": 0,
+       "Remote": 0,
+       "Total": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "OSVersion": "visionOS 26",
+   "Latest": {
+    "UpdateName": "visionOS 26.6.1",
+    "ProductName": "visionOS",
+    "ProductVersion": "26.6.1",
+    "Build": "",
+    "AllBuilds": [],
+    "ReleaseDate": "2026-08-17T00:00:00Z",
+    "ReleaseType": "OS",
+    "SecurityInfo": "https://support.apple.com/en-us/148353",
+    "SecurityInfoContext": "visionOS has been updated to version 26.6.1, released on August 17, 2026. This update addresses 2 security issues and is the most recent approved version.",
+    "SupportedDevices": [],
+    "CVEs": {
+     "CVE-2026-65352": {},
+     "CVE-2026-65355": {}
+    },
+    "ActivelyExploitedCVEs": [],
+    "UniqueCVEsCount": 2,
+    "DaysSincePreviousRelease": 21,
+    "UpdateSummary": {
+     "Priority": "medium",
+     "Summary": "Addresses 2 security issues",
+     "Recommendation": "Update to stay secure - security fixes available",
+     "Stats": {
+      "Exploited": 0,
+      "Critical": 0,
+      "High": 0,
+      "Medium": 0,
+      "Low": 0,
+      "Remote": 0,
+      "Total": 2
+     }
+    }
+   },
+   "SecurityReleases": [
+    {
+     "UpdateName": "visionOS 26.6.1",
+     "ProductName": "visionOS",
+     "ProductVersion": "26.6.1",
+     "Build": "",
+     "AllBuilds": [],
+     "ReleaseDate": "2026-08-17T00:00:00Z",
+     "ReleaseType": "OS",
+     "SecurityInfo": "https://support.apple.com/en-us/148353",
+     "SecurityInfoContext": "visionOS has been updated to version 26.6.1, released on August 17, 2026. This update addresses 2 security issues and is the most recent approved version.",
+     "SupportedDevices": [],
+     "CVEs": {
+      "CVE-2026-65352": {},
+      "CVE-2026-65355": {}
+     },
+     "ActivelyExploitedCVEs": [],
+     "UniqueCVEsCount": 2,
+     "DaysSincePreviousRelease": 21,
+     "UpdateSummary": {
+      "Priority": "medium",
+      "Summary": "Addresses 2 security issues",
+      "Recommendation": "Update to stay secure - security fixes available",
+      "Stats": {
+       "Exploited": 0,
+       "Critical": 0,
+       "High": 0,
+       "Medium": 0,
+       "Low": 0,
+       "Remote": 0,
+       "Total": 2
+      }
+     }
+    },
+    {
+     "UpdateName": "visionOS 26.6",
+     "ProductName": "visionOS",
+     "ProductVersion": "26.6",
+     "Build": "",
+     "AllBuilds": [],
+     "ReleaseDate": "2026-07-27T00:00:00Z",
+     "ReleaseType": "OS",
+     "SecurityInfo": "https://support.apple.com/en-us/128070",
+     "SecurityInfoContext": "visionOS 26.6 was released on July 27, 2026. This release addressed 104 security issues. Newer updates are now available, so please check to see if they apply to your devices.",
+     "SupportedDevices": [],
+     "CVEs": {
+      "CVE-2026-28979": {},
+      "CVE-2026-39868": {},
+      "CVE-2026-39872": {},
+      "CVE-2026-43663": {},
+      "CVE-2026-43673": {},
+      "CVE-2026-43676": {},
+      "CVE-2026-43699": {},
+      "CVE-2026-43700": {},
+      "CVE-2026-43701": {},
+      "CVE-2026-43703": {},
+      "CVE-2026-43704": {},
+      "CVE-2026-43705": {}
+     },
+     "ActivelyExploitedCVEs": [],
+     "UniqueCVEsCount": 104,
+     "DaysSincePreviousRelease": 77,
+     "SupersededBy": {
+      "ProductVersion": "26.6.1",
+      "Build": "",
+      "ReleaseDate": "2026-08-17T00:00:00Z",
+      "DaysLater": 21
+     },
+     "UpdateSummary": {
+      "Priority": "high",
+      "Summary": "Addresses 104 security issues",
+      "Recommendation": "Update to stay secure - security fixes available",
+      "Stats": {
+       "Exploited": 0,
+       "Critical": 0,
+       "High": 0,
+       "Medium": 0,
+       "Low": 0,
+       "Remote": 0,
+       "Total": 104
+      }
+     }
+    },
+    {
+     "UpdateName": "visionOS 26.5",
+     "ProductName": "visionOS",
+     "ProductVersion": "26.5",
+     "Build": "",
+     "AllBuilds": [],
+     "ReleaseDate": "2026-05-11T00:00:00Z",
+     "ReleaseType": "OS",
+     "SecurityInfo": "https://support.apple.com/en-us/127120",
+     "SecurityInfoContext": "visionOS 26.5 was released on May 11, 2026. This release addressed 51 security issues. Newer updates are now available, so please check to see if they apply to your devices.",
+     "SupportedDevices": [],
+     "CVEs": {
+      "CVE-2026-1837": {},
+      "CVE-2026-28846": {},
+      "CVE-2026-28847": {},
+      "CVE-2026-28883": {},
+      "CVE-2026-28897": {},
+      "CVE-2026-28901": {},
+      "CVE-2026-28902": {},
+      "CVE-2026-28903": {},
+      "CVE-2026-28904": {},
+      "CVE-2026-28905": {},
+      "CVE-2026-28906": {},
+      "CVE-2026-28907": {}
+     },
+     "ActivelyExploitedCVEs": [],
+     "UniqueCVEsCount": 51,
+     "DaysSincePreviousRelease": 48,
+     "SupersededBy": {
+      "ProductVersion": "26.6",
+      "Build": "",
+      "ReleaseDate": "2026-07-27T00:00:00Z",
+      "DaysLater": 77
+     },
+     "UpdateSummary": {
+      "Priority": "high",
+      "Summary": "Addresses 51 security issues",
+      "Recommendation": "Update to stay secure - security fixes available",
+      "Stats": {
+       "Exploited": 0,
+       "Critical": 0,
+       "High": 0,
+       "Medium": 0,
+       "Low": 0,
+       "Remote": 0,
+       "Total": 51
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "Devices": {
+  "RealityDevice14,1": {
+   "MarketingName": "Vision Pro"
+  },
+  "RealityDevice17,1": {
+   "MarketingName": "Vision Pro (M5)"
+  }
+ },
+ "CVEDetails": {
+  "CVE-2022-26704": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149526",
+    "Component": "Spotlight",
+    "Impact": "An app may be able to gain elevated privileges",
+    "Description": "A validation issue existed in the handling of symlinks. This issue was addressed with improved validation of symlinks.",
+    "AvailableFor": "Apple Vision Pro (all models)"
+   }
+  },
+  "CVE-2026-111497": {
+   "Exploited": true,
+   "ExploitedSources": [
+    "KEV"
+   ],
+   "Apple": {
+    "Advisory": "APPLE-SA-149724",
+    "Component": "brotli",
+    "Impact": "Processing maliciously crafted input may lead to memory corruption",
+    "Description": "An out-of-bounds write issue was addressed with improved input validation.",
+    "AvailableFor": "Apple Vision Pro (all models)"
+   },
+   "KEV": {
+    "DateAdded": "2026-10-27",
+    "DueDate": "2026-11-10",
+    "KnownRansomwareCampaignUse": "Unknown",
+    "VendorProject": "Google",
+    "Product": "Brotli"
+   }
+  },
+  "CVE-2026-112413": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149526",
+    "Component": "Model I/O",
+    "Impact": "Processing a maliciously crafted file may lead to unexpected app termination",
+    "Description": "An out-of-bounds read was addressed with improved bounds checking.",
+    "AvailableFor": "Apple Vision Pro (all models)"
+   }
+  },
+  "CVE-2026-112414": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149526",
+    "Component": "Mail",
+    "Impact": "Processing a maliciously crafted message may lead to a denial-of-service",
+    "Description": "A stack overflow was addressed with improved input validation.",
+    "AvailableFor": "Apple Vision Pro (all models)"
+   }
+  },
+  "CVE-2026-112415": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149526",
+    "Component": "AppleAVD",
+    "Impact": "An app may be able to cause unexpected system termination or corrupt process memory",
+    "Description": "An out-of-bounds write was addressed with improved input validation.",
+    "AvailableFor": "Apple Vision Pro (all models)"
+   }
+  },
+  "CVE-2026-112416": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149526",
+    "Component": "AppleAVD",
+    "Impact": "Processing a maliciously crafted video file may lead to unexpected app termination",
+    "Description": "An out-of-bounds write issue was addressed with improved bounds checking.",
+    "AvailableFor": "Apple Vision Pro (all models)"
+   }
+  },
+  "CVE-2026-112417": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149526",
+    "Component": "RealityKit",
+    "Impact": "Processing a maliciously crafted 3D model may lead to memory corruption",
+    "Description": "An integer overflow was addressed with improved input validation.",
+    "AvailableFor": "Apple Vision Pro (all models)"
+   }
+  },
+  "CVE-2026-112423": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149526",
+    "Component": "SceneKit",
+    "Impact": "Processing a maliciously crafted file may lead to a denial-of-service or potentially disclose memory contents",
+    "Description": "An out-of-bounds read was addressed with improved bounds checking.",
+    "AvailableFor": "Apple Vision Pro (all models)"
+   }
+  },
+  "CVE-2026-112425": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149526",
+    "Component": "SceneKit",
+    "Impact": "Processing a 3D model may result in disclosure of process memory",
+    "Description": "An out-of-bounds read was addressed with improved bounds checking.",
+    "AvailableFor": "Apple Vision Pro (all models)"
+   }
+  },
+  "CVE-2026-112432": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149526",
+    "Component": "FontParser",
+    "Impact": "An app may be able to access sensitive user data",
+    "Description": "A logging issue was addressed with improved data redaction.",
+    "AvailableFor": "Apple Vision Pro (all models)"
+   }
+  },
+  "CVE-2026-112446": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149526",
+    "Component": "Accounts",
+    "Impact": "An app may be able to access sensitive user data",
+    "Description": "This issue was addressed with additional entitlement checks.",
+    "AvailableFor": "Apple Vision Pro (all models)"
+   }
+  },
+  "CVE-2026-112449": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149526",
+    "Component": "Model I/O",
+    "Impact": "Processing a maliciously crafted 3D model may lead to memory corruption",
+    "Description": "An integer overflow was addressed with improved input validation.",
+    "AvailableFor": "Apple Vision Pro (all models)"
+   }
+  },
+  "CVE-2026-112454": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149526",
+    "Component": "AppleAVD",
+    "Impact": "Processing a maliciously crafted video file may lead to unexpected app termination or corrupt process memory",
+    "Description": "The issue was addressed with improved memory handling.",
+    "AvailableFor": "Apple Vision Pro (all models)"
+   }
+  },
+  "CVE-2026-113960": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149724",
+    "Component": "Messages",
+    "Impact": "A user added to an iMessage group may be able to access messages sent before they joined",
+    "Description": "This issue was addressed by removing the vulnerable code.",
+    "AvailableFor": "Apple Vision Pro (all models)"
+   }
+  },
+  "CVE-2026-113961": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149724",
+    "Component": "Messages",
+    "Impact": "A remote attacker may be able to join an iMessage group chat and receive its messages",
+    "Description": "An authorization issue was addressed with improved validation.",
+    "AvailableFor": "Apple Vision Pro (all models)"
+   }
+  },
+  "CVE-2026-113963": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149724",
+    "Component": "App Intents",
+    "Impact": "An app may be able to access sensitive user data",
+    "Description": "An authorization issue was addressed with improved state management.",
+    "AvailableFor": "Apple Vision Pro (all models)"
+   }
+  },
+  "CVE-2026-113964": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149724",
+    "Component": "CoreUtils",
+    "Impact": "An attacker in Bluetooth range may be able to bypass the rate limit on pairing code attempts and pair with a device without user interaction",
+    "Description": "A logic issue was addressed with improved state management.",
+    "AvailableFor": "Apple Vision Pro (all models)"
+   }
+  },
+  "CVE-2026-113965": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149724",
+    "Component": "CoreUtils",
+    "Impact": "A malicious Bluetooth device may be able to establish a pairing without user interaction",
+    "Description": "This issue was addressed with improved checks.",
+    "AvailableFor": "Apple Vision Pro (all models)"
+   }
+  },
+  "CVE-2026-113968": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149724",
+    "Component": "AirPlay",
+    "Impact": "An attacker in Bluetooth range may be able to bypass the rate limit on pairing code attempts",
+    "Description": "A logic issue was addressed with improved state management.",
+    "AvailableFor": "Apple Vision Pro (all models)"
+   }
+  },
+  "CVE-2026-113969": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149724",
+    "Component": "rapportd",
+    "Impact": "An attacker on the same network may be able to bypass the rate limit on AirPlay pairing code attempts",
+    "Description": "A logic issue was addressed with improved state management.",
+    "AvailableFor": "Apple Vision Pro (all models)"
+   }
+  },
+  "CVE-2026-113970": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149724",
+    "Component": "Bluetooth",
+    "Impact": "An attacker in Bluetooth range may be able to corrupt process memory",
+    "Description": "A use-after-free issue was addressed with improved memory management.",
+    "AvailableFor": "Apple Vision Pro (all models)"
+   }
+  }
+ }
+}

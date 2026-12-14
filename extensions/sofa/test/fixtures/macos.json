@@ -1,0 +1,3526 @@
+{
+ "SchemaVersion": "2026.11.15.1",
+ "Version": "2.0",
+ "UpdateHash": "b0de3e24c971b48e54a107300f89f12209d99cd06d1e7e850c992dadfc236814",
+ "LastCheck": "2026-12-14T01:00:39.475540870+00:00",
+ "OSVersions": [
+  {
+   "OSVersion": "Golden Gate 27",
+   "Latest": {
+    "UpdateName": "macOS Golden Gate 27.2.1",
+    "ProductName": "macOS",
+    "ProductVersion": "27.2.1",
+    "Build": "26B8132",
+    "AllBuilds": [
+     "26B8132",
+     "26B7131",
+     "26B131"
+    ],
+    "ReleaseDate": "2026-11-09T00:00:00Z",
+    "ExpirationDate": "2027-03-14",
+    "ReleaseType": "OS",
+    "SecurityInfo": "https://support.apple.com/en-us/149718",
+    "SecurityInfoContext": "macOS Golden Gate has been updated to version 27.2.1, released on November 09, 2026. This update addresses 8 security issues (including one exploited in other products, per CISA KEV) and is the most recent approved version. This update comes 14 days after the previous release.",
+    "SupportedDevices": [
+     "J180dAP",
+     "J274AP",
+     "J293AP",
+     "J313AP",
+     "J314cAP",
+     "J314sAP",
+     "J316cAP",
+     "J316sAP",
+     "J375cAP",
+     "J375dAP",
+     "J413AP",
+     "J414cAP",
+     "J414sAP",
+     "J415AP",
+     "J416cAP",
+     "J416sAP",
+     "J433AP",
+     "J434AP",
+     "J456AP",
+     "J457AP",
+     "J473AP",
+     "J474sAP",
+     "J475cAP",
+     "J475dAP",
+     "J493AP",
+     "J504AP",
+     "J514cAP",
+     "J514mAP",
+     "J514sAP",
+     "J516cAP",
+     "J516mAP",
+     "J516sAP",
+     "J575cAP",
+     "J575dAP",
+     "J604AP",
+     "J613AP",
+     "J614cAP",
+     "J614sAP",
+     "J615AP",
+     "J616cAP",
+     "J616sAP",
+     "J623AP",
+     "J624AP",
+     "J700AP",
+     "J704AP",
+     "J713AP",
+     "J714cAP",
+     "J714sAP",
+     "J715AP",
+     "J716cAP",
+     "J716sAP",
+     "J773gAP",
+     "J773sAP",
+     "J775cAP",
+     "J775dAP",
+     "J804AP",
+     "J813AP",
+     "J815AP",
+     "J833ctAP",
+     "J873gAP",
+     "J873sAP",
+     "K114cAP",
+     "K114sAP",
+     "K116cAP",
+     "K116sAP",
+     "VMA2MACOSAP"
+    ],
+    "CVEs": {
+     "CVE-2026-111497": {
+      "NISTURL": "https://nvd.nist.gov/vuln/detail/CVE-2026-111497",
+      "ActivelyExploited": true,
+      "InKEV": true
+     },
+     "CVE-2026-113960": {},
+     "CVE-2026-113961": {},
+     "CVE-2026-113964": {},
+     "CVE-2026-113965": {},
+     "CVE-2026-113968": {},
+     "CVE-2026-113969": {},
+     "CVE-2026-113970": {}
+    },
+    "ActivelyExploitedCVEs": [
+     "CVE-2026-111497"
+    ],
+    "UniqueCVEsCount": 8,
+    "DaysSincePreviousRelease": 14,
+    "DeviceScope": "universal",
+    "UpdateSummary": {
+     "Priority": "high",
+     "Summary": "Fixes 1 vulnerability exploited in other products (CISA KEV: Google Brotli)",
+     "Recommendation": "Update soon - Apple reports no attacks on macOS",
+     "Stats": {
+      "Exploited": 1,
+      "ExploitedElsewhere": 1,
+      "Critical": 0,
+      "High": 0,
+      "Medium": 0,
+      "Low": 0,
+      "Remote": 0,
+      "Total": 8
+     }
+    },
+    "Builds": [
+     {
+      "Build": "26B131",
+      "SupportedDevices": [
+       "J180dAP",
+       "J274AP",
+       "J293AP",
+       "J313AP",
+       "J314cAP",
+       "J314sAP",
+       "J316cAP",
+       "J316sAP",
+       "J375cAP",
+       "J375dAP",
+       "J413AP",
+       "J414cAP",
+       "J414sAP",
+       "J415AP",
+       "J416cAP",
+       "J416sAP",
+       "J433AP",
+       "J434AP",
+       "J456AP",
+       "J457AP",
+       "J473AP",
+       "J474sAP",
+       "J475cAP",
+       "J475dAP",
+       "J493AP",
+       "J504AP",
+       "J514cAP",
+       "J514mAP",
+       "J514sAP",
+       "J516cAP",
+       "J516mAP",
+       "J516sAP",
+       "J575cAP",
+       "J575dAP",
+       "J604AP",
+       "J613AP",
+       "J614cAP",
+       "J614sAP",
+       "J615AP",
+       "J616cAP",
+       "J616sAP",
+       "J623AP",
+       "J624AP",
+       "J700AP",
+       "J704AP",
+       "J713AP",
+       "J714cAP",
+       "J714sAP",
+       "J715AP",
+       "J716cAP",
+       "J716sAP",
+       "J773gAP",
+       "J773sAP",
+       "J775cAP",
+       "J775dAP",
+       "J813AP",
+       "J815AP",
+       "J873gAP",
+       "J873sAP",
+       "VMA2MACOSAP"
+      ]
+     },
+     {
+      "Build": "26B7131",
+      "SupportedDevices": [
+       "J804AP",
+       "J833ctAP"
+      ]
+     },
+     {
+      "Build": "26B8132",
+      "SupportedDevices": [
+       "K114cAP",
+       "K114sAP",
+       "K116cAP",
+       "K116sAP"
+      ]
+     }
+    ],
+    "Advisory": {
+     "Severity": "Medium",
+     "URL": "https://support.apple.com/en-us/149718"
+    }
+   },
+   "SecurityReleases": [
+    {
+     "UpdateName": "macOS Golden Gate 27.2.1",
+     "ProductName": "macOS",
+     "ProductVersion": "27.2.1",
+     "Build": "26B8132",
+     "AllBuilds": [
+      "26B8132",
+      "26B7131",
+      "26B131"
+     ],
+     "ReleaseDate": "2026-11-09T00:00:00Z",
+     "ExpirationDate": "2027-03-14",
+     "ReleaseType": "OS",
+     "SecurityInfo": "https://support.apple.com/en-us/149718",
+     "SecurityInfoContext": "macOS has been updated to version 27.2.1, released on November 09, 2026. This update addresses 8 security issues (including one exploited in other products, per CISA KEV) and is the most recent approved version.",
+     "CVEs": {
+      "CVE-2026-111497": {
+       "NISTURL": "https://nvd.nist.gov/vuln/detail/CVE-2026-111497",
+       "ActivelyExploited": true,
+       "InKEV": true
+      },
+      "CVE-2026-113960": {},
+      "CVE-2026-113961": {},
+      "CVE-2026-113964": {},
+      "CVE-2026-113965": {},
+      "CVE-2026-113968": {},
+      "CVE-2026-113969": {},
+      "CVE-2026-113970": {}
+     },
+     "ActivelyExploitedCVEs": [
+      "CVE-2026-111497"
+     ],
+     "UniqueCVEsCount": 8,
+     "DaysSincePreviousRelease": 14,
+     "DeviceScope": "universal",
+     "UpdateSummary": {
+      "Priority": "high",
+      "Summary": "Fixes 1 vulnerability exploited in other products (CISA KEV: Google Brotli)",
+      "Recommendation": "Update soon - Apple reports no attacks on macOS",
+      "Stats": {
+       "Exploited": 1,
+       "ExploitedElsewhere": 1,
+       "Critical": 0,
+       "High": 0,
+       "Medium": 0,
+       "Low": 0,
+       "Remote": 0,
+       "Total": 8
+      }
+     },
+     "Builds": [
+      {
+       "Build": "26B131",
+       "SupportedDevices": [
+        "J180dAP",
+        "J274AP",
+        "J293AP",
+        "J313AP",
+        "J314cAP",
+        "J314sAP",
+        "J316cAP",
+        "J316sAP",
+        "J375cAP",
+        "J375dAP",
+        "J413AP",
+        "J414cAP",
+        "J414sAP",
+        "J415AP",
+        "J416cAP",
+        "J416sAP",
+        "J433AP",
+        "J434AP",
+        "J456AP",
+        "J457AP",
+        "J473AP",
+        "J474sAP",
+        "J475cAP",
+        "J475dAP",
+        "J493AP",
+        "J504AP",
+        "J514cAP",
+        "J514mAP",
+        "J514sAP",
+        "J516cAP",
+        "J516mAP",
+        "J516sAP",
+        "J575cAP",
+        "J575dAP",
+        "J604AP",
+        "J613AP",
+        "J614cAP",
+        "J614sAP",
+        "J615AP",
+        "J616cAP",
+        "J616sAP",
+        "J623AP",
+        "J624AP",
+        "J700AP",
+        "J704AP",
+        "J713AP",
+        "J714cAP",
+        "J714sAP",
+        "J715AP",
+        "J716cAP",
+        "J716sAP",
+        "J773gAP",
+        "J773sAP",
+        "J775cAP",
+        "J775dAP",
+        "J813AP",
+        "J815AP",
+        "J873gAP",
+        "J873sAP",
+        "VMA2MACOSAP"
+       ]
+      },
+      {
+       "Build": "26B7131",
+       "SupportedDevices": [
+        "J804AP",
+        "J833ctAP"
+       ]
+      },
+      {
+       "Build": "26B8132",
+       "SupportedDevices": [
+        "K114cAP",
+        "K114sAP",
+        "K116cAP",
+        "K116sAP"
+       ]
+      }
+     ],
+     "Advisory": {
+      "Severity": "Medium",
+      "URL": "https://support.apple.com/en-us/149718"
+     }
+    },
+    {
+     "UpdateName": "macOS Golden Gate 27.2",
+     "ProductName": "macOS",
+     "ProductVersion": "27.2",
+     "Build": "26B8125",
+     "AllBuilds": [
+      "26B8125",
+      "26B7124",
+      "26B123"
+     ],
+     "ReleaseDate": "2026-10-26T00:00:00Z",
+     "ExpirationDate": "2027-02-07",
+     "ReleaseType": "OS",
+     "SecurityInfo": "https://support.apple.com/en-us/149521",
+     "SecurityInfoContext": "macOS 27.2 was released on October 26, 2026. This release addressed 274 security issues. Newer updates are now available, so please check to see if they apply to your devices.",
+     "CVEs": {
+      "CVE-2022-26704": {},
+      "CVE-2026-112410": {},
+      "CVE-2026-112413": {},
+      "CVE-2026-112414": {},
+      "CVE-2026-112415": {},
+      "CVE-2026-112416": {},
+      "CVE-2026-112421": {},
+      "CVE-2026-112423": {},
+      "CVE-2026-112424": {},
+      "CVE-2026-112425": {},
+      "CVE-2026-112427": {},
+      "CVE-2026-112428": {}
+     },
+     "ActivelyExploitedCVEs": [],
+     "UniqueCVEsCount": 274,
+     "DaysSincePreviousRelease": 28,
+     "DeviceScope": "universal",
+     "SupersededBy": {
+      "ProductVersion": "27.2.1",
+      "Build": "26B8132",
+      "ReleaseDate": "2026-11-09T00:00:00Z",
+      "DaysLater": 14
+     },
+     "UpdateSummary": {
+      "Priority": "high",
+      "Summary": "Addresses 274 security issues",
+      "Recommendation": "Update to stay secure - security fixes available",
+      "Stats": {
+       "Exploited": 0,
+       "Critical": 0,
+       "High": 0,
+       "Medium": 0,
+       "Low": 0,
+       "Remote": 0,
+       "Total": 274
+      }
+     },
+     "Builds": [
+      {
+       "Build": "26B123",
+       "SupportedDevices": [
+        "J180dAP",
+        "J274AP",
+        "J293AP",
+        "J313AP",
+        "J314cAP",
+        "J314sAP",
+        "J316cAP",
+        "J316sAP",
+        "J375cAP",
+        "J375dAP",
+        "J413AP",
+        "J414cAP",
+        "J414sAP",
+        "J415AP",
+        "J416cAP",
+        "J416sAP",
+        "J433AP",
+        "J434AP",
+        "J456AP",
+        "J457AP",
+        "J473AP",
+        "J474sAP",
+        "J475cAP",
+        "J475dAP",
+        "J493AP",
+        "J504AP",
+        "J514cAP",
+        "J514mAP",
+        "J514sAP",
+        "J516cAP",
+        "J516mAP",
+        "J516sAP",
+        "J575cAP",
+        "J575dAP",
+        "J604AP",
+        "J613AP",
+        "J614cAP",
+        "J614sAP",
+        "J615AP",
+        "J616cAP",
+        "J616sAP",
+        "J623AP",
+        "J624AP",
+        "J700AP",
+        "J704AP",
+        "J713AP",
+        "J714cAP",
+        "J714sAP",
+        "J715AP",
+        "J716cAP",
+        "J716sAP",
+        "J773gAP",
+        "J773sAP",
+        "J775cAP",
+        "J775dAP",
+        "J813AP",
+        "J815AP",
+        "J873gAP",
+        "J873sAP",
+        "VMA2MACOSAP"
+       ]
+      },
+      {
+       "Build": "26B7124",
+       "SupportedDevices": [
+        "J804AP",
+        "J833ctAP"
+       ]
+      },
+      {
+       "Build": "26B8125",
+       "SupportedDevices": [
+        "K114cAP",
+        "K114sAP",
+        "K116cAP",
+        "K116sAP"
+       ]
+      }
+     ],
+     "Advisory": {
+      "Severity": "Medium",
+      "URL": "https://support.apple.com/en-us/149521"
+     }
+    },
+    {
+     "UpdateName": "macOS Golden Gate 27.0.1",
+     "ProductName": "macOS",
+     "ProductVersion": "27.0.1",
+     "Build": "26A5434",
+     "AllBuilds": [
+      "26A5434",
+      "26A434"
+     ],
+     "ReleaseDate": "2026-09-28T00:00:00Z",
+     "ExpirationDate": "2027-01-24",
+     "ReleaseType": "OS",
+     "SecurityInfo": "https://support.apple.com/en-us/100100",
+     "SecurityInfoContext": "macOS 27.0.1 was released on September 28, 2026. This update has no published CVE entries. Newer updates are now available, so please check to see if they apply to your devices.",
+     "SupportedDevices": [
+      "J180dAP",
+      "J274AP",
+      "J293AP",
+      "J313AP",
+      "J314cAP",
+      "J314sAP",
+      "J316cAP",
+      "J316sAP",
+      "J375cAP",
+      "J375dAP",
+      "J413AP",
+      "J414cAP",
+      "J414sAP",
+      "J415AP",
+      "J416cAP",
+      "J416sAP",
+      "J433AP",
+      "J434AP",
+      "J456AP",
+      "J457AP",
+      "J473AP",
+      "J474sAP",
+      "J475cAP",
+      "J475dAP",
+      "J493AP",
+      "J504AP",
+      "J514cAP",
+      "J514mAP",
+      "J514sAP",
+      "J516cAP",
+      "J516mAP",
+      "J516sAP",
+      "J575cAP",
+      "J575dAP",
+      "J604AP",
+      "J613AP",
+      "J614cAP",
+      "J614sAP",
+      "J615AP",
+      "J616cAP",
+      "J616sAP",
+      "J623AP",
+      "J624AP",
+      "J700AP",
+      "J704AP",
+      "J713AP",
+      "J714cAP",
+      "J714sAP",
+      "J715AP",
+      "J716cAP",
+      "J716sAP",
+      "J773gAP",
+      "J773sAP",
+      "J775cAP",
+      "J775dAP",
+      "J813AP",
+      "J815AP",
+      "J873gAP",
+      "J873sAP",
+      "VMA2MACOSAP"
+     ],
+     "CVEs": {},
+     "ActivelyExploitedCVEs": [],
+     "UniqueCVEsCount": 0,
+     "DaysSincePreviousRelease": 14,
+     "DeviceScope": "universal",
+     "SupersededBy": {
+      "ProductVersion": "27.2",
+      "Build": "26B8125",
+      "ReleaseDate": "2026-10-26T00:00:00Z",
+      "DaysLater": 28
+     },
+     "UpdateSummary": {
+      "Priority": "low",
+      "Summary": "Maintenance update with no published CVE entries",
+      "Recommendation": "Update recommended - may include unpublished security improvements",
+      "Stats": {
+       "Exploited": 0,
+       "Critical": 0,
+       "High": 0,
+       "Medium": 0,
+       "Low": 0,
+       "Remote": 0,
+       "Total": 0
+      }
+     },
+     "Builds": [
+      {
+       "Build": "26A434",
+       "SupportedDevices": [
+        "J180dAP",
+        "J274AP",
+        "J293AP",
+        "J313AP",
+        "J314cAP",
+        "J314sAP",
+        "J316cAP",
+        "J316sAP",
+        "J375cAP",
+        "J375dAP",
+        "J413AP",
+        "J414cAP",
+        "J414sAP",
+        "J415AP",
+        "J416cAP",
+        "J416sAP",
+        "J433AP",
+        "J434AP",
+        "J456AP",
+        "J457AP",
+        "J473AP",
+        "J474sAP",
+        "J475cAP",
+        "J475dAP",
+        "J493AP",
+        "J504AP",
+        "J514cAP",
+        "J514mAP",
+        "J514sAP",
+        "J516cAP",
+        "J516mAP",
+        "J516sAP",
+        "J575cAP",
+        "J575dAP",
+        "J604AP",
+        "J613AP",
+        "J614cAP",
+        "J614sAP",
+        "J615AP",
+        "J616cAP",
+        "J616sAP",
+        "J623AP",
+        "J624AP",
+        "J700AP",
+        "J704AP",
+        "J713AP",
+        "J714cAP",
+        "J714sAP",
+        "J715AP",
+        "J716cAP",
+        "J716sAP",
+        "J773gAP",
+        "J773sAP",
+        "J775cAP",
+        "J775dAP",
+        "J813AP",
+        "J815AP",
+        "J873gAP",
+        "J873sAP",
+        "VMA2MACOSAP"
+       ]
+      },
+      {
+       "Build": "26A5434",
+       "SupportedDevices": [
+        "J180dAP",
+        "J274AP",
+        "J293AP",
+        "J313AP",
+        "J314cAP",
+        "J314sAP",
+        "J316cAP",
+        "J316sAP",
+        "J375cAP",
+        "J375dAP",
+        "J413AP",
+        "J414cAP",
+        "J414sAP",
+        "J415AP",
+        "J416cAP",
+        "J416sAP",
+        "J433AP",
+        "J434AP",
+        "J456AP",
+        "J457AP",
+        "J473AP",
+        "J474sAP",
+        "J475cAP",
+        "J475dAP",
+        "J493AP",
+        "J504AP",
+        "J514cAP",
+        "J514mAP",
+        "J514sAP",
+        "J516cAP",
+        "J516mAP",
+        "J516sAP",
+        "J575cAP",
+        "J575dAP",
+        "J604AP",
+        "J613AP",
+        "J614cAP",
+        "J614sAP",
+        "J615AP",
+        "J616cAP",
+        "J616sAP",
+        "J623AP",
+        "J624AP",
+        "J700AP",
+        "J704AP",
+        "J713AP",
+        "J714cAP",
+        "J714sAP",
+        "J715AP",
+        "J716cAP",
+        "J716sAP",
+        "J773gAP",
+        "J773sAP",
+        "J775cAP",
+        "J775dAP",
+        "J813AP",
+        "J815AP",
+        "J873gAP",
+        "J873sAP",
+        "VMA2MACOSAP"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "OSVersion": "Tahoe 26",
+   "Latest": {
+    "UpdateName": "macOS Tahoe 26.7.3",
+    "ProductName": "macOS",
+    "ProductVersion": "26.7.3",
+    "Build": "25G342",
+    "AllBuilds": [
+     "25G342"
+    ],
+    "ReleaseDate": "2026-11-09T00:00:00Z",
+    "ExpirationDate": "2027-03-14",
+    "ReleaseType": "OS",
+    "SecurityInfo": "https://support.apple.com/en-us/149719",
+    "SecurityInfoContext": "macOS Tahoe has been updated to version 26.7.3, released on November 09, 2026. This update addresses 8 security issues (including one exploited in other products, per CISA KEV) and is the most recent approved version. This update comes 14 days after the previous release.",
+    "SupportedDevices": [
+     "J152FAP",
+     "J160AP",
+     "J180dAP",
+     "J185AP",
+     "J185FAP",
+     "J214KAP",
+     "J215AP",
+     "J274AP",
+     "J293AP",
+     "J313AP",
+     "J314cAP",
+     "J314sAP",
+     "J316cAP",
+     "J316sAP",
+     "J375cAP",
+     "J375dAP",
+     "J413AP",
+     "J414cAP",
+     "J414sAP",
+     "J415AP",
+     "J416cAP",
+     "J416sAP",
+     "J433AP",
+     "J434AP",
+     "J456AP",
+     "J457AP",
+     "J473AP",
+     "J474sAP",
+     "J475cAP",
+     "J475dAP",
+     "J493AP",
+     "J504AP",
+     "J514cAP",
+     "J514mAP",
+     "J514sAP",
+     "J516cAP",
+     "J516mAP",
+     "J516sAP",
+     "J575cAP",
+     "J575dAP",
+     "J604AP",
+     "J613AP",
+     "J614cAP",
+     "J614sAP",
+     "J615AP",
+     "J616cAP",
+     "J616sAP",
+     "J623AP",
+     "J624AP",
+     "J700AP",
+     "J704AP",
+     "J713AP",
+     "J714cAP",
+     "J714sAP",
+     "J715AP",
+     "J716cAP",
+     "J716sAP",
+     "J773gAP",
+     "J773sAP",
+     "J813AP",
+     "J815AP",
+     "VMA2MACOSAP",
+     "VMM-x86_64"
+    ],
+    "CVEs": {
+     "CVE-2026-111497": {
+      "NISTURL": "https://nvd.nist.gov/vuln/detail/CVE-2026-111497",
+      "ActivelyExploited": true,
+      "InKEV": true
+     },
+     "CVE-2026-113960": {},
+     "CVE-2026-113961": {},
+     "CVE-2026-113964": {},
+     "CVE-2026-113965": {},
+     "CVE-2026-113968": {},
+     "CVE-2026-113969": {},
+     "CVE-2026-113970": {}
+    },
+    "ActivelyExploitedCVEs": [
+     "CVE-2026-111497"
+    ],
+    "UniqueCVEsCount": 8,
+    "DaysSincePreviousRelease": 14,
+    "DeviceScope": "universal",
+    "UpdateSummary": {
+     "Priority": "high",
+     "Summary": "Fixes 1 vulnerability exploited in other products (CISA KEV: Google Brotli)",
+     "Recommendation": "Update soon - Apple reports no attacks on macOS",
+     "Stats": {
+      "Exploited": 1,
+      "ExploitedElsewhere": 1,
+      "Critical": 0,
+      "High": 0,
+      "Medium": 0,
+      "Low": 0,
+      "Remote": 0,
+      "Total": 8
+     }
+    },
+    "Builds": [
+     {
+      "Build": "25G342",
+      "SupportedDevices": [
+       "J152FAP",
+       "J160AP",
+       "J180dAP",
+       "J185AP",
+       "J185FAP",
+       "J214KAP",
+       "J215AP",
+       "J274AP",
+       "J293AP",
+       "J313AP",
+       "J314cAP",
+       "J314sAP",
+       "J316cAP",
+       "J316sAP",
+       "J375cAP",
+       "J375dAP",
+       "J413AP",
+       "J414cAP",
+       "J414sAP",
+       "J415AP",
+       "J416cAP",
+       "J416sAP",
+       "J433AP",
+       "J434AP",
+       "J456AP",
+       "J457AP",
+       "J473AP",
+       "J474sAP",
+       "J475cAP",
+       "J475dAP",
+       "J493AP",
+       "J504AP",
+       "J514cAP",
+       "J514mAP",
+       "J514sAP",
+       "J516cAP",
+       "J516mAP",
+       "J516sAP",
+       "J575cAP",
+       "J575dAP",
+       "J604AP",
+       "J613AP",
+       "J614cAP",
+       "J614sAP",
+       "J615AP",
+       "J616cAP",
+       "J616sAP",
+       "J623AP",
+       "J624AP",
+       "J700AP",
+       "J704AP",
+       "J713AP",
+       "J714cAP",
+       "J714sAP",
+       "J715AP",
+       "J716cAP",
+       "J716sAP",
+       "J773gAP",
+       "J773sAP",
+       "J813AP",
+       "J815AP",
+       "VMA2MACOSAP",
+       "VMM-x86_64"
+      ]
+     }
+    ],
+    "Advisory": {
+     "Severity": "Medium",
+     "URL": "https://support.apple.com/en-us/149719"
+    }
+   },
+   "SecurityReleases": [
+    {
+     "UpdateName": "macOS Tahoe 26.7.3",
+     "ProductName": "macOS",
+     "ProductVersion": "26.7.3",
+     "Build": "25G342",
+     "AllBuilds": [
+      "25G342"
+     ],
+     "ReleaseDate": "2026-11-09T00:00:00Z",
+     "ExpirationDate": "2027-03-14",
+     "ReleaseType": "OS",
+     "SecurityInfo": "https://support.apple.com/en-us/149719",
+     "SecurityInfoContext": "macOS has been updated to version 26.7.3, released on November 09, 2026. This update addresses 8 security issues (including one exploited in other products, per CISA KEV) and is the most recent approved version.",
+     "CVEs": {
+      "CVE-2026-111497": {
+       "NISTURL": "https://nvd.nist.gov/vuln/detail/CVE-2026-111497",
+       "ActivelyExploited": true,
+       "InKEV": true
+      },
+      "CVE-2026-113960": {},
+      "CVE-2026-113961": {},
+      "CVE-2026-113964": {},
+      "CVE-2026-113965": {},
+      "CVE-2026-113968": {},
+      "CVE-2026-113969": {},
+      "CVE-2026-113970": {}
+     },
+     "ActivelyExploitedCVEs": [
+      "CVE-2026-111497"
+     ],
+     "UniqueCVEsCount": 8,
+     "DaysSincePreviousRelease": 14,
+     "DeviceScope": "universal",
+     "UpdateSummary": {
+      "Priority": "high",
+      "Summary": "Fixes 1 vulnerability exploited in other products (CISA KEV: Google Brotli)",
+      "Recommendation": "Update soon - Apple reports no attacks on macOS",
+      "Stats": {
+       "Exploited": 1,
+       "ExploitedElsewhere": 1,
+       "Critical": 0,
+       "High": 0,
+       "Medium": 0,
+       "Low": 0,
+       "Remote": 0,
+       "Total": 8
+      }
+     },
+     "Builds": [
+      {
+       "Build": "25G342",
+       "SupportedDevices": [
+        "J152FAP",
+        "J160AP",
+        "J180dAP",
+        "J185AP",
+        "J185FAP",
+        "J214KAP",
+        "J215AP",
+        "J274AP",
+        "J293AP",
+        "J313AP",
+        "J314cAP",
+        "J314sAP",
+        "J316cAP",
+        "J316sAP",
+        "J375cAP",
+        "J375dAP",
+        "J413AP",
+        "J414cAP",
+        "J414sAP",
+        "J415AP",
+        "J416cAP",
+        "J416sAP",
+        "J433AP",
+        "J434AP",
+        "J456AP",
+        "J457AP",
+        "J473AP",
+        "J474sAP",
+        "J475cAP",
+        "J475dAP",
+        "J493AP",
+        "J504AP",
+        "J514cAP",
+        "J514mAP",
+        "J514sAP",
+        "J516cAP",
+        "J516mAP",
+        "J516sAP",
+        "J575cAP",
+        "J575dAP",
+        "J604AP",
+        "J613AP",
+        "J614cAP",
+        "J614sAP",
+        "J615AP",
+        "J616cAP",
+        "J616sAP",
+        "J623AP",
+        "J624AP",
+        "J700AP",
+        "J704AP",
+        "J713AP",
+        "J714cAP",
+        "J714sAP",
+        "J715AP",
+        "J716cAP",
+        "J716sAP",
+        "J773gAP",
+        "J773sAP",
+        "J813AP",
+        "J815AP",
+        "VMA2MACOSAP",
+        "VMM-x86_64"
+       ]
+      }
+     ],
+     "Advisory": {
+      "Severity": "Medium",
+      "URL": "https://support.apple.com/en-us/149719"
+     }
+    },
+    {
+     "UpdateName": "macOS Tahoe 26.7.2",
+     "ProductName": "macOS",
+     "ProductVersion": "26.7.2",
+     "Build": "25G332",
+     "AllBuilds": [
+      "25G332"
+     ],
+     "ReleaseDate": "2026-10-26T00:00:00Z",
+     "ExpirationDate": "2027-02-07",
+     "ReleaseType": "OS",
+     "SecurityInfo": "https://support.apple.com/en-us/149522",
+     "SecurityInfoContext": "macOS 26.7.2 was released on October 26, 2026. This release addressed 219 security issues. Newer updates are now available, so please check to see if they apply to your devices.",
+     "CVEs": {
+      "CVE-2026-112410": {},
+      "CVE-2026-112413": {},
+      "CVE-2026-112414": {},
+      "CVE-2026-112415": {},
+      "CVE-2026-112416": {},
+      "CVE-2026-112421": {},
+      "CVE-2026-112423": {},
+      "CVE-2026-112424": {},
+      "CVE-2026-112425": {},
+      "CVE-2026-112428": {},
+      "CVE-2026-112429": {},
+      "CVE-2026-112430": {}
+     },
+     "ActivelyExploitedCVEs": [],
+     "UniqueCVEsCount": 219,
+     "DaysSincePreviousRelease": 28,
+     "DeviceScope": "universal",
+     "SupersededBy": {
+      "ProductVersion": "26.7.3",
+      "Build": "25G342",
+      "ReleaseDate": "2026-11-09T00:00:00Z",
+      "DaysLater": 14
+     },
+     "UpdateSummary": {
+      "Priority": "high",
+      "Summary": "Addresses 219 security issues",
+      "Recommendation": "Update to stay secure - security fixes available",
+      "Stats": {
+       "Exploited": 0,
+       "Critical": 0,
+       "High": 0,
+       "Medium": 0,
+       "Low": 0,
+       "Remote": 0,
+       "Total": 219
+      }
+     },
+     "Builds": [
+      {
+       "Build": "25G332",
+       "SupportedDevices": [
+        "J152FAP",
+        "J160AP",
+        "J180dAP",
+        "J185AP",
+        "J185FAP",
+        "J214KAP",
+        "J215AP",
+        "J274AP",
+        "J293AP",
+        "J313AP",
+        "J314cAP",
+        "J314sAP",
+        "J316cAP",
+        "J316sAP",
+        "J375cAP",
+        "J375dAP",
+        "J413AP",
+        "J414cAP",
+        "J414sAP",
+        "J415AP",
+        "J416cAP",
+        "J416sAP",
+        "J433AP",
+        "J434AP",
+        "J456AP",
+        "J457AP",
+        "J473AP",
+        "J474sAP",
+        "J475cAP",
+        "J475dAP",
+        "J493AP",
+        "J504AP",
+        "J514cAP",
+        "J514mAP",
+        "J514sAP",
+        "J516cAP",
+        "J516mAP",
+        "J516sAP",
+        "J575cAP",
+        "J575dAP",
+        "J604AP",
+        "J613AP",
+        "J614cAP",
+        "J614sAP",
+        "J615AP",
+        "J616cAP",
+        "J616sAP",
+        "J623AP",
+        "J624AP",
+        "J700AP",
+        "J704AP",
+        "J713AP",
+        "J714cAP",
+        "J714sAP",
+        "J715AP",
+        "J716cAP",
+        "J716sAP",
+        "J773gAP",
+        "J773sAP",
+        "J813AP",
+        "J815AP",
+        "VMA2MACOSAP",
+        "VMM-x86_64"
+       ]
+      }
+     ],
+     "Advisory": {
+      "Severity": "Medium",
+      "URL": "https://support.apple.com/en-us/149522"
+     }
+    },
+    {
+     "UpdateName": "macOS Tahoe 26.7.1",
+     "ProductName": "macOS",
+     "ProductVersion": "26.7.1",
+     "Build": "25G241",
+     "AllBuilds": [
+      "25G241"
+     ],
+     "ReleaseDate": "2026-09-28T00:00:00Z",
+     "ExpirationDate": "2027-01-24",
+     "ReleaseType": "OS",
+     "SecurityInfo": "https://support.apple.com/en-us/149228",
+     "SecurityInfoContext": "macOS 26.7.1 was released on September 28, 2026. This release addressed one security issue (including one actively exploited vulnerability). Newer updates are now available, so please check to see if they apply to your devices.",
+     "CVEs": {
+      "CVE-2026-86950": {
+       "NISTURL": "https://nvd.nist.gov/vuln/detail/CVE-2026-86950",
+       "ActivelyExploited": true,
+       "InKEV": true,
+       "AppleExploitationNotes": "Apple is aware of a report that this issue may have been exploited in an extremely sophisticated attack against specific targeted individuals on versions of iOS before iOS 27."
+      }
+     },
+     "ActivelyExploitedCVEs": [
+      "CVE-2026-86950"
+     ],
+     "UniqueCVEsCount": 1,
+     "DaysSincePreviousRelease": 14,
+     "DeviceScope": "universal",
+     "SupersededBy": {
+      "ProductVersion": "26.7.2",
+      "Build": "25G332",
+      "ReleaseDate": "2026-10-26T00:00:00Z",
+      "DaysLater": 28
+     },
+     "UpdateSummary": {
+      "Priority": "critical",
+      "Summary": "Contains 1 actively exploited vulnerability",
+      "Recommendation": "Update immediately - actively exploited vulnerabilities",
+      "Stats": {
+       "Exploited": 1,
+       "Critical": 0,
+       "High": 0,
+       "Medium": 0,
+       "Low": 0,
+       "Remote": 0,
+       "Total": 1
+      }
+     },
+     "Builds": [
+      {
+       "Build": "25G241",
+       "SupportedDevices": [
+        "J152FAP",
+        "J160AP",
+        "J180dAP",
+        "J185AP",
+        "J185FAP",
+        "J214KAP",
+        "J215AP",
+        "J274AP",
+        "J293AP",
+        "J313AP",
+        "J314cAP",
+        "J314sAP",
+        "J316cAP",
+        "J316sAP",
+        "J375cAP",
+        "J375dAP",
+        "J413AP",
+        "J414cAP",
+        "J414sAP",
+        "J415AP",
+        "J416cAP",
+        "J416sAP",
+        "J433AP",
+        "J434AP",
+        "J456AP",
+        "J457AP",
+        "J473AP",
+        "J474sAP",
+        "J475cAP",
+        "J475dAP",
+        "J493AP",
+        "J504AP",
+        "J514cAP",
+        "J514mAP",
+        "J514sAP",
+        "J516cAP",
+        "J516mAP",
+        "J516sAP",
+        "J575cAP",
+        "J575dAP",
+        "J604AP",
+        "J613AP",
+        "J614cAP",
+        "J614sAP",
+        "J615AP",
+        "J616cAP",
+        "J616sAP",
+        "J623AP",
+        "J624AP",
+        "J700AP",
+        "J704AP",
+        "J713AP",
+        "J714cAP",
+        "J714sAP",
+        "J715AP",
+        "J716cAP",
+        "J716sAP",
+        "J773gAP",
+        "J773sAP",
+        "J813AP",
+        "J815AP",
+        "VMA2MACOSAP",
+        "VMM-x86_64"
+       ]
+      }
+     ],
+     "Advisory": {
+      "Severity": "High",
+      "URL": "https://support.apple.com/en-us/149228"
+     }
+    }
+   ]
+  }
+ ],
+ "Models": {
+  "Mac13,1": {
+   "MarketingName": "Mac Studio (M1 Max)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15,
+    14,
+    13,
+    12
+   ]
+  },
+  "Mac13,2": {
+   "MarketingName": "Mac Studio (M1 Ultra)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15,
+    14,
+    13,
+    12
+   ]
+  },
+  "Mac14,10": {
+   "MarketingName": "MacBook Pro (16-inch, M2 Pro, 2023)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15,
+    14,
+    13
+   ]
+  },
+  "Mac14,12": {
+   "MarketingName": "Mac mini (M2 Pro, 2023)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15,
+    14,
+    13
+   ]
+  },
+  "Mac14,13": {
+   "MarketingName": "Mac Studio (M2 Max, 2023)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15,
+    14,
+    13
+   ]
+  },
+  "Mac14,14": {
+   "MarketingName": "Mac Studio (M2 Ultra, 2023)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15,
+    14,
+    13
+   ]
+  },
+  "Mac14,15": {
+   "MarketingName": "MacBook Air (15-inch, M2, 2023)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15,
+    14,
+    13
+   ]
+  },
+  "Mac14,2": {
+   "MarketingName": "MacBook Air (M2, 2022)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15,
+    14,
+    13,
+    12
+   ]
+  },
+  "Mac14,3": {
+   "MarketingName": "Mac mini (M2, 2023)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15,
+    14,
+    13
+   ]
+  },
+  "Mac14,5": {
+   "MarketingName": "MacBook Pro (14-inch, M2 Max, 2023)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15,
+    14,
+    13
+   ]
+  },
+  "Mac14,6": {
+   "MarketingName": "MacBook Pro (16-inch, M2 Max, 2023)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15,
+    14,
+    13
+   ]
+  },
+  "Mac14,7": {
+   "MarketingName": "MacBook Pro (13-inch, M2, 2022)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15,
+    14,
+    13,
+    12
+   ]
+  },
+  "Mac14,8": {
+   "MarketingName": "Mac Pro (Rack, 2023)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15,
+    14,
+    13
+   ]
+  },
+  "Mac14,9": {
+   "MarketingName": "MacBook Pro (14-inch, M2 Pro, 2023)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15,
+    14,
+    13
+   ]
+  },
+  "Mac15,10": {
+   "MarketingName": "MacBook Pro (14-inch, 14-core M3 Max, Nov 2023)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15,
+    14
+   ]
+  },
+  "Mac15,11": {
+   "MarketingName": "MacBook Pro (16-inch, 14-core M3 Max, Nov 2023)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15,
+    14
+   ]
+  },
+  "Mac15,12": {
+   "MarketingName": "MacBook Air (13-inch, M3, 2024)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15,
+    14
+   ]
+  },
+  "Mac15,13": {
+   "MarketingName": "MacBook Air (15-inch, M3, 2024)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15,
+    14
+   ]
+  },
+  "Mac15,14": {
+   "MarketingName": "Mac Studio (M3 Ultra, 2025)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15
+   ]
+  },
+  "Mac15,3": {
+   "MarketingName": "MacBook Pro (14-inch, M3, Nov 2023)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15,
+    14,
+    13
+   ]
+  },
+  "Mac15,4": {
+   "MarketingName": "iMac (24-inch, M3, 2023, Two Ports)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15,
+    14,
+    13
+   ]
+  },
+  "Mac15,5": {
+   "MarketingName": "iMac (24-inch, M3, 2023, Four Ports)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15,
+    14,
+    13
+   ]
+  },
+  "Mac15,6": {
+   "MarketingName": "MacBook Pro (14-inch, M3 Pro, Nov 2023)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15,
+    14
+   ]
+  },
+  "Mac15,7": {
+   "MarketingName": "MacBook Pro (16-inch, M3 Pro, Nov 2023)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15,
+    14
+   ]
+  },
+  "Mac15,8": {
+   "MarketingName": "MacBook Pro (14-inch, 16-core M3 Max, Nov 2023)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15,
+    14
+   ]
+  },
+  "Mac15,9": {
+   "MarketingName": "MacBook Pro (16-inch, 16-core M3 Max, Nov 2023)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15,
+    14
+   ]
+  },
+  "Mac16,1": {
+   "MarketingName": "MacBook Pro (14-inch, M4, Nov 2024)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15
+   ]
+  },
+  "Mac16,10": {
+   "MarketingName": "Mac mini (M4, 2024)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15
+   ]
+  },
+  "Mac16,11": {
+   "MarketingName": "Mac mini (M4 Pro, 2024)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15
+   ]
+  },
+  "Mac16,12": {
+   "MarketingName": "MacBook Air (13-inch, M4, 2025)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15
+   ]
+  },
+  "Mac16,13": {
+   "MarketingName": "MacBook Air (15-inch, M4, 2025)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15
+   ]
+  },
+  "Mac16,2": {
+   "MarketingName": "iMac (24-inch, M4, 2024, Two Ports)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15
+   ]
+  },
+  "Mac16,3": {
+   "MarketingName": "iMac (24-inch, M4, 2024, Four Ports)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15
+   ]
+  },
+  "Mac16,5": {
+   "MarketingName": "MacBook Pro (16-inch, M4 Max, Nov 2024)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15
+   ]
+  },
+  "Mac16,6": {
+   "MarketingName": "MacBook Pro (14-inch, M4 Max, Nov 2024)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15
+   ]
+  },
+  "Mac16,7": {
+   "MarketingName": "MacBook Pro (16-inch, M4 Pro, Nov 2024)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15
+   ]
+  },
+  "Mac16,8": {
+   "MarketingName": "MacBook Pro (14-inch, M4 Pro, Nov 2024)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15
+   ]
+  },
+  "Mac16,9": {
+   "MarketingName": "Mac Studio (M4 Max, 2025)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15
+   ]
+  },
+  "Mac17,10": {
+   "MarketingName": "MacBook Pro (16-inch PROLED XDR, M5 Pro or M5 Max)",
+   "SupportedOS": [
+    "Golden Gate 27"
+   ],
+   "OSVersions": [
+    27
+   ]
+  },
+  "Mac17,11": {
+   "MarketingName": "MacBook Pro (14-inch PROLED XDR, M5 Pro or M5 Max)",
+   "SupportedOS": [
+    "Golden Gate 27"
+   ],
+   "OSVersions": [
+    27
+   ]
+  },
+  "Mac17,12": {
+   "MarketingName": "MacBook Pro (16-inch PROLED XDR, M5 Pro or M5 Max)",
+   "SupportedOS": [
+    "Golden Gate 27"
+   ],
+   "OSVersions": [
+    27
+   ]
+  },
+  "Mac17,13": {
+   "MarketingName": "MacBook Pro (14-inch PROLED XDR, M5 Pro or M5 Max)",
+   "SupportedOS": [
+    "Golden Gate 27"
+   ],
+   "OSVersions": [
+    27
+   ]
+  },
+  "Mac17,14": {
+   "MarketingName": "Mac Studio (M5 Max)",
+   "SupportedOS": [
+    "Golden Gate 27"
+   ],
+   "OSVersions": [
+    27
+   ]
+  },
+  "Mac17,15": {
+   "MarketingName": "Mac Studio (M5 Ultra)",
+   "SupportedOS": [
+    "Golden Gate 27"
+   ],
+   "OSVersions": [
+    27
+   ]
+  },
+  "Mac17,16": {
+   "MarketingName": "Mac mini (M5 Pro)",
+   "SupportedOS": [
+    "Golden Gate 27"
+   ],
+   "OSVersions": [
+    27
+   ]
+  },
+  "Mac17,2": {
+   "MarketingName": "MacBook Pro 14-inch (M5)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26"
+   ],
+   "OSVersions": [
+    27,
+    26
+   ]
+  },
+  "Mac17,3": {
+   "MarketingName": "MacBook Air (13-inch, M5)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26"
+   ],
+   "OSVersions": [
+    27,
+    26
+   ]
+  },
+  "Mac17,4": {
+   "MarketingName": "MacBook Air (15-inch, M5)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26"
+   ],
+   "OSVersions": [
+    27,
+    26
+   ]
+  },
+  "Mac17,5": {
+   "MarketingName": "MacBook Neo",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26"
+   ],
+   "OSVersions": [
+    27,
+    26
+   ]
+  },
+  "Mac17,6": {
+   "MarketingName": "MacBook Pro (16-inch, M5 Max)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26"
+   ],
+   "OSVersions": [
+    27,
+    26
+   ]
+  },
+  "Mac17,7": {
+   "MarketingName": "MacBook Pro (14-inch, M5 Max)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26"
+   ],
+   "OSVersions": [
+    27,
+    26
+   ]
+  },
+  "Mac17,8": {
+   "MarketingName": "MacBook Pro (16-inch, M5 Pro)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26"
+   ],
+   "OSVersions": [
+    27,
+    26
+   ]
+  },
+  "Mac17,9": {
+   "MarketingName": "MacBook Pro (14-inch, M5 Pro)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26"
+   ],
+   "OSVersions": [
+    27,
+    26
+   ]
+  },
+  "Mac18,1": {
+   "MarketingName": "MacBook Pro (14-inch, M6)",
+   "SupportedOS": [
+    "Golden Gate 27"
+   ],
+   "OSVersions": [
+    27
+   ]
+  },
+  "Mac18,2": {
+   "MarketingName": "iMac (24-inch, M6, 2026)",
+   "SupportedOS": [
+    "Golden Gate 27"
+   ],
+   "OSVersions": [
+    27
+   ]
+  },
+  "Mac18,5": {
+   "MarketingName": "Mac mini (M6)",
+   "SupportedOS": [
+    "Golden Gate 27"
+   ],
+   "OSVersions": [
+    27
+   ]
+  },
+  "MacBook10,1": {
+   "MarketingName": "MacBook (Retina, 12-inch, 2017)",
+   "SupportedOS": [
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    13,
+    12
+   ]
+  },
+  "MacBook9,1": {
+   "MarketingName": "MacBook (Retina, 12-inch, Early 2016)",
+   "SupportedOS": [
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    12
+   ]
+  },
+  "MacBookAir10,1": {
+   "MarketingName": "MacBook Air (M1, 2020)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15,
+    14,
+    13,
+    12
+   ]
+  },
+  "MacBookAir7,1": {
+   "MarketingName": "MacBook Air (11-inch, Early 2015)",
+   "SupportedOS": [
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    12
+   ]
+  },
+  "MacBookAir7,2": {
+   "MarketingName": "MacBook Air (13-inch, Early 2015)",
+   "SupportedOS": [
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    12
+   ]
+  },
+  "MacBookAir8,1": {
+   "MarketingName": "MacBook Air (Retina, 13-inch, 2018)",
+   "SupportedOS": [
+    "Sonoma 14",
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    14,
+    13,
+    12
+   ]
+  },
+  "MacBookAir8,2": {
+   "MarketingName": "MacBook Air (Retina, 13-inch, 2019)",
+   "SupportedOS": [
+    "Sonoma 14",
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    14,
+    13,
+    12
+   ]
+  },
+  "MacBookAir9,1": {
+   "MarketingName": "MacBook Air (Retina, 13-inch, 2020)",
+   "SupportedOS": [
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    15,
+    14,
+    13,
+    12
+   ]
+  },
+  "MacBookPro11,4": {
+   "MarketingName": "MacBook Pro (Retina, 15-inch, Mid 2015)",
+   "SupportedOS": [
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    12
+   ]
+  },
+  "MacBookPro11,5": {
+   "MarketingName": "MacBook Pro (Retina, 15-inch, Mid 2015)",
+   "SupportedOS": [
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    12
+   ]
+  },
+  "MacBookPro12,1": {
+   "MarketingName": "MacBook Pro (Retina, 13-inch, Early 2015)",
+   "SupportedOS": [
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    12
+   ]
+  },
+  "MacBookPro13,1": {
+   "MarketingName": "MacBook Pro (13-inch, 2016, Two Thunderbolt 3 ports)",
+   "SupportedOS": [
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    12
+   ]
+  },
+  "MacBookPro13,2": {
+   "MarketingName": "MacBook Pro (13-inch, 2016, Four Thunderbolt 3 ports)",
+   "SupportedOS": [
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    12
+   ]
+  },
+  "MacBookPro13,3": {
+   "MarketingName": "MacBook Pro (15-inch, 2016)",
+   "SupportedOS": [
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    12
+   ]
+  },
+  "MacBookPro14,1": {
+   "MarketingName": "MacBook Pro (13-inch, 2017, Two Thunderbolt 3 ports)",
+   "SupportedOS": [
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    13,
+    12
+   ]
+  },
+  "MacBookPro14,2": {
+   "MarketingName": "MacBook Pro (13-inch, 2017, Four Thunderbolt 3 ports)",
+   "SupportedOS": [
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    13,
+    12
+   ]
+  },
+  "MacBookPro14,3": {
+   "MarketingName": "MacBook Pro (15-inch, 2017)",
+   "SupportedOS": [
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    13,
+    12
+   ]
+  },
+  "MacBookPro15,1": {
+   "MarketingName": "MacBook Pro (15-inch, 2018)",
+   "SupportedOS": [
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    15,
+    14,
+    13,
+    12
+   ]
+  },
+  "MacBookPro15,2": {
+   "MarketingName": "MacBook Pro (13-inch, 2018, Four Thunderbolt 3 ports)",
+   "SupportedOS": [
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    15,
+    14,
+    13,
+    12
+   ]
+  },
+  "MacBookPro15,3": {
+   "MarketingName": "MacBook Pro (15-inch, 2019)",
+   "SupportedOS": [
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    15,
+    14,
+    13,
+    12
+   ]
+  },
+  "MacBookPro15,4": {
+   "MarketingName": "MacBook Pro (13-inch, 2019, Two Thunderbolt 3 ports)",
+   "SupportedOS": [
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    15,
+    14,
+    13,
+    12
+   ]
+  },
+  "MacBookPro16,1": {
+   "MarketingName": "MacBook Pro (16-inch, 2019)",
+   "SupportedOS": [
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    26,
+    15,
+    14,
+    13,
+    12
+   ]
+  },
+  "MacBookPro16,2": {
+   "MarketingName": "MacBook Pro (13-inch, 2020, Four Thunderbolt 3 ports)",
+   "SupportedOS": [
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    26,
+    15,
+    14,
+    13,
+    12
+   ]
+  },
+  "MacBookPro16,3": {
+   "MarketingName": "MacBook Pro (13-inch, 2020, Two Thunderbolt 3 ports)",
+   "SupportedOS": [
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    15,
+    14,
+    13,
+    12
+   ]
+  },
+  "MacBookPro16,4": {
+   "MarketingName": "MacBook Pro (16-inch, 2019)",
+   "SupportedOS": [
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    26,
+    15,
+    14,
+    13,
+    12
+   ]
+  },
+  "MacBookPro17,1": {
+   "MarketingName": "MacBook Pro (13-inch, M1, 2020)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15,
+    14,
+    13,
+    12
+   ]
+  },
+  "MacBookPro18,1": {
+   "MarketingName": "MacBook Pro (16-inch, M1 Pro, 2021)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15,
+    14,
+    13,
+    12
+   ]
+  },
+  "MacBookPro18,2": {
+   "MarketingName": "MacBook Pro (16-inch, M1 Max, 2021)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15,
+    14,
+    13,
+    12
+   ]
+  },
+  "MacBookPro18,3": {
+   "MarketingName": "MacBook Pro (14-inch, M1 Pro, 2021)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15,
+    14,
+    13,
+    12
+   ]
+  },
+  "MacBookPro18,4": {
+   "MarketingName": "MacBook Pro (14-inch, M1 Max, 2021)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15,
+    14,
+    13,
+    12
+   ]
+  },
+  "MacPro6,1": {
+   "MarketingName": "Mac Pro (Late 2013)",
+   "SupportedOS": [
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    12
+   ]
+  },
+  "MacPro7,1": {
+   "MarketingName": "Mac Pro (2019)",
+   "SupportedOS": [
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    26,
+    15,
+    14,
+    13,
+    12
+   ]
+  },
+  "MacPro7,1-Rack": {
+   "MarketingName": "Mac Pro (Rack, 2019)",
+   "SupportedOS": [
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    26,
+    15,
+    14,
+    13,
+    12
+   ]
+  },
+  "Macmini7,1": {
+   "MarketingName": "Mac mini (Late 2014)",
+   "SupportedOS": [
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    12
+   ]
+  },
+  "Macmini8,1": {
+   "MarketingName": "Mac mini (2018)",
+   "SupportedOS": [
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    15,
+    14,
+    13,
+    12
+   ]
+  },
+  "Macmini9,1": {
+   "MarketingName": "Mac mini (M1, Late 2020)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15,
+    14,
+    13,
+    12
+   ]
+  },
+  "VMM-x86_64": {
+   "MarketingName": "Virtual Machine (x86_64)",
+   "SupportedOS": [
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    26,
+    15,
+    14,
+    13,
+    12
+   ]
+  },
+  "VirtualMac2,1": {
+   "MarketingName": "Apple Virtual Machine",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15,
+    14,
+    13,
+    12
+   ]
+  },
+  "iMac16,1": {
+   "MarketingName": "iMac (21.5-inch, Late 2015)",
+   "SupportedOS": [
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    12
+   ]
+  },
+  "iMac16,2": {
+   "MarketingName": "iMac (Retina 4K, 21.5-inch, Late 2015)",
+   "SupportedOS": [
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    12
+   ]
+  },
+  "iMac17,1": {
+   "MarketingName": "iMac (Retina 5K, 27-inch, Late 2015)",
+   "SupportedOS": [
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    12
+   ]
+  },
+  "iMac18,1": {
+   "MarketingName": "iMac (21.5-inch, 2017)",
+   "SupportedOS": [
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    13,
+    12
+   ]
+  },
+  "iMac18,2": {
+   "MarketingName": "iMac (Retina 4K, 21.5-inch, 2017)",
+   "SupportedOS": [
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    13,
+    12
+   ]
+  },
+  "iMac18,3": {
+   "MarketingName": "iMac (Retina 5K, 27-inch, 2017)",
+   "SupportedOS": [
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    13,
+    12
+   ]
+  },
+  "iMac19,1": {
+   "MarketingName": "iMac (Retina 5K, 27-inch, 2019)",
+   "SupportedOS": [
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    15,
+    14,
+    13,
+    12
+   ]
+  },
+  "iMac19,2": {
+   "MarketingName": "iMac (Retina 4K, 21.5-inch, 2019)",
+   "SupportedOS": [
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    15,
+    14,
+    13,
+    12
+   ]
+  },
+  "iMac20,1": {
+   "MarketingName": "iMac (Retina 5K, 27-inch, 2020)",
+   "SupportedOS": [
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    26,
+    15,
+    14,
+    13,
+    12
+   ]
+  },
+  "iMac20,2": {
+   "MarketingName": "iMac (Retina 5K, 27-inch, 2020)",
+   "SupportedOS": [
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    26,
+    15,
+    14,
+    13,
+    12
+   ]
+  },
+  "iMac21,1": {
+   "MarketingName": "iMac (24-inch, M1, 2021, Four Ports)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15,
+    14,
+    13,
+    12
+   ]
+  },
+  "iMac21,2": {
+   "MarketingName": "iMac (24-inch, M1, 2021, Two Ports)",
+   "SupportedOS": [
+    "Golden Gate 27",
+    "Tahoe 26",
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    27,
+    26,
+    15,
+    14,
+    13,
+    12
+   ]
+  },
+  "iMacPro1,1": {
+   "MarketingName": "iMac Pro",
+   "SupportedOS": [
+    "Sequoia 15",
+    "Sonoma 14",
+    "Ventura 13",
+    "Monterey 12"
+   ],
+   "OSVersions": [
+    15,
+    14,
+    13,
+    12
+   ]
+  }
+ },
+ "Devices": {
+  "J132AP": {
+   "DeviceID": "MacBookPro15,2",
+   "MarketingName": "MacBook Pro (13-inch, 2019, Four Thunderbolt 3 ports)"
+  },
+  "J137AP": {
+   "DeviceID": "iMacPro1,1",
+   "MarketingName": "iMac Pro (2017)"
+  },
+  "J140AAP": {
+   "DeviceID": "MacBookAir8,2",
+   "MarketingName": "MacBook Air (Retina, 13-inch, 2019)"
+  },
+  "J140KAP": {
+   "DeviceID": "MacBookAir8,1",
+   "MarketingName": "MacBook Air (Retina, 13-inch, 2018)"
+  },
+  "J152FAP": {
+   "DeviceID": "MacBookPro16,1",
+   "MarketingName": "MacBook Pro (16-inch, 2019)"
+  },
+  "J160AP": {
+   "DeviceID": "MacPro7,1-Rack",
+   "MarketingName": "Mac Pro (Rack, 2019)"
+  },
+  "J174AP": {
+   "DeviceID": "Macmini8,1",
+   "MarketingName": "Mac mini (2018)"
+  },
+  "J180dAP": {
+   "DeviceID": "Mac14,8",
+   "MarketingName": "Mac Pro (Rack, 2023)"
+  },
+  "J185AP": {
+   "DeviceID": "iMac20,1",
+   "MarketingName": "iMac (Retina 5K, 27-inch, 2020)"
+  },
+  "J185FAP": {
+   "DeviceID": "iMac20,2",
+   "MarketingName": "iMac (Retina 5K, 27-inch, 2020)"
+  },
+  "J213AP": {
+   "DeviceID": "MacBookPro15,4",
+   "MarketingName": "MacBook Pro (13-inch, 2019, Two Thunderbolt 3 ports)"
+  },
+  "J214KAP": {
+   "DeviceID": "MacBookPro16,2",
+   "MarketingName": "MacBook Pro (13-inch, 2020, Four Thunderbolt 3 ports)"
+  },
+  "J215AP": {
+   "DeviceID": "MacBookPro16,4",
+   "MarketingName": "MacBook Pro (16-inch, 2019)"
+  },
+  "J223AP": {
+   "DeviceID": "MacBookPro16,3",
+   "MarketingName": "MacBook Pro (13-inch, 2020, Two Thunderbolt 3 ports)"
+  },
+  "J230KAP": {
+   "DeviceID": "MacBookAir9,1",
+   "MarketingName": "MacBook Air (Retina, 13-inch, 2020)"
+  },
+  "J274AP": {
+   "DeviceID": "Macmini9,1",
+   "MarketingName": "Mac mini (M1, Late 2020)"
+  },
+  "J293AP": {
+   "DeviceID": "MacBookPro17,1",
+   "MarketingName": "MacBook Pro (13-inch, M1, 2020)"
+  },
+  "J313AP": {
+   "DeviceID": "MacBookAir10,1",
+   "MarketingName": "MacBook Air (M1, 2020)"
+  },
+  "J314cAP": {
+   "DeviceID": "MacBookPro18,4",
+   "MarketingName": "MacBook Pro (14-inch, M1 Max, 2021)"
+  },
+  "J314sAP": {
+   "DeviceID": "MacBookPro18,3",
+   "MarketingName": "MacBook Pro (14-inch, M1 Pro, 2021)"
+  },
+  "J316cAP": {
+   "DeviceID": "MacBookPro18,2",
+   "MarketingName": "MacBook Pro (16-inch, M1 Max, 2021)"
+  },
+  "J316sAP": {
+   "DeviceID": "MacBookPro18,1",
+   "MarketingName": "MacBook Pro (16-inch, M1 Pro, 2021)"
+  },
+  "J375cAP": {
+   "DeviceID": "Mac13,1",
+   "MarketingName": "Mac Studio (M1 Max)"
+  },
+  "J375dAP": {
+   "DeviceID": "Mac13,2",
+   "MarketingName": "Mac Studio (M1 Ultra)"
+  },
+  "J413AP": {
+   "DeviceID": "Mac14,2",
+   "MarketingName": "MacBook Air (M2, 2022)"
+  },
+  "J414cAP": {
+   "DeviceID": "Mac14,5",
+   "MarketingName": "MacBook Pro (14-inch, M2 Max, 2023)"
+  },
+  "J414sAP": {
+   "DeviceID": "Mac14,9",
+   "MarketingName": "MacBook Pro (14-inch, M2 Pro, 2023)"
+  },
+  "J415AP": {
+   "DeviceID": "Mac14,15",
+   "MarketingName": "MacBook Air (15-inch, M2, 2023)"
+  },
+  "J416cAP": {
+   "DeviceID": "Mac14,6",
+   "MarketingName": "MacBook Pro (16-inch, M2 Max, 2023)"
+  },
+  "J416sAP": {
+   "DeviceID": "Mac14,10",
+   "MarketingName": "MacBook Pro (16-inch, M2 Pro, 2023)"
+  },
+  "J433AP": {
+   "DeviceID": "Mac15,4",
+   "MarketingName": "iMac (24-inch, M3, 2023, Two Ports)"
+  },
+  "J434AP": {
+   "DeviceID": "Mac15,5",
+   "MarketingName": "iMac (24-inch, M3, 2023, Four Ports)"
+  },
+  "J456AP": {
+   "DeviceID": "iMac21,1",
+   "MarketingName": "iMac (24-inch, M1, 2021, Four Ports)"
+  },
+  "J457AP": {
+   "DeviceID": "iMac21,2",
+   "MarketingName": "iMac (24-inch, M1, 2021, Two Ports)"
+  },
+  "J473AP": {
+   "DeviceID": "Mac14,3",
+   "MarketingName": "Mac mini (M2, 2023)"
+  },
+  "J474sAP": {
+   "DeviceID": "Mac14,12",
+   "MarketingName": "Mac mini (M2 Pro, 2023)"
+  },
+  "J475cAP": {
+   "DeviceID": "Mac14,13",
+   "MarketingName": "Mac Studio (M2 Max, 2023)"
+  },
+  "J475dAP": {
+   "DeviceID": "Mac14,14",
+   "MarketingName": "Mac Studio (M2 Ultra, 2023)"
+  },
+  "J493AP": {
+   "DeviceID": "Mac14,7",
+   "MarketingName": "MacBook Pro (13-inch, M2, 2022)"
+  },
+  "J504AP": {
+   "DeviceID": "Mac15,3",
+   "MarketingName": "MacBook Pro (14-inch, M3, Nov 2023)"
+  },
+  "J514cAP": {
+   "DeviceID": "Mac15,8",
+   "MarketingName": "MacBook Pro (14-inch, 16-core M3 Max, Nov 2023)"
+  },
+  "J514mAP": {
+   "DeviceID": "Mac15,10",
+   "MarketingName": "MacBook Pro (14-inch, 14-core M3 Max, Nov 2023)"
+  },
+  "J514sAP": {
+   "DeviceID": "Mac15,6",
+   "MarketingName": "MacBook Pro (14-inch, M3 Pro, Nov 2023)"
+  },
+  "J516cAP": {
+   "DeviceID": "Mac15,9",
+   "MarketingName": "MacBook Pro (16-inch, 16-core M3 Max, Nov 2023)"
+  },
+  "J516mAP": {
+   "DeviceID": "Mac15,11",
+   "MarketingName": "MacBook Pro (16-inch, 14-core M3 Max, Nov 2023)"
+  },
+  "J516sAP": {
+   "DeviceID": "Mac15,7",
+   "MarketingName": "MacBook Pro (16-inch, M3 Pro, Nov 2023)"
+  },
+  "J575cAP": {
+   "DeviceID": "Mac16,9",
+   "MarketingName": "Mac Studio (M4 Max, 2025)"
+  },
+  "J575dAP": {
+   "DeviceID": "Mac15,14",
+   "MarketingName": "Mac Studio (M3 Ultra, 2025)"
+  },
+  "J604AP": {
+   "DeviceID": "Mac16,1",
+   "MarketingName": "MacBook Pro (14-inch, M4, Nov 2024)"
+  },
+  "J613AP": {
+   "DeviceID": "Mac15,12",
+   "MarketingName": "MacBook Air (13-inch, M3, 2024)"
+  },
+  "J614cAP": {
+   "DeviceID": "Mac16,6",
+   "MarketingName": "MacBook Pro (14-inch, M4 Max, Nov 2024)"
+  },
+  "J614sAP": {
+   "DeviceID": "Mac16,8",
+   "MarketingName": "MacBook Pro (14-inch, M4 Pro, Nov 2024)"
+  },
+  "J615AP": {
+   "DeviceID": "Mac15,13",
+   "MarketingName": "MacBook Air (15-inch, M3, 2024)"
+  },
+  "J616cAP": {
+   "DeviceID": "Mac16,5",
+   "MarketingName": "MacBook Pro (16-inch, M4 Max, Nov 2024)"
+  },
+  "J616sAP": {
+   "DeviceID": "Mac16,7",
+   "MarketingName": "MacBook Pro (16-inch, M4 Pro, Nov 2024)"
+  },
+  "J623AP": {
+   "DeviceID": "Mac16,2",
+   "MarketingName": "iMac (24-inch, M4, 2024, Two Ports)"
+  },
+  "J624AP": {
+   "DeviceID": "Mac16,3",
+   "MarketingName": "iMac (24-inch, M4, 2024, Four Ports)"
+  },
+  "J680AP": {
+   "DeviceID": "MacBookPro15,1",
+   "MarketingName": "MacBook Pro (15-inch, 2018)"
+  },
+  "J700AP": {
+   "DeviceID": "Mac17,5",
+   "MarketingName": "MacBook Neo (A18 Pro, 2025)"
+  },
+  "J704AP": {
+   "DeviceID": "Mac17,2",
+   "MarketingName": "MacBook Pro 14-inch (M5)"
+  },
+  "J713AP": {
+   "DeviceID": "Mac16,12",
+   "MarketingName": "MacBook Air (13-inch, M4, 2025)"
+  },
+  "J714cAP": {
+   "DeviceID": "Mac17,7",
+   "MarketingName": "MacBook Pro (14-inch, M5 Max)"
+  },
+  "J714sAP": {
+   "DeviceID": "Mac17,9",
+   "MarketingName": "MacBook Pro (14-inch, M5 Pro)"
+  },
+  "J715AP": {
+   "DeviceID": "Mac16,13",
+   "MarketingName": "MacBook Air (15-inch, M4, 2025)"
+  },
+  "J716cAP": {
+   "DeviceID": "Mac17,6",
+   "MarketingName": "MacBook Pro (16-inch, M5 Max)"
+  },
+  "J716sAP": {
+   "DeviceID": "Mac17,8",
+   "MarketingName": "MacBook Pro (16-inch, M5 Pro)"
+  },
+  "J773gAP": {
+   "DeviceID": "Mac16,10",
+   "MarketingName": "Mac mini (M4, 2024)"
+  },
+  "J773sAP": {
+   "DeviceID": "Mac16,11",
+   "MarketingName": "Mac mini (M4 Pro, 2024)"
+  },
+  "J775cAP": {
+   "DeviceID": "Mac17,14",
+   "MarketingName": "Mac Studio (M5 Max)"
+  },
+  "J775dAP": {
+   "DeviceID": "Mac17,15",
+   "MarketingName": "Mac Studio (M5 Ultra)"
+  },
+  "J780AP": {
+   "DeviceID": "MacBookPro15,3",
+   "MarketingName": "MacBook Pro (15-inch, 2019)"
+  },
+  "J804AP": {
+   "DeviceID": "Mac18,1",
+   "MarketingName": "MacBook Pro (14-inch, M6)"
+  },
+  "J813AP": {
+   "DeviceID": "Mac17,3",
+   "MarketingName": "MacBook Air (13-inch, M5)"
+  },
+  "J815AP": {
+   "DeviceID": "Mac17,4",
+   "MarketingName": "MacBook Air (15-inch, M5)"
+  },
+  "J833ctAP": {
+   "DeviceID": "Mac18,2",
+   "MarketingName": "iMac (24-inch, M6, 2026)"
+  },
+  "J873gAP": {
+   "DeviceID": "Mac18,5",
+   "MarketingName": "Mac mini (M6)"
+  },
+  "J873sAP": {
+   "DeviceID": "Mac17,16",
+   "MarketingName": "Mac mini (M5 Pro)"
+  },
+  "K114cAP": {
+   "DeviceID": "Mac17,11",
+   "MarketingName": "MacBook Pro (14-inch PROLED XDR, M5 Pro or M5 Max)"
+  },
+  "K114sAP": {
+   "DeviceID": "Mac17,13",
+   "MarketingName": "MacBook Pro (14-inch PROLED XDR, M5 Pro or M5 Max)"
+  },
+  "K116cAP": {
+   "DeviceID": "Mac17,10",
+   "MarketingName": "MacBook Pro (16-inch PROLED XDR, M5 Pro or M5 Max)"
+  },
+  "K116sAP": {
+   "DeviceID": "Mac17,12",
+   "MarketingName": "MacBook Pro (16-inch PROLED XDR, M5 Pro or M5 Max)"
+  },
+  "Mac-06F11F11946D27C5": {
+   "DeviceID": "MacBookPro11,5",
+   "MarketingName": "MacBook Pro (Retina, 15-inch, Mid 2015)"
+  },
+  "Mac-06F11FD93F0323C5": {
+   "DeviceID": "MacBookPro11,4",
+   "MarketingName": "MacBook Pro (Retina, 15-inch, Mid 2015)"
+  },
+  "Mac-1E7E29AD0135F9BC": {
+   "DeviceID": "MacBookPro15,3",
+   "MarketingName": "MacBook Pro (15-inch, 2019)"
+  },
+  "Mac-35C5E08120C7EEAF": {
+   "DeviceID": "Macmini7,1",
+   "MarketingName": "Mac mini (Late 2014)"
+  },
+  "Mac-473D31EABEB93F9B": {
+   "DeviceID": "MacBookPro13,1",
+   "MarketingName": "MacBook Pro (13-inch, 2016, Two Thunderbolt 3 ports)"
+  },
+  "Mac-4B682C642B45593E": {
+   "DeviceID": "iMac18,1",
+   "MarketingName": "iMac (21.5-inch, 2017)"
+  },
+  "Mac-551B86E5744E2388": {
+   "DeviceID": "MacBookPro14,3",
+   "MarketingName": "MacBook Pro (15-inch, 2017)"
+  },
+  "Mac-63001698E7A34814": {
+   "DeviceID": "iMac19,2",
+   "MarketingName": "iMac (Retina 4K, 21.5-inch, 2019)"
+  },
+  "Mac-65CE76090165799A": {
+   "DeviceID": "iMac17,1",
+   "MarketingName": "iMac (Retina 5K, 27-inch, Late 2015)"
+  },
+  "Mac-66E35819EE2D0D05": {
+   "DeviceID": "MacBookPro13,2",
+   "MarketingName": "MacBook Pro (13-inch, 2016, Four Thunderbolt 3 ports)"
+  },
+  "Mac-77F17D7DA9285301": {
+   "DeviceID": "iMac18,2",
+   "MarketingName": "iMac (Retina 4K, 21.5-inch, 2017)"
+  },
+  "Mac-937A206F2EE63C01": {
+   "DeviceID": "MacBookPro15,1",
+   "MarketingName": "MacBook Pro (15-inch, 2018)"
+  },
+  "Mac-937CB26E2E02BB01": {
+   "DeviceID": "MacBookAir7,2",
+   "MarketingName": "MacBook Air (13-inch, Early 2015)"
+  },
+  "Mac-9AE82516C7C6B903": {
+   "DeviceID": "MacBook9,1",
+   "MarketingName": "MacBook (Retina, 12-inch, Early 2016)"
+  },
+  "Mac-9F18E312C5C2BF0B": {
+   "DeviceID": "MacBookAir7,1",
+   "MarketingName": "MacBook Air (11-inch, Early 2015)"
+  },
+  "Mac-A369DDC4E67F1C45": {
+   "DeviceID": "iMac16,1",
+   "MarketingName": "iMac (21.5-inch, Late 2015)"
+  },
+  "Mac-A5C67F76ED83108C": {
+   "DeviceID": "MacBookPro13,3",
+   "MarketingName": "MacBook Pro (15-inch, 2016)"
+  },
+  "Mac-AA95B1DDAB278B95": {
+   "DeviceID": "iMac19,1",
+   "MarketingName": "iMac (Retina 5K, 27-inch, 2019)"
+  },
+  "Mac-B4831CEBD52A0C4C": {
+   "DeviceID": "MacBookPro14,1",
+   "MarketingName": "MacBook Pro (13-inch, 2017, Two Thunderbolt 3 ports)"
+  },
+  "Mac-B809C3757DA9BB8D": {
+   "DeviceID": "iMac17,1",
+   "MarketingName": "iMac (Retina 5K, 27-inch, Late 2015)"
+  },
+  "Mac-BE088AF8C5EB4FA2": {
+   "DeviceID": "iMac18,3",
+   "MarketingName": "iMac (Retina 5K, 27-inch, 2017)"
+  },
+  "Mac-CAD6701F7CEA0921": {
+   "DeviceID": "MacBookPro14,2",
+   "MarketingName": "MacBook Pro (13-inch, 2017, Four Thunderbolt 3 ports)"
+  },
+  "Mac-DB15BD556843C820": {
+   "DeviceID": "iMac17,1",
+   "MarketingName": "iMac (Retina 5K, 27-inch, Late 2015)"
+  },
+  "Mac-E43C1C25D4880AD6": {
+   "DeviceID": "MacBookPro12,1",
+   "MarketingName": "MacBook Pro (Retina, 13-inch, Early 2015)"
+  },
+  "Mac-EE2EBD4B90B839A8": {
+   "DeviceID": "MacBook10,1",
+   "MarketingName": "MacBook (Retina, 12-inch, 2017)"
+  },
+  "Mac-F60DEB81FF30ACF6": {
+   "DeviceID": "MacPro6,1",
+   "MarketingName": "Mac Pro (Late 2013)"
+  },
+  "Mac-FFE5EF870D7BA81A": {
+   "DeviceID": "iMac16,2",
+   "MarketingName": "iMac (Retina 4K, 21.5-inch, Late 2015)"
+  },
+  "VMA2MACOSAP": {
+   "DeviceID": "VirtualMac2,1",
+   "MarketingName": "Apple Virtual Machine"
+  },
+  "VMM-x86_64": {
+   "MarketingName": "Virtual Machine (x86_64)"
+  }
+ },
+ "XProtectPlistConfigData": {
+  "ReleaseDate": "2026-11-20T18:01:49Z",
+  "com.apple.XProtect": "5377"
+ },
+ "XProtectPayloads": {
+  "ReleaseDate": "2026-11-20T18:01:49Z",
+  "com.apple.XProtectFramework.XProtect": "171",
+  "com.apple.XprotectFramework.PluginService": "74"
+ },
+ "InstallationApps": {
+  "LatestUMA": {
+   "Title": "macOS 27 Golden Gate",
+   "Version": "27.2.1",
+   "Build": "26B131",
+   "AppleSlug": "142-52990",
+   "URL": "https://swcdn.apple.com/content/downloads/57/06/142-52990-A_M5PDCSKEVA/zkg1s5t3ro2xe0lskvh7wyyc6cf37j4i4f/InstallAssistant.pkg",
+   "PostingDate": "2026-11-09T18:18:15Z",
+   "Size": 17820346196
+  },
+  "AllPreviousUMA": [
+   {
+    "Title": "macOS 27 Golden Gate",
+    "Version": "27.2.1",
+    "Build": "26B8132",
+    "AppleSlug": "142-54833",
+    "URL": "https://swcdn.apple.com/content/downloads/28/20/142-54833-A_SWZQBABI1Q/yk2glso2kk2j63b18acc4p54k94x0o9c3k/InstallAssistant.pkg",
+    "PostingDate": "2026-11-09T18:20:41Z",
+    "Size": 15336902822
+   },
+   {
+    "Title": "macOS 27 Golden Gate",
+    "Version": "27.2",
+    "Build": "26B123",
+    "AppleSlug": "142-50055",
+    "URL": "https://swcdn.apple.com/content/downloads/52/46/142-50055-A_O5SYDX5BLY/c72meffi1hj2eaf9fgtakkgwds73ujrr5u/InstallAssistant.pkg",
+    "PostingDate": "2026-10-26T18:04:46Z",
+    "Size": 17820888084
+   },
+   {
+    "Title": "macOS 27 Golden Gate",
+    "Version": "27.2",
+    "Build": "26B8125",
+    "AppleSlug": "142-52618",
+    "URL": "https://swcdn.apple.com/content/downloads/11/49/142-52618-A_3KJCAKDKAK/3ezbu5p177r2xvfphp803sduetahnw914q/InstallAssistant.pkg",
+    "PostingDate": "2026-11-05T19:14:34Z",
+    "Size": 15336910122
+   },
+   {
+    "Title": "macOS 27 Golden Gate",
+    "Version": "27.2",
+    "Build": "26B7124",
+    "AppleSlug": "142-16607",
+    "URL": "https://swcdn.apple.com/content/downloads/26/50/142-16607-A_JXDI69BEGN/r45lva8qa0ox3v7bxlqs3yynpa538jdzxk/InstallAssistant.pkg",
+    "PostingDate": "2026-11-05T19:15:37Z",
+    "Size": 15336642433
+   }
+  ],
+  "LatestMacIPSW": {
+   "MacOSIPSWURL": "https://updates.cdn-apple.com/2026FallFCS/c202a724-db7e-4d56-917b-110aa0226507/UniversalMac_27.2.1_26B131_Restore.ipsw",
+   "MacOSIPSWBuild": "26B131",
+   "MacOSIPSWVersion": "27.2.1",
+   "MacOSIPSWAppleSlug": "unknown"
+  }
+ },
+ "CVEDetails": {
+  "CVE-2022-26704": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149521",
+    "Component": "Spotlight",
+    "Impact": "An app may be able to gain elevated privileges",
+    "Description": "A validation issue existed in the handling of symlinks. This issue was addressed with improved validation of symlinks.",
+    "AvailableFor": "macOS Golden Gate"
+   }
+  },
+  "CVE-2026-111497": {
+   "Exploited": true,
+   "ExploitedSources": [
+    "KEV"
+   ],
+   "Apple": {
+    "Advisory": "APPLE-SA-149718",
+    "Component": "brotli",
+    "Impact": "Processing maliciously crafted input may lead to memory corruption",
+    "Description": "An out-of-bounds write issue was addressed with improved input validation.",
+    "AvailableFor": "macOS Golden Gate"
+   },
+   "KEV": {
+    "DateAdded": "2026-10-27",
+    "DueDate": "2026-11-10",
+    "KnownRansomwareCampaignUse": "Unknown",
+    "VendorProject": "Google",
+    "Product": "Brotli"
+   }
+  },
+  "CVE-2026-112410": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149521",
+    "Component": "Heimdal",
+    "Impact": "A remote attacker may cause an unexpected process termination",
+    "Description": "A double free issue was addressed with improved memory management.",
+    "AvailableFor": "macOS Golden Gate"
+   }
+  },
+  "CVE-2026-112413": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149521",
+    "Component": "Model I/O",
+    "Impact": "Processing a maliciously crafted file may lead to unexpected app termination",
+    "Description": "An out-of-bounds read was addressed with improved bounds checking.",
+    "AvailableFor": "macOS Golden Gate"
+   }
+  },
+  "CVE-2026-112414": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149521",
+    "Component": "Mail",
+    "Impact": "Processing a maliciously crafted message may lead to a denial-of-service",
+    "Description": "A stack overflow was addressed with improved input validation.",
+    "AvailableFor": "macOS Golden Gate"
+   }
+  },
+  "CVE-2026-112415": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149521",
+    "Component": "AppleAVD",
+    "Impact": "An app may be able to cause unexpected system termination or corrupt process memory",
+    "Description": "An out-of-bounds write was addressed with improved input validation.",
+    "AvailableFor": "macOS Golden Gate"
+   }
+  },
+  "CVE-2026-112416": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149521",
+    "Component": "AppleAVD",
+    "Impact": "Processing a maliciously crafted video file may lead to unexpected app termination",
+    "Description": "An out-of-bounds write issue was addressed with improved bounds checking.",
+    "AvailableFor": "macOS Golden Gate"
+   }
+  },
+  "CVE-2026-112421": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149521",
+    "Component": "PackageKit",
+    "Impact": "An app may be able to modify protected parts of the file system",
+    "Description": "A race condition was addressed with improved handling of symbolic links.",
+    "AvailableFor": "macOS Golden Gate"
+   }
+  },
+  "CVE-2026-112423": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149521",
+    "Component": "SceneKit",
+    "Impact": "Processing a maliciously crafted file may lead to a denial-of-service or potentially disclose memory contents",
+    "Description": "An out-of-bounds read was addressed with improved bounds checking.",
+    "AvailableFor": "macOS Golden Gate"
+   }
+  },
+  "CVE-2026-112424": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149521",
+    "Component": "HFS",
+    "Impact": "An app may be able to cause unexpected system termination or read kernel memory",
+    "Description": "An out-of-bounds read was addressed with improved bounds checking.",
+    "AvailableFor": "macOS Golden Gate"
+   }
+  },
+  "CVE-2026-112425": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149521",
+    "Component": "SceneKit",
+    "Impact": "Processing a 3D model may result in disclosure of process memory",
+    "Description": "An out-of-bounds read was addressed with improved bounds checking.",
+    "AvailableFor": "macOS Golden Gate"
+   }
+  },
+  "CVE-2026-112427": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149521",
+    "Component": "Remote Management",
+    "Impact": "A remote attacker may be able to cause arbitrary code execution",
+    "Description": "An authentication issue was addressed with improved state management.",
+    "AvailableFor": "macOS Golden Gate"
+   }
+  },
+  "CVE-2026-112428": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149521",
+    "Component": "DesktopServices",
+    "Impact": "An app may bypass Gatekeeper checks",
+    "Description": "A logic issue was addressed with improved checks.",
+    "AvailableFor": "macOS Golden Gate"
+   }
+  },
+  "CVE-2026-112429": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149521",
+    "Component": "ColorSync",
+    "Impact": "Processing a maliciously crafted file may disclose process memory",
+    "Description": "An out-of-bounds read was addressed with improved bounds checking.",
+    "AvailableFor": "macOS Golden Gate"
+   }
+  },
+  "CVE-2026-112430": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149521",
+    "Component": "Security",
+    "Impact": "An app may be able to gain root privileges",
+    "Description": "An authentication issue was addressed with improved validation of user attributes.",
+    "AvailableFor": "macOS Golden Gate"
+   }
+  },
+  "CVE-2026-113960": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149718",
+    "Component": "Messages",
+    "Impact": "A user added to an iMessage group may be able to access messages sent before they joined",
+    "Description": "This issue was addressed by removing the vulnerable code.",
+    "AvailableFor": "macOS Golden Gate"
+   }
+  },
+  "CVE-2026-113961": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149718",
+    "Component": "Messages",
+    "Impact": "A remote attacker may be able to join an iMessage group chat and receive its messages",
+    "Description": "An authorization issue was addressed with improved validation.",
+    "AvailableFor": "macOS Golden Gate"
+   }
+  },
+  "CVE-2026-113964": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149718",
+    "Component": "CoreUtils",
+    "Impact": "An attacker in Bluetooth range may be able to bypass the rate limit on pairing code attempts and pair with a device without user interaction",
+    "Description": "A logic issue was addressed with improved state management.",
+    "AvailableFor": "macOS Golden Gate"
+   }
+  },
+  "CVE-2026-113965": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149718",
+    "Component": "CoreUtils",
+    "Impact": "A malicious Bluetooth device may be able to establish a pairing without user interaction",
+    "Description": "This issue was addressed with improved checks.",
+    "AvailableFor": "macOS Golden Gate"
+   }
+  },
+  "CVE-2026-113968": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149718",
+    "Component": "AirPlay",
+    "Impact": "An attacker in Bluetooth range may be able to bypass the rate limit on pairing code attempts",
+    "Description": "A logic issue was addressed with improved state management.",
+    "AvailableFor": "macOS Golden Gate"
+   }
+  },
+  "CVE-2026-113969": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149718",
+    "Component": "rapportd",
+    "Impact": "An attacker on the same network may be able to bypass the rate limit on AirPlay pairing code attempts",
+    "Description": "A logic issue was addressed with improved state management.",
+    "AvailableFor": "macOS Golden Gate"
+   }
+  },
+  "CVE-2026-113970": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149718",
+    "Component": "Bluetooth",
+    "Impact": "An attacker in Bluetooth range may be able to corrupt process memory",
+    "Description": "A use-after-free issue was addressed with improved memory management.",
+    "AvailableFor": "macOS Golden Gate"
+   }
+  },
+  "CVE-2026-86950": {
+   "Exploited": true,
+   "ExploitedSources": [
+    "Apple",
+    "KEV"
+   ],
+   "Apple": {
+    "Advisory": "APPLE-SA-149225",
+    "Component": "CoreGraphics",
+    "Impact": "Processing a maliciously crafted file may lead to arbitrary code execution. Apple is aware of a report that this issue may have been exploited in an extremely sophisticated attack against specific targeted individuals on versions of iOS before iOS 27.",
+    "Description": "An out-of-bounds write issue was addressed with improved bounds checking.",
+    "AvailableFor": "iPhone XS, iPhone XS Max, iPhone XR, iPad 7th generation",
+    "ExploitedStatement": "Apple is aware of a report that this issue may have been exploited in an extremely sophisticated attack against specific targeted individuals on versions of iOS before iOS 27."
+   },
+   "KEV": {
+    "DateAdded": "2026-09-29",
+    "DueDate": "2026-10-13",
+    "KnownRansomwareCampaignUse": "Unknown",
+    "VendorProject": "Apple",
+    "Product": "Multiple Products"
+   }
+  }
+ }
+}

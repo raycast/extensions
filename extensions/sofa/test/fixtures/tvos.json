@@ -1,0 +1,763 @@
+{
+ "SchemaVersion": "2026.11.15.1",
+ "Version": "2.0",
+ "UpdateHash": "7aa0e440358b05fbefc40b62b2ee9a7554a4f440496e1acb794fe9aa171d1976",
+ "LastCheck": "2026-12-14T01:00:39.656821141+00:00",
+ "OSVersions": [
+  {
+   "OSVersion": "tvOS 27",
+   "Latest": {
+    "UpdateName": "tvOS 27.2.1",
+    "ProductName": "tvOS",
+    "ProductVersion": "27.2.1",
+    "Build": "24K6157",
+    "AllBuilds": [
+     "24K6157",
+     "24K157"
+    ],
+    "ReleaseDate": "2026-11-13T00:00:00Z",
+    "ExpirationDate": "2027-03-14",
+    "ReleaseType": "OS",
+    "SecurityInfo": "https://support.apple.com/en-us/149721",
+    "SecurityInfoContext": "tvOS has been updated to version 27.2.1, released on November 13, 2026. This update addresses 7 security issues (including one exploited in other products, per CISA KEV) and is the most recent approved version.",
+    "SupportedDevices": [
+     "AppleTV11,1",
+     "AppleTV14,1",
+     "AppleTV18,1"
+    ],
+    "CVEs": {
+     "CVE-2026-111497": {
+      "NISTURL": "https://nvd.nist.gov/vuln/detail/CVE-2026-111497",
+      "ActivelyExploited": true,
+      "InKEV": true
+     },
+     "CVE-2026-113963": {},
+     "CVE-2026-113964": {},
+     "CVE-2026-113965": {},
+     "CVE-2026-113968": {},
+     "CVE-2026-113969": {},
+     "CVE-2026-113970": {}
+    },
+    "ActivelyExploitedCVEs": [
+     "CVE-2026-111497"
+    ],
+    "UniqueCVEsCount": 7,
+    "DaysSincePreviousRelease": 18,
+    "UpdateSummary": {
+     "Priority": "high",
+     "Summary": "Fixes 1 vulnerability exploited in other products (CISA KEV: Google Brotli)",
+     "Recommendation": "Update soon - Apple reports no attacks on tvOS",
+     "Stats": {
+      "Exploited": 1,
+      "ExploitedElsewhere": 1,
+      "Critical": 0,
+      "High": 0,
+      "Medium": 0,
+      "Low": 0,
+      "Remote": 0,
+      "Total": 7
+     }
+    },
+    "Advisory": {
+     "Severity": "Medium",
+     "URL": "https://support.apple.com/en-us/149721"
+    }
+   },
+   "SecurityReleases": [
+    {
+     "UpdateName": "tvOS 27.2.1",
+     "ProductName": "tvOS",
+     "ProductVersion": "27.2.1",
+     "Build": "24K6157",
+     "AllBuilds": [
+      "24K6157",
+      "24K157"
+     ],
+     "ReleaseDate": "2026-11-13T00:00:00Z",
+     "ExpirationDate": "2027-03-14",
+     "ReleaseType": "OS",
+     "SecurityInfo": "https://support.apple.com/en-us/149721",
+     "SecurityInfoContext": "tvOS has been updated to version 27.2.1, released on November 13, 2026. This update addresses 7 security issues (including one exploited in other products, per CISA KEV) and is the most recent approved version.",
+     "SupportedDevices": [
+      "AppleTV11,1",
+      "AppleTV14,1",
+      "AppleTV18,1"
+     ],
+     "CVEs": {
+      "CVE-2026-111497": {
+       "NISTURL": "https://nvd.nist.gov/vuln/detail/CVE-2026-111497",
+       "ActivelyExploited": true,
+       "InKEV": true
+      },
+      "CVE-2026-113963": {},
+      "CVE-2026-113964": {},
+      "CVE-2026-113965": {},
+      "CVE-2026-113968": {},
+      "CVE-2026-113969": {},
+      "CVE-2026-113970": {}
+     },
+     "ActivelyExploitedCVEs": [
+      "CVE-2026-111497"
+     ],
+     "UniqueCVEsCount": 7,
+     "DaysSincePreviousRelease": 18,
+     "UpdateSummary": {
+      "Priority": "high",
+      "Summary": "Fixes 1 vulnerability exploited in other products (CISA KEV: Google Brotli)",
+      "Recommendation": "Update soon - Apple reports no attacks on tvOS",
+      "Stats": {
+       "Exploited": 1,
+       "ExploitedElsewhere": 1,
+       "Critical": 0,
+       "High": 0,
+       "Medium": 0,
+       "Low": 0,
+       "Remote": 0,
+       "Total": 7
+      }
+     },
+     "Advisory": {
+      "Severity": "Medium",
+      "URL": "https://support.apple.com/en-us/149721"
+     }
+    },
+    {
+     "UpdateName": "tvOS 27.2",
+     "ProductName": "tvOS",
+     "ProductVersion": "27.2",
+     "Build": "24K6154",
+     "AllBuilds": [
+      "24K6154",
+      "24K6122",
+      "24K154",
+      "24K122"
+     ],
+     "ReleaseDate": "2026-10-26T00:00:00Z",
+     "ExpirationDate": "2027-02-11",
+     "ReleaseType": "OS",
+     "SecurityInfo": "https://support.apple.com/en-us/149524",
+     "SecurityInfoContext": "tvOS 27.2 was released on October 26, 2026. This release addressed 77 security issues. Newer updates are now available, so please check to see if they apply to your devices.",
+     "SupportedDevices": [
+      "AppleTV11,1",
+      "AppleTV14,1",
+      "AppleTV18,1"
+     ],
+     "CVEs": {
+      "CVE-2026-112416": {},
+      "CVE-2026-112425": {},
+      "CVE-2026-112432": {},
+      "CVE-2026-112446": {},
+      "CVE-2026-112454": {},
+      "CVE-2026-112455": {},
+      "CVE-2026-112459": {},
+      "CVE-2026-112464": {},
+      "CVE-2026-112465": {},
+      "CVE-2026-112466": {},
+      "CVE-2026-112468": {},
+      "CVE-2026-112469": {}
+     },
+     "ActivelyExploitedCVEs": [],
+     "UniqueCVEsCount": 77,
+     "DaysSincePreviousRelease": 42,
+     "SupersededBy": {
+      "ProductVersion": "27.2.1",
+      "Build": "24K6157",
+      "ReleaseDate": "2026-11-13T00:00:00Z",
+      "DaysLater": 18
+     },
+     "UpdateSummary": {
+      "Priority": "high",
+      "Summary": "Addresses 77 security issues",
+      "Recommendation": "Update to stay secure - security fixes available",
+      "Stats": {
+       "Exploited": 0,
+       "Critical": 0,
+       "High": 0,
+       "Medium": 0,
+       "Low": 0,
+       "Remote": 0,
+       "Total": 77
+      }
+     },
+     "Advisory": {
+      "Severity": "Medium",
+      "URL": "https://support.apple.com/en-us/149524"
+     }
+    },
+    {
+     "UpdateName": "tvOS 27",
+     "ProductName": "tvOS",
+     "ProductVersion": "27.0",
+     "Build": "24J6361",
+     "AllBuilds": [
+      "24J6361",
+      "24J361"
+     ],
+     "ReleaseDate": "2026-09-14T00:00:00Z",
+     "ExpirationDate": "2027-01-24",
+     "ReleaseType": "OS",
+     "SecurityInfo": "https://support.apple.com/en-us/149036",
+     "SecurityInfoContext": "tvOS 27.0 was released on September 14, 2026. This release addressed 101 security issues. Newer updates are now available, so please check to see if they apply to your devices.",
+     "SupportedDevices": [
+      "AppleTV11,1",
+      "AppleTV14,1"
+     ],
+     "CVEs": {
+      "CVE-2026-112608": {},
+      "CVE-2026-28935": {},
+      "CVE-2026-28966": {},
+      "CVE-2026-28968": {},
+      "CVE-2026-28969": {},
+      "CVE-2026-43664": {},
+      "CVE-2026-43686": {},
+      "CVE-2026-43687": {},
+      "CVE-2026-43695": {},
+      "CVE-2026-43737": {},
+      "CVE-2026-43785": {},
+      "CVE-2026-43794": {}
+     },
+     "ActivelyExploitedCVEs": [],
+     "UniqueCVEsCount": 101,
+     "DaysSincePreviousRelease": 0,
+     "SupersededBy": {
+      "ProductVersion": "27.2",
+      "Build": "24K6154",
+      "ReleaseDate": "2026-10-26T00:00:00Z",
+      "DaysLater": 42
+     },
+     "UpdateSummary": {
+      "Priority": "high",
+      "Summary": "Addresses 101 security issues",
+      "Recommendation": "Update to stay secure - security fixes available",
+      "Stats": {
+       "Exploited": 0,
+       "Critical": 0,
+       "High": 0,
+       "Medium": 0,
+       "Low": 0,
+       "Remote": 0,
+       "Total": 101
+      }
+     },
+     "Advisory": {
+      "Severity": "Medium",
+      "URL": "https://support.apple.com/en-us/149036"
+     }
+    }
+   ]
+  },
+  {
+   "OSVersion": "tvOS 26",
+   "Latest": {
+    "UpdateName": "tvOS 26.6.1",
+    "ProductName": "tvOS",
+    "ProductVersion": "26.6.1",
+    "Build": "23L781",
+    "AllBuilds": [
+     "23L781",
+     "23L6781"
+    ],
+    "ReleaseDate": "2026-10-26T00:00:00Z",
+    "ExpirationDate": "2027-03-14",
+    "ReleaseType": "OS",
+    "SecurityInfo": "https://support.apple.com/en-us/100100",
+    "SecurityInfoContext": "tvOS has been updated to version 26.6.1, released on October 26, 2026. This update has no published CVE entries and is the most recent approved version.",
+    "SupportedDevices": [
+     "AppleTV5,3",
+     "AppleTV6,2"
+    ],
+    "CVEs": {},
+    "ActivelyExploitedCVEs": [],
+    "UniqueCVEsCount": 0,
+    "DaysSincePreviousRelease": 91,
+    "UpdateSummary": {
+     "Priority": "low",
+     "Summary": "Maintenance update with no published CVE entries",
+     "Recommendation": "Update recommended - may include unpublished security improvements",
+     "Stats": {
+      "Exploited": 0,
+      "Critical": 0,
+      "High": 0,
+      "Medium": 0,
+      "Low": 0,
+      "Remote": 0,
+      "Total": 0
+     }
+    }
+   },
+   "SecurityReleases": [
+    {
+     "UpdateName": "tvOS 26.6.1",
+     "ProductName": "tvOS",
+     "ProductVersion": "26.6.1",
+     "Build": "23L781",
+     "AllBuilds": [
+      "23L781",
+      "23L6781"
+     ],
+     "ReleaseDate": "2026-10-26T00:00:00Z",
+     "ExpirationDate": "2027-03-14",
+     "ReleaseType": "OS",
+     "SecurityInfo": "https://support.apple.com/en-us/100100",
+     "SecurityInfoContext": "tvOS has been updated to version 26.6.1, released on October 26, 2026. This update has no published CVE entries and is the most recent approved version.",
+     "SupportedDevices": [
+      "AppleTV5,3",
+      "AppleTV6,2"
+     ],
+     "CVEs": {},
+     "ActivelyExploitedCVEs": [],
+     "UniqueCVEsCount": 0,
+     "DaysSincePreviousRelease": 91,
+     "UpdateSummary": {
+      "Priority": "low",
+      "Summary": "Maintenance update with no published CVE entries",
+      "Recommendation": "Update recommended - may include unpublished security improvements",
+      "Stats": {
+       "Exploited": 0,
+       "Critical": 0,
+       "High": 0,
+       "Medium": 0,
+       "Low": 0,
+       "Remote": 0,
+       "Total": 0
+      }
+     }
+    },
+    {
+     "UpdateName": "tvOS 26.6",
+     "ProductName": "tvOS",
+     "ProductVersion": "26.6",
+     "Build": "23L773",
+     "AllBuilds": [
+      "23L773",
+      "23L6773"
+     ],
+     "ReleaseDate": "2026-07-27T00:00:00Z",
+     "ExpirationDate": "2027-01-24",
+     "ReleaseType": "OS",
+     "SecurityInfo": "https://support.apple.com/en-us/128069",
+     "SecurityInfoContext": "tvOS 26.6 was released on July 27, 2026. This release addressed 106 security issues. Newer updates are now available, so please check to see if they apply to your devices.",
+     "SupportedDevices": [
+      "AppleTV5,3",
+      "AppleTV6,2"
+     ],
+     "CVEs": {
+      "CVE-2026-28928": {},
+      "CVE-2026-28931": {},
+      "CVE-2026-28979": {},
+      "CVE-2026-3783": {},
+      "CVE-2026-3784": {},
+      "CVE-2026-39868": {},
+      "CVE-2026-39872": {},
+      "CVE-2026-43663": {},
+      "CVE-2026-43673": {},
+      "CVE-2026-43699": {},
+      "CVE-2026-43700": {},
+      "CVE-2026-43701": {}
+     },
+     "ActivelyExploitedCVEs": [],
+     "UniqueCVEsCount": 106,
+     "DaysSincePreviousRelease": 77,
+     "SupersededBy": {
+      "ProductVersion": "26.6.1",
+      "Build": "23L781",
+      "ReleaseDate": "2026-10-26T00:00:00Z",
+      "DaysLater": 91
+     },
+     "UpdateSummary": {
+      "Priority": "high",
+      "Summary": "Addresses 106 security issues",
+      "Recommendation": "Update to stay secure - security fixes available",
+      "Stats": {
+       "Exploited": 0,
+       "Critical": 0,
+       "High": 0,
+       "Medium": 0,
+       "Low": 0,
+       "Remote": 0,
+       "Total": 106
+      }
+     }
+    },
+    {
+     "UpdateName": "tvOS 26.5",
+     "ProductName": "tvOS",
+     "ProductVersion": "26.5",
+     "Build": "",
+     "AllBuilds": [],
+     "ReleaseDate": "2026-05-11T00:00:00Z",
+     "ReleaseType": "OS",
+     "SecurityInfo": "https://support.apple.com/en-us/127118",
+     "SecurityInfoContext": "tvOS 26.5 was released on May 11, 2026. This release addressed 48 security issues. Newer updates are now available, so please check to see if they apply to your devices.",
+     "SupportedDevices": [],
+     "CVEs": {
+      "CVE-2026-1837": {},
+      "CVE-2026-28846": {},
+      "CVE-2026-28847": {},
+      "CVE-2026-28883": {},
+      "CVE-2026-28897": {},
+      "CVE-2026-28901": {},
+      "CVE-2026-28902": {},
+      "CVE-2026-28903": {},
+      "CVE-2026-28904": {},
+      "CVE-2026-28905": {},
+      "CVE-2026-28907": {},
+      "CVE-2026-28913": {}
+     },
+     "ActivelyExploitedCVEs": [],
+     "UniqueCVEsCount": 48,
+     "DaysSincePreviousRelease": 48,
+     "SupersededBy": {
+      "ProductVersion": "26.6",
+      "Build": "23L773",
+      "ReleaseDate": "2026-07-27T00:00:00Z",
+      "DaysLater": 77
+     },
+     "UpdateSummary": {
+      "Priority": "high",
+      "Summary": "Addresses 48 security issues",
+      "Recommendation": "Update to stay secure - security fixes available",
+      "Stats": {
+       "Exploited": 0,
+       "Critical": 0,
+       "High": 0,
+       "Medium": 0,
+       "Low": 0,
+       "Remote": 0,
+       "Total": 48
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "Devices": {
+  "AppleTV11,1": {
+   "MarketingName": "Apple TV 4K (2nd generation)"
+  },
+  "AppleTV14,1": {
+   "MarketingName": "Apple TV 4K (3rd generation) Wi-Fi + Ethernet"
+  },
+  "AppleTV18,1": {
+   "MarketingName": "AppleTV18,1"
+  },
+  "AppleTV5,3": {
+   "MarketingName": "Apple TV HD (4th generation)"
+  },
+  "AppleTV6,2": {
+   "MarketingName": "Apple TV 4K (1st generation)"
+  }
+ },
+ "CVEDetails": {
+  "CVE-2026-111497": {
+   "Exploited": true,
+   "ExploitedSources": [
+    "KEV"
+   ],
+   "Apple": {
+    "Advisory": "APPLE-SA-149721",
+    "Component": "brotli",
+    "Impact": "Processing maliciously crafted input may lead to memory corruption",
+    "Description": "An out-of-bounds write issue was addressed with improved input validation.",
+    "AvailableFor": "Apple TV 4K 2nd generation and later"
+   },
+   "KEV": {
+    "DateAdded": "2026-10-27",
+    "DueDate": "2026-11-10",
+    "KnownRansomwareCampaignUse": "Unknown",
+    "VendorProject": "Google",
+    "Product": "Brotli"
+   }
+  },
+  "CVE-2026-112416": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149524",
+    "Component": "AppleAVD",
+    "Impact": "Processing a maliciously crafted video file may lead to unexpected app termination",
+    "Description": "An out-of-bounds write issue was addressed with improved bounds checking.",
+    "AvailableFor": "Apple TV 4K 2nd generation and later"
+   }
+  },
+  "CVE-2026-112425": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149524",
+    "Component": "SceneKit",
+    "Impact": "Processing a 3D model may result in disclosure of process memory",
+    "Description": "An out-of-bounds read was addressed with improved bounds checking.",
+    "AvailableFor": "Apple TV 4K 2nd generation and later"
+   }
+  },
+  "CVE-2026-112432": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149524",
+    "Component": "FontParser",
+    "Impact": "An app may be able to access sensitive user data",
+    "Description": "A logging issue was addressed with improved data redaction.",
+    "AvailableFor": "Apple TV 4K 2nd generation and later"
+   }
+  },
+  "CVE-2026-112446": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149524",
+    "Component": "Accounts",
+    "Impact": "An app may be able to access sensitive user data",
+    "Description": "This issue was addressed with additional entitlement checks.",
+    "AvailableFor": "Apple TV 4K 2nd generation and later"
+   }
+  },
+  "CVE-2026-112454": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149524",
+    "Component": "AppleAVD",
+    "Impact": "Processing a maliciously crafted video file may lead to unexpected app termination or corrupt process memory",
+    "Description": "The issue was addressed with improved memory handling.",
+    "AvailableFor": "Apple TV 4K 2nd generation and later"
+   }
+  },
+  "CVE-2026-112455": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149524",
+    "Component": "Shortcuts",
+    "Impact": "An app may be able to access sensitive user data",
+    "Description": "An authorization issue was addressed with improved state management.",
+    "AvailableFor": "Apple TV 4K 2nd generation and later"
+   }
+  },
+  "CVE-2026-112459": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149524",
+    "Component": "IOMobileFrameBuffer",
+    "Impact": "An app may be able to cause unexpected system termination or corrupt kernel memory",
+    "Description": "A race condition was addressed with improved state handling.",
+    "AvailableFor": "Apple TV 4K 2nd generation and later"
+   }
+  },
+  "CVE-2026-112464": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149524",
+    "Component": "SceneKit",
+    "Impact": "Processing a maliciously crafted file may lead to heap corruption",
+    "Description": "An out-of-bounds write issue was addressed with improved input validation.",
+    "AvailableFor": "Apple TV 4K 2nd generation and later"
+   }
+  },
+  "CVE-2026-112466": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149524",
+    "Component": "AVEVideoEncoder",
+    "Impact": "An app may be able to cause unexpected system termination or read kernel memory",
+    "Description": "An out-of-bounds read was addressed with improved input validation.",
+    "AvailableFor": "Apple TV 4K 2nd generation and later"
+   }
+  },
+  "CVE-2026-112468": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149524",
+    "Component": "AVEVideoEncoder",
+    "Impact": "An app may be able to cause unexpected system termination or corrupt kernel memory",
+    "Description": "An out-of-bounds write issue was addressed with improved bounds checking.",
+    "AvailableFor": "Apple TV 4K 2nd generation and later"
+   }
+  },
+  "CVE-2026-112469": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149524",
+    "Component": "AVEVideoEncoder",
+    "Impact": "An app may be able to cause unexpected system termination or corrupt kernel memory",
+    "Description": "An out-of-bounds write issue was addressed with improved bounds checking.",
+    "AvailableFor": "Apple TV 4K 2nd generation and later"
+   }
+  },
+  "CVE-2026-112608": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149036",
+    "Component": "Core Bluetooth",
+    "Impact": "Processing a maliciously crafted Bluetooth packet may result in disclosure of process memory",
+    "Description": "An out-of-bounds read was addressed with improved bounds checking.",
+    "AvailableFor": "Apple TV 4K 2nd generation and later"
+   }
+  },
+  "CVE-2026-113963": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149721",
+    "Component": "App Intents",
+    "Impact": "An app may be able to access sensitive user data",
+    "Description": "An authorization issue was addressed with improved state management.",
+    "AvailableFor": "Apple TV 4K 2nd generation and later"
+   }
+  },
+  "CVE-2026-113964": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149721",
+    "Component": "CoreUtils",
+    "Impact": "An attacker in Bluetooth range may be able to bypass the rate limit on pairing code attempts and pair with a device without user interaction",
+    "Description": "A logic issue was addressed with improved state management.",
+    "AvailableFor": "Apple TV 4K 2nd generation and later"
+   }
+  },
+  "CVE-2026-113965": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149721",
+    "Component": "CoreUtils",
+    "Impact": "A malicious Bluetooth device may be able to establish a pairing without user interaction",
+    "Description": "This issue was addressed with improved checks.",
+    "AvailableFor": "Apple TV 4K 2nd generation and later"
+   }
+  },
+  "CVE-2026-113968": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149721",
+    "Component": "AirPlay",
+    "Impact": "An attacker in Bluetooth range may be able to bypass the rate limit on pairing code attempts",
+    "Description": "A logic issue was addressed with improved state management.",
+    "AvailableFor": "Apple TV 4K 2nd generation and later"
+   }
+  },
+  "CVE-2026-113969": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149721",
+    "Component": "rapportd",
+    "Impact": "An attacker on the same network may be able to bypass the rate limit on AirPlay pairing code attempts",
+    "Description": "A logic issue was addressed with improved state management.",
+    "AvailableFor": "Apple TV 4K 2nd generation and later"
+   }
+  },
+  "CVE-2026-113970": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149721",
+    "Component": "Bluetooth",
+    "Impact": "An attacker in Bluetooth range may be able to corrupt process memory",
+    "Description": "A use-after-free issue was addressed with improved memory management.",
+    "AvailableFor": "Apple TV 4K 2nd generation and later"
+   }
+  },
+  "CVE-2026-28935": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149036",
+    "Component": "Kernel",
+    "Impact": "An app may be able to cause unexpected system termination or corrupt kernel memory",
+    "Description": "The issue was addressed with improved memory handling.",
+    "AvailableFor": "Apple TV 4K 2nd generation and later"
+   }
+  },
+  "CVE-2026-28966": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149036",
+    "Component": "RealityKit",
+    "Impact": "Processing a maliciously crafted file may lead to unexpected app termination",
+    "Description": "An out-of-bounds write issue was addressed with improved bounds checking.",
+    "AvailableFor": "Apple TV 4K 2nd generation and later"
+   }
+  },
+  "CVE-2026-28968": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149036",
+    "Component": "Kernel",
+    "Impact": "An app may be able to cause unexpected system termination or corrupt kernel memory",
+    "Description": "An out-of-bounds write issue was addressed with improved bounds checking.",
+    "AvailableFor": "Apple TV 4K 2nd generation and later"
+   }
+  },
+  "CVE-2026-28969": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149036",
+    "Component": "IOKit",
+    "Impact": "An app may be able to cause unexpected system termination",
+    "Description": "A use after free issue was addressed with improved memory management.",
+    "AvailableFor": "Apple TV 4K 2nd generation and later"
+   }
+  },
+  "CVE-2026-43664": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149036",
+    "Component": "Accessibility",
+    "Impact": "An app may be able to access sensitive user data",
+    "Description": "This issue was addressed with improved data protection.",
+    "AvailableFor": "Apple TV 4K 2nd generation and later"
+   }
+  },
+  "CVE-2026-43686": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149036",
+    "Component": "Kernel",
+    "Impact": "Connecting to a malicious NFS server may lead to kernel memory corruption",
+    "Description": "A use-after-free issue was addressed with improved memory management.",
+    "AvailableFor": "Apple TV 4K 2nd generation and later"
+   }
+  },
+  "CVE-2026-43687": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149036",
+    "Component": "Kernel",
+    "Impact": "Connecting to a malicious NFS server may disclose kernel memory",
+    "Description": "The issue was addressed with improved memory handling.",
+    "AvailableFor": "Apple TV 4K 2nd generation and later"
+   }
+  },
+  "CVE-2026-43695": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149036",
+    "Component": "NetworkExtension",
+    "Impact": "An app may be able to access sensitive user data",
+    "Description": "An authorization issue was addressed with improved state management.",
+    "AvailableFor": "Apple TV 4K 2nd generation and later"
+   }
+  },
+  "CVE-2026-43737": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149036",
+    "Component": "CoreMotion",
+    "Impact": "An app may be able to access motion data from headphones without user consent",
+    "Description": "An authorization issue was addressed with improved validation.",
+    "AvailableFor": "Apple TV 4K 2nd generation and later"
+   }
+  },
+  "CVE-2026-43785": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149036",
+    "Component": "File Bookmark",
+    "Impact": "An app may be able to modify a file it only had permission to read",
+    "Description": "A permissions issue was addressed with additional restrictions.",
+    "AvailableFor": "Apple TV 4K 2nd generation and later"
+   }
+  },
+  "CVE-2026-43794": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149036",
+    "Component": "WebKit",
+    "Impact": "Processing maliciously crafted web content may lead to memory corruption",
+    "Description": "A memory corruption issue was addressed with improved memory handling.",
+    "AvailableFor": "Apple TV 4K 2nd generation and later"
+   }
+  }
+ }
+}

@@ -1,0 +1,1727 @@
+{
+ "SchemaVersion": "2026.11.15.1",
+ "Version": "2.0",
+ "UpdateHash": "326dbfb7db9b615554cf29fc3c7f2923c3b8fca4985800a8c95f004d5c734dae",
+ "LastCheck": "2026-12-14T01:00:39.543812431+00:00",
+ "OSVersions": [
+  {
+   "OSVersion": "27",
+   "Latest": {
+    "UpdateName": "iOS 27.2.1 and iPadOS 27.2.1",
+    "ProductName": "iOS and iPadOS",
+    "ProductVersion": "27.2.1",
+    "Build": "24B92034",
+    "AllBuilds": [
+     "24B92034",
+     "24B9156",
+     "24B91034",
+     "24B8156",
+     "24B6156",
+     "24B156"
+    ],
+    "ReleaseDate": "2026-11-09T00:00:00Z",
+    "ExpirationDate": "2027-03-14",
+    "ReleaseType": "OS",
+    "SecurityInfo": "https://support.apple.com/en-us/149715",
+    "SecurityInfoContext": "iOS has been updated to version 27.2.1, released on November 09, 2026. This update addresses 9 security issues (including one exploited in other products, per CISA KEV) and is the most recent approved version.",
+    "SupportedDevices": [
+     "iPad12,1",
+     "iPad12,2",
+     "iPad13,1",
+     "iPad13,10",
+     "iPad13,11",
+     "iPad13,16",
+     "iPad13,17",
+     "iPad13,18",
+     "iPad13,19",
+     "iPad13,2",
+     "iPad13,4",
+     "iPad13,5",
+     "iPad13,6",
+     "iPad13,7",
+     "iPad13,8",
+     "iPad13,9",
+     "iPad14,1",
+     "iPad14,10",
+     "iPad14,11",
+     "iPad14,2",
+     "iPad14,3",
+     "iPad14,4",
+     "iPad14,5",
+     "iPad14,6",
+     "iPad14,8",
+     "iPad14,9",
+     "iPad15,3",
+     "iPad15,4",
+     "iPad15,5",
+     "iPad15,6",
+     "iPad15,7",
+     "iPad15,8",
+     "iPad16,1",
+     "iPad16,10",
+     "iPad16,11",
+     "iPad16,2",
+     "iPad16,3",
+     "iPad16,4",
+     "iPad16,5",
+     "iPad16,6",
+     "iPad16,8",
+     "iPad16,9",
+     "iPad17,1",
+     "iPad17,2",
+     "iPad17,3",
+     "iPad17,4",
+     "iPad19,1",
+     "iPad19,2",
+     "iPad8,10",
+     "iPad8,11",
+     "iPad8,12",
+     "iPad8,9",
+     "iPhone12,1",
+     "iPhone12,3",
+     "iPhone12,5",
+     "iPhone12,8",
+     "iPhone13,1",
+     "iPhone13,2",
+     "iPhone13,3",
+     "iPhone13,4",
+     "iPhone14,2",
+     "iPhone14,3",
+     "iPhone14,4",
+     "iPhone14,5",
+     "iPhone14,6",
+     "iPhone14,7",
+     "iPhone14,8",
+     "iPhone15,2",
+     "iPhone15,3",
+     "iPhone15,4",
+     "iPhone15,5",
+     "iPhone16,1",
+     "iPhone16,2",
+     "iPhone17,1",
+     "iPhone17,2",
+     "iPhone17,3",
+     "iPhone17,4",
+     "iPhone17,5",
+     "iPhone18,1",
+     "iPhone18,2",
+     "iPhone18,3",
+     "iPhone18,4",
+     "iPhone18,5",
+     "iPhone19,2",
+     "iPhone19,3",
+     "iPhone19,4",
+     "iPhone19,7"
+    ],
+    "CVEs": {
+     "CVE-2026-111497": {
+      "NISTURL": "https://nvd.nist.gov/vuln/detail/CVE-2026-111497",
+      "ActivelyExploited": true,
+      "InKEV": true
+     },
+     "CVE-2026-113960": {},
+     "CVE-2026-113961": {},
+     "CVE-2026-113963": {},
+     "CVE-2026-113964": {},
+     "CVE-2026-113965": {},
+     "CVE-2026-113968": {},
+     "CVE-2026-113969": {},
+     "CVE-2026-113970": {}
+    },
+    "ActivelyExploitedCVEs": [
+     "CVE-2026-111497"
+    ],
+    "UniqueCVEsCount": 9,
+    "DaysSincePreviousRelease": 14,
+    "DeviceScope": "universal",
+    "UpdateSummary": {
+     "Priority": "high",
+     "Summary": "Fixes 1 vulnerability exploited in other products (CISA KEV: Google Brotli)",
+     "Recommendation": "Update soon - Apple reports no attacks on iOS",
+     "Stats": {
+      "Exploited": 1,
+      "ExploitedElsewhere": 1,
+      "Critical": 0,
+      "High": 0,
+      "Medium": 0,
+      "Low": 0,
+      "Remote": 0,
+      "Total": 9
+     }
+    },
+    "Advisory": {
+     "Severity": "Medium",
+     "URL": "https://support.apple.com/en-us/149715"
+    }
+   },
+   "SecurityReleases": [
+    {
+     "UpdateName": "iOS 27.2.1 and iPadOS 27.2.1",
+     "ProductName": "iOS and iPadOS",
+     "ProductVersion": "27.2.1",
+     "Build": "24B92034",
+     "AllBuilds": [
+      "24B92034",
+      "24B9156",
+      "24B91034",
+      "24B8156",
+      "24B6156",
+      "24B156"
+     ],
+     "ReleaseDate": "2026-11-09T00:00:00Z",
+     "ExpirationDate": "2027-03-14",
+     "ReleaseType": "OS",
+     "SecurityInfo": "https://support.apple.com/en-us/149715",
+     "SecurityInfoContext": "iOS has been updated to version 27.2.1, released on November 09, 2026. This update addresses 9 security issues (including one exploited in other products, per CISA KEV) and is the most recent approved version.",
+     "SupportedDevices": [
+      "iPad12,1",
+      "iPad12,2",
+      "iPad13,1",
+      "iPad13,10",
+      "iPad13,11",
+      "iPad13,16",
+      "iPad13,17",
+      "iPad13,18",
+      "iPad13,19",
+      "iPad13,2",
+      "iPad13,4",
+      "iPad13,5",
+      "iPad13,6",
+      "iPad13,7",
+      "iPad13,8",
+      "iPad13,9",
+      "iPad14,1",
+      "iPad14,10",
+      "iPad14,11",
+      "iPad14,2",
+      "iPad14,3",
+      "iPad14,4",
+      "iPad14,5",
+      "iPad14,6",
+      "iPad14,8",
+      "iPad14,9",
+      "iPad15,3",
+      "iPad15,4",
+      "iPad15,5",
+      "iPad15,6",
+      "iPad15,7",
+      "iPad15,8",
+      "iPad16,1",
+      "iPad16,10",
+      "iPad16,11",
+      "iPad16,2",
+      "iPad16,3",
+      "iPad16,4",
+      "iPad16,5",
+      "iPad16,6",
+      "iPad16,8",
+      "iPad16,9",
+      "iPad17,1",
+      "iPad17,2",
+      "iPad17,3",
+      "iPad17,4",
+      "iPad19,1",
+      "iPad19,2",
+      "iPad8,10",
+      "iPad8,11",
+      "iPad8,12",
+      "iPad8,9",
+      "iPhone12,1",
+      "iPhone12,3",
+      "iPhone12,5",
+      "iPhone12,8",
+      "iPhone13,1",
+      "iPhone13,2",
+      "iPhone13,3",
+      "iPhone13,4",
+      "iPhone14,2",
+      "iPhone14,3",
+      "iPhone14,4",
+      "iPhone14,5",
+      "iPhone14,6",
+      "iPhone14,7",
+      "iPhone14,8",
+      "iPhone15,2",
+      "iPhone15,3",
+      "iPhone15,4",
+      "iPhone15,5",
+      "iPhone16,1",
+      "iPhone16,2",
+      "iPhone17,1",
+      "iPhone17,2",
+      "iPhone17,3",
+      "iPhone17,4",
+      "iPhone17,5",
+      "iPhone18,1",
+      "iPhone18,2",
+      "iPhone18,3",
+      "iPhone18,4",
+      "iPhone18,5",
+      "iPhone19,2",
+      "iPhone19,3",
+      "iPhone19,4",
+      "iPhone19,7"
+     ],
+     "CVEs": {
+      "CVE-2026-111497": {
+       "NISTURL": "https://nvd.nist.gov/vuln/detail/CVE-2026-111497",
+       "ActivelyExploited": true,
+       "InKEV": true
+      },
+      "CVE-2026-113960": {},
+      "CVE-2026-113961": {},
+      "CVE-2026-113963": {},
+      "CVE-2026-113964": {},
+      "CVE-2026-113965": {},
+      "CVE-2026-113968": {},
+      "CVE-2026-113969": {},
+      "CVE-2026-113970": {}
+     },
+     "ActivelyExploitedCVEs": [
+      "CVE-2026-111497"
+     ],
+     "UniqueCVEsCount": 9,
+     "DaysSincePreviousRelease": 14,
+     "DeviceScope": "universal",
+     "UpdateSummary": {
+      "Priority": "high",
+      "Summary": "Fixes 1 vulnerability exploited in other products (CISA KEV: Google Brotli)",
+      "Recommendation": "Update soon - Apple reports no attacks on iOS",
+      "Stats": {
+       "Exploited": 1,
+       "ExploitedElsewhere": 1,
+       "Critical": 0,
+       "High": 0,
+       "Medium": 0,
+       "Low": 0,
+       "Remote": 0,
+       "Total": 9
+      }
+     },
+     "Advisory": {
+      "Severity": "Medium",
+      "URL": "https://support.apple.com/en-us/149715"
+     }
+    },
+    {
+     "UpdateName": "iOS 27.2 and iPadOS 27.2",
+     "ProductName": "iOS and iPadOS",
+     "ProductVersion": "27.2",
+     "Build": "24B92020",
+     "AllBuilds": [
+      "24B92020",
+      "24B9120",
+      "24B91020",
+      "24B8120",
+      "24B6119",
+      "24B120",
+      "24B119"
+     ],
+     "ReleaseDate": "2026-10-26T00:00:00Z",
+     "ExpirationDate": "2027-02-07",
+     "ReleaseType": "OS",
+     "SecurityInfo": "https://support.apple.com/en-us/149230",
+     "SecurityInfoContext": "iOS 27.2 was released on October 26, 2026. This release addressed 172 security issues. Newer updates are now available, so please check to see if they apply to your devices.",
+     "SupportedDevices": [
+      "iPad12,1",
+      "iPad12,2",
+      "iPad13,1",
+      "iPad13,10",
+      "iPad13,11",
+      "iPad13,16",
+      "iPad13,17",
+      "iPad13,18",
+      "iPad13,19",
+      "iPad13,2",
+      "iPad13,4",
+      "iPad13,5",
+      "iPad13,6",
+      "iPad13,7",
+      "iPad13,8",
+      "iPad13,9",
+      "iPad14,1",
+      "iPad14,10",
+      "iPad14,11",
+      "iPad14,2",
+      "iPad14,3",
+      "iPad14,4",
+      "iPad14,5",
+      "iPad14,6",
+      "iPad14,8",
+      "iPad14,9",
+      "iPad15,3",
+      "iPad15,4",
+      "iPad15,5",
+      "iPad15,6",
+      "iPad15,7",
+      "iPad15,8",
+      "iPad16,1",
+      "iPad16,10",
+      "iPad16,11",
+      "iPad16,2",
+      "iPad16,3",
+      "iPad16,4",
+      "iPad16,5",
+      "iPad16,6",
+      "iPad16,8",
+      "iPad16,9",
+      "iPad17,1",
+      "iPad17,2",
+      "iPad17,3",
+      "iPad17,4",
+      "iPad19,1",
+      "iPad19,2",
+      "iPad8,10",
+      "iPad8,11",
+      "iPad8,12",
+      "iPad8,9",
+      "iPhone12,1",
+      "iPhone12,3",
+      "iPhone12,5",
+      "iPhone12,8",
+      "iPhone13,1",
+      "iPhone13,2",
+      "iPhone13,3",
+      "iPhone13,4",
+      "iPhone14,2",
+      "iPhone14,3",
+      "iPhone14,4",
+      "iPhone14,5",
+      "iPhone14,6",
+      "iPhone14,7",
+      "iPhone14,8",
+      "iPhone15,2",
+      "iPhone15,3",
+      "iPhone15,4",
+      "iPhone15,5",
+      "iPhone16,1",
+      "iPhone16,2",
+      "iPhone17,1",
+      "iPhone17,2",
+      "iPhone17,3",
+      "iPhone17,4",
+      "iPhone17,5",
+      "iPhone18,1",
+      "iPhone18,2",
+      "iPhone18,3",
+      "iPhone18,4",
+      "iPhone18,5",
+      "iPhone19,2",
+      "iPhone19,3",
+      "iPhone19,4",
+      "iPhone19,7"
+     ],
+     "CVEs": {
+      "CVE-2022-26704": {},
+      "CVE-2026-112413": {},
+      "CVE-2026-112414": {},
+      "CVE-2026-112415": {},
+      "CVE-2026-112416": {},
+      "CVE-2026-112423": {},
+      "CVE-2026-112425": {},
+      "CVE-2026-112432": {},
+      "CVE-2026-112446": {},
+      "CVE-2026-112449": {},
+      "CVE-2026-112454": {},
+      "CVE-2026-112455": {}
+     },
+     "ActivelyExploitedCVEs": [],
+     "UniqueCVEsCount": 172,
+     "DaysSincePreviousRelease": 3,
+     "DeviceScope": "universal",
+     "SupersededBy": {
+      "ProductVersion": "27.2.1",
+      "Build": "24B92034",
+      "ReleaseDate": "2026-11-09T00:00:00Z",
+      "DaysLater": 14
+     },
+     "UpdateSummary": {
+      "Priority": "high",
+      "Summary": "Addresses 172 security issues",
+      "Recommendation": "Update to stay secure - security fixes available",
+      "Stats": {
+       "Exploited": 0,
+       "Critical": 0,
+       "High": 0,
+       "Medium": 0,
+       "Low": 0,
+       "Remote": 0,
+       "Total": 172
+      }
+     },
+     "Advisory": {
+      "Severity": "Medium",
+      "URL": "https://support.apple.com/en-us/149230"
+     }
+    },
+    {
+     "UpdateName": "iOS 27.1",
+     "ProductName": "iOS and iPadOS",
+     "ProductVersion": "27.1",
+     "Build": "24A95425",
+     "AllBuilds": [
+      "24A95425",
+      "24A94425"
+     ],
+     "ReleaseDate": "2026-10-23T00:00:00Z",
+     "ExpirationDate": "2027-01-24",
+     "ReleaseType": "OS",
+     "SecurityInfo": "https://support.apple.com/en-us/100100",
+     "SecurityInfoContext": "iOS 27.1 was released on October 23, 2026. This update has no published CVE entries. Newer updates are now available, so please check to see if they apply to your devices.",
+     "SupportedDevices": [
+      "iPhone19,4"
+     ],
+     "CVEs": {},
+     "ActivelyExploitedCVEs": [],
+     "UniqueCVEsCount": 0,
+     "DaysSincePreviousRelease": 25,
+     "DeviceScope": "device-specific",
+     "SupersededBy": {
+      "ProductVersion": "27.2",
+      "Build": "24B92020",
+      "ReleaseDate": "2026-10-26T00:00:00Z",
+      "DaysLater": 3
+     },
+     "MergedInto": {
+      "ProductVersion": "27.2",
+      "Build": "24B92020",
+      "ReleaseDate": "2026-10-26T00:00:00Z",
+      "DaysLater": 3
+     },
+     "UpdateSummary": {
+      "Priority": "low",
+      "Summary": "Maintenance update with no published CVE entries",
+      "Recommendation": "Update recommended - may include unpublished security improvements",
+      "Stats": {
+       "Exploited": 0,
+       "Critical": 0,
+       "High": 0,
+       "Medium": 0,
+       "Low": 0,
+       "Remote": 0,
+       "Total": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "OSVersion": "26",
+   "Latest": {
+    "UpdateName": "iOS 26.7.3 and iPadOS 26.7.3",
+    "ProductName": "iOS and iPadOS",
+    "ProductVersion": "26.7.3",
+    "Build": "23H6131",
+    "AllBuilds": [
+     "23H6131",
+     "23H131"
+    ],
+    "ReleaseDate": "2026-11-09T00:00:00Z",
+    "ExpirationDate": "2027-03-14",
+    "ReleaseType": "OS",
+    "SecurityInfo": "https://support.apple.com/en-us/149716",
+    "SecurityInfoContext": "iOS has been updated to version 26.7.3, released on November 09, 2026. This update addresses 8 security issues (including one exploited in other products, per CISA KEV) and is the most recent approved version.",
+    "SupportedDevices": [
+     "iPad11,1",
+     "iPad11,2",
+     "iPad11,3",
+     "iPad11,4",
+     "iPad11,6",
+     "iPad11,7",
+     "iPad12,1",
+     "iPad12,2",
+     "iPad13,1",
+     "iPad13,10",
+     "iPad13,11",
+     "iPad13,16",
+     "iPad13,17",
+     "iPad13,18",
+     "iPad13,19",
+     "iPad13,2",
+     "iPad13,4",
+     "iPad13,5",
+     "iPad13,6",
+     "iPad13,7",
+     "iPad13,8",
+     "iPad13,9",
+     "iPad14,1",
+     "iPad14,10",
+     "iPad14,11",
+     "iPad14,2",
+     "iPad14,3",
+     "iPad14,4",
+     "iPad14,5",
+     "iPad14,6",
+     "iPad14,8",
+     "iPad14,9",
+     "iPad15,3",
+     "iPad15,4",
+     "iPad15,5",
+     "iPad15,6",
+     "iPad15,7",
+     "iPad15,8",
+     "iPad16,1",
+     "iPad16,10",
+     "iPad16,11",
+     "iPad16,2",
+     "iPad16,3",
+     "iPad16,4",
+     "iPad16,5",
+     "iPad16,6",
+     "iPad16,8",
+     "iPad16,9",
+     "iPad17,1",
+     "iPad17,2",
+     "iPad17,3",
+     "iPad17,4",
+     "iPad8,1",
+     "iPad8,10",
+     "iPad8,11",
+     "iPad8,12",
+     "iPad8,2",
+     "iPad8,3",
+     "iPad8,4",
+     "iPad8,5",
+     "iPad8,6",
+     "iPad8,7",
+     "iPad8,8",
+     "iPad8,9",
+     "iPhone12,1",
+     "iPhone12,3",
+     "iPhone12,5",
+     "iPhone12,8",
+     "iPhone13,1",
+     "iPhone13,2",
+     "iPhone13,3",
+     "iPhone13,4",
+     "iPhone14,2",
+     "iPhone14,3",
+     "iPhone14,4",
+     "iPhone14,5",
+     "iPhone14,6",
+     "iPhone14,7",
+     "iPhone14,8",
+     "iPhone15,2",
+     "iPhone15,3",
+     "iPhone15,4",
+     "iPhone15,5",
+     "iPhone16,1",
+     "iPhone16,2",
+     "iPhone17,1",
+     "iPhone17,2",
+     "iPhone17,3",
+     "iPhone17,4",
+     "iPhone17,5",
+     "iPhone18,1",
+     "iPhone18,2",
+     "iPhone18,3",
+     "iPhone18,4",
+     "iPhone18,5"
+    ],
+    "CVEs": {
+     "CVE-2026-111497": {
+      "NISTURL": "https://nvd.nist.gov/vuln/detail/CVE-2026-111497",
+      "ActivelyExploited": true,
+      "InKEV": true
+     },
+     "CVE-2026-113960": {},
+     "CVE-2026-113961": {},
+     "CVE-2026-113964": {},
+     "CVE-2026-113965": {},
+     "CVE-2026-113968": {},
+     "CVE-2026-113969": {},
+     "CVE-2026-113970": {}
+    },
+    "ActivelyExploitedCVEs": [
+     "CVE-2026-111497"
+    ],
+    "UniqueCVEsCount": 8,
+    "DaysSincePreviousRelease": 14,
+    "DeviceScope": "universal",
+    "UpdateSummary": {
+     "Priority": "high",
+     "Summary": "Fixes 1 vulnerability exploited in other products (CISA KEV: Google Brotli)",
+     "Recommendation": "Update soon - Apple reports no attacks on iOS",
+     "Stats": {
+      "Exploited": 1,
+      "ExploitedElsewhere": 1,
+      "Critical": 0,
+      "High": 0,
+      "Medium": 0,
+      "Low": 0,
+      "Remote": 0,
+      "Total": 8
+     }
+    },
+    "Advisory": {
+     "Severity": "Medium",
+     "URL": "https://support.apple.com/en-us/149716"
+    }
+   },
+   "SecurityReleases": [
+    {
+     "UpdateName": "iOS 26.7.3 and iPadOS 26.7.3",
+     "ProductName": "iOS and iPadOS",
+     "ProductVersion": "26.7.3",
+     "Build": "23H6131",
+     "AllBuilds": [
+      "23H6131",
+      "23H131"
+     ],
+     "ReleaseDate": "2026-11-09T00:00:00Z",
+     "ExpirationDate": "2027-03-14",
+     "ReleaseType": "OS",
+     "SecurityInfo": "https://support.apple.com/en-us/149716",
+     "SecurityInfoContext": "iOS has been updated to version 26.7.3, released on November 09, 2026. This update addresses 8 security issues (including one exploited in other products, per CISA KEV) and is the most recent approved version.",
+     "SupportedDevices": [
+      "iPad11,1",
+      "iPad11,2",
+      "iPad11,3",
+      "iPad11,4",
+      "iPad11,6",
+      "iPad11,7",
+      "iPad12,1",
+      "iPad12,2",
+      "iPad13,1",
+      "iPad13,10",
+      "iPad13,11",
+      "iPad13,16",
+      "iPad13,17",
+      "iPad13,18",
+      "iPad13,19",
+      "iPad13,2",
+      "iPad13,4",
+      "iPad13,5",
+      "iPad13,6",
+      "iPad13,7",
+      "iPad13,8",
+      "iPad13,9",
+      "iPad14,1",
+      "iPad14,10",
+      "iPad14,11",
+      "iPad14,2",
+      "iPad14,3",
+      "iPad14,4",
+      "iPad14,5",
+      "iPad14,6",
+      "iPad14,8",
+      "iPad14,9",
+      "iPad15,3",
+      "iPad15,4",
+      "iPad15,5",
+      "iPad15,6",
+      "iPad15,7",
+      "iPad15,8",
+      "iPad16,1",
+      "iPad16,10",
+      "iPad16,11",
+      "iPad16,2",
+      "iPad16,3",
+      "iPad16,4",
+      "iPad16,5",
+      "iPad16,6",
+      "iPad16,8",
+      "iPad16,9",
+      "iPad17,1",
+      "iPad17,2",
+      "iPad17,3",
+      "iPad17,4",
+      "iPad8,1",
+      "iPad8,10",
+      "iPad8,11",
+      "iPad8,12",
+      "iPad8,2",
+      "iPad8,3",
+      "iPad8,4",
+      "iPad8,5",
+      "iPad8,6",
+      "iPad8,7",
+      "iPad8,8",
+      "iPad8,9",
+      "iPhone12,1",
+      "iPhone12,3",
+      "iPhone12,5",
+      "iPhone12,8",
+      "iPhone13,1",
+      "iPhone13,2",
+      "iPhone13,3",
+      "iPhone13,4",
+      "iPhone14,2",
+      "iPhone14,3",
+      "iPhone14,4",
+      "iPhone14,5",
+      "iPhone14,6",
+      "iPhone14,7",
+      "iPhone14,8",
+      "iPhone15,2",
+      "iPhone15,3",
+      "iPhone15,4",
+      "iPhone15,5",
+      "iPhone16,1",
+      "iPhone16,2",
+      "iPhone17,1",
+      "iPhone17,2",
+      "iPhone17,3",
+      "iPhone17,4",
+      "iPhone17,5",
+      "iPhone18,1",
+      "iPhone18,2",
+      "iPhone18,3",
+      "iPhone18,4",
+      "iPhone18,5"
+     ],
+     "CVEs": {
+      "CVE-2026-111497": {
+       "NISTURL": "https://nvd.nist.gov/vuln/detail/CVE-2026-111497",
+       "ActivelyExploited": true,
+       "InKEV": true
+      },
+      "CVE-2026-113960": {},
+      "CVE-2026-113961": {},
+      "CVE-2026-113964": {},
+      "CVE-2026-113965": {},
+      "CVE-2026-113968": {},
+      "CVE-2026-113969": {},
+      "CVE-2026-113970": {}
+     },
+     "ActivelyExploitedCVEs": [
+      "CVE-2026-111497"
+     ],
+     "UniqueCVEsCount": 8,
+     "DaysSincePreviousRelease": 14,
+     "DeviceScope": "universal",
+     "UpdateSummary": {
+      "Priority": "high",
+      "Summary": "Fixes 1 vulnerability exploited in other products (CISA KEV: Google Brotli)",
+      "Recommendation": "Update soon - Apple reports no attacks on iOS",
+      "Stats": {
+       "Exploited": 1,
+       "ExploitedElsewhere": 1,
+       "Critical": 0,
+       "High": 0,
+       "Medium": 0,
+       "Low": 0,
+       "Remote": 0,
+       "Total": 8
+      }
+     },
+     "Advisory": {
+      "Severity": "Medium",
+      "URL": "https://support.apple.com/en-us/149716"
+     }
+    },
+    {
+     "UpdateName": "iOS 26.7.2 and iPadOS 26.7.2",
+     "ProductName": "iOS and iPadOS",
+     "ProductVersion": "26.7.2",
+     "Build": "23H6128",
+     "AllBuilds": [
+      "23H6128",
+      "23H128"
+     ],
+     "ReleaseDate": "2026-10-26T00:00:00Z",
+     "ExpirationDate": "2027-02-07",
+     "ReleaseType": "OS",
+     "SecurityInfo": "https://support.apple.com/en-us/149227",
+     "SecurityInfoContext": "iOS 26.7.2 was released on October 26, 2026. This release addressed 138 security issues. Newer updates are now available, so please check to see if they apply to your devices.",
+     "SupportedDevices": [
+      "iPad11,1",
+      "iPad11,2",
+      "iPad11,3",
+      "iPad11,4",
+      "iPad11,6",
+      "iPad11,7",
+      "iPad12,1",
+      "iPad12,2",
+      "iPad13,1",
+      "iPad13,10",
+      "iPad13,11",
+      "iPad13,16",
+      "iPad13,17",
+      "iPad13,18",
+      "iPad13,19",
+      "iPad13,2",
+      "iPad13,4",
+      "iPad13,5",
+      "iPad13,6",
+      "iPad13,7",
+      "iPad13,8",
+      "iPad13,9",
+      "iPad14,1",
+      "iPad14,10",
+      "iPad14,11",
+      "iPad14,2",
+      "iPad14,3",
+      "iPad14,4",
+      "iPad14,5",
+      "iPad14,6",
+      "iPad14,8",
+      "iPad14,9",
+      "iPad15,3",
+      "iPad15,4",
+      "iPad15,5",
+      "iPad15,6",
+      "iPad15,7",
+      "iPad15,8",
+      "iPad16,1",
+      "iPad16,10",
+      "iPad16,11",
+      "iPad16,2",
+      "iPad16,3",
+      "iPad16,4",
+      "iPad16,5",
+      "iPad16,6",
+      "iPad16,8",
+      "iPad16,9",
+      "iPad17,1",
+      "iPad17,2",
+      "iPad17,3",
+      "iPad17,4",
+      "iPad8,1",
+      "iPad8,10",
+      "iPad8,11",
+      "iPad8,12",
+      "iPad8,2",
+      "iPad8,3",
+      "iPad8,4",
+      "iPad8,5",
+      "iPad8,6",
+      "iPad8,7",
+      "iPad8,8",
+      "iPad8,9",
+      "iPhone12,1",
+      "iPhone12,3",
+      "iPhone12,5",
+      "iPhone12,8",
+      "iPhone13,1",
+      "iPhone13,2",
+      "iPhone13,3",
+      "iPhone13,4",
+      "iPhone14,2",
+      "iPhone14,3",
+      "iPhone14,4",
+      "iPhone14,5",
+      "iPhone14,6",
+      "iPhone14,7",
+      "iPhone14,8",
+      "iPhone15,2",
+      "iPhone15,3",
+      "iPhone15,4",
+      "iPhone15,5",
+      "iPhone16,1",
+      "iPhone16,2",
+      "iPhone17,1",
+      "iPhone17,2",
+      "iPhone17,3",
+      "iPhone17,4",
+      "iPhone17,5",
+      "iPhone18,1",
+      "iPhone18,2",
+      "iPhone18,3",
+      "iPhone18,4",
+      "iPhone18,5"
+     ],
+     "CVEs": {
+      "CVE-2019-5598": {},
+      "CVE-2026-112413": {},
+      "CVE-2026-112414": {},
+      "CVE-2026-112415": {},
+      "CVE-2026-112416": {},
+      "CVE-2026-112423": {},
+      "CVE-2026-112425": {},
+      "CVE-2026-112449": {},
+      "CVE-2026-112455": {},
+      "CVE-2026-112456": {},
+      "CVE-2026-112461": {},
+      "CVE-2026-112464": {}
+     },
+     "ActivelyExploitedCVEs": [],
+     "UniqueCVEsCount": 138,
+     "DaysSincePreviousRelease": 28,
+     "DeviceScope": "universal",
+     "SupersededBy": {
+      "ProductVersion": "26.7.3",
+      "Build": "23H6131",
+      "ReleaseDate": "2026-11-09T00:00:00Z",
+      "DaysLater": 14
+     },
+     "UpdateSummary": {
+      "Priority": "high",
+      "Summary": "Addresses 138 security issues",
+      "Recommendation": "Update to stay secure - security fixes available",
+      "Stats": {
+       "Exploited": 0,
+       "Critical": 0,
+       "High": 0,
+       "Medium": 0,
+       "Low": 0,
+       "Remote": 0,
+       "Total": 138
+      }
+     },
+     "Advisory": {
+      "Severity": "Medium",
+      "URL": "https://support.apple.com/en-us/149227"
+     }
+    },
+    {
+     "UpdateName": "iOS 26.7.1 and iPadOS 26.7.1",
+     "ProductName": "iOS and iPadOS",
+     "ProductVersion": "26.7.1",
+     "Build": "23H6030",
+     "AllBuilds": [
+      "23H6030",
+      "23H30"
+     ],
+     "ReleaseDate": "2026-09-28T00:00:00Z",
+     "ExpirationDate": "2027-01-24",
+     "ReleaseType": "OS",
+     "SecurityInfo": "https://support.apple.com/en-us/149226",
+     "SecurityInfoContext": "iOS 26.7.1 was released on September 28, 2026. This release addressed one security issue (including one actively exploited vulnerability). Newer updates are now available, so please check to see if they apply to your devices.",
+     "SupportedDevices": [
+      "iPad11,1",
+      "iPad11,2",
+      "iPad11,3",
+      "iPad11,4",
+      "iPad11,6",
+      "iPad11,7",
+      "iPad12,1",
+      "iPad12,2",
+      "iPad13,1",
+      "iPad13,10",
+      "iPad13,11",
+      "iPad13,16",
+      "iPad13,17",
+      "iPad13,18",
+      "iPad13,19",
+      "iPad13,2",
+      "iPad13,4",
+      "iPad13,5",
+      "iPad13,6",
+      "iPad13,7",
+      "iPad13,8",
+      "iPad13,9",
+      "iPad14,1",
+      "iPad14,10",
+      "iPad14,11",
+      "iPad14,2",
+      "iPad14,3",
+      "iPad14,4",
+      "iPad14,5",
+      "iPad14,6",
+      "iPad14,8",
+      "iPad14,9",
+      "iPad15,3",
+      "iPad15,4",
+      "iPad15,5",
+      "iPad15,6",
+      "iPad15,7",
+      "iPad15,8",
+      "iPad16,1",
+      "iPad16,10",
+      "iPad16,11",
+      "iPad16,2",
+      "iPad16,3",
+      "iPad16,4",
+      "iPad16,5",
+      "iPad16,6",
+      "iPad16,8",
+      "iPad16,9",
+      "iPad17,1",
+      "iPad17,2",
+      "iPad17,3",
+      "iPad17,4",
+      "iPad8,1",
+      "iPad8,10",
+      "iPad8,11",
+      "iPad8,12",
+      "iPad8,2",
+      "iPad8,3",
+      "iPad8,4",
+      "iPad8,5",
+      "iPad8,6",
+      "iPad8,7",
+      "iPad8,8",
+      "iPad8,9",
+      "iPhone12,1",
+      "iPhone12,3",
+      "iPhone12,5",
+      "iPhone12,8",
+      "iPhone13,1",
+      "iPhone13,2",
+      "iPhone13,3",
+      "iPhone13,4",
+      "iPhone14,2",
+      "iPhone14,3",
+      "iPhone14,4",
+      "iPhone14,5",
+      "iPhone14,6",
+      "iPhone14,7",
+      "iPhone14,8",
+      "iPhone15,2",
+      "iPhone15,3",
+      "iPhone15,4",
+      "iPhone15,5",
+      "iPhone16,1",
+      "iPhone16,2",
+      "iPhone17,1",
+      "iPhone17,2",
+      "iPhone17,3",
+      "iPhone17,4",
+      "iPhone17,5",
+      "iPhone18,1",
+      "iPhone18,2",
+      "iPhone18,3",
+      "iPhone18,4",
+      "iPhone18,5"
+     ],
+     "CVEs": {
+      "CVE-2026-86950": {
+       "NISTURL": "https://nvd.nist.gov/vuln/detail/CVE-2026-86950",
+       "ActivelyExploited": true,
+       "InKEV": true,
+       "AppleExploitationNotes": "Apple is aware of a report that this issue may have been exploited in an extremely sophisticated attack against specific targeted individuals on versions of iOS before iOS 27."
+      }
+     },
+     "ActivelyExploitedCVEs": [
+      "CVE-2026-86950"
+     ],
+     "UniqueCVEsCount": 1,
+     "DaysSincePreviousRelease": 14,
+     "DeviceScope": "universal",
+     "SupersededBy": {
+      "ProductVersion": "26.7.2",
+      "Build": "23H6128",
+      "ReleaseDate": "2026-10-26T00:00:00Z",
+      "DaysLater": 28
+     },
+     "UpdateSummary": {
+      "Priority": "critical",
+      "Summary": "Contains 1 actively exploited vulnerability",
+      "Recommendation": "Update immediately - actively exploited vulnerabilities",
+      "Stats": {
+       "Exploited": 1,
+       "Critical": 0,
+       "High": 0,
+       "Medium": 0,
+       "Low": 0,
+       "Remote": 0,
+       "Total": 1
+      }
+     },
+     "Advisory": {
+      "Severity": "High",
+      "URL": "https://support.apple.com/en-us/149226"
+     }
+    }
+   ]
+  }
+ ],
+ "Devices": {
+  "iPad11,1": {
+   "MarketingName": "iPad mini (5th generation) Wi-Fi"
+  },
+  "iPad11,2": {
+   "MarketingName": "iPad mini (5th generation) Wi-Fi + Cellular"
+  },
+  "iPad11,3": {
+   "MarketingName": "iPad Air (3rd generation) Wi-Fi"
+  },
+  "iPad11,4": {
+   "MarketingName": "iPad Air (3rd generation) Wi-Fi + Cellular"
+  },
+  "iPad11,6": {
+   "MarketingName": "iPad (8th generation) Wi-Fi"
+  },
+  "iPad11,7": {
+   "MarketingName": "iPad (8th generation) Wi-Fi + Cellular"
+  },
+  "iPad12,1": {
+   "MarketingName": "iPad (9th generation) Wi-Fi"
+  },
+  "iPad12,2": {
+   "MarketingName": "iPad (9th generation) Wi-Fi + Cellular"
+  },
+  "iPad13,1": {
+   "MarketingName": "iPad Air (4th generation) Wi-Fi"
+  },
+  "iPad13,10": {
+   "MarketingName": "iPad Pro 12.9-inch (5th generation) Wi-Fi + Cellular"
+  },
+  "iPad13,11": {
+   "MarketingName": "iPad Pro 12.9-inch (5th generation) Wi-Fi + Cellular (1 or 2 TB)"
+  },
+  "iPad13,16": {
+   "MarketingName": "iPad Air (5th generation) Wi-Fi"
+  },
+  "iPad13,17": {
+   "MarketingName": "iPad Air (5th generation) Wi-Fi + Cellular"
+  },
+  "iPad13,18": {
+   "MarketingName": "iPad (10th generation) Wi-Fi"
+  },
+  "iPad13,19": {
+   "MarketingName": "iPad (10th generation) Wi-Fi + Cellular"
+  },
+  "iPad13,2": {
+   "MarketingName": "iPad Air (4th generation) Wi-Fi + Cellular"
+  },
+  "iPad13,4": {
+   "MarketingName": "iPad Pro 11-inch (3rd generation) Wi-Fi"
+  },
+  "iPad13,5": {
+   "MarketingName": "iPad Pro 11-inch (3rd generation) Wi-Fi (1 or 2 TB)"
+  },
+  "iPad13,6": {
+   "MarketingName": "iPad Pro 11-inch (3rd generation) Wi-Fi + Cellular"
+  },
+  "iPad13,7": {
+   "MarketingName": "iPad Pro 11-inch (3rd generation) Wi-Fi + Cellular (1 or 2 TB)"
+  },
+  "iPad13,8": {
+   "MarketingName": "iPad Pro 12.9-inch (5th generation) Wi-Fi"
+  },
+  "iPad13,9": {
+   "MarketingName": "iPad Pro 12.9-inch (5th generation) Wi-Fi (1 or 2 TB)"
+  },
+  "iPad14,1": {
+   "MarketingName": "iPad mini (6th generation) Wi-Fi"
+  },
+  "iPad14,10": {
+   "MarketingName": "iPad Air 13-inch (M2) Wi-Fi"
+  },
+  "iPad14,11": {
+   "MarketingName": "iPad Air 13-inch (M2) Wi-Fi + Cellular"
+  },
+  "iPad14,2": {
+   "MarketingName": "iPad mini (6th generation) Wi-Fi + Cellular"
+  },
+  "iPad14,3": {
+   "MarketingName": "iPad Pro 11-inch (4th generation) Wi-Fi"
+  },
+  "iPad14,4": {
+   "MarketingName": "iPad Pro 11-inch (4th generation) Wi-Fi + Cellular"
+  },
+  "iPad14,5": {
+   "MarketingName": "iPad Pro 12.9-inch (6th generation) Wi-Fi"
+  },
+  "iPad14,6": {
+   "MarketingName": "iPad Pro 12.9-inch (6th generation) Wi-Fi + Cellular"
+  },
+  "iPad14,8": {
+   "MarketingName": "iPad Air 11-inch (M2) Wi-Fi"
+  },
+  "iPad14,9": {
+   "MarketingName": "iPad Air 11-inch (M2) Wi-Fi + Cellular"
+  },
+  "iPad15,3": {
+   "MarketingName": "iPad Air 11-inch (M3) Wi-Fi"
+  },
+  "iPad15,4": {
+   "MarketingName": "iPad Air 11-inch (M3) Wi-Fi + Cellular"
+  },
+  "iPad15,5": {
+   "MarketingName": "iPad Air 13-inch (M3) Wi-Fi"
+  },
+  "iPad15,6": {
+   "MarketingName": "iPad Air 13-inch (M3) Wi-Fi + Cellular"
+  },
+  "iPad15,7": {
+   "MarketingName": "iPad (A16) Wi-Fi"
+  },
+  "iPad15,8": {
+   "MarketingName": "iPad (A16) Wi-Fi + Cellular"
+  },
+  "iPad16,1": {
+   "MarketingName": "iPad mini (A17 Pro) Wi-Fi"
+  },
+  "iPad16,10": {
+   "MarketingName": "iPad Air 13-inch (M4) Wi-Fi"
+  },
+  "iPad16,11": {
+   "MarketingName": "iPad Air 13-inch (M4) Wi-Fi + Cellular"
+  },
+  "iPad16,2": {
+   "MarketingName": "iPad mini (A17 Pro) Wi-Fi + Cellular"
+  },
+  "iPad16,3": {
+   "MarketingName": "iPad Pro 11-inch (M4) Wi-Fi"
+  },
+  "iPad16,4": {
+   "MarketingName": "iPad Pro 11-inch (M4) Wi-Fi + Cellular"
+  },
+  "iPad16,5": {
+   "MarketingName": "iPad Pro 13-inch (M4) Wi-Fi"
+  },
+  "iPad16,6": {
+   "MarketingName": "iPad Pro 13-inch (M4) Wi-Fi + Cellular"
+  },
+  "iPad16,8": {
+   "MarketingName": "iPad Air 11-inch (M4) Wi-Fi"
+  },
+  "iPad16,9": {
+   "MarketingName": "iPad Air 11-inch (M4) Wi-Fi + Cellular"
+  },
+  "iPad17,1": {
+   "MarketingName": "iPad Pro 11-inch Wi-Fi (M5)"
+  },
+  "iPad17,2": {
+   "MarketingName": "iPad Pro 11-inch Wi-Fi + Cellular (M5)"
+  },
+  "iPad17,3": {
+   "MarketingName": "iPad Pro 13-inch Wi-Fi (M5)"
+  },
+  "iPad17,4": {
+   "MarketingName": "iPad Pro 13-inch Wi-Fi + Cellular (M5)"
+  },
+  "iPad19,1": {
+   "MarketingName": "iPad19,1"
+  },
+  "iPad19,2": {
+   "MarketingName": "iPad19,2"
+  },
+  "iPad7,11": {
+   "MarketingName": "iPad (7th generation) Wi-Fi"
+  },
+  "iPad7,12": {
+   "MarketingName": "iPad (7th generation) Wi-Fi + Cellular"
+  },
+  "iPad8,1": {
+   "MarketingName": "iPad Pro 11-inch (1st generation) Wi-Fi"
+  },
+  "iPad8,10": {
+   "MarketingName": "iPad Pro 11-inch (2nd generation) Wi-Fi + Cellular"
+  },
+  "iPad8,11": {
+   "MarketingName": "iPad Pro 12.9-inch (4th generation) Wi-Fi"
+  },
+  "iPad8,12": {
+   "MarketingName": "iPad Pro 12.9-inch (4th generation) Wi-Fi + Cellular"
+  },
+  "iPad8,2": {
+   "MarketingName": "iPad Pro 11-inch (1st generation) Wi-Fi (1TB)"
+  },
+  "iPad8,3": {
+   "MarketingName": "iPad Pro 11-inch (1st generation) Wi-Fi + Cellular"
+  },
+  "iPad8,4": {
+   "MarketingName": "iPad Pro 11-inch (1st generation) Wi-Fi + Cellular (1TB)"
+  },
+  "iPad8,5": {
+   "MarketingName": "iPad Pro 12.9-inch (3rd generation) Wi-Fi"
+  },
+  "iPad8,6": {
+   "MarketingName": "iPad Pro 12.9-inch (3rd generation) Wi-Fi (1TB)"
+  },
+  "iPad8,7": {
+   "MarketingName": "iPad Pro 12.9-inch (3rd generation) Wi-Fi + Cellular"
+  },
+  "iPad8,8": {
+   "MarketingName": "iPad Pro 12.9-inch (3rd generation) Wi-Fi + Cellular (1TB)"
+  },
+  "iPad8,9": {
+   "MarketingName": "iPad Pro 11-inch (2nd generation) Wi-Fi"
+  },
+  "iPhone11,2": {
+   "MarketingName": "iPhone XS"
+  },
+  "iPhone11,4": {
+   "MarketingName": "iPhone XS Max (China mainland)"
+  },
+  "iPhone11,6": {
+   "MarketingName": "iPhone XS Max"
+  },
+  "iPhone11,8": {
+   "MarketingName": "iPhone XR"
+  },
+  "iPhone12,1": {
+   "MarketingName": "iPhone 11"
+  },
+  "iPhone12,3": {
+   "MarketingName": "iPhone 11 Pro"
+  },
+  "iPhone12,5": {
+   "MarketingName": "iPhone 11 Pro Max"
+  },
+  "iPhone12,8": {
+   "MarketingName": "iPhone SE (2nd generation)"
+  },
+  "iPhone13,1": {
+   "MarketingName": "iPhone 12 mini"
+  },
+  "iPhone13,2": {
+   "MarketingName": "iPhone 12"
+  },
+  "iPhone13,3": {
+   "MarketingName": "iPhone 12 Pro"
+  },
+  "iPhone13,4": {
+   "MarketingName": "iPhone 12 Pro Max"
+  },
+  "iPhone14,2": {
+   "MarketingName": "iPhone 13 Pro"
+  },
+  "iPhone14,3": {
+   "MarketingName": "iPhone 13 Pro Max"
+  },
+  "iPhone14,4": {
+   "MarketingName": "iPhone 13 mini"
+  },
+  "iPhone14,5": {
+   "MarketingName": "iPhone 13"
+  },
+  "iPhone14,6": {
+   "MarketingName": "iPhone SE (3rd generation)"
+  },
+  "iPhone14,7": {
+   "MarketingName": "iPhone 14"
+  },
+  "iPhone14,8": {
+   "MarketingName": "iPhone 14 Plus"
+  },
+  "iPhone15,2": {
+   "MarketingName": "iPhone 14 Pro"
+  },
+  "iPhone15,3": {
+   "MarketingName": "iPhone 14 Pro Max"
+  },
+  "iPhone15,4": {
+   "MarketingName": "iPhone 15"
+  },
+  "iPhone15,5": {
+   "MarketingName": "iPhone 15 Plus"
+  },
+  "iPhone16,1": {
+   "MarketingName": "iPhone 15 Pro"
+  },
+  "iPhone16,2": {
+   "MarketingName": "iPhone 15 Pro Max"
+  },
+  "iPhone17,1": {
+   "MarketingName": "iPhone 16 Pro"
+  },
+  "iPhone17,2": {
+   "MarketingName": "iPhone 16 Pro Max"
+  },
+  "iPhone17,3": {
+   "MarketingName": "iPhone 16"
+  },
+  "iPhone17,4": {
+   "MarketingName": "iPhone 16 Plus"
+  },
+  "iPhone17,5": {
+   "MarketingName": "iPhone 16e"
+  },
+  "iPhone18,1": {
+   "MarketingName": "iPhone 17 Pro"
+  },
+  "iPhone18,2": {
+   "MarketingName": "iPhone 17 Pro Max"
+  },
+  "iPhone18,3": {
+   "MarketingName": "iPhone 17"
+  },
+  "iPhone18,4": {
+   "MarketingName": "iPhone Air"
+  },
+  "iPhone18,5": {
+   "MarketingName": "iPhone 17e"
+  },
+  "iPhone19,2": {
+   "MarketingName": "iPhone19,2"
+  },
+  "iPhone19,3": {
+   "MarketingName": "iPhone19,3"
+  },
+  "iPhone19,4": {
+   "MarketingName": "iPhone19,4"
+  },
+  "iPhone19,7": {
+   "MarketingName": "iPhone19,7"
+  }
+ },
+ "CVEDetails": {
+  "CVE-2019-5598": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149227",
+    "Component": "Kernel",
+    "Impact": "A remote attacker may be able to bypass firewall rules",
+    "Description": "This is a vulnerability in open source code and Apple Software is among the affected projects. The CVE-ID was assigned by a third party. Learn more about the issue and CVE-ID at cve.org.",
+    "AvailableFor": "iPhone 11 and later, iPad Pro 12.9-inch 3rd generation and later, iPad Pro 11-inch 1st generation and later, iPad Air 3rd generation and later, iPad 8th generation and later, and iPad mini 5th generation and later"
+   }
+  },
+  "CVE-2022-26704": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149230",
+    "Component": "Spotlight",
+    "Impact": "An app may be able to gain elevated privileges",
+    "Description": "A validation issue existed in the handling of symlinks. This issue was addressed with improved validation of symlinks.",
+    "AvailableFor": "iPhone 11 and later, iPad Pro 12.9-inch 4th generation and later, iPad Pro 11-inch 2nd generation and later, iPad Air 4th generation and later, iPad 9th generation and later, and iPad mini 6th generation and later"
+   }
+  },
+  "CVE-2026-111497": {
+   "Exploited": true,
+   "ExploitedSources": [
+    "KEV"
+   ],
+   "Apple": {
+    "Advisory": "APPLE-SA-149716",
+    "Component": "brotli",
+    "Impact": "Processing maliciously crafted input may lead to memory corruption",
+    "Description": "An out-of-bounds write issue was addressed with improved input validation.",
+    "AvailableFor": "iPhone 11 and later, iPad Pro 12.9-inch 3rd generation and later, iPad Pro 11-inch 1st generation and later, iPad Air 3rd generation and later, iPad 8th generation and later, and iPad mini 5th generation and later"
+   },
+   "KEV": {
+    "DateAdded": "2026-10-27",
+    "DueDate": "2026-11-10",
+    "KnownRansomwareCampaignUse": "Unknown",
+    "VendorProject": "Google",
+    "Product": "Brotli"
+   }
+  },
+  "CVE-2026-112413": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149230",
+    "Component": "Model I/O",
+    "Impact": "Processing a maliciously crafted file may lead to unexpected app termination",
+    "Description": "An out-of-bounds read was addressed with improved bounds checking.",
+    "AvailableFor": "iPhone 11 and later, iPad Pro 12.9-inch 4th generation and later, iPad Pro 11-inch 2nd generation and later, iPad Air 4th generation and later, iPad 9th generation and later, and iPad mini 6th generation and later"
+   }
+  },
+  "CVE-2026-112414": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149230",
+    "Component": "Mail",
+    "Impact": "Processing a maliciously crafted message may lead to a denial-of-service",
+    "Description": "A stack overflow was addressed with improved input validation.",
+    "AvailableFor": "iPhone 11 and later, iPad Pro 12.9-inch 4th generation and later, iPad Pro 11-inch 2nd generation and later, iPad Air 4th generation and later, iPad 9th generation and later, and iPad mini 6th generation and later"
+   }
+  },
+  "CVE-2026-112415": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149230",
+    "Component": "AppleAVD",
+    "Impact": "An app may be able to cause unexpected system termination or corrupt process memory",
+    "Description": "An out-of-bounds write was addressed with improved input validation.",
+    "AvailableFor": "iPhone 11 and later, iPad Pro 12.9-inch 4th generation and later, iPad Pro 11-inch 2nd generation and later, iPad Air 4th generation and later, iPad 9th generation and later, and iPad mini 6th generation and later"
+   }
+  },
+  "CVE-2026-112416": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149230",
+    "Component": "AppleAVD",
+    "Impact": "Processing a maliciously crafted video file may lead to unexpected app termination",
+    "Description": "An out-of-bounds write issue was addressed with improved bounds checking.",
+    "AvailableFor": "iPhone 11 and later, iPad Pro 12.9-inch 4th generation and later, iPad Pro 11-inch 2nd generation and later, iPad Air 4th generation and later, iPad 9th generation and later, and iPad mini 6th generation and later"
+   }
+  },
+  "CVE-2026-112423": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149230",
+    "Component": "SceneKit",
+    "Impact": "Processing a maliciously crafted file may lead to a denial-of-service or potentially disclose memory contents",
+    "Description": "An out-of-bounds read was addressed with improved bounds checking.",
+    "AvailableFor": "iPhone 11 and later, iPad Pro 12.9-inch 4th generation and later, iPad Pro 11-inch 2nd generation and later, iPad Air 4th generation and later, iPad 9th generation and later, and iPad mini 6th generation and later"
+   }
+  },
+  "CVE-2026-112425": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149230",
+    "Component": "SceneKit",
+    "Impact": "Processing a 3D model may result in disclosure of process memory",
+    "Description": "An out-of-bounds read was addressed with improved bounds checking.",
+    "AvailableFor": "iPhone 11 and later, iPad Pro 12.9-inch 4th generation and later, iPad Pro 11-inch 2nd generation and later, iPad Air 4th generation and later, iPad 9th generation and later, and iPad mini 6th generation and later"
+   }
+  },
+  "CVE-2026-112432": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149230",
+    "Component": "FontParser",
+    "Impact": "An app may be able to access sensitive user data",
+    "Description": "A logging issue was addressed with improved data redaction.",
+    "AvailableFor": "iPhone 11 and later, iPad Pro 12.9-inch 4th generation and later, iPad Pro 11-inch 2nd generation and later, iPad Air 4th generation and later, iPad 9th generation and later, and iPad mini 6th generation and later"
+   }
+  },
+  "CVE-2026-112446": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149230",
+    "Component": "Accounts",
+    "Impact": "An app may be able to access sensitive user data",
+    "Description": "This issue was addressed with additional entitlement checks.",
+    "AvailableFor": "iPhone 11 and later, iPad Pro 12.9-inch 4th generation and later, iPad Pro 11-inch 2nd generation and later, iPad Air 4th generation and later, iPad 9th generation and later, and iPad mini 6th generation and later"
+   }
+  },
+  "CVE-2026-112449": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149230",
+    "Component": "Model I/O",
+    "Impact": "Processing a maliciously crafted 3D model may lead to memory corruption",
+    "Description": "An integer overflow was addressed with improved input validation.",
+    "AvailableFor": "iPhone 11 and later, iPad Pro 12.9-inch 4th generation and later, iPad Pro 11-inch 2nd generation and later, iPad Air 4th generation and later, iPad 9th generation and later, and iPad mini 6th generation and later"
+   }
+  },
+  "CVE-2026-112454": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149230",
+    "Component": "AppleAVD",
+    "Impact": "Processing a maliciously crafted video file may lead to unexpected app termination or corrupt process memory",
+    "Description": "The issue was addressed with improved memory handling.",
+    "AvailableFor": "iPhone 11 and later, iPad Pro 12.9-inch 4th generation and later, iPad Pro 11-inch 2nd generation and later, iPad Air 4th generation and later, iPad 9th generation and later, and iPad mini 6th generation and later"
+   }
+  },
+  "CVE-2026-112455": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149230",
+    "Component": "Shortcuts",
+    "Impact": "An app may be able to access sensitive user data",
+    "Description": "An authorization issue was addressed with improved state management.",
+    "AvailableFor": "iPhone 11 and later, iPad Pro 12.9-inch 4th generation and later, iPad Pro 11-inch 2nd generation and later, iPad Air 4th generation and later, iPad 9th generation and later, and iPad mini 6th generation and later"
+   }
+  },
+  "CVE-2026-112456": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149230",
+    "Component": "HFS",
+    "Impact": "Processing a maliciously crafted file may lead to heap corruption",
+    "Description": "An out-of-bounds write issue was addressed with improved input validation.",
+    "AvailableFor": "iPhone 11 and later, iPad Pro 12.9-inch 4th generation and later, iPad Pro 11-inch 2nd generation and later, iPad Air 4th generation and later, iPad 9th generation and later, and iPad mini 6th generation and later"
+   }
+  },
+  "CVE-2026-112461": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149230",
+    "Component": "Model I/O",
+    "Impact": "Processing a maliciously crafted 3D model may lead to memory corruption",
+    "Description": "An out-of-bounds write issue was addressed with improved bounds checking.",
+    "AvailableFor": "iPhone 11 and later, iPad Pro 12.9-inch 4th generation and later, iPad Pro 11-inch 2nd generation and later, iPad Air 4th generation and later, iPad 9th generation and later, and iPad mini 6th generation and later"
+   }
+  },
+  "CVE-2026-112464": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149230",
+    "Component": "SceneKit",
+    "Impact": "Processing a maliciously crafted file may lead to heap corruption",
+    "Description": "An out-of-bounds write issue was addressed with improved input validation.",
+    "AvailableFor": "iPhone 11 and later, iPad Pro 12.9-inch 4th generation and later, iPad Pro 11-inch 2nd generation and later, iPad Air 4th generation and later, iPad 9th generation and later, and iPad mini 6th generation and later"
+   }
+  },
+  "CVE-2026-113960": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149716",
+    "Component": "Messages",
+    "Impact": "A user added to an iMessage group may be able to access messages sent before they joined",
+    "Description": "This issue was addressed by removing the vulnerable code.",
+    "AvailableFor": "iPhone 11 and later, iPad Pro 12.9-inch 3rd generation and later, iPad Pro 11-inch 1st generation and later, iPad Air 3rd generation and later, iPad 8th generation and later, and iPad mini 5th generation and later"
+   }
+  },
+  "CVE-2026-113961": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149716",
+    "Component": "Messages",
+    "Impact": "A remote attacker may be able to join an iMessage group chat and receive its messages",
+    "Description": "An authorization issue was addressed with improved validation.",
+    "AvailableFor": "iPhone 11 and later, iPad Pro 12.9-inch 3rd generation and later, iPad Pro 11-inch 1st generation and later, iPad Air 3rd generation and later, iPad 8th generation and later, and iPad mini 5th generation and later"
+   }
+  },
+  "CVE-2026-113963": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149715",
+    "Component": "App Intents",
+    "Impact": "An app may be able to access sensitive user data",
+    "Description": "An authorization issue was addressed with improved state management.",
+    "AvailableFor": "iPhone 11 and later, iPad Pro 12.9-inch 4th generation and later, iPad Pro 11-inch 2nd generation and later, iPad Air 4th generation and later, iPad 9th generation and later, and iPad mini 6th generation and later"
+   }
+  },
+  "CVE-2026-113964": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149717",
+    "Component": "CoreUtils",
+    "Impact": "An attacker in Bluetooth range may be able to bypass the rate limit on pairing code attempts and pair with a device without user interaction",
+    "Description": "A logic issue was addressed with improved state management.",
+    "AvailableFor": "iPhone XS, iPhone XS Max, iPhone XR, iPad 7th generation"
+   }
+  },
+  "CVE-2026-113965": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149717",
+    "Component": "CoreUtils",
+    "Impact": "A malicious Bluetooth device may be able to establish a pairing without user interaction",
+    "Description": "This issue was addressed with improved checks.",
+    "AvailableFor": "iPhone XS, iPhone XS Max, iPhone XR, iPad 7th generation"
+   }
+  },
+  "CVE-2026-113968": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149717",
+    "Component": "AirPlay",
+    "Impact": "An attacker in Bluetooth range may be able to bypass the rate limit on pairing code attempts",
+    "Description": "A logic issue was addressed with improved state management.",
+    "AvailableFor": "iPhone XS, iPhone XS Max, iPhone XR, iPad 7th generation"
+   }
+  },
+  "CVE-2026-113969": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149717",
+    "Component": "rapportd",
+    "Impact": "An attacker on the same network may be able to bypass the rate limit on AirPlay pairing code attempts",
+    "Description": "A logic issue was addressed with improved state management.",
+    "AvailableFor": "iPhone XS, iPhone XS Max, iPhone XR, iPad 7th generation"
+   }
+  },
+  "CVE-2026-113970": {
+   "Exploited": false,
+   "Apple": {
+    "Advisory": "APPLE-SA-149717",
+    "Component": "Bluetooth",
+    "Impact": "An attacker in Bluetooth range may be able to corrupt process memory",
+    "Description": "A use-after-free issue was addressed with improved memory management.",
+    "AvailableFor": "iPhone XS, iPhone XS Max, iPhone XR, iPad 7th generation"
+   }
+  },
+  "CVE-2026-86950": {
+   "Exploited": true,
+   "ExploitedSources": [
+    "Apple",
+    "KEV"
+   ],
+   "Apple": {
+    "Advisory": "APPLE-SA-149226",
+    "Component": "CoreGraphics",
+    "Impact": "Processing a maliciously crafted file may lead to arbitrary code execution. Apple is aware of a report that this issue may have been exploited in an extremely sophisticated attack against specific targeted individuals on versions of iOS before iOS 27.",
+    "Description": "An out-of-bounds write issue was addressed with improved bounds checking.",
+    "AvailableFor": "iPhone 11 and later, iPad Pro 12.9-inch 3rd generation and later, iPad Pro 11-inch 1st generation and later, iPad Air 3rd generation and later, iPad 8th generation and later, and iPad mini 5th generation and later",
+    "ExploitedStatement": "Apple is aware of a report that this issue may have been exploited in an extremely sophisticated attack against specific targeted individuals on versions of iOS before iOS 27."
+   },
+   "KEV": {
+    "DateAdded": "2026-09-29",
+    "DueDate": "2026-10-13",
+    "KnownRansomwareCampaignUse": "Unknown",
+    "VendorProject": "Apple",
+    "Product": "Multiple Products"
+   }
+  }
+ }
+}
