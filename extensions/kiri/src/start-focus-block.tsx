@@ -11,18 +11,20 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { showFailureToast, useForm, usePromise } from "@raycast/utils";
+import { useRef } from "react";
 import ConnectView from "./components/ConnectView";
 import { lockedSoundCount, playableSounds, refreshMe } from "./lib/account";
 import { PRICING_URL } from "./lib/api";
-import { defaultFocusMinutes, refreshMenuBar, startFocus, tick } from "./lib/engine";
+import { defaultFocusMinutes, refreshMenuBar, SoundError, startFocus, tick } from "./lib/engine";
 import { isCached } from "./lib/sound";
-import { type Connection, getLastSound, getTimer, setLastSound } from "./lib/storage";
-import { formatClock, formatMinutes, parseMinutes, remainingMs, type RunningTimer } from "./lib/timer";
+import { getLastSound, getTimer, setLastSound } from "./lib/storage";
+import { formatClock, formatMinutes, parseMinutes, remainingMs } from "./lib/timer";
 
 const PRESETS = ["25", "50", "90"];
 const CUSTOM = "custom";
 const NO_SOUND = "none";
+const MINUTES_ERROR = "Enter whole minutes from 1 to 120";
 
 interface Values {
   length: string;
@@ -38,30 +40,49 @@ interface Prefill {
   sound?: string;
 }
 
+async function load() {
+  await tick();
+  const [connection, running, lastSound] = await Promise.all([refreshMe(), getTimer(), getLastSound()]);
+  return { connection, running, lastSound };
+}
+
 export default function Command(props: LaunchProps<{ launchContext?: Prefill }>) {
   const prefill = props.launchContext ?? {};
   const prefillMinutes = typeof prefill.minutes === "number" ? String(prefill.minutes) : "";
-  const [loading, setLoading] = useState(true);
-  const [connection, setConnection] = useState<Connection | null>(null);
-  const [running, setRunning] = useState<RunningTimer | null>(null);
-  const [sound, setSound] = useState<string>(NO_SOUND);
   const preferred = prefillMinutes && parseMinutes(prefillMinutes) ? prefillMinutes : String(defaultFocusMinutes());
-  const [length, setLength] = useState<string>(PRESETS.includes(preferred) ? preferred : CUSTOM);
-  const [customError, setCustomError] = useState<string | undefined>();
 
-  useEffect(() => {
-    (async () => {
-      await tick();
-      const [c, t, last] = await Promise.all([refreshMe(), getTimer(), getLastSound()]);
-      setConnection(c);
-      setRunning(t);
-      const options = playableSounds(c?.me ?? null);
-      const wanted = typeof prefill.sound === "string" ? prefill.sound : last;
-      setSound(wanted && options.some((s) => s.key === wanted) ? wanted : NO_SOUND);
-      setLoading(false);
-    })();
-  }, []);
+  const initialLength = PRESETS.includes(preferred) ? preferred : CUSTOM;
+  const lengthRef = useRef(initialLength);
+  const { handleSubmit, itemProps, values, setValue } = useForm<Values>({
+    initialValues: {
+      length: initialLength,
+      customMinutes: PRESETS.includes(preferred) ? "" : preferred,
+      task: typeof prefill.task === "string" ? prefill.task : "",
+      sound: NO_SOUND,
+    },
+    validation: {
+      // Checked only while "Custom…" is picked (the field is hidden otherwise).
+      customMinutes: (value): string | undefined =>
+        lengthRef.current === CUSTOM && !parseMinutes(value) ? MINUTES_ERROR : undefined,
+    },
+    onSubmit: submit,
+  });
 
+  lengthRef.current = values.length;
+
+  const { data, isLoading, revalidate } = usePromise(load, [], {
+    onData: ({ connection, lastSound }) => {
+      // Preselect the prefilled or last sound when this account can play it; keep a sound already picked.
+      const options = playableSounds(connection?.me ?? null);
+      const wanted = typeof prefill.sound === "string" ? prefill.sound : lastSound;
+      const initial = wanted && options.some((s) => s.key === wanted) ? wanted : NO_SOUND;
+      setValue("sound", (current) => (current && current !== NO_SOUND ? current : initial));
+    },
+    failureToastOptions: { title: "Could not load Kiri" },
+  });
+
+  const connection = data?.connection ?? null;
+  const running = data?.running ?? null;
   const sounds = playableSounds(connection?.me ?? null);
   const locked = lockedSoundCount(connection?.me ?? null);
   const lockedLabels = (connection?.me?.sounds ?? [])
@@ -69,26 +90,25 @@ export default function Command(props: LaunchProps<{ launchContext?: Prefill }>)
     .map((s) => s.label.toLowerCase())
     .join(", ");
 
-  async function submit(values: Values) {
-    const minutes = values.length === CUSTOM ? parseMinutes(values.customMinutes) : Number(values.length);
-    if (!minutes) {
-      setCustomError("Enter whole minutes from 1 to 120");
-      return;
-    }
-    const key = values.sound === NO_SOUND ? "" : values.sound;
+  async function submit(form: Values) {
+    const minutes = form.length === CUSTOM ? parseMinutes(form.customMinutes) : Number(form.length);
+    if (!minutes) return false;
+    const key = form.sound === NO_SOUND ? "" : form.sound;
     await setLastSound(key);
     const toast =
       key && !isCached(key)
         ? await showToast({ style: Toast.Style.Animated, title: "Getting the sound ready…" })
         : undefined;
     try {
-      await startFocus(minutes, values.task, key);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "Try again.";
-      await showToast({ style: Toast.Style.Failure, title: "The block started without sound", message });
-      return;
+      await startFocus(minutes, form.task, key);
+    } catch (error) {
+      await toast?.hide();
+      await showFailureToast(error, {
+        title: error instanceof SoundError ? "The block started without sound" : "Could not start the block",
+      });
+      return false;
     }
-    toast?.hide();
+    await toast?.hide();
     const shown = await refreshMenuBar();
     await closeMainWindow();
     await showHUD(
@@ -101,15 +121,22 @@ export default function Command(props: LaunchProps<{ launchContext?: Prefill }>)
 
   return (
     <Form
-      isLoading={loading}
+      isLoading={isLoading}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Start Focus Block" icon={Icon.Play} onSubmit={submit} />
-          {!loading && !connection && (
+          <Action.SubmitForm title="Start Focus Block" icon={Icon.Play} onSubmit={handleSubmit} />
+          {!isLoading && !connection && (
             <Action.Push
               title="Connect Kiri Account"
               icon={Icon.Link}
-              target={<ConnectView onConnected={async () => setConnection(await refreshMe(true))} />}
+              target={
+                <ConnectView
+                  onConnected={async () => {
+                    await refreshMe(true);
+                    await revalidate();
+                  }}
+                />
+              }
             />
           )}
           {locked > 0 && <Action.OpenInBrowser title="See Kiri Lifetime" url={PRICING_URL} />}
@@ -123,47 +150,26 @@ export default function Command(props: LaunchProps<{ launchContext?: Prefill }>)
           text={`A ${running.phase === "focus" ? "focus block" : "break"} has ${formatClock(remainingMs(running, Date.now()))} left. Starting a new block replaces it.`}
         />
       )}
-      <Form.Dropdown
-        id="length"
-        title="Length"
-        value={length}
-        onChange={(v) => {
-          setLength(v);
-          setCustomError(undefined);
-        }}
-      >
+      <Form.Dropdown title="Length" {...itemProps.length}>
         {PRESETS.map((m) => (
           <Form.Dropdown.Item key={m} value={m} title={`${m} minutes`} />
         ))}
         <Form.Dropdown.Item value={CUSTOM} title="Custom…" />
       </Form.Dropdown>
-      {length === CUSTOM && (
-        <Form.TextField
-          id="customMinutes"
-          title="Minutes"
-          placeholder="1 to 120"
-          defaultValue={PRESETS.includes(preferred) ? "" : preferred}
-          error={customError}
-          onChange={() => setCustomError(undefined)}
-          onBlur={(e) => setCustomError(parseMinutes(e.target.value) ? undefined : "Enter whole minutes from 1 to 120")}
-        />
+      {values.length === CUSTOM && (
+        <Form.TextField title="Minutes" placeholder="1 to 120" {...itemProps.customMinutes} />
       )}
-      <Form.TextField
-        id="task"
-        title="Task"
-        placeholder="What will you work on? (optional)"
-        defaultValue={typeof prefill.task === "string" ? prefill.task : undefined}
-      />
-      <Form.Dropdown id="sound" title="Sound" value={sound} onChange={setSound}>
+      <Form.TextField title="Task" placeholder="What will you work on? (optional)" {...itemProps.task} />
+      <Form.Dropdown title="Sound" {...itemProps.sound}>
         <Form.Dropdown.Item value={NO_SOUND} title="No Sound" icon={Icon.SpeakerOff} />
         {sounds.map((s) => (
           <Form.Dropdown.Item key={s.key} value={s.key} title={s.label} icon={Icon.SpeakerOn} />
         ))}
       </Form.Dropdown>
-      {!loading && !connection && (
+      {!isLoading && !connection && (
         <Form.Description text="Brown noise plays without an account. Connect a free Kiri account (in the actions) to add rain and save your blocks to your Kiri history." />
       )}
-      {!loading && connection && locked > 0 && (
+      {!isLoading && connection && locked > 0 && (
         <Form.Description
           text={`Kiri Lifetime adds ${locked === 1 ? "1 more sound" : `${locked} more sounds`}: ${lockedLabels}.`}
         />

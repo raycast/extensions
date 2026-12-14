@@ -12,18 +12,31 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { useCallback, useEffect, useState } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import ConnectView from "./components/ConnectView";
 import { disconnect, flush, refreshMe } from "./lib/account";
 import { formatKiris, PRICING_URL, PROGRESS_URL } from "./lib/api";
-import { startFocus, tick } from "./lib/engine";
-import { dayKey, groupByDay, type HistoryEntry } from "./lib/queue";
-import { type Connection, getHistory, setHistory } from "./lib/storage";
+import { SoundError, startFocus, tick } from "./lib/engine";
+import { withStateLock } from "./lib/lock";
+import { dayKey, groupByDay } from "./lib/queue";
+import { getHistory, setHistory } from "./lib/storage";
 import { formatMinutes } from "./lib/timer";
 
-interface Data {
-  connection: Connection | null;
-  history: HistoryEntry[];
+async function load() {
+  await tick();
+  const connection = await refreshMe();
+  return { connection, history: await getHistory() };
+}
+
+async function startBlock(minutes: number, task: string, sound: string): Promise<void> {
+  try {
+    await startFocus(minutes, task, sound);
+    await showHUD(`Focus block started · ${formatMinutes(minutes)}`);
+  } catch (error) {
+    await showFailureToast(error, {
+      title: error instanceof SoundError ? "The block started without sound" : "Could not start the block",
+    });
+  }
 }
 
 const PLAN_LABEL: Record<string, string> = { free: "Free", trial: "Trial", paid: "Lifetime" };
@@ -41,17 +54,14 @@ function timeOf(ms: number): string {
 }
 
 export default function Command(props: LaunchProps<{ launchContext?: { connect?: boolean } }>) {
-  const [data, setData] = useState<Data | null>(null);
+  const { data, isLoading, revalidate } = usePromise(load, [], {
+    failureToastOptions: { title: "Could not load Focus History" },
+  });
 
-  const reload = useCallback(async (forceMe = false) => {
-    await tick();
-    const connection = await refreshMe(forceMe);
-    setData({ connection, history: await getHistory() });
-  }, []);
-
-  useEffect(() => {
-    reload();
-  }, [reload]);
+  const reload = async (forceMe = false) => {
+    if (forceMe) await refreshMe(true);
+    await revalidate();
+  };
 
   if (props.launchContext?.connect) return <ConnectView onConnected={() => reload(true)} />;
 
@@ -90,8 +100,12 @@ export default function Command(props: LaunchProps<{ launchContext?: { connect?:
                 primaryAction: { title: "Disconnect", style: Alert.ActionStyle.Destructive },
               });
               if (!ok) return;
-              await disconnect();
-              await showToast({ style: Toast.Style.Success, title: "Disconnected" });
+              try {
+                await disconnect();
+                await showToast({ style: Toast.Style.Success, title: "Disconnected" });
+              } catch (error) {
+                await showFailureToast(error, { title: "Could not disconnect" });
+              }
               await reload();
             }}
           />
@@ -116,7 +130,7 @@ export default function Command(props: LaunchProps<{ launchContext?: { connect?:
   );
 
   return (
-    <List isLoading={data === null} searchBarPlaceholder="Search blocks by task">
+    <List isLoading={isLoading} searchBarPlaceholder="Search blocks by task">
       {data && (
         <List.Section title="Kiri Account">
           {accountItem}
@@ -152,14 +166,7 @@ export default function Command(props: LaunchProps<{ launchContext?: { connect?:
             icon={Icon.Leaf}
             actions={
               <ActionPanel>
-                <Action
-                  title="Start 25 Min Focus Block"
-                  icon={Icon.Play}
-                  onAction={async () => {
-                    await startFocus(25, "", "");
-                    await showHUD("Focus block started · 25 min");
-                  }}
-                />
+                <Action title="Start 25 Min Focus Block" icon={Icon.Play} onAction={() => startBlock(25, "", "")} />
               </ActionPanel>
             }
           />
@@ -188,18 +195,7 @@ export default function Command(props: LaunchProps<{ launchContext?: { connect?:
                   <Action
                     title="Start Again"
                     icon={Icon.Play}
-                    onAction={async () => {
-                      try {
-                        await startFocus(h.minutes, h.task, h.sound);
-                        await showHUD(`Focus block started · ${formatMinutes(h.minutes)}`);
-                      } catch (err) {
-                        await showToast({
-                          style: Toast.Style.Failure,
-                          title: "The block started without sound",
-                          message: err instanceof Error ? err.message : undefined,
-                        });
-                      }
-                    }}
+                    onAction={() => startBlock(h.minutes, h.task, h.sound)}
                   />
                   {h.task && <Action.CopyToClipboard title="Copy Task" content={h.task} />}
                   {connection && <Action.OpenInBrowser title="Open Kiri Progress" url={PROGRESS_URL} />}
@@ -209,7 +205,20 @@ export default function Command(props: LaunchProps<{ launchContext?: { connect?:
                     style={Action.Style.Destructive}
                     shortcut={Keyboard.Shortcut.Common.Remove}
                     onAction={async () => {
-                      await setHistory((await getHistory()).filter((x) => x.id !== h.id));
+                      const ok = await confirmAlert({
+                        title: "Remove Block from This Mac?",
+                        message:
+                          h.kiri === "saved"
+                            ? "This cannot be undone. The block stays in your Kiri history on the site."
+                            : "This cannot be undone.",
+                        primaryAction: { title: "Remove", style: Alert.ActionStyle.Destructive },
+                      });
+                      if (!ok) return;
+                      try {
+                        await withStateLock(async () => setHistory((await getHistory()).filter((x) => x.id !== h.id)));
+                      } catch (error) {
+                        await showFailureToast(error, { title: "Could not remove the block" });
+                      }
                       await reload();
                     }}
                   />

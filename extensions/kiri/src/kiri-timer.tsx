@@ -8,7 +8,7 @@ import {
   openExtensionPreferences,
   showHUD,
 } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { usePromise } from "@raycast/utils";
 import { playableSounds } from "./lib/account";
 import { KIRI_SITE, PROGRESS_URL } from "./lib/api";
 import {
@@ -18,9 +18,11 @@ import {
   resume,
   startBreak,
   startFocus,
+  SoundError,
   stopTimer,
   tick,
 } from "./lib/engine";
+import { withStateLock } from "./lib/lock";
 import { dayKey } from "./lib/queue";
 import {
   type Connection,
@@ -47,6 +49,19 @@ async function openCommand(name: string, title: string, context?: Record<string,
     await launchCommand({ name, type: LaunchType.UserInitiated, context });
   } catch {
     await showHUD(`Could not open ${title}`);
+  }
+}
+
+/**
+ * Run a menu bar action. Toasts throw in menu bar commands, so failures are shown as a HUD.
+ * The view can be a few seconds old: actions name the timer they were shown for.
+ */
+async function act(failure: string, fn: () => Promise<void>): Promise<void> {
+  try {
+    await fn();
+  } catch (error) {
+    const detail = error instanceof Error && error.message ? `: ${error.message}` : "";
+    await showHUD(`${failure}${detail}`);
   }
 }
 
@@ -86,24 +101,20 @@ async function load(): Promise<Snapshot> {
 
 const QUICK = [25, 50, 90];
 
-export default function Command() {
-  const [snap, setSnap] = useState<Snapshot | null>(null);
+const EMPTY: Snapshot = {
+  timer: null,
+  pendingBreak: null,
+  connection: null,
+  connecting: false,
+  today: { blocks: 0, minutes: 0 },
+  lastSound: "",
+  callPaused: false,
+};
 
-  useEffect(() => {
-    load()
-      .then(setSnap)
-      .catch(() =>
-        setSnap({
-          timer: null,
-          pendingBreak: null,
-          connection: null,
-          connecting: false,
-          today: { blocks: 0, minutes: 0 },
-          lastSound: "",
-          callPaused: false,
-        }),
-      );
-  }, []);
+export default function Command() {
+  // Menu bar commands can't show toasts: on failure the menu shows the empty state.
+  const { data, isLoading } = usePromise(load, [], { onError: () => undefined });
+  const snap: Snapshot | null = data ?? (isLoading ? null : EMPTY);
 
   const now = Date.now();
   const t = snap?.timer ?? null;
@@ -126,13 +137,17 @@ export default function Command() {
     try {
       await startFocus(minutes, "", quickSound);
       await showHUD(`Focus block started · ${formatMinutes(minutes)}`);
-    } catch {
-      await showHUD(`Focus block started without sound · ${formatMinutes(minutes)}`);
+    } catch (error) {
+      await showHUD(
+        error instanceof SoundError
+          ? `Focus block started without sound · ${formatMinutes(minutes)}`
+          : "Could not start the block",
+      );
     }
   };
 
   return (
-    <MenuBarExtra isLoading={snap === null} icon={icon} title={title} tooltip={tooltip}>
+    <MenuBarExtra isLoading={isLoading} icon={icon} title={title} tooltip={tooltip}>
       {t && (
         <MenuBarExtra.Section title={t.phase === "focus" ? "Focus Block" : "Break"}>
           <MenuBarExtra.Item
@@ -143,17 +158,40 @@ export default function Command() {
           {t.task && <MenuBarExtra.Item title={t.task} icon={Icon.Pencil} />}
           {t.sound && <MenuBarExtra.Item title={soundLabel(t.sound)} icon={Icon.SpeakerOn} />}
           {t.pausedAt === null ? (
-            <MenuBarExtra.Item title="Pause" icon={Icon.Pause} onAction={pause} />
+            <MenuBarExtra.Item
+              title="Pause"
+              icon={Icon.Pause}
+              onAction={() =>
+                act("Could not pause", async () => {
+                  if (!(await pause(t.id))) await showHUD("That timer is no longer running");
+                })
+              }
+            />
           ) : (
-            <MenuBarExtra.Item title="Resume" icon={Icon.Play} onAction={resume} />
+            <MenuBarExtra.Item
+              title="Resume"
+              icon={Icon.Play}
+              onAction={async () => {
+                try {
+                  if (!(await resume(t.id))) await showHUD("That timer is no longer paused");
+                } catch (error) {
+                  await showHUD(
+                    error instanceof SoundError ? `Resumed without sound: ${error.message}` : "Could not resume",
+                  );
+                }
+              }}
+            />
           )}
           <MenuBarExtra.Item
             title={t.phase === "focus" ? "Stop Block" : "Skip Break"}
             icon={{ source: Icon.Stop, tintColor: Color.Red }}
-            onAction={async () => {
-              await stopTimer();
-              await showHUD(t.phase === "focus" ? "Block stopped. It was not saved." : "Break skipped");
-            }}
+            onAction={() =>
+              act("Could not stop the timer", async () => {
+                const stopped = await stopTimer(t.id);
+                if (!stopped) await showHUD("That timer already ended");
+                else await showHUD(t.phase === "focus" ? "Block stopped. It was not saved." : "Break skipped");
+              })
+            }
           />
         </MenuBarExtra.Section>
       )}
@@ -163,16 +201,18 @@ export default function Command() {
           <MenuBarExtra.Item
             title={`Start ${formatMinutes(snap.pendingBreak.minutes)} Break`}
             icon={Icon.Mug}
-            onAction={async () => {
-              await startBreak(snap.pendingBreak?.minutes ?? 5);
-            }}
+            onAction={() =>
+              act("Could not start the break", async () => {
+                const minutes = snap.pendingBreak?.minutes ?? 5;
+                await startBreak(minutes);
+                await showHUD(`Break started · ${formatMinutes(minutes)}`);
+              })
+            }
           />
           <MenuBarExtra.Item
             title="Skip Break"
             icon={Icon.Forward}
-            onAction={async () => {
-              await setPendingBreak(null);
-            }}
+            onAction={() => act("Could not skip the break", () => withStateLock(() => setPendingBreak(null)))}
           />
         </MenuBarExtra.Section>
       )}
