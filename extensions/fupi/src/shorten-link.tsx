@@ -33,11 +33,7 @@ import {
   rememberTags,
   tagProblem,
 } from "./tags";
-import {
-  perWorkspace,
-  SwitchWorkspaceAction,
-  useWorkspaces,
-} from "./workspaces";
+import { SwitchWorkspaceAction, useWorkspaces } from "./workspaces";
 
 interface Values {
   url: string;
@@ -58,16 +54,12 @@ function Command(props: LaunchProps<{ arguments: Arguments.ShortenLink }>) {
     tagsTouched.current = false;
   });
   const wsId = ws.current?.id ?? "";
-  const { data: domains, isLoading } = useCachedPromise(
-    perWorkspace(listDomains),
-    [wsId],
-    {
-      keepPreviousData: true,
-      failureToastOptions: { title: "Could not load your domains" },
-    },
-  );
+  const { data: domains, isLoading } = useCachedPromise(listDomains, [wsId], {
+    keepPreviousData: true,
+    failureToastOptions: { title: "Could not load your domains" },
+  });
   const { data: tagList, isLoading: tagsLoading } = useCachedPromise(
-    perWorkspace(listTags),
+    listTags,
     [wsId],
     {
       keepPreviousData: true,
@@ -80,6 +72,14 @@ function Command(props: LaunchProps<{ arguments: Arguments.ShortenLink }>) {
 
   // One key per submission, kept for its retries.
   async function shorten(values: Values, idempotencyKey = randomUUID()) {
+    if (ws.switching) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Switching workspace",
+        message: "Shorten again once the switch is done.",
+      });
+      return;
+    }
     const toast = await showToast({
       style: Toast.Style.Animated,
       title: "Shortening...",
@@ -94,6 +94,8 @@ function Command(props: LaunchProps<{ arguments: Arguments.ShortenLink }>) {
           tags: mergeTags(values.tags, parseTags(values.newTags)),
         },
         idempotencyKey,
+        // Made in the workspace the form shows, whatever happens meanwhile.
+        wsId,
       );
       await Clipboard.copy(link.short_url);
       await rememberTags(link.domain, link.tags ?? []);
@@ -201,7 +203,7 @@ function Command(props: LaunchProps<{ arguments: Arguments.ShortenLink }>) {
 
   return (
     <Form
-      isLoading={isLoading || tagsLoading}
+      isLoading={isLoading || tagsLoading || ws.switching}
       searchBarAccessory={
         <Form.LinkAccessory text="Dashboard" target={APP_URL} />
       }

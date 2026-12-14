@@ -127,6 +127,14 @@ async function request(
   throw new FupiError(code, message, res.status);
 }
 
+/**
+ * Pins a request to one workspace with the Workspace-Id header, so its answer
+ * always belongs to that workspace, even while the sign-in's choice is being
+ * switched. Empty or undefined sends nothing: the sign-in's choice applies.
+ */
+const inWorkspace = (workspaceId?: string): Record<string, string> =>
+  workspaceId ? { "Workspace-Id": workspaceId } : {};
+
 async function json<T>(path: string, init: RequestInit = {}): Promise<T> {
   return (await (await request(path, init)).json()) as T;
 }
@@ -146,6 +154,7 @@ export interface CreateLinkInput {
 export function createLink(
   input: CreateLinkInput,
   idempotencyKey: string = randomUUID(),
+  workspaceId?: string,
 ): Promise<Link> {
   const body = Object.fromEntries(
     Object.entries(input).filter(
@@ -156,7 +165,10 @@ export function createLink(
   return json<Link>("/links", {
     method: "POST",
     body: JSON.stringify(body),
-    headers: { "Idempotency-Key": idempotencyKey },
+    headers: {
+      "Idempotency-Key": idempotencyKey,
+      ...inWorkspace(workspaceId),
+    },
   });
 }
 
@@ -165,12 +177,13 @@ export function listLinks(
   cursor?: string,
   limit = 50,
   tag?: string,
+  workspaceId?: string,
 ): Promise<{ data: Link[]; next_cursor: string | null }> {
   const params = new URLSearchParams({ limit: String(limit) });
   if (q) params.set("q", q);
   if (tag) params.set("tag", tag);
   if (cursor) params.set("cursor", cursor);
-  return json(`/links?${params}`);
+  return json(`/links?${params}`, { headers: inWorkspace(workspaceId) });
 }
 
 export type LinkUpdate = Partial<Pick<Link, "url" | "key" | "note">> & {
@@ -232,8 +245,10 @@ export interface Tag {
 }
 
 /** The workspace's tags, by name (GET /v1/tags). */
-export async function listTags(): Promise<Tag[]> {
-  return (await json<{ data: Tag[] }>("/tags")).data;
+export async function listTags(workspaceId?: string): Promise<Tag[]> {
+  return (
+    await json<{ data: Tag[] }>("/tags", { headers: inWorkspace(workspaceId) })
+  ).data;
 }
 
 export interface Workspace {
@@ -300,8 +315,12 @@ export function getUsage(): Promise<Usage> {
 export const linkPage = (link: Pick<Link, "id">) =>
   `${APP_URL}/links/${link.id}`;
 
-export async function listDomains(): Promise<Domain[]> {
-  return (await json<{ data: Domain[] }>("/domains")).data;
+export async function listDomains(workspaceId?: string): Promise<Domain[]> {
+  return (
+    await json<{ data: Domain[] }>("/domains", {
+      headers: inWorkspace(workspaceId),
+    })
+  ).data;
 }
 
 export interface DnsRecord {

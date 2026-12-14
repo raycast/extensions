@@ -1,16 +1,7 @@
 import { Action, ActionPanel, Icon, showToast, Toast } from "@raycast/api";
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
+import { useState } from "react";
 import { chooseWorkspace, listWorkspaces, Workspace } from "./api";
-
-/**
- * For useCachedPromise: runs fn, taking the workspace id as an argument only so
- * each workspace keeps its own cache and one never shows another's data.
- */
-export const perWorkspace =
-  <T,>(fn: () => Promise<T>) =>
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  (_workspaceId: string) =>
-    fn();
 
 const label = (w: Workspace) => (w.own ? `${w.name} (Yours)` : w.name);
 
@@ -18,8 +9,13 @@ const label = (w: Workspace) => (w.own ? `${w.name} (Yours)` : w.name);
  * The workspaces the account can work in, and the one in use. Most accounts
  * have only their own, and an API key only ever sees its own, so callers show
  * a choice only when there is more than one.
+ *
+ * Callers pass current.id to their reads (as the Workspace-Id header) and use
+ * it in their cache keys, so each answer is cached under the workspace it came
+ * from. current only changes once Fupi has confirmed a switch.
  */
 export function useWorkspaces(onSwitched?: () => void) {
+  const [switching, setSwitching] = useState(false);
   const { data, revalidate, mutate } = useCachedPromise(listWorkspaces, [], {
     keepPreviousData: true,
     // A nice-to-have: never let it get in the way of the links.
@@ -29,29 +25,37 @@ export function useWorkspaces(onSwitched?: () => void) {
   const current = workspaces.find((w) => w.current);
 
   async function switchTo(w: Workspace) {
-    if (w.current) return;
+    if (w.current || switching) return;
+    setSwitching(true);
     const toast = await showToast({
       style: Toast.Style.Animated,
       title: `Switching to ${w.name}...`,
     });
     try {
       // Fupi keeps the choice for this sign-in, so widgets and AI tools follow.
-      await mutate(chooseWorkspace(w.own ? null : w.id), {
+      const chosen = await chooseWorkspace(w.own ? null : w.id);
+      // Only now that Fupi has switched does the new workspace become current.
+      await mutate(Promise.resolve(), {
         optimisticUpdate: (list) =>
-          list?.map((x) => ({ ...x, current: x.id === w.id })),
+          list?.map((x) => ({ ...x, current: x.id === chosen.id })),
+        shouldRevalidateAfter: false,
       });
       toast.style = Toast.Style.Success;
-      toast.title = `Now working in ${w.name}`;
+      toast.title = `Now working in ${chosen.name}`;
       onSwitched?.();
     } catch (e) {
       await showFailureToast(e, { title: "Could not switch workspace" });
       revalidate();
+    } finally {
+      setSwitching(false);
     }
   }
 
   return {
     workspaces,
     current,
+    /** True while a switch waits for Fupi. */
+    switching,
     /** True when the account can choose between workspaces. */
     many: workspaces.length > 1,
     /** Name of the workspace in use, when there is a choice to show. */

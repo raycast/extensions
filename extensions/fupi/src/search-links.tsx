@@ -27,11 +27,7 @@ import {
   updateLink,
 } from "./api";
 import { runLockedChange } from "./locks";
-import {
-  perWorkspace,
-  SwitchWorkspaceAction,
-  useWorkspaces,
-} from "./workspaces";
+import { SwitchWorkspaceAction, useWorkspaces } from "./workspaces";
 import EditLink from "./components/EditLink";
 import QrCode from "./components/QrCode";
 import LinkStats from "./components/LinkStats";
@@ -56,18 +52,24 @@ function Command() {
   const wsId = ws.current?.id ?? "";
 
   const { data: tagList, revalidate: revalidateTags } = useCachedPromise(
-    perWorkspace(listTags),
+    listTags,
     [wsId],
     { keepPreviousData: true, onError: () => undefined },
   );
 
   const { data, error, isLoading, pagination, revalidate, mutate } =
     useCachedPromise(
-      // The workspace id is only part of the cache key.
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      (q: string, t: string, _workspaceId: string) =>
+      // The workspace id is in the cache key and pins the request, so one
+      // workspace's links are never cached as another's.
+      (q: string, t: string, workspaceId: string) =>
         async (options: { cursor?: string }) => {
-          const page = await listLinks(q, options.cursor, 50, t || undefined);
+          const page = await listLinks(
+            q,
+            options.cursor,
+            50,
+            t || undefined,
+            workspaceId,
+          );
           return {
             data: page.data,
             hasMore: page.next_cursor !== null,
@@ -179,15 +181,12 @@ function Command() {
 
   return (
     <List
-      isLoading={isLoading}
+      isLoading={isLoading || ws.switching}
       isShowingDetail={showDetail && (data?.length ?? 0) > 0}
       filtering={false}
       throttle
       onSearchTextChange={setQuery}
       searchBarPlaceholder="Search endings, destinations, notes and tags"
-      navigationTitle={
-        ws.currentName ? `Search Links in ${ws.currentName}` : undefined
-      }
       pagination={pagination}
       searchBarAccessory={
         tagList && tagList.length > 0 ? (
@@ -256,200 +255,211 @@ function Command() {
           }
         />
       )}
-      {data?.map((link) => {
-        const status = STATUS[link.status];
-        return (
-          <List.Item
-            key={link.id}
-            icon={{ source: Icon.Link, tintColor: status.color }}
-            title={`${link.domain}/${link.key}`}
-            subtitle={showDetail ? undefined : link.url}
-            accessories={[
-              ...(link.locked
-                ? [
-                    {
-                      icon: Icon.Lock,
-                      tooltip: "Locked: changing or deleting it asks first",
-                    },
-                  ]
-                : []),
-              ...(!showDetail
-                ? (link.tags ?? []).map((t) => ({ tag: t, tooltip: "Tag" }))
-                : []),
-              ...(link.status !== "active"
-                ? [{ tag: { value: status.label, color: status.color } }]
-                : []),
-              { icon: Icon.Eye, text: String(link.clicks), tooltip: "Clicks" },
-            ]}
-            detail={
-              <List.Item.Detail
-                metadata={
-                  <List.Item.Detail.Metadata>
-                    <List.Item.Detail.Metadata.Link
-                      title="Short Link"
-                      text={link.short_url}
-                      target={link.short_url}
-                    />
-                    <List.Item.Detail.Metadata.Link
-                      title="Destination"
-                      text={link.url}
-                      target={link.url}
-                    />
-                    <List.Item.Detail.Metadata.TagList title="Status">
-                      <List.Item.Detail.Metadata.TagList.Item
-                        text={status.label}
-                        color={status.color}
+      {/* The section title says which workspace, when there is a choice. */}
+      <List.Section
+        title={ws.currentName ? `Workspace: ${ws.currentName}` : undefined}
+      >
+        {data?.map((link) => {
+          const status = STATUS[link.status];
+          return (
+            <List.Item
+              key={link.id}
+              icon={{ source: Icon.Link, tintColor: status.color }}
+              title={`${link.domain}/${link.key}`}
+              subtitle={showDetail ? undefined : link.url}
+              accessories={[
+                ...(link.locked
+                  ? [
+                      {
+                        icon: Icon.Lock,
+                        tooltip: "Locked: changing or deleting it asks first",
+                      },
+                    ]
+                  : []),
+                ...(!showDetail
+                  ? (link.tags ?? []).map((t) => ({ tag: t, tooltip: "Tag" }))
+                  : []),
+                ...(link.status !== "active"
+                  ? [{ tag: { value: status.label, color: status.color } }]
+                  : []),
+                {
+                  icon: Icon.Eye,
+                  text: String(link.clicks),
+                  tooltip: "Clicks",
+                },
+              ]}
+              detail={
+                <List.Item.Detail
+                  metadata={
+                    <List.Item.Detail.Metadata>
+                      <List.Item.Detail.Metadata.Link
+                        title="Short Link"
+                        text={link.short_url}
+                        target={link.short_url}
                       />
-                    </List.Item.Detail.Metadata.TagList>
-                    {link.locked ? (
-                      <List.Item.Detail.Metadata.Label
-                        title="Locked"
-                        text="Changing or deleting it asks first"
-                        icon={Icon.Lock}
+                      <List.Item.Detail.Metadata.Link
+                        title="Destination"
+                        text={link.url}
+                        target={link.url}
                       />
-                    ) : null}
-                    {link.tags?.length ? (
-                      <List.Item.Detail.Metadata.TagList title="Tags">
-                        {link.tags.map((t) => (
-                          <List.Item.Detail.Metadata.TagList.Item
-                            key={t}
-                            text={t}
-                            onAction={() => setTag(t)}
-                          />
-                        ))}
-                      </List.Item.Detail.Metadata.TagList>
-                    ) : null}
-                    <List.Item.Detail.Metadata.Separator />
-                    <List.Item.Detail.Metadata.Label
-                      title="Clicks"
-                      text={String(link.clicks)}
-                    />
-                    <List.Item.Detail.Metadata.Label
-                      title="Last Click"
-                      text={when(link.last_clicked_at)}
-                    />
-                    <List.Item.Detail.Metadata.Label
-                      title="Made"
-                      text={when(link.created_at)}
-                    />
-                    {link.note ? (
-                      <>
-                        <List.Item.Detail.Metadata.Separator />
-                        <List.Item.Detail.Metadata.Label
-                          title="Note"
-                          text={link.note}
+                      <List.Item.Detail.Metadata.TagList title="Status">
+                        <List.Item.Detail.Metadata.TagList.Item
+                          text={status.label}
+                          color={status.color}
                         />
-                      </>
-                    ) : null}
-                  </List.Item.Detail.Metadata>
-                }
-              />
-            }
-            actions={
-              <ActionPanel>
-                <ActionPanel.Section>
-                  <Action.CopyToClipboard
-                    title="Copy Short Link"
-                    content={link.short_url}
-                  />
-                  <Action.OpenInBrowser
-                    title="Open Destination"
-                    url={link.url}
-                  />
-                  <Action.OpenInBrowser
-                    title="Open Link in Fupi"
-                    icon={Icon.AppWindow}
-                    url={linkPage(link)}
-                    shortcut={Keyboard.Shortcut.Common.Open}
-                  />
-                  <Action.Paste
-                    title="Paste Short Link"
-                    content={link.short_url}
-                  />
-                  <Action.CopyToClipboard
-                    title="Copy Destination"
-                    content={link.url}
-                    shortcut={Keyboard.Shortcut.Common.Copy}
-                  />
-                </ActionPanel.Section>
-                <ActionPanel.Section>
-                  <Action.Push
-                    title="Show QR Code"
-                    icon={Icon.Mobile}
-                    target={<QrCode link={link} />}
-                    shortcut={{
-                      macOS: { modifiers: ["cmd", "shift"], key: "r" },
-                      Windows: { modifiers: ["ctrl", "shift"], key: "r" },
-                    }}
-                  />
-                  <Action.Push
-                    title="Show Click Statistics"
-                    icon={Icon.BarChart}
-                    target={<LinkStats link={link} />}
-                    // Not ⌘S: Raycast keeps that for saving, and this saves nothing.
-                    shortcut={{
-                      macOS: { modifiers: ["cmd"], key: "i" },
-                      Windows: { modifiers: ["ctrl"], key: "i" },
-                    }}
-                  />
-                  <Action
-                    title={showDetail ? "Hide Details" : "Show Details"}
-                    icon={Icon.Sidebar}
-                    onAction={() => setShowDetail((v) => !v)}
-                    shortcut={{
-                      macOS: { modifiers: ["cmd"], key: "d" },
-                      Windows: { modifiers: ["ctrl"], key: "d" },
-                    }}
-                  />
-                </ActionPanel.Section>
-                {link.status !== "blocked" ? (
+                      </List.Item.Detail.Metadata.TagList>
+                      {link.locked ? (
+                        <List.Item.Detail.Metadata.Label
+                          title="Locked"
+                          text="Changing or deleting it asks first"
+                          icon={Icon.Lock}
+                        />
+                      ) : null}
+                      {link.tags?.length ? (
+                        <List.Item.Detail.Metadata.TagList title="Tags">
+                          {link.tags.map((t) => (
+                            <List.Item.Detail.Metadata.TagList.Item
+                              key={t}
+                              text={t}
+                              onAction={() => setTag(t)}
+                            />
+                          ))}
+                        </List.Item.Detail.Metadata.TagList>
+                      ) : null}
+                      <List.Item.Detail.Metadata.Separator />
+                      <List.Item.Detail.Metadata.Label
+                        title="Clicks"
+                        text={String(link.clicks)}
+                      />
+                      <List.Item.Detail.Metadata.Label
+                        title="Last Click"
+                        text={when(link.last_clicked_at)}
+                      />
+                      <List.Item.Detail.Metadata.Label
+                        title="Made"
+                        text={when(link.created_at)}
+                      />
+                      {link.note ? (
+                        <>
+                          <List.Item.Detail.Metadata.Separator />
+                          <List.Item.Detail.Metadata.Label
+                            title="Note"
+                            text={link.note}
+                          />
+                        </>
+                      ) : null}
+                    </List.Item.Detail.Metadata>
+                  }
+                />
+              }
+              actions={
+                <ActionPanel>
                   <ActionPanel.Section>
-                    <Action.Push
-                      title="Edit Link"
-                      icon={Icon.Pencil}
-                      shortcut={Keyboard.Shortcut.Common.Edit}
-                      target={<EditLink link={link} onSaved={reload} />}
+                    <Action.CopyToClipboard
+                      title="Copy Short Link"
+                      content={link.short_url}
                     />
-                    <Action
-                      title={link.status === "active" ? "Turn off" : "Turn on"}
-                      icon={link.status === "active" ? Icon.Pause : Icon.Play}
-                      shortcut={Keyboard.Shortcut.Common.OpenWith}
-                      onAction={() => toggle(link)}
+                    <Action.OpenInBrowser
+                      title="Open Destination"
+                      url={link.url}
                     />
-                    <Action
-                      title={link.locked ? "Unlock Link" : "Lock Link"}
-                      icon={link.locked ? Icon.LockUnlocked : Icon.Lock}
-                      shortcut={{
-                        macOS: { modifiers: ["cmd", "shift"], key: "l" },
-                        Windows: { modifiers: ["ctrl", "shift"], key: "l" },
-                      }}
-                      onAction={() => setLocked(link, !link.locked)}
+                    <Action.OpenInBrowser
+                      title="Open Link in Fupi"
+                      icon={Icon.AppWindow}
+                      url={linkPage(link)}
+                      shortcut={Keyboard.Shortcut.Common.Open}
                     />
-                    <Action
-                      title="Delete Link"
-                      icon={Icon.Trash}
-                      style={Action.Style.Destructive}
-                      shortcut={Keyboard.Shortcut.Common.Remove}
-                      onAction={() => remove(link)}
+                    <Action.Paste
+                      title="Paste Short Link"
+                      content={link.short_url}
+                    />
+                    <Action.CopyToClipboard
+                      title="Copy Destination"
+                      content={link.url}
+                      shortcut={Keyboard.Shortcut.Common.Copy}
                     />
                   </ActionPanel.Section>
-                ) : null}
-                <ActionPanel.Section>
-                  <Action
-                    title="Refresh"
-                    icon={Icon.ArrowClockwise}
-                    shortcut={Keyboard.Shortcut.Common.Refresh}
-                    onAction={reload}
-                  />
-                  <SwitchWorkspaceAction ws={ws} />
-                  <Action.OpenInBrowser title="Open Fupi" url={APP_URL} />
-                  <SignOutAction />
-                </ActionPanel.Section>
-              </ActionPanel>
-            }
-          />
-        );
-      })}
+                  <ActionPanel.Section>
+                    <Action.Push
+                      title="Show QR Code"
+                      icon={Icon.Mobile}
+                      target={<QrCode link={link} />}
+                      shortcut={{
+                        macOS: { modifiers: ["cmd", "shift"], key: "r" },
+                        Windows: { modifiers: ["ctrl", "shift"], key: "r" },
+                      }}
+                    />
+                    <Action.Push
+                      title="Show Click Statistics"
+                      icon={Icon.BarChart}
+                      target={<LinkStats link={link} />}
+                      // Not ⌘S: Raycast keeps that for saving, and this saves nothing.
+                      shortcut={{
+                        macOS: { modifiers: ["cmd"], key: "i" },
+                        Windows: { modifiers: ["ctrl"], key: "i" },
+                      }}
+                    />
+                    <Action
+                      title={showDetail ? "Hide Details" : "Show Details"}
+                      icon={Icon.Sidebar}
+                      onAction={() => setShowDetail((v) => !v)}
+                      shortcut={{
+                        macOS: { modifiers: ["cmd"], key: "d" },
+                        Windows: { modifiers: ["ctrl"], key: "d" },
+                      }}
+                    />
+                  </ActionPanel.Section>
+                  {link.status !== "blocked" ? (
+                    <ActionPanel.Section>
+                      <Action.Push
+                        title="Edit Link"
+                        icon={Icon.Pencil}
+                        shortcut={Keyboard.Shortcut.Common.Edit}
+                        target={<EditLink link={link} onSaved={reload} />}
+                      />
+                      <Action
+                        title={
+                          link.status === "active" ? "Turn off" : "Turn on"
+                        }
+                        icon={link.status === "active" ? Icon.Pause : Icon.Play}
+                        shortcut={Keyboard.Shortcut.Common.OpenWith}
+                        onAction={() => toggle(link)}
+                      />
+                      <Action
+                        title={link.locked ? "Unlock Link" : "Lock Link"}
+                        icon={link.locked ? Icon.LockUnlocked : Icon.Lock}
+                        shortcut={{
+                          macOS: { modifiers: ["cmd", "shift"], key: "l" },
+                          Windows: { modifiers: ["ctrl", "shift"], key: "l" },
+                        }}
+                        onAction={() => setLocked(link, !link.locked)}
+                      />
+                      <Action
+                        title="Delete Link"
+                        icon={Icon.Trash}
+                        style={Action.Style.Destructive}
+                        shortcut={Keyboard.Shortcut.Common.Remove}
+                        onAction={() => remove(link)}
+                      />
+                    </ActionPanel.Section>
+                  ) : null}
+                  <ActionPanel.Section>
+                    <Action
+                      title="Refresh"
+                      icon={Icon.ArrowClockwise}
+                      shortcut={Keyboard.Shortcut.Common.Refresh}
+                      onAction={reload}
+                    />
+                    <SwitchWorkspaceAction ws={ws} />
+                    <Action.OpenInBrowser title="Open Fupi" url={APP_URL} />
+                    <SignOutAction />
+                  </ActionPanel.Section>
+                </ActionPanel>
+              }
+            />
+          );
+        })}
+      </List.Section>
     </List>
   );
 }
