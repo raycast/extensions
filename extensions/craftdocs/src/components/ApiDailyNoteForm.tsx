@@ -9,6 +9,7 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useRef, useState } from "react";
 import { DailyNoteInput, saveDailyNote } from "../lib/dailyNoteApi";
 
@@ -21,7 +22,7 @@ export function ApiDailyNoteForm({ preferences }: { preferences: Preferences }) 
       <Form
         actions={
           <ActionPanel>
-            <Action title="Open Extension Preferences" onAction={openExtensionPreferences} />
+            <Action icon={Icon.Gear} title="Open Extension Preferences" onAction={openExtensionPreferences} />
           </ActionPanel>
         }
       >
@@ -47,12 +48,13 @@ export function ApiDailyNoteForm({ preferences }: { preferences: Preferences }) 
     } catch {
       submitting.current = false;
       setSaving(false);
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could Not Confirm Daily Note Update",
-        message: "Check today's note before retrying. Verify your connection has write access to Daily Notes.",
-        primaryAction: { title: "Open Extension Preferences", onAction: openExtensionPreferences },
-      });
+      await showFailureToast(
+        new Error("Check today's note before retrying. Verify your connection has write access to Daily Notes."),
+        {
+          title: "Could Not Confirm Daily Note Update",
+          primaryAction: { title: "Open Extension Preferences", onAction: openExtensionPreferences },
+        },
+      );
       return;
     }
 
@@ -62,12 +64,11 @@ export function ApiDailyNoteForm({ preferences }: { preferences: Preferences }) 
 
   return (
     <Form
-      navigationTitle="Add to Daily Note"
       isLoading={saving}
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Add to Daily Note" icon={Icon.Plus} onSubmit={submit} />
-          <Action title="Open Extension Preferences" onAction={openExtensionPreferences} />
+          <Action icon={Icon.Gear} title="Open Extension Preferences" onAction={openExtensionPreferences} />
         </ActionPanel>
       }
     >
