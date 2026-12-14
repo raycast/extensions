@@ -166,7 +166,6 @@ export default function TasksWidget() {
               actions={
                 <ActionPanel>
                   {primary}
-                  <Action title="Complete Task" icon={Icon.CheckCircle} onAction={() => complete(task)} />
                   <Action
                     title="Open in Todoist"
                     icon="todoist.png"
@@ -174,6 +173,7 @@ export default function TasksWidget() {
                       open((await isTodoistInstalled()) ? getTaskAppUrl(task.id) : getTaskUrl(task.id))
                     }
                   />
+                  <Action title="Complete Task" icon={Icon.CheckCircle} onAction={() => complete(task)} />
                   <Action title="Copy Title" icon={Icon.Clipboard} onAction={() => Clipboard.copy(task.content)} />
                   {otherCommands}
                   {refresh}

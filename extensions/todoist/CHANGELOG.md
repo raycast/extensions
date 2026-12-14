@@ -3,6 +3,7 @@
 ## [Todoist Tasks Widget] - {PR_MERGE_DATE}
 
 - View and complete tasks in Root Search, filter by schedule, priority or project, and choose a default action.
+- Each task keeps your chosen action first and **Open in Todoist** second to prevent accidental completion.
 
 ## [Fix out-of-memory crash when scrolling tasks] - 2026-09-28
 
