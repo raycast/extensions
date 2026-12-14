@@ -39,15 +39,17 @@ interface Status {
 // Raycast runs this command every 30s (the manifest interval); the "Refresh Every"
 // preference decides which of these background runs actually call the API.
 const cache = new Cache();
-const LAST_FETCH_KEY = "menu-bar-last-fetch";
+// One timestamp per source: each source has its own cached result, so switching the
+// preference must not skip the first fetch of the other one.
+const lastFetchKey = (source: StatusSource) => `menu-bar-last-fetch-${source}`;
 // Background runs do not land exactly on the interval: without this margin, a 1 minute
 // period would only refresh every 90s.
 const MARGIN_MS = 10_000;
 
-function refreshDue(): boolean {
+function refreshDue(source: StatusSource): boolean {
   if (environment.launchType === LaunchType.UserInitiated) return true;
   const periodMs = Number(getPreferenceValues<Preferences.MenuBar>().refreshInterval || 60) * 1000;
-  const last = Number(cache.get(LAST_FETCH_KEY) ?? 0);
+  const last = Number(cache.get(lastFetchKey(source)) ?? 0);
   return Date.now() - last >= periodMs - MARGIN_MS;
 }
 
@@ -59,7 +61,7 @@ async function loadSummary(source: StatusSource): Promise<Summary> {
     client.listIncidents("active"),
     source === "checks" ? client.listChecks() : Promise.resolve([]),
   ]);
-  cache.set(LAST_FETCH_KEY, String(Date.now()));
+  cache.set(lastFetchKey(source), String(Date.now()));
   return { dashboardUrl, incidents, failing: checks.filter(isFailing), total: checks.filter((c) => c.enabled).length };
 }
 
@@ -109,9 +111,9 @@ async function openCommand(name: string) {
 
 export default function MenuBar() {
   // Decided once per run: the fetch updates the timestamp, which must not cancel it.
-  const [due] = useState(refreshDue);
   const source: StatusSource =
     getPreferenceValues<Preferences.MenuBar>().statusSource === "incidents" ? "incidents" : "checks";
+  const [due] = useState(() => refreshDue(source));
   // The source is an argument so that switching it does not show the other mode's cached data.
   const { data, isLoading, error } = useCachedPromise(loadSummary, [source], {
     keepPreviousData: true,
@@ -120,8 +122,9 @@ export default function MenuBar() {
 
   const openIncidents = data?.incidents.length ?? 0;
   const status = source === "incidents" ? incidentsStatus(data) : checksStatus(data);
-  const ok = !error && status.ok;
-  const tint = error ? Color.SecondaryText : status.tint;
+  // No data yet (first load) must not read as "all good".
+  const ok = !error && data !== undefined && status.ok;
+  const tint = error || data === undefined ? Color.SecondaryText : status.tint;
   const tooltip = error ? `SolidPing: ${error.message}` : status.tooltip;
 
   return (
