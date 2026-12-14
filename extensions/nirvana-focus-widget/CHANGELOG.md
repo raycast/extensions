@@ -2,7 +2,10 @@
 
 ## [Initial Release] - {PR_MERGE_DATE}
 
-- Quick Add, New Task, cross-list search, and a browser for Nirvana GTD lists.
+- Browse lists, Areas, contexts and people. Open projects and reference folders.
+- Direct commands for Inbox, Focus, Next, Waiting, Scheduled, Someday, Projects and Deadlines.
+- Quick Add, New Task, New Project and Quick Find.
+- Confirm before moving tasks to Trash and restore them to Next with Nirvana Pro.
 - Task and project editing, dates, completion, and reopening with Nirvana Pro.
 - Four configurable Root Search widgets with independent list, Area, and tag filters.
 - Choose Raycast, Nirvana for Mac or the web app for each widget.

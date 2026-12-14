@@ -1,213 +1,191 @@
 import { Action, ActionPanel, Icon, List, openExtensionPreferences } from "@raycast/api";
-import { useState } from "react";
-import {
-  ALL,
-  UNASSIGNED,
-  defaults,
-  label,
-  filterTasks,
-  sortTasks,
-  subtitle,
-  type Config,
-  type Task,
-} from "./lib/model";
-import { preferences, WEBSITE, DEVELOPERS } from "./lib/nirvana";
-import { useView } from "./lib/use-view";
-import { FilterActions } from "./lib/actions";
-import { TaskActions, canUpdateTask } from "./lib/task-actions";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { useEffect, useRef } from "react";
+import { signIn, SIGN_IN_REQUIRED } from "./lib/auth";
 import { Editor } from "./lib/editor";
-import { TaskDetail, taskIcon, dateAccessory } from "./lib/presentation";
+import { sections, listIcons } from "./lib/lists";
+import { defaults, label, type Config, type Tag } from "./lib/model";
+import { readNirvana } from "./lib/nirvana";
+import { revision, notifyChange } from "./lib/revision";
+import { TaskList, type LaunchContext } from "./lib/task-list";
 
-type LaunchContext = { slot?: string; config?: Config; selectedId?: string; signIn?: boolean; sort?: string };
-export default function Browse({
-  launchContext: ctx,
-  project,
-}: {
-  launchContext?: LaunchContext;
-  project?: Task;
-}) {
-  const slot = project ? "project-detail" : ctx?.slot || "browse";
-  const fixedList = slot === "find" || Boolean(project);
-  const { config, snapshot, error, loading, select, reload, connect, disconnect, needsSignIn, update } =
-    useView(slot, defaults(fixedList ? "search" : "focus"), ctx?.config, ctx?.signIn, true);
-  const [details, setDetails] = useState(false);
-  const [search, setSearch] = useState("");
-  const [selected, setSelected] = useState(ctx?.selectedId);
-  const p = preferences<Preferences.Focus | Preferences.Find>();
-  const matches = filterTasks(snapshot?.tasks || [], config, p.includeUnassigned);
-  const tasks = sortTasks(
-    project ? matches.filter((t) => t.project?.id === project.id) : matches,
-    ctx?.sort || p.sort,
-  );
-  const areas = [...new Set([ALL, UNASSIGNED, ...(snapshot?.areas.map((a) => a.name) || []), config.area])];
-  const title = [project?.name || label(config.view), config.tag].filter(Boolean).join(" · ");
-  const add = (
-    <Action.Push
-      title={config.view === "projects" ? "New Project" : "New Task"}
-      icon={Icon.Plus}
-      shortcut={{ modifiers: ["cmd"], key: "n" }}
-      target={
-        <Editor source={snapshot} config={config} project={project} initialName={search} onSaved={reload} />
+type Catalog = { areas?: Tag[]; contexts?: Tag[]; people?: Tag[] };
+type Counts = { lists: { list: string; count: number }[] };
+
+async function loadDirectory() {
+  const marker = await revision();
+  const [catalog, counts] = await Promise.allSettled([
+    readNirvana<Catalog>("get_areas_contexts_people", {}),
+    readNirvana<Counts>("get_task_counts", {}),
+  ]);
+  if (catalog.status === "rejected") throw catalog.reason;
+  const totals = new Map<string, number>();
+  if (counts.status === "fulfilled") {
+    for (const row of counts.value.lists ?? []) {
+      // The service counts projects and references in Trash. We show only restorable tasks.
+      if (row.list !== "trash") totals.set(row.list, row.count);
+    }
+  }
+  return { marker, catalog: catalog.value, totals };
+}
+
+function Directory() {
+  const { data, error, isLoading, revalidate } = usePromise(loadDirectory, [], {
+    onError: () => {
+      /* Show a sign-in or retry row alongside the lists. */
+    },
+  });
+  const last = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (isLoading) return;
+    last.current = data?.marker ?? last.current;
+    let active = true;
+    const timer = setInterval(async () => {
+      const next = await revision().catch(() => last.current);
+      if (active && next !== last.current) {
+        last.current = next;
+        void revalidate();
       }
-    />
-  );
-  const connection = (
-    <ActionPanel.Submenu title="Account and Settings" icon={Icon.Gear}>
-      <Action title="Connection Settings" icon={Icon.Gear} onAction={openExtensionPreferences} />
-      {snapshot?.canEdit === false && (
-        <Action.OpenInBrowser
-          icon={Icon.Globe}
-          title="Editing Requires Nirvana Pro"
-          url="https://www.nirvanahq.com/pricing"
-        />
-      )}
-      <Action.OpenInBrowser icon={Icon.Globe} title="Manage Access Tokens" url={DEVELOPERS} />
-      <Action title="Sign in to Nirvana" icon={Icon.Person} onAction={connect} />
-      <Action title="Sign Out of OAuth" icon={Icon.Person} onAction={disconnect} />
-    </ActionPanel.Submenu>
-  );
-  const shared = (
+    }, 2000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [data, isLoading, revalidate]);
+
+  const connect = async () => {
+    try {
+      await signIn();
+      await notifyChange();
+      await revalidate();
+    } catch {
+      await showFailureToast(new Error("Check your connection or use a personal token."), {
+        title: "Could Not Sign In",
+      });
+    }
+  };
+  const settings = (
     <>
-      <ActionPanel.Section>
-        <FilterActions config={config} snapshot={snapshot} select={select} fixedList={fixedList} hideArea />
-        <Action
-          title="Refresh"
-          shortcut={{ modifiers: ["cmd"], key: "r" }}
-          icon={Icon.ArrowClockwise}
-          onAction={reload}
-        />
-      </ActionPanel.Section>
-      <ActionPanel.Section>
-        <Action.OpenInBrowser icon={Icon.Globe} title="Open Nirvana" url={WEBSITE} />
-        {connection}
-      </ActionPanel.Section>
+      <Action
+        title="Refresh"
+        icon={Icon.ArrowClockwise}
+        shortcut={{ modifiers: ["cmd"], key: "r" }}
+        onAction={async () => {
+          await revalidate();
+        }}
+      />
+      <Action title="Connection Settings" icon={Icon.Gear} onAction={openExtensionPreferences} />
     </>
   );
-  return (
-    <List
-      {...(project ? { navigationTitle: title } : {})}
-      isLoading={loading}
-      isShowingDetail={details}
-      searchBarPlaceholder={
-        project
-          ? "Search project…"
-          : config.view === "search"
-            ? "Search tasks, projects, tags and notes…"
-            : `Search ${label(config.view)}…`
-      }
-      onSearchTextChange={setSearch}
-      filtering={true}
-      selectedItemId={selected}
-      onSelectionChange={(id) => {
-        if (id) setSelected(id);
-      }}
-      searchBarAccessory={
-        <List.Dropdown
-          tooltip="Area"
-          value={config.area}
-          onChange={(area) => void select({ ...config, area })}
-        >
-          {areas.map((area) => (
-            <List.Dropdown.Item key={area} value={area} title={label(area)} />
-          ))}
-        </List.Dropdown>
-      }
-    >
-      <List.EmptyView
-        icon="icon.png"
-        title={
-          needsSignIn
-            ? "Connect to Nirvana"
-            : error
-              ? "Could Not Load Nirvana"
-              : loading
-                ? "Loading Nirvana…"
-                : search
-                  ? "No Matches"
-                  : `No Items in ${title}`
-        }
-        description={
-          error ||
-          (loading
-            ? ""
-            : search
-              ? "Create a task from this search or change the filters."
-              : "Choose a different Area or list.")
-        }
-        actions={
-          <ActionPanel>
-            {needsSignIn ? (
-              <Action title="Sign in to Nirvana" icon={Icon.Person} onAction={connect} />
-            ) : (
-              !error && add
-            )}
-            {shared}
-          </ActionPanel>
+  const actions = (config: Config, name: string) => (
+    <ActionPanel>
+      <Action.Push title={`Open ${name}`} icon={Icon.ArrowRight} target={<TaskList directory={config} />} />
+      <Action.Push
+        title="New Task"
+        icon={Icon.Plus}
+        shortcut={{ modifiers: ["cmd"], key: "n" }}
+        target={
+          <Editor
+            config={{
+              ...config,
+              view: ["projects", "reference", "completed", "trash"].includes(config.view)
+                ? "inbox"
+                : config.view,
+            }}
+            onSaved={revalidate}
+          />
         }
       />
-      {!error &&
-        tasks.map((task) => {
-          const isProject = task.type === "project";
-          return (
-            <List.Item
-              key={task.id}
-              id={task.id}
-              title={task.name}
-              keywords={[
-                ...task.areas,
-                ...(task.contexts || []),
-                ...(task.people || []),
-                task.project?.name || "",
-                task.waiting_for || "",
-                task.note?.text || "",
-              ]}
-              subtitle={
-                details
-                  ? undefined
-                  : subtitle(task, config, project ? { ...p, showProject: false } : p) || undefined
+      <Action.Push
+        title="New Project"
+        icon={Icon.Folder}
+        target={<Editor config={{ ...config, view: "projects" }} onSaved={revalidate} />}
+      />
+      {settings}
+    </ActionPanel>
+  );
+  const signInNeeded = error?.message === SIGN_IN_REQUIRED;
+  return (
+    <List isLoading={isLoading} searchBarPlaceholder="Find a list, Area, context or person…">
+      {error && (
+        <List.Item
+          title={signInNeeded ? "Sign in to Nirvana" : "Reload Lists"}
+          icon={Icon.Person}
+          subtitle={signInNeeded ? undefined : "Could not load counts and tags"}
+          actions={
+            <ActionPanel>
+              {signInNeeded && <Action icon={Icon.Person} title="Sign in to Nirvana" onAction={connect} />}
+              {settings}
+            </ActionPanel>
+          }
+        />
+      )}
+      {sections.map((section) => (
+        <List.Section key={section.title} title={section.title}>
+          {section.views.map((view) => {
+            const count = data?.totals.get(view);
+            return (
+              <List.Item
+                key={view}
+                id={view}
+                title={label(view)}
+                icon={listIcons[view]}
+                keywords={aliases[view]}
+                accessories={count === undefined ? [] : [{ text: String(count) }]}
+                actions={actions(defaults(view), label(view))}
+              />
+            );
+          })}
+        </List.Section>
+      ))}
+      {(["areas", "contexts", "people"] as const).map((group) => {
+        const tags = data?.catalog[group];
+        if (!tags?.length) return null;
+        return (
+          <List.Section key={group} title={label(group)}>
+            {tags.map(({ name }) => {
+              const config = defaults("all");
+              if (group === "areas") config.area = name;
+              else {
+                config.tag = name;
+                config.tagKind = group === "people" ? "person" : "context";
               }
-              icon={taskIcon(task)}
-              accessories={details ? [] : dateAccessory(task, snapshot?.today || "", p.showDates)}
-              detail={details ? <TaskDetail task={task} preview={snapshot?.preview} /> : undefined}
-              actions={
-                <ActionPanel>
-                  {isProject && (
-                    <Action.Push
-                      title="Show Project Tasks"
-                      icon={Icon.Folder}
-                      target={<Browse project={task} />}
-                    />
-                  )}
-                  <Action
-                    title={details ? "Hide Details" : "Show Details"}
-                    icon={Icon.Sidebar}
-                    onAction={() => setDetails(!details)}
-                  />
-                  {snapshot?.canEdit === true && <TaskActions task={task} update={update} allowDates />}
-                  {!snapshot?.preview &&
-                    snapshot?.canEdit !== false &&
-                    !task.done &&
-                    (canUpdateTask(task) || isProject) && (
-                      <Action.Push
-                        title={isProject ? "Edit Project" : "Edit Task"}
-                        icon={Icon.Pencil}
-                        shortcut={{ modifiers: ["cmd"], key: "e" }}
-                        target={<Editor task={task} config={config} source={snapshot} onSaved={reload} />}
-                      />
-                    )}
-                  {add}
-                  <Action.CopyToClipboard
-                    icon={Icon.Clipboard}
-                    title="Copy Name"
-                    content={task.name}
-                    shortcut={{ modifiers: ["cmd"], key: "c" }}
-                  />
-                  {shared}
-                </ActionPanel>
-              }
-            />
-          );
-        })}
+              const key = group + "-" + name;
+              return (
+                <List.Item
+                  key={key}
+                  id={key}
+                  title={name}
+                  icon={group === "areas" ? Icon.Folder : group === "people" ? Icon.Person : Icon.Tag}
+                  actions={actions(config, name)}
+                />
+              );
+            })}
+          </List.Section>
+        );
+      })}
     </List>
   );
+}
+
+const aliases: Record<string, string[]> = {
+  inbox: ["收件箱", "收集箱"],
+  focus: ["today", "今天", "焦点"],
+  next: ["anytime", "下一步"],
+  waiting: ["等待"],
+  scheduled: ["upcoming", "计划", "日程"],
+  later: ["稍后"],
+  someday: ["将来", "也许"],
+  projects: ["项目"],
+  reference: ["参考资料"],
+  deadlines: ["截止"],
+  overdue: ["逾期"],
+  completed: ["logbook", "已完成"],
+  trash: ["废纸篓", "回收站", "删除"],
+  all: ["全部"],
+  search: ["搜索"],
+};
+
+export default function Browse({ launchContext }: { launchContext?: LaunchContext }) {
+  return launchContext?.slot ? <TaskList launchContext={launchContext} /> : <Directory />;
 }

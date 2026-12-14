@@ -56,18 +56,19 @@ function unwrap<T>(result: unknown): T {
   }
   throw new Error("Unexpected Nirvana response. Check the MCP tool schema.");
 }
-async function connection(token: string, timeout: number) {
+async function connection(token: string, timeout: number, requestSignal?: AbortSignal) {
   const [{ Client }, { StreamableHTTPClientTransport }] = await Promise.all([
     import("@modelcontextprotocol/sdk/client/index.js"),
     import("@modelcontextprotocol/sdk/client/streamableHttp.js"),
   ]);
-  const signal = AbortSignal.timeout(timeout);
+  const timer = AbortSignal.timeout(timeout);
+  const signal = requestSignal ? AbortSignal.any([timer, requestSignal]) : timer;
   const transport = new StreamableHTTPClientTransport(new URL(ENDPOINT), {
     requestInit: { headers: { Authorization: `Bearer ${token}` } },
     fetch: (input, init) =>
       fetch(input, { ...init, signal: init?.signal ? AbortSignal.any([signal, init.signal]) : signal }),
   });
-  const client = new Client({ name: "nirvana-focus-raycast", version: "3.1.0" });
+  const client = new Client({ name: "nirvana-focus-raycast", version: "3.2.0" });
   return { client, transport };
 }
 
@@ -79,7 +80,7 @@ type WriteResult = {
 };
 
 export async function readNirvana<T>(
-  name: "get_tasks" | "get_areas_contexts_people",
+  name: "get_tasks" | "get_areas_contexts_people" | "get_task_counts",
   args: Record<string, unknown>,
   retry = true,
 ): Promise<T> {
@@ -140,6 +141,8 @@ export async function writeItemResult(
       !result.ok ||
       !item?.id ||
       (id && id !== item.id) ||
+      (changes.state === "trash" && item.state !== "trash") ||
+      (changes.state === "next" && item.state !== "next") ||
       (changes.completed !== undefined && Boolean(item.completed) !== changes.completed)
     ) {
       throw new Error("Nirvana did not confirm the change. Refresh before retrying.");
@@ -154,6 +157,8 @@ export async function writeItemResult(
   }
 }
 type ViewOptions = {
+  signal?: AbortSignal;
+  referenceId?: string;
   marker?: string;
   onPreview?: (snapshot: Snapshot) => void;
 };
@@ -165,15 +170,17 @@ export async function fetchView(
   retry = true,
 ): Promise<Snapshot> {
   const token = await getAccessToken(!retry);
-  const cached = options?.onPreview && readPreview(token, view, options.marker);
+  options?.signal?.throwIfAborted();
+  const cached = !options?.referenceId && options?.onPreview && readPreview(token, view, options.marker);
   if (cached) options?.onPreview?.(cached);
-  const { client, transport } = await connection(token, 23000);
+  const { client, transport } = await connection(token, 23000, options?.signal);
   let active = true;
   try {
     await client.connect(transport);
     const call = async <T>(name: string, args: Record<string, unknown>) =>
       unwrap<T>(await client.callTool({ name, arguments: args }, undefined, { timeout: 10000 }));
-    const args = { ...taskArgs(view), ...(withNotes ? { include_notes: true } : {}) };
+    const query = options?.referenceId ? { parentid: options.referenceId, limit: 200 } : taskArgs(view);
+    const args = { ...query, ...(withNotes ? { include_notes: true } : {}) };
     const metadata = async () => {
       const { tools } = await client.listTools(undefined, { timeout: 8000 });
       const areaTool =
@@ -235,7 +242,8 @@ export async function fetchView(
     if (tasks.some((t) => typeof t.name !== "string" || !Array.isArray(t.areas)))
       throw new Error("Unexpected task format.");
     const result = { ...info, tasks };
-    if (options) savePreview(result, token, view, options.marker);
+    if (options && !options.referenceId && !options.signal?.aborted)
+      savePreview(result, token, view, options.marker);
     return result;
   } catch (e) {
     const msg = e instanceof Error ? e.message : "";

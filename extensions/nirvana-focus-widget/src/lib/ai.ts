@@ -73,6 +73,7 @@ export function taskChange(action: string, value?: string): Changes {
     case "rename":
       if (!value?.trim()) throw new Error("A new title is required.");
       return { name: value.trim() };
+    case "trash":
     case "next":
     case "later":
     case "someday":

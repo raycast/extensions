@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Icon } from "@raycast/api";
+import { Action, ActionPanel, Icon, Alert, confirmAlert } from "@raycast/api";
 import { dateString, label, type Task } from "./model";
 import type { TaskChanges } from "./nirvana";
 
@@ -12,8 +12,38 @@ export function canUpdateTask(task: Task) {
   return task.type === "task" && task.list !== "recurring";
 }
 
+export function TrashAction({ task, update }: Props) {
+  if (!canUpdateTask(task) || task.list === "trash") return null;
+  return (
+    <Action
+      title="Move Task to Trash"
+      icon={Icon.Trash}
+      style={Action.Style.Destructive}
+      shortcut={{ modifiers: ["cmd"], key: "backspace" }}
+      onAction={async () => {
+        const confirmed = await confirmAlert({
+          title: `Move “${task.name}” to Trash?`,
+          message: [task.project?.name, ...task.areas, "Restore it from Trash to Next."]
+            .filter(Boolean)
+            .join(" · "),
+          primaryAction: { title: "Move to Trash", style: Alert.ActionStyle.Destructive },
+        });
+        if (confirmed) await update(task, { state: "trash" }, "Moved to Trash");
+      }}
+    />
+  );
+}
+
 export function TaskActions({ task, update, allowDates }: Props) {
   if (!canUpdateTask(task)) return null;
+  if (task.list === "trash")
+    return (
+      <Action
+        title="Restore to Next"
+        icon={Icon.ArrowCounterClockwise}
+        onAction={() => update(task, { state: "next" }, "Restored to Next")}
+      />
+    );
   if (task.done)
     return (
       <Action
@@ -23,7 +53,9 @@ export function TaskActions({ task, update, allowDates }: Props) {
       />
     );
   const canToggleFocus = !task.in_focus || task.focus_reason === "starred";
-  const destinations = (["next", "later", "someday"] as const).filter((list) => list !== task.list);
+  const destinations = (["inbox", "next", "later", "someday"] as const).filter(
+    (list) => list !== task.list && !(list === "inbox" && task.project?.id),
+  );
   return (
     <>
       <Action
@@ -98,6 +130,7 @@ export function TaskActions({ task, update, allowDates }: Props) {
           <Action
             key={list}
             title={label(list)}
+            icon={Icon.ArrowRight}
             onAction={() => update(task, { state: list }, `Moved to ${label(list)}`)}
           />
         ))}

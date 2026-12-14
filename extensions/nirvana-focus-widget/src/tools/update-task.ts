@@ -1,4 +1,4 @@
-import type { Tool } from "@raycast/api";
+import { Action, type Tool } from "@raycast/api";
 import { target, taskChange, changeInfo } from "../lib/ai";
 import { mergePages, type Page } from "../lib/model";
 import { readNirvana, writeItemResult } from "../lib/nirvana";
@@ -10,6 +10,7 @@ type Input = {
   title: string;
   /** Modify just one property. Scheduling removes the manual star but preserves deadlines. */
   action:
+    | "trash"
     | "complete"
     | "reopen"
     | "focus"
@@ -55,7 +56,11 @@ async function resolve(input: Input) {
 export const confirmation: Tool.Confirmation<Input> = async (input) => {
   const { task, changes } = await resolve(input);
   return {
-    message: `Update “${task.name}” in Nirvana?`,
+    style: input.action === "trash" ? Action.Style.Destructive : Action.Style.Regular,
+    message:
+      input.action === "trash"
+        ? `Move “${task.name}” to Nirvana Trash?`
+        : `Update “${task.name}” in Nirvana?`,
     info: [
       { name: "Current task", value: task.name },
       { name: "Area", value: task.areas.join(", ") || "Unassigned" },

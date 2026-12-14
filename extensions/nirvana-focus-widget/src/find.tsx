@@ -1,4 +1,4 @@
-import Browse from "./focus";
+import { TaskList } from "./lib/task-list";
 export default function Find() {
-  return <Browse launchContext={{ slot: "find" }} />;
+  return <TaskList launchContext={{ slot: "find" }} />;
 }

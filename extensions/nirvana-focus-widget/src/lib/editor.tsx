@@ -51,7 +51,9 @@ export function Editor({ task, config = defaults("inbox"), project, source, onSa
     return project || value === "focus" ? "next" : "inbox";
   });
   const [focus, setFocus] = useState(task ? task.focus_reason === "starred" : config.view === "focus");
-  const [expanded, setExpanded] = useState(Boolean(task?.reminder || task?.due || task?.note?.present));
+  const [expanded, setExpanded] = useState(
+    Boolean(task?.reminder || task?.due || task?.note?.present || config.view === "deadlines"),
+  );
   const defaultArea = captureArea(config, project?.areas.length ? undefined : preferences().captureArea);
   const [tags, setTags] = useState<string[]>(() =>
     task

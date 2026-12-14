@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Icon } from "@raycast/api";
+import { listIcons } from "./lists";
 import { ALL, UNASSIGNED, lists, label, type Config, type Snapshot, defaults } from "./model";
 export function FilterActions({
   config: c,
@@ -21,14 +22,18 @@ export function FilterActions({
             <Action
               key={v}
               title={label(v)}
-              icon={v === c.view ? Icon.Checkmark : Icon.Circle}
+              icon={v === c.view ? Icon.Checkmark : listIcons[v]}
               onAction={() => select({ ...c, view: v })}
             />
           ))}
         </ActionPanel.Submenu>
       )}
       {!hideArea && (
-        <ActionPanel.Submenu title={`Area: ${label(c.area)}`} icon={Icon.Filter}>
+        <ActionPanel.Submenu
+          title={`Area: ${label(c.area)}`}
+          icon={Icon.Filter}
+          shortcut={{ modifiers: ["cmd", "shift"], key: "a" }}
+        >
           {[ALL, UNASSIGNED, ...(s?.areas.map((a) => a.name) || [])].map((a) => (
             <Action
               key={a}

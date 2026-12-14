@@ -52,7 +52,7 @@ async function discover() {
         params: {
           protocolVersion: "2025-11-25",
           capabilities: {},
-          clientInfo: { name: "nirvana-focus-raycast", version: "3.1.0" },
+          clientInfo: { name: "nirvana-focus-raycast", version: "3.2.0" },
         },
       }),
     });

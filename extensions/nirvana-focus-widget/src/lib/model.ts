@@ -54,7 +54,10 @@ export const lists = [
   "reference",
   "all",
   "search",
+  "deadlines",
+  "overdue",
   "completed",
+  "trash",
 ] as const;
 export type View = (typeof lists)[number];
 export type Config = { view: View; area: string; tagKind: "context" | "person" | "none"; tag: string };
@@ -98,14 +101,19 @@ export function taskArgs(view: View): Record<string, unknown> {
     all: "is:task is:open",
     search: "is:open OR is:inactive",
     completed: "is:task is:completed",
+    deadlines: "is:task is:open has:due sort:due",
+    overdue: "is:task is:open is:overdue sort:due",
+    trash: "in:trash is:task",
   };
   const query = queries[view];
   return query ? { query, limit: 200 } : { view, limit: 200 };
 }
 export function filterTasks(tasks: Task[], c: Config, inclusive = false) {
   return tasks.filter((t) => {
-    if (t.cancelled || t.list === "trash" || t.status === "trash") return false;
-    if (c.view === "completed" ? !t.done : t.done) return false;
+    const trashed = t.list === "trash" || t.status === "trash";
+    if (c.view === "trash") {
+      if (!trashed || t.type !== "task") return false;
+    } else if (trashed || t.cancelled || (c.view === "completed" ? !t.done : t.done)) return false;
     if (c.view === "focus" && !t.in_focus) return false;
     if (c.area !== ALL) {
       const matches =
@@ -189,7 +197,9 @@ export function localDate(value?: string | null) {
 
 export function ownTags(task: Task) {
   const inherited = new Set(task.inherited || []);
-  return [...task.areas, ...(task.contexts || []), ...(task.people || [])].filter((tag) => !inherited.has(tag));
+  return [...task.areas, ...(task.contexts || []), ...(task.people || [])].filter(
+    (tag) => !inherited.has(tag),
+  );
 }
 
 export function captureArea(config: Config, defaultArea?: string) {
@@ -209,7 +219,7 @@ export type Changes = {
   note?: string;
   tags?: string[];
   parentid?: string;
-  state?: Destination | "active";
+  state?: Destination | "active" | "trash";
   duedate?: string;
   startdate?: string;
   reminder?: string;

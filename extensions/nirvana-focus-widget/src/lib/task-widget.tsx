@@ -25,7 +25,7 @@ import {
 import { preferences, WEBSITE } from "./nirvana";
 import { useView } from "./use-view";
 import { FilterActions } from "./actions";
-import { canUpdateTask, TaskActions } from "./task-actions";
+import { canUpdateTask, TaskActions, TrashAction } from "./task-actions";
 
 async function openMacApp() {
   try {
@@ -54,7 +54,7 @@ export function TaskWidget({ slot, view }: { slot: string; view: View }) {
     : sortTasks(filterTasks(snapshot?.tasks || [], config, display.includeUnassigned), display.sort);
   const { visibleTasks, hasSummary, remaining } = widgetPreview(tasks, display);
   const completableTasks = visibleTasks.filter(
-    (task) => snapshot?.canEdit !== false && canUpdateTask(task) && !task.done,
+    (task) => snapshot?.canEdit !== false && canUpdateTask(task) && !task.done && task.list !== "trash",
   );
   const open = (id?: string, signIn = false) =>
     launchCommand({
@@ -82,7 +82,7 @@ export function TaskWidget({ slot, view }: { slot: string; view: View }) {
   );
   const shared = (
     <>
-      {!error && (
+      {!error && config.view !== "trash" && (
         <Action
           title={config.view === "projects" ? "New Project" : "New Task"}
           icon={Icon.Plus}
@@ -175,6 +175,7 @@ export function TaskWidget({ slot, view }: { slot: string; view: View }) {
                 {shared}
                 {alternatives(task.id)}
                 <Action.CopyToClipboard icon={Icon.Clipboard} title="Copy Task Name" content={task.name} />
+                {snapshot?.canEdit && <TrashAction task={task} update={update} />}
               </ActionPanel>
             }
           />

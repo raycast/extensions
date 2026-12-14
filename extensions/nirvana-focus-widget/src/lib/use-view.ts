@@ -12,8 +12,9 @@ export function useView(
   initial?: Config,
   connectOnOpen = false,
   withNotes = false,
+  referenceId?: string,
 ) {
-  const ephemeral = slot === "project-detail";
+  const ephemeral = slot === "project-detail" || slot === "directory";
   const [config, setConfig] = useState(initial || fallback);
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [error, setError] = useState<string>();
@@ -44,6 +45,8 @@ export function useView(
       seen.current = marker;
       return fetchView(next.view, withNotes, {
         marker,
+        signal,
+        referenceId,
         onPreview:
           mode === "load" && withNotes
             ? (preview) => {
@@ -114,7 +117,7 @@ export function useView(
     pendingTasks.current.add(task.id);
     try {
       const hint = await writeItem(changes, task.id);
-      if (changes.completed !== undefined) {
+      if (changes.completed !== undefined || changes.state === "trash" || task.list === "trash") {
         setSnapshot((old) => old && { ...old, tasks: old.tasks.filter((row) => row.id !== task.id) });
       }
       void run(current.current, "refresh");

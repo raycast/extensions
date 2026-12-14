@@ -2,6 +2,7 @@ import { Color, Icon, List } from "@raycast/api";
 import { label, dateLabel, type Task } from "./model";
 
 export function taskIcon(task: Task) {
+  if (task.list === "trash") return { source: Icon.Trash, tintColor: Color.SecondaryText };
   if (task.done) return { source: Icon.CheckCircle, tintColor: Color.Green };
   if (task.type === "project" || task.type === "reference_list")
     return { source: Icon.Folder, tintColor: Color.Blue };
