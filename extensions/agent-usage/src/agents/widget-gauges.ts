@@ -39,6 +39,7 @@ export interface WidgetAgentReading {
   windows: WidgetWindow[];
   detail?: string;
   accountLabel?: string;
+  singleAccount?: boolean;
   /** Agent Usage row to select when opening details (`${agentId}-${accountId}` for multi-account providers). */
   rowId?: string | null;
   /** The provider is turned off in Agent Usage, so it has no row to open. */
@@ -113,13 +114,14 @@ function buildSpec(slot: WidgetSlot, agent: WidgetAgentReading, options: WidgetD
       ? agent.text || "—"
       : formatWidgetPercent(remaining, mode);
   const metricName = reading.label ? `${agent.name} ${reading.label}` : agent.name;
-  const name = agent.accountLabel ? `${metricName} · ${agent.accountLabel}` : metricName;
+  const label = agent.singleAccount && !slot.accountId ? undefined : agent.accountLabel;
+  const name = label ? `${metricName} · ${label}` : metricName;
   const accountRow = agent.rowId;
   const metricId = slot.metric === HEADLINE_METRIC ? slot.agentId : `${slot.agentId}-${slot.metric}`;
 
   const subtitleParts = [
-    options.showName ? agent.accountLabel || metricName : undefined,
-    options.showName && agent.accountLabel ? reading.label : undefined,
+    options.showName ? label || metricName : undefined,
+    options.showName && label ? reading.label : undefined,
     options.showReset && resetsIn ? `↻ ${resetsIn}` : undefined,
   ].filter(Boolean);
 
@@ -164,8 +166,8 @@ export function buildWidgetGauges(
   const shown = new Set<string>();
   return slots.flatMap((slot, index) => {
     const selected = pinned[index];
-    if (selected) {
-      if (shown.has(selected.id)) return [];
+    // Changing a slot's quota in preferences can bypass the picker's duplicate check.
+    if (selected && !shown.has(selected.id)) {
       shown.add(selected.id);
       return [selected];
     }

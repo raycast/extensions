@@ -14,10 +14,27 @@ export interface CodexAccountCandidate {
   needsAccountId: boolean;
 }
 
-// A Codex login can move between the active file and a stored row.
+// Keep the original key first so existing selections still match. The account
+// alias survives a switch to manual credentials or a newly discovered user ID.
 export function codexAccountKey(account: CodexAccountCandidate): string {
-  if (account.source === "manual" || (!account.userId && !account.accountId)) return account.id;
-  return `oauth:${hashAuthKey(JSON.stringify([account.userId, account.accountId]))}`;
+  const exact =
+    account.source === "manual" || (!account.userId && !account.accountId)
+      ? account.id
+      : `oauth:${hashAuthKey(JSON.stringify([account.userId, account.accountId]))}`;
+  if (!account.accountId) return exact;
+  return `${exact}|${hashAuthKey(account.accountId)}|${account.userId ? "user" : "unknown"}`;
+}
+
+export function resolveCodexAccountKey(saved: string, keys: readonly string[]): string {
+  if (keys.includes(saved)) return saved;
+  const [, alias, identity] = saved.split("|");
+  if (!alias) return keys.find((key) => key.startsWith(`${saved}|`)) ?? saved;
+
+  // Several team members can share an account. Never substitute a different
+  // known user or infer a user from an ambiguous account ID.
+  const matches = keys.filter((key) => key.split("|")[1] === alias);
+  if (matches.length !== 1 || (identity === "user" && matches[0].endsWith("|user"))) return saved;
+  return matches[0];
 }
 
 export function buildCodexAccountCandidates(

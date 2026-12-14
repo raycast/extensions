@@ -14,6 +14,7 @@ import { usePromise } from "@raycast/utils";
 import { useEffect, useRef } from "react";
 import type { ReactElement } from "react";
 
+import { resolveCodexAccountKey } from "../codex/accounts.ts";
 import { AGENT_ORDER_KEY, DEFAULT_AGENT_ORDER, isDefaultAgentId, parseStoredAgentOrder } from "./order.ts";
 import { getPercentageDisplayMode } from "./ui.tsx";
 import { WIDGET_AGENTS, isAgentVisible } from "./widget-agents.ts";
@@ -59,12 +60,12 @@ async function loadGauges(force: boolean, colors: WidgetColorTokens): Promise<Wi
     LocalStorage.getItem<string>(AGENT_ORDER_KEY),
     LocalStorage.getItem<string>(WIDGET_ACCOUNTS_KEY),
   ]);
-  const selections = parseWidgetAccountSelections(savedAccounts);
+  const savedSelections = parseWidgetAccountSelections(savedAccounts);
   const agents = [prefs.widgetAgent1, prefs.widgetAgent2, prefs.widgetAgent3];
   const order = parseStoredAgentOrder(rawOrder, isDefaultAgentId, DEFAULT_AGENT_ORDER) ?? DEFAULT_AGENT_ORDER;
-  const slots = resolveWidgetSlots(agents, order, isAgentVisible, selections);
+  const providers = resolveWidgetSlots(agents, order, isAgentVisible);
   // An agent may fill several slots (e.g. Claude 5h and Claude Weekly); load it once.
-  const ids = [...new Set(slots.map((slot) => slot.agentId))];
+  const ids = [...new Set(providers.map((slot) => slot.agentId))];
   // Provider accessory texts follow the extension-wide Percentage Display setting.
   const accessoryMode = getPercentageDisplayMode();
   const readings = new Map<string, WidgetAgentReading>();
@@ -89,9 +90,10 @@ async function loadGauges(force: boolean, colors: WidgetColorTokens): Promise<Wi
             detail: accessory.tooltip,
             rowId,
             accountLabel: labels[index],
+            singleAccount: rows.length === 1,
             hiddenInList,
           };
-          if (index === 0) readings.set(id, rows.length === 1 ? { ...reading, accountLabel: undefined } : reading);
+          if (index === 0) readings.set(id, reading);
           const key = accountKey ?? accountId;
           if (!key || !accountLabel) return [];
           // Multiple profiles can resolve to the same subscription. Keep the first row.
@@ -109,6 +111,13 @@ async function loadGauges(force: boolean, colors: WidgetColorTokens): Promise<Wi
     }),
   );
 
+  const codexKeys = accountOptions.get("codex")?.map(({ id }) => id) ?? [];
+  const selections = savedSelections.map((selection) =>
+    selection?.agentId === "codex"
+      ? { ...selection, accountId: resolveCodexAccountKey(selection.accountId, codexKeys) }
+      : selection,
+  );
+  const slots = resolveWidgetSlots(agents, order, isAgentVisible, selections);
   const accountFields = agents.flatMap((agent, index): WidgetAccountField[] => {
     const slot = parseWidgetSlot(agent, selections[index]);
     if (!slot || slot === "auto") return [];

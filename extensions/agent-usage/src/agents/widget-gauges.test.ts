@@ -3,7 +3,7 @@ import fs from "node:fs";
 import test from "node:test";
 
 import type { AgentId } from "./types.ts";
-import { buildCodexAccountCandidates, codexAccountKey } from "../codex/accounts.ts";
+import { buildCodexAccountCandidates, codexAccountKey, resolveCodexAccountKey } from "../codex/accounts.ts";
 import {
   AUTOMATIC_ACCOUNT,
   duplicateWidgetPin,
@@ -192,6 +192,8 @@ test("the same quota can show separate accounts and keep their details links", (
     ],
   );
   assert.equal(new Set(gauges.map((g) => g.id)).size, 2);
+  // Changing the second quota in preferences can create a duplicate pin.
+  assert.deepEqual(buildWidgetGauges([slots[0], slots[0]], accounts, base), gauges);
   accounts.delete("claude-work");
   assert.deepEqual(buildWidgetGauges(slots, accounts, base), [gauges[1]]);
   accounts.set("claude-backup", { ...work, rowId: "claude-backup", accountLabel: "Backup" });
@@ -294,6 +296,38 @@ test("a Codex pin follows the login to its stored row after an active account sw
   accounts.delete(`codex-${codexAccountKey(stored)}`);
   assert.deepEqual(buildWidgetGauges(slots, accounts, base), [automatic]);
   assert.equal(codexAccountKey({ ...original, userId: null, accountId: null }), original.id);
+});
+
+test("Codex pins follow a unique account across sources without conflating team members", () => {
+  const manual = { id: "manual", label: "Work", accountId: "team", token: "manual-token" };
+  const work = { ...manual, id: "active", source: "active" as const, authFilePath: "auth.json", userId: "alex" };
+  const original = buildCodexAccountCandidates([work], [manual]).map(codexAccountKey);
+  assert.equal(original.length, 1);
+  const [personal, configured] = buildCodexAccountCandidates(
+    [{ ...work, token: "personal", accountId: "personal" }],
+    [manual],
+  ).map(codexAccountKey);
+  assert.equal(resolveCodexAccountKey(original[0], [personal, configured]), configured);
+  assert.equal(resolveCodexAccountKey(configured, original), original[0]);
+  assert.equal(resolveCodexAccountKey(manual.id, [personal, configured]), configured);
+
+  const [unknown] = buildCodexAccountCandidates([{ ...work, userId: null }], []).map(codexAccountKey);
+  const [other] = buildCodexAccountCandidates([{ ...work, userId: "sam" }], []).map(codexAccountKey);
+  assert.equal(resolveCodexAccountKey(unknown, [personal, ...original]), original[0]);
+  assert.equal(resolveCodexAccountKey(unknown, [other, ...original]), unknown);
+  assert.equal(resolveCodexAccountKey(original[0], [other, ...original]), original[0]);
+  assert.equal(resolveCodexAccountKey(original[0], [other]), original[0]);
+});
+
+test("a missing pin labels the only remaining account while automatic keeps the provider name", () => {
+  const personal = { ...claude, rowId: "claude-personal", accountLabel: "Personal", singleAccount: true };
+  const rows = new Map([["claude", personal]]);
+  const slot = { agentId: "claude", metric: "5h" } as const;
+  const [fallback] = buildWidgetGauges([{ ...slot, accountId: "work" }], rows, base);
+  assert.equal(fallback.detailsId, "claude-personal");
+  assert.equal(fallback.subtitle, "Personal · 5h");
+  assert.match(fallback.tooltip, /Claude 5h · Personal/);
+  assert.equal(buildWidgetGauges([slot], rows, base)[0].subtitle, "Claude 5h");
 });
 
 test("duplicate pins identify the conflicting slots and allow automatic picks or different quotas", () => {
