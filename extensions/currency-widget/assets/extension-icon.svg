@@ -1,0 +1,49 @@
+
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3EDC9A"/>
+      <stop offset="1" stop-color="#079463"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff" stop-opacity=".5"/>
+      <stop offset=".35" stop-color="#fff" stop-opacity=".08"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".18"/>
+    </linearGradient>
+    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff" stop-opacity=".22"/>
+      <stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="coin" x1="0" y1="90" x2="0" y2="420" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#F1F1F4"/>
+    </linearGradient>
+    <filter id="drop" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#023D27" flood-opacity=".45"/>
+    </filter>
+  </defs>
+
+  <rect width="512" height="512" rx="114" fill="url(#bg)"/>
+  <rect width="512" height="512" rx="114" fill="url(#gloss)"/>
+  <rect x="3" y="3" width="506" height="506" rx="111" fill="none" stroke="url(#rim)" stroke-width="6"/>
+
+  <g filter="url(#drop)">
+    <!-- swap arrows -->
+    <g fill="none" stroke="#fff" stroke-width="24" stroke-linecap="round">
+      <path d="M 296 108 A 112 112 0 0 1 404 204"/>
+      <path d="M 216 404 A 112 112 0 0 1 108 308"/>
+    </g>
+    <path d="M 376 196 L 432 196 L 404 240 Z" fill="#fff" stroke="#fff" stroke-width="10" stroke-linejoin="round"/>
+    <path d="M 80 316 L 136 316 L 108 272 Z" fill="#fff" stroke="#fff" stroke-width="10" stroke-linejoin="round"/>
+
+    <!-- back coin -->
+    <circle cx="196" cy="196" r="104" fill="url(#coin)"/>
+    <text x="178" y="216" font-family="SF Pro Rounded, SF Pro Display, Helvetica Neue, Arial" font-weight="800"
+      font-size="112" text-anchor="middle" fill="url(#bg)">€</text>
+
+    <!-- front coin, ringed in the background gradient so it reads as on top -->
+    <circle cx="316" cy="316" r="104" fill="url(#coin)" stroke="url(#bg)" stroke-width="22"/>
+    <text x="316" y="358" font-family="SF Pro Rounded, SF Pro Display, Helvetica Neue, Arial" font-weight="800"
+      font-size="124" text-anchor="middle" fill="url(#bg)">$</text>
+  </g>
+</svg>
