@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useLocalStorage } from "@raycast/utils";
+import { useCachedPromise, useLocalStorage } from "@raycast/utils";
 import {
   GetProblemsParams,
   LoadProblems,
@@ -13,7 +13,35 @@ import type * as Types from "@ui/types";
    - "counter": every current problem, event.get not needed */
 type ProblemsDataMode = "list" | "counter";
 
-/* Load Problems Data for widgets.
+/* Problems Data returned by FetchProblemsData */
+interface ProblemsData {
+  data?: Types.DataProblemsView[];
+  errors?: LoadProblemsError[];
+}
+
+/* Fetch Problems Data for widgets.
+   Mirrors the Problems command: same LocalStorage keys, params and filters. */
+async function FetchProblemsData(
+  ZabbixServer: Types.LocalStorageZabbixServer[] | undefined,
+  SelectedZabbixServer: string | undefined,
+  mode: ProblemsDataMode,
+): Promise<ProblemsData | undefined> {
+  /* No Zabbix Server configured or selected */
+  if (!ZabbixServer?.length || !SelectedZabbixServer) return undefined;
+
+  /* Set Params: same as the Problems command */
+  const params = await GetProblemsParams(SelectedZabbixServer);
+  /* The counter widget counts every severity */
+  if (mode === "counter") delete params.min_severity;
+
+  /* Load Data: widgets never read event details and use their own cache */
+  return await LoadProblems(ZabbixServer, SelectedZabbixServer, params, {
+    skipEvents: true,
+    cacheId: "problems-widget",
+  });
+}
+
+/* Load Problems Data for widgets through useCachedPromise.
    Mirrors the Problems command: same LocalStorage keys, params and filters. */
 export function useProblemsData(mode: ProblemsDataMode) {
   /* useLocalStorage: Zabbix Server Config */
@@ -28,100 +56,52 @@ export function useProblemsData(mode: ProblemsDataMode) {
     isLoading: IsLoadingSelectedZabbixServer,
   } = useLocalStorage<string>("problems_selected_server");
 
-  /* useState: Data */
-  const [Data, SetData] = React.useState<Types.DataProblemsView[]>();
-  const [Errors, SetErrors] = React.useState<LoadProblemsError[]>();
-  const [IsLoadingData, SetIsLoadingData] = React.useState<boolean>(true);
-
-  /* useState: Reload counter bumped by actions */
-  const [Reload, SetReload] = React.useState<number>(0);
-
   /* IsLoading LocalStorage */
   const IsLoadingLocalStorage = React.useMemo(() => {
     return IsLoadingZabbixServer || IsLoadingSelectedZabbixServer;
   }, [IsLoadingZabbixServer, IsLoadingSelectedZabbixServer]);
 
-  /* Load Data when LocalStorage is ready or Reload changes */
-  React.useEffect(() => {
-    /* Wait for LocalStorage */
-    if (IsLoadingLocalStorage) return;
-
-    /* No Zabbix Server configured or selected */
-    if (!ZabbixServer?.length || !SelectedZabbixServer) {
-      SetData(undefined);
-      SetErrors(undefined);
-      SetIsLoadingData(false);
-      return;
-    }
-
-    /* Cancel flag */
-    let Cancelled = false;
-
-    (async () => {
-      /* Set Loading True */
-      SetIsLoadingData(true);
-
-      try {
-        /* Set Params: same as the Problems command */
-        const params = await GetProblemsParams(SelectedZabbixServer);
-        /* The counter widget counts every severity */
-        if (mode === "counter") delete params.min_severity;
-
-        /* Load Data */
-        const { data, errors } = await LoadProblems(
-          ZabbixServer,
-          SelectedZabbixServer,
-          params,
-          {
-            /* Widgets never read event details */
-            skipEvents: true,
-            /* Keep widget data in its own cache, separate from the command's full results */
-            cacheId: "problems-widget",
-            onCachedData: (cached) => {
-              if (!Cancelled) SetData(cached);
-            },
-          },
-        );
-
-        /* Exit when cancelled */
-        if (Cancelled) return;
-
-        /* Set Data */
-        SetData(data);
-        SetErrors(errors);
-      } catch (error) {
-        /* Keep isLoading false on errors too, like the widget docs require */
-        if (Cancelled) return;
+  /* useCachedPromise: Fetch Problems Data with server and mode as arguments */
+  const {
+    data: Problems,
+    error: FetchError,
+    isLoading: IsLoadingData,
+    revalidate: RevalidateData,
+  } = useCachedPromise(
+    FetchProblemsData,
+    [ZabbixServer, SelectedZabbixServer, mode],
+    {
+      /* Wait for LocalStorage before fetching */
+      execute: !IsLoadingLocalStorage,
+      /* Avoid flicker when the selected server changes */
+      keepPreviousData: true,
+      /* Widgets show errors in the card, no toast */
+      onError: (error) => {
         console.warn(error);
-        SetErrors([
-          {
-            kind: "data",
-            name: SelectedZabbixServer,
-            reason: error instanceof Error ? error.message : String(error),
-          },
-        ]);
-      } finally {
-        if (!Cancelled) SetIsLoadingData(false);
-      }
-    })();
+      },
+    },
+  );
 
-    /* Cleanup */
-    return () => {
-      Cancelled = true;
-    };
-  }, [IsLoadingLocalStorage, ZabbixServer, SelectedZabbixServer, mode, Reload]);
-
-  /* Callback: Reload Data */
-  const ReloadData = React.useCallback(async (): Promise<void> => {
-    SetReload((reload) => reload + 1);
-  }, []);
+  /* Errors: fetch errors too, to keep them visible in the card */
+  const Errors = React.useMemo(() => {
+    if (Problems?.errors?.length) return Problems.errors;
+    if (FetchError) {
+      const error: LoadProblemsError = {
+        kind: "data",
+        name: SelectedZabbixServer ?? "",
+        reason: FetchError.message,
+      };
+      return [error];
+    }
+    return Problems?.errors;
+  }, [Problems, FetchError, SelectedZabbixServer]);
 
   return {
     ZabbixServer,
     SelectedZabbixServer,
-    Data,
+    Data: Problems?.data,
     Errors,
     IsLoading: IsLoadingLocalStorage || IsLoadingData,
-    ReloadData,
+    ReloadData: RevalidateData,
   };
 }
