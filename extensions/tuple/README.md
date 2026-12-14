@@ -39,7 +39,7 @@ extension wraps the local `tuple` command-line tool.
   Raycast confirms that Tuple received the request, not that sharing ended. An open camera picker
   stays open and keeps previewing. Requires a Tuple version with `tuple webcam stop`.
 - **End Call** — Hang up the active call. Also hotkey-friendly.
-- **Search Calls** — Browse recent calls and full-text-search what was said. From any call
+- **Search Calls** — Browse recent calls with their summaries and full-text-search what was said. From any call
   you can read the complete Capture, copy just the transcript, **Summarize with AI**, **Generate Title & Summary…**
   (drafted from captured context, editable before it’s saved), copy an AI context prompt, export
   it, or delete it.
