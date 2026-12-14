@@ -19,6 +19,7 @@ import {
 import {
   CommonActions,
   errorHint,
+  staleAccessory,
   isSignedOutError,
   SignInAction,
   FupiSession,
@@ -65,6 +66,8 @@ function LinkClicksCard({ session }: { session: FupiSession }) {
   const needsPlan =
     error instanceof FupiError && error.code === "plan_required";
   const charts = signedOut || needsPlan ? [] : (data ?? []);
+  // A failed refresh keeps the last charts on the card; say they are old.
+  const stale = !!error && charts.length > 0;
 
   return (
     <Widget.Charts
@@ -132,6 +135,7 @@ function LinkClicksCard({ session }: { session: FupiSession }) {
           min={0}
           color={Color.Blue}
           accessories={[
+            ...(stale ? [staleAccessory(error)] : []),
             {
               text: `${stats.total.toLocaleString()} in ${days}d`,
               tooltip: `People in the last ${days} days`,

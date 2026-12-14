@@ -11,6 +11,7 @@ import { Link, linkPage, listLinks } from "../api";
 import {
   CommonActions,
   errorHint,
+  staleAccessory,
   isSignedOutError,
   SignInAction,
   FupiSession,
@@ -56,6 +57,8 @@ function RecentLinksCard({ session }: { session: FupiSession }) {
   // The sign-in or API key stopped working since the card was opened.
   const signedOut = isSignedOutError(error);
   const links = signedOut ? [] : (data ?? []);
+  // A failed refresh keeps the last links on the card; say they are old.
+  const stale = !!error && !signedOut && links.length > 0;
 
   return (
     <Widget.List
@@ -99,13 +102,13 @@ function RecentLinksCard({ session }: { session: FupiSession }) {
         />
       )}
       {links.map((link) => (
-        <LinkItem key={link.id} link={link} />
+        <LinkItem key={link.id} link={link} stale={stale ? error : undefined} />
       ))}
     </Widget.List>
   );
 }
 
-function LinkItem({ link }: { link: Link }) {
+function LinkItem({ link, stale }: { link: Link; stale?: Error }) {
   const short = link.short_url.replace(/^https?:\/\//, "");
   const off = link.status !== "active";
   return (
@@ -115,6 +118,7 @@ function LinkItem({ link }: { link: Link }) {
       subtitle={host(link.url)}
       icon={getFavicon(link.url, { fallback: "fupi-icon.png" })}
       accessories={[
+        ...(stale ? [staleAccessory(stale)] : []),
         off
           ? {
               text: { value: "Off", color: Color.SecondaryText },

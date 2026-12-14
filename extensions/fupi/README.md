@@ -75,6 +75,8 @@ The new domain then appears in the Domain list of Shorten Link.
 
 Fupi adds three widgets to the top of Raycast's Root Search. Add them from **Manage Widgets**, or from Fupi in Raycast Settings, then Extensions.
 
+![The three Fupi widgets in Root Search](media/widgets.png)
+
 | Widget | What it shows |
 | --- | --- |
 | **Recent Links** | Your newest links, or your most-clicked ones, with their clicks. Click a link to copy it. Choose **Newest** or **Most Clicked** in the widget's settings. Works on every plan. |

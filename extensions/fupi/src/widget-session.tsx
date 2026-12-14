@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Icon } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon } from "@raycast/api";
 import { useEffect, useState } from "react";
 import { openCommand } from "./launch";
 import { APP_URL, FupiError, setToken } from "./api";
@@ -38,6 +38,16 @@ export type FupiSession = ReturnType<typeof useFupiSession>;
  * never answered. */
 export const errorHint = (e: unknown) =>
   e instanceof FupiError ? e.message : "Check your connection and reload";
+
+/**
+ * Shown on each item when a refresh failed and the card still holds the last
+ * good data, so old numbers never pass for current ones.
+ */
+export const staleAccessory = (e: unknown) => ({
+  text: { value: "Out of date", color: Color.Orange },
+  icon: { source: Icon.Clock, tintColor: Color.Orange },
+  tooltip: `Couldn't refresh: ${errorHint(e)}`,
+});
 
 /** True when an error means the sign-in or API key no longer works. */
 export const isSignedOutError = (e: unknown) =>
