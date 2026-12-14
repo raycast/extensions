@@ -1,6 +1,6 @@
 # Google Search Changelog
 
-## [Search Modes and Fixes] - {PR_MERGE_DATE}
+## [Search Modes and Fixes] - 2026-12-14
 
 - Add a Search Mode dropdown with All Results, AI Mode, and Classic (links-only results). Google Search remembers your last choice.
 - Add an optional Mode argument to Google Search
