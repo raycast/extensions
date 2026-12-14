@@ -1,5 +1,10 @@
 # Things Changelog
 
+## [Repeat Descriptions] - 2026-12-14
+
+- Repeating to-dos and projects now say how they repeat in the same words Things uses, for example "Repeat every week on Tuesday and Thursday" or "Repeat 1 day after the previous to-do has been completed".
+- Fixed repeating to-dos showing a plain "repeating" and relative deadlines being missed when reading from the Things database.
+
 ## [Smarter AI Tools] - 2026-12-14
 
 - Merged the 18 AI tools into 8 so Raycast AI picks the right one more often. Search, details, overview, add, update and delete each have one tool now, and the old tool names are gone. `get-todos` also searches and filters by tag, deadline and completion date.

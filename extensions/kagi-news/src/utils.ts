@@ -1,20 +1,10 @@
-import { Article, BatchItem, CategoryItem, Source } from "./interfaces";
+import { Article, BatchItem, CategoryItem, RelatedStory, Source } from "./interfaces";
 
-const API_BASE_URL = "https://kite.kagi.com";
+export const API_BASE_URL = "https://news.kagi.com";
 
 // ============================================================================
 // API Response Types
 // ============================================================================
-
-interface BatchLatestResponse {
-  id: string;
-  totalClusters: number;
-  totalArticles: number;
-  totalReadCount: number;
-  language: string;
-  totalCategories: number;
-  createdAt: string;
-}
 
 interface StoryArticle {
   date?: string;
@@ -70,6 +60,8 @@ export interface StoryResponse {
   humanitarian_impact?: string;
   key_players?: string[];
   location?: string;
+  other_angles?: RelatedStory[];
+  previous_story?: RelatedStory;
   sourceLanguage?: string;
 }
 
@@ -77,33 +69,35 @@ export interface StoryResponse {
 // API Functions
 // ============================================================================
 
-// Fetch the latest news batch for a given language
-export async function getLatestBatch(lang: string = "default"): Promise<BatchLatestResponse> {
-  const url = `${API_BASE_URL}/api/batches/latest?lang=${encodeURIComponent(lang)}`;
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`Failed to fetch latest batch: ${response.status}`);
-  }
-  return response.json() as Promise<BatchLatestResponse>;
-}
-
-// Fetch the categories available in a batch (used by the AI tools, which can't use the useCategories hook)
+// Fetch the categories available in a batch ("latest" resolves to the current one, whose id is returned)
 export async function getBatchCategories(
   batchId: string,
   lang: string,
-): Promise<{ categories: CategoryItem[]; hasOnThisDay?: boolean }> {
+): Promise<{
+  batchId: string;
+  createdAt: string;
+  categories: CategoryItem[];
+  hasOnThisDay: boolean;
+  hasComingUp: boolean;
+}> {
   const url = `${API_BASE_URL}/api/batches/${encodeURIComponent(batchId)}/categories?lang=${encodeURIComponent(lang)}`;
   const response = await fetch(url);
   if (!response.ok) {
     throw new Error(`Failed to fetch categories: ${response.status}`);
   }
   const json = (await response.json()) as {
+    batchId: string;
+    createdAt: string;
     categories: { id: string; categoryId: string; categoryName: string }[];
     hasOnThisDay?: boolean;
+    hasComingUp?: boolean;
   };
   return {
+    batchId: json.batchId,
+    createdAt: json.createdAt,
     categories: json.categories.map((cat) => ({ id: cat.id, categoryId: cat.categoryId, name: cat.categoryName })),
-    hasOnThisDay: json.hasOnThisDay,
+    hasOnThisDay: Boolean(json.hasOnThisDay),
+    hasComingUp: Boolean(json.hasComingUp),
   };
 }
 
@@ -136,6 +130,13 @@ export async function getCategoryStories(
   }
   const data = (await response.json()) as { stories?: StoryResponse[] };
   return data.stories || [];
+}
+
+// Fetch today's articles for a category identified by its stable slug (e.g. "world"), used by the Headlines widgets
+export async function getLatestCategoryArticles(categoryId: string, lang: string, limit: number): Promise<Article[]> {
+  const { batchId, categories } = await getBatchCategories("latest", lang);
+  const category = categories.find((cat) => cat.categoryId === categoryId);
+  return category ? storiesToArticles(await getCategoryStories(batchId, category.id, lang, limit)) : [];
 }
 
 export interface SearchResult {
@@ -331,6 +332,8 @@ export function storiesToArticles(stories: StoryResponse[]): Article[] {
       technicalSpecifications: story.technical_specifications,
       timeline: story.timeline,
       travelAdvisory: story.travel_advisory || [],
+      otherAngles: story.other_angles || [],
+      previousStory: story.previous_story,
       userActionItems: story.user_action_items || [],
       userExperienceImpact: typeof story.user_experience_impact === "string" ? story.user_experience_impact : undefined,
     };
@@ -348,8 +351,18 @@ export interface AIStorySummary {
   sources: Source[];
 }
 
+// Readable label for a Coming Up date, which can be a full day (YYYY-MM-DD), a month (YYYY-MM) or just a year
+export function formatComingUpDate(date: string): string {
+  const [year, month, day] = date.split("-").map(Number);
+  if (!month) return String(year);
+  const options: Intl.DateTimeFormatOptions = day
+    ? { weekday: "long", day: "numeric", month: "long", year: "numeric" }
+    : { month: "long", year: "numeric" };
+  return new Date(year, month - 1, day || 1).toLocaleDateString(undefined, options);
+}
+
 // Strip [hostname#count] reference markers; AI tools list sources separately instead of linkifying them inline
-function stripReferenceMarkers(text: string): string {
+export function stripReferenceMarkers(text: string): string {
   return text.replace(/\[([^\]#]+)#(\d+)\]\s*/g, "").trim();
 }
 

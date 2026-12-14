@@ -8,6 +8,42 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "capgo",
+    title: "Capgo",
+    description:
+      "Capgo: push fixes to your Capacitor users in minutes, build signed iOS and Android apps without a Mac, and roll back in one click. Hosted Streamable HTTP server at `https://api.capgo.app/mcp` with OAuth sign-in, plus a local stdio server via `npx @capgo/cli mcp`.",
+    icon: "https://capgo.app/apple-touch-icon.png",
+    homepage: "https://capgo.app/docs/ai/mcp/",
+    configuration: { command: "npx", args: ["@capgo/cli@latest", "mcp"] },
+    remoteUrl: "https://api.capgo.app/mcp",
+  },
+  {
+    name: "blaze-ai",
+    title: "Blaze AI",
+    description:
+      "Marketing for small businesses: your assistant reads your business and Brand Kit, writes posts in your voice, adds your photos or makes a graphic or short video from one, and schedules posts to Instagram, Facebook, LinkedIn, X, Threads, Bluesky and your Google Business Profile once you approve them. It can also read results and suggest what to post next. Official server run by Blaze. Hosted Streamable HTTP server at https://dfy.blaze.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration). A Blaze account is required; the Free plan is free forever.",
+    icon: "https://dfy.blaze.ai/mcp-icon.png",
+    homepage: "https://www.blaze.ai/mcp?utm_source=raycast&utm_medium=directory&utm_campaign=raycast-mcp-registry",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://dfy.blaze.ai/mcp"],
+    },
+    remoteUrl: "https://dfy.blaze.ai/mcp",
+  },
+  {
+    name: "gwix",
+    title: "GWIX",
+    description:
+      "Curated market intelligence for AI with citations: pay, hiring demand, company, occupation, workforce and government economic data for over 240 countries and major territories. Every answer carries its source, data release, sample size and a citation. 28 read-only tools. Official server run by GWIX. Hosted Streamable HTTP server at https://api.gwix.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration), or a GWIX API key as a Bearer token. A GWIX account is required; a free sample with no account is at https://api.gwix.ai/mcp/sample.",
+    icon: "https://raw.githubusercontent.com/GWIX-ai/gwix-mcp/main/assets/logo.png",
+    homepage: "https://gwix.ai/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.gwix.ai/mcp"],
+    },
+    remoteUrl: "https://api.gwix.ai/mcp",
+  },
+  {
     name: "itsha",
     title: "Itsha",
     description:
