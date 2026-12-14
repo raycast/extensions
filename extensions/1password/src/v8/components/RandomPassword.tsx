@@ -110,8 +110,8 @@ export function RandomPassword() {
   }, []);
 
   useEffect(() => {
-    const length = parseInt(values.length);
-    const isValidLength = !isNaN(length) && length >= 4 && length <= 64;
+    const length = Number(values.length);
+    const isValidLength = /^\d+$/.test(values.length) && length >= 4 && length <= 64;
 
     if (values.useAsDefault) {
       if (isValidLength) {
