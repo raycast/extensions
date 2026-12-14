@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Alert, Color, Icon, Image, Widget, confirmAlert } from "@raycast/api";
+import { Action, ActionPanel, Alert, Color, Icon, Image, Toast, Widget, confirmAlert, showToast } from "@raycast/api";
 import { useEffect, useState } from "react";
 import {
   MINUTE,
@@ -178,18 +178,34 @@ export default function SitStand() {
   const [state, setState] = useState<State>();
   const [failed, setFailed] = useState(false);
 
-  /** Applies a change to the latest saved state; the card only updates once the save worked. */
+  /** Applies a change to the latest saved state; the card only updates once the save worked. Throws on failure. */
   async function apply(change: (s: State, now: number) => State) {
+    setState(await mutate(change));
+    setFailed(false);
+  }
+
+  /** Background refresh: a failure stays on the card (empty state with Try Again). */
+  async function refresh() {
     try {
-      setState(await mutate(change));
-      setFailed(false);
+      await apply((s, now) => update(s, now, idleMs(), afkMs));
     } catch (error) {
-      console.error("Standing Desk Buddy: couldn't save", error);
+      console.error("Standing Desk Buddy: couldn't refresh", error);
       setFailed(true);
     }
   }
 
-  const refresh = () => apply((s, now) => update(s, now, idleMs(), afkMs));
+  /** A button the user pressed: a failure is reported with a toast, never swallowed. */
+  async function act(what: string, change: (s: State, now: number) => State) {
+    try {
+      await apply(change);
+    } catch (error) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: `Couldn't ${what}`,
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
 
   useEffect(() => {
     refresh();
@@ -228,7 +244,8 @@ export default function SitStand() {
   const goal = goalLook(state, standingToday, goalMs);
 
   function setPosture(posture: Posture) {
-    return apply((s, t) => {
+    const what = posture === "away" ? "step away" : posture === "standing" ? "stand up" : "sit down";
+    return act(what, (s, t) => {
       // Remember a stand-up that rescued you from an overdue sit, for the celebration line.
       const escaped = posture === "standing" && s.posture === "sitting" && t - s.since >= remindMs;
       return { ...switchTo(rollOver(s, t), posture, t), lastSeen: t, escaped };
@@ -243,7 +260,7 @@ export default function SitStand() {
       primaryAction: { title: "Reset Today", style: Alert.ActionStyle.Destructive },
     });
     if (!confirmed) return;
-    await apply((s, t) => ({ ...s, since: t, day: dayKey(t), standingMs: 0, sittingMs: 0, lastSeen: t }));
+    await act("reset today", (s, t) => ({ ...s, since: t, day: dayKey(t), standingMs: 0, sittingMs: 0, lastSeen: t }));
   }
 
   const primary =
