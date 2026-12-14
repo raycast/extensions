@@ -1,6 +1,6 @@
 # Changelog
 
-## [Widgets, Deploy Actions, Env Editing and Docs Search Fix] - {PR_MERGE_DATE}
+## [Widgets, Deploy Actions, Env Editing and Docs Search Fix] - 2026-12-14
 
 - **Deploys and sites**: trigger a deploy, clear the cache and deploy, roll back, publish an earlier deploy, cancel a deploy, and lock or unlock publishing; rolling back, publishing, cancelling and locking ask you to confirm first. Load more than one page of deploys, see deployed branches, and create, trigger and delete build hooks
 - **Environment variables**: add, edit and delete them, with one value for every deploy context or one per context (secrets are edited on Netlify)
