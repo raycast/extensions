@@ -1,6 +1,6 @@
 # Bookface Changelog
 
-## [Search by type and in-Raycast navigation] - {PR_MERGE_DATE}
+## [Search by type and in-Raycast navigation] - 2026-12-14
 
 - **Search YC** takes two optional arguments: a query, and a type to search (for example, People or YC Companies).
 - Picking a type in the dropdown now searches that type, with every match loading as you scroll (for example, all 1,194 YC companies matching "fintech"). **All** still shows the top 10, grouped by type. Added **YC Staff**.
