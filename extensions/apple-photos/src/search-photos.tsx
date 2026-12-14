@@ -1,180 +1,239 @@
 import {
-  Grid,
-  ActionPanel,
   Action,
+  ActionPanel,
+  Color,
+  Grid,
   Icon,
-  Clipboard,
-  closeMainWindow,
-  showHUD,
-  getPreferenceValues,
   getFrontmostApplication,
+  getPreferenceValues,
+  open,
 } from "@raycast/api";
-import { runAppleScript, showFailureToast } from "@raycast/utils";
-import { useState, useEffect, useCallback } from "react";
+import { usePromise } from "@raycast/utils";
+import { useEffect, useMemo, useRef, useState } from "react";
 
-import { fetchPhotoMetadata, getOrExportThumbnail, getOrExportOriginal, openPhotoInPhotos } from "./api/photos";
+import { exportThumbnail, removeLegacyCache } from "./api/export";
+import {
+  LibraryAccessError,
+  LibraryMissingError,
+  OtherLibraryError,
+  LibrarySchemaError,
+  assetsByUuid,
+  libraryFiles,
+  recentAssets,
+} from "./api/library";
+import { systemLocale } from "./api/locale";
+import { type Asset, MEDIA_FILTERS, type MediaFilter, formatDate, formatDuration } from "./api/model";
+import { PhotosAutomationError, searchPhotos } from "./api/photos-app";
+import { AssetActions } from "./asset-actions";
+import { PhotoDetails } from "./photo-details";
 
-type PhotoState = {
-  id: string;
-  filename: string;
-  date: string;
-};
+/** A shorter query matches too much to be worth a search in Photos. */
+const MIN_QUERY_LENGTH = 2;
+/** Photos without Photos' own thumbnail that get one exported, slowly, per result set. */
+const MAX_EXPORTED_THUMBNAILS = 12;
+const FULL_DISK_ACCESS = "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles";
+const AUTOMATION = "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation";
 
-function formatDate(dateStr: string): string {
-  const date = new Date(dateStr);
-  if (isNaN(date.getTime())) return dateStr;
-
-  const now = new Date();
-  const diffMs = now.getTime() - date.getTime();
-  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-  const timeStr = date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-
-  if (diffDays === 0) return `Today at ${timeStr}`;
-  if (diffDays === 1) return `Yesterday at ${timeStr}`;
-  if (diffDays < 7) return date.toLocaleDateString("en-US", { weekday: "long" });
-  if (diffDays < 365) return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-}
+type Shown = { assets: Asset[]; query: string; locale?: string };
 
 export default function Command() {
-  const { photoCount } = getPreferenceValues();
-  const count = Math.max(1, parseInt(photoCount, 10) || 24);
+  const { photoCount } = getPreferenceValues<Preferences>();
+  const recentCount = Math.max(1, parseInt(photoCount, 10) || 24);
+  const [searchText, setSearchText] = useState("");
+  const [filter, setFilter] = useState<MediaFilter>("all");
+  const [exported, setExported] = useState<Record<string, string>>({});
+  const abortable = useRef<AbortController | null>(null);
+  // Photos' answer per query, so switching the filter or going back to a query needs no new search.
+  const searches = useRef(new Map<string, string[]>());
+  const { data: previousApp } = usePromise(async () => (await getFrontmostApplication()).name, [], {
+    onError: () => undefined,
+  });
 
-  const [photos, setPhotos] = useState<PhotoState[]>([]);
-  const [thumbnails, setThumbnails] = useState<Record<string, string>>({});
-  const [isLoading, setIsLoading] = useState(true);
-  const [refreshKey, setRefreshKey] = useState(0);
-  const [previousApp, setPreviousApp] = useState<string>("");
+  useEffect(removeLegacyCache, []);
 
-  const revalidate = useCallback(() => {
-    setPhotos([]);
-    setThumbnails({});
-    setIsLoading(true);
-    setRefreshKey((k) => k + 1);
-  }, []);
+  const query = searchText.trim().length >= MIN_QUERY_LENGTH ? searchText.trim() : "";
+  const { data, isLoading, error, revalidate } = usePromise(
+    async (text: string, media: MediaFilter, limit: number): Promise<Shown> => {
+      const signal = abortable.current?.signal;
+      const locale = systemLocale();
+      if (!text) return { assets: await recentAssets(limit, media, signal), query: "", locale: await locale };
+      let uuids = searches.current.get(text);
+      if (!uuids) {
+        uuids = await searchPhotos(text, signal);
+        searches.current.set(text, uuids);
+      }
+      return { assets: await assetsByUuid(uuids, media, signal), query: text, locale: await locale };
+    },
+    [query, filter, recentCount],
+    { abortable, onError: () => undefined },
+  );
 
+  const found = useMemo(() => (data?.assets ?? []).map((asset) => ({ asset, files: libraryFiles(asset) })), [data]);
+  // A thumbnail exported for an item the library keeps none for stands in for Photos' own.
+  const items = useMemo(
+    () =>
+      found.map(({ asset, files }) => {
+        const fallback = exported[asset.uuid];
+        if (!fallback) return { asset, files };
+        return {
+          asset,
+          files: { ...files, thumbnail: files.thumbnail ?? fallback, preview: files.preview ?? fallback },
+        };
+      }),
+    [found, exported],
+  );
+
+  // Photos keeps a thumbnail of nearly every item; export one for the rare photo it has none for,
+  // and stop as soon as the results change, so an export never holds up the next search.
   useEffect(() => {
-    let cancelled = false;
-
-    async function load() {
-      if (refreshKey === 0) {
+    const controller = new AbortController();
+    const missing = found
+      .filter((item) => !item.files.thumbnail && item.asset.kind === "photo")
+      .slice(0, MAX_EXPORTED_THUMBNAILS);
+    (async () => {
+      for (const { asset } of missing) {
+        if (controller.signal.aborted) return;
         try {
-          const app = await getFrontmostApplication();
-          if (!cancelled) setPreviousApp(app.name);
+          const path = await exportThumbnail(asset, controller.signal);
+          if (!controller.signal.aborted) setExported((current) => ({ ...current, [asset.uuid]: path }));
         } catch {
-          // ignore
+          // the placeholder icon stays
         }
       }
+    })();
+    return () => controller.abort();
+  }, [found]);
 
-      const rawItems = await fetchPhotoMetadata(count);
-      rawItems.reverse();
+  const refresh = () => {
+    searches.current.clear();
+    revalidate();
+  };
 
-      if (!cancelled) {
-        setPhotos(rawItems);
-        setThumbnails({});
-      }
-
-      for (const item of rawItems) {
-        if (cancelled) break;
-        try {
-          const thumb = await getOrExportThumbnail(item.id);
-          if (!cancelled) {
-            setThumbnails((prev) => (prev[item.id] === thumb ? prev : { ...prev, [item.id]: thumb }));
-          }
-        } catch {
-          // leave as null thumbnail placeholder
-        }
-      }
-
-      if (!cancelled) setIsLoading(false);
-    }
-
-    load().catch((e) => showFailureToast(`Failed to load photos: ${String(e)}`));
-    return () => {
-      cancelled = true;
-    };
-  }, [refreshKey, count]);
-
+  const searching = query !== "";
   return (
-    <Grid columns={3} isLoading={isLoading} inset={Grid.Inset.Medium} searchBarPlaceholder="Filter by filename or date">
-      {photos.map((photo) => {
-        const thumbnailPath = thumbnails[photo.id];
-
-        return (
-          <Grid.Item
-            key={photo.id}
-            content={thumbnailPath ?? Icon.Image}
-            title={photo.filename}
-            subtitle={formatDate(photo.date)}
-            keywords={[photo.filename, formatDate(photo.date)]}
-            quickLook={thumbnailPath ? { name: photo.filename, path: thumbnailPath } : undefined}
-            actions={
-              <ActionPanel>
-                <ActionPanel.Section>
-                  <Action
-                    title="Copy to Clipboard"
-                    icon={Icon.Clipboard}
-                    onAction={async () => {
-                      try {
-                        const origPath = await getOrExportOriginal(photo.id);
-                        await Clipboard.copy({ file: origPath });
-                        await closeMainWindow();
-                        await showHUD("Copied to Clipboard");
-                      } catch (e) {
-                        showFailureToast(`Copy failed: ${String(e)}`);
+    <Grid
+      columns={4}
+      inset={Grid.Inset.Small}
+      isLoading={isLoading}
+      filtering={false}
+      throttle
+      onSearchTextChange={setSearchText}
+      searchBarPlaceholder="Search your library as in Photos…"
+      searchBarAccessory={
+        <Grid.Dropdown tooltip="Show" storeValue onChange={(value) => setFilter(value as MediaFilter)}>
+          {MEDIA_FILTERS.map((item) => (
+            <Grid.Dropdown.Item key={item.value} value={item.value} title={item.title} />
+          ))}
+        </Grid.Dropdown>
+      }
+    >
+      {error ? (
+        <ErrorView error={error} onRetry={refresh} />
+      ) : (
+        <>
+          <Grid.Section
+            title={searching ? `Results for “${data?.query ?? query}”` : "Recent"}
+            subtitle={data && !isLoading ? String(items.length) : undefined}
+          >
+            {items.map(({ asset, files }) => {
+              const quickLook = files.movie ?? files.preview;
+              return (
+                <Grid.Item
+                  key={asset.uuid}
+                  content={files.thumbnail ?? (asset.kind === "video" ? Icon.Video : Icon.Image)}
+                  title={formatDate(asset.date, data?.locale)}
+                  subtitle={asset.kind === "video" ? formatDuration(asset.duration) : asset.filename}
+                  accessory={badge(asset)}
+                  quickLook={quickLook ? { path: quickLook, name: asset.filename } : undefined}
+                  actions={
+                    <AssetActions
+                      asset={asset}
+                      previousApp={previousApp}
+                      quickLook={Boolean(quickLook)}
+                      details={
+                        <PhotoDetails asset={asset} files={files} previousApp={previousApp} locale={data?.locale} />
                       }
-                    }}
-                  />
-                  <Action
-                    title={previousApp ? `Paste to ${previousApp}` : "Paste to Current App"}
-                    icon={Icon.ArrowRight}
-                    shortcut={{ modifiers: ["cmd"], key: "return" }}
-                    onAction={async () => {
-                      try {
-                        const origPath = await getOrExportOriginal(photo.id);
-                        await Clipboard.copy({ file: origPath });
-                        await closeMainWindow();
-                        await runAppleScript(`
-                          tell application "System Events"
-                            keystroke "v" using command down
-                          end tell
-                        `);
-                      } catch (e) {
-                        showFailureToast(`Paste failed: ${String(e)}`);
-                      }
-                    }}
-                  />
-                  <Action
-                    title="Open in Photos"
-                    icon={Icon.AppWindow}
-                    shortcut={{ modifiers: ["cmd"], key: "o" }}
-                    onAction={async () => {
-                      try {
-                        await openPhotoInPhotos(photo.id);
-                      } catch (e) {
-                        showFailureToast(`Open failed: ${String(e)}`);
-                      }
-                    }}
-                  />
-                  {thumbnailPath ? <Action.ToggleQuickLook shortcut={{ modifiers: ["cmd"], key: "y" }} /> : null}
-                </ActionPanel.Section>
-                <ActionPanel.Section>
-                  <Action
-                    title="Refresh"
-                    icon={Icon.ArrowClockwise}
-                    shortcut={{ modifiers: ["cmd"], key: "r" }}
-                    onAction={revalidate}
-                  />
-                </ActionPanel.Section>
-              </ActionPanel>
-            }
-          />
-        );
-      })}
-      <Grid.EmptyView
-        title={isLoading ? "Loading photos…" : "No photos found"}
-        description={isLoading ? "Exporting thumbnails from Photos…" : ""}
-      />
+                      onRefresh={refresh}
+                    />
+                  }
+                />
+              );
+            })}
+          </Grid.Section>
+          {!isLoading && (
+            <Grid.EmptyView
+              icon={Icon.MagnifyingGlass}
+              title={searching ? "No results in Photos" : "Your library has no items to show"}
+              description={searching ? "Photos found nothing for this search with the current filter." : undefined}
+            />
+          )}
+          {isLoading && items.length === 0 && (
+            <Grid.EmptyView
+              icon={Icon.Hourglass}
+              title={searching ? "Searching Photos…" : "Reading your library…"}
+              description={
+                searching ? "The first search opens Photos in the background, which takes a few seconds." : undefined
+              }
+            />
+          )}
+        </>
+      )}
     </Grid>
+  );
+}
+
+function badge(asset: Asset): Grid.Item.Accessory | undefined {
+  if (asset.kind === "video") return { icon: Icon.Video, tooltip: "Video" };
+  if (asset.favorite) return { icon: { source: Icon.Heart, tintColor: Color.Red }, tooltip: "Favorite" };
+  if (asset.screenshot) return { icon: Icon.Desktop, tooltip: "Screenshot" };
+  return undefined;
+}
+
+function ErrorView({ error, onRetry }: { error: Error; onRetry: () => void }) {
+  const retry = <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={onRetry} />;
+  const settings = (title: string, url: string) => (
+    <ActionPanel>
+      <Action title={title} icon={Icon.Gear} onAction={() => open(url)} />
+      {retry}
+    </ActionPanel>
+  );
+  if (error instanceof LibraryAccessError) {
+    return (
+      <Grid.EmptyView
+        icon={Icon.Lock}
+        title="Raycast needs Full Disk Access"
+        description="macOS lets only apps with Full Disk Access read the Photos library, where the extension finds your items and their thumbnails."
+        actions={settings("Open Privacy Settings", FULL_DISK_ACCESS)}
+      />
+    );
+  }
+  if (error instanceof PhotosAutomationError) {
+    return (
+      <Grid.EmptyView
+        icon={Icon.Lock}
+        title="Raycast may not control Photos"
+        description="Allow Raycast to control Photos in System Settings › Privacy & Security › Automation."
+        actions={settings("Open Automation Settings", AUTOMATION)}
+      />
+    );
+  }
+  if (error instanceof OtherLibraryError) {
+    return (
+      <Grid.EmptyView
+        icon={Icon.Folder}
+        title="Photos is showing another library"
+        description={`${error.message} Open the System Photo Library in Photos (hold ⌥ while opening Photos), or make this one the System Photo Library in Photos › Settings › General.`}
+        actions={<ActionPanel>{retry}</ActionPanel>}
+      />
+    );
+  }
+  const known = error instanceof LibraryMissingError || error instanceof LibrarySchemaError;
+  return (
+    <Grid.EmptyView
+      icon={Icon.ExclamationMark}
+      title={known ? "Can't read your Photos library" : "Photos didn't answer"}
+      description={known ? error.message : "Photos didn't return the search. Try again, or open Photos once."}
+      actions={<ActionPanel>{retry}</ActionPanel>}
+    />
   );
 }

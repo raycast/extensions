@@ -12,8 +12,11 @@ import {
 } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import type { ReactNode } from "react";
+import { ContinueRunForm } from "@/lib/components/ContinueForm";
+import { ALERT_TEXT_MAX, oneLine } from "@/lib/format";
 import { editorName, openInEditor, openTranscript, resumeInTerminal } from "@/lib/handoff";
 import { fileManagerName } from "@/lib/platform";
+import { canContinue } from "@/lib/runs/continue";
 import { deleteRun, killRun, runFiles } from "@/lib/runs/store";
 import type { RunView } from "@/lib/runs/types";
 import { sessionFileFor } from "@/lib/sessions";
@@ -25,6 +28,8 @@ interface Props {
   primary?: ReactNode;
   /** Replaces the transcript export, such as in a widget, where an action must finish within 30 seconds. */
   transcriptAction?: ReactNode;
+  /** Replaces the Continue form, such as in a widget, which can't push a view. */
+  continueAction?: ReactNode;
 }
 
 /** Exports a run's session to HTML and opens it, with a toast while it works. */
@@ -45,7 +50,12 @@ export const TRANSCRIPT_SHORTCUT: Keyboard.Shortcut = {
   Windows: { modifiers: ["ctrl"], key: "t" },
 };
 
-export function RunActions({ run, onChange, primary, transcriptAction }: Props) {
+export const CONTINUE_SHORTCUT: Keyboard.Shortcut = {
+  macOS: { modifiers: ["cmd", "shift"], key: "enter" },
+  Windows: { modifiers: ["ctrl", "shift"], key: "enter" },
+};
+
+export function RunActions({ run, onChange, primary, transcriptAction, continueAction }: Props) {
   const sessionId = run.state?.sessionId;
 
   async function resume() {
@@ -60,7 +70,7 @@ export function RunActions({ run, onChange, primary, transcriptAction }: Props) 
   async function stop() {
     const confirmed = await confirmAlert({
       title: "Stop this run?",
-      message: `${run.meta.objective}\n\nThe agent and every command it started are stopped.`,
+      message: `${oneLine(run.meta.objective, ALERT_TEXT_MAX)}\n\nThe agent and every command it started are stopped.`,
       primaryAction: { title: "Stop Run", style: Alert.ActionStyle.Destructive },
     });
     if (!confirmed) return;
@@ -92,6 +102,15 @@ export function RunActions({ run, onChange, primary, transcriptAction }: Props) 
     <ActionPanel>
       <ActionPanel.Section>
         {primary}
+        {canContinue(run) &&
+          (continueAction ?? (
+            <Action.Push
+              title="Continue Run"
+              icon={Icon.Play}
+              shortcut={CONTINUE_SHORTCUT}
+              target={<ContinueRunForm run={run} onContinued={onChange} />}
+            />
+          ))}
         {/* While the run is active its process holds the session, and Unharnessed refuses to resume it. */}
         {sessionId && !run.isActive && <Action title="Resume in Terminal" icon={Icon.Terminal} onAction={resume} />}
         {sessionId &&

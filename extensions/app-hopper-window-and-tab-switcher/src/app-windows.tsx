@@ -4,24 +4,40 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AppGroup, AXWindow, Window, queryAXWindows, queryWindows } from "./windows";
 import { rankSearch, remainingSearch, SEARCH_WEIGHT as W } from "./helpers/search";
 import { useListSearch } from "./helpers/use-list-search";
+import { useRaycastReappear } from "./helpers/use-raycast-reappear";
 import { getWindowAccessories } from "./helpers/window-presentation";
 
 export type RemoveWindow = (windowId: number) => void;
 
 /** Cancel obsolete work and ignore late results even if the underlying query cannot stop. */
-function useWindowRefresh<T>(identity: string, load: (signal: AbortSignal) => Promise<T>, apply: (data: T) => void) {
+function useWindowRefresh<T>(
+  identity: string,
+  load: (signal: AbortSignal) => Promise<T>,
+  apply: (data: T) => void,
+  onRefresh: () => void,
+  revalidateOnMount = false,
+) {
+  const manual = useRef(false);
   const abortable = useRef<AbortController | null>(null);
-  const [refreshIdentity, setRefreshIdentity] = useState<string | null>(null);
+  const [refreshIdentity, setRefreshIdentity] = useState<string | null>(revalidateOnMount ? identity : null);
   // usePromise hides loading while execute is false, including during manual revalidation.
   const execute = refreshIdentity === identity;
   const { isLoading, revalidate } = usePromise(() => load(abortable.current!.signal), [], {
     execute,
     abortable,
-    onData: apply,
+    onData: (data) => {
+      apply(data);
+      // The root already refreshes itself on launch and on reappearance.
+      if (manual.current) onRefresh();
+    },
     failureToastOptions: { title: "Failed to refresh windows" },
   });
-  // Defer the first scan until Refresh; usePromise owns subsequent reads and their loading state.
-  return { isLoading, refresh: execute ? revalidate : () => setRefreshIdentity(identity) };
+  function refresh(requestedByUser: boolean) {
+    manual.current = requestedByUser;
+    return execute ? revalidate() : setRefreshIdentity(identity);
+  }
+  useRaycastReappear(() => refresh(false));
+  return { isLoading, refresh: () => refresh(true) };
 }
 
 export function AppWindowsView({
@@ -29,25 +45,29 @@ export function AppWindowsView({
   onFocus,
   onRefresh,
   initialSearchText = "",
+  revalidateOnMount = false,
 }: {
   app: AppGroup;
   onFocus: (window: Window, onRemoved?: RemoveWindow) => Promise<void>;
   onRefresh: () => void;
   initialSearchText?: string;
+  revalidateOnMount?: boolean;
 }) {
   const [windows, setWindows] = useState(app.windows);
   const search = useListSearch(remainingSearch(initialSearchText, [app.name]));
   const { isLoading, refresh: refreshAppWindows } = useWindowRefresh(
     app.id,
     async (signal) => {
-      const latest = await queryWindows(signal);
-      const pids = new Set(app.windows.map((window) => window.pid));
-      return latest.filter((window) => pids.has(window.pid));
+      const pids = app.pids?.length ? app.pids : [...new Set(app.windows.map((window) => window.pid))];
+      const latest = await queryWindows(signal, { appPath: app.bundlePath, pids });
+      const pidSet = new Set(pids);
+      return latest.filter((window) =>
+        app.bundlePath ? window.bundlePath === app.bundlePath : pidSet.has(window.pid),
+      );
     },
-    (latest) => {
-      setWindows(latest);
-      onRefresh();
-    },
+    setWindows,
+    onRefresh,
+    revalidateOnMount,
   );
 
   useEffect(() => {
@@ -119,12 +139,14 @@ export function AppWindowsView({
 export function AXWindowsView({
   app,
   windows: initialWindows,
+  revalidateOnMount = false,
   initialSearchText = "",
   onFocus,
   onRefresh,
 }: {
   app: AppGroup;
   windows: AXWindow[];
+  revalidateOnMount?: boolean;
   initialSearchText?: string;
   onFocus: (window: AXWindow) => Promise<void>;
   onRefresh: () => void;
@@ -138,10 +160,9 @@ export function AXWindowsView({
       const latest = await Promise.all(pids.map((pid) => queryAXWindows(pid, signal)));
       return latest.flat();
     },
-    (latest) => {
-      setWindows(latest);
-      onRefresh();
-    },
+    setWindows,
+    onRefresh,
+    revalidateOnMount,
   );
 
   const filteredWindows = useMemo(

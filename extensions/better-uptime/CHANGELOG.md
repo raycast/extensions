@@ -1,5 +1,13 @@
 # Better Stack Changelog
 
+## [Incident actions and Raycast AI actions] - {PR_MERGE_DATE}
+
+- Acknowledge, resolve and reopen incidents from the Incidents command
+- Show an incident's timeline in the Incidents command
+- Add a status filter, search and an error view to the Incidents command
+- Raycast AI can now acknowledge and resolve incidents and create monitors, and asks you to confirm first
+- Raycast AI now gets only the details it needs about monitors, heartbeats and incidents, and never a heartbeat's ping URL
+
 ## [Switch Team and on-call dates in Raycast AI] - {PR_MERGE_DATE}
 
 - Add a Switch Team command to choose one team, or all teams, for every command, widget and AI tool
