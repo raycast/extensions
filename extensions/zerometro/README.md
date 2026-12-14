@@ -49,7 +49,7 @@ in, it shows **Sign in to Zerômetro…**.
 ## Development
 
 The extension is a standalone npm package inside the Zerômetro repository. Setup, checks and how
-the sign-in works are documented (in Portuguese) in [docs/raycast.md](../docs/raycast.md).
+the sign-in works are documented (in Portuguese) in [docs/raycast.md](https://github.com/ArthurResendeC/Zerometro/blob/main/docs/raycast.md).
 
 ```sh
 npm install --include=dev
