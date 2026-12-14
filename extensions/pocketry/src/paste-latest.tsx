@@ -1,5 +1,5 @@
 import { Clipboard, closeMainWindow, showHUD } from "@raycast/api";
-import { entries, reportError } from "./pocketry";
+import { entries, reportError, sharedCharacterLimit } from "./pocketry";
 
 export default async function Command() {
   try {
@@ -10,6 +10,9 @@ export default async function Command() {
     }
     await closeMainWindow();
     await Clipboard.paste(latest.text);
+    if (latest.truncated) {
+      await showHUD(`Pasted the first ${sharedCharacterLimit.toLocaleString("en-US")} characters of a longer entry`);
+    }
   } catch (error) {
     await reportError(error);
   }

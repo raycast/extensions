@@ -5,8 +5,12 @@
   "description": "Search and paste your Pocketry clipboard history, and send text to the Pocketry Mac app as a suggestion.",
   "icon": "icon.png",
   "author": "trueheading",
-  "platforms": ["macOS"],
-  "categories": ["Productivity"],
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity"
+  ],
   "license": "MIT",
   "commands": [
     {
@@ -41,15 +45,15 @@
   "preferences": [
     {
       "name": "cliPath",
-      "title": "pocketry-cli path",
-      "description": "The command-line tool inside the Pocketry app. Settings > Share history with other apps > Copy command path.",
-      "type": "textfield",
-      "required": false,
-      "default": "/Applications/Pocketry.app/Contents/MacOS/pocketry-cli"
+      "title": "Pocketry Location",
+      "description": "Choose Pocketry.app, or the pocketry-cli tool inside it. Leave empty if Pocketry is in Applications.",
+      "type": "file",
+      "required": false
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.100.3"
+    "@raycast/api": "^1.100.3",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.0.4",

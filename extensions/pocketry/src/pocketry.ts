@@ -1,4 +1,5 @@
-import { getPreferenceValues, showToast, Toast } from "@raycast/api";
+import { getPreferenceValues } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
@@ -17,9 +18,17 @@ export interface Entry {
   truncated?: boolean;
 }
 
-interface Preferences {
-  cliPath: string;
+const defaultCliPath = "/Applications/Pocketry.app/Contents/MacOS/pocketry-cli";
+
+/** The CLI to run: the preference (Pocketry.app or the tool inside it), or the usual place. */
+function resolvedCliPath(): string {
+  const chosen = getPreferenceValues<Preferences>().cliPath?.trim().replace(/\/+$/, "");
+  if (!chosen) return defaultCliPath;
+  return chosen.endsWith(".app") ? `${chosen}/Contents/MacOS/pocketry-cli` : chosen;
 }
+
+/** Pocketry sends at most this many characters of an entry; longer ones come with `truncated`. */
+export const sharedCharacterLimit = 4_000;
 
 export class PocketryError extends Error {}
 
@@ -28,7 +37,7 @@ export class PocketryError extends Error {}
  * can take as long as you like, so the timeout is generous.
  */
 export async function cli(args: string[]): Promise<Record<string, unknown>> {
-  const { cliPath } = getPreferenceValues<Preferences>();
+  const cliPath = resolvedCliPath();
   try {
     const { stdout } = await run(cliPath, ["--json", "--client", "Raycast", ...args], {
       timeout: 5 * 60 * 1000,
@@ -39,7 +48,7 @@ export async function cli(args: string[]): Promise<Record<string, unknown>> {
     const e = error as { code?: string; stderr?: string; message?: string };
     if (e.code === "ENOENT") {
       throw new PocketryError(
-        `pocketry-cli was not found at ${cliPath}. Install Pocketry, or set the path in this extension's preferences.`,
+        `pocketry-cli was not found at ${cliPath}. Install Pocketry, or choose where it is in this extension's preferences (Pocketry Location).`,
       );
     }
     const message = (e.stderr ?? e.message ?? "Pocketry refused the request.")
@@ -57,11 +66,14 @@ export async function entries(args: string[]): Promise<Entry[]> {
 }
 
 export async function reportError(error: unknown) {
-  await showToast({
-    style: Toast.Style.Failure,
-    title: "Pocketry",
-    message: error instanceof Error ? error.message : String(error),
-  });
+  await showFailureToast(error, { title: "Pocketry" });
+}
+
+/** A Markdown code block that shows the text as it is, even when it contains backticks. */
+export function literalMarkdown(text: string): string {
+  const longestRun = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
+  const fence = "`".repeat(Math.max(3, longestRun + 1));
+  return `${fence}\n${text}\n${fence}`;
 }
 
 /** The first line, trimmed, for a list row. */
