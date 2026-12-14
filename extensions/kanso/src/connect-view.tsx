@@ -1,7 +1,19 @@
 // The setup screen. Every Kanso command shows <Connect> when it has no key
 // (slices 16 and 17 render it and continue on `onConnected`).
 
-import { Action, ActionPanel, Detail, Form, Keyboard, Toast, open, showToast, useNavigation } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Detail,
+  Form,
+  Keyboard,
+  Toast,
+  open,
+  openExtensionPreferences,
+  showToast,
+  useNavigation,
+} from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { execFile } from "node:child_process";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { KansoError, checkKey } from "./client";
@@ -56,7 +68,7 @@ export function Connect(props: { onConnected?: () => void }) {
 
   return (
     <Detail
-      navigationTitle="Connect to Kanso"
+      isLoading={state?.step === "starting" || waiting}
       markdown={markdown}
       actions={
         <ActionPanel>
@@ -99,9 +111,30 @@ async function announce(final: Final): Promise<void> {
   });
 }
 
+const BAD_PREFERENCE = `# Kanso doesn't accept the key in preferences
+
+The **Key** preference holds a key Kanso no longer knows, and it wins over a paired key, so pairing again won't help.
+
+Open the extension's preferences and clear the **Key** field to pair instead, or paste a key made under Kanso › Settings › Local API › API keys.`;
+
+/** Shown when Kanso refuses the key from the Key preference. */
+export function BadPreferenceKey() {
+  return (
+    <Detail
+      markdown={BAD_PREFERENCE}
+      actions={
+        <ActionPanel>
+          <Action title="Open Extension Preferences" onAction={openExtensionPreferences} />
+        </ActionPanel>
+      }
+    />
+  );
+}
+
 export function PasteKey(props: { onConnected?: () => void }) {
   const { pop } = useNavigation();
   const [error, setError] = useState<string | undefined>();
+  const [checking, setChecking] = useState(false);
 
   async function submit(values: { key: string }) {
     const key = values.key.trim();
@@ -109,6 +142,7 @@ export function PasteKey(props: { onConnected?: () => void }) {
       setError("A key starts with kcl_");
       return;
     }
+    setChecking(true);
     try {
       const portNumber = port();
       if ((await checkKey(env, portNumber, key)) === "unauthorized") {
@@ -120,15 +154,15 @@ export function PasteKey(props: { onConnected?: () => void }) {
       props.onConnected?.();
       pop();
     } catch (e) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: e instanceof KansoError ? e.message : "Couldn't check the key",
-      });
+      await showFailureToast(e, { title: "Couldn't check the key" });
+    } finally {
+      setChecking(false);
     }
   }
 
   return (
     <Form
+      isLoading={checking}
       navigationTitle="Paste a Key"
       actions={
         <ActionPanel>

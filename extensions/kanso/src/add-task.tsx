@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Form, Toast, open, popToRoot, showToast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import {
   NoteChoice,
@@ -12,9 +13,11 @@ import {
   taskArgs,
   taskToast,
 } from "./capture-logic";
-import { Gate, Session } from "./gate";
+import { Gate, Session, useKansoRead } from "./gate";
 import { addTask, listRecentNotes, parseWhen } from "./kanso";
 import { env } from "./session";
+
+const WHEN_FAILED = "Couldn't read the date. Kanso will read it again when you add the task.";
 
 export default function Command() {
   return <Gate>{(session) => <TaskForm session={session} />}</Gate>;
@@ -25,21 +28,19 @@ export function TaskForm({ session, note }: { session: Session; note?: NoteChoic
   const [text, setText] = useState("");
   const [when, setWhen] = useState<When | undefined>();
   const [pending, setPending] = useState(false);
-  const [recent, setRecent] = useState<NoteChoice[]>([]);
+  const [whenFailed, setWhenFailed] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const { data, isLoading } = useKansoRead(session, "Couldn't load your recent notes", listRecentNotes);
+  const recent = noteChoices(data ?? []);
   const notes = note ? [note, ...recent.filter((n) => n.id !== note.id)] : recent;
   const [error, setError] = useState<string | undefined>();
   const latest = useRef(0);
-
-  useEffect(() => {
-    void listRecentNotes(env, session.port, session.key)
-      .then((docs) => setRecent(noteChoices(docs)))
-      .catch((e) => session.reconnect(e));
-  }, [session]);
 
   // The live line under the field: Kanso's own parser, 150 ms after the last
   // keystroke, and only the newest answer is kept.
   useEffect(() => {
     const ticket = ++latest.current;
+    setWhenFailed(false);
     if (text.trim() === "") {
       setWhen(undefined);
       setPending(false);
@@ -51,11 +52,11 @@ export function TaskForm({ session, note }: { session: Session; note?: NoteChoic
         .then((result) => {
           if (ticket === latest.current) setWhen(readWhen(result));
         })
-        .catch((e) => {
-          if (ticket === latest.current) {
-            setWhen(undefined);
-            void session.reconnect(e);
-          }
+        .catch(async (e) => {
+          if (ticket !== latest.current) return;
+          setWhen(undefined);
+          setWhenFailed(true);
+          if (!(await session.reconnect(e))) await showFailureToast(e, { title: "Couldn't read the date" });
         })
         .finally(() => {
           if (ticket === latest.current) setPending(false);
@@ -69,6 +70,7 @@ export function TaskForm({ session, note }: { session: Session; note?: NoteChoic
       setError("Type a task.");
       return;
     }
+    setSaving(true);
     const toast = await showToast({ style: Toast.Style.Animated, title: "Adding…" });
     try {
       const added = await addTask(env, session.port, session.key, taskArgs(values.text, values.destination));
@@ -87,12 +89,16 @@ export function TaskForm({ session, note }: { session: Session; note?: NoteChoic
       toast.style = Toast.Style.Failure;
       toast.title = title;
       toast.message = message;
+    } finally {
+      setSaving(false);
     }
   }
 
   return (
     <Form
-      navigationTitle="Add Task"
+      // A root command takes its title from the manifest; only the pushed form (Add Task Here) names itself.
+      navigationTitle={note ? "Add Task Here" : undefined}
+      isLoading={isLoading || pending || saving}
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Add Task" onSubmit={submit} />
@@ -111,7 +117,7 @@ export function TaskForm({ session, note }: { session: Session; note?: NoteChoic
         }}
         autoFocus
       />
-      <Form.Description title="When" text={previewLine(text, when, pending)} />
+      <Form.Description title="When" text={whenFailed ? WHEN_FAILED : previewLine(text, when, pending)} />
       <Form.Dropdown id="destination" title="Put it in" defaultValue={note ? note.id : "daily"}>
         <Form.Dropdown.Item value="daily" title="Today's daily note" />
         <Form.Dropdown.Item value="inbox" title="Inbox task list" />

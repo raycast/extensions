@@ -1,24 +1,37 @@
-import { Detail } from "@raycast/api";
-import { useEffect, useState } from "react";
-import { Connect } from "./connect-view";
-import { currentKey } from "./session";
+import { Action, ActionPanel, Detail } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
+import { BadPreferenceKey, Connect } from "./connect-view";
+import { checkStoredKey } from "./session";
 
+// Asks Kanso whether it still accepts the key, so a key revoked in the app
+// leads back to setup instead of a stale "Connected".
 export default function Command() {
-  const [state, setState] = useState<"checking" | "connected" | "needs-key">("checking");
+  const { data, isLoading, error, revalidate } = usePromise(checkStoredKey, [], {
+    failureToastOptions: { title: "Couldn't check the connection" },
+  });
 
-  useEffect(() => {
-    void currentKey().then((key) => setState(key ? "connected" : "needs-key"));
-  }, []);
-
-  if (state === "checking") return <Detail isLoading markdown="" />;
-  if (state === "connected") {
+  if (error) {
     return (
       <Detail
-        markdown={
-          "# Connected to Kanso\n\nThis Raycast has a key. Revoke it under Kanso › Settings › Local API › Paired apps to disconnect."
+        markdown={`# Couldn't check the connection\n\n${error.message}`}
+        actions={
+          <ActionPanel>
+            <Action title="Try Again" onAction={revalidate} />
+          </ActionPanel>
         }
       />
     );
   }
-  return <Connect onConnected={() => setState("connected")} />;
+  if (isLoading || !data) return <Detail isLoading markdown="" />;
+  if (data.step === "bad-preference") return <BadPreferenceKey />;
+  if (data.step === "ready") {
+    return (
+      <Detail
+        markdown={
+          "# Connected to Kanso\n\nKanso accepts this Raycast's key. Revoke it under Kanso › Settings › Local API › Paired apps to disconnect."
+        }
+      />
+    );
+  }
+  return <Connect onConnected={revalidate} />;
 }

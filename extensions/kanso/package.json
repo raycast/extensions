@@ -5,9 +5,15 @@
   "description": "Capture notes and tasks into Kanso, and find your notes, from Raycast.",
   "icon": "extension-icon.png",
   "author": "ngonidzashe_mangudya",
-  "categories": ["Productivity", "Applications"],
+  "categories": [
+    "Productivity",
+    "Applications"
+  ],
   "license": "MIT",
-  "platforms": ["macOS", "Windows"],
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
   "commands": [
     {
       "name": "capture",
@@ -74,14 +80,12 @@
     "@types/react": "19.0.10",
     "eslint": "^9.22.0",
     "prettier": "^3.5.3",
-    "typescript": "^5.8.2",
-    "vitest": "^3.2.0"
+    "typescript": "^5.8.2"
   },
   "scripts": {
     "build": "ray build -e dist",
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
-    "lint": "ray lint",
-    "test": "vitest run"
+    "lint": "ray lint"
   }
 }

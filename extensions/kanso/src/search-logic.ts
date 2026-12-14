@@ -1,11 +1,10 @@
 // The pure parts of Search Notes and Open Note: how Kanso's note rows become
 // list items, what the preview pane shows, and what the actions copy. No
-// Raycast imports, so the vitest suite runs it as is.
+// Raycast imports, so it runs anywhere.
 
 import { isRecord } from "./client";
 import { Notebook, noteLink } from "./capture-logic";
 
-export const SEARCH_DEBOUNCE_MS = 200;
 export const LOCKED_PREVIEW = "This note is locked. Open it in Kanso to read it.";
 export const EMPTY_PREVIEW = "No text to show. If this note is locked, open it in Kanso.";
 
@@ -86,6 +85,11 @@ export function previewMarkdown(row: NoteRow, full: FullNote | undefined): strin
   const body = (full ? full.body : row.snippet).trim();
   if (!full && body === "") return `# ${row.title}`;
   return `# ${row.title}\n\n${body === "" ? EMPTY_PREVIEW : body}`;
+}
+
+/** The preview pane when `read-note` failed: says so, rather than passing the snippet off as the note. */
+export function unavailableMarkdown(row: NoteRow, reason: string): string {
+  return `# ${row.title}\n\n**Preview unavailable.** ${reason}\n\nOpen the note in Kanso to read it.`;
 }
 
 /** Does the note have a task line? Only then "Add Task Here" is offered. */

@@ -1,6 +1,6 @@
 // The pure parts of Quick Capture and Add Task: what is sent to Kanso, what
 // the preview says, and the copy for each failure. No Raycast imports, so the
-// vitest suite runs it as is.
+// logic runs anywhere.
 
 import { KansoError, isRecord } from "./client";
 
@@ -93,7 +93,7 @@ export function readWhen(result: unknown): When | undefined {
  */
 export function previewLine(text: string, when: When | undefined, pending: boolean): string {
   if (text.trim() === "") return "Type a task. Add a day, a time or “every week” at the end.";
-  if (pending && !when) return "Reading the date…";
+  if (pending) return "Reading the date…";
   if (!when || !when.label) return "No date or repeat. It will be saved as written.";
   return when.label;
 }

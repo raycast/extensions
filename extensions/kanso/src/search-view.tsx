@@ -3,16 +3,17 @@
 // them in Raycast.
 
 import { Action, ActionPanel, Icon, Keyboard, List, open } from "@raycast/api";
-import { useEffect, useRef, useState } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { useState } from "react";
 import { TaskForm } from "./add-task";
 import { Notebook, notebookChoices } from "./capture-logic";
-import { Gate, Session } from "./gate";
+import { KansoError } from "./client";
+import { Gate, Session, useKansoRead } from "./gate";
 import { listNotebooks, readNote, searchNotes } from "./kanso";
 import { env } from "./session";
 import {
   FullNote,
   NoteRow,
-  SEARCH_DEBOUNCE_MS,
   hasTasks,
   noteActions,
   noteRows,
@@ -20,8 +21,12 @@ import {
   readBody,
   searchRequest,
   subtitleFor,
+  unavailableMarkdown,
   updatedLabel,
 } from "./search-logic";
+
+/** A note read for the preview pane, or why it couldn't be read. */
+type Preview = FullNote | { failed: string };
 
 export function SearchView({ live }: { live: boolean }) {
   return <Gate>{(session) => <Notes session={session} live={live} />}</Gate>;
@@ -29,57 +34,35 @@ export function SearchView({ live }: { live: boolean }) {
 
 function Notes({ session, live }: { session: Session; live: boolean }) {
   const [query, setQuery] = useState("");
-  const [rows, setRows] = useState<NoteRow[]>([]);
-  const [books, setBooks] = useState<Notebook[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [failed, setFailed] = useState<string | undefined>();
-  const [full, setFull] = useState<Record<string, FullNote>>({});
-  const latest = useRef(0);
-
-  useEffect(() => {
-    void listNotebooks(env, session.port, session.key)
-      .then((docs) => setBooks(notebookChoices(docs)))
-      .catch((e) => session.reconnect(e));
-  }, [session]);
-
-  useEffect(() => {
-    const ticket = ++latest.current;
-    setLoading(true);
-    const timer = setTimeout(
-      () => {
-        searchNotes(env, session.port, session.key, searchRequest(live ? query : ""))
-          .then((docs) => {
-            if (ticket !== latest.current) return;
-            setRows(noteRows(docs));
-            setFailed(undefined);
-          })
-          .catch(async (e) => {
-            if (ticket !== latest.current) return;
-            if (await session.reconnect(e)) return;
-            setFailed(e instanceof Error ? e.message : String(e));
-          })
-          .finally(() => {
-            if (ticket === latest.current) setLoading(false);
-          });
-      },
-      live && query ? SEARCH_DEBOUNCE_MS : 0,
-    );
-    return () => clearTimeout(timer);
-  }, [query, live, session]);
+  const [full, setFull] = useState<Record<string, Preview>>({});
+  const books: Notebook[] = notebookChoices(
+    useKansoRead(session, "Couldn't load your notebooks", listNotebooks).data ?? [],
+  );
+  // `throttle` on the List spaces out keystrokes; usePromise keeps only the newest answer.
+  const search = usePromise(
+    (p: number, k: string, q: string) => searchNotes(env, p, k, searchRequest(q)),
+    [session.port, session.key, live ? query : ""],
+    { onError: (e) => void session.reconnect(e) },
+  );
+  const rows: NoteRow[] = noteRows(search.data ?? []);
 
   function load(id: string | null) {
     if (!id || full[id]) return;
     readNote(env, session.port, session.key, id)
       .then((doc) => {
         const read = readBody(doc);
-        if (read) setFull((prev) => ({ ...prev, [id]: read }));
+        setFull((prev) => ({ ...prev, [id]: read ?? { failed: "Kanso sent back something that isn't a note." } }));
       })
-      .catch((e) => session.reconnect(e));
+      .catch(async (e) => {
+        if (await session.reconnect(e)) return;
+        setFull((prev) => ({ ...prev, [id]: { failed: e instanceof Error ? e.message : String(e) } }));
+        await showFailureToast(e, { title: "Couldn't load the note" });
+      });
   }
 
   return (
     <List
-      isLoading={loading}
+      isLoading={search.isLoading}
       isShowingDetail={live}
       filtering={!live}
       throttle
@@ -87,20 +70,40 @@ function Notes({ session, live }: { session: Session; live: boolean }) {
       onSearchTextChange={live ? setQuery : undefined}
       onSelectionChange={live ? load : undefined}
     >
-      {failed ? (
-        <List.EmptyView icon={Icon.ExclamationMark} title="Couldn't reach Kanso" description={failed} />
+      {search.error && !isUnauthorized(search.error) ? (
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Couldn't reach Kanso"
+          description={search.error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={search.revalidate} />
+            </ActionPanel>
+          }
+        />
       ) : (
         <List.EmptyView title={query ? "No notes match" : "No notes yet"} />
       )}
       {rows.map((row) => (
-        <Row key={row.id} row={row} books={books} live={live} full={full[row.id]} session={session} />
+        <Row key={row.id} row={row} books={books} live={live} preview={full[row.id]} session={session} />
       ))}
     </List>
   );
 }
 
-function Row(props: { row: NoteRow; books: Notebook[]; live: boolean; full: FullNote | undefined; session: Session }) {
-  const { row, books, live, full, session } = props;
+function isUnauthorized(e: Error): boolean {
+  return e instanceof KansoError && e.kind === "unauthorized";
+}
+
+function Row(props: {
+  row: NoteRow;
+  books: Notebook[];
+  live: boolean;
+  preview: Preview | undefined;
+  session: Session;
+}) {
+  const { row, books, live, preview, session } = props;
+  const full = preview && "body" in preview ? preview : undefined;
   const act = noteActions(row);
   const updated = updatedLabel(row.updatedAt);
   const book = subtitleFor(row, books);
@@ -110,11 +113,13 @@ function Row(props: { row: NoteRow; books: Notebook[]; live: boolean; full: Full
       title={row.title}
       subtitle={live ? undefined : book}
       icon={row.locked ? Icon.Lock : Icon.Document}
-      accessories={updated ? [{ text: updated }] : []}
+      accessories={!live && updated ? [{ text: updated }] : []}
       detail={
         live ? (
           <List.Item.Detail
-            markdown={previewMarkdown(row, full)}
+            markdown={
+              preview && "failed" in preview ? unavailableMarkdown(row, preview.failed) : previewMarkdown(row, full)
+            }
             metadata={
               <List.Item.Detail.Metadata>
                 <List.Item.Detail.Metadata.Label title="Notebook" text={book || "Unknown"} />
@@ -127,11 +132,7 @@ function Row(props: { row: NoteRow; books: Notebook[]; live: boolean; full: Full
       actions={
         <ActionPanel>
           <Action title="Open in Kanso" icon={Icon.AppWindow} onAction={() => void open(act.open)} />
-          <Action.CopyToClipboard
-            title="Copy Link"
-            content={act.link}
-            shortcut={{ macOS: { modifiers: ["cmd"], key: "c" }, Windows: { modifiers: ["ctrl"], key: "c" } }}
-          />
+          <Action.CopyToClipboard title="Copy Link" content={act.link} />
           <Action.CopyToClipboard title="Copy Title" content={act.title} shortcut={Keyboard.Shortcut.Common.Copy} />
           {hasTasks(row, full) && (
             <Action.Push

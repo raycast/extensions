@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Form, Toast, open, popToRoot, showToast } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   INBOX_ID,
   Notebook,
@@ -10,7 +10,7 @@ import {
   notebookChoices,
   notebookName,
 } from "./capture-logic";
-import { Gate, Session } from "./gate";
+import { Gate, Session, useKansoRead } from "./gate";
 import { createNote, listNotebooks } from "./kanso";
 import { env } from "./session";
 
@@ -19,22 +19,18 @@ export default function Command() {
 }
 
 function CaptureForm({ session }: { session: Session }) {
-  const [books, setBooks] = useState<Notebook[]>(notebookChoices([]));
   const [error, setError] = useState<string | undefined>();
-
-  // The notebook list is a nicety: the Inbox is always there, so a failed read
-  // is left for the save to report.
-  useEffect(() => {
-    void listNotebooks(env, session.port, session.key)
-      .then((docs) => setBooks(notebookChoices(docs)))
-      .catch((e) => session.reconnect(e));
-  }, [session]);
+  const [saving, setSaving] = useState(false);
+  // The Inbox is always offered, so a failed read still leaves a usable form.
+  const { data, isLoading } = useKansoRead(session, "Couldn't load your notebooks", listNotebooks);
+  const books: Notebook[] = notebookChoices(data ?? []);
 
   async function submit(values: { text: string; book: string }) {
     if (values.text.trim() === "") {
       setError("Type something to capture.");
       return;
     }
+    setSaving(true);
     const toast = await showToast({ style: Toast.Style.Animated, title: "Saving…" });
     try {
       const made = await createNote(env, session.port, session.key, noteArgs(values.text, values.book));
@@ -52,12 +48,14 @@ function CaptureForm({ session }: { session: Session }) {
       toast.style = Toast.Style.Failure;
       toast.title = title;
       toast.message = message;
+    } finally {
+      setSaving(false);
     }
   }
 
   return (
     <Form
-      navigationTitle="Quick Capture"
+      isLoading={isLoading || saving}
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Save to Kanso" onSubmit={submit} />
