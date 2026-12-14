@@ -64,6 +64,51 @@ export function explainFailure(error: unknown, title: string, message?: string):
   return knownFailure(error) ?? { title, message: message ?? messageOf(error), icon: Icon.ExclamationMark };
 }
 
+/** What a failed command said, without the line Node puts first (`Command failed: <command>`), which names the user's paths. */
+function commandOutput(message: string): string {
+  const said = message
+    .split("\n")
+    .slice(1)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  return said.length > 0 ? said.join(" ") : "it didn't finish";
+}
+
+/**
+ * A failure for Ray to relay: a known one's title and what to do about it, any other as `otherwise`
+ * says it; a failed command by what it said, never its command line.
+ */
+export function toolError(error: unknown, otherwise?: (message: string) => string): Error {
+  const known = knownFailure(error);
+  if (known) return new Error(`${known.title}. ${known.message}`);
+  const { code, syscall } = (error ?? {}) as NodeJS.ErrnoException;
+  if (code && syscall) {
+    // A file's failure (`EACCES: permission denied, mkdir '/Users/…'`) by its code alone: the path names the user.
+    const said = `${code} on ${syscall}`;
+    return new Error(
+      otherwise
+        ? otherwise(said)
+        : `A file couldn't be read or written (${said}). Try again, and check the disk has room.`,
+    );
+  }
+  const message = messageOf(error);
+  if (!/^Command (failed|timed out|was killed)/.test(message))
+    return new Error(otherwise ? otherwise(message) : message);
+  const said = commandOutput(message);
+  return new Error(
+    otherwise ? otherwise(said) : `The Photos library couldn't be read or changed (${said}). Try again.`,
+  );
+}
+
+/** A tool's work, its failures said the way Ray should relay them. */
+export async function explained<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    throw toolError(error);
+  }
+}
+
 /** A failure in one line, for a HUD, which carries no action: a known one's title, else `title: message`. */
 export const failureLine = (error: unknown, title: string) =>
   knownFailure(error)?.title ?? `${title}: ${messageOf(error)}`;
