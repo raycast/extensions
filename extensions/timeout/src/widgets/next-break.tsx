@@ -1,4 +1,4 @@
-import { Color, Widget } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Widget } from "@raycast/api";
 import { ReactNode } from "react";
 import { WidgetActions } from "../components/WidgetActions";
 import { formatDuration } from "../lib/duration";
@@ -6,16 +6,15 @@ import { isPaused, PAUSED_INDEFINITELY } from "../lib/scheduler";
 import { describePause, getNextBreak } from "../lib/status";
 import { useSnapshot } from "../lib/useSnapshot";
 
-type TimerCardProps = Omit<Widget.Timer.Props, "isLoading" | "children"> & {
-  isLoading?: boolean;
+type TimerCardProps = Omit<Widget.Timer.Props, "children"> & {
   emptyTitle?: string;
   emptySubtitle?: string;
 };
 
 /** A timer card that always carries an empty state, shown whenever there is nothing to count down to. */
-function TimerCard({ isLoading = false, emptyTitle, emptySubtitle, ...props }: TimerCardProps) {
+function TimerCard({ emptyTitle, emptySubtitle, ...props }: TimerCardProps) {
   return (
-    <Widget.Timer isLoading={isLoading} {...props}>
+    <Widget.Timer {...props}>
       <Widget.EmptyState title={emptyTitle ?? "No break scheduled"} subtitle={emptySubtitle} />
     </Widget.Timer>
   );
@@ -32,6 +31,11 @@ export default function NextBreakWidget() {
         title="Next Break"
         emptyTitle={error ? "Could not load timeouts" : "Loading…"}
         emptySubtitle={error ? String(error) : undefined}
+        actions={
+          <ActionPanel>
+            <Action title="Try Again" icon={Icon.RotateClockwise} onAction={reload} />
+          </ActionPanel>
+        }
       />
     );
   }
@@ -45,6 +49,7 @@ export default function NextBreakWidget() {
   if (active && activeTimeout && active.startsAt <= now) {
     return (
       <TimerCard
+        isLoading={isLoading}
         title={activeTimeout.name}
         subtitle="On break"
         endsAt={active.endsAt}
@@ -60,6 +65,7 @@ export default function NextBreakWidget() {
     const indefinitely = state.pausedUntil === PAUSED_INDEFINITELY;
     return (
       <TimerCard
+        isLoading={isLoading}
         title="Paused"
         subtitle="Breaks resume in"
         endsAt={indefinitely ? undefined : state.pausedUntil}
@@ -75,6 +81,7 @@ export default function NextBreakWidget() {
     const hasTimeouts = timeouts.some((t) => t.enabled);
     return (
       <TimerCard
+        isLoading={isLoading}
         title="Next Break"
         emptyTitle={hasTimeouts ? "No break scheduled" : "No timeouts"}
         emptySubtitle={hasTimeouts ? "Outside of active hours" : "Create one to get regular breaks"}
@@ -89,6 +96,7 @@ export default function NextBreakWidget() {
   const cycleSeconds = runtime.snoozeCount > 0 ? next.timeout.snoozeSeconds : next.timeout.intervalSeconds;
   return (
     <TimerCard
+      isLoading={isLoading}
       title={next.timeout.name}
       subtitle={`${formatDuration(next.timeout.breakSeconds)} break${runtime.snoozeCount > 0 ? " · snoozed" : ""}`}
       endsAt={queued?.startsAt ?? runtime.nextBreakAt}

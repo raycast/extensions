@@ -1,4 +1,4 @@
-import { Color, Widget } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Widget } from "@raycast/api";
 import { WidgetActions } from "../components/WidgetActions";
 import { formatRemaining } from "../lib/duration";
 import { isPaused } from "../lib/scheduler";
@@ -19,7 +19,14 @@ export default function TimeoutsWidget() {
 
   if (!snapshot) {
     return (
-      <Widget.Gauges isLoading={isLoading}>
+      <Widget.Gauges
+        isLoading={isLoading}
+        actions={
+          <ActionPanel>
+            <Action title="Try Again" icon={Icon.RotateClockwise} onAction={reload} />
+          </ActionPanel>
+        }
+      >
         <Widget.EmptyState
           title={error ? "Could not load timeouts" : "Loading…"}
           subtitle={error ? String(error) : undefined}
@@ -37,7 +44,7 @@ export default function TimeoutsWidget() {
   });
 
   return (
-    <Widget.Gauges isLoading={false} actions={<WidgetActions snapshot={snapshot} now={now} reload={reload} />}>
+    <Widget.Gauges isLoading={isLoading} actions={<WidgetActions snapshot={snapshot} now={now} reload={reload} />}>
       {sorted.slice(0, 12).map((timeout) => {
         const status = getTimeoutStatus(timeout, state, now);
         const onBreak = state.activeBreak?.timeoutId === timeout.id;
