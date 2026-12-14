@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add GWIX MCP Server] - {PR_MERGE_DATE}
+## [Add GWIX MCP Server] - 2026-12-14
 
 - Add GWIX to the official registry: curated market intelligence with citations on pay, hiring demand, company, occupation, workforce and government economic data for over 240 countries. Hosted Streamable HTTP server at https://api.gwix.ai/mcp with OAuth sign-in or an API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
