@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
 import { showFailureToast, useForm, usePromise } from "@raycast/utils";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import {
   CloudRegion,
   CloudSession,
@@ -22,7 +22,13 @@ interface SignInValues {
   code: string;
 }
 
-function CloudSignInForm({ onSignedIn }: { onSignedIn: (username: string) => void }) {
+function CloudSignInForm({
+  onSignedIn,
+  extraActions,
+}: {
+  onSignedIn: (username: string) => void;
+  extraActions?: ReactNode;
+}) {
   const [codeSent, setCodeSent] = useState(false);
   const isSubmitting = useRef(false);
   const { handleSubmit, itemProps } = useForm<SignInValues>({
@@ -62,7 +68,8 @@ function CloudSignInForm({ onSignedIn }: { onSignedIn: (username: string) => voi
       navigationTitle="Sign In to Bambu Cloud"
       actions={
         <ActionPanel>
-          <Action.SubmitForm title={codeSent ? "Verify Code" : "Sign in"} onSubmit={handleSubmit} />
+          <Action.SubmitForm title={codeSent ? "Verify Code" : "Sign in"} icon={Icon.Person} onSubmit={handleSubmit} />
+          {extraActions}
         </ActionPanel>
       }
     >
@@ -98,6 +105,7 @@ function CloudDeviceForm({
   closeParent,
   onSignedIn,
   onSignedOut,
+  switchToLan,
 }: {
   session: CloudSession;
   accounts: CloudSession[];
@@ -107,6 +115,7 @@ function CloudDeviceForm({
   closeParent?: () => void;
   onSignedIn: (username: string) => void;
   onSignedOut: () => void;
+  switchToLan?: ReactNode;
 }) {
   const { pop, push } = useNavigation();
   const isSaving = useRef(false);
@@ -118,7 +127,15 @@ function CloudDeviceForm({
       name: printer?.name ?? "",
       useAmsDefault: printer?.useAmsDefault ?? false,
     },
-    validation: { serialNumber: (value) => (value ? undefined : "Choose a printer.") },
+    validation: {
+      serialNumber: (value) => {
+        if (!value) return "Choose a printer.";
+        // Never bind a printer to an account that doesn't own it; the user has to pick one explicitly.
+        if (devices && !keepsMissingPrinter && !devices.some(({ dev_id }) => dev_id === value)) {
+          return "This printer is not in the selected account. Choose another printer or account.";
+        }
+      },
+    },
     async onSubmit({ serialNumber, name, useAmsDefault }) {
       if (isSaving.current) return;
       isSaving.current = true;
@@ -153,12 +170,11 @@ function CloudDeviceForm({
     revalidate,
   } = usePromise(listCloudDevices, [session], {
     onData: (list) => {
+      // Only a new printer gets a default; editing keeps the saved printer until the user picks another.
       const known = list.some(({ dev_id }) => dev_id === values.serialNumber);
-      if (!known && !keepsMissingPrinter) setValue("serialNumber", list[0]?.dev_id ?? "");
+      if (!printer && !known) setValue("serialNumber", list[0]?.dev_id ?? "");
     },
-    onError: (error) => {
-      void showFailureToast(error, { title: "Could Not Load Printers" });
-    },
+    failureToastOptions: { title: "Could Not Load Printers" },
   });
 
   return (
@@ -167,7 +183,11 @@ function CloudDeviceForm({
       navigationTitle={printer ? "Edit Cloud Printer" : "Add Cloud Printer"}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title={printer ? "Save Printer" : "Add Printer"} onSubmit={handleSubmit} />
+          <Action.SubmitForm
+            title={printer ? "Save Printer" : "Add Printer"}
+            icon={Icon.Check}
+            onSubmit={handleSubmit}
+          />
           <Action title="Reload Printers" icon={Icon.ArrowClockwise} onAction={revalidate} />
           <Action
             title="Sign in to Another Account"
@@ -183,13 +203,7 @@ function CloudDeviceForm({
               )
             }
           />
-          {printer?.connection === "cloud" && (
-            <Action
-              title="Switch to LAN Connection"
-              icon={Icon.Network}
-              onAction={() => push(<PrinterForm printer={printer} onSaved={onSaved} closeParent={pop} />)}
-            />
-          )}
+          {switchToLan}
           <Action
             title={`Sign out of ${session.email}`}
             icon={Icon.Logout}
@@ -206,16 +220,17 @@ function CloudDeviceForm({
         </ActionPanel>
       }
     >
-      {accounts.length > 1 && (
-        <Form.Dropdown id="account" title="Account" value={session.username} onChange={onAccountChange}>
-          {accounts.map(({ username, email }) => (
-            <Form.Dropdown.Item key={username} value={username} title={email} />
-          ))}
-        </Form.Dropdown>
-      )}
+      <Form.Dropdown id="account" title="Account" value={session.username} onChange={onAccountChange}>
+        {accounts.map(({ username, email }) => (
+          <Form.Dropdown.Item key={username} value={username} title={email} />
+        ))}
+      </Form.Dropdown>
       <Form.Dropdown title="Printer" {...itemProps.serialNumber}>
-        {printer && keepsMissingPrinter && !devices?.some(({ dev_id }) => dev_id === printer.serialNumber) && (
-          <Form.Dropdown.Item value={printer.serialNumber} title={`${printer.name} · Not in This Account`} />
+        {printer && !devices?.some(({ dev_id }) => dev_id === printer.serialNumber) && (
+          <Form.Dropdown.Item
+            value={printer.serialNumber}
+            title={`${printer.name} · ${keepsMissingPrinter ? "No Longer Listed" : "Not in This Account"}`}
+          />
         )}
         {devices?.map(({ dev_id, name, dev_product_name, online }) => (
           <Form.Dropdown.Item
@@ -241,6 +256,7 @@ export function CloudPrinterForm({
   /** Closes the form that opened this one, so saving returns to the printer list. */
   closeParent?: () => void;
 }) {
+  const { pop, push } = useNavigation();
   const { data: sessions, isLoading, revalidate } = usePromise(getCloudSessions);
   const [username, setUsername] = useState(printer?.cloudUsername);
   if (isLoading && !sessions) return <Form isLoading />;
@@ -255,9 +271,18 @@ export function CloudPrinterForm({
     onAccountsChanged();
   }
 
+  // Also offered while signed out, so a cloud printer can move to LAN without being re-added.
+  const switchToLan = printer?.connection === "cloud" && (
+    <Action
+      title="Switch to LAN Connection"
+      icon={Icon.Network}
+      onAction={() => push(<PrinterForm printer={printer} onSaved={onSaved} closeParent={pop} />)}
+    />
+  );
+
   const accounts = Object.values(sessions ?? {});
   const session = (username && sessions?.[username]) || accounts[0];
-  if (!session) return <CloudSignInForm onSignedIn={onSignedIn} />;
+  if (!session) return <CloudSignInForm onSignedIn={onSignedIn} extraActions={switchToLan} />;
   return (
     <CloudDeviceForm
       session={session}
@@ -268,6 +293,7 @@ export function CloudPrinterForm({
       closeParent={closeParent}
       onSignedIn={onSignedIn}
       onSignedOut={onAccountsChanged}
+      switchToLan={switchToLan}
     />
   );
 }
