@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Detail, Icon, Keyboard } from "@raycast/api";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { usePromise } from "@raycast/utils";
+import { useCallback, useEffect, useRef } from "react";
 import { showFailure } from "./feedback";
 import { Command, downloadURL, lull, LullNotInstalledError, Status } from "./lull";
 
@@ -44,31 +45,21 @@ export function RefreshAction({ refresh }: { refresh: () => void }) {
 }
 
 export function useStatus(live = false) {
-  const [status, setStatus] = useState<Status>();
-  const [error, setError] = useState<Error>();
+  const { data: status, error, revalidate, mutate } = usePromise(() => lull("status"), [], inlineError);
   const busy = useRef(false);
-  const revision = useRef(0);
-
-  const refresh = useCallback(async () => {
-    if (busy.current) return;
-    const current = ++revision.current;
-    try {
-      const next = await lull("status");
-      if (revision.current === current) {
-        setStatus(next);
-        setError(undefined);
-      }
-    } catch (e) {
-      if (revision.current === current) setError(e as Error);
-    }
-  }, []);
+  const mounted = useRef(true);
 
   useEffect(() => {
-    void refresh();
+    mounted.current = true;
     return () => {
-      revision.current++;
+      mounted.current = false;
     };
-  }, [refresh]);
+  }, []);
+
+  const refresh = useCallback(async () => {
+    if (!busy.current) await revalidate();
+  }, [revalidate]);
+
   useEffect(() => {
     if (!live || error || !status) return;
     let stopped = false;
@@ -84,16 +75,19 @@ export function useStatus(live = false) {
   }, [live, error, refresh, status]);
 
   const run: Run = async (...args) => {
-    if (busy.current) return;
+    if (busy.current || !status) return;
     busy.current = true;
-    const current = ++revision.current;
     try {
-      const next = await lull(...args);
-      if (revision.current !== current) return;
-      setStatus(next);
+      // Invalidate any older read before writing, keeping the last status visible.
+      const next = await mutate(lull(...args), {
+        optimisticUpdate: (previous) => previous ?? status,
+        shouldRevalidateAfter: false,
+      });
+      if (!mounted.current) return;
+      await mutate(undefined, { optimisticUpdate: () => next, shouldRevalidateAfter: false });
       return next;
     } catch (e) {
-      if (revision.current === current) await showFailure(e);
+      if (mounted.current) await showFailure(e);
     } finally {
       busy.current = false;
     }

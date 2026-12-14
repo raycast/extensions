@@ -13,8 +13,8 @@ import {
   useNavigation,
   Keyboard,
 } from "@raycast/api";
-import { ReactNode, useState } from "react";
-import { usePromise } from "@raycast/utils";
+import { ReactNode } from "react";
+import { useForm, usePromise } from "@raycast/utils";
 import { showFailure, toggleFrontApp } from "./feedback";
 import { lull } from "./lull";
 import { Failure, inlineError, RefreshAction, Run, useStatus } from "./status";
@@ -59,31 +59,27 @@ function AddApp({ apps, run }: { apps: App[]; run: Run }) {
 
 function AddGroup({ apps, run }: { apps: App[]; run: Run }) {
   const { pop } = useNavigation();
-  const [error, setError] = useState<string>();
+  const { handleSubmit, itemProps } = useForm<{ members: string[] }>({
+    initialValues: { members: [] },
+    validation: {
+      members: (members) => {
+        if (new Set(members).size < 2) return "Choose at least two different apps.";
+      },
+    },
+    onSubmit: async ({ members }) => {
+      if (await run("group", "add", ...new Set(members))) pop();
+    },
+  });
   return (
     <Form
       navigationTitle="New App Group"
       actions={
         <ActionPanel>
-          <Action.SubmitForm
-            title="Create Group"
-            icon={Icon.Plus}
-            onSubmit={async ({ members }: { members: string[] }) => {
-              const ids = [...new Set(members)];
-              if (ids.length < 2) return setError("Choose at least two different apps.");
-              if (await run("group", "add", ...ids)) pop();
-            }}
-          />
+          <Action.SubmitForm title="Create Group" icon={Icon.Plus} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
-      <Form.TagPicker
-        id="members"
-        title="Apps"
-        placeholder="Choose at least two apps"
-        error={error}
-        onChange={() => setError(undefined)}
-      >
+      <Form.TagPicker {...itemProps.members} title="Apps" placeholder="Choose at least two apps">
         {apps.map((app) => (
           <Form.TagPicker.Item key={app.bundleId} value={app.bundleId} title={app.name} icon={appIcon(app)} />
         ))}

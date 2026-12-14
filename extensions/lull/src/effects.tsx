@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Form, Icon, List, useNavigation } from "@raycast/api";
-import { useState } from "react";
+import { useForm } from "@raycast/utils";
 import { Slider, Status } from "./lull";
 import { RefreshAction, Run } from "./status";
 
@@ -21,36 +21,34 @@ interface Props {
 
 function CustomValue({ effect, status, run }: Props) {
   const { pop } = useNavigation();
-  const [error, setError] = useState<string>();
   const color = effect === "tint-color";
   const [title, icon] = effects[effect];
 
-  async function submit({ value }: { value: string }) {
-    const input = value.trim();
-    if (color ? !/^#[0-9a-f]{6}$/i.test(input) : !/^(?:100|[1-9]?\d)$/.test(input)) {
-      setError(color ? "Enter a hex color like #1D2B4F." : "Enter a whole number from 0 to 100.");
-      return;
-    }
-    if (await run(effect, input)) pop();
-  }
+  const { handleSubmit, itemProps } = useForm<{ value: string }>({
+    initialValues: { value: color ? status.tintColor : String(status[effect]) },
+    validation: {
+      value: (value) => {
+        const input = value?.trim() ?? "";
+        if (color ? !/^#[0-9a-f]{6}$/i.test(input) : !/^(?:100|[1-9]?\d)$/.test(input)) {
+          return color ? "Enter a hex color like #1D2B4F." : "Enter a whole number from 0 to 100.";
+        }
+      },
+    },
+    onSubmit: async ({ value }) => {
+      if (await run(effect, value.trim())) pop();
+    },
+  });
 
   return (
     <Form
       navigationTitle={`Set ${title}`}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title={`Set ${title}`} icon={icon} onSubmit={submit} />
+          <Action.SubmitForm title={`Set ${title}`} icon={icon} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
-      <Form.TextField
-        id="value"
-        title={title}
-        placeholder={color ? "#RRGGBB" : "0–100"}
-        defaultValue={color ? status.tintColor : String(status[effect])}
-        error={error}
-        onChange={() => setError(undefined)}
-      />
+      <Form.TextField {...itemProps.value} title={title} placeholder={color ? "#RRGGBB" : "0–100"} />
     </Form>
   );
 }

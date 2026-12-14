@@ -1,13 +1,12 @@
-import { getFrontmostApplication, open, showHUD, showToast, Toast } from "@raycast/api";
+import { getFrontmostApplication, open, showHUD } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { Command, downloadURL, lull, LullNotInstalledError, modeName, Status } from "./lull";
 import type { Run } from "./status";
 
 export async function showFailure(error: unknown) {
   const missing = error instanceof LullNotInstalledError;
-  await showToast({
-    style: Toast.Style.Failure,
+  await showFailureToast(error, {
     title: missing ? "Lull isn’t installed" : "Couldn’t control Lull",
-    message: error instanceof Error ? error.message : String(error),
     primaryAction: missing ? { title: "Open Download Page", onAction: () => open(downloadURL) } : undefined,
   });
 }
