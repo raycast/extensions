@@ -45,14 +45,16 @@
       "type": "password",
       "required": false,
       "title": "API Key",
-      "description": "Get and manage your key at https://eraser.550wai.com/api/"
+      "description": "Get and manage your key at https://eraser.550wai.com/api/",
+      "placeholder": "Enter your 550W API key"
     },
     {
       "name": "userNo",
       "type": "textfield",
       "required": false,
       "title": "User No",
-      "description": "API account user number"
+      "description": "API account user number",
+      "placeholder": "e.g. 123456"
     }
   ],
   "scripts": {
