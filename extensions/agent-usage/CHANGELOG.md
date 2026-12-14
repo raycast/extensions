@@ -1,6 +1,6 @@
 # Agent Usage Changelog
 
-## [Track multiple accounts in the Agent Usage widget] - {PR_MERGE_DATE}
+## [Track multiple accounts in the Agent Usage widget] - 2026-12-14
 
 - Pick the same provider and quota in multiple widget slots to show a different account in each slot. Use **Choose Widget Accounts** in the widget's action menu to pick specific accounts.
 
