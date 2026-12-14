@@ -17,10 +17,10 @@
 ### Changed
 
 - Updated to Raycast API 2.16, which adds widget support.
-- QuickForce is macOS-only for now. Adding orgs, logging out and setting the default org don't work on Windows yet, so Windows is off until that's fixed and tested.
 
 ### Fixed
 
+- **Windows:** adding an org, logging out, setting the default org and the installed packages list now work. They couldn't start the Salesforce CLI, so Add Org said the CLI wasn't installed even when it was.
 - **Reset Password** in Manage Users now works. It failed for every user because it set a field Salesforce doesn't have. It now resets the password the way Setup does, and Salesforce emails the user a link to set a new one.
 - The default org is now found when the sf CLI's `target-org` is set to an alias, so dropdowns, the menu bar and widgets pick the right org. Finding it no longer starts the CLI, so lists and widgets load faster.
 - **Set as Default Org** in Manage Orgs now uses `⌘ ⇧ D`, as documented, instead of sharing a shortcut with Logout.

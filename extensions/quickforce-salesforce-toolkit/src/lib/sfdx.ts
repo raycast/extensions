@@ -3,6 +3,8 @@ import { AuthInfo, ConfigAggregator, Connection, Org, StateAggregator } from "@s
 import { execFile } from "child_process";
 import { promisify } from "util";
 import path from "path";
+import os from "node:os";
+import { existsSync } from "node:fs";
 import crypto from "node:crypto";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -11,8 +13,7 @@ process.env["SF_DISABLE_LOG_FILE"] = "true";
 
 const execFilePromise = promisify(execFile);
 
-// `exec` runs through a shell, so PATH is inherited from the user's shell profile.
-// `execFile` does not use a shell, so `sf` must be resolved to an absolute path -
+// `execFile` does not use a shell, so `sf` must be resolved to an absolute path:
 // Raycast's own process PATH may not include the user's shell customizations.
 const SF_CANDIDATE_PATHS = [
   "sf",
@@ -20,7 +21,13 @@ const SF_CANDIDATE_PATHS = [
   "/opt/homebrew/bin/sf",
   path.join(process.env.HOME ?? "", ".local/share/npm/bin/sf"),
 ];
-let resolvedSfPath: string | undefined;
+
+/** How to start the CLI: `command` with `prefixArgs` before the CLI's own arguments. */
+interface SfCommand {
+  command: string;
+  prefixArgs: string[];
+}
+let resolvedSf: SfCommand | undefined;
 
 export const SALESFORCE_CLI_INSTALL_URL = "https://developer.salesforce.com/tools/salesforcecli";
 
@@ -32,29 +39,138 @@ export class SfCliNotFoundError extends Error {
   }
 }
 
-async function resolveSfPath(): Promise<string> {
-  if (resolvedSfPath) return resolvedSfPath;
-
+async function resolveUnixSf(): Promise<SfCommand | undefined> {
   for (const candidate of SF_CANDIDATE_PATHS) {
     try {
       await execFilePromise(candidate, ["--version"]);
-      resolvedSfPath = candidate;
-      return candidate;
+      return { command: candidate, prefixArgs: [] };
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
         // Binary exists but errored (e.g. bad args) - still usable.
-        resolvedSfPath = candidate;
-        return candidate;
+        return { command: candidate, prefixArgs: [] };
       }
     }
   }
+  return undefined;
+}
 
-  throw new SfCliNotFoundError();
+/** Runs `where.exe <name>` (fixed arguments, no user input) and returns the paths it prints. */
+async function whereWindows(name: string): Promise<string[]> {
+  try {
+    const { stdout } = await execFilePromise("where.exe", [name], { windowsHide: true });
+    return stdout
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+function firstExisting(paths: string[]): string | undefined {
+  return paths.find((candidate) => existsSync(candidate));
+}
+
+/** The CLI's script (`run.js`, or `run` in older versions) in a `bin` folder. */
+function runScriptIn(binDir: string): string | undefined {
+  return firstExisting([path.join(binDir, "run.js"), path.join(binDir, "run")]);
+}
+
+/**
+ * On Windows every install puts `sf.cmd` on PATH, and Node refuses to run a `.cmd` without a shell
+ * (CVE-2024-27980). A shell can't safely take user input such as aliases, so instead find the
+ * CLI's own script and run it with Node directly, the same way `sf.cmd` does.
+ */
+/**
+ * Raycast for Windows starts extensions with only a few environment variables (no `ProgramFiles`,
+ * `APPDATA`, `USERPROFILE` or `SystemRoot`, and a short PATH), so fall back to the standard folders.
+ */
+function windowsFolders() {
+  const env = process.env;
+  const home = env.USERPROFILE || os.homedir();
+  const drive = env.SystemDrive || path.parse(home).root.replace(/\\$/, "") || "C:";
+  return {
+    home,
+    drive,
+    SystemRoot: env.SystemRoot || env.windir || path.join(drive + path.sep, "Windows"),
+    LOCALAPPDATA: env.LOCALAPPDATA || path.join(home, "AppData", "Local"),
+    APPDATA: env.APPDATA || path.join(home, "AppData", "Roaming"),
+    ProgramFiles: env.ProgramW6432 || env.ProgramFiles || path.join(drive + path.sep, "Program Files"),
+    ProgramFilesX86: env["ProgramFiles(x86)"] || path.join(drive + path.sep, "Program Files (x86)"),
+  };
+}
+
+/** The CLI's environment on Windows: Raycast's, plus the basics Node and the CLI need. */
+function windowsCliEnv(): NodeJS.ProcessEnv {
+  const folders = windowsFolders();
+  const env = process.env;
+  return {
+    ...env,
+    SystemRoot: folders.SystemRoot,
+    windir: env.windir || folders.SystemRoot,
+    SystemDrive: folders.drive,
+    USERPROFILE: folders.home,
+    APPDATA: folders.APPDATA,
+    LOCALAPPDATA: folders.LOCALAPPDATA,
+    ProgramFiles: folders.ProgramFiles,
+    ComSpec: env.ComSpec || path.join(folders.SystemRoot, "System32", "cmd.exe"),
+  };
+}
+
+async function resolveWindowsSf(): Promise<SfCommand | undefined> {
+  const { LOCALAPPDATA, APPDATA, ProgramFiles, ProgramFilesX86 } = windowsFolders();
+  const onPathNode = async () =>
+    firstExisting([...(await whereWindows("node")), path.join(ProgramFiles, "nodejs", "node.exe")]);
+  const candidates: SfCommand[] = [];
+
+  // A client that downloaded its own client folder (`sf update`). sf.cmd prefers it when present.
+  const updatedBin = path.join(LOCALAPPDATA, "sf", "client", "bin");
+  const launchers = [
+    path.join(updatedBin, "sf.cmd"),
+    ...(await whereWindows("sf")).filter((found) => found.toLowerCase().endsWith(".cmd")),
+    path.join(ProgramFiles, "sf", "bin", "sf.cmd"),
+    path.join(ProgramFilesX86, "sf", "bin", "sf.cmd"),
+    path.join(APPDATA, "npm", "sf.cmd"),
+  ];
+
+  for (const launcher of launchers) {
+    if (!existsSync(launcher)) continue;
+    const dir = path.dirname(launcher);
+    // Installer layout: <root>\bin\sf.cmd and <root>\client\bin\{node.exe,run.js}.
+    // The updated client folder is <...>\client\bin itself.
+    for (const binDir of [path.join(dir, "..", "client", "bin"), dir]) {
+      const script = runScriptIn(binDir);
+      if (!script) continue;
+      const node = firstExisting([path.join(binDir, "node.exe")]) ?? (await onPathNode());
+      if (node) candidates.push({ command: node, prefixArgs: ["--no-deprecation", script] });
+    }
+    // npm layout: <prefix>\sf.cmd and <prefix>\node_modules\@salesforce\cli\bin\run.js.
+    const npmScript = runScriptIn(path.join(dir, "node_modules", "@salesforce", "cli", "bin"));
+    if (npmScript) {
+      const node = firstExisting([path.join(dir, "node.exe")]) ?? (await onPathNode());
+      if (node) candidates.push({ command: node, prefixArgs: ["--no-deprecation", npmScript] });
+    }
+    if (candidates.length) return candidates[0];
+  }
+  return undefined;
+}
+
+async function resolveSf(): Promise<SfCommand> {
+  if (resolvedSf) return resolvedSf;
+  const found = process.platform === "win32" ? await resolveWindowsSf() : await resolveUnixSf();
+  if (!found) throw new SfCliNotFoundError();
+  resolvedSf = found;
+  return found;
 }
 
 async function sfCli(args: string[], opts: { maxBuffer?: number } = {}): Promise<string> {
-  const sfPath = await resolveSfPath();
-  const { stdout } = await execFilePromise(sfPath, args, { maxBuffer: opts.maxBuffer ?? 1024 * 1024 * 10 });
+  const { command, prefixArgs } = await resolveSf();
+  // Never `shell: true`: arguments include user input (aliases, login URLs).
+  const { stdout } = await execFilePromise(command, [...prefixArgs, ...args], {
+    maxBuffer: opts.maxBuffer ?? 1024 * 1024 * 10,
+    windowsHide: true,
+    env: process.platform === "win32" ? windowsCliEnv() : process.env,
+  });
   return stdout;
 }
 
