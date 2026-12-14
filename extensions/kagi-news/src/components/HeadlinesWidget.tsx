@@ -49,7 +49,7 @@ export default function HeadlinesWidget({ category, language }: HeadlinesWidgetP
                   launchCommand({
                     name: "kagi-news",
                     type: LaunchType.UserInitiated,
-                    context: { categoryId: category, articleId: article.id },
+                    context: { article },
                   })
                 }
               />
@@ -60,12 +60,10 @@ export default function HeadlinesWidget({ category, language }: HeadlinesWidgetP
           }
         />
       ))}
-      {!isLoading && !articles?.length && (
-        <Widget.EmptyState
-          title={error ? "Couldn't Load Headlines" : "No Headlines"}
-          subtitle={error ? "Check your connection and refresh" : "Nothing in this category today"}
-        />
-      )}
+      <Widget.EmptyState
+        title={error ? "Couldn't Load Headlines" : "No Headlines"}
+        subtitle={error ? "Check your connection and refresh" : "Nothing in this category today"}
+      />
     </Widget.List>
   );
 }
