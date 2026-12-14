@@ -36,14 +36,23 @@ export interface OpenTodoCoreSnapshot {
   runningEntry: TimeEntry | null;
 }
 
-// Retire the pre-release caches that used token fragments as keys. Workspace,
-// pin and menu preferences are backed by LocalStorage, time entries by OpenTodo.
-for (const namespace of ["opentodo-v1", "opentodo-focus-v1"]) {
-  const legacy = new Cache({ namespace });
-  if (!legacy.isEmpty) legacy.clear();
-}
-
 const raycastCache = new Cache({ namespace: "opentodo-v2" });
+
+// Only My Tasks retires the pre-release caches that used token fragments.
+// Widgets start concurrently and can race opening the same empty journal.
+export function clearLegacyCaches() {
+  const marker = "cleared-v1";
+  try {
+    if (raycastCache.has(marker)) return;
+    for (const namespace of ["opentodo-v1", "opentodo-focus-v1"]) {
+      const legacy = new Cache({ namespace });
+      if (!legacy.isEmpty) legacy.clear();
+    }
+    raycastCache.set(marker, "1");
+  } catch {
+    // Retry on the next My Tasks launch without blocking the current cache.
+  }
+}
 
 export function scopePrefix(): string {
   return connectionScope(getExtensionPreferences());
