@@ -18,6 +18,11 @@ With the Layout preference set to List, the selected item's preview and details 
 - **Open in Photos** (⌘O): shows the item in Photos
 - **Show in Maps** (⌘⇧M): where the item was taken, for items with a location
 - **Quick Look** (⌘Y): a larger preview without leaving Raycast; a video plays, with your edits
+- **Add to Favorites** and **Remove from Favorites** (⌘⇧F): the heart of Photos, on photos and videos; the grid and Show Details show it at once, and under the Favorites filter an item you take out leaves the list
+- **Add to Album** (⌘⇧A): one of your albums, those already holding the item checked, or a new album
+- **Export** (⌘⇧E): the item with your edits, into Downloads or the Export Folder preference; an unedited video, PNG or GIF is copied as it is, without a new render or a JPEG in its place. **Export Unmodified Original** (⌘⌥⇧E): the original as it was imported, a Live Photo with its movie. A file of the same name already there is kept, and the new ones are numbered
+- **Open with** (⌘⇧O): a copy of the item in another app, such as Preview or an editor; an edited item opens as Photos renders it, an unedited one as its original, RAW included (of a RAW+JPEG pair, the JPEG). Changes saved in that app stay in the copy and don't reach Photos
+- **Set as Desktop Picture** (⌘⇧D): the photo, with your edits, on every screen, in the Space each one shows; it asks first
 - **Larger Thumbnails** (⌘+) and **Smaller Thumbnails** (⌘−): in the grid, remembered between launches
 - **Refresh** (⌘R)
 
@@ -27,18 +32,31 @@ Edited items and HEIC photos are copied as Photos renders them, a JPEG with your
 
 Pastes your latest photo into the frontmost app, with no window in between. Give it a hotkey for the fastest workflow.
 
+### Paste Recent Screenshot
+
+Pastes your latest screenshot in Photos into the frontmost app, as Paste Recent Photo does. Photos keeps the screenshots of your iPhone and iPad; those taken on a Mac stay in its Screenshots folder unless you import them.
+
+### Import to Photos
+
+Imports photos and videos into Photos: the files selected in Finder when you start it from Finder, otherwise the files or the image on the clipboard. The form shows the files before anything is imported, and you can change them. Choose one of your albums, or New Album, to put them in an album too.
+
+Photos checks for duplicates and asks in its own window when it finds one; turn on Import duplicates without asking to skip the check. An image from the clipboard is saved first, as it is when it is a HEIC, JPEG or PNG and as a PNG otherwise, in the extension's support folder. Once Photos has imported it, it is removed when your library keeps its own copy, and stays when the library is set not to copy what it imports, as Photos then points at that file; an image Photos didn't import is removed by the next Import.
+
 ## Preferences
 
-| Preference   | Default | Description                                                           |
-| ------------ | ------- | --------------------------------------------------------------------- |
-| Recent Items | 24      | How many items to show at a time, before you search and as you scroll |
-| Layout       | Grid    | Thumbnails in a grid, or a list with each item's details beside it    |
+| Preference    | Default   | Description                                                           |
+| ------------- | --------- | --------------------------------------------------------------------- |
+| Recent Items  | 24        | How many items to show at a time, before you search and as you scroll |
+| Layout        | Grid      | Thumbnails in a grid, or a list with each item's details beside it    |
+| Export Folder | Downloads | Where Export puts the items it exports                                |
 
 ## Permissions
 
 The extension reads your System Photo Library directly, wherever it lives (renamed or on another disk), for your latest items and the thumbnails Photos already keeps, and asks Photos itself to search and to export. macOS asks for two permissions:
 
 - **Full Disk Access** for Raycast (System Settings › Privacy & Security › Full Disk Access): macOS lets only apps with it read the Photos library. Without it the extension shows a button that opens the right settings pane.
-- **Automation** of Photos by Raycast: macOS asks the first time you search or copy.
+- **Automation** of Photos by Raycast: macOS asks the first time you search, copy, or change something in Photos (Favorites, albums, an import).
+
+Setting the desktop picture needs no permission.
 
 The first search opens Photos in the background, which takes a few seconds; later searches take about a second. Photos stays open afterwards, as it would if you had opened it yourself.

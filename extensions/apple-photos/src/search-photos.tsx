@@ -4,11 +4,11 @@ import {
   Color,
   Grid,
   Icon,
+  Keyboard,
   List,
   Toast,
   getFrontmostApplication,
   getPreferenceValues,
-  open,
   showToast,
 } from "@raycast/api";
 import { useCachedPromise, useCachedState, usePromise } from "@raycast/utils";
@@ -17,10 +17,6 @@ import { setTimeout as sleep } from "timers/promises";
 
 import { exportThumbnail, removeLegacyCache } from "./api/export";
 import {
-  LibraryAccessError,
-  LibraryMissingError,
-  OtherLibraryError,
-  LibrarySchemaError,
   type LibraryFiles,
   findAssets,
   forgetFiles,
@@ -47,8 +43,9 @@ import {
   sortChoices,
   whole,
 } from "./api/model";
-import { PhotosAutomationError } from "./api/photos-app";
 import { AssetActions } from "./asset-actions";
+import { forgetEdits, useEdits, withEdit } from "./edits";
+import { explainFailure } from "./failure";
 import { ListItemDetail, PhotoDetails } from "./photo-details";
 
 /** A shorter query matches too much to be worth a search in Photos. */
@@ -61,8 +58,6 @@ const KEPT_SEARCHES = 5;
 const MAX_EXPORTED_THUMBNAILS = 12;
 /** Thumbnails per row: Larger Thumbnails shows fewer, Smaller Thumbnails more. */
 const COLUMNS = { fewest: 3, most: 8, initial: 4 };
-const FULL_DISK_ACCESS = "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles";
-const AUTOMATION = "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation";
 
 const FILTER_ICONS: Record<MediaFilter, Icon> = {
   all: Icon.AppWindowGrid3x3,
@@ -120,7 +115,9 @@ export default function Command() {
   const query = searchText.trim().length >= MIN_QUERY_LENGTH ? searchText.trim() : "";
   const searching = query !== "";
   const results = useResults(query, filter, pageSize);
-  const { items, forget } = useLibraryItems(results.assets);
+  // As in Photos, an item taken out of Favorites leaves the Favorites filter at once.
+  const favoritesOnly = filter.type === "media" && filter.media === "favorites";
+  const { items, forget } = useLibraryItems(results.assets, favoritesOnly);
   // Dates wait for the Mac's language, so no title changes under the user.
   const sections = useMemo(
     () => (readingLocale ? [] : dateSections(items, (item) => item.asset.date, locale)),
@@ -139,6 +136,7 @@ export default function Command() {
   const { refresh: reload, retryPhotos } = results;
   const refresh = useCallback(() => {
     forget();
+    forgetEdits();
     reload();
     readChoicesAgain();
   }, [forget, reload, readChoicesAgain]);
@@ -147,31 +145,38 @@ export default function Command() {
   const { photosError } = results;
   useEffect(() => {
     if (!photosError) return;
-    const automation = photosError instanceof PhotosAutomationError;
+    const failure = explainFailure(photosError, "Photos didn't answer");
+    // With a way out (a setting to change), say what is on screen meanwhile; without, offer to ask again.
     const toast = showToast({
       style: Toast.Style.Failure,
-      title: automation ? "Raycast may not control Photos" : "Photos didn't answer",
-      message: automation ? "Showing filename and date matches only." : photosError.message,
-      primaryAction: automation
-        ? { title: "Open Automation Settings", onAction: () => open(AUTOMATION) }
-        : { title: "Try Again", onAction: retryPhotos },
+      title: failure.title,
+      message: failure.action ? "Showing filename and date matches only." : failure.message,
+      primaryAction: failure.action ?? { title: "Try Again", onAction: retryPhotos },
     });
     // Another query, or Photos' answer, makes it old news.
     return () => void toast.then((shown) => shown.hide());
   }, [photosError, retryPhotos]);
 
+  // Every item loaded was taken out of Favorites here and more are in the library: read on rather
+  // than say nothing matches, as Raycast asks for the next page only on an item scrolled into view.
+  const { pagination } = results;
+  const readOn = items.length === 0 && results.assets.length > 0 && Boolean(pagination?.hasMore);
+  useEffect(() => {
+    if (readOn && !results.isLoading) pagination?.onLoadMore();
+  }, [readOn, results.isLoading, pagination]);
+
   const Kit = layout === "list" ? List : Grid;
   // Sections before this index are whole and show their count: none until the list holds Photos'
   // answer, and the last may go on in the next page.
-  const countedThrough = !results.settled ? 0 : results.pagination?.hasMore ? sections.length - 1 : sections.length;
-  const isLoading = results.isLoading || readingLocale;
+  const countedThrough = !results.settled ? 0 : pagination?.hasMore ? sections.length - 1 : sections.length;
+  const isLoading = results.isLoading || readingLocale || readOn;
   const searchBar = {
     isLoading,
     filtering: false,
     throttle: true,
     onSearchTextChange: setSearchText,
     searchBarPlaceholder: "Search your library as in Photos…",
-    pagination: results.pagination,
+    pagination,
     // The dropdown waits for the albums and people, so a remembered one is there when it opens.
     searchBarAccessory: choices ? (
       <FilterDropdown Dropdown={Kit.Dropdown} value={value} choices={choices} onChange={setFilter} />
@@ -180,7 +185,13 @@ export default function Command() {
   const content = results.error ? (
     <ErrorView EmptyView={Kit.EmptyView} error={results.error} onRetry={refresh} />
   ) : items.length === 0 ? (
-    <EmptyStates EmptyView={Kit.EmptyView} isLoading={isLoading} searching={searching} filtered={value !== "all"} />
+    <EmptyStates
+      EmptyView={Kit.EmptyView}
+      isLoading={isLoading}
+      searching={searching}
+      filtered={value !== "all"}
+      onRefresh={refresh}
+    />
   ) : (
     sections.map((section, index) => (
       <Kit.Section
@@ -339,23 +350,28 @@ function useResults(query: string, filter: Filter, pageSize: number): Results {
   };
 }
 
-/** Each item with Photos' own files for it, and a thumbnail exported for the rare photo that has none. */
-function useLibraryItems(assets: Asset[]): { items: Item[]; forget: () => void } {
+/**
+ * Each item with Photos' own files for it, and a thumbnail exported for the rare photo that has none;
+ * a favorite set from Raycast applied here, so only that item changes.
+ */
+function useLibraryItems(assets: Asset[], favoritesOnly: boolean): { items: Item[]; forget: () => void } {
   const [exported, setExported] = useState<Record<string, string>>({});
   // Photos an export was started for, so a new page doesn't start them over.
   const tried = useRef(new Set<string>());
+  const edits = useEdits();
   const items = useMemo(
     () =>
-      assets.map((asset) => {
+      assets.flatMap((read) => {
+        const asset = withEdit(read, edits.get(read.uuid));
+        if (favoritesOnly && !asset.favorite) return [];
         const files = libraryFiles(asset);
         const fallback = exported[asset.uuid];
-        if (!fallback) return { asset, files };
-        return {
-          asset,
-          files: { ...files, thumbnail: files.thumbnail ?? fallback, preview: files.preview ?? fallback },
-        };
+        if (!fallback) return [{ asset, files }];
+        return [
+          { asset, files: { ...files, thumbnail: files.thumbnail ?? fallback, preview: files.preview ?? fallback } },
+        ];
       }),
-    [assets, exported],
+    [assets, exported, edits, favoritesOnly],
   );
 
   // Photos keeps a thumbnail of nearly every item; export one for the rare photo it has none for,
@@ -404,7 +420,10 @@ type AssetItemProps = Item & {
   onRefresh: () => void;
 };
 
-/** One item in the grid or the list; memoised, so a new page or a new selection renders only what changed. */
+/**
+ * One item in the grid or the list; memoised, so a new page, a new selection or a favorite set
+ * from Raycast renders only what changed.
+ */
 const AssetItem = memo(function AssetItem(props: AssetItemProps) {
   const { asset, files, locale, previousApp, selected, viewActions, onRefresh } = props;
   const quickLookPath = files.movie ?? files.preview;
@@ -446,18 +465,27 @@ const AssetItem = memo(function AssetItem(props: AssetItemProps) {
   );
 });
 
+const FAVORITE = { icon: { source: Icon.Heart, tintColor: Color.Red }, tooltip: "Favorite" };
+const VIDEO = { icon: Icon.Video, tooltip: "Video" };
+const SCREENSHOT = { icon: Icon.Desktop, tooltip: "Screenshot" };
+
+/**
+ * A grid item's one mark: the heart first, as in Photos. A favorite video keeps its length as the
+ * subtitle, which says it is a video.
+ */
 function badge(asset: Asset): Grid.Item.Accessory | undefined {
-  if (asset.kind === "video") return { icon: Icon.Video, tooltip: "Video" };
-  if (asset.favorite) return { icon: { source: Icon.Heart, tintColor: Color.Red }, tooltip: "Favorite" };
-  if (asset.screenshot) return { icon: Icon.Desktop, tooltip: "Screenshot" };
+  if (asset.favorite) return FAVORITE;
+  if (asset.kind === "video") return VIDEO;
+  if (asset.screenshot) return SCREENSHOT;
   return undefined;
 }
 
-/** The list has no subtitle: a video shows its length beside its badge. */
+/** A list item's marks, each that applies: the heart, then a video with its length (the list has no subtitle) or a screenshot. */
 function listAccessories(asset: Asset): List.Item.Accessory[] {
-  const shown = badge(asset);
-  if (asset.kind === "video") return [{ ...shown, text: formatDuration(asset.duration) }];
-  return shown ? [shown] : [];
+  const marks: List.Item.Accessory[] = asset.favorite ? [FAVORITE] : [];
+  if (asset.kind === "video") marks.push({ ...VIDEO, text: formatDuration(asset.duration) });
+  else if (asset.screenshot) marks.push(SCREENSHOT);
+  return marks;
 }
 
 function FilterDropdown({
@@ -532,12 +560,25 @@ function EmptyStates({
   isLoading,
   searching,
   filtered,
+  onRefresh,
 }: {
   EmptyView: EmptyViewComponent;
   isLoading: boolean;
   searching: boolean;
   filtered: boolean;
+  onRefresh: () => void;
 }) {
+  // What the library says now: an item added to Favorites in Photos meanwhile, or one taken out here.
+  const actions = (
+    <ActionPanel>
+      <Action
+        title="Refresh"
+        icon={Icon.ArrowClockwise}
+        shortcut={Keyboard.Shortcut.Common.Refresh}
+        onAction={onRefresh}
+      />
+    </ActionPanel>
+  );
   if (isLoading) {
     return (
       <EmptyView
@@ -555,6 +596,7 @@ function EmptyStates({
         icon={Icon.MagnifyingGlass}
         title="No results in Photos"
         description="Photos found nothing for this search with the current filter."
+        actions={actions}
       />
     );
   }
@@ -562,6 +604,7 @@ function EmptyStates({
     <EmptyView
       icon={Icon.MagnifyingGlass}
       title={filtered ? "Nothing matches this filter" : "Your library has no items to show"}
+      actions={actions}
     />
   );
 }
@@ -575,50 +618,24 @@ function ErrorView({
   error: Error;
   onRetry: () => void;
 }) {
-  const retry = <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={onRetry} />;
-  const settings = (title: string, url: string) => (
-    <ActionPanel>
-      <Action title={title} icon={Icon.Gear} onAction={() => open(url)} />
-      {retry}
-    </ActionPanel>
+  const failure = explainFailure(
+    error,
+    "Photos didn't answer",
+    "Photos didn't return the search. Try again, or open Photos once.",
   );
-  if (error instanceof LibraryAccessError) {
-    return (
-      <EmptyView
-        icon={Icon.Lock}
-        title="Raycast needs Full Disk Access"
-        description="macOS lets only apps with Full Disk Access read the Photos library, where the extension finds your items and their thumbnails."
-        actions={settings("Open Privacy Settings", FULL_DISK_ACCESS)}
-      />
-    );
-  }
-  if (error instanceof PhotosAutomationError) {
-    return (
-      <EmptyView
-        icon={Icon.Lock}
-        title="Raycast may not control Photos"
-        description="Allow Raycast to control Photos in System Settings › Privacy & Security › Automation."
-        actions={settings("Open Automation Settings", AUTOMATION)}
-      />
-    );
-  }
-  if (error instanceof OtherLibraryError) {
-    return (
-      <EmptyView
-        icon={Icon.Folder}
-        title="Photos is showing another library"
-        description={`${error.message} Open the System Photo Library in Photos (hold ⌥ while opening Photos), or make this one the System Photo Library in Photos › Settings › General.`}
-        actions={<ActionPanel>{retry}</ActionPanel>}
-      />
-    );
-  }
-  const known = error instanceof LibraryMissingError || error instanceof LibrarySchemaError;
   return (
     <EmptyView
-      icon={Icon.ExclamationMark}
-      title={known ? "Can't read your Photos library" : "Photos didn't answer"}
-      description={known ? error.message : "Photos didn't return the search. Try again, or open Photos once."}
-      actions={<ActionPanel>{retry}</ActionPanel>}
+      icon={failure.icon}
+      title={failure.title}
+      description={failure.message}
+      actions={
+        <ActionPanel>
+          {failure.action ? (
+            <Action title={failure.action.title} icon={Icon.Gear} onAction={failure.action.onAction} />
+          ) : null}
+          <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={onRetry} />
+        </ActionPanel>
+      }
     />
   );
 }
