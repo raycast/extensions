@@ -1,6 +1,6 @@
 # Apple Photos Changelog
 
-## [AI Tools] - {PR_MERGE_DATE}
+## [AI Tools] - 2026-12-14
 
 - Ask Ray with `@apple-photos`: it searches your library as Photos does, by media type, album, person and dates, and counts what matches
 - Ray reads an item's details, copies it, or pastes it into the app you're in
