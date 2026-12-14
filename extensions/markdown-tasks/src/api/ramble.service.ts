@@ -1,7 +1,7 @@
 import { DateTime } from "luxon";
 import { captureTask, ensureNote, Project, TaskPosition } from "./captureTask.service";
 import { loadObsidianGlobalFilter } from "./obsidianGlobalFilter";
-import { hasWaitingTag, MarkdownTask, taskTitle } from "./tasks.service";
+import { hasWaitingTag, MarkdownTask } from "./tasks.service";
 
 /** A task the AI proposed, held in memory until the user saves it. Dates are yyyy-mm-dd. */
 export interface DraftTask {
@@ -57,7 +57,7 @@ export function buildProjectContext(
     if (i >= detailed) return { ...p, recentTasks: [] };
     const list = (byNote.get(p.relativePath) ?? []).slice().sort((a, b) => a.line - b.line);
     const ordered = position === "append" ? list.reverse() : list;
-    return { ...p, recentTasks: ordered.slice(0, perProject).map(taskTitle) };
+    return { ...p, recentTasks: ordered.slice(0, perProject).map((t) => t.title) };
   });
 }
 

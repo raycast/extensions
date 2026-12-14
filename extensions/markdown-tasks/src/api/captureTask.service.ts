@@ -7,8 +7,7 @@ import { fenceTracker } from "./fence";
 import { updateNote } from "./noteWrite";
 import { parsedYAMLFrontmatter } from "./frontmatter";
 import { getMarkdownFilePaths } from "./taskRoot";
-import { loadObsidianGlobalFilter, withGlobalFilter } from "./obsidianGlobalFilter";
-import type { ObsidianGlobalFilter } from "./obsidianGlobalFilter";
+import { loadObsidianGlobalFilter, ObsidianGlobalFilter, withGlobalFilter } from "./obsidianGlobalFilter";
 
 export interface Project {
   title: string;

@@ -10,10 +10,9 @@ import { getMarkdownFilePaths } from "./taskRoot";
 import {
   hideGlobalFilter,
   loadObsidianGlobalFilter,
-  matchesGlobalFilter,
+  ObsidianGlobalFilter,
   withGlobalFilter,
 } from "./obsidianGlobalFilter";
-import type { ObsidianGlobalFilter } from "./obsidianGlobalFilter";
 import { ensureNote, insertTask, isOpenProject, ProjectQuery, resolveNote, TaskPosition } from "./captureTask.service";
 
 const TASK_LINE = /^(\s*)([-*+]|\d+[.)])\s+\[([ xX-])\]\s?(.*)$/;
@@ -119,9 +118,10 @@ export function taskTitle(task: TaskTitle): string {
   return hideGlobalFilter(task.title, task.globalFilter);
 }
 
-/** Give a task whose title was entirely hidden a label in lists and tooltips. */
-export function taskDisplayTitle(task: TaskTitle): string {
-  return taskTitle(task) || (task.title ? "Untitled Task" : "");
+/** Row title: a hidden-only title gets a label, and waiting tasks show an icon instead of their tag. */
+export function displayTitle(task: TaskTitle & { waiting?: boolean }, hideWaiting = task.waiting): string {
+  const title = taskTitle(task) || (task.title ? "Untitled Task" : "");
+  return hideWaiting ? withoutWaitingTag(title) : title;
 }
 
 function normalizeTaskTitle(title: string): string {
@@ -137,16 +137,16 @@ export function canSaveTaskTitle(task: TaskTitle, title: string): boolean {
 
 function matchTaskLine(line: string, filter?: ObsidianGlobalFilter): RegExpMatchArray | null {
   const match = line.match(TASK_LINE);
-  return match && matchesGlobalFilter(match[4], filter) ? match : null;
+  return match && (!filter || match[4].includes(filter.marker)) ? match : null;
 }
 
 /** Preserves the marker if a Raycast edit would otherwise make this cease to be a task. */
 function preserveTaskFilter(line: string, filter?: ObsidianGlobalFilter): string {
   if (!filter) return line;
   const body = line.match(TASK_LINE)?.[4];
-  if (body === undefined || matchesGlobalFilter(body, filter)) return line;
-  const prefix = line.slice(0, line.length - body.length);
-  return `${prefix.trimEnd()} ${withGlobalFilter(body, filter)}`;
+  if (body === undefined) return line;
+  const marked = withGlobalFilter(body, filter);
+  return body === marked ? line : `${line.slice(0, line.length - body.length).trimEnd()} ${marked}`;
 }
 
 /** Parses tasks out of one note's content, skipping code fences. */

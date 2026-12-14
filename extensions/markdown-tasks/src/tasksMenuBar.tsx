@@ -25,17 +25,16 @@ import {
   lineEdits,
   moveTask,
   sortKey,
-  taskDisplayTitle,
   taskUrls,
   today,
   MarkdownTask,
   followUpDate,
-  withoutWaitingTag,
 } from "./api/tasks.service";
 import { useTaskData } from "./components/tasks/useTaskData";
 import { launchByName } from "./components/tasks/launch";
 import { getTaskRoot } from "./api/taskSettings";
 import {
+  displayTitle,
   nextMonday,
   openNoteUrl,
   openTaskUrl,
@@ -66,7 +65,7 @@ function truncate(text: string, limit: number) {
 }
 
 function menuTaskTitle(task: MarkdownTask): string {
-  return withoutWaitingTag(taskDisplayTitle(task));
+  return displayTitle(task, true);
 }
 
 function readCachedTasks(): MarkdownTask[] {
@@ -334,7 +333,7 @@ export default function TasksMenuBar() {
             <MenuBarExtra.Item
               key={taskKey(t)}
               title={truncate(menuTaskTitle(t), ROW_TITLE_LIMIT)}
-              tooltip={taskDisplayTitle(t)}
+              tooltip={displayTitle(t, false)}
               icon={statusIcons[t.status]}
               onAction={() => runAction(async () => open(openTaskUrl(await getRoot(), t)))}
             />

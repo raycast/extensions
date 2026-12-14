@@ -27,13 +27,9 @@ The folder can start empty: the inbox note and project notes are created as you 
 
 ### Obsidian Tasks Global Filter
 
-If your Tasks Folder is an Obsidian vault or a folder inside one, Markdown Tasks looks for [Obsidian Tasks settings](https://github.com/obsidian-tasks-group/obsidian-tasks/blob/main/src/Config/Settings.ts) in the nearest vault's `.obsidian/plugins/obsidian-tasks-plugin/data.json`. It reads `globalFilter` (a string) and `removeGlobalFilter` (a boolean, default `false`). Saved settings still apply if the Tasks plugin is later disabled in Obsidian. No Raycast preference is needed.
+Markdown Tasks uses the nearest vault's saved [Global Filter](https://publish.obsidian.md/tasks/Getting+Started/Global+Filter), even when your Tasks Folder is a subfolder or symlink. Lists and date conversion match the exact, case-sensitive text. Capture Task and Ramble Tasks add it when missing. If Obsidian Tasks is set to hide the filter, Raycast hides standalone markers from titles while keeping nested tags visible and leaving the Markdown intact.
 
-With a [Global Filter](https://publish.obsidian.md/tasks/Getting+Started/Global+Filter) such as `#task`, only checkboxes containing that exact, case-sensitive text are listed or changed by **Convert Task Dates**. **Capture Task** and **Ramble Tasks** add the marker to new tasks if it isn't already present.
-
-If **Remove global filter from description** is on in Obsidian Tasks, Markdown Tasks hides standalone markers from task titles without removing them from the Markdown. A nested tag such as `#task/work` still matches and remains visible. Custom checkbox statuses and Global Query are not supported.
-
-Plain folders and vaults with no Tasks settings file or no Global Filter keep their usual behavior. If the settings file is unreadable or its JSON or filter settings are invalid, task lists still show unfiltered checkboxes. **Capture Task**, saving from **Ramble Tasks**, and **Convert Task Dates** (including its preview) report an error instead. Fix the settings or file access, then try again.
+Plain folders and vaults without a filter work as usual. If the saved settings are invalid or unreadable, lists fall back to unfiltered tasks, but capture, Ramble saves, and date conversion (including preview) report an error. Fix the settings or file access and try again.
 
 ## Commands
 
