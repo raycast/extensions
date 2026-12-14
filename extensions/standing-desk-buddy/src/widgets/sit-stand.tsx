@@ -1,4 +1,5 @@
-import { Action, ActionPanel, Alert, Color, Icon, Image, Toast, Widget, confirmAlert, showToast } from "@raycast/api";
+import { Action, ActionPanel, Alert, Color, Icon, Image, Widget, confirmAlert } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import {
   MINUTE,
@@ -199,11 +200,7 @@ export default function SitStand() {
     try {
       await apply(change);
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: `Couldn't ${what}`,
-        message: error instanceof Error ? error.message : String(error),
-      });
+      await showFailureToast(error, { title: `Couldn't ${what}` });
     }
   }
 
