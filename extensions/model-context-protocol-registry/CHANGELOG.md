@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Capgo MCP Server] - {PR_MERGE_DATE}
+## [Add Capgo MCP Server] - 2026-12-14
 
 - Add Capgo to the official registry: manage Capacitor live updates, channels, rollouts, devices and native builds. Hosted Streamable HTTP server at https://api.capgo.app/mcp with OAuth sign-in, a direct HTTP connection in Raycast and `npx @capgo/cli mcp` as the local fallback for other clients.
 
