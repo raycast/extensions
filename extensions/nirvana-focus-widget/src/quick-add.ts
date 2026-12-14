@@ -3,7 +3,7 @@ import { quickCapture } from "./lib/model";
 import { writeItem, preferences } from "./lib/nirvana";
 import { SIGN_IN_REQUIRED } from "./lib/auth";
 
-export default async function QuickAdd({ arguments: args }: LaunchProps<{ arguments: { title: string } }>) {
+export default async function QuickAdd({ arguments: args }: LaunchProps<{ arguments: Arguments.QuickAdd }>) {
   if (!args.title.trim()) return showHUD("Enter a task name");
   const area = preferences().captureArea?.trim();
   try {

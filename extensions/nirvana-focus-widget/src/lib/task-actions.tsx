@@ -19,7 +19,6 @@ export function TaskActions({ task, update, allowDates }: Props) {
       <Action
         title="Reopen Task"
         icon={Icon.ArrowCounterClockwise}
-        shortcut={{ modifiers: ["cmd"], key: "return" }}
         onAction={() => update(task, { completed: false }, "Task Reopened")}
       />
     );
@@ -29,7 +28,6 @@ export function TaskActions({ task, update, allowDates }: Props) {
     <>
       <Action
         title="Mark as Completed"
-        shortcut={{ modifiers: ["cmd"], key: "return" }}
         icon={Icon.Checkmark}
         onAction={() => update(task, { completed: true }, "Task Completed")}
       />
@@ -47,6 +45,7 @@ export function TaskActions({ task, update, allowDates }: Props) {
         <ActionPanel.Submenu title="Dates" icon={Icon.Calendar} shortcut={{ modifiers: ["cmd"], key: "d" }}>
           <Action.PickDate
             title="Schedule Start"
+            icon={Icon.Calendar}
             type={Action.PickDate.Type.Date}
             min={new Date()}
             onChange={(date) => {
@@ -60,23 +59,33 @@ export function TaskActions({ task, update, allowDates }: Props) {
           />
           <Action.PickDate
             title="Set Deadline"
+            icon={Icon.Calendar}
             type={Action.PickDate.Type.Date}
             onChange={(date) => {
               if (date) void update(task, { duedate: dateString(date) }, "Deadline Updated");
             }}
           />
           {task.due && (
-            <Action title="Clear Deadline" onAction={() => update(task, { duedate: "" }, "Deadline Cleared")} />
+            <Action
+              title="Clear Deadline"
+              icon={Icon.XMarkCircle}
+              onAction={() => update(task, { duedate: "" }, "Deadline Cleared")}
+            />
           )}
           <Action.PickDate
             title="Set Reminder"
+            icon={Icon.Alarm}
             min={new Date()}
             onChange={(date) => {
               if (date) void update(task, { reminder: date.toISOString() }, "Reminder Set");
             }}
           />
           {task.reminder && (
-            <Action title="Clear Reminder" onAction={() => update(task, { reminder: "" }, "Reminder Cleared")} />
+            <Action
+              title="Clear Reminder"
+              icon={Icon.XMarkCircle}
+              onAction={() => update(task, { reminder: "" }, "Reminder Cleared")}
+            />
           )}
         </ActionPanel.Submenu>
       )}

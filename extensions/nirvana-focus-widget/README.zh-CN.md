@@ -2,18 +2,9 @@
 
 在 Raycast 里收集、查找和处理 Nirvana 任务。支持 macOS、Raycast 2.16+ 和 Node.js 22.13+。
 
-## 安装与升级
-
-解压后在含有 package.json 的目录里运行以下命令。旧版开发进程若仍在运行，先按 Control C 结束。升级时可以将新版文件合并到原项目目录，保留一份自己的代码改动备份。
-
-```sh
-npm ci
-npm run dev
-```
+## 登录
 
 在 Raycast 中搜索 **Browse Nirvana**。首次使用选 **Sign in to Nirvana** 并完成浏览器授权。也可以在扩展设置中填写 [Nirvana Personal Access Token](https://mcp.nirvanahq.com/developers)。OAuth 优先。退出 OAuth 后，如已配置个人令牌，会使用该令牌。
-
-看到 **Quick Find** 和 **New Task** 即可确认新命令已加载。可按 Control C 结束开发进程。应用包名、原 Browse 命令、四个 Widget ID 与 2.x 的筛选存储键兼容。
 
 免费账号可以浏览、搜索和创建事项。完成、编辑、重新打开、移动和调整已有任务需要 [Nirvana Pro](https://www.nirvanahq.com/mcp)。
 
@@ -27,6 +18,16 @@ npm run dev
 | Browse Nirvana | 日常处理。右上角选 Area，⌘ K 切换清单和标签。在 Projects 中回车进入项目，在 Completed 中可找回近 90 天的已完成任务。 |
 
 **Default Capture Area** 可填账号里已有的 Area 全名，留空时快速收集进未分配的 Inbox。在指定 Area 内通过列表新建时，优先带入当前选择。Unassigned 默认不加 Area。项目下方的 From Project 显示继承标签。
+
+## Ask Nirvana GTD
+
+先在 Browse Nirvana 里登录。使用 Raycast Pro 时，在主搜索框输入 **Ask Nirvana GTD**，或在 AI Chat 输入 **@** 选中 Nirvana GTD。
+
+- 「列出工作 Area 中本周到期的任务。」
+- 「在个人 Area 创建任务，明天给宠物医院打电话，上午十点提醒我。」
+- 「把给宠物医院打电话标为完成。」
+
+支持查 Area、搜任务和项目、新建任务，以及逐条完成、重开、改名、加星、改期、移动和设置提醒。创建和更新时请核对 Raycast 的确认卡片。新建时未指定 Area 会使用 Default Capture Area。使用 Ask 时，提示和工具返回的任务标题、ID、日期、Area 等信息会交给 Raycast AI，搜索结果不含备注正文。
 
 ## 常用操作
 
@@ -46,16 +47,16 @@ npm run dev
 
 运行 **Manage Widgets** 添加 Focus、Next、Waiting 或 Custom。选中卡片按 ⌘ K，可独立配置 List、Area 和 Tag。默认严格筛选，包含项目继承的 Area。选定 Area 后隐藏重复名称。开启 Include unassigned 后，未分配任务仍有标记。
 
-**Configure Widget** 可以更改行数、元数据、排序和摘要。卡片最多容纳 12 行，每页显示 3、6 或 9 行。按 ⇧ ⌘ ↓ / ↑ 翻页。View More 从首条未展示记录继续，Open Full List 打开全部筛选结果。点击任务进入对应列表。卡片菜单中的 Mark a Task as Completed 可直接勾选预览内的任务。
+选中卡片，在 **Configure Widget → Open With** 设置回车或点击任务时的打开方式。四张卡片可以分别设置。按 ⌘ K 也可临时选用其他方式。
+
+- **Raycast List**（默认）保留筛选和排序，点击任务会定位到对应行。
+- **Nirvana for Mac** 打开 Mac 客户端。未安装或无法唤起时，自动打开网页版。
+- **Nirvana Web** 通过默认浏览器打开网页版。
+
+客户端和网页版打开 Nirvana 本身，不传入任务或筛选条件。**View More** 始终在 Raycast 中从首条未展示记录继续。
+
+**Configure Widget** 还可以更改行数、元数据、排序和摘要。卡片最多容纳 12 行，每页显示 3、6 或 9 行。按 ⇧ ⌘ ↓ / ↑ 翻页。卡片菜单中的 Mark a Task as Completed 可直接勾选预览内的任务。
+
+列表会先显示 10 分钟内的本地加密预览，同时刷新最新内容。未命中预览时，首批任务返回即可显示。备注全文不进入预览，后台同步完成后可搜索备注和编辑详情。退出登录或在扩展内修改任务会使原预览失效。
 
 扩展通过 Nirvana MCP 读取和写入。完整列表会请求备注，Widget 仅获取任务元数据。筛选配置、OAuth 注册信息和变更标识保存在 Raycast LocalStorage，令牌使用 Raycast 的 OAuth 存储或密码偏好。Raycast 自身会缓存卡片画面。后台卡片刷新间隔为 5 分钟，显示时会检查扩展内的操作变更。若写入结果未确认，请先检查 Nirvana 的实际状态再重试。
-
-## 开发
-
-```sh
-npm test
-npm run typecheck
-npm run build
-```
-
-自动化测试覆盖筛选、日期、变更字段、卡片展示和 OAuth 协议。真实 macOS 交互及账号授权请参阅 PUBLISHING.md。扩展源码采用 MIT 许可证。Nirvana 品牌与[官方图标](https://www.nirvanahq.com/press)属于 Nirvanahq, Inc.。这是社区扩展。

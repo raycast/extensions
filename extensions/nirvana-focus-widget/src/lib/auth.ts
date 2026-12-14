@@ -52,7 +52,7 @@ async function discover() {
         params: {
           protocolVersion: "2025-11-25",
           capabilities: {},
-          clientInfo: { name: "nirvana-focus-raycast", version: "3.0.1" },
+          clientInfo: { name: "nirvana-focus-raycast", version: "3.1.0" },
         },
       }),
     });
@@ -211,7 +211,7 @@ export async function getAccessToken(forceRefresh = false): Promise<string> {
     await client.removeTokens();
     throw new Error(SIGN_IN_REQUIRED);
   }
-  const pat = getPreferenceValues<{ token?: string }>().token?.trim();
+  const pat = getPreferenceValues<Preferences>().token?.trim();
   if (pat) return pat;
   throw new Error(SIGN_IN_REQUIRED);
 }

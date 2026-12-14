@@ -32,6 +32,7 @@ export type Page = {
   groups: { label?: string; tasks: Task[] }[];
 };
 export type Snapshot = {
+  preview?: boolean;
   canEdit?: boolean;
   tasks: Task[];
   areas: Tag[];
@@ -58,6 +59,7 @@ export const lists = [
 export type View = (typeof lists)[number];
 export type Config = { view: View; area: string; tagKind: "context" | "person" | "none"; tag: string };
 export type Display = {
+  openWith?: "raycast" | "app" | "web";
   showSummary?: boolean;
   showArea?: boolean;
   showTags?: boolean;

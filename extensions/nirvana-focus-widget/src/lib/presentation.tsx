@@ -8,7 +8,8 @@ export function taskIcon(task: Task) {
   if (task.type === "reference_item") return { source: Icon.Document, tintColor: Color.SecondaryText };
   if (task.in_focus) return { source: Icon.Star, tintColor: Color.Yellow };
   return {
-    source: task.list === "waiting" ? Icon.Hourglass : task.list === "scheduled" ? Icon.Calendar : Icon.Circle,
+    source:
+      task.list === "waiting" ? Icon.Hourglass : task.list === "scheduled" ? Icon.Calendar : Icon.Circle,
     tintColor: Color.SecondaryText,
   };
 }
@@ -31,8 +32,8 @@ function plain(value: string) {
   return value.replace(/[\\`*_{}[\]()<>#+.!|~-]/g, "\\$&");
 }
 
-export function TaskDetail({ task }: { task: Task }) {
-  const note = task.note?.text;
+export function TaskDetail({ task, preview }: { task: Task; preview?: boolean }) {
+  const note = task.note?.text || (preview && task.note?.present ? "Loading notes…" : "");
   const fields = [
     ["List", task.list ? label(task.list) : task.status && label(task.status)],
     ["Project", task.project?.name],

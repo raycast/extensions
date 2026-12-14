@@ -1,5 +1,4 @@
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { readPreview, savePreview } from "./preview-cache";
 import { getPreferenceValues, LocalStorage } from "@raycast/api";
 import {
   defaults,
@@ -12,7 +11,6 @@ import {
   type Page,
   type Snapshot,
   type View,
-  type Display,
 } from "./model";
 import { ENDPOINT } from "./oauth-protocol";
 import { getAccessToken, SIGN_IN_REQUIRED } from "./auth";
@@ -21,8 +19,8 @@ const KEY = "nirvana-widget-config-v2:";
 export const WEBSITE = "https://focus.nirvanahq.com/";
 export const PRO_REQUIRED = "Editing existing items requires Nirvana Pro.";
 export const DEVELOPERS = "https://mcp.nirvanahq.com/developers";
-export function preferences() {
-  return getPreferenceValues<Display & { token?: string; captureArea?: string; includeUnassigned?: boolean }>();
+export function preferences<T extends Preferences = Preferences>() {
+  return getPreferenceValues<T>();
 }
 export async function getConfig(slot: string, fallback: Config = defaults()) {
   const raw = await LocalStorage.getItem<string>(KEY + slot);
@@ -58,14 +56,18 @@ function unwrap<T>(result: unknown): T {
   }
   throw new Error("Unexpected Nirvana response. Check the MCP tool schema.");
 }
-function connection(token: string, timeout: number) {
+async function connection(token: string, timeout: number) {
+  const [{ Client }, { StreamableHTTPClientTransport }] = await Promise.all([
+    import("@modelcontextprotocol/sdk/client/index.js"),
+    import("@modelcontextprotocol/sdk/client/streamableHttp.js"),
+  ]);
   const signal = AbortSignal.timeout(timeout);
   const transport = new StreamableHTTPClientTransport(new URL(ENDPOINT), {
     requestInit: { headers: { Authorization: `Bearer ${token}` } },
     fetch: (input, init) =>
       fetch(input, { ...init, signal: init?.signal ? AbortSignal.any([signal, init.signal]) : signal }),
   });
-  const client = new Client({ name: "nirvana-focus-raycast", version: "3.0.1" });
+  const client = new Client({ name: "nirvana-focus-raycast", version: "3.1.0" });
   return { client, transport };
 }
 
@@ -76,13 +78,37 @@ type WriteResult = {
   hints?: { code: string; text: string }[];
 };
 
-export async function writeItem(
+export async function readNirvana<T>(
+  name: "get_tasks" | "get_areas_contexts_people",
+  args: Record<string, unknown>,
+  retry = true,
+): Promise<T> {
+  const { client, transport } = await connection(await getAccessToken(!retry), 15000);
+  try {
+    await client.connect(transport);
+    return unwrap<T>(await client.callTool({ name, arguments: args }, undefined, { timeout: 10000 }));
+  } catch (error) {
+    if (error instanceof Error && /401|unauthorized|invalid.token/i.test(error.message)) {
+      if (retry) return readNirvana<T>(name, args, false);
+      throw new Error(SIGN_IN_REQUIRED);
+    }
+    throw new Error("Could not read Nirvana. Check your query and connection in Browse Nirvana.");
+  } finally {
+    await client.close().catch(() => {});
+  }
+}
+
+export async function writeItem(...args: Parameters<typeof writeItemResult>) {
+  return (await writeItemResult(...args)).hint;
+}
+
+export async function writeItemResult(
   changes: Changes,
   id?: string,
   type: "task" | "project" = "task",
   requiredArea?: string,
 ) {
-  const { client, transport } = connection(await getAccessToken(), 14000);
+  const { client, transport } = await connection(await getAccessToken(), 14000);
   try {
     await client.connect(transport);
     if (requiredArea) {
@@ -90,7 +116,8 @@ export async function writeItem(
         await client.callTool({ name: "get_areas_contexts_people", arguments: {} }),
       );
       const areas = result.areas || result.tags?.filter((t) => t.type === "area");
-      if (!areas?.some((a) => a.name === requiredArea)) throw new Error("Check Default Capture Area in settings.");
+      if (!areas?.some((a) => a.name === requiredArea))
+        throw new Error("Check Default Capture Area in settings.");
     }
     if (id) {
       const { tools } = await client.listTools(undefined, { timeout: 5000 });
@@ -118,39 +145,81 @@ export async function writeItem(
       throw new Error("Nirvana did not confirm the change. Refresh before retrying.");
     }
     await notifyChange();
-    return result.hints?.find((h) => h.code === "possible_duplicate" || h.code === "start_in_past")?.text;
+    const hint = result.hints?.find(
+      (h) => h.code === "possible_duplicate" || h.code === "start_in_past",
+    )?.text;
+    return { id: item.id, hint };
   } finally {
     await client.close().catch(() => {});
   }
 }
-export async function fetchView(view: View, withNotes = false, retry = true): Promise<Snapshot> {
-  const { client, transport } = connection(await getAccessToken(!retry), 23000);
+type ViewOptions = {
+  marker?: string;
+  onPreview?: (snapshot: Snapshot) => void;
+};
+
+export async function fetchView(
+  view: View,
+  withNotes = false,
+  options?: ViewOptions,
+  retry = true,
+): Promise<Snapshot> {
+  const token = await getAccessToken(!retry);
+  const cached = options?.onPreview && readPreview(token, view, options.marker);
+  if (cached) options?.onPreview?.(cached);
+  const { client, transport } = await connection(token, 23000);
+  let active = true;
   try {
     await client.connect(transport);
-    const tools = await client.listTools(undefined, { timeout: 8000 });
-    const areaTool =
-      tools.tools.find((t) => t.name === "get_areas_contexts_people") ||
-      tools.tools.find((t) => t.name === "get_tags");
-    if (!areaTool) throw new Error("Nirvana Area tool is unavailable.");
     const call = async <T>(name: string, args: Record<string, unknown>) =>
       unwrap<T>(await client.callTool({ name, arguments: args }, undefined, { timeout: 10000 }));
     const args = { ...taskArgs(view), ...(withNotes ? { include_notes: true } : {}) };
-    const [first, areaResult] = await Promise.all([
-      call<Page>("get_tasks", args),
-      call<{
+    const metadata = async () => {
+      const { tools } = await client.listTools(undefined, { timeout: 8000 });
+      const areaTool =
+        tools.find((t) => t.name === "get_areas_contexts_people") || tools.find((t) => t.name === "get_tags");
+      if (!areaTool) throw new Error("Nirvana Area tool is unavailable.");
+      const areaResult = await call<{
         ok?: boolean;
         areas?: Tag[];
         contexts?: Tag[];
         people?: Tag[];
         tags?: { name: string; type: string }[];
-      }>(areaTool.name, {}),
-    ]);
-    if (!first.ok || !Array.isArray(first.groups) || areaResult.ok === false)
-      throw new Error("Unable to read Nirvana list or tags.");
+      }>(areaTool.name, {});
+      return { areaResult, canEdit: tools.some((t) => t.name === "update_tasks") };
+    };
+    const firstPage = async () => {
+      const first = await call<Page>("get_tasks", args);
+      if (!first.ok || !Array.isArray(first.groups)) throw new Error("Unable to read Nirvana list.");
+      // Render the first page even if tag discovery or further pages are slow.
+      if (active && options?.onPreview && !cached) {
+        const tasks = mergePages([first]);
+        if (tasks.length && tasks.every((t) => typeof t.name === "string" && Array.isArray(t.areas))) {
+          options.onPreview({
+            tasks,
+            areas: [],
+            contexts: [],
+            people: [],
+            today: first.today || "",
+            preview: true,
+          });
+        }
+      }
+      return first;
+    };
+    const [first, { areaResult, canEdit }] = await Promise.all([firstPage(), metadata()]);
+    if (areaResult.ok === false) throw new Error("Unable to read Nirvana tags.");
     const areas = areaResult.areas || areaResult.tags?.filter((t) => t.type === "area");
     if (!Array.isArray(areas)) throw new Error("Unexpected Area response.");
     const contexts = areaResult.contexts || areaResult.tags?.filter((t) => t.type === "context") || [];
     const people = areaResult.people || areaResult.tags?.filter((t) => t.type === "person") || [];
+    const info = {
+      areas,
+      contexts,
+      people,
+      canEdit,
+      today: first.today || new Date().toLocaleDateString("sv-SE"),
+    };
     const pages = [first];
     const cursors = new Set<string>();
     let page = first;
@@ -165,18 +234,13 @@ export async function fetchView(view: View, withNotes = false, retry = true): Pr
     const tasks = mergePages(pages);
     if (tasks.some((t) => typeof t.name !== "string" || !Array.isArray(t.areas)))
       throw new Error("Unexpected task format.");
-    return {
-      tasks,
-      areas,
-      contexts,
-      people,
-      canEdit: tools.tools.some((tool) => tool.name === "update_tasks"),
-      today: first.today || new Date().toLocaleDateString("sv-SE"),
-    };
+    const result = { ...info, tasks };
+    if (options) savePreview(result, token, view, options.marker);
+    return result;
   } catch (e) {
     const msg = e instanceof Error ? e.message : "";
     if (/401|unauthorized|invalid.token/i.test(msg)) {
-      if (retry) return fetchView(view, withNotes, false);
+      if (retry) return fetchView(view, withNotes, options, false);
       throw new Error(SIGN_IN_REQUIRED);
     }
     if (/403|forbidden/i.test(msg))
@@ -184,6 +248,7 @@ export async function fetchView(view: View, withNotes = false, retry = true): Pr
     if (/^(Nirvana |Unable |Unexpected |Invalid list)/.test(msg)) throw e;
     throw new Error("Could not connect to Nirvana. Check the network and try refreshing.");
   } finally {
+    active = false;
     await client.close().catch(() => {});
   }
 }

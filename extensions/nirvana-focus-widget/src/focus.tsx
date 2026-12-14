@@ -28,17 +28,12 @@ export default function Browse({
 }) {
   const slot = project ? "project-detail" : ctx?.slot || "browse";
   const fixedList = slot === "find" || Boolean(project);
-  const { config, snapshot, error, loading, select, reload, connect, disconnect, needsSignIn, update } = useView(
-    slot,
-    defaults(fixedList ? "search" : "focus"),
-    ctx?.config,
-    ctx?.signIn,
-    true,
-  );
+  const { config, snapshot, error, loading, select, reload, connect, disconnect, needsSignIn, update } =
+    useView(slot, defaults(fixedList ? "search" : "focus"), ctx?.config, ctx?.signIn, true);
   const [details, setDetails] = useState(false);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState(ctx?.selectedId);
-  const p = preferences();
+  const p = preferences<Preferences.Focus | Preferences.Find>();
   const matches = filterTasks(snapshot?.tasks || [], config, p.includeUnassigned);
   const tasks = sortTasks(
     project ? matches.filter((t) => t.project?.id === project.id) : matches,
@@ -51,16 +46,22 @@ export default function Browse({
       title={config.view === "projects" ? "New Project" : "New Task"}
       icon={Icon.Plus}
       shortcut={{ modifiers: ["cmd"], key: "n" }}
-      target={<Editor source={snapshot} config={config} project={project} initialName={search} onSaved={reload} />}
+      target={
+        <Editor source={snapshot} config={config} project={project} initialName={search} onSaved={reload} />
+      }
     />
   );
   const connection = (
     <ActionPanel.Submenu title="Account and Settings" icon={Icon.Gear}>
       <Action title="Connection Settings" icon={Icon.Gear} onAction={openExtensionPreferences} />
       {snapshot?.canEdit === false && (
-        <Action.OpenInBrowser title="Editing Requires Nirvana Pro" url="https://www.nirvanahq.com/pricing" />
+        <Action.OpenInBrowser
+          icon={Icon.Globe}
+          title="Editing Requires Nirvana Pro"
+          url="https://www.nirvanahq.com/pricing"
+        />
       )}
-      <Action.OpenInBrowser title="Manage Access Tokens" url={DEVELOPERS} />
+      <Action.OpenInBrowser icon={Icon.Globe} title="Manage Access Tokens" url={DEVELOPERS} />
       <Action title="Sign in to Nirvana" icon={Icon.Person} onAction={connect} />
       <Action title="Sign Out of OAuth" icon={Icon.Person} onAction={disconnect} />
     </ActionPanel.Submenu>
@@ -77,14 +78,14 @@ export default function Browse({
         />
       </ActionPanel.Section>
       <ActionPanel.Section>
-        <Action.OpenInBrowser title="Open Nirvana" url={WEBSITE} />
+        <Action.OpenInBrowser icon={Icon.Globe} title="Open Nirvana" url={WEBSITE} />
         {connection}
       </ActionPanel.Section>
     </>
   );
   return (
     <List
-      navigationTitle={title}
+      {...(project ? { navigationTitle: title } : {})}
       isLoading={loading}
       isShowingDetail={details}
       searchBarPlaceholder={
@@ -101,7 +102,11 @@ export default function Browse({
         if (id) setSelected(id);
       }}
       searchBarAccessory={
-        <List.Dropdown tooltip="Area" value={config.area} onChange={(area) => void select({ ...config, area })}>
+        <List.Dropdown
+          tooltip="Area"
+          value={config.area}
+          onChange={(area) => void select({ ...config, area })}
+        >
           {areas.map((area) => (
             <List.Dropdown.Item key={area} value={area} title={label(area)} />
           ))}
@@ -115,13 +120,19 @@ export default function Browse({
             ? "Connect to Nirvana"
             : error
               ? "Could Not Load Nirvana"
-              : search
-                ? "No Matches"
-                : `No Items in ${title}`
+              : loading
+                ? "Loading Nirvana…"
+                : search
+                  ? "No Matches"
+                  : `No Items in ${title}`
         }
         description={
           error ||
-          (search ? "Create a task from this search or change the filters." : "Choose a different Area or list.")
+          (loading
+            ? ""
+            : search
+              ? "Create a task from this search or change the filters."
+              : "Choose a different Area or list.")
         }
         actions={
           <ActionPanel>
@@ -157,7 +168,7 @@ export default function Browse({
               }
               icon={taskIcon(task)}
               accessories={details ? [] : dateAccessory(task, snapshot?.today || "", p.showDates)}
-              detail={details ? <TaskDetail task={task} /> : undefined}
+              detail={details ? <TaskDetail task={task} preview={snapshot?.preview} /> : undefined}
               actions={
                 <ActionPanel>
                   {isProject && (
@@ -172,17 +183,21 @@ export default function Browse({
                     icon={Icon.Sidebar}
                     onAction={() => setDetails(!details)}
                   />
-                  {snapshot?.canEdit !== false && <TaskActions task={task} update={update} allowDates />}
-                  {snapshot?.canEdit !== false && !task.done && (canUpdateTask(task) || isProject) && (
-                    <Action.Push
-                      title={isProject ? "Edit Project" : "Edit Task"}
-                      icon={Icon.Pencil}
-                      shortcut={{ modifiers: ["cmd"], key: "e" }}
-                      target={<Editor task={task} config={config} source={snapshot} onSaved={reload} />}
-                    />
-                  )}
+                  {snapshot?.canEdit === true && <TaskActions task={task} update={update} allowDates />}
+                  {!snapshot?.preview &&
+                    snapshot?.canEdit !== false &&
+                    !task.done &&
+                    (canUpdateTask(task) || isProject) && (
+                      <Action.Push
+                        title={isProject ? "Edit Project" : "Edit Task"}
+                        icon={Icon.Pencil}
+                        shortcut={{ modifiers: ["cmd"], key: "e" }}
+                        target={<Editor task={task} config={config} source={snapshot} onSaved={reload} />}
+                      />
+                    )}
                   {add}
                   <Action.CopyToClipboard
+                    icon={Icon.Clipboard}
                     title="Copy Name"
                     content={task.name}
                     shortcut={{ modifiers: ["cmd"], key: "c" }}

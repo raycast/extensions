@@ -1,4 +1,5 @@
 import { showToast, Toast } from "@raycast/api";
+import { usePromise, showFailureToast } from "@raycast/utils";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { type Config, type Snapshot, type Task } from "./model";
 import { fetchView, getConfig, saveConfig, writeItem, PRO_REQUIRED, type TaskChanges } from "./nirvana";
@@ -15,67 +16,59 @@ export function useView(
   const ephemeral = slot === "project-detail";
   const [config, setConfig] = useState(initial || fallback);
   const [snapshot, setSnapshot] = useState<Snapshot>();
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>();
   const current = useRef(config);
-  const seq = useRef(0);
+  const abortable = useRef<AbortController | null>(null);
   const pendingTasks = useRef(new Set<string>());
   const saving = useRef(Promise.resolve());
   const seen = useRef<string | undefined>(undefined);
-  const run = useCallback(
-    async (next: Config, mode: "load" | "connect" | "disconnect" | "refresh" = "load") => {
-      const ticket = ++seq.current;
+  type Mode = "load" | "connect" | "disconnect" | "refresh";
+  const requested = useRef<{ next: Config; mode: Mode } | null>(null);
+  const { isLoading: loading, revalidate } = usePromise(
+    async () => {
+      const signal = abortable.current?.signal;
+      const request = requested.current;
+      const mode = request?.mode ?? (connectOnOpen ? "connect" : "load");
+      const next = request?.next ?? (ephemeral ? fallback : await getConfig(slot, initial || fallback));
+      if (signal?.aborted) return;
       current.current = next;
       setConfig(next);
-      setLoading(true);
       setError(undefined);
       if (mode !== "refresh") setSnapshot(undefined);
-      try {
-        if (mode === "disconnect") {
-          await signOut();
-          await notifyChange();
-        }
-        if (mode === "connect") {
-          await signIn();
-          await notifyChange();
-        }
-        const marker = await revision();
-        if (ticket === seq.current) seen.current = marker;
-        const data = await fetchView(next.view, withNotes);
-        if (ticket === seq.current) {
-          setSnapshot(data);
-        }
-      } catch (e) {
-        if (ticket === seq.current) {
-          setSnapshot(undefined);
-          setError(e instanceof Error ? e.message : "Unable to load Nirvana");
-        }
-      } finally {
-        if (ticket === seq.current) setLoading(false);
+      if (mode === "disconnect" || mode === "connect") {
+        await (mode === "disconnect" ? signOut() : signIn());
+        await notifyChange();
       }
+      const marker = await revision();
+      if (signal?.aborted) return;
+      seen.current = marker;
+      return fetchView(next.view, withNotes, {
+        marker,
+        onPreview:
+          mode === "load" && withNotes
+            ? (preview) => {
+                if (!signal?.aborted) setSnapshot(preview);
+              }
+            : undefined,
+      });
     },
-    [withNotes],
+    [],
+    {
+      abortable,
+      onData: (data) => setSnapshot(data),
+      onError: (cause) => {
+        setSnapshot(undefined);
+        setError(cause.message);
+      },
+    },
   );
-
-  useEffect(() => {
-    let active = true;
-    const load = async () => {
-      try {
-        const saved = ephemeral ? fallback : await getConfig(slot, initial || fallback);
-        if (active) await run(saved, connectOnOpen ? "connect" : "load");
-      } catch {
-        if (active) {
-          setError("Unable to load settings");
-          setLoading(false);
-        }
-      }
-    };
-    void load();
-    return () => {
-      active = false;
-      seq.current++;
-    };
-  }, [slot, run]);
+  const run = useCallback(
+    async (next: Config, mode: Mode = "load") => {
+      requested.current = { next, mode };
+      await revalidate();
+    },
+    [revalidate],
+  );
 
   // A widget can remain alive while its full list is open in another worker.
   useEffect(() => {
@@ -109,7 +102,7 @@ export function useView(
     setConfig(next);
     const write = saving.current.then(() => (ephemeral ? undefined : saveConfig(slot, next)));
     saving.current = write.catch(() => {});
-    if (!snapshot || next.view !== previous.view || loading) void run(next);
+    if (next.view !== previous.view || (!snapshot && !loading)) void run(next);
     try {
       await write;
     } catch {
@@ -127,8 +120,7 @@ export function useView(
       void run(current.current, "refresh");
       await showToast({ style: Toast.Style.Success, title: message, message: hint });
     } catch (cause) {
-      await showToast({
-        style: Toast.Style.Failure,
+      await showFailureToast(new Error("Check the task in Nirvana before retrying."), {
         title: "Update Could Not Be Confirmed",
         message:
           cause instanceof Error && [SIGN_IN_REQUIRED, PRO_REQUIRED].includes(cause.message)

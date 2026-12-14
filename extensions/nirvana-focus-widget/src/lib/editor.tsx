@@ -9,7 +9,8 @@ import {
   popToRoot,
   openExtensionPreferences,
 } from "@raycast/api";
-import { useState, useEffect, useRef } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { useState, useRef } from "react";
 import { signIn, SIGN_IN_REQUIRED } from "./auth";
 import { fetchView, preferences, writeItem, PRO_REQUIRED } from "./nirvana";
 import {
@@ -38,9 +39,6 @@ type Props = {
 const destinations: Destination[] = ["inbox", "next", "waiting", "scheduled", "later", "someday"];
 export function Editor({ task, config = defaults("inbox"), project, source, onSaved, initialName }: Props) {
   const { pop } = useNavigation();
-  const [catalog, setCatalog] = useState<Snapshot>();
-  const [error, setError] = useState<string>();
-  const [retry, setRetry] = useState(0);
   const [saving, setSaving] = useState(false);
   const locked = useRef(false);
   const [isProject, setIsProject] = useState(
@@ -73,24 +71,21 @@ export function Editor({ task, config = defaults("inbox"), project, source, onSa
   const [reminder, setReminder] = useState(task?.reminder ? new Date(task.reminder) : null);
   const [waiting, setWaiting] = useState(task?.waiting_for || "");
   const [validation, setValidation] = useState<string>();
-  useEffect(() => {
-    let active = true;
-    setError(undefined);
-    if (source && config.view === "projects") {
-      setCatalog(source);
-      return;
-    }
-    fetchView("projects")
-      .then((data) => {
-        if (active) setCatalog(data);
-      })
-      .catch((e) => {
-        if (active) setError(e instanceof Error ? e.message : "Could not load projects");
-      });
-    return () => {
-      active = false;
-    };
-  }, [retry]);
+  const {
+    data: catalog,
+    error: catalogError,
+    isLoading,
+    revalidate,
+  } = usePromise(
+    async () => (source && !source.preview && config.view === "projects" ? source : fetchView("projects")),
+    [],
+    {
+      onError: () => {
+        /* Render the connection action in the form. */
+      },
+    },
+  );
+  const error = catalogError?.message;
   const options = catalog || source;
   const projectOptions = new Map<string, string>();
   if (task?.project?.id) projectOptions.set(task.project.id, task.project.name || "Current Project");
@@ -150,8 +145,7 @@ export function Editor({ task, config = defaults("inbox"), project, source, onSa
     } catch (cause) {
       locked.current = false;
       setSaving(false);
-      await showToast({
-        style: Toast.Style.Failure,
+      await showFailureToast(new Error("Check Nirvana before retrying."), {
         title: "Save Could Not Be Confirmed",
         message:
           cause instanceof Error && [SIGN_IN_REQUIRED, PRO_REQUIRED].includes(cause.message)
@@ -175,20 +169,26 @@ export function Editor({ task, config = defaults("inbox"), project, source, onSa
         await signIn();
         await notifyChange();
       } catch {
-        await showToast({ style: Toast.Style.Failure, title: "Could Not Sign In" });
+        await showFailureToast(new Error("Check your connection and try again."), {
+          title: "Could Not Sign In",
+        });
         return;
       }
     }
-    setRetry((n) => n + 1);
+    await revalidate();
   };
   return (
     <Form
-      navigationTitle={task ? `Edit ${type}` : `New ${type}`}
-      isLoading={saving || (!catalog && !error)}
+      {...(onSaved ? { navigationTitle: task ? `Edit ${type}` : `New ${type}` } : {})}
+      isLoading={saving || isLoading}
       actions={
         <ActionPanel>
           {error && !source ? (
-            <Action title={error === SIGN_IN_REQUIRED ? "Sign in to Nirvana" : "Retry"} onAction={retryLoad} />
+            <Action
+              title={error === SIGN_IN_REQUIRED ? "Sign in to Nirvana" : "Retry"}
+              icon={error === SIGN_IN_REQUIRED ? Icon.Person : Icon.ArrowClockwise}
+              onAction={retryLoad}
+            />
           ) : (
             <Action.SubmitForm
               title={task ? "Save Changes" : `Create ${type}`}
@@ -203,7 +203,9 @@ export function Editor({ task, config = defaults("inbox"), project, source, onSa
               onAction={() => setIsProject(!isProject)}
             />
           )}
-          {error && <Action title="Connection Settings" icon={Icon.Gear} onAction={openExtensionPreferences} />}
+          {error && (
+            <Action title="Connection Settings" icon={Icon.Gear} onAction={openExtensionPreferences} />
+          )}
         </ActionPanel>
       }
     >
@@ -244,7 +246,13 @@ export function Editor({ task, config = defaults("inbox"), project, source, onSa
         />
       )}
       {!isProject && list === "waiting" && (
-        <Form.TextField id="waiting" title="Waiting For" value={waiting} onChange={setWaiting} />
+        <Form.TextField
+          id="waiting"
+          placeholder="Person or next step"
+          title="Waiting For"
+          value={waiting}
+          onChange={setWaiting}
+        />
       )}
       {!isProject && (
         <Form.Dropdown
@@ -306,7 +314,15 @@ export function Editor({ task, config = defaults("inbox"), project, source, onSa
         value={expanded}
         onChange={setExpanded}
       />
-      {expanded && canEditNote && <Form.TextArea id="note" title="Notes" value={note} onChange={setNote} />}
+      {expanded && canEditNote && (
+        <Form.TextArea
+          id="note"
+          placeholder="Add details or links"
+          title="Notes"
+          value={note}
+          onChange={setNote}
+        />
+      )}
       {expanded && (
         <Form.DatePicker
           id="due"
