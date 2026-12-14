@@ -1,5 +1,10 @@
 # Addy Changelog
 
+## [Search Sender by Description] - {PR_MERGE_DATE}
+
+### Improved
+- "Send an Email from an Alias" now lets you search the sender alias dropdown by the alias description
+
 ## [AI Alias Creation] - 2026-05-07
 
 ### Added
