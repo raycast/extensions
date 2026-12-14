@@ -82,7 +82,7 @@
           "name": "primaryAction",
           "type": "dropdown",
           "title": "Primary Action",
-          "description": "Choose the default action for the widget.",
+          "description": "Choose the action for the widget card. Clicking a task always opens its details.",
           "default": "create-task",
           "required": false,
           "data": [

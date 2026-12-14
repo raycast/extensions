@@ -78,7 +78,7 @@ function taskSubtitle(task: Task, use12HourFormat: boolean, project?: string) {
   return [date, deadline && `Deadline ${displayDate(deadline)}`, project].filter(Boolean).join(" · ");
 }
 
-async function openCommand(name: string) {
+async function openCommand(name: string, view = "today") {
   try {
     if (name === "quick-add-task") {
       // Let Root Search prompt for the required text argument.
@@ -87,7 +87,7 @@ async function openCommand(name: string) {
       await launchCommand({
         name,
         type: LaunchType.UserInitiated,
-        context: name === "home" ? { view: "today" } : undefined,
+        context: name === "home" ? { view } : undefined,
       });
     }
   } catch (error) {
@@ -133,8 +133,6 @@ export default function TasksWidget() {
   const actions = commands
     .sort((a, b) => Number(b.name === first) - Number(a.name === first))
     .map(({ name, title, icon }) => <Action key={name} title={title} icon={icon} onAction={() => openCommand(name)} />);
-  // Return uses the item's first action on a single-item page, even in a longer list.
-  const [primary, ...otherCommands] = actions;
   const refresh = <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={() => revalidate()} />;
 
   return (
@@ -165,7 +163,11 @@ export default function TasksWidget() {
               accessories={isRecurring(task) ? [{ icon: Icon.Repeat, tooltip: task.due?.string }] : undefined}
               actions={
                 <ActionPanel>
-                  {primary}
+                  <Action
+                    title="Show Details"
+                    icon={Icon.Sidebar}
+                    onAction={() => openCommand("home", `task_${task.id}`)}
+                  />
                   <Action
                     title="Open in Todoist"
                     icon="todoist.png"
@@ -175,7 +177,7 @@ export default function TasksWidget() {
                   />
                   <Action title="Complete Task" icon={Icon.CheckCircle} onAction={() => complete(task)} />
                   <Action title="Copy Title" icon={Icon.Clipboard} onAction={() => Clipboard.copy(task.content)} />
-                  {otherCommands}
+                  {actions}
                   {refresh}
                 </ActionPanel>
               }
