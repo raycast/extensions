@@ -11,6 +11,7 @@ import {
   openExtensionPreferences,
   Keyboard,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useState } from "react";
 import { selectedCalendar } from "./preferences";
 import {
@@ -75,8 +76,8 @@ export function DateConverter({ fromHijri }: { fromHijri: boolean }) {
       await Clipboard.copy(result);
       await showHUD(`${result} copied`);
       await popToRoot();
-    } catch {
-      await showToast({ style: Toast.Style.Failure, title: "Could not copy date" });
+    } catch (copyError) {
+      await showFailureToast(copyError, { title: "Could not copy date" });
     }
   }
 

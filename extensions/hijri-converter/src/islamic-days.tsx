@@ -1,15 +1,5 @@
-import {
-  Action,
-  ActionPanel,
-  Color,
-  Icon,
-  List,
-  environment,
-  open,
-  openExtensionPreferences,
-  showToast,
-  Toast,
-} from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, List, environment, open, openExtensionPreferences } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { calendarFile, countdown, dayTitle, Observance, upcomingDays } from "./observances";
@@ -22,7 +12,7 @@ async function addToCalendar(event: Observance) {
     await writeFile(path, calendarFile(event), "utf8");
     await open(path, "com.apple.iCal");
   } catch (error) {
-    await showToast({ style: Toast.Style.Failure, title: "Could not open Calendar", message: String(error) });
+    await showFailureToast(error, { title: "Could not open Calendar" });
   }
 }
 
