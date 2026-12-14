@@ -10,7 +10,7 @@ Open **My Tasks** to sign in, then add **Todoist Tasks** from Raycast’s **Mana
 
 By default, the widget shows today’s and overdue tasks. Choose **Scheduled** for tasks with a date or deadline, **High Priority (P1)**, or **All Incomplete**. Each view includes tasks assigned to you and unassigned tasks. You can filter by exact project name and show project names beside dates.
 
-Press Return to create a task, or set **Quick Add Task** or **Open Today** as the primary action. Use a task’s actions to complete it, open it in Todoist, or copy its title. When only one task remains, its first action follows the widget’s primary action to prevent accidental completion.
+The widget shows up to 12 matching tasks. Press Return or click a task to run the primary action, even on a page with only one task. The default is **Create Task**. You can also choose **Quick Add Task** or **Open Today**. To complete a task, open its action menu and choose **Complete Task**.
 
 ## Create Tasks View
 

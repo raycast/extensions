@@ -114,9 +114,8 @@ export default function TasksWidget() {
         rollbackOnError: () => data,
       });
       await showToast({ style: Toast.Style.Success, title: "Completed Task", message: task.content });
-    } catch {
-      await showToast({
-        style: Toast.Style.Failure,
+    } catch (error) {
+      await showFailureToast(error, {
         title: "Could Not Confirm Completion",
         message: "Refresh to check the task.",
       });
@@ -134,6 +133,8 @@ export default function TasksWidget() {
   const actions = commands
     .sort((a, b) => Number(b.name === first) - Number(a.name === first))
     .map(({ name, title, icon }) => <Action key={name} title={title} icon={icon} onAction={() => openCommand(name)} />);
+  // Return uses the item's first action on a single-item page, even in a longer list.
+  const [primary, ...otherCommands] = actions;
   const refresh = <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={() => revalidate()} />;
 
   return (
@@ -148,7 +149,7 @@ export default function TasksWidget() {
       }
     >
       {!error &&
-        data?.tasks.map((task) => {
+        data?.tasks.slice(0, 12).map((task) => {
           const overdue = [task.due?.date, task.deadline?.date].some((date) => date && isOverdue(date));
           return (
             <Widget.List.Item
@@ -164,7 +165,7 @@ export default function TasksWidget() {
               accessories={isRecurring(task) ? [{ icon: Icon.Repeat, tooltip: task.due?.string }] : undefined}
               actions={
                 <ActionPanel>
-                  {data.tasks.length === 1 && actions[0]}
+                  {primary}
                   <Action title="Complete Task" icon={Icon.CheckCircle} onAction={() => complete(task)} />
                   <Action
                     title="Open in Todoist"
@@ -174,7 +175,7 @@ export default function TasksWidget() {
                     }
                   />
                   <Action title="Copy Title" icon={Icon.Clipboard} onAction={() => Clipboard.copy(task.content)} />
-                  {data.tasks.length === 1 ? actions.slice(1) : actions}
+                  {otherCommands}
                   {refresh}
                 </ActionPanel>
               }
