@@ -1,29 +1,34 @@
 import { useCachedPromise } from "@raycast/utils";
 import { getOpenTodoClient } from "../api/instance";
 import { scopePrefix } from "../lib/cache";
-import { loadSavedViews } from "../lib/saved-views";
+import { loadTaskLists, type TaskListRequest } from "../lib/task-lists";
 import type { OptimisticMutator, useOpenTodoData } from "./useOpenTodoData";
 
-export function useSavedViewTasks(
+export function useTaskLists(
   core: ReturnType<typeof useOpenTodoData>,
-  ids: string[],
+  requests: TaskListRequest[],
 ) {
   const { data: snapshot } = core;
-  const enabled = ids.length > 0;
+  const enabled = requests.length > 0;
   const {
     data,
     isLoading,
-    revalidate: refreshViews,
+    revalidate: refreshLists,
     mutate,
   } = useCachedPromise(
-    async ({ ids, scope }: { ids: string[]; scope: string }) =>
-      loadSavedViews(getOpenTodoClient(scope), ids),
-    [{ ids, scope: scopePrefix() }],
+    async ({
+      requests,
+      scope,
+    }: {
+      requests: TaskListRequest[];
+      scope: string;
+    }) => loadTaskLists(getOpenTodoClient(scope), requests),
+    [{ requests, scope: scopePrefix() }],
     { execute: enabled },
   );
 
   // Apply the same optimistic changes as My Tasks. Only the server determines
-  // which rows still match the saved query and how they should be ordered.
+  // which rows still match the query and how they should be ordered.
   const optimisticMutate: OptimisticMutator = (request, update, options) => {
     const pending = core.optimisticMutate(request, update, options);
     if (!enabled || !snapshot) return pending;
@@ -47,7 +52,7 @@ export function useSavedViewTasks(
   };
 
   async function revalidate() {
-    await Promise.all([core.revalidate(), enabled && refreshViews()]);
+    await Promise.all([core.revalidate(), enabled && refreshLists()]);
   }
 
   return {

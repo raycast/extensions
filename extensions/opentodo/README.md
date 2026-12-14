@@ -6,7 +6,7 @@ An **unofficial OpenTodo client** for Raycast — a fast, workspace-isolated Typ
 
 ## Highlights
 
-- **Strict Workspace Separation**: Implements OpenTodo's exact workspace partitioning (root-project inheritance, Inbox scoping, labels, saved views, notes, habits, custom fields, and routines), respects all 8 per-workspace feature toggles, supports `otw_…` workspace-scoped tokens, and lets you switch workspaces anywhere via `⌘⇧W`.
+- **Strict Workspace Separation**: Uses OpenTodo’s effective task workspace and partitions other data by workspace (root-project inheritance, Inbox scoping, labels, saved views, notes, habits, custom fields, and routines), respects all 8 per-workspace feature toggles, supports `otw_…` workspace-scoped tokens, and lets you switch workspaces anywhere via `⌘⇧W`.
 - **Fluent, Non-Blocking UX**: Hydrates workspaces, projects, sections, labels, and tasks synchronously from Raycast's native `Cache` on frame 0, refreshes metadata asynchronously in the background, applies list actions (completions, habit check-ins, timers, objectives) optimistically with rollback on error, and keeps form drafts open until the server confirms the save.
 - **Full OpenTodo Feature Coverage**: Goes beyond Todoist/TickTick extensions with all 4 temporal dimensions (`due`, hard `deadline`, `start`/`someday`, **Time Sectors**), **Day Parts**, **Energy Levels**, **Urgency Score** sorting with breakdowns, **Reusable Lists** (`reuse: true`), **Standalone & Daily Notes** with templates & backlinks, **Habits** (Done / Tiny / Skip / Amounts / Targets / Check-in notes), **Time Tracking & Focus**, **Objectives & Away Mode**, **Routines & AI Proposals**, a **Customizable Menu Bar**, and **12 Raycast AI Tools**.
 - **Privacy & Security First**: Never follows HTTP redirects when sending Bearer tokens (`redirect: "manual"`), uses `Idempotency-Key` on creates, respects `If-Match` optimistic concurrency on note edits, and cleanly handles E2EE (`enc:v1:`/`enc:v2:`) accounts.
@@ -17,13 +17,15 @@ An **unofficial OpenTodo client** for Raycast — a fast, workspace-isolated Typ
 2. Open an OpenTodo command in Raycast. Enter the final HTTPS URL of your server (for example `https://todo.example.com`) and paste the token into **API Token**.
 3. Optionally enter a workspace name or ID in **Default Workspace**. Leave it blank to use your last selection or OpenTodo’s default workspace.
 
-Use an account-wide token (`ot_…`) only for routes that require it. OpenTodo currently restricts account preferences, saved view results, Quick Add parsing, habits, timers, objectives, activity and Away mode for workspace-scoped tokens. Choose **Read** for account-wide browsing and **Full** only for account-wide actions that need write access. See [OpenTodo’s token scopes](https://github.com/OpenTodoApp/OpenTodo/blob/main/docs/api.md#token-scopes).
+Use an account-wide token (`ot_…`) only for routes that require it. OpenTodo currently restricts account preferences, Quick Add parsing, habits, timers, objectives, activity and Away mode for workspace-scoped tokens. Choose **Read** for account-wide browsing and **Full** only for account-wide actions that need write access. See [OpenTodo’s token scopes](https://github.com/OpenTodoApp/OpenTodo/blob/main/docs/api.md#token-scopes).
 
 ### Saved views and filters
 
-My Tasks and the menu bar load [saved list results](https://github.com/OpenTodoApp/OpenTodo/blob/main/docs/api.md#a-views-tasks) from OpenTodo. The server decides which tasks match, including completed tasks, and supplies their order and any query warnings. If your server, token or encryption settings prevent evaluation, use **Open Saved View in OpenTodo**.
+**My Tasks** and the menu bar load [saved lists](https://github.com/OpenTodoApp/OpenTodo/blob/main/docs/api.md#a-views-tasks) from OpenTodo. **Search Everywhere → Live Filter Query**, custom menu bar filters and the Get Tasks AI tool send unsaved queries to the same server evaluator. The server returns matches in order and explains unknown names. Trying a query never creates a view.
 
-The REST API currently has no equivalent for unsaved queries, workspace selection within a token’s reach, or task availability. Raycast handles those locally for live searches, custom menu filters, task lists and suggestions. For exact OpenTodo query behavior, save the query as a list view.
+Live filters and access to saved lists with a workspace-scoped token require a server with [task query support](https://github.com/OpenTodoApp/OpenTodo/issues/2957). On older servers, use a saved list with a compatible token or open the list in OpenTodo. Regular text search still works. Server-side query evaluation is unavailable on end-to-end encrypted accounts.
+
+Task lists, widgets and Focus use the effective workspace and availability supplied by OpenTodo, including dependencies, sequential work and the start of your logical day. On older servers Raycast estimates these from the tasks and projects it can read.
 
 ## Root Search widgets
 

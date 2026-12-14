@@ -6,7 +6,6 @@ import {
   isTaskUpcoming,
 } from "../lib/dates";
 import { safeText } from "../lib/e2ee";
-import { evaluateFilterQuery } from "../lib/filters";
 import { computeTaskAvailability, isTaskAvailable } from "../lib/urgency";
 import { ALL_WORKSPACES_ID, WorkspacePartitioner } from "../lib/workspaces";
 import { resolveToolWorkspace } from "./get-workspaces";
@@ -32,47 +31,32 @@ type Input = {
 
 export default async function getTasksTool(input: Input = {}) {
   const client = getOpenTodoClient();
-  const [workspaces, projects, sections, labels, fields, tasks] =
-    await Promise.all([
-      client.listWorkspaces(),
-      client.listProjects(),
-      client.listSections(),
-      client.listLabels(),
-      client.listFields().catch(() => []),
-      client.listTasks(),
-    ]);
-
-  const partitioner = new WorkspacePartitioner(workspaces, projects, tasks);
-  const availability = computeTaskAvailability(tasks, projects, sections);
-  const today = getLocalToday();
-
+  const workspaces = await client.listWorkspaces();
   const useAll = input.workspace?.toLowerCase() === "all";
   const resolvedWs = useAll
     ? undefined
     : await resolveToolWorkspace(workspaces, input.workspace);
-  const targetWsId = useAll
-    ? ALL_WORKSPACES_ID
-    : (resolvedWs?.id ?? partitioner.defaultWorkspaceId);
-
-  let result = input.filterQuery
-    ? evaluateFilterQuery(input.filterQuery, {
-        tasks,
-        projects,
-        sections,
-        labels,
-        workspaces,
-        fields,
-        activeWorkspaceId: targetWsId,
-        today,
-        partitioner,
-        availability,
-      })
-    : partitioner
-        .filterTasks(tasks, targetWsId)
-        .filter((t) => !t.deleted_at && !t.habit);
-
+  const targetWsId = useAll ? ALL_WORKSPACES_ID : resolvedWs?.id;
+  if (!targetWsId) throw new Error("No workspace available.");
   const view = input.view ?? "today";
+  const [projects, labels, sections, { tasks, warnings }] = await Promise.all([
+    client.listProjects(),
+    client.listLabels(),
+    !input.filterQuery && view === "anytime" ? client.listSections() : [],
+    input.filterQuery
+      ? client.queryTasks(input.filterQuery, targetWsId)
+      : client
+          .listTasks({ workspace_id: resolvedWs?.id })
+          .then((tasks) => ({ tasks, warnings: [] })),
+  ]);
+  let result = tasks;
   if (!input.filterQuery) {
+    const today = getLocalToday();
+    // Older servers ignore workspace_id. Keep filtering their raw rows.
+    const partitioner = new WorkspacePartitioner(workspaces, projects, tasks);
+    result = partitioner
+      .filterTasks(tasks, targetWsId)
+      .filter((t) => !t.deleted_at && !t.habit);
     if (view === "today") {
       result = result.filter((t) => isTaskInToday(t, today));
     } else if (view === "inbox") {
@@ -83,6 +67,7 @@ export default async function getTasksTool(input: Input = {}) {
     } else if (view === "upcoming") {
       result = result.filter((t) => isTaskUpcoming(t, today, 14));
     } else if (view === "anytime") {
+      const availability = computeTaskAvailability(tasks, projects, sections);
       result = result.filter((t) => isTaskAvailable(t, availability, today));
     } else if (view === "someday") {
       result = result.filter((t) => !t.completed_at && isTaskSomeday(t));
@@ -111,8 +96,11 @@ export default async function getTasksTool(input: Input = {}) {
   const labelById = new Map(labels.map((l) => [l.id, safeText(l.name)]));
 
   return {
-    workspace: useAll ? "All Workspaces" : (resolvedWs?.name ?? "Default"),
+    workspace: useAll
+      ? "All Workspaces"
+      : safeText(resolvedWs?.name, "Default"),
     count: result.length,
+    ...(warnings.length ? { warnings: warnings.map((w) => safeText(w)) } : {}),
     tasks: result.slice(0, 60).map((t) => ({
       id: t.id,
       title: safeText(t.title),

@@ -146,8 +146,18 @@ export interface SplitFromRef {
 
 export type CustomFieldValue = string | number | boolean | null;
 
+export interface TaskState {
+  workspace_id: string;
+  available: boolean;
+  blocked: boolean;
+  waiting_in_sequence: boolean;
+  blocks: number;
+}
+
 export interface Task {
   id: string;
+  /** Read-only state joined from GET /tasks?include_state=true. */
+  task_state?: TaskState;
   title: string;
   description?: string | null;
   notes_doc?: string | null;

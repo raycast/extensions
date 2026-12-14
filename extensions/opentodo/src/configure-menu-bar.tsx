@@ -127,7 +127,7 @@ function AddCustomFilterForm({
         value={limit}
         onChange={setLimit}
       />
-      <Form.Description text="Supports &, |, !, (), #project, ##project, @label, p1-p4, overdue, available, energy:, sector:, workspace:, and custom fields." />
+      <Form.Description text="OpenTodo evaluates the filter in the selected workspace. Try p1 & available or overdue | @urgent." />
     </Form>
   );
 }
@@ -234,7 +234,7 @@ function AddSectionPicker({
       <List.Section title="Custom Filter Query">
         <List.Item
           title="Add Custom OpenTodo Filter Query…"
-          subtitle="e.g. p1 & !blocked, energy: deep, workspace: Work"
+          subtitle="e.g. p1 & !blocked, energy: deep, overdue | @urgent"
           icon={{ source: Icon.MagnifyingGlass, tintColor: Color.Purple }}
           actions={
             <ActionPanel>

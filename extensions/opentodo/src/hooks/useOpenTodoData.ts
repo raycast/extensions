@@ -113,6 +113,8 @@ export function useOpenTodoData(options?: {
     },
   );
 
+  const hasTaskState = data?.tasks.some((t) => t.task_state) ?? false;
+
   /**
    * Applies an instant 0ms optimistic update to the UI + synchronous cache, runs the API call
    * in the background, rolls back both UI state and persistent cache cleanly on error,
@@ -135,7 +137,8 @@ export function useOpenTodoData(options?: {
         const result = await mutate(apiPromise, {
           optimisticUpdate: (prev) => (prev ? updater(prev) : prev),
           rollbackOnError: true,
-          shouldRevalidateAfter: opts?.revalidateAfter ?? false,
+          // One completion can release dependencies and the next step in a sequence.
+          shouldRevalidateAfter: opts?.revalidateAfter || hasTaskState,
         });
         commit(
           opts?.commitUpdater
@@ -148,7 +151,7 @@ export function useOpenTodoData(options?: {
         throw err;
       }
     },
-    [mutate],
+    [mutate, hasTaskState],
   );
 
   const partitioner = useMemo(() => {
