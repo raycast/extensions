@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Polycool Polymarket MCP Server] - 2026-12-14
+## [Add Polycool Polymarket MCP Server] - {PR_MERGE_DATE}
 
 - Add Polycool Polymarket to the official registry: free read-only Polymarket data (odds, top traders, smart money, whale trades, leaderboard). Hosted Streamable HTTP server at https://polycoolapp.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in or API key required.
 
