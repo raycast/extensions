@@ -1,6 +1,6 @@
 # QuickForce
 
-Keyboard-driven Salesforce toolkit for developers and admins. Eight commands and five widgets covering the most common org management, data access, and admin tasks, all without opening a browser.
+Keyboard-driven Salesforce toolkit for developers and admins. Eight commands and six widgets covering the most common org management, data access, and admin tasks, all without opening a browser.
 
 ## Screenshots
 
@@ -193,7 +193,7 @@ QuickForce gives Raycast AI tools to look things up in your orgs. Type `@quickfo
 - "Set case 00001039 to Low priority"
 - "Freeze the user john@acme.com in my sandbox"
 
-The tools list your orgs, find objects and fields, run SOQL (including Tooling API queries), search and fetch records, look up users and their logins, and check limits, failed Apex jobs, Setup changes and Salesforce Trust. Name an org ("in prod", "in FlwDevOrg") or leave it out to use your default org; answers always say which org they came from.
+The tools list your orgs, find objects and fields, run SOQL (including Tooling API queries), search and fetch records, look up users and their logins, and check limits, failed Apex jobs, Setup changes and Salesforce Trust. Name an org ("in prod", "in my sandbox") or leave it out to use your default org; answers always say which org they came from.
 
 It can also make small changes: create and update records, freeze or unfreeze users, reset a user's password, and open a record or Setup page in your browser. Each change comes with a confirmation showing the org, the record and each field's old and new value. **Whether Raycast shows it depends on your Raycast AI permissions** (Settings → AI → Tools): in **Auto**, the default on paid plans, Raycast decides when to ask and may run a change without asking. To be asked before every change, set Permissions to **Ask**, or add an Auto-review rule that asks first for QuickForce. AI can't delete records, deploy, run Apex or change permissions.
 

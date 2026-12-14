@@ -10,7 +10,7 @@ import {
   Toast,
 } from "@raycast/api";
 import { useState } from "react";
-import { useCachedPromise } from "@raycast/utils";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { openRecordInOrg, searchSalesforce } from "./lib/sfdx";
 import { cmdShortcut } from "./lib/utils";
 import { OrgListDropdown, useDefaultOrgSelection } from "./org-dropdown";
@@ -44,11 +44,7 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Search
       await openRecordInOrg(selectedOrg, objectType, recordId);
       await closeMainWindow({ popToRootType: PopToRootType.Suspended });
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to open record",
-        message: String(error),
-      });
+      await showFailureToast(error, { title: "Failed to open record" });
     }
   };
 

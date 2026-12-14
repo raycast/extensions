@@ -98,13 +98,16 @@ function DealItem({
       actions={
         <ActionPanel>
           <Action title="Open Opportunity" icon={Icon.Globe} onAction={openDeal} />
-          <Action
-            title="Push Close Date 1 Week…"
-            icon={Icon.Calendar}
-            onAction={pushCloseDate(deal, target, revalidate)}
-          />
           <Action.CopyToClipboard title="Copy Name" content={deal.name} />
           <Action.CopyToClipboard title="Copy Link" content={opportunityUrl(instanceUrl, deal.id)} />
+          {/* Changes go last, so the secondary action only reads. */}
+          <ActionPanel.Section>
+            <Action
+              title="Push Close Date 1 Week…"
+              icon={Icon.Calendar}
+              onAction={pushCloseDate(deal, target, revalidate)}
+            />
+          </ActionPanel.Section>
         </ActionPanel>
       }
     />
@@ -136,7 +139,11 @@ export default function MyDealsWidget() {
   }
 
   if (!data) {
-    return <Widget.List layout="rows" isLoading={isLoading} />;
+    return (
+      <Widget.List isLoading={isLoading} layout="rows">
+        <Widget.EmptyState title="My Deals" subtitle="Loading…" />
+      </Widget.List>
+    );
   }
 
   const { target, label, instanceUrl, total, hasMore } = data;
@@ -221,6 +228,7 @@ export default function MyDealsWidget() {
           }
         />
       ) : null}
+      <Widget.EmptyState title="No deals closing this month" subtitle={label} />
     </Widget.List>
   );
 }

@@ -10,7 +10,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import {
   ApprovalAction,
@@ -37,11 +37,7 @@ async function runAction(failureTitle: string, action: () => Promise<unknown>) {
   try {
     await action();
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: failureTitle,
-      message: error instanceof Error ? error.message : String(error),
-    });
+    await showFailureToast(error, { title: failureTitle });
   }
 }
 
@@ -96,7 +92,12 @@ function CommentForm({
         id="action"
         title="Decision"
         value={action}
-        onChange={(value) => isApprovalAction(value) && setAction(value)}
+        onChange={(value) => {
+          if (!isApprovalAction(value)) return;
+          setAction(value);
+          // Approving needs no comment, so an error left from a rejection attempt must not block it.
+          if (value === "Approve") setCommentError(undefined);
+        }}
       >
         <Form.Dropdown.Item value="Approve" title="Approve" icon={Icon.CheckCircle} />
         <Form.Dropdown.Item value="Reject" title="Reject" icon={Icon.XMarkCircle} />
@@ -184,18 +185,19 @@ function ApprovalItem({
           <ActionPanel>
             <ActionPanel.Section>
               <Action title="Approve" icon={Icon.CheckCircle} onAction={decide("Approve")} />
+              <Action.Push
+                title="Approve with Comment…"
+                icon={Icon.Bubble}
+                shortcut={cmdShortcut("enter", ["shift"])}
+                target={<CommentForm target={target} item={item} initialAction="Approve" onDecided={onDecided} />}
+              />
+              {/* Reject comes after a non-destructive action, so ⌘↵ never rejects. */}
               <Action
                 title="Reject"
                 icon={Icon.XMarkCircle}
                 style={Action.Style.Destructive}
                 shortcut={cmdShortcut("backspace")}
                 onAction={decide("Reject")}
-              />
-              <Action.Push
-                title="Approve with Comment…"
-                icon={Icon.Bubble}
-                shortcut={cmdShortcut("enter", ["shift"])}
-                target={<CommentForm target={target} item={item} initialAction="Approve" onDecided={onDecided} />}
               />
               <Action.Push
                 title="Reject with Comment…"

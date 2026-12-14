@@ -206,6 +206,7 @@ export default function OrgHealthWidget() {
               </ActionPanel>
             }
           />
+          <Widget.EmptyState title="Org unreachable" subtitle={subtitle} />
         </Widget.Gauges>
       );
     }
@@ -245,7 +246,7 @@ export default function OrgHealthWidget() {
   const jobs = data.failedJobs;
   const jobsCount = jobs.length >= JOBS_LIMIT ? `${JOBS_LIMIT}+` : String(jobs.length);
   const jobsTooltip = data.jobsError
-    ? data.jobsError instanceof ApexJobsAccessError
+    ? data.jobsError.kind === "access"
       ? "No access to Apex jobs: needs View Setup and Configuration"
       : "Couldn't load Apex jobs"
     : jobs.length === 0
@@ -419,6 +420,7 @@ export default function OrgHealthWidget() {
       {rings.map((ring) => (
         <Fragment key={ring.key}>{ring.node}</Fragment>
       ))}
+      <Widget.EmptyState title="No readings" subtitle={label} />
     </Widget.Gauges>
   );
 }

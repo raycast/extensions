@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Form, Icon, showToast, Toast, useNavigation, LocalStorage } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import { SalesforceOrg } from "./lib/sfdx";
 import { ORG_COLOR_PRESETS } from "./lib/utils";
@@ -69,11 +70,7 @@ export function EditOrgForm({ org, onSave }: { org: SalesforceOrg; onSave: () =>
       onSave();
       pop();
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to save",
-        message: String(error),
-      });
+      await showFailureToast(error, { title: "Failed to save" });
     }
   };
 

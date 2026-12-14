@@ -122,8 +122,11 @@ function TaskItem({ task, overdueDays, context }: { task: MyDayTask; overdueDays
       actions={
         <ActionPanel>
           <Action title="Open Task" icon={Icon.Globe} onAction={openRecord(context.target, "Task", task.id)} />
-          <Action title="Mark Complete" icon={Icon.CheckCircle} onAction={completeTask(task, context)} />
           <Action.CopyToClipboard title="Copy Subject" content={task.subject} />
+          {/* Changes go last, so the secondary action only reads. */}
+          <ActionPanel.Section>
+            <Action title="Mark Complete" icon={Icon.CheckCircle} onAction={completeTask(task, context)} />
+          </ActionPanel.Section>
         </ActionPanel>
       }
     />
@@ -163,8 +166,8 @@ export function buildEntries(
     events: MyDayEvent[];
     tasksTruncated: boolean;
     eventsTruncated: boolean;
-    tasksError?: unknown;
-    eventsError?: unknown;
+    tasksError?: string;
+    eventsError?: string;
   },
   now: Date = new Date(),
   maxItems = MAX_ITEMS,
@@ -305,6 +308,7 @@ export default function MyDayWidget() {
           }
         })
       )}
+      <Widget.EmptyState title="Nothing due today" subtitle={label} />
     </Widget.List>
   );
 }

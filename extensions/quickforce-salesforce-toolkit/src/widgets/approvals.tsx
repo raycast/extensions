@@ -21,7 +21,10 @@ import {
   PendingApprovalsLaunchContext,
 } from "../lib/approvals";
 import { openOrgToPage, openRecordInOrg } from "../lib/sfdx";
-import { formatDate, formatRelativeTime } from "../lib/utils";
+import { formatDate, formatRelativeTime, withTimeout } from "../lib/utils";
+
+// The whole refresh, so a slow org still leaves time for the error card inside Raycast's 30 seconds.
+const LOAD_TIMEOUT_MS = 25_000;
 import {
   describeWidgetError,
   getCurrentUserId,
@@ -158,12 +161,17 @@ export default function ApprovalsWidget() {
   const { org: preferredOrg } = getPreferenceValues<Preferences.Widgets.Approvals>();
 
   const { data, error, isLoading, revalidate } = useCachedPromise(
-    async (pref?: string) => {
-      const { org, target, label } = await resolveWidgetOrg(pref);
-      const userId = await getCurrentUserId(target, org.username);
-      const approvals = await getPendingApprovals(target, userId, { limit: MAX_ITEMS });
-      return { target, label, ...approvals };
-    },
+    (pref?: string) =>
+      withTimeout(
+        (async () => {
+          const { org, target, label } = await resolveWidgetOrg(pref);
+          const userId = await getCurrentUserId(target, org.username);
+          const approvals = await getPendingApprovals(target, userId, { limit: MAX_ITEMS });
+          return { target, label, ...approvals };
+        })(),
+        LOAD_TIMEOUT_MS,
+        "Loading approvals",
+      ),
     [preferredOrg],
     { onError: () => undefined },
   );
@@ -186,7 +194,11 @@ export default function ApprovalsWidget() {
   }
 
   if (!data) {
-    return <Widget.List isLoading={isLoading} layout="rows" />;
+    return (
+      <Widget.List isLoading={isLoading} layout="rows">
+        <Widget.EmptyState title="Approvals" subtitle="Loading…" />
+      </Widget.List>
+    );
   }
 
   const { target, label, items, hasMore } = data;
@@ -218,6 +230,7 @@ export default function ApprovalsWidget() {
                   <Action
                     key={item.id}
                     title={truncate(item.recordName, TITLE_MAX)}
+                    style={Action.Style.Destructive}
                     onAction={decideAction(item, target, "Reject", revalidate)}
                   />
                 ))}

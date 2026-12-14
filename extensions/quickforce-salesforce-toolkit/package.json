@@ -291,22 +291,22 @@
     {
       "name": "create-record",
       "title": "Create Record",
-      "description": "Creates a Salesforce record from field values, after you confirm every field."
+      "description": "Creates a Salesforce record from field values. Raycast shows every field for confirmation unless your AI permissions skip it."
     },
     {
       "name": "update-record",
       "title": "Update Record",
-      "description": "Changes fields on a record, after you confirm each old and new value."
+      "description": "Changes fields on a record. Raycast shows each old and new value for confirmation unless your AI permissions skip it."
     },
     {
       "name": "freeze-user",
       "title": "Freeze or Unfreeze User",
-      "description": "Freezes a user so they can't log in, or unfreezes them, after you confirm."
+      "description": "Freezes a user so they can't log in, or unfreezes them. Raycast asks first unless your AI permissions skip confirmations."
     },
     {
       "name": "reset-password",
       "title": "Reset User Password",
-      "description": "Resets a user's password, after you confirm. Salesforce emails them a link to set a new one."
+      "description": "Resets a user's password: Salesforce emails them a link to set a new one. Raycast asks first unless your AI permissions skip confirmations."
     },
     {
       "name": "open-in-salesforce",
@@ -315,7 +315,7 @@
     }
   ],
   "ai": {
-    "instructions": "You help Salesforce admins, developers and users look things up and make small changes in their own Salesforce orgs. Always say which org an answer came from (the `org` field), and say so when it's a Production org. When the user doesn't name an org, leave `org` empty: the tools use their default org, so don't call list-orgs first. When they name one loosely (\"prod\", \"my sandbox\"), call list-orgs and pick the matching alias or label; if it's unclear, ask. Before writing SOQL on an object you haven't described in this chat, call describe-object to get exact field and relationship names; if you don't know the object's API name, call search-objects first. Prefer COUNT() or GROUP BY for \"how many\" questions instead of fetching rows. When the user says \"my\" or \"I\" (\"my open cases\", \"how many deals do I have\"), filter on the owner: OwnerId = the `userId` every tool returns. Ask only if it's unclear whether they mean theirs or everyone's. If a query fails, read Salesforce's error code, fix the query and try once more. Dates in results are UTC; convert them to the user's time zone when it matters. When you return records, link them with the `url` field or `<instanceUrl>/lightning/r/<Object>/<Id>/view`. Only change data (create-record, update-record, freeze-user, reset-password) when the user clearly asked for that change; never as a side effect of a question. Before a change, describe the object so field names and required fields are right, and find the exact record or user; if several match, ask which one. Changes to production orgs are off unless the user turned them on in QuickForce's settings; if a tool says so, pass that on instead of retrying. You can't delete records, deploy, run Apex or change permissions; say so and suggest Salesforce instead. To show the user a record or page, call open-in-salesforce.",
+    "instructions": "Always say which org an answer came from (the `org` field), and say so when it's a Production org. When the user doesn't name an org, leave `org` empty: the tools use their default org, so don't call list-orgs first. When they name one loosely (\"prod\", \"my sandbox\"), call list-orgs and pick the matching alias or label; if it's unclear, ask. Before writing SOQL on an object you haven't described in this chat, call describe-object to get exact field and relationship names; if you don't know the object's API name, call search-objects first. Prefer COUNT() or GROUP BY for \"how many\" questions instead of fetching rows. When the user says \"my\" or \"I\" (\"my open cases\", \"how many deals do I have\"), filter on the owner: OwnerId = the `userId` every tool returns. Ask only if it's unclear whether they mean theirs or everyone's. If a query fails, read Salesforce's error code, fix the query and try once more. Dates in results are UTC; convert them to the user's time zone when it matters. When you return records, link them with the `url` field or `<instanceUrl>/lightning/r/<Object>/<Id>/view`. Only change data (create-record, update-record, freeze-user, reset-password) when the user clearly asked for that change; never as a side effect of a question. Before a change, describe the object so field names and required fields are right, and find the exact record or user; if several match, ask which one. Changes to production orgs are off unless the user turned them on in QuickForce's settings; if a tool says so, pass that on instead of retrying. You can't delete records, deploy, run Apex or change permissions; say so and suggest Salesforce instead. To show the user a record or page, call open-in-salesforce.",
     "evals": [
       {
         "input": "@quickforce-salesforce-toolkit which of my orgs is the default?",
@@ -973,7 +973,7 @@
         ]
       },
       {
-        "input": "@quickforce-salesforce-toolkit when did Kelvin last log in?",
+        "input": "@quickforce-salesforce-toolkit when did Jordan last log in?",
         "mocks": {
           "find-users": {
             "org": "Acme Dev",
@@ -994,9 +994,9 @@
               },
               {
                 "id": "005000000000003AAA",
-                "name": "Kelvin Example",
-                "username": "kelvin@acme.example.dev",
-                "email": "kelvin@acme.example",
+                "name": "Jordan Example",
+                "username": "jordan@acme.example.dev",
+                "email": "jordan@acme.example",
                 "profile": "System Administrator",
                 "isActive": true,
                 "userType": "Standard",
@@ -1007,10 +1007,9 @@
           "get-login-history": {
             "org": "Acme Dev",
             "username": "admin@acme.example.dev",
-            "userId": "005000000000003AAA",
             "orgType": "Sandbox",
             "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
-            "userName": "Kelvin Example",
+            "userName": "Jordan Example",
             "logins": [
               {
                 "time": "2026-12-13T08:00:00.000+0000",
@@ -1020,7 +1019,9 @@
                 "browser": "Chrome",
                 "platform": "Mac OSX"
               }
-            ]
+            ],
+            "loginUserId": "005000000000003AAA",
+            "userId": "005000000000001AAA"
           },
           "list-orgs": {
             "orgs": [
@@ -1366,9 +1367,9 @@
               },
               {
                 "id": "005000000000003AAA",
-                "name": "Kelvin Example",
-                "username": "kelvin@acme.example.dev",
-                "email": "kelvin@acme.example",
+                "name": "Jordan Example",
+                "username": "jordan@acme.example.dev",
+                "email": "jordan@acme.example",
                 "profile": "System Administrator",
                 "isActive": true,
                 "userType": "Standard",
@@ -1438,6 +1439,106 @@
         "expected": [
           {
             "callsTool": "freeze-user"
+          }
+        ],
+        "usedAsExample": false
+      },
+      {
+        "input": "@quickforce-salesforce-toolkit reset the password for Jordan Example",
+        "mocks": {
+          "find-users": {
+            "org": "Acme Dev",
+            "username": "admin@acme.example.dev",
+            "userId": "005000000000001AAA",
+            "orgType": "Sandbox",
+            "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+            "users": [
+              {
+                "id": "005000000000002AAA",
+                "name": "Integration User",
+                "username": "integration@acme.example.dev",
+                "email": "integration@acme.example",
+                "profile": "Analytics Cloud Integration User",
+                "isActive": true,
+                "userType": "Standard",
+                "lastLogin": "2026-12-12T09:00:00.000+0000"
+              },
+              {
+                "id": "005000000000003AAA",
+                "name": "Jordan Example",
+                "username": "jordan@acme.example.dev",
+                "email": "jordan@acme.example",
+                "profile": "System Administrator",
+                "isActive": true,
+                "userType": "Standard",
+                "lastLogin": "2026-12-13T08:00:00.000+0000"
+              }
+            ]
+          },
+          "list-orgs": {
+            "orgs": [
+              {
+                "alias": "acme-dev",
+                "label": "Acme Dev",
+                "username": "admin@acme.example.dev",
+                "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+                "isDefault": true
+              },
+              {
+                "alias": "acme-prod",
+                "label": "Acme Production",
+                "username": "admin@acme.example",
+                "instanceUrl": "https://acme.my.salesforce.com",
+                "isDefault": false
+              }
+            ]
+          },
+          "search-objects": {
+            "org": "Acme Dev",
+            "username": "admin@acme.example.dev",
+            "userId": "005000000000001AAA",
+            "orgType": "Sandbox",
+            "instanceUrl": "https://acme--dev.sandbox.my.salesforce.com",
+            "matches": [
+              {
+                "name": "Opportunity",
+                "label": "Opportunity"
+              },
+              {
+                "name": "Case",
+                "label": "Case"
+              },
+              {
+                "name": "Lead",
+                "label": "Lead"
+              },
+              {
+                "name": "Account",
+                "label": "Account"
+              },
+              {
+                "name": "User",
+                "label": "User"
+              },
+              {
+                "name": "AsyncApexJob",
+                "label": "Apex Job"
+              }
+            ]
+          },
+          "reset-password": {
+            "org": "Acme Dev",
+            "orgType": "Sandbox",
+            "user": "Jordan Example",
+            "result": "Salesforce emailed them a link to set a new password. Their old password no longer works."
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "reset-password"
+          },
+          {
+            "meetsCriteria": "Resets the password of Jordan Example, not the signed-in user"
           }
         ],
         "usedAsExample": false

@@ -60,8 +60,11 @@ export interface SetupChangesToday {
 
 export interface OrgHealth {
   failedJobs: FailedApexJob[];
-  /** Set when the jobs query failed (for example no access); the limits may still be there. */
-  jobsError?: unknown;
+  /**
+   * Set when the jobs query failed; the limits may still be there. Plain data, not an Error: widgets cache this
+   * through JSON, where an Error instance (and `instanceof`) doesn't survive.
+   */
+  jobsError?: { kind: "access" | "other"; message: string };
   /** Undefined when /limits couldn't be read. */
   limits?: OrgLimitReadings;
   /** Undefined when the Setup Audit Trail couldn't be read (it needs "View Setup and Configuration"). */
@@ -352,7 +355,13 @@ export async function getOrgHealth(
   const trustResult = await trustPromise;
   return {
     failedJobs: jobs.status === "fulfilled" ? jobs.value : [],
-    jobsError: jobs.status === "rejected" ? jobs.reason : undefined,
+    jobsError:
+      jobs.status === "rejected"
+        ? {
+            kind: jobs.reason instanceof ApexJobsAccessError ? "access" : "other",
+            message: jobs.reason instanceof Error ? jobs.reason.message : String(jobs.reason),
+          }
+        : undefined,
     limits: limits.status === "fulfilled" ? limits.value : undefined,
     setupChanges: setupChanges.status === "fulfilled" ? setupChanges.value : undefined,
     instanceName: trustResult.instanceName,

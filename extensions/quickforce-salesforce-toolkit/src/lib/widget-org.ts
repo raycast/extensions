@@ -1,5 +1,11 @@
-import { launchCommand, LaunchType, LocalStorage, showToast, Toast } from "@raycast/api";
+import { launchCommand, LaunchType, LocalStorage } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { escapeSoqlString, getAllOrgMetadata, getConnection, isSalesforceId, listOrgs, SalesforceOrg } from "./sfdx";
+import { withTimeout } from "./utils";
+
+// Connecting and the one-row User query, the first time only (then it's cached). Leaves a widget time to show
+// an error card inside Raycast's 30 seconds.
+const CURRENT_USER_TIMEOUT_MS = 8000;
 
 /**
  * Shared helpers for widgets: pick which org a widget reads from, and turn
@@ -75,9 +81,13 @@ export async function getCurrentUserId(target: string, username: string): Promis
   const cached = await LocalStorage.getItem<string>(key);
   if (cached && isSalesforceId(cached)) return cached;
 
-  const conn = await getConnection(target);
-  const result = await conn.query<{ Id: string }>(
-    `SELECT Id FROM User WHERE Username = '${escapeSoqlString(username)}' LIMIT 1`,
+  const result = await withTimeout(
+    (async () => {
+      const conn = await getConnection(target);
+      return conn.query<{ Id: string }>(`SELECT Id FROM User WHERE Username = '${escapeSoqlString(username)}' LIMIT 1`);
+    })(),
+    CURRENT_USER_TIMEOUT_MS,
+    "Finding your Salesforce user",
   );
   const id = result.records[0]?.Id;
   if (!id) throw new Error(`Couldn't find the Salesforce user ${username}`);
@@ -127,11 +137,7 @@ export async function runWidgetAction(failureTitle: string, action: () => Promis
   try {
     await action();
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: failureTitle,
-      message: error instanceof Error ? error.message : String(error),
-    });
+    await showFailureToast(error, { title: failureTitle });
   }
 }
 

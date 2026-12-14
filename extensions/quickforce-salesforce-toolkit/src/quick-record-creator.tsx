@@ -11,7 +11,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useState, useEffect } from "react";
 import {
   listOrgs,
@@ -266,11 +266,7 @@ function RecordCreationForm({
       onCreated();
       pop();
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to create record",
-        message: String(error),
-      });
+      await showFailureToast(error, { title: "Failed to create record" });
     }
   };
 
@@ -372,11 +368,7 @@ function RecentRecordsView() {
       await openRecordInOrg(record.org, record.objectType, record.id);
       await closeMainWindow({ popToRootType: PopToRootType.Suspended });
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to open record",
-        message: String(error),
-      });
+      await showFailureToast(error, { title: "Failed to open record" });
     }
   };
 

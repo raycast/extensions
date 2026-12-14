@@ -167,6 +167,7 @@ export default function PinnedReportWidget() {
           actions={actions}
         />
       ))}
+      <Widget.EmptyState title="No totals to show" subtitle="Add a summary field" />
     </Widget.Stats>
   );
 }

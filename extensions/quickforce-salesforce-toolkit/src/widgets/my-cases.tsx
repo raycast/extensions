@@ -130,11 +130,14 @@ function CaseItem({ item, context }: { item: MyCase; context: ItemContext }) {
             icon={Icon.Globe}
             onAction={() => runWidgetAction("Couldn't open case", () => openRecordInOrg(target, "Case", item.id))}
           />
-          <Action title="Close Case…" icon={Icon.CheckCircle} onAction={confirmClose(item, context)} />
           {item.caseNumber ? <Action.CopyToClipboard title="Copy Case Number" content={item.caseNumber} /> : null}
           {instanceUrl ? (
             <Action.CopyToClipboard title="Copy Link" content={`${instanceUrl}/lightning/r/Case/${item.id}/view`} />
           ) : null}
+          {/* Changes go last, so the secondary action only reads. */}
+          <ActionPanel.Section>
+            <Action title="Close Case…" icon={Icon.CheckCircle} onAction={confirmClose(item, context)} />
+          </ActionPanel.Section>
         </ActionPanel>
       }
     />
@@ -166,7 +169,11 @@ export default function MyCasesWidget() {
   }
 
   if (!data) {
-    return <Widget.List isLoading={isLoading} layout="rows" />;
+    return (
+      <Widget.List isLoading={isLoading} layout="rows">
+        <Widget.EmptyState title="My Cases" subtitle="Loading…" />
+      </Widget.List>
+    );
   }
 
   const { target, label, instanceUrl, cases, truncated } = data;
@@ -240,6 +247,7 @@ export default function MyCasesWidget() {
           }
         />
       ) : null}
+      <Widget.EmptyState title="No open cases" subtitle={label} />
     </Widget.List>
   );
 }

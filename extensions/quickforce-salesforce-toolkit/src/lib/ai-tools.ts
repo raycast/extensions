@@ -66,7 +66,9 @@ export function toolErrorMessage(error: unknown, orgName?: string): string {
 }
 
 /**
- * Resolve the org (blank = the sf CLI default org), run `fn` with it, and return `{ ...orgInfo, ...result }`.
+ * Resolve the org (blank = the sf CLI default org), run `fn` with it, and return `{ ...result, ...orgInfo }`. The
+ * org fields come last so a tool's result can never replace them: `userId` must always be the signed-in user,
+ * because the model uses it for "my" questions.
  * Errors are rethrown with a message the model can relay.
  */
 export async function withToolOrg<T extends object>(
@@ -84,12 +86,12 @@ export async function withToolOrg<T extends object>(
       withTimeout(fn(resolved, conn), QUERY_TIMEOUT_MS, "Salesforce request"),
     ]);
     return {
+      ...result,
       org: resolved.label,
       username: resolved.org.username,
       userId,
       orgType,
       instanceUrl: resolved.org.instanceUrl,
-      ...result,
     };
   } catch (error) {
     throw new Error(toolErrorMessage(error, resolved?.label ?? orgInput));
@@ -329,7 +331,7 @@ export async function resolveWriteTarget(orgInput: string | undefined): Promise<
   }
 }
 
-/** "FlwDevOrg (Developer Edition)", or "⚠️ PRODUCTION: Acme Prod" so the confirmation can't be misread. */
+/** "Acme Dev (Developer Edition)", or "⚠️ PRODUCTION: Acme Prod" so the confirmation can't be misread. */
 export function orgConfirmationValue(target: WriteTarget): string {
   return target.isProduction
     ? `⚠️ PRODUCTION: ${target.org.label}${target.orgType === "Unknown" ? " (type unknown)" : ""}`

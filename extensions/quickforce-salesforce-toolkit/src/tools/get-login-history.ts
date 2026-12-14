@@ -35,8 +35,9 @@ export default async function tool(input: Input) {
       userName = user.Name;
     }
     const logins = await getUserLoginHistory(userId, org.target);
+    // Not `userId`: that's the signed-in user in every tool's answer.
     return {
-      userId,
+      loginUserId: userId,
       userName,
       logins: logins.map((l) => ({
         time: l.LoginTime,

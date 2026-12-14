@@ -21,6 +21,10 @@ const EVENT_LIMIT = 50;
 const CLOSED_STATUS_CACHE_PREFIX = "my-day:closed-status:";
 const CLOSED_STATUS_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 export interface MyDayTask {
   kind: "task";
   id: string;
@@ -55,9 +59,9 @@ export interface MyDay {
   /** True when the tasks query hit its limit, so there may be more than `tasks.length`. */
   tasksTruncated: boolean;
   eventsTruncated: boolean;
-  /** Set when one of the two queries failed but the other worked. */
-  tasksError?: unknown;
-  eventsError?: unknown;
+  /** The error message when one of the two queries failed but the other worked. Text, so it survives caching. */
+  tasksError?: string;
+  eventsError?: string;
 }
 
 function connect(target: string) {
@@ -177,8 +181,8 @@ export async function getMyDay(target: string, username: string): Promise<MyDay>
     events: eventRecords.map(toEvent),
     tasksTruncated: taskRecords.length >= TASK_LIMIT,
     eventsTruncated: eventRecords.length >= EVENT_LIMIT,
-    tasksError: tasksResult.status === "rejected" ? tasksResult.reason : undefined,
-    eventsError: eventsResult.status === "rejected" ? eventsResult.reason : undefined,
+    tasksError: tasksResult.status === "rejected" ? errorText(tasksResult.reason) : undefined,
+    eventsError: eventsResult.status === "rejected" ? errorText(eventsResult.reason) : undefined,
   };
 }
 
