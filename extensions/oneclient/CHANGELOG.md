@@ -1,6 +1,6 @@
 # OneClient Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-14
 
 - Launch any OneClient instance from a grid of its version art
 - Create a Quick Launch that starts one instance from Raycast search
