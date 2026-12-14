@@ -43,6 +43,16 @@ export type Details = {
 
 export type Exposure = { iso?: number; aperture?: number; shutter?: number; focalLength?: number };
 
+/** What an item is, as Show Details names it. */
+export type AssetKind = "Video" | "Screenshot" | "Live Photo" | "Photo";
+
+/** What an item is: a video, a screenshot, a Live Photo or a photo, the first that applies. */
+export function assetKind(asset: Pick<Asset, "kind" | "screenshot" | "live">): AssetKind {
+  if (asset.kind === "video") return "Video";
+  if (asset.screenshot) return "Screenshot";
+  return asset.live ? "Live Photo" : "Photo";
+}
+
 /** A whole number, at least `least`; `least` for anything that isn't a number. */
 export const whole = (value: number, least: number) => Math.max(least, Math.floor(value) || least);
 
@@ -55,6 +65,10 @@ export function locationOf(latitude: number | null, longitude: number | null): L
   if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180 || (latitude === 0 && longitude === 0)) return undefined;
   return { latitude, longitude };
 }
+
+/** Coordinates as Show Details gives them when Photos names no place: `44.0678, 12.5695`. */
+export const formatCoordinates = ({ latitude, longitude }: Location) =>
+  `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`;
 
 /** Apple Maps at the item's location, with a pin named `label`. */
 export function mapsUrl(location: Location, label?: string): string {
@@ -190,6 +204,13 @@ export const photosId = (uuid: string) => `${uuid}${MEDIA_ITEM_SUFFIX}`;
 export function albumId(uuid: string): string {
   if (!isUuid(uuid)) throw new Error("Not a Photos album");
   return `${uuid}${ALBUM_SUFFIX}`;
+}
+
+/** The UUID in an item's id, its own or Photos' (`<UUID>/L0/001`), in any case; undefined for anything else. */
+export function itemUuid(id: string): string | undefined {
+  const text = id.trim().toUpperCase();
+  const uuid = text.endsWith(MEDIA_ITEM_SUFFIX) ? text.slice(0, -MEDIA_ITEM_SUFFIX.length) : text;
+  return isUuid(uuid) ? uuid : undefined;
 }
 
 /** Photos' id for an item, `<UUID>/L0/001`, and nothing else. */
@@ -404,8 +425,11 @@ export function likeContains(text: string): string {
   return `'%${escaped}%'`;
 }
 
+/** A span of time: from `start`, before `end`. */
+export type DateSpan = { start: Date; end: Date };
+
 /** The span a typed `YYYY`, `YYYY-MM` or `YYYY-MM-DD` names, in local time; undefined for anything else. */
-export function parseDateQuery(text: string): { start: Date; end: Date } | undefined {
+export function parseDateQuery(text: string): DateSpan | undefined {
   const match = /^([1-9][0-9]{3})(?:-([0-9]{1,2})(?:-([0-9]{1,2}))?)?$/.exec(text.trim());
   if (!match) return undefined;
   const year = Number(match[1]);
@@ -464,14 +488,24 @@ export function importable(files: string[]): { files: string[]; skipped: number 
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
+/** The day as `2026-12-11`, in local time. */
+const dayStamp = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+
 /**
  * A name for an image pasted from the clipboard, as macOS names a screenshot, without the extension
  * its format adds: `Clipboard Image 2026-12-11 at 10.15.32`.
  */
 export function clipboardImageName(date: Date): string {
-  const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
   const time = `${pad(date.getHours())}.${pad(date.getMinutes())}.${pad(date.getSeconds())}`;
-  return `Clipboard Image ${day} at ${time}`;
+  return `Clipboard Image ${dayStamp(date)} at ${time}`;
+}
+
+/** A date in ISO 8601, in local time with its offset: `2026-12-10T21:14:05+01:00`. */
+export function localIso(date: Date): string {
+  const offset = -date.getTimezoneOffset();
+  const hours = pad(Math.floor(Math.abs(offset) / 60));
+  const time = `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+  return `${dayStamp(date)}T${time}${offset < 0 ? "-" : "+"}${hours}:${pad(Math.abs(offset) % 60)}`;
 }
 
 /** `Imported 3 items`, `Exported 1 file`: a count with its noun, singular for one. */

@@ -42,6 +42,30 @@ Imports photos and videos into Photos: the files selected in Finder when you sta
 
 Photos checks for duplicates and asks in its own window when it finds one; turn on Import duplicates without asking to skip the check. An image from the clipboard is saved first, as it is when it is a HEIC, JPEG or PNG and as a PNG otherwise, in the extension's support folder. Once Photos has imported it, it is removed when your library keeps its own copy, and stays when the library is set not to copy what it imports, as Photos then points at that file. An image Photos didn't import is removed by the next Import; after an import that failed partway, when Photos may have taken it, it stays.
 
+## Ask Ray
+
+In Raycast AI, mention `@apple-photos` and ask in your own words:
+
+- "find the screenshot with the Wi-Fi password and paste it here"
+- "how many photos did I take at the sea this summer?"
+- "make an album 'Christmas 2026' with last night's photos"
+- "which camera took my latest photo, and where was it?"
+- "add the photos of my dog from yesterday to Favorites"
+
+![Raycast AI answering "how many photos did I take in summer 2025, and where?" with the count and the place of each photo](media/ask-ray.png)
+
+Ray searches your library with the same search as Search Photos, narrowed to a media type, an album, a person or a span of dates, and counts every match while it lists them a page at a time. It reads an item's details as Show Details shows them, copies an item to the clipboard, or pastes it into the app in front of Raycast, the one it names when it asks; if that app is no longer in front by the time the item is exported, it copies the item instead of pasting it elsewhere. It adds items to Favorites or to one of your albums, or makes a new album with them; an album whose name already exists is never made twice.
+
+Ray asks before it changes anything: what goes on the clipboard, the app an item is pasted into, the items that change and the album they go into. It doesn't ask when there is nothing to change, such as an item already in Favorites or already in the album.
+
+The pictures themselves never reach Raycast AI. What the tools return to answer you does, and nothing else:
+
+- **Search Photos**: how many items match, the search as it ran (with the album's and the person's name), and for each item listed its id, date, kind (photo, video, screenshot…), filename, whether it's a favorite, and the place Photos names for it (as a rule a town and a country), never coordinates.
+- **Get Photo Details**: the same for one item, with whether it's edited, its length, dimensions and file size, camera, lens and exposure, its coordinates and an Apple Maps link, the people named in it, the albums holding it, and its title and caption, each cut at 500 characters.
+- **Copy Photo** and **Paste Photo**: the item as Search Photos lists it, the exported file's name, and the app it was pasted into.
+- **Set Favorite**, **Add to Album** and **Create Album**: the ids of the items changed and of those already as asked, and the album's name.
+- When an album or a person isn't found, the error lists the names of your albums or of the people you named (up to 30) for Ray to choose from; when several share a name, their ids, how many items each holds, and the people's full names.
+
 ## Preferences
 
 | Preference    | Default   | Description                                                           |

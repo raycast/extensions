@@ -4,6 +4,10 @@
 
 - Add Tanqory Store and Partners with native HTTP connections in Raycast and a pinned local OAuth proxy fallback for other clients. Both endpoints require Tanqory sign-in and account-specific access.
 
+## [Add BLIA MCP Server] - 2026-12-14
+
+- Add BLIA to the official registry: checking account terms as Canadian banks and financial institutions publish them, dated (monthly fees and waivers, transaction limits, e-Transfer and ATM fees, welcome offers, announced changes). Read-only. Hosted Streamable HTTP server at https://mcp.bliahub.com/mcp with no sign-up, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Capgo MCP Server] - 2026-12-14
 
 - Add Capgo to the official registry: manage Capacitor live updates, channels, rollouts, devices and native builds. Hosted Streamable HTTP server at https://api.capgo.app/mcp with OAuth sign-in, a direct HTTP connection in Raycast and `npx @capgo/cli mcp` as the local fallback for other clients.

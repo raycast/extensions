@@ -7,6 +7,7 @@ import { fileURLToPath } from "url";
 import {
   type Asset,
   type Choice,
+  type DateSpan,
   type Details,
   type Filter,
   type MediaFilter,
@@ -151,17 +152,33 @@ const NEWEST_FIRST = "a.ZDATECREATED DESC, a.Z_PK DESC";
 /** Photos' dates count seconds from 2001-01-01, as a plist's do. */
 const coreDataTime = (date: Date) => date.getTime() / 1000 - APPLE_EPOCH;
 
+/** Taken within the span, on `ZASSET a`: from `start`, before `end`, a side left out open. */
+function takenWithin({ start, end }: Partial<DateSpan>): string {
+  const bounds: string[] = [];
+  if (start) bounds.push(`a.ZDATECREATED >= ${coreDataTime(start)}`);
+  if (end) bounds.push(`a.ZDATECREATED < ${coreDataTime(end)}`);
+  return `(${bounds.join(" AND ") || "1"})`;
+}
+
 /** An album the user made, on `ZGENERICALBUM g`: not a smart or shared one, not in the trash, titled. */
 const USER_ALBUM = "g.ZKIND = 2 AND g.ZTRASHEDSTATE = 0 AND TRIM(COALESCE(g.ZTITLE, '')) <> ''";
 
 /** A person's name as Photos shows it, on `ZPERSON p`: the display name, else the full name, else ''. */
 const PERSON_NAME = "TRIM(COALESCE(NULLIF(TRIM(p.ZDISPLAYNAME), ''), p.ZFULLNAME, ''))";
 
+/** Items with their original filename, title and place, on `ZASSET a` and `ZADDITIONALASSETATTRIBUTES aa`. */
+const FROM = "FROM ZASSET a LEFT JOIN ZADDITIONALASSETATTRIBUTES aa ON aa.Z_PK = a.ZADDITIONALATTRIBUTES";
+
 const SELECT = `SELECT a.ZUUID AS uuid, COALESCE(aa.ZORIGINALFILENAME, a.ZFILENAME) AS filename,
   CAST(a.ZDATECREATED + ${APPLE_EPOCH} AS INTEGER) AS created, a.ZKIND AS kind, a.ZKINDSUBTYPE AS subtype,
   a.ZFAVORITE AS favorite, a.ZADJUSTMENTSSTATE AS adjusted, a.ZUNIFORMTYPEIDENTIFIER AS uti, a.ZDURATION AS duration,
   a.ZLATITUDE AS latitude, a.ZLONGITUDE AS longitude, a.ZDIRECTORY || '/' || a.ZFILENAME AS originalFile
-  FROM ZASSET a LEFT JOIN ZADDITIONALASSETATTRIBUTES aa ON aa.Z_PK = a.ZADDITIONALATTRIBUTES`;
+  ${FROM}`;
+
+/** An item's reverse-geocode archive, as hex, on `aa`: `placeName` reads the place in it. */
+const PLACE_ARCHIVE = "hex(aa.ZREVERSELOCATIONDATA)";
+
+const placeName = (hex: string | null) => (hex ? readPlace(Buffer.from(hex, "hex")) : undefined);
 
 /**
  * Runs `sql` through sqlite3, read-only, while Photos keeps the database open. The SQL goes in on
@@ -232,14 +249,23 @@ async function filterCondition(filter: Filter): Promise<string> {
   return `a.Z_PK IN (SELECT j.${join.assets} FROM ${join.tbl} j WHERE j.${join.albums} = ${filter.id})`;
 }
 
-/** What the view reads: the items that pass a filter, and for a search those that match it. */
-export type AssetQuery = {
-  filter: Filter;
+/** Which items: those that pass a filter, and for a search those that match it. */
+export type AssetCriteria = {
+  /** A filter, or several that every item passes: the AI tools combine a media type, an album and a person. */
+  filter?: Filter | Filter[];
+  /** Taken within the span; a side left out is open. */
+  taken?: Partial<DateSpan>;
   /** A search: items whose filename contains it, or taken in the year, month or day it names (`2024`, `2024-05`, `2024-05-17`). */
   text?: string;
-  /** Photos' own answer to the search: these items match too. */
+  /** Photos' own answer to the search: these items match too. With no text, only these items. */
   uuids?: string[];
+};
+
+/** What the view reads: a page of the items that meet the criteria. */
+export type AssetQuery = AssetCriteria & {
   limit: number;
+  /** How many of the items to skip first: the AI tools page through the matches by number. */
+  offset?: number;
   /** The UUID of the last item of the page before: this page starts after it. */
   after?: string;
 };
@@ -250,31 +276,62 @@ const quoted = (uuids: string[]) =>
     .map((uuid) => `'${uuid}'`)
     .join(",");
 
-/** A page of the visible items `query` asks for, newest first, each once. */
-export async function findAssets(
-  { filter, text, uuids, limit, after }: AssetQuery,
-  signal?: AbortSignal,
-): Promise<Asset[]> {
-  const where = [VISIBLE, await filterCondition(filter)];
+/** The conditions, on `a` and `aa`, of the visible items that meet the criteria. */
+async function conditions({ filter, taken, text, uuids }: AssetCriteria): Promise<string[]> {
+  const where = [VISIBLE, ...(await Promise.all([filter ?? []].flat().map(filterCondition)))];
+  if (taken) where.push(takenWithin(taken));
   const matches: string[] = [];
   if (text !== undefined) {
     matches.push(`COALESCE(aa.ZORIGINALFILENAME, a.ZFILENAME) LIKE ${likeContains(text)} ESCAPE '\\'`);
     const span = parseDateQuery(text);
-    if (span) {
-      matches.push(`(a.ZDATECREATED >= ${coreDataTime(span.start)} AND a.ZDATECREATED < ${coreDataTime(span.end)})`);
-    }
+    if (span) matches.push(takenWithin(span));
   }
   if (uuids) matches.push(`a.ZUUID IN (${quoted(uuids)})`);
   if (matches.length > 0) where.push(`(${matches.join(" OR ")})`);
+  return where;
+}
+
+/** A page of the visible items `query` asks for, newest first, each once. */
+export async function findAssets(
+  { limit, offset, after, ...criteria }: AssetQuery,
+  signal?: AbortSignal,
+): Promise<Asset[]> {
+  const where = await conditions(criteria);
   if (after !== undefined) {
     if (!isUuid(after)) throw new Error("Not a Photos item");
     where.push(`(a.ZDATECREATED, a.Z_PK) < (SELECT b.ZDATECREATED, b.Z_PK FROM ZASSET b WHERE b.ZUUID = '${after}')`);
   }
   const rows = await query(
-    `${SELECT} WHERE ${where.join(" AND ")} ORDER BY ${NEWEST_FIRST} LIMIT ${whole(limit, 1)};`,
+    `${SELECT} WHERE ${where.join(" AND ")} ORDER BY ${NEWEST_FIRST} LIMIT ${whole(limit, 1)}${offset ? ` OFFSET ${whole(offset, 0)}` : ""};`,
     signal,
   );
   return rows.map(toAsset);
+}
+
+/** How many visible items meet the criteria. */
+export async function countAssets(criteria: AssetCriteria, signal?: AbortSignal): Promise<number> {
+  const where = await conditions(criteria);
+  const [row] = await query<{ count: number }>(
+    `SELECT COUNT(*) AS count ${FROM} WHERE ${where.join(" AND ")};`,
+    signal,
+  );
+  return row?.count ?? 0;
+}
+
+/** The place Photos names for each item that has one, by UUID: the town and country Show Details shows. */
+export async function placeNames(uuids: string[], signal?: AbortSignal): Promise<Map<string, string>> {
+  const places = new Map<string, string>();
+  if (uuids.length === 0) return places;
+  const rows = await query<{ uuid: string; place: string | null }>(
+    `SELECT a.ZUUID AS uuid, ${PLACE_ARCHIVE} AS place ${FROM}
+      WHERE a.ZUUID IN (${quoted(uuids)}) AND aa.ZREVERSELOCATIONDATA IS NOT NULL;`,
+    signal,
+  );
+  for (const { uuid, place } of rows) {
+    const name = placeName(place);
+    if (name) places.set(uuid, name);
+  }
+  return places;
 }
 
 /**
@@ -424,14 +481,13 @@ export async function assetDetails(uuid: string, signal?: AbortSignal): Promise<
   const [row] = await query<DetailsRow>(
     `SELECT a.ZWIDTH AS width, a.ZHEIGHT AS height, aa.ZORIGINALFILESIZE AS fileSize,
       e.ZCAMERAMAKE AS make, e.ZCAMERAMODEL AS model, e.ZLENSMODEL AS lens, e.ZISO AS iso, e.ZAPERTURE AS aperture,
-      e.ZSHUTTERSPEED AS shutter, e.ZFOCALLENGTH AS focalLength, hex(aa.ZREVERSELOCATIONDATA) AS place,
+      e.ZSHUTTERSPEED AS shutter, e.ZFOCALLENGTH AS focalLength, ${PLACE_ARCHIVE} AS place,
       aa.ZTITLE AS title, d.ZLONGDESCRIPTION AS caption,
       (SELECT json_group_array(name) FROM (SELECT DISTINCT ${PERSON_NAME} AS name
         FROM ZDETECTEDFACE f JOIN ZPERSON p ON p.Z_PK = f.ZPERSONFORFACE
         WHERE f.ZASSETFORFACE = a.Z_PK AND ${SHOWN_FACE}) WHERE name <> '') AS people,
       ${albums} AS albums
-    FROM ZASSET a
-    LEFT JOIN ZADDITIONALASSETATTRIBUTES aa ON aa.Z_PK = a.ZADDITIONALATTRIBUTES
+    ${FROM}
     LEFT JOIN ZEXTENDEDATTRIBUTES e ON e.Z_PK = a.ZEXTENDEDATTRIBUTES
     LEFT JOIN ZASSETDESCRIPTION d ON d.ZASSETATTRIBUTES = aa.Z_PK
     WHERE a.ZUUID = '${uuid}';`,
@@ -450,7 +506,7 @@ export async function assetDetails(uuid: string, signal?: AbortSignal): Promise<
       shutter: positive(row.shutter),
       focalLength: positive(row.focalLength),
     },
-    place: row.place ? readPlace(Buffer.from(row.place, "hex")) : undefined,
+    place: placeName(row.place),
     people: names(row.people),
     albums: names(row.albums),
     title: clean(row.title),
@@ -469,6 +525,15 @@ export async function userAlbums(): Promise<Album[]> {
   );
 }
 
+/** Whether this version of Photos' library can be read for what albums hold. */
+export const albumsReadable = async () => Boolean(await findAlbumJoin());
+
+/** The user's albums, for an AI tool: when this version can't read them, a failure rather than none. */
+export async function userAlbumsOrFail(): Promise<Album[]> {
+  if (!(await albumsReadable())) throw new LibrarySchemaError("no table of album items");
+  return userAlbums();
+}
+
 /** The UUIDs of the user's albums that hold the item. */
 export async function albumsHolding(asset: Asset): Promise<string[]> {
   if (!isUuid(asset.uuid)) throw new Error("Not a Photos item");
@@ -479,10 +544,13 @@ export async function albumsHolding(asset: Asset): Promise<string[]> {
   return rows.map((row) => row.uuid);
 }
 
+/** A person the user named: the name Photos shows (the short one, when there are two) and the full name. */
+export type Person = Choice & { fullName: string };
+
 /** The people the user named whose face Photos shows on a visible item. */
-export async function namedPeople(): Promise<Choice[]> {
-  return query<Choice>(
-    `SELECT p.Z_PK AS id, ${PERSON_NAME} AS title FROM ZPERSON p
+export async function namedPeople(): Promise<Person[]> {
+  return query<Person>(
+    `SELECT p.Z_PK AS id, ${PERSON_NAME} AS title, TRIM(COALESCE(p.ZFULLNAME, '')) AS fullName FROM ZPERSON p
       WHERE title <> '' AND EXISTS (SELECT 1 FROM ZDETECTEDFACE f JOIN ZASSET a ON a.Z_PK = f.ZASSETFORFACE
         WHERE f.ZPERSONFORFACE = p.Z_PK AND ${SHOWN_FACE} AND ${VISIBLE});`,
   );
