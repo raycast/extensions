@@ -1,10 +1,11 @@
-import { getPreferenceValues, List } from "@raycast/api";
+import { getPreferenceValues, List, LaunchProps } from "@raycast/api";
 import { useCachedState } from "@raycast/utils";
 import { useState } from "react";
 
 import PullRequestListEmptyView from "./components/PullRequestListEmptyView";
 import PullRequestListItem from "./components/PullRequestListItem";
 import RepositoriesDropdown from "./components/RepositoryDropdown";
+import WidgetItemDetail from "./components/WidgetItemDetail";
 import { PR_DEFAULT_SORT_QUERY } from "./helpers/pull-request";
 import { withGitHubClient } from "./helpers/withGithubClient";
 import { SectionType, useMyPullRequests } from "./hooks/useMyPullRequests";
@@ -70,4 +71,12 @@ function MyPullRequests() {
   );
 }
 
-export default withGitHubClient(MyPullRequests);
+function Command({ launchContext }: LaunchProps<{ launchContext: { widgetNodeId?: string } }>) {
+  return launchContext?.widgetNodeId ? (
+    <WidgetItemDetail nodeId={launchContext.widgetNodeId} pullRequest />
+  ) : (
+    <MyPullRequests />
+  );
+}
+
+export default withGitHubClient(Command);

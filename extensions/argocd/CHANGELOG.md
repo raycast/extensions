@@ -1,3 +1,11 @@
+## [Sign-in after expiry] - 2026-12-10
+
+- When a single sign-on or argocd CLI session expires or is revoked, Search Applications now
+  starts the browser sign-in again by itself, then refreshes the instance. Instances that never
+  had a session still wait for the explicit sign-in action.
+- The browser tab that confirms the sign-in now closes by itself when the browser allows it,
+  which is the case when the identity provider redirects straight back.
+
 ## [Dex sign-in] - 2026-10-14
 
 - Single sign-on now works on instances that log in through ArgoCD's bundled Dex (GitHub,

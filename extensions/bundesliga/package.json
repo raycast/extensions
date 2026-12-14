@@ -7,7 +7,12 @@
   "author": "anhthang",
   "license": "MIT",
   "categories": [
+    "Data",
     "Fun"
+  ],
+  "platforms": [
+    "macOS",
+    "Windows"
   ],
   "commands": [
     {
@@ -32,6 +37,120 @@
       "mode": "view"
     }
   ],
+  "widgets": [
+    {
+      "name": "next-match",
+      "title": "Next Match",
+      "description": "Count down to the next Bundesliga match, of every club or the one you choose, and follow its score live.",
+      "interval": "15m",
+      "preferences": [
+        {
+          "name": "club",
+          "title": "Club",
+          "description": "The club whose next match the widget shows, or All Clubs for the next match of the league.",
+          "required": false,
+          "type": "dropdown",
+          "default": "all",
+          "data": [
+            {
+              "title": "All Clubs",
+              "value": "all"
+            },
+            {
+              "title": "1. FC Köln",
+              "value": "DFL-CLU-000008"
+            },
+            {
+              "title": "1. FC Union Berlin",
+              "value": "DFL-CLU-00000V"
+            },
+            {
+              "title": "1. FSV Mainz 05",
+              "value": "DFL-CLU-000006"
+            },
+            {
+              "title": "Bayer 04 Leverkusen",
+              "value": "DFL-CLU-00000B"
+            },
+            {
+              "title": "Borussia Dortmund",
+              "value": "DFL-CLU-000007"
+            },
+            {
+              "title": "Borussia Mönchengladbach",
+              "value": "DFL-CLU-000004"
+            },
+            {
+              "title": "Eintracht Frankfurt",
+              "value": "DFL-CLU-00000F"
+            },
+            {
+              "title": "FC Augsburg",
+              "value": "DFL-CLU-000010"
+            },
+            {
+              "title": "FC Bayern München",
+              "value": "DFL-CLU-00000G"
+            },
+            {
+              "title": "FC Schalke 04",
+              "value": "DFL-CLU-000009"
+            },
+            {
+              "title": "Hamburger SV",
+              "value": "DFL-CLU-00000C"
+            },
+            {
+              "title": "RB Leipzig",
+              "value": "DFL-CLU-000017"
+            },
+            {
+              "title": "SC Paderborn 07",
+              "value": "DFL-CLU-00000L"
+            },
+            {
+              "title": "Sport-Club Freiburg",
+              "value": "DFL-CLU-00000A"
+            },
+            {
+              "title": "SV Elversberg",
+              "value": "DFL-CLU-000N6L"
+            },
+            {
+              "title": "SV Werder Bremen",
+              "value": "DFL-CLU-00000E"
+            },
+            {
+              "title": "TSG Hoffenheim",
+              "value": "DFL-CLU-000002"
+            },
+            {
+              "title": "VfB Stuttgart",
+              "value": "DFL-CLU-00000D"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "league-table",
+      "title": "League Table",
+      "description": "Keep the current Bundesliga table in sight, with your favorite club highlighted.",
+      "interval": "1h"
+    },
+    {
+      "name": "matchday",
+      "title": "Matchday",
+      "description": "Follow every match of the current Bundesliga matchday, with live scores and kick-off times.",
+      "interval": "15m"
+    },
+    {
+      "name": "my-club",
+      "title": "My Club",
+      "description": "See your favorite club's position, points, next match and season record at a glance.",
+      "interval": "1h"
+    }
+  ],
   "preferences": [
     {
       "name": "apikey",
@@ -40,34 +159,126 @@
       "required": false,
       "type": "textfield",
       "default": "60ETUJ4j5YagIHdu-PROD"
+    },
+    {
+      "name": "appstateid",
+      "title": "Application State ID",
+      "description": "Key identifier for the data to be displayed by the extension. Checkout the README for a step-by-step guide on how to obtain this value.",
+      "required": false,
+      "type": "textfield",
+      "placeholder": "ng-state",
+      "default": "ng-state"
+    },
+    {
+      "name": "club",
+      "title": "Favorite Club",
+      "description": "The club the League Table and My Club widgets follow.",
+      "required": false,
+      "type": "dropdown",
+      "default": "all",
+      "data": [
+        {
+          "title": "All Clubs",
+          "value": "all"
+        },
+        {
+          "title": "1. FC Köln",
+          "value": "DFL-CLU-000008"
+        },
+        {
+          "title": "1. FC Union Berlin",
+          "value": "DFL-CLU-00000V"
+        },
+        {
+          "title": "1. FSV Mainz 05",
+          "value": "DFL-CLU-000006"
+        },
+        {
+          "title": "Bayer 04 Leverkusen",
+          "value": "DFL-CLU-00000B"
+        },
+        {
+          "title": "Borussia Dortmund",
+          "value": "DFL-CLU-000007"
+        },
+        {
+          "title": "Borussia Mönchengladbach",
+          "value": "DFL-CLU-000004"
+        },
+        {
+          "title": "Eintracht Frankfurt",
+          "value": "DFL-CLU-00000F"
+        },
+        {
+          "title": "FC Augsburg",
+          "value": "DFL-CLU-000010"
+        },
+        {
+          "title": "FC Bayern München",
+          "value": "DFL-CLU-00000G"
+        },
+        {
+          "title": "FC Schalke 04",
+          "value": "DFL-CLU-000009"
+        },
+        {
+          "title": "Hamburger SV",
+          "value": "DFL-CLU-00000C"
+        },
+        {
+          "title": "RB Leipzig",
+          "value": "DFL-CLU-000017"
+        },
+        {
+          "title": "SC Paderborn 07",
+          "value": "DFL-CLU-00000L"
+        },
+        {
+          "title": "Sport-Club Freiburg",
+          "value": "DFL-CLU-00000A"
+        },
+        {
+          "title": "SV Elversberg",
+          "value": "DFL-CLU-000N6L"
+        },
+        {
+          "title": "SV Werder Bremen",
+          "value": "DFL-CLU-00000E"
+        },
+        {
+          "title": "TSG Hoffenheim",
+          "value": "DFL-CLU-000002"
+        },
+        {
+          "title": "VfB Stuttgart",
+          "value": "DFL-CLU-00000D"
+        }
+      ]
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.81.2",
-    "@raycast/utils": "^1.16.5",
-    "axios": "^1.8.4",
-    "cheerio": "^1.0.0",
-    "date-fns": "^3.6.0",
-    "json2md": "^2.0.1",
+    "@raycast/api": "^2.16.1",
+    "@raycast/utils": "^2.3.3",
+    "axios": "^1.22.0",
+    "date-fns": "^4.4.0",
+    "json2md": "^2.1.0",
     "lodash.groupby": "^4.6.0"
   },
   "devDependencies": {
-    "@eslint/js": "^9.11.0",
-    "@raycast/eslint-config": "^1.0.11",
+    "@raycast/eslint-config": "^2.2.0",
     "@types/json2md": "^1.5.4",
     "@types/lodash.groupby": "^4.6.9",
-    "@types/node": "~22.5.5",
-    "@types/react": "19.0.10",
-    "eslint": "^9.11.0",
-    "eslint-config-prettier": "^9.1.0",
-    "eslint-plugin-react": "^7.36.1",
-    "prettier": "^3.3.3",
-    "typescript": "^5.6.2",
-    "typescript-eslint": "^8.6.0"
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.3",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2"
   },
   "scripts": {
-    "build": "ray build -e dist",
+    "build": "ray build",
     "dev": "ray develop",
-    "lint": "ray lint"
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
   }
 }

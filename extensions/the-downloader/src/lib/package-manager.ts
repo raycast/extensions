@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import { execa } from "execa";
 import { getHomebrewPath, getWingetPath, isMac, isWindows } from "../utils.js";
 import { HOMEBREW_FORMULAE, isWingetUpdateNotApplicable, WINGET_PACKAGES } from "./tools.js";
@@ -6,8 +7,42 @@ import { PackageIssue } from "./tool-status.js";
 import { wingetRow } from "./winget.js";
 
 /** Caps for package-manager calls, so a wedged brew/winget can't hang a check or an upgrade forever. */
-const CHECK_TIMEOUT_MS = 90_000;
-const UPGRADE_TIMEOUT_MS = 20 * 60_000;
+export const CHECK_TIMEOUT_MS = 90_000;
+export const UPGRADE_TIMEOUT_MS = 20 * 60_000;
+
+export function managerSetup(windows = isWindows, arch = process.arch) {
+  if (windows) {
+    return {
+      name: "WinGet",
+      action: "Get App Installer",
+      url: "https://apps.microsoft.com/detail/9nblggh4nns1",
+      guide: "https://learn.microsoft.com/windows/package-manager/winget/",
+      instructions: "Open the Microsoft Store and install or update **App Installer**, which includes WinGet.",
+    };
+  }
+  const pkg = arch === "arm64";
+  return {
+    name: "Homebrew",
+    action: pkg ? "Download Homebrew Installer" : "Open Homebrew Installation Guide",
+    url: pkg ? "https://github.com/Homebrew/brew/releases/latest/download/Homebrew.pkg" : "https://brew.sh/",
+    guide: "https://docs.brew.sh/Installation",
+    instructions: pkg
+      ? "Download **Homebrew.pkg** from Homebrew’s official GitHub release. Open the downloaded package and follow the macOS installer."
+      : "Open the Homebrew website and follow the installation instructions for your Mac.",
+  };
+}
+
+export async function packageManagerPath(): Promise<string | null> {
+  try {
+    if (isWindows) return await getWingetPath();
+    const brew = getHomebrewPath();
+    if (!fs.statSync(brew, { throwIfNoEntry: false })?.isFile()) return null;
+    fs.accessSync(brew, fs.constants.X_OK);
+    return brew;
+  } catch {
+    return null;
+  }
+}
 
 export function errorMessageOf(error: unknown): string {
   return error instanceof Error ? error.message : "An unknown error occurred";
@@ -55,8 +90,16 @@ export async function upgrade(
         try {
           await execa(
             wingetPath,
-            ["upgrade", "--id", pkg, "--accept-source-agreements", "--accept-package-agreements"],
-            { timeout: UPGRADE_TIMEOUT_MS },
+            [
+              "upgrade",
+              "--id",
+              pkg,
+              "--exact",
+              "--accept-source-agreements",
+              "--accept-package-agreements",
+              "--disable-interactivity",
+            ],
+            { timeout: UPGRADE_TIMEOUT_MS, stdin: "ignore" },
           );
         } catch (error) {
           // winget exits non-zero when a package has no available upgrade (it

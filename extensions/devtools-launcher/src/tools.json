@@ -31,7 +31,18 @@
     "id": "regex-generator",
     "name": "Regex Tester",
     "category": "Development Tools",
-    "keywords": ["regex", "regexp", "pattern", "match", "replace", "capture group", "regex generator"]
+    "keywords": [
+      "regex",
+      "regexp",
+      "pattern",
+      "match",
+      "replace",
+      "capture group",
+      "regex generator",
+      "cheatsheet",
+      "lookbehind",
+      "named group"
+    ]
   },
   {
     "id": "json-typescript",
@@ -87,6 +98,27 @@
     "keywords": ["x509", "certificate", "pem", "der", "ssl", "tls", "csr", "fingerprint", "chain", "san"]
   },
   {
+    "id": "meta-tags",
+    "name": "Meta Tag Generator",
+    "category": "Development Tools",
+    "keywords": ["meta tags", "open graph", "og:image", "twitter card", "seo", "head", "social preview", "canonical"]
+  },
+  {
+    "id": "keycode-info",
+    "name": "Keycode Info",
+    "category": "Development Tools",
+    "keywords": [
+      "keycode",
+      "key code",
+      "keyboard event",
+      "event.key",
+      "event.code",
+      "which",
+      "keydown",
+      "javascript key"
+    ]
+  },
+  {
     "id": "html-preview",
     "name": "HTML Preview",
     "category": "Development Tools",
@@ -131,13 +163,25 @@
     "id": "password-generator",
     "name": "Password Generator",
     "category": "Generators",
-    "keywords": ["password", "passphrase", "secure"]
+    "keywords": ["password", "passphrase", "secure", "password strength", "zxcvbn", "crack time", "entropy"]
   },
   {
     "id": "lorem-generator",
     "name": "Lorem Ipsum",
     "category": "Generators",
-    "keywords": ["lorem", "placeholder", "dummy text", "fake data", "name", "email", "url"]
+    "keywords": [
+      "lorem",
+      "placeholder",
+      "dummy text",
+      "fake data",
+      "name",
+      "email",
+      "url",
+      "placeholder image",
+      "svg placeholder",
+      "dummy image",
+      "image placeholder"
+    ]
   },
   {
     "id": "qr-generator",
@@ -155,7 +199,17 @@
     "id": "random-string",
     "name": "Random String",
     "category": "Generators",
-    "keywords": ["nanoid", "nano id", "token", "random", "id"]
+    "keywords": [
+      "nanoid",
+      "nano id",
+      "token",
+      "random",
+      "id",
+      "mac address",
+      "mac generator",
+      "hardware address",
+      "ethernet"
+    ]
   },
   {
     "id": "key-generator",
@@ -178,10 +232,40 @@
     ]
   },
   {
+    "id": "otp-generator",
+    "name": "OTP Generator",
+    "category": "Generators",
+    "keywords": [
+      "otp",
+      "totp",
+      "hotp",
+      "2fa",
+      "two-factor",
+      "mfa",
+      "authenticator",
+      "google authenticator",
+      "otpauth",
+      "rfc 6238",
+      "rfc 4226"
+    ]
+  },
+  {
     "id": "base64",
     "name": "Base64",
     "category": "Converters",
-    "keywords": ["b64", "encode", "decode", "data uri", "base32", "totp"]
+    "keywords": [
+      "b64",
+      "encode",
+      "decode",
+      "data uri",
+      "base32",
+      "totp",
+      "basic auth",
+      "authorization header",
+      "http auth",
+      "rfc 7617",
+      "curl -u"
+    ]
   },
   {
     "id": "case-converter",
@@ -244,7 +328,20 @@
     "id": "url-encoder",
     "name": "URL Encoder",
     "category": "Converters",
-    "keywords": ["url", "uri", "percent", "encode", "decode", "query string"]
+    "keywords": [
+      "url",
+      "uri",
+      "percent",
+      "encode",
+      "decode",
+      "query string",
+      "safelinks",
+      "safe links",
+      "unwrap",
+      "redirect",
+      "proofpoint",
+      "urldefense"
+    ]
   },
   {
     "id": "csv-json",
@@ -273,7 +370,11 @@
       "llm",
       "prompt",
       "tokens",
-      "token savings"
+      "token savings",
+      "xml",
+      "xml to json",
+      "json to xml",
+      "xml to yaml"
     ]
   },
   {
@@ -287,6 +388,14 @@
       "backslash",
       "unicode",
       "hex",
+      "binary",
+      "text to binary",
+      "binary to text",
+      "nato",
+      "nato alphabet",
+      "phonetic alphabet",
+      "spelling alphabet",
+      "icao",
       "punycode",
       "idn",
       "idna",
@@ -341,6 +450,22 @@
     "keywords": ["curl", "fetch", "python requests", "go", "php", "reqwest", "httpie", "http request"]
   },
   {
+    "id": "docker-compose",
+    "name": "Docker Run to Compose",
+    "category": "Converters",
+    "keywords": [
+      "docker",
+      "docker run",
+      "compose",
+      "docker compose",
+      "compose.yaml",
+      "docker-compose.yml",
+      "podman",
+      "container",
+      "composerize"
+    ]
+  },
+  {
     "id": "ip-cidr",
     "name": "IP / CIDR Calculator",
     "category": "Network",
@@ -363,7 +488,18 @@
       "rfc 1918",
       "cgnat",
       "supernet",
-      "summarize"
+      "summarize",
+      "range to cidr",
+      "ip range",
+      "ip to integer",
+      "ip to decimal",
+      "inet_aton",
+      "octal ip",
+      "ula",
+      "unique local address",
+      "ipv6 ula generator",
+      "rfc 4193",
+      "fd00"
     ]
   },
   {
@@ -411,6 +547,32 @@
       "message headers",
       "show original"
     ]
+  },
+  {
+    "id": "http-status",
+    "name": "HTTP Status Codes",
+    "category": "Network",
+    "keywords": ["http status", "status code", "404", "500", "502", "response code", "rest", "error code", "rfc 9110"]
+  },
+  {
+    "id": "mime-types",
+    "name": "MIME Types",
+    "category": "Network",
+    "keywords": [
+      "mime",
+      "content-type",
+      "media type",
+      "file extension",
+      "mimetype",
+      "content type header",
+      "magic bytes"
+    ]
+  },
+  {
+    "id": "user-agent",
+    "name": "User-Agent Parser",
+    "category": "Network",
+    "keywords": ["user agent", "ua", "browser", "os", "device", "bot", "crawler", "user-agent string"]
   },
   {
     "id": "timestamp",
@@ -525,7 +687,11 @@
       "pdf to image",
       "pdf to jpg",
       "pdf to png",
-      "remove pdf metadata"
+      "remove pdf metadata",
+      "pdf signature",
+      "verify pdf signature",
+      "digital signature",
+      "signed pdf"
     ]
   },
   {
@@ -590,6 +756,22 @@
       "compare lists",
       "set difference",
       "intersection"
+    ]
+  },
+  {
+    "id": "ascii-art",
+    "name": "ASCII Art",
+    "category": "Text Tools",
+    "keywords": [
+      "ascii art",
+      "figlet",
+      "banner",
+      "text art",
+      "big text",
+      "cli banner",
+      "readme banner",
+      "toilet",
+      "code comment banner"
     ]
   },
   {
@@ -695,7 +877,37 @@
     "id": "checksum",
     "name": "Checksum",
     "category": "Utilities",
-    "keywords": ["crc", "crc32", "crc32c", "crc16", "modbus", "luhn", "check digit"]
+    "keywords": [
+      "crc",
+      "crc32",
+      "crc32c",
+      "crc16",
+      "modbus",
+      "luhn",
+      "check digit",
+      "iban",
+      "bank account",
+      "mod 97",
+      "iso 13616",
+      "bban"
+    ]
+  },
+  {
+    "id": "text-encryption",
+    "name": "Text Encryption",
+    "category": "Utilities",
+    "keywords": [
+      "aes",
+      "encrypt",
+      "decrypt",
+      "cipher",
+      "aes-gcm",
+      "aes-256",
+      "openssl enc",
+      "password",
+      "pbkdf2",
+      "symmetric"
+    ]
   },
   {
     "id": "asn1-inspector",

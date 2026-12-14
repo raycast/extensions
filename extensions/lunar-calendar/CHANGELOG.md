@@ -1,14 +1,24 @@
 # Chinese Lunar Calendar Changelog
 
-## [Fix] - 2026-11-06
+## [New Widget & Fixes] - 2026-12-14
+
+- Add a widget showing today's solar/lunar date, workday or holiday status, and festivals/solar terms
+- Make clicking the widget or any of its items open the calendar on today's month
+- Fix missing holiday badges for next-year dates shown at the end of the December view
+- Guard widget refreshes against slow holiday requests with a timeout so the card completes with cached or local data
+
+## [Fix] - 2026-11-17
+
 - Fix dark mode colors not updating correctly
 
 ## [Changed] - 2026-11-06
+
 - Refactor calendar header title to Chinese format
 - Fix missing holidays/workdays for cross-month dates
 - Fix non-current month contrast and theme cache
 
 ## [Changed] - 2026-11-06
+
 - Updated the national holiday API provider to improve accuracy and response reliability.
 
 ## [Fix] - 2026-10-13

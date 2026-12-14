@@ -20,6 +20,7 @@ import {
 
 interface FormValues {
   files: string[];
+  destinationName: string;
   shortcutName: string;
   copyFormat: string;
 }
@@ -32,6 +33,7 @@ export default function Command() {
     initialValues: {
       files: [],
       copyFormat: prefs.copyFormat ?? "url",
+      destinationName: prefs.destinationName ?? "",
       shortcutName: prefs.shortcutName ?? "",
     },
     validation: {
@@ -61,7 +63,8 @@ export default function Command() {
       try {
         const urls = await uploadFilesWithUPic(regularFiles, {
           scriptPath: prefs.scriptPath,
-          shortcutName: values.shortcutName || prefs.shortcutName,
+          destinationName: values.destinationName,
+          shortcutName: values.shortcutName,
         });
         const copyFormat: CopyFormat =
           values.copyFormat === "markdown" ? "markdown" : "url";
@@ -89,7 +92,7 @@ export default function Command() {
       isLoading={isLoading}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Upload with uPic" onSubmit={handleSubmit} />
+          <Action.SubmitForm title="Upload with UPic" onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
@@ -104,8 +107,13 @@ export default function Command() {
         <Form.Dropdown.Item value="markdown" title="Markdown" />
       </Form.Dropdown>
       <Form.TextField
-        title="Shortcut Name"
-        placeholder="Auto-detect (Upload with uPic / 通过 uPic 上传)"
+        title="Destination Name"
+        placeholder="Use uPic default destination (CLI / Local Service)"
+        {...itemProps.destinationName}
+      />
+      <Form.TextField
+        title="Apple Shortcut Override"
+        placeholder="Optional (overrides CLI / Local Service and Destination Name)"
         {...itemProps.shortcutName}
       />
     </Form>

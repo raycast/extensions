@@ -5,7 +5,6 @@ import {
   List,
   showToast,
   Toast,
-  getPreferenceValues,
   getSelectedFinderItems,
   confirmAlert,
   Alert,
@@ -17,21 +16,30 @@ import { useEffect, useState } from "react";
 import * as fs from "fs";
 import * as path from "path";
 import { Client as FTPClient, FileInfo } from "basic-ftp";
-import { SDFile, BambuPreferences } from "./utils/types";
+import { SDFile, Printer } from "./utils/types";
+import { PrinterList } from "./printer-list";
 import { useMQTT } from "./utils/mqtt";
 import { formatBytes } from "./utils/format";
 import { isPrintableFile, isProjectFile } from "./utils/fileUtils";
 import { FTP_CONFIG, SD_CARD_PATHS } from "./utils/constants";
 
 export default function Command() {
-  const preferences = getPreferenceValues<BambuPreferences>();
+  return (
+    <PrinterList
+      actionTitle="Open Printer"
+      actionIcon={Icon.Print}
+      renderPrinter={(printer) => <PrinterFiles printer={printer} />}
+    />
+  );
+}
 
+function PrinterFiles({ printer }: { printer: Printer }) {
   const [isLoading, setIsLoading] = useState(false);
   const [progress, setProgress] = useState("");
   const [selectedLocalFile, setSelectedLocalFile] = useState<string | null>(null);
   const [sdFiles, setSdFiles] = useState<SDFile[]>([]);
 
-  const { client, isConnected } = useMQTT(preferences, {
+  const { client, isConnected } = useMQTT(printer, {
     subscribeToReports: false,
     pushAllOnConnect: false,
   });
@@ -53,9 +61,9 @@ export default function Command() {
     try {
       // Try FTPS first (Implicit TLS)
       await ftpClient.access({
-        host: preferences.ipAddress,
+        host: printer.ipAddress,
         user: FTP_CONFIG.USERNAME,
-        password: preferences.accessCode,
+        password: printer.accessCode,
         secure: "implicit",
         port: FTP_CONFIG.SECURE_PORT,
         secureOptions: {
@@ -67,9 +75,9 @@ export default function Command() {
     } catch {
       // Fallback to plain FTP if FTPS fails
       await ftpClient.access({
-        host: preferences.ipAddress,
+        host: printer.ipAddress,
         user: FTP_CONFIG.USERNAME,
-        password: preferences.accessCode,
+        password: printer.accessCode,
         secure: false,
         port: FTP_CONFIG.INSECURE_PORT,
       });
@@ -180,12 +188,21 @@ export default function Command() {
     }
   };
 
-  const startPrint = async (fileName: string, useAmsOverride?: boolean) => {
-    if (!client || !isConnected) {
+  const startPrint = async (fileName: string, useAms = printer.useAmsDefault) => {
+    if (
+      !(await confirmAlert({
+        title: `Start printing on ${printer.name}?`,
+        message: `File: ${fileName}\nAMS: ${useAms ? "ON" : "OFF"}`,
+        primaryAction: { title: "Print", style: Alert.ActionStyle.Destructive },
+      }))
+    ) {
+      return;
+    }
+
+    if (!client?.connected) {
       showToast({ style: Toast.Style.Failure, title: "Error", message: "Printer disconnected" });
       return;
     }
-    const shouldUseAms = useAmsOverride !== undefined ? useAmsOverride : preferences.useAmsDefault;
     const isProject = isProjectFile(fileName);
     const baseName = path.basename(fileName);
 
@@ -202,11 +219,11 @@ export default function Command() {
         flow_cali: true,
         vibration_cali: true,
         layer_inspect: true,
-        use_ams: shouldUseAms,
+        use_ams: useAms,
       },
     };
 
-    client.publish(`device/${preferences.serialNumber}/request`, JSON.stringify(payload));
+    client.publish(`device/${printer.serialNumber}/request`, JSON.stringify(payload));
     showToast({ style: Toast.Style.Success, title: "Print started 🚀", message: baseName });
   };
 
@@ -265,10 +282,10 @@ export default function Command() {
   }
 
   return (
-    <List isLoading={isLoading} searchBarPlaceholder="Search file on SD...">
+    <List isLoading={isLoading} searchBarPlaceholder="Search file on SD..." navigationTitle={printer.name}>
       <List.Item
         title={isConnected ? "Connected" : "Disconnected"}
-        subtitle={progress || preferences.ipAddress}
+        subtitle={progress || printer.ipAddress}
         icon={
           isConnected
             ? { source: Icon.CheckCircle, tintColor: Color.Green }
@@ -328,42 +345,20 @@ export default function Command() {
             accessories={[{ text: formatBytes(file.size) }, { date: file.date }]}
             actions={
               <ActionPanel>
-                <Action
-                  title="Print"
-                  icon={Icon.Print}
-                  onAction={async () => {
-                    if (
-                      await confirmAlert({
-                        title: "Start Print?",
-                        message: `File: ${file.name}\nAMS: ${preferences.useAmsDefault ? "ON" : "OFF"}\n\nAre you sure you want to start printing this file?`,
-                        primaryAction: { title: "Print", style: Alert.ActionStyle.Destructive },
-                      })
-                    ) {
-                      await startPrint(file.name);
-                    }
-                  }}
-                />
+                <Action title="Print" icon={Icon.Print} onAction={() => startPrint(file.name)} />
 
                 <Action
                   title="Print WITHOUT AMS"
                   icon={Icon.Circle}
                   shortcut={{ modifiers: ["cmd"], key: "n" }}
-                  onAction={async () => {
-                    if (await confirmAlert({ title: "Standard Mode", message: "Print without using AMS?" })) {
-                      await startPrint(file.name, false);
-                    }
-                  }}
+                  onAction={() => startPrint(file.name, false)}
                 />
 
                 <Action
                   title="Print with AMS"
                   icon={Icon.Circle}
                   shortcut={{ modifiers: ["cmd"], key: "y" }}
-                  onAction={async () => {
-                    if (await confirmAlert({ title: "AMS Mode", message: "Force AMS usage?" })) {
-                      await startPrint(file.name, true);
-                    }
-                  }}
+                  onAction={() => startPrint(file.name, true)}
                 />
 
                 <Action
