@@ -1,6 +1,6 @@
 # Dexcom Reader Changelog
 
-## [Glucose Widgets] - {PR_MERGE_DATE}
+## [Glucose Widgets] - 2026-12-14
 
 - Add a Glucose History widget: the latest reading and trend over a chart of the last 1–24 hours, colored by where the latest reading sits against your thresholds, drawn as a line or as dots
 - Add a Current Glucose widget: the latest reading and trend in large type
