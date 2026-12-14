@@ -2,13 +2,15 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "library-genesis",
   "title": "Library Genesis",
-  "description": "Search books on Library Genesis and directly download them.",
+  "description": "Search books on Library Genesis (LibGen), view details and covers, download them from the fastest mirror, and test mirror availability.",
   "icon": "command-icon.png",
   "author": "yz3440",
   "contributors": [
-    "j3lte",
     "xmok",
     "ivanbeldad"
+  ],
+  "pastContributors": [
+    "j3lte"
   ],
   "categories": [
     "Web"

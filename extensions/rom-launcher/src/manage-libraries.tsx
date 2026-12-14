@@ -141,7 +141,7 @@ export default function ManageLibraries({
           "utf8",
         );
       }
-    } catch (e) {
+    } catch {
       /* ignore */
     }
 
@@ -500,7 +500,7 @@ function LibraryForm({
         const cacheRaw = await fs.promises.readFile(cachePath, "utf8");
         currentCache = JSON.parse(cacheRaw);
       }
-    } catch (e) {
+    } catch {
       /* ignore */
     }
 

@@ -1,14 +1,14 @@
 import { useCachedPromise } from "@raycast/utils";
 import { getAccessToken } from "@raycast/utils";
-import { fetchAllContacts, fetchContactGroups, SortOrder } from "./api";
+import { fetchAllContacts, fetchContactGroups } from "./api";
 
-export function useContacts(sortOrder: SortOrder = "FIRST_NAME_ASCENDING") {
+export function useContacts() {
   return useCachedPromise(
-    async (sort: SortOrder) => {
+    async () => {
       const { token } = getAccessToken();
-      return fetchAllContacts(token, sort);
+      return fetchAllContacts(token);
     },
-    [sortOrder],
+    [],
     {
       keepPreviousData: true,
       failureToastOptions: { title: "Failed to load contacts" },

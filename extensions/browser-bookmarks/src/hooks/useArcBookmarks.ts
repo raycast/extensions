@@ -3,6 +3,7 @@ import os from "os";
 import { promisify } from "util";
 
 import { useCachedPromise, useCachedState } from "@raycast/utils";
+import { useMemo } from "react";
 
 import { BROWSERS_BUNDLE_ID } from "./useAvailableBrowsers";
 
@@ -195,6 +196,39 @@ async function getArcProfiles() {
   return { profiles, defaultProfile };
 }
 
+function getArcBookmarks(data: SidebarRoot, currentProfile: string) {
+  const container = data.sidebar.containers.find((container) => container.items);
+  const containerIds = new Set(container ? getContainerIds(container, currentProfile) : []);
+  const root = (container?.items ?? []).filter((value): value is BookmarkItem => typeof value !== "string");
+
+  const folders = root
+    .filter((item) => containerIds.has(item.parentID ?? ""))
+    .flatMap((item) => getFolders(root, item));
+
+  const parentIds = new Set([...containerIds, ...folders.flatMap((folder) => [folder.id, ...folder.childrenIds])]);
+
+  const bookmarks = root
+    .filter((item) => parentIds.has(item.parentID ?? ""))
+    .flatMap((item) => getBookmarks(folders, item))
+    .map((bookmark) => {
+      return {
+        ...bookmark,
+        id: `${bookmark.id}-${BROWSERS_BUNDLE_ID.arc}`,
+        browser: BROWSERS_BUNDLE_ID.arc,
+      };
+    });
+
+  return {
+    bookmarks,
+    folders: folders.map((folder) => ({
+      browser: BROWSERS_BUNDLE_ID.arc,
+      icon: "arc.png",
+      id: `${folder.id}-${BROWSERS_BUNDLE_ID.arc}`,
+      title: folder.title,
+    })),
+  };
+}
+
 export default function useArcBookmarks(enabled: boolean) {
   const [currentProfile, setCurrentProfile] = useCachedState("arc-profile", "");
   const { data: profiles } = useCachedPromise(
@@ -215,6 +249,7 @@ export default function useArcBookmarks(enabled: boolean) {
     [enabled],
   );
 
+  // The sidebar file also holds every open tab, so only the derived lists are computed and cached, once per load.
   const { data, isLoading, mutate } = useCachedPromise(
     async (profile, enabled) => {
       if (!profile || !enabled || !existsSync(`${ARC_BOOKMARKS_PATH}/StorableSidebar.json`)) {
@@ -222,43 +257,17 @@ export default function useArcBookmarks(enabled: boolean) {
       }
 
       const file = await read(`${ARC_BOOKMARKS_PATH}/StorableSidebar.json`);
-      return JSON.parse(file.toString()) as SidebarRoot;
+      return getArcBookmarks(JSON.parse(file.toString()) as SidebarRoot, profile);
     },
     [currentProfile, enabled],
   );
 
-  const container = data?.sidebar.containers.find((container) => container.items);
-  const containerIds = container ? getContainerIds(container, currentProfile) : [];
-  const root = (container?.items ?? []).filter((value): value is BookmarkItem => typeof value !== "string");
-
-  const folders = root
-    .filter((item) => containerIds.includes(item.parentID ?? ""))
-    .flatMap((item) => getFolders(root, item));
-
-  const parentIds = folders
-    .map((folder) => [folder.id, folder.childrenIds])
-    .concat(containerIds)
-    .flat(Infinity);
-
-  const bookmarks = root
-    .filter((item) => parentIds.includes(item.parentID ?? ""))
-    .flatMap((item) => getBookmarks(folders, item))
-    .map((bookmark) => {
-      return {
-        ...bookmark,
-        id: `${bookmark.id}-${BROWSERS_BUNDLE_ID.arc}`,
-        browser: BROWSERS_BUNDLE_ID.arc,
-      };
-    });
+  const bookmarks = useMemo(() => data?.bookmarks ?? [], [data]);
+  const folders = useMemo(() => data?.folders ?? [], [data]);
 
   return {
     bookmarks,
-    folders: folders.map((folder) => ({
-      browser: BROWSERS_BUNDLE_ID.arc,
-      icon: "arc.png",
-      id: `${folder.id}-${BROWSERS_BUNDLE_ID.arc}`,
-      title: folder.title,
-    })),
+    folders,
     isLoading,
     mutate,
     profiles: profiles || [],

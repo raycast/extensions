@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "vercast",
   "title": "Vercel",
-  "description": "View and modify your Vercel projects, deployments and domains.",
+  "description": "Manage Vercel projects, deployments, domains and environment variables, check domain availability and Vercel status, and explore AI Gateway.",
   "icon": "icon.png",
   "license": "MIT",
   "author": "MaxLeiter",
@@ -132,6 +132,24 @@
       "name": "service-status",
       "title": "Service Status",
       "description": "Check the status of Vercel services, active incidents and scheduled maintenance",
+      "mode": "view"
+    },
+    {
+      "name": "search-web-analytics",
+      "title": "View Web Analytics",
+      "description": "View visitors, page views, period comparisons and daily traffic for a project",
+      "mode": "view"
+    },
+    {
+      "name": "search-cron-jobs",
+      "title": "View Cron Jobs",
+      "description": "Inspect project cron definitions and their next scheduled times",
+      "mode": "view"
+    },
+    {
+      "name": "search-speed-insights",
+      "title": "View Speed Insights",
+      "description": "Inspect production p75 Web Vitals for a project",
       "mode": "view"
     }
   ],
@@ -467,7 +485,7 @@
                 "status": "Degraded Performance"
               },
               {
-                "name": "Build & Deploy › Builds",
+                "name": "Build & Deploy \u203a Builds",
                 "status": "Degraded Performance"
               }
             ]
@@ -504,14 +522,16 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.104.20",
+    "@raycast/api": "^2.16.1",
     "@raycast/utils": "^2.2.7",
+    "cron-parser": "^5.10.7",
+    "cronstrue": "^3.68.0",
     "swr": "^2.4.2"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
-    "@types/node": "^26.0.1",
-    "@types/react": "^19.2.17",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
     "eslint": "^10.6.0",
     "react": "^19.2.7",
     "typescript": "~5.8.3",
@@ -529,5 +549,37 @@
   "platforms": [
     "macOS",
     "Windows"
+  ],
+  "widgets": [
+    {
+      "name": "deployments",
+      "title": "Vercel Deployments",
+      "description": "Latest Production and Preview deployment states.",
+      "interval": "15m"
+    },
+    {
+      "name": "ai-gateway-usage",
+      "title": "AI Gateway Usage",
+      "description": "Team AI Gateway requests, tokens and spend from the last 12 hours.",
+      "interval": "15m"
+    },
+    {
+      "name": "web-analytics",
+      "title": "Web Analytics",
+      "description": "View visitors, page views, period comparisons and daily traffic for a project",
+      "interval": "15m"
+    },
+    {
+      "name": "cron-jobs",
+      "title": "Cron Jobs",
+      "description": "Inspect project cron definitions and their next scheduled times",
+      "interval": "5m"
+    },
+    {
+      "name": "speed-insights",
+      "title": "Speed Insights",
+      "description": "Inspect production p75 Web Vitals for a project",
+      "interval": "15m"
+    }
   ]
 }

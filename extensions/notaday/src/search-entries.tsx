@@ -4,6 +4,7 @@ import {
   Color,
   Detail,
   Icon,
+  Image,
   List,
   Toast,
   openExtensionPreferences,
@@ -11,8 +12,23 @@ import {
   useNavigation,
 } from "@raycast/api";
 import { useFetch } from "@raycast/utils";
-import { API_BASE_URL, ApiError, Entry, MissingApiToken, apiHeaders, getApiToken, parseEntriesResponse } from "./api";
+import { useState } from "react";
+import {
+  API_BASE_URL,
+  ApiError,
+  Entry,
+  MissingApiToken,
+  PERSONAL_SPACE,
+  Space,
+  apiHeaders,
+  getApiToken,
+  inSpace,
+  parseEntriesResponse,
+} from "./api";
 import { EntryForm } from "./entry-form";
+import { useSpaces } from "./hooks";
+
+const ALL_SPACES = "all";
 
 export default function Command() {
   const apiToken = getApiToken();
@@ -26,6 +42,8 @@ export default function Command() {
 
 function EntriesList({ apiToken }: { apiToken: string }) {
   const { push } = useNavigation();
+  const [spaceFilter, setSpaceFilter] = useState(ALL_SPACES);
+  const { data: spaces = [] } = useSpaces(apiToken);
   const {
     data = [],
     error,
@@ -64,12 +82,35 @@ function EntriesList({ apiToken }: { apiToken: string }) {
   }
 
   const editableEntries = data.filter(
-    (entry) => entry.type !== "journal" && !entry.completed && entry.timeClass !== "completed",
+    (entry) =>
+      entry.type !== "journal" &&
+      !entry.completed &&
+      entry.timeClass !== "completed" &&
+      (spaceFilter === ALL_SPACES || inSpace(entry, spaceFilter)),
   );
   const sortedEntries = [...editableEntries].sort((entryA, entryB) => Number(entryA.backlog) - Number(entryB.backlog));
 
   return (
-    <List isLoading={isLoading} searchBarPlaceholder="Search open entries">
+    <List
+      isLoading={isLoading}
+      searchBarPlaceholder="Search open entries"
+      searchBarAccessory={
+        spaces.length > 0 ? (
+          <List.Dropdown tooltip="Filter by Space" value={spaceFilter} onChange={setSpaceFilter}>
+            <List.Dropdown.Item value={ALL_SPACES} title="All Spaces" icon={Icon.AppWindowGrid2x2} />
+            <List.Dropdown.Item value={PERSONAL_SPACE} title="Personal" icon={Icon.Person} />
+            {spaces.map((space) => (
+              <List.Dropdown.Item
+                key={space.id}
+                value={space.id}
+                title={space.name}
+                icon={{ source: Icon.Layers, tintColor: space.color }}
+              />
+            ))}
+          </List.Dropdown>
+        ) : null
+      }
+    >
       <List.EmptyView
         icon={Icon.CheckCircle}
         title={error ? "Could Not Load Entries" : "No Open Entries"}
@@ -82,33 +123,37 @@ function EntriesList({ apiToken }: { apiToken: string }) {
         }
       />
 
-      {sortedEntries.map((entry) => (
-        <List.Item
-          key={entry.id}
-          icon={iconForEntry(entry)}
-          title={entry.title}
-          subtitle={entry.description}
-          accessories={accessoriesForEntry(entry)}
-          actions={
-            <ActionPanel>
-              <Action
-                title="Edit Entry"
-                icon={Icon.Pencil}
-                onAction={() => {
-                  push(<EntryForm apiToken={apiToken} entry={entry} mode="edit" onSaved={revalidate} />);
-                }}
-              />
-              <Action.CopyToClipboard title="Copy Title" content={entry.title} />
-              {entry.description ? (
-                <Action.CopyToClipboard title="Copy Description" content={entry.description} />
-              ) : null}
-              <Action.CopyToClipboard title="Copy Entry ID" content={entry.id} />
-              <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />
-              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
-            </ActionPanel>
-          }
-        />
-      ))}
+      {sortedEntries.map((entry) => {
+        const accessories = accessoriesForEntry(entry, spaces);
+        return (
+          <List.Item
+            key={entry.id}
+            icon={{ value: iconForEntry(entry), tooltip: titleCase(entry.type) }}
+            title={entry.title}
+            // A long row cuts off its details, which matter more than the description.
+            subtitle={accessories.length > 3 ? undefined : entry.description}
+            accessories={accessories}
+            actions={
+              <ActionPanel>
+                <Action
+                  title="Edit Entry"
+                  icon={Icon.Pencil}
+                  onAction={() => {
+                    push(<EntryForm apiToken={apiToken} entry={entry} mode="edit" onSaved={revalidate} />);
+                  }}
+                />
+                <Action.CopyToClipboard title="Copy Title" content={entry.title} />
+                {entry.description ? (
+                  <Action.CopyToClipboard title="Copy Description" content={entry.description} />
+                ) : null}
+                <Action.CopyToClipboard title="Copy Entry ID" content={entry.id} />
+                <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />
+                <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+              </ActionPanel>
+            }
+          />
+        );
+      })}
     </List>
   );
 }
@@ -127,8 +172,33 @@ function iconForEntry(entry: Entry) {
   }
 }
 
-function accessoriesForEntry(entry: Entry): List.Item.Accessory[] {
-  const accessories: List.Item.Accessory[] = [{ text: titleCase(entry.type) }];
+function accessoriesForEntry(entry: Entry, spaces: Space[]): List.Item.Accessory[] {
+  const accessories: List.Item.Accessory[] = [];
+  const space = spaces.find((item) => item.id === entry.workspaceId);
+
+  if (space) {
+    accessories.push({ tag: { value: space.name, color: space.color }, tooltip: "Space" });
+
+    const assignee = space.members.find((member) => member.userId === entry.assigneeId);
+    if (assignee) {
+      accessories.push({
+        icon: assignee.picture ? { source: assignee.picture, mask: Image.Mask.Circle } : Icon.Person,
+        tooltip: `Assigned to ${assignee.name}`,
+      });
+    }
+  }
+
+  if (entry.estimatedDuration) {
+    accessories.push({ icon: Icon.Stopwatch, text: formatDuration(entry.estimatedDuration), tooltip: "Duration" });
+  }
+
+  if (entry.type === "routine" && entry.intervalDays && entry.intervalDays > 1) {
+    accessories.push({
+      icon: Icon.Repeat,
+      text: `${entry.intervalDays}d`,
+      tooltip: `Every ${entry.intervalDays} days`,
+    });
+  }
 
   if (entry.backlog) {
     accessories.push({ text: "Backlog", tooltip: "Backlog Entry" });
@@ -143,6 +213,16 @@ function accessoriesForEntry(entry: Entry): List.Item.Accessory[] {
   }
 
   return accessories;
+}
+
+function formatDuration(minutes: number) {
+  if (minutes < 60) {
+    return `${minutes} min`;
+  }
+
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest ? `${hours} h ${rest} min` : `${hours} h`;
 }
 
 function titleCase(value: string) {

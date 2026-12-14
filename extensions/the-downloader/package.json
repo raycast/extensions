@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "the-downloader",
   "title": "The Downloader",
-  "description": "Download videos, audio, image galleries, Spotify music and webpages — and chat with AI about any video, post or article.",
+  "description": "Download videos and audio from the sites yt-dlp supports, image galleries and webpages, and chat with AI about any video or article.",
   "type": "module",
   "icon": "icon.png",
   "author": "Stheno",
@@ -14,8 +14,6 @@
     "video",
     "downloader",
     "youtube",
-    "spotify",
-    "music",
     "yt-dlp",
     "webpage",
     "monolith",
@@ -57,7 +55,7 @@
       "name": "fast-download",
       "title": "Fast Download",
       "subtitle": "The Downloader",
-      "description": "Paste a URL and download it instantly using your saved defaults — no form.",
+      "description": "Download a URL instantly using your saved defaults — no form. Without a URL, it takes the link in your clipboard, or the browser tab you're on.",
       "mode": "no-view",
       "keywords": [
         "quick",
@@ -68,8 +66,8 @@
         {
           "name": "url",
           "type": "text",
-          "placeholder": "URL",
-          "required": true
+          "placeholder": "URL or Clipboard",
+          "required": false
         }
       ]
     },
@@ -83,6 +81,19 @@
         "recent",
         "downloads",
         "library"
+      ]
+    },
+    {
+      "name": "doctor",
+      "title": "Check Tools",
+      "subtitle": "The Downloader",
+      "description": "See which tools The Downloader found, their versions and paths, test a link, and copy diagnostics for a bug report.",
+      "mode": "view",
+      "keywords": [
+        "doctor",
+        "diagnostics",
+        "troubleshoot",
+        "versions"
       ]
     },
     {
@@ -157,6 +168,10 @@
             {
               "title": "Claude Haiku 5.5",
               "value": "anthropic-claude-haiku-5-5"
+            },
+            {
+              "title": "GPT-6.2 Sol",
+              "value": "openai-gpt-6.2-sol"
             },
             {
               "title": "GPT-6.1 Sol",
@@ -358,11 +373,35 @@
       ]
     }
   ],
+  "widgets": [
+    {
+      "name": "download-limits",
+      "title": "Download Limits",
+      "description": "What is left of the hourly YouTube limit, and the per-run limits in force",
+      "interval": "5m"
+    },
+    {
+      "name": "download-stats",
+      "title": "Download Stats",
+      "description": "How many files you downloaded today, in the last 7 days and in your history",
+      "interval": "15m"
+    }
+  ],
   "tools": [
     {
       "name": "download-video",
       "title": "Download Video",
-      "description": "Downloads a video from a given URL"
+      "description": "Downloads a video from a given URL, or only its audio as MP3, M4A, Opus, FLAC or WAV"
+    },
+    {
+      "name": "save-webpage",
+      "title": "Save Webpage",
+      "description": "Saves a web page or article as a Markdown note with its text, links and images. For HTML, use the manual Download command. Use it only when asked to save, keep, archive or download a page; to read or summarize one, use read-link"
+    },
+    {
+      "name": "download-images",
+      "title": "Download Images",
+      "description": "Downloads the images of a social post or an image gallery (Instagram, Reddit, Imgur, Pinterest, Flickr and more) to the computer. Use it only when asked to download or save pictures; to read a post, use read-link"
     },
     {
       "name": "read-link",
@@ -484,7 +523,7 @@
     {
       "name": "audioFormat",
       "title": "Video: Audio Format",
-      "description": "Default audio format when Media Type is Audio Only.",
+      "description": "Default audio format when Media Type is Audio Only. FLAC and WAV are for editing: bigger files, never better sound than the site's own audio.",
       "type": "dropdown",
       "default": "mp3",
       "required": false,
@@ -500,13 +539,65 @@
         {
           "title": "Opus",
           "value": "opus"
+        },
+        {
+          "title": "FLAC",
+          "value": "flac"
+        },
+        {
+          "title": "WAV",
+          "value": "wav"
         }
       ]
     },
     {
+      "name": "videoEmbedMetadata",
+      "title": "Video: Metadata",
+      "label": "Embed Metadata and Cover",
+      "description": "Write the title, channel, date and chapters into downloaded video and audio files, with the thumbnail as cover art (MP3, M4A, Opus, FLAC, MP4, MKV).",
+      "type": "checkbox",
+      "default": false,
+      "required": false
+    },
+    {
+      "name": "videoSponsorBlock",
+      "title": "Video: SponsorBlock",
+      "description": "Cut these parts out of YouTube downloads, using SponsorBlock's community data. yt-dlp asks sponsor.ajay.app about the video. The Download form can change it for one download.",
+      "type": "dropdown",
+      "default": "none",
+      "required": false,
+      "data": [
+        {
+          "title": "Keep Everything",
+          "value": "none"
+        },
+        {
+          "title": "Remove Sponsors",
+          "value": "sponsor"
+        },
+        {
+          "title": "Remove Sponsors and Self-Promotion",
+          "value": "promo"
+        },
+        {
+          "title": "Remove Sponsors, Self-Promotion, Intros and Outros",
+          "value": "extras"
+        }
+      ]
+    },
+    {
+      "name": "videoCookies",
+      "title": "Video: Browser Cookies",
+      "label": "Use Cookies from Browser for Videos",
+      "description": "Give yt-dlp the browser chosen under Cookies from Browser too, for videos that need your login. Off by default: a site can limit an account that downloads a lot. A video on an image gallery site (an Instagram reel, a Reddit video) uses that browser without it.",
+      "type": "checkbox",
+      "default": false,
+      "required": false
+    },
+    {
       "name": "cookiesFromBrowser",
-      "title": "Gallery: Cookies from Browser",
-      "description": "Use this browser's logins for Instagram, Reddit and other sites that need one (Download and Chat).",
+      "title": "Cookies from Browser",
+      "description": "Use this browser's logins for Instagram, Reddit and other sites that need one (Download and Chat) — and for videos too when Video: Browser Cookies is on.",
       "type": "dropdown",
       "default": "",
       "required": false,
@@ -571,70 +662,17 @@
     },
     {
       "name": "cookiesFromBrowserCustom",
-      "title": "Gallery: Custom Browser Spec",
-      "description": "Only for Custom: a gallery-dl browser spec, e.g. `firefox:/path/to/profile` or `chromium:C:\\…\\Default`.",
+      "title": "Custom Browser Spec",
+      "description": "Only for Custom: a gallery-dl / yt-dlp browser spec, e.g. `firefox:/path/to/profile`, `chromium:C:\\…\\Default`, or `firefox::Work` for a Firefox container.",
       "placeholder": "firefox:/path/to/profile",
       "type": "textfield",
       "default": "",
       "required": false
     },
     {
-      "name": "spotifyAudioFormat",
-      "title": "Spotify: Audio Format",
-      "description": "Default audio format for Spotify downloads.",
-      "type": "dropdown",
-      "default": "mp3",
-      "required": false,
-      "data": [
-        {
-          "title": "MP3",
-          "value": "mp3"
-        },
-        {
-          "title": "M4A",
-          "value": "m4a"
-        },
-        {
-          "title": "Opus",
-          "value": "opus"
-        },
-        {
-          "title": "FLAC",
-          "value": "flac"
-        }
-      ]
-    },
-    {
-      "name": "spotifyClientId",
-      "title": "Spotify: Client ID",
-      "description": "Needed for Spotify downloads; the app needs Spotify Premium. One-time setup: see SPOTIFY.md.",
-      "placeholder": "Client ID from your Spotify app",
-      "type": "textfield",
-      "default": "",
-      "required": false
-    },
-    {
-      "name": "spotifyClientSecret",
-      "title": "Spotify: Client Secret",
-      "description": "Spotify Developer app Client Secret. Pairs with Client ID above. Stored as a password.",
-      "placeholder": "Client Secret from your Spotify app",
-      "type": "password",
-      "default": "",
-      "required": false
-    },
-    {
-      "name": "spotifyUserAuth",
-      "title": "Spotify: User Authentication",
-      "description": "For private playlists and your library: your browser opens once to authorize. Setup: SPOTIFY.md.",
-      "type": "checkbox",
-      "label": "Use browser OAuth for private content",
-      "default": false,
-      "required": false
-    },
-    {
       "name": "webpageSaveMode",
       "title": "Webpage: Save Mode",
-      "description": "Default for saved webpages. Complete embeds everything; Lightweight strips JavaScript.",
+      "description": "Default for saved webpages. Complete embeds everything; Lightweight strips JavaScript; Markdown keeps the article's text, links and images as a .md file (no monolith needed).",
       "type": "dropdown",
       "default": "complete",
       "required": false,
@@ -646,8 +684,37 @@
         {
           "title": "Lightweight (no JavaScript)",
           "value": "lightweight"
+        },
+        {
+          "title": "Markdown (Article Text)",
+          "value": "markdown"
         }
       ]
+    },
+    {
+      "name": "markdownImages",
+      "title": "Webpage: Markdown Images",
+      "label": "Save images next to the file",
+      "description": "When a webpage is saved as Markdown, download its images into an assets folder beside the .md file, so the note works offline. Off: images stay links to the web.",
+      "type": "checkbox",
+      "default": false,
+      "required": false
+    },
+    {
+      "name": "webpageLinkedFiles",
+      "title": "Webpage: Linked Files",
+      "label": "Also download the files a page links to",
+      "description": "When a webpage is saved, also download the files it links to on its own site (PDFs, slides, archives, data, media) into an assets folder beside it. The Download form lists them to choose from; Fast Download takes all of them.",
+      "type": "checkbox",
+      "default": false,
+      "required": false
+    },
+    {
+      "name": "markdownFolder",
+      "title": "Webpage: Markdown Folder",
+      "description": "Where webpages saved as Markdown go, such as a folder in your Obsidian vault. Empty: the Download Folder.",
+      "type": "directory",
+      "required": false
     },
     {
       "name": "networkIdleTimeoutSec",
@@ -664,6 +731,60 @@
       "description": "Only if downloads fail on a network with broken IPv6: make yt-dlp use IPv4.",
       "type": "checkbox",
       "label": "Use IPv4 only",
+      "default": false,
+      "required": false
+    },
+    {
+      "name": "limitYouTubeGuestPerHour",
+      "title": "Limits: YouTube Videos per Hour (Guest)",
+      "description": "Most YouTube videos per rolling hour without a signed-in browser. Default 30; 0 = no limit. At your own risk: you're responsible for any consequences (IP or account blocks, breaking a site's terms). Mass downloading isn't recommended.",
+      "placeholder": "30",
+      "type": "textfield",
+      "default": "30",
+      "required": false
+    },
+    {
+      "name": "limitYouTubeSignedInPerHour",
+      "title": "Limits: YouTube Videos per Hour (Signed In)",
+      "description": "Most YouTube videos per rolling hour when Browser Cookies carry a signed-in YouTube account (also Premium). Default 60; 0 = no limit. At your own risk: you're responsible for any consequences (IP or account blocks, breaking a site's terms). Mass downloading isn't recommended.",
+      "placeholder": "60",
+      "type": "textfield",
+      "default": "60",
+      "required": false
+    },
+    {
+      "name": "limitPlaylistVideos",
+      "title": "Limits: Playlist Videos per Run",
+      "description": "Most videos one playlist download saves. Default 20; 0 = no limit. At your own risk: you're responsible for any consequences (IP or account blocks, breaking a site's terms). Mass downloading isn't recommended.",
+      "placeholder": "20",
+      "type": "textfield",
+      "default": "20",
+      "required": false
+    },
+    {
+      "name": "limitPlaylistAudio",
+      "title": "Limits: Playlist Audio Tracks per Run",
+      "description": "Most audio tracks one playlist download saves. Default 10; 0 = no limit. At your own risk: you're responsible for any consequences (IP or account blocks, breaking a site's terms). Mass downloading isn't recommended.",
+      "placeholder": "10",
+      "type": "textfield",
+      "default": "10",
+      "required": false
+    },
+    {
+      "name": "limitGalleryFiles",
+      "title": "Limits: Gallery Files per Run",
+      "description": "Most files one image gallery download saves. Default 60; 0 = no limit. At your own risk: you're responsible for any consequences (IP or account blocks, breaking a site's terms). Mass downloading isn't recommended.",
+      "placeholder": "60",
+      "type": "textfield",
+      "default": "60",
+      "required": false
+    },
+    {
+      "name": "disableDownloadLimits",
+      "title": "Advanced: Disable Download Limits",
+      "label": "Turn off built-in rate limits and caps (not recommended)",
+      "description": "Use at your own risk — not recommended. Turns off every limit above, the protective cooldowns after a YouTube block, polite delays and the refusal to download a whole channel. You're responsible for any consequences: IP rate limits, temporary YouTube account blocks across all your devices, or breaking a site's terms. Mass downloading isn't recommended.",
+      "type": "checkbox",
       "default": false,
       "required": false
     },
@@ -720,14 +841,6 @@
       "required": false
     },
     {
-      "name": "spotDlPath",
-      "title": "Advanced: spotDL Path",
-      "description": "Leave empty to use the copy The Downloader downloads. Custom: `which spotdl` (macOS) or `where spotdl` (Windows) shows yours.",
-      "placeholder": "Found automatically",
-      "type": "textfield",
-      "required": false
-    },
-    {
       "name": "monolithPath",
       "title": "Advanced: Monolith Path",
       "description": "Leave empty to use the one The Downloader finds or installs. Custom: `which monolith` (macOS) or `where monolith` (Windows) shows yours.",
@@ -737,7 +850,7 @@
     }
   ],
   "ai": {
-    "instructions": "Match the language of the user's message, not of the tool output: an English message gets an English reply, a German one German, a Czech one Czech. After downloading the video, always link the video with [<video title>](<download path>), so the user can easily open it. To summarize a link or answer anything about what it says, call read-link once — it returns the details too, so don't also call get-link-info. Call get-link-info only for how a link is doing (views, likes, comments) or basic facts about it. When answering from a video's transcript, show when things are said: the timestamp itself is the link text, like [4:05](https://www.youtube.com/watch?v=ID&t=245s), using the link format the tool output shows — never hide the link behind other words — and every point of a video summary gets its timestamp. For posts and articles there are no timestamps — name the source instead (\"the post's caption\", \"the article\"). Only state what the tool output supports.",
+    "instructions": "Match the language of the user's message, not of the tool output: an English message gets an English reply, a German one German, a Czech one Czech. When the user gives a link as a source — to answer from, summarize, quote, compare or check — read it with read-link before answering, and answer from what it returns rather than from memory. After downloading a video or its audio, always link the file with [<video title>](<download path>), so the user can easily open it. To save a page or article as Markdown, call save-webpage and link the saved file with [<file name>](<saved path>). For HTML, do not call save-webpage. Tell the user to open Download and choose Complete or Lightweight. To download the pictures of a social post or a gallery call download-images, and link the folder it returns. Reading a link saves nothing: call save-webpage, download-images or download-video only when the user asked to save or download. To summarize a link or answer anything about what it says, call read-link once — it returns the details too, so don't also call get-link-info. Call get-link-info only for how a link is doing (views, likes, comments) or basic facts about it. When answering from a video's transcript, show when things are said: the timestamp itself is the link text, like [4:05](https://www.youtube.com/watch?v=ID&t=245s), using the link format the tool output shows — never hide the link behind other words — and every point of a video summary gets its timestamp. For posts and articles there are no timestamps — name the source instead (\"the post's caption\", \"the article\"). Only state what the tool output supports.",
     "skills": [
       {
         "name": "summarize-link",
@@ -925,26 +1038,102 @@
             "matches": "\\b(the|The|is|and)\\b"
           }
         ]
+      },
+      {
+        "input": "@the-downloader save this article as markdown https://www.nasa.gov/news-release/nasa-awards-orbital-safety-analysis-support-services-contract/",
+        "mocks": {
+          "save-webpage": {
+            "savedPath": "/Users/path/to/NASA Awards Orbital Safety Analysis Support Services Contract.md",
+            "fileName": "NASA Awards Orbital Safety Analysis Support Services Contract.md",
+            "title": "NASA Awards Orbital Safety Analysis Support Services Contract",
+            "format": "Markdown"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "arguments": {
+                "url": "https://www.nasa.gov/news-release/nasa-awards-orbital-safety-analysis-support-services-contract/"
+              },
+              "name": "save-webpage"
+            }
+          },
+          {
+            "includes": "/Users/path/to/NASA Awards Orbital Safety Analysis Support Services Contract.md"
+          },
+          {
+            "not": {
+              "callsTool": "download-video"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@the-downloader download the pictures from https://www.instagram.com/p/DdHyaYAifb6/",
+        "mocks": {
+          "download-images": {
+            "folder": "/Users/path/to/Downloads",
+            "files": 4
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "arguments": {
+                "url": "https://www.instagram.com/p/DdHyaYAifb6/"
+              },
+              "name": "download-images"
+            }
+          },
+          {
+            "includes": "/Users/path/to/Downloads"
+          },
+          {
+            "not": {
+              "callsTool": "save-webpage"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@the-downloader using https://www.nasa.gov/news-release/nasa-awards-orbital-safety-analysis-support-services-contract/ as the source, who won the contract?",
+        "usedAsExample": false,
+        "mocks": {
+          "read-link": "# NASA Awards Orbital Safety Analysis Support Services Contract\n\n## Facts\n- Author: Rob Garner\n- URL: https://www.nasa.gov/news-release/nasa-awards-orbital-safety-analysis-support-services-contract/\n- Site: NASA\n\n## Article text\nNASA has awarded a contract to Omitron Inc. for the acquisition of orbital safety analysis services."
+        },
+        "expected": [
+          {
+            "callsTool": "read-link"
+          },
+          {
+            "includes": "Omitron"
+          },
+          {
+            "not": {
+              "callsTool": "save-webpage"
+            }
+          }
+        ]
       }
     ]
   },
   "dependencies": {
     "@mozilla/readability": "^0.6.0",
-    "@raycast/api": "^2.9.0",
+    "@raycast/api": "^2.16.2",
     "@raycast/utils": "^2.3.3",
-    "execa": "^9.6.1",
-    "linkedom": "^0.18.13",
+    "execa": "^10.2.1",
+    "linkedom": "^0.18.15",
     "srt-parser-2": "^1.2.3",
     "validator": "^13.15.35"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
-    "@types/node": "22.19.17",
-    "@types/react": "19.0.10",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
     "@types/validator": "^13.15.10",
-    "eslint": "^10.11.0",
-    "prettier": "^3.9.9",
-    "typescript": "^5.9.3"
+    "eslint": "^10.15.0",
+    "prettier": "^3.10.1",
+    "typescript": "^6.0.3"
   },
   "scripts": {
     "build": "ray build -e dist",

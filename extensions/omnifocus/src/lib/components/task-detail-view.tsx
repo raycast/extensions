@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Detail, Icon, Keyboard, open } from "@raycast/api";
+import { Action, ActionPanel, Detail, Icon, Keyboard, open, useNavigation } from "@raycast/api";
 import { OmniFocusTask } from "../types/task";
 
 type TaskMetadataItem = {
@@ -8,12 +8,15 @@ type TaskMetadataItem = {
 
 interface TaskDetailViewProps {
   task: OmniFocusTask;
-  onComplete: () => Promise<void>;
-  onDelete: () => Promise<void>;
+  /** Resolves to true if the task was completed. */
+  onComplete: () => Promise<boolean>;
+  /** Resolves to true if the task was deleted. */
+  onDelete: () => Promise<boolean>;
   onCleanup: () => Promise<void>;
 }
 
 export function TaskDetailView({ task, onComplete, onDelete, onCleanup }: TaskDetailViewProps) {
+  const { pop } = useNavigation();
   const metadata: TaskMetadataItem[] = [
     { title: "Status", value: task.completed ? "Completed" : "Active" },
     { title: "Flagged", value: task.flagged ? "Yes" : "No" },
@@ -38,10 +41,19 @@ ${task.note ? `\n## Notes\n\n${task.note}` : ""}
       actions={
         <ActionPanel>
           <ActionPanel.Section>
-            <Action title="Open in Omnifocus" onAction={() => open(`omnifocus:///task/${task.id}`)} icon={Icon.Eye} />
-            <Action title="Complete" onAction={onComplete} icon={Icon.CheckCircle} />
+            <Action title="Open in OmniFocus" onAction={() => open(`omnifocus:///task/${task.id}`)} icon={Icon.Eye} />
             <Action
-              title="Clean Up"
+              title="Complete"
+              onAction={async () => {
+                // Go back to the list: this view would otherwise keep showing the old task.
+                if (await onComplete()) {
+                  pop();
+                }
+              }}
+              icon={Icon.CheckCircle}
+            />
+            <Action
+              title="Clean up"
               onAction={onCleanup}
               icon={Icon.Checkmark}
               shortcut={{ modifiers: ["cmd", "shift"], key: "k" }}
@@ -49,7 +61,11 @@ ${task.note ? `\n## Notes\n\n${task.note}` : ""}
             <Action
               title="Delete"
               style={Action.Style.Destructive}
-              onAction={onDelete}
+              onAction={async () => {
+                if (await onDelete()) {
+                  pop();
+                }
+              }}
               icon={Icon.Trash}
               shortcut={Keyboard.Shortcut.Common.Remove}
             />

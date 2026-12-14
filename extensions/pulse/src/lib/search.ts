@@ -2,7 +2,22 @@
 // SymbolSearchIndex: every spelling of every listing is folded once, and a
 // query ranks exact over prefix over substring matches, then by popularity.
 import * as OpenCC from "opencc-js/t2cn";
-import { INDICES, Instrument, Kind, Language, Market, yahooSymbol } from "./symbols";
+import {
+  FOREX_CATEGORY,
+  FOREX_PAIRS,
+  INDICES,
+  METALS,
+  Instrument,
+  Kind,
+  Language,
+  Market,
+  forexNames,
+  forexPair,
+  forexSymbol,
+  isCryptoPair,
+  normalizeTypedSymbol,
+  yahooSymbol,
+} from "./symbols";
 
 /** The catalog file as pulse-server publishes it (schema 1). */
 export interface CatalogDocument {
@@ -16,7 +31,22 @@ export interface CatalogDocument {
 /** Binance Spot pairs that are trading, as [base, quote]. */
 export type CryptoPairs = [string, string][];
 
-const SECURITY_MARKETS = new Set<Market>(["us", "hk", "sh", "sz", "jp", "kr", "kq", "tw", "two"]);
+const SECURITY_MARKETS = new Set<Market>([
+  "us",
+  "hk",
+  "sh",
+  "sz",
+  "jp",
+  "kr",
+  "kq",
+  "tw",
+  "two",
+  "uk",
+  "de",
+  "fr",
+  "nl",
+  "ch",
+]);
 const LANGUAGES: Language[] = ["en", "zh-Hans", "zh-Hant", "ja", "ko"];
 const LISTING_LANGUAGE: Partial<Record<Market, Language>> = {
   us: "en",
@@ -28,6 +58,11 @@ const LISTING_LANGUAGE: Partial<Record<Market, Language>> = {
   jp: "ja",
   kr: "ko",
   kq: "ko",
+  uk: "en",
+  de: "en",
+  fr: "en",
+  nl: "en",
+  ch: "en",
 };
 // A coin leads with its best-quoted pair.
 const QUOTE_PRIORITY = ["USDT", "USDC", "FDUSD", "USD", "BTC", "ETH"];
@@ -73,6 +108,10 @@ interface Candidate {
   aliasKeys: string[];
   /** Crypto only: the coin's other pairs, best quote first, after the lead one. */
   otherPairs: string[];
+  /** A Latin query shorter than this finds the candidate only by an exact key: "US" is not a currency. */
+  minLatin?: number;
+  /** Forex pairs, like the Mac app's, match only whole words from their start: "yuan" is not every yuan pair. */
+  noSubstring?: boolean;
 }
 
 export interface Hit {
@@ -172,6 +211,52 @@ export class SymbolIndex {
       });
     }
 
+    // Pulse's own metals, at full popularity: "黄金" means the contract to most people who type it.
+    for (const metal of METALS) {
+      seen.add(metal.symbol);
+      this.candidates.push({
+        symbol: metal.symbol,
+        market: "metal",
+        kind: "metal",
+        exchange: metal.symbol.startsWith("P") ? "NYMEX" : "COMEX",
+        names: metal.names,
+        popularity: 1,
+        codes: unique([metal.symbol, ...metal.codes].map(fold)),
+        nameKeys: nameKeys(metal.names),
+        aliasKeys: unique(metal.aliases.map(fold)),
+        otherPairs: [],
+        minLatin: 2,
+      });
+    }
+
+    // The Mac app's currency pairs; a pair begun rather than named follows the securities that share its letters.
+    for (const code of FOREX_PAIRS) {
+      const pair = forexPair(code);
+      if (!pair) continue;
+      const names = forexNames(pair);
+      const symbol = forexSymbol(pair);
+      seen.add(symbol);
+      // "美元兑人民币" and "美元对人民币" read the same as "美元人民币".
+      const joined = [names["zh-Hans"], names["zh-Hant"]].flatMap((name) => {
+        const [base, quote] = name.split("/");
+        return [`${base}兑${quote}`, `${base}对${quote}`];
+      });
+      this.candidates.push({
+        symbol,
+        market: "fx",
+        kind: "fx",
+        exchange: "Forex",
+        names,
+        popularity: 0.5,
+        codes: unique([code, symbol].map(fold)),
+        nameKeys: nameKeys(names),
+        aliasKeys: unique([...joined, ...FOREX_CATEGORY].map(fold)),
+        otherPairs: [],
+        minLatin: 3,
+        noSubstring: true,
+      });
+    }
+
     for (const entry of document?.securities ?? []) {
       const market = entry.m as Market;
       if (!SECURITY_MARKETS.has(market) || typeof entry.c !== "string" || !entry.c) continue;
@@ -246,12 +331,14 @@ export class SymbolIndex {
       if (markets && !markets.has(candidate.market)) continue;
       let best: Match | null = null;
       let closeness = 0;
+      const short = ascii && query.length < (candidate.minLatin ?? 0);
       const consider = (keys: string[], exact: Match, prefix: Match, substring: Match | null) => {
         for (const key of keys) {
           let found: Match | null = null;
           if (key === query) found = exact;
+          else if (short) continue;
           else if (key.startsWith(query)) found = prefix;
-          else if (substring !== null && substrings && key.includes(query)) found = substring;
+          else if (substring !== null && substrings && !candidate.noSubstring && key.includes(query)) found = substring;
           if (found === null) continue;
           const keyCloseness = query.length / Math.max(key.length, 1);
           if (best === null || found < best || (found === best && keyCloseness > closeness)) {
@@ -320,4 +407,61 @@ export class SymbolIndex {
       exchange: candidate.exchange,
     };
   }
+}
+
+// The Yahoo suffixes of the markets the filter offers, so a typed `7203.T` stays under Japan.
+const SUFFIX_MARKETS: Record<string, Market> = {
+  HK: "hk",
+  SS: "sh",
+  SZ: "sz",
+  T: "jp",
+  KS: "kr",
+  KQ: "kq",
+  TW: "tw",
+  TWO: "two",
+  L: "uk",
+  DE: "de",
+  PA: "fr",
+  AS: "nl",
+  SW: "ch",
+};
+
+/**
+ * A ticker or pair typed by hand that the catalog may not list, priced by its source as typed.
+ * Null when the text cannot be a ticker, or names a pair Binance does not trade.
+ */
+export function typedInstrument(query: string, index: SymbolIndex | undefined): Instrument | null {
+  const symbol = normalizeTypedSymbol(query.replace(/\s+/g, ""));
+  if (!symbol || symbol.length < 2) return null;
+  // "USDVND" or "EUR/USD" is a pair whether or not the list carries it, unless Binance trades it as written.
+  const pair = forexPair(query);
+  if (pair && !(isCryptoPair(symbol) && index?.pairs.has(symbol))) {
+    return {
+      symbol: forexSymbol(pair),
+      market: "fx",
+      kind: "fx",
+      name: `${pair.base}/${pair.quote}`,
+      exchange: "Forex",
+    };
+  }
+  if (isCryptoPair(symbol)) {
+    if (index && index.pairs.size > 0 && !index.pairs.has(symbol)) return null;
+    return { symbol, market: "crypto", kind: "crypto", name: symbol.split("/")[0], exchange: "Binance Spot" };
+  }
+  // A typed "^FTSE" is an index whatever its exchange, so the Indices filter keeps it.
+  if (symbol.startsWith("^")) return { symbol, market: "index", kind: "index", name: symbol, exchange: null };
+  const suffix = /\.([A-Z]+)$/.exec(symbol)?.[1];
+  const market = (suffix ? SUFFIX_MARKETS[suffix] : undefined) ?? "us";
+  return { symbol, market, kind: "equity", name: symbol, exchange: null };
+}
+
+/** The listing behind a symbol in the catalog, or the symbol as typed when the catalog does not list it. */
+export function resolveSymbol(symbol: string, index: SymbolIndex | undefined, language: Language): Instrument | null {
+  const typed = normalizeTypedSymbol(symbol.replace(/\s+/g, ""));
+  return (
+    index?.lookup(symbol, language) ??
+    (typed ? index?.lookup(typed, language) : null) ??
+    typedInstrument(symbol, index) ??
+    null
+  );
 }

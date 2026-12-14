@@ -15,12 +15,19 @@ export type SupportedLanguageCode =
   | "ja-JP"
   | "sv-SE"
   | "ar-SA"
-  | "ar-EG"
   | "nl-NL"
-  | "nl-BE";
+  | "nl-BE"
+  | "zh-CN";
 
 export interface SupportedLanguage {
   languageCode: SupportedLanguageCode;
+  languageName: string;
+}
+
+export type SupportedNativeLanguageCode = string;
+
+export interface SupportedNativeLanguage {
+  languageCode: SupportedNativeLanguageCode;
   languageName: string;
 }
 
@@ -46,8 +53,7 @@ export const SUPPORTED_LANGUAGES: Record<SupportedLanguageCode, SupportedLanguag
   "ko-KR": { languageCode: "ko-KR", languageName: "한국어" },
   "ja-JP": { languageCode: "ja-JP", languageName: "日本語" },
   "sv-SE": { languageCode: "sv-SE", languageName: "Svenska" },
-  "ar-SA": { languageCode: "ar-SA", languageName: "العربية (السعودية)" },
-  "ar-EG": { languageCode: "ar-EG", languageName: "العربية (مصر)" },
+  "ar-SA": { languageCode: "ar-SA", languageName: "العربية" },
   "nl-NL": {
     languageCode: "nl-NL",
     languageName: "Nederlands (Nederland)",
@@ -56,4 +62,5 @@ export const SUPPORTED_LANGUAGES: Record<SupportedLanguageCode, SupportedLanguag
     languageCode: "nl-BE",
     languageName: "Nederlands (België)",
   },
+  "zh-CN": { languageCode: "zh-CN", languageName: "中文 (简体)" },
 };

@@ -7,6 +7,7 @@ import { isMarkdownPageContent, isReadableProperty } from "..";
 import { prependDateDivider } from "../block";
 import { handleError, isNotNullOrUndefined, pageMapper } from "../global";
 import { getNotionClient } from "../oauth";
+import type { Page } from "../page";
 import { formValueToPropertyValue } from "../page/property";
 import { standardize } from "../standardize";
 
@@ -152,6 +153,33 @@ export async function queryDatabase(
     return pages.map(pageMapper);
   } catch (err) {
     return handleError(err, "Failed to query database", []);
+  }
+}
+
+export const RELATION_PAGE_LIMIT = 100;
+
+// Relation pickers only need a title and an icon. Querying every page of every
+// related database with all of its properties exhausts the extension's memory,
+// so only the most recently edited pages are loaded.
+export async function queryRelationPages(databaseId: string): Promise<{ pages: Page[]; hasMore: boolean }> {
+  try {
+    const notion = getNotionClient();
+    const dataSourceId = await resolveDataSourceId(notion, databaseId);
+    const { results, has_more } = await notion.dataSources.query({
+      data_source_id: dataSourceId,
+      page_size: RELATION_PAGE_LIMIT,
+      filter_properties: ["title"],
+      sorts: [
+        {
+          direction: "descending",
+          timestamp: "last_edited_time",
+        },
+      ],
+    });
+
+    return { pages: results.map(pageMapper), hasMore: has_more };
+  } catch (err) {
+    return handleError(err, "Failed to query database", { pages: [], hasMore: false });
   }
 }
 

@@ -1,5 +1,27 @@
 # Agent Usage Changelog
 
+## [Track multiple accounts in the Agent Usage widget] - 2026-12-14
+
+- Pick the same provider and quota in multiple widget slots to show a different account in each slot. Use **Choose Widget Accounts** in the widget's action menu to pick specific accounts.
+
+## [Add Agent Usage widget] - 2026-12-11
+
+- Add an **Agent Usage** widget for Root Search: each agent's logo, tinted and inside a progress ring that fills and turns yellow and red as usage grows, with a percentage that says whether it shows what is left or used, and the agent name beside it
+- Configure it from the widget's own settings: up to three slots, each an agent and the quota to track (tightest limit, 5-hour, weekly or monthly window, or provider-specific quotas such as Mistral API vs Vibe & Studio, Gemini Pro vs Flash, or Cursor Auto vs API), fill by usage or remaining quota, and optional reset times
+## [Fix Antigravity "Port Error"] - 2026-12-11
+
+- Find the Antigravity Desktop 2.37 local API port, which no longer answers the request Agent Usage used to detect it, so Antigravity quotas load again instead of showing "Port Error"
+
+## [Show Mistral API quota in the accessory] - 2026-12-07
+
+- Summarize the Mistral **API** allowance in the list accessory and menu bar instead of the Vibe & Studio block, which Raycast and CLI usage does not drain
+- List the API allowance first in the Mistral details so the relevant quota is not buried under Vibe & Studio
+
+## [Add Mistral subscription usage] - 2026-12-02
+
+- Track monthly Vibe & Studio and API allowances and reset times, with a menu bar summary and background refresh
+- Connect your account by pasting a Vibe CLI key into the **Mistral Vibe API Key** preference
+
 ## [Fix Cursor "not configured" for non-JWT access tokens] - 2026-11-06
 
 ### Bug Fixes

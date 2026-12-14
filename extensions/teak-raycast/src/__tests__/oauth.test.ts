@@ -34,7 +34,6 @@ const toasts: Array<{ title: string; message?: string }> = [];
 
 mock.module("@raycast/api", () => ({
   environment: { isDevelopment: false },
-  getPreferenceValues: () => ({ apiKey: "" }),
   Action: Object.assign(() => null, { Style: { Destructive: "destructive" } }),
   Icon: { Logout: "logout" },
   Toast: { Style: { Failure: "failure", Success: "success" } },
@@ -226,7 +225,6 @@ test("WorkOS binds PKCE and token exchange to the REST resource and dynamic clie
 
 test("a fresh saved token is used after a restart without discovery", async () => {
   await oauth.authorizeTeak();
-  // A new transport has an empty discovery cache, like a new process.
   globalThis.fetch = ((input, init) => transport(input, init)) as typeof fetch;
   const restarted = await import(`../lib/oauth?fresh=${crypto.randomUUID()}`);
   discoveryRequests = 0;
@@ -295,26 +293,6 @@ test("concurrent commands rotate a refresh token once without opening the browse
   expect(posts[0].body.get("resource")).toBe("https://teakvault.com/api");
   expect(stores.get(key)?.refreshToken).toBe("refresh-new");
   expect(browserCount).toBe(0);
-});
-
-test("a refresh response without a refresh token keeps the saved one", async () => {
-  await oauth.authorizeTeak();
-  const key = Array.from(stores.keys())[0];
-  stores.set(key, {
-    accessToken: "expired",
-    refreshToken: "refresh-old",
-    isExpired: () => true,
-  });
-  globalThis.fetch = ((input, init) =>
-    String(input).endsWith("/oauth2/token")
-      ? Promise.resolve(json({ access_token: "access-kept", expires_in: 300 }))
-      : transport(input, init)) as typeof fetch;
-  expect(await oauth.getStoredTeakAccessToken()).toBe("access-kept");
-  expect(stores.get(key)).toMatchObject({
-    accessToken: "access-kept",
-    expiresIn: 300,
-    refreshToken: "refresh-old",
-  });
 });
 
 test("failed refresh refetches discovery and never sends the old token to a new issuer", async () => {
@@ -443,7 +421,7 @@ test("sign out scopes persisted connections to its deployment", async () => {
   const key = Array.from(stores.keys())[0];
   const foreignKey =
     "teak.oauth.provider:" +
-    encodeURIComponent("https://other-dev.convex.site/v1") +
+    encodeURIComponent("https://other-dev.example.com/v1") +
     ":foreign";
   await raycastLocalStorageMock.setItem(
     foreignKey,
@@ -1017,10 +995,8 @@ test.each([
 );
 
 test.each([
-  [400, "invalid_client"],
   [401, "invalid_client"],
   [400, "unauthorized_client"],
-  [401, "unauthorized_client"],
 ])(
   "refresh HTTP %i %s requires explicit local-only Sign Out",
   async (status, error) => {

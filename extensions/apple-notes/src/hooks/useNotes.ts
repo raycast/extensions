@@ -1,4 +1,5 @@
 import { useSQL } from "@raycast/utils";
+import { useMemo } from "react";
 
 import { getOpenNoteURL, NOTES_DB, Backlink, Link, NoteItem, Tag } from "../helpers";
 
@@ -41,7 +42,7 @@ const invitationQuery = `
         'x-coredata://' || zmd.z_uuid || '/ICNote/p' || note.z_pk AS noteId
     FROM
         ziccloudsyncingobject AS note
-    LEFT JOIN zicinvitation AS inv 
+    INNER JOIN zicinvitation AS inv 
         ON note.zinvitation = inv.z_pk
     LEFT JOIN z_metadata AS zmd ON 1=1
     WHERE
@@ -74,10 +75,25 @@ const tagsQuery = `
 `;
 
 function partition<T>(array: T[], predicate: (item: T) => boolean): [T[], T[]] {
-  return array.reduce(([pass, fail], item) => (predicate(item) ? [[...pass, item], fail] : [pass, [...fail, item]]), [
-    [],
-    [],
-  ] as [T[], T[]]);
+  const pass: T[] = [];
+  const fail: T[] = [];
+  for (const item of array) {
+    (predicate(item) ? pass : fail).push(item);
+  }
+  return [pass, fail];
+}
+
+function groupByNotePk<T extends { notePk: number }>(items: T[] | undefined): Map<number, T[]> {
+  const map = new Map<number, T[]>();
+  items?.forEach((item) => {
+    const group = map.get(item.notePk);
+    if (group) {
+      group.push(item);
+    } else {
+      map.set(item.notePk, [item]);
+    }
+  });
+  return map;
 }
 
 export const useNotes = () => {
@@ -101,53 +117,60 @@ export const useNotes = () => {
     execute: data && data.length > 0,
   });
 
-  const alreadyFound: { [key: string]: boolean } = {};
-  const notes =
-    data
-      ?.filter((x) => {
-        const found = alreadyFound[x.id];
-        if (!found) alreadyFound[x.id] = true;
-        return !found;
-      })
-      .sort((a, b) => (a.modifiedAt && b.modifiedAt && a.modifiedAt < b.modifiedAt ? 1 : -1)) ?? [];
+  // Memoized and indexed by note so that large libraries (thousands of notes) aren't re-processed
+  // with quadratic lookups on every render, which can exhaust the extension's memory.
+  const notesData = useMemo(() => {
+    const alreadyFound: { [key: string]: boolean } = {};
+    const notes =
+      data
+        ?.filter((x) => {
+          const found = alreadyFound[x.id];
+          if (!found) alreadyFound[x.id] = true;
+          return !found;
+        })
+        .sort((a, b) => (a.modifiedAt && b.modifiedAt && a.modifiedAt < b.modifiedAt ? 1 : -1)) ?? [];
 
-  const notesWithAdditionalFields = notes.map((note) => {
-    const noteInvitation = invitations?.find((inv) => inv.noteId === note.id);
-    const noteLinks = links?.filter((link) => link.notePk === note.pk);
+    const notesByPk = new Map(notes.map((note) => [note.pk, note]));
+    const invitationsByNoteId = new Map(invitations?.map((inv) => [inv.noteId, inv.invitationLink]));
+    const linksByNotePk = groupByNotePk(links);
+    const tagsByNotePk = groupByNotePk(tags);
 
-    const noteBacklinks: Backlink[] = [];
-    links?.forEach((link) => {
-      if (link.url?.includes(note.UUID.toLowerCase())) {
-        const originalNote = notes.find((n) => n.pk === link.notePk);
-        if (!originalNote) return;
+    const notesWithAdditionalFields = notes.map((note) => {
+      const noteBacklinks: Backlink[] = [];
+      const uuid = note.UUID.toLowerCase();
+      links?.forEach((link) => {
+        if (link.url?.includes(uuid)) {
+          const originalNote = notesByPk.get(link.notePk);
+          if (!originalNote) return;
 
-        noteBacklinks.push({
-          id: link.id,
-          title: originalNote.title,
-          url: getOpenNoteURL(originalNote.UUID),
-        });
-      }
+          noteBacklinks.push({
+            id: link.id,
+            title: originalNote.title,
+            url: getOpenNoteURL(originalNote.UUID),
+          });
+        }
+      });
+
+      return {
+        ...note,
+        invitationLink: invitationsByNoteId.get(note.id) ?? null,
+        links: linksByNotePk.get(note.pk) ?? [],
+        backlinks: noteBacklinks,
+        tags: tagsByNotePk.get(note.pk) ?? [],
+      };
     });
 
-    const noteTags = tags?.filter((tag) => tag.notePk === note.pk);
+    const [activeNotes, deletedNotes] = partition(
+      notesWithAdditionalFields,
+      (note) => note.folder !== "Recently Deleted",
+    );
+    const [pinnedNotes, unpinnedNotes] = partition(activeNotes, (note) => note.pinned);
 
-    return {
-      ...note,
-      invitationLink: noteInvitation?.invitationLink ?? null,
-      links: noteLinks ?? [],
-      backlinks: noteBacklinks ?? [],
-      tags: noteTags ?? [],
-    };
-  });
-
-  const [activeNotes, deletedNotes] = partition(
-    notesWithAdditionalFields,
-    (note) => note.folder !== "Recently Deleted",
-  );
-  const [pinnedNotes, unpinnedNotes] = partition(activeNotes, (note) => note.pinned);
+    return { pinnedNotes, unpinnedNotes, deletedNotes, allNotes: [...pinnedNotes, ...unpinnedNotes, ...deletedNotes] };
+  }, [data, invitations, links, tags]);
 
   return {
-    data: { pinnedNotes, unpinnedNotes, deletedNotes, allNotes: [...pinnedNotes, ...unpinnedNotes, ...deletedNotes] },
+    data: notesData,
     ...rest,
   };
 };

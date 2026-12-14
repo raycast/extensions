@@ -7,11 +7,6 @@ import type { QueryResult, TranslationResult } from "@/core/results/types";
 
 import type { PrimarySupplement } from "./types";
 
-type CompositionPreferences = Pick<
-  Preferences,
-  "enableDeepLTranslate" | "enableYoudaoDictionary" | "enableYoudaoTranslate"
->;
-
 export type ComposedService = QueryResult & {
   readonly primarySupplement?: PrimarySupplement;
 };
@@ -22,7 +17,10 @@ export interface ComposedContent {
 }
 
 /** Compose already ordered results without changing the single-service content retained by the runner or cache. */
-export function composeContent(results: readonly QueryResult[], preferences: CompositionPreferences): ComposedContent {
+export function composeContent(
+  results: readonly QueryResult[],
+  supplementOnlyServiceIds: ReadonlySet<string>,
+): ComposedContent {
   const translations = results.filter(
     (result): result is QueryResult & TranslationResult => result.content.kind === "translation",
   );
@@ -46,13 +44,7 @@ export function composeContent(results: readonly QueryResult[], preferences: Com
   const services: ComposedService[] = [];
   for (const result of results) {
     if (result.content.kind === "translation") {
-      if (
-        (result.type === TranslationType.DeepL && !preferences.enableDeepLTranslate) ||
-        (result.type === TranslationType.Youdao &&
-          preferences.enableYoudaoDictionary &&
-          !preferences.enableYoudaoTranslate)
-      )
-        continue;
+      if (supplementOnlyServiceIds.has(result.serviceId)) continue;
       services.push(result);
       continue;
     }

@@ -43,6 +43,7 @@ interface ServiceRequest {
 interface QuerySession {
   controller: AbortController;
   phase: { kind: "detecting" } | { kind: "ready"; input: QueryInput } | { kind: "failed" };
+  services: QueryServiceSnapshot;
   cacheGeneration: number;
   requests: Map<string, ServiceRequest>;
   audioPlayed: boolean;
@@ -50,6 +51,7 @@ interface QuerySession {
 
 interface QuerySnapshot {
   readonly queryResults: readonly QueryResult[];
+  readonly supplementOnlyServiceIds: ReadonlySet<string>;
   queryGeneration: number;
   isLoading: boolean;
   currentFromLanguageItem: LanguageItem;
@@ -86,6 +88,7 @@ export class QueryRunner {
   ) {
     this.snapshot = {
       queryResults: [],
+      supplementOnlyServiceIds: new Set(),
       queryGeneration: 0,
       isLoading: false,
       currentFromLanguageItem: initialFromLanguage,
@@ -124,12 +127,20 @@ export class QueryRunner {
     const session: QuerySession = {
       controller: new AbortController(),
       phase: { kind: "detecting" },
+      services: this.services,
       cacheGeneration: getQueryCacheGeneration(),
       requests: new Map(),
       audioPlayed: false,
     };
     this.session = session;
-    this.snapshot = { ...this.snapshot, queryResults: [], queryGeneration: this.snapshot.queryGeneration + 1 };
+    this.snapshot = {
+      ...this.snapshot,
+      queryResults: [],
+      supplementOnlyServiceIds: new Set(
+        session.services.translationServices.filter((service) => service.supplementOnly).map((service) => service.id),
+      ),
+      queryGeneration: this.snapshot.queryGeneration + 1,
+    };
     this.publish();
     return session;
   }
@@ -199,28 +210,15 @@ export class QueryRunner {
   }
 
   private runAll(session: QuerySession, input: QueryInput, bypassCache: boolean) {
-    for (const service of this.services.dictionaryServices)
+    for (const service of session.services.dictionaryServices)
       void this.runDictionary(service, session, input, bypassCache);
-    for (const service of this.services.translationServices)
+    for (const service of session.services.translationServices)
       void this.runTranslation(service, session, input, bypassCache);
     if (session.requests.size === 0) this.publish();
   }
 
   setServices = (services: QueryServiceSnapshot) => {
-    const previous = this.services;
     this.services = services;
-    const session = this.session;
-    if (session?.phase.kind !== "ready" || !this.isCurrent(session)) return;
-    const { input } = session.phase;
-    const previousIds = new Set(
-      [...previous.dictionaryServices, ...previous.translationServices].map((service) => service.id),
-    );
-    for (const service of services.dictionaryServices) {
-      if (!previousIds.has(service.id)) void this.runDictionary(service, session, input, false);
-    }
-    for (const service of services.translationServices) {
-      if (!previousIds.has(service.id)) void this.runTranslation(service, session, input, false);
-    }
   };
 
   regenerateService = (serviceId: string) => {
@@ -346,7 +344,15 @@ export class QueryRunner {
       if (!this.isCurrent(session, request)) return;
       if (result.content.sections.length) {
         if (!fromCache) cacheQueryResult(service, input, result, cacheGeneration);
-        if (!this.accept(session, request, { ...result, ...serviceMetadata(service), fromCache })) return;
+        if (
+          !this.accept(session, request, {
+            type: result.type,
+            content: result.content,
+            ...serviceMetadata(service),
+            fromCache,
+          })
+        )
+          return;
         const word = result.content.query;
         if (
           myPreferences.enableAutomaticPlayWordAudio &&

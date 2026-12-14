@@ -1,5 +1,17 @@
 # Changelog
 
+## [Add Format like Prettier preference] - 2026-12-10
+
+- Add a "Format like Prettier" preference. It puts the brackets of each object on their own lines instead of `[{` and `}, {`, and keeps short arrays like `[1, 2, 3]` on one line. It's off by default, so the current output doesn't change.
+
+## [Fix large JSON freezing View Result] - 2026-12-07
+
+- Fix: "View Result" in Format JSON and Format Array of JSON to JSONLines no longer freezes Raycast on large JSON. Both now use the same viewer as Format Selected JSON and Show, which shows the first "Max Initial Lines" lines and loads the rest with ⌘ + L.
+
+## [Improve README] - 2026-12-07
+
+- Rewrite the README to explain what each command does.
+
 ## [Fixes and Updates] - 2026-01-28
 
 - Fix: Improve performance for large JSON rendering to prevent CPU freeze

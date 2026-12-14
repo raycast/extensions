@@ -24,10 +24,18 @@ import {
   applyPinOverrides,
   confirmedPinOverrides,
   defaultSelectionState,
+  changeSearchText,
+  highlightedRowId,
   mergeSelectionState,
+  orderSectionsBySearchText,
+  rankBySearchText,
+  reportHighlight,
   restrictToSelection,
+  type RowHighlight,
+  searchRank,
   selectedKeys,
   selectedPackages,
+  shownPackages,
   selectionKey,
   setAllSelection,
   toggleSelection,
@@ -223,6 +231,23 @@ describe("toggleSelection / setAllSelection / selectedKeys", () => {
     expect(all.get(selectionKey("formula", "node"))).toBe(false);
     expect(selectedKeys(all).size).toBe(2);
   });
+
+  it("changes only the shown packages when given them — a row the filter hides keeps its selection", () => {
+    const zen = selectionKey("formula", "zen");
+    const ripgrep = selectionKey("formula", "ripgrep");
+    const node = selectionKey("formula", "node");
+    const locked = new Set([node]);
+    const zenExcluded = toggleSelection(defaultSelectionState(toSelectable()), zen);
+
+    const selected = setAllSelection(zenExcluded, true, locked, new Set([ripgrep, node]));
+    expect(selected.get(zen)).toBe(false);
+    expect(selected.get(ripgrep)).toBe(true);
+    expect(selected.get(node)).toBe(false);
+
+    const deselected = setAllSelection(defaultSelectionState(toSelectable()), false, locked, new Set([ripgrep]));
+    expect(deselected.get(zen)).toBe(true);
+    expect(deselected.get(ripgrep)).toBe(false);
+  });
 });
 
 /// Pin changes
@@ -343,6 +368,291 @@ describe("selectedPackages", () => {
     let state = defaultSelectionState(packages);
     state = toggleSelection(state, selectionKey("cask", "zen"));
     expect(selectedPackages(packages, state)).toEqual([{ kind: "formula", name: "zen", pinned: false }]);
+  });
+});
+
+/// What the list shows, and so what a run may include
+
+describe("shownPackages", () => {
+  const packages: SelectablePackage[] = [
+    { kind: "formula", name: "git", pinned: false },
+    { kind: "formula", name: "lazygit", pinned: false },
+    { kind: "formula", name: "node", pinned: false },
+    { kind: "cask", name: "github", pinned: false },
+    { kind: "cask", name: "firefox", pinned: false },
+  ];
+  const names = (shown: SelectablePackage[]) => shown.map((p) => `${p.kind}:${p.name}`);
+
+  it("shows every package with no filter and no search", () => {
+    expect(shownPackages(packages, undefined, "")).toEqual(packages);
+  });
+
+  it("keeps only the filtered kind", () => {
+    expect(names(shownPackages(packages, "formula", ""))).toEqual(["formula:git", "formula:lazygit", "formula:node"]);
+    expect(names(shownPackages(packages, "cask", ""))).toEqual(["cask:github", "cask:firefox"]);
+  });
+
+  it("matches the search anywhere in the name, ignoring case and surrounding spaces", () => {
+    expect(names(shownPackages(packages, undefined, " GIT "))).toEqual([
+      "formula:git",
+      "formula:lazygit",
+      "cask:github",
+    ]);
+  });
+
+  it("applies the kind filter and the search together", () => {
+    expect(names(shownPackages(packages, "cask", "git"))).toEqual(["cask:github"]);
+    expect(shownPackages(packages, "cask", "node")).toEqual([]);
+  });
+
+  it("keeps a package the filter hides out of the run, though it is still selected", () => {
+    const state = defaultSelectionState(packages);
+    const run = selectedPackages(shownPackages(packages, "formula", "git"), state);
+    expect(names(run)).toEqual(["formula:git", "formula:lazygit"]);
+  });
+});
+
+/// Search matching and ranking, shared by the list and the run
+
+describe("searchRank", () => {
+  it("matches every name with empty or blank search text", () => {
+    expect(searchRank("git", "")).toBe(0);
+    expect(searchRank("git", "   ")).toBe(0);
+  });
+
+  it("ignores spaces and separators on both sides, so several words find a hyphenated or joined name", () => {
+    expect(searchRank("visual-studio-code", "visual studio")).toBeDefined();
+    expect(searchRank("github", "git hub")).toBeDefined();
+    expect(searchRank("node@20", "node 20")).toBeDefined();
+    expect(searchRank("google_chrome", "google-chrome")).toBeDefined();
+  });
+
+  it("ignores case and diacritics", () => {
+    expect(searchRank("GitHub", "GITHUB")).toBe(4);
+    expect(searchRank("café", "cafe")).toBe(4);
+    expect(searchRank("cafe", "Café")).toBe(4);
+    // A decomposed accent (e + U+0301) matches like a precomposed one
+    expect(searchRank("café-tools", "café")).toBe(3);
+  });
+
+  it("matches fuzzily: the search's letters in order, not necessarily together", () => {
+    expect(searchRank("visual-studio-code", "vsc")).toBe(0);
+    expect(searchRank("ripgrep", "rgp")).toBe(0);
+    expect(searchRank("ripgrep", "gir")).toBeUndefined();
+    expect(searchRank("node", "nodejs")).toBeUndefined();
+  });
+
+  it("ranks the whole name over a prefix, a word start, a run anywhere, and a fuzzy match", () => {
+    expect(searchRank("git", "git")).toBe(4);
+    expect(searchRank("github", "git")).toBe(3);
+    expect(searchRank("lazy-git", "git")).toBe(2);
+    expect(searchRank("lazygit", "git")).toBe(1);
+    expect(searchRank("gnu-indent-tool", "git")).toBe(0);
+  });
+
+  it("matches punctuation-only search text as typed instead of matching every name", () => {
+    expect(searchRank("openssl@3", "@")).toBeDefined();
+    expect(searchRank("openssl", "@")).toBeUndefined();
+    expect(searchRank("docker-compose", " - ")).toBeDefined();
+    expect(searchRank("docker", "-")).toBeUndefined();
+  });
+});
+
+describe("rankBySearchText", () => {
+  it("drops the names that don't match and puts the best match first", () => {
+    const items = [
+      { name: "lazygit" },
+      { name: "gnu-indent-tool" },
+      { name: "github" },
+      { name: "node" },
+      { name: "git" },
+    ];
+    expect(rankBySearchText(items, "git").map((item) => item.name)).toEqual([
+      "git",
+      "github",
+      "lazygit",
+      "gnu-indent-tool",
+    ]);
+  });
+
+  it("keeps the list order for equal matches and for empty search text", () => {
+    const items = [{ name: "zsh" }, { name: "bash" }, { name: "fish" }];
+    expect(rankBySearchText(items, "sh").map((item) => item.name)).toEqual(["zsh", "bash", "fish"]);
+    expect(rankBySearchText(items, "")).toEqual(items);
+  });
+});
+
+describe("orderSectionsBySearchText", () => {
+  const formulae = { key: "formulae", items: [{ name: "docker-compose" }, { name: "opencode" }] };
+  const casks = { key: "casks", items: [{ name: "docker" }, { name: "codex" }, { name: "visual-studio-code" }] };
+  const pinned = { key: "pinned", items: [{ name: "code-server" }] };
+  const keys = (sections: { key: string }[]) => sections.map((section) => section.key);
+
+  it("puts the section holding the best match first", () => {
+    // The cask `docker` is an exact match; the formula `docker-compose` only a prefix
+    expect(keys(orderSectionsBySearchText([formulae, casks], "docker"))).toEqual(["casks", "formulae"]);
+    // The cask `codex` starts with "code"; the formula `opencode` only contains it
+    expect(keys(orderSectionsBySearchText([formulae, casks], "code"))).toEqual(["casks", "formulae"]);
+  });
+
+  it("orders pinned sections by their best match too", () => {
+    expect(keys(orderSectionsBySearchText([formulae, casks, pinned], "code s"))).toEqual([
+      "pinned",
+      "formulae",
+      "casks",
+    ]);
+  });
+
+  it("keeps the given order for ties and for blank search text", () => {
+    // "e" is a run inside every name, so both sections' best match is equal
+    expect(keys(orderSectionsBySearchText([formulae, casks], "e"))).toEqual(["formulae", "casks"]);
+    expect(keys(orderSectionsBySearchText([casks, formulae], "e"))).toEqual(["casks", "formulae"]);
+    expect(keys(orderSectionsBySearchText([pinned, formulae, casks], "  "))).toEqual(["pinned", "formulae", "casks"]);
+  });
+});
+
+describe("highlightedRowId / reportHighlight", () => {
+  const curl = "formula:curl-impersonate";
+  const typos = "formula:typos-cli";
+  const opencode = "formula:opencode";
+  const codex = "cask:codex";
+  // The rows each search shows, in list order (the hand test's packages)
+  const all = [curl, opencode, typos, codex];
+  const cli = [typos, curl];
+  const co = [codex, opencode, curl];
+  const c = [curl, opencode, typos, codex];
+  const shown: Record<string, string[]> = { "": all, c, cli, co, zz: [] };
+  /** Selection events as Raycast sends them: [search text at the time, row id] */
+  const replay = (events: [string, string | undefined][], from: RowHighlight = { searchText: "" }): RowHighlight =>
+    events.reduce<RowHighlight>(
+      (state, [searchText, id]) => reportHighlight(state, searchText, id, shown[searchText]),
+      from,
+    );
+
+  it("highlights the best match once the search text changes, though the old row is still listed", () => {
+    // Raycast highlighted curl-impersonate on open; `cli` ranks typos-cli first
+    expect(rankBySearchText([{ name: "curl-impersonate" }, { name: "typos-cli" }], "cli")[0].name).toBe("typos-cli");
+    expect(highlightedRowId(replay([["", curl]]), "cli", cli)).toBe(typos);
+  });
+
+  it("ignores Raycast reporting the row it kept from before the change, in either order", () => {
+    // The hand test: open, type `c` (curl-impersonate is the first row), then `o` (codex is)
+    const kept = replay([
+      ["", curl],
+      ["c", curl],
+      ["co", curl],
+    ]);
+    expect(highlightedRowId(kept, "co", co)).toBe(codex);
+    expect(
+      highlightedRowId(
+        replay([
+          ["", curl],
+          ["c", curl],
+          ["co", codex],
+          ["co", curl],
+        ]),
+        "co",
+        co,
+      ),
+    ).toBe(codex);
+  });
+
+  it("keeps a row the user moves to until the search text changes", () => {
+    const moved = replay([
+      ["", curl],
+      ["co", codex],
+      ["co", opencode],
+    ]);
+    expect(highlightedRowId(moved, "co", co)).toBe(opencode);
+    // A refresh that keeps the row, even in another place, keeps the highlight
+    expect(highlightedRowId(moved, "co", [opencode, codex])).toBe(opencode);
+    // Every change counts, clearing the search too
+    expect(highlightedRowId(moved, "", all)).toBe(curl);
+    expect(highlightedRowId(reportHighlight(moved, "", opencode, all), "", all)).toBe(curl);
+  });
+
+  it("keeps a move back to the row kept from before the change, once Raycast has reported that row", () => {
+    // Open on curl-impersonate, type `cli` (typos-cli first), then arrow back to curl-impersonate
+    for (const change of [
+      [["cli", curl]],
+      [
+        ["cli", typos],
+        ["cli", curl],
+      ],
+    ] as [string, string][][]) {
+      const moved = replay([["", curl], ...change, ["cli", curl]]);
+      expect(highlightedRowId(moved, "cli", cli)).toBe(curl);
+    }
+  });
+
+  it("keeps a move to the row kept from before the change after a move to another row", () => {
+    // Open on curl-impersonate, type `co` (codex first), arrow down to opencode, then to curl-impersonate
+    const moved = replay([
+      ["", curl],
+      ["co", codex],
+      ["co", opencode],
+      ["co", curl],
+    ]);
+    expect(highlightedRowId(moved, "co", co)).toBe(curl);
+  });
+
+  it("keeps a move back to the kept row when it is the first row, which Raycast doesn't report again", () => {
+    // `c`, a move to codex, `co` (codex first, no selection event), down to opencode, back up to codex
+    const typed = changeSearchText(
+      replay([
+        ["", curl],
+        ["c", curl],
+        ["c", codex],
+      ]),
+      "co",
+    );
+    const back = replay(
+      [
+        ["co", opencode],
+        ["co", codex],
+      ],
+      typed,
+    );
+    expect(highlightedRowId(back, "co", co)).toBe(codex);
+  });
+
+  it("drops a row the user moved to once the search text changes, even with no selection event, and when the text comes back", () => {
+    const moved = replay([
+      ["", curl],
+      ["c", curl],
+      ["c", codex],
+    ]);
+    expect(highlightedRowId(moved, "c", c)).toBe(codex);
+    // `co` puts codex first, so Raycast's highlight stays and it reports nothing
+    const typed = changeSearchText(moved, "co");
+    expect(highlightedRowId(typed, "co", co)).toBe(codex);
+    // Backspace to `c`: the best match again, not the move made under the earlier `c`
+    const back = changeSearchText(typed, "c");
+    expect(highlightedRowId(back, "c", c)).toBe(curl);
+    // Raycast reporting the row it kept (codex) is not a move
+    expect(highlightedRowId(reportHighlight(back, "c", codex, c), "c", c)).toBe(curl);
+    // A selection event that already recorded the new text makes the search event a no-op
+    expect(changeSearchText(reportHighlight(moved, "co", codex, co), "co")).toEqual(
+      reportHighlight(moved, "co", codex, co),
+    );
+  });
+
+  it("highlights the first shown row once the row the user moved to is no longer shown", () => {
+    const moved = replay([
+      ["", curl],
+      ["co", codex],
+      ["co", opencode],
+    ]);
+    // The Casks filter hides the formula opencode; the search text is unchanged
+    expect(highlightedRowId(moved, "co", [codex])).toBe(codex);
+    // A refresh drops opencode (say, upgraded elsewhere), or every row
+    expect(highlightedRowId(moved, "co", [codex, curl])).toBe(codex);
+    expect(highlightedRowId(moved, "co", [])).toBeUndefined();
+  });
+
+  it("highlights the first row before any event, and nothing when no row matches", () => {
+    expect(highlightedRowId({ searchText: "" }, "", all)).toBe(curl);
+    expect(highlightedRowId(replay([["zz", undefined]]), "zz", [])).toBeUndefined();
   });
 });
 

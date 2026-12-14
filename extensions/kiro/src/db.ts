@@ -11,6 +11,31 @@ export type RemoveMethods = {
   removeAllEntries: () => Promise<void>;
 };
 
+// Kiro (VS Code fork) currently persists recent workspaces under `recently.opened`,
+// while older builds used `history.recentlyOpenedPathsList`. Prefer the newer key.
+const recentEntriesStorageKeys = ["recently.opened", "history.recentlyOpenedPathsList"] as const;
+const recentEntriesQuery = `
+  SELECT
+    key,
+    json_extract(value, '$.entries') as entries
+  FROM ItemTable
+  WHERE key IN (${recentEntriesStorageKeys.map((key) => `'${key}'`).join(", ")})
+  ORDER BY CASE key
+    WHEN 'recently.opened' THEN 0
+    WHEN 'history.recentlyOpenedPathsList' THEN 1
+    ELSE 2
+  END
+  LIMIT 1
+`;
+
+type RecentEntriesRow = RecentEntries & {
+  key: (typeof recentEntriesStorageKeys)[number];
+};
+
+function isRecentEntriesStorageKey(key: string): key is (typeof recentEntriesStorageKeys)[number] {
+  return (recentEntriesStorageKeys as readonly string[]).includes(key);
+}
+
 export function useRecentEntries() {
   const path = getPath();
 
@@ -25,11 +50,9 @@ export function useRecentEntries() {
     };
   }
 
-  const { data, isLoading, revalidate } = useSQL<RecentEntries>(
-    path,
-    "SELECT json_extract(value, '$.entries') as entries FROM ItemTable WHERE key = 'history.recentlyOpenedPathsList'"
-  );
+  const { data, isLoading, revalidate } = useSQL<RecentEntriesRow>(path, recentEntriesQuery);
 
+  const storageKey = data && data.length ? data[0].key : recentEntriesStorageKeys[0];
   const entries = data && data.length ? data[0].entries : undefined;
   const parsedEntries = entries ? (JSON.parse(entries) as EntryLike[]) : undefined;
 
@@ -40,7 +63,10 @@ export function useRecentEntries() {
     }
 
     try {
-      await saveEntries(parsedEntries.filter((currentEntry) => !isSameEntry(currentEntry, entry)));
+      await saveEntries(
+        parsedEntries.filter((currentEntry) => !isSameEntry(currentEntry, entry)),
+        storageKey
+      );
       await revalidate();
       showToast(Toast.Style.Success, "Entry removed", `Restart Kiro to sync the list in Kiro (optional)`);
     } catch (error) {
@@ -65,7 +91,7 @@ export function useRecentEntries() {
           },
         })
       ) {
-        await saveEntries([]);
+        await saveEntries([], storageKey);
         await revalidate();
         showToast(Toast.Style.Success, "All entries removed", `Restart Kiro to sync the list in Kiro (optional)`);
       }
@@ -81,8 +107,12 @@ function getPath() {
   return `${homedir()}/Library/Application Support/Kiro/User/globalStorage/state.vscdb`;
 }
 
-async function saveEntries(entries: EntryLike[]) {
+async function saveEntries(entries: EntryLike[], storageKey: string) {
+  if (!isRecentEntriesStorageKey(storageKey)) {
+    throw new Error(`Unsupported recent-entries storage key: ${storageKey}`);
+  }
+
   const data = JSON.stringify({ entries });
-  const query = `UPDATE ItemTable SET value = ? WHERE key = 'history.recentlyOpenedPathsList'`;
+  const query = `UPDATE ItemTable SET value = ? WHERE key = '${storageKey}'`;
   await execFilePromise("sqlite3", [getPath(), query, data]);
 }

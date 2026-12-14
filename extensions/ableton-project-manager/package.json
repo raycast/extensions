@@ -2,7 +2,7 @@
 	"$schema": "https://www.raycast.com/schemas/extension.json",
 	"name": "ableton-project-manager",
 	"title": "Ableton Project Manager",
-	"description": "Browse, organize, and listen to your Ableton Live projects",
+	"description": "Browse, tag and listen to your Ableton Live projects and bounces, and organize them into collections on your Mac.",
 	"icon": "icon.png",
 	"author": "iyek",
 	"platforms": [
@@ -22,12 +22,26 @@
 			"required": true
 		},
 		{
+			"name": "sharedBouncesFolder",
+			"title": "Shared Bounces Folder",
+			"description": "One folder for bounces from all your projects. Files are matched to projects by name.",
+			"type": "directory",
+			"required": false
+		},
+		{
 			"name": "bouncesFolderName",
 			"title": "Bounces Subfolder",
 			"description": "The subfolder inside each project where bounces are saved (e.g. Bounces). Leave empty to look directly in each project folder.",
 			"type": "textfield",
 			"required": false,
 			"placeholder": "e.g. Bounces"
+		},
+		{
+			"name": "templatesFolder",
+			"title": "Templates Folder",
+			"description": "The folder that holds your templates. Leave empty to use the default location.",
+			"type": "directory",
+			"required": false
 		},
 		{
 			"name": "notesFolder",
@@ -149,9 +163,9 @@
 		{
 			"name": "search-projects",
 			"title": "Search Projects",
+			"subtitle": "Ableton Live",
 			"description": "Search, play, and organize your Ableton Live projects and collections",
 			"mode": "view",
-			"subtitle": "Ableton Live",
 			"keywords": [
 				"ableton",
 				"ableton live",
@@ -166,11 +180,18 @@
 			]
 		},
 		{
+			"name": "search-bounces",
+			"title": "Search Bounces",
+			"subtitle": "Ableton Live",
+			"description": "Search the bounces of all your projects",
+			"mode": "view"
+		},
+		{
 			"name": "manage-categories",
 			"title": "Manage Tags",
+			"subtitle": "Ableton Live",
 			"description": "Create and manage Stages, Genres, and Track Roles",
 			"mode": "view",
-			"subtitle": "Ableton Live",
 			"keywords": [
 				"ableton",
 				"ableton live",
@@ -180,31 +201,58 @@
 				"track roles",
 				"music production"
 			]
+		},
+		{
+			"name": "export-data",
+			"title": "Export Data",
+			"subtitle": "Ableton Live",
+			"description": "Save your tags, collections and other extension data to a file",
+			"mode": "view",
+			"keywords": [
+				"export",
+				"backup",
+				"data",
+				"tags",
+				"collections"
+			]
+		},
+		{
+			"name": "import-data",
+			"title": "Import Data",
+			"subtitle": "Ableton Live",
+			"description": "Restore extension data from an exported file",
+			"mode": "view",
+			"keywords": [
+				"import",
+				"restore",
+				"backup",
+				"data",
+				"tags",
+				"collections"
+			]
 		}
 	],
 	"dependencies": {
-		"@raycast/api": "^2.8.2",
+		"@raycast/api": "^2.11.1",
 		"@raycast/utils": "^2.3.3",
 		"saxes": "^6.0.0"
 	},
 	"devDependencies": {
 		"@raycast/eslint-config": "^2.2.0",
-		"@types/node": "22.19.17",
-		"@types/react": "19.0.10",
+		"@types/node": "^26.6.5",
+		"@types/react": "^19.3.0",
 		"eslint": "^10.5.0",
+		"eslint-plugin-react-hooks": "^7.1.1",
 		"prettier": "^3.8.5",
-		"typescript": "^6.0.3",
-		"vitest": "^3.2.4"
+		"typescript": "^6.0.3"
 	},
 	"scripts": {
 		"build": "ray build",
-		"build:player": "bash ./scripts/build-audio-player.sh",
 		"dev": "ray develop",
 		"fix-lint": "ray lint --fix",
 		"lint": "ray lint",
-		"test": "vitest run",
-		"test:watch": "vitest",
 		"prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the `prepublishOnly` script and rerun `npm publish` again.\\nIf you wanted to publish the Raycast Store instead, use `npm run publish` instead.\\n\\n\" && exit 1",
-		"publish": "npx @raycast/api@latest publish"
+		"publish": "npx @raycast/api@latest publish",
+		"pull-contributions": "npx @raycast/api@latest pull-contributions"
 	}
 }

@@ -43,6 +43,9 @@ export const MAX_NOTES_LENGTH = 2000;
 // The raw text of one AI Inbox capture (`capture_text`).
 export const MAX_CAPTURE_TEXT_LENGTH = 2000;
 export const MAX_FEEDBACK_LENGTH = 4000;
+// The search query and the AI command input (reassign#2109).
+export const MAX_SEARCH_QUERY_LENGTH = 200;
+export const MAX_COMMAND_INPUT = 10_000;
 
 // Span limits (minutes). A stored span is 5 min to 168 h. A duration (Inbox, a
 // flexible block) is at most one day. The Add form also caps an exact block at
@@ -83,11 +86,12 @@ export function isPriority(value: unknown): value is Priority {
 
 export const PATHS = {
   schedule: "/schedule",
-  schedulePlan: "/schedule/plan",
   events: "/events",
   eventsSearch: "/events/search",
   actionsUndo: "/actions/undo",
-  backlog: "/backlog",
+  inbox: "/inbox",
   calendars: "/calendars",
   feedback: "/feedback",
+  command: "/command",
+  commandApply: "/command/apply",
 } as const;

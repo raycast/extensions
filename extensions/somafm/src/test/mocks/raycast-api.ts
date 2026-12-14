@@ -43,6 +43,10 @@ export const LaunchType = {
   Background: "background",
 };
 
+export const environment = {
+  launchType: "background",
+};
+
 export const LocalStorage = {
   getItem: vi.fn(),
   setItem: vi.fn(),

@@ -1,5 +1,10 @@
 # Remove Paywall Changelog
 
+## [Search Browser support] - 2026-12-07
+
+- Added Search Browser support for "Remove Paywall from Current Tab" (AppleScript via `com.officecommun.search`)
+
+
 ## [Add Ask AI Raycast Command] - 2026-09-27
 
 - Added an Ask AI tool that returns a paywall removal link for an article URL

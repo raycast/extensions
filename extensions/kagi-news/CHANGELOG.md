@@ -1,5 +1,15 @@
 # Kagi News Changelog
 
+## [1.6] - 2026-12-14
+
+- Added two Headlines widgets (Headlines and Headlines 2) showing today's top stories for a category of your choice (World and France by default), configurable in each widget's settings
+- Added the Coming Up category to Daily News: upcoming events grouped by date, each linking to the stories covering it
+- Added "Other Angles" and "Previous Story" sections to the article view, to follow the same event across categories and the earlier coverage of a topic (both can be toggled in the settings)
+- Refreshed the interface for consistency across both commands (icons, tags and detail views)
+- Optimized loading with one fewer network request in Daily News, the Headlines widgets and the AI category tool, and simplified the code shared by Daily News and Time Travel
+- Rewrote the descriptions of the article section settings using Kagi News' own section names
+- Switched to the new news.kagi.com API address and updated Raycast dependencies
+
 ## [1.5] - 2026-09-21
 
 - Added AI Extension support: ask Kagi News questions directly from Raycast AI (@Kagi News), browsing a category or searching across all dates in natural language

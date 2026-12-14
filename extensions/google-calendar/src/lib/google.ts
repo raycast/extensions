@@ -3,7 +3,8 @@ import { calendar_v3 } from "@googleapis/calendar";
 import { getAccessToken, OAuthService, useCachedPromise, withAccessToken, withCache } from "@raycast/utils";
 import { people_v1 } from "@googleapis/people";
 import { getPreferenceValues, Tool } from "@raycast/api";
-import { resolveCalendarIdForEventsList, resolveEventTypesForList } from "./event-types";
+import { isAllCalendarsView, resolveCalendarIdForEventsList, resolveEventTypesForList } from "./event-types";
+import { ListedEvent, listEventsAcrossCalendars } from "./all-calendars";
 import { getClientId } from "./utils";
 import { createGoogleClients } from "./google-clients";
 
@@ -44,7 +45,6 @@ export function getPeopleClient() {
   return people;
 }
 
-// Keyed by a hash of the access token, so a new sign-in or a token refresh looks the account up once.
 const getAccountIdForToken = withCache(async (tokenHash: string) => {
   void tokenHash;
   const response = await getPeopleClient().people.get({ resourceName: "people/me", personFields: "metadata" });
@@ -82,7 +82,7 @@ export function useGoogleAPIs() {
 export async function searchContacts(query?: string) {
   const peopleClient = getPeopleClient();
 
-  const [contactsResponse, otherContactsResponse] = await Promise.all([
+  const [contactsResponse, otherContactsResponse] = await Promise.allSettled([
     peopleClient.people.searchContacts({
       query: query ?? "",
       readMask: "names,emailAddresses,photos",
@@ -93,12 +93,22 @@ export async function searchContacts(query?: string) {
       query: query ?? "",
     }),
   ]);
-  const contacts = contactsResponse.data.results
-    ?.map((contact) => contact.person)
-    .filter(Boolean) as people_v1.Schema$Person[];
-  const otherContacts = otherContactsResponse.data.results
-    ?.map((contact) => contact.person)
-    .filter(Boolean) as people_v1.Schema$Person[];
+  const contacts =
+    contactsResponse.status === "fulfilled"
+      ? (contactsResponse.value.data.results
+          ?.map((contact) => contact.person)
+          .filter(Boolean) as people_v1.Schema$Person[])
+      : [];
+  const otherContacts =
+    otherContactsResponse.status === "fulfilled"
+      ? (otherContactsResponse.value.data.results
+          ?.map((contact) => contact.person)
+          .filter(Boolean) as people_v1.Schema$Person[])
+      : [];
+
+  if (contactsResponse.status === "rejected" && otherContactsResponse.status === "rejected") {
+    throw contactsResponse.reason;
+  }
 
   return [...(contacts ?? []), ...(otherContacts ?? [])];
 }
@@ -160,20 +170,44 @@ export function useCalendars() {
   );
 }
 
-export function useEvents(calendarId?: string | null) {
+/**
+ * Upcoming events of one calendar, or of every calendar in `allCalendarIds` when the All Calendars view is selected.
+ * `calendarsLoaded` tells the All Calendars view that `allCalendarIds` is final.
+ */
+export function useEvents(calendarId?: string | null, allCalendarIds: string[] = [], calendarsLoaded = true) {
   const { showBirthdays } = getPreferenceValues<Preferences.ListEvents>();
+  const isAllCalendars = isAllCalendarsView(calendarId);
 
   return useCachedPromise(
-    (calendarId?: string | null, showBirthdays?: boolean) =>
-      async ({ cursor }) => {
+    (calendarId?: string | null, showBirthdays?: boolean, allCalendarIds?: string[]) =>
+      async ({ cursor }): Promise<{ data: ListedEvent[]; hasMore: boolean; cursor: unknown }> => {
         const calendar = getCalendarClient();
+
+        if (isAllCalendarsView(calendarId)) {
+          return listEventsAcrossCalendars(
+            allCalendarIds ?? [],
+            async (id, timeMin, pageToken) => {
+              const response = await calendar.events.list({
+                calendarId: id,
+                timeMin,
+                maxResults: 50,
+                singleEvents: true,
+                orderBy: "startTime",
+                eventTypes: resolveEventTypesForList({ calendarId: id, showBirthdays: !!showBirthdays }),
+                pageToken,
+              });
+              return { items: response.data.items ?? [], nextPageToken: response.data.nextPageToken };
+            },
+            cursor,
+          );
+        }
+
         const resolvedCalendarId = resolveCalendarIdForEventsList(calendarId);
         const eventTypes = resolveEventTypesForList({
           calendarId,
           showBirthdays: !!showBirthdays,
         });
 
-        // Get recurring events and expanded instances in parallel
         const [recurringResponse, instancesResponse] = await Promise.all([
           calendar.events.list({
             calendarId: resolvedCalendarId,
@@ -194,7 +228,6 @@ export function useEvents(calendarId?: string | null) {
           }),
         ]);
 
-        // Create a map of recurring event rules
         const recurringRules = new Map(
           recurringResponse.data.items?.map((event) => [
             event.id,
@@ -212,7 +245,7 @@ export function useEvents(calendarId?: string | null) {
 
           return {
             ...event,
-            recurrence: recurringInfo?.recurrence, // RRULE string
+            recurrence: recurringInfo?.recurrence,
             isRecurring: !!recurringInfo,
           };
         });
@@ -228,9 +261,12 @@ export function useEvents(calendarId?: string | null) {
           cursor: nextCursor,
         };
       },
-    [calendarId, showBirthdays],
+    [calendarId, showBirthdays, isAllCalendars ? allCalendarIds : []],
     {
       keepPreviousData: true,
+      // Wait for the calendar list before loading the All Calendars view. Once it's loaded, an empty list still runs
+      // and returns no events, so hiding every calendar clears the old ones.
+      execute: !isAllCalendars || calendarsLoaded,
     },
   );
 }

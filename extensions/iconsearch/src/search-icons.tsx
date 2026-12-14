@@ -17,10 +17,11 @@ import {
 } from "@raycast/api";
 import {
   beginSignIn,
-  clearSession,
   getCachedAccess,
   getSessionToken,
   refreshAccess,
+  reopenSignIn,
+  resumeSignIn,
   signOut,
 } from "./auth";
 import { IconSearchApiError, formatSourceSet, searchIcons } from "./api";
@@ -63,6 +64,8 @@ type SessionState = {
 
 type FileClipboardMode = "copy" | "paste";
 
+type ResultsAction = { title: string; icon: Icon; onAction: () => void };
+
 type ColorChoice = "currentColor" | "custom" | `#${string}`;
 
 const DEFAULT_CUSTOMIZATION: IconCustomization = {
@@ -74,7 +77,7 @@ const LIST_THUMBNAIL_CUSTOMIZATION: IconCustomization = {
   color: "currentColor",
 };
 const LIST_PREVIEW_CUSTOMIZATION: IconCustomization = {
-  size: 160,
+  size: 96,
   color: "currentColor",
 };
 const SIZE_OPTIONS = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256] as const;
@@ -117,12 +120,6 @@ const LOCAL_PREVIEW_LIBRARIES = new Set([
   "bootstrap-icons",
   "patternfly-icons",
 ]);
-const STARTER_LIBRARY_ROTATION = [
-  "lucide",
-  "heroicons",
-  "tabler",
-  "ph",
-] as const;
 const BUILT_IN_STARTER_ICONS: IconSearchIcon[] = [
   createBuiltInStarterIcon({
     library: "lucide-icons",
@@ -250,34 +247,43 @@ const BUILT_IN_STARTER_ICONS: IconSearchIcon[] = [
 export default function Command() {
   const preferences = getPreferenceValues<Preferences>();
   const defaultFormat = normalizeOutputFormat(preferences.defaultFormat);
+  const initialStyle = normalizeSearchStyle(preferences.defaultStyle);
   const [session, setSession] = useState<SessionState>({ token: "" });
   const [query, setQuery] = useState("");
   const [library, setLibrary] = useState("all");
-  const [style, setStyle] = useState<SearchStyle>(
-    normalizeSearchStyle(preferences.defaultStyle),
-  );
+  const [style, setStyle] = useState<SearchStyle>(initialStyle);
   const [outputFormat, setOutputFormat] = useState<OutputFormat>(defaultFormat);
   const [quickSize, setQuickSize] = useState(DEFAULT_CUSTOMIZATION.size);
   const [quickColor, setQuickColor] = useState(DEFAULT_CUSTOMIZATION.color);
   const [icons, setIcons] = useState<IconSearchIcon[]>([]);
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(0);
+  const [pagination, setPagination] = useState<{
+    searchKey: string;
+    page: number;
+    totalPages: number;
+    total: number;
+  }>();
   const [sourceSets, setSourceSets] = useState<SourceSetOption[]>([]);
   const [recent, setRecent] = useState<IconSearchIcon[]>([]);
   const [favorites, setFavorites] = useState<IconSearchIcon[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isConnecting, setIsConnecting] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [error, setError] = useState("");
   const requestRef = useRef(0);
   const searchAbortRef = useRef<AbortController | null>(null);
-  const iconCountRef = useRef(0);
+  const connectingRef = useRef(false);
 
   const classes = (preferences.tailwindClasses || "w-5 h-5").trim();
   const customization = useMemo<IconCustomization>(
     () => ({ size: quickSize, color: quickColor }),
     [quickColor, quickSize],
   );
-  const hasMore = Boolean(session.token && page < totalPages && !isLoadingMore);
+  const searchKey = JSON.stringify([query.trim(), library, style]);
+  const currentPage =
+    pagination?.searchKey === searchKey ? pagination : undefined;
+  const hasMore = Boolean(
+    currentPage && currentPage.page < currentPage.totalPages,
+  );
   const favoriteIds = useMemo(
     () => new Set(favorites.map((icon) => icon.id)),
     [favorites],
@@ -285,10 +291,8 @@ export default function Command() {
   const showingStarterSections = Boolean(
     session.token && !query.trim() && library === "all",
   );
-
-  useEffect(() => {
-    iconCountRef.current = icons.length;
-  }, [icons.length]);
+  const visibleIcons =
+    currentPage || (!pagination && showingStarterSections) ? icons : [];
 
   const loadSession = useCallback(async () => {
     const [
@@ -312,7 +316,7 @@ export default function Command() {
 
     const hasFreshStarterCache =
       token &&
-      style === "all" &&
+      initialStyle === "all" &&
       cachedStarter.length > 0 &&
       Date.now() - starterCachedAt < STARTER_CACHE_TTL_MS;
     const initialStarterIcons = hasFreshStarterCache
@@ -321,15 +325,12 @@ export default function Command() {
         ? BUILT_IN_STARTER_ICONS
         : [];
     if (initialStarterIcons.length > 0) {
-      iconCountRef.current = initialStarterIcons.length;
-      setIcons(initialStarterIcons);
-      setPage(1);
-      setTotalPages(1);
+      setIcons(mergeIcons([], initialStarterIcons));
     }
     setIsLoading(false);
 
     if (token) {
-      void refreshAccess().then((nextSession) => {
+      void refreshAccess(token).then((nextSession) => {
         setSession((current) =>
           current.token === token ? nextSession : current,
         );
@@ -339,34 +340,55 @@ export default function Command() {
     setFavorites,
     setIcons,
     setIsLoading,
-    setPage,
     setRecent,
     setSession,
-    setTotalPages,
-    style,
+    initialStyle,
   ]);
+
+  const connect = useCallback(async (resume = false) => {
+    if (connectingRef.current) return;
+    connectingRef.current = true;
+    setIsConnecting(true);
+    setError("");
+    try {
+      const nextSession = await (resume ? resumeSignIn() : beginSignIn());
+      if (nextSession) setSession(nextSession);
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Could not connect IconSearch.",
+      );
+    } finally {
+      connectingRef.current = false;
+      setIsConnecting(false);
+    }
+  }, []);
 
   useEffect(() => {
     const timeout = setTimeout(() => {
-      void loadSession();
+      void loadSession()
+        .then(async () => {
+          if (!(await getSessionToken())) await connect(true);
+        })
+        .catch(() => {
+          setIsLoading(false);
+          setError(
+            "Could not read the IconSearch session. Try connecting again.",
+          );
+        });
     }, 0);
     return () => clearTimeout(timeout);
-  }, [loadSession]);
-
-  const clearAuthenticatedState = useCallback(async () => {
-    await clearSession();
-    setSession({ token: "" });
-    setIcons([]);
-    setTotalPages(0);
-    setError("Your IconSearch session expired. Connect again to continue.");
-  }, [setError, setIcons, setSession, setTotalPages]);
+  }, [connect, loadSession]);
 
   const loadPage = useCallback(
     async (nextPage: number, append: boolean) => {
-      if (!session.token) return;
+      if (!session.token || (append && searchAbortRef.current)) return;
       if (query.trim().length === 1 && library === "all") {
         setIcons([]);
-        setTotalPages(0);
+        setPagination(undefined);
+        setIsLoading(false);
+        setIsLoadingMore(false);
         setError("");
         return;
       }
@@ -376,39 +398,31 @@ export default function Command() {
       const controller = new AbortController();
       searchAbortRef.current = controller;
 
-      if (append || iconCountRef.current > 0) setIsLoadingMore(true);
-      else setIsLoading(true);
+      setIsLoading(!append);
+      setIsLoadingMore(append);
       setError("");
 
       try {
-        const result =
-          !append && isStarterPopularQuery(query, library)
-            ? await searchStarterPopularIcons({
-                token: session.token,
-                style,
-                signal: controller.signal,
-              })
-            : await searchIcons({
-                token: session.token,
-                query,
-                sourceSet: library,
-                style,
-                page: nextPage,
-                signal: controller.signal,
-              });
+        const result = await searchIcons({
+          token: session.token,
+          query,
+          sourceSet: library,
+          style,
+          page: nextPage,
+          signal: controller.signal,
+        });
 
-        if (requestId !== requestRef.current) return;
-        setIcons((current) =>
-          append ? mergeIcons(current, result.icons) : result.icons,
-        );
-        setPage(result.page);
-        setTotalPages(result.totalPages);
+        if (controller.signal.aborted || requestId !== requestRef.current)
+          return;
+        setIcons((current) => mergeIcons(append ? current : [], result.icons));
+        setPagination({
+          searchKey,
+          page: result.page,
+          totalPages: result.totalPages,
+          total: result.total,
+        });
         if (result.sourceSets.length > 0) setSourceSets(result.sourceSets);
-        if (
-          !append &&
-          isStarterPopularQuery(query, library) &&
-          style === "all"
-        ) {
+        if (!append && !query.trim() && library === "all" && style === "all") {
           void Promise.all([
             writeJson(STARTER_CACHE_KEY, result.icons),
             writeJson(STARTER_CACHE_TIME_KEY, Date.now()),
@@ -419,35 +433,53 @@ export default function Command() {
         if (requestId !== requestRef.current) return;
         if (
           searchError instanceof IconSearchApiError &&
-          (searchError.status === 401 || searchError.status === 403)
+          searchError.status === 401
         ) {
-          await clearAuthenticatedState();
-          return;
+          const checkedSession = await refreshAccess(session.token);
+          if (controller.signal.aborted || requestId !== requestRef.current)
+            return;
+          if (!checkedSession.token) {
+            setSession((current) =>
+              current.token === session.token ? checkedSession : current,
+            );
+            setIcons([]);
+            setPagination(undefined);
+            setError(
+              "Your IconSearch session expired. Connect again to continue.",
+            );
+            return;
+          }
         }
-        setError(
+        const message =
           searchError instanceof Error
             ? searchError.message
-            : "Could not search IconSearch.",
-        );
+            : "Could not search IconSearch.";
+        setError(message);
+        if (append) {
+          void showToast({
+            style: Toast.Style.Failure,
+            title: "Could not load more icons",
+            message,
+          });
+        }
       } finally {
         if (requestId === requestRef.current) {
           setIsLoading(false);
           setIsLoadingMore(false);
+          searchAbortRef.current = null;
         }
       }
     },
     [
-      clearAuthenticatedState,
       library,
       query,
+      searchKey,
       session.token,
       setError,
       setSourceSets,
       setIcons,
       setIsLoading,
       setIsLoadingMore,
-      setPage,
-      setTotalPages,
       style,
     ],
   );
@@ -459,21 +491,20 @@ export default function Command() {
     const timeout = setTimeout(() => {
       void loadPage(1, false);
     }, delay);
-    return () => clearTimeout(timeout);
+    return () => {
+      clearTimeout(timeout);
+      searchAbortRef.current?.abort();
+      searchAbortRef.current = null;
+    };
   }, [library, loadPage, query, session.token]);
 
-  const connect = useCallback(async () => {
-    const nextSession = await beginSignIn();
-    setSession(nextSession);
-    setError("");
-  }, [setError, setSession]);
-
   const disconnect = useCallback(async () => {
+    searchAbortRef.current?.abort();
     await signOut();
     setSession({ token: "" });
     setIcons([]);
-    setTotalPages(0);
-  }, [setIcons, setSession, setTotalPages]);
+    setPagination(undefined);
+  }, [setIcons, setSession]);
 
   const rememberIcon = useCallback(
     async (icon: IconSearchIcon) => {
@@ -506,6 +537,28 @@ export default function Command() {
     [setFavorites],
   );
 
+  const loadMore = () => {
+    if (hasMore && currentPage && !isLoading && !isLoadingMore) {
+      void loadPage(currentPage.page + 1, true);
+    }
+  };
+  const resultsAction: ResultsAction | undefined =
+    isLoading || isLoadingMore
+      ? undefined
+      : hasMore
+        ? {
+            title: error ? "Retry Loading More Icons" : "Load More Icons",
+            icon: error ? Icon.ArrowClockwise : Icon.ArrowDown,
+            onAction: loadMore,
+          }
+        : error && !currentPage
+          ? {
+              title: "Retry Search",
+              icon: Icon.ArrowClockwise,
+              onAction: () => void loadPage(1, false),
+            }
+          : undefined;
+
   const sharedActions = {
     classes,
     outputFormat,
@@ -513,6 +566,7 @@ export default function Command() {
     rememberIcon,
     toggleFavorite,
     disconnect,
+    resultsAction,
   };
 
   if (!session.token) {
@@ -520,15 +574,26 @@ export default function Command() {
       <List
         key="signed-out"
         navigationTitle="IconSearch"
-        isLoading={isLoading}
+        isLoading={isLoading || isConnecting}
         searchBarPlaceholder="Sign in or create a free IconSearch account"
-        actions={<AuthActions connect={connect} />}
+        actions={<AuthActions connect={connect} isConnecting={isConnecting} />}
       >
         <List.EmptyView
           icon={Icon.PersonCircle}
-          title="Sign in or create an account"
-          description={`Connect a free IconSearch account to search ${SEARCHABLE_ICON_COUNT.toLocaleString("en-US")} icons.`}
-          actions={<AuthActions connect={connect} />}
+          title={
+            isConnecting
+              ? "Waiting for account approval"
+              : "Sign in or create an account"
+          }
+          description={
+            error ||
+            (isConnecting
+              ? "Approve the connection in your browser. If you closed the tab, use Reopen Approval Link."
+              : `Connect a free IconSearch account to search ${SEARCHABLE_ICON_COUNT.toLocaleString("en-US")} icons.`)
+          }
+          actions={
+            <AuthActions connect={connect} isConnecting={isConnecting} />
+          }
         />
       </List>
     );
@@ -538,16 +603,16 @@ export default function Command() {
     <List
       key="signed-in"
       navigationTitle="IconSearch"
-      isLoading={isLoading && icons.length === 0}
+      isLoading={isLoading || isLoadingMore}
       isShowingDetail
       searchBarPlaceholder="Search icons, e.g. home, arrow, github"
       searchText={query}
       filtering={false}
       onSearchTextChange={setQuery}
       pagination={{
-        hasMore,
+        hasMore: hasMore && !isLoading && !error,
+        onLoadMore: loadMore,
         pageSize: PAGE_SIZE,
-        onLoadMore: () => void loadPage(page + 1, true),
       }}
       searchBarAccessory={
         <FilterDropdown
@@ -606,7 +671,7 @@ export default function Command() {
       ) : null}
 
       {showingStarterSections && recent.length > 0 ? (
-        <List.Section title="Recent" subtitle={`${recent.length} local picks`}>
+        <List.Section title="Recently Used">
           {recent.map((icon) => (
             <IconItem
               key={`recent-${icon.id}`}
@@ -619,8 +684,14 @@ export default function Command() {
         </List.Section>
       ) : null}
 
-      <List.Section title={query.trim() ? "Results" : "Popular"}>
-        {icons.map((icon) => (
+      <List.Section
+        title={query.trim() || library !== "all" ? "Results" : "Popular"}
+        subtitle={
+          currentPage &&
+          `${visibleIcons.length.toLocaleString()} of ${currentPage.total.toLocaleString()}`
+        }
+      >
+        {visibleIcons.map((icon) => (
           <IconItem
             key={`result-${icon.id}`}
             itemId={`result:${icon.id}`}
@@ -634,14 +705,38 @@ export default function Command() {
   );
 }
 
-function AuthActions({ connect }: { connect: () => Promise<void> }) {
+function AuthActions({
+  connect,
+  isConnecting,
+}: {
+  connect: () => Promise<void>;
+  isConnecting: boolean;
+}) {
   return (
     <ActionPanel>
-      <Action
-        title="Sign in or Create Account"
-        icon={Icon.Key}
-        onAction={() => void connect()}
-      />
+      {isConnecting ? (
+        <Action
+          title="Reopen Approval Link"
+          icon={Icon.ArrowClockwise}
+          onAction={async () => {
+            try {
+              await reopenSignIn();
+            } catch (error) {
+              await showToast({
+                style: Toast.Style.Failure,
+                title: "Could not reopen approval link",
+                message: error instanceof Error ? error.message : undefined,
+              });
+            }
+          }}
+        />
+      ) : (
+        <Action
+          title="Sign in or Create Account"
+          icon={Icon.Key}
+          onAction={() => void connect()}
+        />
+      )}
       <Action.OpenInBrowser title="Open IconSearch" url={API_BASE} />
     </ActionPanel>
   );
@@ -689,12 +784,12 @@ function FilterDropdown({
 
   return (
     <List.Dropdown
-      tooltip="Filters, Size, and Color"
+      tooltip="Library, Style, Size, Color, and Output"
       value={summaryValue}
       onChange={handleChange}
     >
       <List.Dropdown.Item
-        title={formatToolbarSummary(library, size, color)}
+        title={formatToolbarSummary(library, style, size, color)}
         value={summaryValue}
         icon={Icon.Filter}
       />
@@ -774,6 +869,7 @@ function IconItem({
   rememberIcon,
   toggleFavorite,
   disconnect,
+  resultsAction,
 }: {
   itemId: string;
   icon: IconSearchIcon;
@@ -784,6 +880,7 @@ function IconItem({
   rememberIcon: (icon: IconSearchIcon) => Promise<void>;
   toggleFavorite: (icon: IconSearchIcon) => Promise<void>;
   disconnect: () => Promise<void>;
+  resultsAction?: ResultsAction;
 }) {
   return (
     <List.Item
@@ -807,12 +904,6 @@ function IconItem({
                 title="Library"
                 text={icon.libraryName}
               />
-              {icon.npmPackage ? (
-                <List.Item.Detail.Metadata.Label
-                  title="Package"
-                  text={icon.npmPackage}
-                />
-              ) : null}
               {icon.license ? (
                 <List.Item.Detail.Metadata.Label
                   title="License"
@@ -824,25 +915,15 @@ function IconItem({
                 text={
                   icon.commercialUseAllowed
                     ? "Allowed under license terms"
-                    : "Non-commercial only"
+                    : "Review license terms"
                 }
               />
-              <List.Item.Detail.Metadata.Label
-                title="Output"
-                text={
-                  icon.exportAllowed
-                    ? "Includes license notice"
-                    : "Preview only"
-                }
-              />
-              <List.Item.Detail.Metadata.Label
-                title="Size"
-                text={`${customization.size} px`}
-              />
-              <List.Item.Detail.Metadata.Label
-                title="Color"
-                text={formatColorLabel(customization.color)}
-              />
+              {!icon.exportAllowed && (
+                <List.Item.Detail.Metadata.Label
+                  title="Output"
+                  text="Preview only"
+                />
+              )}
             </List.Item.Detail.Metadata>
           }
         />
@@ -857,6 +938,7 @@ function IconItem({
           rememberIcon={rememberIcon}
           toggleFavorite={toggleFavorite}
           disconnect={disconnect}
+          resultsAction={resultsAction}
         />
       }
     />
@@ -871,6 +953,7 @@ function IconActions({
   rememberIcon,
   toggleFavorite,
   disconnect,
+  resultsAction,
   showPreviewAction = true,
   customization = DEFAULT_CUSTOMIZATION,
 }: {
@@ -881,6 +964,7 @@ function IconActions({
   rememberIcon: (icon: IconSearchIcon) => Promise<void>;
   toggleFavorite: (icon: IconSearchIcon) => Promise<void>;
   disconnect: () => Promise<void>;
+  resultsAction?: ResultsAction;
   showPreviewAction?: boolean;
   customization?: IconCustomization;
 }) {
@@ -961,6 +1045,12 @@ function IconActions({
           onAction={() => void toggleFavorite(icon)}
         />
       </ActionPanel.Section>
+
+      {resultsAction && (
+        <ActionPanel.Section title="Search Results">
+          <Action {...resultsAction} />
+        </ActionPanel.Section>
+      )}
 
       <ActionPanel.Section title="IconSearch Account">
         <Action.OpenInBrowser
@@ -1728,111 +1818,21 @@ function createBuiltInStarterIcon({
   };
 }
 
-async function searchStarterPopularIcons({
-  token,
-  style,
-  signal,
-}: {
-  token: string;
-  style: SearchStyle;
-  signal: AbortSignal;
-}) {
-  const settled = await Promise.allSettled(
-    STARTER_LIBRARY_ROTATION.map((library) =>
-      withTimeout(
-        searchIcons({
-          token,
-          query: "",
-          sourceSet: library,
-          style,
-          page: 1,
-          limit: 6,
-          signal,
-        }),
-        2_500,
-      ),
-    ),
-  );
-
-  const rejectedAuthError = settled.find(
-    (result) =>
-      result.status === "rejected" &&
-      result.reason instanceof IconSearchApiError &&
-      (result.reason.status === 401 || result.reason.status === 403),
-  );
-  if (rejectedAuthError?.status === "rejected") throw rejectedAuthError.reason;
-
-  const groups = settled.flatMap((result) =>
-    result.status === "fulfilled" ? [result.value.icons] : [],
-  );
-  const icons = interleaveIconGroups(groups).slice(0, PAGE_SIZE);
-
-  return {
-    icons,
-    total: icons.length,
-    page: 1,
-    totalPages: 1,
-    sourceSets: [],
-  };
-}
-
-function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const timeout = setTimeout(
-      () => reject(new Error("Icon library request timed out")),
-      timeoutMs,
-    );
-    promise.then(
-      (value) => {
-        clearTimeout(timeout);
-        resolve(value);
-      },
-      (error) => {
-        clearTimeout(timeout);
-        reject(error);
-      },
-    );
-  });
-}
-
-function isStarterPopularQuery(query: string, library: string): boolean {
-  return !query.trim() && library === "all";
-}
-
-function interleaveIconGroups(groups: IconSearchIcon[][]): IconSearchIcon[] {
-  const icons: IconSearchIcon[] = [];
-  const seen = new Set<string>();
-  const maxLength = Math.max(0, ...groups.map((group) => group.length));
-
-  for (let index = 0; index < maxLength; index += 1) {
-    for (const group of groups) {
-      const icon = group[index];
-      if (!icon || seen.has(icon.id)) continue;
-      seen.add(icon.id);
-      icons.push(icon);
-    }
-  }
-
-  return icons;
-}
-
 function getListPreviewMarkdown(
   icon: IconSearchIcon,
   customization: IconCustomization,
 ): string {
-  const lines = [
-    `![${escapeMarkdown(icon.displayName)}](${getCustomizedPreviewUrl(icon, { ...LIST_PREVIEW_CUSTOMIZATION, color: customization.color })})`,
-    "",
-    `# ${escapeMarkdown(icon.displayName)}`,
-    "",
-    `\`${escapeBackticks(icon.name)}\``,
-  ];
-
-  if (icon.reactUsage) {
-    lines.push("", "```tsx", icon.reactUsage, "```");
-  }
-
-  return lines.join("\n");
+  const preview = new URL(
+    getCustomizedPreviewUrl(icon, {
+      ...LIST_PREVIEW_CUSTOMIZATION,
+      color: customization.color,
+    }),
+  );
+  const displaySize = String(LIST_PREVIEW_CUSTOMIZATION.size);
+  preview.searchParams.set("raycast-width", displaySize);
+  preview.searchParams.set("raycast-height", displaySize);
+  const title = escapeMarkdown(icon.displayName);
+  return `**${title}**\n\n![${title}](${preview})`;
 }
 
 function getPreviewMarkdown(
@@ -1918,16 +1918,19 @@ function mergeIcons(
 
 function formatToolbarSummary(
   library: string,
+  style: SearchStyle,
   size: number,
   color: string,
 ): string {
   const colorLabel =
     color === "currentColor" ? "Original" : color.toUpperCase();
-  return `${formatCompactLibrary(library)} - ${size}px - ${colorLabel}`;
+  const filters = [formatCompactLibrary(library)];
+  if (style !== "all") filters.push(SEARCH_STYLE_LABELS[style]);
+  return [...filters, `${size}px`, colorLabel].join(" · ");
 }
 
 function formatCompactLibrary(library: string): string {
-  if (library === "all") return "All";
+  if (library === "all") return "All libraries";
   return formatSourceSet(library).replace(/\s+Icons$/, "");
 }
 

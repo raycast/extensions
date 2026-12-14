@@ -1,5 +1,5 @@
 import { Cache, getPreferenceValues } from "@raycast/api";
-import { createHmac } from "crypto";
+import { createHmac, randomUUID } from "crypto";
 import { readFile } from "fs/promises";
 import { basename } from "path";
 import {
@@ -26,10 +26,12 @@ import { buildObjectMetadata } from "./object-payload";
 import { extractCreatedObjectId, extractObjectIdFromLocationHeader } from "./create-response";
 import { isReadOnlyAccessProblem } from "./error-utils";
 import { getUploadMimeType } from "./save-input";
+import { parsePins, Pin, resolvePins } from "./pins";
 
 const API_BASE_URL = "https://api.mymind.com";
 const USER_AGENT = "raycast-mymind/2.0";
 const capabilityCache = new Cache({ namespace: "mymind-capabilities" });
+export const pinRevisionCache = new Cache({ namespace: "mymind-pin-revisions" });
 export const READ_ONLY_ACCESS_MESSAGE =
   "This key is read-only. Update the extension's Access Level or use a full-access key.";
 
@@ -37,10 +39,10 @@ type RequestOptions = {
   method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   query?: Record<string, string | number | boolean | Array<string | number | boolean> | undefined>;
   headers?: Record<string, string>;
-  body?: BodyInit | null;
+  body?: RequestInit["body"];
   json?: unknown;
   accept?: string;
-  redirect?: RequestRedirect;
+  redirect?: RequestInit["redirect"];
 };
 
 function isWriteMethod(method: RequestOptions["method"] | undefined): boolean {
@@ -138,7 +140,7 @@ function getPreferences(): ParsedPreferences {
   return PreferencesSchema.parse(getPreferenceValues<Preferences>());
 }
 
-function getCurrentAccessKeyScope(): string {
+export function getCurrentAccessKeyScope(): string {
   const { accessKeyId, accessKeySecret } = getPreferences();
   return getAccessKeyScope(accessKeyId, accessKeySecret);
 }
@@ -329,7 +331,7 @@ export async function listObjects(query?: {
   });
 
   const data = await response.json();
-  return Array.isArray(data) ? data.map(parseObject) : [];
+  return MyMindObjectSchema.array().parse(data);
 }
 
 export async function searchObjects(query: {
@@ -473,19 +475,38 @@ export async function uploadObjectFile(input: {
   };
 }
 
+export async function listPins(): Promise<Pin[]> {
+  const response = await request("/pins");
+  return parsePins(await response.json());
+}
+
+export function loadPinnedObjects(pins: Pin[]): Promise<MyMindObject[]> {
+  return resolvePins(pins, listObjects);
+}
+
+function invalidatePins(scope: string) {
+  pinRevisionCache.set(scope, randomUUID());
+}
+
 export async function pinObjectToTopOfMind(id: string, position?: number): Promise<void> {
+  const scope = getCurrentAccessKeyScope();
   await request(`/objects/${id}/pin`, {
     method: "POST",
     json: position === undefined ? {} : { position },
   });
+  invalidatePins(scope);
 }
 
 export async function unpinObjectFromTopOfMind(id: string): Promise<void> {
+  const scope = getCurrentAccessKeyScope();
   await request(`/objects/${id}/pin`, { method: "DELETE" });
+  invalidatePins(scope);
 }
 
 export async function deleteObject(id: string): Promise<void> {
+  const scope = getCurrentAccessKeyScope();
   await request(`/objects/${id}`, { method: "DELETE" });
+  invalidatePins(scope);
 }
 
 export async function createObjectNote(objectId: string, markdown: string): Promise<void> {

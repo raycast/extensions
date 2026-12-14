@@ -1,16 +1,9 @@
 # Similarweb
 
-Fetch Similarweb analytics, which include rankings, traffic trends, and audience insights for any website, and explore the locally stored history of your lookups.
+The Similarweb extension for Raycast is being retired. Live website lookups have ended.
 
-## Features
+## Save your snapshots
 
-- **Show Website Data**: Fetch website analytics for any domain or the active browser tab
-- **History**: Browse and manage previously fetched website snapshots stored locally
+Open **History**, select a snapshot, and choose **Copy Stored JSON**. Paste it into a file to keep it, and repeat for any other snapshots you want to save.
 
-## Data Source
-
-This extension fetches data from Similarweb's public API endpoints. No API key is required.
-
-## Storage
-
-Website snapshots are stored locally in Raycast's LocalStorage for quick access and offline browsing.
+When you are done, you can uninstall Similarweb from **Raycast Settings → Extensions**.
