@@ -1,5 +1,5 @@
-import { Action, ActionPanel, Color, Icon, Image, Widget } from "@raycast/api";
-import { useEffect, useRef, useState } from "react";
+import { Action, ActionPanel, Alert, Color, Icon, Image, Widget, confirmAlert } from "@raycast/api";
+import { useEffect, useState } from "react";
 import {
   MINUTE,
   Posture,
@@ -8,10 +8,9 @@ import {
   formatMinutes,
   hotTier,
   idleMs,
-  loadState,
+  mutate,
   readSettings,
   rollOver,
-  saveState,
   startOfDay,
   switchTo,
   update,
@@ -20,8 +19,9 @@ import {
 // The look: "Hot Seat", starring Bean. Bean's body is a mood ring: blue and content
 // on a cool seat, amber and side-eyeing as it warms, red and panicking (then on fire)
 // when overdue, mint when standing, gold for the goal. Away, Bean's gone and the chair
-// naps. Art lives in assets/bean-*.png (one outlined set for light and dark), drawn by
-// scripts/generate-icons.mjs.
+// naps. The goal ring has its own object, a magic beanstalk: the standing time you bank
+// is a bean you plant, and it sprouts, blooms, then grows through the clouds to the stars. Art lives in assets/bean-*.png
+// (one outlined set for light and dark).
 // ---------------------------------------------------------------------------
 
 /** The palette, matched to the glyph artwork. */
@@ -32,9 +32,22 @@ const INK = {
   mint: { light: "#11A36A", dark: "#3DD68C" },
   gold: { light: "#D9A400", dark: "#FFD43B" },
   mute: { light: "#8E8E93", dark: "#A1A1A6" },
+  blaze: { light: "#F2600C", dark: "#FF7A2E" },
+  rose: { light: "#E0338A", dark: "#FF5FAE" },
+  cosmic: { light: "#7C4DFF", dark: "#A58BFF" },
 } satisfies Record<string, Color.Dynamic>;
 
-type Glyph = "sit-cool" | "sit-warm" | `hot-${0 | 1 | 2 | 3}` | "leap" | "stand" | "goal" | "flag" | "away";
+type Glyph =
+  | "sit-cool"
+  | "sit-warm"
+  | `hot-${0 | 1 | 2 | 3}`
+  | "leap"
+  | "stand"
+  | "away"
+  | "goal"
+  | `stalk-${0 | 1 | 2 | 3}`
+  | "stalk-bloom"
+  | `stalk-up-${1 | 2 | 3}`;
 
 /** A full-colour glyph. Not tinted: the colour is in the art. */
 const glyph = (name: Glyph): Image => ({ source: `bean-${name}.png` });
@@ -60,7 +73,9 @@ const LINES = {
   goal: ["Goal! Legs win", "Goal smashed!", "That's the goal!"],
   bonus: ["Bonus round", "Show-off", "Overachiever"],
   away: ["Seat's empty", "Gone walkabout", "Chair's napping", "Out and about"],
-  done: ["Legs done today", "Goal crushed", "Legendary legs"],
+  done: ["In full bloom", "Goal crushed", "Blooming lovely"],
+  // Goal progress, by quarter.
+  stalk: ["Seed planted", "Sprouting", "Growing tall", "About to bloom"],
 };
 
 /** A stable pick from a pool: same seed, same line. */
@@ -135,40 +150,71 @@ function seatLook(s: State, stretch: number, remindMs: number, goalMs: number, s
   };
 }
 
-/** The goal ring's line: progress, a push near the end, a rotating cheer once it's done. */
-function goalLine(s: State, standingToday: number, goalMs: number) {
+/**
+ * The goal ring's beanstalk: four quarters of growth, a bloom at 100%, then through the clouds (150%),
+ * above them (200%) and up to the stars (300%).
+ */
+function goalLook(s: State, standingToday: number, goalMs: number) {
+  const ratio = standingToday / goalMs;
   const left = goalMs - standingToday;
-  if (left <= 0) return pick(LINES.done, startOfDay(s.since));
-  if (left <= 15 * MINUTE) return `${formatMinutes(left + MINUTE - 1)} to go!`;
-  return `of ${formatMinutes(goalMs)} stood`;
+  if (ratio < 1) {
+    const quarter = Math.min(3, Math.floor(ratio * 4)) as 0 | 1 | 2 | 3;
+    return {
+      glyph: `stalk-${quarter}` as Glyph,
+      color: INK.mint,
+      line: left <= 15 * MINUTE ? `${formatMinutes(left + MINUTE - 1)} to go!` : LINES.stalk[quarter],
+    };
+  }
+  if (ratio < 1.5)
+    return { glyph: "stalk-bloom" as Glyph, color: INK.gold, line: pick(LINES.done, startOfDay(s.since)) };
+  if (ratio < 2) return { glyph: "stalk-up-1" as Glyph, color: INK.blaze, line: "Above the clouds" };
+  if (ratio < 3) return { glyph: "stalk-up-2" as Glyph, color: INK.rose, line: "Sky-high stalk" };
+  return { glyph: "stalk-up-3" as Glyph, color: INK.cosmic, line: "Stalk to the stars" };
 }
 
 export default function SitStand() {
   const { goalMs, remindMs, afkMs } = readSettings();
 
   const [state, setState] = useState<State>();
-  const stateRef = useRef<State>(undefined);
+  const [failed, setFailed] = useState(false);
 
-  async function commit(next: State) {
-    stateRef.current = next;
-    setState(next);
-    await saveState(next);
+  /** Applies a change to the latest saved state; the card only updates once the save worked. */
+  async function apply(change: (s: State, now: number) => State) {
+    try {
+      setState(await mutate(change));
+      setFailed(false);
+    } catch (error) {
+      console.error("Standing Desk Buddy: couldn't save", error);
+      setFailed(true);
+    }
   }
 
+  const refresh = () => apply((s, now) => update(s, now, idleMs(), afkMs));
+
   useEffect(() => {
-    const tick = () => {
-      if (stateRef.current) commit(update(stateRef.current, Date.now(), idleMs(), afkMs));
-    };
-    loadState(Date.now()).then((s) => commit(update(s, Date.now(), idleMs(), afkMs)));
-    // Refresh every 15s so the rings and AFK detection stay current while the card is visible.
-    const id = setInterval(tick, 15_000);
+    refresh();
+    // Re-read storage every 15s: picks up the reminder's changes and keeps the rings and AFK detection current.
+    const id = setInterval(refresh, 15_000);
     return () => clearInterval(id);
   }, []);
 
+  const emptyState = failed ? (
+    <Widget.EmptyState title="Bean lost the seat" subtitle="Couldn't load your times. Press Enter to try again" />
+  ) : (
+    <Widget.EmptyState title="Standing Desk Buddy" subtitle="Checking the seat…" />
+  );
+
   if (!state) {
     return (
-      <Widget.Gauges isLoading>
-        <Widget.EmptyState title="Standing Desk Buddy" subtitle="Checking the seat…" />
+      <Widget.Gauges
+        isLoading={!failed}
+        actions={
+          <ActionPanel>
+            <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={refresh} />
+          </ActionPanel>
+        }
+      >
+        {emptyState}
       </Widget.Gauges>
     );
   }
@@ -178,19 +224,26 @@ export default function SitStand() {
   const standingToday = state.standingMs + (state.posture === "standing" ? stretch : 0);
   const sittingToday = state.sittingMs + (state.posture === "sitting" ? stretch : 0);
   const deskTime = standingToday + sittingToday;
-  const goalReached = standingToday >= goalMs;
   const seat = seatLook(state, stretch, remindMs, goalMs, standingToday);
+  const goal = goalLook(state, standingToday, goalMs);
 
-  async function setPosture(posture: Posture) {
-    const t = Date.now();
-    // Remember a stand-up that rescued you from an overdue sit, for the celebration line.
-    const escaped = posture === "standing" && state!.posture === "sitting" && t - state!.since >= remindMs;
-    await commit({ ...switchTo(rollOver(state!, t), posture, t), lastSeen: t, escaped });
+  function setPosture(posture: Posture) {
+    return apply((s, t) => {
+      // Remember a stand-up that rescued you from an overdue sit, for the celebration line.
+      const escaped = posture === "standing" && s.posture === "sitting" && t - s.since >= remindMs;
+      return { ...switchTo(rollOver(s, t), posture, t), lastSeen: t, escaped };
+    });
   }
 
   async function resetToday() {
-    const t = Date.now();
-    await commit({ ...state!, since: t, day: dayKey(t), standingMs: 0, sittingMs: 0, lastSeen: t });
+    const confirmed = await confirmAlert({
+      title: "Reset today's times?",
+      message: "Bean forgets today's sitting and standing. This can't be undone.",
+      icon: Icon.ArrowCounterClockwise,
+      primaryAction: { title: "Reset Today", style: Alert.ActionStyle.Destructive },
+    });
+    if (!confirmed) return;
+    await apply((s, t) => ({ ...s, since: t, day: dayKey(t), standingMs: 0, sittingMs: 0, lastSeen: t }));
   }
 
   const primary =
@@ -224,6 +277,7 @@ export default function SitStand() {
         </ActionPanel>
       }
     >
+      {emptyState}
       <Widget.Gauges.Item
         id="seat"
         title="The Seat"
@@ -237,13 +291,13 @@ export default function SitStand() {
       <Widget.Gauges.Item
         id="goal"
         title="Standing Goal"
-        icon={glyph(goalReached ? "goal" : "flag")}
+        icon={glyph(goal.glyph)}
         value={formatMinutes(standingToday)}
-        subtitle={goalLine(state, standingToday, goalMs)}
+        subtitle={goal.line}
         fraction={Math.min(1, standingToday / goalMs)}
-        color={goalReached ? INK.gold : INK.mint}
+        color={goal.color}
         tooltip={
-          `Stood ${formatMinutes(standingToday)} of ${formatMinutes(goalMs)}` +
+          `Stood ${formatMinutes(standingToday)} of ${formatMinutes(goalMs)} (${Math.floor((standingToday / goalMs) * 100)}%)` +
           (deskTime
             ? `, sat ${formatMinutes(sittingToday)} (${Math.round((sittingToday / deskTime) * 100)}% of desk time)`
             : "")

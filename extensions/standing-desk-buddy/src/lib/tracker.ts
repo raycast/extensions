@@ -18,8 +18,6 @@ export type State = {
   escaped?: boolean;
 };
 
-export type Preferences = { goalMinutes?: string; remindAfterMinutes?: string; afkAfterMinutes?: string };
-
 export const STORAGE_KEY = "state";
 export const MINUTE = 60_000;
 /** Idle below this means you're back at the keyboard. */
@@ -85,8 +83,9 @@ export function update(prev: State, now: number, idle: number, afkAfterMs: numbe
     }
   }
 
-  // Back at the keyboard after a real break: resume sitting.
-  if (s.posture === "away" && idle < ACTIVE_MS && now - s.since >= afkAfterMs) {
+  // Back at the keyboard after a real break: resume sitting. A sleep gap already proves
+  // you were away, so it only has to outlast the sleep threshold, not the idle setting.
+  if (s.posture === "away" && idle < ACTIVE_MS && now - s.since >= Math.min(afkAfterMs, SLEEP_GAP_MS)) {
     s = switchTo(s, "sitting", now);
   }
 
@@ -100,6 +99,18 @@ export async function loadState(now: number): Promise<State> {
 }
 
 export const saveState = (s: State) => LocalStorage.setItem(STORAGE_KEY, JSON.stringify(s));
+
+/**
+ * The one way to change the saved state: reads the latest copy from storage, applies
+ * `change`, and saves the result. The widget and the background reminder both write, so
+ * neither may save a copy it read earlier, or it would erase the other's change.
+ */
+export async function mutate(change: (s: State, now: number) => State): Promise<State> {
+  const now = Date.now();
+  const next = change(await loadState(now), now);
+  await saveState(next);
+  return next;
+}
 
 /** The user's preferences as milliseconds, with defaults for empty or invalid values. */
 export function readSettings() {

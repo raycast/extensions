@@ -1,6 +1,6 @@
 import { LaunchType, LocalStorage, environment, showHUD } from "@raycast/api";
 import { setTimeout } from "node:timers/promises";
-import { formatMinutes, hotTier, idleMs, loadState, readSettings, saveState, update } from "./lib/tracker";
+import { formatMinutes, hotTier, idleMs, mutate, readSettings, update } from "./lib/tracker";
 
 /** Which reminder was last shown, as `<since>:<tier>`, so each one is shown once per sitting stretch. */
 const REMINDED_KEY = "reminded";
@@ -30,13 +30,20 @@ async function longHUD(title: string) {
  * then again as each overdue tier kicks in.
  */
 export default async function StandReminder() {
-  const { remindMs, afkMs } = readSettings();
-  const now = Date.now();
-  const state = update(await loadState(now), now, idleMs(), afkMs);
-  await saveState(state);
-
-  const stretch = now - state.since;
   const manual = environment.launchType === LaunchType.UserInitiated;
+  try {
+    await remind(manual);
+  } catch (error) {
+    console.error("Stand-Up Reminder failed", error);
+    // A background run has no one to tell; a manual run gets a short explanation.
+    if (manual) await showHUD("Bean couldn't check the seat. Try again in a moment").catch(() => undefined);
+  }
+}
+
+async function remind(manual: boolean) {
+  const { remindMs, afkMs } = readSettings();
+  const state = await mutate((s, now) => update(s, now, idleMs(), afkMs));
+  const stretch = Date.now() - state.since;
 
   if (state.posture !== "sitting" || stretch < remindMs) {
     if (manual) {
