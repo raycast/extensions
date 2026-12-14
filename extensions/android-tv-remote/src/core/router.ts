@@ -831,110 +831,171 @@ export function formatDuration(totalSeconds: number): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
+const activeVolumePresetNonceByTv = new Map<string, number>();
+const activeVolumePresetQueueByTv = new Map<string, Promise<unknown>>();
+
 export async function setTvVolumePercent(
   percent: number,
   targetTv?: UnifiedDeviceRecord,
   existingClient?: AtvRemoteClient | null
-): Promise<{ tv: UnifiedDeviceRecord; percent: number; volumeLevel?: number; volumeMax?: number; method: string }> {
+): Promise<{
+  tv: UnifiedDeviceRecord;
+  percent: number;
+  volumeLevel?: number;
+  volumeMax?: number;
+  method: string;
+  superseded?: boolean;
+}> {
   const tv = targetTv ?? (await requireActiveTv());
   const clamped = Math.max(0, Math.min(100, Math.round(percent)));
   const prefs = getPreferenceValues<Preferences>();
   const adbPath = resolveAdbBinaryPath(prefs.adbPath);
 
-  if (adbPath && tv.endpoints.adbPort) {
-    try {
-      const res = await setVolumePercentViaAdb(adbPath, tv.endpoints.ip, tv.endpoints.adbPort, clamped);
-      return {
-        tv,
-        percent: res.percent,
-        volumeLevel: res.level,
-        volumeMax: res.max,
-        method: "Wireless ADB",
-      };
-    } catch {
-      // Fall through to CastV2 / Remote v2 stepping
-    }
-  }
+  const presetNonce = (activeVolumePresetNonceByTv.get(tv.id) ?? 0) + 1;
+  activeVolumePresetNonceByTv.set(tv.id, presetNonce);
 
-  const beforeLevel = existingClient?.isConnected ? existingClient.state.volumeLevel : undefined;
-  const knownMax = existingClient?.isConnected ? existingClient.state.volumeMax : undefined;
-
-  const cast = new CastV2Client(tv.endpoints.ip, tv.endpoints.castPort);
-  let castSucceeded = false;
-  try {
-    await cast.setVolume(clamped / 100);
-    castSucceeded = true;
-  } catch {
-    // Fall through to Remote v2 stepping if connected
-  } finally {
-    cast.disconnect();
-  }
-
-  if (existingClient?.isConnected && knownMax && knownMax > 0) {
-    const targetStep = Math.max(0, Math.min(knownMax, Math.round((clamped / 100) * knownMax)));
-
-    if (castSucceeded) {
-      await new Promise<void>((resolve) => {
-        if (existingClient.state.volumeLevel === targetStep) {
-          resolve();
-          return;
-        }
-        const onVol = () => {
-          if (existingClient.state.volumeLevel === targetStep || existingClient.state.volumeLevel !== beforeLevel) {
-            clearTimeout(timer);
-            existingClient.removeListener("volumeState", onVol);
-            resolve();
-          }
-        };
-        const timer = setTimeout(() => {
-          existingClient.removeListener("volumeState", onVol);
-          resolve();
-        }, 260);
-        existingClient.on("volumeState", onVol);
-      });
-
-      if (
-        existingClient.state.volumeLevel !== undefined &&
-        (existingClient.state.volumeLevel === targetStep || existingClient.state.volumeLevel !== beforeLevel)
-      ) {
+  const prevQueue = activeVolumePresetQueueByTv.get(tv.id) ?? Promise.resolve();
+  const run = prevQueue
+    .catch(() => undefined)
+    .then(async () => {
+      if (activeVolumePresetNonceByTv.get(tv.id) !== presetNonce) {
         return {
           tv,
-          percent: Math.round((existingClient.state.volumeLevel / knownMax) * 100),
-          volumeLevel: existingClient.state.volumeLevel,
-          volumeMax: knownMax,
-          method: "Cast Volume",
+          percent: clamped,
+          method: "Superseded",
+          superseded: true,
         };
       }
-    }
 
-    if (beforeLevel !== undefined) {
-      const steps = Math.min(35, Math.abs(targetStep - beforeLevel));
-      const stepAction: RemoteActionName = targetStep > beforeLevel ? "volume_up" : "volume_down";
-      for (let i = 0; i < steps; i++) {
-        if (existingClient.state.volumeLevel === targetStep) break;
-        await existingClient.sendAction(stepAction);
-        if (i < steps - 1) {
-          await new Promise((r) => setTimeout(r, 50));
+      if (adbPath && tv.endpoints.adbPort) {
+        try {
+          const res = await setVolumePercentViaAdb(adbPath, tv.endpoints.ip, tv.endpoints.adbPort, clamped);
+          return {
+            tv,
+            percent: res.percent,
+            volumeLevel: res.level,
+            volumeMax: res.max,
+            method: "Wireless ADB",
+          };
+        } catch {
+          // Fall through to CastV2 / Remote v2 stepping
         }
       }
-      const finalLevel = existingClient.state.volumeLevel ?? targetStep;
-      return {
-        tv,
-        percent: Math.round((finalLevel / knownMax) * 100),
-        volumeLevel: finalLevel,
-        volumeMax: knownMax,
-        method: "Remote v2 Step",
-      };
+
+      const beforeLevel = existingClient?.isConnected ? existingClient.state.volumeLevel : undefined;
+      const knownMax = existingClient?.isConnected ? existingClient.state.volumeMax : undefined;
+
+      const cast = new CastV2Client(tv.endpoints.ip, tv.endpoints.castPort);
+      let castSucceeded = false;
+      try {
+        await cast.setVolume(clamped / 100);
+        castSucceeded = true;
+      } catch {
+        // Fall through to Remote v2 stepping if connected
+      } finally {
+        cast.disconnect();
+      }
+
+      if (existingClient?.isConnected && knownMax && knownMax > 0) {
+        const targetStep = Math.max(0, Math.min(knownMax, Math.round((clamped / 100) * knownMax)));
+
+        if (castSucceeded) {
+          await new Promise<void>((resolve) => {
+            if (
+              existingClient.state.volumeLevel === targetStep ||
+              activeVolumePresetNonceByTv.get(tv.id) !== presetNonce
+            ) {
+              resolve();
+              return;
+            }
+            const onVol = () => {
+              if (
+                existingClient.state.volumeLevel === targetStep ||
+                existingClient.state.volumeLevel !== beforeLevel ||
+                activeVolumePresetNonceByTv.get(tv.id) !== presetNonce
+              ) {
+                clearTimeout(timer);
+                existingClient.removeListener("volumeState", onVol);
+                resolve();
+              }
+            };
+            const timer = setTimeout(() => {
+              existingClient.removeListener("volumeState", onVol);
+              resolve();
+            }, 260);
+            existingClient.on("volumeState", onVol);
+          });
+
+          if (
+            existingClient.state.volumeLevel !== undefined &&
+            (existingClient.state.volumeLevel === targetStep || existingClient.state.volumeLevel !== beforeLevel)
+          ) {
+            return {
+              tv,
+              percent: Math.round((existingClient.state.volumeLevel / knownMax) * 100),
+              volumeLevel: existingClient.state.volumeLevel,
+              volumeMax: knownMax,
+              method: "Cast Volume",
+              superseded: activeVolumePresetNonceByTv.get(tv.id) !== presetNonce,
+            };
+          }
+        }
+
+        if (beforeLevel !== undefined) {
+          const steps = Math.min(35, Math.abs(targetStep - beforeLevel));
+          const stepAction: RemoteActionName = targetStep > beforeLevel ? "volume_up" : "volume_down";
+          for (let i = 0; i < steps; i++) {
+            if (activeVolumePresetNonceByTv.get(tv.id) !== presetNonce) {
+              const curLevel = existingClient.state.volumeLevel ?? beforeLevel;
+              return {
+                tv,
+                percent: Math.round((curLevel / knownMax) * 100),
+                volumeLevel: curLevel,
+                volumeMax: knownMax,
+                method: "Remote v2 Step",
+                superseded: true,
+              };
+            }
+            if (existingClient.state.volumeLevel === targetStep) break;
+            await existingClient.sendAction(stepAction);
+            if (i < steps - 1) {
+              await new Promise((r) => setTimeout(r, 50));
+            }
+          }
+          const finalLevel = existingClient.state.volumeLevel ?? targetStep;
+          return {
+            tv,
+            percent: Math.round((finalLevel / knownMax) * 100),
+            volumeLevel: finalLevel,
+            volumeMax: knownMax,
+            method: "Remote v2 Step",
+            superseded: activeVolumePresetNonceByTv.get(tv.id) !== presetNonce,
+          };
+        }
+      }
+
+      if (castSucceeded) {
+        return {
+          tv,
+          percent: clamped,
+          method: "Cast Volume",
+          superseded: activeVolumePresetNonceByTv.get(tv.id) !== presetNonce,
+        };
+      }
+
+      throw new Error(
+        `Could not set volume on ${tv.name}. Make sure the TV is awake or pair Wireless ADB for direct volume control.`
+      );
+    });
+
+  activeVolumePresetQueueByTv.set(tv.id, run);
+  try {
+    return await run;
+  } finally {
+    if (activeVolumePresetQueueByTv.get(tv.id) === run) {
+      activeVolumePresetQueueByTv.delete(tv.id);
     }
   }
-
-  if (castSucceeded) {
-    return { tv, percent: clamped, method: "Cast Volume" };
-  }
-
-  throw new Error(
-    `Could not set volume on ${tv.name}. Make sure the TV is awake or pair Wireless ADB for direct volume control.`
-  );
 }
 
 function isCustomPlayerApp(packageName?: string): boolean {

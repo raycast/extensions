@@ -27,23 +27,17 @@ import { AtvRemoteClient, LiveTvRemoteState } from "./protocols/remote-v2/remote
 
 export default function TypeTextCommand() {
   const { data: tv, isLoading, error, revalidate } = usePromise(resolveActiveTv, []);
+  const { data: recentTexts = [], revalidate: revalidateRecentTexts } = usePromise(listRecentTypedTexts, []);
   const [text, setText] = useState("");
   const [maskInput, setMaskInput] = useState(false);
   const [submitEnterAfter, setSubmitEnterAfter] = useState(false);
   const [liveSync, setLiveSync] = useState(true);
-  const [recentTexts, setRecentTexts] = useState<string[]>([]);
   const [liveState, setLiveState] = useState<LiveTvRemoteState | undefined>();
 
   const clientRef = useRef<AtvRemoteClient | null>(null);
   const syncTimerRef = useRef<NodeJS.Timeout | null>(null);
   const lastLiveSentRef = useRef("");
   const suppressLiveSyncRef = useRef(false);
-
-  useEffect(() => {
-    listRecentTypedTexts()
-      .then(setRecentTexts)
-      .catch(() => undefined);
-  }, []);
 
   useEffect(() => {
     if (!tv) return;
@@ -100,10 +94,18 @@ export default function TypeTextCommand() {
       return;
     }
 
+    const expectedFieldCounter = liveState.fieldCounter;
     syncTimerRef.current = setTimeout(async () => {
       try {
         const client = clientRef.current;
-        if (!client || !client.isConnected || !client.state.imeActive) return;
+        if (
+          !client ||
+          !client.isConnected ||
+          !client.state.imeActive ||
+          client.state.fieldCounter !== expectedFieldCounter
+        ) {
+          return;
+        }
         await client.sendText(text, "replace");
         lastLiveSentRef.current = text;
       } catch {
@@ -147,8 +149,8 @@ export default function TypeTextCommand() {
           targetTv: tv,
         });
         if (!opts?.skipHistory && !maskInput) {
-          const updated = await recordRecentTypedText(payload);
-          setRecentTexts(updated);
+          await recordRecentTypedText(payload);
+          await revalidateRecentTexts();
         }
         suppressLiveSyncRef.current = true;
         lastLiveSentRef.current = "";
@@ -160,7 +162,7 @@ export default function TypeTextCommand() {
         await showFailureToast(err, { title: "Text delivery failed" });
       }
     },
-    [maskInput, tv]
+    [maskInput, revalidateRecentTexts, tv]
   );
 
   const handlePasteClipboard = useCallback(async () => {
@@ -200,6 +202,37 @@ export default function TypeTextCommand() {
     }
   }, [tv]);
 
+  const handleBackspaceTv = useCallback(async () => {
+    if (!tv) return;
+    if (syncTimerRef.current) {
+      clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = null;
+    }
+    let client = clientRef.current;
+    let ownClient = false;
+    try {
+      if (!client || !client.isConnected) {
+        client = (await connectResilientRemote(tv, 1200)).client;
+        ownClient = true;
+      }
+      await client.sendAction("backspace");
+      const chars = [...text];
+      if (chars.length > 0) {
+        chars.pop();
+        const nextDraft = chars.join("");
+        suppressLiveSyncRef.current = true;
+        lastLiveSentRef.current = nextDraft;
+        setText(nextDraft);
+      }
+    } catch (err) {
+      await showFailureToast(err, { title: "Backspace failed" });
+    } finally {
+      if (ownClient) {
+        client?.disconnect();
+      }
+    }
+  }, [text, tv]);
+
   const handleClearRecentHistory = useCallback(async () => {
     const confirmed = await confirmAlert({
       title: "Clear Recent Typed History?",
@@ -211,9 +244,9 @@ export default function TypeTextCommand() {
     });
     if (!confirmed) return;
     await clearRecentTypedTexts();
-    setRecentTexts([]);
+    await revalidateRecentTexts();
     await showToast({ style: Toast.Style.Success, title: "Cleared recent typed history" });
-  }, []);
+  }, [revalidateRecentTexts]);
 
   if (error) {
     return (
@@ -285,24 +318,7 @@ export default function TypeTextCommand() {
             title="Send Backspace Key"
             icon={Icon.ArrowLeft}
             shortcut={{ modifiers: ["cmd"], key: "backspace" }}
-            onAction={async () => {
-              if (!tv) return;
-              let client = clientRef.current;
-              let ownClient = false;
-              try {
-                if (!client || !client.isConnected) {
-                  client = (await connectResilientRemote(tv, 1200)).client;
-                  ownClient = true;
-                }
-                await client.sendAction("backspace");
-              } catch (err) {
-                await showFailureToast(err, { title: "Backspace failed" });
-              } finally {
-                if (ownClient) {
-                  client?.disconnect();
-                }
-              }
-            }}
+            onAction={handleBackspaceTv}
           />
           {recentTexts.length > 0 && (
             <ActionPanel.Submenu

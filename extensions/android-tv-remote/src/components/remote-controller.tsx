@@ -18,7 +18,7 @@ import {
   showHUD,
   showToast,
 } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CURATED_TV_APPS, resolvePackageDisplayName } from "../core/app-catalog";
 import {
@@ -117,7 +117,7 @@ export function RemoteControllerView({ initialMode = "remote" }: RemoteControlle
   const [activeTv, setActiveTvState] = useState<UnifiedDeviceRecord | undefined>();
   const [allTvs, setAllTvs] = useState<UnifiedDeviceRecord[]>([]);
   const [scannedApps, setScannedApps] = useState<ScannedTvApp[]>([]);
-  const [recentTexts, setRecentTexts] = useState<string[]>([]);
+  const { data: recentTexts = [], revalidate: revalidateRecentTexts } = usePromise(listRecentTypedTexts, []);
   const [autoKeyboardMode, setAutoKeyboardMode] = useState<boolean>(Boolean(prefs.autoKeyboardMode));
   const [loadingInit, setLoadingInit] = useState(true);
   const [reconnecting, setReconnecting] = useState(Boolean(initialCachedTv));
@@ -137,6 +137,8 @@ export function RemoteControllerView({ initialMode = "remote" }: RemoteControlle
   const lastDeckModeRef = useRef<"remote" | "media">(initialMode);
   const autoOpenedSearchRef = useRef(false);
   const prevImeActiveRef = useRef(false);
+  const prevTvIdRef = useRef<string | undefined>(undefined);
+  const prevFieldCounterRef = useRef<number>(0);
   const suppressNextLiveSyncRef = useRef(false);
   const lastSentLiveTextRef = useRef("");
   const mountedRef = useRef(true);
@@ -144,6 +146,10 @@ export function RemoteControllerView({ initialMode = "remote" }: RemoteControlle
   const pendingConnectRef = useRef<{ tvId: string; attemptId: number; promise: Promise<AtvRemoteClient> } | null>(null);
 
   const switchDeckMode = useCallback((nextMode: "remote" | "media" | "search", opts?: { autoOpened?: boolean }) => {
+    if (liveSyncTimerRef.current) {
+      clearTimeout(liveSyncTimerRef.current);
+      liveSyncTimerRef.current = null;
+    }
     suppressNextLiveSyncRef.current = true;
     lastSentLiveTextRef.current = "";
     autoOpenedSearchRef.current = nextMode === "search" ? Boolean(opts?.autoOpened) : false;
@@ -294,16 +300,14 @@ export function RemoteControllerView({ initialMode = "remote" }: RemoteControlle
   useEffect(() => {
     mountedRef.current = true;
     (async () => {
-      const [tv, list, history, autoOverride] = await Promise.all([
+      const [tv, list, autoOverride] = await Promise.all([
         resolveActiveTv(),
         listPairedTvs(),
-        listRecentTypedTexts(),
         getAutoKeyboardOverride(),
       ]);
       if (!mountedRef.current) return;
       setAllTvs(list);
       setActiveTvState(tv);
-      setRecentTexts(history);
       if (autoOverride !== undefined) {
         setAutoKeyboardMode(autoOverride);
       }
@@ -373,6 +377,30 @@ export function RemoteControllerView({ initialMode = "remote" }: RemoteControlle
     }
   }, [autoKeyboardMode, liveState?.imeActive, mode, switchDeckMode]);
 
+  // Reset typing draft & pending live IME sync if active TV or focused TV text field changes
+  useEffect(() => {
+    const currentTvId = activeTv?.id;
+    const prevTvId = prevTvIdRef.current;
+    prevTvIdRef.current = currentTvId;
+
+    const currentField = liveState?.fieldCounter ?? 0;
+    const prevField = prevFieldCounterRef.current;
+    prevFieldCounterRef.current = currentField;
+
+    const tvChanged = Boolean(prevTvId && currentTvId !== prevTvId);
+    const fieldChanged = prevField > 0 && currentField > 0 && currentField !== prevField;
+
+    if (tvChanged || fieldChanged) {
+      if (liveSyncTimerRef.current) {
+        clearTimeout(liveSyncTimerRef.current);
+        liveSyncTimerRef.current = null;
+      }
+      suppressNextLiveSyncRef.current = true;
+      lastSentLiveTextRef.current = "";
+      setSearchText("");
+    }
+  }, [activeTv?.id, liveState?.fieldCounter]);
+
   // Live 140ms debounced IME text sync when TV keyboard is focused in Typing/Search mode
   useEffect(() => {
     if (liveSyncTimerRef.current) {
@@ -400,10 +428,21 @@ export function RemoteControllerView({ initialMode = "remote" }: RemoteControlle
       return;
     }
 
+    const expectedTvId = activeTv.id;
+    const expectedFieldCounter = liveState.fieldCounter;
+
     liveSyncTimerRef.current = setTimeout(async () => {
       try {
         const client = clientRef.current;
-        if (!client || !client.isConnected || !client.state.imeActive) return;
+        if (
+          connectedTvIdRef.current !== expectedTvId ||
+          !client ||
+          !client.isConnected ||
+          !client.state.imeActive ||
+          client.state.fieldCounter !== expectedFieldCounter
+        ) {
+          return;
+        }
         await client.sendText(searchText, "replace");
         lastSentLiveTextRef.current = searchText;
       } catch {
@@ -529,6 +568,7 @@ export function RemoteControllerView({ initialMode = "remote" }: RemoteControlle
       if (!activeTv) return;
       try {
         const res = await setTvVolumePercent(percent, activeTv, clientRef.current);
+        if (res.superseded) return;
         flashHudFeedback("volume_up", `🔊 ${res.percent}%`);
         if (res.volumeLevel !== undefined && res.volumeMax && res.volumeMax > 0) {
           const nextLevel = res.volumeLevel;
@@ -568,8 +608,36 @@ export function RemoteControllerView({ initialMode = "remote" }: RemoteControlle
     [activeTv, flashHudFeedback]
   );
 
+  const handleBackspaceTv = useCallback(async () => {
+    if (!activeTv) return;
+    if (liveSyncTimerRef.current) {
+      clearTimeout(liveSyncTimerRef.current);
+      liveSyncTimerRef.current = null;
+    }
+    try {
+      const client =
+        clientRef.current && clientRef.current.isConnected ? clientRef.current : await ensureConnectedClient(activeTv);
+      await client.sendAction("backspace");
+      flashHudFeedback("backspace");
+      if (mode === "search" && searchText.length > 0) {
+        const chars = [...searchText];
+        chars.pop();
+        const nextDraft = chars.join("");
+        suppressNextLiveSyncRef.current = true;
+        lastSentLiveTextRef.current = nextDraft;
+        setSearchText(nextDraft);
+      }
+    } catch (err) {
+      await showFailureToast(err, { title: "Backspace failed" });
+    }
+  }, [activeTv, ensureConnectedClient, flashHudFeedback, mode, searchText]);
+
   const handleClearTvField = useCallback(async () => {
     if (!activeTv) return;
+    if (liveSyncTimerRef.current) {
+      clearTimeout(liveSyncTimerRef.current);
+      liveSyncTimerRef.current = null;
+    }
     suppressNextLiveSyncRef.current = true;
     lastSentLiveTextRef.current = "";
     setSearchText("");
@@ -831,8 +899,8 @@ export function RemoteControllerView({ initialMode = "remote" }: RemoteControlle
           targetTv: activeTv,
         });
         if (!opts?.skipHistory) {
-          const nextHistory = await recordRecentTypedText(textPayload);
-          if (mountedRef.current) setRecentTexts(nextHistory);
+          await recordRecentTypedText(textPayload);
+          await revalidateRecentTexts();
         }
         switchDeckMode(lastDeckModeRef.current);
         toast.style = Toast.Style.Success;
@@ -842,7 +910,7 @@ export function RemoteControllerView({ initialMode = "remote" }: RemoteControlle
         await showFailureToast(err, { title: "Failed to send text" });
       }
     },
-    [activeTv, switchDeckMode]
+    [activeTv, revalidateRecentTexts, switchDeckMode]
   );
 
   const handlePasteClipboard = useCallback(async () => {
@@ -866,9 +934,9 @@ export function RemoteControllerView({ initialMode = "remote" }: RemoteControlle
     });
     if (!confirmed) return;
     await clearRecentTypedTexts();
-    if (mountedRef.current) setRecentTexts([]);
+    await revalidateRecentTexts();
     await showToast({ style: Toast.Style.Success, title: "Cleared recent typed history" });
-  }, []);
+  }, [revalidateRecentTexts]);
 
   const handleToggleAutoKeyboard = useCallback(async () => {
     const next = !autoKeyboardMode;
@@ -1008,7 +1076,7 @@ export function RemoteControllerView({ initialMode = "remote" }: RemoteControlle
           title="Backspace on TV"
           icon={Icon.ArrowLeft}
           shortcut={{ modifiers: ["cmd"], key: "backspace" }}
-          onAction={() => sendKey("backspace")}
+          onAction={handleBackspaceTv}
         />
         <Action
           title="Clear TV Text Field"
@@ -1236,6 +1304,13 @@ export function RemoteControllerView({ initialMode = "remote" }: RemoteControlle
             } else if (val.startsWith("tv:")) {
               const targetId = val.slice(3);
               if (targetId !== activeTv?.id) {
+                if (liveSyncTimerRef.current) {
+                  clearTimeout(liveSyncTimerRef.current);
+                  liveSyncTimerRef.current = null;
+                }
+                suppressNextLiveSyncRef.current = true;
+                lastSentLiveTextRef.current = "";
+                setSearchText("");
                 setLiveState(undefined);
                 setCastSnap(getCachedStatusSnapshot(targetId));
               }
@@ -1293,14 +1368,14 @@ export function RemoteControllerView({ initialMode = "remote" }: RemoteControlle
             actions={
               <ActionPanel>
                 <Action
-                  title="Send Text & Submit Search (Enter)"
+                  title="Send Text to TV"
                   icon={Icon.CheckCircle}
-                  onAction={() => handleSendTextToTv(searchText, true)}
+                  onAction={() => handleSendTextToTv(searchText, false)}
                 />
                 <Action
-                  title="Send Text Only (Keep Open)"
-                  icon={Icon.Keyboard}
-                  onAction={() => handleSendTextToTv(searchText, false)}
+                  title="Send Text & Submit Search (Enter)"
+                  icon={Icon.MagnifyingGlass}
+                  onAction={() => handleSendTextToTv(searchText, true)}
                 />
                 <Action
                   title="Search YouTube on TV"
