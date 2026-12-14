@@ -40,7 +40,7 @@ function ManageCharacterSetsCommand() {
         </List.Dropdown>
       }
     >
-      {groupSets.map((set) => {
+      {(isLoading ? [] : groupSets).map((set) => {
         const isDisabled = disabled.includes(set.id);
         const enabledIcon = { source: Icon.CheckCircle, tintColor: Color.Green };
 

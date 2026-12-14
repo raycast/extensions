@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import {
   Action,
   ActionPanel,
@@ -12,7 +12,7 @@ import {
   Toast,
   type LaunchProps,
 } from "@raycast/api";
-import { useFrecencySorting, useLocalStorage } from "@raycast/utils";
+import { useFrecencySorting, useLocalStorage, usePromise } from "@raycast/utils";
 import { GridZoomActions } from "./components/grid-zoom-actions";
 import { useGridZoom } from "./hooks/use-grid-zoom";
 import { characterDisplayName } from "./utils/character-display-name";
@@ -55,9 +55,7 @@ function matchesSearch(entry: CharacterEntry, query: string): boolean {
 
 function Command(props: LaunchProps<{ arguments: Arguments.InsertAccentedCharacter }>) {
   const argument = props.arguments.character ?? "";
-  const [baseChar, setBaseChar] = useState<string | null>(() => singleCharacter(argument));
   const [searchText, setSearchText] = useState("");
-  const [selectionLoading, setSelectionLoading] = useState(argument.trim() === "");
   const zoom = useGridZoom({ cache: "grid-zoom", default: 5, min: 3 });
 
   const { sortByUsageFrequency } = getPreferenceValues<Preferences>();
@@ -70,40 +68,36 @@ function Command(props: LaunchProps<{ arguments: Arguments.InsertAccentedCharact
     setValue: setPinnedCharacters,
   } = useLocalStorage<string[]>(PINNED_CHARACTERS_KEY, EMPTY_PINNED);
 
-  useEffect(() => {
-    if (argument.trim() !== "") {
-      if (singleCharacter(argument) === null) {
-        void showToast({ title: "Enter a single character", style: Toast.Style.Failure });
+  const { data: selectedCharacter, isLoading: selectionLoading } = usePromise(
+    async (characterArgument: string) => {
+      if (characterArgument.trim() !== "") {
+        const character = singleCharacter(characterArgument);
+        if (character === null) {
+          await showToast({ title: "Enter a single character", style: Toast.Style.Failure });
+        }
+        return character;
       }
-      return;
-    }
 
-    let cancelled = false;
-    (async () => {
       try {
         const selected = await getSelectedText();
-        if (cancelled) {
-          return;
-        }
         const characters = Array.from(selected.trim());
         if (characters.length === 1) {
-          setBaseChar(characters[0]);
-        } else if (characters.length > 1) {
+          return characters[0];
+        }
+        if (characters.length > 1) {
           await showToast({ title: "Select only one character", style: Toast.Style.Failure });
         }
+        return null;
       } catch {
         // No text selected — browse all characters instead.
-      } finally {
-        if (!cancelled) {
-          setSelectionLoading(false);
-        }
+        return null;
       }
-    })();
+    },
+    [argument],
+  );
 
-    return () => {
-      cancelled = true;
-    };
-  }, [argument]);
+  const baseChar = argument.trim() !== "" ? singleCharacter(argument) : (selectedCharacter ?? null);
+  const isLoading = setsLoading || pinsLoading || (argument.trim() === "" && selectionLoading);
 
   const enabledIds = useMemo(() => {
     const disabled = new Set(disabledSets ?? []);
@@ -232,7 +226,6 @@ function Command(props: LaunchProps<{ arguments: Arguments.InsertAccentedCharact
                   title="Reset Ranking"
                   icon={Icon.ArrowCounterClockwise}
                   onAction={() => void resetRanking(entry)}
-                  shortcut={Keyboard.Shortcut.Common.Refresh}
                 />
               </ActionPanel.Section>
               <GridZoomActions zoom={zoom} />
@@ -243,7 +236,7 @@ function Command(props: LaunchProps<{ arguments: Arguments.InsertAccentedCharact
     });
 
   const content: ReactNode[] = [];
-  if (!selectionLoading && !setsLoading && !pinsLoading) {
+  if (!isLoading) {
     if (pinnedEntries.length > 0) {
       content.push(
         <Grid.Section key="pinned" title="Pinned" subtitle={String(pinnedEntries.length)}>
@@ -292,7 +285,7 @@ function Command(props: LaunchProps<{ arguments: Arguments.InsertAccentedCharact
     <Grid
       columns={zoom.columns}
       filtering={false}
-      isLoading={selectionLoading || setsLoading || pinsLoading}
+      isLoading={isLoading}
       searchText={searchText}
       onSearchTextChange={setSearchText}
       searchBarPlaceholder={baseChar === null ? "Search all characters…" : `Search options for “${baseChar}”…`}

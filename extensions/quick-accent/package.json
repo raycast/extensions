@@ -67,7 +67,6 @@
       "default": true
     }
   ],
-  "tools": [],
   "dependencies": {
     "@raycast/api": "^2.16.2",
     "@raycast/utils": "^2.3.3"
@@ -77,7 +76,7 @@
     "@types/node": "26.6.12",
     "@types/react": "19.3.3",
     "eslint": "^10.17.0",
-    "prettier": "^3.10.2",
+    "prettier": "^3.10.3",
     "typescript": "^6.0.3"
   },
   "scripts": {

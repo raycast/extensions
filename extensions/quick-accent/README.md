@@ -15,7 +15,7 @@
 
 </div>
 
-![Quick Accent](metadata/quick-accent-1.png)
+![Quick Accent](media/hero.png)
 
 Quick Accent is a Raycast extension for inserting accented characters easily (such as `é`, `ö` or `ğ`). Inspired by [PowerToys](https://learn.microsoft.com/en-us/windows/powertoys/)' [Quick Accent](https://learn.microsoft.com/en-us/windows/powertoys/quick-accent) feature.
 
@@ -57,53 +57,3 @@ Quick Accent is a Raycast extension for inserting accented characters easily (su
 | --- | --- | --- |
 | Sort characters by usage frequency | Checkbox — enable/disable usage frequency sorting | On |
 | Primary Action | Paste to Active App / Copy to Clipboard | Paste to Active App |
-
----
-
-## Development
-
-### Project Structure
-
-```
-quick-accent/
-├── src/
-│   ├── insert-accented-character.tsx # The main grid command
-│   ├── manage-character-sets.tsx     # The list command for managing character sets
-│   └── utils/                        # Character mapping, character sets and SVG data URI for Grid.Item content
-├── assets/                           # Extension icons
-├── metadata/                         # Store screenshots
-├── package.json
-└── tsconfig.json
-```
-
-### Scripts
-
-| Script | Description |
-| --- | --- |
-| `npm run dev` | Start in development mode with hot reload |
-| `npm run build` | Build for production |
-| `npm run lint` | Run Raycast ESLint config |
-| `npm run fix-lint` | Auto-fix lint issues |
-| `npm run publish` | Publish to the Raycast Store |
-
-Verification is `npm run build` and `npm run lint`.
-
-### Clone & Run
-
-```sh
-git clone https://github.com/muhammadrizo-y/quick-accent.git
-cd quick-accent
-npm install
-npm run dev
-```
-
-### Tech Stack
-
-| Package | Role |
-| --- | --- |
-| `@raycast/api` | Raycast extension primitives |
-| `@raycast/utils` | Higher-level Raycast utilities (`useFetch`, `useCachedPromise`) |
-
-## License
-
-[MIT](https://github.com/muhammadrizo-y/quick-accent/blob/main/LICENSE)
