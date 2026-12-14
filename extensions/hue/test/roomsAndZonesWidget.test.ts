@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  CardData,
   closeHueClient,
+  closeHueClientWhenIdle,
   getGroupRows,
   getStateText,
   GroupRow,
   loadCardData,
+  runChange,
   setGroupOn,
   switchRow,
   turnOffAllLights,
@@ -12,13 +15,25 @@ import {
 import { BRIDGE_CONFIG_KEY } from "../src/helpers/constants";
 import { getGroupedLightId } from "../src/helpers/tools";
 import { getGroupedLightFromGroup, getLightsFromGroup } from "../src/helpers/hueResources";
-import { storage } from "./raycast-stub";
-import { BRIDGE_ID, closedAddress, json, puts, resources, startBridge, USERNAME } from "./fakeBridge";
+import { createHueClient } from "../src/lib/hueBridge";
+import { showToast, storage } from "./raycast-stub";
+import { BRIDGE_ID, closedAddress, html, json, puts, resources, startBridge, USERNAME } from "./fakeBridge";
 import { mdns } from "./mocks/bonjour";
 import * as fixtures from "./fixtures/resources";
+import type { BridgeConfig } from "../src/lib/types";
 
-// The widget keeps its client between loads, so each test starts without one.
-afterEach(closeHueClient);
+// Lets a test hand the widget a client whose session already closed.
+vi.mock("../src/lib/hueBridge", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/lib/hueBridge")>();
+  return { ...actual, createHueClient: vi.fn(actual.createHueClient) };
+});
+
+// The widget keeps its client and queue between loads, so each test waits for the last one's requests, a load left
+// behind at its deadline included, and starts without a client.
+afterEach(async () => {
+  await closeHueClientWhenIdle();
+  await new Promise((resolve) => setImmediate(resolve));
+});
 
 const link = async (username = USERNAME) => {
   const bridge = await startBridge();
@@ -166,6 +181,132 @@ describe("loadCardData", () => {
   });
 });
 
+// Answers nothing on the given session, like a connection that died during sleep, and normally on the others.
+function silenceSession(bridge: Awaited<ReturnType<typeof startBridge>>, route: string, session: number) {
+  const original = bridge.routes[route];
+  bridge.routes[route] = (stream, body, headers) => {
+    if (stream.session !== bridge.sessions[session]) original(stream, body, headers);
+  };
+}
+
+describe("one client per widget run", () => {
+  it("retries a load once on a new session when the kept one died silently", async () => {
+    const bridge = await link();
+    await loadCardData();
+    silenceSession(bridge, "GET /clip/v2/resource/room", 0);
+    expect((await loadCardData()).status).toBe("ok");
+    expect(bridge.sessions).toHaveLength(2);
+    expect(gets(bridge, "/clip/v2/resource/room")).toBe(3);
+  });
+
+  it("retries a change once on a new session when the kept one died silently", async () => {
+    const bridge = await link();
+    await loadCardData();
+    silenceSession(bridge, "PUT /clip/v2/resource/", 0);
+    const groupedLightId = getGroupedLightId(fixtures.rooms[0])!;
+    await setGroupOn(groupedLightId, false);
+    const sent = bridge.requests.filter(({ method }) => method === "PUT");
+    expect(sent.map(({ session, body }) => [session, JSON.parse(body)])).toEqual([
+      [0, { on: { on: false } }],
+      [1, { on: { on: false } }],
+    ]);
+  });
+
+  it("doesn't retry when the bridge rejects the username on the kept session", async () => {
+    const bridge = await link();
+    await loadCardData();
+    bridge.routes["GET /clip/v2/resource/room"] = (stream) => html(stream, 403);
+    expect(await loadCardData()).toEqual({ status: "unauthorized" });
+    expect(bridge.sessions).toHaveLength(1);
+  });
+
+  it("drops a client whose session closed before its first request, and connects again", async () => {
+    const bridge = await link();
+    vi.mocked(createHueClient).mockImplementationOnce(async (config: BridgeConfig) => {
+      const { createHueClient: connect } =
+        await vi.importActual<typeof import("../src/lib/hueBridge")>("../src/lib/hueBridge");
+      const client = await connect(config);
+      client.close();
+      await vi.waitFor(() => expect(bridge.sessions[0].closed).toBe(true));
+      return client;
+    });
+    expect(await loadCardData()).toEqual({ status: "unreachable" });
+    expect(await loadCardData()).toEqual({ status: "ok", rows: getGroupRows(fixtures) });
+    expect(bridge.sessions).toHaveLength(2);
+  });
+
+  it("shares one load between callers, so a slow bridge queues at most one load before a change", async () => {
+    const bridge = await link();
+    const slowRoute = bridge.routes["GET /clip/v2/resource/scene"];
+    bridge.routes["GET /clip/v2/resource/scene"] = (stream, body, headers) =>
+      setTimeout(() => slowRoute(stream, body, headers), 200);
+    // Three polls give up at their deadline while the bridge is still answering the one load they share.
+    expect(await Promise.all([loadCardData(50), loadCardData(50), loadCardData(50)])).toEqual(
+      Array(3).fill({ status: "unreachable" }),
+    );
+    await setGroupOn(getGroupedLightId(fixtures.rooms[0])!, false);
+    expect(gets(bridge, "/clip/v2/resource/room")).toBe(1);
+    expect(bridge.requests.map(({ method }) => method)).toEqual([...Array(6).fill("GET"), "PUT"]);
+  });
+});
+
+describe("runChange", () => {
+  const row: GroupRow = { id: "a", name: "Office", groupedLightId: "g", on: true, lightCount: 2, lightsOn: 2 };
+
+  // Stands in for useCachedPromise's mutate: applies the optimistic update, and rolls it back when the change fails.
+  function setUp() {
+    const events: string[] = [];
+    const card: { data: CardData } = { data: { status: "ok", rows: [row] } };
+    const mutate = vi.fn(
+      async (
+        update: Promise<unknown>,
+        options: { optimisticUpdate: (data: CardData | undefined) => CardData; shouldRevalidateAfter: boolean },
+      ) => {
+        const previous = card.data;
+        card.data = options.optimisticUpdate(card.data);
+        events.push("optimistic");
+        try {
+          await update;
+        } catch (error) {
+          card.data = previous;
+          events.push("rollback");
+          throw error;
+        }
+      },
+    );
+    // Never settles, so runChange must not wait for it.
+    const revalidate = vi.fn(() => {
+      events.push("reload");
+      return new Promise(() => {});
+    });
+    return { events, card, mutate, revalidate };
+  }
+
+  const toastTitle = async () => (await vi.mocked(showToast).mock.results[0].value).title;
+
+  it("updates the card at once, reports success when the bridge answers, then reloads without waiting", async () => {
+    const { events, card, mutate, revalidate } = setUp();
+    const update = (r: GroupRow) => switchRow(r, false);
+    await runChange({ request: async () => [], update, onOrOff: "off", name: "Office", mutate, revalidate });
+    expect(mutate.mock.calls[0][1].shouldRevalidateAfter).toBe(false);
+    expect(card.data).toEqual({ status: "ok", rows: [switchRow(row, false)] });
+    expect(events).toEqual(["optimistic", "reload"]);
+    expect(await toastTitle()).toBe("Turned off Office");
+  });
+
+  it("rolls back before it reloads when the bridge refuses", async () => {
+    const { events, card, mutate, revalidate } = setUp();
+    const request = async () => {
+      throw new Error("Request to Hue Bridge timed out");
+    };
+    const update = (r: GroupRow) => switchRow(r, false);
+    await runChange({ request, update, onOrOff: "off", name: "Office", mutate, revalidate });
+    expect(events).toEqual(["optimistic", "rollback", "reload"]);
+    expect(card.data).toEqual({ status: "ok", rows: [row] });
+    expect(await toastTitle()).toBe("Failed turning off Office");
+  });
+});
+
 describe("actions", () => {
   const room = fixtures.rooms[0];
   const groupedLightId = getGroupedLightId(room)!;
@@ -181,13 +322,14 @@ describe("actions", () => {
     const slowRoute = bridge.routes["GET /clip/v2/resource/scene"];
     bridge.routes["GET /clip/v2/resource/scene"] = (stream, body, headers) =>
       setTimeout(() => slowRoute(stream, body, headers), 100);
-    const [card] = await Promise.all([loadCardData(), setGroupOn(groupedLightId, false), loadCardData()]);
+    const [card, , joined] = await Promise.all([loadCardData(), setGroupOn(groupedLightId, false), loadCardData()]);
     expect(card.status).toBe("ok");
+    // The second load joins the first.
+    expect(joined).toBe(card);
     expect(bridge.maxInFlight).toBe(1);
     expect(bridge.sessions).toHaveLength(1);
     const methods = bridge.requests.map(({ method }) => method);
-    // The first load's 6 GETs, the PUT, then the second load's 5.
-    expect(methods).toEqual([...Array(6).fill("GET"), "PUT", ...Array(5).fill("GET")]);
+    expect(methods).toEqual([...Array(6).fill("GET"), "PUT"]);
   });
 
   it("turnOffAllLights turns off the bridge_home grouped light", async () => {

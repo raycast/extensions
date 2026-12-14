@@ -13,8 +13,8 @@ const MAX_ROWS = 12;
 // While the card is on screen, picks up changes made elsewhere, like in the Hue app. Polls on the widget's one session
 // also keep the bridge from closing it, which it does after 180 seconds without a request.
 const VISIBLE_REFRESH_MS = 30_000;
-// Connecting and each of a load's GETs time out after 5 seconds, so a dead bridge could hold a load past a widget run's
-// 30 seconds. The card says it's unreachable well before.
+// Connecting and each of a load's GETs time out after 5 seconds, so a bridge that answers slowly, or a load waiting
+// behind other requests, could pass a widget run's 30 seconds. The card says it's unreachable well before.
 export const LOAD_DEADLINE_MS = 20_000;
 
 export type GroupRow = {
@@ -83,25 +83,46 @@ function enqueue<T>(task: () => Promise<T>): Promise<T> {
   return result;
 }
 
+// The last task in the queue, so a change still waiting goes out first.
+export const closeHueClientWhenIdle = () => enqueue(async () => closeHueClient());
+
+async function attempt<T>(run: (client: HueClient) => Promise<T>): Promise<T> {
+  let client = hueClient;
+  if (client === undefined) {
+    const bridgeConfig = await loadBridgeConfig().catch(() => undefined);
+    if (bridgeConfig === undefined) throw new NotSetUpError("No Hue Bridge configured");
+    const connected = await createHueClient(bridgeConfig);
+    // Assigned first, so a session that already closed, for which onDisconnect calls back at once, is dropped.
+    hueClient = client = connected;
+    connected.onDisconnect(() => {
+      if (hueClient === connected) hueClient = undefined;
+    });
+  }
+  try {
+    return await run(client);
+  } catch (error) {
+    // The next attempt connects again.
+    closeHueClient();
+    throw error;
+  }
+}
+
+// A session kept from an earlier task may have died silently, after sleep or a network change, so a task that fails on
+// one runs once more on a new session. Changes name the state they set, so sending one twice is safe. A rejected
+// username isn't retried.
 const withHueClient = <T,>(run: (client: HueClient) => Promise<T>) =>
   enqueue(async () => {
-    if (hueClient === undefined) {
-      const bridgeConfig = await loadBridgeConfig().catch(() => undefined);
-      if (bridgeConfig === undefined) throw new NotSetUpError("No Hue Bridge configured");
-      const client = await createHueClient(bridgeConfig);
-      client.onDisconnect(() => {
-        if (hueClient === client) hueClient = undefined;
-      });
-      hueClient = client;
-    }
+    const isReused = hueClient !== undefined;
     try {
-      return await run(hueClient);
+      return await attempt(run);
     } catch (error) {
-      // The next task connects again.
-      closeHueClient();
-      throw error;
+      if (!isReused || error instanceof UnauthorizedError) throw error;
+      return attempt(run);
     }
   });
+
+// Polls and refreshes while a load is running share it, so a slow bridge never has more than one load waiting.
+let pendingLoad: Promise<CardData> | undefined;
 
 // Never throws, so the card shows a fixed empty state instead of an error.
 export async function loadCardData(deadlineMs = LOAD_DEADLINE_MS): Promise<CardData> {
@@ -109,16 +130,18 @@ export async function loadCardData(deadlineMs = LOAD_DEADLINE_MS): Promise<CardD
   const deadline = new Promise<CardData>((resolve) => {
     timer = setTimeout(() => resolve({ status: "unreachable" }), deadlineMs);
   });
-  const load = withHueClient(async (client): Promise<CardData> => ({
+  pendingLoad ??= withHueClient(async (client): Promise<CardData> => ({
     status: "ok",
     rows: getGroupRows(await client.getResources()),
-  })).catch((error): CardData => {
-    if (error instanceof NotSetUpError) return { status: "notSetUp" };
-    logError(error);
-    return { status: error instanceof UnauthorizedError ? "unauthorized" : "unreachable" };
-  });
+  }))
+    .catch((error): CardData => {
+      if (error instanceof NotSetUpError) return { status: "notSetUp" };
+      logError(error);
+      return { status: error instanceof UnauthorizedError ? "unauthorized" : "unreachable" };
+    })
+    .finally(() => (pendingLoad = undefined));
   try {
-    return await Promise.race([load, deadline]);
+    return await Promise.race([pendingLoad, deadline]);
   } finally {
     clearTimeout(timer);
   }
@@ -136,6 +159,46 @@ export const turnOffAllLights = () =>
     if (groupedLightId === undefined) throw new Error("The bridge reports no lights");
     return client.updateGroupedLight({ id: groupedLightId }, { on: { on: false } });
   });
+
+type Mutate = (
+  asyncUpdate: Promise<unknown>,
+  options: { optimisticUpdate: (data: CardData | undefined) => CardData; shouldRevalidateAfter: boolean },
+) => Promise<unknown>;
+
+// Shows the change at once and undoes it if the bridge refuses. The toast reports the change as soon as the bridge
+// answers, and the card loads again only after a rollback, which would otherwise overwrite the fresh load.
+export async function runChange({
+  request,
+  update,
+  onOrOff,
+  name,
+  mutate,
+  revalidate,
+}: {
+  request: () => Promise<unknown>;
+  update: (row: GroupRow) => GroupRow;
+  onOrOff: "on" | "off";
+  name: string;
+  mutate: Mutate;
+  revalidate: () => unknown;
+}) {
+  const toast = await showToast({ style: Toast.Style.Animated, title: `Turning ${onOrOff} ${name}…` });
+  try {
+    await mutate(request(), {
+      optimisticUpdate: (current) =>
+        current?.status === "ok" ? { ...current, rows: current.rows.map(update) } : current!,
+      shouldRevalidateAfter: false,
+    });
+    toast.style = Toast.Style.Success;
+    toast.title = `Turned ${onOrOff} ${name}`;
+  } catch (error) {
+    logError(error);
+    toast.style = Toast.Style.Failure;
+    toast.title = `Failed turning ${onOrOff} ${name}`;
+    toast.message = error instanceof Error ? error.message : undefined;
+  }
+  void revalidate();
+}
 
 const EMPTY_STATES = {
   ok: { title: "No rooms or zones", subtitle: "Add them in the Hue app" },
@@ -155,30 +218,14 @@ export default function RoomsAndZones() {
     return () => clearInterval(timer);
   }, [revalidate]);
 
-  useEffect(() => closeHueClient, []);
+  useEffect(() => () => void closeHueClientWhenIdle(), []);
 
-  // Shows the change at once, undoes it if the bridge refuses, and loads the card again after.
-  async function run(
+  const run = (
     request: () => Promise<unknown>,
     update: (row: GroupRow) => GroupRow,
     onOrOff: "on" | "off",
     name: string,
-  ) {
-    const toast = await showToast({ style: Toast.Style.Animated, title: `Turning ${onOrOff} ${name}…` });
-    try {
-      await mutate(request(), {
-        optimisticUpdate: (current) =>
-          current?.status === "ok" ? { ...current, rows: current.rows.map(update) } : current!,
-      });
-      toast.style = Toast.Style.Success;
-      toast.title = `Turned ${onOrOff} ${name}`;
-    } catch (error) {
-      logError(error);
-      toast.style = Toast.Style.Failure;
-      toast.title = `Failed turning ${onOrOff} ${name}`;
-      toast.message = error instanceof Error ? error.message : undefined;
-    }
-  }
+  ) => runChange({ request, update, onOrOff, name, mutate, revalidate });
 
   const rows = data?.status === "ok" ? data.rows : [];
   const openAction = <Action title="Open Control Groups" icon={Icon.AppWindowGrid3x3} onAction={openControlGroups} />;
