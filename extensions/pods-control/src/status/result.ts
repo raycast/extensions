@@ -40,7 +40,6 @@ export function hasTotalReadFailure(result: StatusReads, code: "no-device" | "un
 }
 
 export function isNormalStatusRead(result: StatusReads): boolean {
-  // Not connected wins even when the other read failed for another reason.
   if (hasTotalReadFailure(result, "no-device")) return true;
 
   const reads = [result.listeningMode, result.conversationAwareness];

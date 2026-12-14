@@ -16,6 +16,12 @@ Zero Wire is an independent Raycast extension for [Cloudflare Zero Wire](https:/
 - **Saved Briefings** includes bookmarked Reference entries and retains saved metadata when an entry disappears from the feed.
 - **Follow Technologies** manages source tags. A match indicates relevance and requires a separate exposure assessment.
 
+## Widget
+
+**Latest Briefings** lists up to 12 current briefings. Saved briefings with an unread revision come first, then briefings that match followed technologies, then the rest in search order. Select a row to open the original briefing. The widget refreshes hourly through the shared cache, keeps showing cached briefings when the source is unavailable, and never changes bookmarks or review state.
+
+## Reading and review state
+
 Read a briefing with Return. Use the action panel to open its original page or an evidence link, bookmark it, mark the displayed revision reviewed, copy CVEs or an attributed Markdown brief, and copy the exact source assessment prompt when available. Opening a detail view leaves review state unchanged. Copying a prompt only puts text on your clipboard.
 
 A meaningful source revision becomes unread again. Source last-checked dates, retrieval time, and whitespace alone do not change review state. Reference is Cloudflare's category and does not establish patch status.
