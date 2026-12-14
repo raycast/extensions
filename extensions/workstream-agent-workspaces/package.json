@@ -1,8 +1,8 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
-  "name": "workstream",
-  "title": "Workstream",
-  "description": "Open, create, and inspect task folders with Git worktrees across repositories using the separately installed Workstream CLI.",
+  "name": "workstream-agent-workspaces",
+  "title": "Workstream - Agent Workspaces",
+  "description": "Find, open, and resume task workspaces for AI agents across repositories with the separately installed Workstream CLI.",
   "icon": "icon.png",
   "author": "joseph_emmanuel",
   "license": "MIT",
@@ -17,7 +17,7 @@
     {
       "name": "list-workstreams",
       "title": "List Workstreams",
-      "description": "Search, open, and manage your workstreams and their repositories.",
+      "description": "Find prepared work, open it in an editor or agent, and inspect repository status.",
       "mode": "view",
       "keywords": [
         "worktree",
@@ -34,7 +34,7 @@
     {
       "name": "new-workstream",
       "title": "New Workstream",
-      "description": "Create a workstream from a template or start empty.",
+      "description": "Create a task workspace from a repository template or start empty.",
       "mode": "view",
       "keywords": [
         "worktree",
@@ -175,18 +175,18 @@
   },
   "type": "module",
   "keywords": [
-    "git",
-    "worktree",
-    "monorepo",
+    "agents",
+    "workspace",
+    "handoff",
     "multi-repo",
-    "branch",
-    "ai agents"
+    "git",
+    "worktree"
   ],
   "ai": {
-    "instructions": "A workstream is a folder for one task that holds a Git worktree from each repository the task touches. Use inspect-workstreams to answer questions about workstreams, their repositories, and uncommitted changes. Report only what the tool returns.",
+    "instructions": "A workstream is a workspace for one piece of work across repositories. Users and agents prepare its brief, plan, and handoff as root files for a fresh agent session to pick up. Use inspect-workstreams to report local ownership and Git status. These read-only tools do not read plans or handoffs, create workspaces, claim ownership, or run agents. Report only returned evidence; an idle lease or clean Git status does not establish readiness, approval, or completion.",
     "evals": [
       {
-        "input": "@workstream which workstreams have uncommitted changes?",
+        "input": "@workstream-agent-workspaces which workstreams have uncommitted changes?",
         "mocks": {
           "inspect-workstreams": {
             "checked_at": "2026-12-11T09:00:00.000Z",
@@ -216,7 +216,7 @@
         ]
       },
       {
-        "input": "@workstream what's the status of the checkout workstream?",
+        "input": "@workstream-agent-workspaces what's the status of the checkout workstream?",
         "mocks": {
           "inspect-workstreams": {
             "name": "checkout",
