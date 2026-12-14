@@ -1,6 +1,6 @@
 # Coffee Changelog
 
-## [Show Sleep Blockers and Caffeination Status widget] - {PR_MERGE_DATE}
+## [Show Sleep Blockers and Caffeination Status widget] - 2026-12-14
 
 - Added a **Show Sleep Blockers** command for macOS. It lists every process that keeps your Mac or its display awake, with the reason, how long it lasts and, for `caffeinate`, what started it. You can stop a `caffeinate` process or quit the app from the list. The menu bar's **External caffeination** row and the Caffeination Status widget's action panel open it.
 - Added a **Caffeination Status** widget for Root Search, which requires Raycast 2.16 or later. It shows whether Coffee is keeping your computer awake and until when, whether only an external `caffeinate` process is, or neither. Press Enter on the card to start or stop Coffee's caffeination; its action panel also has Caffeinate for, Caffeinate Until and Schedule Caffeination. The widget's **Style** setting can add a live countdown.
