@@ -37,11 +37,16 @@ export default function GasPriceWidget() {
     let active = true;
     setIsLoading(true);
     fetchGasPrices(apiKey)
-      .then(settle)
-      .catch(() => settle({ ok: false, reason: "unavailable" }))
-      .catch((): GasPriceCard => ({ kind: "empty", reason: "unavailable" }))
-      .then((next) => {
+      .catch((): GasPriceResult => ({ ok: false, reason: "unavailable" }))
+      .then((result) => {
+        // A replaced request must not write the cache: it may finish after a newer one.
         if (!active) return;
+        let next: GasPriceCard;
+        try {
+          next = settle(result);
+        } catch {
+          next = { kind: "empty", reason: "unavailable" };
+        }
         setCard(next);
         setIsLoading(false);
       });
