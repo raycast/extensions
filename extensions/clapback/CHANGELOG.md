@@ -1,6 +1,6 @@
 # Clapback Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-14
 
 - Make Meme from Screenshot and Make Meme from Clipboard: 8 memes that reply to a picture, to copy, paste or save.
 - Nudge the jokes from the search bar, rewrite them or get more templates.
