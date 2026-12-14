@@ -4,6 +4,14 @@
 
 Check your Todoist tasks from within Raycast and quickly create new ones.
 
+## Todoist Tasks widget
+
+Open **My Tasks** to sign in, then add **Todoist Tasks** from Raycast’s **Manage Widgets**. The widget refreshes every five minutes. Use **Refresh** in the action menu to update it immediately.
+
+By default, the widget shows today’s and overdue tasks. Choose **Scheduled** for tasks with a date or deadline, **High Priority (P1)**, or **All Incomplete**. Each view includes tasks assigned to you and unassigned tasks. You can filter by exact project name and show project names beside dates.
+
+Press Return to create a task, or set **Quick Add Task** or **Open Today** as the primary action. Use a task’s actions to complete it, open it in Todoist, or copy its title. When only one task remains, its first action follows the widget’s primary action to prevent accidental completion.
+
 ## Create Tasks View
 
 You can quickly access your `Home` command favorites views using deep-links and quick-links. Here's how:

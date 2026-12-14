@@ -1,5 +1,9 @@
 # Todoist Changelog
 
+## [Todoist Tasks Widget] - {PR_MERGE_DATE}
+
+- View and complete tasks in Root Search, filter by schedule, priority or project, and choose a default action.
+
 ## [Fix out-of-memory crash when scrolling tasks] - 2026-09-28
 
 - Fix "Command Out of Memory" when moving quickly through task lists: selecting a task no longer re-reads and parses the whole cached Todoist data or lists every installed application.
