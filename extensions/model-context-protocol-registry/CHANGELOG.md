@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Mamba Labs GTM Suite MCP] - 2026-12-14
+
+- Add Mamba Labs GTM Suite MCP to the community registry: One server exposing twenty one account-intelligence actors on Apify as tools: identity, firmographics, social presence, hiring, tech stack, job boards, funding, change feed, LinkedIn, signals, ICP scoring, and more. Local stdio server via `npx -y @mambalabsdev/mcp-gtm-suite` with your own Apify API token.
+
 ## [Add Itsha MCP Server] - 2026-12-14
 
 - Add Itsha to the official registry: read, add and update to-do lists, reminders, notes, planners, trackers and documents in an Itsha workspace. Hosted Streamable HTTP server at https://itsha.com/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
