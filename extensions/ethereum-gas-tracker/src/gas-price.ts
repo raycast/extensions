@@ -26,7 +26,8 @@ export function parseGasOracleResponse(body: unknown): GasPriceResult {
 
   if (status !== "1") {
     const text = typeof result === "string" ? result.toLowerCase() : "";
-    // Check the rate limit first: its message also mentions an API key.
+    // Check the rate limit first. Etherscan's rate-limit message, "Max rate limit reached, please use API Key
+    // for higher rate limit", is also sent to requests with a valid key (docs: common-error-messages#max-rate-limit).
     if (text.includes("rate limit")) return { ok: false, reason: "rate-limit" };
     if (text.includes("api key")) return { ok: false, reason: "api-key" };
     return { ok: false, reason: "unavailable" };
@@ -57,12 +58,64 @@ export async function fetchGasPrices(apiKey: string, timeoutMs = 10_000): Promis
 export function formatGwei(value: string): string {
   const gwei = Number(value);
   return gwei >= 100
-    ? gwei.toLocaleString(undefined, { maximumFractionDigits: 0 })
-    : gwei.toLocaleString(undefined, { maximumSignificantDigits: 3 });
+    ? gwei.toLocaleString("en-US", { maximumFractionDigits: 0 })
+    : gwei.toLocaleString("en-US", { maximumSignificantDigits: 3 });
 }
 
 export const FAILURE_TEXT: Record<GasPriceFailure, { title: string; subtitle: string }> = {
-  "api-key": { title: "Etherscan API key needed", subtitle: "Set it in the extension preferences" },
+  "api-key": { title: "Etherscan API key not valid", subtitle: "Set it in the extension preferences" },
   "rate-limit": { title: "Gas price unavailable", subtitle: "Etherscan rate limit reached" },
   unavailable: { title: "Gas price unavailable", subtitle: "Try again later" },
 };
+
+// Last good prices, kept in the widget's Cache so a failed run can show them as stale.
+export type CachedPrices = { prices: GasPrices; fetchedAt: number };
+
+// Older cached prices are not a useful gas price any more.
+export const STALE_MAX_AGE_MS = 60 * 60 * 1000;
+
+export function parseCachedPrices(raw: string | undefined, now: number): CachedPrices | undefined {
+  if (!raw) return undefined;
+  try {
+    const { prices, fetchedAt } = JSON.parse(raw) as Partial<CachedPrices>;
+    if (typeof fetchedAt !== "number" || !Number.isFinite(fetchedAt)) return undefined;
+    if (fetchedAt > now || now - fetchedAt > STALE_MAX_AGE_MS) return undefined;
+    if (!prices || !isGwei(prices.low) || !isGwei(prices.average) || !isGwei(prices.high)) return undefined;
+    return { prices: { low: prices.low, average: prices.average, high: prices.high }, fetchedAt };
+  } catch {
+    return undefined;
+  }
+}
+
+export type GasPriceCard =
+  | { kind: "prices"; prices: GasPrices; fetchedAt?: number }
+  | { kind: "empty"; reason: GasPriceFailure };
+
+// Fresh prices on success. On failure, the last good prices (fetchedAt set = stale), except for a key problem.
+export function cardFor(result: GasPriceResult, cached: CachedPrices | undefined): GasPriceCard {
+  if (result.ok) return { kind: "prices", prices: result.prices };
+  if (result.reason !== "api-key" && cached) return { kind: "prices", ...cached };
+  return { kind: "empty", reason: result.reason };
+}
+
+export type GasPriceStat = { id: string; title: string; value: string; tooltip: string; isStale: boolean };
+
+// Average first: quarter-width cards show only the first number.
+export function statsFor(card: GasPriceCard | undefined): GasPriceStat[] {
+  if (card?.kind !== "prices") return [];
+  const { prices, fetchedAt } = card;
+  const time =
+    fetchedAt === undefined
+      ? ""
+      : new Date(fetchedAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  return [
+    { id: "average", title: "Average", value: prices.average },
+    { id: "low", title: "Low", value: prices.low },
+    { id: "high", title: "High", value: prices.high },
+  ].map((stat) => ({
+    ...stat,
+    value: `${formatGwei(stat.value)} Gwei`,
+    tooltip: time ? `Last known value from ${time}: ${stat.value} Gwei` : `${stat.value} Gwei`,
+    isStale: fetchedAt !== undefined,
+  }));
+}

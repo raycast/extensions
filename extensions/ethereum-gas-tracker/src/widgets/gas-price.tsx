@@ -1,52 +1,75 @@
-import { Action, ActionPanel, getPreferenceValues, Icon, openExtensionPreferences, Widget } from "@raycast/api";
+import { Action, ActionPanel, Cache, getPreferenceValues, Icon, openExtensionPreferences, Widget } from "@raycast/api";
 import { useEffect, useState } from "react";
-import { FAILURE_TEXT, fetchGasPrices, formatGwei, GAS_TRACKER_URL, GasPriceResult } from "../gas-price";
+import {
+  cardFor,
+  FAILURE_TEXT,
+  fetchGasPrices,
+  GAS_TRACKER_URL,
+  GasPriceCard,
+  GasPriceResult,
+  parseCachedPrices,
+  statsFor,
+} from "../gas-price";
+
+const cache = new Cache();
+const CACHE_KEY = "gas-price-widget:last-prices";
+
+function settle(result: GasPriceResult): GasPriceCard {
+  const now = Date.now();
+  if (result.ok) cache.set(CACHE_KEY, JSON.stringify({ prices: result.prices, fetchedAt: now }));
+  return cardFor(result, result.ok ? undefined : parseCachedPrices(cache.get(CACHE_KEY), now));
+}
 
 export default function GasPriceWidget() {
   const { apiKey } = getPreferenceValues<Preferences.Widgets.GasPrice>();
-  const [result, setResult] = useState<GasPriceResult>();
+  const [attempt, setAttempt] = useState(0);
+  const [card, setCard] = useState<GasPriceCard>();
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
-    fetchGasPrices(apiKey).then((value) => {
-      if (active) setResult(value);
-    });
+    setIsLoading(true);
+    fetchGasPrices(apiKey)
+      .then(settle)
+      .catch(() => settle({ ok: false, reason: "unavailable" }))
+      .catch((): GasPriceCard => ({ kind: "empty", reason: "unavailable" }))
+      .then((next) => {
+        if (!active) return;
+        setCard(next);
+        setIsLoading(false);
+      });
     return () => {
       active = false;
     };
-  }, [apiKey]);
+  }, [apiKey, attempt]);
 
-  const prices = result?.ok ? result.prices : undefined;
-  const failure = result && !result.ok ? FAILURE_TEXT[result.reason] : FAILURE_TEXT.unavailable;
-  // Average first: quarter-width cards show only the first number.
-  const stats = prices
-    ? [
-        { id: "average", title: "Average", value: prices.average },
-        { id: "low", title: "Low", value: prices.low },
-        { id: "high", title: "High", value: prices.high },
-      ]
-    : [];
+  const keyProblem = card?.kind === "empty" && card.reason === "api-key";
+  const failure = card?.kind === "empty" ? FAILURE_TEXT[card.reason] : FAILURE_TEXT.unavailable;
+  const freshAverage = card?.kind === "prices" && card.fetchedAt === undefined ? card.prices.average : undefined;
+  const openPreferences = (
+    <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+  );
 
   return (
     <Widget.Stats
-      isLoading={result === undefined}
+      isLoading={isLoading}
       actions={
         <ActionPanel>
+          {keyProblem && openPreferences}
           <Action.OpenInBrowser title="Open Etherscan Gas Tracker" url={GAS_TRACKER_URL} />
-          {prices && <Action.CopyToClipboard title="Copy Average Gas Price" content={prices.average} />}
-          {result?.ok === false && result.reason === "api-key" && (
-            <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
-          )}
+          {freshAverage && <Action.CopyToClipboard title="Copy Average Gas Price" content={freshAverage} />}
+          <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={() => setAttempt((n) => n + 1)} />
         </ActionPanel>
       }
     >
       <Widget.EmptyState title={failure.title} subtitle={failure.subtitle} />
-      {stats.map((stat) => (
+      {statsFor(card).map((stat) => (
         <Widget.Stats.Item
           key={stat.id}
           title={stat.title}
-          value={`${formatGwei(stat.value)} Gwei`}
-          tooltip={`${stat.value} Gwei`}
+          value={stat.value}
+          tooltip={stat.tooltip}
+          isStale={stat.isStale}
         />
       ))}
     </Widget.Stats>

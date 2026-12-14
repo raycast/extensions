@@ -18,5 +18,6 @@ You will need an API Key:
 
 - **Open Etherscan Gas Tracker** (primary action) opens etherscan.io/gastracker in your browser.
 - **Copy Average Gas Price** copies the average gas price in Gwei as a plain number.
+- **Refresh** loads the gas price again.
 
-When the API key is not valid, the card says so and offers **Open Extension Preferences**.
+When Etherscan rejects the API key, the card says so and offers **Open Extension Preferences**. When a refresh fails for another reason, the card keeps the last prices from the past hour, marked as out of date.
