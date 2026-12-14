@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "actimate",
+    title: "Actimate",
+    description:
+      "Manage your Actimate tasks, habits, goals, notes, schedules, reminders and focus sessions from your assistant. Official server run by Actimate. Hosted Streamable HTTP server at https://app.actimateai.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration). An Actimate account with an active Pro subscription is required.",
+    icon: "https://www.actimate.io/connector-icon.png",
+    homepage: "https://www.actimate.io",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.actimateai.io/mcp"],
+    },
+    remoteUrl: "https://app.actimateai.io/mcp",
+  },
+  {
     name: "homelo",
     title: "Homelo",
     description:
