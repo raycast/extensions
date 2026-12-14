@@ -109,7 +109,7 @@ export function parseMediaType(value: unknown): MediaFilter | undefined {
 const LOCAL_TIME = /^([0-9]{4})-([0-9]{1,2})-([0-9]{1,2})[T ]([0-9]{1,2}):([0-9]{2})(?::([0-9]{2}))?$/;
 /** An ISO 8601 time with its zone: `2026-12-10T18:00:00Z`, `2026-12-10T18:00+01:00`. */
 const ZONED_TIME =
-  /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(?::([0-9]{2})(\.[0-9]+)?)?(?:Z|[+-][0-9]{2}:?[0-9]{2})$/i;
+  /^([0-9]{4})-([0-9]{2})-([0-9]{2})T[0-9]{2}:[0-9]{2}(?::([0-9]{2})(\.[0-9]+)?)?(?:Z|[+-][0-9]{2}:?[0-9]{2})$/i;
 
 /** How long a time written to the minute, the second or a fraction of one lasts, in milliseconds. */
 const lasting = (seconds?: string, fraction?: string) =>
@@ -129,8 +129,13 @@ function parseMoment(text: string): DateSpan | undefined {
     return real && hours < 24 && minutes < 60 && seconds < 60 ? span(moment, lasting(local[6])) : undefined;
   }
   const zoned = ZONED_TIME.exec(text);
-  const moment = zoned ? new Date(text) : undefined;
-  return zoned && moment && !Number.isNaN(moment.getTime()) ? span(moment, lasting(zoned[1], zoned[2])) : undefined;
+  if (!zoned) return undefined;
+  // The day as written, before the zone moves it: Date would read 30 February as 2 March.
+  const [year, month, day] = zoned.slice(1, 4).map(Number);
+  const written = new Date(Date.UTC(year, month - 1, day));
+  const moment = new Date(text);
+  const real = written.getUTCMonth() === month - 1 && written.getUTCDate() === day;
+  return real && !Number.isNaN(moment.getTime()) ? span(moment, lasting(zoned[4], zoned[5])) : undefined;
 }
 
 /** What a `from` or `to` names: a year, month, day, minute or second, the whole of it. */
