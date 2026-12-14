@@ -1,11 +1,21 @@
-import { Action, ActionPanel, Clipboard, Form, Icon, showHUD, popToRoot, closeMainWindow } from "@raycast/api";
+import {
+  getPreferenceValues,
+  Action,
+  ActionPanel,
+  Clipboard,
+  Form,
+  Icon,
+  showHUD,
+  popToRoot,
+  closeMainWindow,
+} from "@raycast/api";
 import { useEffect, useMemo, useState } from "react";
+import { ApiDailyNoteForm } from "./components/ApiDailyNoteForm";
 import { CraftEnvironmentForm } from "./components/CraftCommandState";
 import useCraftCommandContext from "./hooks/useCraftCommandContext";
 import { buildCreateBlockUrl } from "./lib/aiTools";
 import { formatDailyNoteContent, resolveAddToDailyNoteAction } from "./lib/addToDailyNote";
 import { buildDailyNoteOpenUrl, findDailyNoteBlockId } from "./lib/dailyNotes";
-import { getPreferences } from "./preferences";
 
 interface FormValues {
   content: string;
@@ -13,9 +23,17 @@ interface FormValues {
 }
 
 export default function AddToDailyNote() {
+  const preferences = getPreferenceValues<Preferences.AddToDailyNote>();
+  return preferences.useCraftApi ? (
+    <ApiDailyNoteForm preferences={preferences} />
+  ) : (
+    <LocalDailyNoteForm preferences={preferences} />
+  );
+}
+
+function LocalDailyNoteForm({ preferences }: { preferences: Preferences }) {
   const command = useCraftCommandContext({ includeDatabases: true });
   const config = command.config.config;
-  const preferences = getPreferences();
 
   const [formValues, setFormValues] = useState<FormValues>({
     content: "",

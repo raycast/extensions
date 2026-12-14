@@ -34,11 +34,12 @@ Open Daily Notes in the selected Space.
 
 Add content to today's Daily Note without leaving Raycast.
 
-- Targets any enabled Space; defaults to primary
+- By default, targets any enabled local Space and starts with the primary Space
 - Optional timestamp with custom format
 - Configurable prefix, suffix, and append position
 - Always copies content to clipboard for safety
-- Appends directly if today's note exists; otherwise opens Craft with content ready to paste
+- In local mode, appends directly if today's note exists or opens Craft with content ready to paste
+- Optionally save text or an unchecked task directly through the [Craft API](#craft-api-optional) without opening Craft
 
 ![Add to Daily Note](./metadata/craft-append.png)
 
@@ -134,6 +135,12 @@ Craft's URL Scheme can only create Documents and add content. To let Raycast AI 
 2. Copy the API URL (`https://connect.craft.do/links/.../api/v1`) into **Craft API URL** in the extension preferences
 3. If the connection uses an API key, paste it into **Craft API Key**
 
+#### Save to Daily Notes through the API
+
+Give the connection write access to **Daily Notes and Tasks** or **All Documents**. In Raycast Settings → Extensions → Craft → **Add to Daily Note**, turn on **Use Craft API**. The command now writes to the Space linked to the API URL. Turn the setting off to use the local Space picker again.
+
+Enter your text, optionally select **Add as an unchecked task**, and submit. The command uses your Mac's local date, formatting and position settings. If Craft doesn't confirm the save, check today's note before trying again to avoid duplicates.
+
 ### Space Management
 
 - **Custom Names**: Give your Spaces names instead of using Space IDs
@@ -144,7 +151,7 @@ Craft's URL Scheme can only create Documents and add content. To let Raycast AI 
 
 The extension reads Craft's local container data to discover Spaces and uses Craft's local SQLite search index for `Search Blocks` and Daily Note lookup. Search is offline and limited to Spaces that are both synced locally in Craft and enabled in the extension.
 
-The extension uses [Craft's URL Scheme](https://support.craft.do/hc/en-us/articles/360020168838-Using-URL-Scheme) for Document creation, note opening, and appending content. When the optional Craft API is configured, the **Craft API** AI tool uses it to edit, delete and move content.
+The extension uses [Craft's URL Scheme](https://support.craft.do/hc/en-us/articles/360020168838-Using-URL-Scheme) for Document creation, note opening, and appending content. When the optional Craft API is configured, the **Craft API** AI tool uses it to edit, delete and move content. The **Add to Daily Note** command can also use it when enabled separately.
 
 ## Troubleshooting
 
@@ -154,7 +161,7 @@ Open the selected Craft app once so it can create its local data directory, then
 
 ### Add to Daily Note Opens Craft Instead of Appending
 
-This is expected when today's Daily Note cannot be found in the local Craft search database. The command still copies the formatted content, then opens today's Daily Note so you can paste it manually.
+In local mode, this is expected when today's Daily Note cannot be found in the local Craft search database. The command still copies the formatted content, then opens today's Daily Note so you can paste it manually.
 
 ### AI Can't Edit or Delete Content
 
