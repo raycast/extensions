@@ -1,6 +1,6 @@
 # Messages Changelog
 
-## [Smarter AI Tools] - {PR_MERGE_DATE}
+## [Smarter AI Tools] - 2026-12-14
 
 - Merged the 4 AI tools into 3 so Raycast AI picks the right one more often: `get-messages`, `get-chats` and `send-message`. The old tool names are gone. Message counts moved into `get-chats`, and `get-messages` also searches by keyword.
 - The AI can now use a person's or group's name directly in `get-messages` and `send-message`. Before, it had to look the chat up first. If a name matches several chats, nothing is sent and the AI asks which one you mean.
