@@ -156,7 +156,8 @@ export default function Command() {
   const reload = async () => {
     const result = await loadFeeds({ force: true });
     if (result.errors.length > 0) await showHUD(`Reload failed: ${describeErrors(result.errors)}`);
-    await mutate(buildMenuData(result), { shouldRevalidateAfter: false });
+    const menuData = await buildMenuData(result);
+    await mutate(undefined, { optimisticUpdate: () => menuData, shouldRevalidateAfter: false });
   };
 
   const familiesOf = (platform: PlatformId) =>
