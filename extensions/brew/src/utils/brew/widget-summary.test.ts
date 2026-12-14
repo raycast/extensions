@@ -77,6 +77,16 @@ describe("parseSavedSummary", () => {
     expect(parseSavedSummary("{")).toBeUndefined();
     expect(parseSavedSummary('{"summary":{}}')).toBeUndefined();
   });
+
+  it("treats an entry with counts that are not numbers as none", () => {
+    const good = { greedy: false, summary: summarizeBrew({ formulae: [], casks: [] }, [service("a", "started")], 7) };
+    const bad = (summary: object) => JSON.stringify({ ...good, summary: { ...good.summary, ...summary } });
+    expect(parseSavedSummary(JSON.stringify(good))).toEqual(good);
+    expect(parseSavedSummary(bad({ formulae: "3" }))).toBeUndefined();
+    expect(parseSavedSummary(bad({ casks: null }))).toBeUndefined();
+    expect(parseSavedSummary(bad({ services: { running: 1 } }))).toBeUndefined();
+    expect(parseSavedSummary(bad({ services: "1 of 2" }))).toBeUndefined();
+  });
 });
 
 describe("isSummaryFresh", () => {
@@ -99,6 +109,11 @@ describe("isSummaryFresh", () => {
 
   it("reads when nothing is saved", () => {
     expect(isSummaryFresh(undefined, context)).toBe(false);
+  });
+
+  it("reads again when an upgrade run finished after the saved read", () => {
+    expect(isSummaryFresh(saved, { ...context, outdatedChangedAt: 1_000_001 })).toBe(false);
+    expect(isSummaryFresh(saved, { ...context, outdatedChangedAt: 999_999 })).toBe(true);
   });
 });
 

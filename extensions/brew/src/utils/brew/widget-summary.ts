@@ -70,12 +70,24 @@ export function packagesTooltip(summary: BrewWidgetSummary): string {
     .join(" · ");
 }
 
+const isCount = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+
 /** Reads a saved summary back; anything unreadable counts as none. */
 export function parseSavedSummary(raw: string | undefined): SavedBrewWidgetSummary | undefined {
   if (!raw) return undefined;
   try {
     const saved = JSON.parse(raw) as SavedBrewWidgetSummary;
-    return typeof saved?.greedy === "boolean" && typeof saved.summary?.checkedAt === "number" ? saved : undefined;
+    const summary = saved?.summary;
+    const counts = [
+      summary?.formulae,
+      summary?.pinnedFormulae,
+      summary?.casks,
+      summary?.pinnedCasks,
+      summary?.checkedAt,
+    ];
+    const services = summary?.services;
+    const servicesValid = services === undefined || (isCount(services?.running) && isCount(services?.total));
+    return typeof saved?.greedy === "boolean" && counts.every(isCount) && servicesValid ? saved : undefined;
   } catch {
     return undefined;
   }
@@ -84,13 +96,16 @@ export function parseSavedSummary(raw: string | undefined): SavedBrewWidgetSumma
 /**
  * Whether the saved summary can be shown again without starting brew: read
  * less than five minutes ago, with the same greedy setting, and no upgrade run
- * since then (the run marks the outdated snapshot dirty).
+ * since then. `outdatedChangedAt` is when an upgrade run last finished changing
+ * what is outdated; it stays set after Show Upgrades fetches fresh data and
+ * clears the dirty flag, so a run is noticed either way.
  */
 export function isSummaryFresh(
   saved: SavedBrewWidgetSummary | undefined,
-  context: { now: number; greedy: boolean; snapshotDirty: boolean },
+  context: { now: number; greedy: boolean; snapshotDirty: boolean; outdatedChangedAt?: number },
 ): saved is SavedBrewWidgetSummary {
   if (!saved || context.snapshotDirty || saved.greedy !== context.greedy) return false;
+  if (context.outdatedChangedAt !== undefined && context.outdatedChangedAt > saved.summary.checkedAt) return false;
   const age = context.now - saved.summary.checkedAt;
   return age >= 0 && age < WIDGET_FRESH_FOR_MS;
 }

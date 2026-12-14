@@ -1,25 +1,22 @@
-import { Action, ActionPanel, Cache, Icon, launchCommand, LaunchType, Widget } from "@raycast/api";
+import { Action, ActionPanel, Icon, Widget } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { preferences } from "../utils/preferences";
-import { isOutdatedSnapshotDirty } from "../utils/outdated-dirty";
+import { isOutdatedSnapshotDirty, outdatedChangedAt } from "../utils/outdated-dirty";
 import { brewFetchOutdated } from "../utils/brew/fetch";
 import { brewFetchServices } from "../utils/brew/services";
 import {
   isSummaryFresh,
   packagesTooltip,
-  parseSavedSummary,
   pinnedTooltip,
   readFailure,
   summarizeBrew,
   WIDGET_BREW_ENV,
   type BrewWidgetSummary,
 } from "../utils/brew/widget-summary";
+import { loadSavedSummary, openCommandFromWidget, saveSummary } from "../utils/brew/widget-cache";
 
 // A widget run stops after 30 seconds; both reads take a few seconds.
 const READ_TIMEOUT_MS = 20_000;
-const SAVED_SUMMARY_KEY = "widget-homebrew-summary";
-
-const cache = new Cache();
 // Set by Refresh, so a press always reads Homebrew again.
 let skipFreshnessCheck = false;
 
@@ -30,8 +27,14 @@ async function readSummary(): Promise<BrewWidgetSummary> {
 
   // Raycast starts the widget each time the card is shown. Within a few
   // minutes of the last read, show that read instead of starting brew again.
-  const saved = parseSavedSummary(cache.get(SAVED_SUMMARY_KEY));
-  if (!force && isSummaryFresh(saved, { now: Date.now(), greedy, snapshotDirty: isOutdatedSnapshotDirty() })) {
+  const saved = loadSavedSummary();
+  const context = {
+    now: Date.now(),
+    greedy,
+    snapshotDirty: isOutdatedSnapshotDirty(),
+    outdatedChangedAt: outdatedChangedAt(),
+  };
+  if (!force && isSummaryFresh(saved, context)) {
     return saved.summary;
   }
 
@@ -43,15 +46,11 @@ async function readSummary(): Promise<BrewWidgetSummary> {
       brewFetchServices(signal, WIDGET_BREW_ENV).catch(() => undefined),
     ]);
     const summary = summarizeBrew(outdated, services, Date.now());
-    cache.set(SAVED_SUMMARY_KEY, JSON.stringify({ greedy, summary }));
+    saveSummary({ greedy, summary });
     return summary;
   } catch (error) {
     throw readFailure(error, signal);
   }
-}
-
-function openCommand(name: "outdated" | "manage-services") {
-  return launchCommand({ name, type: LaunchType.UserInitiated });
 }
 
 function lastCheckedTooltip(summary: BrewWidgetSummary, extra?: string): string {
@@ -73,10 +72,10 @@ export default function HomebrewWidget() {
     isStale ? lastCheckedTooltip(summary, extra) : extra;
 
   const showUpgrades = (
-    <Action title="Show Upgrades" icon={Icon.ArrowUpCircle} onAction={() => openCommand("outdated")} />
+    <Action title="Show Upgrades" icon={Icon.ArrowUpCircle} onAction={() => openCommandFromWidget("outdated")} />
   );
   const manageServices = (
-    <Action title="Manage Services" icon={Icon.Gear} onAction={() => openCommand("manage-services")} />
+    <Action title="Manage Services" icon={Icon.Gear} onAction={() => openCommandFromWidget("manage-services")} />
   );
   const refresh = (
     <Action
@@ -84,7 +83,7 @@ export default function HomebrewWidget() {
       icon={Icon.ArrowClockwise}
       onAction={() => {
         skipFreshnessCheck = true;
-        revalidate();
+        return revalidate();
       }}
     />
   );
