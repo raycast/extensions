@@ -1,6 +1,6 @@
 # Oh Dear Changelog
 
-## [Monitoring Widgets] - {PR_MERGE_DATE}
+## [Monitoring Widgets] - 2026-12-14
 
 - Added Response Times and Open Issues to Root Search.
 - Choose Charts or Compact List in Response Times to see up to four charts or nine readings at once.
