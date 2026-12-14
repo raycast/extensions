@@ -15,7 +15,7 @@ import {
 } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useEffect, useRef } from "react";
-import { control, talks } from "./api";
+import { control, getTalk, talks } from "./api";
 import { current, escapeText, groups, Talk } from "./model";
 import { attempt, change, ErrorView, QR } from "./shared";
 import { Poll, Questions } from "./polls";
@@ -59,7 +59,7 @@ function Actions({
   const toggle = t.demo_mode ? "Disable Demo Mode" : "Enable Demo Mode";
   return (
     <ActionPanel>
-      {primary && <Action title={primary.title} onAction={primary.run} />}
+      {primary && <Action icon={Icon.ArrowRight} title={primary.title} onAction={primary.run} />}
       <Action.OpenInBrowser title="Open Dashboard" url={dashboard(t)} />
       <Action.CopyToClipboard
         title="Copy Audience Link"
@@ -72,6 +72,7 @@ function Actions({
         shortcut={Keyboard.Shortcut.Common.Copy}
       />
       <Action.Push
+        icon={Icon.Image}
         title="Show QR Code"
         target={<QR talk={t} />}
         shortcut={{ modifiers: ["cmd", "opt"], key: "q" }}
@@ -81,15 +82,21 @@ function Actions({
       )}
       <ActionPanel.Section title="Presentation">
         {t.state === "running" ? (
-          <Action title="End Talk" onAction={() => update(t, "finish", "End Talk", refresh)} />
+          <Action
+            icon={Icon.Stop}
+            title="End Talk"
+            onAction={() => update(t, "finish", "End Talk", refresh)}
+          />
         ) : (
           <Action
+            icon={Icon.Play}
             title="Start Talk"
             shortcut={{ modifiers: ["cmd", "opt"], key: "s" }}
             onAction={() => update(t, "run", "Start Talk", refresh)}
           />
         )}
         <Action
+          icon={Icon.Switch}
           title={toggle}
           onAction={() => update(t, t.demo_mode ? "disable_demo" : "enable_demo", toggle, refresh)}
         />
@@ -99,6 +106,7 @@ function Actions({
           return (
             <Action
               key={feature}
+              icon={Icon.Switch}
               title={title}
               onAction={() => update(t, `${enabled ? "disable" : "enable"}_${feature}`, title, refresh)}
             />
@@ -107,18 +115,20 @@ function Actions({
       </ActionPanel.Section>
       <ActionPanel.Section title="Audience">
         <Action.Push
+          icon={Icon.SpeechBubble}
           title="Audience Questions"
           target={<Audience talk={t} />}
           shortcut={{ modifiers: ["cmd"], key: "j" }}
         />
-        <Action.Push title="Browse Questions" target={<Questions talk={t} />} />
-        <Action.Push title="Create Quick Poll" target={<Poll talk={t} />} />
-        <Action.Push title="Feedback Inbox" target={<Feedback talk={t} />} />
+        <Action.Push icon={Icon.List} title="Browse Questions" target={<Questions talk={t} />} />
+        <Action.Push icon={Icon.BarChart} title="Create Quick Poll" target={<Poll talk={t} />} />
+        <Action.Push icon={Icon.Heart} title="Feedback Inbox" target={<Feedback talk={t} />} />
       </ActionPanel.Section>
       <ActionPanel.Section>
         <Action.OpenInBrowser title="Edit Talk" url={t.urls.admin} />
-        <Action.Push title="Create Talk" target={<CreateTalk />} />
+        <Action.Push icon={Icon.Plus} title="Create Talk" target={<CreateTalk />} />
         <Action
+          icon={Icon.TwoArrowsClockwise}
           title="Refresh"
           shortcut={Keyboard.Shortcut.Common.Refresh}
           onAction={() => {
@@ -129,19 +139,45 @@ function Actions({
     </ActionPanel>
   );
 }
-function Screen({ command, t, refresh }: { command: string; t: Talk; refresh: () => unknown }) {
+function SelectedTalk({ id, refreshList }: { id: number; refreshList: () => unknown }) {
+  const { data, error, revalidate } = usePromise(getTalk, [id]);
+  if (error) return <ErrorView error={error} retry={revalidate} />;
+  if (!data) return <Detail isLoading />;
+  return (
+    <Screen
+      command="current-talk"
+      t={data}
+      refresh={() => {
+        revalidate();
+        refreshList();
+      }}
+    />
+  );
+}
+function Screen({
+  command,
+  t,
+  refresh,
+  root = false,
+}: {
+  command: string;
+  t: Talk;
+  refresh: () => unknown;
+  root?: boolean;
+}) {
+  const view = { talk: t, root };
   switch (command) {
     case "show-qr":
-      return <QR talk={t} />;
+      return <QR {...view} />;
     case "questions":
-      return <Questions talk={t} />;
+      return <Questions {...view} />;
     case "quick-poll":
     case "generate-poll":
-      return <Poll talk={t} generate={command === "generate-poll"} />;
+      return <Poll {...view} generate={command === "generate-poll"} />;
     case "audience":
-      return <Audience talk={t} />;
+      return <Audience {...view} />;
     case "feedback":
-      return <Feedback talk={t} />;
+      return <Feedback {...view} />;
     default:
       return (
         <Detail
@@ -160,7 +196,7 @@ const instant = [
   "toggle-demo",
 ];
 export default function Search(props: LaunchProps<{ launchContext: { talkId?: number } }>) {
-  const command = environment.commandName;
+  const command = environment.entryPointName;
   const { data, error, isLoading, revalidate } = usePromise(talks, []);
   const { push } = useNavigation();
   const once = useRef(false);
@@ -191,6 +227,9 @@ export default function Search(props: LaunchProps<{ launchContext: { talkId?: nu
           t.demo_mode ? "Disable Demo Mode" : "Enable Demo Mode",
           revalidate,
         );
+      case "current-talk":
+        push(<SelectedTalk id={t.id} refreshList={revalidate} />);
+        break;
       default:
         push(<Screen command={command} t={t} refresh={revalidate} />);
     }
@@ -203,7 +242,7 @@ export default function Search(props: LaunchProps<{ launchContext: { talkId?: nu
   }, [target, command]);
   if (error && !data) return <ErrorView error={error} retry={revalidate} />;
   if (target && !instant.includes(command))
-    return <Screen command={command} t={target} refresh={revalidate} />;
+    return <Screen root command={command} t={target} refresh={revalidate} />;
   return (
     <List
       isLoading={isLoading}
@@ -218,8 +257,9 @@ export default function Search(props: LaunchProps<{ launchContext: { talkId?: nu
         }
         actions={
           <ActionPanel>
-            <Action.Push title="Create Talk" target={<CreateTalk />} />
+            <Action.Push icon={Icon.Plus} title="Create Talk" target={<CreateTalk />} />
             <Action
+              icon={Icon.TwoArrowsClockwise}
               title="Refresh"
               onAction={() => {
                 revalidate();

@@ -9,7 +9,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { runAppleScript, usePromise } from "@raycast/utils";
+import { runAppleScript, useForm, usePromise } from "@raycast/utils";
 import { randomUUID } from "node:crypto";
 import { useState } from "react";
 import { z } from "zod";
@@ -35,7 +35,11 @@ function Calendar({ choose }: { choose: (item: Event) => void }) {
   const { pop } = useNavigation();
   if (error) return <ErrorView error={error} retry={revalidate} />;
   return (
-    <List navigationTitle="Next 30 Days" isLoading={isLoading}>
+    <List
+      searchBarPlaceholder="Search upcoming calendar events"
+      navigationTitle="Next 30 Days"
+      isLoading={isLoading}
+    >
       {data?.map((e, i) => (
         <List.Item
           key={i}
@@ -44,6 +48,7 @@ function Calendar({ choose }: { choose: (item: Event) => void }) {
           actions={
             <ActionPanel>
               <Action
+                icon={Icon.Calendar}
                 title="Use Event"
                 onAction={() => {
                   choose(e);
@@ -57,15 +62,23 @@ function Calendar({ choose }: { choose: (item: Event) => void }) {
     </List>
   );
 }
+type TalkFields = { title: string; date: Date | null; location: string };
 export default function CreateTalk() {
-  const [title, setTitle] = useState(""),
-    [date, setDate] = useState<Date | null>(new Date()),
-    [location, setLocation] = useState(""),
-    [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const { handleSubmit, itemProps, reset } = useForm<TalkFields>({
+    initialValues: { title: "", date: new Date(), location: "" },
+    validation: {
+      title: (value) => (value?.trim() ? undefined : "Enter a talk title."),
+      date: (value) => (value ? undefined : "Choose a date."),
+    },
+    onSubmit: async (values) => {
+      await attempt(() => submit(values));
+    },
+  });
   const [key] = useState(randomUUID);
   const { pop } = useNavigation();
-  async function submit() {
-    if (!date || !title.trim()) throw new Error("Provide a title and date.");
+  async function submit({ title, date, location }: TalkFields) {
+    if (!date) return;
     if (
       busy ||
       !(await confirmAlert({
@@ -93,21 +106,14 @@ export default function CreateTalk() {
       isLoading={busy}
       actions={
         <ActionPanel>
-          <Action.SubmitForm
-            title="Create Talk"
-            onSubmit={async () => {
-              await attempt(submit);
-            }}
-          />
+          <Action.SubmitForm title="Create Talk" icon={Icon.Plus} onSubmit={handleSubmit} />
           <Action.Push
             title="Choose Calendar Event"
             icon={Icon.Calendar}
             target={
               <Calendar
                 choose={(e) => {
-                  setTitle(e.title);
-                  setDate(new Date(e.date));
-                  setLocation(e.location ?? "");
+                  reset({ title: e.title, date: new Date(e.date), location: e.location ?? "" });
                 }}
               />
             }
@@ -115,15 +121,9 @@ export default function CreateTalk() {
         </ActionPanel>
       }
     >
-      <Form.TextField id="title" title="Talk Title" value={title} onChange={setTitle} />
-      <Form.DatePicker
-        id="date"
-        title="Date"
-        type={Form.DatePicker.Type.Date}
-        value={date}
-        onChange={setDate}
-      />
-      <Form.TextField id="location" title="Location" value={location} onChange={setLocation} />
+      <Form.TextField {...itemProps.title} title="Talk Title" placeholder="Building Accessible Apps" />
+      <Form.DatePicker {...itemProps.date} title="Date" type={Form.DatePicker.Type.Date} />
+      <Form.TextField {...itemProps.location} title="Location" placeholder="Room 204" />
       <Form.Description text="Use Actions → Choose Calendar Event to prefill from Calendar. Only these fields are shared when you confirm." />
     </Form>
   );

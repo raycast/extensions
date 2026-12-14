@@ -3,7 +3,14 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { call } from "../api";
 import { talk } from "../model";
-type Input = { title: string; /** Calendar date YYYY-MM-DD */ date: string; eventName?: string };
+type Input = {
+  /** Presentation title as plain text, without the event name or date. */
+  title: string;
+  /** Local calendar date in YYYY-MM-DD format, without a time or offset. */
+  date: string;
+  /** Name of the hosting conference or event. Omit if unspecified. */
+  eventName?: string;
+};
 export const confirmation: Tool.Confirmation<Input> = async ({ title, date, eventName }) => ({
   message: "Create this Inalia talk?",
   info: [
