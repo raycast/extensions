@@ -466,6 +466,28 @@ export default function MyTasksCommand({
       };
     }
 
+    if (view.startsWith("view_")) {
+      // The view is workspace-scoped above. OpenTodo owns its membership and order.
+      const matched = savedResult?.tasks ?? [];
+      return {
+        groups:
+          matched.length > 0
+            ? [
+                {
+                  title: safeText(savedView?.name, "Saved View"),
+                  subtitle: warnings || safeText(savedView?.query),
+                  tasks: sortMode === "default" ? matched : sortTasks(matched),
+                },
+              ]
+            : [],
+        viewTitle: safeText(savedView?.name, "Saved View"),
+        webUrl: getSavedViewWebUrl(
+          extPrefs.serverUrl,
+          view.slice("view_".length),
+        ),
+      };
+    }
+
     const scopeWsId = allowAll ? activeWsId : strictWsId;
     const scopedTasks = partitioner
       .filterTasks(data.tasks, scopeWsId)
@@ -787,30 +809,6 @@ export default function MyTasksCommand({
             : [],
         viewTitle: `@${safeText(label?.name, "Label")}`,
         webUrl: getBuiltInViewWebUrl(extPrefs.serverUrl, "today"),
-      };
-    }
-
-    if (view.startsWith("view_")) {
-      const matched = partitioner.filterTasks(
-        savedResult?.tasks ?? [],
-        strictWsId,
-      );
-      return {
-        groups:
-          matched.length > 0
-            ? [
-                {
-                  title: safeText(savedView?.name, "Saved View"),
-                  subtitle: warnings || safeText(savedView?.query),
-                  tasks: sortMode === "default" ? matched : sortTasks(matched),
-                },
-              ]
-            : [],
-        viewTitle: safeText(savedView?.name, "Saved View"),
-        webUrl: getSavedViewWebUrl(
-          extPrefs.serverUrl,
-          view.slice("view_".length),
-        ),
       };
     }
 
@@ -1177,7 +1175,9 @@ export default function MyTasksCommand({
                 workspaces={workspaces}
                 selectedWorkspaceId={wsState.selectedId}
                 showWorkspaceBadge={
-                  allowAll && wsState.selectedId === ALL_WORKSPACES_ID
+                  (allowAll && wsState.selectedId === ALL_WORKSPACES_ID) ||
+                  (!!savedView &&
+                    partitioner!.getTaskWorkspaceId(task) !== strictWsId)
                 }
                 allowAllWorkspaces={allowAll}
                 projects={data!.projects}
