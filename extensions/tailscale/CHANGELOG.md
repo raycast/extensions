@@ -1,6 +1,6 @@
 # Tailscale Changelog
 
-## [Run Doctor] - {PR_MERGE_DATE}
+## [Run Doctor] - 2026-12-14
 
 - Added Run Doctor, which finds the Tailscale CLI or installs Tailscale for you, then checks that it's running and connected
 - The menu bar shows Tailscale's own icon and stays visible, dimmed, when you disconnect, so you can reconnect from it. It also switches accounts, lists your devices and picks an exit node
