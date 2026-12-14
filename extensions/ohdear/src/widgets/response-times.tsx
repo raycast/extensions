@@ -4,6 +4,17 @@ import type { Check } from "../api";
 import { useWidget } from "../components/widget";
 import { responseCharts, selectSites } from "../utils/widget-data";
 
+const MAX_CHART_POINTS = 120;
+
+function sampleChartPoints<T>(points: T[]): T[] {
+  if (points.length <= MAX_CHART_POINTS) return points;
+  // Keep both ends of the series instead of letting Raycast discard the older readings.
+  return Array.from(
+    { length: MAX_CHART_POINTS },
+    (_, index) => points[Math.round((index * (points.length - 1)) / (MAX_CHART_POINTS - 1))],
+  );
+}
+
 function monitorStatus(
   uptime: Check["latest_run_result"] | undefined,
   value: number | null | undefined,
@@ -60,7 +71,7 @@ export default function ResponseTimes() {
       <Widget.Charts.Item
         key={chart.id}
         {...props}
-        points={chart.points}
+        points={sampleChartPoints(chart.points)}
         start={result.start}
         end={result.end}
         min={0}

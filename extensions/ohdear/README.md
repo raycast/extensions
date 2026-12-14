@@ -12,7 +12,7 @@ See whether your sites are up and how quickly they respond. Choose the last hour
 
 ![Compact List shows uptime and response times for spatie.be, the Flare homepage, and dots.spatie.be](media/compact.jpg)
 
-Green means the monitor is up. Orange means it's up but slower than your performance threshold. Red means it's down. Grey means the result is pending or unknown.
+Green means the monitor is up. Orange means it's up but slower than your performance threshold. Red means it's down. Gray means the result is pending or unknown.
 
 ## Open Issues
 
