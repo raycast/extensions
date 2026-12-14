@@ -25,6 +25,9 @@
 - Export is available for every type you can search by type: YC and Non-YC Companies, People (founders), Posts, Deals, and Startup Library.
 - **YC Account** shows each company's status, whether you are a current or former founder, and links to the company on Bookface.
 - Added a **Strict Redaction** preference that also hides URL query strings and fragments in logs.
+- **Log out of YC** also clears the extension's saved results and recent searches and questions, and **YC Account** has a **Log out of YC** action.
+- When you're logged out, Search YC says so as soon as it opens, with **Copy Login Command** first.
+- After a login, logout or account switch made in a terminal, Search YC stops reusing the records it saved under the previous login.
 - Updated to Raycast API 2.
 
 ## [New commands and YC CLI 0.0.14 support] - 2026-06-23

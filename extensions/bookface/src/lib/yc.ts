@@ -394,17 +394,22 @@ export type CliState = { credentials: string; binary: string };
 export const sameCliState = (a: CliState | undefined, b: CliState | undefined) =>
   !!a && !!b && a.credentials === b.credentials && a.binary === b.binary;
 
+// The login in force: "none" when logged out, undefined when it can't be read.
+export function loginFingerprint(): string | undefined {
+  try {
+    const st = statSync(CREDENTIALS_PATH);
+    return `${st.mtimeMs}:${st.size}`;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "ENOENT" ? "none" : undefined;
+  }
+}
+
 // The login and CLI a call runs under. undefined when the state can't be read:
 // that call neither shares nor retries.
 export function cliState(): CliState | undefined {
   try {
-    let credentials = "none";
-    try {
-      const st = statSync(CREDENTIALS_PATH);
-      credentials = `${st.mtimeMs}:${st.size}`;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") return undefined;
-    }
+    const credentials = loginFingerprint();
+    if (credentials === undefined) return undefined;
     const path = resolveYcPath();
     const real = path ? realpathSync(path) : undefined;
     return { credentials, binary: real ? `${real}:${statSync(real).mtimeMs}` : "none" };

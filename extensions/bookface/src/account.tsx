@@ -3,6 +3,7 @@ import { Action, ActionPanel, Detail, Icon } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { YcFailureDetail } from "./lib/empty-states";
 import { companyUrl, fullName as joinName, statusTag, userUrl } from "./lib/format";
+import { logOutOfYc } from "./lib/logout";
 import type { Me } from "./lib/types";
 import { runYc } from "./lib/yc";
 import { UpdateYcCli } from "./views/updater";
@@ -73,6 +74,16 @@ export default function Command() {
             target={<UpdateYcCli />}
             shortcut={{ modifiers: ["cmd", "shift"], key: "u" }}
           />
+          <ActionPanel.Section>
+            <Action
+              title="Log out of YC"
+              icon={Icon.Logout}
+              style={Action.Style.Destructive}
+              onAction={async () => {
+                if (await logOutOfYc()) revalidate();
+              }}
+            />
+          </ActionPanel.Section>
         </ActionPanel>
       }
     />

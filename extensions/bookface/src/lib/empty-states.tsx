@@ -37,9 +37,9 @@ function CopyUpdate() {
 }
 
 // Auth recovery: Raycast has no window-focus hook, so we can't auto-detect the
-// user returning from a browser login. A clearly-labeled primary "Check Again"
-// re-runs the command's fetch — one keystroke once they've authenticated, with
-// no idle polling against the rate-limited CLI.
+// user returning from a browser login. "Check Again" (⌘R) re-runs the
+// command's fetch — one keystroke once they've authenticated, with no idle
+// polling against the rate-limited CLI.
 function CheckAgainAction({ onRetry }: { onRetry: () => void }) {
   return (
     <Action
@@ -80,8 +80,8 @@ export function NotAuthedEmpty({ onRetry }: { onRetry?: () => void }) {
       description={`Run "${LOGIN_COMMAND}" in your terminal, then check again.`}
       actions={
         <ActionPanel>
-          {onRetry ? <CheckAgainAction onRetry={onRetry} /> : null}
           <CopyLogin />
+          {onRetry ? <CheckAgainAction onRetry={onRetry} /> : null}
         </ActionPanel>
       }
     />
@@ -169,11 +169,12 @@ Run \`${LOGIN_COMMAND}\` in your terminal to authenticate with Bookface, then **
       markdown={markdown}
       actions={
         <ActionPanel>
-          {/* Check Again is primary: the user authenticates elsewhere, returns,
-              and one keystroke re-checks — no window-focus hook exists to do it
-              automatically, and polling would hit the CLI rate limit. */}
-          {onRetry ? <CheckAgainAction onRetry={onRetry} /> : null}
+          {/* Copy Login Command first (Chris, 2026-12-13): logging in starts in
+              a terminal. Check Again (⌘R) re-checks afterwards; no window-focus
+              hook exists to do it automatically, and polling would hit the
+              CLI rate limit. */}
           <CopyLogin />
+          {onRetry ? <CheckAgainAction onRetry={onRetry} /> : null}
         </ActionPanel>
       }
     />

@@ -110,6 +110,8 @@ function SearchList(props: LaunchProps<{ arguments: Arguments.Search }>) {
       // record a stale query.
       onData: ({ query: q, result }) => {
         if (result.ok && q) {
+          // A search that worked proves a login; refresh a stale "not logged in" probe.
+          if (versionGate.notAuthed) versionGate.revalidate();
           log.debug("search parsed", { items: result.data.items?.length ?? 0 });
           rememberRecords((result.data.items ?? []).map(modelFromItem), "rich");
           void addRecentSearch(q);
@@ -135,6 +137,7 @@ function SearchList(props: LaunchProps<{ arguments: Arguments.Search }>) {
     {
       execute: ready && !!typedFilter,
       onData: (rows, pagination) => {
+        if (versionGate.notAuthed) versionGate.revalidate();
         rememberRecords(rows, "typed");
         // onData fires only for the latest request, so this render's
         // debouncedQuery is the query that produced it, even with zero rows.
@@ -180,6 +183,9 @@ function SearchList(props: LaunchProps<{ arguments: Arguments.Search }>) {
           missingCli={!ycPath}
           updateRequired={versionGate.updateRequired || execGate !== undefined}
           updateGate={versionGate.gate ?? execGate}
+          // The mount probe speaks only for the empty query; once there is a
+          // query, that search's own result decides.
+          notAuthed={failed?.kind === "not-authed" || (versionGate.notAuthed && trimmed.length === 0)}
           failed={failed}
           retry={retry}
           probePending={probePending}
@@ -235,6 +241,7 @@ type SearchBodyProps = {
   missingCli: boolean;
   updateRequired: boolean;
   updateGate: VersionGate | undefined;
+  notAuthed: boolean;
   failed: YcFailure | undefined;
   retry: () => void;
   probePending: boolean;
@@ -253,7 +260,7 @@ type SearchBodyProps = {
 function SearchBody(p: SearchBodyProps) {
   if (p.missingCli) return <MissingCliEmpty />;
   if (p.updateRequired) return <UpdateRequiredEmpty gate={p.updateGate} onRetry={p.retry} />;
-  if (p.failed?.kind === "not-authed") return <NotAuthedEmpty onRetry={p.retry} />;
+  if (p.notAuthed) return <NotAuthedEmpty onRetry={p.retry} />;
   if (p.failed?.kind === "error") {
     return <ErrorEmpty message={p.failed.message} rateLimited={p.failed.rateLimited} onRetry={p.retry} />;
   }
