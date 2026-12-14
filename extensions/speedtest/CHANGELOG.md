@@ -1,5 +1,10 @@
 # Speedtest Changelog
 
+## [Add Last Speed Test Widget] - {PR_MERGE_DATE}
+
+- Added a "Last Speed Test" widget that shows the download, upload and ping of the last finished test. It marks the values as out of date after 24 hours. Its actions open the result in the browser, open the Test Internet Speed command (which starts a new test) and copy the results. The widget never starts a test on its own.
+- Test Internet Speed and the Run Speed Test AI tool now save the result of each finished test for the widget.
+
 ## [Fix Windows CLI Extract] - 2026-12-07
 
 - Fixed Windows CLI install hanging / leaving an incomplete `speedtest.exe` by replacing `extract-zip` (yauzl 2.x) with PowerShell `Expand-Archive` and extracting into a temp folder before moving the binary into place.

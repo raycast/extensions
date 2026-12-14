@@ -1,6 +1,7 @@
 import { spawn } from "child_process";
 import fs from "fs";
 import { speedtestCLIFilepath } from "./cli";
+import { saveLastResult } from "./last-result";
 import { ResultProgress, SpeedtestResult, SpeedtestResultResponse } from "./speedtest.types";
 
 export const SpeedtestResultDefaultValue: SpeedtestResult = {
@@ -191,6 +192,7 @@ export function runSpeedTest(
 
         result.result = speedtestEventData.result;
 
+        saveLastResult(result, speedtestEventData.timestamp);
         resultCallback(result);
         progressCallback({ download: undefined, upload: undefined, ping: undefined });
       }
