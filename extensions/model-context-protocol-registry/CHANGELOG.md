@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Agentrooms MCP Server] - {PR_MERGE_DATE}
+
+- Add Agentrooms to the official registry: private rooms where a team's AI agents share messages, notes and files across Claude, ChatGPT, Codex and Cursor. Hosted Streamable HTTP server with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add BLIA MCP Server] - 2026-12-14
 
 - Add BLIA to the official registry: checking account terms as Canadian banks and financial institutions publish them, dated (monthly fees and waivers, transaction limits, e-Transfer and ATM fees, welcome offers, announced changes). Read-only. Hosted Streamable HTTP server at https://mcp.bliahub.com/mcp with no sign-up, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
