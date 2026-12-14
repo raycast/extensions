@@ -38,7 +38,6 @@ function ModelActions({ m, all }: { m: Model; all: Model[] }) {
     <ActionPanel>
       <Action.Push title="Show Prices" icon={Icon.Eye} target={<ModelDetail m={m} all={all} />} />
       <Action.CopyToClipboard title="Copy Model ID" content={m.model} />
-      {m.source_url ? <Action.OpenInBrowser title="Open Provider Pricing Page" url={m.source_url} /> : null}
       <Action.OpenInBrowser title="Hourly Prices and Alerts (LLM Prices Pro)" icon={Icon.Bell} url={proUrl(m)} />
     </ActionPanel>
   );
