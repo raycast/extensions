@@ -27,13 +27,18 @@ import {
   withoutHome,
 } from "../lib/doctor.js";
 import { errorSummary } from "../lib/run.js";
-import { getToolVersion } from "../lib/tool-freshness.js";
+import { probeToolVersion } from "../lib/tool-freshness.js";
 import { TOOL_INFO, ToolId, toolInfoFor } from "../lib/tools.js";
 import { displayVersion } from "../lib/tool-status.js";
 import { fetchVideoInfo } from "../lib/ytdlp.js";
 import { saveModeLabel } from "../lib/filetype.js";
+import { limitLines } from "../lib/limits.js";
+import { managerSetup, packageManagerPath } from "../lib/package-manager.js";
+import { destinationIssue } from "../lib/destination.js";
+import { resetWingetPackagesCache } from "../lib/binary.js";
 import {
   downloadPath,
+  markdownPath,
   getDenoPath,
   getGalleryDlPath,
   getIdleTimeoutMs,
@@ -43,6 +48,8 @@ import {
   getytdlPath,
 } from "../utils.js";
 import Updater from "./updater.js";
+import Installer from "./installer.js";
+import { runtimeFor } from "../lib/tool-setup.js";
 import { parseSponsorCut, sponsorCutTitle } from "../lib/sponsorblock.js";
 
 /** A short, old, public video: reading its details shows whether yt-dlp, Deno and the network work together. */
@@ -80,18 +87,15 @@ function locateTool(row: Row): ToolCheck {
   };
 }
 
-/** The version a found tool reports; undefined when it won't run. */
-async function versionOf(row: Row, path: string): Promise<string | undefined> {
-  return getToolVersion(path, row.tool);
-}
-
-function isWritable(folder: string): boolean {
-  try {
-    fs.accessSync(folder, fs.constants.W_OK);
-    return true;
-  } catch {
-    return false;
-  }
+async function checkFolders() {
+  const targets = [{ title: "Download Folder", path: downloadPath, allowNew: false }];
+  if (markdownPath !== downloadPath) targets.push({ title: "Markdown Folder", path: markdownPath, allowNew: true });
+  return Promise.all(
+    targets.map(async (target) => ({
+      ...target,
+      issue: await destinationIssue(target.path, undefined, target.allowNew),
+    })),
+  );
 }
 
 function systemName(): string {
@@ -112,6 +116,10 @@ function settings(): Diagnostics["settings"] {
     { label: "Force IPv4", value: onOff(prefs.forceIpv4) },
     { label: "Network Idle Timeout", value: `${Math.round(getIdleTimeoutMs() / 1000)}s` },
     { label: "Check for Tool Updates", value: onOff(prefs.checkToolUpdates) },
+    ...limitLines().map((line) => ({
+      label: `Limits: ${line.label}`,
+      value: line.unreadable ? `${line.value} (default: the preference isn't a number)` : line.value,
+    })),
   ];
 }
 
@@ -119,6 +127,7 @@ const STATE_COLOR = {
   ok: Color.Green,
   old: Color.Yellow,
   broken: Color.Red,
+  timeout: Color.Yellow,
   missing: Color.SecondaryText,
   checking: Color.Blue,
 } as const;
@@ -126,6 +135,7 @@ const STATE_ICON = {
   ok: Icon.CheckCircle,
   old: Icon.ArrowUpCircle,
   broken: Icon.XMarkCircle,
+  timeout: Icon.Clock,
   missing: Icon.Circle,
   checking: Icon.CircleProgress,
 } as const;
@@ -133,10 +143,10 @@ const STATE_ICON = {
 type Located = { row: Row; tool: ToolCheck };
 
 /** The versions of the found tools in `list`, by id. */
-async function readVersions(list: Located[]): Promise<Record<string, string | undefined>> {
+async function readVersions(list: Located[]) {
   const wanted = list.filter(({ tool }) => tool.found);
   const read = await Promise.all(
-    wanted.map(async ({ row, tool }) => [tool.id, await versionOf(row, tool.path).catch(() => undefined)] as const),
+    wanted.map(async ({ row, tool }) => [tool.id, await probeToolVersion(tool.path, row.tool)] as const),
   );
   return Object.fromEntries(read);
 }
@@ -150,19 +160,25 @@ export function Doctor() {
   const [testing, setTesting] = useState(false);
   // Bumped by Check Again: the tools are looked for anew and their versions asked for again.
   const [run, setRun] = useState(0);
+  const manager = usePromise(packageManagerPath);
+  const setup = managerSetup();
 
   // Where each tool is: known at once.
   const located = useMemo(() => rows().map((row) => ({ row, tool: locateTool(row) })), [run]);
   // The versions are asked for afterwards, and again whenever the tools were looked for anew.
-  const versions = usePromise((list: Located[]) => readVersions(list), [located]);
+  const versions = usePromise(
+    ({ list }: { list: Located[]; run: number }) => readVersions(list),
+    [{ list: located, run }],
+  );
   const tools: ToolCheck[] = located.map(({ tool }) => {
     if (!tool.found) return tool;
-    return { ...tool, version: versions.data?.[tool.id], checking: versions.isLoading };
+    return { ...tool, ...versions.data?.[tool.id], checking: versions.isLoading };
   });
 
   const now = Date.now();
   const home = os.homedir();
-  const folder = { path: downloadPath, writable: isWritable(downloadPath) };
+  const folders = usePromise(checkFolders);
+  const folder = { path: downloadPath, writable: !!folders.data && !folders.data[0].issue };
   const diagnostics: Diagnostics = {
     system: systemName(),
     raycast: environment.raycastVersion,
@@ -191,13 +207,9 @@ export function Doctor() {
     const prefs = getPreferenceValues<ExtensionPreferences>();
     let result: LinkTest;
     try {
-      const video = await fetchVideoInfo(
-        ytdlPath,
-        TEST_LINK,
-        !!prefs.forceIpv4,
-        fs.existsSync(denoPath) ? denoPath : undefined,
-        { timeoutMs: getIdleTimeoutMs() },
-      );
+      const video = await fetchVideoInfo(ytdlPath, TEST_LINK, !!prefs.forceIpv4, runtimeFor(TEST_LINK, denoPath), {
+        timeoutMs: getIdleTimeoutMs(),
+      });
       result = { ok: true, detail: `“${video.title}”, ${video.formats?.length ?? 0} formats`, seconds: 0 };
     } catch (error) {
       result = {
@@ -214,6 +226,12 @@ export function Doctor() {
     toast.message = result.detail;
   }
 
+  function checkAgain() {
+    resetWingetPackagesCache();
+    setRun((count) => count + 1);
+    return Promise.all([manager.revalidate(), folders.revalidate()]).then(() => undefined);
+  }
+  const missing = tools.filter((tool) => !tool.found).map((tool) => tool.id);
   const shared = (
     <>
       <ActionPanel.Section>
@@ -222,7 +240,14 @@ export function Doctor() {
           icon={Icon.Clipboard}
           shortcut={Keyboard.Shortcut.Common.Copy}
           onAction={async () => {
-            await Clipboard.copy(diagnosticsReport(diagnostics, Date.now(), home));
+            const checked = folders.data ?? (await checkFolders());
+            await Clipboard.copy(
+              diagnosticsReport(
+                { ...diagnostics, folder: { path: downloadPath, writable: !checked[0].issue } },
+                Date.now(),
+                home,
+              ),
+            );
             await showToast({ style: Toast.Style.Success, title: "Diagnostics Copied" });
           }}
         />
@@ -231,10 +256,18 @@ export function Doctor() {
           title="Check Again"
           icon={Icon.ArrowClockwise}
           shortcut={Keyboard.Shortcut.Common.Refresh}
-          onAction={() => setRun((n) => n + 1)}
+          onAction={checkAgain}
         />
       </ActionPanel.Section>
       <ActionPanel.Section>
+        {missing.length > 1 && (
+          <Action.Push
+            title="Install All Missing Tools"
+            icon={Icon.Download}
+            target={<Installer tools={missing} />}
+            onPop={checkAgain}
+          />
+        )}
         <Action.Push title="Update Libraries" icon={Icon.Hammer} target={<Updater />} />
         <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
         <Action.OpenInBrowser title="Report a Problem" icon={Icon.Bug} url={ISSUE_URL} />
@@ -271,6 +304,32 @@ export function Doctor() {
               ]}
               actions={
                 <ActionPanel>
+                  {!tool.found && (
+                    <Action.Push
+                      title={`Install ${toolInfoFor(tool.id).name}`}
+                      icon={Icon.Download}
+                      target={<Installer tools={[tool.id]} />}
+                      onPop={checkAgain}
+                    />
+                  )}
+                  {verdict.state === "timeout" && (
+                    <Action title="Retry Version Checks" icon={Icon.ArrowClockwise} onAction={checkAgain} />
+                  )}
+                  {verdict.state === "broken" && (
+                    <Action
+                      title="Change Tool Path in Preferences"
+                      icon={Icon.Gear}
+                      onAction={openExtensionPreferences}
+                    />
+                  )}
+                  {verdict.state === "old" && (
+                    <Action.Push
+                      title="Review Tool Updates"
+                      icon={Icon.Hammer}
+                      target={<Updater />}
+                      onPop={checkAgain}
+                    />
+                  )}
                   {shared}
                   <ActionPanel.Section>
                     <Action.CopyToClipboard
@@ -289,7 +348,40 @@ export function Doctor() {
           );
         })}
       </List.Section>
+      <List.Section title="Limits" subtitle="What the Limits preferences come to">
+        {limitLines().map((line) => (
+          <List.Item
+            key={line.label}
+            title={line.label}
+            subtitle={line.unreadable ? `“${line.unreadable}” isn't a whole number, so the default applies` : undefined}
+            icon={
+              line.unreadable
+                ? { source: Icon.ExclamationMark, tintColor: Color.Yellow }
+                : { source: Icon.Gauge, tintColor: Color.SecondaryText }
+            }
+            accessories={[{ tag: { value: line.value, color: line.unreadable ? Color.Yellow : Color.SecondaryText } }]}
+            actions={
+              <ActionPanel>
+                <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+                {shared}
+              </ActionPanel>
+            }
+          />
+        ))}
+      </List.Section>
       <List.Section title="This Computer">
+        <List.Item
+          title={setup.name}
+          subtitle={manager.data ? withoutHome(manager.data, home) : "For automatic tool installation"}
+          icon={Icon.Terminal}
+          accessories={[{ text: manager.isLoading ? "Checking…" : manager.data ? "Found" : "Not Found" }]}
+          actions={
+            <ActionPanel>
+              {manager.data === null && <Action.OpenInBrowser title={setup.action} url={setup.url} />}
+              {shared}
+            </ActionPanel>
+          }
+        />
         <List.Item
           title="Test Link"
           subtitle={linkTest ? linkTest.detail : "Reads a short YouTube video's details with yt-dlp"}
@@ -302,21 +394,32 @@ export function Doctor() {
             </ActionPanel>
           }
         />
-        <List.Item
-          title="Download Folder"
-          subtitle={withoutHome(folder.path, home)}
-          icon={
-            folder.writable
-              ? { source: Icon.Folder, tintColor: Color.Green }
-              : { source: Icon.ExclamationMark, tintColor: Color.Red }
-          }
-          accessories={[
-            folder.writable
-              ? { tag: { value: "OK", color: Color.Green } }
-              : { tag: { value: "Can't Be Written To", color: Color.Red } },
-          ]}
-          actions={<ActionPanel>{shared}</ActionPanel>}
-        />
+        {folders.data?.map((target) => (
+          <List.Item
+            key={target.title}
+            title={target.title}
+            subtitle={withoutHome(target.path, home)}
+            icon={
+              target.issue
+                ? { source: Icon.ExclamationMark, tintColor: Color.Red }
+                : { source: Icon.Folder, tintColor: Color.Green }
+            }
+            accessories={[
+              {
+                tag: target.issue ? { value: "Check Folder", color: Color.Red } : { value: "OK", color: Color.Green },
+                tooltip: target.issue,
+              },
+            ]}
+            actions={
+              <ActionPanel>
+                {target.issue && (
+                  <Action title="Change Folder in Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+                )}
+                {shared}
+              </ActionPanel>
+            }
+          />
+        ))}
         <List.Item
           title="System"
           subtitle={diagnostics.system}

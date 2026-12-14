@@ -1,53 +1,59 @@
-import {
-  Clipboard,
-  closeMainWindow,
-  getPreferenceValues,
-  getSelectedText,
-  LocalStorage,
-  open,
-  popToRoot,
-} from "@raycast/api";
-import { getSearchHistory, getStaticResult } from "./utils/handleResults";
-import { getSearchUrl } from "./utils/resultUtils";
+import { Clipboard, closeMainWindow, getPreferenceValues, getSelectedText, open, popToRoot } from "@raycast/api";
+import { addToHistory } from "./utils/history";
+import { getSearchRow } from "./utils/resultUtils";
 import { showErrorToast } from "./utils/showErrorToast";
-import { HISTORY_KEY } from "./utils/types";
+import { DEFAULT_MODE } from "./utils/types";
 
 export default async function Command() {
-  const preferences = getPreferenceValues<Preferences.SearchSelectText>();
-  const extensionPreferences = getPreferenceValues<Preferences>();
+  const { useClipboardFallback } = getPreferenceValues<Preferences.SearchSelectText>();
 
+  let row;
   try {
-    // Try to get selected text first, fall back to clipboard if enabled. A blank
-    // selection counts as no selection.
-    let searchText = "";
-    try {
-      searchText = (await getSelectedText()).trim();
-    } catch {
-      // Nothing selected
-    }
-
-    if (!searchText && preferences.useClipboardFallback) {
-      searchText = (await Clipboard.readText())?.trim() ?? "";
-      if (!searchText) {
-        throw new Error("No text selected, and the clipboard has no text");
-      }
-    }
-
-    if (!searchText) {
-      throw new Error("No text selected");
-    }
-
-    await open(getSearchUrl(searchText));
-    await closeMainWindow();
-    await popToRoot({ clearSearchBar: true });
-
-    if (extensionPreferences.rememberSearchHistory) {
-      const newSearch = { ...getStaticResult(searchText)[0], isHistory: true };
-      const history = (await getSearchHistory()).filter((item) => item.url !== newSearch.url);
-      history.unshift(newSearch);
-      await LocalStorage.setItem(HISTORY_KEY, JSON.stringify(history));
-    }
+    row = getSearchRow(await readSearchText(useClipboardFallback));
   } catch (error) {
     await showErrorToast("No text available", error);
+    return;
   }
+  if (!row) {
+    return;
+  }
+
+  try {
+    await open(row.url);
+  } catch (error) {
+    await showErrorToast("Could not open the browser", error);
+    return;
+  }
+  await closeMainWindow();
+  await popToRoot({ clearSearchBar: true });
+
+  try {
+    await addToHistory(row, DEFAULT_MODE);
+  } catch (error) {
+    await showErrorToast("Could not save to history", error);
+  }
+}
+
+async function readSearchText(useClipboardFallback: boolean): Promise<string> {
+  let text = "";
+  let selectionError: unknown;
+  try {
+    text = (await getSelectedText()).trim();
+  } catch (error) {
+    selectionError = error;
+  }
+
+  if (!text && useClipboardFallback) {
+    text = (await Clipboard.readText())?.trim() ?? "";
+    if (!text) {
+      throw new Error("No text selected, and the clipboard has no text");
+    }
+  }
+
+  if (!text) {
+    throw new Error(
+      selectionError instanceof Error ? `No text selected: ${selectionError.message}` : "No text selected",
+    );
+  }
+  return text;
 }

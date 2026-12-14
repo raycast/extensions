@@ -1,5 +1,24 @@
 # Apple Reminders Changelog
 
+## [Natural-Language Repeating Reminders] - 2026-12-14
+
+- Support natural-language repeating schedules across **Create Reminder** (Title and Date fields), **Edit Reminder** (Date field), and **Quick Add Reminder** (both when AI is disabled / falls back and when AI omits recurrence).
+- Preserve title-derived recurrence when refining the due date or time in **Create Reminder**'s **Date** field (and vice versa), and keep manual recurrence overrides intact until the schedule phrase changes.
+- Save recurrence rules directly when editing a reminder's **Date** field instead of rejecting them.
+- Supported repeating phrases (can be combined with a date or time, e.g. `every day 9am`, `every Monday 10am`, `every 2 weeks tomorrow 3pm`):
+  - **Daily**: `daily`, `every day`, `each day`, `everyday`, `every other day`, `every <N> days` (`d`)
+  - **Weekdays / Weekends**: `weekdays`, `every weekday`, `on weekdays`, `each weekday`, `daily on weekdays`, `mon-fri` / `monday to friday`; `weekends`, `every weekend`, `on weekends`, `each weekend`, `sat-sun` / `saturday and sunday`
+  - **Weekly & specific days**: `weekly`, `every week`, `each week`, `every other week`, `every <N> weeks` (`wks`/`w`), `biweekly` / `bi-weekly` / `fortnightly`, plus `every Monday`, `every fri`, `each Tuesday`, `every other friday`
+  - **Monthly**: `monthly`, `every month`, `each month`, `every other month`, `every <N> months` (`mos`/`m`), `bimonthly` / `bi-monthly`, `quarterly` / `every quarter`, `semi-annually` / `every half year` / `every 6 months`
+  - **Yearly**: `yearly`, `every year`, `each year`, `every other year`, `every <N> years` (`yrs`/`y`), `annual` / `annually`
+  - _Note: Hourly / sub-daily recurrence (e.g. `every hour`, `every 30 minutes`) is not supported by Apple's EventKit._
+
+## [Natural-Language Date Parsing in Create & Edit Forms] - 2026-12-14
+
+- Support natural-language date and time parsing directly in the **Create Reminder** title field (e.g. `tomorrow 12:00 AM drive to Poland`), updating the due date live and stripping the matched phrase from the saved title.
+- Add a natural-language **Date** input field above the **Calendar** picker in **Edit Reminder** so dates and times can be typed in one place.
+- Parse weekday phrases in `extractDueDateFromText` with `forwardDate: true` so upcoming weekdays are selected instead of past ones.
+
 ## [Widget Primary Action Preference] - 2026-12-13
 
 - Add a **Primary Action (Enter)** preference to the **Reminders** widget so you can choose whether pressing `Enter` opens **Create Reminder**, **Quick Add Reminder**, or **Open Today's View**.
