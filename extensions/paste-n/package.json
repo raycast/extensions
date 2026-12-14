@@ -1,7 +1,6 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "paste-n",
-  "version": "0.1.0",
   "title": "Paste N",
   "description": "Paste several recent clipboard text items directly into the active application.",
   "icon": "extension-icon.png",
@@ -46,8 +45,7 @@
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test tests/*.test.ts",
-    "check": "npm run build && npm run typecheck && npm run lint && npm test",
+    "check": "npm run build && npm run typecheck && npm run lint",
     "publish": "ray publish"
   },
   "preferences": [

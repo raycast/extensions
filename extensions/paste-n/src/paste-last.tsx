@@ -11,13 +11,7 @@ import {
 } from "@raycast/api";
 import { useRef, useState } from "react";
 import { FAILURE_MESSAGES } from "./constants";
-import {
-  createPaste,
-  decodeSeparator,
-  parsePasteOrder,
-  pasteOrderOptions,
-  type ClipboardPort,
-} from "./index";
+import { createPaste, decodeSeparator, parsePasteOrder, pasteOrderOptions, type ClipboardPort } from "./index";
 
 const clipboard: ClipboardPort = Object.freeze({
   readText: (offset: number) => Clipboard.readText({ offset }),
@@ -103,11 +97,7 @@ export default function PasteLast() {
           title={`Paste Last ${count} Items`}
           actions={
             <ActionPanel>
-              <Action
-                title="Paste Items"
-                icon={Icon.Clipboard}
-                onAction={() => handlePaste(count)}
-              />
+              <Action title="Paste Items" icon={Icon.Clipboard} onAction={() => handlePaste(count)} />
             </ActionPanel>
           }
         />

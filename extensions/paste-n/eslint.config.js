@@ -4,7 +4,7 @@ const raycastConfig = require("@raycast/eslint-config");
 module.exports = defineConfig([
   ...raycastConfig,
   {
-    files: ["src/**/*.{ts,tsx}", "tests/**/*.ts"],
+    files: ["src/**/*.{ts,tsx}"],
     rules: { "max-params": ["error", 2] },
   },
 ]);

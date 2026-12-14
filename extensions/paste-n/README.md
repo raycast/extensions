@@ -34,5 +34,3 @@ Reopen the command after changing settings.
 
 - The Raycast Clipboard API provides access to the six most recent clipboard history items.
 - Clipboard history can change during a paste operation.
-
-[Development guide](DEVELOPMENT.md)

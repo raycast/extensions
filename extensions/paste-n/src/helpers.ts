@@ -43,10 +43,7 @@ export function decodeSeparator(value: unknown): string {
   return value.replace(/\\[\\n]/g, (escape) => (escape === "\\n" ? "\n" : "\\"));
 }
 
-export function composeText(
-  items: readonly string[],
-  { order, separator = ITEM_SEPARATOR }: PasteFormat,
-): string {
+export function composeText(items: readonly string[], { order, separator = ITEM_SEPARATOR }: PasteFormat): string {
   switch (order) {
     case PASTE_ORDER.NEWEST_FIRST:
       return items.join(separator);

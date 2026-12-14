@@ -4,13 +4,7 @@ import type { ClipboardPort, PasteConfig, PasteOperation, PasteResult } from "./
 
 export { decodeSeparator, parsePasteOrder, pasteOrderOptions } from "./helpers.ts";
 export type { PasteOrder } from "./constants.ts";
-export type {
-  ClipboardPort,
-  PasteConfig,
-  PasteFormat,
-  PasteOperation,
-  PasteResult,
-} from "./types.ts";
+export type { ClipboardPort, PasteConfig, PasteFormat, PasteOperation, PasteResult } from "./types.ts";
 
 export function createPaste(
   clipboard: ClipboardPort,
