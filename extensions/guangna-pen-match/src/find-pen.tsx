@@ -11,16 +11,12 @@ import {
   LaunchType,
   List,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useMemo, useState } from "react";
 import { describeDelta, Match, parseColor, rankByColor, RGB, toHex } from "./color";
 import { Pen, PENS } from "./pens";
 
 type LaunchContext = { hex?: string; formattedColor?: string };
-
-interface Prefs {
-  includeMetallic: boolean;
-  resultCount: string;
-}
 
 /** A filled dot of the exact color (contrast adjustment off so the swatch is not altered). */
 function swatch(hex: string): Image.ImageLike {
@@ -47,7 +43,7 @@ function resolveTarget(query: string): Target | undefined {
 }
 
 export default function Command(props: LaunchProps<{ launchContext?: LaunchContext }>) {
-  const prefs = getPreferenceValues<Prefs>();
+  const prefs = getPreferenceValues<Preferences.FindPen>();
   const [query, setQuery] = useState(props.launchContext?.hex ?? "");
   const [showingDetail, setShowingDetail] = useState(true);
 
@@ -80,7 +76,22 @@ export default function Command(props: LaunchProps<{ launchContext?: LaunchConte
         macOS: { modifiers: ["cmd", "shift"], key: "p" },
         Windows: { modifiers: ["ctrl", "shift"], key: "p" },
       }}
-      onAction={() => launchCommand({ name: "pick-pen-color", type: LaunchType.UserInitiated })}
+      onAction={async () => {
+        try {
+          await launchCommand({ name: "pick-pen-color", type: LaunchType.UserInitiated });
+        } catch (error) {
+          await showFailureToast(error, { title: "Could not open the color picker" });
+        }
+      }}
+    />
+  );
+
+  const toggleDetailAction = (
+    <Action
+      title={showingDetail ? "Hide Details" : "Show Details"}
+      icon={Icon.Sidebar}
+      shortcut={{ macOS: { modifiers: ["cmd"], key: "d" }, Windows: { modifiers: ["ctrl"], key: "d" } }}
+      onAction={() => setShowingDetail((v) => !v)}
     />
   );
 
@@ -99,12 +110,7 @@ export default function Command(props: LaunchProps<{ launchContext?: LaunchConte
         onAction={() => setQuery(pen.num)}
       />
       {pickAction}
-      <Action
-        title={showingDetail ? "Hide Details" : "Show Details"}
-        icon={Icon.Sidebar}
-        shortcut={{ macOS: { modifiers: ["cmd"], key: "d" }, Windows: { modifiers: ["ctrl"], key: "d" } }}
-        onAction={() => setShowingDetail((v) => !v)}
-      />
+      {toggleDetailAction}
     </ActionPanel>
   );
 
@@ -197,6 +203,7 @@ export default function Command(props: LaunchProps<{ launchContext?: LaunchConte
                   <ActionPanel>
                     {pickAction}
                     <Action.CopyToClipboard title="Copy Hex" content={toHex(target.rgb)} />
+                    {toggleDetailAction}
                   </ActionPanel>
                 )
               }
