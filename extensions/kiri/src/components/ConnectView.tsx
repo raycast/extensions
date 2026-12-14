@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Detail, Icon, open, showToast, Toast } from "@raycast/api";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { cancelConnect, type ConnectStep, pollConnect, startConnect } from "../lib/account";
 import { ApiError, PROGRESS_URL } from "../lib/api";
 import { refreshMenuBar } from "../lib/engine";
@@ -17,15 +17,22 @@ const CHECK_EVERY_MS = 1000;
 export default function ConnectView({ onConnected }: { onConnected?: () => void }) {
   const [state, setState] = useState<State>({ step: "starting" });
   const [attempt, setAttempt] = useState(0);
-  const alive = useRef(true);
 
   useEffect(() => {
-    alive.current = true;
+    // Per attempt, so a reply that arrives after "Get New Code" never shows on the new attempt's screen.
+    let alive = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
     const loop = async () => {
-      const next = await pollConnect();
-      if (!alive.current) return;
+      let next: ConnectStep | null;
+      try {
+        next = await pollConnect();
+      } catch {
+        // Busy for a moment (another Kiri command is saving): check again shortly.
+        if (alive) timer = setTimeout(loop, CHECK_EVERY_MS);
+        return;
+      }
+      if (!alive) return;
       if (!next) {
         setState({ step: "expired" });
         return;
@@ -50,11 +57,11 @@ export default function ConnectView({ onConnected }: { onConnected?: () => void 
           pending = await startConnect();
           await open(pending.verificationUrl);
         }
-        if (!alive.current) return;
+        if (!alive) return;
         setState({ step: "waiting", pending });
         timer = setTimeout(loop, CHECK_EVERY_MS);
       } catch (err) {
-        if (alive.current) {
+        if (alive) {
           setState({
             step: "error",
             message: err instanceof ApiError ? err.message : "Kiri could not be reached. Try again.",
@@ -64,7 +71,7 @@ export default function ConnectView({ onConnected }: { onConnected?: () => void 
     })();
 
     return () => {
-      alive.current = false;
+      alive = false;
       if (timer) clearTimeout(timer);
     };
   }, [attempt]);
@@ -96,7 +103,7 @@ export default function ConnectView({ onConnected }: { onConnected?: () => void 
       actions = (
         <ActionPanel>
           <Action.OpenInBrowser title="Open Connect Page Again" url={state.pending.verificationUrl} />
-          <Action.CopyToClipboard title="Copy Code" content={state.pending.userCode} />
+          <Action.CopyToClipboard title="Copy Code" content={state.pending.userCode} concealed />
           <Action title="Get New Code" icon={Icon.ArrowClockwise} onAction={retry} />
         </ActionPanel>
       );

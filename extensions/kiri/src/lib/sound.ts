@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, renameSync, statSync, writeFileSync } from "node
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { KiriApi } from "./api";
+import { withStateLock } from "./lock";
 import { getConnection, getPlayer, getTimer, setPlayer } from "./storage";
 import { remainingMs } from "./timer";
 
@@ -58,33 +59,36 @@ export async function ensureSound(key: string): Promise<string> {
   const data = c ? await api.sound(key) : key === "brownnoise" ? await api.publicBrownNoise() : null;
   if (!data) throw new Error("Connect your Kiri account to play this sound.");
   if (data.byteLength < 1024) throw new Error("The sound could not be downloaded. Try again.");
-  const tmp = `${file}.part`;
+  // A name of its own, so two commands downloading the same sound never write one file.
+  const tmp = `${file}.${process.pid}.${Date.now()}.part`;
   writeFileSync(tmp, Buffer.from(data));
   renameSync(tmp, file);
   return file;
 }
 
 /**
- * Play a cached sound on a loop for `seconds`, replacing any sound that is playing.
- * With `timerId`, the block is read again after the download: if it was stopped, paused or
- * replaced meanwhile, nothing plays, and otherwise it plays for the time the block has left.
+ * Play the sound of block `timerId` on a loop for the time the block has left, replacing any sound
+ * that is playing. The download happens first, outside the state lock; then, under the lock, the
+ * block is read again: if it was stopped, paused or replaced meanwhile, nothing plays. Starting the
+ * player under the lock means a stop or pause can never slip in between that check and the start.
  */
-export async function playSound(key: string, seconds: number, timerId?: string): Promise<void> {
-  await stopSound();
-  if (!key || seconds < 1) return;
+export async function playSound(key: string, timerId: string): Promise<void> {
+  if (!key) return;
   const file = await ensureSound(key);
-  if (timerId) {
+  await withStateLock(async () => {
     const t = await getTimer();
-    if (!t || t.id !== timerId || t.pausedAt) return;
-    seconds = remainingMs(t, Date.now()) / 1000;
+    if (!t || t.id !== timerId || t.pausedAt !== null || t.sound !== key) return;
+    const seconds = remainingMs(t, Date.now()) / 1000;
     if (seconds < 1) return;
-  }
-  const child = spawn("/bin/sh", ["-c", LOOP_SCRIPT, PLAYER_TAG, file, String(Math.ceil(seconds))], {
-    detached: true,
-    stdio: "ignore",
+    await stopSound();
+    const child = spawn("/bin/sh", ["-c", LOOP_SCRIPT, PLAYER_TAG, file, String(Math.ceil(seconds))], {
+      detached: true,
+      stdio: "ignore",
+    });
+    child.on("error", () => undefined);
+    child.unref();
+    if (child.pid) await setPlayer({ pid: child.pid, key });
   });
-  child.unref();
-  if (child.pid) await setPlayer({ pid: child.pid, key });
 }
 
 /** Stop the sound this extension started, if it is still playing. */
