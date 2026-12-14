@@ -1,11 +1,12 @@
 import { Action, ActionPanel, Detail, Icon, LaunchProps } from "@raycast/api";
+import { createDeeplink } from "@raycast/utils";
 import { TokenItem } from "./utils/list-from-object";
 import { renderTokenSvgToString } from "./components/token-svg";
 import { PleaseCopy } from "./components/please-copy";
 import { ErrorDetail } from "./components/error-detail";
 import { usePreferences } from "raycast-hooks";
 import useDecodedJwt, { DecodedJwtState, useDecodedJwtFromText } from "./utils/use-decoded-jwt";
-import { sampleJwt, sampleJwtId, sampleJwtQuickLink } from "./utils/sample-jwt";
+import { sampleJwt, sampleJwtId } from "./utils/sample-jwt";
 
 interface JwtItemDetailProps {
   item: TokenItem;
@@ -84,7 +85,10 @@ function JwtDetails({ decoded, sample = false }: { decoded: DecodedJwtState; sam
             {sample ? (
               <Action.CreateQuicklink
                 title="Create Sample JWT Quick Link"
-                quicklink={{ name: "Open Sample JWT", link: sampleJwtQuickLink }}
+                quicklink={{
+                  name: "Open Sample JWT",
+                  link: createDeeplink({ command: "jwt-view", context: { sample: sampleJwtId } }),
+                }}
               />
             ) : (
               <OpenSampleAction />
