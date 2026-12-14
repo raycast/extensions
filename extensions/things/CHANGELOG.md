@@ -1,6 +1,6 @@
 # Things Changelog
 
-## [Smarter AI Tools] - {PR_MERGE_DATE}
+## [Smarter AI Tools] - 2026-12-14
 
 - Merged the 18 AI tools into 8 so Raycast AI picks the right one more often. Search, details, overview, add, update and delete each have one tool now, and the old tool names are gone. `get-todos` also searches and filters by tag, deadline and completion date.
 - Every to-do the AI gets back now says which list it is in (Inbox, Today, Upcoming, ...), whether it is overdue, how it repeats (for example "every week on Monday"), and its tags, project, heading, area and checklist progress. Before, the AI had to guess this or make extra calls.
