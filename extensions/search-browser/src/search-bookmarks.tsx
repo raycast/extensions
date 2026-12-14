@@ -5,6 +5,7 @@ import { FallbackSearchItem } from "./components/FallbackSearchItem";
 import { NotInstalledView } from "./components/NotInstalledView";
 import { useBookmarks, useSearchInstalled } from "./hooks/useSearchBrowser";
 import { getSiteIcon } from "./lib/data";
+import { startNewPrivateTabWithFeedback } from "./lib/private-tab-action";
 import { getDomain, matchesQuery } from "./lib/utils";
 
 export default function SearchBookmarksCommand() {
@@ -99,6 +100,17 @@ export default function SearchBookmarksCommand() {
               icon={Icon.Bookmark}
               title="No Bookmarks Found"
               description="Press ⌘⇧B in Search Browser to bookmark the current page."
+              actions={
+                <ActionPanel>
+                  <Action
+                    title="New Private Tab"
+                    icon={{ source: Icon.EyeDisabled, tintColor: Color.Purple }}
+                    shortcut={{ modifiers: ["cmd", "shift"], key: "n" }}
+                    onAction={startNewPrivateTabWithFeedback}
+                  />
+                  <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />
+                </ActionPanel>
+              }
             />
           )}
         </>

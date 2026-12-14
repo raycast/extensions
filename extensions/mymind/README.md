@@ -15,6 +15,7 @@ Search, save, upload, and organize your mymind library with the official mymind 
 ## Commands
 
 - `Search mymind` searches your full library, supports type filters, and opens rich item details.
+- `Top of Mind` shows pinned items in a grid in their saved order. Adjust the number of columns with Media Grid Size. Filter by text or type, or open a card for details. With full access, use the same Pin shortcut to add or remove a card from any item list or detail view.
 - `Search Spaces` browses your spaces, opens the items inside them, and lets you manage spaces.
 - `Search Tags` browses your manual tags and the items inside each tag.
 - `Save to mymind` saves links, notes, and files with optional tags, spaces, and attached notes.

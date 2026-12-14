@@ -19,7 +19,6 @@
     "drewbabel",
     "hayden_barnes",
     "pernielsentikaer",
-    "j3lte",
     "0xdhrv",
     "xmok",
     "hayk_safaryan",
@@ -29,7 +28,8 @@
   ],
   "pastContributors": [
     "jonasengelmann",
-    "andreaselia"
+    "andreaselia",
+    "j3lte"
   ],
   "license": "MIT",
   "commands": [

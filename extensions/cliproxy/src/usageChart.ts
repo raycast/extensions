@@ -1,5 +1,6 @@
 import { DAY, Point } from "./usageModel";
 import { providerInfo, providerTitle } from "./providers";
+import { displayWindowLabel, normalizeBucketLabel } from "./windowLabels";
 
 export type ChartInput = {
   mode: "forecast" | "drain";
@@ -25,9 +26,9 @@ export type ChartInput = {
  * provider shares the suffix, e.g. "Gemini Flash / 5h". Full labels stay the window identity everywhere else.
  */
 export function chartTitle(provider: string, label: string, labels: string[]): string {
-  const suffix = label.split(" / ").at(-1);
-  const shared = labels.some((other) => other !== label && other.split(" / ").at(-1) === suffix);
-  return `${providerTitle(provider)} / ${shared ? label : suffix}`;
+  const suffix = normalizeBucketLabel(label.split(" / ").at(-1)!);
+  const shared = labels.some((other) => other !== label && normalizeBucketLabel(other.split(" / ").at(-1)!) === suffix);
+  return `${providerTitle(provider)} / ${shared ? displayWindowLabel(label) : suffix}`;
 }
 
 /** Compact, borderless chart content. All controls live in native actions. */
@@ -85,27 +86,43 @@ export function usageChartSvg(input: ChartInput): string {
           : date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
     pieces.push(svgText(x(at), 278, label, 11, muted, "400", i === 0 ? "start" : i === 4 ? "end" : "middle"));
   }
-  const draw = (points: Point[], dashed: boolean) => {
-    let segment: Point[] = [];
-    const flush = () => {
-      if (!segment.length) return;
-      const line = segment.map((p, i) => `${i ? "L" : "M"}${x(p.at).toFixed(2)},${y(p.value!).toFixed(2)}`).join(" ");
-      if (segment.length > 1)
-        pieces.push(`<path d="${line} L${x(segment.at(-1)!.at)},254 L${x(segment[0].at)},254 Z" fill="url(#area)"/>`);
-      pieces.push(
-        `<path d="${line}" fill="none" stroke="${accent}" stroke-width="2.4" ${dashed ? 'stroke-dasharray="5 4"' : ""}/>`,
+  const lastHistory = input.history.filter((p) => p.value !== null && p.at >= since && p.at <= now).at(-1);
+  const hasData = Boolean(lastHistory || (mode === "forecast" && input.projection));
+  const draw = (points: Point[], dashed: boolean, nullAsZero = false) => {
+    const visible = points
+      .filter((point) => point.at >= since && point.at <= end)
+      .flatMap((point) =>
+        point.value === null
+          ? nullAsZero
+            ? [{ at: point.at, value: 0 }]
+            : []
+          : [{ at: point.at, value: point.value }],
       );
-      if (segment.length === 1)
-        pieces.push(`<circle cx="${x(segment[0].at)}" cy="${y(segment[0].value!)}" r="3" fill="${accent}"/>`);
-      segment = [];
-    };
-    for (const point of points) {
-      if (point.value === null) flush();
-      else if (point.at >= since && point.at <= end) segment.push(point);
-    }
-    flush();
+    if (!visible.length) return;
+    const line = visible.map((p, i) => `${i ? "L" : "M"}${x(p.at).toFixed(2)},${y(p.value).toFixed(2)}`).join(" ");
+    if (visible.length > 1)
+      pieces.push(`<path d="${line} L${x(visible.at(-1)!.at)},254 L${x(visible[0].at)},254 Z" fill="url(#area)"/>`);
+    pieces.push(
+      `<path d="${line}" fill="none" stroke="${accent}" stroke-width="2.4" ${dashed ? 'stroke-dasharray="5 4"' : ""}/>`,
+    );
+    if (visible.length === 1)
+      pieces.push(`<circle cx="${x(visible[0].at)}" cy="${y(visible[0].value)}" r="3" fill="${accent}"/>`);
   };
-  draw(input.history, false);
+  const historyPoints =
+    mode === "forecast" && input.left !== null && lastHistory && lastHistory.at < now
+      ? [...input.history, { at: now, value: input.left }]
+      : input.history;
+  if (mode === "drain" && !hasData && !input.historyError) {
+    draw(
+      [
+        { at: since, value: 0 },
+        { at: now, value: 0 },
+      ],
+      false,
+    );
+  } else {
+    draw(historyPoints, false, mode === "drain" && hasData);
+  }
   if (mode === "forecast") {
     pieces.push(
       `<line x1="${x(now)}" y1="${plotTop}" x2="${x(now)}" y2="254" stroke="${muted}" stroke-dasharray="2 4"/>`,
@@ -113,7 +130,6 @@ export function usageChartSvg(input: ChartInput): string {
     pieces.push(svgText(x(now) + 5, plotTop + 29, "Now", 11, muted));
     if (input.projection) draw(input.projection, true);
   }
-  const hasData = input.history.some((p) => p.value !== null) || (mode === "forecast" && input.projection);
   if (!hasData || (mode === "forecast" && !input.projection)) {
     pieces.push(
       svgText(

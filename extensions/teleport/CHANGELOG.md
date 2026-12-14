@@ -1,5 +1,13 @@
 # Teleport Changelog
 
+## [Database Clients] - 2026-12-09
+
+- Add a "Database Client" preference, below "Terminal", to open databases in TablePlus (default), DBeaver, or Terminal (starts the `tsh proxy db` tunnel in the configured terminal for any other client)
+- Only open the database client once its own tunnel listens, so a tunnel started at the same time for another database can never be used instead
+- DBeaver opens a temporary connection through the Teleport tunnel and a SQL console; supported protocols are PostgreSQL, CockroachDB, MySQL and SQL Server (others can use Terminal mode)
+- Label the "Window Behavior" preference as TablePlus only (DBeaver and Terminal ignore it)
+- Update to Raycast API 2
+
 ## [Window Behavior and Environment Colors] - 2026-07-30
 
 - Add a "Window Behavior" preference to open database connections in a tab of the current window instead of a new window; opening in a new window stays the default

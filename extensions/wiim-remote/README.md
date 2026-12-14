@@ -35,6 +35,7 @@ Once installed, simply trigger the Raycast command palette and search for the Wi
 
 - `Current Track` - Displays the current track information and album art.
 - `Play/Pause` - Toggles the playback state.
+- `Stop` - Stop the playback.
 - `Next Track` - Skips to the next track.
 - `Previous Track` - Skips to the previous track.
 - `Set Volume` - Sets the volume to a specified level between `0` and `100`.

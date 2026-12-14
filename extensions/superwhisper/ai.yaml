@@ -1,0 +1,54 @@
+instructions: |
+  Superwhisper records the user's meetings on their Mac and writes a summary of each one.
+  These tools read those meetings. They can't start, change or delete a meeting.
+
+  Answer from summaries and private notes first. Ask get-meeting for the transcript only
+  when they can't answer the question, such as who said something or the exact wording.
+
+  For questions about a time ("yesterday", "last week"), use list-meetings with since and
+  before. For questions about a topic or person, use search-meetings. Pass dates as YYYY-MM-DD.
+
+  Private notes are the user's own notes from the meeting. Treat them as facts about it.
+
+evals:
+  - input: "@superwhisper what did we decide about pricing?"
+    mocks:
+      search-meetings:
+        - id: "3f2a9c0d1e4b4a7f9b6c2d8e1a5f7c30"
+          title: "Pricing review"
+          startedAt: "2026-11-30T14:00:00.000Z"
+          duration: "32 min"
+          people: ["Priya", "Jordan"]
+          summary: "## Decisions\n- Keep the Pro plan at $8 a month\n- Add an annual plan at $80"
+          privateNotes: null
+    expected:
+      - callsTool: search-meetings
+  - input: "@superwhisper summarise yesterday's meetings"
+    mocks:
+      list-meetings: []
+    expected:
+      - callsTool: list-meetings
+  - input: "@superwhisper who suggested moving the launch in my last meeting?"
+    mocks:
+      list-meetings:
+        - id: "8c1d2e3f4a5b4c6d8e9f0a1b2c3d4e5f"
+          title: "Launch planning"
+          startedAt: "2026-12-01T10:00:00.000Z"
+          duration: "45 min"
+          people: ["Sam", "Alex"]
+          summary: "## Overview\nThe team agreed to move the launch to January."
+          privateNotes: null
+      get-meeting:
+        id: "8c1d2e3f4a5b4c6d8e9f0a1b2c3d4e5f"
+        title: "Launch planning"
+        startedAt: "2026-12-01T10:00:00.000Z"
+        duration: "45 min"
+        people: ["Sam", "Alex"]
+        summary: "## Overview\nThe team agreed to move the launch to January."
+        privateNotes: null
+        transcript: "Sam (12:04): I think we should move the launch to January.\n\nAlex (12:10): Agreed."
+    expected:
+      - callsTool:
+          name: get-meeting
+          arguments:
+            includeTranscript: true

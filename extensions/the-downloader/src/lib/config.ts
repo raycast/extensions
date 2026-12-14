@@ -1,5 +1,6 @@
 import { getPreferenceValues } from "@raycast/api";
 import { resolveVideoBrowser } from "./browsers.js";
+import { usesGalleryLogin } from "./detect.js";
 import { SponsorCut, parseSponsorCut } from "./sponsorblock.js";
 
 export { videoFormatSelector } from "./video-format.js";
@@ -29,7 +30,7 @@ export function getConfig(): DownloaderConfig {
 
 /** The yt-dlp options that come straight from preferences, for every video, audio and thumbnail download. */
 export type VideoExtras = {
-  /** The browser whose logins yt-dlp uses, when Video: Browser Cookies is on and a browser is chosen. */
+  /** The browser whose logins yt-dlp uses: with Video: Browser Cookies on, or for a video on a gallery site. */
   cookiesFromBrowser?: string;
   /** Why the chosen browser can't be used (no profile found, empty custom spec). The download shouldn't start. */
   cookieWarning?: string;
@@ -39,9 +40,15 @@ export type VideoExtras = {
   forceIpv4: boolean;
 };
 
-export function getVideoExtras(): VideoExtras {
+/**
+ * The yt-dlp options for downloading `url`. A video on a gallery site (a
+ * Reddit video, an Instagram reel) gets the login Cookies from Browser gives
+ * gallery-dl there, even with Video: Browser Cookies off.
+ */
+export function getVideoExtras(url?: string): VideoExtras {
   const prefs = getPreferenceValues<ExtensionPreferences>();
-  const browser = prefs.videoCookies
+  const useLogin = prefs.videoCookies || (url !== undefined && usesGalleryLogin(url));
+  const browser = useLogin
     ? resolveVideoBrowser(prefs.cookiesFromBrowser ?? "", prefs.cookiesFromBrowserCustom)
     : undefined;
   return {

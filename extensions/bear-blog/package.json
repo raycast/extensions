@@ -38,6 +38,18 @@
       "mode": "view"
     }
   ],
+  "widgets": [
+    {
+      "name": "blog-drafts",
+      "title": "Blog Drafts",
+      "description": "Continue writing a draft saved to Bear Blog or start a new post"
+    },
+    {
+      "name": "blog-overview",
+      "title": "Blog Overview",
+      "description": "See how many posts and pages are published, in draft, or scheduled and open each list"
+    }
+  ],
   "preferences": [
     {
       "name": "apiUrl",
@@ -58,7 +70,7 @@
   ],
   "dependencies": {
     "@lezer/markdown": "^1.8.3",
-    "@raycast/api": "^2.6.2",
+    "@raycast/api": "^2.16.2",
     "@raycast/utils": "^2.3.2",
     "valibot": "^1.0.0"
   },

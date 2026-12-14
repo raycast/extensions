@@ -38,6 +38,14 @@
       ]
     },
     {
+      "name": "top-of-mind",
+      "title": "Top of Mind",
+      "subtitle": "mymind",
+      "description": "Browse and filter your pinned items in their saved order",
+      "mode": "view",
+      "keywords": ["pins", "pinned", "favorites"]
+    },
+    {
       "name": "search-spaces",
       "title": "Search Spaces",
       "subtitle": "mymind",

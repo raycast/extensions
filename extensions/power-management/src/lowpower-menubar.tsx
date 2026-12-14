@@ -1,52 +1,87 @@
 import { Color, Icon, MenuBarExtra, getPreferenceValues, openCommandPreferences, showHUD } from "@raycast/api";
-import { isLowPowerModeEnabled, toggleLowPowerMode } from "./utils/powerManagement";
-import { useState, useEffect } from "react";
 import { showFailureToast, useCachedState } from "@raycast/utils";
+import { useEffect, useState } from "react";
+import { isLowPowerModeEnabled, toggleLowPowerMode } from "./power/powerManagement";
 
-export default function lowPowerMenuBar({ launchContext }: { launchContext?: { isEnabled: boolean } }) {
-  const isEnabled = launchContext ? launchContext.isEnabled : isLowPowerModeEnabled();
-  const disabledIcon = { source: Icon.BatteryDisabled, tintColor: Color.PrimaryText };
-  const enabledIcon = { source: Icon.BatteryCharging, tintColor: Color.Yellow };
+const disabledIcon = { source: Icon.BatteryDisabled, tintColor: Color.PrimaryText };
+const enabledIcon = { source: Icon.BatteryCharging, tintColor: Color.Yellow };
+
+enum MenuBarState {
+  Loading,
+  Enabled,
+  Disabled,
+  Unavailable,
+}
+
+const menuBarTooltips: Record<MenuBarState, string> = {
+  [MenuBarState.Loading]: "Loading Low Power Mode",
+  [MenuBarState.Enabled]: "Low Power Mode: On",
+  [MenuBarState.Disabled]: "Low Power Mode: Off",
+  [MenuBarState.Unavailable]: "Low Power Mode unavailable",
+};
+
+export default function LowPowerModeMenuBar({ launchContext }: { launchContext?: { isEnabled: boolean } }) {
   const { hideIconWhenDisabled } = getPreferenceValues<Preferences.LowpowerMenubar>();
-  const [enabledState, setEnabled] = useCachedState<boolean>("low-power-mode-enabled");
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [cachedEnabled, setCachedEnabled] = useCachedState<boolean>("low-power-mode-enabled");
+  const [state, setState] = useState(MenuBarState.Loading);
+  const launchStatus = launchContext?.isEnabled;
 
   useEffect(() => {
-    setEnabled(isEnabled);
-    setIsLoading(false);
-  }, [isEnabled]);
+    let active = true;
 
-  if (hideIconWhenDisabled && !isEnabled) {
-    return null;
+    async function loadMode() {
+      try {
+        const modeEnabled = launchStatus ?? (await isLowPowerModeEnabled());
+        if (active) {
+          setCachedEnabled(modeEnabled);
+          setState(modeEnabled ? MenuBarState.Enabled : MenuBarState.Disabled);
+        }
+      } catch {
+        if (active) setState(MenuBarState.Unavailable);
+      }
+    }
+
+    void loadMode();
+    return () => {
+      active = false;
+    };
+  }, [launchStatus, setCachedEnabled]);
+
+  async function changeMode() {
+    setState(MenuBarState.Loading);
+    let newStatus: boolean;
+
+    try {
+      newStatus = await toggleLowPowerMode();
+    } catch (error) {
+      setState(state);
+      await showFailureToast(error, { title: "Could not toggle Low Power Mode" });
+      return;
+    }
+
+    setCachedEnabled(newStatus);
+    setState(newStatus ? MenuBarState.Enabled : MenuBarState.Disabled);
+    await showHUD(newStatus ? "Low Power Mode enabled" : "Low Power Mode disabled");
   }
+
+  if (hideIconWhenDisabled && state === MenuBarState.Disabled) return null;
+
+  const isLoading = state === MenuBarState.Loading;
+  const isEnabled = state === MenuBarState.Enabled;
+  const showEnabledIcon = isLoading ? cachedEnabled === true : isEnabled;
+  const canToggle = isEnabled || state === MenuBarState.Disabled;
 
   return (
     <MenuBarExtra
-      icon={enabledState ? enabledIcon : disabledIcon}
-      tooltip={enabledState ? "Low Power Mode: On" : "Low Power Mode: Off"}
+      icon={showEnabledIcon ? enabledIcon : disabledIcon}
+      tooltip={menuBarTooltips[state]}
       isLoading={isLoading}
     >
-      <MenuBarExtra.Section>
-        <MenuBarExtra.Item
-          title={enabledState ? "Disable" : "Enable"}
-          onAction={async () => {
-            setIsLoading(true);
-            let toggleResult;
-
-            try {
-              toggleResult = await toggleLowPowerMode();
-            } catch (error) {
-              setIsLoading(false);
-              showFailureToast(error, { title: "Could not toggle low power mode" });
-              return;
-            }
-
-            setEnabled(toggleResult);
-            setIsLoading(false);
-            showHUD(`✅ Low power mode is turned ${toggleResult ? "on" : "off"}`);
-          }}
-        />
-      </MenuBarExtra.Section>
+      {canToggle && (
+        <MenuBarExtra.Section>
+          <MenuBarExtra.Item title={isEnabled ? "Disable" : "Enable"} onAction={changeMode} />
+        </MenuBarExtra.Section>
+      )}
       <MenuBarExtra.Section>
         <MenuBarExtra.Item icon={Icon.Gear} title="Settings" onAction={openCommandPreferences} />
       </MenuBarExtra.Section>
