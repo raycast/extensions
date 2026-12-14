@@ -4,7 +4,18 @@
  */
 
 import type { OutdatedResults } from "../types";
+import { formatCount } from "../text";
 import { brewServiceIsRunning, type Service } from "./services";
+
+/**
+ * Environment for the widget's brew reads. `brew outdated` runs `brew update`
+ * first once Homebrew's auto-update interval has passed, which uses the network
+ * and changes the taps. Each read would also send Homebrew an analytics event.
+ */
+export const WIDGET_BREW_ENV = { HOMEBREW_NO_AUTO_UPDATE: "1", HOMEBREW_NO_ANALYTICS: "1" } as const;
+
+/** A summary this recent is shown again instead of starting brew. */
+export const WIDGET_FRESH_FOR_MS = 5 * 60_000;
 
 export interface BrewWidgetSummary {
   /** Every outdated formula Show Upgrades lists, pinned ones included. */
@@ -17,6 +28,12 @@ export interface BrewWidgetSummary {
   services?: { running: number; total: number };
   /** When the data was read, in milliseconds since the epoch. */
   checkedAt: number;
+}
+
+/** The last summary read, with the greedy setting it was read with. */
+export interface SavedBrewWidgetSummary {
+  greedy: boolean;
+  summary: BrewWidgetSummary;
 }
 
 export function summarizeBrew(
@@ -40,4 +57,49 @@ export function summarizeBrew(
 /** Hover text for an outdated count: how many of them are pinned, if any. */
 export function pinnedTooltip(pinned: number): string | undefined {
   return pinned > 0 ? `${pinned} pinned` : undefined;
+}
+
+/** Hover text for the total: the split by kind, and the pinned count if any. */
+export function packagesTooltip(summary: BrewWidgetSummary): string {
+  return [
+    formatCount(summary.formulae, "formula", "formulae"),
+    formatCount(summary.casks, "cask"),
+    pinnedTooltip(summary.pinnedFormulae + summary.pinnedCasks),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** Reads a saved summary back; anything unreadable counts as none. */
+export function parseSavedSummary(raw: string | undefined): SavedBrewWidgetSummary | undefined {
+  if (!raw) return undefined;
+  try {
+    const saved = JSON.parse(raw) as SavedBrewWidgetSummary;
+    return typeof saved?.greedy === "boolean" && typeof saved.summary?.checkedAt === "number" ? saved : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Whether the saved summary can be shown again without starting brew: read
+ * less than five minutes ago, with the same greedy setting, and no upgrade run
+ * since then (the run marks the outdated snapshot dirty).
+ */
+export function isSummaryFresh(
+  saved: SavedBrewWidgetSummary | undefined,
+  context: { now: number; greedy: boolean; snapshotDirty: boolean },
+): saved is SavedBrewWidgetSummary {
+  if (!saved || context.snapshotDirty || saved.greedy !== context.greedy) return false;
+  const age = context.now - saved.summary.checkedAt;
+  return age >= 0 && age < WIDGET_FRESH_FOR_MS;
+}
+
+/**
+ * A read stopped by its timeout rejects with an `AbortError`, which
+ * `useCachedPromise` takes for a cancellation and drops, leaving the card
+ * loading. Give it a name that reads as the failure it is.
+ */
+export function readFailure(error: unknown, signal: AbortSignal): unknown {
+  return signal.aborted ? new Error("Homebrew took too long to answer", { cause: error }) : error;
 }

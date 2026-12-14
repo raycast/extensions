@@ -2,7 +2,7 @@
 
 ## [Add Homebrew widget] - {PR_MERGE_DATE}
 
-- New: a Homebrew widget shows how many formulae and casks are outdated and how many Homebrew services are running. It reads what Homebrew already knows and never runs `brew update`. Its actions open Show Upgrades and Manage Services, and refresh the counts
+- New: a Homebrew widget shows how many packages are outdated, split into formulae and casks, and how many Homebrew services are running. It reads what Homebrew already knows: it never runs `brew update` and sends no Homebrew analytics. Its actions open Show Upgrades and Manage Services, and refresh the counts
 
 ## [Rex terminal] - 2026-12-11
 

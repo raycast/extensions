@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { pinnedTooltip, summarizeBrew } from "./widget-summary";
+import {
+  isSummaryFresh,
+  packagesTooltip,
+  parseSavedSummary,
+  pinnedTooltip,
+  readFailure,
+  summarizeBrew,
+  WIDGET_FRESH_FOR_MS,
+} from "./widget-summary";
 import type { OutdatedCask, OutdatedFormula, OutdatedResults } from "../types";
 import type { Service } from "./services";
 
@@ -45,5 +53,66 @@ describe("pinnedTooltip", () => {
   it("names the pinned count only when there is one", () => {
     expect(pinnedTooltip(0)).toBeUndefined();
     expect(pinnedTooltip(2)).toBe("2 pinned");
+  });
+});
+
+describe("packagesTooltip", () => {
+  it("splits the total by kind, with the pinned count when there is one", () => {
+    const summary = summarizeBrew({ formulae: [formula("wget"), formula("node", true)], casks: [cask("zoom")] }, [], 0);
+    expect(packagesTooltip(summary)).toBe("2 formulae · 1 cask · 1 pinned");
+    expect(packagesTooltip(summarizeBrew({ formulae: [formula("wget")], casks: [] }, [], 0))).toBe(
+      "1 formula · 0 casks",
+    );
+  });
+});
+
+describe("parseSavedSummary", () => {
+  it("reads back what the widget saves", () => {
+    const saved = { greedy: true, summary: summarizeBrew({ formulae: [], casks: [] }, undefined, 7) };
+    expect(parseSavedSummary(JSON.stringify(saved))).toEqual(saved);
+  });
+
+  it("treats a missing or unreadable entry as none", () => {
+    expect(parseSavedSummary(undefined)).toBeUndefined();
+    expect(parseSavedSummary("{")).toBeUndefined();
+    expect(parseSavedSummary('{"summary":{}}')).toBeUndefined();
+  });
+});
+
+describe("isSummaryFresh", () => {
+  const saved = { greedy: false, summary: summarizeBrew({ formulae: [], casks: [] }, undefined, 1_000_000) };
+  const context = { now: 1_000_000 + 60_000, greedy: false, snapshotDirty: false };
+
+  it("reuses a read from the last few minutes", () => {
+    expect(isSummaryFresh(saved, context)).toBe(true);
+  });
+
+  it("reads again once it is old, or from a clock set back", () => {
+    expect(isSummaryFresh(saved, { ...context, now: 1_000_000 + WIDGET_FRESH_FOR_MS })).toBe(false);
+    expect(isSummaryFresh(saved, { ...context, now: 999_000 })).toBe(false);
+  });
+
+  it("reads again after an upgrade run, or when the greedy setting changed", () => {
+    expect(isSummaryFresh(saved, { ...context, snapshotDirty: true })).toBe(false);
+    expect(isSummaryFresh(saved, { ...context, greedy: true })).toBe(false);
+  });
+
+  it("reads when nothing is saved", () => {
+    expect(isSummaryFresh(undefined, context)).toBe(false);
+  });
+});
+
+describe("readFailure", () => {
+  it("names a timed-out read so it is not taken for a cancellation", () => {
+    const aborted = Object.assign(new Error("The operation was aborted"), { name: "AbortError" });
+    const failure = readFailure(aborted, AbortSignal.abort()) as Error;
+    expect(failure.name).toBe("Error");
+    expect(failure.message).toBe("Homebrew took too long to answer");
+    expect(failure.cause).toBe(aborted);
+  });
+
+  it("passes any other failure through", () => {
+    const error = new SyntaxError("Unexpected token");
+    expect(readFailure(error, new AbortController().signal)).toBe(error);
   });
 });

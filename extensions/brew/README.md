@@ -19,14 +19,17 @@ Search and manage your brew casks and formulae from [Raycast](https://raycast.co
 
 ## Widgets
 
-- **Homebrew** — shows how many formulae and casks are outdated, and how many Homebrew services are running
-  (left out when none is installed). Hover a count to see how many of those packages are pinned. The card
-  reads what Homebrew already knows and never runs `brew update`, so a newer release shows after something
-  updates Homebrew, such as Show Upgrades. It refreshes about once an hour while Raycast is hidden, and
+- **Homebrew** — shows how many packages are outdated, then the outdated formulae and casks on their own, and
+  how many Homebrew services are running. Hover the total to see the split by kind; when one or more
+  outdated packages are pinned, the hover text also says how many. The services count is left out when no
+  service is installed or the services list can't be read. The card reads what Homebrew already knows. It
+  never runs `brew update` and sends no Homebrew analytics, so a newer release shows after something updates
+  Homebrew, such as Show Upgrades. When Raycast opens again within five minutes of the last read, the card
+  shows that read without starting `brew`. It refreshes about once an hour while Raycast is hidden, and
   follows the Upgrades preference for auto-updating casks.
   - **Show Upgrades** opens the Show Upgrades command.
   - **Manage Services** opens the Manage Services command.
-  - **Refresh** reads the counts again.
+  - **Refresh** reads the counts from Homebrew again.
 
 ## Third-Party Taps
 

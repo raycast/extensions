@@ -46,10 +46,12 @@ export const ALL_SERVICES = "--all";
  * Fetch the list of brew services.
  *
  * Uses the JSON output for robust parsing.
+ *
+ * @param env - Extra environment for the run, such as `HOMEBREW_NO_ANALYTICS`.
  */
-export async function brewFetchServices(cancel?: AbortSignal): Promise<Service[]> {
+export async function brewFetchServices(cancel?: AbortSignal, env?: NodeJS.ProcessEnv): Promise<Service[]> {
   fetchLogger.log("Fetching brew services");
-  const result = await execBrew("services list --json", cancel ? { signal: cancel } : undefined);
+  const result = await execBrew("services list --json", cancel || env ? { signal: cancel, env } : undefined);
 
   const stdout = result.stdout.trim();
   if (stdout.length === 0) {
