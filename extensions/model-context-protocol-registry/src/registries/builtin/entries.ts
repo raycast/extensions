@@ -8,6 +8,123 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "tensorust-sanctions-screening",
+    title: "Tensorust Sanctions Screening",
+    description:
+      "Screen company and person names against sanctions and restricted-party lists: OFAC SDN, UN, EU, UK, Canada, Australia, DoD 1260H, FAR Section 889, FCC Covered List and UFLPA. Free check of one company name against the US lists with no key; batch screening, KYB checks on owners and officers, 50% ownership exposure, point-in-time history and watchlist alerts with a Tensorust plan (OAuth sign-in).",
+    icon: "https://tensorust.com/img/v2/mascot-512.png",
+    homepage: "https://tensorust.com/restricted-parties",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://feed.tensorust.com/mcp"],
+    },
+    remoteUrl: "https://feed.tensorust.com/mcp",
+  },
+  {
+    name: "tensorust-drone-airspace-tfr",
+    title: "Tensorust Drone Airspace and TFR Check",
+    description:
+      "Can my drone fly here: live FAA Temporary Flight Restrictions at a point and drone Remote ID serial lookup to make and model, free with no key. Airspace checks, Remote ID track fusion with spoof detection and MISB ST 0601 KLV conformance and repair with a Tensorust plan (OAuth sign-in).",
+    icon: "https://tensorust.com/img/v2/mascot-512.png",
+    homepage: "https://uas.tensorust.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://uas.tensorust.com/api/mcp"],
+    },
+    remoteUrl: "https://uas.tensorust.com/api/mcp",
+  },
+  {
+    name: "tensorust-llm-api-prices",
+    title: "Tensorust LLM API Prices",
+    description:
+      "Current LLM API prices per 1M tokens (input, output, cache, batch), the same model compared across every provider that sells it, and token cost estimates, free with no key. Price change feed, price history, exact usage billing and a cheapest-model-mix optimizer with a Pro plan (OAuth sign-in).",
+    icon: "https://tensorust.com/img/v2/mascot-512.png",
+    homepage: "https://prices.tensorust.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://prices.tensorust.com/mcp"],
+    },
+    remoteUrl: "https://prices.tensorust.com/mcp",
+  },
+  {
+    name: "tensorust-llm-cost-audit",
+    title: "Tensorust LLM Cost Audit",
+    description:
+      "Audit an OpenAI, Anthropic or Gemini usage or billing export for monthly AI spend and savings, and estimate a workload's monthly cost on any model, free with no key. Spend overview by team, project and key, savings plan, anomaly alerts and budget caps with an AI Spend plan (OAuth sign-in).",
+    icon: "https://tensorust.com/img/v2/mascot-512.png",
+    homepage: "https://spend.tensorust.com/docs",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://spend.tensorust.com/mcp"],
+    },
+    remoteUrl: "https://spend.tensorust.com/mcp",
+  },
+  {
+    name: "tensorust-llm-router",
+    title: "Tensorust LLM Router",
+    description:
+      "Pick the cheapest LLM that keeps answer quality for each request, check an answer for hallucinated numbers, names and claims against its source, and report measured savings. Free demo mode with no key (rate limited); production use with a Tensorust key (OAuth sign-in).",
+    icon: "https://tensorust.com/img/v2/mascot-512.png",
+    homepage: "https://router.tensorust.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://router.tensorust.com/api/mcp"],
+    },
+    remoteUrl: "https://router.tensorust.com/api/mcp",
+  },
+  {
+    name: "tensorust-llm-budget",
+    title: "Tensorust LLM Budget",
+    description:
+      "Spend caps for AI agents: turn a monthly LLM budget into per-day and per-user caps for free with no key, then check, lease and settle budget before each model call, record spend and forecast month-end with a Tensorust plan (OAuth sign-in).",
+    icon: "https://tensorust.com/img/v2/mascot-512.png",
+    homepage: "https://budget.tensorust.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://budget.tensorust.com/api/budget/mcp"],
+    },
+    remoteUrl: "https://budget.tensorust.com/api/budget/mcp",
+  },
+  {
+    name: "tensorust-coding-agent-memory",
+    title: "Tensorust Coding Agent Memory",
+    description:
+      "Shared memory for a team's AI coding agents: before running a command, see what happened when teammates' agents ran it, which builds keep failing and which fixes were verified. Free command check with secret redaction and nothing stored, no key; team memory with a Tensorust plan (OAuth sign-in).",
+    icon: "https://tensorust.com/img/v2/mascot-512.png",
+    homepage: "https://scout.tensorust.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://scout.tensorust.com/api/scout/mcp"],
+    },
+    remoteUrl: "https://scout.tensorust.com/api/scout/mcp",
+  },
+  {
+    name: "tensorust-company-ownership-data",
+    title: "Tensorust Company Ownership Data",
+    description:
+      "Who owns a US company, home or aircraft: parent companies and control groups, owner of record for a street address, aircraft owner by N-number, private credit loan marks and federal contractor exposure. Free previews with no key; full results with a Tensorust key (OAuth sign-in).",
+    icon: "https://tensorust.com/img/v2/mascot-512.png",
+    homepage: "https://shop.tensorust.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://shop.tensorust.com/api/connector"],
+    },
+    remoteUrl: "https://shop.tensorust.com/api/connector",
+  },
+  {
+    name: "tensorust-sbom-vulnerability-audit",
+    title: "Tensorust SBOM Vulnerability Audit",
+    description:
+      "Check every dependency of a project for known vulnerabilities (CVE, GHSA, RustSec, PyPA): Cargo.lock, npm, PyPI and SBOM files, a public GitHub repo, or one package version. Free with no key.",
+    icon: "https://tensorust.com/img/v2/mascot-512.png",
+    homepage: "https://sbom.tensorust.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://sbom.tensorust.com/mcp"],
+    },
+    remoteUrl: "https://sbom.tensorust.com/mcp",
+  },
+  {
     name: "blia",
     title: "BLIA - Bank Product Terms",
     description:
