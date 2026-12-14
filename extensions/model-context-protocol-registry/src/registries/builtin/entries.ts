@@ -21,6 +21,16 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://a7s.ai/mcp",
   },
   {
+    name: "capgo",
+    title: "Capgo",
+    description:
+      "Capgo: push fixes to your Capacitor users in minutes, build signed iOS and Android apps without a Mac, and roll back in one click. Hosted Streamable HTTP server at `https://api.capgo.app/mcp` with OAuth sign-in, plus a local stdio server via `npx @capgo/cli mcp`.",
+    icon: "https://capgo.app/apple-touch-icon.png",
+    homepage: "https://capgo.app/docs/ai/mcp/",
+    configuration: { command: "npx", args: ["@capgo/cli@latest", "mcp"] },
+    remoteUrl: "https://api.capgo.app/mcp",
+  },
+  {
     name: "blaze-ai",
     title: "Blaze AI",
     description:
