@@ -58,6 +58,8 @@ export const REQUIRED_SCHEMA: Record<string, string[]> = {
     'rt1_nextInstanceStartDate',
     'rt1_repeatingTemplate',
     'project',
+    'heading',
+    'startBucket',
     'area',
     'index',
     'creationDate',
@@ -148,14 +150,97 @@ export function assertPackedDateEncoding(): void {
  * Parse the recurrence deadline offset (in days) from a Things plist XML recurrence
  * rule stored in the `rt1_recurrenceRule` column.
  *
- * The `ts` key holds a signed integer: positive = deadline is N days after the
- * instance start date, negative = deadline is N days before.
+ * The `ts` key holds a signed integer: the instance start date is `ts` days after
+ * the deadline, so a negative value (the usual case) means the to-do starts that
+ * many days before its deadline. Verified against real instances: ts -5 with a
+ * deadline on the 18th gives a start date on the 13th.
  */
 export function parseDeadlineOffset(plistXml: unknown): number | null {
   if (!plistXml || typeof plistXml !== 'string') return null;
   const match = plistXml.match(/<key>ts<\/key>\s*<integer>(-?\d+)<\/integer>/);
   if (!match) return null;
   return parseInt(match[1], 10);
+}
+
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+function ordinal(n: number): string {
+  const rest = n % 100;
+  if (rest >= 11 && rest <= 13) return `${n}th`;
+  return `${n}${['th', 'st', 'nd', 'rd'][n % 10 > 3 ? 0 : n % 10]}`;
+}
+
+function joinList(parts: string[]): string {
+  if (parts.length < 2) return parts.join('');
+  return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+}
+
+function readInteger(xml: string, key: string): number | null {
+  const match = xml.match(new RegExp(`<key>${key}</key>\\s*<integer>(-?\\d+)</integer>`));
+  return match ? parseInt(match[1], 10) : null;
+}
+
+/**
+ * Describe the schedule stored in a Things plist XML recurrence rule in plain
+ * English, for example "every 2 weeks on Wednesday" or "every month on the last
+ * day, counted from completion". Returns null when the rule cannot be read.
+ *
+ * Keys: `fu` frequency unit (16 day, 256 week, 8 month, 4 year), `fa` interval,
+ * `tp` 1 = repeat after completion, `of` offsets (`wd` weekday 0 = Sunday,
+ * `dy` zero-based day of month where -1 is the last day, `mo` zero-based month).
+ */
+export function describeRecurrence(plistXml: unknown): string | null {
+  if (!plistXml || typeof plistXml !== 'string') return null;
+
+  const unit = { 16: 'day', 256: 'week', 8: 'month', 4: 'year' }[readInteger(plistXml, 'fu') ?? -1];
+  if (!unit) return null;
+
+  const interval = readInteger(plistXml, 'fa') ?? 1;
+  let text = interval > 1 ? `every ${interval} ${unit}s` : `every ${unit}`;
+
+  const offsets = [
+    ...(plistXml.match(/<key>of<\/key>\s*<array>([\s\S]*?)<\/array>/)?.[1] ?? '').matchAll(/<dict>([\s\S]*?)<\/dict>/g),
+  ].map((match) => match[1]);
+  const days = offsets
+    .map((xml) => {
+      const weekday = readInteger(xml, 'wd');
+      const day = readInteger(xml, 'dy');
+      const month = readInteger(xml, 'mo');
+      if (unit === 'week' && weekday !== null) return WEEKDAYS[weekday];
+      if (unit === 'month' && day !== null && weekday === null)
+        return day === -1 ? 'the last day' : `the ${ordinal(day + 1)}`;
+      if (unit === 'year' && day !== null && month !== null && weekday === null) {
+        return day === -1 ? `the last day of ${MONTHS[month]}` : `${MONTHS[month]} ${day + 1}`;
+      }
+      return null;
+    })
+    .filter((day): day is string => Boolean(day));
+  if (days.length) text += ` on ${joinList(days)}`;
+
+  if (readInteger(plistXml, 'tp') === 1) text += ', counted from completion';
+
+  const ended = plistXml.match(/<key>ed<\/key>\s*<real>([\d.]+)<\/real>/);
+  if (ended) {
+    // Core Data seconds since 2001-01-01; year 4001 is the "never ends" sentinel.
+    const end = new Date((parseFloat(ended[1]) + 978307200) * 1000);
+    if (end.getUTCFullYear() < 3000) text += `, until ${end.toISOString().slice(0, 10)}`;
+  }
+
+  return text;
 }
 
 /**
@@ -186,7 +271,7 @@ export function resolveEffectiveDates(
   if (deadline === RECURRING_DEADLINE_PLACEHOLDER) {
     const offset = parseDeadlineOffset(recurrenceRule);
     if (offset !== null && nextInstanceStartDate) {
-      const computedPacked = addDaysToThingsDate(nextInstanceStartDate, offset);
+      const computedPacked = addDaysToThingsDate(nextInstanceStartDate, -offset);
       const effectiveDeadline = computedPacked !== null ? convertThingsDate(computedPacked) : null;
       return { effectiveDeadline, effectiveStartDate, dueDateIsRecurring: true };
     }

@@ -1,4 +1,4 @@
-import { List, Icon, ActionPanel, Action } from "@raycast/api";
+import { List, Icon, ActionPanel, Action, LaunchProps } from "@raycast/api";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   searchArticlesByTag,
@@ -11,18 +11,13 @@ import { ArticleListItem } from "./components/ArticleListItem";
 import { DETAIL_LOAD_DEBOUNCE_MS } from "./constants";
 import { getMaxArticles, limitArticles } from "./preferences";
 import { getErrorMessage } from "./utils/errors";
+import { publicoSearchUrl } from "./utils/searchUrl";
 
-/**
- * Público's own full-text search. The extension cannot query it directly:
- * the route sits behind an AWS WAF JavaScript challenge that needs a browser
- * engine. Handing the query to the browser is the closest we can get.
- */
-function publicoSearchUrl(searchText: string): string {
-  return `https://www.publico.pt/pesquisa?query=${encodeURIComponent(searchText)}`;
-}
+/** What the topic widget passes when it opens this command. */
+type SearchLaunchProps = LaunchProps<{ launchContext?: { query?: string } }>;
 
-export default function Command() {
-  const [searchText, setSearchText] = useState("");
+export default function Command({ launchContext }: SearchLaunchProps) {
+  const [searchText, setSearchText] = useState(launchContext?.query ?? "");
   const [selectedArticleId, setSelectedArticleId] = useState<string | null>(
     null,
   );
@@ -177,8 +172,8 @@ export default function Command() {
       return (
         <List.EmptyView
           icon={Icon.MagnifyingGlass}
-          title="Browse Público topics"
-          description='Type a subject, person, place, or team. For example "Benfica", "Trump", "inteligência artificial".'
+          title="Search Público"
+          description='Type a subject, person, place, or team. For example "Cinema" or "inteligência artificial".'
         />
       );
     }
@@ -188,7 +183,7 @@ export default function Command() {
         <List.EmptyView
           icon={Icon.XmarkCircle}
           title="No topic matches that"
-          description={`Público has no topic for "${searchText}". This command matches topics, so single subjects, names, places, and teams work best. Press Enter to search publico.pt for the full text instead.`}
+          description={`Público has no topic for "${searchText}". Press Enter to search for it on publico.pt.`}
           actions={
             <ActionPanel>
               <Action.OpenInBrowser
@@ -207,8 +202,9 @@ export default function Command() {
   return (
     <List
       isLoading={isLoading}
+      searchText={searchText}
       onSearchTextChange={setSearchText}
-      searchBarPlaceholder="Search Público topics…"
+      searchBarPlaceholder="Search Público by topic…"
       isShowingDetail
       throttle
       onSelectionChange={(id) => {

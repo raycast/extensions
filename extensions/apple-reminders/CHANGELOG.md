@@ -1,10 +1,7 @@
 # Apple Reminders Changelog
 
-## [Natural-Language Dates & Repeating Reminders] - {PR_MERGE_DATE}
+## [Natural-Language Repeating Reminders] - {PR_MERGE_DATE}
 
-- Support natural-language date and time parsing directly in the **Create Reminder** title field (e.g. `tomorrow 12:00 AM drive to Poland`), updating the due date live and stripping the matched phrase from the saved title.
-- Add a natural-language **Date** input field above the **Calendar** picker in **Edit Reminder** so dates, times, and repeating schedules can be typed in one place.
-- Parse weekday phrases in `extractDueDateFromText` with `forwardDate: true` so upcoming weekdays are selected instead of past ones.
 - Support natural-language repeating schedules across **Create Reminder** (Title and Date fields), **Edit Reminder** (Date field), and **Quick Add Reminder** (both when AI is disabled / falls back and when AI omits recurrence).
 - Preserve title-derived recurrence when refining the due date or time in **Create Reminder**'s **Date** field (and vice versa), and keep manual recurrence overrides intact until the schedule phrase changes.
 - Save recurrence rules directly when editing a reminder's **Date** field instead of rejecting them.
@@ -15,6 +12,12 @@
   - **Monthly**: `monthly`, `every month`, `each month`, `every other month`, `every <N> months` (`mos`/`m`), `bimonthly` / `bi-monthly`, `quarterly` / `every quarter`, `semi-annually` / `every half year` / `every 6 months`
   - **Yearly**: `yearly`, `every year`, `each year`, `every other year`, `every <N> years` (`yrs`/`y`), `annual` / `annually`
   - _Note: Hourly / sub-daily recurrence (e.g. `every hour`, `every 30 minutes`) is not supported by Apple's EventKit._
+
+## [Natural-Language Date Parsing in Create & Edit Forms] - 2026-12-14
+
+- Support natural-language date and time parsing directly in the **Create Reminder** title field (e.g. `tomorrow 12:00 AM drive to Poland`), updating the due date live and stripping the matched phrase from the saved title.
+- Add a natural-language **Date** input field above the **Calendar** picker in **Edit Reminder** so dates and times can be typed in one place.
+- Parse weekday phrases in `extractDueDateFromText` with `forwardDate: true` so upcoming weekdays are selected instead of past ones.
 
 ## [Widget Primary Action Preference] - 2026-12-13
 
