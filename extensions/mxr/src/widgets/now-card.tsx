@@ -6,8 +6,8 @@ import { useLiveRefresh } from "../components/live";
 const commands = {
   now: "Open Now",
   messages: "Open Messages",
-  todo: "Open To Do",
-  updates: "Open Updates",
+  todo: "Open Todos",
+  updates: "Open Notices",
 };
 
 type Command = keyof typeof commands;

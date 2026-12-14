@@ -19,7 +19,7 @@ export default function MailOverview() {
     },
     {
       mode: "updates",
-      title: "Updates",
+      title: "Notices",
       icon: { source: Icon.Bell, tintColor: Color.Purple },
       total: now?.updates?.message_count ?? 0,
     },

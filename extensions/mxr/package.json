@@ -77,7 +77,7 @@
     },
     {
       "name": "todo",
-      "title": "To Do",
+      "title": "Todos",
       "subtitle": "mxr",
       "description": "See tasks from email by due date and mark them complete.",
       "mode": "view",
@@ -85,7 +85,7 @@
     },
     {
       "name": "updates",
-      "title": "Updates",
+      "title": "Notices",
       "subtitle": "mxr",
       "description": "Check alerts, delivery updates and automated messages.",
       "mode": "view",
@@ -93,7 +93,7 @@
     },
     {
       "name": "reading",
-      "title": "Reading",
+      "title": "Newsletters",
       "subtitle": "mxr",
       "description": "Read newsletters and save them for later.",
       "mode": "view",
@@ -101,7 +101,7 @@
     },
     {
       "name": "archive",
-      "title": "Archive",
+      "title": "Records",
       "subtitle": "mxr",
       "description": "Find receipts, bookings and documents in your mail.",
       "mode": "view",
@@ -153,7 +153,7 @@
   "preferences": [
     {
       "name": "dataDirectory",
-      "title": "mxr data directory",
+      "title": "mxr Data Directory",
       "description": "Choose a custom mxr data folder. Leave blank to use the default folder in Application Support.",
       "type": "directory",
       "required": false

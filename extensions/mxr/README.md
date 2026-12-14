@@ -21,7 +21,7 @@ brew install planetaryescape/mxr/mxr
 You can try the extension without connecting an account. If you already have a demo, check `mxr demo status` first. Changing the message count resets the demo.
 
 1. Run `mxr demo --messages 2000 --no-tui` in Terminal.
-2. In Raycast’s extension settings, note the current **mxr data directory**. Run `mxr demo status` and set the preference to the folder on the `data` line.
+2. In Raycast’s extension settings, note the current **mxr Data Directory**. Run `mxr demo status` and set the preference to the folder on the `data` line.
 3. Open **Inbox** in Raycast. Search for `from:notifications@github.com subject:failed`.
 4. Press **⌘D** to read beside the results. Use the arrow keys to switch between the two failed builds.
 
@@ -33,7 +33,7 @@ In Raycast 2.16 or later, run **Manage Widgets** and click a widget below **Add 
 
 | Widget | What you see | What a click does |
 | --- | --- | --- |
-| Mail Overview | Counts for Your Turn, tasks due soon and messages in the latest digest | Opens Messages, To Do or Updates for that count |
+| Mail Overview | Counts for Your Turn, tasks due soon and messages in the latest digest | Opens Messages, Todos or Notices for that count |
 | Your Turn | Up to three conversations from Now, each with a message time | Selects the conversation in Now |
 | Due Soon | When to act on the first three tasks in Now | Selects the task in Now |
 
@@ -45,6 +45,10 @@ Raycast saves the last card to disk. **Your Turn** hides names and **Due Soon** 
 
 ![All three widgets in Raycast with names and task titles enabled for sample mail](media/widgets.jpg)
 
+## Opening Raycast syncs your mail
+
+When you open Raycast, mxr starts a sync. You do not need a widget or a command for this. mxr checks for the extension every five minutes, so wait that long after you first install it. mxr checks once a second whether the Raycast window is open, and it starts one sync at most every ten seconds. macOS asks for no extra permission.
+
 ## Pick a command
 
 ![Now shows who needs a reply, what is due and which updates need a look](media/now.jpg)
@@ -54,14 +58,14 @@ Raycast saves the last card to disk. **Your Turn** hides names and **Due Soon** 
 | Now | See who’s waiting for a reply and what’s due. |
 | Inbox | Search across mail, open a thread or reply. |
 | Messages | Work through conversations with people. |
-| To Do | Find tasks in your mail and mark them complete. |
-| Updates | Review alerts, delivery updates and automated mail. |
-| Reading | Read newsletters or save them for later. |
-| Archive | Find receipts, bookings and documents. |
+| Todos | Find tasks in your mail and mark them complete. |
+| Notices | Review alerts, delivery updates and automated mail. |
+| Newsletters | Read newsletters or save them for later. |
+| Records | Find receipts, bookings and documents. |
 | Copy Latest Code | Copy the latest valid sign-in code to the clipboard. |
 | Sync Now | Fetch new mail for all enabled accounts. |
 
-Press **⌘K** for actions on the selected item. **⌘D** opens the reading pane in Inbox, Messages, Updates and Reading. The pane leaves unread mail unread.
+Press **⌘K** for actions on the selected item. **⌘D** opens the reading pane in Inbox, Messages, Notices and Newsletters. The pane leaves unread mail unread.
 
 ![The Inbox actions menu in Raycast](media/actions.jpg)
 

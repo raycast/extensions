@@ -186,7 +186,7 @@ export function ReplyForm({ messageId, kind = "reply", to, onSent }: Props) {
     handedOver.current = true;
     await showToast({
       style: Toast.Style.Success,
-      title: "Reply sends within a minute",
+      title: `Reply queued with a ${UNDO_SECONDS}-second delay`,
       primaryAction: {
         title: "Undo Send",
         shortcut: keyFor("mail.undo"),
