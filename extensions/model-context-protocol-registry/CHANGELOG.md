@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Itsha MCP Server] - 2026-12-14
+
+- Add Itsha to the official registry: read, add and update to-do lists, reminders, notes, planners, trackers and documents in an Itsha workspace. Hosted Streamable HTTP server at https://itsha.com/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Homelo MCP Server] - 2026-12-13
 
 - Add Homelo to the official registry: search rooms, flat shares and apartments across Europe in any language and, when you allow it, manage your listings, messages, viewings and applications. Hosted Streamable HTTP server at https://homelo.app/api/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free to use.
