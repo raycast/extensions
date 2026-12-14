@@ -35,15 +35,12 @@ To sign out or switch accounts, choose **Sign Out of Fupi** from the actions in 
 - **Type it in one go.** After the command name, press Tab and type the address, then Tab again for an ending: `Shorten Link  https://example.com/spring  spring`.
 - **Or let it fill itself in.** With no address typed, it uses the link in your selected text, then the clipboard, then the page open in your browser. The info icon next to Destination says which it used.
 - **Ending** is the part after the slash, as in `fupi.to/spring`. Leave it blank for a random one.
-- **Tags** are private labels, like `client: Acme`. Pick the workspace's tags, or type new ones separated by commas. Each domain starts with the tags you last used on it.
 - **Note** is private, for finding the link later.
 - After shortening, the toast offers **Open Link in Fupi** (⌘O) and **Search Links** (⌘L). If it fails, **Retry** (⌘R) sends the same values again.
 
 ### Search Links
 
 ![Search Links](media/search-links.png)
-
-Search matches endings, destinations, notes and tags. To see only the links with one tag, pick it from the dropdown next to the search bar, or click a tag in the details panel.
 
 Press Enter to copy the short link. Other actions:
 
@@ -55,21 +52,11 @@ Press Enter to copy the short link. Other actions:
 | Show the QR code (copy the image or show it in Finder) | ⇧⌘R |
 | Show click statistics for 7, 30, 90 or 365 days | ⌘I |
 | Show or hide the details panel | ⌘D |
-| Edit the destination, ending, tags or note | ⌘E |
+| Edit the destination, ending or note | ⌘E |
 | Turn the link off or back on | ⇧⌘O |
-| Lock or unlock the link | ⇧⌘L |
 | Delete the link | ⌃X |
-| Switch workspace (only if you are in more than one) | ⇧⌘W |
 
 Turning a link off stops it forwarding but keeps it, with its clicks, so you can turn it back on. Deleting is permanent.
-
-### Locked links
-
-Lock a link that people already have, like a pay link on an invoice or a printed QR code, so it is not changed by accident. A lock shows next to it. Changing its destination, ending or status, or deleting it, then asks first. Its note and tags change freely. Locking is on every plan.
-
-### Workspaces
-
-If someone added you to their Fupi workspace, Search Links and Shorten Link say which workspace you are working in, and **Switch Workspace** (⇧⌘W) moves between yours and theirs. The choice is kept for your sign-in, so the widgets and Raycast AI use it too. An API key always works in its own workspace.
 
 ### Manage Domains
 
@@ -105,10 +92,9 @@ Mention `@fupi` in Raycast AI or AI Chat to work with your links in plain words:
 - "@fupi shorten https://example.com/spring-sale"
 - "@fupi how many clicks did fupi.to/spring get this week?"
 - "@fupi find my links about the newsletter"
-- "@fupi find my links tagged client: Acme"
 - "@fupi turn off my spring link"
 
-Raycast asks you to confirm before a link is changed or deleted. For a locked link, Raycast AI tells you it is locked and asks first.
+Raycast asks you to confirm before a link is changed or deleted.
 
 ## Tips
 
@@ -124,8 +110,6 @@ Raycast asks you to confirm before a link is changed or deleted. For a locked li
 | Fupi opens in your browser when you shorten | Fupi asked for a quick human check. The address is filled in for you; press Create. |
 | That is part of the paid plan | Custom endings, changing a destination, custom domains and click statistics need a paid plan. |
 | The monthly allowance of new links is used up | Existing links keep working. New links are available again next month, or upgrade in the Fupi app. |
-| The link is locked | Someone locked it after the list loaded. Confirm to go ahead, or leave it. |
-| You are no longer a member of the workspace you chose | The extension has switched back to your own workspace. Try again. |
 | That key is already used on this domain | Choose a different ending, or pick another domain. |
 | The destination is not allowed | Fupi does not shorten IP addresses, private addresses, other link shorteners or sites flagged as unsafe. |
 

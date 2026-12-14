@@ -23,10 +23,6 @@ type Input = {
    * A private note about the link.
    */
   note?: string;
-  /**
-   * Private labels for the link, like "print" or "client: Acme". Up to 10, each up to 40 characters. Only set this when the user asks for tags.
-   */
-  tags?: string[];
 };
 
 export const confirmation: Tool.Confirmation<Input> = async (input) => {
@@ -34,8 +30,6 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
   if (input.domain) info.push({ name: "Domain", value: input.domain });
   if (input.key) info.push({ name: "Ending", value: input.key });
   if (input.note) info.push({ name: "Note", value: input.note });
-  if (input.tags?.length)
-    info.push({ name: "Tags", value: input.tags.join(", ") });
   return { message: "Make this short link?", info };
 };
 

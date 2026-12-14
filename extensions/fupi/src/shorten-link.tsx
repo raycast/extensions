@@ -13,35 +13,18 @@ import {
   Toast,
 } from "@raycast/api";
 import { showFailureToast, useCachedPromise, useForm } from "@raycast/utils";
-import { useEffect, useRef, useState } from "react";
-import {
-  APP_URL,
-  createLink,
-  findUrl,
-  linkPage,
-  listDomains,
-  listTags,
-} from "./api";
+import { useEffect, useState } from "react";
+import { APP_URL, createLink, findUrl, linkPage, listDomains } from "./api";
 import { findSourceUrl, SOURCE_LABEL } from "./source";
 import { handOff, needsWebApp } from "./quick";
 import { withAccessToken } from "@raycast/utils";
 import { fupiAuth } from "./auth";
-import {
-  lastTags,
-  mergeTags,
-  parseTags,
-  rememberTags,
-  tagProblem,
-} from "./tags";
-import { SwitchWorkspaceAction, useWorkspaces } from "./workspaces";
 
 interface Values {
   url: string;
   domain: string;
   key: string;
   note: string;
-  tags: string[];
-  newTags: string;
 }
 
 const KEY_RE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
@@ -49,37 +32,13 @@ const KEY_RE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
 function Command(props: LaunchProps<{ arguments: Arguments.ShortenLink }>) {
   const args = props.arguments;
   const [found, setFound] = useState<string>();
-  const ws = useWorkspaces(() => {
-    setValue("domain", "");
-    tagsTouched.current = false;
-  });
-  const wsId = ws.current?.id ?? "";
-  const { data: domains, isLoading } = useCachedPromise(listDomains, [wsId], {
-    keepPreviousData: true,
+  const { data: domains, isLoading } = useCachedPromise(listDomains, [], {
     failureToastOptions: { title: "Could not load your domains" },
   });
-  const { data: tagList, isLoading: tagsLoading } = useCachedPromise(
-    listTags,
-    [wsId],
-    {
-      keepPreviousData: true,
-      failureToastOptions: { title: "Could not load your tags" },
-    },
-  );
   const active = (domains ?? []).filter((d) => d.status === "active");
-  // Once the person picks or types tags, stop filling them in for them.
-  const tagsTouched = useRef(false);
 
   // One key per submission, kept for its retries.
   async function shorten(values: Values, idempotencyKey = randomUUID()) {
-    if (ws.switching) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Switching workspace",
-        message: "Shorten again once the switch is done.",
-      });
-      return;
-    }
     const toast = await showToast({
       style: Toast.Style.Animated,
       title: "Shortening...",
@@ -91,24 +50,11 @@ function Command(props: LaunchProps<{ arguments: Arguments.ShortenLink }>) {
           domain: values.domain || undefined,
           key: values.key.trim() || undefined,
           note: values.note.trim() || undefined,
-          tags: mergeTags(values.tags, parseTags(values.newTags)),
         },
         idempotencyKey,
-        // Made in the workspace the form shows, whatever happens meanwhile.
-        wsId,
       );
       await Clipboard.copy(link.short_url);
-      await rememberTags(link.domain, link.tags ?? []);
-      // The next link on this domain starts with the same tags.
-      tagsTouched.current = false;
-      reset({
-        url: "",
-        domain: values.domain,
-        key: "",
-        note: "",
-        tags: link.tags ?? [],
-        newTags: "",
-      });
+      reset({ url: "", domain: values.domain, key: "", note: "" });
       setFound(undefined);
       toast.style = Toast.Style.Success;
       toast.title = "Copied short link";
@@ -147,12 +93,10 @@ function Command(props: LaunchProps<{ arguments: Arguments.ShortenLink }>) {
     }
   }
 
-  const { handleSubmit, itemProps, setValue, reset, values } = useForm<Values>({
+  const { handleSubmit, itemProps, setValue, reset } = useForm<Values>({
     initialValues: {
       url: args.url?.trim() ?? "",
       key: args.key?.trim() ?? "",
-      tags: [],
-      newTags: "",
     },
     onSubmit: shorten,
     validation: {
@@ -164,32 +108,8 @@ function Command(props: LaunchProps<{ arguments: Arguments.ShortenLink }>) {
         !v || KEY_RE.test(v.trim())
           ? undefined
           : "Lowercase letters, numbers and dashes, not starting or ending with a dash",
-      newTags: (v): string | undefined =>
-        tagProblem(mergeTags(values.tags, parseTags(v))),
     },
   });
-
-  // Start each domain with the tags last used on it, as long as the workspace
-  // still has them (fupi.to is shared, and tags belong to a workspace).
-  const domain = values.domain || active[0]?.hostname;
-  useEffect(() => {
-    if (!domain || !tagList || tagsTouched.current) return;
-    lastTags(domain).then((saved) => {
-      if (tagsTouched.current) return;
-      const known = new Map(tagList.map((t) => [t.name.toLowerCase(), t.name]));
-      setValue(
-        "tags",
-        saved.flatMap((t) => known.get(t.toLowerCase()) ?? []),
-      );
-    });
-  }, [domain, tagList]);
-
-  // The picker lists the workspace's tags, plus any picked that it does not
-  // have yet (just made with the link before this one).
-  const tagNames = mergeTags(
-    (tagList ?? []).map((t) => t.name),
-    values.tags,
-  );
 
   // With no address given, start from the selection, the clipboard or the browser tab.
   useEffect(() => {
@@ -203,7 +123,7 @@ function Command(props: LaunchProps<{ arguments: Arguments.ShortenLink }>) {
 
   return (
     <Form
-      isLoading={isLoading || tagsLoading || ws.switching}
+      isLoading={isLoading}
       searchBarAccessory={
         <Form.LinkAccessory text="Dashboard" target={APP_URL} />
       }
@@ -214,13 +134,9 @@ function Command(props: LaunchProps<{ arguments: Arguments.ShortenLink }>) {
             icon={Icon.Link}
             onSubmit={handleSubmit}
           />
-          <SwitchWorkspaceAction ws={ws} />
         </ActionPanel>
       }
     >
-      {ws.currentName ? (
-        <Form.Description title="Workspace" text={ws.currentName} />
-      ) : null}
       <Form.TextField
         title="Destination"
         placeholder="https://example.com/a/long/address"
@@ -242,35 +158,6 @@ function Command(props: LaunchProps<{ arguments: Arguments.ShortenLink }>) {
         placeholder="Leave blank for a random one"
         info="The part after the slash. Choosing it is part of the paid plan."
         {...itemProps.key}
-      />
-      <Form.TagPicker
-        title="Tags"
-        placeholder="Private labels, like client: Acme"
-        info="Starts with the tags you last used on this domain."
-        {...itemProps.tags}
-        onChange={(v) => {
-          tagsTouched.current = true;
-          itemProps.tags.onChange?.(v);
-        }}
-      >
-        {tagNames.map((name) => (
-          <Form.TagPicker.Item
-            key={name.toLowerCase()}
-            value={name}
-            title={name}
-            icon={Icon.Tag}
-          />
-        ))}
-      </Form.TagPicker>
-      <Form.TextField
-        title="New Tags"
-        placeholder="Separate with commas"
-        info="Tags this workspace does not have yet. Up to 10 tags a link."
-        {...itemProps.newTags}
-        onChange={(v) => {
-          tagsTouched.current = true;
-          itemProps.newTags.onChange?.(v);
-        }}
       />
       <Form.TextArea
         title="Note"

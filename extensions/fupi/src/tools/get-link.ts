@@ -14,7 +14,7 @@ type Input = {
 };
 
 /**
- * Reads one Fupi short link by its ending, with its id, destination, note, tags, status, whether it is locked, and total clicks.
+ * Reads one Fupi short link by its ending, with its id, destination, status and total clicks.
  */
 async function tool(input: Input) {
   return findLink(input.key, input.domain);
