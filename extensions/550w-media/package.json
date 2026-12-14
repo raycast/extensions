@@ -3,7 +3,6 @@
   "name": "550w-media",
   "title": "550W Watermark & Text Eraser",
   "description": "Erase image watermarks and text, video subtitles and watermarks, and resolve share videos.",
-  "version": "3.1.6",
   "icon": "icon.png",
   "author": "sunshinehu",
   "license": "MIT",
@@ -61,8 +60,7 @@
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
-    "publish": "npx @raycast/api@latest publish",
-    "test": "node --test test/*.test.mjs"
+    "publish": "npx @raycast/api@latest publish"
   },
   "dependencies": {
     "@raycast/api": "2.6.2",

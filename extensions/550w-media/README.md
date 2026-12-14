@@ -9,7 +9,7 @@ Open **Process Media** and choose **Connect 550W Account**. To use an API key in
 ## Usage
 
 1. Choose an action. Select one PNG, JPEG or WebP image (up to 50 MiB), an MP4 or MOV video (up to 200 MiB), or paste a single supported share link.
-2. For video, leave the rectangle empty for full-frame processing or enter a region.
+2. For video, leave the rectangle empty for full-frame processing or enter a region as `[x1,y1,x2,y2]` in pixels. In API Key mode, use videos from 1 second to 30 minutes, up to 1920 × 1080 or 1080 × 1920. The extension checks duration and dimensions after upload.
 3. Review your [credits](https://eraser.550wai.com/purchase/), select **Approve Credit Usage**, then submit. Uploads and processing requests go to `www.550wai.cn`.
 4. Check the task status and choose **Open Result** when processing finishes.
 
