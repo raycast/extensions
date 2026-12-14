@@ -105,6 +105,16 @@ The preset list comes from the threads you ran recently, so the extension carrie
 list of its own. Provider names, custom models and starred models are read from
 `~/.t3/userdata/settings.json` and `model-manifest.json`, read-only.
 
+## Testing thread opening outside macOS
+
+In a compatible launcher, Search and Waiting hand the thread link to the
+registered `t3code://` handler. Linux uses `xdg-open`; other non-macOS desktops
+use the launcher's system opener. Use a recent desktop build with the target
+environment linked. For Linux, verify `xdg-mime query default x-scheme-handler/t3code`
+returns the T3 Code desktop entry, then test opening a real thread from the launcher.
+The Mac app-name preference and legacy palette fallback are macOS-only. The
+Raycast Store platform declaration is unchanged.
+
 ## Development
 
 ```
