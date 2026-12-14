@@ -1,6 +1,6 @@
 # Markdown Tasks Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-14
 
 - Task lists, capture, Ramble, search, menu bar and widgets over Markdown files in any folder
 - Dates in Obsidian Tasks emoji or Dataview format
