@@ -1,5 +1,6 @@
 import { getPreferenceValues } from "@raycast/api";
-import { accessToken, forgetTokens, NotLoggedInError } from "./auth";
+import { createHash } from "crypto";
+import { accessToken, currentLogin, forgetTokens, NotLoggedInError } from "./auth";
 
 /** Erro devolvido pela API (`{ error: { code, message } }`) ou pela rede. */
 export class ApiError extends Error {
@@ -13,20 +14,23 @@ export class ApiError extends Error {
   }
 }
 
-/**
- * As preferências do package.json. O Raycast gera um tipo `Preferences` igual no
- * raycast-env.d.ts, mas o arquivo é gerado e fica fora do git: com ele aqui, o `tsc` roda em
- * qualquer lugar (no CI, inclusive).
- */
-interface ExtensionPreferences {
-  serverUrl: string;
-  /** Opcional: o ZEROMETRO_TOKEN (entra como o admin, sem o login do OAuth). */
-  token?: string;
-}
-
 /** Endereço da instância, sem a barra do fim. */
 export function serverUrl(): string {
-  return getPreferenceValues<ExtensionPreferences>().serverUrl.trim().replace(/\/+$/, "");
+  return getPreferenceValues<Preferences>().serverUrl.trim().replace(/\/+$/, "");
+}
+
+/**
+ * De qual instância e conta são os dados: entra nos argumentos dos `useCachedPromise`, para o
+ * cache de um servidor (ou de outra conta) não aparecer depois de trocar as preferências ou o
+ * login, e as ações não mexerem num `gameId` que lá é outro jogo. O token do admin entra só como
+ * hash, para não ir parar no cache em texto puro.
+ */
+export function accountScope(): string {
+  const adminToken = getPreferenceValues<Preferences>().token?.trim();
+  const account = adminToken
+    ? `admin:${createHash("sha256").update(adminToken).digest("hex").slice(0, 16)}`
+    : `user:${currentLogin()}`;
+  return `${serverUrl()}|${account}`;
 }
 
 export interface ApiOptions {
@@ -42,7 +46,7 @@ export interface ApiOptions {
 /** Chama `/api{path}` com o token do admin (se configurado) ou o do login, e devolve o JSON. */
 export async function api<T>(path: string, { method, body, interactive = true }: ApiOptions = {}): Promise<T> {
   const server = serverUrl();
-  const adminToken = getPreferenceValues<ExtensionPreferences>().token?.trim();
+  const adminToken = getPreferenceValues<Preferences>().token?.trim();
   const bearer = adminToken || (await accessToken(server, { interactive }));
   let response: Response;
   try {

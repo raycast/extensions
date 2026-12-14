@@ -1,8 +1,10 @@
 import { Action, ActionPanel, Color, Icon, Keyboard, List, Toast, open, showToast } from "@raycast/api";
-import { showFailureToast, useCachedPromise } from "@raycast/utils";
+import { showFailureToast } from "@raycast/utils";
 import { useState } from "react";
 import { type GameStatus, type IgdbGameSummary, type LibraryItem, gameStatusLabels } from "./api/types";
 import { addToLibrary, listLibrary, searchIgdb } from "./api/zerometro";
+import { ErrorEmptyView } from "./lib/error-view";
+import { useAccountPromise } from "./lib/use-account-promise";
 import { coverUrl, gameUrl } from "./lib/format";
 import { startGame } from "./lib/start-game";
 
@@ -14,15 +16,15 @@ const ADD_STATUSES: GameStatus[] = ["backlog", "playing", "wishlist", "endless",
 export default function Command() {
   const [query, setQuery] = useState("");
   const search = query.trim();
-  const results = useCachedPromise(async (q: string) => (await searchIgdb(q)).results, [search], {
+  const results = useAccountPromise("igdb-search", async (q: string) => (await searchIgdb(q)).results, [search], {
     execute: search.length >= MIN_QUERY,
     keepPreviousData: true,
-    onError: (error) => {
-      showFailureToast(error, { title: "Couldn't search IGDB" });
-    },
+    failureToastOptions: { title: "Couldn't search IGDB" },
   });
   // A biblioteca, para marcar o que já está lá (e não oferecer "Adicionar" de novo).
-  const library = useCachedPromise(async () => (await listLibrary()).items, []);
+  const library = useAccountPromise("library", async () => (await listLibrary()).items, [], {
+    failureToastOptions: { title: "Couldn't load your library" },
+  });
   const owned = new Map((library.data ?? []).map((item) => [item.igdbId, item]));
 
   async function add(game: IgdbGameSummary, status: GameStatus, then?: "start") {
@@ -54,7 +56,9 @@ export default function Command() {
       throttle
       searchBarPlaceholder="Search IGDB by game name"
     >
-      {showResults ? (
+      {showResults && results.error && !results.data ? (
+        <ErrorEmptyView title="Couldn't search IGDB" error={results.error} onRetry={results.revalidate} />
+      ) : showResults ? (
         <List.EmptyView icon={Icon.MagnifyingGlass} title="Nothing found on IGDB" />
       ) : (
         <List.EmptyView icon={Icon.GameController} title="Type a game name" />
@@ -87,12 +91,7 @@ function AddActions({
   return (
     <ActionPanel>
       <Action title="Add to Backlog" icon={Icon.Plus} onAction={() => add(game, "backlog")} />
-      <Action
-        title="Start Now"
-        icon={Icon.Play}
-        shortcut={{ macOS: { modifiers: ["cmd"], key: "return" }, Windows: { modifiers: ["ctrl"], key: "return" } }}
-        onAction={() => add(game, "playing", "start")}
-      />
+      <Action title="Start Now" icon={Icon.Play} onAction={() => add(game, "playing", "start")} />
       <ActionPanel.Submenu title="Add as…" icon={Icon.List} shortcut={Keyboard.Shortcut.Common.Save}>
         {ADD_STATUSES.map((status) => (
           <Action key={status} title={gameStatusLabels[status]} onAction={() => add(game, status)} />

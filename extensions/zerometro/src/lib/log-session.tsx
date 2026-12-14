@@ -1,10 +1,11 @@
 import { Action, ActionPanel, Form, Icon, Toast, showToast, useNavigation } from "@raycast/api";
-import { showFailureToast, useCachedPromise, useForm } from "@raycast/utils";
+import { showFailureToast, useForm } from "@raycast/utils";
 import { randomUUID } from "crypto";
 import { useState } from "react";
 import { type GameStatus, type LibraryItem, type LogSessionResult, gameStatusLabels } from "../api/types";
 import { listLibrary, logSession } from "../api/zerometro";
 import { formatMinutes } from "./format";
+import { useAccountPromise } from "./use-account-promise";
 
 /** Mesmo limite do site: uma sessão tem no máximo 24 horas. */
 const MAX_MINUTES = 24 * 60;
@@ -36,10 +37,8 @@ export function LogSessionAction({ game, onLogged }: { game: LibraryItem; onLogg
 
 function LogSessionForm({ game, onLogged }: { game: LibraryItem; onLogged?: () => void }) {
   const { pop } = useNavigation();
-  const library = useCachedPromise(async () => (await listLibrary()).items, [], {
-    onError: (error) => {
-      showFailureToast(error, { title: "Couldn't load your library" });
-    },
+  const library = useAccountPromise("library", async () => (await listLibrary()).items, [], {
+    failureToastOptions: { title: "Couldn't load your library" },
   });
   const items = (library.data ?? []).filter((i) => i.status !== "archived");
   // Um id por formulário: se o envio falhar e for refeito, o servidor não duplica a sessão.

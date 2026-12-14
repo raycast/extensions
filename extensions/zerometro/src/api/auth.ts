@@ -1,4 +1,5 @@
-import { LocalStorage, OAuth } from "@raycast/api";
+import { Cache, LocalStorage, OAuth } from "@raycast/api";
+import { randomUUID } from "crypto";
 
 // Login com o perfil pelo OAuth do Zerômetro (o mesmo do MCP), pedindo tokens do recurso /api.
 // O cliente se registra sozinho na instância (registro dinâmico) e guarda o client_id por
@@ -18,6 +19,18 @@ const SCOPE = "zerometro";
 const clientKey = (server: string) => `oauth-client:${server}`;
 /** De qual instância são os tokens guardados: trocar o endereço pede um login novo. */
 const TOKENS_SERVER_KEY = "oauth-tokens-server";
+/**
+ * Muda a cada login novo (não a cada refresh): entra na chave do cache das listas, para os dados
+ * de outra conta não aparecerem depois de sair e entrar com outro perfil. Fica no `Cache` (e não
+ * no LocalStorage) porque a chave é lida de forma síncrona, na renderização.
+ */
+const LOGIN_KEY = "oauth-login";
+const cache = new Cache();
+
+/** Identifica o último login com o perfil (vazio se ainda não entrou). */
+export function currentLogin(): string {
+  return cache.get(LOGIN_KEY) ?? "";
+}
 
 export class NotLoggedInError extends Error {
   constructor() {
@@ -65,8 +78,9 @@ async function resolveToken(server: string, interactive: boolean): Promise<strin
       });
       return await store(server, refreshed);
     } catch (error) {
-      // Sem rede, continua com a sessão; só um "não" do servidor pede um login novo.
-      if (!(error instanceof TokenError)) throw error;
+      // Sem rede ou servidor fora do ar (5xx, 429): mantém a sessão e tenta de novo depois. Só
+      // uma recusa do servidor (refresh token inválido, cliente desconhecido) pede um login novo.
+      if (!(error instanceof TokenError && error.rejected)) throw error;
     }
   }
   await oauth.removeTokens();
@@ -97,7 +111,9 @@ async function login(server: string): Promise<string> {
       redirect_uri: request.redirectURI,
       resource: `${server}/api`,
     });
-    return await store(server, tokens);
+    const accessToken = await store(server, tokens);
+    cache.set(LOGIN_KEY, randomUUID());
+    return accessToken;
   } catch (error) {
     // Cliente que a instância não reconhece mais (a chave dela mudou): registra de novo na próxima.
     if (error instanceof TokenError && error.code === "invalid_client") {
@@ -133,11 +149,17 @@ async function registeredClient(server: string): Promise<string> {
 
 class TokenError extends Error {
   constructor(
+    readonly status: number,
     readonly code: string,
     message: string,
   ) {
     super(message);
     this.name = "TokenError";
+  }
+
+  /** O servidor recusou as credenciais (400/401 do OAuth), e não uma falha passageira. */
+  get rejected() {
+    return isRejection(this.status);
   }
 }
 
@@ -149,8 +171,11 @@ async function tokenRequest(server: string, params: Record<string, string>): Pro
   };
   if (!response.ok || !body.access_token) {
     throw new TokenError(
+      response.status,
       body.error ?? "token_error",
-      `Signing in to Zerômetro failed: ${body.error_description ?? response.status}`,
+      isRejection(response.status)
+        ? `Signing in to Zerômetro failed: ${body.error_description ?? response.status}`
+        : `Couldn't reach Zerômetro (${response.status}): try again in a moment`,
     );
   }
   return body as TokenResponse;
@@ -161,3 +186,5 @@ async function store(server: string, tokens: TokenResponse): Promise<string> {
   await LocalStorage.setItem(TOKENS_SERVER_KEY, server);
   return tokens.access_token;
 }
+
+const isRejection = (status: number) => status === 400 || status === 401;

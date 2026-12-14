@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Color, Icon, List, Toast, showToast, Keyboard } from "@raycast/api";
-import { showFailureToast, useCachedPromise, useCachedState } from "@raycast/utils";
+import { showFailureToast, useCachedState } from "@raycast/utils";
 import {
   type CompletionType,
   type GameStatus,
@@ -9,6 +9,8 @@ import {
   progressGoalLabels,
 } from "./api/types";
 import { listLibrary, markCompleted, setStatus } from "./api/zerometro";
+import { ErrorEmptyView } from "./lib/error-view";
+import { useAccountPromise } from "./lib/use-account-promise";
 import { coverUrl, formatDate, formatMinutes, formatSeconds, gameUrl } from "./lib/format";
 import { LogSessionAction } from "./lib/log-session";
 import { startGame } from "./lib/start-game";
@@ -21,14 +23,13 @@ type Filter = GameStatus | typeof ALL;
 export default function Command() {
   const [filter, setFilter] = useCachedState<Filter>("library-filter", "playing");
   const [showDetail, setShowDetail] = useCachedState("library-detail", true);
-  const { data, isLoading, mutate, revalidate } = useCachedPromise(
+  const { data, error, isLoading, mutate, revalidate } = useAccountPromise(
+    "library",
     async (status: Filter) => (await listLibrary(status === ALL ? undefined : status)).items,
     [filter],
     {
       keepPreviousData: true,
-      onError: (error) => {
-        showFailureToast(error, { title: "Couldn't load your library" });
-      },
+      failureToastOptions: { title: "Couldn't load your library" },
     },
   );
   // "All" deixa os arquivados de fora, como na biblioteca do site.
@@ -70,7 +71,11 @@ export default function Command() {
         </List.Dropdown>
       }
     >
-      <List.EmptyView icon={Icon.GameController} title="No games here" />
+      {error && !data ? (
+        <ErrorEmptyView title="Couldn't load your library" error={error} onRetry={revalidate} />
+      ) : (
+        <List.EmptyView icon={Icon.GameController} title="No games here" />
+      )}
       {games.map((game) => (
         <List.Item
           key={game.gameId}

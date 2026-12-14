@@ -1,7 +1,8 @@
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
-import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { type GameStatus, type LibraryItem, gameStatusLabels } from "./api/types";
 import { getTimer, listLibrary } from "./api/zerometro";
+import { ErrorEmptyView } from "./lib/error-view";
+import { useAccountPromise } from "./lib/use-account-promise";
 import { coverUrl, gameUrl } from "./lib/format";
 import { LogSessionAction } from "./lib/log-session";
 import { startGame } from "./lib/start-game";
@@ -11,12 +12,10 @@ import { SyncSteamAction } from "./lib/sync-steam";
 const SECTIONS: GameStatus[] = ["playing", "endless", "backlog", "paused"];
 
 export default function Command() {
-  const library = useCachedPromise(async () => (await listLibrary()).items, [], {
-    onError: (error) => {
-      showFailureToast(error, { title: "Couldn't load your library" });
-    },
+  const library = useAccountPromise("library", async () => (await listLibrary()).items, [], {
+    failureToastOptions: { title: "Couldn't load your library" },
   });
-  const timer = useCachedPromise(getTimer, []);
+  const timer = useAccountPromise("timer", () => getTimer(), []);
   const activeGameId = timer.data?.active?.gameId;
 
   const games = (library.data ?? []).filter((g) => g.status !== "archived");
@@ -31,7 +30,11 @@ export default function Command() {
 
   return (
     <List isLoading={library.isLoading} searchBarPlaceholder="Which game?">
-      <List.EmptyView icon={Icon.GameController} title="No games in your library" />
+      {library.error && !library.data ? (
+        <ErrorEmptyView title="Couldn't load your library" error={library.error} onRetry={library.revalidate} />
+      ) : (
+        <List.EmptyView icon={Icon.GameController} title="No games in your library" />
+      )}
       {sections.map((section) => (
         <List.Section key={section.title} title={section.title} subtitle={String(section.items.length)}>
           {section.items.map((game) => (

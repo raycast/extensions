@@ -1,8 +1,10 @@
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
-import { showFailureToast, useCachedPromise, useCachedState } from "@raycast/utils";
+import { useCachedState } from "@raycast/utils";
 import { type ReactElement, useState } from "react";
 import type { BacklogForecast, ForecastFinish, ForecastGame, ForecastQuery, ForecastSkipped } from "./api/types";
 import { getForecast } from "./api/zerometro";
+import { ErrorEmptyView } from "./lib/error-view";
+import { useAccountPromise } from "./lib/use-account-promise";
 import { coverUrl, formatDate, formatMinutes, gameUrl, siteUrl } from "./lib/format";
 import { startGame } from "./lib/start-game";
 import { SyncSteamAction } from "./lib/sync-steam";
@@ -25,12 +27,15 @@ export default function Command() {
   // "E se eu largar esse?": jogos tirados da conta só nesta abertura do comando.
   const [exclude, setExclude] = useState<number[]>([]);
   const query = { ...(VIEWS[view] ?? VIEWS.default).query, exclude };
-  const { data, isLoading, revalidate } = useCachedPromise((q: ForecastQuery) => getForecast(q), [query], {
-    keepPreviousData: true,
-    onError: (error) => {
-      showFailureToast(error, { title: "Couldn't calculate the forecast" });
+  const { data, error, isLoading, revalidate } = useAccountPromise(
+    "forecast",
+    (q: ForecastQuery) => getForecast(q),
+    [query],
+    {
+      keepPreviousData: true,
+      failureToastOptions: { title: "Couldn't calculate the forecast" },
     },
-  });
+  );
 
   const toggle = (gameId: number) =>
     setExclude((ids) => (ids.includes(gameId) ? ids.filter((id) => id !== gameId) : [...ids, gameId]));
@@ -63,6 +68,7 @@ export default function Command() {
         </List.Dropdown>
       }
     >
+      {error && !data && <ErrorEmptyView title="Couldn't calculate the forecast" error={error} onRetry={revalidate} />}
       {data && (
         <>
           <List.Section title="Summary">
