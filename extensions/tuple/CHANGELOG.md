@@ -1,6 +1,6 @@
 # Tuple Changelog
 
-## [Call Summaries and Headcounts] - {PR_MERGE_DATE}
+## [Call Summaries and Headcounts] - 2026-12-14
 
 - Show each call’s summary in Search Calls, including one set by Tuple or an agent.
 - Show how many people are on each call in Who’s Pairing, such as “You + 8 others”.
