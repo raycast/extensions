@@ -61,6 +61,10 @@ export const talks = (interactive = true) =>
     talk,
     interactive,
   );
+export async function getTalk(id: number) {
+  const result = await call("query_talks", { action: "get", talk_id: id });
+  return talk.parse(result.talk);
+}
 export const questions = (id: number) =>
   pages("query_questions", { action: "list", talk_id: id }, "questions", question);
 export const inbox = (id: number) =>

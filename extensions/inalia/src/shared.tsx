@@ -47,6 +47,7 @@ export function ErrorView({ error, retry }: { error: Error; retry: () => unknown
       actions={
         <ActionPanel>
           <Action
+            icon={Icon.TwoArrowsClockwise}
             title="Try Again"
             onAction={() => {
               retry();
@@ -57,12 +58,13 @@ export function ErrorView({ error, retry }: { error: Error; retry: () => unknown
     />
   );
 }
+export type TalkViewProps = { talk: Talk; root?: boolean };
 export function QR({
   talk,
+  root,
   initial = false,
   poll,
-}: {
-  talk: Talk;
+}: TalkViewProps & {
   initial?: boolean;
   poll?: { title: string; url: string };
 }) {
@@ -92,7 +94,7 @@ export function QR({
   }
   return (
     <Detail
-      navigationTitle={talk.title}
+      navigationTitle={root ? undefined : talk.title}
       isLoading={isLoading}
       markdown={
         png ? `# ${escapeText(title)}\n\n![QR code](${png}?raycast-height=290)\n\n${escapeText(url)}` : ""
@@ -107,7 +109,7 @@ export function QR({
               onAction={() => setFeedback(!feedback)}
             />
           )}
-          <Action title="Copy QR Image" onAction={() => attempt(() => save(true))} />
+          <Action icon={Icon.Clipboard} title="Copy QR Image" onAction={() => attempt(() => save(true))} />
           <Action
             title="Save PNG to Downloads"
             icon={Icon.Download}

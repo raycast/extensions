@@ -48,27 +48,4 @@ AI is optional. The tools request confirmation before sharing results or creatin
 - Highlighting is shared. Answered and hidden flags only organize the local inbox. The extension stores these flags and last-seen counts in Raycast local storage. The most recently copied QR image is kept in extension support storage. Calendar access is requested only when importing an event.
 - Polls are Inalia questions, not separate live sessions. There is no independent close-poll operation. Ending a talk ends participation for **all** its questions. Do not retry a timed-out creation until you check whether it succeeded.
 
-## Development
-
-To install from source, use Node.js 24 and npm:
-
-```sh
-git clone https://github.com/Inalia-App/raycast-inalia.git
-cd raycast-inalia
-npm ci
-npm run dev
-```
-
-To validate the extension and build it for distribution:
-
-```sh
-npm test
-npm run check
-npm run lint
-npx ray lint
-npm run build
-```
-
-Tests exercise selection, payloads, result aggregation, short codes, mocked MCP pagination and OAuth with a real local callback and mocked provider. They use no Inalia account. Before a release, verify browser consent, refresh, calendar permission, AI confirmations, QR scanning and presentation changes in Raycast using a disposable talk.
-
-[MIT](LICENSE)
+[MIT license](https://github.com/Inalia-App/raycast-inalia/blob/main/LICENSE)

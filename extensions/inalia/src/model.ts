@@ -74,19 +74,27 @@ export function groups(talks: Talk[], today = day()) {
     },
   ];
 }
-export function pollInput(prompt: string, type: string, options: string) {
-  const question = prompt.trim();
-  if (!question || question.length > 255) throw new Error("Enter a question of 1–255 characters.");
-  if (type === "text") return { question, type };
-  const choices =
-    type === "yes"
-      ? ["Yes", "No"]
-      : options
-          .split("\n")
-          .map((s) => s.trim())
-          .filter(Boolean);
+export function promptError(prompt: string) {
+  const length = prompt.trim().length;
+  if (!length || length > 255) return "Enter a question of 1–255 characters.";
+}
+function parseChoices(options: string) {
+  return options
+    .split("\n")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+export function choicesError(options: string) {
+  const choices = parseChoices(options);
   if (choices.length < 2 || new Set(choices).size !== choices.length)
-    throw new Error("Enter at least two distinct choices, one per line.");
+    return "Enter at least two distinct choices, one per line.";
+}
+export function pollInput(prompt: string, type: string, options: string) {
+  const error = promptError(prompt) ?? (type.endsWith("select") ? choicesError(options) : undefined);
+  if (error) throw new Error(error);
+  const question = prompt.trim();
+  if (type === "text") return { question, type };
+  const choices = type === "yes" ? ["Yes", "No"] : parseChoices(options);
   return { question, type: type === "yes" ? "single_select" : type, choices };
 }
 const codes = new Sqids({ minLength: 6 });

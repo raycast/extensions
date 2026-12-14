@@ -10,7 +10,7 @@ import {
   open,
   showHUD,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { talks, reactions, total } from "./api";
 import { menuBarTalk } from "./model";
 
@@ -26,15 +26,22 @@ async function status() {
   const key = `last:${t.id}`;
   const previous = await LocalStorage.getItem<number>(key);
   await LocalStorage.setItem(key, questions);
-  if (previous !== undefined && questions > previous && getPreferenceValues<{ notify: boolean }>().notify)
+  if (previous !== undefined && questions > previous && getPreferenceValues<Preferences>().notify)
     await showHUD(`Inalia: ${questions - previous} new audience question(s)`);
   return { t, questions, messages, reactions: stats.reduce((n, r) => n + r.count, 0) };
 }
 export default function Status() {
   const { data, error, isLoading, revalidate } = usePromise(status, [], { onError: () => {} });
   const t = data?.t;
-  const launch = (name: string) =>
-    launchCommand({ name, type: LaunchType.UserInitiated, context: { talkId: t?.id } });
+  async function launch(name: string) {
+    try {
+      await launchCommand({ name, type: LaunchType.UserInitiated, context: { talkId: t?.id } });
+    } catch (error) {
+      await showFailureToast(error, {
+        title: "Could not open Inalia command. Check that it’s enabled in Raycast.",
+      });
+    }
+  }
   return (
     <MenuBarExtra
       icon={{ source: "inaliaTemplate.png", tintColor: Color.PrimaryText }}

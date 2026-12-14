@@ -1,7 +1,14 @@
 import { Tool } from "@raycast/api";
 import { call, talks } from "../api";
 import { pollInput, question } from "../model";
-type Input = { talkId: number; prompt: string; /** Omit for open text. */ choices?: string[] };
+type Input = {
+  /** Numeric id returned by find-talks, not the displayed talk number. */
+  talkId: number;
+  /** Question shown to the audience, 1–255 characters. */
+  prompt: string;
+  /** At least two distinct single-line answers for single choice. Omit for open text. */
+  choices?: string[];
+};
 export const confirmation: Tool.Confirmation<Input> = async ({ talkId, prompt, choices }) => {
   const t = (await talks(false)).find((t) => t.id === talkId);
   if (!t) throw new Error("Talk not found");
