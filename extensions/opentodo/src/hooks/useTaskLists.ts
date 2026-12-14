@@ -24,7 +24,11 @@ export function useTaskLists(
       scope: string;
     }) => loadTaskLists(getOpenTodoClient(scope), requests),
     [{ requests, scope: scopePrefix() }],
-    { execute: enabled },
+    {
+      execute: enabled,
+      keepPreviousData:
+        typeof requests[0] === "object" && Boolean(requests[0].liveSearchScope),
+    },
   );
 
   // Apply the same optimistic changes as My Tasks. Only the server determines

@@ -9,11 +9,15 @@ export interface TaskListResult {
 }
 
 // A saved view ID or an unsaved filter in the current workspace.
-export type TaskListRequest = string | { query: string; workspaceId: string };
+export type TaskListRequest =
+  string | { query: string; workspaceId: string; liveSearchScope?: string };
 
 export function taskListKey(request: TaskListRequest) {
-  return typeof request === "string"
-    ? request
+  if (typeof request === "string") return request;
+  // The promise cache still varies by query. Live search keeps one display
+  // key per connection and workspace while the next response is pending.
+  return request.liveSearchScope
+    ? JSON.stringify(["search", request.liveSearchScope, request.workspaceId])
     : JSON.stringify([request.workspaceId, request.query]);
 }
 
