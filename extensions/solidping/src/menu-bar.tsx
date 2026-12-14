@@ -19,11 +19,21 @@ import { isFailing } from "./lib/format";
 import { checkStatusIcon, getClient, incidentIcon, incidentTitle } from "./lib/raycast";
 import { Check, Incident } from "./lib/types";
 
+type StatusSource = "checks" | "incidents";
+
 interface Summary {
   dashboardUrl: string;
   incidents: Incident[];
   failing: Check[];
   total: number;
+}
+
+interface Status {
+  ok: boolean;
+  tint: Color;
+  tooltip: string;
+  // First line of the menu; undefined to show none.
+  summary?: string;
 }
 
 // Raycast runs this command every 30s (the manifest interval); the "Refresh Every"
@@ -41,15 +51,52 @@ function refreshDue(): boolean {
   return Date.now() - last >= periodMs - MARGIN_MS;
 }
 
-async function loadSummary(): Promise<Summary> {
+async function loadSummary(source: StatusSource): Promise<Summary> {
   const client = getClient();
+  // In incidents mode the checks are not needed: skip the (paginated) check list.
   const [dashboardUrl, incidents, checks] = await Promise.all([
     client.dashboardUrl(),
     client.listIncidents("active"),
-    client.listChecks(),
+    source === "checks" ? client.listChecks() : Promise.resolve([]),
   ]);
   cache.set(LAST_FETCH_KEY, String(Date.now()));
   return { dashboardUrl, incidents, failing: checks.filter(isFailing), total: checks.filter((c) => c.enabled).length };
+}
+
+function checksStatus(data: Summary | undefined): Status {
+  const openIncidents = data?.incidents.length ?? 0;
+  const failing = data?.failing.length ?? 0;
+  const ok = openIncidents === 0 && failing === 0;
+  return {
+    ok,
+    tint: openIncidents > 0 ? Color.Red : failing > 0 ? Color.Orange : Color.Green,
+    tooltip: ok
+      ? `SolidPing: all ${data?.total ?? 0} checks are up`
+      : `SolidPing: ${openIncidents} open incident(s), ${failing} failing check(s)`,
+    summary: ok ? `All ${data?.total ?? 0} checks are up` : undefined,
+  };
+}
+
+function plural(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
+function incidentsStatus(data: Summary | undefined): Status {
+  const openIncidents = data?.incidents.length ?? 0;
+  const unacknowledged = data?.incidents.filter((i) => !i.acknowledgedAt).length ?? 0;
+  const ok = openIncidents === 0;
+  return {
+    ok,
+    tint: unacknowledged > 0 ? Color.Red : openIncidents > 0 ? Color.Orange : Color.Green,
+    tooltip: ok
+      ? "SolidPing: no incidents"
+      : `SolidPing: ${plural(openIncidents, "incident")}, ${unacknowledged} not acknowledged`,
+    summary: ok
+      ? "No incidents"
+      : unacknowledged > 0
+        ? `${plural(openIncidents, "incident")}, ${unacknowledged} not acknowledged`
+        : `${plural(openIncidents, "incident")}, all acknowledged`,
+  };
 }
 
 async function openCommand(name: string) {
@@ -63,20 +110,19 @@ async function openCommand(name: string) {
 export default function MenuBar() {
   // Decided once per run: the fetch updates the timestamp, which must not cancel it.
   const [due] = useState(refreshDue);
-  const { data, isLoading, error } = useCachedPromise(loadSummary, [], {
+  const source: StatusSource =
+    getPreferenceValues<Preferences.MenuBar>().statusSource === "incidents" ? "incidents" : "checks";
+  // The source is an argument so that switching it does not show the other mode's cached data.
+  const { data, isLoading, error } = useCachedPromise(loadSummary, [source], {
     keepPreviousData: true,
     execute: due,
   });
 
   const openIncidents = data?.incidents.length ?? 0;
-  const failing = data?.failing.length ?? 0;
-  const ok = !error && openIncidents === 0 && failing === 0;
-  const tint = error ? Color.SecondaryText : openIncidents > 0 ? Color.Red : failing > 0 ? Color.Orange : Color.Green;
-  const tooltip = error
-    ? `SolidPing: ${error.message}`
-    : ok
-      ? `SolidPing: all ${data?.total ?? 0} checks are up`
-      : `SolidPing: ${openIncidents} open incident(s), ${failing} failing check(s)`;
+  const status = source === "incidents" ? incidentsStatus(data) : checksStatus(data);
+  const ok = !error && status.ok;
+  const tint = error ? Color.SecondaryText : status.tint;
+  const tooltip = error ? `SolidPing: ${error.message}` : status.tooltip;
 
   return (
     <MenuBarExtra
@@ -90,10 +136,10 @@ export default function MenuBar() {
           <MenuBarExtra.Item title={error.message} icon={Icon.Warning} onAction={() => openExtensionPreferences()} />
         </MenuBarExtra.Section>
       )}
-      {data && ok && (
+      {data && !error && status.summary && (
         <MenuBarExtra.Item
-          title={`All ${data.total} checks are up`}
-          icon={{ source: Icon.CheckCircle, tintColor: Color.Green }}
+          title={status.summary}
+          icon={{ source: status.ok ? Icon.CheckCircle : Icon.ExclamationMark, tintColor: status.tint }}
         />
       )}
       {data && data.incidents.length > 0 && (

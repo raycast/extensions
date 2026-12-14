@@ -40,10 +40,28 @@
       "name": "menu-bar",
       "title": "Menu Bar Status",
       "subtitle": "SolidPing",
-      "description": "Show the status in the menu bar: green when all checks are up, orange when a check fails without an open incident, red with the number of open incidents.",
+      "description": "Show the status in the menu bar, based on the checks or on the open incidents.",
       "mode": "menu-bar",
       "interval": "30s",
       "preferences": [
+        {
+          "name": "statusSource",
+          "title": "Status Based On",
+          "description": "Checks: green when all checks are up, orange when a check fails without an open incident, red with the number of open incidents. Incidents: green without open incident, orange when every open incident is acknowledged, red when one is not, with the number of open incidents. Failing checks are then left out.",
+          "type": "dropdown",
+          "required": false,
+          "default": "checks",
+          "data": [
+            {
+              "title": "Checks",
+              "value": "checks"
+            },
+            {
+              "title": "Incidents",
+              "value": "incidents"
+            }
+          ]
+        },
         {
           "name": "refreshInterval",
           "title": "Refresh Every",
