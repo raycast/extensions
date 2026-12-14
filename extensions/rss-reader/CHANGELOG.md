@@ -1,6 +1,6 @@
 # RSS Reader Changelog
 
-## [Latest Articles Widget] - {PR_MERGE_DATE}
+## [Latest Articles Widget] - 2026-12-14
 
 - Open recent articles from subscribed feeds in the Latest Articles widget in Root Search
 
