@@ -1,6 +1,6 @@
 # Apple Photos Changelog
 
-## [Actions] - {PR_MERGE_DATE}
+## [Actions] - 2026-12-14
 
 - Add to Favorites and Remove from Favorites (⌘⇧F): the heart in the grid and in Show Details changes at once
 - Add to Album (⌘⇧A): one of your albums, or a new one
