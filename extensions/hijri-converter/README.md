@@ -29,7 +29,3 @@ Choose **Change Calendar** in the action panel. The preference applies to both c
 ## Widget and menu bar
 
 Open **Manage Widgets** and choose **Hijri Date** to see today's date and the next countdown in Raycast. Select the widget to open Islamic Days. **Show Hijri Date in Menu Bar** gives quick access to both dates and the converters. Both refresh every 15 minutes using the Mac's local date.
-
-## Development
-
-Use Node.js 22.22.2 or newer and npm. Run `npm ci`, `npm test`, `npm run lint` and `npm run build -- -e dist`. Use `npm run dev` for live development.
