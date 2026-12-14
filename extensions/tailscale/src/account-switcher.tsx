@@ -87,7 +87,7 @@ export default function AccountSwitchList() {
     async function fetch() {
       try {
         const ret = tailscale(`switch --list`);
-        const data = ret.split("\n");
+        const data = ret.split(/\r?\n/);
         const _list = loadUsers(data);
         setUsers(_list);
       } catch (error) {

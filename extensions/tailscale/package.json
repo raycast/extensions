@@ -158,6 +158,9 @@
       "subtitle": "Tailscale",
       "description": "Shows Tailscale connection status in the menu bar when connected",
       "mode": "menu-bar",
+      "platforms": [
+        "macOS"
+      ],
       "interval": "10s",
       "preferences": [
         {
@@ -272,7 +275,7 @@
       "type": "textfield",
       "required": false,
       "title": "Tailscale CLI Path",
-      "description": "Location to the Tailscale CLI (Defaults to `/Applications/Tailscale.app/Contents/MacOS/Tailscale`)"
+      "description": "Location of the Tailscale CLI. Defaults to `/Applications/Tailscale.app/Contents/MacOS/Tailscale` on macOS and `C:\\Program Files\\Tailscale\\tailscale.exe` on Windows."
     },
     {
       "name": "tailscaleExecMaxBuffersMB",
@@ -304,6 +307,7 @@
     "publish": "npx @raycast/api@latest publish"
   },
   "platforms": [
-    "macOS"
+    "macOS",
+    "Windows"
   ]
 }

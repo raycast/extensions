@@ -1,5 +1,10 @@
 # Tailscale Changelog
 
+## [Windows Support] - {PR_MERGE_DATE}
+
+- Added Windows support. The Tailscale CLI Path defaults to `C:\Program Files\Tailscale\tailscale.exe` on Windows
+- The Menu Bar Tailscale command stays macOS-only, because menu bar commands aren't available on Windows
+
 ## [Widgets] - 2026-12-11
 
 - Added a Tailscale Status widget that shows whether Tailscale is connected or disconnected, with optional hostname, IP, exit node, tailnet name, online device count and health warning count. Its actions are Connect, Disconnect, Copy IP Address, Copy Hostname and Open My Devices
