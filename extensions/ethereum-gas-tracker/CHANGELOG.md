@@ -1,5 +1,10 @@
 # Ethereum Gas Tracker Changelog
 
+## [Add Gas Price widget] - {PR_MERGE_DATE}
+
+- Added a Gas Price widget that shows the average, low and high Ethereum gas price from the Etherscan API V2
+- Updated to Raycast API 2.16
+
 ## [API Change] - 2024-12-06
 
 - Extension now uses the Etherscan API
