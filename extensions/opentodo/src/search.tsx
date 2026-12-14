@@ -15,8 +15,9 @@ import { TaskListItem } from "./components/TaskListItem";
 import { WorkspaceSwitcherAction } from "./components/WorkspaceSwitcherAction";
 import { useOpenTodoData } from "./hooks/useOpenTodoData";
 import { useActiveWorkspace } from "./hooks/useWorkspace";
-import { safeText } from "./lib/e2ee";
 import { useTaskLists } from "./hooks/useTaskLists";
+import { scopePrefix } from "./lib/cache";
+import { safeText } from "./lib/e2ee";
 import { taskListKey } from "./lib/task-lists";
 import { renderNoteMarkdownForPreview } from "./lib/notes";
 import { getProjectIcon, resolveColor } from "./lib/ui";
@@ -51,7 +52,11 @@ export default function SearchCommand() {
     data &&
     wsState.isLoaded &&
     selectedWsId
-      ? { query: query.trim(), workspaceId: selectedWsId }
+      ? {
+          query: query.trim(),
+          workspaceId: selectedWsId,
+          liveSearchScope: scopePrefix(),
+        }
       : undefined;
   const {
     views,
