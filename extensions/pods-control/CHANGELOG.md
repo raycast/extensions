@@ -4,6 +4,7 @@
 
 - Give Listening Mode and Conversation Awareness their own icons in the Pods Status widget
 - Show On or Off next to CA (Conversation Awareness) in the Refresh Pods Status subtitle
+- Fix the Pods Status widget showing Not connected when the connected device isn't the audio output. It now shows the listening mode, with Conversation Awareness as Unavailable
 
 ## [Add Pods Status widget] - 2026-12-13
 
