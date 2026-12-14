@@ -39,7 +39,7 @@ You can prepare future work as well as active tasks. Different workstreams can t
 
 In Raycast 2.16 or later, add the **Resume Workstream** and **Workstream List** widgets from **Manage Widgets** in Root Search.
 
-![Workstream List with demo tasks and Resume Workstream with a recently opened task in Root Search](media/root-search-widgets.png)
+![Workstream List with demo tasks and Resume Workstream with a recently opened task in Root Search](media/root-search-widgets.jpg)
 
 ## Tips
 
