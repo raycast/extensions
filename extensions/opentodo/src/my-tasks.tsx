@@ -16,7 +16,7 @@ import {
   useNavigation,
 } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { formatErrorMessage } from "./api/errors";
 import { getExtensionPreferences, getOpenTodoClient } from "./api/instance";
 import type { Task } from "./api/types";
@@ -26,6 +26,7 @@ import { WorkspaceSwitcherAction } from "./components/WorkspaceSwitcherAction";
 import { useOpenTodoData } from "./hooks/useOpenTodoData";
 import { useSavedViewTasks } from "./hooks/useSavedViewTasks";
 import { getFocusedTaskId, useActiveWorkspace } from "./hooks/useWorkspace";
+import { clearLegacyCaches } from "./lib/cache";
 import {
   formatDueLabel,
   formatDurationMinutes,
@@ -309,6 +310,7 @@ export default function MyTasksCommand({
     widget?: { workspaceId: string; projectId?: string; period: TaskPeriod };
   };
 }>) {
+  useEffect(clearLegacyCaches, []);
   const cmdPrefs = getPreferenceValues<Preferences.MyTasks>();
   const extPrefs = getExtensionPreferences();
   const [view, setView] = useState<ViewId>(
