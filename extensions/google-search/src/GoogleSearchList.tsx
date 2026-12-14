@@ -1,17 +1,7 @@
-import {
-  Action,
-  ActionPanel,
-  Alert,
-  closeMainWindow,
-  confirmAlert,
-  Icon,
-  Keyboard,
-  List,
-  LocalStorage,
-  open,
-} from "@raycast/api";
+import { Action, ActionPanel, Alert, closeMainWindow, confirmAlert, Icon, Keyboard, List, open } from "@raycast/api";
 import { logger } from "@chrismessina/raycast-logger";
-import { memo, useCallback, useEffect, useState } from "react";
+import { useLocalStorage } from "@raycast/utils";
+import { memo, useCallback, useState } from "react";
 import { getIcon, getItemUrl, SEARCH_MODES } from "./utils/resultUtils";
 import { showErrorToast } from "./utils/showErrorToast";
 import { DEFAULT_MODE, isSearchMode, SEARCH_MODE_IDS, SearchMode, SearchResult } from "./utils/types";
@@ -19,7 +9,7 @@ import { useSearch } from "./utils/useSearch";
 
 const log = logger.child("[List]");
 
-const MODE_KEY = "searchMode";
+const MODE_KEY = "search-mode";
 const CURRENT_SEARCH_ROW_KEY = "current-search";
 
 const COPY_URL_SHORTCUT: Keyboard.Shortcut = {
@@ -34,27 +24,20 @@ interface GoogleSearchListProps {
 }
 
 export function GoogleSearchList({ initialMode, initialQuery = "" }: GoogleSearchListProps) {
-  // Undefined until the stored mode is read; rows and actions wait for it so ↵ never fires in the wrong mode.
-  const [mode, setMode] = useState<SearchMode | undefined>(initialMode);
+  const {
+    value: storedMode,
+    setValue: setStoredMode,
+    isLoading: isStoredModeLoading,
+  } = useLocalStorage<string>(MODE_KEY, DEFAULT_MODE);
+  // The mode picked in this session, or passed as an argument, wins over the stored one. setStoredMode keeps the old
+  // value until its revalidation finishes, so reading the new mode back from the hook would lag or blank the rows.
+  const [pickedMode, setPickedMode] = useState(initialMode);
+  // Undefined until the stored mode is first read; rows and actions wait for it so ↵ never fires in the wrong mode.
+  const isFirstModeRead = isStoredModeLoading && storedMode === undefined;
+  const mode: SearchMode | undefined =
+    pickedMode ?? (isFirstModeRead ? undefined : isSearchMode(storedMode) ? storedMode : DEFAULT_MODE);
   const { isLoading, results, currentSearchUrl, search, searchText, recordSearch, removeHistoryItem, clearAllHistory } =
     useSearch(initialQuery);
-
-  useEffect(() => {
-    if (initialMode !== undefined) return;
-    let active = true;
-    LocalStorage.getItem(MODE_KEY).then(
-      (stored) => {
-        if (active) setMode(isSearchMode(stored) ? stored : DEFAULT_MODE);
-      },
-      (error: unknown) => {
-        if (active) setMode(DEFAULT_MODE);
-        showErrorToast("Could not read the saved search mode", error);
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [initialMode]);
 
   const stableRowKey = (item: SearchResult) => (item.url === currentSearchUrl ? CURRENT_SEARCH_ROW_KEY : item.url);
 
@@ -117,12 +100,9 @@ export function GoogleSearchList({ initialMode, initialQuery = "" }: GoogleSearc
             // Raycast can report a value that is not one of the items. While the saved mode is still loading,
             // the dropdown shows a placeholder value that must not overwrite it.
             if (mode === undefined || !isSearchMode(value)) return;
-            setMode(value);
-            if (initialMode === undefined) {
-              LocalStorage.setItem(MODE_KEY, value).catch((error: unknown) =>
-                showErrorToast("Could not save the search mode", error),
-              );
-            }
+            setPickedMode(value);
+            // A mode passed as an argument applies to this launch only and is never saved.
+            if (initialMode === undefined) setStoredMode(value);
           }}
         >
           {SEARCH_MODE_IDS.map((value) => (

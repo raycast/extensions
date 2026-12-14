@@ -117,9 +117,8 @@ export function useSearch(initialQuery = "") {
   }, []);
 
   const clearAllHistory = useCallback(async () => {
-    if (isHistoryEnabled()) {
-      await clearHistory();
-    }
+    // Clears the saved history even while it is turned off, so it cannot reappear when it is turned back on.
+    await clearHistory();
     setHistory([]);
   }, []);
 
