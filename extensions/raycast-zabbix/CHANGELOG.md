@@ -1,6 +1,6 @@
 # raycast-zabbix Changelog
 
-## [Feature] - {PR_MERGE_DATE}
+## [Feature] - 2026-12-14
 
 - "Problems" Widget: show recent problems from the selected Zabbix Server, same order and filters used by the "Problems" Command.
 - "Problems Counter by Severity" Widget: counter of current problems by severity from the selected Zabbix Server, opens the "Problems" Command.
