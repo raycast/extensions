@@ -1,6 +1,6 @@
 # QuickForce Changelog
 
-## [Widgets and Raycast AI] - {PR_MERGE_DATE}
+## [Widgets and Raycast AI] - 2026-12-15
 
 ### Added
 
