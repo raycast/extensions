@@ -13,10 +13,10 @@ import { usePromise } from "@raycast/utils";
 import { promisify } from "node:util";
 import { spawn, execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { prepareHelper } from "./vpn-helper";
 import { useEffect, useState } from "react";
 
-const helper = join(environment.assetsPath, "vpn.py");
+const cwd = environment.supportPath;
 const python = ["/opt/homebrew/bin/python3", "/usr/local/bin/python3"].find(existsSync);
 const statusLabels: Record<string, string> = {
   connected: "Connected",
@@ -27,9 +27,10 @@ type Values = { password: string; response?: string };
 
 async function readStatus() {
   if (!python) return { label: "Homebrew Python missing", port: undefined };
-  const { stdout } = await promisify(execFile)(python, [helper, "status"], { timeout: 4000 });
+  const helper = await prepareHelper(cwd);
+  const { stdout } = await promisify(execFile)(python, ["-I", "-B", helper, "status"], { cwd, timeout: 4000 });
   const [state, port] = stdout.trim().split(" ");
-  return { label: statusLabels[state] ?? "Unknown", port };
+  return { label: statusLabels[state] ?? "Unknown", port, helper };
 }
 
 export default function Command() {
@@ -40,6 +41,7 @@ export default function Command() {
   const [operation, setOperation] = useState<"Connecting" | "Disconnecting">();
   const busy = Boolean(operation);
   const { data, error, isLoading, revalidate } = usePromise(readStatus);
+  const helper = error ? undefined : data?.helper;
   const activePort = error ? undefined : data?.port;
   const status = operation ?? (error ? "Unknown" : (data?.label ?? "Checking status"));
 
@@ -59,6 +61,10 @@ export default function Command() {
       await showToast({ style: Toast.Style.Failure, title: "Run brew install python first" });
       return;
     }
+    if (!helper) {
+      await showToast({ style: Toast.Style.Failure, title: "Helper unavailable. Refresh status to retry." });
+      return;
+    }
     if (!values.password || (settings.useResponse && !/^[0-9]{6}$/.test(values.response ?? ""))) {
       await showToast({
         style: Toast.Style.Failure,
@@ -68,7 +74,7 @@ export default function Command() {
     }
     setOperation("Connecting");
     const toast = await showToast({ style: Toast.Style.Animated, title: "Connecting" });
-    const child = spawn(python, [helper], { detached: true, stdio: ["pipe", "pipe", "ignore"] });
+    const child = spawn(python, ["-I", "-B", helper], { cwd, detached: true, stdio: ["pipe", "pipe", "ignore"] });
     child.stdin.on("error", () => {});
     child.stdin.end(JSON.stringify({ ...settings, ...values, port }) + "\n");
     let pending = "";
@@ -100,9 +106,9 @@ export default function Command() {
   }
 
   function disconnect() {
-    if (!python || busy || isLoading) return;
+    if (!python || !helper || busy || isLoading) return;
     setOperation("Disconnecting");
-    execFile(python, [helper, "stop"], { timeout: 6500 }, (error, output) => {
+    execFile(python, ["-I", "-B", helper, "stop"], { cwd, timeout: 6500 }, (error, output) => {
       setOperation(undefined);
       void revalidate();
       void showToast({

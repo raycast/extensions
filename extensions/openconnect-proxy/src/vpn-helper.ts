@@ -1,4 +1,27 @@
-import fcntl
+import { randomUUID } from "node:crypto";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+
+export async function prepareHelper(supportPath: string) {
+  await mkdir(supportPath, { recursive: true, mode: 0o700 });
+  const target = join(supportPath, "vpn.py");
+  const current = await readFile(target, "utf8").catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== "ENOENT") throw error;
+  });
+  if (current !== source) {
+    // Publish a complete file even if two command invocations start together.
+    const temporary = join(supportPath, `vpn-${randomUUID()}.tmp`);
+    try {
+      await writeFile(temporary, source, { mode: 0o600, flag: "wx" });
+      await rename(temporary, target);
+    } finally {
+      await rm(temporary, { force: true });
+    }
+  }
+  return target;
+}
+
+const source = String.raw`import fcntl
 import json
 import os
 import pty
@@ -14,7 +37,9 @@ import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
-BASE = Path.home() / ".ocp-raycast"
+# The launcher sets cwd to Raycast's supportPath. Relative socket names
+# avoid the macOS sockaddr_un length limit on long support paths.
+BASE = Path("session")
 CONTROL = BASE / "control"
 PREFIXES = ("/opt/homebrew/bin", "/usr/local/bin")
 
@@ -257,3 +282,4 @@ if __name__ == "__main__":
     except (OSError, KeyError, ValueError):
         report("Proxy operation failed. Check dependencies and connection status.")
         sys.exit(1)
+`;
