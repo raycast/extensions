@@ -1,5 +1,10 @@
 # MemeStash Changelog
 
+## [X Post Links and Full-Size X Images] - {PR_MERGE_DATE}
+
+- Save Meme accepts X post links again, through the official X API. Add your own X API bearer token in the preferences. Photo links such as `/photo/2` save that photo, and GIFs and videos become looping GIFs
+- Images copied from X are saved at their original size, not the small preview
+
 ## [Save Meme, Add Text, and Faster Grid] - 2026-12-15
 
 - New **Save Meme** command: saves what you copied with one key and no form. It accepts X GIFs (a copied video address becomes a looping GIF), Threads and Giphy GIFs, a browser "Copy Image" (the animated original, not the static bitmap), image URLs, screenshots and other bitmaps, and selected Finder files

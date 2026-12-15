@@ -35,7 +35,7 @@
       "mode": "no-view",
       "name": "save-meme",
       "title": "Save Meme",
-      "description": "Save the copied image, GIF, image or video URL, or selected Finder images to MemeStash, with no form."
+      "description": "Save the copied image, GIF, image or video URL, X post link, or selected Finder images to MemeStash, with no form."
     },
     {
       "mode": "view",
@@ -69,6 +69,13 @@
           "value": "copy"
         }
       ]
+    },
+    {
+      "name": "xBearerToken",
+      "title": "X API Bearer Token",
+      "description": "Optional. Lets Save Meme read X post links through the official X API, which X bills per post read. Without it, copy the image or GIF itself.",
+      "type": "password",
+      "required": false
     }
   ],
   "title": "MemeStash",

@@ -371,8 +371,8 @@ export async function download(
   }
 }
 
-// X shows "GIFs" as MP4 videos. A copied video address is converted to a real
-// GIF, so the meme still loops when pasted.
+// X shows "GIFs" as MP4 videos. They are converted to real GIFs, so the meme
+// still loops when pasted.
 
 export function isVideo(data: Buffer): boolean {
   const ascii = data.subarray(4, 12).toString("latin1");
@@ -387,15 +387,100 @@ export function isAnimatedWebp(data: Buffer): boolean {
   );
 }
 
+// The optional /photo/2 or /video/1 picks one item of the post's media.
 const X_POST =
-  /^https?:\/\/(?:www\.|mobile\.)?(?:x|twitter)\.com\/[^/]+\/status\/\d+/i;
+  /^https?:\/\/(?:www\.|mobile\.)?(?:x|twitter)\.com\/[^/]+\/status\/(\d+)(?:\/(?:photo|video)\/(\d+))?/i;
 const THREADS_POST =
   /^https?:\/\/(?:www\.)?threads\.(?:net|com)\/@[^/]+\/post\//i;
 
-// A post link is an HTML page. Save Meme does not read X or Threads pages, so
-// the user copies the GIF itself.
 export function isPostUrl(url: string): boolean {
   return X_POST.test(url) || THREADS_POST.test(url);
+}
+
+type XApiMedia = {
+  media_key?: string;
+  type?: string;
+  url?: string;
+  variants?: { bit_rate?: number; content_type?: string; url?: string }[];
+};
+export type XApiPost = {
+  data?: { attachments?: { media_keys?: string[] } };
+  includes?: { media?: XApiMedia[] };
+};
+
+/**
+ * Returns the media URL from an X API v2 post lookup: the full-size image for
+ * a photo, or the best MP4 for a GIF or video. `index` is the 1-based number
+ * in a /photo/2 link. Without it, a GIF or video comes before a photo.
+ */
+export function pickXMedia(post: XApiPost, index?: number): string {
+  const byKey = new Map(post.includes?.media?.map((m) => [m.media_key, m]));
+  const media = (post.data?.attachments?.media_keys ?? [])
+    .map((key) => byKey.get(key))
+    .filter((m): m is XApiMedia => Boolean(m));
+  const item = index
+    ? media[index - 1]
+    : (media.find((m) => m.type === "animated_gif") ??
+      media.find((m) => m.type === "video") ??
+      media[0]);
+  if (!item) throw new Error("This X post has no image, GIF, or video");
+  if (item.type === "photo" && item.url) return fullXImageUrl(item.url);
+  const mp4 = item.variants
+    ?.filter((v) => v.content_type === "video/mp4" && v.url)
+    .sort((a, b) => (b.bit_rate ?? 0) - (a.bit_rate ?? 0))[0]?.url;
+  if (!mp4) throw new Error("This X post has no image, GIF, or video");
+  return mp4;
+}
+
+/**
+ * Finds the media behind an X post link with the official X API v2, using the
+ * user's own bearer token. Threads has no public API for this.
+ */
+export async function findPostMedia(
+  url: string,
+  token: string | undefined,
+  timeoutMs = DOWNLOAD_TIMEOUT_MS,
+): Promise<string> {
+  const match = url.match(X_POST);
+  if (!match) {
+    throw new Error(
+      "Threads needs a login. Click the GIF to open it, then use Copy Image",
+    );
+  }
+  if (!token?.trim()) {
+    throw new Error(
+      "Add an X API token in preferences, or copy the image itself",
+    );
+  }
+  const response = await fetch(
+    `https://api.x.com/2/tweets/${match[1]}?expansions=attachments.media_keys&media.fields=type,url,variants`,
+    {
+      headers: { Authorization: `Bearer ${token.trim()}` },
+      signal: AbortSignal.timeout(timeoutMs),
+    },
+  );
+  if (response.status === 401) {
+    throw new Error("X did not accept the X API token in preferences");
+  }
+  if (!response.ok) {
+    throw new Error(`Could not read the X post (${response.status})`);
+  }
+  const post = (await response.json()) as XApiPost;
+  return pickXMedia(post, match[2] ? Number(match[2]) : undefined);
+}
+
+/**
+ * X image URLs (pbs.twimg.com/media/...) often ask for a small or medium copy.
+ * This asks for the original size.
+ */
+export function fullXImageUrl(url: string): string {
+  const match = url.match(
+    /^https?:\/\/pbs\.twimg\.com\/media\/([\w-]+)(?:\.(\w+))?(?:\?(.*))?$/i,
+  );
+  if (!match) return url;
+  const [, id, extension, query] = match;
+  const format = extension ?? new URLSearchParams(query).get("format") ?? "jpg";
+  return `https://pbs.twimg.com/media/${id}?format=${format}&name=orig`;
 }
 
 /**

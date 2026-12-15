@@ -2,7 +2,7 @@
  * The Raycast half of Save Meme: read what the user copied and hand it to the
  * pure pipeline in store.ts.
  */
-import { Clipboard } from "@raycast/api";
+import { Clipboard, getPreferenceValues } from "@raycast/api";
 import { runAppleScript } from "@raycast/utils";
 import { readFile, rm } from "fs/promises";
 import { tmpdir } from "os";
@@ -10,7 +10,9 @@ import { basename, join } from "path";
 import { ensureLibraryDir, getThumbnailDir } from "./library";
 import {
   download,
+  findPostMedia,
   fullGiphyUrl,
+  fullXImageUrl,
   isPostUrl,
   pickSource,
   saveMeme,
@@ -89,12 +91,13 @@ export async function saveSource(source: Source): Promise<SaveResult> {
   switch (source.kind) {
     case "url": {
       try {
-        if (isPostUrl(source.url)) {
-          throw new Error(
-            "Copy the GIF, not the post link: right-click it, then Copy Image or Copy Video Address",
-          );
-        }
-        const { data, name } = await download(fullGiphyUrl(source.url));
+        const url = isPostUrl(source.url)
+          ? await findPostMedia(
+              source.url,
+              getPreferenceValues<Preferences>().xBearerToken,
+            )
+          : fullXImageUrl(fullGiphyUrl(source.url));
+        const { data, name } = await download(url);
         return await save(data, name);
       } catch (error) {
         // Some images need browser cookies or are copied offline. Their pixels

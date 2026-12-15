@@ -12,15 +12,17 @@ Tip: give Save Meme and Search MemeStash hotkeys in Raycast Settings → Extensi
 
 ## Save Meme
 
-| Where                       | What to copy                                                                                                                    |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| X                           | Right-click the GIF → **Copy Video Address**, or **Copy Image** on a picture. Save Meme converts the MP4 to a looping GIF.      |
-| Threads                     | Click the GIF to open it, then right-click → **Copy Image**.                                                                    |
-| Any web page                | Right-click the image → **Copy Image** or **Copy Image Address**. Save Meme downloads the original file, so GIFs stay animated. |
-| Giphy                       | Copy the page link or the image. Save Meme gets the full-size GIF, not the small preview.                                       |
-| Finder                      | Select image files and run Save Meme while Finder is in front.                                                                  |
-| A screenshot or another app | Copy the image (for example ⌃⇧⌘4). It is saved as a PNG.                                                                        |
-| Earlier clipboard entries   | In Search MemeStash, press ⌘N and pick one of your last 6 clipboard entries.                                                    |
+| Where                       | What to copy                                                                                                                                                              |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| X                           | Right-click a picture → **Copy Image**, or a GIF → **Copy Video Address**. With an X API token (see below), **Share → Copy link** also works. Videos become looping GIFs. |
+| Threads                     | Click the GIF to open it, then right-click → **Copy Image**.                                                                                                              |
+| Any web page                | Right-click the image → **Copy Image** or **Copy Image Address**. Save Meme downloads the original file, so GIFs stay animated.                                           |
+| Giphy                       | Copy the page link or the image. Save Meme gets the full-size GIF, not the small preview.                                                                                 |
+| Finder                      | Select image files and run Save Meme while Finder is in front.                                                                                                            |
+| A screenshot or another app | Copy the image (for example ⌃⇧⌘4). It is saved as a PNG.                                                                                                                  |
+| Earlier clipboard entries   | In Search MemeStash, press ⌘N and pick one of your last 6 clipboard entries.                                                                                              |
+
+To save from X post links, add an X API bearer token in the extension preferences. Create one at [console.x.com](https://console.x.com). X bills each post read (about $0.005). Links such as `/photo/2` save that photo, and other links save the GIF or video first.
 
 Optional tools (install with Homebrew):
 
