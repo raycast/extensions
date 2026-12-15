@@ -1,6 +1,6 @@
 # Fupi Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-15
 
 - Shorten Link: make a short link with an optional ending, domain and note, and copy it. Takes the address and ending as arguments, or starts from the selected text, the clipboard or the browser tab. The result toast opens the link in Fupi or in Search Links, and a failed attempt can be retried.
 - Shorten Clipboard URL and Shorten Browser Tab: shorten in one step and copy the short link.
