@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add SafeToCall MCP Server] - 2026-12-15
+
+- Add SafeToCall to the community registry: read-only EVM contract check before a transaction (recent upgrades, queued timelock changes, who can change the contract). Hosted Streamable HTTP server at https://safetocall.xyz/mcp with no auth, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Kaption WhatsApp MCP Server] - 2026-12-15
 
 - Add Kaption WhatsApp to the official registry: search, summarize and act on your personal WhatsApp chats from your AI, with safe send limits and no bulk sending. Hosted Streamable HTTP server at https://mcp.kaptionai.com/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
