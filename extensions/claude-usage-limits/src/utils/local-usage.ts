@@ -156,7 +156,8 @@ export async function updateIndex(index: Index, roots: string[]): Promise<boolea
 }
 
 export function priceFor(model: string, prices: Record<string, Price>): Price | undefined {
-  return prices[model] ?? prices[model.replace(/-\d{8}$/, "")];
+  const undated = model.replace(/-\d{8}$/, "");
+  return prices[model] ?? prices[undated] ?? FALLBACK_PRICES[undated];
 }
 
 export function costOf(entry: Entry, price: Price | undefined): number {
@@ -191,7 +192,7 @@ export function parsePrices(table: unknown): Record<string, Price> {
   return prices;
 }
 
-/** Claude's prices per million tokens, for when the full table has never been downloaded. */
+/** Claude's prices per million tokens, for when the table can't be downloaded or has dropped a retired model. */
 const perMillion = (input: number, output: number, cacheRead: number): Price => ({
   input: input / 1e6,
   output: output / 1e6,
@@ -218,6 +219,13 @@ export const FALLBACK_PRICES: Record<string, Price> = {
   "claude-sonnet-4-5": perMillion(3, 15, 0.3),
   "claude-haiku-5-5": perMillion(0.1, 0.5, 0.01),
   "claude-haiku-4-5": perMillion(1, 5, 0.1),
+  "claude-opus-4-1": perMillion(15, 75, 1.5),
+  "claude-opus-4": perMillion(15, 75, 1.5),
+  "claude-sonnet-4": perMillion(3, 15, 0.3),
+  "claude-3-7-sonnet": perMillion(3, 15, 0.3),
+  "claude-3-5-sonnet": perMillion(3, 15, 0.3),
+  "claude-3-5-haiku": perMillion(0.8, 4, 0.08),
+  "claude-3-opus": perMillion(15, 75, 1.5),
 };
 
 /** Shares Brim's price table, so the two never download it twice. */
