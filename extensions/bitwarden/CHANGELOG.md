@@ -1,5 +1,12 @@
 # Bitwarden Changelog
 
+## [Unlock with Touch ID via pinentry-touchid] - {PR_MERGE_DATE}
+
+- Add an optional "Unlock with Touch ID via pinentry-touchid" preference (macOS only) that stores the master password in the macOS Keychain with [pinentry-touchid](https://github.com/jorgelbg/pinentry-touchid) and unlocks the vault with Touch ID
+- The unlock form asks for Touch ID automatically, with a "Unlock with Touch ID" action (⌘ + T) to try again
+- Items that require master password re-prompt are also confirmed with Touch ID when the preference is on
+- A stored master password that no longer works is removed from the Keychain, so the next unlock asks for it again
+
 ## [Unlock Form Improvements] - 2026-10-19
 
 - Press Enter to submit the master password (⌘ + Enter still works)

@@ -46,6 +46,8 @@ jest.mock(
         windowActionOnCopy: "close",
         primaryAction: "copy",
         syncOnLaunch: true,
+        unlockWithPinentryTouchId: false,
+        pinentryTouchIdPath: "",
       })
     ),
     LocalStorage: {

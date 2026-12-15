@@ -396,6 +396,23 @@
       ]
     },
     {
+      "name": "unlockWithPinentryTouchId",
+      "type": "checkbox",
+      "required": false,
+      "default": false,
+      "title": "Touch ID (macOS only)",
+      "label": "Unlock with Touch ID via pinentry-touchid",
+      "description": "Store the master password in the macOS Keychain with pinentry-touchid and unlock the vault (and confirm protected items) with Touch ID instead of typing it. Requires pinentry-touchid and pinentry-mac to be installed."
+    },
+    {
+      "name": "pinentryTouchIdPath",
+      "type": "textfield",
+      "required": false,
+      "title": "pinentry-touchid Path",
+      "description": "Absolute path to the pinentry-touchid binary. Leave empty to look in /opt/homebrew/bin and /usr/local/bin.",
+      "placeholder": "/opt/homebrew/bin/pinentry-touchid"
+    },
+    {
       "name": "windowActionOnCopy",
       "type": "dropdown",
       "required": false,
