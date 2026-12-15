@@ -226,7 +226,21 @@ function UnlockPathChecklist({
                       title="Clear Path Progress"
                       icon={Icon.Trash}
                       style={Action.Style.Destructive}
-                      onAction={() => markPath(false)}
+                      onAction={async () => {
+                        if (
+                          await confirmAlert({
+                            title: "Clear Path Progress?",
+                            message:
+                              "This removes completion for every step in this path, including steps shared with other destinations. This cannot be undone.",
+                            primaryAction: {
+                              title: "Clear Path Progress",
+                              style: Alert.ActionStyle.Destructive,
+                            },
+                          })
+                        ) {
+                          await markPath(false);
+                        }
+                      }}
                     />
                     {wikiUrl ? <Action.OpenInBrowser title="Open Destination Wiki" url={wikiUrl} /> : null}
                     <Action.CopyToClipboard title="Copy Path" content={plainPath} />
