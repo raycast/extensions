@@ -23,6 +23,8 @@ export function formatVisibility(visibility?: Visibility): string {
 
   const miles = visibility?.miles;
   const meters = visibility?.meters;
+  // METAR "9999" means 10 km or more, so the converted miles value would be misleading
+  if (meters != null && Number(meters) === 9999) return "Greater than 10,000 meters";
   if (miles != null && meters != null) return `${miles} mi (${meters} m)`;
   if (miles != null) return `${miles} mi`;
   if (meters != null) return `${meters} m`;
