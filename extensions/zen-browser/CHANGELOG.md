@@ -1,6 +1,6 @@
 # Zen Changelog
 
-## [Fix Open Workspace on Zen 1.24] - {PR_MERGE_DATE}
+## [Fix Open Workspace on Zen 1.24] - 2026-12-15
 
 - Fixed Open Workspace showing "Zen Browser is not installed" on Zen 1.24 and later, which no longer writes `zen-keyboard-shortcuts.json`. Workspace shortcuts now fall back to Zen's defaults (Ctrl+1 to Ctrl+0) plus any changes made in `about:keyboard`.
 - Fixed shortcuts using the `accel` modifier being sent as Fn instead of Command.
