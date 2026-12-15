@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Replace Datacircle with infracircle] - {PR_MERGE_DATE}
+
+- Replace Datacircle, whose API and MCP server are closed, with infracircle: find the best bare metal servers. Hosted Streamable HTTP server at https://infracircle.dev/mcp with no sign-in.
+
 ## [Add BeliefState] - 2026-12-15
 
 - Added BeliefState for stock research by ticker or company name, including SEC filings and dated investor theses.
