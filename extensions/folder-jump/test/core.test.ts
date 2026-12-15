@@ -98,8 +98,8 @@ describe("indexer", () => {
       }
       const gate = built.paths.indexOf(join(root, "dev/acme-gate"));
       assert.ok(built.projectFlags[gate]);
-      assert.match(built.meta.projects[join(root, "dev/acme-gate")], /bastion/);
-      assert.match(built.meta.projects[join(root, "dev/app")], /請求書/);
+      assert.match(built.meta.projects[join(root, "dev/acme-gate")].README, /bastion/);
+      assert.match(built.meta.projects[join(root, "dev/app")]["package.json"], /請求書/);
     });
   }
 
@@ -142,8 +142,8 @@ describe("search", () => {
     roots: [home],
     count: entries.length,
     projects: {
-      "/Users/me/dev/acme-gate": "acme-gate self-hosted access gateway and bastion platform",
-      "/Users/me/dev/app": "app 請求書の管理画面 invoice",
+      "/Users/me/dev/acme-gate": { README: "acme gate self-hosted access gateway and bastion platform" },
+      "/Users/me/dev/app": { "package.json": "app 請求書の管理画面 invoice" },
     },
     zoxide: { "/users/me/dev/localdevenv": 30 },
   };
@@ -198,6 +198,21 @@ describe("search", () => {
     const usage = recordPick(emptyUsage(), "/Users/me/dev/app", "");
     const res = searchFolders(entries, "", ctx({ usage }));
     assert.equal(res[0].entry.path, "/Users/me/dev/app");
+  });
+
+  test("labels explain why a folder matched", () => {
+    const keywords = parseKeywords("infra ~/dev/LocalDevEnv\n", home);
+    const labelsOf = (q: string, c = ctx()) => searchFolders(entries, q, c)[0].labels.map((l) => l.text);
+    assert.deepEqual(labelsOf("infra", ctx({ keywords })), ["keyword: infra"]);
+    assert.deepEqual(labelsOf("bastion"), ["README: bastion"]);
+    assert.deepEqual(labelsOf("請求書"), ["package.json: 請求書"]);
+    let usage = emptyUsage();
+    usage = recordPick(usage, "/Users/me/Documents/gate-notes", "gate");
+    usage = recordPick(usage, "/Users/me/Documents/gate-notes", "gate");
+    usage = recordPick(usage, "/Users/me/Documents/gate-notes", "gate");
+    assert.deepEqual(labelsOf("gate", ctx({ usage })), ['learned from "gate"']);
+    // A plain name match needs no explanation.
+    assert.deepEqual(labelsOf("ssh"), []);
   });
 
   test("no match returns nothing", () => {

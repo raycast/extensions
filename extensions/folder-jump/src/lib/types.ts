@@ -21,8 +21,8 @@ export interface IndexMeta {
   method: "fd" | "node";
   roots: string[];
   count: number;
-  /** Project root path → lower-cased description text (README heading/intro, manifest description and keywords, git remote name). */
-  projects: Record<string, string>;
+  /** Project root path → source ("README", "package.json", "git remote", …) → lower-cased description text. */
+  projects: Record<string, Record<string, string>>;
   /** Lower-cased path → zoxide score. */
   zoxide: Record<string, number>;
 }
@@ -45,8 +45,16 @@ export interface SearchContext {
 
 export type MatchReason = "name" | "path" | "keyword" | "project" | "learned" | "recent";
 
+export interface ResultLabel {
+  reason: MatchReason;
+  /** Human-readable explanation, e.g. "keyword: infra", "README: bastion", 'learned from "gate"'. */
+  text: string;
+}
+
 export interface SearchResult {
   entry: FolderEntry;
   score: number;
   reasons: MatchReason[];
+  /** Why this folder matched beyond its name/path; shown as tags in the list. */
+  labels: ResultLabel[];
 }

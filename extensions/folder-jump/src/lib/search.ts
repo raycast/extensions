@@ -1,5 +1,5 @@
 import { isCjk, normalizeQuery, scoreToken, tokenize } from "./fuzzy";
-import { FolderEntry, MatchReason, SearchContext, SearchResult } from "./types";
+import { FolderEntry, MatchReason, ResultLabel, SearchContext, SearchResult } from "./types";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -37,7 +37,7 @@ export function recentFolders(entries: FolderEntry[], ctx: SearchContext, limit 
   const scored: SearchResult[] = [];
   for (const entry of entries) {
     const boost = usageBoost(entry, ctx);
-    if (boost > 0) scored.push({ entry, score: boost, reasons: ["recent"] });
+    if (boost > 0) scored.push({ entry, score: boost, reasons: ["recent"], labels: [] });
   }
   scored.sort((a, b) => b.score - a.score);
   return scored.slice(0, limit);
@@ -54,27 +54,30 @@ export function searchFolders(entries: FolderEntry[], query: string, ctx: Search
   const queryWantsHidden = tokens.some((t) => t.startsWith("."));
 
   // Tier 1: exact keyword (the whole query, or a single token).
-  const keywordPaths = new Map<string, number>();
+  const keywordPaths = new Map<string, { bonus: number; keyword: string }>();
   for (const [i, key] of [whole, ...tokens].entries()) {
-    for (const p of ctx.keywords.get(key) ?? [])
-      keywordPaths.set(p, Math.max(keywordPaths.get(p) ?? 0, i === 0 ? 3000 : 900));
+    const bonus = i === 0 ? 3000 : 900;
+    for (const p of ctx.keywords.get(key) ?? []) {
+      if ((keywordPaths.get(p)?.bonus ?? 0) < bonus) keywordPaths.set(p, { bonus, keyword: key });
+    }
   }
   // Tier 3: learned picks for this exact query, or for a longer query that starts with it.
-  const learnedPaths = new Map<string, number>();
+  const learnedPaths = new Map<string, { bonus: number; query: string }>();
   for (const [learnedQuery, picks] of Object.entries(ctx.usage.learned)) {
     const exact = learnedQuery === whole;
     if (!exact && !(whole.length >= 2 && learnedQuery.startsWith(whole))) continue;
     for (const [p, count] of Object.entries(picks)) {
       const bonus = (exact ? 400 : 150) * Math.log1p(count);
-      learnedPaths.set(p, Math.max(learnedPaths.get(p) ?? 0, bonus));
+      if ((learnedPaths.get(p)?.bonus ?? 0) < bonus) learnedPaths.set(p, { bonus, query: learnedQuery });
     }
   }
 
   const results: SearchResult[] = [];
   for (const entry of entries) {
     const reasons: MatchReason[] = [];
+    const labels: ResultLabel[] = [];
     let score = 0;
-    const projectText = entry.isProject ? ctx.meta.projects[entry.path] : undefined;
+    const projectSources = entry.isProject ? ctx.meta.projects[entry.path] : undefined;
 
     let allMatched = true;
     for (const token of tokens) {
@@ -108,11 +111,12 @@ export function searchFolders(entries: FolderEntry[], query: string, ctx: Search
           }
         }
         // Tier 2: project description (README, manifest, git remote). Substring match also covers CJK text.
-        if (projectText && (token.length >= 3 || isCjk(token)) && projectText.includes(token)) {
-          const s = 380;
-          if (s > best) {
-            best = s;
+        if (projectSources && (token.length >= 3 || isCjk(token)) && 380 > best) {
+          const source = Object.keys(projectSources).find((src) => projectSources[src].includes(token));
+          if (source) {
+            best = 380;
             reason = "project";
+            labels.push({ reason: "project", text: `${source}: ${token}` });
           }
         }
       }
@@ -128,15 +132,19 @@ export function searchFolders(entries: FolderEntry[], query: string, ctx: Search
     const learned = learnedPaths.get(entry.path);
     if (!allMatched && !kw && !learned) continue;
     if (kw) {
-      score += kw;
+      score += kw.bonus;
       reasons.unshift("keyword");
+      labels.unshift({ reason: "keyword", text: `keyword: ${kw.keyword}` });
     }
     if (learned) {
-      score += learned;
+      score += learned.bonus;
       reasons.push("learned");
+      labels.push({ reason: "learned", text: `learned from "${learned.query}"` });
     }
+    // A project label only explains the result when the name alone would not.
+    const finalLabels = reasons.includes("project") || kw || learned ? labels : [];
     score += usageBoost(entry, ctx) + structureAdjust(entry, queryWantsHidden);
-    results.push({ entry, score, reasons });
+    results.push({ entry, score, reasons, labels: finalLabels });
   }
 
   results.sort((a, b) => b.score - a.score || a.entry.display.length - b.entry.display.length);

@@ -15,6 +15,7 @@ Spotlight (and every extension built on it) does not index hidden folders or any
   1. **Your keywords** — map any word to a folder (`dotfiles  ~/.config`). Typing it puts the folder first.
   2. **Project descriptions** — for folders that look like projects (`.git`, `package.json`, `composer.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`, …), Folder Jump reads the README intro, manifest description/keywords and git remote name. Search `bastion` and find the repo whose README says “bastion”, in any language (`開発環境` works too).
   3. **Learns from your picks** — open a folder from a query and that query will rank it higher next time.
+- **Explains every match** — tags such as `keyword: infra`, `README: bastion` or `learned from "gate"` show why a folder is in the list.
 - **Frecency** — folders you open often and recently come first; if [zoxide](https://github.com/ajeetdsouza/zoxide) is installed, its scores are used as well.
 - **Ignore rules like an IDE** — one global ignore file in `.gitignore` syntax, per-folder `.fdignore` / `.ignore` files, optional respect for each repo's `.gitignore`, and an **Exclude Folder** action on any result.
 

@@ -6,7 +6,7 @@ import { basename, join, relative, sep } from "path";
 import { DEFAULT_IGNORE, PROJECT_MARKERS, README_NAMES } from "./defaults";
 import { FolderEntry, IndexMeta } from "./types";
 
-export const INDEX_VERSION = 1;
+export const INDEX_VERSION = 2;
 
 export interface IndexOptions {
   roots: string[];
@@ -159,16 +159,19 @@ function readmeSummary(dir: string): string {
   return kept.join(" ");
 }
 
-function manifestSummary(dir: string): string {
-  const parts: string[] = [];
+/** Description text per source file, so results can say where a match came from ("README: bastion"). */
+function manifestSources(dir: string): Record<string, string> {
+  const out: Record<string, string> = {};
   for (const file of ["package.json", "composer.json"]) {
     const p = join(dir, file);
     if (!existsSync(p)) continue;
     try {
       const json = JSON.parse(readHead(p, 200_000));
+      const parts: string[] = [];
       for (const v of [json.name, json.description, ...(Array.isArray(json.keywords) ? json.keywords : [])]) {
         if (typeof v === "string") parts.push(v);
       }
+      if (parts.length) out[file] = parts.join(" ");
     } catch {
       // invalid JSON: ignore
     }
@@ -177,18 +180,29 @@ function manifestSummary(dir: string): string {
     const text = readHead(join(dir, file), 20_000);
     const desc = text.match(/^description\s*=\s*"([^"]*)"/m);
     const kw = text.match(/^keywords\s*=\s*\[([^\]]*)\]/m);
-    if (desc) parts.push(desc[1]);
-    if (kw) parts.push(kw[1].replace(/["']/g, " "));
+    const parts = [desc?.[1], kw?.[1].replace(/["']/g, " ")].filter(Boolean);
+    if (parts.length) out[file] = parts.join(" ");
   }
   const gitConfig = readHead(join(dir, ".git", "config"), 20_000);
   const remote = gitConfig.match(/url\s*=\s*\S*[/:]([^/\s]+?)(?:\.git)?\s*$/m);
-  if (remote) parts.push(remote[1]);
-  return parts.join(" ");
+  if (remote) out["git remote"] = remote[1];
+  return out;
 }
 
-export function describeProject(dir: string): string {
-  const text = `${basename(dir)} ${manifestSummary(dir)} ${readmeSummary(dir)}`;
-  return text.toLowerCase().replace(/\s+/g, " ").trim().slice(0, 1200);
+function clean(text: string, max: number): string {
+  return text.toLowerCase().replace(/\s+/g, " ").trim().slice(0, max);
+}
+
+/** Lower-cased description text of a project, keyed by where it came from: "README", "package.json", "git remote", … */
+export function describeProject(dir: string): Record<string, string> {
+  const sources: Record<string, string> = {};
+  for (const [src, text] of Object.entries(manifestSources(dir))) {
+    const c = clean(text, 400);
+    if (c) sources[src] = c;
+  }
+  const readme = clean(readmeSummary(dir), 800);
+  if (readme) sources["README"] = readme;
+  return sources;
 }
 
 // ---------- zoxide ----------
@@ -249,7 +263,7 @@ export async function buildIndex(opts: IndexOptions): Promise<BuiltIndex> {
   }
   const paths = [...all].sort();
   const projectFlags = paths.map(isProjectDir);
-  const projects: Record<string, string> = {};
+  const projects: Record<string, Record<string, string>> = {};
   paths.forEach((p, i) => {
     if (projectFlags[i]) projects[p] = describeProject(p);
   });

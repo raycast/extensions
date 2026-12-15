@@ -40,13 +40,22 @@ import {
 } from "./lib/store";
 import { FolderEntry, IndexMeta, MatchReason, SearchResult, UsageState } from "./lib/types";
 
-const REASON_LABEL: Record<MatchReason, { text: string; color: Color }> = {
-  keyword: { text: "keyword", color: Color.Purple },
-  project: { text: "project info", color: Color.Blue },
-  learned: { text: "learned", color: Color.Orange },
-  recent: { text: "recent", color: Color.SecondaryText },
-  path: { text: "path", color: Color.SecondaryText },
-  name: { text: "name", color: Color.SecondaryText },
+const REASON_COLOR: Record<MatchReason, Color> = {
+  keyword: Color.Purple,
+  project: Color.Blue,
+  learned: Color.Orange,
+  recent: Color.SecondaryText,
+  path: Color.SecondaryText,
+  name: Color.SecondaryText,
+};
+
+const REASON_HELP: Record<MatchReason, string> = {
+  keyword: "Your keyword for this folder (Edit Folder Keywords)",
+  project: "Found in this project's description",
+  learned: "You opened this folder from this search before",
+  recent: "Opened recently",
+  path: "Matches the folder's path",
+  name: "Matches the folder's name",
 };
 
 function ago(ms: number): string {
@@ -174,15 +183,17 @@ export default function Command(props: LaunchProps) {
         title={sectionTitle}
         subtitle={meta ? `${meta.count.toLocaleString()} folders · indexed ${ago(meta.builtAt)}` : undefined}
       >
-        {results.map(({ entry, reasons }) => {
-          const extra = reasons.filter((r) => r === "keyword" || r === "project" || r === "learned");
+        {results.map(({ entry, labels }) => {
           return (
             <List.Item
               key={entry.path}
               icon={entry.isProject ? { source: Icon.Folder, tintColor: Color.Blue } : Icon.Folder}
               title={entry.display.split("/").pop() || entry.display}
               subtitle={entry.display}
-              accessories={extra.map((r) => ({ tag: { value: REASON_LABEL[r].text, color: REASON_LABEL[r].color } }))}
+              accessories={labels.slice(0, 2).map((l) => ({
+                tag: { value: l.text, color: REASON_COLOR[l.reason] },
+                tooltip: REASON_HELP[l.reason],
+              }))}
               actions={
                 <ActionPanel>
                   <ActionPanel.Section>
