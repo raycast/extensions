@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add CommentWatchDog MCP Server] - {PR_MERGE_DATE}
+
+- Add CommentWatchDog to the official registry: moderate Instagram and Facebook comments, build comment-to-DM automations and set up AI agents that answer comments and DMs. Hosted Streamable HTTP server at https://app.commentwatchdog.com/api/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add ToolBridge MCP Connector Check] - 2026-12-15
 
 - Add ToolBridge MCP Connector Check, a hosted read-only preflight for DNS and OAuth setup. The Streamable HTTP endpoint works without credentials.
