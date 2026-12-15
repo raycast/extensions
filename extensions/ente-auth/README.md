@@ -30,7 +30,7 @@ Sign in to Ente for automatic cloud sync, or keep using CLI exports. In import m
 2. Enter your Ente email address and password. The password is used on this device to sign in and unlock your keys. It is not sent to Ente directly or saved anywhere.
 3. Leave **Server URL** blank for `https://api.ente.com`. For a custom server, enter its Museum API origin, for example `https://api.ente.example.com`.
 4. Complete email verification and account TOTP verification if required. Each step shows the selected server.
-5. **Get TOTP** opens and starts sync. Its title shows the saved server, including when you use cached codes offline.
+5. **Get TOTP** opens and starts sync. The list section shows the saved server beside the last sync time, including when you use cached codes offline.
 
 Sign-out removes the local cloud session and cache, even when the server is offline.
 
