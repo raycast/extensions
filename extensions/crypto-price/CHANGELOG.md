@@ -1,6 +1,6 @@
 # Crypto Price
 
-## [Add Nano (XNO)] - {PR_MERGE_DATE}
+## [Add Nano (XNO)] - 2026-12-15
 
 - Add Nano (XNO) to the coin presets: shown as "Nano", priced by CoinGecko (coin id `nano`) and looked up on Kraken under its `NANO` asset code
 
