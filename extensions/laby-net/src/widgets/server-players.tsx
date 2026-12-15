@@ -59,14 +59,19 @@ function trend(points: PlayerCountPoint[]): Widget.Accessory | undefined {
 
 export default function ServerPlayers() {
   const preferences = getPreferenceValues<Preferences.Widgets.ServerPlayers>();
-  const serverNames = (preferences.servers ?? "")
-    .split(",")
-    .map((name) => name.trim().toLowerCase())
-    .filter((name) => name !== "");
+  const serverNames = [
+    ...new Set(
+      (preferences.servers ?? "")
+        .split(",")
+        .map((name) => name.trim().toLowerCase())
+        .filter((name) => name !== ""),
+    ),
+  ];
   const {
     data: servers = [],
     error,
     isLoading,
+    revalidate,
   } = useCachedPromise(loadServers, [serverNames], {
     keepPreviousData: true,
     onError: () => undefined,
@@ -78,6 +83,7 @@ export default function ServerPlayers() {
       isLoading={isLoading}
       actions={
         <ActionPanel>
+          {error && <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />}
           <Action.OpenInBrowser title="Open Servers on Laby.net" url="https://laby.net/servers" />
           {configure}
         </ActionPanel>

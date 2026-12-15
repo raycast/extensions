@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Color, getPreferenceValues, Icon, openCommandPreferences, Widget } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
+import { useEffect } from "react";
 import Service from "../service";
 
 const service = new Service();
@@ -23,7 +24,15 @@ export default function UpcomingNames() {
     data: names = [],
     error,
     isLoading,
+    revalidate,
   } = useCachedPromise(loadNames, [maxLength, ogOnly], { keepPreviousData: true, onError: () => undefined });
+  // Reload once the first name has dropped, so it doesn't stay listed while the card is visible.
+  const nextDrop = names[0]?.availableFrom;
+  useEffect(() => {
+    if (nextDrop === undefined) return;
+    const timeout = setTimeout(revalidate, Math.max(nextDrop - Date.now(), 0) + 1000);
+    return () => clearTimeout(timeout);
+  }, [nextDrop]);
   const openNames = <Action.OpenInBrowser title="Open Names on Laby.net" url="https://laby.net/names" />;
   const configure = <Action title="Filter Names" icon={Icon.Gear} onAction={openCommandPreferences} />;
 
@@ -33,6 +42,7 @@ export default function UpcomingNames() {
       layout={Widget.List.Layout.Rows}
       actions={
         <ActionPanel>
+          {error && <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />}
           {openNames}
           {configure}
         </ActionPanel>

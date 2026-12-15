@@ -32,6 +32,7 @@ export default function NameDrop() {
     data: drop,
     error,
     isLoading,
+    revalidate,
   } = useCachedPromise(loadDrop, [name], { keepPreviousData: true, onError: () => undefined });
   const isAvailable = drop ? drop.availableFrom <= Date.now() : false;
   const emptyState = error
@@ -52,6 +53,7 @@ export default function NameDrop() {
       color={isAvailable ? Color.Green : undefined}
       actions={
         <ActionPanel>
+          {error && <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />}
           {drop && <Action.CopyToClipboard title="Copy Name" content={drop.name} />}
           <Action.OpenInBrowser title="Open Names on Laby.net" url="https://laby.net/names" />
           <Action title="Choose Name" icon={Icon.Gear} onAction={openCommandPreferences} />
