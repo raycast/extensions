@@ -33,8 +33,10 @@ export function ReplyDetails({ fields, source, loading }: ReplyContext & { loadi
       <Form.Description title="To" text={`${fields.to} · From ${fields.from}`} />
       {fields.cc && <Form.Description title="Cc" text={fields.cc} />}
       {fields.bcc && <Form.Description title="Bcc" text={fields.bcc} />}
-      <Form.Description title="Subject" text={fields.subject || "(no subject)"} />
-      <Form.Description title="Original" text={excerpt(source, loading)} />
+      <Form.Description
+        title="Original"
+        text={`${fields.subject || "(no subject)"}\u2003·\u2003⌘D Preview\u2028${excerpt(source, loading)}`}
+      />
     </>
   );
 }
