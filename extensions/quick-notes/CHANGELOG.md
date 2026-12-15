@@ -1,6 +1,6 @@
 # Quick Notes Changelog
 
-## [Bugfix] - {PR_MERGE_DATE}
+## [Bugfix] - 2026-12-15
 
 - Fix the backup taken before a restore or `Delete All Notes` being removed after several restores in a row. It's now kept for at least a week
 - Update `README.md`
