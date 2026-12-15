@@ -40,10 +40,10 @@
     "typescript": "^6.0.3"
   },
   "scripts": {
-    "build": "ray build",
-    "dev": "ray develop",
-    "fix-lint": "ray lint --fix",
-    "lint": "ray lint",
+    "build": "npx --yes @raycast/api@latest build",
+    "dev": "npx --yes @raycast/api@latest develop",
+    "fix-lint": "npx --yes @raycast/api@latest lint --fix",
+    "lint": "npx --yes @raycast/api@latest lint",
     "typecheck": "tsc --noEmit",
     "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
     "publish": "npx @raycast/api@latest publish"
@@ -123,6 +123,15 @@
       "label": "Show Modified Date",
       "description": "Show last modified date in list rows.",
       "default": true
+    },
+    {
+      "name": "showHidden",
+      "type": "checkbox",
+      "required": false,
+      "title": "",
+      "label": "Show Hidden Items",
+      "description": "Show hidden files and folders.",
+      "default": false
     }
   ]
 }
