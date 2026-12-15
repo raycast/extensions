@@ -13,7 +13,8 @@
     "xilopaint",
     "alexi.build",
     "luarmr",
-    "radouane-tamouss"
+    "radouane-tamouss",
+    "ViGeng"
   ],
   "license": "MIT",
   "categories": [
@@ -40,7 +41,7 @@
       "type": "dropdown",
       "required": false,
       "title": "History Size",
-      "description": "How many finished speed tests to keep on this computer. Older ones are removed first.",
+      "description": "Maximum number of tests to keep. Off stops saving new tests; existing tests still follow the age limit.",
       "default": "50",
       "data": [
         {
@@ -58,8 +59,30 @@
         {
           "title": "Last 100 Tests",
           "value": "100"
+        },
+        {
+          "title": "Custom",
+          "value": "custom"
         }
       ]
+    },
+    {
+      "name": "historyCustomSize",
+      "type": "textfield",
+      "required": false,
+      "title": "Custom History Size",
+      "description": "Whole number from 1 to 1000, used when History Size is Custom.",
+      "default": "50",
+      "placeholder": "50"
+    },
+    {
+      "name": "historyRetentionDays",
+      "type": "textfield",
+      "required": false,
+      "title": "History Retention Days",
+      "description": "Remove tests this many days old (1–3650). Leave blank or enter 0 for no age limit.",
+      "default": "0",
+      "placeholder": "0"
     }
   ],
   "tools": [

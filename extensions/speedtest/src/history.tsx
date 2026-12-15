@@ -1,6 +1,16 @@
-import { Action, ActionPanel, Alert, Icon, List, Toast, confirmAlert, showToast } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Alert,
+  Icon,
+  List,
+  Toast,
+  confirmAlert,
+  openExtensionPreferences,
+  showToast,
+} from "@raycast/api";
 import { useEffect, useState } from "react";
-import { HistoryEntry, clearHistory, historySize, loadHistory, removeFromHistory } from "./lib/history";
+import { HistoryEntry, clearHistory, historyIsOff, loadHistory, removeFromHistory } from "./lib/history";
 import { pingToString, speedToString } from "./lib/utils";
 
 const summary = (e: HistoryEntry) =>
@@ -66,6 +76,7 @@ export default function Command() {
           actions={
             <ActionPanel>
               <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={reload} />
+              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
             </ActionPanel>
           }
         />
@@ -75,7 +86,7 @@ export default function Command() {
           icon={Icon.Clock}
           title="No Speed Tests Saved"
           description={
-            historySize() === 0
+            historyIsOff()
               ? "History is turned off. Choose a History Size in the extension preferences."
               : "Run Test Internet Speed and the result will show up here."
           }
