@@ -1,5 +1,6 @@
 import { environment, getPreferenceValues, open } from "@raycast/api";
 import { BuiltIndex, IndexOptions, buildIndex, expandHome, saveIndex } from "./indexer";
+import { openFolderInFinder } from "./finder";
 import { IGNORE_FILE, loadExcluded } from "./store";
 
 export function prefs(): Preferences {
@@ -61,5 +62,5 @@ export async function openInEditor(path: string): Promise<void> {
 }
 
 export async function openInFinder(path: string): Promise<void> {
-  await open(path, "com.apple.finder");
+  await openFolderInFinder(path);
 }
