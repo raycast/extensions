@@ -7,7 +7,10 @@ import {
   Form,
   showToast,
   Toast,
+  Keyboard,
 } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
+import { promisify } from "node:util";
 import { spawn, execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -22,34 +25,36 @@ const statusLabels: Record<string, string> = {
 };
 type Values = { password: string; response?: string };
 
+async function readStatus() {
+  if (!python) return { label: "Homebrew Python missing", port: undefined };
+  const { stdout } = await promisify(execFile)(python, [helper, "status"], { timeout: 4000 });
+  const [state, port] = stdout.trim().split(" ");
+  return { label: statusLabels[state] ?? "Unknown", port };
+}
+
 export default function Command() {
   const settings = getPreferenceValues<Preferences>();
-  const [activePort, setActivePort] = useState<string>();
+  const port = settings.port?.trim() || "21080";
   const [password, setPassword] = useState("");
   const [response, setResponse] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState("Checking status");
+  const [operation, setOperation] = useState<"Connecting" | "Disconnecting">();
+  const busy = Boolean(operation);
+  const { data, error, isLoading, revalidate } = usePromise(readStatus);
+  const activePort = error ? undefined : data?.port;
+  const status = operation ?? (error ? "Unknown" : (data?.label ?? "Checking status"));
+
   useEffect(() => {
-    if (!python) {
-      setStatus("Homebrew Python missing");
-      return;
-    }
-    if (busy) return;
-    let active = true;
-    const child = execFile(python, [helper, "status"], { timeout: 4000 }, (error, output) => {
-      if (!active) return;
-      const [state, port] = output.trim().split(" ");
-      setActivePort(error ? undefined : port);
-      setStatus(error ? "Unknown" : (statusLabels[state] ?? "Unknown"));
-    });
-    return () => {
-      active = false;
-      if (child.exitCode === null) child.kill();
-    };
-  }, [busy]);
+    if (!activePort || busy || isLoading) return;
+    const timer = setTimeout(() => void revalidate(), 5000);
+    return () => clearTimeout(timer);
+  }, [activePort, busy, isLoading, revalidate]);
+
+  function refresh() {
+    if (!busy && !isLoading) void revalidate();
+  }
 
   async function connect(values: Values) {
-    if (busy) return;
+    if (busy || isLoading) return;
     if (!python) {
       await showToast({ style: Toast.Style.Failure, title: "Run brew install python first" });
       return;
@@ -61,22 +66,24 @@ export default function Command() {
       });
       return;
     }
-    setStatus("Connecting");
-    setBusy(true);
+    setOperation("Connecting");
     const toast = await showToast({ style: Toast.Style.Animated, title: "Connecting" });
     const child = spawn(python, [helper], { detached: true, stdio: ["pipe", "pipe", "ignore"] });
     child.stdin.on("error", () => {});
-    child.stdin.end(JSON.stringify({ ...settings, ...values }) + "\n");
-    setPassword("");
-    setResponse("");
+    child.stdin.end(JSON.stringify({ ...settings, ...values, port }) + "\n");
     let pending = "";
     let done = false;
     const finish = (ok: boolean, message: string) => {
       if (done) return;
       done = true;
+      if (ok) {
+        setPassword("");
+        setResponse("");
+      }
       toast.style = ok ? Toast.Style.Success : Toast.Style.Failure;
       toast.title = message;
-      setBusy(false);
+      setOperation(undefined);
+      void revalidate();
       child.unref();
       child.stdout.destroy();
     };
@@ -87,17 +94,17 @@ export default function Command() {
       const end = pending.indexOf("\n");
       if (end === -1) return;
       const status = pending.slice(0, end).trim();
-      finish(status === "OK", status === "OK" ? `Connected · SOCKS5 127.0.0.1:${settings.port}` : status);
+      finish(status === "OK", status === "OK" ? `Connected · SOCKS5 127.0.0.1:${port}` : status);
     });
     child.on("close", () => finish(false, "Proxy failed to start"));
   }
 
   function disconnect() {
-    if (!python || busy) return;
-    setStatus("Disconnecting");
-    setBusy(true);
+    if (!python || busy || isLoading) return;
+    setOperation("Disconnecting");
     execFile(python, [helper, "stop"], { timeout: 6500 }, (error, output) => {
-      setBusy(false);
+      setOperation(undefined);
+      void revalidate();
       void showToast({
         style: error ? Toast.Style.Failure : Toast.Style.Success,
         title: error ? output.trim() || "Could not disconnect" : "Disconnected",
@@ -108,11 +115,12 @@ export default function Command() {
   return (
     <Form
       enableDrafts={false}
-      isLoading={busy}
+      isLoading={busy || isLoading}
       actions={
         <ActionPanel>
           {!activePort && <Action.SubmitForm title="Connect Proxy" onSubmit={connect} />}
-          <Action title="Disconnect Proxy" onAction={disconnect} />
+          {activePort && <Action title="Disconnect Proxy" onAction={disconnect} />}
+          <Action title="Refresh Status" onAction={refresh} shortcut={Keyboard.Shortcut.Common.Refresh} />
           <Action
             title="Open Extension Preferences"
             onAction={openExtensionPreferences}
@@ -121,7 +129,7 @@ export default function Command() {
         </ActionPanel>
       }
     >
-      <Form.Description text={`${status} · SOCKS5 127.0.0.1:${activePort ?? settings.port}`} />
+      <Form.Description text={`${status} · SOCKS5 127.0.0.1:${activePort ?? port}`} />
       {!activePort && <Form.Description title="Gateway" text={settings.gateway} />}
       {!activePort && (
         <Form.PasswordField

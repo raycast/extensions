@@ -24,6 +24,6 @@ Open **Manage OpenConnect Proxy** in Raycast and set these preferences once.
 
 1. Enter your password and six-digit code (if enabled), then press Return.
 2. Once connected, point your app’s SOCKS5 proxy to `127.0.0.1:21080` or your configured port.
-3. Reopen the command and select **Disconnect Proxy** when finished.
+3. Press **⌘ R** to refresh the status. Select **Disconnect Proxy** when finished.
 
-The extension never saves passwords or codes. Browser SSO and push approvals are unsupported.
+Failed attempts keep your input in the open form. Passwords and codes are cleared on success and never saved to disk. Browser SSO and push approvals are unsupported.
