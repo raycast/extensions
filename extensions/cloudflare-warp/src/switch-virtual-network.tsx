@@ -55,13 +55,16 @@ export default () => {
     setIsLoading(true);
     getVirtualNetworks()
       .then((res) => setItems(res))
-      .then(() => setIsLoading(false));
+      .catch((error) =>
+        showToast({ style: Toast.Style.Failure, title: "Unable to load WARP configuration", message: String(error) }),
+      )
+      .finally(() => setIsLoading(false));
   }, []);
 
   if (!isLoading && items.length === 0) {
     return (
       <List searchBarPlaceholder="Search Virtual Networks" isLoading={isLoading}>
-        <List.EmptyView title="No Virtual Networks found" />;
+        <List.EmptyView title="No Virtual Networks found" />
       </List>
     );
   }

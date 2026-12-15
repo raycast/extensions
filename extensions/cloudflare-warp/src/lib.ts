@@ -1,85 +1,137 @@
-import { getPreferenceValues } from "@raycast/api";
-import { exec } from "node:child_process";
+import { environment, getPreferenceValues, launchCommand, LaunchType, showHUD, showToast, Toast } from "@raycast/api";
+import { execFile } from "node:child_process";
+import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
-import { ConnectionStatus, StatusResult, VirtualNetwork, VNetResult } from "./types";
+import { connectionAction, parseStatus } from "./parse";
+import { VirtualNetwork, VNetResult } from "./types";
 
-const execPromise = promisify(exec);
+const execute = promisify(execFile);
+export const cliPath =
+  getPreferenceValues<Preferences>().wrapCliPath?.trim() ||
+  "/Applications/Cloudflare WARP.app/Contents/Resources/warp-cli";
 
-const { wrapCliPath } = getPreferenceValues<Preferences>();
-const DEFAULT_WRAP_CLI_PATH = "/Applications/Cloudflare WARP.app/Contents/Resources/warp-cli";
-const wrapCliCmd = wrapCliPath ?? DEFAULT_WRAP_CLI_PATH;
-
-export async function execCommand<T>(cmd: string): Promise<T> {
-  const { stdout } = await execPromise(`"${wrapCliCmd}" -j ${cmd}`);
-  return JSON.parse(stdout);
+export async function runCli(args: string[], timeout = 10_000) {
+  try {
+    const { stdout, stderr } = await execute(cliPath, args, { timeout, maxBuffer: 8 * 1024 * 1024 });
+    return (args[0] === "-j" ? stdout : [stdout, stderr].filter(Boolean).join("\n")).trim();
+  } catch (error) {
+    // Node's default message includes all arguments, which can contain secrets.
+    const { code, killed, stderr, stdout } = error as {
+      code?: string;
+      killed?: boolean;
+      stderr?: string;
+      stdout?: string;
+    };
+    if (code === "ENOENT") throw new Error("Check the warp-cli path in extension preferences");
+    if (killed) throw new Error("warp-cli timed out or exceeded the output limit");
+    const output = stderr?.trim() || stdout?.trim();
+    let message = output;
+    if (output?.startsWith("{")) {
+      try {
+        message = JSON.parse(output).error ?? output;
+      } catch {
+        /* Plain CLI diagnostic */
+      }
+    }
+    throw new Error(message || `warp-cli failed (${code})`);
+  }
 }
 
-export async function toggleWarpConnection(command: "connect" | "disconnect"): Promise<boolean> {
-  try {
-    const { status } = await execCommand<{ status: string }>(command);
-    if (status === "Success") return true;
+export async function json<T>(...args: string[]): Promise<T> {
+  const result = JSON.parse(await runCli(["-j", ...args]));
+  if (result?.error) throw new Error(result.error);
+  return result;
+}
 
-    throw new Error(`Failed to ${command}`);
-  } catch (error) {
-    console.error(error);
+export async function getWarpStatus() {
+  return parseStatus(await json("status"));
+}
+
+export async function change(...args: string[]) {
+  const { status } = await json<{ status: string }>(...args);
+  if (status !== "Success") throw new Error(`Unexpected response to ${args[0]}`);
+}
+
+async function waitForStatus(target: string) {
+  // The daemon acknowledges a request before the tunnel has settled.
+  for (const ms of [0, 250, 500, 1000, 1500, 2000]) {
+    if (ms) await delay(ms);
+    const state = await getWarpStatus().catch(() => {});
+    if (!state) break;
+    if (state.status === target) return true;
+  }
+  return false;
+}
+
+async function refreshMenu() {
+  // Actions inside the menu already refresh their own React state.
+  if (environment.commandName === "warp-menu") return true;
+  try {
+    await launchCommand({ name: "warp-menu", type: LaunchType.Background });
+    return true;
+  } catch {
+    // Raycast rejects launches of disabled commands.
     return false;
   }
 }
 
-export async function getWarpStatus(): Promise<StatusResult> {
-  const { status, reason } = await execCommand<{ status: string; reason?: string }>("status");
-
-  switch (status) {
-    case "Disconnected": {
-      return {
-        status: ConnectionStatus.Disconnected,
-        disconnectReason: reason ?? "unknown",
-      };
+export async function requestConnection(action?: "connect" | "disconnect") {
+  let message: string;
+  try {
+    const current = await getWarpStatus().catch(() => {});
+    if (!action) {
+      if (!current) throw new Error("Cannot read WARP status");
+      action = connectionAction(current.status);
+      if (!action) throw new Error(`Cannot toggle while status is ${current.status}`);
     }
-    case "Connected": {
-      return { status: ConnectionStatus.Connected, disconnectReason: "" };
+    const target = action === "connect" ? "Connected" : "Disconnected";
+    if (current?.status === target) {
+      message = `Already ${target.toLowerCase()}`;
+    } else {
+      await change(action);
+      message = action === "connect" ? "Connection requested" : "Disconnection requested";
+      if (await waitForStatus(target)) message = target;
     }
-    default: {
-      return { status: ConnectionStatus.Unknown, disconnectReason: "unknown" };
-    }
+  } catch (error) {
+    await showToast({ style: Toast.Style.Failure, title: "WARP connection request failed", message: String(error) });
+    return;
   }
+  const refreshed = await refreshMenu();
+  if (!refreshed && action === "connect") {
+    message += " · Check WARP Menu Bar in Raycast Settings → Extensions";
+  }
+  await showHUD(message);
 }
 
 export async function getVirtualNetworks(): Promise<VirtualNetwork[]> {
-  const { active_vnet_id: activeVnetId, virtual_networks: virtualNetwork } = await execCommand<VNetResult>("vnet");
-
-  return virtualNetwork.map((network) => ({
-    ...network,
-    active: network.id === activeVnetId,
-  }));
+  const { active_vnet_id, virtual_networks } = await json<VNetResult>("vnet");
+  return virtual_networks.map((network) => ({ ...network, active: network.id === active_vnet_id }));
 }
 
-export async function getMDMProfiles(): Promise<{ available: string[]; active: string }> {
-  return await execCommand<{ available: string[]; active: string }>("mdm get-configs");
+export async function getMDMProfiles() {
+  return json<{ available: string[]; active: string }>("mdm", "get-configs");
 }
 
-async function runCommandWithReconnect(command: string, errorMessage: string): Promise<boolean> {
+async function runCommandWithReconnect(...args: string[]) {
   try {
-    const disconnected = await toggleWarpConnection("disconnect");
-    if (!disconnected) throw new Error("Failed to disconnect");
-
-    const { status } = await execCommand<{ status: string }>(command);
-    if (status !== "Success") throw new Error(errorMessage);
-
-    const connected = await toggleWarpConnection("connect");
-    if (!connected) throw new Error("Failed to reconnect");
-
+    const { status } = await getWarpStatus();
+    if (status !== "Connected" && status !== "Disconnected") return false;
+    const reconnect = status === "Connected";
+    if (reconnect) await change("disconnect");
+    try {
+      await change(...args);
+    } finally {
+      if (reconnect) await change("connect");
+    }
     return true;
-  } catch (error) {
-    console.error(error);
+  } catch {
     return false;
   }
 }
 
-export async function switchVirtualNetwork(id: string): Promise<boolean> {
-  return runCommandWithReconnect(`vnet ${id}`, "Failed to switch network");
+export function switchVirtualNetwork(id: string) {
+  return runCommandWithReconnect("vnet", id);
 }
-
-export async function setMDMProfile(profile: string): Promise<boolean> {
-  return runCommandWithReconnect(`mdm set-config ${profile}`, "Failed to set MDM profile");
+export function setMDMProfile(profile: string) {
+  return runCommandWithReconnect("mdm", "set-config", profile);
 }

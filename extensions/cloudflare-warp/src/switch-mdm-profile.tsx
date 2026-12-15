@@ -56,6 +56,9 @@ export default () => {
         setAvailableProfiles(res.available);
         setActiveProfile(res.active);
       })
+      .catch((error) =>
+        showToast({ style: Toast.Style.Failure, title: "Unable to load WARP configuration", message: String(error) }),
+      )
       .finally(() => setIsLoading(false));
   }, []);
 

@@ -2,17 +2,49 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "cloudflare-warp",
   "title": "Cloudflare WARP",
-  "description": "Connect or disconnect Cloudflare WARP on your Mac, and switch WARP virtual networks and MDM profiles.",
+  "description": "Control Cloudflare WARP, inspect your connection and IP addresses, and browse warp-cli commands.",
   "icon": "extension-icon.png",
   "author": "anandubajith",
   "contributors": [
-    "ezzylan"
+    "ezzylan",
+    "anwarulislam"
   ],
   "categories": [
     "Applications"
   ],
   "license": "MIT",
   "commands": [
+    {
+      "name": "warp-status",
+      "title": "Show WARP Status",
+      "description": "Inspect connection state, public and local IPs, DNS, settings, and tunnel statistics",
+      "mode": "view"
+    },
+    {
+      "name": "warp-menu",
+      "title": "WARP Menu Bar",
+      "description": "Monitor and control WARP from the menu bar",
+      "mode": "menu-bar",
+      "interval": "30s"
+    },
+    {
+      "name": "warp-cli",
+      "title": "Browse WARP CLI",
+      "description": "Search installed warp-cli commands, read help, and run commands with arguments",
+      "mode": "view"
+    },
+    {
+      "name": "connect",
+      "title": "Connect WARP",
+      "description": "Request a WARP connection",
+      "mode": "no-view"
+    },
+    {
+      "name": "disconnect",
+      "title": "Disconnect WARP",
+      "description": "Request a WARP disconnection",
+      "mode": "no-view"
+    },
     {
       "name": "toggle-connection",
       "title": "Toggle Connection",
@@ -38,8 +70,17 @@
       "type": "textfield",
       "required": false,
       "default": "/Applications/Cloudflare WARP.app/Contents/Resources/warp-cli",
-      "title": "wrap-cli executable path",
-      "description": "Set this if your wrap-cli executable is in a non-standard location"
+      "title": "warp-cli Executable Path",
+      "description": "Path to the warp-cli executable"
+    },
+    {
+      "name": "publicIp",
+      "type": "checkbox",
+      "required": false,
+      "default": true,
+      "title": "Public IP",
+      "label": "Check public IP in Show WARP Status",
+      "description": "Request www.cloudflare.com/cdn-cgi/trace when opening or refreshing the status view."
     }
   ],
   "dependencies": {
