@@ -1,6 +1,6 @@
 # Grok Build Changelog
 
-## [Fix Opening Folders on Windows] - {PR_MERGE_DATE}
+## [Fix Opening Folders on Windows] - 2026-12-15
 
 - Fix `Open in Grok Build` opening a project folder in File Explorer instead of the editor on Windows
 
