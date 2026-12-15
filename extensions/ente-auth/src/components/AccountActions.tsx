@@ -1,14 +1,5 @@
-import {
-	Action,
-	ActionPanel,
-	Icon,
-	Keyboard,
-	LaunchType,
-	Toast,
-	confirmAlert,
-	launchCommand,
-	showToast,
-} from "@raycast/api";
+import { Action, ActionPanel, Icon, Keyboard, LaunchType, confirmAlert, launchCommand } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { safeMessage } from "../cloud/errors";
 import { TOTPState } from "../cloud/model";
 import { removeImportedEntries } from "../helpers/removeImportedEntries";
@@ -35,7 +26,7 @@ export function AccountActions({
 		try {
 			await onSignOut();
 		} catch (error) {
-			await showToast({ style: Toast.Style.Failure, title: "Sign-out failed", message: safeMessage(error) });
+			await showFailureToast(new Error(safeMessage(error)), { title: "Sign-out failed" });
 		}
 	}
 
@@ -54,11 +45,7 @@ export function AccountActions({
 			await onSignOut("import");
 			await launchCommand({ name: "index", type: LaunchType.UserInitiated });
 		} catch (error) {
-			await showToast({
-				style: Toast.Style.Failure,
-				title: "Mode change failed",
-				message: safeMessage(error),
-			});
+			await showFailureToast(new Error(safeMessage(error)), { title: "Mode change failed" });
 		}
 	}
 
@@ -76,7 +63,15 @@ export function AccountActions({
 				<Action
 					title="Sign In to Ente"
 					icon={Icon.Person}
-					onAction={() => launchCommand({ name: "sign-in", type: LaunchType.UserInitiated })}
+					onAction={async () => {
+						try {
+							await launchCommand({ name: "sign-in", type: LaunchType.UserInitiated });
+						} catch {
+							await showFailureToast(new Error("Check that Sign in to Ente is enabled in Raycast."), {
+								title: "Could not open Ente sign-in",
+							});
+						}
+					}}
 				/>
 			)}
 			{!cloud && <Action title="Reload Imported Entries" icon={Icon.ArrowClockwise} onAction={onRefresh} />}

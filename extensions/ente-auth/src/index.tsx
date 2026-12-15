@@ -1,4 +1,5 @@
 import { LaunchProps, showToast, Toast } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import { initialTOTPState, TOTPModel } from "./cloud/model";
 import { AccountActions } from "./components/AccountActions";
@@ -10,13 +11,19 @@ export default function Command({ launchContext }: LaunchProps) {
 	const model = useRef<TOTPModel | null>(null);
 	const signedInNoticeShown = useRef(false);
 
-	useEffect(() => {
-		const current = new TOTPModel(setState);
-		model.current = current;
-		void current.start();
+	const { revalidate } = usePromise(async () => {
+		if (model.current) {
+			await model.current.refresh();
+		} else {
+			const current = new TOTPModel(setState);
+			model.current = current;
+			await current.start();
+		}
+	}, []);
 
+	useEffect(() => {
 		return () => {
-			current.dispose();
+			model.current?.dispose();
 			model.current = null;
 		};
 	}, []);
@@ -33,7 +40,9 @@ export default function Command({ launchContext }: LaunchProps) {
 	const accountActions = (
 		<AccountActions
 			state={state}
-			onRefresh={() => model.current?.refresh()}
+			onRefresh={async () => {
+				await revalidate();
+			}}
 			onSignOut={(mode) => model.current?.signOut(mode)}
 			onRemoveImportedEntries={() => model.current?.removeImportedEntries()}
 		/>

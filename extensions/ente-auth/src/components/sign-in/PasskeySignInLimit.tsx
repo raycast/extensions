@@ -9,7 +9,6 @@ export function PasskeySignInLimit({
 }) {
 	return (
 		<Detail
-			navigationTitle="Sign In to Ente"
 			metadata={
 				apiOrigin ? (
 					<Detail.Metadata>

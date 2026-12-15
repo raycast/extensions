@@ -1,4 +1,5 @@
 import { LaunchType, Toast, launchCommand, showToast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import {
 	finishSignIn,
@@ -19,11 +20,10 @@ export type SignInStep =
 	| "email"
 	| "email-code"
 	| "totp"
-	| "passkey"
 	| "password"
 	| "done";
 
-export function useSignIn() {
+export function useSignIn(onPasskey: (apiOrigin: string) => void) {
 	const [step, setStep] = useState<SignInStep>("checking");
 	const [email, setEmail] = useState("");
 	const [code, setCode] = useState("");
@@ -103,11 +103,7 @@ export function useSignIn() {
 			}
 		} catch (error) {
 			if (!controller.current.signal.aborted) {
-				await showToast({
-					style: Toast.Style.Failure,
-					title: "Sign-out failed",
-					message: safeMessage(error),
-				});
+				await showFailureToast(new Error(safeMessage(error)), { title: "Sign-out failed" });
 			}
 		} finally {
 			inFlight.current = false;
@@ -127,9 +123,9 @@ export function useSignIn() {
 		}
 
 		if (result.passkeySessionID) {
-			clearPasswordKey();
-			setPassword("");
-			setStep("passkey");
+			const origin = requireContext().apiOrigin;
+			reset();
+			onPasskey(origin);
 			return;
 		}
 
@@ -165,10 +161,8 @@ export function useSignIn() {
 			});
 		} catch {
 			if (!controller.current.signal.aborted) {
-				await showToast({
-					style: Toast.Style.Failure,
+				await showFailureToast(new Error("Try Open Get TOTP again, or open it from Raycast search."), {
 					title: afterSignIn ? "Signed in, but Get TOTP could not open" : "Get TOTP could not open",
-					message: "Try Open Get TOTP again, or open it from Raycast search.",
 				});
 			}
 		}
@@ -249,13 +243,6 @@ export function useSignIn() {
 		}
 	}
 
-	function changeAccount() {
-		if (!inFlight.current) {
-			reset();
-			setEmail("");
-		}
-	}
-
 	async function submit() {
 		if (inFlight.current) {
 			return;
@@ -284,7 +271,7 @@ export function useSignIn() {
 			}
 		} catch (error) {
 			if (!controller.current.signal.aborted) {
-				await showToast({ style: Toast.Style.Failure, title: "Sign-in failed", message: safeMessage(error) });
+				await showFailureToast(new Error(safeMessage(error)), { title: "Sign-in failed" });
 			}
 		} finally {
 			inFlight.current = false;
@@ -309,7 +296,6 @@ export function useSignIn() {
 		sessionError,
 		submit,
 		restart,
-		changeAccount,
 		signOut: signOutAndReset,
 		retrySession: () => checkSession(controller.current.signal),
 		openTOTP: () => openTOTP(),

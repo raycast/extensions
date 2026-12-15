@@ -25,7 +25,6 @@ export function SignInStatus({
 
 	return (
 		<Detail
-			navigationTitle="Sign In to Ente"
 			isLoading={busy}
 			markdown={markdown}
 			metadata={
@@ -44,13 +43,13 @@ export function SignInStatus({
 							) : (
 								<Action title="Retry" icon={Icon.ArrowClockwise} onAction={onRetry} />
 							)}
+							<Action title="Back to Raycast" icon={Icon.ArrowLeft} onAction={() => popToRoot()} />
 							<Action
 								title="Sign Out"
 								icon={Icon.Logout}
 								style={Action.Style.Destructive}
 								onAction={onSignOut}
 							/>
-							<Action title="Back to Raycast" icon={Icon.ArrowLeft} onAction={() => popToRoot()} />
 						</>
 					)}
 				</ActionPanel>

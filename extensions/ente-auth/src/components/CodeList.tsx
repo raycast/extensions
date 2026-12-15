@@ -57,7 +57,6 @@ export function CodeList({ items, state, managementActions }: CodeListProps) {
 
 	return (
 		<List
-			navigationTitle={cloud && state.apiOrigin ? `Get TOTP — ${state.apiOrigin}` : "Get TOTP"}
 			isLoading={state.loading || state.status === "Syncing"}
 			searchBarPlaceholder="Search..."
 			isShowingDetail
@@ -69,7 +68,10 @@ export function CodeList({ items, state, managementActions }: CodeListProps) {
 					actions={<ActionPanel>{managementActions}</ActionPanel>}
 				/>
 			)}
-			<List.Section title={status} subtitle={cloud ? `Last sync: ${lastSync}` : undefined}>
+			<List.Section
+				title={status}
+				subtitle={cloud ? [state.apiOrigin, `Last sync: ${lastSync}`].filter(Boolean).join(" · ") : undefined}
+			>
 				{rankedItems.map((item, index) => (
 					<CodeListItem
 						key={item.id ?? index}

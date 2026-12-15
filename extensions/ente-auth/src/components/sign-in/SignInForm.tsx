@@ -23,7 +23,6 @@ export function SignInForm({ signIn }: { signIn: SignInController }) {
 		<Form
 			enableDrafts={false}
 			isLoading={busy}
-			navigationTitle="Sign In to Ente"
 			actions={
 				<ActionPanel>
 					{busy && <Action title={title} icon={Icon.Hourglass} onAction={() => undefined} />}
@@ -37,13 +36,21 @@ export function SignInForm({ signIn }: { signIn: SignInController }) {
 			) : null}
 			{step === "done" && <Form.Description text="Signed in. Select Open Get TOTP to view your codes." />}
 			{step === "email" && (
-				<Form.TextField id="email" title="Ente Email" value={email} onChange={setEmail} storeValue={false} />
+				<Form.TextField
+					id="email"
+					title="Ente Email"
+					placeholder="you@example.com"
+					value={email}
+					onChange={setEmail}
+					storeValue={false}
+				/>
 			)}
 			{step === "email-code" && (
 				<Form.PasswordField
 					id="emailCode"
 					storeValue={false}
 					title="Email Code"
+					placeholder="123456"
 					value={code}
 					onChange={setCode}
 					info="Ente requires email verification for this account. Enter the code sent to your email address."
@@ -54,6 +61,7 @@ export function SignInForm({ signIn }: { signIn: SignInController }) {
 					id="accountCode"
 					storeValue={false}
 					title="Account TOTP"
+					placeholder="123456"
 					value={code}
 					onChange={setCode}
 					info="Enter the TOTP code for your Ente account sign-in. Use your phone or another trusted device."
@@ -64,6 +72,7 @@ export function SignInForm({ signIn }: { signIn: SignInController }) {
 					id="password"
 					storeValue={false}
 					title="Ente Password"
+					placeholder="Enter your Ente password"
 					value={password}
 					onChange={setPassword}
 					info="Your password is used on this device to sign in and unlock your keys. It is not sent to Ente or saved."

@@ -1,4 +1,6 @@
 import { Alert, Toast, confirmAlert, showToast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
+import { safeMessage } from "../cloud/errors";
 
 export async function removeImportedEntries(remove: () => Promise<void> | undefined): Promise<void> {
 	if (
@@ -15,7 +17,7 @@ export async function removeImportedEntries(remove: () => Promise<void> | undefi
 	try {
 		await remove();
 		await showToast({ style: Toast.Style.Success, title: "Imported entries removed" });
-	} catch {
-		await showToast({ style: Toast.Style.Failure, title: "Imported entries could not be removed" });
+	} catch (error) {
+		await showFailureToast(new Error(safeMessage(error)), { title: "Imported entries could not be removed" });
 	}
 }

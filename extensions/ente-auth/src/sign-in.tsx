@@ -1,18 +1,25 @@
-import { Detail } from "@raycast/api";
+import { Detail, useNavigation } from "@raycast/api";
 import { PasskeySignInLimit } from "./components/sign-in/PasskeySignInLimit";
 import { SignInForm } from "./components/sign-in/SignInForm";
 import { SignInStatus } from "./components/sign-in/SignInStatus";
 import { useSignIn } from "./hooks/useSignIn";
 
 export default function Command() {
-	const signIn = useSignIn();
+	const { push, pop } = useNavigation();
+	const signIn = useSignIn((apiOrigin) => {
+		push(
+			<PasskeySignInLimit
+				apiOrigin={apiOrigin}
+				onChangeAccount={() => {
+					signIn.setEmail("");
+					pop();
+				}}
+			/>
+		);
+	});
 
 	if (signIn.step === "checking") {
-		return <Detail navigationTitle="Sign In to Ente" isLoading markdown="" />;
-	}
-
-	if (signIn.step === "passkey") {
-		return <PasskeySignInLimit onChangeAccount={signIn.changeAccount} apiOrigin={signIn.apiOrigin} />;
+		return <Detail isLoading markdown="" />;
 	}
 
 	if (signIn.step === "signed-in" || signIn.step === "session-error") {
