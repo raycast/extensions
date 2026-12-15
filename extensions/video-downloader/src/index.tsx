@@ -34,6 +34,7 @@ import {
   getytdlPath,
   getYtdlpEnv,
   getCommonArgs,
+  ytdlpDumpJson,
   copyToClipboardAction,
   describeYtdlpError,
   looksLikeFilePath,
@@ -53,7 +54,8 @@ import Installer from "./views/installer.js";
 import Updater from "./views/updater.js";
 import { getYtdlpAgeDays, isYtdlpStale } from "./lib/doctor.js";
 import { formatFormatsTable } from "./lib/format-table.js";
-import { parseVideoInfo } from "./lib/video-info.js";
+import { downloadTarget, fetchPageHtml, loadVideoInfo } from "./lib/embedded-video.js";
+import { toOutputTemplateText } from "./lib/output-name.js";
 
 const UPDATE_LIBRARIES_SHORTCUT: Keyboard.Shortcut = {
   macOS: { modifiers: ["cmd", "shift"], key: "u" },
@@ -116,8 +118,11 @@ export default function DownloadVideo() {
       setValidationError("url", undefined);
       // A dubbed download gets its own file name; otherwise yt-dlp would find the
       // original-language file already on disk and skip the download.
-      const dubSuffix = dubLanguage ? ` [${formatLanguage(dubLanguage)}]` : "";
-      const options = ["-o", path.join(downloadPath, `${video?.title || "video"} (%(id)s)${dubSuffix}.%(ext)s`)];
+      const dubSuffix = dubLanguage ? ` [${toOutputTemplateText(formatLanguage(dubLanguage))}]` : "";
+      const options = [
+        "-o",
+        path.join(downloadPath, `${toOutputTemplateText(video?.title || "video")} (%(id)s)${dubSuffix}.%(ext)s`),
+      ];
       const [downloadFormat, recodeFormat] = values.format.split("#");
 
       // `medium` ("Audio"/"Video") is derived at component scope from the selected
@@ -154,7 +159,8 @@ export default function DownloadVideo() {
       // it whether this run actually downloaded anything.
       options.push("--print", `post_process:${REAL_DOWNLOAD_MARKER}%(__real_download)s`);
 
-      const downloadArgs = [...getCommonArgs(), ...options, normalizeVideoUrl(values.url)];
+      const target = downloadTarget(video, normalizeVideoUrl(values.url));
+      const downloadArgs = [...getCommonArgs(), ...options, ...target];
       log.log("Download started", { args: downloadArgs });
       const downloadProcess = spawn(ytdlPath, downloadArgs, { env: getYtdlpEnv(ytdlPath) });
 
@@ -348,17 +354,14 @@ export default function DownloadVideo() {
       if (!url) return;
       if (!isValidUrl(url)) return;
 
-      const args = [
-        ...getCommonArgs({ throttle: true }),
-        "--no-playlist",
-        "--dump-json",
-        "--format-sort=res,ext,tbr",
-        normalizeVideoUrl(url),
-      ];
-      log.log("Fetching video info", { ytdlPath, args });
-      const result = await execa(ytdlPath, args, { env: getYtdlpEnv(ytdlPath) });
-      if (result.stderr) log.log(result.stderr);
-      const data = parseVideoInfo(result.stdout);
+      const data = await loadVideoInfo(normalizeVideoUrl(url), {
+        dumpJson: ytdlpDumpJson(ytdlPath, (message, ...data) => log.log(message, ...data)),
+        fetchHtml: async (pageUrl) => {
+          log.log("No video found by yt-dlp; looking for one embedded in the page", { pageUrl });
+          return fetchPageHtml(pageUrl);
+        },
+      });
+      if (data.mediaUrl) log.log("Using the stream embedded in the page", { mediaUrl: data.mediaUrl });
       logFormats(data);
 
       return { ...data, title: sanitizeVideoTitle(data.title), sourceUrl: url };

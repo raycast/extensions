@@ -100,7 +100,7 @@ export function isYtdlpStale(ageDays: number | undefined): boolean {
   return ageDays !== undefined && ageDays > STALE_YTDLP_DAYS;
 }
 
-function lastErrorLine(lines: string[]): string | undefined {
+export function lastErrorLine(lines: string[]): string | undefined {
   return lines.filter((line) => line.trim().startsWith("ERROR:")).at(-1);
 }
 

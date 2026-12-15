@@ -7,6 +7,8 @@ import { execSync } from "child_process";
 import { homedir } from "os";
 import { delimiter, dirname } from "path";
 import { isOutdatedYtdlpError } from "./lib/doctor.js";
+import { isNoVideoOnPage, type VideoInfoSources } from "./lib/embedded-video.js";
+import { execa } from "execa";
 
 export const isWindows = process.platform === "win32";
 export const isMac = process.platform === "darwin";
@@ -89,6 +91,17 @@ export function describeYtdlpError(error: unknown): FriendlyError {
     return {
       title: "Not a Video Link",
       message: "Paste the link to a video page, starting with https://.",
+      retryable: false,
+    };
+  }
+  // yt-dlp read the page with its generic extractor and found no video, and
+  // none of the streams embedded in the page worked either (see loadVideoInfo).
+  // yt-dlp says "Unsupported URL" for most such pages, which reads as a
+  // problem with the site rather than with the page.
+  if (isNoVideoOnPage(stderr)) {
+    return {
+      title: "No Video Found",
+      message: "Video Downloader couldn't find a video it can download on this page.",
       retryable: false,
     };
   }
@@ -623,4 +636,25 @@ export function sanitizeVideoTitle(name: string): string {
   }
 
   return safe.trim() || "untitled";
+}
+
+// Runs yt-dlp --dump-json for loadVideoInfo, logging each run when given a log.
+export function ytdlpDumpJson(
+  ytdlPath: string,
+  log?: (message: string, ...data: unknown[]) => void,
+): VideoInfoSources["dumpJson"] {
+  return async (target, referer) => {
+    const args = [
+      ...getCommonArgs({ throttle: true }),
+      "--no-playlist",
+      "--dump-json",
+      "--format-sort=res,ext,tbr",
+      ...(referer ? ["--referer", referer] : []),
+      target,
+    ];
+    log?.("Fetching video info", { ytdlPath, args });
+    const result = await execa(ytdlPath, args, { env: getYtdlpEnv(ytdlPath) });
+    if (result.stderr) log?.(result.stderr);
+    return result.stdout;
+  };
 }

@@ -256,6 +256,7 @@
     "@types/validator": "^13.15.11",
     "date-fns": "^4.4.0",
     "execa": "^10.2.1",
+    "parse5": "^8.1.1",
     "srt-parser-2": "^1.2.3",
     "validator": "^13.15.35"
   },
