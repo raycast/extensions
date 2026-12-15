@@ -411,6 +411,7 @@ export async function fetchRegistrySearch(options: {
   limit?: number;
   offset?: number;
   searchUrl?: string;
+  signal?: AbortSignal;
   fetchFn?: FetchLike;
 }): Promise<ParsedRegistrySearch> {
   const fetchFn = options.fetchFn ?? fetch;
@@ -428,6 +429,7 @@ export async function fetchRegistrySearch(options: {
     searchUrl: options.searchUrl,
   });
   const response = await fetchFn(requestUrl, {
+    ...(options.signal ? { signal: options.signal } : {}),
     headers: { accept: "application/json" },
   });
   if (!response.ok) {
