@@ -1,4 +1,4 @@
-import { OAuth } from "@raycast/api";
+import { Cache, OAuth } from "@raycast/api";
 import { OAuthService } from "@raycast/utils";
 import { apiUrl, getWebUrl } from "./urls";
 
@@ -21,4 +21,12 @@ export const oauthService = new OAuthService({
 
 export async function removeLocalTokens() {
   await client.removeTokens();
+
+  new Cache().clear();
+}
+
+export async function getStoredToken() {
+  const tokens = await client.getTokens();
+
+  return tokens?.accessToken;
 }
