@@ -8,19 +8,6 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
-    name: "toolbridge-mcp-connector-check",
-    title: "ToolBridge MCP Connector Check",
-    description:
-      "Diagnose remote MCP connection failures in Claude and ChatGPT. Check DNS, OAuth discovery, PKCE, and registration settings. Free, with no sign-in.",
-    icon: "https://toolbridge.cloud/icon.svg",
-    homepage: "https://toolbridge.cloud/mcp-check",
-    remoteUrl: "https://toolbridge.cloud/v1/public/mcp-check/mcp",
-    configuration: {
-      command: "npx",
-      args: ["-y", "mcp-remote", "https://toolbridge.cloud/v1/public/mcp-check/mcp"],
-    },
-  },
-  {
     name: "schedurly",
     title: "Schedurly",
     description:
@@ -6684,6 +6671,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://mcp.toolboxpod.com/mcp"],
     },
     remoteUrl: "https://mcp.toolboxpod.com/mcp",
+  },
+  {
+    name: "toolbridge-mcp-connector-check",
+    title: "ToolBridge MCP Connector Check",
+    description:
+      "Diagnose remote MCP connection failures in Claude and ChatGPT. Check DNS, OAuth discovery, PKCE, and registration settings. Free, with no sign-in.",
+    icon: "https://toolbridge.cloud/icon.svg",
+    homepage: "https://toolbridge.cloud/mcp-check",
+    remoteUrl: "https://toolbridge.cloud/v1/public/mcp-check/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://toolbridge.cloud/v1/public/mcp-check/mcp"],
+    },
   },
   {
     name: "topxai-models",
