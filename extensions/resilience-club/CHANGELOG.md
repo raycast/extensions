@@ -1,6 +1,6 @@
 # Resilience Club Changelog
 
-## [Menu Bar, Quick Actions and AI Tools] - {PR_MERGE_DATE}
+## [Menu Bar, Quick Actions and AI Tools] - 2026-12-15
 
 - Add the Menu Bar Today command: what is left for today, in the menu bar.
 - Add AI tools to read today's habits and tasks, create a task and check things off with Raycast AI.
