@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Color, Icon, LaunchType, Widget, launchCommand } from "@raycast/api";
 import { Notice, WhatsWrong } from "../lib/types";
-import { openVitals } from "../lib/vitals";
+import { formatHours, formatMemory, openVitals } from "../lib/vitals";
 import { emptyFor, useLive } from "../lib/widget";
 
 /** Where each kind of notice is dealt with. */
@@ -27,7 +27,28 @@ function place(notice: Notice): { title: string; icon: Icon; run: () => void } {
 export default function WhatsWrongWidget() {
   const { data, error, isLoading } = useLive<WhatsWrong>(["whats-wrong"], 10_000);
   const empty = !data ? emptyFor(error) : { title: "Nothing needs your attention", subtitle: "Vitals keeps watching" };
-  const noticed = (data?.noticed ?? []).filter((n) => n.still_happening !== false).slice(0, 12);
+  const current = (data?.noticed ?? []).filter((n) => n.still_happening !== false);
+  // Idle servers and apps keeping the Mac awake are answers of their own: shown even when no notice names them yet.
+  const extra: Notice[] = [];
+  const idle = data?.idle_servers ?? [];
+  if (idle.length && !current.some((n) => n.kind === "idle_servers")) {
+    const held = idle.reduce((sum, s) => sum + (s.memory_mb ?? 0), 0);
+    extra.push({
+      kind: "idle_servers",
+      what: `${idle.length} dev ${idle.length === 1 ? "server is" : "servers are"} idle`,
+      currently: `${formatMemory(held)} held`,
+    });
+  }
+  if (!current.some((n) => /awake/i.test(n.kind ?? ""))) {
+    for (const awake of data?.keeping_mac_awake ?? []) {
+      extra.push({
+        kind: "keeping_awake",
+        what: `${awake.app} is keeping the Mac awake`,
+        currently: awake.held_minutes !== undefined ? `for ${formatHours(awake.held_minutes / 60)}` : undefined,
+      });
+    }
+  }
+  const noticed = [...current, ...extra].slice(0, 12);
   return (
     <Widget.List
       isLoading={isLoading}

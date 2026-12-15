@@ -8,11 +8,7 @@ import { emptyFor, useLive } from "../lib/widget";
 export default function BatteryWidget() {
   const { data: s, error, isLoading } = useLive<Status>(["status", "battery", "power"], 5_000);
   const b = s?.battery;
-  const empty = !s
-    ? emptyFor(error)
-    : !b
-      ? { title: "No battery", subtitle: "This Mac runs on mains power" }
-      : undefined;
+  const empty = (!s && emptyFor(error)) || { title: "No battery", subtitle: "This Mac runs on mains power" };
   const stale = Boolean(error && s);
   const actions = (
     <ActionPanel>
@@ -35,7 +31,7 @@ export default function BatteryWidget() {
           : tint("battery");
   return (
     <Widget.Stats isLoading={isLoading} actions={actions}>
-      {empty && <Widget.EmptyState title={empty.title} subtitle={empty.subtitle} />}
+      <Widget.EmptyState title={empty.title} subtitle={empty.subtitle} />
       {charge !== undefined && (
         <Widget.Stats.Item
           id="charge"

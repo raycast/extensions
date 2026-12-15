@@ -9,7 +9,12 @@ export default function NetworkWidget() {
   const speeds = useLive<Status>(["status", "network"], 3_000);
   const address = useLive<Network>(["network"], 60_000);
   const n = speeds.data?.network;
-  const empty = !speeds.data ? emptyFor(speeds.error) : undefined;
+  const empty = (!speeds.data && emptyFor(speeds.error)) || {
+    title: "No network readings yet",
+    subtitle: "Vitals is starting up",
+  };
+  const speedsStale = Boolean(speeds.error && speeds.data);
+  const addressStale = Boolean(address.error && address.data);
   const ip = address.data?.ip_address;
   const copy = async () => {
     if (!ip) return;
@@ -28,14 +33,16 @@ export default function NetworkWidget() {
     </ActionPanel>
   );
   return (
-    <Widget.Stats isLoading={speeds.isLoading} actions={actions}>
-      {empty && <Widget.EmptyState title={empty.title} subtitle={empty.subtitle} />}
+    <Widget.Stats isLoading={speeds.isLoading || address.isLoading} actions={actions}>
+      <Widget.EmptyState title={empty.title} subtitle={empty.subtitle} />
       {n && (
         <Widget.Stats.Item
           id="down"
           title="Download"
           value={formatRate(n.download_mb_per_s)}
           color={tint("network")}
+          isStale={speedsStale}
+          tooltip={speedsStale ? speeds.error?.message : undefined}
           actions={actions}
         />
       )}
@@ -45,15 +52,23 @@ export default function NetworkWidget() {
           title="Upload"
           value={formatRate(n.upload_mb_per_s)}
           color={tint("network")}
+          isStale={speedsStale}
+          tooltip={speedsStale ? speeds.error?.message : undefined}
           actions={actions}
         />
+      )}
+      {!ip && address.error && (
+        <Widget.Stats.Item id="ip-error" title="IP address" value="–" isStale tooltip={address.error.message} />
       )}
       {ip && (
         <Widget.Stats.Item
           id="ip"
           title={address.data?.connection ?? "IP address"}
           value={ip}
-          tooltip={address.data?.router ? `Router ${address.data.router}` : undefined}
+          isStale={addressStale}
+          tooltip={
+            addressStale ? address.error?.message : address.data?.router ? `Router ${address.data.router}` : undefined
+          }
           actions={
             <ActionPanel>
               <Action title="Copy IP Address" icon={Icon.Clipboard} onAction={copy} />

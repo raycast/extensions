@@ -4,10 +4,10 @@ import { Status } from "../lib/types";
 import { formatHours, openVitals } from "../lib/vitals";
 import { emptyFor, useLive } from "../lib/widget";
 
-/** CPU, memory, disk and battery as Stats: a value each, and the rings side by side in Vitals' colours. */
+/** CPU, memory, disk and battery as Stats: a value each, and the rings side by side in Vitals' colors. */
 export default function MacAtAGlance() {
   const { data: s, error, isLoading } = useLive<Status>(["status"], 3_000);
-  const empty = !s ? emptyFor(error) : undefined;
+  const empty = (!s && emptyFor(error)) || { title: "No readings yet", subtitle: "Vitals is starting up" };
   const stale = Boolean(error && s);
   const open = (tab: string) => (
     <ActionPanel>
@@ -28,7 +28,7 @@ export default function MacAtAGlance() {
   const batteryLow = battery?.percent !== undefined && battery.percent <= 20 && !battery.plugged_in;
   return (
     <Widget.Stats isLoading={isLoading} actions={open("overview")}>
-      {empty && <Widget.EmptyState title={empty.title} subtitle={empty.subtitle} />}
+      <Widget.EmptyState title={empty.title} subtitle={empty.subtitle} />
       {cpu !== undefined && (
         <Widget.Stats.Item
           id="cpu"

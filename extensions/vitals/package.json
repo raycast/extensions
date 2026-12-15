@@ -156,7 +156,7 @@
     {
       "name": "mac-at-a-glance",
       "title": "Mac at a Glance",
-      "description": "CPU, memory, free disk space and battery, each with its ring in Vitals' colours, live while Raycast is open.",
+      "description": "CPU, memory, free disk space and battery, each with its ring in Vitals' colors, live while Raycast is open.",
       "interval": "5m"
     },
     {

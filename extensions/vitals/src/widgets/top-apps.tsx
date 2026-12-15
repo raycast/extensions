@@ -14,7 +14,8 @@ const FIGURES: Record<Metric, (app: AppSummary) => string> = {
 
 /** The six apps using the most, each with its helpers counted in, in the ranking chosen in the widget's settings. */
 export default function TopAppsWidget() {
-  const { by = "cpu" } = getPreferenceValues<{ by?: Metric }>();
+  const chosen = getPreferenceValues<Preferences.Widgets.TopApps>().by;
+  const by: Metric = chosen in FIGURES ? chosen : "cpu";
   const { data, error, isLoading } = useLive<TopApps>(["top", by, "6"], 3_000);
   const empty = !data ? emptyFor(error) : undefined;
   const command = () => launchCommand({ name: "top-apps", type: LaunchType.UserInitiated, context: { by } });

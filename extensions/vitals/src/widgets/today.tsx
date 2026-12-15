@@ -9,7 +9,10 @@ export default function Today() {
   const history = useLive<History>(["history", "day"], 300_000);
   const now = useLive<Status>(["status"], 5_000);
   const timeline = history.data?.timeline ?? [];
-  const empty = !history.data ? emptyFor(history.error) : undefined;
+  const empty = (!history.data && emptyFor(history.error)) || {
+    title: "No history yet today",
+    subtitle: "Vitals keeps a reading every five minutes",
+  };
   const start = startOfToday();
   const end = Date.now();
   const points = (pick: (h: (typeof timeline)[number]) => number | undefined) =>
@@ -22,8 +25,8 @@ export default function Today() {
   );
   const s = now.data;
   return (
-    <Widget.Charts isLoading={history.isLoading} actions={actions("overview")}>
-      {empty && <Widget.EmptyState title={empty.title} subtitle={empty.subtitle} />}
+    <Widget.Charts isLoading={history.isLoading || now.isLoading} actions={actions("overview")}>
+      <Widget.EmptyState title={empty.title} subtitle={empty.subtitle} />
       {timeline.length > 0 && (
         <Widget.Charts.Item
           id="cpu"

@@ -10,10 +10,15 @@ export default function DevServersWidget() {
   const empty = !data
     ? emptyFor(error)
     : { title: "No dev servers running", subtitle: "Projects with a port open show here" };
-  const idle = new Map((data?.idle_servers ?? []).map((s) => [s.project ?? s.path ?? s.name, s]));
+  // An idle server belongs to the project whose folder it runs in: matched by path, then by name.
+  const idleServers = data?.idle_servers ?? [];
+  const idleFor = (p: { path: string; name: string }) =>
+    idleServers.find((s) => s.path === p.path) ?? idleServers.find((s) => s.project === p.name);
   const projects = (data?.projects ?? [])
     .filter((p) => p.ports?.length)
-    .sort((a, b) => Number(idle.has(b.name)) - Number(idle.has(a.name)) || (b.memory_mb ?? 0) - (a.memory_mb ?? 0))
+    .sort(
+      (a, b) => Number(Boolean(idleFor(b))) - Number(Boolean(idleFor(a))) || (b.memory_mb ?? 0) - (a.memory_mb ?? 0),
+    )
     .slice(0, 12);
   const command = () => launchCommand({ name: "dev-servers", type: LaunchType.UserInitiated });
   return (
@@ -29,7 +34,7 @@ export default function DevServersWidget() {
     >
       <Widget.EmptyState title={empty?.title ?? "No dev servers running"} subtitle={empty?.subtitle} />
       {projects.map((p) => {
-        const quiet = idle.get(p.name);
+        const quiet = idleFor(p);
         const port = p.ports?.[0];
         return (
           <Widget.List.Item

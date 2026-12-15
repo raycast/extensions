@@ -8,11 +8,10 @@ import { emptyFor, heatColor, useLive } from "../lib/widget";
 /** Temperatures and fans as dials: how hot each part is, and how fast each fan spins of its most. */
 export default function Sensors() {
   const { data: s, error, isLoading } = useLive<Status>(["status"], 3_000);
-  const empty = !s
-    ? emptyFor(error)
-    : !s.temperatures && !s.fans?.length
-      ? { title: "No sensors to read", subtitle: "Turn on Full System Metrics in Vitals" }
-      : undefined;
+  const empty = (!s && emptyFor(error)) || {
+    title: "No sensors to read",
+    subtitle: "Turn on Full System Metrics in Vitals",
+  };
   const stale = Boolean(error && s);
   const fans = async (words: string[], said: string) => {
     try {
@@ -53,20 +52,18 @@ export default function Sensors() {
     );
   return (
     <Widget.Gauges isLoading={isLoading} variant={Widget.Gauges.Variant.Dial} actions={actions}>
-      {empty && <Widget.EmptyState title={empty.title} subtitle={empty.subtitle} />}
+      <Widget.EmptyState title={empty.title} subtitle={empty.subtitle} />
       {heat("cpu", "CPU", t?.cpu_c)}
       {heat("gpu", "GPU", t?.gpu_c)}
       {(s?.fans ?? []).map((fan, index) => (
         <Widget.Gauges.Item
           key={`fan-${index}`}
-          id={`fan-${index}`}
           title={(s?.fans?.length ?? 0) > 1 ? `Fan ${index + 1}` : "Fan"}
           value={fan.rpm ? `${(fan.rpm / 1000).toFixed(1)}k` : "Off"}
           subtitle={`${fan.rpm ?? 0} of ${fan.maximum_rpm ?? "–"} rpm · ${s?.fan_control?.mode ?? "automatic"}`}
           fraction={fan.maximum_rpm ? Math.min(1, (fan.rpm ?? 0) / fan.maximum_rpm) : 0}
           color={tint("fans")}
           isStale={stale}
-          actions={actions}
         />
       ))}
       {heat("hottest", "Hottest", t?.hottest_c !== t?.cpu_c && t?.hottest_c !== t?.gpu_c ? t?.hottest_c : undefined)}

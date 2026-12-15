@@ -48,7 +48,7 @@ export function emptyFor(error?: Error): { title: string; subtitle?: string } | 
   return { title: "Vitals isn't answering", subtitle: error.message };
 }
 
-/** A temperature's colour: Vitals' own below 85 °C, orange from 85, red from 95. */
+/** A temperature's color: Vitals' own below 85 °C, orange from 85, red from 95. */
 export function heatColor(celsius: number | undefined, normal: string): string | Color {
   if (celsius === undefined) return normal;
   if (celsius >= 95) return Color.Red;
