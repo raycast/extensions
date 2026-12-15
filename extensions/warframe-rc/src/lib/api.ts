@@ -3,10 +3,6 @@ import type { ArchonHunt, Fissure, Invasion, OpenWorldCycle, Platform, Sortie, W
 
 export const API_BASE = "https://api.warframestat.us";
 
-interface Preferences {
-  platform: Platform;
-}
-
 export function getPlatform(): Platform {
   const { platform } = getPreferenceValues<Preferences>();
   return platform || "pc";

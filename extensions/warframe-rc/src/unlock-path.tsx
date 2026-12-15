@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
+import { Action, ActionPanel, Alert, Color, confirmAlert, Icon, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useEffect, useMemo, useState } from "react";
 import type { UnlockKind, UnlockNode } from "./data/unlock-paths";
@@ -148,8 +148,8 @@ function UnlockPathChecklist({
   const plainPath = unlockPathPlainText(path);
 
   async function commitProgress(next: UnlockProgressMap) {
-    setLocalProgress(next);
     await setProgress(next);
+    setLocalProgress(next);
   }
 
   async function toggleStep(id: string) {
@@ -307,7 +307,20 @@ export default function Command() {
                       title="Clear All Saved Progress"
                       icon={Icon.Trash}
                       style={Action.Style.Destructive}
-                      onAction={() => clearProgress()}
+                      onAction={async () => {
+                        if (
+                          await confirmAlert({
+                            title: "Clear All Saved Progress?",
+                            message: "This removes completion progress for every unlock path. This cannot be undone.",
+                            primaryAction: {
+                              title: "Clear All Progress",
+                              style: Alert.ActionStyle.Destructive,
+                            },
+                          })
+                        ) {
+                          await clearProgress();
+                        }
+                      }}
                     />
                   </ActionPanel>
                 }

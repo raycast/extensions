@@ -66,7 +66,7 @@ interface MarketApiTopOrders {
   buy?: MarketApiOrder[];
 }
 
-function marketHeaders(platform?: MarketPlatform): HeadersInit {
+function marketHeaders(platform?: MarketPlatform): Record<string, string> {
   return {
     Accept: "application/json",
     Language: "en",
@@ -295,7 +295,7 @@ async function fetchMarketCatalog(): Promise<MarketItem[]> {
   const items = payload.data ?? [];
 
   return items
-    .map((item) => {
+    .map((item): MarketItem | null => {
       const en = item.i18n?.en;
       const name = en?.name?.trim();
       if (!name || !item.slug) {
@@ -318,7 +318,7 @@ async function fetchMarketCatalog(): Promise<MarketItem[]> {
         maxRank: typeof item.maxRank === "number" ? item.maxRank : undefined,
         category: meta.category,
         type: meta.type,
-      } satisfies MarketItem;
+      };
     })
     .filter((item): item is MarketItem => item !== null);
 }

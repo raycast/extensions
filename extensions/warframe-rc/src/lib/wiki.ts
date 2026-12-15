@@ -84,7 +84,8 @@ export function parseWikiShopInfo(wikitext: string): WikiShopInfo {
   );
   if (bundleMatch) {
     info.bundleName = bundleMatch[1].trim();
-    info.bundleCost = firstNumber(bundleMatch);
+    const bundleCost = Number(bundleMatch[2]);
+    info.bundleCost = Number.isFinite(bundleCost) ? bundleCost : undefined;
   }
 
   return info;

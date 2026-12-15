@@ -28,18 +28,21 @@ export function cdnImageUrl(imageName: string | undefined | null): string | unde
   return `${CDN_BASE}/${trimmed.replace(/^\//, "")}`;
 }
 
-export function imageSource(imageName: string | undefined | null, fallback: Image.Source = Icon.Image): Image.Source {
+export function imageSource(
+  imageName: string | undefined | null,
+  fallback: Image.ImageLike = Icon.Image,
+): Image.ImageLike {
   return cdnImageUrl(imageName) ?? fallback;
 }
 
 export function itemImageSource(
   item: { imageName?: string } | undefined | null,
-  fallback: Image.Source = Icon.Image,
-): Image.Source {
+  fallback: Image.ImageLike = Icon.Image,
+): Image.ImageLike {
   return imageSource(item?.imageName, fallback);
 }
 
-export function fissureTierImageSource(tier: string | undefined, isHard = false): Image.Source {
+export function fissureTierImageSource(tier: string | undefined, isHard = false): Image.ImageLike {
   if (!tier) {
     return isHard ? Icon.Bolt : Icon.Circle;
   }

@@ -1,5 +1,4 @@
-import { LocalStorage } from "@raycast/api";
-import { useCallback, useEffect, useState } from "react";
+import { useLocalStorage } from "@raycast/utils";
 
 /** LocalStorage key for completed unlock-graph node ids. */
 export const UNLOCK_PROGRESS_STORAGE_KEY = "unlock-path-completed";
@@ -47,58 +46,21 @@ export function progressLabel(done: number, total: number): string {
   return `${done}/${total}`;
 }
 
-async function readProgress(): Promise<UnlockProgressMap> {
-  const raw = await LocalStorage.getItem(UNLOCK_PROGRESS_STORAGE_KEY);
-  if (typeof raw !== "string" || !raw) {
-    return {};
-  }
-  try {
-    const parsed = JSON.parse(raw) as unknown;
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return {};
-    }
-    return parsed as UnlockProgressMap;
-  } catch {
-    return {};
-  }
-}
-
-async function writeProgress(progress: UnlockProgressMap): Promise<void> {
-  await LocalStorage.setItem(UNLOCK_PROGRESS_STORAGE_KEY, JSON.stringify(progress));
-}
-
 /**
- * Optimistic progress store. Updates React state immediately, then persists.
- * Prefer one shared instance in the root command and pass setters into pushed views
+ * Shared unlock progress store backed by `useLocalStorage`.
+ * Prefer one instance in the root command and pass setters into pushed views
  * so destination counts stay in sync.
  */
 export function useUnlockProgress() {
-  const [progress, setProgressState] = useState<UnlockProgressMap>({});
-  const [isLoading, setIsLoading] = useState(true);
+  const { value, setValue, removeValue, isLoading } = useLocalStorage<UnlockProgressMap>(
+    UNLOCK_PROGRESS_STORAGE_KEY,
+    {},
+  );
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const stored = await readProgress();
-      if (!cancelled) {
-        setProgressState(stored);
-        setIsLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const setProgress = useCallback(async (next: UnlockProgressMap) => {
-    setProgressState(next);
-    await writeProgress(next);
-  }, []);
-
-  const clearProgress = useCallback(async () => {
-    setProgressState({});
-    await LocalStorage.removeItem(UNLOCK_PROGRESS_STORAGE_KEY);
-  }, []);
-
-  return { progress, setProgress, clearProgress, isLoading };
+  return {
+    progress: value ?? {},
+    setProgress: setValue,
+    clearProgress: removeValue,
+    isLoading,
+  };
 }

@@ -39,8 +39,8 @@ function ComponentsBrowser({ item }: { item: WarframeItem }) {
 
             return (
               <List.Item
-                key={component.uniqueName || `${component.name}-${index}`}
-                id={component.uniqueName || `component-${index}`}
+                key={`${component.uniqueName || component.name}-${index}`}
+                id={`${component.uniqueName || component.name}-${index}`}
                 title={component.name}
                 subtitle={countLabel}
                 icon={itemImageSource(component, Icon.Box)}
