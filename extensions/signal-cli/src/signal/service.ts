@@ -25,6 +25,10 @@ function isAlive(pid: number): boolean {
   }
 }
 
+function toError(err: unknown): Error {
+  return err instanceof Error ? err : new Error(String(err));
+}
+
 function readPid(file: string): number {
   try {
     return Number(readFileSync(file, "utf8")) || 0;
@@ -216,7 +220,10 @@ export class SignalService {
     if (this.options.offline) return { ran: true, received: 0 };
     if (!this.acquireLock()) return { ran: false, received: 0 };
     let received = 0;
-    let failure: Error | undefined;
+    // Reported once the rest of the sync has run: a message that can't be stored or deleted for a while
+    // must not hold up receipts and contact refreshes on every sync until then.
+    const errors: Error[] = [];
+    let aborted = false;
     try {
       const retries = new Set<string>(); // written by this sync: retried by the next one, not again now
       const before = this.ingestSpool(retries);
@@ -243,24 +250,35 @@ export class SignalService {
       if (received > 0) this.store.setMeta("lastEventAt", String(Date.now()));
       const failed = before.failed + after.failed;
       if (failed > 0) {
-        throw new Error(
-          `${failed} received message${failed === 1 ? "" : "s"} could not be stored (${before.error ?? after.error}). ` +
-            "They are kept and retried with the next sync.",
+        errors.push(
+          new Error(
+            `${failed} received message${failed === 1 ? "" : "s"} could not be stored (${before.error ?? after.error}). ` +
+              "They are kept and retried with the next sync.",
+          ),
         );
       }
     } catch (err) {
-      failure = err instanceof Error ? err : new Error(String(err));
+      // Receiving failed (offline, outdated signal-cli): the steps below would fail the same way.
+      aborted = true;
+      errors.push(toError(err));
     } finally {
-      // Also when receiving failed (offline, outdated signal-cli): expired messages must not outlive their timer.
+      // Also when receiving failed: expired messages must not outlive their timer.
       const purgeError = this.purge();
       this.releaseLock();
-      if (purgeError && failure) failure.message += ` ${purgeError.message}`;
-      else failure ??= purgeError;
+      if (purgeError) errors.push(purgeError);
     }
-    this.store.setMeta("lastSyncError", failure?.message ?? "");
-    if (failure) throw failure;
+    this.store.setMeta("lastSyncError", errors.map((e) => e.message).join(" "));
+    if (!aborted) await this.afterReceive(errors);
+    if (errors.length > 0) {
+      const [first, ...rest] = errors;
+      for (const e of rest) first.message += ` ${e.message}`;
+      throw first;
+    }
+    return { ran: true, received };
+  }
 
-    // Outside the lock: these don't receive messages, and the next sync shouldn't wait for them.
+  /** Sends queued receipts and keeps contacts current. Runs outside the lock: the next sync needn't wait. */
+  private async afterReceive(errors: Error[]): Promise<void> {
     await this.flushReceipts().catch(() => undefined); // failed receipts stay queued
     try {
       if (!this.store.getMeta("initialSyncRequested")) {
@@ -271,10 +289,9 @@ export class SignalService {
         await this.refreshContacts();
       }
     } catch (err) {
-      this.store.setMeta("lastSyncError", (err as Error).message);
-      throw err;
+      errors.push(toError(err));
+      this.store.setMeta("lastSyncError", errors.map((e) => e.message).join(" "));
     }
-    return { ran: true, received };
   }
 
   /**
