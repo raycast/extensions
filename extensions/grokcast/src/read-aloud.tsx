@@ -1,14 +1,10 @@
-import { Clipboard, closeMainWindow, getSelectedText, showHUD, showToast, Toast, type LaunchProps } from "@raycast/api"
+import { Clipboard, closeMainWindow, getSelectedText, showHUD, type LaunchProps } from "@raycast/api"
+import { showFailureToast } from "@raycast/utils"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import { GrokRuntime } from "./lib/grok.ts"
 import { firstText, readAloud, ReadAloudResult } from "./lib/read-aloud.ts"
 import { signIn as openSignIn } from "./components/launch.tsx"
-
-/** Raycast passes an empty string when the optional argument is left empty. */
-interface ReadAloudArguments {
-  readonly text: string
-}
 
 const fromArgument = (text: string) => Effect.succeed(Option.some(text))
 
@@ -30,18 +26,17 @@ const hud = (title: string) => ui(() => showHUD(title))
 
 const signIn = ui(openSignIn)
 
-const failure = (message: string) =>
-  ui(() => showToast({ style: Toast.Style.Failure, title: "Could Not Read Aloud", message }))
+const failure = (message: string) => ui(() => showFailureToast(new Error(message), { title: "Could Not Read Aloud" }))
 
 /**
  * Reads the argument, the selected text, or the clipboard aloud in the background.
  * Run it again while it reads to stop.
  */
-export default async function ReadAloud(props: LaunchProps<{ arguments: ReadAloudArguments }>) {
+export default async function ReadAloud(props: LaunchProps<{ arguments: Arguments.ReadAloud }>) {
   await closeMainWindow()
   await GrokRuntime.runPromise(
     readAloud(
-      firstText([fromArgument(props.arguments.text), fromSelection, fromClipboard]),
+      firstText([fromArgument(props.arguments.text ?? ""), fromSelection, fromClipboard]),
       hud("Getting Speech from Grok…"),
     ).pipe(
       Effect.flatMap(

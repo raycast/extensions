@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@raycast/api": "2.10.1",
+    "@raycast/utils": "2.2.7",
     "@xai-official/sdk": "0.2.5",
     "effect": "4.0.6",
     "ws": "8.22.0"
