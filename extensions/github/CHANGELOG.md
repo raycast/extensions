@@ -1,6 +1,6 @@
 # GitHub Changelog
 
-## [My Pull Requests Widget Repository Filter] - {PR_MERGE_DATE}
+## [My Pull Requests Widget Repository Filter] - 2026-12-15
 
 - The My Pull Requests widget respects Repository Filter Mode and Repository List, the same preferences the My Pull Requests command and menu bar already use.
 
