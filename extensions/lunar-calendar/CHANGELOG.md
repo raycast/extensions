@@ -1,6 +1,6 @@
 # Chinese Lunar Calendar Changelog
 
-## [Changed] - [PRE-DATE]
+## [Changed] - {PR_MERGE_DATE}
 
 - Show every festival from the lunar calendar library instead of a hardcoded whitelist (e.g. Valentine's Day, Longtaitou, Mother's Day, Christmas)
 - Show multiple festivals on the same day together and keep long festival labels inside the calendar cell
