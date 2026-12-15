@@ -1,17 +1,6 @@
-import { Application, environment, getPreferenceValues, open } from "@raycast/api";
+import { environment, getPreferenceValues, open } from "@raycast/api";
 import { BuiltIndex, IndexOptions, buildIndex, expandHome, saveIndex } from "./indexer";
-import { IGNORE_FILE } from "./store";
-
-interface Preferences {
-  searchRoots: string;
-  maxDepth: string;
-  includeHidden: boolean;
-  respectGitignore: boolean;
-  useZoxide: boolean;
-  terminalApp?: Application;
-  editorApp?: Application;
-  primaryAction: "finder" | "terminal" | "editor";
-}
+import { IGNORE_FILE, loadExcluded } from "./store";
 
 export function prefs(): Preferences {
   return getPreferenceValues<Preferences>();
@@ -35,13 +24,24 @@ export function indexOptions(): IndexOptions {
     respectGitignore: p.respectGitignore ?? false,
     useZoxide: p.useZoxide ?? true,
     ignoreFile: IGNORE_FILE,
+    excluded: loadExcluded(),
   };
 }
 
-export async function rebuildIndex(): Promise<BuiltIndex> {
-  const built = await buildIndex(indexOptions());
-  await saveIndex(DATA_DIR, built);
-  return built;
+let inFlight: Promise<BuiltIndex> | undefined;
+
+/** Rebuild and save the index. Calls made while a rebuild is running share it instead of starting another. */
+export function rebuildIndex(): Promise<BuiltIndex> {
+  if (!inFlight) {
+    inFlight = (async () => {
+      const built = await buildIndex(indexOptions());
+      await saveIndex(DATA_DIR, built);
+      return built;
+    })().finally(() => {
+      inFlight = undefined;
+    });
+  }
+  return inFlight;
 }
 
 const WARP_IDS = ["dev.warp.Warp-Stable", "dev.warp.Warp", "dev.warp.Warp-Preview"];
@@ -57,8 +57,7 @@ export async function openInTerminal(path: string): Promise<void> {
 }
 
 export async function openInEditor(path: string): Promise<void> {
-  const app = prefs().editorApp;
-  await open(path, app ?? "com.microsoft.VSCode");
+  await open(path, prefs().editorApp ?? "com.microsoft.VSCode");
 }
 
 export async function openInFinder(path: string): Promise<void> {

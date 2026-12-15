@@ -46,6 +46,17 @@ export function scoreToken(token: string, lower: string, original: string): numb
   return subsequenceScore(token, lower, original);
 }
 
+/** True when token[from..] appears in order in lower[start..]. */
+function fits(token: string, from: number, lower: string, start: number): boolean {
+  let pos = start;
+  for (let i = from; i < token.length; i++) {
+    pos = lower.indexOf(token[i], pos);
+    if (pos === -1) return false;
+    pos++;
+  }
+  return true;
+}
+
 /** Subsequence match; prefers word starts and consecutive runs. 0–450, or -1. */
 export function subsequenceScore(token: string, lower: string, original: string): number {
   if (token.length > lower.length) return -1;
@@ -62,12 +73,13 @@ export function subsequenceScore(token: string, lower: string, original: string)
   let prevMatch = -2;
   for (let i = 0; i < token.length; i++) {
     const ch = token[i];
-    // Prefer the next word start that carries this character, if it does not skip a nearer consecutive hit.
+    // Prefer the next word start that carries this character, if it does not skip a nearer consecutive hit
+    // and the rest of the token still fits after it (otherwise keep the nearer hit so the match is not lost).
     let hit = lower.indexOf(ch, pos);
-    if (hit !== prevMatch + 1) {
+    if (hit !== -1 && hit !== prevMatch + 1) {
       for (let j = hit; j !== -1; j = lower.indexOf(ch, j + 1)) {
         if (starts.has(j)) {
-          hit = j;
+          if (fits(token, i + 1, lower, j + 1)) hit = j;
           break;
         }
       }

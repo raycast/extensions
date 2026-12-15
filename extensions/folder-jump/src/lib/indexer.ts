@@ -1,12 +1,13 @@
 import { execFile } from "child_process";
-import { existsSync, promises as fs, readFileSync, realpathSync } from "fs";
+import { closeSync, existsSync, promises as fs, openSync, readFileSync, readSync, realpathSync, statSync } from "fs";
 import ignore, { Ignore } from "ignore";
 import { homedir } from "os";
 import { basename, join, relative, sep } from "path";
 import { DEFAULT_IGNORE, PROJECT_MARKERS, README_NAMES } from "./defaults";
 import { FolderEntry, IndexMeta } from "./types";
 
-export const INDEX_VERSION = 2;
+export const INDEX_VERSION = 3;
+const INDEX_FILE = "index.tsv";
 
 export interface IndexOptions {
   roots: string[];
@@ -15,6 +16,8 @@ export interface IndexOptions {
   respectGitignore: boolean;
   useZoxide: boolean;
   ignoreFile: string;
+  /** Absolute folders excluded with the Exclude action; they and everything below them are dropped. */
+  excluded: string[];
   /** Force the pure Node scanner even when fd is installed (tests, benchmarks). */
   forceNode?: boolean;
 }
@@ -98,6 +101,22 @@ function loadRules(dir: string, names: string[]): Ignore | undefined {
   return ig;
 }
 
+/**
+ * Apply rules from the outermost ignore file to the innermost, like git and fd:
+ * a deeper "!cache/" re-includes what an outer "cache/" excluded.
+ */
+function isIgnored(rules: Rule[], full: string): boolean {
+  let ignored = false;
+  for (const r of rules) {
+    const rel = relative(r.base, full).split(sep).join("/");
+    if (rel === "" || rel.startsWith("..")) continue;
+    const res = r.ig.test(`${rel}/`);
+    if (res.ignored) ignored = true;
+    else if (res.unignored) ignored = false;
+  }
+  return ignored;
+}
+
 /** Pure Node scanner with the same ignore semantics as the fd path. Used when fd is not installed. */
 async function scanWithNode(root: string, opts: IndexOptions): Promise<string[]> {
   const globalRule: Rule = { base: root, ig: ignore().add(readFileSync(opts.ignoreFile, "utf8")) };
@@ -118,11 +137,7 @@ async function scanWithNode(root: string, opts: IndexOptions): Promise<string[]>
       if (!e.isDirectory()) continue; // symlinks are skipped, like fd's default
       if (!opts.includeHidden && e.name.startsWith(".")) continue;
       const full = join(dir, e.name);
-      const ignored = active.some((r) => {
-        const rel = relative(r.base, full).split(sep).join("/");
-        return rel !== "" && !rel.startsWith("..") && r.ig.ignores(`${rel}/`);
-      });
-      if (ignored) continue;
+      if (isIgnored(active, full)) continue;
       out.push(full);
       if (depth + 1 < opts.maxDepth) queue.push({ dir: full, depth: depth + 1, rules: active });
     }
@@ -132,11 +147,19 @@ async function scanWithNode(root: string, opts: IndexOptions): Promise<string[]>
 
 // ---------- project descriptions (semantic tier 2) ----------
 
+/** Read at most `bytes` bytes of a regular file (large or special files never get loaded whole). */
 function readHead(file: string, bytes = 6000): string {
+  let fd: number | undefined;
   try {
-    return readFileSync(file, "utf8").slice(0, bytes);
+    if (!statSync(file).isFile()) return "";
+    fd = openSync(file, "r");
+    const buf = Buffer.alloc(bytes);
+    const n = readSync(fd, buf, 0, bytes, 0);
+    return buf.subarray(0, n).toString("utf8");
   } catch {
     return "";
+  } finally {
+    if (fd !== undefined) closeSync(fd);
   }
 }
 
@@ -166,7 +189,7 @@ function manifestSources(dir: string): Record<string, string> {
     const p = join(dir, file);
     if (!existsSync(p)) continue;
     try {
-      const json = JSON.parse(readHead(p, 200_000));
+      const json = JSON.parse(readHead(p, 256_000));
       const parts: string[] = [];
       for (const v of [json.name, json.description, ...(Array.isArray(json.keywords) ? json.keywords : [])]) {
         if (typeof v === "string") parts.push(v);
@@ -251,6 +274,22 @@ export interface BuiltIndex {
   projectFlags: boolean[];
 }
 
+/** Everything that changes which folders are indexed; a saved index built with a different signature is rebuilt. */
+export function optionsSignature(opts: IndexOptions): string {
+  let ignoreMtime = 0;
+  try {
+    ignoreMtime = statSync(opts.ignoreFile).mtimeMs;
+  } catch {
+    // no ignore file yet
+  }
+  const { roots, maxDepth, includeHidden, respectGitignore, useZoxide, excluded } = opts;
+  return JSON.stringify({ roots, maxDepth, includeHidden, respectGitignore, useZoxide, excluded, ignoreMtime });
+}
+
+export function isExcluded(path: string, excluded: string[]): boolean {
+  return excluded.some((ex) => path === ex || path.startsWith(ex + "/"));
+}
+
 export async function buildIndex(opts: IndexOptions): Promise<BuiltIndex> {
   const started = Date.now();
   await ensureFile(opts.ignoreFile, DEFAULT_IGNORE);
@@ -259,7 +298,7 @@ export async function buildIndex(opts: IndexOptions): Promise<BuiltIndex> {
   for (const root of opts.roots) {
     if (!existsSync(root)) continue;
     const found = fd ? await scanWithFd(fd, root, opts) : await scanWithNode(root, opts);
-    for (const p of found) all.add(p);
+    for (const p of found) if (!isExcluded(p, opts.excluded)) all.add(p);
   }
   const paths = [...all].sort();
   const projectFlags = paths.map(isProjectDir);
@@ -273,6 +312,7 @@ export async function buildIndex(opts: IndexOptions): Promise<BuiltIndex> {
     durationMs: 0,
     method: fd ? "fd" : "node",
     roots: opts.roots,
+    signature: optionsSignature(opts),
     count: paths.length,
     projects,
     zoxide: opts.useZoxide ? await zoxideScores() : {},
@@ -283,46 +323,54 @@ export async function buildIndex(opts: IndexOptions): Promise<BuiltIndex> {
 
 // ---------- persistence ----------
 
+/**
+ * The index is one file: a JSON metadata line, then one folder per line ("path" or "path\tp" for projects).
+ * It is written to a uniquely named temp file and renamed into place, so concurrent rebuilds never
+ * mix halves of two builds and never rename each other's temp files.
+ */
 export async function saveIndex(dir: string, built: BuiltIndex): Promise<void> {
   await fs.mkdir(dir, { recursive: true });
-  const lines = built.paths.map((p, i) => (built.projectFlags[i] ? `${p}\tp` : p)).join("\n");
-  const tmpList = join(dir, "folders.tsv.tmp");
-  const tmpMeta = join(dir, "meta.json.tmp");
-  await fs.writeFile(tmpList, lines, "utf8");
-  await fs.writeFile(tmpMeta, JSON.stringify(built.meta), "utf8");
-  await fs.rename(tmpList, join(dir, "folders.tsv"));
-  await fs.rename(tmpMeta, join(dir, "meta.json"));
+  const lines = built.paths.map((p, i) => (built.projectFlags[i] ? `${p}\tp` : p));
+  const tmp = join(dir, `${INDEX_FILE}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.tmp`);
+  await fs.writeFile(tmp, [JSON.stringify(built.meta), ...lines].join("\n"), "utf8");
+  await fs.rename(tmp, join(dir, INDEX_FILE));
+  // Files from the 1.x index format.
+  await Promise.all(["folders.tsv", "meta.json"].map((f) => fs.rm(join(dir, f), { force: true })));
 }
 
 export async function loadIndex(
   dir: string,
   home = homedir(),
 ): Promise<{ meta: IndexMeta; entries: FolderEntry[] } | undefined> {
+  let text: string;
   try {
-    const [list, metaText] = await Promise.all([
-      fs.readFile(join(dir, "folders.tsv"), "utf8"),
-      fs.readFile(join(dir, "meta.json"), "utf8"),
-    ]);
-    const meta = JSON.parse(metaText) as IndexMeta;
-    if (meta.version !== INDEX_VERSION) return undefined;
-    const entries: FolderEntry[] = [];
-    for (const line of list.split("\n")) {
+    text = await fs.readFile(join(dir, INDEX_FILE), "utf8");
+  } catch {
+    return undefined; // not built yet
+  }
+  const nl = text.indexOf("\n");
+  const meta = JSON.parse(nl === -1 ? text : text.slice(0, nl)) as IndexMeta;
+  if (meta.version !== INDEX_VERSION) return undefined;
+  const entries: FolderEntry[] = [];
+  if (nl !== -1) {
+    for (const line of text.slice(nl + 1).split("\n")) {
       if (!line) continue;
       const tab = line.indexOf("\t");
       entries.push(tab === -1 ? toEntry(line, false, home) : toEntry(line.slice(0, tab), true, home));
     }
-    return { meta, entries };
-  } catch {
-    return undefined;
   }
+  return { meta, entries };
 }
 
-/** Gitignore pattern that excludes one folder, anchored to the search root that contains it. */
-export function excludePatternFor(path: string, roots: string[]): string {
-  const root = roots
-    .filter((r) => path === r || path.startsWith(r.endsWith("/") ? r : r + "/"))
-    .sort((a, b) => b.length - a.length)[0];
-  if (!root) return `${basename(path)}/`;
-  const rel = path.slice(root.length).replace(/^\/+/, "");
-  return `/${rel}/`;
+/** Drop a folder (and everything below it) from the saved index without rescanning. */
+export async function removeFromIndex(dir: string, path: string, home = homedir()): Promise<void> {
+  const loaded = await loadIndex(dir, home);
+  if (!loaded) return;
+  const kept = loaded.entries.filter((e) => !isExcluded(e.path, [path]));
+  const projects = Object.fromEntries(Object.entries(loaded.meta.projects).filter(([p]) => !isExcluded(p, [path])));
+  await saveIndex(dir, {
+    meta: { ...loaded.meta, projects, count: kept.length },
+    paths: kept.map((e) => e.path),
+    projectFlags: kept.map((e) => e.isProject),
+  });
 }

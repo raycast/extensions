@@ -28,6 +28,8 @@ Spotlight (and every extension built on it) does not index hidden folders or any
 | **Edit Folder Ignore Rules** | Opens `~/.config/folder-jump/ignore`. |
 | **Edit Folder Keywords** | Opens `~/.config/folder-jump/keywords`. |
 
+Folders hidden with **Exclude Folder from Index** (`⌘⇧X`) are listed in `~/.config/folder-jump/excluded`; delete a line to bring a folder back.
+
 ### Actions in Search Folders
 
 | Shortcut | Action |
@@ -81,14 +83,4 @@ A keyword can point to several folders; the one you use more wins.
 
 ## Privacy
 
-Everything stays on your Mac. The index, your history and learned picks are stored in the extension's support folder; your ignore and keyword files are plain text in `~/.config/folder-jump`. Nothing is sent over the network.
-
-## Development
-
-```bash
-npm install
-npm run dev        # load into Raycast
-npm test           # unit tests (scanner, ranking, semantic tiers)
-npm run bench      # index + search timings on your home folder
-npm run lint
-```
+Everything stays on your Mac. The index, your history and learned picks are stored in the extension's support folder; your ignore, keyword and excluded-folder files are plain text in `~/.config/folder-jump`. Nothing is sent over the network.

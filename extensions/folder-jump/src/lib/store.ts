@@ -1,7 +1,7 @@
 import { existsSync, promises as fs, readFileSync } from "fs";
 import { homedir } from "os";
 import { join } from "path";
-import { DEFAULT_KEYWORDS } from "./defaults";
+import { DEFAULT_EXCLUDED, DEFAULT_KEYWORDS } from "./defaults";
 import { normalizeQuery } from "./fuzzy";
 import { ensureFile, expandHome } from "./indexer";
 import { UsageState } from "./types";
@@ -10,6 +10,7 @@ import { UsageState } from "./types";
 export const CONFIG_DIR = join(homedir(), ".config", "folder-jump");
 export const IGNORE_FILE = join(CONFIG_DIR, "ignore");
 export const KEYWORDS_FILE = join(CONFIG_DIR, "keywords");
+export const EXCLUDED_FILE = join(CONFIG_DIR, "excluded");
 
 const MAX_HISTORY = 500;
 const MAX_LEARNED_QUERIES = 500;
@@ -49,11 +50,27 @@ export async function addKeyword(keyword: string, path: string): Promise<void> {
   await fs.appendFile(KEYWORDS_FILE, `${sepNl}${keyword.trim().toLowerCase()}\t${shown}\n`, "utf8");
 }
 
-export async function appendIgnoreRule(rule: string): Promise<void> {
-  const text = existsSync(IGNORE_FILE) ? await fs.readFile(IGNORE_FILE, "utf8") : "";
-  if (text.split("\n").some((l) => l.trim() === rule)) return;
+/** Folders hidden with the Exclude action: one absolute or ~ path per line, applied only to that exact folder tree. */
+export function loadExcluded(home = homedir()): string[] {
+  try {
+    return readFileSync(EXCLUDED_FILE, "utf8")
+      .split("\n")
+      .map((l) => l.trim())
+      .filter((l) => l && !l.startsWith("#"))
+      .map((l) => expandHome(l, home));
+  } catch {
+    return [];
+  }
+}
+
+export async function addExcluded(path: string): Promise<void> {
+  await ensureFile(EXCLUDED_FILE, DEFAULT_EXCLUDED);
+  const home = homedir();
+  const shown = path.startsWith(home + "/") ? "~" + path.slice(home.length) : path;
+  const text = await fs.readFile(EXCLUDED_FILE, "utf8");
+  if (text.split("\n").some((l) => l.trim() === shown)) return;
   const sepNl = text === "" || text.endsWith("\n") ? "" : "\n";
-  await fs.appendFile(IGNORE_FILE, `${sepNl}${rule}\n`, "utf8");
+  await fs.appendFile(EXCLUDED_FILE, `${sepNl}${shown}\n`, "utf8");
 }
 
 // ---------- usage (history + learned picks), stored in the extension support folder ----------

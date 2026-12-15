@@ -8,6 +8,7 @@ export const DEFAULT_IGNORE = `# Folder Jump — global ignore rules (gitignore 
 # - "!rule"   re-includes something an earlier rule skipped
 #
 # You can also drop a .fdignore or .ignore file into any folder to skip things below it.
+# Folders hidden with "Exclude Folder from Index" are listed in ~/.config/folder-jump/excluded.
 # After editing, run "Refresh Folder Index" or press ⌘R in Search Folders.
 
 # Version control internals
@@ -97,3 +98,7 @@ export const PROJECT_MARKERS = [
 ];
 
 export const README_NAMES = ["README.md", "readme.md", "README.MD", "Readme.md", "README.rst", "README.txt", "README"];
+
+export const DEFAULT_EXCLUDED = `# Folder Jump — folders hidden with "Exclude Folder from Index"
+# One path per line (~ is your home folder). Delete a line to bring the folder back, then press ⌘R in Search Folders.
+`;

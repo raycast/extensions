@@ -20,6 +20,8 @@ export interface IndexMeta {
   durationMs: number;
   method: "fd" | "node";
   roots: string[];
+  /** Options the index was built with (see optionsSignature); a mismatch triggers a rebuild. */
+  signature: string;
   count: number;
   /** Project root path → source ("README", "package.json", "git remote", …) → lower-cased description text. */
   projects: Record<string, Record<string, string>>;
