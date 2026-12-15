@@ -9,13 +9,15 @@ import {
   List,
   Toast,
   closeMainWindow,
+  open,
   popToRoot,
   showToast,
   useNavigation,
 } from "@raycast/api";
 import { showFailureToast, useForm, usePromise } from "@raycast/utils";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { loadIndex, optionsSignature, removeFromIndex } from "./lib/indexer";
+import { DEFAULT_EXCLUDED, DEFAULT_IGNORE, DEFAULT_KEYWORDS } from "./lib/defaults";
+import { ensureFile, loadIndex, optionsSignature, removeFromIndex } from "./lib/indexer";
 import {
   DATA_DIR,
   STALE_AFTER_MS,
@@ -188,6 +190,15 @@ export default function Command(props: LaunchProps) {
       ? "Recent and frequent"
       : "Type to search";
 
+  async function openConfigFile(file: string, defaults: string) {
+    try {
+      await ensureFile(file, defaults);
+      await open(file, editorApp ?? "com.apple.TextEdit");
+    } catch (e) {
+      await showFailureToast(e, { title: "Could not open the file", message: file });
+    }
+  }
+
   const maintenanceActions = (
     <ActionPanel.Section>
       <Action
@@ -196,9 +207,21 @@ export default function Command(props: LaunchProps) {
         shortcut={Keyboard.Shortcut.Common.Refresh}
         onAction={() => rescan(true)}
       />
-      <Action.Open title="Edit Ignore Rules" icon={Icon.Document} target={IGNORE_FILE} application={editorApp} />
-      <Action.Open title="Edit Keywords" icon={Icon.Document} target={KEYWORDS_FILE} application={editorApp} />
-      <Action.Open title="Edit Excluded Folders" icon={Icon.Document} target={EXCLUDED_FILE} application={editorApp} />
+      <Action
+        title="Edit Ignore Rules"
+        icon={Icon.Document}
+        onAction={() => openConfigFile(IGNORE_FILE, DEFAULT_IGNORE)}
+      />
+      <Action
+        title="Edit Keywords"
+        icon={Icon.Document}
+        onAction={() => openConfigFile(KEYWORDS_FILE, DEFAULT_KEYWORDS)}
+      />
+      <Action
+        title="Edit Excluded Folders"
+        icon={Icon.Document}
+        onAction={() => openConfigFile(EXCLUDED_FILE, DEFAULT_EXCLUDED)}
+      />
     </ActionPanel.Section>
   );
 

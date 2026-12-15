@@ -1,7 +1,7 @@
 import { execFile } from "child_process";
 import { closeSync, existsSync, promises as fs, openSync, readFileSync, readSync, realpathSync, statSync } from "fs";
 import ignore, { Ignore } from "ignore";
-import { homedir } from "os";
+import { homedir, tmpdir } from "os";
 import { basename, join, relative, sep } from "path";
 import { DEFAULT_IGNORE, PROJECT_MARKERS, README_NAMES } from "./defaults";
 import { FolderEntry, IndexMeta } from "./types";
@@ -62,12 +62,31 @@ export async function ensureFile(path: string, content: string): Promise<void> {
 async function scanWithFd(fd: string, root: string, opts: IndexOptions): Promise<string[]> {
   const args = ["--type", "d", "--absolute-path", "--color", "never", "--max-depth", String(opts.maxDepth)];
   args.push("--ignore-file", opts.ignoreFile);
+  // Excluded folders under this root become anchored rules in a per-root ignore file, so fd never walks them
+  // and they don't leak to other roots (fd runs inside the root, which anchored rules are relative to).
+  const anchored = opts.excluded
+    .filter((ex) => ex !== root && ex.startsWith(root.endsWith("/") ? root : root + "/"))
+    .map((ex) => `/${ex.slice(root.length).replace(/^\/+/, "")}/`);
+  let excludeFile: string | undefined;
+  if (anchored.length) {
+    excludeFile = join(
+      tmpdir(),
+      `folder-jump-exclude-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    );
+    await fs.writeFile(excludeFile, anchored.join("\n") + "\n", "utf8");
+    args.push("--ignore-file", excludeFile);
+  }
   if (opts.includeHidden) args.push("--hidden");
   // Keep .ignore/.fdignore files active; only turn off .gitignore when asked to.
   if (!opts.respectGitignore) args.push("--no-ignore-vcs");
   args.push(".", root);
   // Anchored rules ("/Library/") in --ignore-file are relative to fd's working directory, so run fd inside the root.
-  const out = await run(fd, args, 120_000, root);
+  let out: string;
+  try {
+    out = await run(fd, args, 120_000, root);
+  } finally {
+    if (excludeFile) await fs.rm(excludeFile, { force: true });
+  }
   // fd prints resolved paths; map them back onto the root as the user wrote it (e.g. /var → /private/var symlinks).
   let real = root;
   try {
@@ -137,7 +156,7 @@ async function scanWithNode(root: string, opts: IndexOptions): Promise<string[]>
       if (!e.isDirectory()) continue; // symlinks are skipped, like fd's default
       if (!opts.includeHidden && e.name.startsWith(".")) continue;
       const full = join(dir, e.name);
-      if (isIgnored(active, full)) continue;
+      if (isExcluded(full, opts.excluded) || isIgnored(active, full)) continue;
       out.push(full);
       if (depth + 1 < opts.maxDepth) queue.push({ dir: full, depth: depth + 1, rules: active });
     }
