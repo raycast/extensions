@@ -163,6 +163,141 @@ function plain(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
+function widgetFixture(file, overrides, { now, showTicketTitles = false } = {}) {
+  let loadData;
+  let state = { isLoading: true, revalidate() {} };
+  const launched = [];
+  const element = (type, props) => ({ type, props });
+  const h = harness(
+    {
+      "@raycast/api": {
+        Action: "Action",
+        ActionPanel: "ActionPanel",
+        Widget: { Status: "Status", List: { Item: "Item", Layout: { Rows: "rows" } }, EmptyState: "EmptyState" },
+        LocalStorage: { getItem: async () => undefined },
+        getPreferenceValues: () => ({ baseUrl: "https://gateway.test/api/v1", showTicketTitles }),
+        Icon: {},
+        Color: { Red: "red" },
+      },
+      "react/jsx-runtime": { jsx: element, jsxs: element },
+      "src/widgets/shared.ts": {
+        useWidgetData(load) {
+          loadData = load;
+          return state;
+        },
+        openWidgetCommand: (name, context) => launched.push(plain({ name, context })),
+      },
+      ...overrides,
+    },
+    { now },
+  );
+  const render = h.load(file).default;
+  render();
+  return {
+    async renderLoaded() {
+      state = { isLoading: false, data: { data: await loadData("employee-1"), subject: "employee-1" } };
+      return render();
+    },
+    launched,
+  };
+}
+
+test("lunch widget uses the EAT date, absence notice and the override deadline", async () => {
+  const readDates = [];
+  const dashboardWithOverride = {
+    ...dashboard(),
+    windowStatus: {
+      ...window,
+      overrideActive: true,
+      override: { closes_at: "2026-11-27T15:15:00+03:00" },
+    },
+    myCurrentSelection: {
+      ...saved,
+      week_start: "2026-11-23T00:00:00.000Z",
+      items: [{ ...saved.items[0], day: 5 }],
+    },
+  };
+  const widget = widgetFixture(
+    "src/widgets/lunch-and-meal-plan.tsx",
+    {
+      "src/lib/api/meals.ts": api({
+        getMealsDashboard: async () => dashboardWithOverride,
+        getAbsences: async (from, to) => {
+          readDates.push([from, to]);
+          return readDates.length === 2 ? [{ date: from }] : [];
+        },
+      }),
+    },
+    { now: () => Date.parse("2026-11-26T22:30:00Z") },
+  );
+  const lunch = (await widget.renderLoaded()).props;
+  assert.equal(lunch.title, "Rice · Beans");
+  assert.equal(lunch.subtitle, "Plan due Fri 15:15 EAT");
+  lunch.actions.props.children[0].props.onAction();
+  assert.deepEqual(widget.launched, [{ name: "plan-my-meals", context: { review: false } }]);
+  assert.equal((await widget.renderLoaded()).props.title, "Absence reported");
+  assert.deepEqual(readDates, [
+    ["2026-11-27", "2026-11-27"],
+    ["2026-11-27", "2026-11-27"],
+  ]);
+});
+
+test("lunch widget retains the dashboard meal if supplemental planning and absence reads fail", async () => {
+  const unavailable = async () => {
+    throw new Error("Request unavailable");
+  };
+  const widget = widgetFixture("src/widgets/lunch-and-meal-plan.tsx", {
+    "src/lib/api/meals.ts": api({
+      getMealsDashboard: async () => ({
+        ...dashboard(),
+        myCurrentSelection: {
+          ...saved,
+          week_start: "2026-11-23T00:00:00.000Z",
+          items: [{ ...saved.items[0], day: 4 }],
+        },
+      }),
+      getAbsences: unavailable,
+      getMealOptions: unavailable,
+    }),
+  });
+  const lunch = (await widget.renderLoaded()).props;
+  assert.equal(lunch.title, "Rice · Beans");
+  assert.equal(lunch.subtitle, "Plan status unavailable");
+});
+
+test("assigned ticket widget reads the personal queue and omits ticket titles by default", async () => {
+  let query;
+  const widget = widgetFixture("src/widgets/assigned-ticket-queue.tsx", {
+    "src/lib/api/client.ts": {
+      requestPage: async (input) => {
+        query = plain(input);
+        return {
+          items: [
+            {
+              id: "1",
+              ticketNumber: "OS-1",
+              title: "Internal ticket title",
+              status: "BLOCKED",
+              slaDueAt: "2026-11-25T08:00:00Z",
+            },
+          ],
+        };
+      },
+    },
+  });
+  const list = (await widget.renderLoaded()).props;
+  assert.deepEqual(query, {
+    path: "/tickets/mine",
+    query: { pageSize: 3, status: "OPEN,IN_PROGRESS,BLOCKED" },
+  });
+  const item = list.children[1][0].props;
+  assert.equal(item.title, "OS-1");
+  assert.equal(item.subtitle, "Blocked");
+  assert.equal(item.accessories[0].text.value, "Overdue");
+  list.actions.props.children[0].props.onAction();
+  assert.deepEqual(widget.launched, [{ name: "search-tickets", context: { scope: "assigned" } }]);
+});
+
 test("meal planning status uses the target menu, account draft and authoritative submission", async () => {
   let offered = [];
   const reads = [];

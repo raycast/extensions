@@ -6,11 +6,12 @@ import { Format, Video } from "../types.js";
 import { isYouTube } from "./detect.js";
 import {
   YOUTUBE_COOLDOWN_MS,
-  YOUTUBE_HOURLY_LIMIT,
   YOUTUBE_WINDOW_MS,
   YouTubeSessionKind,
   limitsEnabled,
+  youtubeHourlyLimit,
 } from "./limits.js";
+import { isSiteBlock } from "./site-block.js";
 import { normalizeUrl } from "./url.js";
 
 const STORAGE_KEY = "the-downloader.yt-rate-limit.v1";
@@ -307,15 +308,51 @@ export function isYouTubeChannelTabUrl(url: string): boolean {
   return youTubePathMatches(url, CHANNEL_TAB_RE);
 }
 
-/** True when a YouTube URL is a pure playlist URL (not a single `watch?v=…&list=…` video). */
+/**
+ * True when a YouTube URL is a pure playlist URL: `playlist?list=…`, or
+ * `watch?list=…` with no video, which yt-dlp reads as the playlist too. A
+ * `watch?v=…&list=…` link is its single video.
+ */
 export function isYouTubePlaylistUrl(url: string): boolean {
   if (!isYouTube(url)) return false;
   try {
     const parsed = new URL(normalizeUrl(url));
-    return /^\/playlist\/?$/i.test(parsed.pathname) && parsed.searchParams.has("list");
+    if (!parsed.searchParams.has("list")) return false;
+    if (/^\/playlist\/?$/i.test(parsed.pathname)) return true;
+    return /^\/watch\/?$/i.test(parsed.pathname) && !parsed.searchParams.has("v");
   } catch {
     return false;
   }
+}
+
+/** True for a YouTube link that is a list by its address: a playlist, or one tab of a channel. */
+export function isYouTubeListUrl(url: string): boolean {
+  return isYouTubePlaylistUrl(url) || isYouTubeChannelTabUrl(url);
+}
+
+/**
+ * What a list download asks `reserveYouTubeDownload` for. Videos picked by
+ * hand are reserved exactly, and refused when the hour has fewer left. A list
+ * left to download by itself takes what it can: its length when that is known
+ * (`listed`), no more than the per-run `cap`, and with `upTo` only what is
+ * left of the hour. The download is then held to `granted` (see `listMaxItems`).
+ */
+export function planListReservation(o: { picked: number; cap?: number; listed?: number }): {
+  count: number;
+  upTo: boolean;
+} {
+  if (o.picked > 0) return { count: o.picked, upTo: false };
+  const most = Math.min(o.cap ?? Infinity, o.listed || Infinity);
+  return { count: Number.isFinite(most) ? most : Number.MAX_SAFE_INTEGER, upTo: true };
+}
+
+/**
+ * Most videos a list left to download by itself may take: the slots its
+ * reservation was `granted`, or the per-run `cap` where nothing was reserved
+ * (another site, or no hourly limit).
+ */
+export function listMaxItems(cap: number | undefined, granted: number | undefined): number | undefined {
+  return granted === undefined ? cap : Math.min(granted, cap ?? granted);
 }
 
 function recordEvidenceOnState(
@@ -427,11 +464,71 @@ export function checkYouTubeCooldown(opts: {
   });
 }
 
+/** Where the hourly YouTube limit stands for one kind of session: for the form's status and the widget. */
+export type YouTubeBudget = {
+  session: YouTubeSessionKind;
+  /** False when every limit is turned off (Advanced: Disable Download Limits). */
+  enabled: boolean;
+  /** Downloads allowed per hour; unset for no hourly limit. */
+  limit?: number;
+  /** Downloads counted in the last hour, with the ones running now. */
+  used: number;
+  /** What is left of `limit`; unset for no hourly limit. */
+  remaining?: number;
+  /** Minutes until the first of the hour's downloads stops counting, when none are left. */
+  freeInMinutes?: number;
+  /** Minutes a cooldown after a YouTube block still runs, when one is on. */
+  cooldownMinutes?: number;
+};
+
+/**
+ * Read where the hourly YouTube limit stands, without reserving anything or
+ * waiting for the lock: a look, for the form and the widget. `cookiesFromBrowser`
+ * is the browser yt-dlp would get, which decides between guest and signed in.
+ */
+export async function youTubeBudget(opts: { cookiesFromBrowser?: string; now?: number } = {}): Promise<YouTubeBudget> {
+  const now = opts.now ?? Date.now();
+  const spec = opts.cookiesFromBrowser?.trim();
+  const state = await loadState();
+  const session = detectYouTubeSession(spec, undefined, getRememberedSession(state, spec, now));
+  if (!limitsEnabled()) return { session, enabled: false, used: 0 };
+  const bucket = bucketFor(session);
+  const timestamps = pruneTimestamps(state[bucket], now);
+  const used = timestamps.length + reservedCount(pruneReservations(state.reservations, now), bucket);
+  const limit = youtubeHourlyLimit(session);
+  const remaining = limit === undefined ? undefined : Math.max(0, limit - used);
+  const cooldownUntil = cooldownEnd(state, Boolean(spec));
+  const minutes = (until: number) => Math.max(1, Math.ceil((until - now) / 60_000));
+  return {
+    session,
+    enabled: true,
+    limit,
+    used,
+    remaining,
+    freeInMinutes: remaining === 0 && timestamps.length > 0 ? minutes(timestamps[0] + YOUTUBE_WINDOW_MS) : undefined,
+    cooldownMinutes: cooldownUntil > now ? minutes(cooldownUntil) : undefined,
+  };
+}
+
+/**
+ * The budget in a few words, or `undefined` when there is nothing to say (no
+ * hourly limit, and no cooldown): "12 of 30 YouTube downloads left this hour".
+ */
+export function youTubeBudgetLine(budget: YouTubeBudget): string | undefined {
+  if (!budget.enabled) return undefined;
+  if (budget.cooldownMinutes) return `YouTube downloads are paused for ${formatWaitMinutes(budget.cooldownMinutes)}`;
+  if (budget.limit === undefined || budget.remaining === undefined) return undefined;
+  const left = `${budget.remaining} of ${budget.limit} YouTube downloads left this hour`;
+  return budget.freeInMinutes ? `${left} (more in ${formatWaitMinutes(budget.freeInMinutes)})` : left;
+}
+
 export type RateLimitCheck =
   | {
       allowed: true;
       session: YouTubeSessionKind;
       reservationId?: string;
+      /** Slots reserved: `count`, or fewer when `upTo` took only what was left. Unset when nothing was reserved. */
+      granted?: number;
       limit?: number;
       used?: number;
       remaining?: number;
@@ -443,9 +540,10 @@ export type RateLimitCheck =
       waitMinutes: number;
       title: string;
       message: string;
-      limit: number;
+      /** Unset when the hourly limit is off (0 in preferences) and only a cooldown refused. */
+      limit?: number;
       used: number;
-      remaining: number;
+      remaining?: number;
     };
 
 function evaluateBudget(
@@ -454,6 +552,7 @@ function evaluateBudget(
     url: string;
     cookiesFromBrowser?: string;
     count?: number;
+    upTo?: boolean;
     video?: Partial<Pick<Video, "formats" | "availability" | "age_limit">>;
     now: number;
   },
@@ -468,10 +567,10 @@ function evaluateBudget(
   const reservations = pruneReservations(state.reservations, now);
   state.reservations = reservations;
 
-  const limit = YOUTUBE_HOURLY_LIMIT[session];
+  const limit = youtubeHourlyLimit(session);
   const activeReserved = reservedCount(reservations, bucketKey);
   const used = timestamps.length + activeReserved;
-  const remaining = Math.max(0, limit - used);
+  const remaining = limit === undefined ? undefined : Math.max(0, limit - used);
 
   // 1. Active protective cooldown from a previous YouTube 429 / bot-check / CDN block.
   const cooldownUntil = cooldownEnd(state, Boolean(spec));
@@ -491,8 +590,13 @@ function evaluateBudget(
   }
   clearExpiredCooldowns(state, now);
 
+  // No hourly limit (0 in preferences): only the cooldown above applies, and nothing is reserved.
+  if (limit === undefined || remaining === undefined) return { allowed: true, session };
+
   // 2. Rolling 1-hour safety budget (including in-flight reservations).
-  const requested = Math.max(1, Math.floor(opts.count ?? 1));
+  const wanted = Math.max(1, Math.floor(Math.min(opts.count ?? 1, Number.MAX_SAFE_INTEGER)));
+  // `upTo` takes what is left of the hour (at least one, which is refused below when none is).
+  const requested = opts.upTo ? Math.max(1, Math.min(wanted, remaining)) : wanted;
   if (used + requested > limit) {
     const needed = Math.max(1, used + requested - limit);
     let waitMs: number;
@@ -512,14 +616,18 @@ function evaluateBudget(
     const waitMinutes = Math.max(1, Math.ceil(waitMs / 60_000));
     const wait = formatWaitMinutes(waitMinutes);
     const label = sessionLabel(session, Boolean(spec));
+    const pickFewer = `Pick up to ${remaining} video${remaining === 1 ? "" : "s"}`;
     const message =
-      remaining > 0
-        ? `Only ${remaining} of ${limit} hourly YouTube downloads remain for ${label}. Pick up to ${remaining} video${remaining === 1 ? "" : "s"}, or try again in ${wait}.`
-        : session === "guest"
-          ? spec
-            ? `Reached the safe hourly limit (${limit} YouTube videos/hour). Try again in ${wait}.`
-            : `Reached the safe hourly limit for ${label} (${limit} videos/hour). Try again in ${wait}.`
-          : `Reached the safe hourly limit for ${label} (${limit} videos/hour) to protect your account from blocks. Try again in ${wait}.`;
+      requested > limit
+        ? // More than a whole hour allows: waiting never makes room for it.
+          `This download needs ${requested} YouTube downloads, and ${label} is allowed ${limit} an hour. ${remaining > 0 ? `${pickFewer}.` : `Try again in ${wait}, with fewer videos.`}`
+        : remaining > 0
+          ? `Only ${remaining} of ${limit} hourly YouTube downloads remain for ${label}. ${pickFewer}, or try again in ${wait}.`
+          : session === "guest"
+            ? spec
+              ? `Reached the hourly limit (${limit} YouTube videos/hour). Try again in ${wait}.`
+              : `Reached the hourly limit for ${label} (${limit} videos/hour). Try again in ${wait}.`
+            : `Reached the hourly limit for ${label} (${limit} videos/hour), which protects your account from blocks. Try again in ${wait}.`;
     return {
       allowed: false,
       reason: "budget",
@@ -542,6 +650,7 @@ function evaluateBudget(
     allowed: true,
     session,
     reservationId,
+    granted: requested,
     limit,
     used: used + requested,
     remaining: Math.max(0, limit - (used + requested)),
@@ -598,6 +707,8 @@ export function reserveYouTubeDownload(opts: {
   url: string;
   cookiesFromBrowser?: string;
   count?: number;
+  /** Reserve what is left of the hour when that is less than `count` (see `granted`), instead of refusing. */
+  upTo?: boolean;
   video?: Partial<Pick<Video, "formats" | "availability" | "age_limit">>;
   now?: number;
 }): Promise<RateLimitCheck> {
@@ -657,12 +768,7 @@ export function settleYouTubeReservation(opts: {
  */
 export function isYouTubeRateLimitError(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error ?? "");
-  return (
-    /HTTP Error 429\b|Too Many Requests/i.test(message) ||
-    /confirm you['’]?re not a bot/i.test(message) ||
-    /This content isn['’]?t available,\s*try again later/i.test(message) ||
-    /\brate[- ]limit(?:ed)?\b/i.test(message)
-  );
+  return isSiteBlock(message);
 }
 
 /** True when YouTube says the session isn't signed in (so any remembered login for that browser is stale). */

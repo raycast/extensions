@@ -1,0 +1,65 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "resilience-club",
+  "title": "Resilience Club",
+  "description": "Check off today's habits and tasks, and add new ones, with your Resilience Club account.",
+  "icon": "icon.png",
+  "author": "lecoupa",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "today",
+      "title": "Today's Habits and Tasks",
+      "subtitle": "Resilience Club",
+      "description": "See today's habits and tasks, and check them off.",
+      "mode": "view"
+    },
+    {
+      "name": "create-task",
+      "title": "Create Task",
+      "subtitle": "Resilience Club",
+      "description": "Add a task to one of your lists.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "title",
+          "type": "text",
+          "placeholder": "Title",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "open-resilience-club",
+      "title": "Open Resilience Club",
+      "subtitle": "Resilience Club",
+      "description": "Open a page or a task list on the Resilience Club website.",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.14.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^9.39.2",
+    "prettier": "^3.6.2",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

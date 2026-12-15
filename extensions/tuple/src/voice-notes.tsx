@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Detail, Icon, List, useNavigation } from "@raycast/api";
+import { Action, ActionPanel, Detail, Icon, Keyboard, List, useNavigation } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import { escapeMarkdownText } from "./lib/capture";
@@ -22,7 +22,7 @@ export default function VoiceNotes({ onUnavailable }: { onUnavailable: () => voi
     <Action
       title="Refresh"
       icon={Icon.ArrowClockwise}
-      shortcut={{ modifiers: ["cmd"], key: "r" }}
+      shortcut={Keyboard.Shortcut.Common.Refresh}
       onAction={notes.revalidate}
     />
   );
