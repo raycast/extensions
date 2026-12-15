@@ -1,5 +1,13 @@
 # Cleanshot X Changelog
 
+## [Browse Captures] - {PR_MERGE_DATE}
+
+- Add new command to browse recent captures in a grid, with search by source app and window title
+- Select a range of captures in the grid to copy or save them together
+- Add new command to copy the most recent capture to the clipboard
+- Add new command to open the folder where CleanShot X saves captures
+- Update `@raycast/api` to the latest version
+
 ## [New screenshots] - 2026-09-11
 
 - Update screenshots to match the branding
