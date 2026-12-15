@@ -112,31 +112,61 @@ export const RaycastTokenStore = Layer.succeed(
   }),
 )
 
-export const RaycastClientId = Layer.sync(ClientId, () => {
-  const { clientId } = getPreferenceValues<Preferences>()
-  return clientId?.trim() || DEFAULT_CLIENT_ID
+const Preferences = Schema.Struct({
+  clientId: Schema.OptionFromOptionalKey(Schema.String),
+  language: Schema.OptionFromOptionalKey(Schema.String),
+  formatNumbers: Schema.OptionFromOptionalKey(Schema.Boolean),
+  afterDictation: Schema.OptionFromOptionalKey(AfterDictation),
+  keepHistory: Schema.OptionFromOptionalKey(Schema.Boolean),
+  voice: Schema.OptionFromOptionalKey(Schema.String),
+  speed: Schema.OptionFromOptionalKey(Schema.String),
+  speechLanguage: Schema.OptionFromOptionalKey(Schema.String),
 })
 
-/** Defaults match the preferences in the manifest. */
-export const RaycastDictationPreferences = Layer.sync(DictationPreferences, () => {
-  const prefs = getPreferenceValues<Preferences>()
-  return new DictationSettings({
-    language: languageFromPreference(prefs.language ?? "en"),
-    formatNumbers: prefs.formatNumbers ?? true,
-    afterDictation: Option.getOrElse(Schema.decodeUnknownOption(AfterDictation)(prefs.afterDictation), () => "paste"),
-    keepHistory: prefs.keepHistory ?? true,
-  })
-})
+const preferences = () => Schema.decodeUnknownOption(Preferences)(getPreferenceValues())
 
-/** An unset Read Aloud preference means xAI's default (also used by other commands). */
-export const RaycastSpeechPreferences = Layer.sync(SpeechPreferences, () => {
-  const prefs = getPreferenceValues<Preferences.ReadAloud>()
-  return new SpeechSettings({
-    voice: optionalPreference(prefs.voice ?? ""),
-    speed: speedFromPreference(prefs.speed ?? ""),
-    language: Option.getOrElse(optionalPreference(prefs.speechLanguage ?? ""), () => "auto"),
+export const RaycastClientId = Layer.sync(ClientId, () =>
+  preferences().pipe(
+    Option.flatMap((values) => values.clientId),
+    Option.map((clientId) => clientId.trim()),
+    Option.filter((clientId) => clientId !== ""),
+    Option.getOrElse(() => DEFAULT_CLIENT_ID),
+  ),
+)
+
+/** One preference from `values`, or `fallback` when it is not set. */
+const preferenceIn =
+  (values: Option.Option<typeof Preferences.Type>) =>
+  <A>(pick: (decoded: typeof Preferences.Type) => Option.Option<A>, fallback: A) =>
+    values.pipe(
+      Option.flatMap(pick),
+      Option.getOrElse(() => fallback),
+    )
+
+type PreferenceValue = ReturnType<typeof preferenceIn>
+
+const dictationSettings = (value: PreferenceValue) =>
+  new DictationSettings({
+    language: languageFromPreference(value((decoded) => decoded.language, "en")),
+    formatNumbers: value((decoded) => decoded.formatNumbers, true),
+    afterDictation: value((decoded) => decoded.afterDictation, "paste"),
+    keepHistory: value((decoded) => decoded.keepHistory, true),
   })
-})
+
+/** Defaults match the preferences in `package.json`. */
+export const RaycastDictationPreferences = Layer.sync(DictationPreferences, () =>
+  dictationSettings(preferenceIn(preferences())),
+)
+
+const speechSettings = (value: PreferenceValue) =>
+  new SpeechSettings({
+    voice: optionalPreference(value((decoded) => decoded.voice, "")),
+    speed: speedFromPreference(value((decoded) => decoded.speed, "")),
+    language: Option.getOrElse(optionalPreference(value((decoded) => decoded.speechLanguage, "")), () => "auto"),
+  })
+
+/** Read Aloud's preferences. An empty value means xAI's default. */
+export const RaycastSpeechPreferences = Layer.sync(SpeechPreferences, () => speechSettings(preferenceIn(preferences())))
 
 const storageCall = <A>(method: string, call: () => Promise<A>) =>
   Effect.tryPromise({
@@ -177,23 +207,60 @@ export const RaycastMicrophonePermission = Layer.succeed(
   }),
 )
 
-const filled = (text: string | undefined) => Option.filter(Option.fromNullishOr(text?.trim()), (value) => value !== "")
-
-/** Grok Chat's command preferences. Defaults match the manifest. */
-export const RaycastChatPreferences = Layer.sync(ChatPreferences, () => {
-  const prefs = getPreferenceValues<Preferences.Chat>()
-  const tools: ChatTool[] = []
-  if (prefs.webSearch ?? true) tools.push("webSearch")
-  if (prefs.xSearch ?? true) tools.push("xSearch")
-  if (prefs.codeExecution ?? false) tools.push("codeExecution")
-
-  return new ChatSettings({
-    model: filled(prefs.chatModel),
-    reasoningEffort: Schema.decodeUnknownOption(ReasoningEffort)(prefs.reasoningEffort),
-    instructions: filled(prefs.chatInstructions),
-    tools,
-  })
+const ChatPreferenceValues = Schema.Struct({
+  chatModel: Schema.OptionFromOptionalKey(Schema.String),
+  reasoningEffort: Schema.OptionFromOptionalKey(Schema.String),
+  chatInstructions: Schema.OptionFromOptionalKey(Schema.String),
+  webSearch: Schema.OptionFromOptionalKey(Schema.Boolean),
+  xSearch: Schema.OptionFromOptionalKey(Schema.Boolean),
+  codeExecution: Schema.OptionFromOptionalKey(Schema.Boolean),
 })
+
+const filled = (text: Option.Option<string>) =>
+  text.pipe(
+    Option.map((value) => value.trim()),
+    Option.filter((value) => value !== ""),
+  )
+
+/** `[tool]` when its preference is on, or when it is not set and `fallback` is true. */
+const on = (tool: ChatTool, enabled: Option.Option<boolean>, fallback: boolean) =>
+  Option.toArray(Option.liftPredicate(tool, () => Option.getOrElse(enabled, () => fallback)))
+
+const chatPreferenceIn =
+  (values: Option.Option<typeof ChatPreferenceValues.Type>) =>
+  <A>(f: (decoded: typeof ChatPreferenceValues.Type) => Option.Option<A>) =>
+    Option.flatMap(values, f)
+
+const chatSettings = (pick: ReturnType<typeof chatPreferenceIn>) =>
+  new ChatSettings({
+    model: filled(pick((decoded) => decoded.chatModel)),
+    reasoningEffort: pick((decoded) => decoded.reasoningEffort).pipe(
+      Option.flatMap(Schema.decodeUnknownOption(ReasoningEffort)),
+    ),
+    instructions: filled(pick((decoded) => decoded.chatInstructions)),
+    tools: [
+      ...on(
+        "webSearch",
+        pick((decoded) => decoded.webSearch),
+        true,
+      ),
+      ...on(
+        "xSearch",
+        pick((decoded) => decoded.xSearch),
+        true,
+      ),
+      ...on(
+        "codeExecution",
+        pick((decoded) => decoded.codeExecution),
+        false,
+      ),
+    ],
+  })
+
+/** Grok Chat's command preferences. Defaults match `package.json`. */
+export const RaycastChatPreferences = Layer.sync(ChatPreferences, () =>
+  chatSettings(chatPreferenceIn(Schema.decodeUnknownOption(ChatPreferenceValues)(getPreferenceValues()))),
+)
 
 /** `ray build` compiles `recorder/` to this path in the extension's assets. */
 const recorderBinary = () => join(environment.assetsPath, "compiled_raycast_swift", "recorder")

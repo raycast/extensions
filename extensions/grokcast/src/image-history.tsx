@@ -1,29 +1,31 @@
-import { Action, ActionPanel, Alert, confirmAlert, Grid, Icon } from "@raycast/api"
-import { showFailureToast } from "@raycast/utils"
-import { useGrokPromise } from "./lib/use-grok-promise.ts"
+import { Action, ActionPanel, Alert, confirmAlert, Grid, Icon, showToast, Toast } from "@raycast/api"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
+import { useEffect, useState } from "react"
 import { ImageItem, libraryAspect } from "./components/images.tsx"
 import { GrokRuntime } from "./lib/grok.ts"
 import { ImageLibrary, type ImageEntry } from "./lib/image-library.ts"
 import { openCommand } from "./components/launch.tsx"
 
 export default function ImageHistory() {
-  const {
-    data: list = [],
-    error,
-    isLoading,
-    revalidate,
-  } = useGrokPromise(() => ImageLibrary.use((library) => library.list), [])
+  const [entries, setEntries] = useState<Option.Option<ReadonlyArray<ImageEntry>>>(Option.none())
+
+  const reload = () =>
+    GrokRuntime.runFork(
+      ImageLibrary.use((library) => library.list).pipe(
+        Effect.tap((list) => Effect.sync(() => setEntries(Option.some(list)))),
+      ),
+    )
+
+  useEffect(() => {
+    reload()
+  }, [])
 
   const change = (program: Effect.Effect<void, unknown, ImageLibrary>, failure: string) =>
     GrokRuntime.runFork(
       program.pipe(
-        Effect.andThen(
-          Effect.sync(() => {
-            void revalidate()
-          }),
-        ),
-        Effect.catch((error) => Effect.tryPromise(() => showFailureToast(error, { title: failure }))),
+        Effect.andThen(Effect.sync(reload)),
+        Effect.catch(() => Effect.tryPromise(() => showToast({ style: Toast.Style.Failure, title: failure }))),
         Effect.ignore,
       ),
     )
@@ -67,9 +69,11 @@ export default function ImageHistory() {
     />
   )
 
+  const list = Option.getOrElse(entries, (): ReadonlyArray<ImageEntry> => [])
+
   return (
     <Grid
-      isLoading={isLoading}
+      isLoading={Option.isNone(entries)}
       columns={4}
       aspectRatio={libraryAspect(list)}
       fit={Grid.Fit.Contain}
@@ -77,7 +81,7 @@ export default function ImageHistory() {
     >
       <Grid.EmptyView
         icon={Icon.Image}
-        title={error ? "Could not load images" : "No images yet"}
+        title="No images yet"
         description="Run Generate Image or Edit Image to add one."
         actions={<ActionPanel>{generateAction}</ActionPanel>}
       />
