@@ -1,6 +1,6 @@
 # Prolixo Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-15
 
 - Added **Generate Paragraphs**, **Generate Sentences**, and **Generate Words** quick inline commands.
 - Added **Generate Placeholder Text** interactive form and preview command.
