@@ -78,7 +78,6 @@ interface TasksQuery {
 }
 
 interface TaskList {
-  emojiCharacter: null | string;
   id: number;
   isDefault: boolean;
   name: string;
