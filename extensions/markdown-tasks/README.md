@@ -1,6 +1,6 @@
 # Markdown Tasks
 
-Things-style task management for plain Markdown files in a folder you choose: iCloud Drive, Dropbox, any local folder, or an Obsidian vault.
+Things-style task management for plain Markdown files in a folder you choose: any local folder, including iCloud Drive and Dropbox.
 
 ## Setup
 
@@ -9,7 +9,7 @@ Things-style task management for plain Markdown files in a folder you choose: iC
 
 ## Task format
 
-Tasks are Markdown checkboxes with [Obsidian Tasks](https://publish.obsidian.md/tasks/) date markers, which are plain text and readable in any editor:
+Tasks are Markdown checkboxes with date markers, which are plain text and readable in any editor:
 
 ```markdown
 - [ ] Draft the proposal ⏳ 2026-12-12 📅 2026-12-15
@@ -19,8 +19,9 @@ Tasks are Markdown checkboxes with [Obsidian Tasks](https://publish.obsidian.md/
 
 - **When:** `⏳` (scheduled) or `🛫` (start)
 - **Deadline:** `📅`
-- **Dataview format:** set **Date Format** to Dataview to write `[scheduled:: 2026-12-12] [due:: 2026-12-15]` instead. Both formats are always read, and a task keeps the format it already uses. To rewrite existing tasks in either format, run **Convert Task Dates** (undoable).
+- **Inline fields:** set **Date Format** to Inline Fields to write `[scheduled:: 2026-12-12] [due:: 2026-12-15]` instead. Both formats are always read, and a task keeps the format it already uses. To rewrite existing tasks in either format, run **Convert Task Dates** (undoable).
 - **Waiting For:** a `#waiting` tag; the When date is the follow-up day
+- **Task Tag (optional):** set one, like `#task`, and only checkboxes with it count as tasks. New tasks get it, and it can be hidden in titles.
 - **Projects:** notes whose frontmatter has `type: project` (both configurable). Create one from Capture Task's project menu with **New Project…** (saved in `Projects/` by default). Tasks with no project go to the inbox note (`Inbox.md` by default).
 
 The folder can start empty: the inbox note and project notes are created as you add tasks.
