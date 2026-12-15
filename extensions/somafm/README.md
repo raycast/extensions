@@ -2,11 +2,15 @@
 
 Browse and play [SomaFM](https://somafm.com) internet radio stations directly from Raycast.
 
-> Note: "SomaFM" is the correct branding for this service. The Raycast linter may suggest "Somafm" but we're keeping the official branding.
+## Getting started
+
+1. Install [SomaFM from the Raycast Store](https://www.raycast.com/mwarger/somafm) on macOS.
+2. Run **Browse SomaFM Stations**. Press Return to play a station or `⌘.` to save it as a favorite.
+3. Run **Manage Widgets** and add **SomaFM Player**, **SomaFM Favorites**, or both to Root Search.
+
+For artwork, live song information, and Stop controls in the Player widget, install [VLC](https://www.videolan.org/vlc/) and choose **VLC** under **Audio Player** in the extension settings. Raycast needs the `vlc` command on your PATH. Auto-detect tries [IINA](https://iina.io/) first, then VLC, then Music.app and the system default.
 
 ## Features
-
-### 🎯 Current Features (v1.0)
 
 ### 🚀 Quick Access
 
@@ -82,31 +86,13 @@ Browse and play [SomaFM](https://somafm.com) internet radio stations directly fr
 - `⌘+R` - Refresh station list
 - `⌘+Shift+S` - Stop playback
 
-## Installation
-
-1. Install [Raycast](https://www.raycast.com/) on macOS (2.16 or later for widgets) and Node.js 24 for development
-2. Clone this repository
-3. With Raycast open, run `npm install && npm run dev` to load the extension
-4. Follow the widget setup steps below to add it to Root Search
-
-## Recommended Media Players
-
-For the best experience, install one of these media players:
-
-- [IINA](https://iina.io/) - Modern media player for macOS (recommended)
-- [VLC](https://www.videolan.org/vlc/) - Cross-platform media player
-
-Without these, streams will open in Music.app or your default browser.
-
 ## Usage
 
 ### Root Search widgets
 
-1. Run **Manage Widgets** in Raycast and add **SomaFM Player** and **SomaFM Favorites**. You can use either one on its own.
-2. Click the card or press Return to play your last station. If you have no history, the card offers a favorite or opens **Browse All Stations**.
-3. With the card selected, press `⌘K` to browse, switch to another favorite or recent station, or refresh.
+Select **SomaFM Player** and press Return to play your last station. If you have no history, the card offers a favorite or opens **Browse All Stations**. Press `⌘K` to browse, switch stations, or refresh.
 
-When VLC is playing in the background, the card shows station artwork and the current song. Click it or press Return to stop. You can also open the station's song history from `⌘K`. The widget checks for updates every 30 seconds while visible and every minute while hidden.
+When VLC is playing in the background, the card shows the station above the current song, with artwork alongside. Raycast may shorten long titles. Click it or press Return to stop. You can also open the station's song history from `⌘K`. The widget checks for updates every 30 seconds while visible and every minute while hidden.
 
 **SomaFM Favorites** shows up to 12 stations in the order you starred them with `⌘.` in Browse. If you have no favorites, it shows recently played stations. Hover a station's icon for song details. With three or fewer stations, the song also appears beside the name.
 
@@ -139,38 +125,9 @@ SomaFM is a listener-supported, commercial-free internet radio station broadcast
 
 Consider [supporting SomaFM](https://somafm.com/support/) if you enjoy their stations!
 
-## Development
-
-This extension is built with:
-
-- [Raycast API](https://developers.raycast.com/)
-- TypeScript
-- React
-
-### Project Structure
-
-```
-src/
-├── browse-stations.tsx # Main browse command
-├── menu-bar-player.tsx # Menu bar extension
-├── widgets/            # Player and Favorites widgets
-├── types/              # TypeScript interfaces
-├── utils/              # API, player, and storage utilities
-└── hooks/              # React hooks for state management
-```
-
-### To Contribute
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Run `npm run lint` to ensure code quality
-5. Run `npm test` to ensure tests pass
-6. Submit a pull request
-
 ## License
 
-MIT - See LICENSE file for details
+MIT
 
 ## Credits
 
