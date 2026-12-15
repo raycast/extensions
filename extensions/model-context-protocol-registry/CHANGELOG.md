@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Update Keenable description] - {PR_MERGE_DATE}
+
+- Keenable: replace the outdated keyless figure (1,000 requests an hour) with "rate-limited per IP", matching Keenable's current rate-limit docs.
+
 ## [Add BeliefState] - 2026-12-15
 
 - Added BeliefState for stock research by ticker or company name, including SEC filings and dated investor theses.
