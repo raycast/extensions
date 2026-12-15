@@ -1,10 +1,22 @@
 # T3 Code for Raycast
 
-Three commands against the T3 Code server running on this Mac.
+Four commands and four Root Search widgets against the T3 Code server running on this Mac (and any additional servers).
 
 - **Prompt T3 Code** — write a prompt, attach files, pick a preset (project, model, permissions and workspace), optionally branch into a git worktree. Creates the thread, sends the prompt, opens the thread in T3 Code.
 - **Waiting T3 Threads** — active threads (not settled, snoozed or archived) whose agent has stopped.
 - **Search T3 Threads** — every live thread, by title, project or branch.
+- **AI Usage Limits** — inspect live remaining/used percentages, reset countdowns, pace indicators, and reset credits across every AI provider configured in T3 Code, including built-in CLI Proxy (`cliproxy`) hubs and HTTP quota sources.
+
+## AI Limits Widgets
+
+Add any of the four Root Search widgets from Raycast's **Manage Widgets** command (each refreshes every 5 minutes in the background and shares a short-lived cache to avoid duplicate probes):
+
+- **AI Limits List** — compact rows (grouping all windows of a provider on one line or listing each window separately) or side-by-side provider tiles.
+- **AI Limits Gauges** — circular rings or dials per provider or per limit window.
+- **AI Limits Rings** — concentric rings with large quota percentages, colored by provider or by quota status.
+- **AI Limits Status** — compact one-line summary of the tightest quotas and the next upcoming reset.
+
+Each widget supports choosing Remaining (`% left`) vs Used (`% used`), sorting by lowest remaining or provider order, and an optional comma-separated `Provider Filter`. Pressing Enter on any widget opens **AI Usage Limits**.
 
 ## Prompt T3 Code
 
@@ -71,8 +83,9 @@ Everything runs against the T3 Code server on this machine, over loopback:
 
 - `GET /api/orchestration/shell` for projects and threads.
 - `GET /.well-known/t3/environment` for the server's orchestration protocol version.
-- `GET /api/auth/websocket-ticket`, then a WebSocket to `/ws`, for creating threads on protocol v2.
+- `POST /api/auth/websocket-ticket`, then a WebSocket to `/ws`, for protocol v2 thread creation (`orchestration.launchThread`) and AI usage limits (`server.refreshProviders` with `limitsOnly: true`, `subscribeServerConfig` with `usageLimitSources: true` for native providers, CLI Proxy hubs, and HTTP quota sources, falling back to `server.getConfig` on older servers).
 - `POST /api/orchestration/dispatch` for `thread.create` and `thread.turn.start` on protocol v1.
+- Optional `Local Antigravity CLI Fallback` preference (enabled by default, can be disabled in preferences): for a local loopback server with a single authenticated Antigravity provider that reports no windows and does not require usage access in T3 Code, runs `agy usage --json` locally.
 
 On protocol v2 the extension sends the `x-t3-orchestration-protocol` header and maps the
 v2 thread fields onto the v1 shape. v2 removed thread creation over HTTP, so Prompt T3 Code
@@ -91,10 +104,10 @@ retain command-palette navigation. This fallback types the thread's title, proje
 and branch, and presses Enter only when the extension counts one matching thread.
 macOS asks for Accessibility permission when this fallback is first used.
 
-The app is found by release channel. The stable build is named `T3 Code (Alpha)` and the
-Nightly build `T3 Code (Nightly)`. With the `App Name` preference empty, the extension
-picks one from the running server's version, or from the installed apps when no server
-is running. Set the preference to override it.
+The app is found by release channel. The stable builds are named `T3 Code (Beta)` and
+`T3 Code (Alpha)`, and the Nightly build `T3 Code (Nightly)`. With the `App Name` preference
+empty, the extension picks one from the running server's version and installed apps, or from
+the installed apps when no server is running. Set the preference to override it.
 
 On v1 the extension creates worktrees itself with `git worktree add`, since the HTTP
 dispatch handler passes commands straight to the engine and never runs the
