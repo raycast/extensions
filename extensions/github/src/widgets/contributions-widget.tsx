@@ -130,7 +130,15 @@ export default function ContributionsWidget() {
       ? [
           {
             text: `${displayedRangeTotal.toLocaleString("en-US")} · ${chart.rangeLabel}`,
-            tooltip: `${displayedRangeTotal.toLocaleString("en-US")} contributions in ${chart.rangeLabel} · ${calendarData.totalContributions.toLocaleString("en-US")} in past year · ${summary.activeDays} active days`,
+            tooltip: `${displayedRangeTotal.toLocaleString("en-US")} contributions in ${chart.rangeLabel} · ${calendarData.totalContributions.toLocaleString("en-US")} in past year`,
+          },
+          {
+            icon: {
+              source: Icon.Calendar,
+              tintColor: Color.Green,
+            },
+            text: `${summary.activeDays} active`,
+            tooltip: `${summary.activeDays} active ${summary.activeDays === 1 ? "day" : "days"} in past year`,
           },
           {
             icon: {
