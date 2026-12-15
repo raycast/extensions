@@ -9,17 +9,37 @@ import {
   Icon,
   Keyboard,
   List,
+  openExtensionPreferences,
   showToast,
-  Toast,
   useNavigation,
 } from "@raycast/api";
-import { showFailureToast, usePromise } from "@raycast/utils";
-import { t } from "./i18n";
+import { FormValidation, showFailureToast, useForm, usePromise } from "@raycast/utils";
 import { addItem, Category, deleteItem, getCategories, getItems, getLists, Item, ItemPatch, updateItem } from "./api";
 
 type Step = { undo: () => Promise<unknown>; redo: () => Promise<unknown> };
 type Entry = Step & { title: string };
 type Record_ = (title: string, step: Step) => void;
+
+const shortcut = (key: Keyboard.KeyEquivalent): Keyboard.Shortcut => ({
+  macOS: { modifiers: ["cmd"], key },
+  Windows: { modifiers: ["ctrl"], key },
+});
+
+// All writes run one at a time, in the order they were started, so a later change always lands last.
+let queue: Promise<unknown> = Promise.resolve();
+function serial<T>(fn: () => Promise<T>): Promise<T> {
+  const run = queue.then(fn);
+  queue = run.catch(() => undefined);
+  return run;
+}
+
+// Undo re-creates deleted items, which get new ids. `alias` maps an old id to its replacement,
+// so older history entries still reach the restored item.
+const alias = new Map<string, string>();
+const current = (id: string) => {
+  while (alias.has(id)) id = alias.get(id)!;
+  return id;
+};
 
 const fields = (i: Item) => ({
   Name: i.Name,
@@ -29,31 +49,32 @@ const fields = (i: Item) => ({
   Description: i.Description,
 });
 
-// Re-creates deleted items (they get new ids), re-checking bought ones. Returns the new ids.
-const restore = async (listId: string, deleted: Item[]) =>
-  (
-    await Promise.all(
-      deleted.map(async (i) => {
-        const created = await addItem(listId, fields(i));
-        if (i.Checked && created?.Id) await updateItem(listId, created.Id, { Checked: 1 });
-        return created?.Id;
-      }),
-    )
-  ).filter((id): id is string => !!id);
+// Runs `fn` for every item, waits for all, and returns the items it succeeded for plus the first error.
+async function each(items: Item[], fn: (i: Item) => Promise<unknown>) {
+  const results = await Promise.allSettled(items.map(fn));
+  const ok = items.filter((_, n) => results[n].status === "fulfilled");
+  const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
+  return { ok, error: failed?.reason as unknown };
+}
+const failIf = (error: unknown) => {
+  if (error) throw error;
+};
 
 const patchStep = (listId: string, id: string, prev: ItemPatch, next: ItemPatch): Step => ({
-  undo: () => updateItem(listId, id, prev),
-  redo: () => updateItem(listId, id, next),
+  undo: () => updateItem(listId, current(id), prev),
+  redo: () => updateItem(listId, current(id), next),
 });
-// Items that exist after the action (`present`: added) or not (deleted). Ids change on every re-create.
+// Items that exist after the action (`present`: added) or not (deleted).
 function presenceStep(listId: string, snapshot: Item[], present: boolean): Step {
-  let ids = present ? snapshot.map((i) => i.Id) : [];
-  const del = async () => {
-    await Promise.all(ids.map((id) => deleteItem(listId, id)));
-    ids = [];
-  };
+  const del = async () => failIf((await each(snapshot, (i) => deleteItem(listId, current(i.Id)))).error);
   const add = async () => {
-    ids = await restore(listId, snapshot);
+    const { error } = await each(snapshot, async (i) => {
+      const created = await addItem(listId, fields(i));
+      if (!created?.Id) throw new Error(`Could not restore ${i.Name}`);
+      alias.set(current(i.Id), created.Id);
+      if (i.Checked) await updateItem(listId, created.Id, { Checked: 1 });
+    });
+    failIf(error);
   };
   return present ? { undo: del, redo: add } : { undo: add, redo: del };
 }
@@ -68,60 +89,83 @@ function letterIcon(name: string) {
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
-export default function Command() {
-  const { data: lists, isLoading, revalidate } = usePromise(getLists);
+function ErrorView({ error, retry }: { error: Error; retry: () => void }) {
   return (
-    <List isLoading={isLoading} searchBarPlaceholder={t.searchLists}>
-      {lists?.map((l) => (
-        <List.Item
-          key={l.Id}
-          title={l.Name}
-          icon={letterIcon(l.Name)}
-          accessories={[{ text: `${l.ItemsCount - l.CheckedItemsCount} / ${l.ItemsCount}` }]}
-          actions={
-            <ActionPanel>
-              <Action.Push
-                title={t.openList}
-                icon={Icon.ArrowRight}
-                target={<Items listId={l.Id} name={l.Name} />}
-                onPop={revalidate}
-              />
-            </ActionPanel>
-          }
-        />
-      ))}
+    <List.EmptyView
+      icon={{ source: Icon.Warning, tintColor: Color.Red }}
+      title="Could not load data from Listonic"
+      description={error.message}
+      actions={
+        <ActionPanel>
+          <Action title="Retry" icon={Icon.ArrowClockwise} onAction={retry} />
+          <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+        </ActionPanel>
+      }
+    />
+  );
+}
+
+export default function Command() {
+  const { data: lists, isLoading, error, revalidate } = usePromise(getLists);
+  return (
+    <List isLoading={isLoading} searchBarPlaceholder="Search lists">
+      {error && !isLoading ? (
+        <ErrorView error={error} retry={revalidate} />
+      ) : (
+        lists?.map((l) => (
+          <List.Item
+            key={l.Id}
+            title={l.Name}
+            icon={letterIcon(l.Name)}
+            accessories={[{ text: `${l.ItemsCount - l.CheckedItemsCount} / ${l.ItemsCount}` }]}
+            actions={
+              <ActionPanel>
+                <Action.Push
+                  title="Open List"
+                  icon={Icon.ArrowRight}
+                  target={<Items listId={l.Id} name={l.Name} />}
+                  onPop={revalidate}
+                />
+              </ActionPanel>
+            }
+          />
+        ))
+      )}
     </List>
   );
 }
 
 function Items({ listId, name }: { listId: string; name: string }) {
-  const { data: items, isLoading, mutate, revalidate } = usePromise(getItems, [listId]);
+  const { data: items, isLoading, error, mutate, revalidate } = usePromise(getItems, [listId]);
   const { data: categories = [] } = usePromise(getCategories);
   const [search, setSearch] = useState("");
 
   // Undo/redo stacks for this list view, newest last. Toast "Undo" undoes that entry;
   // ⌘Z / ⌘Y in the panel undo the newest change / redo the last undone one. A new change clears redo.
+  // An entry leaves its stack at once (so repeated presses walk back in order) and returns if the request fails.
   const [history, setHistory] = useState<Entry[]>([]);
   const [future, setFuture] = useState<Entry[]>([]);
   const undo = async (entry: Entry) => {
     setHistory((h) => h.filter((e) => e !== entry));
     try {
-      await entry.undo();
+      await serial(entry.undo);
       setFuture((f) => [...f, entry]);
-      showToast({ title: `${t.undone}: ${entry.title}` });
+      showToast({ title: `Undone: ${entry.title}` });
     } catch (e) {
-      showFailureToast(e, { title: t.undoFailed });
+      setHistory((h) => [...h, entry]);
+      showFailureToast(e, { title: "Could not undo" });
     }
     revalidate();
   };
   const redo = async (entry: Entry) => {
     setFuture((f) => f.filter((e) => e !== entry));
     try {
-      await entry.redo();
+      await serial(entry.redo);
       setHistory((h) => [...h, entry]);
-      showToast({ title: `${t.redone}: ${entry.title}` });
+      showToast({ title: `Redone: ${entry.title}` });
     } catch (e) {
-      showFailureToast(e, { title: t.redoFailed });
+      setFuture((f) => [...f, entry]);
+      showFailureToast(e, { title: "Could not redo" });
     }
     revalidate();
   };
@@ -131,11 +175,7 @@ function Items({ listId, name }: { listId: string; name: string }) {
     setFuture([]);
     showToast({
       title,
-      primaryAction: {
-        title: t.undo,
-        shortcut: { macOS: { modifiers: ["cmd"], key: "z" }, Windows: { modifiers: ["ctrl"], key: "z" } },
-        onAction: (t) => (t.hide(), undo(entry)),
-      },
+      primaryAction: { title: "Undo", shortcut: shortcut("z"), onAction: (t) => (t.hide(), undo(entry)) },
     });
   };
   const last = history.at(-1);
@@ -144,17 +184,17 @@ function Items({ listId, name }: { listId: string; name: string }) {
     <>
       {last && (
         <Action
-          title={`${t.undo}: ${last.title}`}
+          title={`Undo: ${last.title}`}
           icon={Icon.ArrowCounterClockwise}
-          shortcut={{ macOS: { modifiers: ["cmd"], key: "z" }, Windows: { modifiers: ["ctrl"], key: "z" } }}
+          shortcut={shortcut("z")}
           onAction={() => undo(last)}
         />
       )}
       {next && (
         <Action
-          title={`${t.redo}: ${next.title}`}
+          title={`Redo: ${next.title}`}
           icon={Icon.ArrowClockwise}
-          shortcut={Keyboard.Shortcut.Common.ToggleQuickLook}
+          shortcut={shortcut("y")}
           onAction={() => redo(next)}
         />
       )}
@@ -164,33 +204,36 @@ function Items({ listId, name }: { listId: string; name: string }) {
 
   const patch = async (item: Item, p: ItemPatch) => {
     try {
-      await mutate(updateItem(listId, item.Id, p), {
-        optimisticUpdate: (data) =>
-          (data ?? []).map((i) => (i.Id === item.Id ? { ...i, ...p, CheckedChangeDate: new Date().toISOString() } : i)),
-      });
+      await mutate(
+        serial(() => updateItem(listId, item.Id, p)),
+        {
+          optimisticUpdate: (data) =>
+            (data ?? []).map((i) =>
+              i.Id === item.Id ? { ...i, ...p, CheckedChangeDate: new Date().toISOString() } : i,
+            ),
+        },
+      );
       return true;
     } catch (e) {
-      showFailureToast(e, { title: t.saveFailed });
+      showFailureToast(e, { title: "Could not save" });
       return false;
     }
   };
   const remove = async (item: Item) => {
     try {
-      await mutate(deleteItem(listId, item.Id), {
-        optimisticUpdate: (data) => (data ?? []).filter((i) => i.Id !== item.Id),
-      });
-      record(`${t.deleted}: ${item.Name}`, presenceStep(listId, [item], false));
+      await mutate(
+        serial(() => deleteItem(listId, item.Id)),
+        { optimisticUpdate: (data) => (data ?? []).filter((i) => i.Id !== item.Id) },
+      );
+      record(`Deleted: ${item.Name}`, presenceStep(listId, [item], false));
     } catch (e) {
-      showFailureToast(e, { title: t.deleteFailed });
+      showFailureToast(e, { title: "Could not delete" });
     }
   };
   const setCategory = async (item: Item, c: Category) => {
     const prev = item.CategoryId;
     if (await patch(item, { CategoryId: Number(c.Id) }))
-      record(
-        `${t.category}: ${c.Name}`,
-        patchStep(listId, item.Id, { CategoryId: prev }, { CategoryId: Number(c.Id) }),
-      );
+      record(`Category: ${c.Name}`, patchStep(listId, item.Id, { CategoryId: prev }, { CategoryId: Number(c.Id) }));
   };
 
   const open = items?.filter((i) => !i.Checked) ?? [];
@@ -198,21 +241,21 @@ function Items({ listId, name }: { listId: string; name: string }) {
     (b.CheckedChangeDate ?? "").localeCompare(a.CheckedChangeDate ?? ""),
   );
   const removeBought = async () => {
-    if (!done.length) return showToast({ title: t.noBought });
+    if (!done.length) return showToast({ title: "No bought items" });
     const ok = await confirmAlert({
-      title: t.deleteBoughtQ(done.length),
-      primaryAction: { title: t.delete, style: Alert.ActionStyle.Destructive },
+      title: `Delete ${done.length} bought item${done.length === 1 ? "" : "s"}?`,
+      primaryAction: { title: "Delete", style: Alert.ActionStyle.Destructive },
     });
     if (!ok) return;
-    const bought = done;
-    try {
-      // ponytail: one DELETE per item; bulk DELETE /multipleitems exists but its body format is unverified
-      await mutate(Promise.all(bought.map((i) => deleteItem(listId, i.Id))), {
-        optimisticUpdate: (data) => (data ?? []).filter((i) => !i.Checked),
-      });
-      record(t.deletedBought(bought.length), presenceStep(listId, bought, false));
-    } catch (e) {
-      showFailureToast(e, { title: t.deleteFailed });
+    // ponytail: one DELETE per item; bulk DELETE /multipleitems exists but its body format is unverified
+    const result = await mutate(
+      serial(() => each(done, (i) => deleteItem(listId, i.Id))),
+      { optimisticUpdate: (data) => (data ?? []).filter((i) => !i.Checked) },
+    );
+    // Undo covers every item that was deleted, even if some deletions failed.
+    if (result.ok.length) record(`Deleted bought items (${result.ok.length})`, presenceStep(listId, result.ok, false));
+    if (result.error) {
+      showFailureToast(result.error, { title: "Could not delete some items" });
       revalidate();
     }
   };
@@ -224,19 +267,19 @@ function Items({ listId, name }: { listId: string; name: string }) {
   const burstStart = useRef<Record<string, string>>({}); // amount before the current burst, for undo
   const amountOf = (item: Item) => amounts[item.Id] ?? item.Amount ?? "";
   const step = (item: Item, delta: number) => {
-    const current = amountOf(item);
-    const n = parseFloat(current.replace(",", ".")) || 1;
-    const next = Math.max(1, n + delta);
-    if (next === n) return;
-    const Amount = String(next).replace(".", ",");
-    burstStart.current[item.Id] ??= current;
+    const before = amountOf(item);
+    const n = parseFloat(before.replace(",", ".")) || 1;
+    const value = Math.max(1, n + delta);
+    if (value === n) return;
+    const Amount = String(value).replace(".", ",");
+    burstStart.current[item.Id] ??= before;
     setAmounts((a) => ({ ...a, [item.Id]: Amount }));
     clearTimeout(timers.current[item.Id]);
     timers.current[item.Id] = setTimeout(async () => {
       const prev = burstStart.current[item.Id];
       delete burstStart.current[item.Id];
       if (await patch(item, { Amount }))
-        record(`${t.amount}: ${Amount}`, patchStep(listId, item.Id, { Amount: prev }, { Amount }));
+        record(`Amount: ${Amount}`, patchStep(listId, item.Id, { Amount: prev }, { Amount }));
       // Drop the override only if no newer press changed it while the request was in flight.
       setAmounts((a) => {
         if (a[item.Id] !== Amount) return a;
@@ -250,7 +293,7 @@ function Items({ listId, name }: { listId: string; name: string }) {
     const Checked = item.Checked ? 0 : 1;
     if (await patch(item, { Checked }))
       record(
-        `${Checked ? t.bought : t.toBuy}: ${item.Name}`,
+        `${Checked ? "Bought" : "To buy"}: ${item.Name}`,
         patchStep(listId, item.Id, { Checked: item.Checked }, { Checked }),
       );
   };
@@ -258,19 +301,19 @@ function Items({ listId, name }: { listId: string; name: string }) {
   const query = search.trim();
   const quickAdd = async () => {
     try {
-      const created = await mutate(addItem(listId, { Name: query }));
+      const created = await mutate(serial(() => addItem(listId, { Name: query })));
       setSearch("");
-      if (created?.Id) record(`${t.added}: ${query}`, presenceStep(listId, [created], true));
-      else showToast({ title: `${t.added}: ${query}` });
+      if (created?.Id) record(`Added: ${query}`, presenceStep(listId, [created], true));
+      else showToast({ title: `Added: ${query}` });
     } catch (e) {
-      showFailureToast(e, { title: t.addFailed });
+      showFailureToast(e, { title: "Could not add" });
     }
   };
   const addActions = (
     <>
-      {query && <Action title={t.add(query)} icon={Icon.PlusCircle} onAction={quickAdd} />}
+      {query && <Action title={`Add "${query}"`} icon={Icon.PlusCircle} onAction={quickAdd} />}
       <Action.Push
-        title={query ? t.addDetails(query) : t.addItem}
+        title={query ? `Add "${query}" with Details` : "Add Item"}
         icon={Icon.Plus}
         shortcut={Keyboard.Shortcut.Common.New}
         target={
@@ -303,35 +346,31 @@ function Items({ listId, name }: { listId: string; name: string }) {
         actions={
           <ActionPanel>
             <Action
-              title={item.Checked ? t.markToBuy : t.markBought}
+              title={item.Checked ? "Mark as to Buy" : "Mark as Bought"}
               icon={Icon.Checkmark}
               onAction={() => toggle(item)}
             />
-            <Action
-              title={t.increase}
-              icon={Icon.PlusCircle}
-              shortcut={{ macOS: { modifiers: ["cmd"], key: "=" }, Windows: { modifiers: ["ctrl"], key: "=" } }}
-              onAction={() => step(item, 1)}
-            />
-            <Action
-              title={t.decrease}
-              icon={Icon.MinusCircle}
-              shortcut={{ macOS: { modifiers: ["cmd"], key: "-" }, Windows: { modifiers: ["ctrl"], key: "-" } }}
-              onAction={() => step(item, -1)}
-            />
             <Action.Push
-              title={t.editItem}
+              title="Edit Item"
               icon={Icon.Pencil}
               shortcut={Keyboard.Shortcut.Common.Edit}
               target={
                 <ItemForm listId={listId} categories={categories} item={item} onDone={revalidate} record={record} />
               }
             />
-            <ActionPanel.Submenu
-              title={t.changeCategory}
-              icon={Icon.Tag}
-              shortcut={{ macOS: { modifiers: ["cmd"], key: "t" }, Windows: { modifiers: ["ctrl"], key: "t" } }}
-            >
+            <Action
+              title="Increase Amount"
+              icon={Icon.PlusCircle}
+              shortcut={shortcut("=")}
+              onAction={() => step(item, 1)}
+            />
+            <Action
+              title="Decrease Amount"
+              icon={Icon.MinusCircle}
+              shortcut={shortcut("-")}
+              onAction={() => step(item, -1)}
+            />
+            <ActionPanel.Submenu title="Change Category" icon={Icon.Tag} shortcut={shortcut("t")}>
               {categories.map((c) => (
                 <Action key={c.Id} title={c.Name} icon={c.IconUrl} onAction={() => setCategory(item, c)} />
               ))}
@@ -342,14 +381,14 @@ function Items({ listId, name }: { listId: string; name: string }) {
             </ActionPanel.Section>
             <ActionPanel.Section>
               <Action
-                title={t.deleteItem}
+                title="Delete Item"
                 icon={Icon.Trash}
                 style={Action.Style.Destructive}
                 shortcut={Keyboard.Shortcut.Common.Remove}
                 onAction={() => remove(item)}
               />
               <Action
-                title={t.deleteBought}
+                title="Delete Bought Items"
                 icon={Icon.Trash}
                 style={Action.Style.Destructive}
                 shortcut={Keyboard.Shortcut.Common.RemoveAll}
@@ -369,24 +408,32 @@ function Items({ listId, name }: { listId: string; name: string }) {
       filtering
       searchText={search}
       onSearchTextChange={setSearch}
-      searchBarPlaceholder={t.searchOrAdd}
+      searchBarPlaceholder="Search or add an item"
     >
-      <List.EmptyView
-        icon={Icon.Plus}
-        title={query ? t.enterAdd(query) : t.typeToAdd}
-        description={query ? t.addDetailsHint : undefined}
-        actions={
-          <ActionPanel>
-            {addActions}
-            {undoAction}
-          </ActionPanel>
-        }
-      />
-      <List.Section title={t.toBuy}>{open.map(row)}</List.Section>
-      <List.Section title={t.bought}>{done.map(row)}</List.Section>
+      {error && !isLoading ? (
+        <ErrorView error={error} retry={revalidate} />
+      ) : (
+        <>
+          <List.EmptyView
+            icon={Icon.Plus}
+            title={query ? `Press Enter to add "${query}"` : "Type a name to add an item"}
+            description={query ? "⌘N: add with details" : undefined}
+            actions={
+              <ActionPanel>
+                {addActions}
+                {undoAction}
+              </ActionPanel>
+            }
+          />
+          <List.Section title="To Buy">{open.map(row)}</List.Section>
+          <List.Section title="Bought">{done.map(row)}</List.Section>
+        </>
+      )}
     </List>
   );
 }
+
+type FormValues = { Name: string; Amount: string; Unit: string; CategoryId: string; Description: string };
 
 function ItemForm(props: {
   listId: string;
@@ -398,46 +445,57 @@ function ItemForm(props: {
 }) {
   const { pop } = useNavigation();
   const { item, listId, onDone, record } = props;
+  const [saving, setSaving] = useState(false);
 
-  const submit = async (v: { Name: string; Amount: string; Unit: string; CategoryId: string; Description: string }) => {
-    if (!v.Name.trim()) {
-      showToast({ style: Toast.Style.Failure, title: t.nameRequired });
-      return false;
-    }
-    const body = { ...v, Name: v.Name.trim(), CategoryId: Number(v.CategoryId) };
-    try {
-      if (item) {
-        await updateItem(listId, item.Id, body);
-        record(`${t.saved}: ${body.Name}`, patchStep(listId, item.Id, fields(item), body));
-      } else {
-        const created = await addItem(listId, body);
-        if (created?.Id) record(`${t.added}: ${body.Name}`, presenceStep(listId, [created], true));
+  const { handleSubmit, itemProps } = useForm<FormValues>({
+    initialValues: {
+      Name: item?.Name ?? props.name ?? "",
+      Amount: item?.Amount ?? "",
+      Unit: item?.Unit ?? "",
+      CategoryId: item ? String(item.CategoryId) : undefined,
+      Description: item?.Description ?? "",
+    },
+    validation: { Name: FormValidation.Required },
+    async onSubmit(v) {
+      const body = { ...v, Name: v.Name.trim(), CategoryId: Number(v.CategoryId) };
+      setSaving(true);
+      try {
+        if (item) {
+          await serial(() => updateItem(listId, item.Id, body));
+          record(`Saved: ${body.Name}`, patchStep(listId, item.Id, fields(item), body));
+        } else {
+          const created = await serial(() => addItem(listId, body));
+          if (created?.Id) record(`Added: ${body.Name}`, presenceStep(listId, [created], true));
+        }
+        onDone();
+        pop();
+      } catch (e) {
+        showFailureToast(e, { title: item ? "Could not save" : "Could not add" });
+      } finally {
+        setSaving(false);
       }
-      onDone();
-      pop();
-    } catch (e) {
-      showFailureToast(e, { title: item ? t.saveFailed : t.addFailed });
-    }
-  };
+    },
+  });
 
   return (
     <Form
-      navigationTitle={item ? t.editItem : t.addItem}
+      isLoading={saving}
+      navigationTitle={item ? "Edit Item" : "Add Item"}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title={item ? t.save : t.addShort} onSubmit={submit} />
+          <Action.SubmitForm title={item ? "Save" : "Add"} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
-      <Form.TextField id="Name" title={t.name} defaultValue={item?.Name ?? props.name} autoFocus />
-      <Form.TextField id="Amount" title={t.amount} defaultValue={item?.Amount ?? undefined} />
-      <Form.TextField id="Unit" title={t.unit} defaultValue={item?.Unit} placeholder={t.unitPlaceholder} />
-      <Form.Dropdown id="CategoryId" title={t.category} defaultValue={item ? String(item.CategoryId) : undefined}>
+      <Form.TextField title="Name" placeholder="Milk" autoFocus {...itemProps.Name} />
+      <Form.TextField title="Amount" placeholder="2" {...itemProps.Amount} />
+      <Form.TextField title="Unit" placeholder="pcs, kg, l…" {...itemProps.Unit} />
+      <Form.Dropdown title="Category" {...itemProps.CategoryId}>
         {props.categories.map((c) => (
           <Form.Dropdown.Item key={c.Id} value={c.Id} title={c.Name} icon={c.IconUrl} />
         ))}
       </Form.Dropdown>
-      <Form.TextArea id="Description" title={t.note} defaultValue={item?.Description} />
+      <Form.TextArea title="Note" placeholder="Lactose-free" {...itemProps.Description} />
     </Form>
   );
 }

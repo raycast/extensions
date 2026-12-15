@@ -6,4 +6,4 @@
 - Quick add and add with details
 - Check off items, change amount and category, delete items
 - Undo and redo
-- English and Polish UI
+- Category names in English or Polish

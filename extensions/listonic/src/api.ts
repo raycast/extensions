@@ -1,6 +1,5 @@
 import { getPreferenceValues, LocalStorage } from "@raycast/api";
 import { randomUUID } from "node:crypto";
-import { lang } from "./i18n";
 
 // Unofficial API, reverse-engineered from app.listonic.com (web:4.0.0). May break without notice.
 const BASE = "https://api.listonic.com";
@@ -30,8 +29,14 @@ async function deviceId() {
 
 // The server rotates the refresh token on every refresh, so the latest one lives in LocalStorage.
 // The preference only seeds it; if the user pastes a new one, it wins.
-async function refresh(): Promise<string> {
-  const pref = getPreferenceValues<{ refreshToken: string }>().refreshToken.trim();
+const prefs = () => getPreferenceValues<Preferences>();
+
+// Concurrent 401s share one exchange: the refresh token rotates, so a second exchange would use a spent token.
+let pending: Promise<string> | undefined;
+const refresh = () => (pending ??= exchange().finally(() => (pending = undefined)));
+
+async function exchange(): Promise<string> {
+  const pref = prefs().refreshToken.trim();
   const seeded = await LocalStorage.getItem<string>("seedToken");
   const current = seeded === pref ? ((await LocalStorage.getItem<string>("refreshToken")) ?? pref) : pref;
 
@@ -54,14 +59,17 @@ async function refresh(): Promise<string> {
 }
 
 async function call<T>(method: string, path: string, body?: unknown, retry = true): Promise<T> {
-  const token = (await LocalStorage.getItem<string>("accessToken")) ?? (await refresh());
+  // A new token pasted in preferences means a (possibly different) account: drop the cached access token.
+  const fresh = (await LocalStorage.getItem<string>("seedToken")) === prefs().refreshToken.trim();
+  const cached = fresh ? await LocalStorage.getItem<string>("accessToken") : undefined;
+  const token = cached ?? (await refresh());
   const res = await fetch(BASE + path, {
     method,
     headers: {
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
       Version: "web:4.0.0",
-      Culture: lang, // localizes category names
+      Culture: prefs().categoryLanguage, // language of category names
       DeviceId: await deviceId(),
     },
     body: body === undefined ? undefined : JSON.stringify(body),

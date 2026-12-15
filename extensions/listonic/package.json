@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "listonic",
   "title": "Listonic",
-  "description": "Browse and edit your Listonic shopping lists",
+  "description": "Browse and edit Listonic shopping lists, add items, change amounts and categories, and check off purchases. Requires a Listonic account.",
   "icon": "icon.png",
   "author": "lchimaru",
   "categories": [
@@ -23,7 +23,26 @@
       "title": "Refresh Token",
       "description": "refreshToken from localStorage (key auth-persist) on app.listonic.com. How to get it: https://github.com/lchimaru/listonic-raycast#refresh-token",
       "type": "password",
-      "required": true
+      "required": true,
+      "placeholder": "Paste refreshToken from app.listonic.com"
+    },
+    {
+      "name": "categoryLanguage",
+      "title": "Category Language",
+      "description": "Language of Listonic category names",
+      "type": "dropdown",
+      "required": false,
+      "default": "en",
+      "data": [
+        {
+          "title": "English",
+          "value": "en"
+        },
+        {
+          "title": "Polish",
+          "value": "pl"
+        }
+      ]
     }
   ],
   "dependencies": {

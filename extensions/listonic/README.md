@@ -1,33 +1,25 @@
 # Listonic for Raycast (unofficial)
 
-Raycast extension for [Listonic](https://listonic.com) shopping lists: browse lists, add items, change amounts and categories, check off bought items. UI is in English, or Polish when Polish is your system language.
+Browse and edit your [Listonic](https://listonic.com) shopping lists from Raycast. Requires a Listonic account.
 
-> **Unofficial.** Not affiliated with or endorsed by Listonic. It uses Listonic's private web API, reverse-engineered from app.listonic.com, which can change or break at any time. Use at your own risk.
+> **Unofficial.** Not affiliated with or endorsed by Listonic. Published with Listonic's permission. It uses Listonic's private web API, which can change or break at any time.
 
 ## Features
 
-Shortcuts below are for macOS; on Windows use Ctrl instead of ⌘.
-
 - Lists with item counts (to buy / all)
-- Quick add: type a name in the search bar and press Enter. Use ⌘N to add with details (amount, unit, category, note)
+- Quick add: type a name in the search bar; when no item matches, press Enter to add it. Use ⌘N to add with details (amount, unit, category, note)
 - Check / uncheck items; bought items are sorted newest first
 - ⌘= / ⌘- to change the amount; updates show instantly
-- Change category (⌘T) with Listonic's category icons
-- Delete an item (⌃X) or all bought items (⌃⇧X)
+- Change category (⌘T)
+- Delete an item or all bought items (Raycast's standard Remove and Remove All shortcuts: ⌃X and ⌃⇧X on macOS)
 - Undo (⌘Z) and redo (⌘Y) for every change
 
-## Install
+On Windows, use Ctrl instead of ⌘.
 
-Requires [Raycast](https://raycast.com) (macOS or Windows) and Node.js 22+.
+## Preferences
 
-```bash
-git clone https://github.com/lchimaru/listonic-raycast.git
-cd listonic-raycast
-npm install
-npm run dev
-```
-
-Raycast imports the extension. You can then stop the dev server with ⌃C; the extension stays installed. Run `npm run dev` again after you pull changes.
+- **Refresh Token** (required): see below.
+- **Category Language**: English or Polish names for Listonic's categories.
 
 ## Refresh token
 
@@ -42,13 +34,9 @@ On first run, Raycast asks for a **Refresh Token**. To get it:
 Or paste this in the DevTools console:
 
 ```js
-copy(JSON.parse(localStorage.getItem("auth-persist")).state.refreshToken)
+copy(JSON.parse(localStorage.getItem("auth-persist")).state.refreshToken);
 ```
 
-The token is stored only in Raycast's encrypted preferences and local storage on your Mac. The extension sends it only to `api.listonic.com`.
+The token is stored only in Raycast's encrypted preferences and local storage on your computer. The extension sends it only to `api.listonic.com`.
 
 **Note:** Listonic rotates the refresh token on every use. The extension saves the new one itself. But after that, the browser's copy of the same token may stop working, and the web app may sign you out. If so, sign in again. If the extension reports a login error, get a fresh token and paste it into the preferences again. Raycast Settings → Extensions → Listonic.
-
-## License
-
-MIT
