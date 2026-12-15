@@ -21,6 +21,59 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://a7s.ai/mcp",
   },
   {
+    name: "scrollhound",
+    title: "Scrollhound",
+    description:
+      "Read what people say on Reddit, X, YouTube, TikTok, Instagram, LinkedIn, Threads, Bluesky, Facebook public pages, Pinterest and Hacker News: posts, whole comment threads, subreddit rules, video transcripts and comments, and the Meta, TikTok, Google and LinkedIn ad libraries, with a link on every quote. Read-only: it never posts anywhere. Official server run by Scrollhound. Hosted Streamable HTTP server at https://api.scrollhound.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration and client ID metadata documents). A Scrollhound account is required; sign-up is free with 50 reads and no card.",
+    icon: "https://scrollhound.com/logo.png",
+    homepage:
+      "https://scrollhound.com/docs/mcp/agent-apps/?utm_source=raycast&utm_medium=directory&utm_campaign=directory-raycast",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.scrollhound.com/mcp"],
+    },
+    remoteUrl: "https://api.scrollhound.com/mcp",
+  },
+  {
+    name: "gold-standard-analytics",
+    title: "Gold Standard Analytics",
+    description:
+      "Quote, order and track analytical lab testing, read results and verify certificates of analysis. Official server run by Gold Standard Analytics. Hosted Streamable HTTP server at https://www.goldstandardanalytics.com/api/mcp with OAuth sign-in; an mcp-remote fallback is configured for other clients.",
+    icon: "https://www.goldstandardanalytics.com/assets/icon-512.png",
+    homepage: "https://www.goldstandardanalytics.com/developers/docs/use-with-ai",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote@0.18.1", "https://www.goldstandardanalytics.com/api/mcp"],
+    },
+    remoteUrl: "https://www.goldstandardanalytics.com/api/mcp",
+  },
+  {
+    name: "staticbox",
+    title: "StaticBox",
+    description:
+      "Open and test authorized web apps in a hosted Chrome browser that keeps its tabs and signed-in sessions between tasks. Read page content, capture screenshots, and hand a private live browser link to its owner for interactive sign-in. Hosted Streamable HTTP with OAuth sign-in in Raycast and an mcp-remote fallback for other clients. Start with a seven-day trial, then $5 per browser per month.",
+    icon: "https://staticbox.co/static/img/icon-512.png",
+    homepage: "https://staticbox.co",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://staticbox.co/mcp"],
+    },
+    remoteUrl: "https://staticbox.co/mcp",
+  },
+  {
+    name: "publora",
+    title: "Publora",
+    description:
+      "Draft, schedule and publish posts to LinkedIn, X, Instagram, Threads, TikTok, YouTube, Facebook, Bluesky, Mastodon and Telegram from one Publora account, with media uploads, LinkedIn comments and reactions, and post and profile analytics. Agency tools manage client workspaces, channels, team members, post approvals and webhooks (72 tools). Publishing, rescheduling and deleting posts act on your live social accounts. Official server run by Publora. Hosted Streamable HTTP server at https://mcp.publora.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE); a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Publora account with at least one connected social account is required; the free Starter plan covers 15 posts a month on 3 accounts (X needs Pro, from $5.99 per account a month).",
+    icon: "https://raw.githubusercontent.com/publora-team/cursor-publora/main/assets/publora-logo-plate.png",
+    homepage: "https://docs.publora.com/mcp/client-setup",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.publora.com/mcp"],
+    },
+    remoteUrl: "https://mcp.publora.com/mcp",
+  },
+  {
     name: "sharek",
     title: "Sharek",
     description:

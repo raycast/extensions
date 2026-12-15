@@ -1,5 +1,12 @@
 # Reader Mode Changelog
 
+## [WSJ Articles] - 2026-12-15
+
+### Fixed
+
+- Wall Street Journal articles opened from the browser show the whole story again, not the author's bio.
+- A link with tracking parameters, such as `utm_source` or WSJ's `reflink`, now finds its article in an open browser tab.
+
 ## [Keep Reader Open] - 2026-11-19
 
 ### Fixed
