@@ -4,7 +4,7 @@
   "title": "Baltic Firms",
   "description": "Search companies registered in Lithuania, Latvia and Estonia and read their register record: status, address, VAT codes, industry, employees, revenue and profit.",
   "icon": "extension-icon.png",
-  "author": "RAYCAST_USERNAME",
+  "author": "balticfirms",
   "categories": [
     "Data",
     "Finance"
