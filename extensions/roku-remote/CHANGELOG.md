@@ -1,6 +1,6 @@
 # Remo for Roku Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-15
 
 - **Roku Remote**: Keyboard-driven Roku remote: type W A S D to navigate, Space for OK, see what's playing, and launch apps in one keystroke.
 - **Remo Companion**: Play titles, hand off requests and web links, run Remo scenes, switch TVs, set a sleep timer, and control private listening through the Remo Mac app.
