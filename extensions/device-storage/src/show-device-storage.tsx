@@ -151,6 +151,12 @@ export default function ShowDeviceStorage() {
                     title="Last Scanned"
                     text={snapshot.categoriesComplete ? formatRelativeTime(snapshot.scannedAt) : "Scanning..."}
                   />
+                  {snapshot.hasPartialCategories && (
+                    <List.Item.Detail.Metadata.Label
+                      title="Accuracy"
+                      text="Partial estimate (some protected or slow folders skipped)"
+                    />
+                  )}
                 </List.Item.Detail.Metadata>
               }
             />
@@ -182,6 +188,7 @@ export default function ShowDeviceStorage() {
       <List.Section title="Categories">
         {sortedCategories.map((category) => {
           const sizeLabel = formatBytes(category.bytes, unitSystem, platform);
+          const displaySizeLabel = category.isPartial ? `~${sizeLabel}` : sizeLabel;
           const percentLabel = formatPercent(category.bytes, volume.totalBytes);
           const categorySvgUri = categorySvgUris.get(category.id) ?? overviewSvgUri;
           const primaryPath = category.paths[0];
@@ -193,7 +200,7 @@ export default function ShowDeviceStorage() {
               id={category.id}
               icon={{ source: Icon.CircleFilled, tintColor: category.raycastColor }}
               title={category.label}
-              accessories={[{ tag: { value: sizeLabel, color: category.raycastColor } }]}
+              accessories={[{ tag: { value: displaySizeLabel, color: category.raycastColor } }]}
               detail={
                 <List.Item.Detail
                   markdown={`![${category.label}](${categorySvgUri})`}
@@ -202,8 +209,14 @@ export default function ShowDeviceStorage() {
                       <List.Item.Detail.Metadata.TagList title="Category">
                         <List.Item.Detail.Metadata.TagList.Item text={category.label} color={category.raycastColor} />
                       </List.Item.Detail.Metadata.TagList>
-                      <List.Item.Detail.Metadata.Label title="Size" text={sizeLabel} />
+                      <List.Item.Detail.Metadata.Label title="Size" text={displaySizeLabel} />
                       <List.Item.Detail.Metadata.Label title="Share of Drive" text={percentLabel} />
+                      {category.isPartial && (
+                        <List.Item.Detail.Metadata.Label
+                          title="Accuracy"
+                          text="Partial estimate (some folders skipped or timed out)"
+                        />
+                      )}
                       {displayPaths && <List.Item.Detail.Metadata.Label title="Locations" text={displayPaths} />}
                       <List.Item.Detail.Metadata.Separator />
                       <List.Item.Detail.Metadata.Label

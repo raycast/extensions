@@ -9,7 +9,7 @@ import {
   openCommandPreferences,
 } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { getFastStorageSnapshot, openSystemStorageSettings } from "../storage";
+import { getWidgetStorageSnapshot, openSystemStorageSettings } from "../storage";
 import { isCacheStale } from "../storage/cache";
 import {
   buildClipboardSummary,
@@ -38,7 +38,13 @@ export default function StorageWidget() {
   const cacheMinutes = Number.parseInt(preferences.cacheMinutes ?? "15", 10) || 15;
   const variant = preferences.gaugeVariant === "dial" ? Widget.Gauges.Variant.Dial : Widget.Gauges.Variant.Ring;
 
-  const { data: snapshot, isLoading, error } = usePromise(getFastStorageSnapshot, [], { onError: () => {} });
+  const {
+    data: snapshot,
+    isLoading,
+    error,
+  } = usePromise(getWidgetStorageSnapshot, [cacheMinutes], {
+    onError: () => {},
+  });
 
   const cardActions = (
     <ActionPanel>
@@ -92,11 +98,15 @@ export default function StorageWidget() {
           {topCategories.map((category) => {
             const sizeLabel = formatBytes(category.bytes, unitSystem, platform);
             const compactSize = formatCompactBytes(category.bytes, unitSystem, platform);
+            const displayValue = category.isPartial && compactSize.length <= 4 ? `~${compactSize}` : compactSize;
             const percentLabel = formatPercent(category.bytes, volume.totalBytes);
             const fraction = clampFraction(volume.totalBytes > 0 ? category.bytes / volume.totalBytes : 0);
             const primaryPath = category.paths[0];
 
-            let tooltip = `${category.label}: ${sizeLabel} (${percentLabel})`;
+            let tooltip = `${category.label}: ${category.isPartial ? "~" : ""}${sizeLabel} (${percentLabel})`;
+            if (category.isPartial) {
+              tooltip += " • Partial estimate";
+            }
             if (!snapshot.categoriesComplete) {
               tooltip += " • Open Device Storage to scan categories";
             } else if (categoriesStale) {
@@ -109,10 +119,10 @@ export default function StorageWidget() {
                 id={category.id}
                 title={category.label}
                 subtitle={percentLabel}
-                value={compactSize}
+                value={displayValue}
                 fraction={fraction}
                 color={category.raycastColor}
-                isStale={categoriesStale}
+                isStale={categoriesStale || Boolean(category.isPartial)}
                 tooltip={tooltip}
                 actions={
                   <ActionPanel>
@@ -120,7 +130,7 @@ export default function StorageWidget() {
                     <Action title="Open Device Storage" icon={Icon.HardDrive} onAction={openDeviceStorageCommand} />
                     <Action.CopyToClipboard
                       title="Copy Category Size"
-                      content={`${category.label}: ${sizeLabel} (${percentLabel})`}
+                      content={`${category.label}: ${category.isPartial ? "~" : ""}${sizeLabel} (${percentLabel})`}
                     />
                   </ActionPanel>
                 }

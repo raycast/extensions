@@ -298,19 +298,44 @@ function parseDuOutputKb(stdout: string): number {
   return totalKb;
 }
 
-async function measureSinglePathDuBytes(targetPath: string, timeoutMs = 60000): Promise<number> {
+interface DuMeasureResult {
+  bytes: number;
+  isPartial: boolean;
+  timedOut: boolean;
+}
+
+export interface ScanMacCategoriesOptions {
+  deadlineMs?: number;
+  maxPathTimeoutMs?: number;
+  previousCategories?: StorageCategory[];
+}
+
+async function measureSinglePathDuBytes(targetPath: string, timeoutMs = 60000): Promise<DuMeasureResult> {
+  if (timeoutMs <= 0) {
+    return { bytes: 0, isPartial: true, timedOut: true };
+  }
+
   try {
     const { stdout } = await execFileAsync("du", ["-xsk", targetPath], {
       timeout: timeoutMs,
       maxBuffer: 1024 * 1024,
     });
-    return parseDuOutputKb(stdout) * 1024;
+    return {
+      bytes: parseDuOutputKb(stdout) * 1024,
+      isPartial: false,
+      timedOut: false,
+    };
   } catch (error) {
     // `du -xsk` exits with code 1 when any protected subfolder emits "Operation not permitted",
     // while still writing valid kilobyte totals for readable paths to stdout.
-    const execErr = error as { stdout?: string };
+    const execErr = error as { stdout?: string; killed?: boolean; signal?: string };
     const stdout = typeof execErr?.stdout === "string" ? execErr.stdout : "";
-    return stdout ? parseDuOutputKb(stdout) * 1024 : 0;
+    const timedOut = Boolean(execErr?.killed || execErr?.signal === "SIGTERM" || execErr?.signal === "SIGKILL");
+    return {
+      bytes: stdout ? parseDuOutputKb(stdout) * 1024 : 0,
+      isPartial: true,
+      timedOut,
+    };
   }
 }
 
@@ -353,7 +378,11 @@ async function getMacDocumentsPaths(home: string): Promise<string[]> {
   return basePaths;
 }
 
-export async function scanMacCategories(volume: VolumeSummary, osBytes: number): Promise<StorageCategory[]> {
+export async function scanMacCategories(
+  volume: VolumeSummary,
+  osBytes: number,
+  options?: ScanMacCategoriesOptions,
+): Promise<StorageCategory[]> {
   const home = os.homedir();
   const [documentsPaths, allowedDevs] = await Promise.all([getMacDocumentsPaths(home), getRootDeviceIds()]);
 
@@ -380,27 +409,59 @@ export async function scanMacCategories(volume: VolumeSummary, osBytes: number):
     }),
   );
 
-  const pathSizes = await mapWithConcurrency(pathEntries, 4, async (entry) => ({
-    id: entry.id,
-    bytes: await measureSinglePathDuBytes(entry.targetPath),
-  }));
+  const pathSizes = await mapWithConcurrency(pathEntries, 4, async (entry) => {
+    let timeoutMs = options?.maxPathTimeoutMs ?? 60000;
+    if (options?.deadlineMs !== undefined) {
+      const remainingMs = options.deadlineMs - Date.now();
+      if (remainingMs < 500) {
+        return { id: entry.id, bytes: 0, isPartial: true, timedOut: true };
+      }
+      timeoutMs = Math.min(timeoutMs, remainingMs);
+    }
+    const result = await measureSinglePathDuBytes(entry.targetPath, timeoutMs);
+    return {
+      id: entry.id,
+      bytes: result.bytes,
+      isPartial: result.isPartial,
+      timedOut: result.timedOut,
+    };
+  });
 
   const bytesByCategory = new Map<StorageCategoryId, number>();
+  const partialByCategory = new Map<StorageCategoryId, boolean>();
+  const timedOutByCategory = new Map<StorageCategoryId, boolean>();
   for (const item of pathSizes) {
     bytesByCategory.set(item.id, (bytesByCategory.get(item.id) ?? 0) + item.bytes);
+    if (item.isPartial) {
+      partialByCategory.set(item.id, true);
+    }
+    if (item.timedOut) {
+      timedOutByCategory.set(item.id, true);
+    }
   }
 
-  const measuredResults = categorySpecs.map((spec) => ({
-    id: spec.id,
-    bytes: bytesByCategory.get(spec.id) ?? 0,
-    paths: existingByCategory.get(spec.id) ?? [],
-  }));
+  const previousById = new Map((options?.previousCategories ?? []).map((cat) => [cat.id, cat]));
+  const measuredResults = categorySpecs.map((spec) => {
+    const measuredBytes = bytesByCategory.get(spec.id) ?? 0;
+    const isPartial = partialByCategory.get(spec.id) ?? false;
+    const timedOut = timedOutByCategory.get(spec.id) ?? false;
+    const previousBytes = previousById.get(spec.id)?.bytes ?? 0;
+    const bytes = timedOut && previousBytes > measuredBytes ? previousBytes : measuredBytes;
+
+    return {
+      id: spec.id,
+      bytes,
+      isPartial,
+      paths: existingByCategory.get(spec.id) ?? [],
+    };
+  });
 
   const measuredSum = measuredResults.reduce((sum, item) => sum + item.bytes, 0);
+  const hasAnyPartial = measuredResults.some((item) => item.isPartial);
   const availableForUser = Math.max(0, volume.usedBytes - osBytes);
 
   let systemDataBytes = 0;
-  const userBytesById = new Map<StorageCategoryId, { bytes: number; paths: string[] }>();
+  const userBytesById = new Map<StorageCategoryId, { bytes: number; isPartial: boolean; paths: string[] }>();
 
   if (measuredSum > availableForUser && measuredSum > 0) {
     // Guard against APFS clone / hardlink double-counting exceeding total used bytes
@@ -408,6 +469,7 @@ export async function scanMacCategories(volume: VolumeSummary, osBytes: number):
     for (const item of measuredResults) {
       userBytesById.set(item.id, {
         bytes: Math.round(item.bytes * scale),
+        isPartial: item.isPartial,
         paths: item.paths,
       });
     }
@@ -416,6 +478,7 @@ export async function scanMacCategories(volume: VolumeSummary, osBytes: number):
     for (const item of measuredResults) {
       userBytesById.set(item.id, {
         bytes: item.bytes,
+        isPartial: item.isPartial,
         paths: item.paths,
       });
     }
@@ -435,6 +498,7 @@ export async function scanMacCategories(volume: VolumeSummary, osBytes: number):
         hexColor: meta.hexColor,
         raycastColor: meta.raycastColor,
         paths: systemPaths,
+        isPartial: false,
       };
     }
     if (id === "systemData") {
@@ -445,6 +509,7 @@ export async function scanMacCategories(volume: VolumeSummary, osBytes: number):
         hexColor: meta.hexColor,
         raycastColor: meta.raycastColor,
         paths: libraryPaths,
+        isPartial: hasAnyPartial,
       };
     }
     const measured = userBytesById.get(id);
@@ -455,6 +520,7 @@ export async function scanMacCategories(volume: VolumeSummary, osBytes: number):
       hexColor: meta.hexColor,
       raycastColor: meta.raycastColor,
       paths: measured?.paths ?? [],
+      isPartial: measured?.isPartial ?? false,
     };
   });
 }

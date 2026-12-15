@@ -12,6 +12,7 @@ export interface StorageCategory {
   hexColor: string;
   raycastColor: Color;
   paths: string[];
+  isPartial?: boolean;
 }
 
 export interface VolumeSummary {
@@ -32,6 +33,7 @@ export interface StorageSnapshot {
   categories: StorageCategory[];
   scannedAt: number;
   categoriesComplete: boolean;
+  hasPartialCategories?: boolean;
 }
 
 export interface CategoryMeta {
