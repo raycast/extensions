@@ -1,6 +1,6 @@
 # ttrackii Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-15
 
 - Timer: start a timer with a task, workspace, project, tags, and a rate (default, non-billable, or custom); stop or switch the running timer.
 - Recent Entries: all your entries newest first, grouped by day, with search across task, project, and tags; continue or edit and start any entry.
