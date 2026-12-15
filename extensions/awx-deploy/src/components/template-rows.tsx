@@ -20,14 +20,14 @@ import { statusColor, statusIcon } from "../common/format";
 
 export interface TemplateRowProps {
   template: UnifiedJobTemplate;
-  isFavourite: boolean;
-  onToggleFavourite: () => void;
+  isFavorite: boolean;
+  onToggleFavorite: () => void;
   onRefresh: () => void;
   /** Extra sections appended to the action panel, e.g. the type filter actions. */
   extraActions?: ReactNode;
 }
 
-/** One workflow or job template, with its launch, favourite and browse actions. */
+/** One workflow or job template, with its launch, favorite and browse actions. */
 export function TemplateRow(props: TemplateRowProps) {
   const t = props.template;
   return t.type === "workflow_job_template" ? (
@@ -50,15 +50,15 @@ function statusAccessory(status?: string): List.Item.Accessory | undefined {
   };
 }
 
-function favouriteAccessory(isFavourite: boolean): List.Item.Accessory | undefined {
-  return isFavourite ? { icon: { source: Icon.Star, tintColor: Color.Yellow }, tooltip: "Favourite" } : undefined;
+function favoriteAccessory(isFavorite: boolean): List.Item.Accessory | undefined {
+  return isFavorite ? { icon: { source: Icon.Star, tintColor: Color.Yellow }, tooltip: "Favorite" } : undefined;
 }
 
-function FavouriteAction({ isFavourite, onToggle }: { isFavourite: boolean; onToggle: () => void }) {
+function FavoriteAction({ isFavorite, onToggle }: { isFavorite: boolean; onToggle: () => void }) {
   return (
     <Action
-      title={isFavourite ? "Remove from Favourites" : "Add to Favourites"}
-      icon={isFavourite ? Icon.StarDisabled : Icon.Star}
+      title={isFavorite ? "Remove from Favorites" : "Add to Favorites"}
+      icon={isFavorite ? Icon.StarDisabled : Icon.Star}
       shortcut={Keyboard.Shortcut.Common.Pin}
       onAction={onToggle}
     />
@@ -87,12 +87,12 @@ function BrowseActions({ name, url, onRefresh }: { name: string; url: string; on
 
 function WorkflowRow({
   workflow,
-  isFavourite,
-  onToggleFavourite,
+  isFavorite,
+  onToggleFavorite,
   onRefresh,
   extraActions,
 }: TemplateRowProps & { workflow: WorkflowJobTemplate }) {
-  const accessories = [favouriteAccessory(isFavourite), statusAccessory(workflow.summary_fields?.last_job?.status)];
+  const accessories = [favoriteAccessory(isFavorite), statusAccessory(workflow.summary_fields?.last_job?.status)];
 
   const launch = (extraVars?: string, prompts?: LaunchPrompts) => launchWorkflow(workflow.id, extraVars, prompts);
 
@@ -138,7 +138,7 @@ function WorkflowRow({
                 })
               }
             />
-            <FavouriteAction isFavourite={isFavourite} onToggle={onToggleFavourite} />
+            <FavoriteAction isFavorite={isFavorite} onToggle={onToggleFavorite} />
           </ActionPanel.Section>
           <BrowseActions name={workflow.name} url={workflowTemplateWebUrl(workflow.id)} onRefresh={onRefresh} />
           {extraActions}
@@ -150,14 +150,14 @@ function WorkflowRow({
 
 function JobTemplateRow({
   jobTemplate,
-  isFavourite,
-  onToggleFavourite,
+  isFavorite,
+  onToggleFavorite,
   onRefresh,
   extraActions,
 }: TemplateRowProps & { jobTemplate: JobTemplate }) {
   const projectName = jobTemplate.summary_fields?.project?.name;
   const accessories = [
-    favouriteAccessory(isFavourite),
+    favoriteAccessory(isFavorite),
     projectName ? { tag: projectName, icon: Icon.Folder } : undefined,
     statusAccessory(jobTemplate.summary_fields?.last_job?.status),
   ];
@@ -201,7 +201,7 @@ function JobTemplateRow({
                 })
               }
             />
-            <FavouriteAction isFavourite={isFavourite} onToggle={onToggleFavourite} />
+            <FavoriteAction isFavorite={isFavorite} onToggle={onToggleFavorite} />
           </ActionPanel.Section>
           <BrowseActions name={jobTemplate.name} url={templateWebUrl(jobTemplate.id)} onRefresh={onRefresh} />
           {extraActions}

@@ -9,7 +9,7 @@ import {
   typeParam,
   useTypeFilter,
 } from "../components/type-filter";
-import { useFavourites } from "../common/favourites";
+import { useFavorites } from "../common/favorites";
 import { Paginated, UnifiedJobTemplate, apiBase, authHeaders } from "../common/awx";
 
 const PAGE_SIZE = 30;
@@ -17,7 +17,7 @@ const PAGE_SIZE = 30;
 export default function SearchTemplates() {
   const [searchText, setSearchText] = useState("");
   const [typeFilter, setTypeFilter] = useTypeFilter("search-templates-type-filter");
-  const { isFavourite, toggle } = useFavourites();
+  const { isFavorite, toggle } = useFavorites();
 
   const { isLoading, data, pagination, revalidate } = useFetch(
     (options: { page: number }) => {
@@ -62,8 +62,8 @@ export default function SearchTemplates() {
         <TemplateRow
           key={templateKey(t)}
           template={t}
-          isFavourite={isFavourite(t)}
-          onToggleFavourite={() => toggle(t)}
+          isFavorite={isFavorite(t)}
+          onToggleFavorite={() => toggle(t)}
           onRefresh={revalidate}
           extraActions={filterActions}
         />
