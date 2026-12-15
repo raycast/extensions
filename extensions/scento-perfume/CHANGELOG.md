@@ -1,6 +1,6 @@
 # Scento Perfume Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-15
 
 - Search Perfumes: look up perfumes by name, house, note or mood and read their notes, scent family and character
 - Find Similar Perfumes: see the fragrances that share a perfume's structure, with shared notes and how they differ
