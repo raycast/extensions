@@ -14,7 +14,7 @@ Settings (Manage Widgets, or the extension's settings page):
 | Show CPU / Show Memory | Turn each metric on or off |
 | Temperature Unit | Celsius or Fahrenheit |
 
-Colors turn orange from 70% load or 70°C and red from 90% load or 85°C. In the Compact List layout, hover a value for details such as memory in GB or the temperature in both units. A card shows up to 12 items, so with CPU and Memory on you can pick up to 10 sensors. Page through the items with `⇧ ⌘ ↓` / `⇧ ⌘ ↑`. If sensors can't be read, the card says so and offers *Try Again*.
+Colors turn orange from 70% load or 70°C and red from 90% load or 85°C. In the Compact List layout, hover a value for details such as memory in GB or the temperature in both units. A card shows up to 12 items, so with CPU and Memory on you can pick up to 10 sensors. Page through the items with `⇧ ⌘ ↓` / `⇧ ⌘ ↑`. If temperature readings fail, the card explains the error and retries automatically.
 
 ## Choosing temperature sensors
 
