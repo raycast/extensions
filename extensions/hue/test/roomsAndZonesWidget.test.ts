@@ -12,7 +12,7 @@ import {
   runChange,
   setGroupOn,
   setLightOn,
-  switchRow,
+  switchLights,
   turnOffAllLights,
 } from "../src/widgets/rooms-and-zones";
 import { BRIDGE_CONFIG_KEY } from "../src/helpers/constants";
@@ -86,7 +86,8 @@ describe("getGroupRows", () => {
       children: [plug, bulb].map(({ id }) => ({ rid: id, rtype: "light" as const })),
     };
     const [row] = getGroupRows({ rooms: [room], zones: [], lights: [plug, bulb] });
-    expect(row).toMatchObject({ on: true, brightness: undefined, lightCount: 2, lightsOn: 1 });
+    expect(row).toMatchObject({ on: true, brightness: undefined, onLightIds: [plug.id] });
+    expect(row.lightIds).toHaveLength(2);
     expect(getStateText(row)).toBe("On");
   });
 
@@ -102,10 +103,10 @@ describe("getGroupRows", () => {
 });
 
 it.each([
-  [{ lightCount: 0, on: false }, "No lights"],
-  [{ lightCount: 2, on: false, brightness: undefined }, "Off"],
-  [{ lightCount: 2, on: true, brightness: 37 }, "37%"],
-  [{ lightCount: 1, on: true, brightness: undefined }, "On"],
+  [{ lightIds: [], on: false }, "No lights"],
+  [{ lightIds: ["1", "2"], on: false, brightness: undefined }, "Off"],
+  [{ lightIds: ["1", "2"], on: true, brightness: 37 }, "37%"],
+  [{ lightIds: ["1"], on: true, brightness: undefined }, "On"],
 ])("getStateText(%o) is %s", (row, text) => {
   expect(getStateText(row as GroupRow)).toBe(text);
 });
@@ -135,9 +136,15 @@ describe("getLightRows", () => {
     const on = { ...kitchen, on: { on: true }, dimming: { ...kitchen.dimming!, brightness: 0.2 } };
     const [offRow] = getLightRows({ lights: [off] }, ["kitchen pendant"]);
     const [onRow] = getLightRows({ lights: [on] }, ["kitchen pendant"]);
-    expect(offRow).toMatchObject({ id: kitchen.id, lightId: kitchen.id, on: false, lightCount: 1, lightsOn: 0 });
+    expect(offRow).toMatchObject({
+      id: kitchen.id,
+      lightId: kitchen.id,
+      on: false,
+      lightIds: [kitchen.id],
+      onLightIds: [],
+    });
     expect(getStateText(offRow)).toBe("Off");
-    expect(onRow).toMatchObject({ on: true, brightness: 1, lightsOn: 1 });
+    expect(onRow).toMatchObject({ on: true, brightness: 1, onLightIds: [kitchen.id] });
     expect(getStateText(onRow)).toBe("1%");
   });
 
@@ -146,21 +153,49 @@ describe("getLightRows", () => {
   });
 });
 
-describe("switchRow", () => {
-  const row: GroupRow = { id: "a", name: "A", on: true, brightness: 40, lightCount: 3, lightsOn: 1 };
+describe("switchLights", () => {
+  const lightIds = ["1", "2", "3"];
+  const room: GroupRow = { id: "a", name: "A", on: true, brightness: 40, lightIds, onLightIds: ["1"] };
+  const light: GroupRow = {
+    id: "1",
+    name: "1",
+    lightId: "1",
+    on: true,
+    brightness: 40,
+    lightIds: ["1"],
+    onLightIds: ["1"],
+  };
+  const off = { on: false, brightness: undefined, onLightIds: [] };
 
-  it("turns every light off", () => {
-    expect(switchRow(row, false)).toMatchObject({ on: false, brightness: undefined, lightsOn: 0 });
+  it("turns every light of a group off", () => {
+    expect(switchLights(room, lightIds, false)).toMatchObject(off);
   });
 
   it("keeps the brightness of a group that was on, and drops a guess for one that was off", () => {
-    expect(switchRow(row, true)).toMatchObject({ on: true, brightness: 40, lightsOn: 3 });
-    expect(switchRow(switchRow(row, false), true)).toMatchObject({ on: true, brightness: undefined, lightsOn: 3 });
+    const on = switchLights(room, lightIds, true);
+    expect(on).toMatchObject({ on: true, brightness: 40 });
+    expect(on.onLightIds.toSorted()).toEqual(lightIds);
+    expect(switchLights({ ...room, ...off }, lightIds, true)).toMatchObject({ on: true, brightness: undefined });
   });
 
-  it("leaves a group without lights alone", () => {
-    const empty = { ...row, on: false, lightCount: 0, lightsOn: 0 };
-    expect(switchRow(empty, true)).toBe(empty);
+  it("switches a light's own row with its room, so the next click sends the opposite state", () => {
+    expect(switchLights(light, room.lightIds, false)).toMatchObject(off);
+  });
+
+  it("updates the room of a single light: off with its last light, on with its first", () => {
+    expect(switchLights(room, ["1"], false)).toMatchObject(off);
+    expect(switchLights({ ...room, onLightIds: ["1", "2"] }, ["1"], false)).toMatchObject({
+      on: true,
+      brightness: 40,
+      onLightIds: ["2"],
+    });
+    expect(switchLights({ ...room, ...off }, ["2"], true)).toMatchObject({ on: true, onLightIds: ["2"] });
+  });
+
+  it("leaves a row without any of the lights alone", () => {
+    expect(switchLights(room, ["4"], false)).toBe(room);
+    const empty = { ...room, ...off, lightIds: [] };
+    expect(switchLights(empty, lightIds, true)).toBe(empty);
   });
 });
 
@@ -270,7 +305,14 @@ describe("one client per widget run", () => {
 });
 
 describe("runChange", () => {
-  const row: GroupRow = { id: "a", name: "Office", groupedLightId: "g", on: true, lightCount: 2, lightsOn: 2 };
+  const row: GroupRow = {
+    id: "a",
+    name: "Office",
+    groupedLightId: "g",
+    on: true,
+    lightIds: ["1", "2"],
+    onLightIds: ["1", "2"],
+  };
 
   // Stands in for useCachedPromise's mutate: applies the optimistic update, and rolls it back when the change fails.
   function setUp() {
@@ -305,10 +347,10 @@ describe("runChange", () => {
 
   it("updates the card at once, reports success when the bridge answers, then reloads without waiting", async () => {
     const { events, card, mutate, revalidate } = setUp();
-    const update = (r: GroupRow) => switchRow(r, false);
+    const update = (r: GroupRow) => switchLights(r, r.lightIds, false);
     await runChange({ request: async () => [], update, onOrOff: "off", name: "Office", mutate, revalidate });
     expect(mutate.mock.calls[0][1].shouldRevalidateAfter).toBe(false);
-    expect(card.data).toEqual({ status: "ok", rows: [switchRow(row, false)] });
+    expect(card.data).toEqual({ status: "ok", rows: [switchLights(row, row.lightIds, false)] });
     expect(events).toEqual(["optimistic", "reload"]);
     expect(await toastTitle()).toBe("Turned off Office");
   });
@@ -318,7 +360,7 @@ describe("runChange", () => {
     const request = async () => {
       throw new Error("Request to Hue Bridge timed out");
     };
-    const update = (r: GroupRow) => switchRow(r, false);
+    const update = (r: GroupRow) => switchLights(r, r.lightIds, false);
     await runChange({ request, update, onOrOff: "off", name: "Office", mutate, revalidate });
     expect(events).toEqual(["optimistic", "rollback", "reload"]);
     expect(card.data).toEqual({ status: "ok", rows: [row] });

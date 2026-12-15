@@ -43,8 +43,8 @@ export type GroupRow = {
   on: boolean;
   brightness?: number;
   color?: string;
-  lightCount: number;
-  lightsOn: number;
+  lightIds: string[];
+  onLightIds: string[];
 };
 
 export type CardData = { status: "ok"; rows: GroupRow[] } | { status: "notSetUp" | "unauthorized" | "unreachable" };
@@ -67,8 +67,8 @@ export function getGroupRows({ rooms, zones, lights }: Pick<Resources, "rooms" |
       brightness:
         isDimmedOn && groupedLight?.dimming ? Math.max(1, Math.round(groupedLight.dimming.brightness)) : undefined,
       color: getColorsFromGroup(lights, group)[0],
-      lightCount: groupLights.length,
-      lightsOn: groupLights.filter((light) => light.on.on).length,
+      lightIds: groupLights.map(({ id }) => id),
+      onLightIds: groupLights.filter((light) => light.on.on).map(({ id }) => id),
     };
   });
 }
@@ -96,23 +96,28 @@ export function getLightRows({ lights }: Pick<Resources, "lights">, names: strin
         on: light.on.on,
         brightness: light.on.on && light.dimming ? Math.max(1, Math.round(light.dimming.brightness)) : undefined,
         color: getColorFromLight(light),
-        lightCount: 1,
-        lightsOn: light.on.on ? 1 : 0,
+        lightIds: [light.id],
+        onLightIds: light.on.on ? [light.id] : [],
       })),
   );
 }
 
-export function getStateText({ on, brightness, lightCount }: GroupRow): string {
-  if (lightCount === 0) return "No lights";
+export function getStateText({ on, brightness, lightIds }: GroupRow): string {
+  if (lightIds.length === 0) return "No lights";
   if (!on) return "Off";
   return brightness === undefined ? "On" : `${brightness}%`;
 }
 
-// The card until the next load: a group turned on keeps its brightness only if it was already on.
-export const switchRow = (row: GroupRow, on: boolean): GroupRow =>
-  row.lightCount === 0
-    ? row
-    : { ...row, on, lightsOn: on ? row.lightCount : 0, brightness: on && row.on ? row.brightness : undefined };
+// The card until the next load: a light can be in a room, in zones and in its own row, so each row that holds one of the
+// switched lights changes. A row keeps its brightness only while it stays on.
+export function switchLights(row: GroupRow, lightIds: string[], on: boolean): GroupRow {
+  const switched = row.lightIds.filter((id) => lightIds.includes(id));
+  if (switched.length === 0) return row;
+  const others = row.onLightIds.filter((id) => !switched.includes(id));
+  const onLightIds = on ? [...others, ...switched] : others;
+  const isOn = onLightIds.length > 0;
+  return { ...row, on: isOn, onLightIds, brightness: isOn && row.on ? row.brightness : undefined };
+}
 
 // One session to the saved bridge while the widget runs, as each command run has one. It connects on first use, without
 // looking for a bridge that moved (MeetHue's discovery allows one request per 15 minutes), and again after it drops.
@@ -259,7 +264,7 @@ export default function RoomsAndZones() {
   const lights = typeof preference === "string" ? preference : "";
   // The default deadline; the preference's string is the argument, so the hook loads again when it changes.
   const { data, isLoading, revalidate, mutate } = useCachedPromise(
-    (lights: string) => loadCardData(undefined, parseLightNames(lights)),
+    (lights: string) => loadCardData(LOAD_DEADLINE_MS, parseLightNames(lights)),
     [lights],
   );
 
@@ -292,7 +297,9 @@ export default function RoomsAndZones() {
             <Action
               title="Turn All Lights off"
               icon={Icon.LightBulbOff}
-              onAction={() => run(turnOffAllLights, (row) => switchRow(row, false), "off", "all lights")}
+              onAction={() =>
+                run(turnOffAllLights, (row) => switchLights(row, row.lightIds, false), "off", "all lights")
+              }
             />
           )}
           {refreshAction}
@@ -302,7 +309,7 @@ export default function RoomsAndZones() {
       <Widget.EmptyState {...EMPTY_STATES[data?.status ?? "ok"]} />
       {rows.map((row) => {
         const { groupedLightId, lightId } = row;
-        const switchRowOf = (on: boolean) => (other: GroupRow) => (other.id === row.id ? switchRow(other, on) : other);
+        const switchRowOf = (on: boolean) => (other: GroupRow) => switchLights(other, row.lightIds, on);
         if (lightId !== undefined) {
           const on = !row.on;
           return (
@@ -334,7 +341,7 @@ export default function RoomsAndZones() {
           );
         }
         const switchActions =
-          groupedLightId === undefined || row.lightCount === 0
+          groupedLightId === undefined || row.lightIds.length === 0
             ? []
             : ([true, false] as const).map((on) => (
                 <Action
@@ -346,13 +353,13 @@ export default function RoomsAndZones() {
                   }
                 />
               ));
-        const partly = row.on && row.lightsOn < row.lightCount;
+        const partly = row.on && row.onLightIds.length < row.lightIds.length;
         return (
           <Widget.List.Item
             key={row.id}
             id={row.id}
             title={row.name}
-            subtitle={partly ? `${row.lightsOn} of ${row.lightCount} on` : undefined}
+            subtitle={partly ? `${row.onLightIds.length} of ${row.lightIds.length} on` : undefined}
             icon={{
               value: {
                 source: row.on ? Icon.LightBulb : Icon.LightBulbOff,
