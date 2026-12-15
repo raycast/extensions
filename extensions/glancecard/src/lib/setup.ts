@@ -624,33 +624,45 @@ export async function movedTo(text: string, latest: string): Promise<string> {
 const beforeYear = (version: string | undefined) => /^v(?:0(?:\.\d+\.\d+)?|1\.0\.\d+)$/.test(version ?? "");
 
 /**
- * Whether a patch must move glancecard on before it can draw the year: the profile's step draws it, and a
- * glancecard step runs a release known to predate 1.1.0, by its tag or, pinned by SHA, by the version in
- * its comment. A branch, or a SHA without a version, is left as it is: nothing says how old it is.
+ * The `uses:` line of the profile card's step, when that step draws the year and runs a release known to
+ * predate 1.1.0, by its tag or, pinned by SHA, by the version in its comment; null otherwise. A branch, or a
+ * SHA without a version, says nothing of its age. The other steps draw no year, so their pins never count.
  */
-export const needsYearRelease = (patched: Patched) =>
-  Boolean(patched.year) &&
-  [...patched.text.matchAll(GLANCECARD_STEP)].some((m) =>
-    beforeYear(COMMIT_SHA.test(m[2]) ? m[4]?.match(/v\d+\.\d+\.\d+/)?.[0] : m[2]),
-  );
+function oldYearPin(patched: Patched): string | null {
+  if (!patched.year || patched.profileUses === undefined) return null;
+  // Split on LF alone: a CRLF line keeps its CR, and the file its bytes.
+  const line = patched.text.split("\n")[patched.profileUses] ?? "";
+  const m = [...line.matchAll(GLANCECARD_STEP)][0];
+  return m && beforeYear(COMMIT_SHA.test(m[2]) ? m[4]?.match(/v\d+\.\d+\.\d+/)?.[0] : m[2]) ? line : null;
+}
+
+/** Whether a patch must move the profile card's step on before it can draw the year (see `oldYearPin`). */
+export const needsYearRelease = (patched: Patched) => oldYearPin(patched) !== null;
 
 /**
- * The patch with glancecard moved to a release that draws the year, the way Update to v1 for Me moves it: a
- * tag to the latest release's major tag (`v1`), a commit SHA to the latest release's commit with its version
- * in a comment. Without the latest release, a tag still goes to `v1`; a SHA cannot be moved, and says so.
+ * The patch with the profile card's step moved to a release that draws the year, the way Update to v1 for Me
+ * moves a pin: a tag to the latest release's major tag (`v1`), a commit SHA to the latest release's commit
+ * with its version in a comment. Every other step keeps its pin. Without the latest release, a tag still
+ * goes to `v1`; a SHA cannot be moved, and says so.
  */
 export async function withYearRelease(patched: Patched, latest: string | null): Promise<Patched> {
-  if (!needsYearRelease(patched)) return patched;
-  if (!latest && pinnedBySha(patched.text))
+  const line = oldYearPin(patched);
+  if (line === null) return patched;
+  const bySha = pinnedBySha(line);
+  if (!latest && bySha)
     throw new Error(
-      "Your workflow pins glancecard by commit to a release before 1.1.0, which draws no year in review, and GitHub did not say which release is the latest: check again in a moment",
+      "Your profile card's step pins glancecard by commit to a release before 1.1.0, which draws no year in review, and GitHub did not say which release is the latest: check again in a moment",
     );
   const release = latest ?? FALLBACK_RELEASE;
-  const text = await movedTo(patched.text, release);
-  const to = pinnedBySha(patched.text) ? `${release}'s commit` : actionRef(release);
+  const lines = patched.text.split("\n");
+  lines[patched.profileUses!] = await movedTo(line, release);
+  const to = bySha ? `${release}'s commit` : actionRef(release);
   return {
     ...patched,
-    text,
-    changes: [...patched.changes, `Moved glancecard to ${to}: releases before 1.1.0 draw no year in review`],
+    text: lines.join("\n"),
+    changes: [
+      ...patched.changes,
+      `Moved the profile card's step to ${to}: releases before 1.1.0 draw no year in review`,
+    ],
   };
 }

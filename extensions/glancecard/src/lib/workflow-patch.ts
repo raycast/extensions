@@ -31,6 +31,8 @@ export interface Patched {
   outDir: string;
   /** For the profile card: whether its own step draws the year in review once patched. */
   year?: boolean;
+  /** For the profile card: the line of its own step's `uses:`, the one pin the year may have to move. */
+  profileUses?: number;
 }
 
 /** A card placed: the index of the step that draws it now, and of the step it left when that step is still there. */
@@ -421,7 +423,7 @@ export function placeCard(text: string, card: CardRef, want: Drawing): Patched {
   lines = setYear(lines, parseSteps(lines)[at], on);
   const out = lines.join(text.includes("\r\n") ? "\r\n" : "\n");
   const changes = on === had ? placed.changes : [...placed.changes, yearChange(on)];
-  return { ...placed, text: out, changes, year: on };
+  return { ...placed, text: out, changes, year: on, profileUses: parseSteps(lines)[at].usesLine };
 }
 
 /**
@@ -431,15 +433,18 @@ export function placeCard(text: string, card: CardRef, want: Drawing): Patched {
  */
 export function yearInPlace(text: string, card: Extract<CardRef, { kind: "profile" }>): Patched | null {
   const lines = text.split(/\r?\n/);
-  const own = editableSteps(lines).find((s) => holds(s, card));
+  const all = editableSteps(lines);
+  const own = all.find((s) => holds(s, card));
   if (!own) return null;
   const had = hasYear(own);
   const on = card.year ?? had;
+  const out = setYear(lines, own, on);
   return {
-    text: setYear(lines, own, on).join(text.includes("\r\n") ? "\r\n" : "\n"),
+    text: out.join(text.includes("\r\n") ? "\r\n" : "\n"),
     changes: on === had ? [] : [yearChange(on)],
     outDir: get(own, "out-dir")?.value || "glancecard",
     year: on,
+    profileUses: parseSteps(out)[all.indexOf(own)].usesLine,
   };
 }
 
