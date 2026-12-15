@@ -1,5 +1,7 @@
 import axios from "axios";
 import { ProviderResult, ProviderSummary } from "../types/ip-providers";
+import { WhatIsMyIPerResponse } from "../types/whatismyiper";
+import { WHATISMYIPER_API } from "./whatismyiper";
 
 interface IpApiResponse {
   status?: string;
@@ -424,6 +426,46 @@ export async function lookupInternetData(ip: string): Promise<ProviderResult> {
   }
 }
 
+export async function lookupWhatIsMyIPer(ip: string): Promise<ProviderResult> {
+  const url = WHATISMYIPER_API + encodeURIComponent(ip);
+  try {
+    const response = await axios.get<WhatIsMyIPerResponse>(url, {
+      timeout: 8000,
+      headers: {
+        Accept: "application/json",
+        "User-Agent": "Mozilla/5.0 (compatible; RaycastExtension)",
+      },
+    });
+    const data = response.data;
+    if (data.scope && data.scope !== "public") {
+      return { provider: "WhatIsMyIPer", url, ok: false, error: "Private or reserved address" };
+    }
+    const countryCode = cleanCountryCode(data.location?.country_code);
+    const asn = data.network?.asn ? formatAsn(data.network.asn) : undefined;
+    const isp = cleanString(data.network?.as_name);
+    if (!countryCode && !asn && !isp) {
+      return { provider: "WhatIsMyIPer", url, ok: false, error: "No data returned" };
+    }
+    return {
+      provider: "WhatIsMyIPer",
+      url,
+      ok: true,
+      country: cleanString(data.location?.country) || deriveCountryName(countryCode),
+      countryCode,
+      city: cleanString(data.location?.city),
+      isp,
+      asn,
+    };
+  } catch (error: unknown) {
+    return {
+      provider: "WhatIsMyIPer",
+      url,
+      ok: false,
+      error: getErrorMessage(error),
+    };
+  }
+}
+
 export async function lookupRdap(ip: string): Promise<ProviderResult> {
   const url = `https://rdap.org/ip/${ip}`;
   try {
@@ -508,6 +550,7 @@ export async function compareProviders(ip: string): Promise<ProviderResult[]> {
     lookupIpapiIs(cleanIp),
     lookupIpinfo(cleanIp),
     lookupInternetData(cleanIp),
+    lookupWhatIsMyIPer(cleanIp),
     lookupRdap(cleanIp),
   ]);
 }

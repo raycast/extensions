@@ -5,6 +5,7 @@ import { IpEmptyView } from "./components/ip-empty-view";
 import { isEmpty } from "./utils/common-utils";
 import { ipListIcons } from "./utils/constants";
 import { useIpGeolocation } from "./hooks/useIpGeolocation";
+import { PrivacyListsSection } from "./components/privacy-lists-section";
 
 interface IpArgument {
   ipAddress: string;
@@ -18,6 +19,8 @@ export default function QueryIpGeolocation(props: { arguments: IpArgument }) {
   const ipGeolocation = useMemo(() => {
     return data || [];
   }, [data]);
+
+  const ip = ipGeolocation.find(([key]) => key === "IP")?.[1];
 
   const emptyViewTitle = () => {
     if (isLoading) {
@@ -58,6 +61,7 @@ export default function QueryIpGeolocation(props: { arguments: IpArgument }) {
           }
         />
       ))}
+      <PrivacyListsSection ip={ip} />
     </List>
   );
 }

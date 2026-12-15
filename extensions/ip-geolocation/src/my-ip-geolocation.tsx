@@ -5,6 +5,7 @@ import { isEmpty } from "./utils/common-utils";
 import { myIpListIcons } from "./utils/constants";
 import { ActionOpenExtensionPreferences } from "./components/action-open-extension-preferences";
 import { useMyIpGeolocation } from "./hooks/useMyIpGeolocation";
+import { PrivacyListsSection } from "./components/privacy-lists-section";
 import { useMemo } from "react";
 
 export default function SearchIpGeolocation() {
@@ -13,6 +14,8 @@ export default function SearchIpGeolocation() {
   const ipGeolocation = useMemo(() => {
     return ipGeolocationData || [];
   }, [ipGeolocationData]);
+
+  const publicIp = ipGeolocation.find(([key]) => key === "Public IPv4")?.[1];
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder={"My IP Geolocation"}>
@@ -41,6 +44,7 @@ export default function SearchIpGeolocation() {
             />
           ),
       )}
+      <PrivacyListsSection ip={publicIp} />
     </List>
   );
 }
