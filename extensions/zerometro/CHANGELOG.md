@@ -1,6 +1,6 @@
 # Zerômetro Changelog
 
-## [Initial Release] - {PR_MERGE_DATE}
+## [Initial Release] - 2026-12-15
 
 - Start Session, Stop Session and Current Session (the timer in the menu bar, macOS only).
 - Log Session (⌘L in Start Session and Search Library): add a play session by hand, with the same fields as the site's log session dialog.
