@@ -1,6 +1,6 @@
 # Shlink Changelog
 
-## [Fix QR Codes on Shlink 5] - {PR_MERGE_DATE}
+## [Fix QR Codes on Shlink 5] - 2026-12-15
 
 - Fixed QR codes not showing with Shlink 5.0 and later, which removed the server-side `/qr-code` endpoint. QR codes are now generated locally.
 - Replaced "Copy QR Code URL" with "Copy QR Code", which copies the QR code image to the clipboard.
