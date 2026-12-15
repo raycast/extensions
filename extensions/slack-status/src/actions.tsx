@@ -16,15 +16,15 @@ import { Profile } from "@slack/web-api/dist/response/UsersProfileGetResponse";
 import { durationTitleMap } from "./durations";
 import { getEmojiForCode } from "./emojis";
 import { StatusForm } from "./form";
-import { useSlack } from "./slack";
-import { SlackStatusPreset, SlackMutatePromise } from "./types";
-import { setStatusToPreset, setStatusToValues, showToastWithPromise } from "./utils";
+import { SlackStatusPreset, SlackMutatePromise, SlackWorkspace } from "./types";
+import { endSnooze, setStatusToPreset, setStatusToValues, showToastWithPromise, updateWorkspaces } from "./utils";
 import { nanoid } from "nanoid";
 
 // Status Actions
 
-export function ClearStatusAction(props: { mutate: SlackMutatePromise }) {
-  const slack = useSlack();
+type SlackActionProps = { workspaces: SlackWorkspace[]; mutate: SlackMutatePromise };
+
+export function ClearStatusAction(props: SlackActionProps) {
   return (
     <Action
       title="Clear Status"
@@ -36,21 +36,18 @@ export function ClearStatusAction(props: { mutate: SlackMutatePromise }) {
           status_emoji: "",
         };
 
-        const promises = Promise.all([
-          slack.users.profile.set({
-            profile: JSON.stringify(blankProfile),
-          }),
-          slack.dnd.endSnooze(),
-        ]);
-
         await showToastWithPromise(
-          props.mutate(promises, {
-            optimisticUpdate() {
-              return {
-                profile: blankProfile,
-                dnd: undefined,
-              };
-            },
+          updateWorkspaces({
+            workspaces: props.workspaces,
+            mutate: props.mutate,
+            update: ({ client }) =>
+              Promise.all([
+                client.users.profile.set({
+                  profile: JSON.stringify(blankProfile),
+                }),
+                endSnooze(client),
+              ]),
+            optimisticUpdate: () => ({ profile: blankProfile, dnd: undefined }),
           }),
           {
             loading: "Clearing status...",
@@ -63,8 +60,7 @@ export function ClearStatusAction(props: { mutate: SlackMutatePromise }) {
   );
 }
 
-export function SetStatusWithAIAction(props: { statusText: string; mutate: SlackMutatePromise }) {
-  const slack = useSlack();
+export function SetStatusWithAIAction(props: SlackActionProps & { statusText: string }) {
   return (
     <Action
       title="Set Status"
@@ -114,19 +110,15 @@ export function SetStatusWithAIAction(props: { statusText: string; mutate: Slack
 
             await clearSearchBar();
 
-            await props.mutate(
-              slack.users.profile.set({
-                profile: JSON.stringify(profile),
-              }),
-              {
-                optimisticUpdate() {
-                  return {
-                    profile,
-                    dnd: undefined,
-                  };
-                },
-              },
-            );
+            await updateWorkspaces({
+              workspaces: props.workspaces,
+              mutate: props.mutate,
+              update: ({ client }) =>
+                client.users.profile.set({
+                  profile: JSON.stringify(profile),
+                }),
+              optimisticUpdate: (workspace) => ({ profile, dnd: workspace.dnd }),
+            });
 
             return parsedAnswer;
           },
@@ -144,25 +136,19 @@ export function SetStatusWithAIAction(props: { statusText: string; mutate: Slack
   );
 }
 
-export function SetStatusAction(props: { preset: SlackStatusPreset; mutate: SlackMutatePromise }) {
-  const slack = useSlack();
+export function SetStatusAction(props: SlackActionProps & { preset: SlackStatusPreset }) {
   return (
     <Action
       title="Set Status"
       icon={Icon.Pencil}
       onAction={async () => {
-        setStatusToPreset({
-          ...props,
-          slack,
-        });
+        setStatusToPreset(props);
       }}
     />
   );
 }
 
-export function SetStatusWithDuration(props: { preset: SlackStatusPreset; mutate: SlackMutatePromise }) {
-  const slack = useSlack();
-
+export function SetStatusWithDuration(props: SlackActionProps & { preset: SlackStatusPreset }) {
   return (
     <ActionPanel.Submenu icon={Icon.Clock} title="Set Status with Duration...">
       {Object.entries(durationTitleMap).map(([duration, title]) => {
@@ -177,7 +163,7 @@ export function SetStatusWithDuration(props: { preset: SlackStatusPreset; mutate
               showToastWithPromise(
                 async () => {
                   await setStatusToValues({
-                    slack: slack,
+                    workspaces: props.workspaces,
                     mutate: props.mutate,
                     duration: parsedDuration,
                     emojiCode: props.preset.emojiCode,
@@ -199,8 +185,7 @@ export function SetStatusWithDuration(props: { preset: SlackStatusPreset; mutate
   );
 }
 
-export function SetCustomStatusAction(props: { mutate: SlackMutatePromise }) {
-  const slack = useSlack();
+export function SetCustomStatusAction(props: SlackActionProps) {
   const { pop } = useNavigation();
 
   return (
@@ -217,7 +202,7 @@ export function SetCustomStatusAction(props: { mutate: SlackMutatePromise }) {
                 const duration = parseInt(values.duration);
 
                 await setStatusToValues({
-                  slack: slack,
+                  workspaces: props.workspaces,
                   mutate: props.mutate,
                   duration: duration,
                   emojiCode: values.emoji,

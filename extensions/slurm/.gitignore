@@ -12,3 +12,8 @@ compiled_raycast_rust
 
 # misc
 .DS_Store
+
+# Build output (`npm run build`) and local editor / agent state
+/dist
+.cursor/
+.claude/settings.local.json

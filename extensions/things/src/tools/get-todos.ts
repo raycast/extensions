@@ -1,18 +1,33 @@
-import { queryTodos } from '../api';
-import { CommandListName } from '../types';
+import { queryItems } from '../api';
+import type { CommandListName } from '../types';
 
 type Input = {
   /**
-   * Filter by built-in list name. One of: inbox, today, anytime, upcoming, someday, logbook, trash.
-   * WARNING: omitting all filters returns ALL open to-dos — only do this when truly needed.
+   * Built-in Things list to read: inbox, today, anytime, upcoming, someday, logbook or trash.
+   * today also contains "This Evening" items. inbox/today/anytime/upcoming/someday hold open items,
+   * logbook holds completed and canceled items (newest first), trash holds deleted items.
+   * Omit to search all open to-dos and projects.
    */
-  listName?: CommandListName;
-  /** Filter by project ID — returns only to-dos belonging to this project. */
+  list?: CommandListName;
+  /** Only items in this project. Get the ID from get-overview or from another result's `project.id`. */
   projectId?: string;
-  /** Filter by area ID — returns only to-dos directly in this area (not in a project). */
+  /** Only items in this area (directly or through a project). Get the ID from get-overview. */
   areaId?: string;
+  /** Only items with this tag (exact tag name, case and accent insensitive). Get names from get-overview. */
+  tag?: string;
+  /**
+   * Words to look for. Every word must appear in the title, notes, tags, project, heading or area name
+   * (case and accent insensitive, any order). Use single keywords, not full sentences.
+   */
+  query?: string;
+  /** Only items with a deadline on or before this date (YYYY-MM-DD). Combine with a past date to find overdue items. */
+  deadlineBefore?: string;
+  /** Only items completed or canceled on or after this date (YYYY-MM-DD). Use with list "logbook". */
+  completedAfter?: string;
+  /** Maximum number of items to return (default 50, max 200). `total` always shows how many matched. */
+  limit?: number;
 };
 
-export default async function ({ listName, projectId, areaId }: Input) {
-  return await queryTodos({ listName, projectId, areaId });
+export default async function (input: Input) {
+  return await queryItems(input);
 }

@@ -153,10 +153,22 @@ export interface TimeRangeConfig {
   };
 }
 
+/** A Google Calendar event as Granola returns it. Every field is optional: treat it as untrusted input. */
 export interface CalendarEvent {
   id?: string;
   summary?: string;
   description?: string;
+  /** "confirmed", "tentative" or "cancelled". */
+  status?: string;
+  /** "default", or a non-meeting block such as "outOfOffice", "focusTime" or "workingLocation". */
+  eventType?: string;
+  htmlLink?: string;
+  hangoutLink?: string;
+  location?: string;
+  recurringEventId?: string;
+  conferenceData?: {
+    entryPoints?: Array<{ entryPointType?: string; uri?: string; label?: string }>;
+  };
   start?: {
     dateTime?: string;
     date?: string;
@@ -170,7 +182,13 @@ export interface CalendarEvent {
   attendees?: Array<{
     email?: string;
     displayName?: string;
+    /** "needsAction", "declined", "tentative" or "accepted". */
     responseStatus?: string;
+    /** Whether this attendee is the signed-in user. */
+    self?: boolean;
+    organizer?: boolean;
+    /** Whether this attendee is a room or other resource. */
+    resource?: boolean;
   }>;
   attachments?: Array<{
     title?: string;

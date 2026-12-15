@@ -1,6 +1,10 @@
 # Brew Changelog
 
-## [Upgrade only what Show Upgrades shows] - {PR_MERGE_DATE}
+## [Rex terminal] - 2026-12-11
+
+- New: Rex is a choice for the Terminal Application preference. Run in Terminal opens a new tab in the local Rex session that Rex shows. When Rex shows a session on a remote host, or no session, the command runs in a new session on this Mac
+
+## [Upgrade only what Show Upgrades shows] - 2026-12-07
 
 - Fixed: in Show Upgrades, Upgrade All and Upgrade Selected now upgrade only the selected packages the list shows. Packages hidden by the Formulae or Casks filter, or by the search text, are no longer named in the upgrade (Homebrew may still upgrade one itself as a dependency or dependent of a package it upgrades), and the action's title counts the selected packages the list shows
 - Changed: Select All and Deselect All in Show Upgrades change only the shown packages, and during a run a package outside it no longer shows as Pending: it reads "Not in this upgrade" unless it is pinned or already shows a status such as Skipped

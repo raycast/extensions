@@ -9,6 +9,14 @@ A small Raycast front end for [CLIProxyAPI](https://github.com/router-for-me/CLI
    - **Server URL**: defaults to `http://localhost:8317`
    - **Management Key**: the plaintext secret key
 
+## Provider Quota widget
+
+In Raycast 2.16 or later, open **Manage Widgets** and add **Provider Quota**. Use **Choose Providers** in the widget's Action Panel to select which connected providers appear. In **Configure Widget**, use **Quota Window** to switch between **Weekly** and **5-Hour**.
+
+Each provider has a ring with its logo in the center. Beside it, `135%/200%` means two reporting accounts have 135 percentage points of quota left in the selected window. The card also shows the next reported reset for that window. Hover the ring for the exact reset time and the account breakdown. Raycast fits up to four providers per page at two-thirds width or wider. The widget refreshes about every 15 minutes while Raycast is hidden.
+
+The widget, Accounts view and background history collector share quota reads. Automatic refreshes reuse each account's latest result for one minute. **Reload Quota** requests a fresh reading and shares any request already in progress.
+
 ## What it shows
 
 Every auth file grouped by provider, with:
@@ -47,7 +55,7 @@ The six Store screenshots in `metadata` show Overview, Details, Limits, Forecast
 
 ## Usage history and forecasts
 
-The extension records fresh quota observations whenever it loads quotas. The Record Quota History command also runs in the background about every 15 minutes while Raycast is running. Disable Collect Usage History in extension preferences to stop background sampling. Foreground refreshes still record observations. Raycast scheduling is approximate; sleep, closed Raycast and failed requests leave gaps.
+Opening or refreshing the Accounts view records successful quota readings. The **Record Quota History** command also records readings when run manually and in the background about every 15 minutes while Raycast is running. Disable **Collect Usage History** in extension preferences to stop scheduled sampling. The widget shares quota readings with both without recording its own samples. Scheduling is approximate, and sleep, closed Raycast and failed requests can leave gaps.
 
 History stays in local JSON files under the extension's support directory, separated by a hash of the server URL and management key. Observations contain opaque account identifiers, provider names, quota percentages, reset times and timestamps. They contain no emails, filenames, management keys or account tokens. Files older than 28 days are pruned on subsequent samples for that connection. Changing connection settings starts a separate history.
 

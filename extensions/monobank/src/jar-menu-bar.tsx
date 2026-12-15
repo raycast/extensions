@@ -17,7 +17,6 @@ import { fetchClientInfo } from "./services/clientInfo";
 import { readJson, writeJson } from "./services/storage";
 import { Jar } from "./types";
 import {
-  compareJarsByGoal,
   formatCurrency,
   formatJarBalanceAndGoal,
   formatJarPercentage,
@@ -26,6 +25,7 @@ import {
   getJarMenuBarTitle,
   getMenuBarJar,
   getSendUrl,
+  sortJars,
 } from "./utils";
 
 /**
@@ -44,18 +44,6 @@ async function loadJars(scope: string) {
 async function copy(amount: number, jar: Jar) {
   await Clipboard.copy(formatPlainAmount(amount, jar.currency));
   await showHUD("Copied to Clipboard");
-}
-
-/**
- * Jars with a goal not reached yet first, then the ones with a reached goal, then jars without a goal.
- * Within each group, pinned jars come first, in their pinned order, then the rest in monobank's order.
- */
-function sortJars(jars: Jar[], pinnedIds: string[]) {
-  const rank = (jar: Jar) => {
-    const index = pinnedIds.indexOf(jar.id);
-    return index === -1 ? pinnedIds.length : index;
-  };
-  return [...jars].sort((a, b) => compareJarsByGoal(a, b) || rank(a) - rank(b));
 }
 
 export default function Command() {

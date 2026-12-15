@@ -152,7 +152,7 @@ function OrderFood({ initialSearch }: { initialSearch: string }) {
     <Action.Push
       title="View Cart"
       icon={Icon.Cart}
-      shortcut={{ modifiers: ["cmd"], key: "b" }}
+      shortcut={{ macOS: { modifiers: ["cmd"], key: "b" }, Windows: { modifiers: ["ctrl"], key: "b" } }}
       target={cartScreen}
       onPop={cart.revalidate}
     />
@@ -164,7 +164,7 @@ function OrderFood({ initialSearch }: { initialSearch: string }) {
     <Action
       title={showingDetail ? "Hide Details" : "Show Details"}
       icon={Icon.Sidebar}
-      shortcut={{ modifiers: ["cmd"], key: "d" }}
+      shortcut={{ macOS: { modifiers: ["cmd"], key: "d" }, Windows: { modifiers: ["ctrl"], key: "d" } }}
       onAction={() => setShowingDetail((s) => !s)}
     />
   );
@@ -194,7 +194,7 @@ function OrderFood({ initialSearch }: { initialSearch: string }) {
           value={picker}
           onChange={setPicker}
         >
-          <List.Dropdown.Item title="All My Food Courts" value={ALL} icon={Icon.Building} />
+          <List.Dropdown.Item title="All My Food Courts" value={ALL} />
           <List.Dropdown.Section title="My Food Courts">
             {chosen.map((c) => (
               <List.Dropdown.Item
@@ -243,6 +243,9 @@ function OrderFood({ initialSearch }: { initialSearch: string }) {
         <List.Section key={key} title={title} subtitle={subtitle}>
           {rows.map((r) => {
             const rating = ratingText(r.rating, r.reviewCount);
+            const reviews = rating
+              ? `${(r.rating ?? 0).toFixed(1)} from ${plural(r.reviewCount ?? 0, "review")}`
+              : undefined;
             const menu = <MenuList vendorId={r.id} vendorName={r.name} foodCourtId={r.court.id} />;
             return (
               <List.Item
@@ -255,15 +258,12 @@ function OrderFood({ initialSearch }: { initialSearch: string }) {
                     ? undefined
                     : [
                         ...(r.open ? [] : [{ tag: { value: "Closed", color: Color.SecondaryText } }]),
-                        ...(rating
-                          ? [
-                              {
-                                text: { value: rating, color: Color.SecondaryText },
-                                icon: { source: Icon.Star, tintColor: Color.Yellow },
-                                tooltip: "Rating (Reviews)",
-                              },
-                            ]
-                          : []),
+                        // One decimal and no review count, so the rating keeps one width on every row.
+                        {
+                          text: { value: rating ? (r.rating ?? 0).toFixed(1) : "–", color: Color.SecondaryText },
+                          icon: Icon.Star,
+                          tooltip: reviews ?? "No reviews yet",
+                        },
                       ]
                 }
                 detail={
@@ -271,12 +271,7 @@ function OrderFood({ initialSearch }: { initialSearch: string }) {
                     metadata={
                       <List.Item.Detail.Metadata>
                         <List.Item.Detail.Metadata.Label title="Restaurant" text={r.name} />
-                        <List.Item.Detail.Metadata.TagList title="Status">
-                          <List.Item.Detail.Metadata.TagList.Item
-                            text={r.open ? "Open" : "Closed"}
-                            color={r.open ? Color.Green : Color.SecondaryText}
-                          />
-                        </List.Item.Detail.Metadata.TagList>
+                        <List.Item.Detail.Metadata.Label title="Status" text={r.open ? "Open" : "Closed"} />
                         <List.Item.Detail.Metadata.Label title="Food Court" text={r.court.title} />
                         {r.court.location ? (
                           <List.Item.Detail.Metadata.Label title="Location" text={r.court.location} />
@@ -286,13 +281,7 @@ function OrderFood({ initialSearch }: { initialSearch: string }) {
                         {r.categories ? (
                           <List.Item.Detail.Metadata.Label title="Popular Categories" text={r.categories} />
                         ) : null}
-                        {rating ? (
-                          <List.Item.Detail.Metadata.Label
-                            title="Rating"
-                            text={rating}
-                            icon={{ source: Icon.Star, tintColor: Color.Yellow }}
-                          />
-                        ) : null}
+                        {reviews ? <List.Item.Detail.Metadata.Label title="Rating" text={reviews} /> : null}
                       </List.Item.Detail.Metadata>
                     }
                   />

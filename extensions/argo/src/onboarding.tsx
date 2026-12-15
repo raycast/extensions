@@ -46,11 +46,11 @@ function ConnectionGuide() {
         <ActionPanel>
           <Action.OpenInBrowser
             title="Public Installation Instructions"
-            url="https://github.com/MatrixA/argo/blob/v0.1.4/docs/connect.md"
+            url="https://github.com/MatrixA/argo/blob/v0.1.5/docs/connect.md"
           />
           <Action.OpenInBrowser
             title="Codex Connection Instructions"
-            url="https://github.com/MatrixA/argo/blob/v0.1.4/docs/connect-codex.md"
+            url="https://github.com/MatrixA/argo/blob/v0.1.5/docs/connect-codex.md"
           />
         </ActionPanel>
       }
