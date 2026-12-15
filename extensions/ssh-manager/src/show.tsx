@@ -2,6 +2,7 @@ import {
   Action,
   ActionPanel,
   Alert,
+  Clipboard,
   closeMainWindow,
   confirmAlert,
   Form,
@@ -24,14 +25,42 @@ export const terminal = preferences["terminal"];
 export const openIn = preferences["openin"];
 export const onlyName = preferences["onlyname"];
 
+async function pasteInWarp(command: string) {
+  await closeMainWindow();
+  await runAppleScript(`
+    set wasRunning to application "Warp" is running
+    tell application "Warp" to activate
+    tell application "System Events" to tell process "Warp"
+      if not frontmost then error "Warp did not gain focus."
+      if (count windows) is 0 then
+        click menu item "New Window" of menu "File" of menu bar 1
+      else if wasRunning then
+        if ${openIn === "newTab"} then
+          set tabTitle to "New Terminal Tab"
+          if not (exists menu item tabTitle of menu "File" of menu bar 1) then set tabTitle to "New Tab"
+          click menu item tabTitle of menu "File" of menu bar 1
+        else
+          click menu item "New Window" of menu "File" of menu bar 1
+        end if
+      end if
+
+      repeat until (count windows) > 0
+        delay 0.1
+      end repeat
+      delay 0.5
+      if not frontmost then error "Warp lost focus before paste."
+    end tell
+  `);
+
+  // Paste the original shell command so input methods cannot reinterpret simulated keystrokes.
+  await Clipboard.paste(command);
+}
+
 async function runTerminal(item: ISSHConnection) {
   let command = configCommand(item);
-  if (command) {
-    command = command.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-  } else if (onlyName) {
-    const name = item.name;
-    command = ["ssh", name].join(" ");
-  } else {
+  if (!command && onlyName) {
+    command = `ssh ${item.name}`;
+  } else if (!command) {
     let identity = "";
     if (item.sshKey) {
       identity = `-i ${item.sshKey} `;
@@ -43,7 +72,7 @@ async function runTerminal(item: ISSHConnection) {
     let customCommand = "";
     let interactive = "";
     if (item.command) {
-      customCommand = `\\"${item.command}\\" `;
+      customCommand = `"${item.command}" `;
       interactive = "-t";
     }
     let address = item.address;
@@ -53,87 +82,18 @@ async function runTerminal(item: ISSHConnection) {
     command = ["ssh", interactive, identity, address, customPort, customCommand].filter(Boolean).join(" ");
   }
 
-  const scriptWarp = `
-      -- For the latest version:
-      -- https://github.com/DavidMChan/custom-alfred-warp-scripts
+  if (terminal === "Warp") {
+    try {
+      await pasteInWarp(command);
+    } catch (error) {
+      console.error(error);
+      return showHUD("Could not paste SSH command in Warp.");
+    }
+    return showHUD("SSH command pasted in Warp. Press Return to connect.");
+  }
 
-      -- Set this property to true to always open in a new window
-      property open_in_new_window : ${openIn == "newWindow"}
+  command = command.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
 
-      -- Set this property to true to always open in a new tab
-      property open_in_new_tab : ${openIn == "newTab"}
-
-      -- Don't change this :)
-      property opened_new_window : false
-
-      -- Handlers
-      on new_window()
-          tell application "System Events" to tell process "Warp"
-              click menu item "New Window" of menu "File" of menu bar 1
-              set frontmost to true
-          end tell
-          delay 0.5
-      end new_window
-
-      on new_tab()
-          tell application "System Events" to tell process "Warp"
-              click menu item "New Tab" of menu "File" of menu bar 1
-              set frontmost to true
-          end tell
-      end new_tab
-
-      on call_forward()
-          tell application "Warp" to activate
-      end call_forward
-
-      on is_running()
-          application "Warp" is running
-      end is_running
-
-      on has_windows()
-          if not is_running() then return false
-          tell application "System Events"
-              if windows of process "Warp" is {} then return false
-          end tell
-          true
-      end has_windows
-
-      on send_text(custom_text)
-          tell application "System Events"
-              keystroke custom_text
-          end tell
-      end send_text
-
-
-      -- Main
-      if not is_running() then
-          call_forward()
-          set opened_new_window to true
-      else
-          call_forward()
-          set opened_new_window to false
-      end if
-
-      if has_windows() then
-          if open_in_new_window and not opened_new_window then
-              new_window()
-          else if open_in_new_tab and not opened_new_window then
-              new_tab()
-          end if
-      else
-          new_window()
-      end if
-
-
-      -- Make sure a window exists before we continue, or the write may fail
-      repeat until has_windows()
-          delay 0.5
-      end repeat
-      delay 0.5
-
-      send_text("${command}")
-      call_forward()
-  `;
   const scriptTerminal = `
     tell application "Terminal"
       do script ""
@@ -449,13 +409,6 @@ async function runTerminal(item: ISSHConnection) {
   if (terminal == "iTerm") {
     try {
       await runAppleScript(scriptIterm);
-    } catch (error) {
-      await runAppleScript(scriptTerminal);
-      console.log(error);
-    }
-  } else if (terminal == "Warp") {
-    try {
-      await runAppleScript(scriptWarp);
     } catch (error) {
       await runAppleScript(scriptTerminal);
       console.log(error);
