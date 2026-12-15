@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add SafeToCall MCP Server] - {PR_MERGE_DATE}
+## [Add SafeToCall MCP Server] - 2026-12-15
 
 - Add SafeToCall to the community registry: read-only EVM contract check before a transaction (recent upgrades, queued timelock changes, who can change the contract). Hosted Streamable HTTP server at https://safetocall.xyz/mcp with no auth, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
