@@ -113,6 +113,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.supacrm.ai/mcp",
   },
   {
+    name: "indiecrm",
+    title: "IndieCRM",
+    description:
+      "Review open deals, find contacts and due follow-ups, and record notes in IndieCRM. The hosted server uses OAuth with PKCE and dynamic client registration. Workspace permissions govern reads, writes, permanent deletions, email campaigns and metered research. An IndieCRM account includes a seven-day trial, then costs USD 9 per month. Raycast connects over HTTP. Other clients can use mcp-remote with Node.js.",
+    icon: "https://indiecrm.app/brand/indiecrm-connect.png",
+    homepage: "https://indiecrm.app/plugin",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://indiecrm.app/mcp"],
+    },
+    remoteUrl: "https://indiecrm.app/mcp",
+  },
+  {
     name: "blia",
     title: "BLIA - Bank Product Terms",
     description:
