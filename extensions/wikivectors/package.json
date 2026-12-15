@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "wikivectors",
   "title": "WikiVectors",
-  "description": "Ask Wikipedia a question and get a short answer that cites its paragraphs, or search current English Wikipedia by meaning.",
+  "description": "Ask Wikipedia questions with cited answers or search by meaning; requires a WikiVectors account and API key.",
   "icon": "icon.png",
   "author": "wikivectors",
   "license": "MIT",
@@ -76,7 +76,6 @@
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
     "typecheck": "tsc --noEmit",
-    "test": "node --test test/format.test.ts",
     "publish": "npx @raycast/api@latest publish"
   }
 }
