@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Color, Icon, List, Keyboard } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, List, Keyboard, type LaunchProps } from "@raycast/api";
 import { useState } from "react";
 
 import { ticketWebUrl } from "./lib/config";
@@ -27,8 +27,11 @@ import {
 import { AuthErrorView } from "./views/auth-error";
 import { TicketDetail } from "./views/ticket-detail";
 
-export default function SearchTicketsCommand() {
-  const [scope, setScope] = useState<TicketScope>("watching");
+export default function SearchTicketsCommand(props?: LaunchProps<{ launchContext: { scope: TicketScope } }>) {
+  const requestedScope = props?.launchContext?.scope;
+  const [scope, setScope] = useState<TicketScope>(
+    requestedScope && SCOPE_ORDER.includes(requestedScope) ? requestedScope : "watching",
+  );
   const [status, setStatus] = useState<TicketStatus | undefined>();
   const [type, setType] = useState<TicketType | undefined>();
   const [searchText, setSearchText] = useState("");

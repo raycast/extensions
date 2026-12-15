@@ -7,7 +7,8 @@ export type ItemType = "pattern" | "strategy" | "context" | "session" | "profile
 /** The one spelling of an item's id; pins and run counts are keyed by it. */
 export const itemId = (type: ItemType, name: string) => `${type}:${name}`;
 
-export type ActionId = "view" | "run" | "duplicate" | "edit" | "open" | "continue" | "rename" | "delete";
+/** `tab` is Run on Current Tab (ISC-122); the view drops it when Raycast can't reach the browser extension. */
+export type ActionId = "view" | "run" | "tab" | "duplicate" | "edit" | "open" | "continue" | "rename" | "delete";
 
 export interface ItemAction {
   id: ActionId;
@@ -29,7 +30,7 @@ export const BUILT_IN_STRATEGIES = new Set([
 ]);
 
 const BASE: Record<ItemType, ActionId[]> = {
-  pattern: ["view", "run", "duplicate"],
+  pattern: ["view", "run", "tab", "duplicate"],
   strategy: ["view", "duplicate"],
   context: ["view"],
   session: ["view", "continue"],
@@ -65,17 +66,19 @@ export function newMenuOrder(view: BrowseView): NewType[] {
 /** Run Fabric Pattern's row kinds. */
 export type SearchKind = "pattern" | "session" | "workflow";
 /** Typed per kind, so a session row can't list an action only a pattern row can render. */
-export type PatternActionId = "run" | "configure" | "pin" | "copyName";
+/** `quicklink` saves a Raycast Quicklink that opens this pattern, so a hotkey can reach it (ISC-118). */
+/** `tab` is Run on Current Tab (ISC-122), shown only when Raycast can reach the browser extension. */
+export type PatternActionId = "run" | "configure" | "tab" | "pin" | "copyName" | "quicklink";
 export type SessionActionId = "continue" | "pin" | "copyName";
-/** A chain runs like a pattern: ↵ runs it, ⌘↵ configures. */
-export type WorkflowActionId = PatternActionId;
+/** A chain runs like a pattern: ↵ runs it, ⌘↵ configures. No Quicklink (the link opens patterns only), no tab. */
+export type WorkflowActionId = Exclude<PatternActionId, "quicklink" | "tab">;
 export type SearchActionId = PatternActionId | SessionActionId;
 
 // Raycast gives ↵ to a panel's first action and ⌘↵ to its second, whatever shortcut that one
 // sets. A session row has no Configure Run, so Copy Name takes the second slot: Pin there made
 // ⌘↵ toggle the pin.
 const SEARCH: { pattern: PatternActionId[]; session: SessionActionId[]; workflow: WorkflowActionId[] } = {
-  pattern: ["run", "configure", "pin", "copyName"],
+  pattern: ["run", "configure", "tab", "pin", "copyName", "quicklink"],
   session: ["continue", "copyName", "pin"],
   workflow: ["run", "configure", "pin", "copyName"],
 };

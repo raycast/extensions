@@ -1,7 +1,10 @@
 import { format } from "date-fns";
 import { getPreferenceValues } from "@raycast/api";
 
+import { SignInRequired } from "./session";
+import { session } from "./oauth";
 import { KNOWN_RANGES } from ".";
+import { authorization, defaultApiUrl, isWakaTime, shouldUseOAuth } from "./auth";
 
 /**
  * It takes an endpoint and returns a promise that resolves to an object with an ok property and either
@@ -10,41 +13,49 @@ import { KNOWN_RANGES } from ".";
  * @returns A function that returns a promise that resolves to a RouteResponse<T>
  */
 async function routeHandler<T extends object>(endpoint: string): Promise<Types.RouteResponse<T>> {
-  const { apiBaseUrl } = getPreferenceValues<{ apiBaseUrl?: string }>();
-  const baseURL = apiBaseUrl || "https://wakatime.com/api/v1";
+  const { apiBaseUrl, apiKey } = getPreferenceValues<{ apiBaseUrl?: string; apiKey?: string }>();
+  const baseURL = apiBaseUrl?.trim().replace(/\/+$/, "") || defaultApiUrl;
 
   try {
-    const res = await fetch(`${baseURL.endsWith("/") ? baseURL.slice(0, -1) : baseURL}${endpoint}`, {
-      headers: getAuthToken(),
+    const oauth = shouldUseOAuth(apiKey, baseURL);
+    if (!oauth && !apiKey?.trim()) {
+      return { ok: false, error: "Enter your server API key in extension preferences.", recovery: "preferences" };
+    }
+    const token = oauth ? await session.token() : undefined;
+    const res = await fetch(`${baseURL}${endpoint}`, {
+      signal: AbortSignal.timeout(20000),
+      headers: { Authorization: token ? `Bearer ${token}` : authorization(apiKey, baseURL) },
     });
+    if (res.status === 401) {
+      if (token) {
+        await session.invalidate(token);
+        throw new SignInRequired("Your WakaTime session expired. Reopen the command to sign in again.");
+      }
+      return {
+        ok: false,
+        recovery: "preferences",
+        error: isWakaTime(baseURL)
+          ? "Enter a personal token from wakatime.com/oauth in extension preferences. Plugin keys are write-only."
+          : "Authentication failed. Check your server URL and API key in extension preferences.",
+      };
+    }
+    if (res.status === 403 && isWakaTime(baseURL)) {
+      throw new Error("Access denied. Check your OAuth token’s read permissions and WakaTime plan.");
+    }
     const result = (await res.json()) as T | { error: string } | { errors: string[] };
 
     if ("error" in result) throw new Error(result.error);
     if ("errors" in result) throw new Error(result.errors.join(", "));
+    if (!res.ok) throw new Error(`WakaTime request failed (HTTP ${res.status})`);
 
     return { ok: true, result };
   } catch (error) {
     return {
       ok: false,
       error: (error as Error).message,
+      recovery: error instanceof SignInRequired ? "sign-in" : undefined,
     };
   }
-}
-
-/**
- * It gets the API key from the preferences, checks if it's valid, and returns the API key in a format
- * that can be used in the Authorization header
- * @returns A string that is the base64 encoded version of the API key.
- */
-// Regex adapted from - https://github.com/wakatime/vscode-wakatime/blob/140fd7018fa3499eac9ee2c6289747d255982dfd/src/utils.ts#L12-L15
-function getAuthToken() {
-  const API_KEY_REGEX = /^(waka_)?[0-9A-F]{8}-[0-9A-F]{4}-4[0-9A-F]{3}-[89AB][0-9A-F]{3}-[0-9A-F]{12}$/i;
-  const { apiKey } = getPreferenceValues<{ apiKey?: string }>();
-
-  if (!apiKey) throw new Error("Missing API Key");
-  if (!API_KEY_REGEX.test(apiKey)) throw new Error("Invalid API Key");
-
-  return { Authorization: `Basic ${Buffer.from(apiKey).toString("base64")}` };
 }
 
 /**
@@ -96,3 +107,12 @@ export const getLeaderBoard = ({ id, page }: { id?: string; page?: number } = {}
  * @returns `WakaTime.PrivateLeaderBoards`
  */
 export const getPrivateLeaderBoards = () => routeHandler<WakaTime.PrivateLeaderBoards>(`/users/current/leaderboards`);
+
+export async function loadSummary(range: WakaTime.KNOWN_RANGE) {
+  const response = await getSummary(range);
+  if (!response.ok) throw new Error(response.error);
+  if (!Array.isArray(response.result.data) || !Number.isFinite(response.result.cumulative_total?.seconds)) {
+    throw new Error("WakaTime returned an invalid summary. Check your API base URL.");
+  }
+  return response.result;
+}

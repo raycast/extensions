@@ -4,10 +4,11 @@ import RaycastSwiftMacros
 import WebKit
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
+final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKScriptMessageHandlerWithReply {
     var window: NSWindow!
     var webView: WKWebView!
-    let filePath: String
+    let pageURL: URL
+    private let mcpToken: String?
     var isCapturingKey = false
     var captureStartedAt: TimeInterval = 0
 
@@ -20,15 +21,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         123:"ArrowLeft",124:"ArrowRight",125:"ArrowDown",126:"ArrowUp"
     ]
 
-    init(filePath: String) {
-        self.filePath = filePath
+    init(filePath: String, mcpToken: String?) {
+        self.mcpToken = mcpToken
+        self.pageURL = URL(fileURLWithPath: filePath).standardizedFileURL.resolvingSymlinksInPath()
     }
 
-    var userStateURL: URL {
-        let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        let dir = appSupport.appendingPathComponent("RaycastHotkeysMap", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent("user-state.json")
+    private func isViewerPage(_ url: URL?) -> Bool {
+        guard let url, url.isFileURL, (url.host ?? "").isEmpty else { return false }
+        return url.standardizedFileURL.resolvingSymlinksInPath().path == pageURL.path
+    }
+
+    private func isViewerMessage(_ message: WKScriptMessage) -> Bool {
+        let frame = message.frameInfo
+        return message.webView === webView && frame.isMainFrame && frame.securityOrigin.protocol == "file"
+            && isViewerPage(frame.request.url)
     }
 
     func setupMenuBar() {
@@ -82,26 +88,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()
-        if let stateStr = try? String(contentsOf: userStateURL, encoding: .utf8), !stateStr.isEmpty {
-            let script = WKUserScript(source: "window.__PERSISTED_STATE = \(stateStr);", injectionTime: .atDocumentStart, forMainFrameOnly: true)
-            config.userContentController.addUserScript(script)
+        config.preferences.javaScriptCanOpenWindowsAutomatically = false
+        let stateURL = ViewerStorage.directory.appendingPathComponent("user-state.json")
+        do {
+            let source = try ViewerStorage.startupScript(at: stateURL)
+            config.userContentController.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        } catch CocoaError.fileReadNoSuchFile {
+            // First launch.
+        } catch {
+            NSLog("Ignoring unreadable user-state.json: %@", error.localizedDescription)
         }
-        config.userContentController.add(self, name: "mcpFetch")
-        config.userContentController.add(self, name: "printPage")
-        config.userContentController.add(self, name: "saveHotkeysJson")
-        config.userContentController.add(self, name: "saveUserState")
-        config.userContentController.add(self, name: "saveExportFile")
-        config.userContentController.add(self, name: "setKeyCapture")
-        config.userContentController.add(self, name: "listRunningApps")
-        config.userContentController.add(self, name: "scanAppShortcuts")
-        config.userContentController.add(self, name: "scanMacosShortcuts")
+        for name in ["printPage", "saveHotkeysJson", "saveUserState", "saveExportFile", "setKeyCapture",
+                     "listRunningApps", "scanAppShortcuts", "scanMacosShortcuts"] {
+            config.userContentController.add(self, name: name)
+        }
+        for name in ["mcpFetch", "mcpTokenExists"] {
+            config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: name)
+        }
         webView = WKWebView(frame: window.contentView!.bounds, configuration: config)
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.autoresizingMask = [.width, .height]
         window.contentView?.addSubview(webView)
 
-        let url = URL(fileURLWithPath: filePath)
+        let url = pageURL
         let iconURL = url.deletingLastPathComponent().appendingPathComponent("app-icon.png")
         if let icon = NSImage(contentsOf: iconURL) {
             NSApp.applicationIconImage = icon
@@ -130,19 +140,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 "shift": flags.contains(.shift),
                 "cmd": flags.contains(.command)
             ]
-            if let data = try? JSONSerialization.data(withJSONObject: payload),
-               let json = String(data: data, encoding: .utf8) {
-                self.webView.evaluateJavaScript("window.__onNativeKeyCapture && window.__onNativeKeyCapture(\(json))")
-            }
+            self.notifyPage("__onNativeKeyCapture", payload)
             return nil
         }
     }
 
-    func reportSaveError(_ msg: String) {
-        if let data = try? JSONSerialization.data(withJSONObject: ["message": msg]),
-           let json = String(data: data, encoding: .utf8) {
-            self.webView.evaluateJavaScript("window.__onNativeSaveError && window.__onNativeSaveError(\(json))")
-        }
+    private func notifyPage(_ callback: String, _ payload: Any) {
+        webView.callAsyncJavaScript("window[callback]?.(payload)", arguments: ["callback": callback, "payload": payload],
+                                    in: nil, in: .page, completionHandler: nil)
+    }
+
+    private func reportSaveError(_ message: String) {
+        notifyPage("__onNativeSaveError", ["message": message])
     }
 
     @objc func printDocument(_ sender: Any?) {
@@ -158,14 +167,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        if message.name == "printPage" {
+        guard isViewerMessage(message), let body = message.body as? [String: Any] else { return }
+        switch message.name {
+        case "printPage" where body.isEmpty:
             printDocument(nil)
-            return
-        }
-        if message.name == "saveExportFile",
-           let body = message.body as? [String: Any],
-           let filename = body["filename"] as? String,
-           let content = body["content"] as? String {
+        case "saveExportFile":
+            let forbidden = CharacterSet.controlCharacters.union(CharacterSet(charactersIn: "/\\:"))
+            guard body.count == 2, let filename = body["filename"] as? String,
+                  !filename.isEmpty, !filename.hasPrefix("."), filename.utf8.count <= 255,
+                  filename.rangeOfCharacter(from: forbidden) == nil,
+                  let content = body["content"] as? String, content.utf8.count <= ViewerStorage.byteLimit else {
+                reportSaveError("Invalid export filename or content exceeds 5 MiB.")
+                return
+            }
             let panel = NSSavePanel()
             panel.nameFieldStringValue = filename
             panel.canCreateDirectories = true
@@ -183,117 +197,73 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                     alert.beginSheetModal(for: self.window, completionHandler: nil)
                 }
             }
-            return
-        }
-        if message.name == "saveHotkeysJson",
-           let body = message.body as? [String: Any],
-           let json = body["json"] as? String {
-            let appSupportDir = userStateURL.deletingLastPathComponent()
-            let userJsonURL = appSupportDir.appendingPathComponent("hotkeys.json")
+        case "saveHotkeysJson", "saveUserState":
+            let filename = message.name == "saveHotkeysJson" ? "hotkeys.json" : "user-state.json"
             do {
-                try FileManager.default.createDirectory(at: appSupportDir, withIntermediateDirectories: true)
-                try json.write(to: userJsonURL, atomically: true, encoding: .utf8)
+                guard body.count == 1, let json = body["json"] as? String else {
+                    throw ViewerError.invalid("Expected a JSON string.")
+                }
+                try ViewerStorage.save(json, to: ViewerStorage.directory.appendingPathComponent(filename))
             } catch {
-                self.reportSaveError("Could not save hotkeys.json: \(error.localizedDescription)")
+                reportSaveError("Could not save \(filename): \(error.localizedDescription)")
             }
-            return
-        }
-        if message.name == "saveUserState",
-           let body = message.body as? [String: Any],
-           let json = body["json"] as? String {
-            do {
-                try FileManager.default.createDirectory(at: userStateURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try json.write(to: userStateURL, atomically: true, encoding: .utf8)
-            } catch {
-                self.reportSaveError("Could not save user-state.json: \(error.localizedDescription)")
-            }
-            return
-        }
-        if message.name == "setKeyCapture",
-           let body = message.body as? [String: Any],
-           let active = body["active"] as? Bool {
+        case "setKeyCapture":
+            guard body.count == 1, let number = body["active"] as? NSNumber,
+                  CFGetTypeID(number) == CFBooleanGetTypeID() else { return }
+            let active = number.boolValue
             if active && !self.isCapturingKey {
                 self.captureStartedAt = Date().timeIntervalSince1970
             }
             self.isCapturingKey = active
-            return
-        }
-        if message.name == "listRunningApps" {
+        case "listRunningApps" where body.isEmpty:
             let apps = NSWorkspace.shared.runningApplications
                 .filter { $0.activationPolicy == .regular && $0.localizedName != nil && $0.executableURL?.lastPathComponent != "HotkeysViewer" }
                 .map { ["name": $0.localizedName!, "pid": Int($0.processIdentifier)] as [String: Any] }
                 .sorted { ($0["name"] as! String).localizedCaseInsensitiveCompare($1["name"] as! String) == .orderedAscending }
-            if let data = try? JSONSerialization.data(withJSONObject: apps),
-               let str = String(data: data, encoding: .utf8) {
-                self.webView.evaluateJavaScript("window.__onRunningApps(\(str))")
-            }
-            return
-        }
-        if message.name == "scanMacosShortcuts" {
-            let items = self.scanMacosSymbolicHotkeys()
-            if let data = try? JSONSerialization.data(withJSONObject: ["items": items]),
-               let str = String(data: data, encoding: .utf8) {
-                self.webView.evaluateJavaScript("window.__onMacosScanned(\(str))")
-            }
-            return
-        }
-        if message.name == "scanAppShortcuts",
-           let body = message.body as? [String: Any],
-           let pid = body["pid"] as? Int {
-            let wv = self.webView
+            notifyPage("__onRunningApps", apps)
+        case "scanMacosShortcuts" where body.isEmpty:
+            notifyPage("__onMacosScanned", ["items": scanMacosSymbolicHotkeys()])
+        case "scanAppShortcuts":
+            guard body.count == 1, let number = body["pid"] as? NSNumber,
+                  CFGetTypeID(number) != CFBooleanGetTypeID(), let pid = pid_t(exactly: number.doubleValue),
+                  pid > 0, NSRunningApplication(processIdentifier: pid)?.activationPolicy == .regular else { return }
             DispatchQueue.global(qos: .userInitiated).async {
-                let result = AppDelegate.scanMenus(pid: pid_t(pid))
-                if let data = try? JSONSerialization.data(withJSONObject: result),
-                   let str = String(data: data, encoding: .utf8) {
-                    DispatchQueue.main.async {
-                        wv?.evaluateJavaScript("window.__onScannedShortcuts(\(str))")
+                let result = AppDelegate.scanMenus(pid: pid)
+                DispatchQueue.main.async { self.notifyPage("__onScannedShortcuts", result) }
+            }
+        default:
+            return
+        }
+    }
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage,
+                               replyHandler: @escaping @MainActor @Sendable (Any?, String?) -> Void) {
+        guard isViewerMessage(message), let body = message.body as? [String: Any] else {
+            replyHandler(nil, "Invalid bridge message.")
+            return
+        }
+        do {
+            switch message.name {
+            case "mcpTokenExists" where body.isEmpty:
+                replyHandler(mcpToken != nil, nil)
+            case "mcpFetch":
+                var request = try MCPTransport.request(body)
+                guard let token = mcpToken else { throw ViewerError.invalid("Set the MCP Bearer Token in Raycast extension settings, then reopen the viewer.") }
+                request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+                Task {
+                    do {
+                        let (status, sessionID, text) = try await MCPTransport.send(request)
+                        replyHandler(["status": status, "sessionId": sessionID, "text": text], nil)
+                    } catch {
+                        replyHandler(nil, error.localizedDescription)
                     }
                 }
+            default:
+                replyHandler(nil, "Invalid bridge message.")
             }
-            return
+        } catch {
+            replyHandler(nil, error.localizedDescription)
         }
-        guard message.name == "mcpFetch",
-              let body = message.body as? [String: Any],
-              let id = body["id"] as? String,
-              let urlStr = body["url"] as? String,
-              let url = URL(string: urlStr) else { return }
-
-        // Restrict native HTTP bridge strictly to loopback MCP endpoints
-        let host = (url.host ?? "").lowercased()
-        let allowedHosts: Set<String> = ["127.0.0.1", "localhost", "::1"]
-        guard allowedHosts.contains(host), (url.scheme == "http" || url.scheme == "https") else {
-            let respObj: [String: Any] = ["id": id, "status": 0, "sessionId": "", "text": "", "error": "Blocked non-loopback MCP endpoint URL."]
-            if let jsonData = try? JSONSerialization.data(withJSONObject: respObj),
-               let jsonStr = String(data: jsonData, encoding: .utf8) {
-                self.webView.evaluateJavaScript("window.__onMcpFetchResult(\(jsonStr))")
-            }
-            return
-        }
-
-        var req = URLRequest(url: url)
-        req.httpMethod = (body["method"] as? String) ?? "POST"
-        if let headers = body["headers"] as? [String: String] {
-            for (k, v) in headers { req.setValue(v, forHTTPHeaderField: k) }
-        }
-        if let payload = body["body"] as? String {
-            req.httpBody = payload.data(using: .utf8)
-        }
-
-        let wv = self.webView
-        URLSession.shared.dataTask(with: req) { data, response, error in
-            let httpResp = response as? HTTPURLResponse
-            let status = httpResp?.statusCode ?? 0
-            let sessionId = httpResp?.value(forHTTPHeaderField: "Mcp-Session-Id") ?? ""
-            let text = data.flatMap { String(data: $0, encoding: .utf8) } ?? ""
-            let errMsg = error?.localizedDescription ?? ""
-            let respObj: [String: Any] = ["id": id, "status": status, "sessionId": sessionId, "text": text, "error": errMsg]
-            if let jsonData = try? JSONSerialization.data(withJSONObject: respObj),
-               let jsonStr = String(data: jsonData, encoding: .utf8) {
-                DispatchQueue.main.async {
-                    wv?.evaluateJavaScript("window.__onMcpFetchResult(\(jsonStr))")
-                }
-            }
-        }.resume()
     }
 
     func scanMacosSymbolicHotkeys() -> [[String: String]] {
@@ -418,12 +388,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
-        if let url = navigationAction.request.url, url.scheme != "file" {
-            NSWorkspace.shared.open(url)
-            decisionHandler(.cancel)
+        guard let url = navigationAction.request.url else { decisionHandler(.cancel); return }
+        if navigationAction.targetFrame?.isMainFrame == true, isViewerPage(url),
+           navigationAction.navigationType == .other || navigationAction.navigationType == .reload {
+            decisionHandler(.allow)
             return
         }
-        decisionHandler(.allow)
+        let raycastLinks = ["raycast://settings/mcp", "raycast://settings/shortcuts", "raycast://extensions/raycast/raycast-ai/ai-chat"]
+        if navigationAction.navigationType == .linkActivated, navigationAction.sourceFrame.isMainFrame,
+           isViewerPage(navigationAction.sourceFrame.request.url),
+           url.scheme?.lowercased() == "https" || raycastLinks.contains(url.absoluteString) {
+            NSWorkspace.shared.open(url)
+        }
+        decisionHandler(.cancel)
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -434,7 +411,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 nonisolated(unsafe) private var activeDelegate: AppDelegate?
 
 @raycast
-func runViewer(htmlPath: String) {
+func runViewer(htmlPath: String, tokenSocketPath: String) {
     let startApp: @MainActor () -> Void = {
         let currentPID = ProcessInfo.processInfo.processIdentifier
         for running in NSWorkspace.shared.runningApplications {
@@ -446,7 +423,7 @@ func runViewer(htmlPath: String) {
         }
         let app = NSApplication.shared
         app.setActivationPolicy(.regular)
-        let delegate = AppDelegate(filePath: htmlPath)
+        let delegate = AppDelegate(filePath: htmlPath, mcpToken: ViewerToken.read(from: tokenSocketPath))
         activeDelegate = delegate
         app.delegate = delegate
         app.run()

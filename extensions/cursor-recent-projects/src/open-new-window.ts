@@ -1,19 +1,21 @@
 import { Toast, closeMainWindow, showToast } from "@raycast/api";
 import { runAppleScript } from "@raycast/utils";
 import { isWindows, openCursorNewWindow } from "./utils/windows";
+import { resolveCursorAppName } from "./utils";
 
 const makeNewWindow = async () => {
+  const appName = resolveCursorAppName();
   await runAppleScript(`
-    tell application "Cursor"
+    tell application "${appName}"
 	    activate
     end tell
     delay(0.5)
-    tell application "Cursor"
+    tell application "${appName}"
 	    activate
     end tell
 
     tell application "System Events"
-	    tell process "Cursor"
+	    tell process "${appName}"
 		    click menu item "New Window" of menu "File" of menu bar 1
 	    end tell
     end tell

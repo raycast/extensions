@@ -123,6 +123,11 @@ function ShortcutList({
         markdown += `\n\n⚠ ${escapeMarkdown(conflict.reason)}`;
     }
   }
+  if (data.fallbackWarning) {
+    markdown = [`⚠️ ${data.fallbackWarning}`, markdown]
+      .filter(Boolean)
+      .join("\n\n");
+  }
   return (
     <List
       isShowingDetail
@@ -142,7 +147,10 @@ function ShortcutList({
     >
       <List.EmptyView
         title="No Matching Shortcuts"
-        description="Try another name or open the editor to add bindings."
+        description={
+          data.fallbackWarning ??
+          "Try another name or open the editor to add bindings."
+        }
         actions={
           <ActionPanel>
             {query && (
@@ -270,6 +278,7 @@ export default function Command({
     .filter((c) => matchesModFilter(c.h, modifier))
     .map((c) => c.h.key);
   const markdown = [
+    ...(data.fallbackWarning ? [`⚠️ ${data.fallbackWarning}`] : []),
     svgImage({
       layout,
       profile,
@@ -280,7 +289,11 @@ export default function Command({
       conflictKeys,
     }),
     [
-      data.starter ? "Starter map" : "Saved map",
+      data.starter
+        ? "Starter map"
+        : data.fallbackWarning
+          ? "Backup map"
+          : "Saved map",
       filterLabel,
       "`⌥1–3` Switch view",
       "`⇧⌘M` Filter",

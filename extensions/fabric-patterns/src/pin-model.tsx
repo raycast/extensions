@@ -1,9 +1,12 @@
 import { Action, ActionPanel, Color, Icon, List, showToast, Toast, useNavigation } from "@raycast/api";
-import { useEffect, useState } from "react";
-import { loadModelRows, orEmpty } from "../lib/loaders";
+import { showFailureToast } from "@raycast/utils";
+import { useEffect, useMemo, useState } from "react";
 import { groupByVendor, type ModelPair, type ModelRow, pairKey } from "../lib/models";
 import { errorText } from "./deliver";
 import { modelStore, prefs } from "./storage";
+import { useModelRows } from "./use-model-rows";
+import { RAYCAST_AI } from "../lib/models";
+import { canUseRaycastAI } from "./raycast-ai";
 
 /** Unpin Model, on every model row and on the empty view. */
 const unpinAction = (onUnpin: () => void) => <Action title="Unpin Model" icon={Icon.TackDisabled} onAction={onUnpin} />;
@@ -64,17 +67,15 @@ export function PinModel({ pattern, rows: given }: { pattern: string; rows?: Mod
       () => undefined,
     );
   }, []);
-  const [rows, setRows] = useState(given);
-  useEffect(() => {
-    if (!given) orEmpty(loadModelRows(prefs().fabricPath)).then(setRows);
-  }, []);
+  const loaded = useModelRows(prefs().fabricPath, !given);
+  const rows = given ?? loaded.rows;
   const isLoading = !rows;
 
   const change = async (what: () => Promise<unknown>, done: string) => {
     try {
       await what();
     } catch (e) {
-      await showToast({ style: Toast.Style.Failure, title: "Couldn't save the pin", message: errorText(e) });
+      await showFailureToast(e, { title: "Couldn't save the pin", message: errorText(e) });
       return;
     }
     await showToast({ style: Toast.Style.Success, title: done });
@@ -82,6 +83,9 @@ export function PinModel({ pattern, rows: given }: { pattern: string; rows?: Mod
   };
 
   const unpin = () => change(() => store.unpin(pattern), `${pattern} runs on fabric's choice again`);
+  const onPin = (r: ModelPair) => change(() => store.pin(pattern, r), `Pinned ${r.model} (${r.vendor}) to ${pattern}`);
+  // ISC-125: with Raycast AI on this account, it can be the pin too; ↵ then runs on it.
+  const aiRows = useMemo(() => (canUseRaycastAI() ? [{ ...RAYCAST_AI, isDefault: false }] : []), []);
   return (
     <List
       navigationTitle={`Pin a Model to ${pattern}`}
@@ -96,12 +100,8 @@ export function PinModel({ pattern, rows: given }: { pattern: string; rows?: Mod
         title={isLoading ? "Loading models…" : rows?.length ? "No models match" : "fabric listed no models"}
         actions={pinned && rows?.length === 0 && <ActionPanel>{unpinAction(unpin)}</ActionPanel>}
       />
-      {modelSections({
-        rows: rows ?? [],
-        pinned,
-        onPin: (r) => change(() => store.pin(pattern, r), `Pinned ${r.model} (${r.vendor}) to ${pattern}`),
-        onUnpin: unpin,
-      })}
+      {modelSections({ rows: aiRows, pinned, onPin, onUnpin: unpin })}
+      {modelSections({ rows: rows ?? [], pinned, onPin, onUnpin: unpin })}
     </List>
   );
 }

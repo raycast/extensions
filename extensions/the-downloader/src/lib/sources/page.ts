@@ -18,7 +18,7 @@ const TIMEOUT_MS = 15_000;
 /** Less text than this is a login wall, a JavaScript app or an error page, not an article. */
 const MIN_TEXT = 200;
 const WORDS_PER_MINUTE = 200;
-const UNREADABLE = "Couldn't read this page's text (it may need a login or JavaScript).";
+const UNREADABLE = `Couldn't extract at least ${MIN_TEXT} characters of article text. The page may be short or require JavaScript.`;
 const ACCESS = "This page needs a login or a subscription to read. Open it in your browser.";
 /** A sign-in or subscribe address, where a site sends you instead of the page. */
 const ACCESS_PATH = /(^|\/)(log-?in|sign-?in|sso|auth|subscribe|paywall)(\/|$)/i;
@@ -462,7 +462,7 @@ export function readTextFile(text: string, url: string, markdown: boolean, now =
   const key = stripHash(url);
   // A file of bytes sent as text/plain isn't text.
   const body = text.includes("\u0000") ? "" : text.replace(/\r\n?/g, "\n").trim();
-  const paragraphs = body.length >= MIN_TEXT ? textBlocks(body) : [];
+  const paragraphs = body ? textBlocks(body) : [];
   let name = "";
   try {
     name = decodeURIComponent(new URL(url).pathname.split("/").filter(Boolean).pop() ?? "");

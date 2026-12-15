@@ -1,14 +1,25 @@
-import { Action, Icon, Keyboard } from '@raycast/api';
+import { Action, Icon, Image, Keyboard } from '@raycast/api';
 
 import { getGitProviderIcon } from '../utils/icons';
 import { GitProvider } from '../utils/interfaces';
+import { withUtm } from '../utils/utm';
 
-export const OpenOnNetlify = ({ url }: { url: string }) => (
+export const OpenOnNetlify = ({
+  url,
+  title = 'Open on Netlify',
+  icon = 'logo-netlify-monogram.svg',
+  shortcut,
+}: {
+  url: string;
+  title?: string;
+  icon?: Image.ImageLike;
+  shortcut?: Keyboard.Shortcut;
+}) => (
   <Action.OpenInBrowser
-    icon="logo-netlify-monogram.svg"
-    shortcut={Keyboard.Shortcut.Common.New}
-    title="Open on Netlify"
-    url={url}
+    icon={icon}
+    shortcut={shortcut}
+    title={title}
+    url={withUtm(url)}
   />
 );
 

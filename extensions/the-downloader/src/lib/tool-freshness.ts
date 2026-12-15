@@ -85,7 +85,8 @@ export function isSnoozed(until: string | undefined, now: number): boolean {
  * ffmpeg's second line is the compiler version.
  */
 export function parseVersionOutput(output: string): string | undefined {
-  return /\d+(?:\.\d+)+/.exec(output.trimStart().split("\n")[0])?.[0];
+  const banner = output.trimStart().split("\n")[0];
+  return /^ff(?:mpeg|probe) version (N-\S+)/i.exec(banner)?.[1] ?? /\d+(?:\.\d+)+/.exec(banner)?.[0];
 }
 
 /** Numeric parts of a version, ignoring a Homebrew `_N` revision suffix. */
@@ -196,12 +197,32 @@ export function isPackageManagerInstall(realPath: string, platform: NodeJS.Platf
   return false;
 }
 
-/** A tool's installed version, read from its version banner; undefined when the binary can't be run. */
-export async function getToolVersion(binaryPath: string, tool: ToolId): Promise<string | undefined> {
+export type VersionProbe = {
+  version?: string;
+  failure?: { kind: "timeout" | "start" | "exit" | "signal"; elapsedMs: number; code?: string | number };
+};
+
+export async function probeToolVersion(binaryPath: string, tool: ToolId): Promise<VersionProbe> {
+  const started = Date.now();
   try {
-    const { stdout } = await execa(binaryPath, [tool === "ffmpeg" ? "-version" : "--version"], { timeout: 10_000 });
-    return parseVersionOutput(stdout);
-  } catch {
-    return undefined;
+    const { stdout } = await execa(binaryPath, [tool === "ffmpeg" ? "-version" : "--version"], {
+      timeout: 10_000,
+      stdin: "ignore",
+    });
+    return { version: parseVersionOutput(stdout) ?? "Unknown version" };
+  } catch (error) {
+    const elapsedMs = Date.now() - started;
+    const result = error as { timedOut?: boolean; exitCode?: number; signal?: string; code?: string } | null;
+    if (result?.timedOut) return { failure: { kind: "timeout", elapsedMs, code: "ETIMEDOUT" } };
+    if (typeof result?.exitCode === "number") return { failure: { kind: "exit", elapsedMs, code: result.exitCode } };
+    if (result?.signal && /^SIG[A-Z0-9]{1,12}$/.test(result.signal)) {
+      return { failure: { kind: "signal", elapsedMs, code: result.signal } };
+    }
+    const code = result?.code && /^E[A-Z0-9_]{1,30}$/.test(result.code) ? result.code : undefined;
+    return { failure: { kind: "start", elapsedMs, code } };
   }
+}
+
+export async function getToolVersion(binaryPath: string, tool: ToolId): Promise<string | undefined> {
+  return (await probeToolVersion(binaryPath, tool)).version;
 }

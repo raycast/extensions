@@ -1,6 +1,7 @@
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { CardList } from "./components/card-list.tsx";
+import { IftErrorActions } from "./components/ift-error-actions.tsx";
 import { focusCard, supportsFocus } from "./lib/ift.ts";
 
 export default function Command() {
@@ -10,7 +11,12 @@ export default function Command() {
   if (error) {
     return (
       <List>
-        <List.EmptyView icon={Icon.ExclamationMark} title="Cannot run ift" description={error.message} />
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Cannot run ift"
+          description={error.message}
+          actions={<IftErrorActions />}
+        />
       </List>
     );
   }
@@ -23,6 +29,7 @@ export default function Command() {
           icon={Icon.ExclamationMark}
           title="This ift has no focus verb yet"
           description="Needs an infiniterm release with ift focus. Check the ift Path preference if you expected it."
+          actions={<IftErrorActions />}
         />
       </List>
     );

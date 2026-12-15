@@ -25,4 +25,4 @@ curl -fsSL https://slashtype.co/install/raycast | sh
 
 The key can read your snippets and add new ones. It cannot change or delete a snippet, and it works until you turn it off on your Raycast & Alfred page. Slashtype emails you whenever a key is made. The extension talks only to slashtype.co, over HTTPS, and keeps the key in Raycast's preferences, or in Raycast's own storage for this extension when you connect in the browser. How Slashtype protects your snippets: [slashtype.co/security](https://slashtype.co/security?utm_source=raycast).
 
-A free library holds up to 20 snippets on one Mac. The Personal library has no snippet limit and types on up to five Macs.
+A free library holds up to 20 snippets on one Mac. The Personal library has no snippet limit and syncs across up to 5 Macs ($39 once for life, or $24/year). The Team library shares one library across up to 25 team Macs for one flat price ($240/year or $29/month).

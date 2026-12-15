@@ -63,3 +63,9 @@ export interface BookmarkFolder {
   icon?: string;
   icons: HugeIcon[];
 }
+
+/** Launch context for Browse Hugeicons, passed by other parts of the extension such as the widget. */
+export interface BrowseLaunchContext {
+  /** Opens straight into this icon's View All Styles screen. */
+  iconName?: string;
+}
