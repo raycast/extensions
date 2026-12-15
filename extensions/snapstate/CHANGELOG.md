@@ -1,4 +1,4 @@
-## [Documentation] - {PR_MERGE_DATE}
+## [Documentation] - 2026-12-15
 
 - Link the SnapState app website from the Store README.
 - Use the current SnapState app icon in the Store and commands.
