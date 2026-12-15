@@ -1,6 +1,7 @@
 import { Application, getApplications } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { CacheKey, defaultCache } from "../utils/constants";
+import { isSameApp } from "../utils/common-utils";
 
 export const useDisAutoQuitApps = () => {
   return useCachedPromise(
@@ -12,7 +13,7 @@ export const useDisAutoQuitApps = () => {
         if (typeof quitAppsString == "string") {
           const quitApps: Application[] = JSON.parse(quitAppsString);
           // filter app that is installed
-          apps = allApps.filter((allApp) => !quitApps.some((quitApp) => allApp.bundleId == quitApp.bundleId));
+          apps = allApps.filter((allApp) => !quitApps.some((quitApp) => isSameApp(allApp, quitApp)));
         } else {
           apps = allApps;
         }

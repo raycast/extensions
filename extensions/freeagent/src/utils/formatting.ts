@@ -22,6 +22,13 @@ export function mapStatusColor(status: string): Color {
   }
 }
 
+/** Red within a week (or overdue), orange within a month, grey after that. */
+export function urgencyColor(daysLeft: number): Color {
+  if (daysLeft <= 7) return Color.Red;
+  if (daysLeft <= 30) return Color.Orange;
+  return Color.SecondaryText;
+}
+
 export function getInvoiceUrl(invoice: Invoice, companyInfo: CompanyInfo): string {
   const id = invoice.url.split("/").pop();
   return `https://${companyInfo.subdomain}.FreeAgent.com/invoices/${id}`;

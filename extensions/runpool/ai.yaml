@@ -49,9 +49,9 @@ evals:
       get-status:
         paused: false
         pools:
-          - name: marfa
+          - name: acme
             scope: org
-            target: withmarfa
+            target: acme-inc
             runnersConfigured: 4
             runnersUp: 4
             jobsInFlight: 2
@@ -64,9 +64,9 @@ evals:
       get-status:
         paused: false
         pools:
-          - name: arbr
+          - name: side-project
             scope: repo
-            target: aicayzer/arbr
+            target: me/side-project
             runnersConfigured: 2
             runnersUp: 0
             jobsInFlight: 0
@@ -74,43 +74,43 @@ evals:
     expected:
       - callsTool: get-status
 
-  - input: "@runpool stop the marfa pool"
+  - input: "@runpool stop the acme pool"
     mocks:
       get-status:
         paused: false
         pools:
-          - name: marfa
+          - name: acme
             scope: org
-            target: withmarfa
+            target: acme-inc
             runnersConfigured: 4
             runnersUp: 4
             jobsInFlight: 0
             state: up but idle
-      stop-pool: "Stood down pool \"marfa\". It stays registered and will wake when a job queues."
+      stop-pool: "Stood down pool \"acme\". It stays registered and will wake when a job queues."
     expected:
       - callsTool:
           name: stop-pool
           arguments:
-            pool: marfa
+            pool: acme
 
-  - input: "@runpool set marfa to 6 runners"
+  - input: "@runpool set acme to 6 runners"
     mocks:
       get-status:
         paused: false
         pools:
-          - name: marfa
+          - name: acme
             scope: org
-            target: withmarfa
+            target: acme-inc
             runnersConfigured: 4
             runnersUp: 0
             jobsInFlight: 0
             state: resting, will wake when a job queues
-      set-pool-count: "Pool \"marfa\" now has 6 runners, changed from 4."
+      set-pool-count: "Pool \"acme\" now has 6 runners, changed from 4."
     expected:
       - callsTool:
           name: set-pool-count
           arguments:
-            pool: marfa
+            pool: acme
             count: 6
 
   - input: "@runpool pause local CI, I need the machine"
@@ -125,22 +125,22 @@ evals:
           arguments:
             action: pause
 
-  - input: "@runpool pause the marfa pool"
+  - input: "@runpool pause the acme pool"
     mocks:
       get-status:
         paused: false
         pools:
-          - name: marfa
+          - name: acme
             scope: org
-            target: withmarfa
+            target: acme-inc
             paused: false
             runnersConfigured: 4
             runnersUp: 0
             jobsInFlight: 0
             state: resting, will wake when a job queues
-      pause-pool: "Paused pool \"marfa\". It will not wake until resumed."
+      pause-pool: "Paused pool \"acme\". It will not wake until resumed."
     expected:
       - callsTool:
           name: pause-pool
           arguments:
-            pool: marfa
+            pool: acme

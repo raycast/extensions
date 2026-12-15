@@ -1,22 +1,19 @@
-import { List, Icon } from "@raycast/api";
-import type { Device, ErrorDetails } from "../shared";
+import { List } from "@raycast/api";
+import { useDeviceList } from "../hooks/useDeviceList";
+import type { Device, StatusResponse } from "../lib/types";
 import DeviceItem from "./DeviceItem";
 
 type DeviceListProps = {
-  devices: Device[] | undefined;
-  error: ErrorDetails | undefined;
-  isLoading: boolean;
+  filter?: (device: Device, status: StatusResponse) => boolean;
   showLoginName?: boolean;
 };
 
-export default function DeviceList({ devices, error, isLoading, showLoginName = true }: DeviceListProps) {
+export default function DeviceList({ filter, showLoginName = true }: DeviceListProps) {
+  const { data: devices, isLoading, errorView } = useDeviceList(filter);
   return (
     <List isLoading={isLoading}>
-      {error ? (
-        <List.EmptyView icon={Icon.Warning} title={error.title} description={error.description} />
-      ) : (
-        devices?.map((device) => <DeviceItem key={device.key} device={device} showLoginName={showLoginName} />)
-      )}
+      {errorView("Couldn’t load devices") ??
+        devices?.map((device) => <DeviceItem key={device.key} device={device} showLoginName={showLoginName} />)}
     </List>
   );
 }

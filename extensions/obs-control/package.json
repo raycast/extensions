@@ -6,8 +6,10 @@
   "icon": "obs-control.png",
   "author": "Yukai",
   "contributors": [
-    "j3lte",
     "cyrusyip"
+  ],
+  "pastContributors": [
+    "j3lte"
   ],
   "categories": [
     "Productivity"

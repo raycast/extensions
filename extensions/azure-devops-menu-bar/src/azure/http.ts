@@ -59,6 +59,15 @@ export class ApiError extends UserError {
 export const unavailable = (error: unknown) =>
   error instanceof ApiError && ([401, 403, 404, 405, 501].includes(error.status) || error.incompatible);
 
+export async function optionalRead<T>(work: () => Promise<T>) {
+  try {
+    return await work();
+  } catch (error) {
+    if (!unavailable(error)) throw error;
+    return undefined;
+  }
+}
+
 export const chunks = <T>(items: T[], size: number) =>
   Array.from({ length: Math.ceil(items.length / size) }, (_, index) => items.slice(index * size, (index + 1) * size));
 
@@ -291,12 +300,7 @@ export class Azure {
     family: Family,
     path: string,
     item: z.ZodType<T>,
-    options: {
-      route?: Route;
-      project?: boolean | string;
-      query?: Query;
-      preview?: number;
-      preferred?: string;
+    options: GetOptions & {
       paging?: "offset" | "token";
       topKey?: "$top" | "top";
       pageSize?: number;

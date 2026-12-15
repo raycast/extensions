@@ -145,6 +145,19 @@
       ]
     }
   ],
+  "widgets": [
+    {
+      "name": "pokemon-of-the-day",
+      "title": "Pokémon of the Day",
+      "description": "Meet a new Pokémon every day, with its artwork, number and types.",
+      "interval": "6h"
+    },
+    {
+      "name": "whos-that-pokemon",
+      "title": "Who's That Pokémon?",
+      "description": "Guess the Pokémon from its silhouette, then reveal it."
+    }
+  ],
   "preferences": [
     {
       "name": "language",
@@ -263,7 +276,7 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.15.1",
+    "@raycast/api": "^2.16.1",
     "@raycast/utils": "^2.3.3",
     "axios": "^1.22.0",
     "json2md": "^2.0.4",

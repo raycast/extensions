@@ -14,20 +14,27 @@ export class RepositoryList {
     return this.plistPath;
   }
 
-  getFolderTree(root: any, parent: any): string[] {
-    // console.log("getFolderTree", root, parent);
-    const uid = parent.UID;
-    const obj = root[uid];
-
-    if (uid === 0) {
+  getFolderTree(root: any, parent: any, visited = new Set<number>()): string[] {
+    if (!parent || typeof parent.UID !== "number") {
       return [];
     }
 
-    if (obj.parent && obj.parent.UID === 0) {
-      return [obj.name];
+    const uid = parent.UID;
+    if (uid === 0 || visited.has(uid)) {
+      return [];
     }
 
-    return [...this.getFolderTree(root, obj.parent), obj.name];
+    const obj = root[uid];
+    if (!obj || typeof obj !== "object") {
+      return [];
+    }
+
+    if (!obj.parent || obj.parent.UID === 0) {
+      return obj.name ? [obj.name] : [];
+    }
+
+    visited.add(uid);
+    return [...this.getFolderTree(root, obj.parent, visited), obj.name];
   }
 
   getRepositories(): Promise<Repository[]> {
