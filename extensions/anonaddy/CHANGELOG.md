@@ -1,5 +1,10 @@
 # Addy Changelog
 
+## [Fix recipients on create] - {PR_MERGE_DATE}
+
+### Fixed
+- recipients selected in Create Alias were silently ignored (wrong API field name)
+
 ## [AI Alias Creation] - 2026-05-07
 
 ### Added
