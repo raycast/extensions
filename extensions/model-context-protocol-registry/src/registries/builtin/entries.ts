@@ -20,20 +20,6 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://searswilliam.com/mcp",
   },
-
-
-
-
-
-
-
-
-
-
-
-
-
-
   {
     name: "peeve",
     title: "Peeve",
