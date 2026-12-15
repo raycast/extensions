@@ -1,6 +1,6 @@
 # T3 Code Changelog
 
-## [Fix opening threads outside macOS] - {PR_MERGE_DATE}
+## [Fix opening threads outside macOS] - 2026-12-15
 
 - Open threads through the registered `t3code://` handler on non-macOS clients. On macOS, older T3 Code versions still use command-palette navigation.
 
