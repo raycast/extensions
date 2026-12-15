@@ -1,0 +1,123 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "device-storage",
+  "title": "Device Storage",
+  "description": "See what takes your device storage directly from Raycast.",
+  "icon": "extension-icon.png",
+  "author": "desmosedici",
+  "platforms": [
+    "Windows",
+    "macOS"
+  ],
+  "categories": [
+    "System"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "show-device-storage",
+      "title": "Show Device Storage",
+      "description": "See what takes up your storage.",
+      "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "storage-widget",
+      "title": "Device Storage",
+      "description": "Monitor your disk usage and top storage categories right in Root Search.",
+      "interval": "15m",
+      "preferences": [
+        {
+          "name": "gaugeVariant",
+          "title": "Gauge Style",
+          "description": "Display storage gauges as rings or dials.",
+          "type": "dropdown",
+          "required": false,
+          "default": "ring",
+          "data": [
+            {
+              "title": "Ring",
+              "value": "ring"
+            },
+            {
+              "title": "Dial",
+              "value": "dial"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "unitSystem",
+      "title": "Storage Units",
+      "description": "Choose decimal GB (macOS style) or binary GiB (Windows style).",
+      "type": "dropdown",
+      "required": false,
+      "default": "auto",
+      "data": [
+        {
+          "title": "Auto (GB on macOS, GiB on Windows)",
+          "value": "auto"
+        },
+        {
+          "title": "Decimal (GB, base 1000)",
+          "value": "decimal"
+        },
+        {
+          "title": "Binary (GiB, base 1024)",
+          "value": "binary"
+        }
+      ]
+    },
+    {
+      "name": "cacheMinutes",
+      "title": "Category Cache Duration",
+      "description": "How long to reuse cached category sizes before re-scanning in the background.",
+      "type": "dropdown",
+      "required": false,
+      "default": "15",
+      "data": [
+        {
+          "title": "5 Minutes",
+          "value": "5"
+        },
+        {
+          "title": "15 Minutes",
+          "value": "15"
+        },
+        {
+          "title": "30 Minutes",
+          "value": "30"
+        },
+        {
+          "title": "1 Hour",
+          "value": "60"
+        }
+      ]
+    }
+  ],
+  "tools": [],
+  "dependencies": {
+    "@raycast/api": "^2.16.2",
+    "@raycast/utils": "^2.2.7"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.13.0",
+    "prettier": "^3.9.10",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
