@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { usePromise } from "@raycast/utils";
+import { useCallback, useState } from "react";
 import { report, resources } from "./lib/api";
 import { useWorkspaces } from "./lib/hooks";
 import {
@@ -13,7 +14,14 @@ import {
   type Timeframe,
 } from "./lib/domain";
 import { message } from "./lib/actions";
-import { origin, read, sessionKey, write, type Snapshot } from "./lib/store";
+import {
+  origin,
+  read,
+  sessionKey,
+  SignedOutError,
+  write,
+  type Snapshot,
+} from "./lib/store";
 import { useAuth, withAuth } from "./components/auth";
 import {
   AccountSection,
@@ -21,7 +29,7 @@ import {
   RefreshAction,
   tagIcon,
 } from "./components/shared";
-import type { Group, Report, Resources } from "./lib/types";
+import type { Group, Report } from "./lib/types";
 
 // Each timeframe costs two requests (period + comparison); keep them briefly.
 // Keyed by session (every personal workspace is "personal"), so a report can
@@ -37,63 +45,79 @@ function Reports() {
   const auth = useAuth();
   const ws = useWorkspaces();
   const [timeframe, setTimeframe] = useState<Timeframe>("this-week");
-  const [data, setData] = useState<[Report, Report]>();
-  const [available, setAvailable] = useState<Resources>();
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
-  const generation = useRef(0);
   const range = timeframeRange(timeframe);
-
-  useEffect(() => {
-    if (!ws.workspaceId) return;
-    const workspaceId = ws.workspaceId;
-    const run = ++generation.current;
-    setError("");
-    setLoading(true);
-    void (async () => {
-      const key = `report:${await sessionKey()}|${workspaceId}|${range.from}|${range.to}`;
+  const loadKey = JSON.stringify([
+    ws.workspaceId,
+    range.from,
+    range.to,
+    revision,
+  ]);
+  const {
+    data: loaded,
+    error: requestError,
+    isLoading: loading,
+  } = usePromise(
+    async (
+      workspaceId: string,
+      from: string,
+      to: string,
+      previousFrom: string,
+      previousTo: string,
+      revision: number,
+      loadKey: string,
+    ) => {
+      const account = await sessionKey();
+      if (!account) throw new SignedOutError();
+      const key = `report:${account}|${workspaceId}|${from}|${to}`;
       const saved =
         revision === 0
           ? await read<Snapshot<[Report, Report]>>(key)
           : undefined;
-      if (generation.current !== run) return;
       if (saved && Date.now() - saved.savedAt < CACHE_MS) {
-        setData(saved.data);
-        return;
+        if ((await sessionKey()) !== account) return;
+        return { loadKey, reports: saved.data };
       }
-      const [currentPeriod, previousPeriod, lookup] = await Promise.all([
-        report(workspaceId, range.from, range.to),
-        report(workspaceId, range.previousFrom, range.previousTo),
-        resources(workspaceId).catch(() => undefined),
+      const reports = await Promise.all([
+        report(workspaceId, from, to),
+        report(workspaceId, previousFrom, previousTo),
       ]);
-      if (generation.current !== run) return;
-      setData([currentPeriod, previousPeriod]);
-      setAvailable(lookup);
-      await write(key, {
-        savedAt: Date.now(),
-        data: [currentPeriod, previousPeriod],
-      });
-    })()
-      .catch((error) => {
-        if (generation.current !== run || auth.handle(error)) return;
-        setData(undefined);
-        setError(message(error));
-      })
-      .finally(() => {
-        if (generation.current === run) setLoading(false);
-      });
-    return () => {
-      generation.current++;
-    };
-  }, [ws.workspaceId, range.from, range.to, revision]);
-
-  useEffect(() => {
-    if (!ws.workspaceId || available) return;
-    void resources(ws.workspaceId)
-      .then(setAvailable)
-      .catch(() => undefined);
-  }, [ws.workspaceId, available]);
+      if ((await sessionKey()) !== account) return;
+      await write(key, { savedAt: Date.now(), data: reports }).catch(
+        () => undefined,
+      );
+      if ((await sessionKey()) !== account) return;
+      return { loadKey, reports };
+    },
+    [
+      ws.workspaceId,
+      range.from,
+      range.to,
+      range.previousFrom,
+      range.previousTo,
+      revision,
+      loadKey,
+    ],
+    {
+      execute: Boolean(ws.workspaceId),
+      onError: (error) => {
+        auth.handle(error);
+      },
+    },
+  );
+  const { data: lookup } = usePromise(
+    async (workspaceId: string) => ({
+      workspaceId,
+      resources: await resources(workspaceId).catch(() => undefined),
+    }),
+    [ws.workspaceId],
+    { execute: Boolean(ws.workspaceId) },
+  );
+  const available =
+    lookup?.workspaceId === ws.workspaceId ? lookup.resources : undefined;
+  const data =
+    loaded?.loadKey === loadKey && !requestError ? loaded.reports : undefined;
+  const error = requestError ? message(requestError) : "";
 
   const refresh = useCallback(() => {
     setRevision((v) => v + 1);
@@ -116,10 +140,7 @@ function Reports() {
               key={w.id}
               title={w.kind === "personal" ? "Personal" : w.name}
               icon={w.id === ws.workspaceId ? Icon.Checkmark : undefined}
-              onAction={() => {
-                setAvailable(undefined);
-                ws.select(w.id);
-              }}
+              onAction={() => ws.select(w.id)}
             />
           ))}
         </ActionPanel.Submenu>

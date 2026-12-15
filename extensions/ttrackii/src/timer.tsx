@@ -12,7 +12,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   entries,
@@ -78,7 +78,6 @@ function TimerCommand(props: { launchContext?: { edit?: boolean } }) {
   const [projectId, setProjectId] = useState(NO_PROJECT);
   const [tagIds, setTagIds] = useState<string[]>([]);
   const [billing, setBilling] = useState<Billing>({ mode: "default" });
-  const [loading, setLoading] = useState(true);
   const [searching, setSearching] = useState(false);
   const [revision, setRevision] = useState(0);
   const [now, setNow] = useState(Date.now());
@@ -88,35 +87,44 @@ function TimerCommand(props: { launchContext?: { edit?: boolean } }) {
   const loadedWorkspace = useRef<string | undefined>(undefined);
 
   useEffect(() => {
-    if (!ws.workspaceId) return;
-    const run = ++generation.current;
-    // Another workspace's suggestions and projects must not be startable here.
+    generation.current++;
     if (loadedWorkspace.current !== ws.workspaceId) {
-      loadedWorkspace.current = ws.workspaceId;
       setRecent(undefined);
       setAvailable(undefined);
     }
-    setLoading(true);
     setResults({});
-    void Promise.all([
-      timer(),
-      resources(ws.workspaceId, revision > 0),
-      entries(ws.workspaceId),
-    ])
-      .then(([running, lookup, page]) => {
-        if (generation.current !== run) return;
+    return () => {
+      generation.current++;
+    };
+  }, [ws.workspaceId, revision]);
+
+  const { isLoading: loading } = usePromise(
+    async (workspaceId: string, revision: number) => {
+      const [running, lookup, page] = await Promise.all([
+        timer(),
+        resources(workspaceId, revision > 0),
+        entries(workspaceId),
+      ]);
+      return { workspaceId, revision, running, lookup, page };
+    },
+    [ws.workspaceId, revision],
+    {
+      execute: Boolean(ws.workspaceId),
+      onData: (loaded) => {
+        const { workspaceId, running, lookup, page } = loaded;
+        if (workspaceId !== ws.workspaceId || loaded.revision !== revision)
+          return;
+        loadedWorkspace.current = workspaceId;
         setCurrent(running);
         setAvailable(lookup);
         setRecent(page);
-      })
-      .catch(async (error) => {
-        if (generation.current !== run || auth.handle(error)) return;
-        await showFailureToast(error, { title: "Couldn't load ttrackii" });
-      })
-      .finally(() => {
-        if (generation.current === run) setLoading(false);
-      });
-  }, [ws.workspaceId, revision]);
+      },
+      onError: (error) => {
+        if (!auth.handle(error))
+          void showFailureToast(error, { title: "Couldn't load ttrackii" });
+      },
+    },
+  );
 
   useEffect(() => {
     if (!current?.running) return;
@@ -228,7 +236,14 @@ function TimerCommand(props: { launchContext?: { edit?: boolean } }) {
     selection: { projectId: string; tagIds: string[] },
     rate: Billing,
   ) {
-    if (busy.current || !workspace || !available) return;
+    if (
+      busy.current ||
+      loading ||
+      !workspace ||
+      !available ||
+      loadedWorkspace.current !== workspace.id
+    )
+      return;
     let selected;
     try {
       selected = timerSelection(
@@ -346,7 +361,7 @@ function TimerCommand(props: { launchContext?: { edit?: boolean } }) {
       title="Open Full Form"
       icon={Icon.Sidebar}
       shortcut={Keyboard.Shortcut.Common.Edit}
-      target={<StartTimerForm draft={draft} />}
+      target={<StartTimerForm draft={draft} navigationTitle="Start Timer" />}
     />
   );
   const commonActions = (
@@ -401,6 +416,7 @@ function TimerCommand(props: { launchContext?: { edit?: boolean } }) {
       shortcut={Keyboard.Shortcut.Common.Edit}
       target={
         <StartTimerForm
+          navigationTitle="Edit Timer"
           editing={{ entryId: running.entry.id }}
           draft={editDraft}
           onStarted={refresh}

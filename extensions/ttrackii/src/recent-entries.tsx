@@ -8,7 +8,7 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { entries, resources, startTimer, stopTimer, timer } from "./lib/api";
 import { useWorkspaces } from "./lib/hooks";
@@ -51,7 +51,6 @@ function RecentEntries() {
   const [current, setCurrent] = useState<Timer>();
   const [available, setAvailable] = useState<Resources>();
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
   const [now, setNow] = useState(Date.now());
   const [search, setSearch] = useState("");
@@ -64,42 +63,46 @@ function RecentEntries() {
   const loadedWorkspace = useRef<string | undefined>(undefined);
 
   useEffect(() => {
-    if (!ws.workspaceId) return;
-    const run = ++generation.current;
-    // Another workspace's entries must not stay actionable while this one loads.
+    generation.current++;
     if (loadedWorkspace.current !== ws.workspaceId) {
-      loadedWorkspace.current = ws.workspaceId;
       setPage(undefined);
       setAvailable(undefined);
     }
-    setLoading(true);
-    setError("");
     setResults({});
+    setLoading(false);
     inFlight.current = false;
-    void Promise.all([
-      entries(ws.workspaceId),
-      timer(),
-      // Colors and rates are decoration only; a lookup failure must not hide entries.
-      resources(ws.workspaceId).catch(() => undefined),
-    ])
-      .then(([result, running, lookup]) => {
-        if (generation.current !== run) return;
-        setPage(result);
-        setCurrent(running);
-        setAvailable(lookup);
-      })
-      .catch((error) => {
-        if (generation.current !== run || auth.handle(error)) return;
-        setPage(undefined);
-        setError(message(error));
-      })
-      .finally(() => {
-        if (generation.current === run) setLoading(false);
-      });
     return () => {
       generation.current++;
     };
   }, [ws.workspaceId, revision]);
+
+  const { isLoading: fetching, error: fetchError } = usePromise(
+    async (workspaceId: string, revision: number) => {
+      const [page, running, lookup] = await Promise.all([
+        entries(workspaceId),
+        timer(),
+        resources(workspaceId).catch(() => undefined),
+      ]);
+      return { workspaceId, revision, running, lookup, page };
+    },
+    [ws.workspaceId, revision],
+    {
+      execute: Boolean(ws.workspaceId),
+      onData: (loaded) => {
+        const { workspaceId, running, lookup, page } = loaded;
+        if (workspaceId !== ws.workspaceId || loaded.revision !== revision)
+          return;
+        loadedWorkspace.current = workspaceId;
+        setPage(page);
+        setCurrent(running);
+        setAvailable(lookup);
+      },
+      onError: (error) => {
+        if (!auth.handle(error)) setPage(undefined);
+      },
+    },
+  );
+  const error = fetchError ? message(fetchError) : "";
 
   useEffect(() => {
     if (!current?.running) return;
@@ -130,7 +133,13 @@ function RecentEntries() {
   const searched = query ? results[query] : undefined;
   async function more() {
     const source = query ? searched : page;
-    if (!source?.nextCursor || inFlight.current) return;
+    if (
+      !source?.nextCursor ||
+      inFlight.current ||
+      fetching ||
+      loadedWorkspace.current !== ws.workspaceId
+    )
+      return;
     inFlight.current = true;
     const run = generation.current;
     const key = query;
@@ -243,7 +252,9 @@ function RecentEntries() {
       title="Start New Timer"
       icon={Icon.Plus}
       shortcut={Keyboard.Shortcut.Common.New}
-      target={<StartTimerForm onStarted={refresh} />}
+      target={
+        <StartTimerForm onStarted={refresh} navigationTitle="Start Timer" />
+      }
     />
   );
   const footer = (
@@ -304,7 +315,7 @@ function RecentEntries() {
 
   return (
     <List
-      isLoading={ws.loading || loading || searching}
+      isLoading={ws.loading || fetching || loading || searching}
       filtering={false}
       throttle
       onSearchTextChange={setSearch}
@@ -399,6 +410,7 @@ function RecentEntries() {
                   shortcut={Keyboard.Shortcut.Common.Edit}
                   target={
                     <StartTimerForm
+                      navigationTitle="Edit Timer"
                       onStarted={refresh}
                       editing={{ entryId: running.entry.id }}
                       draft={draftOf(running.entry)}
@@ -435,7 +447,13 @@ function RecentEntries() {
                     <Action
                       title="Continue Timer"
                       icon={Icon.Play}
-                      onAction={() => resume(entry)}
+                      onAction={() => {
+                        if (
+                          !fetching &&
+                          loadedWorkspace.current === ws.workspaceId
+                        )
+                          return resume(entry);
+                      }}
                     />
                   )}
                   {workspace?.writable && (
@@ -445,6 +463,7 @@ function RecentEntries() {
                       shortcut={Keyboard.Shortcut.Common.Edit}
                       target={
                         <StartTimerForm
+                          navigationTitle="Start Timer"
                           onStarted={refresh}
                           draft={draftOf(entry)}
                         />

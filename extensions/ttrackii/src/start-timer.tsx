@@ -9,7 +9,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import { resources, startTimer, timer, updateTimer } from "./lib/api";
 import {
@@ -32,7 +32,7 @@ import {
   RefreshAction,
   tagIcon,
 } from "./components/shared";
-import type { Billing, Resources, Timer } from "./lib/types";
+import type { Billing } from "./lib/types";
 
 type RateMode = Billing["mode"];
 export type StartTimerDraft = {
@@ -51,8 +51,10 @@ export function StartTimerForm({
   onStarted,
   draft,
   editing,
+  navigationTitle,
 }: {
   onStarted?: () => void;
+  navigationTitle?: string;
   draft?: StartTimerDraft;
   /** Edit this running entry in place instead of starting a new timer. */
   editing?: { entryId: string };
@@ -60,8 +62,6 @@ export function StartTimerForm({
   const auth = useAuth();
   const { pop } = useNavigation();
   const ws = useWorkspaces();
-  const [available, setAvailable] = useState<Resources>();
-  const [active, setActive] = useState<Timer>();
   const [taskName, setTaskName] = useState(draft?.taskName ?? "");
   const [projectId, setProjectId] = useState("");
   const [tagIds, setTagIds] = useState<string[]>([]);
@@ -75,8 +75,6 @@ export function StartTimerForm({
     rate?: string;
     currency?: string;
   }>({});
-  const [loading, setLoading] = useState(false);
-  const [loadError, setLoadError] = useState("");
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
   const [revision, setRevision] = useState(0);
@@ -92,22 +90,45 @@ export function StartTimerForm({
       ws.select(wanted);
   }, [ws.data]);
 
-  useEffect(() => {
-    if (!ws.workspaceId) return;
-    let cancelled = false;
-    setLoading(true);
-    setAvailable(undefined);
-    setErrors({});
-    setLoadError("");
-    void Promise.all([resources(ws.workspaceId, revision > 0), timer()])
-      .then(([result, current]) => {
-        if (cancelled) return;
+  const wanted = pendingDraft.current?.workspaceId;
+  const waitingForDraft = Boolean(
+    wanted &&
+    wanted !== ws.workspaceId &&
+    ws.data?.workspaces.some((w) => w.id === wanted),
+  );
+  const {
+    data: loaded,
+    error: requestError,
+    isLoading: loading,
+  } = usePromise(
+    async (workspaceId: string, revision: number) => {
+      const [result, current] = await Promise.all([
+        resources(workspaceId, revision > 0),
+        timer(),
+      ]);
+      return { workspaceId, revision, result, current };
+    },
+    [ws.workspaceId, revision],
+    {
+      execute: Boolean(ws.workspaceId) && !waitingForDraft,
+      onError: (error) => {
+        auth.handle(error);
+      },
+      onData: (loaded) => {
+        const { workspaceId, result } = loaded;
+        if (
+          waitingForDraft ||
+          workspaceId !== ws.workspaceId ||
+          loaded.revision !== revision
+        )
+          return;
+        setErrors({});
         const pending = pendingDraft.current;
         const applies =
           pending &&
-          (!pending.workspaceId || pending.workspaceId === ws.workspaceId);
-        const sameWorkspace = loadedWorkspace.current === ws.workspaceId;
-        loadedWorkspace.current = ws.workspaceId;
+          (!pending.workspaceId || pending.workspaceId === workspaceId);
+        const sameWorkspace = loadedWorkspace.current === workspaceId;
+        loadedWorkspace.current = workspaceId;
         const hasProject = (id?: string | null) =>
           result.projects.some((p) => p.id === id);
         const knownTags = (ids: string[]) =>
@@ -130,19 +151,17 @@ export function StartTimerForm({
           setCustomRate(rateInput(billingRateMinor, billingCurrency));
         }
         if (applies) pendingDraft.current = undefined;
-        setAvailable(result);
-        setActive(current);
-      })
-      .catch((error) => {
-        if (!cancelled && !auth.handle(error)) setLoadError(message(error));
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [ws.workspaceId, revision]);
+      },
+    },
+  );
+  const matches =
+    !waitingForDraft &&
+    !requestError &&
+    loaded?.workspaceId === ws.workspaceId &&
+    loaded.revision === revision;
+  const available = matches ? loaded.result : undefined;
+  const active = matches ? loaded.current : undefined;
+  const loadError = requestError ? message(requestError) : "";
 
   const project = available?.projects.find((p) => p.id === projectId);
   const chosenTags = tagIds
@@ -262,7 +281,7 @@ export function StartTimerForm({
   return (
     <Form
       isLoading={ws.loading || loading || busy}
-      navigationTitle={editing ? "Edit Timer" : "Start Timer"}
+      navigationTitle={navigationTitle}
       actions={
         <ActionPanel>
           {available && workspace?.writable && (

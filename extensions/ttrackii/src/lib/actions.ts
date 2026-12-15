@@ -1,4 +1,5 @@
 import { launchCommand, LaunchType } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 
 export async function refreshMenuBar() {
   // The menu bar reads the snapshot the mutation just saved, so this costs no request.
@@ -13,6 +14,10 @@ export function message(error: unknown) {
     ? error.message
     : "Something went wrong. Try refreshing.";
 }
-export function launch(name: string, context?: Record<string, unknown>) {
-  return launchCommand({ name, type: LaunchType.UserInitiated, context });
+export async function launch(name: string, context?: Record<string, unknown>) {
+  try {
+    await launchCommand({ name, type: LaunchType.UserInitiated, context });
+  } catch (error) {
+    await showFailureToast(error, { title: "Couldn't open ttrackii command" });
+  }
 }

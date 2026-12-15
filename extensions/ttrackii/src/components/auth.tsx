@@ -172,6 +172,7 @@ function SignIn({ onConnected }: { onConnected: () => void }) {
                 <Action.CopyToClipboard
                   title="Copy Code"
                   content={formatUserCode(code.user_code)}
+                  concealed={true}
                 />
               )}
               <Action

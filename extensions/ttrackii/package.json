@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "ttrackii",
   "title": "ttrackii",
-  "description": "Start, stop, and review your ttrackii time without leaving Raycast.",
+  "description": "Start and stop timers, continue recent entries, and review time reports with your ttrackii account.",
   "icon": "icon.png",
   "author": "dahegyi",
   "license": "MIT",

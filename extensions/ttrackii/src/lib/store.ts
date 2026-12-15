@@ -31,6 +31,9 @@ export function tokenStore() {
   });
 }
 const prefix = () => `ttrackii:${serverKey()}:`;
+export function workspaceStorageKey() {
+  return prefix() + "workspace";
+}
 
 // The menu bar shows its first render, so it can't wait on the async token
 // store or LocalStorage. This synchronous cache (shared by every command)
