@@ -647,6 +647,30 @@
       "subtitle": "GitHub",
       "description": "Download a repository or directory as a ZIP archive (does not create a Git clone)",
       "mode": "view"
+    },
+    {
+      "name": "contribution-graph",
+      "title": "Contribution Graph",
+      "description": "View your 52-week GitHub contribution heatmap and streak stats.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "username",
+          "placeholder": "GitHub username (optional)",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "preferences": [
+        {
+          "name": "username",
+          "title": "GitHub Username",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "Leave empty for your account",
+          "description": "Optional GitHub username to display when no argument is provided."
+        }
+      ]
     }
   ],
   "resourceProvider": "read-resource",
@@ -1404,7 +1428,7 @@
           "title": "Time Range",
           "type": "dropdown",
           "required": false,
-          "default": "90d",
+          "default": "1y",
           "data": [
             {
               "title": "Last 30 Days",

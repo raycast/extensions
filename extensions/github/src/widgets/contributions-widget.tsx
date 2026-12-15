@@ -1,12 +1,23 @@
-import { Action, ActionPanel, Color, Icon, Widget, getPreferenceValues } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Color,
+  Icon,
+  LaunchType,
+  Widget,
+  getPreferenceValues,
+  launchCommand,
+  open,
+} from "@raycast/api";
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useEffect, useRef } from "react";
 
-import { getGitHubClient, githubOAuthService } from "../api/githubClient";
+import { ContributionCalendarResult, fetchContributionCalendar } from "../api/contributions";
+import { githubOAuthService } from "../api/githubClient";
 import {
   buildContributionChartData,
   ContributionTimeRange,
-  ContributionWeekInput,
+  formatContributionSummaryText,
   parseDailyGoal,
   resolveContributionTarget,
   summarizeContributions,
@@ -14,26 +25,18 @@ import {
 
 import { authorizeWidget, signInWidget, WidgetSetupRequired } from "./authorize-widget";
 
-type ContributionCalendarResult = {
-  requestedLogin: string;
-  login: string;
-  name: string | null;
-  url: string;
-  totalContributions: number;
-  weeks: ContributionWeekInput[];
-};
-
 const REFRESH_INTERVAL_MS = 60_000;
 
-function formatSummaryClipboard(
-  login: string,
-  rangeLabel: string,
-  rangeTotal: number,
-  totalContributions: number,
-  currentStreak: number,
-  longestStreak: number,
-): string {
-  return `@${login} GitHub contributions: ${rangeTotal.toLocaleString()} (${rangeLabel}), ${totalContributions.toLocaleString()} (1y), ${currentStreak}d current streak, ${longestStreak}d longest streak`;
+async function openContributionGraph(username: string, fallbackUrl: string) {
+  try {
+    await launchCommand({
+      name: "contribution-graph",
+      type: LaunchType.UserInitiated,
+      context: { username },
+    });
+  } catch {
+    await open(fallbackUrl);
+  }
 }
 
 export default function ContributionsWidget() {
@@ -46,25 +49,7 @@ export default function ContributionsWidget() {
     async (login: string): Promise<ContributionCalendarResult> => {
       const signal = abortable.current?.signal;
       await authorizeWidget(githubOAuthService, signal);
-      const { github } = getGitHubClient();
-
-      const account = login
-        ? (await github.getUserContributions({ login }, undefined, signal)).user
-        : (await github.getViewerContributions(undefined, undefined, signal)).viewer;
-
-      if (!account) {
-        throw new Error(`GitHub user "${login}" was not found.`);
-      }
-
-      const calendar = account.contributionsCollection.contributionCalendar;
-      return {
-        requestedLogin: login,
-        login: account.login,
-        name: account.name,
-        url: typeof account.url === "string" ? account.url : `https://github.com/${account.login}`,
-        totalContributions: calendar.totalContributions,
-        weeks: calendar.weeks,
-      };
+      return fetchContributionCalendar(login, signal);
     },
     [targetLogin],
     {
@@ -84,7 +69,7 @@ export default function ContributionsWidget() {
   const needsLogin = error instanceof WidgetSetupRequired;
   const calendarData = needsLogin || (data && data.requestedLogin !== targetLogin) ? undefined : data;
 
-  const selectedRange = (timeRange || "90d") as ContributionTimeRange;
+  const selectedRange = (timeRange || "1y") as ContributionTimeRange;
   const goal = parseDailyGoal(dailyGoal);
   const summary = calendarData ? summarizeContributions(calendarData.weeks) : undefined;
   const chart = calendarData
@@ -95,6 +80,8 @@ export default function ContributionsWidget() {
     : undefined;
 
   const profileUrl = calendarData?.url ?? "https://github.com";
+  const displayedRangeTotal =
+    calendarData && selectedRange === "1y" ? calendarData.totalContributions : (chart?.rangeTotal ?? 0);
 
   const actions = (
     <ActionPanel>
@@ -112,19 +99,26 @@ export default function ContributionsWidget() {
           }}
         />
       ) : calendarData ? (
-        <Action.OpenInBrowser title="Open GitHub Profile" url={profileUrl} />
+        <>
+          <Action
+            title="Open Contribution Graph"
+            icon={Icon.AppWindowGrid3x3}
+            onAction={() => openContributionGraph(targetLogin, profileUrl)}
+          />
+          <Action.OpenInBrowser title="Open GitHub Profile" url={profileUrl} />
+        </>
       ) : null}
       {calendarData && summary && chart ? (
         <Action.CopyToClipboard
           title="Copy Contribution Summary"
-          content={formatSummaryClipboard(
-            calendarData.login,
-            chart.rangeLabel,
-            chart.rangeTotal,
-            calendarData.totalContributions,
-            summary.currentStreak,
-            summary.longestStreak,
-          )}
+          content={formatContributionSummaryText({
+            login: calendarData.login,
+            rangeLabel: chart.rangeLabel,
+            rangeTotal: displayedRangeTotal,
+            totalContributions: calendarData.totalContributions,
+            currentStreak: summary.currentStreak,
+            longestStreak: summary.longestStreak,
+          })}
         />
       ) : null}
       <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />
@@ -135,8 +129,8 @@ export default function ContributionsWidget() {
     calendarData && summary && chart
       ? [
           {
-            text: `${chart.rangeTotal.toLocaleString()} · ${chart.rangeLabel}`,
-            tooltip: `${chart.rangeTotal.toLocaleString()} contributions in ${chart.rangeLabel} · ${calendarData.totalContributions.toLocaleString()} in past year · ${summary.activeDays} active days`,
+            text: `${displayedRangeTotal.toLocaleString("en-US")} · ${chart.rangeLabel}`,
+            tooltip: `${displayedRangeTotal.toLocaleString("en-US")} contributions in ${chart.rangeLabel} · ${calendarData.totalContributions.toLocaleString("en-US")} in past year · ${summary.activeDays} active days`,
           },
           {
             icon: {
@@ -149,8 +143,8 @@ export default function ContributionsWidget() {
           ...(chart.referenceLine !== undefined
             ? [
                 {
-                  text: `goal ${chart.referenceLine.toLocaleString()}`,
-                  tooltip: `${selectedRange === "1y" ? "Weekly" : "Daily"} goal: ${chart.referenceLine.toLocaleString()} contributions`,
+                  text: `goal ${chart.referenceLine.toLocaleString("en-US")}`,
+                  tooltip: `${selectedRange === "1y" ? "Weekly" : "Daily"} goal: ${chart.referenceLine.toLocaleString("en-US")} contributions`,
                 },
               ]
             : []),
@@ -170,7 +164,13 @@ export default function ContributionsWidget() {
       {calendarData && chart?.hasData ? (
         <Widget.Charts.Item
           id={`contributions-${calendarData.login}-${chart.rangeLabel}`}
-          title={target.mode === "user" ? `@${calendarData.login}` : "Contributions"}
+          title={
+            target.mode === "user"
+              ? `@${calendarData.login}`
+              : selectedRange === "1y"
+                ? "1y Contributions"
+                : "Contributions"
+          }
           color={Color.Green}
           points={chart.points}
           start={chart.start}

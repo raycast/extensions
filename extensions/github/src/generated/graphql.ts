@@ -39,7 +39,14 @@ export type ContributionCalendarFieldsFragment = {
   contributionsCollection: {
     contributionCalendar: {
       totalContributions: number;
-      weeks: Array<{ contributionDays: Array<{ date: any; contributionCount: number; weekday: number }> }>;
+      weeks: Array<{
+        contributionDays: Array<{
+          date: any;
+          contributionCount: number;
+          contributionLevel: Types.ContributionLevel;
+          weekday: number;
+        }>;
+      }>;
     };
   };
 };
@@ -54,7 +61,14 @@ export type GetViewerContributionsQuery = {
     contributionsCollection: {
       contributionCalendar: {
         totalContributions: number;
-        weeks: Array<{ contributionDays: Array<{ date: any; contributionCount: number; weekday: number }> }>;
+        weeks: Array<{
+          contributionDays: Array<{
+            date: any;
+            contributionCount: number;
+            contributionLevel: Types.ContributionLevel;
+            weekday: number;
+          }>;
+        }>;
       };
     };
   };
@@ -72,7 +86,14 @@ export type GetUserContributionsQuery = {
     contributionsCollection: {
       contributionCalendar: {
         totalContributions: number;
-        weeks: Array<{ contributionDays: Array<{ date: any; contributionCount: number; weekday: number }> }>;
+        weeks: Array<{
+          contributionDays: Array<{
+            date: any;
+            contributionCount: number;
+            contributionLevel: Types.ContributionLevel;
+            weekday: number;
+          }>;
+        }>;
       };
     };
   } | null;
@@ -2203,6 +2224,7 @@ export const ContributionCalendarFieldsFragmentDoc = gql`
           contributionDays {
             date
             contributionCount
+            contributionLevel
             weekday
           }
         }

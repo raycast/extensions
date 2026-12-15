@@ -1,8 +1,9 @@
 # GitHub Changelog
 
-## [GitHub Contributions Widget] - {PR_MERGE_DATE}
+## [GitHub Contributions Widget and Graph] - {PR_MERGE_DATE}
 
-- Add a pinnable **GitHub Contributions** widget displaying your contribution graph over 30 days, 90 days, 120 days, or a 52-week year, along with your current streak and an optional daily goal reference line.
+- Add a pinnable **GitHub Contributions** widget defaulting to your 1-year contribution graph with streak and optional goal metrics.
+- Add a **Contribution Graph** view command rendering the full 2D 52-week GitHub contribution heatmap (light & dark mode aware) with streak and activity stats, launched directly by pressing Enter on the widget.
 
 ## [My Pull Requests Widget Repository Filter] - 2026-12-15
 

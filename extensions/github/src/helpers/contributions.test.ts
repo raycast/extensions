@@ -6,10 +6,16 @@ import { pathToFileURL } from "node:url";
 import type { ContributionWeekInput } from "./contributions";
 
 type ContributionsModule = typeof import("./contributions");
+type ContributionGraphSvgModule = typeof import("./contribution-graph-svg");
 
 async function loadContributions(): Promise<ContributionsModule> {
   const moduleUrl = pathToFileURL(resolve("src/helpers/contributions.ts")).href;
   return (await import(moduleUrl)) as ContributionsModule;
+}
+
+async function loadContributionGraphSvg(): Promise<ContributionGraphSvgModule> {
+  const moduleUrl = pathToFileURL(resolve("src/helpers/contribution-graph-svg.ts")).href;
+  return (await import(moduleUrl)) as ContributionGraphSvgModule;
 }
 
 function makeDay(date: string, contributionCount: number) {
@@ -158,4 +164,72 @@ test("parseDailyGoal and resolveContributionTarget normalize preference inputs",
   assert.deepEqual(resolveContributionTarget(undefined), { mode: "viewer" });
   assert.deepEqual(resolveContributionTarget("   "), { mode: "viewer" });
   assert.deepEqual(resolveContributionTarget(" @octocat "), { mode: "user", login: "octocat" });
+});
+
+test("buildContributionSvg renders light and dark 2D heatmap themes, labels, and intensity quartiles", async () => {
+  const { summarizeContributions } = await loadContributions();
+  const { buildContributionSvg, generateContributionSVG } = await loadContributionGraphSvg();
+  const weeks: ContributionWeekInput[] = [
+    {
+      contributionDays: [
+        { date: "2026-11-30", contributionCount: 0, contributionLevel: "NONE", weekday: 1 },
+        { date: "2026-12-01", contributionCount: 1, contributionLevel: "FIRST_QUARTILE", weekday: 2 },
+        { date: "2026-12-02", contributionCount: 3, contributionLevel: "SECOND_QUARTILE", weekday: 3 },
+      ],
+    },
+    {
+      contributionDays: [
+        { date: "2026-12-14", contributionCount: 6, contributionLevel: "THIRD_QUARTILE", weekday: 1 },
+        { date: "2026-12-15", contributionCount: 10, contributionLevel: "FOURTH_QUARTILE", weekday: 2 },
+      ],
+    },
+  ];
+
+  const today = new Date("2026-12-15T12:00:00Z");
+  const stats = summarizeContributions(weeks, today);
+  const lightSvg = buildContributionSvg(weeks, { stats, appearance: "light", totalContributions: 42 });
+  assert.match(lightSvg, /fill="#f6f8fa"/);
+  assert.match(lightSvg, /fill="#e8edf2"/);
+  assert.match(lightSvg, /fill="#9be9a8"/);
+  assert.match(lightSvg, /fill="#40c463"/);
+  assert.match(lightSvg, /fill="#30a14e"/);
+  assert.match(lightSvg, /fill="#216e39"/);
+  assert.match(lightSvg, />Past year</);
+  assert.match(lightSvg, />42</);
+  assert.match(lightSvg, />Current streak</);
+  assert.match(lightSvg, />2 days</);
+  assert.match(lightSvg, />Mon</);
+  assert.match(lightSvg, />Wed</);
+  assert.match(lightSvg, />Fri</);
+  assert.match(lightSvg, />Less</);
+  assert.match(lightSvg, />More</);
+  assert.match(lightSvg, />Dec</);
+  assert.match(lightSvg, /10 contributions on 2026-12-15/);
+
+  const darkDataUri = generateContributionSVG(weeks, { stats, appearance: "dark" });
+  assert.ok(darkDataUri.startsWith("data:image/svg+xml;charset=utf-8,"));
+  const decodedDark = decodeURIComponent(darkDataUri.replace("data:image/svg+xml;charset=utf-8,", ""));
+  assert.match(decodedDark, /fill="#14181e"/);
+  assert.match(decodedDark, /fill="#252b33"/);
+  assert.match(decodedDark, /fill="#39d353"/);
+  assert.match(decodedDark, />20</);
+});
+
+test("buildContributionSvg scales width across 53 weeks and drops colliding initial month labels", async () => {
+  const { summarizeContributions } = await loadContributions();
+  const { buildContributionSvg } = await loadContributionGraphSvg();
+  const start = Date.parse("2025-12-14");
+  const weeks: ContributionWeekInput[] = Array.from({ length: 53 }, (_, weekIndex) => ({
+    contributionDays: Array.from({ length: 7 }, (__, dayIndex) => {
+      const date = new Date(start + (weekIndex * 7 + dayIndex) * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      return { date, contributionCount: (weekIndex + dayIndex) % 5, weekday: dayIndex };
+    }),
+  }));
+
+  const stats = summarizeContributions(weeks, new Date("2026-12-15T12:00:00Z"));
+  const svg = buildContributionSvg(weeks, { stats, appearance: "light" });
+  // 53 * 12 + 74 = 710 < 720, so width clamps cleanly at 720
+  assert.match(svg, /width="720" height="270"/);
+  assert.match(svg, />Jan</);
+  assert.match(svg, />Dec</);
 });

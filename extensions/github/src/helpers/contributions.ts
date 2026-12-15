@@ -1,6 +1,14 @@
+export type ContributionLevelName =
+  | "NONE"
+  | "FIRST_QUARTILE"
+  | "SECOND_QUARTILE"
+  | "THIRD_QUARTILE"
+  | "FOURTH_QUARTILE";
+
 export type ContributionDayInput = {
   date: string;
   contributionCount: number;
+  contributionLevel?: ContributionLevelName | string | null;
   weekday?: number;
 };
 
@@ -158,6 +166,20 @@ export function parseDailyGoal(rawGoal: string | null | undefined): number | und
   }
 
   return Math.round(parsed);
+}
+
+/**
+ * Format a compact single-line summary for clipboard actions across widget and detail views.
+ */
+export function formatContributionSummaryText(params: {
+  login: string;
+  rangeLabel: string;
+  rangeTotal: number;
+  totalContributions: number;
+  currentStreak: number;
+  longestStreak: number;
+}): string {
+  return `@${params.login} GitHub contributions: ${params.rangeTotal.toLocaleString("en-US")} (${params.rangeLabel}), ${params.totalContributions.toLocaleString("en-US")} (1y), ${params.currentStreak}d current streak, ${params.longestStreak}d longest streak`;
 }
 
 /**
