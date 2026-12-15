@@ -21,6 +21,92 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.thrivedesk.com",
   },
   {
+    name: "peeve",
+    title: "Peeve",
+    description:
+      "Official MCP server for Peeve. Peeve is an AI customer support agent that replaces your help desk, or syncs with Zendesk, Freshdesk or Intercom. Work in Peeve from your AI assistant, as you, with your role: answer hand-offs, look up customers, work leads, check connectors and manage your team and settings. 116 tools. Hosted Streamable HTTP server at https://mcp.peeve.ai/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. A Peeve account is required; free to start. Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js. Docs: https://docs.peeve.ai/mcp/overview",
+    icon: "https://docs.peeve.ai/mintlify-assets/_mintlify/favicons/peeve/PzZapDWxUvuHImV2/_generated/favicon/android-chrome-192x192.png",
+    homepage: "https://docs.peeve.ai/mcp/overview",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.peeve.ai/mcp"],
+    },
+    remoteUrl: "https://mcp.peeve.ai/mcp",
+  },
+  {
+    name: "videoaime",
+    title: "VIDEO AI ME",
+    description:
+      "Make AI video ads from your AI assistant: scripts, voiceovers in 70+ languages, 300+ AI actors or your own custom actor with lip-sync, captions and merged clips, then publish or schedule them to 15 social platforms or launch them as Meta ads. Every paid step returns a credit estimate and waits for confirmation. Official server run by VIDEO AI ME. Hosted Streamable HTTP server at https://videoai.me/api/v1/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; API key from https://videoai.me/developers sent as a Bearer token. An active VIDEO AI ME Pro or Premium plan is required.",
+    icon: "https://videoai.me/brand/videoaime-icon-512.png",
+    homepage: "https://videoai.me/use-with/any-mcp-client",
+    apiKeyUrl: "https://videoai.me/developers",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://videoai.me/api/v1/mcp", "--header", "Authorization:${VIDEOAIME_AUTH_HEADER}"],
+      env: {
+        VIDEOAIME_AUTH_HEADER: "Bearer YOUR_VIDEOAIME_API_KEY",
+      },
+    },
+    remoteUrl: "https://videoai.me/api/v1/mcp",
+    headers: {
+      Authorization: "Bearer YOUR_VIDEOAIME_API_KEY",
+    },
+  },
+  {
+    name: "the-seo-agent",
+    title: "The SEO Agent",
+    description:
+      "Find pages losing clicks in Google Search Console, check search volumes, audit a site and draft articles. Publishing requires confirmation. Connect with OAuth in Raycast. The SEO Agent requires a paid account ($1 for a three-day trial, then $99 per month).",
+    icon: "https://pub-7b7e113230d048bdbf14e823d5e6437b.r2.dev/connector-store-assets/b3357fe0-1d05-42f8-8203-0c00bf1d7129.png",
+    homepage: "https://www.theseoagent.ai/connect/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.theseoagent.ai/mcp"],
+    },
+    remoteUrl: "https://www.theseoagent.ai/mcp",
+  },
+  {
+    name: "schedurly",
+    title: "Schedurly",
+    description:
+      "The social media scheduler built for AI agents. Your agent writes a native post for each network, schedules it with your approval and tracks how it performs. Official server run by Schedurly. Hosted Streamable HTTP server at https://mcp.schedurly.com with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration), no API key in the configuration. A paid Schedurly plan is required.",
+    icon: "https://schedurly.com/brand/icon-green.png",
+    homepage: "https://schedurly.com/agents",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.schedurly.com"],
+    },
+    remoteUrl: "https://mcp.schedurly.com",
+  },
+  {
+    name: "kaption-whatsapp",
+    title: "Kaption WhatsApp",
+    description:
+      "Read and work with your personal WhatsApp from your AI: search chats, summarize conversations and voice notes, look up contacts and groups, manage labels, notes and reminders, and schedule or send messages within safe limits (25 sends an hour, 8 to groups, at least 15 seconds apart, only to chats where the other person has written). No WhatsApp Business API and no bulk sending; sending can be switched off in Kaption. Official server run by Kaption. Hosted Streamable HTTP server at https://mcp.kaptionai.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration). Requires the Kaption extension or desktop app connected to WhatsApp Web; free plan available.",
+    icon: "https://kaptionai.com/apple-touch-icon.png",
+    homepage: "https://kaptionai.com/mcp/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.kaptionai.com/mcp"],
+    },
+    remoteUrl: "https://mcp.kaptionai.com/mcp",
+  },
+  {
+    name: "scrollhound",
+    title: "Scrollhound",
+    description:
+      "Read what people say on Reddit, X, YouTube, TikTok, Instagram, LinkedIn, Threads, Bluesky, Facebook public pages, Pinterest and Hacker News: posts, whole comment threads, subreddit rules, video transcripts and comments, and the Meta, TikTok, Google and LinkedIn ad libraries, with a link on every quote. Read-only: it never posts anywhere. Official server run by Scrollhound. Hosted Streamable HTTP server at https://api.scrollhound.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration and client ID metadata documents). A Scrollhound account is required; sign-up is free with 50 reads and no card.",
+    icon: "https://scrollhound.com/logo.png",
+    homepage:
+      "https://scrollhound.com/docs/mcp/agent-apps/?utm_source=raycast&utm_medium=directory&utm_campaign=directory-raycast",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.scrollhound.com/mcp"],
+    },
+    remoteUrl: "https://api.scrollhound.com/mcp",
+  },
+  {
     name: "gold-standard-analytics",
     title: "Gold Standard Analytics",
     description:
@@ -1051,6 +1137,22 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://mcp.trymimetic.com/mcp"],
     },
     remoteUrl: "https://mcp.trymimetic.com/mcp",
+  },
+  {
+    name: "beliefstate",
+    title: "BeliefState",
+    description:
+      "Research stocks by ticker or company name. Check earnings and SEC filings, compare dated investor theses, and examine risks and changes in an investment case. Company snapshots and filing links are free with a BeliefState account. Other research tools can use account allowance or prepaid credits. Replace YOUR_BELIEFSTATE_API_KEY with your account API key.",
+    icon: "https://raw.githubusercontent.com/Antcolombo/beliefstate-agent-integrations/9b116eab3efcc27fe25c2147aa02d8754d20a557/skills/assets/icon.png",
+    homepage: "https://docs.beliefstate.ai/guides/mcp-server",
+    apiKeyUrl: "https://beliefstate.ai/account?view=overview#api-keys",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://beliefstate.ai/mcp", "--header", "Authorization:${BELIEFSTATE_AUTH_HEADER}"],
+      env: { BELIEFSTATE_AUTH_HEADER: "Bearer YOUR_BELIEFSTATE_API_KEY" },
+    },
+    remoteUrl: "https://beliefstate.ai/mcp",
+    headers: { Authorization: "Bearer YOUR_BELIEFSTATE_API_KEY" },
   },
   {
     name: "node4",
@@ -6646,6 +6748,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.toolboxpod.com/mcp",
   },
   {
+    name: "toolbridge-mcp-connector-check",
+    title: "ToolBridge MCP Connector Check",
+    description:
+      "Diagnose remote MCP connection failures in Claude and ChatGPT. Check DNS, OAuth discovery, PKCE, and registration settings. Free, with no sign-in.",
+    icon: "https://toolbridge.cloud/icon.svg",
+    homepage: "https://toolbridge.cloud/mcp-check",
+    remoteUrl: "https://toolbridge.cloud/v1/public/mcp-check/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://toolbridge.cloud/v1/public/mcp-check/mcp"],
+    },
+  },
+  {
     name: "topxai-models",
     title: "TopxAI Models",
     description:
@@ -8134,6 +8249,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
+  {
+    name: "safetocall",
+    title: "SafeToCall",
+    description:
+      "Pre-transaction EVM contract check: recent upgrades, queued timelock changes, who can change it. One read-only tool, check_contract_before_send (chain ID and contract address), for Ethereum, Base, Arbitrum One, Optimism, Polygon and BSC. It returns no_flags_found, caution or stop, with the block checked, evidence links, unknowns[] and not_checked[]; no_flags_found means no warning signal in the listed checks, nothing more. It never signs or sends transactions and never asks for keys. Not an audit. Hosted Streamable HTTP server at https://safetocall.xyz/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. No account or API key; free and rate-limited (10 checks per minute, 30 per day per IP).",
+    icon: "https://safetocall.xyz/logo.png",
+    homepage: "https://safetocall.xyz/docs",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://safetocall.xyz/mcp"],
+    },
+    remoteUrl: "https://safetocall.xyz/mcp",
+  },
   {
     name: "mambalabs-gtm-suite",
     title: "Mamba Labs GTM Suite MCP",

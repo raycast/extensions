@@ -225,7 +225,7 @@ export default function UnifiedTaskView() {
   );
   const handleDelete = useCallback(
     (task: TaskWithList) => {
-      void deleteTask(task.listId, task.id)
+      void deleteTask(task.listId, task)
         .then(refresh)
         .catch((error) => showToast({ style: Toast.Style.Failure, title: String(error) }));
     },
@@ -334,7 +334,7 @@ export default function UnifiedTaskView() {
             onAction={() => void handleUndoCompletion()}
           />
         ) : null}
-        {task ? (
+        {task && !task.assignmentInfo ? (
           <Action
             title="Delete Task"
             icon={Icon.Trash}
@@ -366,7 +366,7 @@ export default function UnifiedTaskView() {
         <Action title="Refresh" icon={Icon.ArrowClockwise} shortcut={shortcut("r")} onAction={() => void refresh()} />
         {assignment?.linkToTask ? (
           <Action.OpenInBrowser
-            title={`Open in ${assignment.source}`}
+            title="Open Original Task"
             icon={assignment.icon}
             url={assignment.linkToTask}
             shortcut={shortcut("o")}
