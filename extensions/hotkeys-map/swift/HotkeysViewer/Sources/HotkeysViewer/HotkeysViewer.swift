@@ -8,9 +8,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     var window: NSWindow!
     var webView: WKWebView!
     let pageURL: URL
+    let initialHash: String
     private let mcpToken: String?
     var isCapturingKey = false
+    var isPracticeIntercept = false
     var captureStartedAt: TimeInterval = 0
+    var practiceEventTap: CFMachPort?
+    var practiceRunLoopSource: CFRunLoopSource?
 
     static let macKeyCodes: [Int: String] = [
         0:"A",1:"S",2:"D",3:"F",4:"H",5:"G",6:"Z",7:"X",8:"C",9:"V",11:"B",12:"Q",13:"W",14:"E",15:"R",
@@ -21,8 +25,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         123:"ArrowLeft",124:"ArrowRight",125:"ArrowDown",126:"ArrowUp"
     ]
 
-    init(filePath: String, mcpToken: String?) {
+    init(filePath: String, mcpToken: String?, initialHash: String = "") {
         self.mcpToken = mcpToken
+        self.initialHash = initialHash
         self.pageURL = URL(fileURLWithPath: filePath).standardizedFileURL.resolvingSymlinksInPath()
     }
 
@@ -99,7 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             NSLog("Ignoring unreadable user-state.json: %@", error.localizedDescription)
         }
         for name in ["printPage", "saveHotkeysJson", "saveUserState", "saveExportFile", "setKeyCapture",
-                     "listRunningApps", "scanAppShortcuts", "scanMacosShortcuts"] {
+                     "setPracticeIntercept", "listRunningApps", "scanAppShortcuts", "scanMacosShortcuts"] {
             config.userContentController.add(self, name: name)
         }
         for name in ["mcpFetch", "mcpTokenExists"] {
@@ -111,12 +116,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         webView.autoresizingMask = [.width, .height]
         window.contentView?.addSubview(webView)
 
-        let url = pageURL
-        let iconURL = url.deletingLastPathComponent().appendingPathComponent("app-icon.png")
+        var loadURL = pageURL
+        if !initialHash.isEmpty, var comps = URLComponents(url: pageURL, resolvingAgainstBaseURL: false) {
+            comps.fragment = initialHash
+            if let withHash = comps.url {
+                loadURL = withHash
+            }
+        }
+        let iconURL = pageURL.deletingLastPathComponent().appendingPathComponent("app-icon.png")
         if let icon = NSImage(contentsOf: iconURL) {
             NSApp.applicationIconImage = icon
         }
-        webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+        webView.loadFileURL(loadURL, allowingReadAccessTo: pageURL.deletingLastPathComponent())
 
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -148,6 +159,66 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private func notifyPage(_ callback: String, _ payload: Any) {
         webView.callAsyncJavaScript("window[callback]?.(payload)", arguments: ["callback": callback, "payload": payload],
                                     in: nil, in: .page, completionHandler: nil)
+    }
+
+    func stopPracticeEventTap() {
+        if let src = practiceRunLoopSource {
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), src, .commonModes)
+            practiceRunLoopSource = nil
+        }
+        if let tap = practiceEventTap {
+            CGEvent.tapEnable(tap: tap, enable: false)
+            CFMachPortInvalidate(tap)
+            practiceEventTap = nil
+        }
+        isPracticeIntercept = false
+    }
+
+    func startPracticeEventTap(prompt: Bool) -> Bool {
+        stopPracticeEventTap()
+        let trusted: Bool
+        if prompt {
+            let opts = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
+            trusted = AXIsProcessTrustedWithOptions(opts)
+        } else {
+            trusted = AXIsProcessTrusted()
+        }
+        guard trusted else { return false }
+
+        let mask = CGEventMask(1 << CGEventType.keyDown.rawValue)
+        let refcon = Unmanaged.passUnretained(self).toOpaque()
+        guard let tap = CGEvent.tapCreate(
+            tap: .cgSessionEventTap,
+            place: .tailAppendEventTap,
+            options: .defaultTap,
+            eventsOfInterest: mask,
+            callback: practiceEventTapCallback,
+            userInfo: refcon
+        ) else {
+            return false
+        }
+
+        let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        CGEvent.tapEnable(tap: tap, enable: true)
+        practiceEventTap = tap
+        practiceRunLoopSource = source
+        isPracticeIntercept = true
+        return true
+    }
+
+    func handlePracticeTapKey(code: Int, flags: CGEventFlags) -> Bool {
+        guard isPracticeIntercept, NSApp.isActive else { return false }
+        guard let keyStr = AppDelegate.macKeyCodes[code] else { return false }
+        let payload: [String: Any] = [
+            "key": keyStr,
+            "ctrl": flags.contains(.maskControl),
+            "opt": flags.contains(.maskAlternate),
+            "shift": flags.contains(.maskShift),
+            "cmd": flags.contains(.maskCommand)
+        ]
+        self.notifyPage("__onNativeKeyCapture", payload)
+        return true
     }
 
     private func reportSaveError(_ message: String) {
@@ -215,6 +286,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 self.captureStartedAt = Date().timeIntervalSince1970
             }
             self.isCapturingKey = active
+        case "setPracticeIntercept":
+            guard let activeNum = body["active"] as? NSNumber,
+                  CFGetTypeID(activeNum) == CFBooleanGetTypeID() else { return }
+            let active = activeNum.boolValue
+            if active {
+                let promptNum = body["prompt"] as? NSNumber
+                let prompt = (promptNum != nil && CFGetTypeID(promptNum!) == CFBooleanGetTypeID()) ? promptNum!.boolValue : false
+                let ok = self.startPracticeEventTap(prompt: prompt)
+                self.notifyPage("__onPracticeInterceptStatus", ["active": ok])
+            } else {
+                self.stopPracticeEventTap()
+                self.notifyPage("__onPracticeInterceptStatus", ["active": false])
+            }
         case "listRunningApps" where body.isEmpty:
             let apps = NSWorkspace.shared.runningApplications
                 .filter { $0.activationPolicy == .regular && $0.localizedName != nil && $0.executableURL?.lastPathComponent != "HotkeysViewer" }
@@ -404,14 +488,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        stopPracticeEventTap()
         return true
     }
+}
+
+private func practiceEventTapCallback(
+    proxy: CGEventTapProxy,
+    type: CGEventType,
+    event: CGEvent,
+    refcon: UnsafeMutableRawPointer?
+) -> Unmanaged<CGEvent>? {
+    guard let refcon = refcon else { return Unmanaged.passUnretained(event) }
+    let delegate = Unmanaged<AppDelegate>.fromOpaque(refcon).takeUnretainedValue()
+    if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+        MainActor.assumeIsolated {
+            if let tap = delegate.practiceEventTap {
+                CGEvent.tapEnable(tap: tap, enable: true)
+            }
+        }
+        return Unmanaged.passUnretained(event)
+    }
+    guard type == .keyDown else { return Unmanaged.passUnretained(event) }
+    let code = Int(event.getIntegerValueField(.keyboardEventKeycode))
+    let flags = event.flags
+    let consumed = MainActor.assumeIsolated {
+        delegate.handlePracticeTapKey(code: code, flags: flags)
+    }
+    return consumed ? nil : Unmanaged.passUnretained(event)
 }
 
 nonisolated(unsafe) private var activeDelegate: AppDelegate?
 
 @raycast
-func runViewer(htmlPath: String, tokenSocketPath: String) {
+func runViewer(htmlPath: String, tokenSocketPath: String, initialHash: String) {
     let startApp: @MainActor () -> Void = {
         let currentPID = ProcessInfo.processInfo.processIdentifier
         for running in NSWorkspace.shared.runningApplications {
@@ -423,7 +533,7 @@ func runViewer(htmlPath: String, tokenSocketPath: String) {
         }
         let app = NSApplication.shared
         app.setActivationPolicy(.regular)
-        let delegate = AppDelegate(filePath: htmlPath, mcpToken: ViewerToken.read(from: tokenSocketPath))
+        let delegate = AppDelegate(filePath: htmlPath, mcpToken: ViewerToken.read(from: tokenSocketPath), initialHash: initialHash)
         activeDelegate = delegate
         app.delegate = delegate
         app.run()
