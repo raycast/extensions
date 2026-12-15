@@ -57,12 +57,15 @@ function original({ row, body }: ReplySource) {
     .join("\n\n");
 }
 
+function replyLine(line: string): string {
+  return escapeLine(line).replace(/\\+\*?/g, (token) =>
+    token.endsWith("*") ? token.slice(1).replaceAll("\\\\", "\\") : token,
+  );
+}
+
 export function ReplyPreview({ fields, text, source }: ReplyContext & { text: string }) {
   const { pop } = useNavigation();
-  const reply = text
-    .split("\n")
-    .map((line) => escapeLine(line).replaceAll("\\*", "*"))
-    .join("  \n");
+  const reply = text.split("\n").map(replyLine).join("  \n");
   return (
     <Detail
       navigationTitle="Reply Preview"

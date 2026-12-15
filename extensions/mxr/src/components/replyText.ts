@@ -11,16 +11,13 @@ export function openReplyText(body: string): ReplyText {
 }
 
 export function changeReplyText(previous: ReplyText, field: string): ReplyText {
-  if (field.endsWith(WRITING_SPACE)) {
-    return { field, body: field.slice(0, -WRITING_SPACE.length) };
-  }
-  let remaining = previous.field.length - previous.body.length;
-  if (!remaining || !field.includes(LINE_SEPARATOR)) return { field, body: field };
+  if (!field.includes(LINE_SEPARATOR)) return { field, body: field };
 
   const keptBody = field.startsWith(previous.body);
   const start = keptBody ? previous.body.length : 0;
   let left = start;
   let right = field.length;
+  let remaining = WRITING_SPACE.length;
   while (remaining && right > start && field[right - 1] === LINE_SEPARATOR) {
     right--;
     remaining--;
