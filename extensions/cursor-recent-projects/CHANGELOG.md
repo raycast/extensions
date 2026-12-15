@@ -1,5 +1,9 @@
 # Grok Build Changelog
 
+## [Fix Opening Folders on Windows] - 2026-12-15
+
+- Fix `Open in Grok Build` opening a project folder in File Explorer instead of the editor on Windows
+
 ## [Support Grok Build App Bundle] - 2026-12-10
 
 - Resolve the installed macOS app bundle (`Grok Build` or `Cursor`) dynamically instead of hardcoding `"Cursor"`, fixing project opening, new windows, active workspace switching, and CLI resolution on Grok Build installs
