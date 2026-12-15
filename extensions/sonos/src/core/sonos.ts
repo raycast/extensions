@@ -1,6 +1,7 @@
-import { Toast, showToast } from "@raycast/api";
+import { Toast, Widget, showToast } from "@raycast/api";
 import { SonosDevice, SonosManager } from "@svrooij/sonos";
 import { SonosState } from "@svrooij/sonos/lib/models/sonos-state";
+import { Track } from "@svrooij/sonos/lib/models/track";
 import * as storage from "./storage";
 import { isDefined } from "./utils";
 
@@ -37,15 +38,21 @@ export async function formatPlayingState(state: SonosState | null): Promise<stri
   return `${icon} ${media.Title}`;
 }
 
-let manager: SonosManager | null = null;
+let managerPromise: Promise<SonosManager> | null = null;
 
-export async function getManager() {
-  if (manager === null) {
-    manager = new SonosManager();
-    await manager.InitializeWithDiscovery(3);
+export async function getManager(): Promise<SonosManager> {
+  if (managerPromise === null) {
+    managerPromise = (async () => {
+      const nextManager = new SonosManager();
+      await nextManager.InitializeWithDiscovery(3);
+      return nextManager;
+    })().catch((error) => {
+      managerPromise = null;
+      throw error;
+    });
   }
 
-  return manager;
+  return managerPromise;
 }
 
 export async function getLatestState(): Promise<SonosState | null> {
@@ -119,4 +126,142 @@ async function getCoordinatorByGroup(group: string | undefined): Promise<SonosDe
   const coordinator = member?.Coordinator;
 
   return coordinator;
+}
+
+export type WidgetPlaybackResult =
+  | {
+      status: "ok";
+      coordinator: SonosDevice;
+      groupName: string | undefined;
+      state: SonosState;
+      observedAt: number;
+      media: Widget.Media.Props["media"];
+    }
+  | { status: "no-group" }
+  | { status: "no-system" };
+
+export async function getWidgetPlaybackState(options?: { forceRefresh?: boolean }): Promise<WidgetPlaybackResult> {
+  let coordinator: SonosDevice | undefined;
+
+  try {
+    coordinator = await getActiveCoordinator();
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("No players found")) {
+      return { status: "no-system" };
+    }
+    return { status: "no-group" };
+  }
+
+  if (!coordinator) {
+    return { status: "no-group" };
+  }
+
+  const stored = options?.forceRefresh ? null : await storage.getState();
+  const payload = stored ?? (await storage.setState(coordinator));
+  const groupName = coordinator.GroupName ?? (await storage.getActiveGroup());
+  const media = toWidgetMedia(payload.sonosState, coordinator, payload.timestamp, groupName);
+
+  return {
+    status: "ok",
+    coordinator,
+    groupName,
+    state: payload.sonosState,
+    observedAt: payload.timestamp,
+    media,
+  };
+}
+
+function parseSonosTimeToSeconds(time: string | undefined): number | undefined {
+  if (!time || time === "NOT_IMPLEMENTED") {
+    return undefined;
+  }
+
+  const parts = time.split(":").map(Number);
+  if (parts.length !== 3 || parts.some((part) => !Number.isFinite(part) || part < 0)) {
+    return undefined;
+  }
+
+  const [hours, minutes, seconds] = parts;
+  return hours * 3600 + minutes * 60 + seconds;
+}
+
+function resolveArtworkUrl(uri: string | undefined, coordinator: SonosDevice): string | undefined {
+  if (!uri) {
+    return undefined;
+  }
+
+  if (uri.startsWith("http://") || uri.startsWith("https://")) {
+    return uri;
+  }
+
+  if (uri.startsWith("/")) {
+    return `http://${coordinator.Host}:${coordinator.Port}${uri}`;
+  }
+
+  return undefined;
+}
+
+function asTrack(metadata: string | Track | undefined): Track | undefined {
+  if (!metadata || typeof metadata === "string") {
+    return undefined;
+  }
+
+  return metadata;
+}
+
+function toWidgetMedia(
+  state: SonosState,
+  coordinator: SonosDevice,
+  observedAt: number,
+  groupName: string | undefined,
+): Widget.Media.Props["media"] {
+  if (String(state.transportState) === "NO_MEDIA_PRESENT") {
+    return undefined;
+  }
+
+  const trackMeta = state.positionInfo.TrackMetaData;
+  const mediaMeta = state.mediaInfo.CurrentURIMetaData;
+  const trackObj = asTrack(trackMeta);
+  const mediaObj = asTrack(mediaMeta);
+
+  let title: string | undefined;
+  let artist: string | undefined;
+  let artwork: string | undefined;
+
+  if (mediaMeta === undefined) {
+    if (typeof trackMeta === "string") {
+      title = trackMeta || undefined;
+    } else if (trackObj) {
+      title = trackObj.Title || undefined;
+      artist = trackObj.Artist || undefined;
+      artwork = resolveArtworkUrl(trackObj.AlbumArtUri, coordinator);
+    }
+  } else {
+    if (typeof mediaMeta === "string") {
+      title = mediaMeta || undefined;
+    } else if (mediaObj) {
+      title = mediaObj.Title || undefined;
+      artist = mediaObj.Artist || trackObj?.Title || undefined;
+      artwork = resolveArtworkUrl(mediaObj.AlbumArtUri ?? trackObj?.AlbumArtUri, coordinator);
+    }
+  }
+
+  if (!title) {
+    return undefined;
+  }
+
+  const parsedDuration = parseSonosTimeToSeconds(state.positionInfo.TrackDuration);
+  const duration = parsedDuration && parsedDuration > 0 ? parsedDuration : undefined;
+  const position = parseSonosTimeToSeconds(state.positionInfo.RelTime) ?? 0;
+
+  return {
+    title,
+    artist: artist || groupName,
+    artwork,
+    duration,
+    position,
+    observedAt,
+    isPlaying: state.transportState === "PLAYING",
+    appIcon: "sonos.png",
+  };
 }

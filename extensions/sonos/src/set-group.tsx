@@ -11,7 +11,7 @@ export default function SetActiveGroupCommand() {
   }
 
   return (
-    <List navigationTitle="Which group would you like to control?">
+    <List isLoading={availableGroups === undefined} navigationTitle="Which group would you like to control?">
       {!availableGroups
         ? null
         : availableGroups.map((group) => (

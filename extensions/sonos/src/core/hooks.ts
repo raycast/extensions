@@ -35,19 +35,30 @@ export function useSonos() {
   const [systemDetected, setSystemDetected] = useState<boolean>(true);
 
   useEffect(() => {
+    let cancelled = false;
+
     async function run() {
       try {
         const groups = await getAvailableGroups();
         const activeGroup = await storage.getActiveGroup();
 
-        setAvailableGroups(groups);
-        setActiveGroup(activeGroup);
+        if (!cancelled) {
+          setAvailableGroups(groups);
+          setActiveGroup(activeGroup);
+        }
       } catch (error) {
-        setSystemDetected(false);
+        console.error("Failed to detect Sonos system:", error);
+        if (!cancelled) {
+          setSystemDetected(false);
+        }
       }
     }
 
     run();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   return {

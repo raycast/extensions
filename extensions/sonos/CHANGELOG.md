@@ -1,5 +1,10 @@
 # Sonos Changelog
 
+## [Now Playing Widget] - {PR_MERGE_DATE}
+
+- Added a **Now Playing** Root Search widget (`Widget.Media`) displaying artwork, track info, live progress, and playback/volume/group controls.
+- Fixed a race condition in Sonos discovery when multiple calls initialize `SonosManager` concurrently.
+
 ## [Fix] - 2026-08-21
 
 - Reduced background playback-state refreshes to once per minute.
