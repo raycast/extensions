@@ -216,6 +216,7 @@ export class SignalService {
     if (this.options.offline) return { ran: true, received: 0 };
     if (!this.acquireLock()) return { ran: false, received: 0 };
     let received = 0;
+    let failure: Error | undefined;
     try {
       const retries = new Set<string>(); // written by this sync: retried by the next one, not again now
       const before = this.ingestSpool(retries);
@@ -247,15 +248,17 @@ export class SignalService {
             "They are kept and retried with the next sync.",
         );
       }
-      this.store.setMeta("lastSyncError", "");
     } catch (err) {
-      this.store.setMeta("lastSyncError", (err as Error).message);
-      throw err;
+      failure = err instanceof Error ? err : new Error(String(err));
     } finally {
       // Also when receiving failed (offline, outdated signal-cli): expired messages must not outlive their timer.
-      this.purge();
+      const purgeError = this.purge();
       this.releaseLock();
+      if (purgeError && failure) failure.message += ` ${purgeError.message}`;
+      else failure ??= purgeError;
     }
+    this.store.setMeta("lastSyncError", failure?.message ?? "");
+    if (failure) throw failure;
 
     // Outside the lock: these don't receive messages, and the next sync shouldn't wait for them.
     await this.flushReceipts().catch(() => undefined); // failed receipts stay queued
@@ -405,13 +408,19 @@ export class SignalService {
     return age > ORPHAN_LOCK_MS;
   }
 
-  /** Deletes disappearing messages whose timer ran out and, with "Keep messages" set, older messages. */
-  private purge(): void {
+  /**
+   * Deletes disappearing messages whose timer ran out and, with "Keep messages" set, older messages.
+   * Returns the error instead of throwing, so the caller still releases the lock and can report it.
+   */
+  private purge(): Error | undefined {
     try {
       this.store.purgeExpired();
       if (this.options.keepDays > 0) this.store.purgeOlderThan(Date.now() - this.options.keepDays * 86_400_000);
+      return undefined;
     } catch (err) {
-      console.error(`purging old messages failed: ${(err as Error).message}`);
+      return new Error(
+        `Expired or old messages could not be deleted: ${(err as Error).message}. Deleting is retried with the next sync.`,
+      );
     }
   }
 

@@ -186,21 +186,54 @@ export class Store {
     this.attachmentDir = attachmentDir;
   }
 
-  /** Deletes the downloaded files of the messages matching `where`; call before deleting or blanking them. */
-  private removeDownloads(where: string, ...params: SQLInputValue[]): void {
-    if (!this.attachmentDir) return;
+  /**
+   * Deletes the downloaded files of the messages matching `where`; call before deleting or blanking them.
+   * Returns the ids of the messages whose files could not all be deleted, and the first error.
+   */
+  private removeDownloads(where: string, ...params: SQLInputValue[]): { failed: number[]; error?: Error } {
+    const failed: number[] = [];
+    let error: Error | undefined;
+    if (!this.attachmentDir) return { failed };
     const dir = resolve(this.attachmentDir);
     const rows = this.db
-      .prepare(`SELECT attachments FROM messages WHERE attachments IS NOT NULL AND (${where})`)
-      .all(...params) as { attachments: string }[];
+      .prepare(`SELECT id, attachments FROM messages WHERE attachments IS NOT NULL AND (${where})`)
+      .all(...params) as { id: number; attachments: string }[];
     for (const row of rows) {
+      let ok = true;
       for (const a of JSON.parse(row.attachments) as Attachment[]) {
         if (!a.path) continue;
         const file = resolve(a.path);
         const rel = relative(dir, file);
-        if (rel && !rel.startsWith("..") && !isAbsolute(rel)) rmSync(file, { force: true });
+        if (!rel || rel.startsWith("..") || isAbsolute(rel)) continue;
+        try {
+          rmSync(file, { force: true });
+        } catch (err) {
+          ok = false;
+          error ??= err as Error;
+        }
       }
+      if (!ok) failed.push(row.id);
     }
+    return { failed, error };
+  }
+
+  /**
+   * Deletes the messages matching `where` with their downloaded files. A message whose file can't be deleted
+   * stays, so a later purge can try again; the others are deleted before the error is thrown.
+   */
+  private purgeWhere(where: string, ...params: SQLInputValue[]): number {
+    const { failed, error } = this.removeDownloads(where, ...params);
+    const keep = failed.length > 0 ? ` AND id NOT IN (${failed.map(() => "?").join(", ")})` : "";
+    const deleted = Number(
+      this.db.prepare(`DELETE FROM messages WHERE (${where})${keep}`).run(...params, ...failed).changes,
+    );
+    if (error) {
+      const n = failed.length;
+      throw new Error(
+        `${n} message${n === 1 ? "" : "s"} kept: a downloaded file could not be deleted (${error.message})`,
+      );
+    }
+    return deleted;
   }
 
   close(): void {
@@ -317,7 +350,8 @@ export class Store {
   markDeleted(authorUuid: string | null, authorNumber: string | null, sentAt: number): void {
     const id = this.findMessageId(authorUuid, authorNumber, sentAt);
     if (id === undefined) return;
-    this.removeDownloads("id = ?", id);
+    const { error } = this.removeDownloads("id = ?", id);
+    if (error) throw error; // the deletion is retried with the envelope
     this.db
       .prepare("UPDATE messages SET deleted = 1, body = NULL, attachments = NULL, quote = NULL WHERE id = ?")
       .run(id);
@@ -384,17 +418,12 @@ export class Store {
 
   /** Deletes disappearing messages whose timer ran out, with their downloaded files. */
   purgeExpired(): number {
-    const now = Date.now();
-    this.removeDownloads("expires_at IS NOT NULL AND expires_at < ?", now);
-    return Number(
-      this.db.prepare("DELETE FROM messages WHERE expires_at IS NOT NULL AND expires_at < ?").run(now).changes,
-    );
+    return this.purgeWhere("expires_at IS NOT NULL AND expires_at < ?", Date.now());
   }
 
   /** Deletes messages sent before `ts` (their reactions and downloaded files go with them). Conversations stay. */
   purgeOlderThan(ts: number): number {
-    this.removeDownloads("sent_at < ?", ts);
-    return Number(this.db.prepare("DELETE FROM messages WHERE sent_at < ?").run(ts).changes);
+    return this.purgeWhere("sent_at < ?", ts);
   }
 
   /** The timer of the newest message in a conversation, in seconds (0: no disappearing messages known). */
