@@ -1,0 +1,50 @@
+name: test
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    # The runner's only label is "docker"; every job names its own image (with Node, for checkout).
+    runs-on: docker
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - code.forgejo.org/oci/node:24-bookworm
+          - docker.io/library/node:26-bookworm # the Node version Raycast runs extensions on
+    container:
+      image: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci
+      # ray build also writes raycast-env.d.ts (the Preferences/Arguments types), which tsc needs.
+      - run: npx ray build -e dist -o /tmp/build
+      - run: npx tsc --noEmit
+      - run: npm run test:coverage # fails below the coverage thresholds in package.json
+      - run: npx ray lint
+
+  signal-cli-contract:
+    # Checks that the latest signal-cli (what Homebrew installs) still has every command, flag and
+    # JSON-RPC method the extension uses, and that the test fixtures match its JSON schemas.
+    runs-on: docker
+    container:
+      image: code.forgejo.org/oci/node:24-bookworm
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci
+      - name: Download the latest signal-cli and its JSON schemas
+        run: |
+          V=$(curl -fsSL https://api.github.com/repos/AsamK/signal-cli/releases/latest | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).tag_name.slice(1)')
+          echo "signal-cli $V"
+          mkdir -p /tmp/signal-cli /tmp/schemas
+          curl -fsSL "https://github.com/AsamK/signal-cli/releases/download/v$V/signal-cli-$V-Linux-native.tar.gz" | tar -xz -C /tmp/signal-cli
+          curl -fsSL "https://github.com/AsamK/signal-cli/releases/download/v$V/signal-cli-$V-json-schemas.tar.gz" | tar -xz -C /tmp/schemas
+          echo "SIGNAL_CLI=$(find /tmp/signal-cli -name signal-cli -type f | head -1)" >> "$GITHUB_ENV"
+          echo "SIGNAL_CLI_SCHEMAS=/tmp/schemas" >> "$GITHUB_ENV"
+      - run: npm run test:contract
+        env:
+          CONTRACT_REQUIRED: "1" # fail instead of skipping if the download above didn't set the paths
