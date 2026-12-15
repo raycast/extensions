@@ -12,6 +12,7 @@ import {
   Alert,
   Form,
   Image,
+  Keyboard,
 } from "@raycast/api";
 import { useState, useEffect, useCallback } from "react";
 import { exec } from "child_process";
@@ -593,7 +594,7 @@ export default function StorageObjectsView({
               <Action
                 title="View Versions"
                 icon={Icon.Clock}
-                shortcut={{ modifiers: ["cmd"], key: "v" }}
+                shortcut={{ macOS: { modifiers: ["cmd"], key: "v" }, Windows: { modifiers: ["ctrl"], key: "v" } }}
                 onAction={() =>
                   push(
                     <ObjectVersionsView
@@ -614,13 +615,16 @@ export default function StorageObjectsView({
               <Action
                 title="Back to Objects"
                 icon={Icon.ArrowLeft}
-                shortcut={{ modifiers: ["cmd"], key: "b" }}
+                shortcut={{ macOS: { modifiers: ["cmd"], key: "b" }, Windows: { modifiers: ["ctrl"], key: "b" } }}
                 onAction={() => pop()}
               />
               <Action
                 title="Back to Buckets"
                 icon={Icon.ArrowLeft}
-                shortcut={{ modifiers: ["cmd", "shift"], key: "b" }}
+                shortcut={{
+                  macOS: { modifiers: ["cmd", "shift"], key: "b" },
+                  Windows: { modifiers: ["ctrl", "shift"], key: "b" },
+                }}
                 onAction={() => {
                   pop();
                   pop();
@@ -763,7 +767,7 @@ export default function StorageObjectsView({
                 createFolder(name);
               }}
             />
-            <Action title="Cancel" onAction={pop} shortcut={{ modifiers: ["cmd"], key: "escape" }} />
+            <Action title="Cancel" onAction={pop} />
           </ActionPanel>
         }
       >
@@ -809,25 +813,28 @@ export default function StorageObjectsView({
           <Action
             title="Upload File"
             icon={Icon.Upload}
-            shortcut={{ modifiers: ["cmd"], key: "n" }}
+            shortcut={Keyboard.Shortcut.Common.New}
             onAction={selectAndUploadFile}
           />
           <Action
             title="Create Folder"
             icon={Icon.NewFolder}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "n" }}
+            shortcut={{
+              macOS: { modifiers: ["cmd", "shift"], key: "n" },
+              Windows: { modifiers: ["ctrl", "shift"], key: "n" },
+            }}
             onAction={showCreateFolderForm}
           />
           <Action
             title="Refresh"
             icon={Icon.ArrowClockwise}
-            shortcut={{ modifiers: ["cmd"], key: "r" }}
+            shortcut={Keyboard.Shortcut.Common.Refresh}
             onAction={() => fetchObjects()}
           />
           <Action
             title="Back to Buckets"
             icon={Icon.ArrowLeft}
-            shortcut={{ modifiers: ["cmd"], key: "b" }}
+            shortcut={{ macOS: { modifiers: ["cmd"], key: "b" }, Windows: { modifiers: ["ctrl"], key: "b" } }}
             onAction={pop}
           />
         </ActionPanel>
@@ -843,13 +850,16 @@ export default function StorageObjectsView({
               <Action
                 title="Upload File"
                 icon={Icon.Upload}
-                shortcut={{ modifiers: ["cmd"], key: "n" }}
+                shortcut={Keyboard.Shortcut.Common.New}
                 onAction={selectAndUploadFile}
               />
               <Action
                 title="Create Folder"
                 icon={Icon.NewFolder}
-                shortcut={{ modifiers: ["cmd", "shift"], key: "n" }}
+                shortcut={{
+                  macOS: { modifiers: ["cmd", "shift"], key: "n" },
+                  Windows: { modifiers: ["ctrl", "shift"], key: "n" },
+                }}
                 onAction={showCreateFolderForm}
               />
               <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={() => fetchObjects()} />
@@ -857,14 +867,17 @@ export default function StorageObjectsView({
                 <Action
                   title="Go Back"
                   icon={Icon.ArrowLeft}
-                  shortcut={{ modifiers: ["cmd"], key: "backspace" }}
+                  shortcut={{
+                    macOS: { modifiers: ["cmd"], key: "backspace" },
+                    Windows: { modifiers: ["ctrl"], key: "backspace" },
+                  }}
                   onAction={pop}
                 />
               )}
               <Action
                 title="Back to Buckets"
                 icon={Icon.ArrowLeft}
-                shortcut={{ modifiers: ["cmd"], key: "b" }}
+                shortcut={{ macOS: { modifiers: ["cmd"], key: "b" }, Windows: { modifiers: ["ctrl"], key: "b" } }}
                 onAction={pop}
               />
             </ActionPanel>
@@ -899,13 +912,16 @@ export default function StorageObjectsView({
                   <Action
                     title="Upload File"
                     icon={Icon.Upload}
-                    shortcut={{ modifiers: ["cmd"], key: "n" }}
+                    shortcut={Keyboard.Shortcut.Common.New}
                     onAction={selectAndUploadFile}
                   />
                   <Action
                     title="Create Folder"
                     icon={Icon.NewFolder}
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "n" }}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "n" },
+                      Windows: { modifiers: ["ctrl", "shift"], key: "n" },
+                    }}
                     onAction={showCreateFolderForm}
                   />
                 </ActionPanel>
@@ -936,7 +952,7 @@ export default function StorageObjectsView({
                   <Action
                     title="View Versions"
                     icon={Icon.Clock}
-                    shortcut={{ modifiers: ["cmd"], key: "v" }}
+                    shortcut={{ macOS: { modifiers: ["cmd"], key: "v" }, Windows: { modifiers: ["ctrl"], key: "v" } }}
                     onAction={() =>
                       push(
                         <ObjectVersionsView
@@ -951,27 +967,33 @@ export default function StorageObjectsView({
                   <Action
                     title="Download"
                     icon={Icon.Download}
-                    shortcut={{ modifiers: ["cmd"], key: "d" }}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd"], key: "d" },
+                      Windows: { modifiers: ["ctrl", "shift"], key: "d" },
+                    }}
                     onAction={() => directDownloadObject(obj.name)}
                   />
                   <Action
                     title="Delete"
                     icon={Icon.Trash}
                     style={Action.Style.Destructive}
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "backspace" }}
+                    shortcut={Keyboard.Shortcut.Common.Remove}
                     onAction={() => deleteObject(obj.name)}
                   />
                   <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={() => fetchObjects()} />
                   <Action
                     title="Upload File"
                     icon={Icon.Upload}
-                    shortcut={{ modifiers: ["cmd"], key: "n" }}
+                    shortcut={Keyboard.Shortcut.Common.New}
                     onAction={selectAndUploadFile}
                   />
                   <Action
                     title="Create Folder"
                     icon={Icon.NewFolder}
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "n" }}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "n" },
+                      Windows: { modifiers: ["ctrl", "shift"], key: "n" },
+                    }}
                     onAction={showCreateFolderForm}
                   />
                 </ActionPanel>

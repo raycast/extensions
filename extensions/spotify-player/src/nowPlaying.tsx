@@ -15,6 +15,7 @@ import {
   Toast,
   Keyboard,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useCurrentlyPlaying } from "./hooks/useCurrentlyPlaying";
 import { View } from "./components/View";
 import { useMyDevices } from "./hooks/useMyDevices";
@@ -23,7 +24,6 @@ import { skipToNext } from "./api/skipToNext";
 import { skipToPrevious } from "./api/skipToPrevious";
 import { removeFromMySavedTracks } from "./api/removeFromMySavedTracks";
 import { addToMySavedTracks } from "./api/addToMySavedTracks";
-import { transferMyPlayback } from "./api/transferMyPlayback";
 import { useMyPlaylists } from "./hooks/useMyPlaylists";
 import { useMe } from "./hooks/useMe";
 import { useContainsMyLikedTracks } from "./hooks/useContainsMyLikedTracks";
@@ -33,22 +33,48 @@ import { TracksList } from "./components/TracksList";
 import { AddToPlaylistAction } from "./components/AddToPlaylistAction";
 import { FooterAction } from "./components/FooterAction";
 import { StartRadioAction } from "./components/StartRadioAction";
-import { PlayAction } from "./components/PlayAction";
-import { PauseAction } from "./components/PauseAction";
+import { getPlaybackState } from "./api/getPlaybackState";
+import { pause } from "./api/pause";
+import { play } from "./api/play";
+import { invalidateCache } from "./helpers/apiCache";
 import { getErrorMessage } from "./helpers/getError";
 import { triggerMenuBarRefresh } from "./helpers/triggerMenuBarRefresh";
 import { ConnectDevice, Dislike, Like, OpenLibrary, OpenSearch, ShowContent } from "./shortcuts/shortcuts";
 
+async function sendPlaying(playing: boolean) {
+  try {
+    await (playing ? play() : pause());
+  } catch (err) {
+    // Spotify rejects the command if playback is already in that state, e.g. after a change on another device.
+    const state = await getPlaybackState().catch(() => undefined);
+    if (state?.is_playing !== playing) throw err;
+  }
+}
+
+// Play can take longer than Pause to send its command, for example while it looks up devices, so a quick Play then
+// Pause could reach Spotify in the wrong order. Each command waits for the previous one, so they're sent in the order
+// they were pressed.
+let previousCommand = Promise.resolve();
+
+function setPlaying(playing: boolean) {
+  const command = previousCommand.then(() => sendPlaying(playing));
+  previousCommand = command.catch(() => undefined);
+  return command;
+}
+
 function NowPlayingCommand() {
-  const { currentlyPlayingData, currentlyPlayingIsLoading, currentlyPlayingRevalidate } = useCurrentlyPlaying();
+  const { currentlyPlayingData, currentlyPlayingIsLoading, currentlyPlayingRevalidate, currentlyPlayingMutate } =
+    useCurrentlyPlaying();
 
   // Defer secondary API calls until primary data is loaded.
   // On initial mount only currentlyPlaying fires (1 API call).
   // Devices, playlists, and user profile load on next render once we have track data.
   const hasTrackData = !!currentlyPlayingData?.item;
-  const { myDevicesData } = useMyDevices({ options: { execute: hasTrackData } });
-  const { myPlaylistsData } = useMyPlaylists({ options: { execute: hasTrackData } });
-  const { meData } = useMe({ options: { execute: hasTrackData } });
+  const { myDevicesData, myDevicesConnect } = useMyDevices({ options: { execute: hasTrackData } });
+  const { myPlaylistsData, myPlaylistsError, myPlaylistsIsLoading } = useMyPlaylists({
+    options: { execute: hasTrackData },
+  });
+  const { meData, meError, meIsLoading } = useMe({ options: { execute: hasTrackData } });
   const {
     containsMySavedTracksData,
     containsMySavedTracksError,
@@ -59,17 +85,52 @@ function NowPlayingCommand() {
   });
 
   const ownedPlaylists = myPlaylistsData?.items?.filter((p) => p.owner?.id === meData?.id) ?? [];
-  const { playlistsContainingTrack } = usePlaylistsContainingTrack({
+  const {
+    playlistsContainingTrack,
+    playlistsContainingTrackError,
+    playlistsContainingTrackIsLoading,
+    playlistsContainingTrackRevalidate,
+  } = usePlaylistsContainingTrack({
     playlists: ownedPlaylists,
     trackUri: currentlyPlayingData?.item?.uri,
     options: { execute: hasTrackData && ownedPlaylists.length > 0 },
   });
+  const isCheckingPlaylists =
+    hasTrackData && (myPlaylistsIsLoading || meIsLoading || playlistsContainingTrackIsLoading);
+  const hasPlaylistCheckError = Boolean(myPlaylistsError || meError || playlistsContainingTrackError);
 
   const { closeWindowOnAction } = getPreferenceValues<{ closeWindowOnAction?: boolean }>();
 
   const trackAlreadyLiked = containsMySavedTracksData?.[0];
   const isPlaying = currentlyPlayingData?.is_playing;
   const isTrack = currentlyPlayingData?.currently_playing_type !== "episode";
+
+  const togglePlayback = async () => {
+    const playing = !isPlaying;
+    try {
+      await currentlyPlayingMutate(setPlaying(playing), {
+        optimisticUpdate: (data) => data && { ...data, is_playing: playing },
+        // Spotify can briefly report the old state after a change, so don't refetch. The exception is a read
+        // still loading from before the change: refetching discards it, so it can't overwrite the new state.
+        shouldRevalidateAfter: currentlyPlayingIsLoading,
+      });
+      const title = playing ? "Playing" : "Paused";
+      if (closeWindowOnAction) {
+        await showHUD(title);
+        await popToRoot();
+        return;
+      }
+      await showToast({ title });
+    } catch (err) {
+      const title = playing ? "Failed to play" : "Failed to pause";
+      if (closeWindowOnAction) {
+        await showHUD(title);
+        await popToRoot();
+        return;
+      }
+      await showFailureToast(err, { title });
+    }
+  };
 
   if (!currentlyPlayingData || !currentlyPlayingData.item) {
     return (
@@ -95,6 +156,7 @@ function NowPlayingCommand() {
                 icon={Icon.Repeat}
                 title="Refresh"
                 onAction={async () => {
+                  invalidateCache("api:currently-playing");
                   currentlyPlayingRevalidate();
                 }}
                 shortcut={Keyboard.Shortcut.Common.Refresh}
@@ -161,8 +223,16 @@ function NowPlayingCommand() {
                   : { source: Icon.HeartDisabled, tintColor: Color.SecondaryText }
           }
         />
-        {inPlaylists.length > 0 && (
-          <Detail.Metadata.TagList title="In Playlists">
+        {inPlaylists.length > 0 ? (
+          <Detail.Metadata.TagList
+            title={
+              isCheckingPlaylists
+                ? "In Playlists (Checking…)"
+                : hasPlaylistCheckError
+                  ? "In Playlists (Partial)"
+                  : "In Playlists"
+            }
+          >
             {inPlaylists.map((p) => (
               <Detail.Metadata.TagList.Item
                 key={p.id}
@@ -171,6 +241,20 @@ function NowPlayingCommand() {
               />
             ))}
           </Detail.Metadata.TagList>
+        ) : isCheckingPlaylists ? (
+          <Detail.Metadata.Label
+            title="In Playlists"
+            text="Loading…"
+            icon={{ source: Icon.Clock, tintColor: Color.SecondaryText }}
+          />
+        ) : hasPlaylistCheckError ? (
+          <Detail.Metadata.Label
+            title="In Playlists"
+            text="Unknown"
+            icon={{ source: Icon.QuestionMark, tintColor: Color.SecondaryText }}
+          />
+        ) : (
+          <Detail.Metadata.Label title="In Playlists" text="None" />
         )}
       </Detail.Metadata>
     );
@@ -349,10 +433,13 @@ function NowPlayingCommand() {
       isLoading={currentlyPlayingIsLoading}
       actions={
         <ActionPanel>
-          {isPlaying && <PauseAction onPause={() => currentlyPlayingRevalidate()} />}
-          {!isPlaying && <PlayAction onPlay={() => currentlyPlayingRevalidate()} />}
+          <Action
+            icon={isPlaying ? Icon.Pause : Icon.Play}
+            title={isPlaying ? "Pause" : "Play"}
+            onAction={togglePlayback}
+          />
           {trackOrEpisodeActions}
-          {uri && <AddToPlaylistAction uri={uri} />}
+          {uri && <AddToPlaylistAction uri={uri} onPlaylistChanged={() => playlistsContainingTrackRevalidate()} />}
           <ActionPanel.Submenu icon={Icon.Mobile} title="Connect Device" shortcut={ConnectDevice}>
             {myDevicesData?.devices
               ?.filter((device) => !device.is_restricted)
@@ -364,7 +451,7 @@ function NowPlayingCommand() {
                   onAction={async () => {
                     try {
                       if (device.id) {
-                        await transferMyPlayback(device.id);
+                        await myDevicesConnect(device.id);
                       }
                       if (closeWindowOnAction) {
                         await showHUD(`Connected to ${device.name}`);

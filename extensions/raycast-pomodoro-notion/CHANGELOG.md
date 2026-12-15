@@ -1,5 +1,11 @@
 # PomoNotion Raycast Extension Changelog
 
+## [1.1.0] - 2026-12-06
+
+- Add repeating snooze alarms after planned end (default every 15 minutes; configurable 1–60)
+- Force the finish UI after 60 minutes of overtime
+- Keep author display as **khndmkt** (Store author ID remains `hk_raycast`)
+
 ## [1.0.1] - 2026-07-12
 
 - Fix looping work/break BGM not stopping on pause, break transition, or session end (especially Store installs)

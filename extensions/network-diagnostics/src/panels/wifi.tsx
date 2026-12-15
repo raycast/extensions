@@ -9,7 +9,7 @@ interface ListItemProps {
 
 export default function WiFiListItem({ networkInfo: { wifiInfo, networkDevices } }: ListItemProps) {
   const loading = !wifiInfo;
-  const connected = !!wifiInfo?.ssid;
+  const connected = !!wifiInfo?.linkStrength;
   const connectionStatus = loading ? "Loading..." : connected ? "Connected" : "Disconnected";
   const icon = loading ? { source: Icon.Wifi } : networkIcon(connected, wifiInfo?.linkStrength);
 
@@ -50,7 +50,12 @@ function WifiMetadata({ wifiInfo, wifiDevice }: { wifiInfo: WiFiInfo; wifiDevice
       )}
       <List.Item.Detail.Metadata.Separator />
       {wifiDevice.ipAddress && <List.Item.Detail.Metadata.Label title="IP Address" text={wifiDevice.ipAddress} />}
-      {wifiInfo.ssid && <List.Item.Detail.Metadata.Label title="Network" text={wifiInfo.ssid} />}
+      {wifiInfo.linkStrength && (
+        <List.Item.Detail.Metadata.Label
+          title="Network"
+          text={wifiInfo.ssid ?? "Hidden (macOS requires Location Services access)"}
+        />
+      )}
       <List.Item.Detail.Metadata.Label title="Interface" text={wifiDevice.interfaceName} />
     </>
   );

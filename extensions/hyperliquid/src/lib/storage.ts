@@ -100,6 +100,15 @@ export function removeWallet(wallets: Wallet[], id: string): Wallet[] {
   return wallets.filter((wallet) => wallet.id !== id);
 }
 
+/**
+ * Favorites are stored upper-cased, but Hyperliquid coin names are case-sensitive
+ * (e.g. "kPEPE", or HIP-3 markets such as "xyz:TSLA"). Compare a market's coin with
+ * the stored favorites through this key, never through the raw coin name.
+ */
+export function favoriteKey(coin: string): string {
+  return coin.trim().toUpperCase();
+}
+
 export function parseStoredFavorites(value: unknown): string[] {
   if (typeof value !== "string") {
     return [];
@@ -113,9 +122,7 @@ export function parseStoredFavorites(value: unknown): string[] {
 
     return Array.from(
       new Set(
-        parsed
-          .filter((coin): coin is string => typeof coin === "string" && coin.trim().length > 0)
-          .map((coin) => coin.trim().toUpperCase()),
+        parsed.filter((coin): coin is string => typeof coin === "string" && coin.trim().length > 0).map(favoriteKey),
       ),
     ).sort();
   } catch {
@@ -124,11 +131,11 @@ export function parseStoredFavorites(value: unknown): string[] {
 }
 
 export function serializeFavorites(favorites: string[]): string {
-  return JSON.stringify(Array.from(new Set(favorites.map((coin) => coin.trim().toUpperCase()).filter(Boolean))).sort());
+  return JSON.stringify(Array.from(new Set(favorites.map(favoriteKey).filter(Boolean))).sort());
 }
 
 export function toggleFavoriteCoin(favorites: string[], coin: string): string[] {
-  const normalizedCoin = coin.trim().toUpperCase();
+  const normalizedCoin = favoriteKey(coin);
   if (!normalizedCoin) {
     return parseStoredFavorites(serializeFavorites(favorites));
   }

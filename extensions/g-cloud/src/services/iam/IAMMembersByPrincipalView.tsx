@@ -11,6 +11,7 @@ import {
   Color,
   confirmAlert,
   Alert,
+  Keyboard,
 } from "@raycast/api";
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { IAMService, IAMPrincipal } from "./IAMService";
@@ -317,11 +318,7 @@ export default function IAMMembersByPrincipalView({
           <ActionPanel>
             <Action title="Add Role" icon={Icon.Plus} onAction={showAddMemberForm} />
             <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={fetchIAMPolicy} />
-            <ActionPanel.Submenu
-              title="Remove Role"
-              icon={Icon.Trash}
-              shortcut={{ modifiers: ["cmd", "shift"], key: "r" }}
-            >
+            <ActionPanel.Submenu title="Remove Role" icon={Icon.Trash} shortcut={Keyboard.Shortcut.Common.Remove}>
               {principal.roles.map((role) => (
                 <Action
                   key={role.role}
@@ -435,6 +432,7 @@ export default function IAMMembersByPrincipalView({
       searchBarAccessory={
         <QuickProjectSwitcher
           gcloudPath={gcloudPath}
+          currentProjectId={projectId}
           onProjectSelect={(selectedProjectId) => {
             if (selectedProjectId !== projectId) {
               push(
@@ -457,7 +455,7 @@ export default function IAMMembersByPrincipalView({
             title="Refresh"
             icon={Icon.ArrowClockwise}
             onAction={fetchIAMPolicy}
-            shortcut={{ modifiers: ["cmd"], key: "r" }}
+            shortcut={Keyboard.Shortcut.Common.Refresh}
           />
           <Action title="Show Debug Info" icon={Icon.Terminal} onAction={showDebugInfo} />
           {selectedType && (
@@ -578,7 +576,7 @@ export default function IAMMembersByPrincipalView({
                         <ActionPanel.Submenu
                           title="Remove Role"
                           icon={Icon.Trash}
-                          shortcut={{ modifiers: ["cmd", "shift"], key: "r" }}
+                          shortcut={Keyboard.Shortcut.Common.Remove}
                         >
                           {principal.roles.map((role) => (
                             <Action

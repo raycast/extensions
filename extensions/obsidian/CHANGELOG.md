@@ -5,6 +5,20 @@
 - Read the vault's bookmarks.json in Bookmarked Notes and the menu bar instead of scanning every note in the vault
 - Show bookmarked notes in the order of Obsidian's Bookmarks pane, and show bookmark changes made in Obsidian right away
 
+## [Expand ~ in vault paths] - 2026-12-03
+
+- Accept vault paths that start with `~` in the Path to Vault preference, e.g. `~/obsidian/Personal`, instead of silently ignoring them
+
+## [Obsidian AI Skills] - 2026-11-16
+
+- Use Obsidian Markdown, Obsidian Bases, and JSON Canvas skills in Raycast AI to write notes and draft Bases and Canvas files.
+
+## [Fix Create Note saving] - 2026-11-11
+
+- Keep the Create Note form open when saving fails or an overwrite is canceled, and report the failure to the AI tool
+- Reject note names that are blank, start with a dot, or contain `/` or `\`, and paths outside the vault
+- Save `Task.md` as `Task.md` instead of `Task.md.md`
+
 ## [Fix Search Note crash when vault path is not in note path] - 2026-11-05
 
 - Fix a crash in Search Note when a note's path does not contain the vault path (e.g. on Windows with different separators), caused by `split(vault.path)[1]` returning undefined

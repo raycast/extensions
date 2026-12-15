@@ -17,6 +17,7 @@ import {
   formatProbeListTitle,
   formatProbeSubtitle,
   formatTracerouteResultAsMarkdown,
+  getResultFailureLabel,
 } from "./utils/formatters";
 import { getProbeLimitPreference } from "./utils/preferences";
 import { createTracerouteQuicklink } from "./utils/quicklinks";
@@ -61,7 +62,7 @@ function ProbeDetail({ probeResult, target }: { probeResult: ProbeResult; target
   const result = probeResult.result as TracerouteResult;
   const probe = probeResult.probe;
   const label = formatProbeLabel(probe);
-  const failed = result.status === "failed" || result.status === "offline";
+  const failureLabel = getResultFailureLabel(result);
   const inProgress = result.status === "in-progress";
   const hops = result.hops ?? [];
   const lastHop = hops[hops.length - 1];
@@ -82,9 +83,9 @@ function ProbeDetail({ probeResult, target }: { probeResult: ProbeResult; target
           <List.Item.Detail.Metadata.Label title="Location" text={label} icon={getProbeFlagIcon(probe)} />
           <List.Item.Detail.Metadata.Label title="Network" text={formatProbeSubtitle(probe)} />
           <List.Item.Detail.Metadata.Separator />
-          {failed ? (
+          {failureLabel !== undefined ? (
             <>
-              <List.Item.Detail.Metadata.Label title="Status" text={{ value: "Failed", color: Color.Red }} />
+              <List.Item.Detail.Metadata.Label title="Status" text={{ value: failureLabel, color: Color.Red }} />
               <List.Item.Detail.Metadata.Label title="Result" text={getTracerouteFailureMessage(result)} />
             </>
           ) : inProgress ? (
@@ -99,8 +100,8 @@ function ProbeDetail({ probeResult, target }: { probeResult: ProbeResult; target
               <List.Item.Detail.Metadata.Label title="Destination" text={destination} />
             </>
           )}
-          {!failed && hops.length > 0 && <List.Item.Detail.Metadata.Separator />}
-          {!failed &&
+          {failureLabel === undefined && hops.length > 0 && <List.Item.Detail.Metadata.Separator />}
+          {failureLabel === undefined &&
             hopPreview.map((hop) => (
               <List.Item.Detail.Metadata.Label key={`${hop.title}-${hop.text}`} title={hop.title} text={hop.text} />
             ))}
@@ -270,7 +271,7 @@ function TracerouteCommand({
         const result = probeResult.result as TracerouteResult;
         const label = formatProbeListTitle(probeResult.probe);
         const isFinished = result.status !== "in-progress";
-        const failed = result.status === "failed" || result.status === "offline";
+        const failureLabel = getResultFailureLabel(result);
         const hopCount = result.hops?.length ?? 0;
 
         return (
@@ -281,11 +282,11 @@ function TracerouteCommand({
             title={label}
             accessories={
               isFinished
-                ? failed
+                ? failureLabel !== undefined
                   ? [
                       {
                         icon: { source: Icon.XMarkCircle, tintColor: Color.Red },
-                        text: "Failed",
+                        text: failureLabel,
                         tooltip: getTracerouteFailureMessage(result),
                       },
                     ]

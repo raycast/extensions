@@ -1,0 +1,77 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "linkshelf",
+  "title": "LinkShelf",
+  "description": "Search bookmarks, browse collections, and save links with a free LinkShelf account.",
+  "icon": "linkshelf-rounded.png",
+  "author": "btwitskaif69",
+  "categories": [
+    "Productivity",
+    "Web"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "save-bookmark",
+      "title": "Quick Save Bookmark",
+      "subtitle": "LinkShelf",
+      "description": "Review and save a link from your active browser tab or clipboard",
+      "mode": "view"
+    },
+    {
+      "name": "search-bookmarks",
+      "title": "Search Bookmarks",
+      "subtitle": "LinkShelf",
+      "description": "Search and open your saved LinkShelf bookmarks",
+      "mode": "view"
+    },
+    {
+      "name": "browse-collections",
+      "title": "Browse Collections",
+      "subtitle": "LinkShelf",
+      "description": "Browse bookmarks by collection",
+      "mode": "view"
+    },
+    {
+      "name": "quick-save",
+      "title": "Save Clipboard URL",
+      "subtitle": "LinkShelf",
+      "description": "Save a URL from your clipboard to LinkShelf",
+      "mode": "no-view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiToken",
+      "type": "password",
+      "required": false,
+      "title": "LinkShelf API Token",
+      "description": "Generate a Raycast token from the account menu in your LinkShelf dashboard.",
+      "placeholder": "Paste your LinkShelf token (ls_it_…)"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3",
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.10.1",
+    "@types/react": "^19.0.10",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.2",
+    "typescript": "^5.7.2"
+  },
+  "scripts": {
+    "build": "ray build -e dist -o dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "typecheck": "tsc --noEmit",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "platforms": [
+    "macOS",
+    "Windows"
+  ]
+}

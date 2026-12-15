@@ -10,6 +10,7 @@ import {
   MeasurementStatus as MeasurementStatusEnum,
   MeasurementType as MeasurementTypeEnum,
   type CreateMeasurementResponse,
+  type FailedTestResult,
   type MeasurementLocationOption,
   type MeasurementStatus as GlobalpingMeasurementStatus,
   type MeasurementType as GlobalpingMeasurementType,
@@ -46,7 +47,7 @@ type TraceDnsResult = Extract<FinishedDnsTestResult, { hops: unknown[] }>;
 type PingResultDetails = Omit<FinishedPingTestResult, "status" | "rawOutput" | "timings"> & {
   timings: Array<{ rtt: number; ttl?: number }>;
 };
-type ResultBase = Pick<GlobalpingRawTestResult, "status" | "rawOutput">;
+type ResultBase = Pick<GlobalpingRawTestResult, "status" | "rawOutput"> & Pick<FailedTestResult, "failureSource">;
 type MeasurementFields<T extends MeasurementKind> = Pick<TypedMeasurementResponse<T>, "id" | "type" | "target"> & {
   status: MeasurementState;
 } & Partial<Omit<TypedMeasurementResponse<T>, "id" | "type" | "status" | "target" | "results">>;

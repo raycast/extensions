@@ -13,21 +13,18 @@ import type { OpenAICompatibleProfile, StoredAIProviderState } from "./types";
 
 const storage = vi.hoisted(() => new Map<string, string>());
 
-vi.mock("@raycast/api", () => ({
-  LocalStorage: {
-    getItem: vi.fn((key: string) => Promise.resolve(storage.get(key))),
-    setItem: vi.fn((key: string, value: string) => {
-      storage.set(key, value);
-      return Promise.resolve();
-    }),
-  },
-}));
+vi.mock("@raycast/api", async () => {
+  const { createLocalStorageMock } = await import("@/test-support/raycastStorage");
+  const localStorage = createLocalStorageMock(storage);
+  return { LocalStorage: { ...localStorage, setItem: vi.fn(localStorage.setItem) } };
+});
 vi.mock("@/shared/logger", () => ({
   createTimer: () => ({ done: vi.fn(), fail: vi.fn() }),
 }));
 
 beforeEach(() => {
   storage.clear();
+  vi.mocked(LocalStorage.setItem).mockReset();
 });
 
 function createProfile(overrides: Partial<OpenAICompatibleProfile> = {}): OpenAICompatibleProfile {
@@ -59,9 +56,27 @@ describe("AI provider repository", () => {
       version: 2,
       migratedLegacyProviders: [],
       providerOrder: ["builtin:dictionary:Youdao Dictionary", "ai:profile-1"],
-
       profiles: [createProfile({ icon: { kind: "preset", name: "mimo" } })],
+      builtinEnabled: { "builtin:dictionary:Youdao Dictionary": false, "builtin:translation:Bing Translate": true },
     };
+
+    await saveAIProviderState(state);
+    expect(await loadAIProviderState()).toEqual({ kind: "ready", state });
+  });
+
+  it("preserves retired or unknown built-in provider overrides without invalidating stored profiles", async () => {
+    const state: StoredAIProviderState = {
+      version: 2,
+      migratedLegacyProviders: [],
+      profiles: [createProfile()],
+      builtinEnabled: {
+        "builtin:translation:Tencent Translate": false,
+        "builtin:dictionary:Youdao Dictionary": false,
+      },
+    };
+
+    storage.set(AI_PROVIDER_STORAGE_KEY, JSON.stringify(state));
+    expect(await loadAIProviderState()).toEqual({ kind: "ready", state });
 
     await saveAIProviderState(state);
     expect(await loadAIProviderState()).toEqual({ kind: "ready", state });

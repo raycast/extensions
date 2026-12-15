@@ -10,6 +10,11 @@ export const VIEW_MODE_OPTIONS: { title: string; value: ViewMode; icon: Icon }[]
   { title: "Grid", value: "grid", icon: Icon.AppWindowGrid3x3 },
 ];
 
+export interface ContactSection {
+  title?: string;
+  contacts: Person[];
+}
+
 // Google People API response types
 
 export interface FieldMetadata {

@@ -25,6 +25,15 @@ const getIdFromPath = (path: string) => {
   return parseInt(filename.replace(".emlx", "").replace(".partial", ""));
 };
 
+const getMailboxNameFromUrl = (url: string) => {
+  const segment = url.split("/").filter(Boolean).at(-1) ?? "";
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+};
+
 type SearchOptions = {
   search: string;
   before: string;
@@ -64,6 +73,38 @@ const trashMailboxGlobs = [
 ];
 const CANDIDATE_BATCH_SIZE = 200;
 
+async function getInboxMailboxIds(databasePath: string): Promise<number[]> {
+  const mailboxes = await executeSQL<{ id: number; url: string }>(
+    databasePath,
+    "SELECT ROWID as id, url FROM mailboxes;",
+  );
+
+  return mailboxes
+    .filter(({ url }) => translateMailboxName(getMailboxNameFromUrl(url)) === "inbox")
+    .map(({ id }) => id);
+}
+
+async function hasLabelsTable(databasePath: string): Promise<boolean> {
+  const tables = await executeSQL<{ name: string }>(
+    databasePath,
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'labels';",
+  );
+  return tables.length > 0;
+}
+
+function buildInboxMembershipFilter(inboxMailboxIds: number[], includeLabels: boolean): string {
+  const idList = inboxMailboxIds.join(", ");
+  const directMembership = `messages.mailbox IN (${idList})`;
+
+  if (!includeLabels) {
+    return directMembership;
+  }
+
+  // Gmail (and other label-backed accounts) store each message once under All Mail.
+  // Inbox membership is recorded in the labels table, not messages.mailbox / the .emlx path.
+  return `(${directMembership} OR messages.ROWID IN (SELECT message_id FROM labels WHERE mailbox_id IN (${idList})))`;
+}
+
 export async function searchMessages({
   search,
   before,
@@ -98,6 +139,7 @@ export async function searchMessages({
   const resultLimit = Math.min(limit, 50);
 
   const rgPath = await ensureCLI();
+  const databasePath = await getDatabasePath();
 
   const filters: string[] = [];
 
@@ -113,18 +155,28 @@ export async function searchMessages({
     filters.push(`addresses.address = ${toSqlStringLiteral(from)}`);
   }
 
+  // Prefer Envelope Index membership (messages.mailbox + labels) over .emlx path checks.
+  // Path-based INBOX.mbox filtering misses Gmail inbox mail and can time out on large mailboxes.
+  let filterInboxByPath = Boolean(mailbox);
+  if (mailbox === "inbox") {
+    const inboxMailboxIds = await getInboxMailboxIds(databasePath);
+    if (inboxMailboxIds.length > 0) {
+      const includeLabels = await hasLabelsTable(databasePath);
+      filters.push(buildInboxMembershipFilter(inboxMailboxIds, includeLabels));
+      filterInboxByPath = false;
+    }
+  }
+
   const query = `
     SELECT messages.ROWID as id
     FROM messages
     LEFT JOIN addresses ON addresses.ROWID = messages.sender
     LEFT JOIN subjects ON messages.subject = subjects.ROWID
     LEFT JOIN summaries ON messages.summary = summaries.ROWID
-    LEFT JOIN mailboxes ON messages.mailbox = mailboxes.ROWID
     ${filters.length ? `WHERE ${filters.join(" AND ")}` : ""}
     ORDER BY messages.date_sent ${order}, messages.ROWID ${order};
   `;
 
-  const databasePath = await getDatabasePath();
   const relativePaths: string[] = [];
   const matchedMessageIds = new Set<number>();
   let candidateOffset = 0;
@@ -158,7 +210,7 @@ export async function searchMessages({
       .filter(Boolean)
       .filter((path) => messageOrder.has(getIdFromPath(path)))
       .filter((path) => includeTrash || !isTrashPath(path))
-      .filter((path) => !mailbox || isMailboxPath(path, mailbox))
+      .filter((path) => !filterInboxByPath || isMailboxPath(path, "inbox"))
       .toSorted((a, b) => messageOrder.get(getIdFromPath(a))! - messageOrder.get(getIdFromPath(b))!);
 
     for (const path of batchPaths) {

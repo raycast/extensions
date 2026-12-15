@@ -36,6 +36,8 @@ By default, Tesseract supports only English language, but you can install additi
 
 After installing additional languages, you need to update Easy OCR extension settings in Raycast, and set language you want to use by default.
 
+To read several languages at once, join their codes with `+`, for example `jpn+eng`. Tesseract then reads text in any of them, including screenshots that mix them.
+
 By default, this extension tries to detect language, you can disable that feature in extension options.
 
 

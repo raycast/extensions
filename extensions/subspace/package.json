@@ -1,0 +1,90 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "subspace",
+  "title": "Subspace",
+  "description": "Search your hosts, connect over VNC or RDP, wake hosts and manage sessions in the Subspace app (version 0.1.2 or later).",
+  "icon": "icon.png",
+  "author": "tarikkavaz",
+  "categories": [
+    "Developer Tools",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "search-hosts",
+      "title": "Search Hosts",
+      "subtitle": "Subspace",
+      "description": "Search your saved Subspace hosts and connect, connect view only, wake or edit them.",
+      "mode": "view"
+    },
+    {
+      "name": "quick-connect",
+      "title": "Quick Connect",
+      "subtitle": "Subspace",
+      "description": "Connect to an address that is not saved in Subspace, for example vnc://mac.local or rdp://server:3389.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "address",
+          "placeholder": "Address",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "protocol",
+          "placeholder": "Protocol",
+          "type": "dropdown",
+          "required": false,
+          "data": [
+            {
+              "title": "VNC",
+              "value": "vnc"
+            },
+            {
+              "title": "RDP",
+              "value": "rdp"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "add-host",
+      "title": "Add Host",
+      "subtitle": "Subspace",
+      "description": "Fill in a new host and finish it in Subspace's host editor.",
+      "mode": "view"
+    },
+    {
+      "name": "sessions-menu-bar",
+      "title": "Sessions in Menu Bar",
+      "subtitle": "Subspace",
+      "description": "Show open Subspace sessions in the menu bar, with focus and disconnect a click away.",
+      "mode": "menu-bar",
+      "interval": "1m"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

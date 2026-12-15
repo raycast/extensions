@@ -1,5 +1,39 @@
 # Messages Changelog
 
+## [Smarter AI Tools] - 2026-12-14
+
+- Merged the 4 AI tools into 3 so Raycast AI picks the right one more often: `get-messages`, `get-chats` and `send-message`. The old tool names are gone. Message counts moved into `get-chats`, and `get-messages` also searches by keyword.
+- The AI can now use a person's or group's name directly in `get-messages` and `send-message`. Before, it had to look the chat up first. If a name matches several chats, nothing is sent and the AI asks which one you mean.
+- Messages in group chats now show who actually wrote them. Before, every incoming message showed the group's name or all of its participants.
+- Replies now point to the message they really answer. Before, a lot of messages showed unrelated reply context, sometimes a tapback.
+- Tapbacks now appear as reactions on the message they belong to, with who reacted.
+- Dates are in your local time with the weekday, and the AI gets the current time and time zone, so "yesterday" or "last week" resolves correctly. Before, dates were in UTC.
+- Edited and unsent messages are flagged, and group events (someone joined, left or renamed the group) are shown as events instead of empty messages.
+- Unnamed group chats now show up, named by their participants, and the AI can read them. Group participants and chats show contact names instead of raw phone numbers.
+- Keyword search ignores accents (so `szabadsag` finds `szabadság`) and no longer matches words like `read` or `me` by accident. It is also much faster for rare words.
+- Added a Chats search to the `@` menu of AI Chat, so you can pick a chat and give its latest messages to the AI.
+- Sending through AI now only needs a recipient and the text, and the confirmation shows the resolved name and number.
+- AI instructions and evals now live in `ai.yaml`. The instructions tell the AI to read the chat before replying to something someone said.
+- Updated `@raycast/api` to 2.x and `@raycast/utils` to 2.3, and added the Communication category.
+
+## [Improve Paste Latest OTP Code] - 2026-12-08
+
+- Check the plain message text when a message has no rich body, so codes in some SMS are found.
+- Add a `Paste Method` preference: Paste, Type as Keystrokes, or Copy Only.
+- Show a HUD after pasting, typing, or copying an OTP code.
+- Show separate errors for no recent messages, no code found (with the latest sender), and copy or paste failures.
+
+## [Fix Send Message] - 2026-11-07
+
+- Keep saved contacts searchable when their recent chats are missing contact names.
+- Keep the recipient selected when opening Send Message from a quicklink.
+- Pass message text to Messages intact, including emoji, quotation marks, and line breaks.
+
+## [Fix Paste Latest OTP Code] - 2026-11-07
+
+- Recognize codes followed by punctuation and prefer them over card endings, reference numbers, and phone numbers.
+- Skip numbers that are too long and keep looking for a recent code.
+
 ## [AI Message History and Activity] - 2026-08-31
 
 - Add stable cursor pagination, date and unread filters, attachment metadata, and plain-text fallback to AI message search

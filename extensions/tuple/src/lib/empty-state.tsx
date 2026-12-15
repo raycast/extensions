@@ -16,7 +16,7 @@ interface TupleErrorPresentation {
  * actions back both the list ({@link TupleErrorEmptyView}) and detail ({@link TupleErrorDetail})
  * surfaces, so a stopped app or missing CLI reads identically wherever it surfaces.
  */
-function describeTupleError(error: Error): TupleErrorPresentation {
+export function describeTupleError(error: Error): TupleErrorPresentation {
   const classified = classifyError(error);
   switch (classified.kind) {
     case TupleErrorKind.NotInstalled:
@@ -52,8 +52,8 @@ function describeTupleError(error: Error): TupleErrorPresentation {
     case TupleErrorKind.CaptureUnavailable:
       return {
         icon: Icon.Microphone,
-        title: "No Recorded Calls Yet",
-        description: "Capture hasn’t run on this Mac. Enable it in Tuple’s Capture settings to start recording calls.",
+        title: "Capture Store Unavailable",
+        description: "Tuple could not open its stored Capture. Check the app’s Capture settings, then try again.",
         actions: (retry) => (
           <>
             <Action

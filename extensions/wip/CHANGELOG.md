@@ -1,5 +1,14 @@
 # WIP Changelog
 
+## [Streak widget] - 2026-12-10
+
+- Add a Streak widget that shows your streak, whether you completed a todo today, and today's todo count
+- Update to Raycast API 2.16
+
+## [Paste images from clipboard] - 2026-11-15
+
+- Attach screenshots and other copied images when pasting into Add Completed Todo
+
 ## [Fix todo search debounce] - 2026-10-12
 
 - Cancel pending debounced todo searches when the search query changes

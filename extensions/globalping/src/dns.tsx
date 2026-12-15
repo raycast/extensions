@@ -18,6 +18,7 @@ import {
   formatProbeListTitle,
   formatProbeSubtitle,
   getDnsTypeColor,
+  getResultFailureLabel,
   formatDnsResultsAsMarkdownTable,
 } from "./utils/formatters";
 import { getProbeLimitPreference } from "./utils/preferences";
@@ -70,10 +71,14 @@ function formatDnsAnswersForClipboard(answers: DnsAnswer[]): string {
 }
 
 /**
- * Maps DNS results to the shared failed/running/successful UI states.
+ * Labels failed lookups, including finished lookups without answers, which have no failure source.
  */
-function isDnsFailed(result: DnsResult): boolean {
-  return result.status === "failed" || (result.status !== "in-progress" && (result.answers?.length ?? 0) === 0);
+function getDnsFailureLabel(result: DnsResult): string | undefined {
+  if (result.status === "finished") {
+    return (result.answers?.length ?? 0) === 0 ? "Failed" : undefined;
+  }
+
+  return getResultFailureLabel(result);
 }
 
 /**
@@ -128,7 +133,7 @@ function ProbeDetail({ probeResult, target }: { probeResult: ProbeResult; target
   const probe = probeResult.probe;
   const label = formatProbeLabel(probe);
   const answers = result.answers ?? [];
-  const failed = isDnsFailed(result);
+  const failureLabel = getDnsFailureLabel(result);
   const inProgress = result.status === "in-progress";
 
   return (
@@ -140,9 +145,9 @@ function ProbeDetail({ probeResult, target }: { probeResult: ProbeResult; target
           <List.Item.Detail.Metadata.Label title="Location" text={label} icon={getProbeFlagIcon(probe)} />
           <List.Item.Detail.Metadata.Label title="Network" text={formatDnsProviderName(formatProbeSubtitle(probe))} />
           <List.Item.Detail.Metadata.Separator />
-          {failed ? (
+          {failureLabel !== undefined ? (
             <>
-              <List.Item.Detail.Metadata.Label title="Status" text={{ value: "Failed", color: Color.Red }} />
+              <List.Item.Detail.Metadata.Label title="Status" text={{ value: failureLabel, color: Color.Red }} />
               <List.Item.Detail.Metadata.Label title="Result" text={getDnsFailureMessage(result)} />
             </>
           ) : inProgress ? (
@@ -275,7 +280,18 @@ function DnsCommand({
       ? formatDnsResultsAsMarkdownTable(
           requestTarget,
           requestQueryType,
-          finishedResults.map((r) => ({ probe: r.probe, answers: (r.result as DnsResult).answers })),
+          finishedResults.map(({ probe, result }) => {
+            const dnsResult = result as DnsResult;
+
+            return {
+              probe,
+              failureLabel:
+                dnsResult.status === "finished" && dnsResult.statusCode === 0
+                  ? undefined
+                  : getDnsFailureLabel(dnsResult),
+              answers: dnsResult.answers,
+            };
+          }),
         )
       : "";
 
@@ -429,7 +445,7 @@ function DnsCommand({
         const result = probeResult.result as DnsResult;
         const label = formatDnsProviderName(formatProbeListTitle(probeResult.probe));
         const isFinished = result.status !== "in-progress";
-        const failed = isDnsFailed(result);
+        const failureLabel = getDnsFailureLabel(result);
         const answers = result.answers ?? [];
         const firstAnswer = answers[0];
         const allValues = answers.map((a) => `${a.type} ${a.value}`).join("\n");
@@ -442,11 +458,11 @@ function DnsCommand({
             title={label}
             accessories={
               isFinished
-                ? failed
+                ? failureLabel !== undefined
                   ? [
                       {
                         icon: { source: Icon.XMarkCircle, tintColor: Color.Red },
-                        text: "Failed",
+                        text: failureLabel,
                         tooltip: getDnsFailureMessage(result),
                       },
                     ]

@@ -1,5 +1,22 @@
 # Copy Path Changelog
 
+## [Copy faster] - 2026-12-04
+
+- Read everything the command needs from the frontmost app at the same time instead of one script after another. In a browser the URL is now read about three times sooner, so switching tab right after the shortcut no longer copies the URL of the tab switched to. Other apps are faster in the same way.
+- Notion: find the Copy Link menu item about three times faster.
+
+## [Fix browsers with more than one running instance] - 2026-11-23
+
+- Fix Chromium browsers: copy the URL of the tab in use, not the window title or the URL of a hidden page, while a second instance of the browser is running, such as the headless one that Playwright, Puppeteer or Selenium starts.
+
+## [Fix Picture-in-Picture windows] - 2026-11-21
+
+- Fix Chromium browsers: copy the URL of the tab in use instead of `about:blank` while a Picture-in-Picture window, such as Google Meet's floating mini-window, is open.
+
+## [Support Notion] - 2026-11-21
+
+- Copy the link of the current page from the Notion desktop app instead of the window title.
+
 ## [Improve picker copying and copy feedback] - 2026-10-28
 
 - Copy selected item paths from focused native Open panels, preserving the existing fallback when no readable selection exists.

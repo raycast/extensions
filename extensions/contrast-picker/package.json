@@ -1,0 +1,217 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "contrast-picker",
+  "title": "Contrast Picker",
+  "description": "Pick colors from anywhere on screen, check WCAG 2.2 and APCA contrast, test a whole palette and color blindness, and copy an accessible fix.",
+  "icon": "icon.png",
+  "author": "omegaskiller",
+  "categories": [
+    "Design Tools",
+    "Developer Tools"
+  ],
+  "keywords": [
+    "contrast",
+    "wcag",
+    "apca",
+    "accessibility",
+    "a11y",
+    "color",
+    "eyedropper",
+    "palette",
+    "color blindness",
+    "colorblind"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "pick-and-check",
+      "title": "Pick & Check Contrast",
+      "subtitle": "Contrast Picker",
+      "description": "Pick the text color, then the background color, and see the contrast result with fixes.",
+      "mode": "no-view"
+    },
+    {
+      "name": "check-region",
+      "title": "Check Region",
+      "subtitle": "Contrast Picker",
+      "description": "Drag a box around text on the screen. The text color and the background are found for you.",
+      "mode": "no-view"
+    },
+    {
+      "name": "check-contrast",
+      "title": "Check Contrast",
+      "subtitle": "Contrast Picker",
+      "description": "Check the contrast of two colors. Prefills from your last two copied colors.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "foreground",
+          "type": "text",
+          "placeholder": "Text Color",
+          "required": false
+        },
+        {
+          "name": "background",
+          "type": "text",
+          "placeholder": "Background",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "pick-palette",
+      "title": "Pick Palette",
+      "subtitle": "Contrast Picker",
+      "description": "Pick colors from the screen one after another. Press Escape to see every pair in Palette Matrix.",
+      "mode": "no-view"
+    },
+    {
+      "name": "palette-matrix",
+      "title": "Palette Matrix",
+      "subtitle": "Contrast Picker",
+      "description": "Check the contrast of every pair in a palette of 2 to 10 colors.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "colors",
+          "type": "text",
+          "placeholder": "Colors",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "color-blindness",
+      "title": "Check Color Blindness",
+      "subtitle": "Contrast Picker",
+      "description": "See two colors as people with protanopia, deuteranopia, tritanopia and achromatopsia see them, with contrast for each.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "foreground",
+          "type": "text",
+          "placeholder": "Text Color",
+          "required": false
+        },
+        {
+          "name": "background",
+          "type": "text",
+          "placeholder": "Background",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "generate-palette",
+      "title": "Generate Accessible Palette",
+      "subtitle": "Contrast Picker",
+      "description": "Build a 50–950 palette around one color, see which steps pass on white and black, and copy it as Tailwind or CSS.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "color",
+          "type": "text",
+          "placeholder": "Base Color",
+          "required": false
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "placeholder": "Name",
+          "required": false
+        }
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "fixTarget",
+      "title": "Primary Fix Target",
+      "description": "The standard that the main suggested fix must pass.",
+      "type": "dropdown",
+      "required": false,
+      "default": "aa",
+      "data": [
+        {
+          "title": "WCAG AA",
+          "value": "aa"
+        },
+        {
+          "title": "WCAG AAA",
+          "value": "aaa"
+        },
+        {
+          "title": "APCA",
+          "value": "apca"
+        },
+        {
+          "title": "WCAG Non-text (3:1)",
+          "value": "ui"
+        }
+      ]
+    },
+    {
+      "name": "copyFormat",
+      "title": "Primary Copy Format",
+      "description": "The format used when you press Return to copy the suggested fix.",
+      "type": "dropdown",
+      "required": false,
+      "default": "hex",
+      "data": [
+        {
+          "title": "HEX - #767676",
+          "value": "hex"
+        },
+        {
+          "title": "OKLCH - oklch(0.556 0 0)",
+          "value": "oklch"
+        },
+        {
+          "title": "RGB - rgb(118 118 118)",
+          "value": "rgb"
+        },
+        {
+          "title": "Tailwind - neutral-500",
+          "value": "tailwind"
+        }
+      ]
+    },
+    {
+      "name": "useClipboard",
+      "label": "Prefill from clipboard",
+      "description": "When a command opens without colors, use your last copied colors.",
+      "type": "checkbox",
+      "required": false,
+      "default": true
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.14.0",
+    "@raycast/utils": "^2.3.3",
+    "apca-w3": "^0.1.9",
+    "colorjs.io": "^0.7.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "eslint": "^10.15.0",
+    "prettier": "^3.10.1",
+    "react": "^19.3.1",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "pull": "ray pull-contributions",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
+}

@@ -1,5 +1,12 @@
 # Radarr Changelog
 
+## [AI Extension] - 2026-12-06
+
+### Added
+
+- AI Extension: mention `@radarr` in Raycast AI to browse the library, look up and add movies, check the download queue, upcoming releases, missing movies and instance health
+- Adding a movie through AI asks for confirmation first, showing the quality profile, root folder, monitoring and search options
+
 ## [Windows Support] - 2026-08-20
 
 ### Added

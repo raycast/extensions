@@ -4,11 +4,16 @@ import { myPreferences } from "@/consts";
 import { DictionaryType, TranslationType } from "@/core/results/kinds";
 import type { QueryInput } from "@/core/results/types";
 import { getAIProviderCacheIdentity } from "@/providers/profiles/cacheIdentity";
-import type { OpenAICompatibleProfile } from "@/providers/profiles/types";
+import type { OpenAICompatibleProfile, StoredAIProviderState } from "@/providers/profiles/types";
 
-import { builtinProviderCatalog, getBuiltinProviderPreferenceStatus } from "./catalog";
-import { getCombinedAvailableProviderKeys, getCombinedProviderOrder } from "./order";
-import { builtinDictionaryProviderServices, builtinTranslationServices, resolveProviderServices } from "./registry";
+import {
+  builtinProviderCatalog,
+  getBuiltinProviderKey,
+  getBuiltinProviderStatus,
+  withBuiltinEnabledOverride,
+} from "./catalog";
+import { getAIProviderKey, getCombinedProviderOrder } from "./order";
+import { resolveProviderServices } from "./registry";
 
 vi.mock("@raycast/api", () => ({
   AI: { Model: {} },
@@ -24,6 +29,8 @@ vi.mock("@raycast/api", () => ({
     servicesOrder: "",
     enableLingueeDictionary: true,
     enableYoudaoDictionary: true,
+    enableWiktionaryDictionary: false,
+    enableBingTranslate: true,
     enableDeepLTranslate: false,
     enableYoudaoTranslate: false,
     deepLAuthKey: "deepl-placeholder",
@@ -41,13 +48,13 @@ vi.mock("@raycast/api", () => ({
 const defaultOrder = [
   "builtin:dictionary:Youdao Dictionary",
   "builtin:dictionary:Linguee Dictionary",
+  "builtin:dictionary:Wiktionary Dictionary",
   "builtin:translation:DeepL Translate",
   "builtin:translation:DeepLX Translate",
   "builtin:translation:Google Translate",
   "builtin:translation:Bing Translate",
   "builtin:translation:Apple Translate",
   "builtin:translation:Baidu Translate",
-  "builtin:translation:Tencent Translate",
   "builtin:translation:Volcano Translate",
   "builtin:translation:Youdao Translate",
   "builtin:translation:Caiyun Translate",
@@ -73,13 +80,13 @@ function createProfile(id: string, wordResultMode: OpenAICompatibleProfile["word
 
 describe("combined provider registry", () => {
   it("assembles every catalog provider with its factory and the default global order", () => {
-    const services = [...builtinDictionaryProviderServices, ...builtinTranslationServices];
+    const { dictionaryServices, translationServices } = resolveProviderServices();
+    const services = [...dictionaryServices, ...translationServices];
     expect(getCombinedProviderOrder([])).toEqual(defaultOrder);
-    expect(getCombinedAvailableProviderKeys([]).sort()).toEqual([...defaultOrder].sort());
     expect(services.sort((left, right) => left.order - right.order).map((service) => service.providerKey)).toEqual(
       defaultOrder,
     );
-    expect(services.map((service) => service.order)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    expect(new Set(services.map((service) => service.order)).size).toBe(services.length);
     for (const service of services) {
       expect(service.id).toBe(`static:${service.type}`);
       expect(service.createProvider().type).toBe(service.type);
@@ -95,6 +102,7 @@ describe("combined provider registry", () => {
       providerOrder: [
         "ai:translation",
         "builtin:dictionary:Youdao Dictionary",
+        "builtin:translation:Tencent Translate",
         "ai:dictionary",
         "builtin:translation:Google Translate",
         "ai:translation",
@@ -143,64 +151,91 @@ describe("combined provider registry", () => {
   it("reports implicit preference enablement while applying its query restrictions at runtime", () => {
     const deepL = builtinProviderCatalog.find((provider) => provider.type === TranslationType.DeepL)!;
     const youdao = builtinProviderCatalog.find((provider) => provider.type === TranslationType.Youdao)!;
-    expect(getBuiltinProviderPreferenceStatus(deepL, myPreferences)).toEqual({
-      enabledInPreferences: false,
+    expect(getBuiltinProviderStatus(deepL, myPreferences)).toMatchObject({
+      mode: "supplement",
       implicitlyEnabledBy: "Linguee",
     });
-    expect(getBuiltinProviderPreferenceStatus(youdao, myPreferences)).toEqual({
-      enabledInPreferences: false,
+    expect(getBuiltinProviderStatus(youdao, myPreferences)).toMatchObject({
+      mode: "supplement",
       implicitlyEnabledBy: "Youdao Dictionary",
     });
-    const deepLService = builtinTranslationServices.find((service) => service.type === TranslationType.DeepL)!;
-    const youdaoService = builtinTranslationServices.find((service) => service.type === TranslationType.Youdao)!;
+    const { translationServices } = resolveProviderServices();
+    const deepLService = translationServices.find((service) => service.type === TranslationType.DeepL)!;
+    const youdaoService = translationServices.find((service) => service.type === TranslationType.Youdao)!;
     for (const service of [deepLService, youdaoService]) {
       expect(service.enabled(wordQuery)).toBe(true);
+      expect(service.supplementOnly).toBe(true);
       expect(service.enabled({ ...wordQuery, isWord: false })).toBe(false);
     }
     expect(deepLService.enabled({ ...wordQuery, toLanguage: "ko" })).toBe(false);
     expect(youdaoService.enabled({ ...wordQuery, fromLanguage: "de" })).toBe(false);
   });
 
-  it("keeps disabled profiles registered without enabling either service", () => {
-    const profile = { ...createProfile("disabled", "dictionary"), enabled: false };
-    const snapshot = resolveProviderServices({ version: 2, profiles: [profile], migratedLegacyProviders: [] });
-    const services = [...snapshot.translationServices, ...snapshot.dictionaryServices].filter((service) =>
-      service.id.startsWith("profile:"),
-    );
-    expect(services).toHaveLength(2);
-    expect(services.every((service) => !service.enabled(wordQuery))).toBe(true);
-  });
+  const deepL = getBuiltinProviderKey("translation", TranslationType.DeepL);
+  const youdao = getBuiltinProviderKey("translation", TranslationType.Youdao);
 
-  it("retains incomplete profile IDs while only ready configurations can execute", () => {
-    const profile = { ...createProfile("incomplete", "dictionary"), endpoint: "" };
-    const state = { version: 2 as const, profiles: [profile], migratedLegacyProviders: [] };
-    const before = resolveProviderServices(state);
-    const incompleteServices = [...before.translationServices, ...before.dictionaryServices].filter((service) =>
-      service.id.startsWith("profile:"),
-    );
-    expect(incompleteServices.map((service) => service.id)).toEqual([
-      "profile:incomplete",
-      "profile:incomplete:dictionary",
-    ]);
-    for (const service of incompleteServices) {
-      expect(service.enabled(wordQuery)).toBe(false);
-      expect(service.createProvider).toThrow("Enter an API base URL.");
+  it.each([
+    { key: deepL, alsoDisables: [] },
+    { key: youdao, alsoDisables: [] },
+    { key: getBuiltinProviderKey("dictionary", DictionaryType.Linguee), alsoDisables: [deepL] },
+    { key: getBuiltinProviderKey("dictionary", DictionaryType.Youdao), alsoDisables: [youdao] },
+    { key: getBuiltinProviderKey("translation", TranslationType.Bing), alsoDisables: [] },
+  ])("applies the saved disable for $key without disabling unrelated services", ({ key, alsoDisables }) => {
+    function enabledKeys(state?: StoredAIProviderState) {
+      const { dictionaryServices, translationServices } = resolveProviderServices(state);
+      return [...dictionaryServices, ...translationServices]
+        .filter((service) => service.enabled(wordQuery))
+        .map((service) => service.providerKey);
     }
 
-    const after = resolveProviderServices({
-      ...state,
-      profiles: [{ ...profile, endpoint: "https://example.com/v1" }],
+    const baseline = enabledKeys();
+    const disabled = [key, ...alsoDisables];
+    expect(baseline).toEqual(expect.arrayContaining(disabled));
+    expect(
+      enabledKeys({ version: 2, profiles: [], migratedLegacyProviders: [], builtinEnabled: { [key]: false } }),
+    ).toEqual(baseline.filter((providerKey) => !disabled.includes(providerKey)));
+  });
+
+  it("enables a normally disabled Wiktionary for words without enabling it for phrases", () => {
+    const key = getBuiltinProviderKey("dictionary", DictionaryType.Wiktionary);
+    const baseline = resolveProviderServices().dictionaryServices.find((service) => service.providerKey === key)!;
+    expect(baseline.enabled(wordQuery)).toBe(false);
+
+    const { dictionaryServices } = resolveProviderServices({
+      version: 2,
+      profiles: [],
+      migratedLegacyProviders: [],
+      builtinEnabled: { [key]: true },
     });
-    const readyServices = [...after.translationServices, ...after.dictionaryServices].filter((service) =>
-      service.id.startsWith("profile:"),
-    );
-    expect(readyServices.map((service) => service.id)).toEqual(incompleteServices.map((service) => service.id));
-    expect(readyServices.filter((service) => service.enabled(wordQuery)).map((service) => service.id)).toEqual([
-      "profile:incomplete:dictionary",
-    ]);
-    expect(readyServices[1].createProvider()).toBeDefined();
-    expect(state.profiles).toEqual([profile]);
-    expect(profile.endpoint).toBe("");
+    const wiktionary = dictionaryServices.find((service) => service.providerKey === key)!;
+    expect(wiktionary.enabled(wordQuery)).toBe(true);
+    expect(wiktionary.enabled({ ...wordQuery, isWord: false })).toBe(false);
+    expect(wiktionary.enabled({ word: "你好", fromLanguage: "zh-CHS", toLanguage: "en", isWord: true })).toBe(true);
+    expect(wiktionary.enabled({ word: "你好", fromLanguage: "zh-CHT", toLanguage: "en", isWord: true })).toBe(true);
+  });
+
+  it.each([
+    { reason: "disabled", changes: { enabled: false } },
+    { reason: "missing its endpoint", changes: { endpoint: "" } },
+  ])("skips an AI profile that is $reason and uses it once ready", ({ changes }) => {
+    const profile = createProfile("editable", "dictionary");
+    function eligibleProfileServices(configuredProfile: OpenAICompatibleProfile, input: QueryInput) {
+      const { dictionaryServices, translationServices } = resolveProviderServices({
+        version: 2,
+        profiles: [configuredProfile],
+        migratedLegacyProviders: [],
+      });
+      return [...dictionaryServices, ...translationServices]
+        .filter((service) => service.providerKey === getAIProviderKey(profile) && service.enabled(input))
+        .map((service) => service.id);
+    }
+
+    const unavailable = { ...profile, ...changes };
+    const sentenceQuery = { ...wordQuery, word: "A complete sentence.", isWord: false };
+    expect(eligibleProfileServices(unavailable, wordQuery)).toEqual([]);
+    expect(eligibleProfileServices(unavailable, sentenceQuery)).toEqual([]);
+    expect(eligibleProfileServices(profile, wordQuery)).toEqual(["profile:editable:dictionary"]);
+    expect(eligibleProfileServices(profile, sentenceQuery)).toEqual(["profile:editable"]);
   });
 
   it("removes deleted profiles without restoring legacy AI preference services", () => {
@@ -216,5 +251,49 @@ describe("combined provider registry", () => {
     expect(after.translationServices.map((service) => service.type)).not.toContain(TranslationType.OpenAI);
     expect(after.translationServices.map((service) => service.type)).not.toContain(TranslationType.Gemini);
     expect(after.dictionaryServices.map((service) => service.type)).not.toContain(DictionaryType.AI);
+  });
+
+  it("drops redundant overrides when toggling a default-enabled provider back on", () => {
+    const bing = builtinProviderCatalog.find((provider) => provider.type === TranslationType.Bing)!;
+    const disabled = withBuiltinEnabledOverride(bing, myPreferences, undefined, false);
+    expect(disabled).toEqual({ [bing.providerKey]: false });
+    expect(withBuiltinEnabledOverride(bing, myPreferences, disabled, true)).toBeUndefined();
+  });
+
+  it("stores standalone and disabled overrides for supplement providers and cleans redundant overrides", () => {
+    const youdaoTranslate = builtinProviderCatalog.find((provider) => provider.type === TranslationType.Youdao)!;
+    const youdaoDictKey = getBuiltinProviderKey("dictionary", DictionaryType.Youdao);
+
+    const enabled = withBuiltinEnabledOverride(youdaoTranslate, myPreferences, undefined, true);
+    expect(enabled).toEqual({ [youdaoTranslate.providerKey]: true });
+
+    const disabled = withBuiltinEnabledOverride(youdaoTranslate, myPreferences, enabled, false);
+    expect(disabled).toEqual({ [youdaoTranslate.providerKey]: false });
+
+    expect(withBuiltinEnabledOverride(youdaoTranslate, myPreferences, disabled, undefined)).toBeUndefined();
+    expect(getBuiltinProviderStatus(youdaoTranslate, myPreferences, undefined)).toMatchObject({
+      mode: "supplement",
+      implicitlyEnabledBy: DictionaryType.Youdao,
+      hasOverride: false,
+    });
+
+    const dictDisabled = { [youdaoDictKey]: false };
+    expect(withBuiltinEnabledOverride(youdaoTranslate, myPreferences, dictDisabled, false)).toEqual(dictDisabled);
+    expect(withBuiltinEnabledOverride(youdaoTranslate, myPreferences, dictDisabled, true)).toEqual({
+      [youdaoDictKey]: false,
+      [youdaoTranslate.providerKey]: true,
+    });
+  });
+
+  it("ignores retired or unknown built-in override keys when resolving services", () => {
+    const { dictionaryServices, translationServices } = resolveProviderServices({
+      version: 2,
+      profiles: [],
+      migratedLegacyProviders: [],
+      builtinEnabled: { "builtin:translation:Tencent Translate": false },
+    });
+
+    expect(dictionaryServices).toHaveLength(3);
+    expect(translationServices).toHaveLength(9);
   });
 });

@@ -23,6 +23,10 @@ export type OrcaTerminal = {
 /** One entry of `worktrees[].agents[]` from `orca worktree ps --json`. */
 export type OrcaAgent = {
   paneKey: string;
+  /** For a terminal agent this is the terminal handle. */
+  address?: string;
+  /** What `orca agent read` takes. A terminal agent has none until it first reports to Orca. */
+  orcaSessionId?: string;
   state: string;
   agentType?: string;
   /** Orca sends an explicit null when the agent is not sitting in a tool. */
@@ -49,6 +53,8 @@ export type AgentRow = OrcaTerminal & {
   lastAssistantMessage?: string | null;
   /** Orca still shows its worktree as unread. */
   unread?: boolean;
+  /** The agent's conversation, readable with `orca agent read`. */
+  orcaSessionId?: string;
 };
 
 /** An agent that finished and has not been looked at since. */
@@ -81,20 +87,30 @@ export function mergeAgents(
   worktrees: OrcaWorktree[],
 ): AgentRow[] {
   const agents = new Map<string, OrcaAgent>();
+  const sessions = new Map<string, string>();
   const unread = new Set<string>();
   for (const worktree of worktrees) {
     if (worktree.unread) unread.add(worktree.path);
     for (const agent of worktree.agents ?? []) {
       agents.set(agent.paneKey, agent);
+      if (agent.address && agent.orcaSessionId) {
+        sessions.set(agent.address, agent.orcaSessionId);
+      }
     }
   }
 
   return terminals.map((terminal) => {
     const agent = agents.get(paneKey(terminal));
     const flagged = unread.has(terminal.worktreePath);
-    if (!agent) return { ...terminal, unread: flagged };
+    // A pane Orca restored is listed under a `pty:` tab and leaf id, so its
+    // paneKey finds nothing (Orca keeps the real one in `recordedPaneKey`). The
+    // agent's address is still the terminal handle, and that finds the session.
+    const orcaSessionId = agent?.orcaSessionId ?? sessions.get(terminal.handle);
+    const session = orcaSessionId ? { orcaSessionId } : {};
+    if (!agent) return { ...terminal, unread: flagged, ...session };
     return {
       ...terminal,
+      ...session,
       unread: flagged,
       state: agent.state,
       toolName: agent.toolName,
@@ -421,8 +437,11 @@ type OrcaEnvelope<T> = {
   error?: { code?: string; message?: string };
 };
 
-/** The oldest Orca whose CLI has every command and flag this extension calls. */
-export const MIN_ORCA_VERSION = "1.4.229";
+/**
+ * The oldest Orca whose CLI has every command and flag this extension calls.
+ * `bot list` arrived in 1.4.265, `agent list/show/read` in 1.4.262.
+ */
+export const MIN_ORCA_VERSION = "1.4.265";
 
 /**
  * Orca rejects a command or flag it does not know in so many words, and that
@@ -487,16 +506,47 @@ export function orcaError(error: unknown): Error {
 
 const execFileAsync = promisify(execFile);
 
+/** Orca did not answer before the timeout. What it was asked may still happen. */
+export class OrcaTimeoutError extends Error {
+  constructor() {
+    super("Orca did not answer in time");
+    this.name = "OrcaTimeoutError";
+  }
+}
+
+/** What a call may need beyond Node's defaults: a limit on how long it waits, and on how much it reads. */
+export type ExecOptions = { timeout?: number; maxBuffer?: number };
+
+/**
+ * For the calls that wait on an agent, a launch or the search index: they must
+ * not hang the view, and a conversation or a page of hits can outgrow the 1 MB
+ * Node reads by default.
+ */
+export const SLOW_CALL: ExecOptions = {
+  timeout: 15_000,
+  maxBuffer: 10 * 1024 * 1024,
+};
+
 /** Runs the Orca CLI, failing with what Orca said rather than the raw command line. */
 export async function execOrca(
   orcaPath: string,
   args: string[],
+  options: ExecOptions = {},
 ): Promise<{ stdout: string }> {
   try {
-    return await execFileAsync(orcaPath, args);
+    return await execFileAsync(orcaPath, args, options);
   } catch (error) {
+    // Node kills the process when the timeout runs out, and only then.
+    if (options.timeout && (error as { killed?: boolean }).killed) {
+      throw new OrcaTimeoutError();
+    }
     throw orcaError(error);
   }
+}
+
+/** Brings the Orca app to the front. */
+export async function openOrca(): Promise<void> {
+  await execFileAsync("/usr/bin/open", ["-b", "com.stablyai.orca"]);
 }
 
 /** Runs one Orca CLI command and unwraps its envelope. */
@@ -507,6 +557,15 @@ async function run<T>(
 ): Promise<T | undefined> {
   const { stdout } = await exec(orcaPath, args);
   return unwrap<T>(stdout);
+}
+
+/** Runs one Orca CLI command, `--json` included in `args`, and returns what its envelope carries. */
+export function callOrca<T>(
+  orcaPath: string,
+  args: string[],
+  options?: ExecOptions,
+): Promise<T | undefined> {
+  return run<T>(orcaPath, args, (path, argv) => execOrca(path, argv, options));
 }
 
 /**

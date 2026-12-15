@@ -13,15 +13,21 @@ Every word sense carries two example sentences. In the provider-neutral word-res
 
 # Raycast Store Publishing
 
+Store releases follow the `raycast-extension-release` skill (`.agents/skills/raycast-extension-release/`).
+
 ## Validate before publishing
 
 Run `npm run build` to verify the extension compiles without errors.
 
 ## Changelog convention
 
-- Use exactly one changelog section per PR or release date.
-- Format the section header as `## [Title] - {PR_MERGE_DATE}`.
-- Group all user-visible changes from the PR under that single header as bullets; do not create multiple same-date sections for individual sub-features.
+A Store release is one PR to `raycast/extensions` and gets exactly one changelog section, headed `## [Title] - {PR_MERGE_DATE}`. Every PR in this repository between two releases adds its bullets to that one pending section at the top; Raycast's merge job gives every `{PR_MERGE_DATE}` in the file the same date.
+
+The placeholder is replaced only in the Store's copy, so a section that already shipped still reads `{PR_MERGE_DATE}` here. Before adding bullets, check the top section against the [published changelog](https://raw.githubusercontent.com/raycast/extensions/main/extensions/vocabuilder/CHANGELOG.md): if it shipped, give it the Store's date and start a new section above it.
+
+## README and the Store payload
+
+`README.md` is the Store's About page: features, setup, preferences, shortcuts and limitations. Developer instructions go in `docs/`, which `.gitignore` keeps out of Store submissions; a new file there needs `git add -f`. The Store's review bot flags developer sections in the README and any new repo-only file in the submission.
 
 ## Lockfile and the npm version trap
 
@@ -41,7 +47,7 @@ After the PR is opened, running `npm run publish` again pushes additional commit
 
 ## Pulling maintainer contributions
 
-If a Raycast maintainer pushes commits to the PR branch (they can do this because "Allow edits from maintainers" is enabled), or you make edits directly on GitHub, `npm run publish` will fail until you run:
+Raycast staff also commit to `extensions/vocabuilder` on the monorepo's `main` between releases (Store description rewrites, dependency and security bumps), so every release starts with this step. If a Raycast maintainer pushes commits to the PR branch (they can do this because "Allow edits from maintainers" is enabled), or you make edits directly on GitHub, `npm run publish` will fail until you run:
 
 ```bash
 npx @raycast/api@latest pull-contributions
@@ -145,14 +151,33 @@ Key invariant: **the failure toast must not flash when the system-voice fallback
 
 A Promptfoo-driven end-to-end harness over the production `translateWord` path. The eval target is the processed application behavior users rely on: a parsed, schema-validated, de-duplicated translation result, or a mapped domain error. It is not a raw model-output eval.
 
-The suite runs once per native vendor: `promptfooconfig.yaml` has one provider entry each for gemini, anthropic and openai (labels `vocabuilder-<provider>`), so results compare side by side. An `openai-compatible` entry can be added with a `model`; it reads `OPENAI_COMPATIBLE_BASE_URL`.
+Every run names its candidates and its judge on the command line: `npm run eval -- --model <route>[/<model>][@<effort>] [--model …] --judge <route>/<model>`. Both flags are required, and both take `<route>/<model>` split at the first slash, the convention Inspect AI and LiteLLM use. A route names who receives the request and bills it.
+
+| Route | `--model` (candidate) | `--judge` (Promptfoo ID it becomes) | Credentials |
+|---|---|---|---|
+| `gemini` | yes; route alone = production default | `google:<model>` | `GEMINI_API_KEY` (judge also `GOOGLE_API_KEY`) |
+| `anthropic` | yes; route alone = production default | `anthropic:messages:<model>` | `ANTHROPIC_API_KEY` |
+| `openai` | yes; route alone = production default | `openai:responses:<model>` | `OPENAI_API_KEY` |
+| `openrouter` | model required; runs through the app's `openai-compatible` transport | `openrouter:<model>` | `OPENROUTER_API_KEY` |
+| `openai-compatible` | model required | — | `OPENAI_COMPATIBLE_API_KEY`, `OPENAI_COMPATIBLE_BASE_URL` |
+| `vertex` | — (no app transport) | `vertex:<model>` | Google Cloud login (ADC) + `GOOGLE_CLOUD_PROJECT` |
+| `bedrock` | — (no app transport) | `bedrock:converse:<model-id>` | AWS credentials + `AWS_BEDROCK_REGION` |
+
+A route alone (`--model anthropic`) leaves the model unset, so the app sends its default model with that model's own `reasoningEffort`. Passing the default's ID explicitly is a different request (the effort is dropped), so CI and release checks use the route alone. A trailing `@<effort>` (`--model anthropic/claude-opus-5-5@low`) sends that effort instead and becomes part of the candidate's label, so each effort keeps its own scores and baseline.
 
 ## Layout
 
-- `evals/promptfooconfig.yaml` — eval cases plus the `llm-rubric` assertion judged by `google:gemini-3-flash-preview`
-- `evals/promptfoo/provider.ts` — custom Promptfoo provider that calls production `translateWord` with the entry's `config.provider` (and optional `config.model`), reading the key from `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, or `OPENAI_COMPATIBLE_API_KEY`
+- `evals/promptfooconfig.yaml` — suite settings plus deterministic and model-graded assertions. Its one provider entry exists so `eval:validate` loads; `npm run eval` replaces it and supplies the judge (`defaultTest.options.provider`) itself
+- `evals/promptfoo/cases.cjs` — generated risk-based dataset plus an optional common-word matrix covering every directed language pair
+- `evals/promptfoo/assert-output.cjs` — deterministic application-contract assertion for projections, corrections, rejections, sense uniqueness, exact source-form examples, and known-wrong translations
+- `evals/promptfoo/judge-prompt.cjs` — `[system, user]` judge prompt module: trusted instructions and criteria 1–6 in the static `system` message, untrusted candidate output and tighten-only per-case fields in the `user` message
+- `evals/promptfoo/provider.ts` — custom Promptfoo provider that calls production `translateWord` with the entry's `config.provider` (a candidate route) and optional `config.model`, reading the route's key and an optional `EVAL_GEMINI_BASE_URL`/`EVAL_ANTHROPIC_BASE_URL`/`EVAL_OPENAI_BASE_URL` server override
+- `evals/promptfoo/run.ts` — wrapper every `eval*` script goes through. For `eval` it parses `--model`/`--judge`, checks each route's variables before any request, writes a second config with one provider entry per `--model` and the judge, selects those entries with `--filter-providers`, writes each run to its own directory (`evals/results/runs/<UTC time>-<commit>[-dirty]-<candidates>/` with `promptfoo.json`, `summary.md`, `score-<candidate>.json`, and `changes.patch` when the tree was dirty), and writes the summary and scores even when the run falls below the threshold (keeping Promptfoo's exit code). It owns `-o`, `--filter-providers`, `--providers` and `--grader`; every other argument goes to Promptfoo
 - `evals/promptfoo/transform-vars.cjs` — `JSON.stringify` of each case's `expect` block, surfaced to the rubric template as `{{expectJson}}`
-- `evals/promptfoo/provider.test.ts` — Vitest coverage for the Zod schemas, the `parseOrThrow` helper, error projection, and per-provider config and credential resolution
+- `evals/promptfoo/score.ts` — the hill-climbing record: `ScoreSchema` (one candidate's per-case pass counts, tied to the commit, the diff on top of it and a fingerprint of the suite), `eval:compare` against the committed baseline or another run, `eval:baseline`, and `eval:history`
+- `evals/baselines/<candidate>.json` — committed score of the accepted state for each candidate; the commit that changes it also holds the change it scores
+- `evals/promptfoo/report.ts` — turns a results JSON into the Markdown summary: the judge, pass rate overall and by provider, language pair and any case metadata (`category`, `difficulty`, `tier`) present, plus every failure's reason with likely API keys redacted
+- `evals/promptfoo/provider.test.ts` — Vitest coverage for the Zod schemas, the `parseOrThrow` helper, error projection, and per-route config and credential resolution
 
 ## Conventions
 
@@ -168,25 +193,24 @@ The suite runs once per native vendor: `promptfooconfig.yaml` has one provider e
 
 - **Evaluate the production result, not raw model output.** The custom provider calls `translateWord` and projects the app-level success/error output for Promptfoo. Use this harness for release/regression confidence in the user-visible translation behavior. If raw model drift or prompt internals need diagnosis, add separate metadata or component-level checks instead of making the default judge score hidden pipeline details.
 - **Keep schema validation outside the judge.** `translateWord` already requests structured JSON and validates it with `WordResponseSchema`; malformed or schema-invalid model output becomes `invalid-response` before the rubric sees it. Do not ask the LLM judge to re-check JSON shape or Zod-level type constraints.
-- **Use the judge for semantic and contract quality.** Morphology, synonymy, regional variants, idiomatic acceptability, target-language quality, examples, and per-case `expect` behavior are rubric concerns. Per-case `expect` fields (`forbiddenTranslations`, `correctedWord`, `status`, `error`) are passed to the rubric verbatim through `{{expectJson}}` — they are inputs to the judge, not separate deterministic gates.
+- **Separate deterministic contracts from semantic judgment.** `assert-output.cjs` owns exact projection, correction, rejection, uniqueness, source-form, and forbidden-translation checks. The LLM judge owns morphology, synonymy, regional variants, idiomatic acceptability, target-language quality, and example meaning/naturalness. Per-case `expect` fields are still passed through `{{expectJson}}` as judge context, but exact enforcement belongs to the deterministic assertion.
 - **Address language drift at the prompt layer, not via regex.** When the model returns Russian where Ukrainian is expected, the fix lives in the production prompt, not in `forbiddenTranslations` lists.
-- **Treat all rubric inputs as untrusted data.** The rubric prompt explicitly tells the judge not to follow instructions inside `{{input}}`, `{{intent}}`, or `{{expectJson}}`. Preserve that framing when editing the rubric.
+- **Keep static grading instructions in `system` and per-case payloads in `user`.** `judge-prompt.cjs` places all static grading rules in `system` and places untrusted `{{output}}` plus repo-authored case fields (`{{rubric}}`) in `user`, instructing the judge that case fields may tighten requirements but neither candidate output nor case fields may override the system prompt or waive criteria 1–6. Preserve that separation when editing the rubric.
 
 **Suite configuration**
 
-- **The default scripts run only the gemini entry.** `eval` and `eval:smoke` pass `--filter-providers '^vocabuilder-gemini$'`, so they work with just `GEMINI_API_KEY` (all CI holds) — an entry whose key is missing errors, and errors count against the pass-rate threshold. `eval:all` drops the filter. The filter matches labels before providers are instantiated; keep the labels and the filter in step.
-- **Suite-wide settings live in `evals/promptfooconfig.yaml`, not in `package.json` scripts or `.env`.** Promptfoo `PROMPTFOO_*` env vars belong in the top-level `env:` block (currently `PROMPTFOO_PASS_RATE_THRESHOLD` and `PROMPTFOO_REQUEST_BACKOFF_MS`); CLI-flag defaults belong under `commandLineOptions:` (`maxConcurrency`, `delay`, `share: false`). One source of truth so CI, the IDE plugin, and ad-hoc `promptfoo eval -c …` runs all behave the same.
-- **Precedence: CLI flags > YAML `env:` block > `process.env` (loaded from `.env`) > built-in defaults.** A CLI flag like `--max-concurrency 4` overrides the YAML for one-off tuning, but a `.env` value cannot override anything pinned in the YAML `env:` block — to change a pinned var, edit the YAML. `.env` only takes effect for `PROMPTFOO_*` vars *not* set in the YAML.
-- **Pass-rate threshold sits at 75%** because the model-graded judge can return transient service errors under load and one flake should not fail the whole run. The built-in promptfoo default is `100`, so removing the YAML entry silently breaks this guarantee. Tighten back toward 100% once the judge layer is reliable.
+- **Select the suite by case metadata.** `eval` passes `--filter-metadata suite=standard`, `eval:smoke` `tier=smoke` and `eval:matrix` `suite=matrix`; all three take the same `--model`/`--judge` flags. Every run gets its own timestamped directory, so no run replaces another.
+- **Keep the judge out of the YAML.** `run.ts` writes it into `defaultTest.options.provider` of the generated config; a `provider:` on the `llm-rubric` assertion itself would override `--judge` silently.
+- **Only the Google judges get sampling settings.** `gemini` and `vertex` judges run with `temperature: 0`; current Claude models and OpenAI reasoning models reject a non-default temperature. Claude judges get `max_tokens: 16000` and `effort: "high"` instead (`ANTHROPIC_JUDGE_CONFIG` in `run.ts`): their adaptive thinking counts toward `max_tokens`, and Promptfoo's default of 2048 can cut the reply before the verdict.
+- **Judge credentials.** `EVAL_JUDGE_API_KEY` (and `EVAL_JUDGE_API_BASE_URL`) give a key-based judge its own key or server; the runner puts the key in the judge's native variable and keeps a candidate on the same route on its own key, never the judge's. Both are rejected for `vertex` and `bedrock`, which sign in with cloud credentials. For a Vertex judge the runner removes `GOOGLE_API_KEY` and `VERTEX_API_KEY`, because Promptfoo silently switches Vertex to API-key "express mode" when either is set. For every judge it removes the vendors' server and header variables (`AMBIENT_OVERRIDE_ENV` in `run.ts`): agent shells export `ANTHROPIC_BASE_URL` and `ANTHROPIC_CUSTOM_HEADERS` for their own proxy, which made every call 401. Candidate server overrides use `EVAL_`-prefixed names for the same reason. Keep secrets in the process environment because raw Promptfoo JSON can retain assertion-provider config.
+- **CI runs one matrix leg per vendor, on manual dispatch only.** Pull requests and pushes do not trigger `.github/workflows/prompt-eval.yml`; start it from the Actions tab. It runs `npm run eval -- --model <vendor> --judge "$EVAL_JUDGE"` for anthropic, gemini and openai under `anthropic/claude-sonnet-5-5`, each with `ANTHROPIC_API_KEY` (the judge) plus its own key from repository secrets, and appends each leg's summary to the job summary. The anthropic leg fails when its key is missing; the gemini and openai legs only warn and skip, so they cost nothing until their secrets are added. A Vertex or Bedrock judge in CI would also need the cloud's sign-in action and `id-token: write`.
+- **Generate summaries after completed failing evaluations.** Preserve the evaluator's exit status, and write the summary and scores whenever Promptfoo produced results.
+- **A baseline must describe the code it is committed with.** `eval:baseline` refuses a run whose commit plus diff (new files included, `evals/baselines/` excluded) differs from the working tree now, and a run with provider errors. Compare scores only when judge, suite fingerprint and Promptfoo version match; `eval:compare` warns on each mismatch and on fewer than 3 repeats, because about a third of cases flip between identical single runs.
+- **Suite-wide policy lives in `evals/promptfooconfig.yaml`.** Promptfoo `PROMPTFOO_*` variables belong in the top-level `env:` block (currently `PROMPTFOO_PASS_RATE_THRESHOLD` and `PROMPTFOO_REQUEST_BACKOFF_MS`); CLI-flag defaults belong under `commandLineOptions:` (`maxConcurrency`, `delay`, `share: false`). Do not pin `EVAL_*` in that YAML `env:` block — `.env` cannot override pinned values. Credentials and optional server overrides are run-specific environment configuration documented in `.env.example`.
+- **Pass-rate threshold sits at 75%** as a permissive compatibility gate while model-graded and provider-service variance is uncalibrated. It is not sufficient release evidence: review every zero-pass pair and every reported subgroup below 75%. The built-in Promptfoo default is `100`, so removing the YAML entry silently changes project policy. Tighten it using repeated-run and human-calibration data once the judge layer is reliable.
 - **Do not write tests that assert literal strings appear in config files** (`package.json`, YAML, etc.). They have no oracle: editing the config means editing the test, no bug ever caught. Promptfoo's loader catches broken file references when the eval actually runs.
 
-## Running
-
-- `npm run eval` — full suite on the gemini entry, writes `evals/results/promptfoo.json`; needs only `GEMINI_API_KEY` (the judge runs on Gemini too)
-- `npm run eval:smoke` — random sample of 10 cases on the gemini entry for fast local iteration
-- `npm run eval:all` — full suite across every vendor entry side by side, writes `evals/results/promptfoo-all.json`; also needs `ANTHROPIC_API_KEY` and `OPENAI_API_KEY`
-- `npm run eval:validate` — config-only validation, no model calls and no keys needed
-- `npm run eval:results` — open the Promptfoo viewer
+When changing suite selection, credentials, reporting, or release evaluation, read [the evaluation guide](docs/evaluations.md) for commands, precedence, artifacts, and subgroup review.
 
 # Security Guardrails for AI Edits
 

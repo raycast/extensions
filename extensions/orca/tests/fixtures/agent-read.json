@@ -1,0 +1,42 @@
+{
+  "ok": true,
+  "result": {
+    "orcaSessionId": "a1b2c3d4-0001-4000-8000-000000000001",
+    "kind": "terminal",
+    "agent": "claude",
+    "source": "transcript",
+    "entries": [
+      {
+        "kind": "message",
+        "role": "user",
+        "text": "Summarize the open pull requests."
+      },
+      {
+        "kind": "message",
+        "role": "assistant",
+        "text": "",
+        "tools": [
+          {
+            "name": "Bash"
+          }
+        ]
+      },
+      {
+        "kind": "message",
+        "role": "assistant",
+        "text": "Let me look at them."
+      },
+      {
+        "kind": "message",
+        "role": "assistant",
+        "text": "There are two open pull requests: one fixes the export, one bumps a dependency."
+      },
+      {
+        "kind": "error",
+        "message": "Rate limit reached"
+      }
+    ],
+    "limited": true,
+    "state": "done"
+  }
+}

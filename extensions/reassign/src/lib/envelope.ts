@@ -10,6 +10,10 @@ export interface BatchResultRow {
   result?: unknown;
   error?: { code: string; message: string };
   reason?: string;
+  // Plain lines about a group, on an applied row: a misfit of a time shield, or a block partly in a group.
+  notes?: string[];
+  // Codes of a write that landed, for example `group_misfit` and `left_group`.
+  warnings?: string[];
 }
 
 export interface BatchReceipt {
@@ -21,6 +25,41 @@ export interface BatchReceipt {
 /** The first rejected row of a batch, or undefined when every op applied. */
 export function batchFailure(receipt: { results?: BatchResultRow[] } | undefined): BatchResultRow | undefined {
   return receipt?.results?.find((row) => row.status === "error");
+}
+
+/**
+ * The first `notice` of an applied row, or undefined. The server adds one when
+ * the calendar event stays in place, for example after a delete of an imported all-day event.
+ */
+export function receiptNotice(receipt: { results?: BatchResultRow[] } | undefined): string | undefined {
+  for (const row of receipt?.results ?? []) {
+    if (row.status !== "ok" || !row.result || typeof row.result !== "object") continue;
+    const notice = (row.result as { notice?: unknown }).notice;
+    if (typeof notice === "string" && notice.trim()) return notice;
+  }
+  return undefined;
+}
+
+/** The toast line for `left_group` when the row has no note. */
+export const LEFT_GROUP_NOTE = "The block is no longer in its group.";
+
+/**
+ * The group `notes` of the applied rows as one line, or undefined. A note tells
+ * that a block joined a group, or that the time shield of the group does not
+ * accept it. Keep every line, because a shield line can follow a join line.
+ */
+export function receiptGroupNote(receipt: { results?: BatchResultRow[] } | undefined): string | undefined {
+  const lines: string[] = [];
+  for (const row of receipt?.results ?? []) {
+    if (row.status !== "ok") continue;
+    const notes = (Array.isArray(row.notes) ? row.notes : []).filter(
+      (n): n is string => typeof n === "string" && n.trim().length > 0,
+    );
+    // The server sends `left_group` with no line of its own.
+    if (notes.length === 0 && row.warnings?.includes("left_group")) notes.push(LEFT_GROUP_NOTE);
+    for (const note of notes) if (!lines.includes(note.trim())) lines.push(note.trim());
+  }
+  return lines.length > 0 ? lines.join(" ") : undefined;
 }
 
 /** The text of a failed row that has no server message. */

@@ -1,5 +1,9 @@
 # Kobbe Changelog
 
+## [New Icon] - 2026-12-06
+
+- Update the extension icon to the new Kobbe logo.
+
 ## [Fix Stale Live Count] - 2026-08-29
 
 - Hide the menu bar visitor count while a refresh has failed, instead of presenting the previous total as current.

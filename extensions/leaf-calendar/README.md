@@ -1,8 +1,10 @@
 # Leaf Calendar
 
-A raycast extension to access Leaf Calendar with your raycast workflow.
+A Raycast extension to access Leaf Calendar with your Raycast workflow.
 
-You can see your agenda, setup scheduling links, and schedule events. You can also see all your calendars in one place
+You can see your agenda, set up scheduling links, and schedule events. You can also see all your calendars in one place.
+
+Get Leaf Calendar from the [Microsoft Store](https://apps.microsoft.com/detail/9N0HS3527FG5).
 
 ## Introduction
 
@@ -11,7 +13,7 @@ The extension never touches your Google account or Leaf Calendar's database. It 
 ### Prerequisites
 
 - Windows
-- Leaf Calendar running and signed in to Google
+- [Leaf Calendar](https://apps.microsoft.com/detail/9N0HS3527FG5) running and signed in to Google
 - **Settings › Connected apps › Allow other apps to connect** turned on in Leaf Calendar
 
 ## Getting Started
@@ -50,6 +52,28 @@ That's it! Leaf Calendar lists Raycast under **Settings › Connected apps**. Re
 | Copy Title | `Ctrl` `Shift` `.` |
 | Show / Hide Details | `Ctrl` `Y` |
 | Refresh | `Ctrl` `R` |
+
+## Widgets
+
+| Widget | What it does |
+| --- | --- |
+| Agenda | What's on now and next in Root Search, up to 12 events. Click an event to join its meeting or open it in Leaf Calendar. Set how far ahead it looks with **Agenda Length** (3 days by default). If Raycast isn't allowed to connect yet, choose **Connect to Leaf Calendar** on the card. |
+
+## AI
+
+Mention `@leaf-calendar` in Raycast AI to ask about your schedule or change it, like "what's on tomorrow?", "add lunch with Sam on Friday at noon", "move my 3 PM to 4" or "when am I free for an hour this week?". Raycast asks before anything is created, changed, deleted or joined.
+
+| Tool | What it does |
+| --- | --- |
+| Get Calendars | Lists your calendars and which ones can take new events. |
+| Get Events | Lists events between two dates, by calendar or title. |
+| Get Event Details | Reads one event's description and guests. |
+| Search People | Finds a guest's email among people you meet with and your Google contacts. |
+| Find Free Times | Finds free stretches between two dates, at least a given length. |
+| Create Event | Adds an event, with location, notes, guests and Google Meet. |
+| Update Event | Changes an event's title, time, calendar, location, notes, guests or Google Meet. |
+| Delete Event | Deletes an event. |
+| Join Meeting | Opens an event's meeting link, or the next meeting's. |
 
 ## Preferences
 

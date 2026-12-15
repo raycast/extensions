@@ -1,12 +1,10 @@
 import { afterEach, expect, mock, test } from "bun:test";
 import { createRaycastApiMock } from "./raycastApiMock";
 
-const getPreferenceValuesMock = mock(() => ({ apiKey: "" }));
 let savedToken: string | undefined;
 const authorizeMock = mock(() => Promise.resolve("old-access"));
 mock.module("@raycast/api", () =>
   createRaycastApiMock(false, {
-    getPreferenceValues: getPreferenceValuesMock,
     oauthClient: class {
       getTokens() {
         return Promise.resolve(
@@ -96,7 +94,6 @@ afterEach(() => {
   globalThis.fetch = originalFetch;
 });
 test("a 401 after an issuer change reauthorizes with the newly discovered issuer", async () => {
-  getPreferenceValuesMock.mockImplementation(() => ({ apiKey: "" }));
   let issuer = "https://scholarly-hay-77.authkit.app";
   const exchanges: Array<{ url: string; body: URLSearchParams }> = [];
   const seenTokens: string[] = [];
@@ -154,9 +151,11 @@ test("no-view OAuth401 does not force extra discovery or browser sign-in", async
     return discovered(input, init);
   }) as typeof fetch;
   try {
-    await expect(searchCards({}, "silent")).rejects.toMatchObject({
-      code: "INVALID_API_KEY",
-    });
+    const error = await searchCards({}, "silent").catch(
+      (caught: unknown) => caught as Error & { code?: string },
+    );
+    expect(error.code).toBe("SIGN_IN_REQUIRED");
+    expect(error.message).toContain("Sign in again");
     expect(discoveryRounds).toBe(1);
     expect(authorizeMock.mock.calls.length).toBe(oldBrowserCount);
   } finally {

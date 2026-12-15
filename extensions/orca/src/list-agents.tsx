@@ -16,6 +16,7 @@ import { promisify } from "node:util";
 import { useEffect, useMemo, useState } from "react";
 
 import { agentInfo } from "./agents.ts";
+import { ConversationView } from "./conversation-view.tsx";
 import {
   AgentFilter,
   AgentRow,
@@ -29,6 +30,7 @@ import {
   loadAgents,
   projectNamer,
   sessionLabel,
+  sessionTitle,
 } from "./orca";
 
 const execFileAsync = promisify(execFile);
@@ -454,6 +456,20 @@ export default function Command(
                           icon={Icon.Eye}
                           shortcut={{ modifiers: ["cmd", "shift"], key: "r" }}
                           onAction={() => markAsRead(row)}
+                        />
+                      ) : null}
+                      {row.orcaSessionId ? (
+                        <Action.Push
+                          title="Show Conversation"
+                          icon={Icon.Message}
+                          shortcut={{ modifiers: ["cmd", "shift"], key: "m" }}
+                          target={
+                            <ConversationView
+                              sessionId={row.orcaSessionId}
+                              navigationTitle={sessionTitle(row)}
+                              author={agentInfo(agent).title}
+                            />
+                          }
                         />
                       ) : null}
                     </ActionPanel.Section>

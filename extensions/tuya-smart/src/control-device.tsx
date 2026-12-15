@@ -7,7 +7,7 @@ import { parseRequest, resolveCommand } from "./utils/deviceIntent";
 import { describeError } from "./utils/functions";
 
 /**
- * Controls one device from a deeplink, so Apple Shortcuts and Siri can reach the same
+ * Controls one device from a deeplink, so Apple Shortcuts, Siri or a Windows launcher can reach the same
  * devices the list does. A no-view command has no window for a toast, so every outcome,
  * including a refusal, is reported through the HUD.
  */

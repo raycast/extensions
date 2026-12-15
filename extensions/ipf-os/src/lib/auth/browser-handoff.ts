@@ -1,11 +1,16 @@
 import { OAuth } from "@raycast/api";
 
-import { getWebAppUrl } from "../config";
+import { ApiError } from "../api/errors";
+import { getApiBaseUrl, getWebAppUrl } from "../config";
+import { refreshMealsStatus } from "../meals/status";
 import type { AuthProvider, AuthSession } from "./provider";
+import { withSessionLock } from "./session-lock";
 import { postForTokens } from "./token-client";
 import {
+  advanceSessionRevision,
   clearSession,
   expireAccessToken,
+  getSessionRevision,
   isAccessTokenExpired,
   isRefreshTokenExpired,
   readSession,
@@ -13,7 +18,7 @@ import {
 } from "./token-store";
 
 const client = new OAuth.PKCEClient({
-  redirectMethod: OAuth.RedirectMethod.App,
+  redirectMethod: OAuth.RedirectMethod.Web,
   providerName: "iPF OS",
   providerIcon: "extension-icon.png",
   description: "Connect your iPF OS account",
@@ -26,43 +31,38 @@ export class BrowserHandoffAuthProvider implements AuthProvider {
 
   async getAccessToken(interactive = true): Promise<string> {
     const session = interactive ? await this.getSession() : await this.getCachedSession();
-    if (!session) throw new Error("Authentication required");
+    if (!session) throw new ApiError(401, "AUTHENTICATION_REQUIRED", "Authentication required");
     return session.accessToken;
   }
 
-  async invalidateAccessToken(): Promise<void> {
-    this.inFlight = undefined;
-    await expireAccessToken();
+  async invalidateAccessToken(accessToken: string): Promise<void> {
+    await withSessionLock(() => expireAccessToken(accessToken));
   }
 
   async signOut(): Promise<void> {
-    this.inFlight = undefined;
-    await Promise.all([clearSession(), client.removeTokens()]);
+    await withSessionLock(async () => {
+      await advanceSessionRevision();
+      await Promise.all([clearSession(), client.removeTokens()]);
+    });
+    await refreshMealsStatus();
   }
 
-  async getCachedSession(): Promise<AuthSession | undefined> {
-    const existing = await this.readStaffSession();
-    if (existing && !isAccessTokenExpired(existing)) {
+  async getCachedSession(options?: { throwOnRefreshError?: boolean }): Promise<AuthSession | undefined> {
+    const existing = await readSession();
+    if (!existing) return;
+    if (isStaff(existing) && !isAccessTokenExpired(existing) && (await client.getTokens())?.accessToken)
       return existing;
+
+    try {
+      return await withSessionLock(() => this.refreshSession());
+    } catch (error) {
+      if (options?.throwOnRefreshError && !(error instanceof ApiError && error.isAuthFailure)) throw error;
     }
-    if (existing && !isRefreshTokenExpired(existing)) {
-      try {
-        return await this.persist(await postForTokens("/auth/refresh", { refreshToken: existing.refreshToken }));
-      } catch {
-        return undefined;
-      }
-    }
-    return undefined;
   }
 
   async getSession(): Promise<AuthSession> {
-    const existing = await this.readStaffSession();
-    if (existing && !isAccessTokenExpired(existing)) {
-      return existing;
-    }
-
     if (!this.inFlight) {
-      this.inFlight = this.establishSession(existing).finally(() => {
+      this.inFlight = this.establishSession().finally(() => {
         this.inFlight = undefined;
       });
     }
@@ -70,40 +70,43 @@ export class BrowserHandoffAuthProvider implements AuthProvider {
     return this.inFlight;
   }
 
-  private async readStaffSession(): Promise<AuthSession | undefined> {
-    if (!(await client.getTokens())?.accessToken) {
-      await clearSession();
-      return undefined;
-    }
+  private async refreshSession(): Promise<AuthSession | undefined> {
     const existing = await readSession();
-    if (existing?.email.toLowerCase() === FALLBACK_ADMIN_EMAIL) {
-      await this.signOut();
-      return undefined;
+    if (!existing) return;
+    if (!(await client.getTokens())?.accessToken || !isStaff(existing)) {
+      if (!isStaff(existing)) await client.removeTokens();
+      await clearSession();
+      return;
     }
-    return existing;
+    if (!isAccessTokenExpired(existing)) return existing;
+    if (isRefreshTokenExpired(existing)) return;
+
+    const renewed = await postForTokens("/auth/refresh", { refreshToken: existing.refreshToken });
+    // Raycast can remove its login outside our lock. Only explicit login writes to its OAuth store.
+    if (!(await client.getTokens())?.accessToken || !isStaff(renewed)) {
+      if (!isStaff(renewed)) await client.removeTokens();
+      await clearSession();
+      return;
+    }
+    await writeSession(renewed);
+    return renewed;
   }
 
-  private async establishSession(existing: AuthSession | undefined): Promise<AuthSession> {
-    if (existing && !isRefreshTokenExpired(existing)) {
-      try {
-        return await this.persist(await postForTokens("/auth/refresh", { refreshToken: existing.refreshToken }));
-      } catch {
-        return this.persist(await this.connect());
+  private async establishSession(): Promise<AuthSession> {
+    const revision = await getSessionRevision();
+    const existing = await this.getCachedSession({ throwOnRefreshError: true });
+    if (existing) return existing;
+    const session = await this.connect();
+    if (!isStaff(session)) throw new Error("Connect with your iPF OS staff account.");
+    return withSessionLock(async () => {
+      if ((await getSessionRevision()) !== revision) {
+        throw new Error("The iPF OS session ended during sign-in. Please connect again.");
       }
-    }
-
-    return this.persist(await this.connect());
-  }
-
-  private async persist(session: AuthSession): Promise<AuthSession> {
-    await writeSession(session);
-    const expiresIn = Math.max(1, Math.floor((Date.parse(session.accessTokenExpiresAt) - Date.now()) / 1000));
-    await client.setTokens({
-      accessToken: session.accessToken,
-      refreshToken: session.refreshToken,
-      expiresIn,
+      await writeSession(session);
+      const expiresIn = Math.max(1, Math.floor((Date.parse(session.accessTokenExpiresAt) - Date.now()) / 1000));
+      await client.setTokens({ accessToken: session.accessToken, refreshToken: session.refreshToken, expiresIn });
+      return session;
     });
-    return session;
   }
 
   private async connect(): Promise<AuthSession> {
@@ -111,6 +114,7 @@ export class BrowserHandoffAuthProvider implements AuthProvider {
       endpoint: `${getWebAppUrl()}/connect/raycast`,
       clientId: "ipf-os-raycast",
       scope: "tickets",
+      extraParameters: { api_origin: new URL(getApiBaseUrl()).origin },
     });
     const { authorizationCode } = await client.authorize(request);
     return postForTokens("/auth/device/token", {
@@ -120,3 +124,5 @@ export class BrowserHandoffAuthProvider implements AuthProvider {
     });
   }
 }
+
+const isStaff = (session: AuthSession) => session.email.toLowerCase() !== FALLBACK_ADMIN_EMAIL;
