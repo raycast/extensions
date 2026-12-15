@@ -1,12 +1,11 @@
 import { Action, ActionPanel, Detail, Form, Icon, List, useNavigation } from "@raycast/api"
+import { useGrokPromise } from "./lib/use-grok-promise.ts"
 import * as Arr from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
-import * as Fiber from "effect/Fiber"
 import * as Match from "effect/Match"
 import * as Option from "effect/Option"
-import { useEffect, useState } from "react"
-import { GrokRuntime } from "./lib/grok.ts"
+import { useState } from "react"
 import { ModelCatalog, type GrokModel, type ModelKind, type Token } from "./lib/models.ts"
 import type { XaiFailure } from "./lib/xai.ts"
 import { SignInAction } from "./components/launch.tsx"
@@ -29,26 +28,19 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" })
 const numberFormat = new Intl.NumberFormat()
 
 export default function Models() {
-  const [state, setState] = useState<State>(State.Loading())
-  const [attempt, setAttempt] = useState(0)
-
-  useEffect(() => {
-    const fiber = GrokRuntime.runFork(
+  const { data, error, isLoading, revalidate } = useGrokPromise(
+    () =>
       ModelCatalog.use((catalog) => catalog.list).pipe(
         Effect.map((models) => State.Loaded({ models })),
         Effect.catchTag("ModelsError", (failure) => Effect.succeed(State.Failed({ failure }))),
-        Effect.flatMap((next) => Effect.sync(() => setState(next))),
       ),
-    )
-
-    return () => {
-      GrokRuntime.runFork(Fiber.interrupt(fiber))
-    }
-  }, [attempt])
-
+    [],
+  )
+  const state = isLoading
+    ? State.Loading()
+    : (data ?? (error ? State.Failed({ failure: { reason: "failed", message: error.message } }) : State.Loading()))
   const retry = () => {
-    setState(State.Loading())
-    setAttempt((count) => count + 1)
+    void revalidate()
   }
 
   return State.$match(state, {
@@ -213,21 +205,18 @@ type CountState = Data.TaggedEnum<{
 const CountState = Data.taggedEnum<CountState>()
 
 function TokenCount({ model, text }: { readonly model: string; readonly text: string }) {
-  const [state, setState] = useState<CountState>(CountState.Counting())
-
-  useEffect(() => {
-    const fiber = GrokRuntime.runFork(
+  const { data, error, isLoading } = useGrokPromise(
+    (model: string, text: string) =>
       ModelCatalog.use((catalog) => catalog.tokenize(model, text)).pipe(
         Effect.map((tokens) => CountState.Counted({ tokens })),
         Effect.catchTag("ModelsError", (failure) => Effect.succeed(CountState.Failed({ failure }))),
-        Effect.flatMap((next) => Effect.sync(() => setState(next))),
       ),
-    )
-
-    return () => {
-      GrokRuntime.runFork(Fiber.interrupt(fiber))
-    }
-  }, [model, text])
+    [model, text],
+  )
+  const state = isLoading
+    ? CountState.Counting()
+    : (data ??
+      (error ? CountState.Failed({ failure: { reason: "failed", message: error.message } }) : CountState.Counting()))
 
   const metadata = (count: Option.Option<number>) => (
     <Detail.Metadata>

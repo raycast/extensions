@@ -14,6 +14,8 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api"
+import { showFailureToast } from "@raycast/utils"
+import { useGrokPromise } from "./lib/use-grok-promise.ts"
 import * as Arr from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
@@ -65,31 +67,28 @@ const sampleText = (voice: GrokVoice) => `Hi, I'm ${voice.name}. This is how I s
 const toast = (options: Toast.Options) => Effect.tryPromise(() => showToast(options)).pipe(Effect.ignore)
 
 const failureToast = (title: string) => (failure: { readonly message: string }) =>
-  toast({ style: Toast.Style.Failure, title, message: failure.message })
+  Effect.tryPromise(() => showFailureToast(new Error(failure.message), { title })).pipe(Effect.ignore)
 
 /** Raycast could not save or read the choice in LocalStorage. */
 const storageFailureToast = (title: string) => () =>
-  toast({ style: Toast.Style.Failure, title, message: "Raycast could not save the change." })
+  failureToast(title)({ message: "Raycast could not save the change." })
 
 export default function Voices() {
-  const [state, setState] = useState<State>(State.Loading())
-  const [attempt, setAttempt] = useState(0)
-
-  useEffect(() => {
-    const fiber = GrokRuntime.runFork(
+  const { data, error, isLoading, revalidate } = useGrokPromise(
+    () =>
       Effect.all([VoiceLibrary.use((library) => library.list), ReadAloudVoice.use((voice) => voice.get)]).pipe(
         Effect.map(([voices, readAloud]) => State.Loaded({ voices, readAloud })),
         Effect.catchTag("VoicesError", (failure) => Effect.succeed(State.Failed({ failure }))),
-        Effect.flatMap((next) => Effect.sync(() => setState(next))),
       ),
-    )
-
-    return () => {
-      GrokRuntime.runFork(Fiber.interrupt(fiber))
-    }
-  }, [attempt])
-
-  const reload = () => setAttempt((count) => count + 1)
+    [],
+  )
+  const state =
+    data?._tag !== "Loaded" && isLoading
+      ? State.Loading()
+      : (data ?? (error ? State.Failed({ failure: { reason: "failed", message: error.message } }) : State.Loading()))
+  const reload = () => {
+    void revalidate()
+  }
 
   const run = (program: Effect.Effect<void, never, ManagedRuntime.ManagedRuntime.Services<typeof GrokRuntime>>) =>
     GrokRuntime.runFork(program)
@@ -275,7 +274,7 @@ export default function Voices() {
       )
 
       return (
-        <List isShowingDetail={voices.length > 0} searchBarPlaceholder="Search voices">
+        <List isLoading={isLoading} isShowingDetail={voices.length > 0} searchBarPlaceholder="Search voices">
           <List.EmptyView
             icon={Icon.SpeakerOn}
             title="No voices"

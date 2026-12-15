@@ -13,6 +13,8 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api"
+import { showFailureToast } from "@raycast/utils"
+import { useGrokPromise } from "./lib/use-grok-promise.ts"
 import * as Arr from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
@@ -53,7 +55,7 @@ const STREAM_REDRAW_MS = 150
 const SHOW_CONVERSATIONS: Keyboard.Shortcut = { modifiers: ["cmd"], key: "y" }
 
 const failureToast = (title: string) =>
-  Effect.tryPromise(() => showToast({ style: Toast.Style.Failure, title })).pipe(Effect.ignore)
+  Effect.tryPromise(() => showFailureToast(new Error(title), { title })).pipe(Effect.ignore)
 
 /** The question, with its images, as the detail pane shows it. */
 const questionMarkdown = (prompt: string, images: ReadonlyArray<string>) =>
@@ -516,24 +518,24 @@ function ChooseImages({ onChoose }: { readonly onChoose: (paths: ReadonlyArray<s
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" })
 
 function ConversationsView() {
-  const [conversations, setConversations] = useState<Option.Option<ReadonlyArray<Conversation>>>(Option.none())
-
-  const reload = () =>
-    GrokRuntime.runFork(
-      ChatConversations.use((saved) => saved.list).pipe(
-        Effect.tap((list) => Effect.sync(() => setConversations(Option.some(list)))),
-      ),
-    )
-
-  useEffect(() => {
-    reload()
-  }, [])
+  const {
+    data: list = [],
+    error,
+    isLoading,
+    revalidate,
+  } = useGrokPromise(() => ChatConversations.use((saved) => saved.list), [])
 
   const change = (program: Effect.Effect<void, unknown, ChatConversations>, failure: string) =>
     GrokRuntime.runFork(
       program.pipe(
-        Effect.andThen(Effect.sync(reload)),
-        Effect.catch(() => failureToast(failure)),
+        Effect.andThen(
+          Effect.sync(() => {
+            void revalidate()
+          }),
+        ),
+        Effect.catch((error) =>
+          Effect.tryPromise(() => showFailureToast(error, { title: failure })).pipe(Effect.ignore),
+        ),
       ),
     )
 
@@ -567,13 +569,11 @@ function ConversationsView() {
     }
   }
 
-  const list = Option.getOrElse(conversations, (): ReadonlyArray<Conversation> => [])
-
   return (
-    <List isLoading={Option.isNone(conversations)} searchBarPlaceholder="Search conversations">
+    <List isLoading={isLoading} searchBarPlaceholder="Search conversations">
       <List.EmptyView
         icon={Icon.SpeechBubble}
-        title="No conversations yet"
+        title={error ? "Could not load conversations" : "No conversations yet"}
         description="Ask Grok something in Grok Chat. Conversations stay on this Mac."
       />
       {list.map((conversation) => (
@@ -594,7 +594,7 @@ function ConversationsView() {
                 title="Open Conversation"
                 icon={Icon.SpeechBubble}
                 target={<ChatView initial={Option.some(conversation)} nested />}
-                onPop={reload}
+                onPop={() => void revalidate()}
               />
               <Action
                 title="Delete Conversation"
