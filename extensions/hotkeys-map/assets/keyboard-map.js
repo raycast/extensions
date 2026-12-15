@@ -486,8 +486,9 @@ const keyboardMap = (() => {
   const KEYMAP_TABLES = {
     QWERTY: {},
     QWERTZ: { Y: "Z", Z: "Y" },
-    AZERTY: { Q: "A", W: "Z", A: "Q", Z: "W", ";": "M", M: "," },
+    AZERTY: { Q: "A", W: "Z", A: "Q", Z: "W", ";": "M", M: ",", ",": ";", ".": ":", "/": "!" },
     Dvorak: {
+      "-": "[", "=": "]",
       Q: "'", W: ",", E: ".", R: "P", T: "Y", Y: "F", U: "G", I: "C", O: "R", P: "L", "[": "/", "]": "=",
       A: "A", S: "O", D: "E", F: "U", G: "I", H: "D", J: "H", K: "T", L: "N", ";": "S", "'": "-",
       Z: ";", X: "Q", C: "J", V: "K", B: "X", N: "B", M: "M", ",": "W", ".": "V", "/": "Z",

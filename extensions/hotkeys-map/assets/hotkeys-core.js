@@ -79,8 +79,13 @@
     return map;
   })();
 
-  function getKeyFinger(keyId) {
-    return KEY_TO_FINGER[keyId] || null;
+  function getPhysicalKeyForKeymap(keyId, keymap = "QWERTY") {
+    const rev = KEYMAP_REVERSE[keymap];
+    return (rev && rev[keyId]) || keyId;
+  }
+
+  function getKeyFinger(keyId, keymap = "QWERTY") {
+    return KEY_TO_FINGER[getPhysicalKeyForKeymap(keyId, keymap)] || null;
   }
 
   function getComfort(h, hyperIncludeShift = false) {
@@ -99,9 +104,9 @@
     return { label: "Medium", cls: "badge-med" };
   }
 
-  function getSameHandStrain(h, { hyperKeyPhysical = "Caps", hyperIncludeShift = false } = {}) {
+  function getSameHandStrain(h, { hyperKeyPhysical = "Caps", hyperIncludeShift = false, keymap = "QWERTY" } = {}) {
     if (!h || h.cleared || !h.key || h.key === "?" || h.mods.includes("double")) return null;
-    const finger = getKeyFinger(h.key);
+    const finger = getKeyFinger(h.key, keymap);
     const exact = getExactModKey(h);
     const usesLeftMod =
       h.mods.includes("ctrl") ||
@@ -124,8 +129,9 @@
   const KEYMAP_TABLES = {
     QWERTY: {},
     QWERTZ: { Y: "Z", Z: "Y" },
-    AZERTY: { Q: "A", W: "Z", A: "Q", Z: "W", ";": "M", M: "," },
+    AZERTY: { Q: "A", W: "Z", A: "Q", Z: "W", ";": "M", M: ",", ",": ";", ".": ":", "/": "!" },
     Dvorak: {
+      "-": "[", "=": "]",
       Q: "'", W: ",", E: ".", R: "P", T: "Y", Y: "F", U: "G", I: "C", O: "R", P: "L", "[": "/", "]": "=",
       A: "A", S: "O", D: "E", F: "U", G: "I", H: "D", J: "H", K: "T", L: "N", ";": "S", "'": "-",
       Z: ";", X: "Q", C: "J", V: "K", B: "X", N: "B", M: "M", ",": "W", ".": "V", "/": "Z"
@@ -136,6 +142,12 @@
       N: "K"
     }
   };
+  const KEYMAP_REVERSE = Object.fromEntries(
+    Object.entries(KEYMAP_TABLES).map(([name, tbl]) => [
+      name,
+      Object.fromEntries(Object.entries(tbl).map(([phys, disp]) => [disp, phys]))
+    ])
+  );
 
   function mapKeyForKeymap(k, keymap = "QWERTY") {
     const tbl = KEYMAP_TABLES[keymap];
@@ -284,6 +296,7 @@
     getSameHandStrain,
     KEYMAP_ORDER,
     KEYMAP_TABLES,
+    getPhysicalKeyForKeymap,
     mapKeyForKeymap,
     parseRaycastHotkeyValue,
     detectConflicts,

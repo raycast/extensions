@@ -7,19 +7,8 @@ import {
   type Binding,
   type Hotkey,
   type HotkeysData,
-  type Keymap,
   type Layer,
-  type Layout,
-  type Profile,
 } from "../assets/keyboard-map";
-
-export interface ExtensionPreferences {
-  defaultLayout?: Layout;
-  defaultKeymap?: Keymap;
-  defaultProfile?: Profile;
-  defaultTheme?: "dark" | "light";
-  hyperIncludeShift?: boolean;
-}
 
 const EASY_REACH_KEYS = new Set([
   "A",
@@ -75,7 +64,14 @@ export function getComfort(
 }
 
 export function buildViewerHash(
-  prefs: ExtensionPreferences,
+  prefs: Pick<
+    Preferences,
+    | "defaultLayout"
+    | "defaultKeymap"
+    | "defaultProfile"
+    | "defaultTheme"
+    | "hyperIncludeShift"
+  >,
   selectedKey?: string,
 ): string {
   const params = new URLSearchParams();

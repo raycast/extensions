@@ -3,6 +3,8 @@ import Cocoa
 import RaycastSwiftMacros
 import WebKit
 
+private let selectKeyNotification = Notification.Name("com.radamms.RaycastHotkeysMap.selectKey")
+
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKScriptMessageHandlerWithReply {
     var window: NSWindow!
@@ -132,6 +134,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
 
+        DistributedNotificationCenter.default().addObserver(
+            self,
+            selector: #selector(handleSelectKeyNotification(_:)),
+            name: selectKeyNotification,
+            object: nil
+        )
+
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self = self, self.isCapturingKey else { return event }
             let code = Int(event.keyCode)
@@ -154,6 +163,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             self.notifyPage("__onNativeKeyCapture", payload)
             return nil
         }
+    }
+
+    @objc private func handleSelectKeyNotification(_ notification: Notification) {
+        if let hash = notification.object as? String, !hash.isEmpty {
+            notifyPage("__onSelectKeyHash", hash)
+        }
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
     }
 
     private func notifyPage(_ callback: String, _ payload: Any) {
@@ -488,6 +505,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        DistributedNotificationCenter.default().removeObserver(self, name: selectKeyNotification, object: nil)
         stopPracticeEventTap()
         return true
     }
@@ -527,6 +545,14 @@ func runViewer(htmlPath: String, tokenSocketPath: String, initialHash: String) {
         for running in NSWorkspace.shared.runningApplications {
             if running.processIdentifier != currentPID,
                running.executableURL?.lastPathComponent == "HotkeysViewer" {
+                if !initialHash.isEmpty {
+                    DistributedNotificationCenter.default().postNotificationName(
+                        selectKeyNotification,
+                        object: initialHash,
+                        userInfo: nil,
+                        deliverImmediately: true
+                    )
+                }
                 running.activate(options: [.activateAllWindows])
                 return
             }

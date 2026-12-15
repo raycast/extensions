@@ -11,6 +11,7 @@ const {
   getKeyFinger,
   KEYMAP_ORDER,
   KEYMAP_TABLES,
+  getPhysicalKeyForKeymap,
   parseRaycastHotkeyValue,
   detectConflicts,
   validateImportedHotkeys
@@ -375,7 +376,8 @@ const APP_LAYERS = {
 function getSameHandStrain(h) {
   return window.HotkeysCore.getSameHandStrain(h, {
     hyperKeyPhysical: state.hyperKeyPhysical,
-    hyperIncludeShift: state.hyperIncludeShift
+    hyperIncludeShift: state.hyperIncludeShift,
+    keymap: state.keymap
   });
 }
 
@@ -591,23 +593,32 @@ const state = {
   theme: "dark"
 };
 
-function loadStateFromHash() {
-  const params = new URLSearchParams(location.hash.slice(1));
+function applyHashParams(hashStr) {
+  const params = new URLSearchParams((hashStr || "").replace(/^#/, ""));
   if (params.get("mod")) state.modFilter = params.get("mod");
   if (params.get("free") === "1") state.freeKeyMode = true;
   if (params.get("heat") === "1") state.heatmap = true;
   if (params.get("strain") === "1") state.strainMode = true;
-  if (params.get("layout") === "ISO") state.layout = "ISO";
+  if (params.get("layout") === "ISO" || params.get("layout") === "ANSI") state.layout = params.get("layout");
   if (KEYMAP_ORDER.includes(params.get("keymap"))) state.keymap = params.get("keymap");
   if (["macbook","tkl","full"].includes(params.get("profile"))) state.profile = params.get("profile");
   if (["any","left","right"].includes(params.get("side"))) state.modSide = params.get("side");
   if (params.get("hyperShift") === "1") state.hyperIncludeShift = true;
   if (params.get("key")) state.selectedKey = params.get("key");
-  if (params.get("theme") === "light") {
-    state.theme = "light";
-    document.documentElement.setAttribute("data-theme", "light");
+  if (params.get("theme") === "light" || params.get("theme") === "dark") {
+    state.theme = params.get("theme");
+    document.documentElement.setAttribute("data-theme", state.theme);
   }
 }
+
+function loadStateFromHash() {
+  applyHashParams(location.hash);
+}
+
+window.__onSelectKeyHash = hash => {
+  applyHashParams(hash);
+  render();
+};
 
 function syncStateToHash() {
   const params = new URLSearchParams();
@@ -777,8 +788,8 @@ function clearDragHighlights() {
 }
 
 function makeKeyEl(k, byKey, maxCount) {
-  const matches = byKey[k.id] || [];
-  const occupied = (byKey._occupied && byKey._occupied[k.id]) || [];
+  const matches = byKey.bindings[k.id] || [];
+  const occupied = byKey.occupied[k.id] || [];
   const el = document.createElement("div");
   el.className = "key";
   el.dataset.keyId = k.id;
@@ -831,19 +842,19 @@ function makeKeyEl(k, byKey, maxCount) {
     }
   }
 
-  const appOverlays = (byKey._overlays && byKey._overlays[k.id]) || [];
+  const appOverlays = byKey.overlays[k.id] || [];
   if (appOverlays.length > 0 && matches.length === 0 && !state.freeKeyMode) {
     el.classList.add("app-overlay");
     el.style.borderColor = safeColor(appOverlays[0]._appLayer.color);
   }
 
-  const hasConflict = matches.some(m => !!getOverlapLabel(m)) || matches.length >= 3 || (matches.length > 0 && appOverlays.length > 0);
+  const hasConflict = byKey.conflictKeys.has(k.id);
   const uniqueColors = [...new Set(matches.map(m => safeColor((GROUPS[m.group] || {}).color)))];
   const dotsHtml = state.freeKeyMode ? "" : uniqueColors.map(c => `<span class="key-dot" style="background:${c}; color:${c}"></span>`).join("");
   const badgeHtml = (matches.length > 0 || appOverlays.length > 0)
-    ? `<span class="key-badge">${matches.length || ""}${appOverlays.length ? `<span class="app-tag">${escHtml(appOverlays[0]._appLayer.name)}</span>` : ""}${hasConflict ? '<span class="conflict-dot" title="Conflict or 3+ bindings">⚠</span>' : ''}</span>`
+    ? `<span class="key-badge">${matches.length || ""}${appOverlays.length ? `<span class="app-tag">${escHtml(appOverlays[0]._appLayer.name)}</span>` : ""}${hasConflict ? '<span class="conflict-dot" title="Shortcut conflict">⚠</span>' : ''}</span>`
     : "";
-  const keyFinger = getKeyFinger(k.id);
+  const keyFinger = getKeyFinger(k.id, state.keymap);
   const strainSub = state.strainMode && matches.length > 0
     ? (() => {
         const st = matches.map(getSameHandStrain).filter(Boolean);
@@ -961,23 +972,32 @@ function makeKeyEl(k, byKey, maxCount) {
 }
 
 function renderKeyboard(filtered) {
-  const byKey = { _overlays: {}, _occupied: {} };
+  const byKey = {
+    bindings: Object.create(null),
+    overlays: Object.create(null),
+    occupied: Object.create(null),
+    conflictKeys: new Set()
+  };
+  const visibleSet = new Set(filtered);
   filtered.forEach(h => {
     if (h.cleared || !h.key) return;
-    if (!byKey[h.key]) byKey[h.key] = [];
-    byKey[h.key].push(h);
+    if (!byKey.bindings[h.key]) byKey.bindings[h.key] = [];
+    byKey.bindings[h.key].push(h);
   });
   HOTKEYS.forEach(h => {
     if (h.cleared || !h.key) return;
     if (!matchesModFilter(h, state.modFilter)) return;
-    if (!byKey._occupied[h.key]) byKey._occupied[h.key] = [];
-    byKey._occupied[h.key].push(h);
+    if (!byKey.occupied[h.key]) byKey.occupied[h.key] = [];
+    byKey.occupied[h.key].push(h);
   });
   getAppOverlayHotkeys().forEach(oh => {
-    if (!byKey._overlays[oh.key]) byKey._overlays[oh.key] = [];
-    byKey._overlays[oh.key].push(oh);
+    if (!byKey.overlays[oh.key]) byKey.overlays[oh.key] = [];
+    byKey.overlays[oh.key].push(oh);
   });
-  const maxCount = Math.max(1, ...Object.entries(byKey).filter(([k]) => !k.startsWith("_")).map(([,a]) => a.length));
+  findConflicts().forEach(c => {
+    if (visibleSet.has(c.h) && c.h.key) byKey.conflictKeys.add(c.h.key);
+  });
+  const maxCount = Math.max(1, ...Object.values(byKey.bindings).map(a => a.length));
 
   const kb = document.getElementById("keyboard");
   kb.innerHTML = "";
@@ -1074,7 +1094,10 @@ function pushUndoSnapshot(label) {
   redoStack.length = 0;
 }
 
+let isApplyingMcp = false;
+
 function performUndo() {
+  if (isApplyingMcp) return;
   if (!undoStack.length) {
     showHistoryToast("Nothing to undo");
     return;
@@ -1086,6 +1109,7 @@ function performUndo() {
 }
 
 function performRedo() {
+  if (isApplyingMcp) return;
   if (!redoStack.length) {
     showHistoryToast("Nothing to redo");
     return;
@@ -1355,9 +1379,9 @@ function renderPanels(filtered, byKey) {
   insList.innerHTML = "";
 
   if (state.selectedKey) {
-    const items = byKey[state.selectedKey] || [];
+    const items = byKey.bindings[state.selectedKey] || [];
     const clearedHere = HOTKEYS.filter(h => h.cleared && h.originalKey === state.selectedKey);
-    const overlays = (byKey._overlays && byKey._overlays[state.selectedKey]) || [];
+    const overlays = byKey.overlays[state.selectedKey] || [];
     insTitle.textContent = `Key: ${state.selectedKey}`;
     insMeta.textContent = `${items.length} Raycast${clearedHere.length ? ` · ${clearedHere.length} Cleared` : ""}${overlays.length ? ` + ${overlays.length} App` : ""}`;
     if (items.length === 0 && clearedHere.length === 0 && overlays.length === 0) {
@@ -1432,7 +1456,7 @@ function renderPanels(filtered, byKey) {
   }
 
   // Stats
-  const uniqueKeys = Object.keys(byKey).filter(k => k !== "?" && !k.startsWith("_")).length;
+  const uniqueKeys = Object.keys(byKey.bindings).filter(k => k !== "?").length;
   const hyperCount = filtered.filter(h => {
     const exact = getExactModKey(h);
     return state.hyperIncludeShift ? exact === "hyper" : (exact === "ctrloptcmd" || exact === "hyper");
@@ -1769,20 +1793,25 @@ document.getElementById("themeBtn").onclick = e => {
   e.target.textContent = state.theme === "dark" ? "Light Mode" : "Dark Mode";
 };
 
+function translatePhysicalKey(keyId) {
+  if (!keyId || state.keymap === "QWERTY") return keyId;
+  return mapKeyForKeymap({ id: keyId, label: keyId }).id;
+}
+
 function mapEventKey(e) {
   if (e.code === "Space") return "Space";
   if (e.code === "Tab") return "Tab";
   if (e.code === "Backspace") return "Backspace";
   if (e.code === "Enter") return "Enter";
   if (e.code === "Escape") return "Escape";
-  if (e.code.startsWith("Key")) return e.code.slice(3);
+  if (e.code.startsWith("Key")) return translatePhysicalKey(e.code.slice(3));
   if (e.code.startsWith("Digit")) return e.code.slice(5);
   if (/^F([1-9]|1[0-2])$/.test(e.code)) return e.code;
   const punct = {
     Minus: "-", Equal: "=", BracketLeft: "[", BracketRight: "]", Backslash: "\\",
     Semicolon: ";", Quote: "'", Comma: ",", Period: ".", Slash: "/", Backquote: "`"
   };
-  if (punct[e.code]) return punct[e.code];
+  if (punct[e.code]) return translatePhysicalKey(punct[e.code]);
   if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.code)) return e.code;
   if (e.code === "MetaLeft") return "CmdL";
   if (e.code === "MetaRight") return "CmdR";
@@ -2071,8 +2100,19 @@ function updatePracticeStats() {
   document.getElementById("practiceStats").textContent = `Streak: ${practiceState.streak} · Accuracy: ${acc} · Avg: ${avg}`;
 }
 
-document.getElementById("practiceGroupSelect").onchange = () => nextPracticeCard();
-document.getElementById("practiceModeSelect").onchange = () => nextPracticeCard();
+["practiceGroupSelect", "practiceModeSelect"].forEach(id => {
+  const el = document.getElementById(id);
+  el.onfocus = () => {
+    if (practiceState.active) setPracticeIntercept(false);
+  };
+  el.onblur = () => {
+    if (practiceState.active) setPracticeIntercept(true, false);
+  };
+  el.onchange = () => {
+    el.blur();
+    nextPracticeCard();
+  };
+});
 document.getElementById("resetPracticeStatsBtn").onclick = () => {
   if (!confirm("Reset all saved spaced-repetition practice stats?")) return;
   Object.keys(PRACTICE_STATS).forEach(k => delete PRACTICE_STATS[k]);
@@ -2436,6 +2476,8 @@ async function runMcpSync({ silent = false } = {}) {
     statusEl.textContent = `✓ Synced ${foundHotkeys.length} live hotkeys & ${foundAliases.length} aliases from Raycast!`;
     setStarterData(false);
     setHasUserHotkeys(true);
+    undoStack.length = 0;
+    redoStack.length = 0;
     persistUserState();
     render();
   } catch (err) {
@@ -2508,7 +2550,9 @@ function renderDiffModal() {
         <button class="link-btn diff-revert-btn" title="Revert this change" style="font-size:11px;padding:2px 6px">↩ Revert</button>
       </div>
     `;
+    row.querySelector(".diff-revert-btn").disabled = isApplyingMcp;
     row.querySelector(".diff-revert-btn").onclick = () => {
+      if (isApplyingMcp) return;
       undoRebind(idx);
       renderDiffModal();
     };
@@ -2521,40 +2565,68 @@ function openDiffModal() {
   diffModal.classList.add("open");
 }
 
-document.getElementById("closeDiffBtn").onclick = () => diffModal.classList.remove("open");
-document.getElementById("diffCancelBtn").onclick = () => diffModal.classList.remove("open");
+document.getElementById("closeDiffBtn").onclick = () => { if (!isApplyingMcp) diffModal.classList.remove("open"); };
+document.getElementById("diffCancelBtn").onclick = () => { if (!isApplyingMcp) diffModal.classList.remove("open"); };
 document.getElementById("barReviewDiffBtn").onclick = () => openDiffModal();
 document.getElementById("diffCopyBtn").onclick = () => document.getElementById("barCopyRebindsBtn").click();
 document.getElementById("diffApplyAiBtn").onclick = event => {
+  if (isApplyingMcp) { event.preventDefault(); return; }
   copyAiPrompt(event);
   diffModal.classList.remove("open");
 };
 
+function setMcpApplyBusy(busy) {
+  isApplyingMcp = busy;
+  const confirmBtn = document.getElementById("diffConfirmMcpBtn");
+  const cancelBtn = document.getElementById("diffCancelBtn");
+  const closeBtn = document.getElementById("closeDiffBtn");
+  const discardBtn = document.getElementById("barDiscardRebindsBtn");
+  if (confirmBtn) confirmBtn.disabled = busy;
+  if (cancelBtn) cancelBtn.disabled = busy;
+  if (closeBtn) closeBtn.disabled = busy;
+  if (discardBtn) discardBtn.disabled = busy;
+  document.querySelectorAll(".diff-revert-btn").forEach(b => { b.disabled = busy; });
+}
+
 async function applyRebindsViaMcp(triggerBtn, { skipConfirm = false } = {}) {
+  if (isApplyingMcp) return;
   const rebinds = HOTKEYS.filter(h => h.rebound);
   if (!rebinds.length) return;
   if (!skipConfirm && !confirm(`Apply ${rebinds.length} rebound hotkey(s) directly to Raycast via MCP?`)) return;
+  const plan = rebinds
+    .filter(h => h.settingId)
+    .map(h => ({
+      ref: h,
+      settingId: h.settingId,
+      cleared: Boolean(h.cleared),
+      key: h.key,
+      mods: [...h.mods]
+    }));
   const origText = triggerBtn.textContent;
+  setMcpApplyBusy(true);
   triggerBtn.textContent = "Applying…";
   try {
+    if (plan.length === 0) {
+      throw new Error("None of the pending changes have a Raycast settingId. Run MCP Sync first.");
+    }
     const { url, sessionId, tools } = await mcpConnect();
     const updateTool = tools.find(t => /update[-_]?setting/i.test(t.name));
     if (!updateTool) throw new Error("update-setting tool not available on MCP server.");
     let applied = 0;
     const clearedToRemove = new Set();
-    for (const h of rebinds) {
-      if (!h.settingId) continue;
-      if (h.cleared) {
+    for (const item of plan) {
+      const h = item.ref;
+      if (item.cleared) {
         try {
-          await mcpCallTool(url, sessionId, updateTool.name, { id: h.settingId, value: null });
+          await mcpCallTool(url, sessionId, updateTool.name, { id: item.settingId, value: null });
         } catch {
-          await mcpCallTool(url, sessionId, updateTool.name, { id: h.settingId, value: "" });
+          await mcpCallTool(url, sessionId, updateTool.name, { id: item.settingId, value: "" });
         }
         clearedToRemove.add(h);
         applied++;
       } else {
-        const modifiers = h.mods.filter(m => ["ctrl","opt","shift","cmd"].includes(m)).map(m => m === "opt" ? "alt" : m);
-        await mcpCallTool(url, sessionId, updateTool.name, { id: h.settingId, value: { modifiers, key: h.key } });
+        const modifiers = item.mods.filter(m => ["ctrl","opt","shift","cmd"].includes(m)).map(m => m === "opt" ? "alt" : m);
+        await mcpCallTool(url, sessionId, updateTool.name, { id: item.settingId, value: { modifiers, key: item.key } });
         h.rebound = false;
         delete h.originalCombo;
         delete h.originalKey;
@@ -2562,19 +2634,20 @@ async function applyRebindsViaMcp(triggerBtn, { skipConfirm = false } = {}) {
         applied++;
       }
     }
-    if (applied === 0) {
-      throw new Error("None of the pending changes have a Raycast settingId. Run MCP Sync first.");
-    }
     if (clearedToRemove.size > 0) {
       HOTKEYS = HOTKEYS.filter(h => !clearedToRemove.has(h));
     }
+    undoStack.length = 0;
+    redoStack.length = 0;
     persistUserState();
     triggerBtn.textContent = `Applied ${applied} ✓`;
     setTimeout(() => {
+      setMcpApplyBusy(false);
       diffModal.classList.remove("open");
       render();
     }, 900);
   } catch (err) {
+    setMcpApplyBusy(false);
     alert(`MCP Apply failed: ${err.message || err}`);
     triggerBtn.textContent = origText;
     renderConflictsModal();
@@ -2704,7 +2777,8 @@ function handleCapturedCombo({ key, ctrl, opt, shift, cmd }) {
 }
 
 window.__onNativeKeyCapture = payload => {
-  handleCapturedCombo(payload || {});
+  const data = payload || {};
+  handleCapturedCombo({ ...data, key: translatePhysicalKey(data.key) });
 };
 
 document.querySelectorAll(".rebind-mod-pick").forEach(btn => {
@@ -2981,12 +3055,47 @@ document.getElementById("appJsonFileInput").onchange = e => {
       const data = JSON.parse(raw);
       const lines = [];
       const toSym = s => String(s || "").replace(/left_command|right_command|command|cmd|meta|mod/gi, "⌘").replace(/left_control|right_control|control|ctrl/gi, "⌃").replace(/left_option|right_option|option|alt|opt/gi, "⌥").replace(/left_shift|right_shift|shift/gi, "⇧").replace(/\+/g, "");
+      const MAC_KEYCODE_MAP = {
+        0:"A",1:"S",2:"D",3:"F",4:"H",5:"G",6:"Z",7:"X",8:"C",9:"V",11:"B",12:"Q",13:"W",14:"E",15:"R",
+        16:"Y",17:"T",18:"1",19:"2",20:"3",21:"4",22:"6",23:"5",24:"=",25:"9",26:"7",27:"-",28:"8",29:"0",
+        30:"]",31:"O",32:"U",33:"[",34:"I",35:"P",36:"↩",37:"L",38:"J",39:"'",40:"K",41:";",42:"\\",
+        43:",",44:"/",45:"N",46:"M",47:".",48:"⇥",49:"Space",50:"`",51:"⌫",53:"⎋",
+        122:"F1",120:"F2",99:"F3",118:"F4",96:"F5",97:"F6",98:"F7",100:"F8",101:"F9",109:"F10",103:"F11",111:"F12",
+        123:"←",124:"→",125:"↓",126:"↑"
+      };
+      const SPECIAL_KEY_MAP = {
+        left_arrow: "←", right_arrow: "→", up_arrow: "↑", down_arrow: "↓",
+        arrowleft: "←", arrowright: "→", arrowup: "↑", arrowdown: "↓",
+        left: "←", right: "→", up: "↑", down: "↓",
+        return_or_enter: "↩", return: "↩", enter: "↩",
+        delete_or_backspace: "⌫", backspace: "⌫", delete: "⌫",
+        escape: "⎋", esc: "⎋", spacebar: "Space", space: "Space", tab: "⇥",
+        grave_accent_and_tilde: "`", hyphen: "-", equal_sign: "=",
+        open_bracket: "[", close_bracket: "]", backslash: "\\",
+        semicolon: ";", quote: "'", comma: ",", period: ".", slash: "/"
+      };
+      const normalizeImportedKey = (rawKey, keyCode) => {
+        if (rawKey !== undefined && rawKey !== null && String(rawKey).trim() !== "") {
+          const s = String(rawKey).trim();
+          const low = s.toLowerCase();
+          if (SPECIAL_KEY_MAP[low]) return SPECIAL_KEY_MAP[low];
+          if (/^f([1-9]|1[0-2])$/i.test(s)) return s.toUpperCase();
+          if (s.length === 1) return s.toUpperCase();
+        }
+        if (typeof keyCode === "number" && MAC_KEYCODE_MAP[keyCode]) return MAC_KEYCODE_MAP[keyCode];
+        return "";
+      };
+
       if (Array.isArray(data)) {
         // VS Code / Cursor keybindings.json
         data.forEach(item => {
           if (item.key && item.command && !String(item.command).startsWith("-")) {
+            const parts = String(item.key).split("+").map(s => s.trim());
+            const keyStr = normalizeImportedKey(parts.pop());
+            if (!keyStr) return;
+            const modStr = parts.map(toSym).join("");
             const title = String(item.command).split(".").pop().replace(/([A-Z])/g, " $1").trim();
-            lines.push(`${title} | ${toSym(item.key).toUpperCase()}`);
+            lines.push(`${title} | ${modStr}${keyStr}`);
           }
         });
       } else if (data && typeof data === "object" && Array.isArray(data.profiles)) {
@@ -2998,9 +3107,9 @@ document.getElementById("appJsonFileInput").onchange = e => {
             (rule.manipulators || []).forEach(m => {
               const kc = m?.from?.key_code;
               const mods = m?.from?.modifiers?.mandatory || [];
-              if (kc && mods.length) {
+              const keyStr = normalizeImportedKey(kc);
+              if (keyStr && mods.length) {
                 const modStr = mods.map(toSym).join("");
-                const keyStr = kc.length === 1 ? kc.toUpperCase() : kc.replace(/_/g, "");
                 lines.push(`${title} | ${modStr}${keyStr}`);
               }
             });
@@ -3019,8 +3128,8 @@ document.getElementById("appJsonFileInput").onchange = e => {
               if (mods & 131072) prefix += "⇧";
               if (mods & 1048576) prefix += "⌘";
               const title = item.BTTTriggerName || item.BTTPredefinedActionName || "BTT Shortcut";
-              const keyStr = String(item.BTTShortcutKeyName || item.BTTShortcutKeyCode).toUpperCase();
-              if (prefix) lines.push(`${title} | ${prefix}${keyStr}`);
+              const keyStr = normalizeImportedKey(item.BTTShortcutKeyName, item.BTTShortcutKeyCode);
+              if (prefix && keyStr) lines.push(`${title} | ${prefix}${keyStr}`);
             }
           });
         };
@@ -3031,9 +3140,11 @@ document.getElementById("appJsonFileInput").onchange = e => {
           if (Array.isArray(bindings)) {
             bindings.forEach(b => {
               if (b && b.key) {
+                const keyStr = normalizeImportedKey(b.key);
+                if (!keyStr) return;
                 const mods = (b.modifiers || []).map(toSym).join("");
                 const title = cmd.split(":").pop().replace(/[-_]+/g, " ");
-                lines.push(`${title} | ${mods}${String(b.key).toUpperCase()}`);
+                lines.push(`${title} | ${mods}${keyStr}`);
               }
             });
           }
@@ -3091,11 +3202,12 @@ document.getElementById("ergoBtn").onclick = () => {
   const strainItems = [];
   HOTKEYS.forEach(h => {
     if (h.cleared || !h.key) return;
-    if (LEFT_HAND_KEYS.has(h.key)) left++; else right++;
+    const physKey = getPhysicalKeyForKeymap(h.key, state.keymap);
+    if (LEFT_HAND_KEYS.has(physKey)) left++; else right++;
     const c = getComfort(h);
     if (c.cls === "badge-easy") easy++; else if (c.cls === "badge-med") med++; else hard++;
     keyCounts[h.key] = (keyCounts[h.key] || 0) + 1;
-    const f = getKeyFinger(h.key);
+    const f = getKeyFinger(h.key, state.keymap);
     if (f) fingerCounts[f.id] = (fingerCounts[f.id] || 0) + 1;
     const st = getSameHandStrain(h);
     if (st) strainItems.push({ h, st });

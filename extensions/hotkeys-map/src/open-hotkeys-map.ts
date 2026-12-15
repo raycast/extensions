@@ -7,7 +7,7 @@ import {
 import { showFailureToast } from "@raycast/utils";
 import path from "path";
 import { runViewer } from "swift:../swift/HotkeysViewer";
-import { buildViewerHash, type ExtensionPreferences } from "./hotkeys";
+import { buildViewerHash } from "./hotkeys";
 import { withViewerToken } from "./viewer-token";
 
 interface LaunchContext {
@@ -20,10 +20,7 @@ export default async function Command(
   try {
     const htmlPath = path.join(environment.assetsPath, "raycast-hotkeys.html");
     const prefs = getPreferenceValues<Preferences.OpenHotkeysMap>();
-    const hash = buildViewerHash(
-      prefs as ExtensionPreferences,
-      props.launchContext?.selectedKey,
-    );
+    const hash = buildViewerHash(prefs, props.launchContext?.selectedKey);
     await showHUD("Opening Raycast Hotkeys Map");
     await withViewerToken(prefs.mcpBearerToken?.trim() ?? "", (socketPath) =>
       runViewer(htmlPath, socketPath, hash),

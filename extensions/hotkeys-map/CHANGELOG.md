@@ -10,7 +10,6 @@
 - Added Spaced-Repetition Practice Trainer with Drill by Group, persistent stats, and optional `CGEventTap` global hotkey interception (Safe Practice) so Raycast doesn't fire while practicing
 - Added Per-Finger Load chart and Same-Hand Strain keyboard overlay mode (`⌥4` / `S`)
 - Added built-in app layer presets (Arc, Figma, Linear, Notion) and Karabiner-Elements / BetterTouchTool importers
-- Modularized the web editor into `styles.css`, `hotkeys-core.js`, and `app.js` with Node unit tests
 
 ## [Security and stability improvements] - 2026-12-10
 
