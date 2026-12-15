@@ -1,6 +1,8 @@
 import { environment } from "@raycast/api";
 import { spawn } from "node:child_process";
+import fs from "node:fs";
 import path from "node:path";
+import { OVERLAY_SCRIPT } from "./overlay-script";
 
 export interface OverlayConfig {
   breakId: string;
@@ -22,11 +24,32 @@ export interface OverlayConfig {
 const WATCHDOG_GRACE_SECONDS = 60;
 
 /**
+ * Writes the break screen script into the support folder (only when it changed, e.g. after an update) and returns
+ * its path.
+ */
+function ensureOverlayScript(): string {
+  const file = path.join(environment.supportPath, "overlay.js");
+  let current: string | undefined;
+  try {
+    current = fs.readFileSync(file, "utf8");
+  } catch {
+    // Not written yet.
+  }
+  if (current !== OVERLAY_SCRIPT) {
+    fs.mkdirSync(environment.supportPath, { recursive: true });
+    const tmp = `${file}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, OVERLAY_SCRIPT);
+    fs.renameSync(tmp, file);
+  }
+  return file;
+}
+
+/**
  * Starts the fullscreen break overlay as a detached process group that outlives the Raycast command which
  * launched it. Returns the process group id.
  */
 export function launchOverlay(config: OverlayConfig): number {
-  const script = path.join(environment.assetsPath, "overlay.js");
+  const script = ensureOverlayScript();
   const watchdogSeconds = Math.ceil(config.startDelaySeconds + config.durationSeconds + WATCHDOG_GRACE_SECONDS);
 
   const shell = [

@@ -1,4 +1,11 @@
-// Fullscreen break overlay for the Timeout Raycast extension.
+/**
+ * The fullscreen break screen: a JavaScript for Automation (JXA) script that `osascript` runs as its own process.
+ *
+ * It is kept here as a string rather than as a file in `assets/`; `overlay.ts` writes it into the extension's
+ * support folder before launching it. It contains no backticks, `${` or backslashes, so it can stay verbatim
+ * inside this template literal; keep it that way when editing.
+ */
+export const OVERLAY_SCRIPT = `// Fullscreen break overlay for the Timeout Raycast extension.
 //
 // Runs as a standalone JavaScript for Automation (JXA) script:
 //   osascript -l JavaScript overlay.js '<json config>'
@@ -262,3 +269,4 @@ function run(argv) {
 
   app.run;
 }
+`;

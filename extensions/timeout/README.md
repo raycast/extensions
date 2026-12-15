@@ -1,4 +1,4 @@
-# Timeout
+# Timeout - Screen Breaks
 
 <img src="media/timeout-icon.svg" width="96" alt="Timeout icon" />
 
@@ -53,7 +53,7 @@ Both have actions to take a break now, end a running break, pause / resume, rest
 
 ## How it works
 
-The break screen is a small JavaScript for Automation script (`assets/overlay.js`) that `osascript` runs as a separate process. It opens a borderless window above everything else on every display, so it also works without Xcode or any extra install. When the break ends, or the user snoozes or skips it, the script writes a result file into the extension's support folder and quits; the scheduler picks the result up on its next run.
+The break screen is a small JavaScript for Automation script that `osascript` runs as a separate process. It opens a borderless window above everything else on every display, so it also works without Xcode or any extra install. When the break ends, or the user snoozes or skips it, the script writes a result file into the extension's support folder and quits; the scheduler picks the result up on its next run.
 
 After every run the scheduler also refreshes the menu bar command, because Raycast only redraws a menu bar item when the command is launched.
 

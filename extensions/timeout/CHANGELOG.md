@@ -1,4 +1,4 @@
-# Timeout Changelog
+# Timeout - Screen Breaks Changelog
 
 ## [Initial Version] - {PR_MERGE_DATE}
 
