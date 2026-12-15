@@ -656,7 +656,7 @@
       "arguments": [
         {
           "name": "username",
-          "placeholder": "GitHub username (optional)",
+          "placeholder": "GitHub Username (Optional)",
           "type": "text",
           "required": false
         }

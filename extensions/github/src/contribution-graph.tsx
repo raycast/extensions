@@ -81,7 +81,6 @@ function ContributionGraphCommand(props: ContributionGraphLaunchProps) {
   return (
     <Detail
       isLoading={isLoading}
-      navigationTitle={calendarData ? `@${calendarData.login} · Contribution Graph` : "Contribution Graph"}
       markdown={markdown}
       metadata={
         calendarData && stats ? (
