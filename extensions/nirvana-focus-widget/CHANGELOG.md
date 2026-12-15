@@ -1,6 +1,6 @@
 # Nirvana GTD Changelog
 
-## [Initial Release] - {PR_MERGE_DATE}
+## [Initial Release] - 2026-12-15
 
 - Browse lists, Areas, contexts and people. Open projects and reference folders.
 - Direct commands for Inbox, Focus, Next, Waiting, Scheduled, Someday, Projects and Deadlines.
