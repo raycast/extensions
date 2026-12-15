@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "ramback",
   "title": "Ramback",
-  "description": "See your Mac's dev stack with its RAM (simulators, emulators, daemons, containers, dev servers) and stop what you don't need.",
+  "description": "View RAM usage across your dev stack, stop processes, and free memory. Requires the Ramback macOS app.",
   "icon": "icon.png",
   "author": "kadir",
   "categories": [

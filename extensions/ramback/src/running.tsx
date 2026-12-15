@@ -55,7 +55,7 @@ export default function Running() {
     groups.set(group, [...(groups.get(group) ?? []), item]);
   }
   return (
-    <List isLoading={isLoading}>
+    <List isLoading={isLoading} searchBarPlaceholder="Search running processes…">
       {error instanceof NotInstalledError ? (
         <List.EmptyView
           icon={Icon.Download}

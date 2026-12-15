@@ -1,4 +1,5 @@
 import { LaunchProps, Toast, showHUD, showToast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { NotInstalledError, Result, ramback } from "./ramback";
 
 export default async function FreeMemory(props: LaunchProps<{ arguments: Arguments.FreeMemory }>) {
@@ -11,10 +12,8 @@ export default async function FreeMemory(props: LaunchProps<{ arguments: Argumen
   try {
     result = await ramback("free", String(gb));
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
+    await showFailureToast(error, {
       title: error instanceof NotInstalledError ? "Ramback isn't installed" : "Couldn't run Ramback",
-      message: error instanceof Error ? error.message : String(error),
     });
     return;
   }
