@@ -1,7 +1,7 @@
 import { Detail } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { createApiClient } from "./api";
-import type { UserStats } from "./api/stats-client";
+import type { ProgressLevels, UserStats } from "./api/stats-client";
 import { CommandShell, type CommandShellContext } from "./core/command-shell";
 
 function buildProgressBar(stats: UserStats): string {
@@ -20,6 +20,53 @@ function buildProgressBar(stats: UserStats): string {
     "🟨".repeat(Math.max(0, learningChars)) +
     "🟩".repeat(Math.max(0, masteredChars))
   );
+}
+
+const PROGRESS_LEVELS: {
+  key: keyof ProgressLevels;
+  label: string;
+  emoji: string;
+}[] = [
+  { key: "inbox", label: "Inbox", emoji: "⬜" },
+  { key: "new", label: "New", emoji: "🟦" },
+  { key: "learning", label: "Learning", emoji: "🟨" },
+  { key: "learned", label: "Learned", emoji: "🟪" },
+  { key: "mastered", label: "Mastered", emoji: "🟩" },
+];
+
+function getLevelSegments(levels: ProgressLevels, totalItems: number) {
+  const segments = PROGRESS_LEVELS.map(({ key, label, emoji }) => ({
+    label,
+    emoji,
+    count: levels[key],
+  }));
+  const other = totalItems - segments.reduce((sum, { count }) => sum + count, 0);
+  return other > 0 ? [...segments, { label: "Other", emoji: "⬛", count: other }] : segments;
+}
+
+function buildLevelsProgressBar(levels: ProgressLevels, totalItems: number): string {
+  const segments = getLevelSegments(levels, totalItems);
+  const total = segments.reduce((sum, { count }) => sum + count, 0);
+  if (total === 0) return "No items yet";
+
+  const barWidth = 20;
+  let covered = 0;
+  let filledChars = 0;
+  return segments
+    .map(({ emoji, count }) => {
+      covered += count;
+      const endChar = Math.round((covered / total) * barWidth);
+      const chars = endChar - filledChars;
+      filledChars = endChar;
+      return emoji.repeat(chars);
+    })
+    .join("");
+}
+
+function buildLevelsLegend(levels: ProgressLevels, totalItems: number): string {
+  return getLevelSegments(levels, totalItems)
+    .map(({ label, emoji, count }) => `${emoji} ${label}: **${count}**`)
+    .join(" · ");
 }
 
 function getDueEmoji(dueCount: number): string {
@@ -128,10 +175,18 @@ function buildMarkdown(stats: UserStats): string {
 
   // Progress
   sections.push(`### Progress (${stats.learningProgressPercent}%)`);
-  sections.push(buildProgressBar(stats));
-  sections.push(
-    `⬜ Inbox: **${stats.inboxCount}** · 🟦 New: **${stats.newCount}** · 🟨 Learning: **${stats.learningCount}** · 🟩 Mastered: **${stats.masteredCount}**`,
-  );
+  if (stats.progressLevels) {
+    sections.push(buildLevelsProgressBar(stats.progressLevels, stats.totalItems));
+    sections.push(buildLevelsLegend(stats.progressLevels, stats.totalItems));
+    sections.push(
+      `Mastered words stay in memory for at least ${stats.masteryThresholdDays ?? 30} days between reviews.`,
+    );
+  } else {
+    sections.push(buildProgressBar(stats));
+    sections.push(
+      `⬜ Inbox: **${stats.inboxCount}** · 🟦 New: **${stats.newCount}** · 🟨 Learning: **${stats.learningCount}** · 🟩 Mastered: **${stats.masteredCount}**`,
+    );
+  }
   sections.push(`${getDueEmoji(dueCount)} Due for review: **${dueCount}**`);
 
   sections.push(`---`);
@@ -167,13 +222,7 @@ function ViewStatsContent({ currentLanguage }: CommandShellContext) {
     { keepPreviousData: true },
   );
 
-  return (
-    <Detail
-      navigationTitle={`Stats — ${currentLanguage.languageName}`}
-      isLoading={isLoading}
-      markdown={stats ? buildMarkdown(stats) : ""}
-    />
-  );
+  return <Detail isLoading={isLoading} markdown={stats ? buildMarkdown(stats) : ""} />;
 }
 
 export default function ViewStats() {

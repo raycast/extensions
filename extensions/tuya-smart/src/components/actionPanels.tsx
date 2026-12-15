@@ -55,7 +55,10 @@ export function DeviceActionPanel(props: {
         <Action
           title={props.isShowingDetail ? "Hide Details" : "Show Details"}
           icon={Icon.AppWindowSidebarRight}
-          shortcut={{ modifiers: ["cmd", "shift"], key: "d" }}
+          shortcut={{
+            macOS: { modifiers: ["cmd", "shift"], key: "d" },
+            Windows: { modifiers: ["ctrl", "shift"], key: "d" },
+          }}
           onAction={props.onToggleDetail}
         />
       </ActionPanel.Section>

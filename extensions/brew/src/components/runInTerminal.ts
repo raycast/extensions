@@ -10,6 +10,7 @@ const names: { [key in TerminalApp]: string } = {
   hyper: "Hyper",
   iterm: "iTerm",
   kitty: "kitty",
+  rex: "Rex",
   terminal: "Terminal",
   warp: "Warp",
   wezterm: "WezTerm",
@@ -21,6 +22,7 @@ const icons: { [key in TerminalApp]: Image.ImageLike } = {
   hyper: { fileIcon: "/Applications/Hyper.app" },
   iterm: { fileIcon: "/Applications/iTerm.app" },
   kitty: { fileIcon: "/Applications/kitty.app" },
+  rex: { fileIcon: "/Applications/Rex.app" },
   terminal: { fileIcon: "/System/Applications/Utilities/Terminal.app" },
   warp: { fileIcon: "/Applications/Warp.app" },
   wezterm: { fileIcon: "/Applications/WezTerm.app" },
@@ -32,6 +34,7 @@ const appBundleIds: { [key in TerminalApp]: string } = {
   hyper: "co.zeit.hyper",
   iterm: "com.googlecode.iterm2",
   kitty: "org.kovidgoyal.kitty",
+  rex: "com.superlogical.rex",
   terminal: "com.apple.terminal",
   warp: "dev.warp.Warp-Stable",
   wezterm: "com.github.wez.wezterm",
@@ -73,12 +76,45 @@ const appleScripts: { [key in TerminalApp]: (c: string) => string } = {
     end tell
     `,
   kitty: (c: string) => runCommandInTermAppleScript(c, names.kitty),
+  rex: () => `
+    on run argv
+      set cmd to item 1 of argv
+      tell application "Rex"
+        activate
+        set s to current session
+        if s is not missing value and not remote of s then
+          show (run command cmd in s)
+        else
+          new session running cmd
+        end if
+      end tell
+    end run
+  `,
   // c is a bare command line inside the AppleScript literal `do script` runs —
   // no shell quoting wraps it, so only the AppleScript literal needs escaping.
+  //
+  // A running Terminal gets a new window. Its front tab may be the user's own
+  // shell, which the trailing `exit` would end, or a "[Process completed]" tab
+  // from an earlier command, where `do script` runs nothing. A launch opens a
+  // window, so the command runs in that one.
+  //
+  // A new tab stays busy while the shell starts. Text sent before its prompt is
+  // echoed once early and again on the prompt line, so wait for the prompt.
   terminal: (c: string) => `
+    set cmd to "echo ; ${escapeAppleScriptString(c)} ; bash -c 'read -n 1 -s -r -p \\"Press any key to exit - will not quit\\"' ; exit"
+    set wasRunning to application "Terminal" is running
     tell application "Terminal"
-      do shell script "open -a 'Terminal'"
-      do script "echo ; ${escapeAppleScriptString(c)} ; bash -c 'read -n 1 -s -r -p \\"Press any key to exit - will not quit\\"' ; exit" in selected tab of the front window
+      activate
+      if wasRunning then
+        set t to do script ""
+      else
+        set t to selected tab of front window
+      end if
+      set deadline to (current date) + 5
+      repeat while (busy of t or (count of processes of t) is 0) and (current date) < deadline
+        delay 0.1
+      end repeat
+      do script cmd in t
     end tell
   `,
   warp: (c: string) => runCommandInTermAppleScript(c, names.warp),
@@ -102,7 +138,7 @@ export const useTerminalApp = () => {
       await closeMainWindow(); // Close Raycast in case the brew cmd typed in raycast window
       await new Promise((resolve) => setTimeout(resolve, 400)); // Wait for Raycast to close
       const cmd = data ? appleScripts[preferences.terminalApp](command) : appleScripts.terminal(command);
-      await runAppleScript(cmd);
+      await runAppleScript(cmd, [command]);
       await closeMainWindow();
     },
   };

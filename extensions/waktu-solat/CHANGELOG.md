@@ -1,6 +1,23 @@
 # Waktu Solat Changelog
 
-## [Raycast v2 Upgrade and Reliability Improvements] - 2026-09-13
+## [Widgets and Prayer Preferences Addition + Bug Fixes] - 2026-12-13
+
+- Add Root Search widgets for a current-prayer countdown and today's prayer schedule.
+- Add a preference to show or hide Imsak across commands and widgets.
+- Keep the previous day's Isya shown until today's first visible prayer begins.
+- Reload the daily widget automatically when Malaysia's calendar day changes.
+- Fix the countdown progress for prayers after the first prayer and across midnight.
+- Truncate long zone names in the dropdown to prevent them from extending past the panel border.
+
+## [Waktu Solat API Migration and Zone Persistence Fixes] - 2026-10-23
+
+- Switch prayer times and zones to `api.waktusolat.app`, replacing e-solat.gov.my; cache under new `v2` keys.
+- Fix the zone resetting to JHR01 on reopen, and show zones as `CODE - Name` in the dropdown.
+- Fix a 404 from an empty zone id and a React key warning in the menu bar.
+- Refresh the menu bar every 10 seconds so zone changes appear without a manual reload.
+- Upgrade `@raycast/api` and `@raycast/utils`, fix lint errors, and remove `node-html-parser`.
+
+## [Raycast v2 Upgrade and Reliability Improvements] - 2026-10-23
 
 - Improve initial loading, loading indicators, and empty states for prayer times.
 - Add user-visible error handling when JAKIM prayer-time or zone data is unavailable.

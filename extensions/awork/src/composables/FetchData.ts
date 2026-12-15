@@ -61,8 +61,8 @@ export interface ProjectMember {
 export interface task {
   id: string;
   name: string;
-  projectId: string;
-  project: project;
+  projectId?: string;
+  project?: project;
   typeOfWorkId?: string;
   taskIdentifier?: string;
   taskStatus: taskStatus;
@@ -78,6 +78,7 @@ const useMockData = false;
 
 const preferences = getPreferenceValues<Preferences>();
 const MAX_REQUEST_RETRIES = 1;
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type RequestError = Error & { status?: number };
 
@@ -110,13 +111,14 @@ const isRetryableRequestError = (error: RequestError) =>
 const delayBeforeRetry = (error: RequestError) =>
   error.status === 429 ? new Promise((resolve) => setTimeout(resolve, 1000)) : Promise.resolve();
 
-const getReferenceData = async <T>(
+const requestJson = async <T>(
   token: string,
   url: string,
   errorTitle: string,
-  options: ReferenceDataRequestOptions = {},
-): Promise<T[]> => {
-  const loadData = async (currentToken: string, retryCount = 0, hasRefreshed = false): Promise<T[]> => {
+  options: ReferenceDataRequestOptions,
+  fallback: T,
+): Promise<T> => {
+  const loadData = async (currentToken: string, retryCount = 0, hasRefreshed = false): Promise<T> => {
     try {
       const response = await fetchWithTimeout(url, getRequestOptions(currentToken));
       if (response.status === 401 && !hasRefreshed) {
@@ -132,7 +134,7 @@ const getReferenceData = async <T>(
         throw error;
       }
 
-      return (await response.json()) as T[];
+      return (await response.json()) as T;
     } catch (error) {
       const requestError = error as RequestError;
       if (retryCount < MAX_REQUEST_RETRIES && isRetryableRequestError(requestError)) {
@@ -157,12 +159,19 @@ const getReferenceData = async <T>(
         message: `${requestError.name}: ${requestError.message}`,
       });
       console.error(requestError);
-      return [];
+      return fallback;
     }
   };
 
   return loadData(token);
 };
+
+const getReferenceData = <T>(
+  token: string,
+  url: string,
+  errorTitle: string,
+  options: ReferenceDataRequestOptions = {},
+): Promise<T[]> => requestJson<T[]>(token, url, errorTitle, options, []);
 
 const normalizeProject = (project: project): project => ({
   id: project.id,
@@ -178,17 +187,10 @@ const normalizeProject = (project: project): project => ({
 const normalizeTask = (task: task): task => ({
   id: task.id,
   name: task.name,
-  projectId: task.projectId,
-  project: task.project
-    ? normalizeProject(task.project)
-    : {
-        id: task.projectId,
-        name: "",
-        isBillableByDefault: false,
-        projectStatus: { type: "" },
-      },
+  projectId: task.projectId ?? undefined,
+  project: task.project ? normalizeProject(task.project) : undefined,
   typeOfWorkId: task.typeOfWorkId,
-  taskIdentifier: task.taskIdentifier,
+  taskIdentifier: task.taskIdentifier || undefined,
   taskStatus: {
     type: task.taskStatus?.type ?? "",
     icon: task.taskStatus?.icon ?? "",
@@ -218,7 +220,7 @@ export const getProjects =
       if (searchTextIsUuid) {
         filterBy = filterBy + `id eq guid'${encodeURIComponent(searchText)}'`;
       } else {
-        const encodedSearchText = encodeURIComponent(searchText.replaceAll("'", ""));
+        const encodedSearchText = encodeURIComponent(searchText.replaceAll("'", "''"));
         filterBy = filterBy + `(substringof('${encodedSearchText}',name) or projectKey eq '${encodedSearchText}')`;
       }
     }
@@ -282,13 +284,33 @@ export const getProjects =
     return loadProjects(token);
   };
 
+/** Loads one project by ID, including closed projects. Throws when the project cannot be loaded. */
+export const getProject = async (token: string, projectId: string): Promise<project> => {
+  if (!uuidPattern.test(projectId)) throw new Error("Couldn't load project: the project ID is not a valid UUID.");
+
+  return normalizeProject(
+    await requestJson<project>(
+      token,
+      `${baseURI}/projects/${projectId}`,
+      "Couldn't load project",
+      { throwOnError: true },
+      undefined as never,
+    ),
+  );
+};
+
 export const getTasks =
   (token: string, searchText: string, pageSize: number, projectId?: string, requestOptions: TaskRequestOptions = {}) =>
   async (paginationOptions: { page: number }): Promise<{ data: task[]; hasMore: boolean }> => {
     if (useMockData) {
       return { data: mockTasks, hasMore: false };
     }
-    const route = projectId ? `projects/${projectId}/projecttasks` : "me/projecttasks";
+    const route =
+      projectId === "private"
+        ? "me/privatetasks"
+        : projectId
+          ? `projects/${encodeURIComponent(projectId)}/projecttasks`
+          : "me/allavailabletasks";
     const pagination = `page=${paginationOptions.page + 1}&pageSize=${pageSize}`;
     let filterBy = preferences.showDoneTasks || requestOptions.includeDone ? "" : "taskstatus/type ne 'done'";
 
@@ -302,8 +324,12 @@ export const getTasks =
       if (searchTextIsUuid) {
         filterBy = `${filterBy}id eq guid'${encodeURIComponent(searchText)}'`;
       } else {
-        const encodedSearchText = encodeURIComponent(searchText.replaceAll("'", ""));
-        filterBy = `${filterBy}(substringof('${encodedSearchText}',name) or substringof('${encodedSearchText}',project/name) or substringof('${encodedSearchText}', taskIdentifier))`;
+        const encodedSearchText = encodeURIComponent(searchText.replaceAll("'", "''"));
+        const nameFilter = `substringof('${encodedSearchText}',name)`;
+        filterBy +=
+          projectId === "private"
+            ? nameFilter
+            : `(${nameFilter} or substringof('${encodedSearchText}',project/name) or substringof('${encodedSearchText}', taskIdentifier))`;
       }
     }
 
@@ -365,6 +391,22 @@ export const getTasks =
 
     return loadTasks(token);
   };
+
+export const getTimeEntryTasks = async (token: string, projectId?: string, initialTaskId?: string): Promise<task[]> => {
+  // Without a project, private tasks are loaded separately so they stay selectable
+  // even when the combined list exceeds one page.
+  const [{ data: firstPage }, { data: privateTasks }] = await Promise.all([
+    getTasks(token, "", 1000, projectId)({ page: 0 }),
+    projectId ? { data: [] as task[] } : getTasks(token, "", 1000, "private")({ page: 0 }),
+  ]);
+  const loadedIds = new Set(firstPage.map((task) => task.id));
+  const tasks = [...firstPage, ...privateTasks.filter((task) => !loadedIds.has(task.id))];
+  if (!initialTaskId || initialTaskId === "none" || tasks.some((task) => task.id === initialTaskId)) return tasks;
+
+  const { data } = await getTasks(token, initialTaskId, 1, projectId, { includeDone: true })({ page: 0 });
+  const selected = data.find((task) => task.id === initialTaskId);
+  return selected ? [selected, ...tasks] : tasks;
+};
 
 export const getTypesOfWork = async (token: string): Promise<string | typeOfWork[]> => {
   if (useMockData) {

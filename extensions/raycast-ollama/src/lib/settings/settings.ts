@@ -233,6 +233,15 @@ const GLOBAL_DEFAULTS_KEY = "ollama_global_defaults";
  * Get Global Default Model Settings from LocalStorage, falling back to Preferences.
  * @returns Global Default Model Settings.
  */
+/**
+ * Global default thinking is stored as "none" | "low" | "medium" | "high", as in Raycast Preferences.
+ * Earlier versions of the Global Model Settings form saved "false" for None, which every reader
+ * took for an effort level and sent to Ollama as `think: "false"`, leaving thinking on.
+ */
+function NormalizeGlobalThinking(value: string): string {
+  return value === "" || value === "false" ? "none" : value;
+}
+
 export async function GetGlobalDefaultModel(): Promise<{
   server: string;
   model: string;
@@ -249,7 +258,7 @@ export async function GetGlobalDefaultModel(): Promise<{
   };
   const serverPref = getStringPref(preferences.ollamaDefaultServer) || "Local";
   const modelPref = getStringPref(preferences.ollamaDefaultModel) || "";
-  const thinkingPref = getStringPref(preferences.ollamaDefaultThinking) || "none";
+  const thinkingPref = NormalizeGlobalThinking(getStringPref(preferences.ollamaDefaultThinking));
   const keepAlivePref = getStringPref(preferences.ollamaDefaultKeepAlive) || "5m";
 
   // Allow LocalStorage override for explicit saves via form
@@ -262,7 +271,7 @@ export async function GetGlobalDefaultModel(): Promise<{
         return {
           server: obj.server != null ? String(obj.server) : serverPref,
           model: obj.model != null ? String(obj.model) : modelPref,
-          thinking: obj.thinking != null ? String(obj.thinking) : thinkingPref,
+          thinking: obj.thinking != null ? NormalizeGlobalThinking(String(obj.thinking)) : thinkingPref,
           keepAlive: obj.keepAlive != null ? String(obj.keepAlive) : keepAlivePref,
         };
       }

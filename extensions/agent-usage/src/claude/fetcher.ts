@@ -73,11 +73,11 @@ interface OAuthLimit {
 }
 
 interface OAuthUsageResponse {
-  five_hour?: OAuthWindow;
-  seven_day?: OAuthWindow;
+  five_hour?: OAuthWindow | null;
+  seven_day?: OAuthWindow | null;
   extra_usage?: OAuthExtraUsage;
   limits?: OAuthLimit[];
-  [key: string]: OAuthWindow | OAuthExtraUsage | OAuthLimit[] | undefined;
+  [key: string]: OAuthWindow | OAuthExtraUsage | OAuthLimit[] | null | undefined;
 }
 
 interface OAuthRefreshResponse {
@@ -297,18 +297,28 @@ export function readClaudeAccountIdentity(configDir: string): ClaudeAccountIdent
     if (!fs.existsSync(configPath)) return null;
 
     const parsed = JSON.parse(fs.readFileSync(configPath, "utf-8")) as {
-      oauthAccount?: { emailAddress?: string; displayName?: string; organizationName?: string };
+      oauthAccount?: {
+        accountUuid?: string;
+        organizationUuid?: string;
+        emailAddress?: string;
+        displayName?: string;
+        organizationName?: string;
+      };
     };
     const account = parsed.oauthAccount;
     if (!account) return null;
 
+    const accountUuid = pickString(account.accountUuid);
+    const organizationUuid = pickString(account.organizationUuid);
     const identity = {
+      ...(accountUuid && { accountUuid }),
+      ...(organizationUuid && { organizationUuid }),
       email: pickString(account.emailAddress) ?? null,
       displayName: pickString(account.displayName) ?? null,
       organizationName: pickString(account.organizationName) ?? null,
     };
 
-    return identity.email || identity.displayName || identity.organizationName ? identity : null;
+    return accountUuid || identity.email || identity.displayName || identity.organizationName ? identity : null;
   } catch {
     return null;
   }
@@ -649,19 +659,27 @@ export async function fetchClaudeUsage(
     }
 
     const data = (await response.json()) as OAuthUsageResponse;
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+      return { usage: null, error: { type: "parse_error", message: "Invalid Claude usage response." } };
+    }
     const fiveHour = data.five_hour;
+    const sevenDay = data.seven_day;
 
-    if (!fiveHour || typeof fiveHour.utilization !== "number") {
+    // Missing/null windows can mean that this account no longer has that limit.
+    // A present but malformed window is still an invalid response, not unlimited usage.
+    if (
+      [fiveHour, sevenDay].some(
+        (window) => window != null && (typeof window.utilization !== "number" || !Number.isFinite(window.utilization)),
+      )
+    ) {
       return {
         usage: null,
         error: {
           type: "parse_error",
-          message: "Missing five_hour usage in Claude response.",
+          message: "Invalid rate limit window in Claude response.",
         },
       };
     }
-
-    const sevenDay = data.seven_day;
 
     // Dynamically collect any seven_day_<model> windows (e.g. sonnet, opus, ...)
     const modelWindows: Record<string, import("./types.ts").ClaudeRateWindow> = {};
@@ -682,6 +700,7 @@ export async function fetchClaudeUsage(
         modelWindows[modelName] = {
           percentageRemaining: clampPercent(100 - window.utilization),
           resetsIn: formatResetsIn(window.resets_at),
+          resetsAt: window.resets_at ?? null,
         };
       }
     }
@@ -697,6 +716,7 @@ export async function fetchClaudeUsage(
         modelWindows[key] = {
           percentageRemaining: clampPercent(100 - limit.percent),
           resetsIn: formatResetsIn(limit.resets_at),
+          resetsAt: limit.resets_at ?? null,
         };
       }
     }
@@ -713,15 +733,20 @@ export async function fetchClaudeUsage(
 
     const usage: ClaudeUsage = {
       plan: inferPlan(credentials.rateLimitTier, credentials.subscriptionType),
-      fiveHour: {
-        percentageRemaining: clampPercent(100 - fiveHour.utilization),
-        resetsIn: formatResetsIn(fiveHour.resets_at),
-      },
+      fiveHour:
+        fiveHour && typeof fiveHour.utilization === "number"
+          ? {
+              percentageRemaining: clampPercent(100 - fiveHour.utilization),
+              resetsIn: formatResetsIn(fiveHour.resets_at),
+              resetsAt: fiveHour.resets_at ?? null,
+            }
+          : null,
       sevenDay:
         sevenDay && typeof sevenDay.utilization === "number"
           ? {
               percentageRemaining: clampPercent(100 - sevenDay.utilization),
               resetsIn: formatResetsIn(sevenDay.resets_at),
+              resetsAt: sevenDay.resets_at ?? null,
             }
           : null,
       modelWindows,

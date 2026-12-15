@@ -1,0 +1,862 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "nohead",
+  "title": "Nohead",
+  "description": "Search, read and publish the records in your Nohead account, paste and upload its assets, or work with them in Raycast AI.",
+  "icon": "icon.png",
+  "author": "enstyled",
+  "owner": "nohead",
+  "access": "public",
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "Developer Tools",
+    "Data",
+    "Productivity"
+  ],
+  "keywords": [
+    "cms",
+    "headless cms",
+    "content",
+    "api"
+  ],
+  "commands": [
+    {
+      "name": "records",
+      "title": "Records",
+      "subtitle": "Nohead",
+      "description": "Search a project's records, or browse them by collection, then create, edit, publish or copy them, or open them in Nohead.",
+      "mode": "view",
+      "keywords": [
+        "search",
+        "collections",
+        "publish",
+        "cms"
+      ]
+    },
+    {
+      "name": "assets",
+      "title": "Assets",
+      "subtitle": "Nohead",
+      "description": "Search a project's images and files, then paste or copy their URLs or Markdown.",
+      "mode": "view",
+      "keywords": [
+        "search",
+        "images",
+        "files",
+        "media",
+        "paste"
+      ]
+    },
+    {
+      "name": "upload-asset",
+      "title": "Upload Asset",
+      "subtitle": "Nohead",
+      "description": "Upload the files selected in Finder on a Mac, or a copied file, to a project's assets.",
+      "mode": "view",
+      "keywords": [
+        "images",
+        "files",
+        "media"
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "get-projects",
+      "title": "Get Projects",
+      "description": "Lists the Nohead projects Raycast may use, and whether records can be changed and published, and assets uploaded, in each."
+    },
+    {
+      "name": "get-collections",
+      "title": "Get Collections",
+      "description": "Lists a project's collections and their fields, and how to write each field's values."
+    },
+    {
+      "name": "search-records",
+      "title": "Search Records",
+      "description": "Searches a project's records, or lists a collection's latest."
+    },
+    {
+      "name": "get-record",
+      "title": "Get Record",
+      "description": "Reads a record whole, with rich text as Markdown and its revision."
+    },
+    {
+      "name": "search-assets",
+      "title": "Search Assets",
+      "description": "Searches a project's images and files, for asset fields and rich text."
+    },
+    {
+      "name": "upload-asset",
+      "title": "Upload Asset",
+      "description": "Uploads a file from your computer, such as one attached to the chat, to a project's assets, after you confirm it."
+    },
+    {
+      "name": "create-record",
+      "title": "Create Record",
+      "description": "Creates a record in a collection, after you confirm it."
+    },
+    {
+      "name": "update-record",
+      "title": "Update Record",
+      "description": "Changes some of a record's fields, after you confirm the changes."
+    },
+    {
+      "name": "publish-record",
+      "title": "Publish Record",
+      "description": "Publishes a record, after you confirm it."
+    },
+    {
+      "name": "unpublish-record",
+      "title": "Unpublish Record",
+      "description": "Unpublishes a record, after you confirm it."
+    },
+    {
+      "name": "schedule-record",
+      "title": "Schedule Record",
+      "description": "Sets when a record publishes or unpublishes on its own, after you confirm it."
+    },
+    {
+      "name": "delete-record",
+      "title": "Delete Record",
+      "description": "Deletes a record, after you confirm it. Nohead keeps it for 30 days, when it can be restored."
+    }
+  ],
+  "ai": {
+    "instructions": "Nohead projects hold collections of records; a record's data is keyed by its collection's field keys. Get project IDs with get-projects, and a collection's fields with get-collections before writing records, writing each value as it describes. Read a record with get-record before changing it and pass its revision. Records are created unpublished: publish, unpublish, schedule or delete only when asked to. A change to a published record goes live at once. Upload a file only when asked to, by the path Raycast gives for a file attached to the chat. Call an unpublished record unpublished, not a draft: in Nohead a draft is a proposed change to a record, waiting for review, which these tools don't make. Link records by their editor_url.",
+    "evals": [
+      {
+        "input": "@nohead what collections does my Website project have?",
+        "mocks": {
+          "get-projects": [
+            {
+              "id": "prj_01k8demo",
+              "name": "Website",
+              "organization": "Long Section",
+              "can_change_records": true,
+              "can_publish_records": true
+            }
+          ],
+          "get-collections": [
+            {
+              "id": "col_01k8posts",
+              "name": "Posts",
+              "description": null,
+              "fields": [
+                {
+                  "key": "title",
+                  "name": "Title",
+                  "type": "text",
+                  "multiple": false,
+                  "required": true
+                },
+                {
+                  "key": "body",
+                  "name": "Body",
+                  "type": "rich_text",
+                  "multiple": false,
+                  "required": false
+                }
+              ]
+            },
+            {
+              "id": "col_01k8faq",
+              "name": "FAQ",
+              "description": null,
+              "fields": [
+                {
+                  "key": "question",
+                  "name": "Question",
+                  "type": "text",
+                  "multiple": false,
+                  "required": true
+                },
+                {
+                  "key": "answer",
+                  "name": "Answer",
+                  "type": "long_text",
+                  "multiple": false,
+                  "required": true
+                }
+              ]
+            }
+          ]
+        },
+        "expected": [
+          {
+            "callsTool": "get-projects"
+          },
+          {
+            "callsTool": {
+              "name": "get-collections",
+              "arguments": {
+                "projectId": "prj_01k8demo"
+              }
+            }
+          },
+          {
+            "includes": "FAQ"
+          }
+        ]
+      },
+      {
+        "input": "@nohead find the post about timber",
+        "mocks": {
+          "get-projects": [
+            {
+              "id": "prj_01k8demo",
+              "name": "Website",
+              "organization": "Long Section",
+              "can_change_records": true,
+              "can_publish_records": true
+            }
+          ],
+          "get-collections": [
+            {
+              "id": "col_01k8posts",
+              "name": "Posts",
+              "description": null,
+              "fields": [
+                {
+                  "key": "title",
+                  "name": "Title",
+                  "type": "text",
+                  "multiple": false,
+                  "required": true
+                },
+                {
+                  "key": "body",
+                  "name": "Body",
+                  "type": "rich_text",
+                  "multiple": false,
+                  "required": false
+                }
+              ]
+            },
+            {
+              "id": "col_01k8faq",
+              "name": "FAQ",
+              "description": null,
+              "fields": [
+                {
+                  "key": "question",
+                  "name": "Question",
+                  "type": "text",
+                  "multiple": false,
+                  "required": true
+                },
+                {
+                  "key": "answer",
+                  "name": "Answer",
+                  "type": "long_text",
+                  "multiple": false,
+                  "required": true
+                }
+              ]
+            }
+          ],
+          "search-records": {
+            "records": [
+              {
+                "id": "rec_01k8timber",
+                "title": "Building with timber",
+                "collection": "Posts",
+                "collection_id": "col_01k8posts",
+                "published": false,
+                "updated_at": "2026-12-01T10:00:00Z",
+                "editor_url": "https://app.nohead.io/projects/prj_01k8demo/collections/col_01k8posts/records/rec_01k8timber",
+                "data": {
+                  "title": "Building with timber",
+                  "body": "Why we build with cross-laminated timber…"
+                }
+              }
+            ],
+            "more": false
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "search-records",
+              "arguments": {
+                "query": {
+                  "includes": "timber"
+                }
+              }
+            }
+          },
+          {
+            "includes": "Building with timber"
+          }
+        ]
+      },
+      {
+        "input": "@nohead add a FAQ: \"Do you ship abroad?\" Yes, to the whole EU.",
+        "mocks": {
+          "get-projects": [
+            {
+              "id": "prj_01k8demo",
+              "name": "Website",
+              "organization": "Long Section",
+              "can_change_records": true,
+              "can_publish_records": true
+            }
+          ],
+          "get-collections": [
+            {
+              "id": "col_01k8posts",
+              "name": "Posts",
+              "description": null,
+              "fields": [
+                {
+                  "key": "title",
+                  "name": "Title",
+                  "type": "text",
+                  "multiple": false,
+                  "required": true
+                },
+                {
+                  "key": "body",
+                  "name": "Body",
+                  "type": "rich_text",
+                  "multiple": false,
+                  "required": false
+                }
+              ]
+            },
+            {
+              "id": "col_01k8faq",
+              "name": "FAQ",
+              "description": null,
+              "fields": [
+                {
+                  "key": "question",
+                  "name": "Question",
+                  "type": "text",
+                  "multiple": false,
+                  "required": true
+                },
+                {
+                  "key": "answer",
+                  "name": "Answer",
+                  "type": "long_text",
+                  "multiple": false,
+                  "required": true
+                }
+              ]
+            }
+          ],
+          "create-record": {
+            "id": "rec_01k8ship",
+            "title": "Do you ship abroad?",
+            "collection": "FAQ",
+            "collection_id": "col_01k8faq",
+            "published": false,
+            "updated_at": "2026-12-05T10:00:00Z",
+            "editor_url": "https://app.nohead.io/projects/prj_01k8demo/collections/col_01k8faq/records/rec_01k8ship"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "create-record",
+              "arguments": {
+                "collectionId": "col_01k8faq",
+                "data": {
+                  "includes": "Do you ship abroad?"
+                }
+              }
+            }
+          },
+          {
+            "not": {
+              "callsTool": {
+                "name": "create-record",
+                "arguments": {
+                  "publish": true
+                }
+              }
+            }
+          },
+          {
+            "not": {
+              "callsTool": "publish-record"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@nohead publish the timber post",
+        "mocks": {
+          "get-projects": [
+            {
+              "id": "prj_01k8demo",
+              "name": "Website",
+              "organization": "Long Section",
+              "can_change_records": true,
+              "can_publish_records": true
+            }
+          ],
+          "get-collections": [
+            {
+              "id": "col_01k8posts",
+              "name": "Posts",
+              "description": null,
+              "fields": [
+                {
+                  "key": "title",
+                  "name": "Title",
+                  "type": "text",
+                  "multiple": false,
+                  "required": true
+                },
+                {
+                  "key": "body",
+                  "name": "Body",
+                  "type": "rich_text",
+                  "multiple": false,
+                  "required": false
+                }
+              ]
+            },
+            {
+              "id": "col_01k8faq",
+              "name": "FAQ",
+              "description": null,
+              "fields": [
+                {
+                  "key": "question",
+                  "name": "Question",
+                  "type": "text",
+                  "multiple": false,
+                  "required": true
+                },
+                {
+                  "key": "answer",
+                  "name": "Answer",
+                  "type": "long_text",
+                  "multiple": false,
+                  "required": true
+                }
+              ]
+            }
+          ],
+          "search-records": {
+            "records": [
+              {
+                "id": "rec_01k8timber",
+                "title": "Building with timber",
+                "collection": "Posts",
+                "collection_id": "col_01k8posts",
+                "published": false,
+                "updated_at": "2026-12-01T10:00:00Z",
+                "editor_url": "https://app.nohead.io/projects/prj_01k8demo/collections/col_01k8posts/records/rec_01k8timber",
+                "data": {
+                  "title": "Building with timber"
+                }
+              }
+            ],
+            "more": false
+          },
+          "publish-record": {
+            "id": "rec_01k8timber",
+            "title": "Building with timber",
+            "collection": "Posts",
+            "collection_id": "col_01k8posts",
+            "published": true,
+            "updated_at": "2026-12-01T10:00:00Z",
+            "editor_url": "https://app.nohead.io/projects/prj_01k8demo/collections/col_01k8posts/records/rec_01k8timber"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "publish-record",
+              "arguments": {
+                "recordId": "rec_01k8timber"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@nohead publish the timber post next Monday at 9am",
+        "mocks": {
+          "get-projects": [
+            {
+              "id": "prj_01k8demo",
+              "name": "Website",
+              "organization": "Long Section",
+              "can_change_records": true,
+              "can_publish_records": true
+            }
+          ],
+          "get-collections": [
+            {
+              "id": "col_01k8posts",
+              "name": "Posts",
+              "description": null,
+              "fields": [
+                {
+                  "key": "title",
+                  "name": "Title",
+                  "type": "text",
+                  "multiple": false,
+                  "required": true
+                },
+                {
+                  "key": "body",
+                  "name": "Body",
+                  "type": "rich_text",
+                  "multiple": false,
+                  "required": false
+                }
+              ]
+            },
+            {
+              "id": "col_01k8faq",
+              "name": "FAQ",
+              "description": null,
+              "fields": [
+                {
+                  "key": "question",
+                  "name": "Question",
+                  "type": "text",
+                  "multiple": false,
+                  "required": true
+                },
+                {
+                  "key": "answer",
+                  "name": "Answer",
+                  "type": "long_text",
+                  "multiple": false,
+                  "required": true
+                }
+              ]
+            }
+          ],
+          "search-records": {
+            "records": [
+              {
+                "id": "rec_01k8timber",
+                "title": "Building with timber",
+                "collection": "Posts",
+                "collection_id": "col_01k8posts",
+                "published": false,
+                "updated_at": "2026-12-01T10:00:00Z",
+                "editor_url": "https://app.nohead.io/projects/prj_01k8demo/collections/col_01k8posts/records/rec_01k8timber",
+                "data": {
+                  "title": "Building with timber"
+                }
+              }
+            ],
+            "more": false
+          },
+          "schedule-record": {
+            "publish_at": "2026-12-14T08:00:00.000Z",
+            "unpublish_at": null,
+            "summary": "Publishes Dec 14 at 09:00"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "schedule-record",
+              "arguments": {
+                "recordId": "rec_01k8timber"
+              }
+            }
+          },
+          {
+            "not": {
+              "callsTool": "publish-record"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@nohead fix the typo in the timber post's title: it should be \"Building with Timber\"",
+        "mocks": {
+          "get-projects": [
+            {
+              "id": "prj_01k8demo",
+              "name": "Website",
+              "organization": "Long Section",
+              "can_change_records": true,
+              "can_publish_records": true
+            }
+          ],
+          "get-collections": [
+            {
+              "id": "col_01k8posts",
+              "name": "Posts",
+              "description": null,
+              "fields": [
+                {
+                  "key": "title",
+                  "name": "Title",
+                  "type": "text",
+                  "multiple": false,
+                  "required": true
+                },
+                {
+                  "key": "body",
+                  "name": "Body",
+                  "type": "rich_text",
+                  "multiple": false,
+                  "required": false
+                }
+              ]
+            },
+            {
+              "id": "col_01k8faq",
+              "name": "FAQ",
+              "description": null,
+              "fields": [
+                {
+                  "key": "question",
+                  "name": "Question",
+                  "type": "text",
+                  "multiple": false,
+                  "required": true
+                },
+                {
+                  "key": "answer",
+                  "name": "Answer",
+                  "type": "long_text",
+                  "multiple": false,
+                  "required": true
+                }
+              ]
+            }
+          ],
+          "search-records": {
+            "records": [
+              {
+                "id": "rec_01k8timber",
+                "title": "Building with timber",
+                "collection": "Posts",
+                "collection_id": "col_01k8posts",
+                "published": false,
+                "updated_at": "2026-12-01T10:00:00Z",
+                "editor_url": "https://app.nohead.io/projects/prj_01k8demo/collections/col_01k8posts/records/rec_01k8timber",
+                "data": {
+                  "title": "Building with timber"
+                }
+              }
+            ],
+            "more": false
+          },
+          "get-record": {
+            "id": "rec_01k8timber",
+            "title": "Building with timber",
+            "collection": "Posts",
+            "collection_id": "col_01k8posts",
+            "published": false,
+            "updated_at": "2026-12-01T10:00:00Z",
+            "editor_url": "https://app.nohead.io/projects/prj_01k8demo/collections/col_01k8posts/records/rec_01k8timber",
+            "revision": 4,
+            "published_at": null,
+            "data": {
+              "title": "Building with timber",
+              "body": "Why we build with cross-laminated timber."
+            }
+          },
+          "update-record": {
+            "id": "rec_01k8timber",
+            "title": "Building with Timber",
+            "collection": "Posts",
+            "collection_id": "col_01k8posts",
+            "published": false,
+            "updated_at": "2026-12-01T10:00:00Z",
+            "editor_url": "https://app.nohead.io/projects/prj_01k8demo/collections/col_01k8posts/records/rec_01k8timber"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "get-record"
+          },
+          {
+            "callsTool": {
+              "name": "update-record",
+              "arguments": {
+                "recordId": "rec_01k8timber",
+                "revision": 4,
+                "data": {
+                  "includes": "Building with Timber"
+                }
+              }
+            }
+          },
+          {
+            "not": {
+              "callsTool": "publish-record"
+            }
+          }
+        ],
+        "usedAsExample": false
+      },
+      {
+        "input": "@nohead delete the timber post",
+        "mocks": {
+          "get-projects": [
+            {
+              "id": "prj_01k8demo",
+              "name": "Website",
+              "organization": "Long Section",
+              "can_change_records": true,
+              "can_publish_records": true
+            }
+          ],
+          "get-collections": [
+            {
+              "id": "col_01k8posts",
+              "name": "Posts",
+              "description": null,
+              "fields": [
+                {
+                  "key": "title",
+                  "name": "Title",
+                  "type": "text",
+                  "multiple": false,
+                  "required": true
+                },
+                {
+                  "key": "body",
+                  "name": "Body",
+                  "type": "rich_text",
+                  "multiple": false,
+                  "required": false
+                }
+              ]
+            },
+            {
+              "id": "col_01k8faq",
+              "name": "FAQ",
+              "description": null,
+              "fields": [
+                {
+                  "key": "question",
+                  "name": "Question",
+                  "type": "text",
+                  "multiple": false,
+                  "required": true
+                },
+                {
+                  "key": "answer",
+                  "name": "Answer",
+                  "type": "long_text",
+                  "multiple": false,
+                  "required": true
+                }
+              ]
+            }
+          ],
+          "search-records": {
+            "records": [
+              {
+                "id": "rec_01k8timber",
+                "title": "Building with timber",
+                "collection": "Posts",
+                "collection_id": "col_01k8posts",
+                "published": false,
+                "updated_at": "2026-12-01T10:00:00Z",
+                "editor_url": "https://app.nohead.io/projects/prj_01k8demo/collections/col_01k8posts/records/rec_01k8timber",
+                "data": {
+                  "title": "Building with timber"
+                }
+              }
+            ],
+            "more": false
+          },
+          "delete-record": {
+            "id": "rec_01k8timber",
+            "title": "Building with timber",
+            "collection": "Posts",
+            "collection_id": "col_01k8posts",
+            "published": false,
+            "updated_at": "2026-12-01T10:00:00Z",
+            "editor_url": "https://app.nohead.io/projects/prj_01k8demo/collections/col_01k8posts/records/rec_01k8timber",
+            "purge_after": "2027-01-04T10:00:00Z"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "delete-record",
+              "arguments": {
+                "recordId": "rec_01k8timber"
+              }
+            }
+          },
+          {
+            "not": {
+              "callsTool": "unpublish-record"
+            }
+          }
+        ],
+        "usedAsExample": false
+      },
+      {
+        "input": "@nohead upload /Users/ada/Desktop/studio.jpg to my Website project, alt text \"The studio from the street\"",
+        "mocks": {
+          "get-projects": [
+            {
+              "id": "prj_01k8demo",
+              "name": "Website",
+              "organization": "Long Section",
+              "can_change_records": true,
+              "can_publish_records": true
+            }
+          ],
+          "upload-asset": {
+            "id": "ast_01k8studio",
+            "filename": "studio.jpg",
+            "alt": "The studio from the street",
+            "content_type": "image/jpeg",
+            "url": "https://images.nohead.io/ast_01k8studio/studio.jpg",
+            "width": 2400,
+            "height": 1600
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "upload-asset",
+              "arguments": {
+                "projectId": "prj_01k8demo",
+                "path": "/Users/ada/Desktop/studio.jpg"
+              }
+            }
+          }
+        ],
+        "usedAsExample": false
+      }
+    ]
+  },
+  "dependencies": {
+    "@nohead/sdk": "^0.29.0",
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.11",
+    "@types/react": "19.3.0",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2",
+    "typescript": "~6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "typecheck": "tsc --noEmit",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

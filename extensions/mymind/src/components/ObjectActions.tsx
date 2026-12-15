@@ -1,3 +1,4 @@
+import { usePinnedObjects } from "../use-pins";
 import {
   Action,
   ActionPanel,
@@ -27,6 +28,7 @@ import {
   listSpaces,
   listTags,
   pinObjectToTopOfMind,
+  unpinObjectFromTopOfMind,
   READ_ONLY_ACCESS_MESSAGE,
   removeObjectFromSpace,
   removeTagsFromObject,
@@ -454,6 +456,7 @@ function MoveObjectToSpaceForm(props: { object: MyMindObject; onUpdated?: () => 
 
 export function ObjectActions(props: {
   object: MyMindObject;
+  pinned: boolean | undefined;
   isDetailView?: boolean;
   onDeleted?: () => Promise<void> | void;
   onRefetch?: () => Promise<void> | void;
@@ -505,11 +508,17 @@ export function ObjectActions(props: {
     }
   }
 
+  const [changingPin, setChangingPin] = useState(false);
   async function handlePin() {
+    if (!canWrite || changingPin || props.pinned === undefined) return;
+    setChangingPin(true);
     try {
-      await pinObjectToTopOfMind(props.object.id);
-      await showToast({ style: Toast.Style.Success, title: "Added to Top of Mind" });
-      await props.onRefetch?.();
+      if (props.pinned) await unpinObjectFromTopOfMind(props.object.id);
+      else await pinObjectToTopOfMind(props.object.id);
+      await showToast({
+        style: Toast.Style.Success,
+        title: props.pinned ? "Removed from Top of Mind" : "Added to Top of Mind",
+      });
     } catch (error) {
       if (isReadOnlyWriteError(error)) {
         await showToast({
@@ -522,9 +531,11 @@ export function ObjectActions(props: {
 
       await showToast({
         style: Toast.Style.Failure,
-        title: "Couldn't add item to Top of Mind",
+        title: props.pinned ? "Couldn't remove item from Top of Mind" : "Couldn't add item to Top of Mind",
         message: error instanceof Error ? error.message : String(error),
       });
+    } finally {
+      setChangingPin(false);
     }
   }
 
@@ -596,7 +607,14 @@ export function ObjectActions(props: {
             target={<SimilarObjectList object={props.object} />}
           />
         ) : null}
-        {canWrite ? <Action title="Add to Top of Mind" icon={Icon.LightBulb} onAction={handlePin} /> : null}
+        {canWrite && props.pinned !== undefined && !changingPin ? (
+          <Action
+            title={props.pinned ? "Remove from Top of Mind" : "Add to Top of Mind"}
+            icon={props.pinned ? Icon.PinDisabled : Icon.Pin}
+            shortcut={Keyboard.Shortcut.Common.Pin}
+            onAction={handlePin}
+          />
+        ) : null}
         {editableNote ? <Action.CopyToClipboard title="Copy Note Body" content={editableNote.body} /> : null}
       </ActionPanel.Section>
       {canWrite ? (
@@ -627,7 +645,7 @@ export function ObjectActions(props: {
             title="Add Note"
             icon={Icon.Pencil}
             target={<AddNoteToObjectForm object={props.object} onCreated={props.onRefetch} />}
-            shortcut={{ modifiers: ["cmd"], key: "n" }}
+            shortcut={Keyboard.Shortcut.Common.New}
           />
         </ActionPanel.Section>
       ) : null}
@@ -663,6 +681,7 @@ export function ObjectDetail(props: {
   pollForTags?: boolean;
   onDeleted?: () => Promise<void> | void;
 }) {
+  const pins = usePinnedObjects(false);
   const { pop, push } = useNavigation();
   const [assets, setAssets] = useState<DetailAssets>(EMPTY_DETAIL_ASSETS);
   const [isAssetsLoading, setIsAssetsLoading] = useState(false);
@@ -671,7 +690,7 @@ export function ObjectDetail(props: {
     data: object,
     isLoading: isObjectLoading,
     revalidate,
-  } = useCachedPromise(getObject, [props.objectId], {
+  } = useCachedPromise(async (_scope: string, id: string) => getObject(id), [pins.scope, props.objectId], {
     initialData: props.fallbackObject,
     onError: (error) => {
       void showFailureToast(error, { title: "Couldn't load item details" });
@@ -804,6 +823,7 @@ export function ObjectDetail(props: {
         object ? (
           <ObjectActions
             object={object}
+            pinned={pins.ids?.has(object.id)}
             isDetailView={true}
             onDeleted={async () => {
               await props.onDeleted?.();

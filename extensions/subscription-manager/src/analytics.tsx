@@ -1,11 +1,13 @@
 import { Action, ActionPanel, Color, Detail, Icon, getPreferenceValues } from "@raycast/api";
-import { useFetch } from "@raycast/utils";
 import { useState } from "react";
 import { copyReportToClipboard, exportReportToFile } from "./export";
+import { useRates } from "./rates";
 import { useSubscriptions } from "./storage";
 import { Subscription } from "./types";
 import {
   formatCurrency,
+  getMissingRateCurrencies,
+  getMissingRateCurrenciesForSubscriptions,
   getMonthlyEquivalent,
   getMonthlyTotal,
   getNextBillingDate,
@@ -13,10 +15,6 @@ import {
 } from "./utils";
 
 type GroupBy = "category" | "cycle" | "list";
-
-interface RatesResponse {
-  rates: Record<string, number>;
-}
 
 function buildBar(pct: number, width = 12): string {
   const filled = Math.round((pct / 100) * width);
@@ -35,37 +33,59 @@ export default function AnalyticsCommand() {
   const lastMonth = month === 0 ? 11 : month - 1;
   const lastMonthYear = month === 0 ? year - 1 : year;
 
-  const { data: ratesData } = useFetch<RatesResponse>(
-    `https://api.frankfurter.app/latest?from=${prefs.primaryCurrency}`,
-    { keepPreviousData: true },
-  );
-  const rates = ratesData?.rates;
+  const { data: rates } = useRates(prefs.primaryCurrency);
 
   const active = subscriptions.filter((s) => s.status === "active");
   const paused = subscriptions.filter((s) => s.status === "paused");
 
-  function toMonthlyPrimary(sub: Subscription): number {
+  function toMonthlyPrimary(sub: Subscription): number | null {
     const monthly = getMonthlyEquivalent(sub.amount, sub.billingCycle);
-    if (!rates || sub.currency === prefs.primaryCurrency) return monthly;
-    return monthly / (rates[sub.currency] ?? 1);
+    if (sub.currency === prefs.primaryCurrency) return monthly;
+    const rate = rates?.[sub.currency];
+    return rate ? monthly / rate : null;
   }
 
   const thisMonthTotal = getMonthlyTotal(subscriptions, month, year, prefs.primaryCurrency, rates);
   const lastMonthTotal = getMonthlyTotal(subscriptions, lastMonth, lastMonthYear, prefs.primaryCurrency, rates);
-  const activeMonthlyTotal = active.reduce((sum, s) => sum + toMonthlyPrimary(s), 0);
+  const activeMonthlyTotal = active.reduce((sum, s) => sum + (toMonthlyPrimary(s) ?? 0), 0);
   const yearlyForecast = activeMonthlyTotal * 12;
+  const thisMonthMissingRateCurrencies = getMissingRateCurrencies(
+    subscriptions,
+    month,
+    year,
+    prefs.primaryCurrency,
+    rates,
+  );
+  const missingRateCurrencies = [
+    ...new Set([
+      ...thisMonthMissingRateCurrencies,
+      ...getMissingRateCurrencies(subscriptions, lastMonth, lastMonthYear, prefs.primaryCurrency, rates),
+      ...getMissingRateCurrenciesForSubscriptions(active, prefs.primaryCurrency, rates),
+    ]),
+  ].sort();
 
-  const groups: Record<string, Subscription[]> = {};
+  // Map instead of a plain object so custom category/list names like "constructor"
+  // or "toString" can't resolve to inherited Object.prototype members
+  const groups = new Map<string, Subscription[]>();
   for (const sub of active) {
     const key = groupBy === "category" ? sub.category : groupBy === "cycle" ? sub.billingCycle : sub.list;
-    if (!groups[key]) groups[key] = [];
-    groups[key].push(sub);
+    const subs = groups.get(key);
+    if (subs) subs.push(sub);
+    else groups.set(key, [sub]);
   }
-  const groupTotals = Object.entries(groups)
-    .map(([key, subs]) => ({ key, total: subs.reduce((sum, s) => sum + toMonthlyPrimary(s), 0), count: subs.length }))
+  const groupTotals = [...groups.entries()]
+    .map(([key, subs]) => ({
+      key,
+      total: subs.reduce((sum, s) => sum + (toMonthlyPrimary(s) ?? 0), 0),
+      count: subs.length,
+    }))
     .sort((a, b) => b.total - a.total);
 
-  const topSubs = [...active].sort((a, b) => toMonthlyPrimary(b) - toMonthlyPrimary(a)).slice(0, 5);
+  const topSubs = [...active]
+    .map((sub) => ({ sub, monthly: toMonthlyPrimary(sub) }))
+    .filter((item): item is { sub: Subscription; monthly: number } => item.monthly !== null)
+    .sort((a, b) => b.monthly - a.monthly)
+    .slice(0, 5);
 
   let nextBill: { name: string; daysAway: number } | null = null;
   for (const sub of active) {
@@ -92,7 +112,7 @@ export default function AnalyticsCommand() {
     .join("\n");
 
   const topRows = topSubs
-    .map((sub, i) => `| ${i + 1} | ${sub.name} | ${formatCurrency(toMonthlyPrimary(sub), prefs.primaryCurrency)} /mo |`)
+    .map(({ sub, monthly }, i) => `| ${i + 1} | ${sub.name} | ${formatCurrency(monthly, prefs.primaryCurrency)} /mo |`)
     .join("\n");
 
   const lastMonthName = new Date(lastMonthYear, lastMonth, 1).toLocaleString("default", { month: "long" });
@@ -116,6 +136,8 @@ ${breakdownRows}
 |:--|:--|--:|
 ${topRows}
 
+${missingRateCurrencies.length > 0 ? `> Partial totals: missing exchange rates for ${missingRateCurrencies.join(", ")}.\n` : ""}
+
 ---
 
 ### Month Comparison
@@ -136,10 +158,17 @@ ${topRows}
       metadata={
         <Detail.Metadata>
           <Detail.Metadata.Label
-            title="Monthly Total"
+            title={thisMonthMissingRateCurrencies.length > 0 ? "Monthly Total (Partial)" : "Monthly Total"}
             text={formatCurrency(thisMonthTotal, prefs.primaryCurrency)}
             icon={Icon.BankNote}
           />
+          {missingRateCurrencies.length > 0 && (
+            <Detail.Metadata.Label
+              title="Missing Rates"
+              text={missingRateCurrencies.join(", ")}
+              icon={Icon.ExclamationMark}
+            />
+          )}
           <Detail.Metadata.Label
             title="Yearly Forecast"
             text={formatCurrency(yearlyForecast, prefs.primaryCurrency)}
@@ -165,8 +194,8 @@ ${topRows}
           {mostExpensive && (
             <Detail.Metadata.Label
               title="Most Expensive"
-              text={`${mostExpensive.name} · ${formatCurrency(toMonthlyPrimary(mostExpensive), prefs.primaryCurrency)} /mo`}
-              icon={getSubscriptionIcon(mostExpensive)}
+              text={`${mostExpensive.sub.name} · ${formatCurrency(mostExpensive.monthly, prefs.primaryCurrency)} /mo`}
+              icon={getSubscriptionIcon(mostExpensive.sub)}
             />
           )}
           {nextBill && (

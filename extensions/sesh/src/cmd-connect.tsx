@@ -1,41 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 
-import { Icon, List, Action, ActionPanel, closeMainWindow, clearSearchBar, Color } from "@raycast/api";
+import { Icon, List, Action, ActionPanel, closeMainWindow, clearSearchBar } from "@raycast/api";
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
-import { getSessions, connectToSession, Session } from "./sesh";
+import { getSessions, connectToSession } from "./sesh";
 import { checkSetup, isSetupError, renderSetupEmptyView } from "./setup";
 import { openApp } from "./app";
+import { getIcon, getWorktreeAccessory, getWorktreeUrl } from "./sessions";
 import { WindowList } from "./windows";
-
-function getIcon(session: Session) {
-  if (session.Icon) {
-    return session.Icon;
-  }
-  switch (session.Src) {
-    case "tmux":
-      return {
-        source: Icon.Bolt,
-        tintColor: session.Attached >= 1 ? Color.Green : Color.Blue,
-        tooltip: session.Attached >= 1 ? "Attached" : "Detached",
-      };
-    case "tmuxinator":
-      return {
-        source: Icon.Box,
-        tintColor: Color.Magenta,
-      };
-    case "config":
-      return {
-        source: Icon.Cog,
-        tintColor: Color.SecondaryText,
-      };
-    case "zoxide":
-    default:
-      return {
-        source: Icon.Folder,
-        tintColor: Color.SecondaryText,
-      };
-  }
-}
 
 const ALIAS_AUTO_CONNECT_DELAY_MS = 150;
 const ALIAS_PREFIX = "/";
@@ -46,10 +17,14 @@ export default function ConnectCommand() {
   const connectingRef = useRef(false);
   const autoConnectTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
+  const noCacheRef = useRef(false);
+
   const { data, isLoading, error, revalidate } = useCachedPromise(
     async () => {
       await checkSetup();
-      return (await getSessions()) ?? [];
+      const noCache = noCacheRef.current;
+      noCacheRef.current = false;
+      return (await getSessions({ noCache })) ?? [];
     },
     [],
     {
@@ -109,7 +84,10 @@ export default function ConnectCommand() {
       title="Refresh Sessions"
       icon={Icon.ArrowClockwise}
       shortcut={{ modifiers: ["cmd"], key: "r" }}
-      onAction={revalidate}
+      onAction={() => {
+        noCacheRef.current = true;
+        revalidate();
+      }}
     />
   );
 
@@ -154,6 +132,10 @@ export default function ConnectCommand() {
           accessories.push({ tag: session.Alias, tooltip: "Alias" });
         }
 
+        if (session.Worktree) {
+          accessories.push(getWorktreeAccessory(session.Worktree));
+        }
+
         if (session.Src === "tmux" && !session.TmuxWindows) {
           accessories.push({
             icon: Icon.AppWindow,
@@ -178,6 +160,13 @@ export default function ConnectCommand() {
                     title="Search Windows"
                     icon={Icon.AppWindowList}
                     target={<WindowList session={session.Name} />}
+                  />
+                )}
+                {session.Worktree && (
+                  <Action.OpenInBrowser
+                    title="Open Issue or Pull Request"
+                    url={getWorktreeUrl(session.Worktree)}
+                    shortcut={{ modifiers: ["cmd"], key: "o" }}
                   />
                 )}
                 {refreshAction}

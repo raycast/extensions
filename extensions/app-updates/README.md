@@ -20,6 +20,9 @@ Check for available updates of your installed macOS apps. Scans three sources:
 - **Updates Menu Bar** — Persistent menu bar icon showing the number of available updates, refreshes every hour
 - **Brew Maintenance** — Daily automated Homebrew maintenance (update, upgrade, doctor, cleanup) with results shown in the menu bar
 - **Doctor Advice** — AI-powered explanations and fix suggestions for `brew doctor` warnings (requires Raycast Pro)
+- **Apps to Update** (widget) — Your apps with an update available, right in Root Search. Add it from Raycast's widget settings; it scans again when the list is more than 15 minutes old
+
+![Apps to Update widget in Root Search](media/apps-to-update-widget.png)
 
 ## Features
 

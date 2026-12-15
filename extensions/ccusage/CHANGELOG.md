@@ -1,5 +1,36 @@
 # Claude Usage (ccusage) Changelog
 
+## [Add Usage Limits widget] - 2026-12-11
+
+### Added
+
+- Usage Limits widget that shows the 5-hour, 7-day, and per-model limits as gauges, with the time until each resets. It follows the Usage Display Mode preference and turns yellow at 70% and red at 90% used.
+
+## [Add Token Usage widget] - 2026-12-11
+
+### Added
+
+- Token Usage widget that charts Claude Code total tokens, cost, input, output, and cache tokens over a chosen period (7, 14, 30, or 90 days, default 7), with each chart's total for the period
+
+### Changed
+
+- Token counts show billions and trillions as `B` and `T`
+- Updated to `@raycast/api` 2.16
+
+## [Fix Today's Usage showing an earlier day] - 2026-12-03
+
+### Fixed
+
+- Today's Usage no longer shows the last day you used Claude Code as today when there is no usage yet today ([#25159](https://github.com/raycast/extensions/issues/25159))
+
+## [Support plans without a 5-hour limit] - 2026-11-04
+
+### Fixed
+
+- Usage limits load again on plans that no longer have a 5-hour limit. The 5-hour rows are hidden, and the menu bar title, pie icon, time remaining, and `{usageLimit}` placeholder fall back to the 7-day limit.
+- A limit window or `limits` entry that is missing or in an unexpected format no longer blocks the others from showing.
+- When no limit window can be read, the error shows the actual problem and the response's structure (keys and types only) instead of always suggesting `claude login`.
+
 ## [Fix loading and add section preferences] - 2026-10-18
 
 ### Fixed

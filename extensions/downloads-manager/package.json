@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "downloads-manager",
   "title": "Downloads Manager",
-  "description": "Search and organize your downloads",
+  "description": "Search and organize files in your Downloads folder, and open, copy, paste, show or delete your latest download in one step.",
   "icon": "downloads.png",
   "author": "thomas",
   "contributors": [
@@ -15,7 +15,10 @@
     "0xdhrv",
     "YourMCGeek",
     "dhaydl",
-    "hugodemenez"
+    "hugodemenez",
+    "danieltsam",
+    "ray.dhruv",
+    "NormC"
   ],
   "categories": [
     "Productivity",
@@ -61,7 +64,7 @@
           "name": "showPreview",
           "label": "Show Preview",
           "title": "Show Preview",
-          "description": "Show the preview of the downloaded file or folder",
+          "description": "Show text file contents in the detail pane. Use Quick Look to preview other files.",
           "required": false,
           "default": true
         },
@@ -126,6 +129,40 @@
       "title": "Paste Latest Download",
       "description": "Pastes the last downloaded file or folder to the foremost active app",
       "mode": "no-view"
+    },
+    {
+      "name": "paste-downloads-sequentially",
+      "title": "Paste Downloads Sequentially",
+      "description": "Pastes the latest downloaded file, then the next most recent each time you run it again. Folders are skipped",
+      "mode": "no-view",
+      "preferences": [
+        {
+          "type": "dropdown",
+          "name": "pasteSequenceResetSeconds",
+          "title": "Restart Sequence After",
+          "description": "Start again from the latest download after this long without pasting",
+          "required": false,
+          "default": "60",
+          "data": [
+            {
+              "title": "15 Seconds",
+              "value": "15"
+            },
+            {
+              "title": "1 Minute",
+              "value": "60"
+            },
+            {
+              "title": "5 Minutes",
+              "value": "300"
+            },
+            {
+              "title": "Never",
+              "value": "0"
+            }
+          ]
+        }
+      ]
     },
     {
       "name": "show-latest-download",
@@ -385,6 +422,7 @@
   "devDependencies": {
     "@raycast/eslint-config": "^2.1.1",
     "@types/node": "^24.10.2",
+    "esbuild": "0.25.12",
     "eslint": "^9.39.2",
     "prettier": "^3.8.1",
     "react": "^19.2.1"
@@ -394,6 +432,7 @@
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
+    "test": "node scripts/test-previews.mjs",
     "publish": "ray publish"
   },
   "platforms": [

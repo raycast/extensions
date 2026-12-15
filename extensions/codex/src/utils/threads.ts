@@ -18,19 +18,32 @@ export function getChildThreadKind(
   }
   const { subAgent } = source;
   if (typeof subAgent === "string") return "maintenance";
-  if (!("other" in subAgent)) return "subagent";
 
-  const systemKind = getSystemSubagentKind(subAgent.other);
+  const systemKind = getSystemSubagentKind(source);
   if (systemKind === "automation") return "automation";
   return systemKind ? "maintenance" : "subagent";
 }
 
 export function getSystemSubagentKind(
-  other: string,
+  source: CodexThreadSource,
 ): "guardian" | "automation" | null {
+  if (typeof source === "string" || !("subAgent" in source)) return null;
+  const { subAgent } = source;
+  if (typeof subAgent === "string" || !("other" in subAgent)) return null;
+  const { other } = subAgent;
   if (other === "guardian") return "guardian";
   if (other.startsWith("agent_job:")) return "automation";
   return null;
+}
+
+export function isVisibleInThreadSearch(
+  { source, parentThreadId }: Pick<CodexThread, "source" | "parentThreadId">,
+  visibility: { showChildThreads: boolean; showGuardianReviews: boolean },
+): boolean {
+  if (getSystemSubagentKind(source) === "guardian") {
+    return visibility.showGuardianReviews;
+  }
+  return parentThreadId === null || visibility.showChildThreads;
 }
 
 // Older rollouts persisted spawned subagents without a top-level parent, so

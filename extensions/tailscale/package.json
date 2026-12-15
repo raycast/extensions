@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "tailscale",
   "title": "Tailscale",
-  "description": "List devices in your Tailnet and copy the IPv4, IPv6, or MagicDNS address to your clipboard.",
+  "description": "Manage Tailscale: list tailnet devices and copy IPs or MagicDNS names, connect or disconnect, switch accounts and exit nodes, and run netcheck.",
   "icon": "command-icon.png",
   "author": "samlinville",
   "owner": "tailscale",
@@ -13,11 +13,14 @@
     "itsmingjie",
     "erics118",
     "brandenw",
-    "j3lte",
     "itsmatteomanf",
     "MatteoGauthier",
     "McKeev",
-    "csharp"
+    "csharp",
+    "chrismessina"
+  ],
+  "pastContributors": [
+    "j3lte"
   ],
   "categories": [
     "Developer Tools",
@@ -151,10 +154,17 @@
       "mode": "view"
     },
     {
+      "name": "doctor",
+      "title": "Run Doctor",
+      "subtitle": "Tailscale",
+      "description": "Find or install the Tailscale CLI and check that Tailscale is running and connected",
+      "mode": "view"
+    },
+    {
       "name": "menubar",
       "title": "Menu Bar Tailscale",
       "subtitle": "Tailscale",
-      "description": "Shows Tailscale connection status in the menu bar when connected",
+      "description": "Show Tailscale's status in the menu bar, with your devices, exit nodes, and accounts",
       "mode": "menu-bar",
       "interval": "10s",
       "preferences": [
@@ -186,17 +196,95 @@
         {
           "name": "iconStyle",
           "title": "Menu Bar Icon",
-          "description": "Choose the icon to show in the menu bar when connected",
+          "description": "Choose the icon to show in the menu bar",
           "type": "dropdown",
           "required": false,
-          "default": "command_icon",
+          "default": "menubar_logo",
           "data": [
-            { "title": "Tailscale Icon", "value": "command_icon" },
-            { "title": "Green Status Dot", "value": "connected" },
-            { "title": "Link Emoji", "value": "link_emoji" }
+            {
+              "title": "Tailscale Menu Bar Icon",
+              "value": "menubar_logo"
+            },
+            {
+              "title": "Tailscale App Icon",
+              "value": "command_icon"
+            },
+            {
+              "title": "Green Status Dot",
+              "value": "connected"
+            },
+            {
+              "title": "Link Emoji",
+              "value": "link_emoji"
+            }
           ]
         }
       ]
+    }
+  ],
+  "widgets": [
+    {
+      "name": "connection-status",
+      "title": "Tailscale Status",
+      "description": "Shows whether Tailscale is connected, with this device's hostname, IP, exit node and tailnet",
+      "interval": "1m",
+      "preferences": [
+        {
+          "name": "showHostname",
+          "type": "checkbox",
+          "required": false,
+          "title": "Status Display",
+          "label": "Show Hostname",
+          "description": "Show the device hostname in the widget",
+          "default": true
+        },
+        {
+          "name": "showIP",
+          "type": "checkbox",
+          "required": false,
+          "label": "Show IP Address",
+          "description": "Show the Tailscale IP address in the widget",
+          "default": false
+        },
+        {
+          "name": "showExitNode",
+          "type": "checkbox",
+          "required": false,
+          "label": "Show Exit Node",
+          "description": "Show the active exit node in the widget",
+          "default": true
+        },
+        {
+          "name": "showTailnetName",
+          "type": "checkbox",
+          "required": false,
+          "label": "Show Tailnet Name",
+          "description": "Show your tailnet name in the widget",
+          "default": true
+        },
+        {
+          "name": "showOnlineCount",
+          "type": "checkbox",
+          "required": false,
+          "label": "Show Online Devices",
+          "description": "Show how many of your tailnet's devices are online",
+          "default": false
+        },
+        {
+          "name": "showHealthWarnings",
+          "type": "checkbox",
+          "required": false,
+          "label": "Show Health Warnings",
+          "description": "Count Tailscale health warnings in the widget title",
+          "default": false
+        }
+      ]
+    },
+    {
+      "name": "tailnet-devices",
+      "title": "Tailscale Devices",
+      "description": "Lists your tailnet's devices, online ones first, with their Tailscale IPs",
+      "interval": "1m"
     }
   ],
   "preferences": [
@@ -205,7 +293,8 @@
       "type": "textfield",
       "required": false,
       "title": "Tailscale CLI Path",
-      "description": "Location to the Tailscale CLI (Defaults to `/Applications/Tailscale.app/Contents/MacOS/Tailscale`)"
+      "description": "Path to the Tailscale CLI. Leave empty to find it automatically.",
+      "placeholder": "/Applications/Tailscale.app/Contents/MacOS/Tailscale"
     },
     {
       "name": "tailscaleExecMaxBuffersMB",
@@ -213,20 +302,29 @@
       "required": false,
       "title": "Buffer size for parsing CLI output (in megabytes)",
       "description": "Max buffer size (in megabytes, defaults to 10)"
+    },
+    {
+      "name": "verboseLogging",
+      "title": "Debug Logging",
+      "label": "Enable extra diagnostics in the console",
+      "description": "Show detailed logs in the console for debugging.",
+      "type": "checkbox",
+      "required": false,
+      "default": false
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.104.5",
-    "@raycast/utils": "^1.17.0",
-    "country-emoji": "^1.5.6"
+    "@chrismessina/raycast-logger": "^1.5.0",
+    "@raycast/api": "^2.16.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "^2.0.4",
-    "@types/node": "22.13.10",
-    "@types/react": "19.0.10",
-    "eslint": "^9.22.0",
-    "prettier": "^3.5.3",
-    "typescript": "^5.8.2"
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.2",
+    "typescript": "^5.9.3"
   },
   "scripts": {
     "build": "ray build",

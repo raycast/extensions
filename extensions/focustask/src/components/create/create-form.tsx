@@ -21,7 +21,7 @@ interface CreateFormValues {
   title: string
   note: string
   status: string
-  checklistId: string | undefined
+  listId: string | undefined
 }
 
 export const CreateForm: FC<{initialTitle?: string}> = ({initialTitle}) => {
@@ -35,12 +35,12 @@ export const CreateForm: FC<{initialTitle?: string}> = ({initialTitle}) => {
         message: "This should only take a moment",
       })
 
-      const {title, note, status, checklistId} = values
+      const {title, note, status, listId} = values
       const response = await createTask({
         title,
         note,
         status: status as TaskStatus,
-        checklistId,
+        listId,
       })
 
       if ("id" in response) {
@@ -107,7 +107,7 @@ export const CreateForm: FC<{initialTitle?: string}> = ({initialTitle}) => {
         ))}
       </Form.Dropdown>
 
-      <ListPicker {...itemProps.checklistId} />
+      <ListPicker {...itemProps.listId} />
     </Form>
   )
 }

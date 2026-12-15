@@ -11,46 +11,22 @@ import {
 import { useCachedPromise } from "@raycast/utils";
 import { useEffect } from "react";
 import { getHealthMetrics, getTrainingStatus } from "./api/client";
+import { authorize, connectionIdForToken, getConnectionId } from "./api/oauth";
 import {
   HealthMetricsResponse,
   LoadBand,
-  ReadinessBand,
   ReadinessDriver,
   TrainingStatus,
 } from "./api/types";
+import { READINESS_BANDS, READINESS_UNAVAILABLE } from "./readiness";
+import {
+  getWidgetCache,
+  loadForConnection,
+  WIDGET_REFRESH_MS,
+  TRAINING_SNAPSHOT_KEY,
+  RECOVERY_SNAPSHOT_KEY,
+} from "./widget-store";
 import { formatDate, formatDuration, toLocalDateString } from "./utils";
-
-// Labels, colors and copy mirror the Overview page on shapecalendar.com.
-const READINESS_BANDS: Record<
-  ReadinessBand,
-  { label: string; color: Color; advice: string }
-> = {
-  prime: {
-    label: "Prime",
-    color: Color.Blue,
-    advice: "Recovered and ready. A good day for the hard session.",
-  },
-  high: {
-    label: "High",
-    color: Color.Green,
-    advice: "Well recovered. Most sessions are on the table.",
-  },
-  moderate: {
-    label: "Moderate",
-    color: Color.Green,
-    advice: "Recovered enough to train. Keep it to your usual load.",
-  },
-  low: {
-    label: "Low",
-    color: Color.Orange,
-    advice: "Recovery is lagging. Steady or easy work today.",
-  },
-  poor: {
-    label: "Poor",
-    color: Color.Red,
-    advice: "You have not recovered. Rest is the session.",
-  },
-};
 
 const LOAD_BANDS: Record<
   LoadBand,
@@ -80,15 +56,6 @@ const LOAD_BANDS: Record<
     verdict: "Well past your base. Time to absorb the work.",
     planned: "Your plan pushes well past your base.",
   },
-};
-
-const READINESS_UNAVAILABLE: Record<
-  NonNullable<TrainingStatus["readinessUnavailable"]>,
-  string
-> = {
-  no_body_metrics: "Connect Garmin or Apple Health",
-  no_readings_today: "Waiting for today's sleep or HRV reading",
-  insufficient_baseline: "Learning your baseline",
 };
 
 const LOAD_UNAVAILABLE: Record<
@@ -219,7 +186,22 @@ export default function Command() {
     data: status,
     error,
     revalidate: revalidateStatus,
-  } = useCachedPromise(() => getTrainingStatus());
+  } = useCachedPromise(async () => {
+    const connection = connectionIdForToken(await authorize());
+    const result = await loadForConnection(
+      connection,
+      getConnectionId,
+      getTrainingStatus,
+    );
+    // Publish only the fresh network response, never the hook's cached render.
+    await getWidgetCache(connection).publish(
+      TRAINING_SNAPSHOT_KEY,
+      result.date,
+      result,
+      WIDGET_REFRESH_MS,
+    );
+    return result;
+  });
 
   // Loaded separately so the status shows as soon as it arrives, and a health
   // failure doesn't take the whole view down with it.
@@ -227,13 +209,25 @@ export default function Command() {
     isLoading: isLoadingHealth,
     data: healthData,
     revalidate: revalidateHealth,
-  } = useCachedPromise(() => {
+  } = useCachedPromise(async () => {
+    const day = toLocalDateString(new Date());
     const weekAgo = new Date();
     weekAgo.setDate(weekAgo.getDate() - 7);
-    return getHealthMetrics({
-      from: toLocalDateString(weekAgo),
-      metrics: HEALTH_TILES.map((tile) => tile.key),
-    });
+    const connection = connectionIdForToken(await authorize());
+    const result = await loadForConnection(connection, getConnectionId, () =>
+      getHealthMetrics({
+        from: toLocalDateString(weekAgo),
+        metrics: HEALTH_TILES.map((tile) => tile.key),
+      }),
+    );
+    const days = result.days.filter((entry) => entry.date === day);
+    await getWidgetCache(connection).publish(
+      RECOVERY_SNAPSHOT_KEY,
+      day,
+      { days, total: days.length },
+      WIDGET_REFRESH_MS,
+    );
+    return result;
   });
 
   const isLoading = isLoadingStatus || isLoadingHealth;

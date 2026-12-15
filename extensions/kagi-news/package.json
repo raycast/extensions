@@ -3,7 +3,7 @@
   "type": "module",
   "name": "kagi-news",
   "title": "Kagi News",
-  "description": "Read and explore Kagi News articles and sources seamlessly in Raycast",
+  "description": "Read Kagi News daily stories by category with summaries and sources, browse past dates, and search news with Raycast AI.",
   "icon": "extension-icon.png",
   "author": "mickaphd",
   "contributors": [
@@ -31,6 +31,140 @@
       "subtitle": "Kagi News",
       "description": "Browse the Kagi News archives for a specific date",
       "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "headlines",
+      "title": "Headlines",
+      "description": "Today's top Kagi News stories for the category of your choice",
+      "interval": "1h",
+      "preferences": [
+        {
+          "name": "category",
+          "type": "dropdown",
+          "required": false,
+          "title": "Category",
+          "description": "Kagi News category to show the headlines of",
+          "default": "world",
+          "data": [
+            {
+              "title": "World",
+              "value": "world"
+            },
+            {
+              "title": "USA",
+              "value": "usa"
+            },
+            {
+              "title": "Europe",
+              "value": "europe"
+            },
+            {
+              "title": "France",
+              "value": "france"
+            },
+            {
+              "title": "UK",
+              "value": "uk"
+            },
+            {
+              "title": "Germany",
+              "value": "germany"
+            },
+            {
+              "title": "Business",
+              "value": "business"
+            },
+            {
+              "title": "Technology",
+              "value": "tech"
+            },
+            {
+              "title": "Science",
+              "value": "science"
+            },
+            {
+              "title": "Sports",
+              "value": "sports"
+            },
+            {
+              "title": "Gaming",
+              "value": "gaming"
+            },
+            {
+              "title": "AI",
+              "value": "ai"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "headlines-2",
+      "title": "Headlines 2",
+      "description": "A second Headlines widget, to follow another category (World by default for the first, France for this one)",
+      "interval": "1h",
+      "preferences": [
+        {
+          "name": "category",
+          "type": "dropdown",
+          "required": false,
+          "title": "Category",
+          "description": "Kagi News category to show the headlines of",
+          "default": "france",
+          "data": [
+            {
+              "title": "World",
+              "value": "world"
+            },
+            {
+              "title": "USA",
+              "value": "usa"
+            },
+            {
+              "title": "Europe",
+              "value": "europe"
+            },
+            {
+              "title": "France",
+              "value": "france"
+            },
+            {
+              "title": "UK",
+              "value": "uk"
+            },
+            {
+              "title": "Germany",
+              "value": "germany"
+            },
+            {
+              "title": "Business",
+              "value": "business"
+            },
+            {
+              "title": "Technology",
+              "value": "tech"
+            },
+            {
+              "title": "Science",
+              "value": "science"
+            },
+            {
+              "title": "Sports",
+              "value": "sports"
+            },
+            {
+              "title": "Gaming",
+              "value": "gaming"
+            },
+            {
+              "title": "AI",
+              "value": "ai"
+            }
+          ]
+        }
+      ]
     }
   ],
   "tools": [
@@ -170,7 +304,7 @@
       "required": false,
       "title": "Display Sections",
       "label": "Show Business Angle Points",
-      "description": "Display business angle points and analysis",
+      "description": "Business takeaways of the story, as bullet points",
       "default": false
     },
     {
@@ -179,7 +313,7 @@
       "required": false,
       "title": "",
       "label": "Show Business Angle Text",
-      "description": "Display business angle narrative",
+      "description": "Business takeaways of the story, as a short analysis",
       "default": false
     },
     {
@@ -188,7 +322,7 @@
       "required": false,
       "title": "",
       "label": "Show Culinary Significance",
-      "description": "Display culinary-related information",
+      "description": "Role of food and cuisine in the story",
       "default": false
     },
     {
@@ -197,7 +331,7 @@
       "required": false,
       "title": "",
       "label": "Show Design Principles",
-      "description": "Display design principles and concepts",
+      "description": "Design ideas behind the product or project in the story",
       "default": false
     },
     {
@@ -206,7 +340,7 @@
       "required": false,
       "title": "",
       "label": "Show Destination Highlights",
-      "description": "Display destination highlights and attractions",
+      "description": "Notable places and attractions of the destination in the story",
       "default": false
     },
     {
@@ -215,7 +349,7 @@
       "required": false,
       "title": "",
       "label": "Show Did You Know",
-      "description": "Display the 'Did You Know' section",
+      "description": "A related fact about the story",
       "default": false
     },
     {
@@ -224,7 +358,7 @@
       "required": false,
       "title": "",
       "label": "Show DIY Tips",
-      "description": "Display DIY tips and instructions",
+      "description": "Do-it-yourself tips and instructions related to the story",
       "default": false
     },
     {
@@ -233,7 +367,7 @@
       "required": false,
       "title": "",
       "label": "Show Economic Implications",
-      "description": "Display economic implications and impacts",
+      "description": "Expected effects of the story on the economy",
       "default": false
     },
     {
@@ -242,7 +376,7 @@
       "required": false,
       "title": "",
       "label": "Show Future Outlook",
-      "description": "Display future outlook and predictions",
+      "description": "What is expected to happen next",
       "default": false
     },
     {
@@ -251,7 +385,7 @@
       "required": false,
       "title": "",
       "label": "Show Gameplay Mechanics",
-      "description": "Display gameplay mechanics and rules",
+      "description": "How the game in the story plays, as bullet points",
       "default": false
     },
     {
@@ -260,7 +394,7 @@
       "required": false,
       "title": "",
       "label": "Show Geopolitical Context",
-      "description": "Display geopolitical context and analysis",
+      "description": "Political background between the countries or parties involved",
       "default": false
     },
     {
@@ -269,7 +403,7 @@
       "required": false,
       "title": "",
       "label": "Show Highlights",
-      "description": "Display key talking points from the article",
+      "description": "Key points of the story, as bullet points",
       "default": true
     },
     {
@@ -278,7 +412,7 @@
       "required": false,
       "title": "",
       "label": "Show Historical Background",
-      "description": "Display historical context",
+      "description": "Context on the events that led to the story",
       "default": false
     },
     {
@@ -287,7 +421,7 @@
       "required": false,
       "title": "",
       "label": "Show Humanitarian Impact",
-      "description": "Display humanitarian impact and concerns",
+      "description": "Effects of the story on the people affected",
       "default": false
     },
     {
@@ -296,7 +430,7 @@
       "required": false,
       "title": "",
       "label": "Show Industry Impact",
-      "description": "Display industry-related impacts",
+      "description": "How the story affects its industry, as bullet points",
       "default": false
     },
     {
@@ -305,7 +439,7 @@
       "required": false,
       "title": "",
       "label": "Show International Reactions",
-      "description": "Display reactions from international entities",
+      "description": "How governments and organizations abroad responded",
       "default": false
     },
     {
@@ -314,7 +448,7 @@
       "required": false,
       "title": "",
       "label": "Show Key Players",
-      "description": "Display key players and stakeholders",
+      "description": "Main people and organizations involved in the story",
       "default": false
     },
     {
@@ -323,7 +457,7 @@
       "required": false,
       "title": "",
       "label": "Show League Standings",
-      "description": "Display league standings and rankings",
+      "description": "Current league or tournament rankings, for sports stories",
       "default": false
     },
     {
@@ -332,7 +466,7 @@
       "required": false,
       "title": "",
       "label": "Show Location",
-      "description": "Display location information",
+      "description": "Where the story takes place",
       "default": false
     },
     {
@@ -341,7 +475,7 @@
       "required": false,
       "title": "",
       "label": "Show Performance Statistics",
-      "description": "Display performance statistics and metrics",
+      "description": "Key figures and results mentioned in the story",
       "default": false
     },
     {
@@ -350,7 +484,25 @@
       "required": false,
       "title": "",
       "label": "Show Perspectives",
-      "description": "Display different perspectives on the story",
+      "description": "How the different parties and sources see the story",
+      "default": true
+    },
+    {
+      "name": "showOtherAngles",
+      "type": "checkbox",
+      "required": false,
+      "title": "",
+      "label": "Show Other Angles",
+      "description": "The same event as covered from the angle of other categories",
+      "default": true
+    },
+    {
+      "name": "showPreviousStory",
+      "type": "checkbox",
+      "required": false,
+      "title": "",
+      "label": "Show Previous Story",
+      "description": "Link to the earlier story on the same event that this one updates",
       "default": true
     },
     {
@@ -359,7 +511,7 @@
       "required": false,
       "title": "",
       "label": "Show Primary Image",
-      "description": "Display the main article image",
+      "description": "Main image of the story, with its caption",
       "default": true
     },
     {
@@ -368,7 +520,7 @@
       "required": false,
       "title": "",
       "label": "Show Quote",
-      "description": "Display featured quote with attribution",
+      "description": "Notable quote from the story, with its author and source",
       "default": false
     },
     {
@@ -377,7 +529,7 @@
       "required": false,
       "title": "",
       "label": "Show Scientific Significance",
-      "description": "Display scientific significance and findings",
+      "description": "Why the story matters scientifically, with its key findings",
       "default": false
     },
     {
@@ -386,7 +538,7 @@
       "required": false,
       "title": "",
       "label": "Show Secondary Image",
-      "description": "Display the secondary article image",
+      "description": "Additional image of the story, with its caption",
       "default": false
     },
     {
@@ -394,8 +546,8 @@
       "type": "checkbox",
       "required": false,
       "title": "",
-      "label": "Show Suggested Q&A",
-      "description": "Display suggested questions and answers",
+      "label": "Show Quick Questions",
+      "description": "Common questions about the story, with short answers",
       "default": false
     },
     {
@@ -404,7 +556,7 @@
       "required": false,
       "title": "",
       "label": "Show Technical Details",
-      "description": "Display technical information",
+      "description": "Technical facts behind the story, as bullet points",
       "default": false
     },
     {
@@ -413,7 +565,7 @@
       "required": false,
       "title": "",
       "label": "Show Technical Specifications",
-      "description": "Display technical specifications",
+      "description": "Specifications of the product or technology in the story",
       "default": false
     },
     {
@@ -421,8 +573,8 @@
       "type": "checkbox",
       "required": false,
       "title": "",
-      "label": "Show Timeline",
-      "description": "Display timeline of events",
+      "label": "Show Timeline of Events",
+      "description": "Dated sequence of the key events of the story",
       "default": false
     },
     {
@@ -431,7 +583,7 @@
       "required": false,
       "title": "",
       "label": "Show Travel Advisory",
-      "description": "Display travel advisories and warnings",
+      "description": "Travel warnings and recommendations related to the story",
       "default": false
     },
     {
@@ -440,7 +592,7 @@
       "required": false,
       "title": "",
       "label": "Show User Action Items",
-      "description": "Display recommended user action items",
+      "description": "Practical steps readers can take after the story",
       "default": false
     },
     {
@@ -449,18 +601,18 @@
       "required": false,
       "title": "",
       "label": "Show User Experience Impact",
-      "description": "Display user experience impact analysis",
+      "description": "How the story affects the user experience of a product",
       "default": false
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.104.6",
-    "@raycast/utils": "^2.2.2"
+    "@raycast/api": "^2.16.2",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "^2.1.1",
-    "@types/node": "22.13.10",
-    "@types/react": "19.0.10",
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
     "eslint": "^9.22.0",
     "prettier": "^3.5.3",
     "typescript": "^5.8.2"

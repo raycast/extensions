@@ -1,5 +1,11 @@
 # Kiro Changelog
 
+## [1.1.3] - 2026-12-07
+
+### Bug Fixes
+
+- Fixed Search Recent Projects returning no results after newer Kiro builds. Prefer the `recently.opened` storage key (with fallback to `history.recentlyOpenedPathsList`), matching other VS Code forks.
+
 ## [1.1.2] - 2025-08-08
 
 ### Bug Fixes

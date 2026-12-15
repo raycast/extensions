@@ -16,7 +16,7 @@ Search for words and get definitions from multiple sources:
 
 - **Your Vocabulary** — words you've already saved
 - **Blueprints** — curated definitions from Polidict's database
-- **AI Definitions** — generate definitions using Raycast AI (requires Raycast Pro)
+- **AI Definitions** — generate definitions when no other source has them. Free Polidict accounts get a daily allowance of AI requests; with Raycast Pro, Raycast AI is used instead
 
 ![Lookup](metadata/polidict-5.png)
 
@@ -31,9 +31,12 @@ Browse, filter, and manage your saved vocabulary. View definitions, filter by gr
 
 Practice your vocabulary with interactive exercises:
 
-- **Quiz** — pick the correct definition for a word
-- **Quiz Reverse** — pick the correct word for a definition
+- **Mixed Training** — practice with various training types
+- **Quiz** — pick the correct definition for a word, or the word for a definition
 - **Flashcard** — review cards with front and back
+- **Writing** — type the word from its definition
+- **Listening** — listen and pick the correct word
+- **Matching** — match words to their definitions
 
 ![Trainings](metadata/polidict-2.png)
 ![Quiz](metadata/polidict-3.png)
@@ -55,7 +58,7 @@ View your learning statistics, streak, and training history.
 ## Requirements
 
 - **Polidict account** — required for all features ([sign up](https://polidict.com))
-- **Raycast Pro** (optional) — enables AI-generated definitions when no blueprint is available
+- **Raycast Pro** (optional) — AI definitions run on Raycast AI and don't use the free daily allowance
 
 ## Support
 

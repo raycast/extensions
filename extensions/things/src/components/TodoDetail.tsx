@@ -11,6 +11,7 @@ type TodoDetailProps = {
   todoId: string;
   initialTodo: Todo;
   commandListName: CommandListName;
+  loadTodos?: () => Promise<Todo[]>;
   parentRefresh: () => Promise<unknown>;
   renderActions: (todo: Todo, refreshTodos: () => Promise<void>) => ReactNode;
 };
@@ -27,10 +28,14 @@ export default function TodoDetail({
   todoId,
   initialTodo,
   commandListName,
+  loadTodos,
   parentRefresh,
   renderActions,
 }: TodoDetailProps) {
-  const { data: todos, mutate } = useCachedPromise((name) => getListTodos(name), [commandListName]);
+  const { data: todos, mutate } = useCachedPromise(
+    (name: CommandListName, loader: (() => Promise<Todo[]>) | undefined) => (loader ? loader() : getListTodos(name)),
+    [commandListName, loadTodos],
+  );
   const todo = todos?.find((t) => t.id === todoId) ?? initialTodo;
 
   async function refreshTodos() {

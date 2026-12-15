@@ -13,6 +13,7 @@ function load(file, mocks, DateType = Date) {
   const context = {
     exports: {},
     Date: DateType,
+    URL,
     require(name) {
       assert.ok(Object.hasOwn(mocks, name), `Unexpected dependency: ${name}`);
       return mocks[name];
@@ -24,7 +25,9 @@ function load(file, mocks, DateType = Date) {
 
 function renderHarness(initial = []) {
   const state = [...initial];
+  const actions = [];
   let cursor = 0;
+  let inTransition = false;
   return {
     react: {
       useState(value) {
@@ -32,7 +35,37 @@ function renderHarness(initial = []) {
         if (!(index in state)) state[index] = value;
         return [state[index], (next) => (state[index] = typeof next === "function" ? next(state[index]) : next)];
       },
+      useRef(value) {
+        const index = cursor++;
+        return (state[index] ??= { current: value });
+      },
+      startTransition(callback) {
+        inTransition = true;
+        try {
+          callback();
+        } finally {
+          inTransition = false;
+        }
+      },
+      useActionState(action, value) {
+        const index = cursor++;
+        const current = (state[index] ??= { value, pending: false });
+        return [
+          current.value,
+          (payload) => {
+            assert.equal(inTransition, true);
+            current.pending = true;
+            const task = Promise.resolve()
+              .then(() => action(current.value, payload))
+              .then((next) => (current.value = next))
+              .finally(() => (current.pending = false));
+            actions.push(task);
+          },
+          current.pending,
+        ];
+      },
     },
+    waitForActions: () => Promise.all(actions.splice(0)),
     render(component) {
       cursor = 0;
       return component();
@@ -42,7 +75,7 @@ function renderHarness(initial = []) {
 }
 
 const jsx = { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) };
-const Action = Object.assign(() => {}, { SubmitForm: "SubmitForm" });
+const Action = Object.assign(() => {}, { SubmitForm: "SubmitForm", CopyToClipboard: "CopyToClipboard" });
 const ActionPanel = Object.assign(() => {}, { Section: "Section" });
 const Dropdown = Object.assign(() => {}, { Item: "DropdownItem" });
 const Form = Object.assign(() => {}, {
@@ -69,7 +102,7 @@ function find(tree, title) {
 }
 
 const reference = Date.parse("2026-09-09T10:00:00+03:00");
-function createForm(sessionHook = { useSession: () => ({}) }, authErrorView = {}) {
+function createForm(sessionHook = { useSession: () => ({}) }, authErrorView = {}, response) {
   let now = reference;
   class Clock extends Date {
     constructor(...args) {
@@ -81,6 +114,7 @@ function createForm(sessionHook = { useSession: () => ({}) }, authErrorView = {}
   }
   const harness = renderHarness();
   const sent = [];
+  const pushed = [];
   const priority = load("src/lib/domain/priority.ts", {}, Clock);
   const component = load(
     "src/create-ticket.tsx",
@@ -94,19 +128,15 @@ function createForm(sessionHook = { useSession: () => ({}) }, authErrorView = {}
         Icon: {},
         Toast: { Style: {} },
         showToast: async () => ({}),
-        useNavigation: () => ({ push() {} }),
+        useNavigation: () => ({ push: (view) => pushed.push(view) }),
       },
       "@raycast/utils": { useCachedPromise: () => ({ data: [] }) },
       "./lib/api/directory": {},
-      "./lib/api/errors": {
-        describeError(error) {
-          throw error;
-        },
-      },
+      "./lib/api/errors": { describeError: (error) => error.message },
       "./lib/api/tickets": {
         createTicket: async (payload) => {
           sent.push(payload);
-          return { id: "test", ticketNumber: "TEST" };
+          return response ? response() : { id: "test", ticketNumber: "TEST" };
         },
       },
       "./lib/domain/enums": { TICKET_TYPES: [], TYPE_LABELS: {} },
@@ -119,9 +149,16 @@ function createForm(sessionHook = { useSession: () => ({}) }, authErrorView = {}
     },
     Clock,
   ).default;
+  const render = () => harness.render(component);
   return {
-    render: () => harness.render(component),
+    render,
     sent,
+    pushed,
+    waitForActions: harness.waitForActions,
+    async submit(values) {
+      find(render(), "Create Ticket").onSubmit(values);
+      await harness.waitForActions();
+    },
     setNow(value) {
       now = value;
     },
@@ -155,6 +192,12 @@ function createAsyncQueryHarness() {
         isLoading: false,
         pending: undefined,
         ran: false,
+        async mutate(update, options) {
+          if (options?.optimisticUpdate) state.data = options.optimisticUpdate(state.data);
+          const result = await update;
+          if (options?.shouldRevalidateAfter !== false) state.revalidate();
+          return result;
+        },
         revalidate() {
           state.isLoading = true;
           calls.push({ name: fn.name, args });
@@ -370,6 +413,7 @@ test("search and detail forward the directory session gate", () => {
       "react/jsx-runtime": jsx,
       "@raycast/api": api,
       "@raycast/utils": { getProgressIcon: () => undefined, useCachedPromise: () => ({}) },
+      "../lib/api/errors": {},
       "../lib/api/tickets": {},
       "../lib/config": {},
       "../lib/domain/enums": {},
@@ -495,7 +539,7 @@ test("failed or canceled login recovers through the session hook in both command
 test("submission rejects elapsed deadlines but accepts future times today and preserves timestamps", async () => {
   const form = createForm();
   for (const offset of [-86400000, -3600000, 0]) {
-    await find(form.render(), "Create Ticket").onSubmit({ ...fields, dueDate: new Date(reference + offset) });
+    await form.submit({ ...fields, dueDate: new Date(reference + offset) });
     assert.equal(form.sent.length, 0);
     assert.equal(
       nodes(form.render()).find((node) => node.props.id === "dueDate").props.error,
@@ -504,12 +548,12 @@ test("submission rejects elapsed deadlines but accepts future times today and pr
   }
   for (const dueDate of [new Date(reference + 3600000), new Date(reference + 86400000), null]) {
     const before = form.sent.length;
-    await find(form.render(), "Create Ticket").onSubmit({ ...fields, dueDate });
+    await form.submit({ ...fields, dueDate });
     assert.equal(form.sent.length, before + 1);
     assert.equal(form.sent.at(-1).dueDate, dueDate?.toISOString());
   }
   const before = form.sent.length;
-  await find(form.render(), "Create Ticket").onSubmit({ ...fields, title: "", dueDate: null });
+  await form.submit({ ...fields, title: "", dueDate: null });
   assert.equal(form.sent.length, before);
 });
 
@@ -521,7 +565,7 @@ test("quick deadlines use invocation time, cross midnight, update priority, and 
     ["In 4 Hours", 4, "CRITICAL"],
     ["In 1 Day", 24, "HIGH"],
   ]) {
-    await find(form.render(), "Create Ticket").onSubmit({ ...fields, dueDate: new Date(reference - 1) });
+    await form.submit({ ...fields, dueDate: new Date(reference - 1) });
     const action = find(form.render(), title);
     const invocation = Date.parse("2026-09-09T23:30:00+03:00") + hours * 1000;
     form.setNow(invocation);
@@ -531,13 +575,189 @@ test("quick deadlines use invocation time, cross midnight, update priority, and 
     assert.equal(date.value.getTime(), invocation + hours * 3600000);
     assert.equal(date.error, undefined);
     assert.ok(find(tree, "Priority").text.startsWith(priority));
-    await find(tree, "Create Ticket").onSubmit({ ...fields, dueDate: date.value });
+    await form.submit({ ...fields, dueDate: date.value });
     assert.equal(form.sent.at(-1).dueDate, date.value.toISOString());
   }
   find(form.render(), "Clear Due Date").onAction();
   const tree = form.render();
   assert.equal(nodes(tree).find((node) => node.props.id === "dueDate").props.value, null);
   assert.ok(find(tree, "Priority").text.startsWith("NORMAL"));
+});
+
+test("Create Ticket ignores repeat submissions and keeps the form open with an inline error for retry", async () => {
+  const first = Promise.withResolvers();
+  let attempts = 0;
+  const form = createForm(undefined, undefined, () =>
+    ++attempts === 1 ? first.promise : { id: "created-ticket", ticketNumber: "OS-1" },
+  );
+  const values = { ...fields, description: "Keep this draft", dueDate: null };
+  const submit = find(form.render(), "Create Ticket").onSubmit;
+  submit(values);
+  submit(values);
+  await Promise.resolve();
+  assert.equal(form.render().props.isLoading, true);
+  assert.equal(form.sent.length, 1);
+  assert.equal(form.pushed.length, 0);
+
+  first.reject(new Error("Service unavailable"));
+  await form.waitForActions();
+  const failed = form.render();
+  assert.equal(failed.props.isLoading, false);
+  assert.equal(find(failed, "Could not create ticket").text, "Service unavailable");
+  assert.equal(find(failed, "Copy Error").content, "Service unavailable");
+  assert.equal(form.pushed.length, 0);
+
+  await form.submit(values);
+  assert.equal(form.sent.length, 2);
+  assert.equal(form.sent[1].description, "Keep this draft");
+  assert.equal(form.pushed[0].props.ticketId, "created-ticket");
+  assert.equal(
+    nodes(form.render()).some((node) => node.props.title === "Could not create ticket"),
+    false,
+  );
+});
+
+test("ticket detail shows a pending comment, offers an editable retry, and displays the confirmed comment once", async () => {
+  const ticket = {
+    id: "ticket-1",
+    ticketNumber: "OS-1",
+    title: "Test ticket",
+    status: "OPEN",
+    participants: [],
+  };
+  const historical = {
+    id: "historical",
+    body: "Existing private note",
+    isInternal: true,
+    authorUserId: "user-1",
+    createdAt: "2026-09-09T10:00:00Z",
+  };
+  const confirmed = { ...historical, id: "new-comment", body: "Saved comment", isInternal: false };
+  let serverComments = [historical];
+  let refreshedComments;
+  let pendingPost = Promise.withResolvers();
+  const posts = [];
+  const toasts = [];
+  const stack = [];
+  const queries = createAsyncQueryHarness();
+  const detailHarness = renderHarness();
+  const formHarness = renderHarness();
+  const api = {
+    Action,
+    ActionPanel,
+    Form,
+    Icon: {},
+    Color: {},
+    Keyboard: { Shortcut: { Common: {} } },
+    Toast: { Style: { Failure: "failure", Success: "success" } },
+    Detail: {
+      Metadata: {
+        Label: "Label",
+        Separator: "Separator",
+        TagList: { Item: "Tag" },
+      },
+    },
+    useNavigation: () => ({ push: (view) => stack.push(view), pop: () => stack.pop() }),
+    showToast: async (toast) => toasts.push(toast),
+  };
+  const actionModule = load("src/views/ticket-actions.tsx", {
+    react: formHarness.react,
+    "react/jsx-runtime": jsx,
+    "@raycast/api": api,
+    "../lib/api/tickets": {},
+    "../lib/config": {},
+    "../lib/api/errors": {},
+    "../lib/ui/presentation": {},
+    "../lib/ui/shortcuts": { actionShortcut: () => undefined },
+  });
+  const { TicketDetail } = load("src/views/ticket-detail.tsx", {
+    react: detailHarness.react,
+    "react/jsx-runtime": jsx,
+    "@raycast/api": api,
+    "@raycast/utils": { useCachedPromise: queries.useCachedPromise },
+    "../lib/api/tickets": {
+      getTicket: async () => ticket,
+      listActions: async () => [],
+      listComments: async () => refreshedComments ?? serverComments,
+      addComment: (id, body) => {
+        posts.push({ id, body });
+        return pendingPost.promise;
+      },
+    },
+    "../lib/api/errors": { describeError: (error) => error.message },
+    "../lib/config": { ticketWebUrl: () => "" },
+    "../lib/domain/enums": { TYPE_LABELS: {} },
+    "../lib/domain/permissions": { permissionsForTicket: () => ({ canComment: true }) },
+    "../lib/hooks/use-directory": { useDirectory: () => ({ lookup: { userName: String, departmentName: String } }) },
+    "../lib/hooks/use-session": { useSession: () => ({ session: { subject: "user-1" } }) },
+    "../lib/ui/presentation": {
+      formatDate() {},
+      formatDateTime: String,
+      isOverdue: () => false,
+      priorityColor() {},
+      priorityLabel() {},
+      statusIcon: () => ({}),
+      statusLabel: String,
+      userAvatar() {},
+    },
+    "./ticket-actions": actionModule,
+  });
+
+  const render = () => detailHarness.render(() => TicketDetail({ ticketId: ticket.id }));
+  const ticketActions = (detail) => {
+    const action = nodes(detail).find((node) => node.type === actionModule.TicketActions);
+    return action.type(action.props);
+  };
+  const renderForm = () => formHarness.render(() => stack.at(-1).type(stack.at(-1).props));
+  render();
+  await queries.waitForIdle();
+
+  find(ticketActions(render()), "Add Comment").onAction();
+  const composer = renderForm();
+  assert.equal(
+    nodes(composer).some((node) => node.props.id === "isInternal"),
+    false,
+  );
+  const post = find(composer, "Post Comment").onSubmit;
+  post({ body: " My comment " });
+  post({ body: "My comment" });
+  assert.deepEqual(posts, [{ id: "ticket-1", body: "My comment" }]);
+  assert.equal(stack.length, 0);
+  const posting = render();
+  assert.match(posting.props.markdown, /Posting…\*\*\n\nMy comment/);
+  assert.match(posting.props.markdown, /Comments \(1\)/);
+  assert.equal(
+    nodes(ticketActions(posting)).some((node) => node.props.title === "Add Comment"),
+    false,
+  );
+  assert.equal(toasts.length, 0);
+
+  pendingPost.reject(new Error("Service unavailable"));
+  await new Promise(setImmediate);
+  const failed = render();
+  assert.match(failed.props.markdown, /Could not confirm comment[\s\S]*Service unavailable/);
+  find(ticketActions(failed), "Edit and Retry Comment").onAction();
+  const retry = renderForm();
+  assert.equal(find(retry, "Comment").defaultValue, "My comment");
+
+  pendingPost = Promise.withResolvers();
+  find(retry, "Post Comment").onSubmit({ body: "Edited comment" });
+  assert.equal(posts[1].body, "Edited comment");
+  serverComments = [historical, confirmed];
+  const refresh = Promise.withResolvers();
+  refreshedComments = refresh.promise;
+  pendingPost.resolve(confirmed);
+  await new Promise(setImmediate);
+  assert.match(render().props.markdown, /Saved comment/);
+  refresh.resolve(serverComments);
+  await queries.waitForIdle();
+
+  const saved = render();
+  assert.match(saved.props.markdown, /Comments \(2\)/);
+  assert.match(saved.props.markdown, /Internal note[\s\S]*Existing private note/);
+  assert.equal(saved.props.markdown.match(/Saved comment/g).length, 1);
+  assert.doesNotMatch(saved.props.markdown, /Posting…|Could not confirm comment|Edited comment/);
+  assert.equal(toasts.at(-1).title, "Comment added");
 });
 
 test("empty and error views clear status/type while retaining scope and search", () => {
@@ -596,7 +816,10 @@ test("empty and error views clear status/type while retaining scope and search",
   }
 });
 
-function authFixture(tokens, expired = false) {
+function authFixture(tokens, expired = false, { onRefresh, onAuthorize } = {}) {
+  const errors = load("src/lib/api/errors.ts", {});
+  let revision;
+  let lock = Promise.resolve();
   let stored = {
     accessToken: "cached-access",
     refreshToken: "cached-refresh",
@@ -606,13 +829,16 @@ function authFixture(tokens, expired = false) {
     accessTokenExpiresAt: new Date(reference + (expired ? -1 : 3600000)).toISOString(),
     refreshTokenExpiresAt: new Date(reference + 86400000).toISOString(),
   };
-  const calls = { clear: 0, refresh: 0, connect: 0 };
+  const calls = { clear: 0, refresh: 0, connect: 0, statusRefresh: 0 };
   const renewed = {
     ...stored,
     accessToken: "new-access",
     accessTokenExpiresAt: new Date(reference + 3600000).toISOString(),
   };
   class Client {
+    constructor(options) {
+      calls.redirectMethod = options.redirectMethod;
+    }
     async getTokens() {
       return tokens;
     }
@@ -622,24 +848,49 @@ function authFixture(tokens, expired = false) {
     async removeTokens() {
       tokens = undefined;
     }
-    async authorizationRequest() {
-      return { codeVerifier: "verifier", redirectURI: "raycast://test" };
+    async authorizationRequest(options) {
+      calls.authorizationRequest = options;
+      return { codeVerifier: "verifier", redirectURI: "https://raycast.com/redirect?packageName=ipf-os" };
     }
     async authorize() {
       calls.connect++;
+      await onAuthorize?.();
       return { authorizationCode: "code" };
     }
   }
   const { BrowserHandoffAuthProvider } = load("src/lib/auth/browser-handoff.ts", {
-    "@raycast/api": { OAuth: { PKCEClient: Client, RedirectMethod: { App: "app" } } },
-    "../config": { getWebAppUrl: () => "https://example.com" },
+    "@raycast/api": { OAuth: { PKCEClient: Client, RedirectMethod: { Web: "web" } } },
+    "../api/errors": errors,
+    "../config": { getApiBaseUrl: () => "https://api.example.com/api/v1", getWebAppUrl: () => "https://example.com" },
+    "../meals/status": {
+      refreshMealsStatus: async () => {
+        assert.equal(stored, undefined);
+        assert.equal(tokens, undefined);
+        calls.statusRefresh++;
+      },
+    },
     "./token-client": {
-      postForTokens: async (endpoint) => {
-        if (endpoint === "/auth/refresh") calls.refresh++;
+      postForTokens: async (endpoint, payload) => {
+        if (endpoint === "/auth/refresh") {
+          calls.refresh++;
+          await onRefresh?.();
+        }
+        if (endpoint === "/auth/device/token") calls.exchange = payload;
         return renewed;
       },
     },
+    "./session-lock": {
+      withSessionLock: (run) => {
+        const next = lock.then(run);
+        lock = next.catch(() => undefined);
+        return next;
+      },
+    },
     "./token-store": {
+      getSessionRevision: async () => revision,
+      advanceSessionRevision: async () => {
+        revision = "signed-out";
+      },
       clearSession: async () => {
         calls.clear++;
         stored = undefined;
@@ -650,13 +901,14 @@ function authFixture(tokens, expired = false) {
       },
       isAccessTokenExpired: (value) => Date.parse(value.accessTokenExpiresAt) <= reference,
       isRefreshTokenExpired: (value) => Date.parse(value.refreshTokenExpiresAt) <= reference,
-      expireAccessToken: async () => {
-        stored.accessTokenExpiresAt = new Date(0).toISOString();
+      expireAccessToken: async (expected) => {
+        if (stored?.accessToken === expected) stored.accessTokenExpiresAt = new Date(0).toISOString();
       },
     },
   });
   return {
     provider: new BrowserHandoffAuthProvider(),
+    otherProvider: new BrowserHandoffAuthProvider(),
     calls,
     getStored: () => stored,
     logout: () => {
@@ -675,7 +927,17 @@ test("Raycast logout clears valid and refreshable cached sessions without backgr
     assert.equal(fixture.calls.refresh, 0);
     assert.equal(fixture.calls.connect, 0);
     assert.ok(fixture.calls.clear > 0);
+    assert.equal(fixture.calls.statusRefresh, 0);
   }
+});
+
+test("explicit sign-out refreshes Meals Status once after both token stores are cleared", async () => {
+  const fixture = authFixture({ accessToken: "oauth-access" });
+  await fixture.provider.signOut();
+  assert.equal(fixture.calls.statusRefresh, 1);
+  assert.equal(await fixture.provider.getCachedSession(), undefined);
+  assert.equal(fixture.calls.statusRefresh, 1);
+  assert.equal(fixture.calls.connect, 0);
 });
 
 test("OAuth token presence preserves reuse and refresh; interactive logout requires reconnect", async () => {
@@ -690,4 +952,61 @@ test("OAuth token presence preserves reuse and refresh; interactive logout requi
   assert.equal((await loggedOut.provider.getSession()).accessToken, "new-access");
   assert.equal(loggedOut.calls.connect, 1);
   assert.equal(loggedOut.calls.refresh, 0);
+  assert.equal(loggedOut.calls.redirectMethod, "web");
+  assert.equal(loggedOut.calls.authorizationRequest.endpoint, "https://example.com/connect/raycast");
+  assert.deepEqual(
+    { ...loggedOut.calls.authorizationRequest.extraParameters },
+    { api_origin: "https://api.example.com" },
+  );
+  assert.deepEqual(
+    { ...loggedOut.calls.exchange },
+    {
+      code: "code",
+      codeVerifier: "verifier",
+      redirectUri: "https://raycast.com/redirect?packageName=ipf-os",
+    },
+  );
+});
+
+test("independent entries reuse one refresh and a stale 401 leaves the new token valid", async () => {
+  const fixture = authFixture({ accessToken: "oauth-access" }, true);
+  const [widget, command] = await Promise.all([
+    fixture.provider.getCachedSession(),
+    fixture.otherProvider.getSession(),
+  ]);
+  assert.equal(widget.accessToken, "new-access");
+  assert.equal(command.accessToken, "new-access");
+  assert.equal(fixture.calls.refresh, 1);
+  await fixture.otherProvider.invalidateAccessToken("cached-access");
+  assert.equal((await fixture.provider.getCachedSession()).accessToken, "new-access");
+  assert.equal(fixture.calls.refresh, 1);
+});
+
+test("a native OAuth logout while a refresh is running does not restore the session", async () => {
+  const fixture = authFixture({ accessToken: "oauth-access" }, true, { onRefresh: () => fixture.logout() });
+  assert.equal(await fixture.provider.getCachedSession(), undefined);
+  assert.equal(fixture.getStored(), undefined);
+  assert.equal(await fixture.otherProvider.getCachedSession(), undefined);
+  assert.equal(fixture.calls.refresh, 1);
+});
+
+test("sign-out invalidates an authorization already open in another command", async () => {
+  let completeAuthorization;
+  let showAuthorization;
+  const ready = new Promise((resolve) => {
+    showAuthorization = resolve;
+  });
+  const fixture = authFixture(undefined, false, {
+    onAuthorize: () =>
+      new Promise((resolve) => {
+        completeAuthorization = resolve;
+        showAuthorization();
+      }),
+  });
+  const authentication = fixture.provider.getSession();
+  await ready;
+  await fixture.otherProvider.signOut();
+  completeAuthorization();
+  await assert.rejects(authentication, /session ended during sign-in/);
+  assert.equal(await fixture.provider.getCachedSession(), undefined);
 });

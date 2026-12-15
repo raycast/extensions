@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
-import { parseCardsPageResponse } from "../lib/apiParsers";
-import { createRaycastApiMock } from "./raycastApiMock";
+import {
+  createRaycastApiMock,
+  raycastLocalStorageMock,
+} from "./raycastApiMock";
 
-const getPreferenceValuesMock = mock(() => ({ apiKey: "valid-test-key" }));
 const authorizeMock = mock(() => Promise.resolve("oauth-access-token"));
 const removeTokensMock = mock<(providerId: string) => Promise<void>>(() =>
   Promise.resolve(),
@@ -14,7 +15,6 @@ const getTokensMock = mock<
 const mockRaycastApi = (isDevelopment: boolean) => {
   mock.module("@raycast/api", () =>
     createRaycastApiMock(isDevelopment, {
-      getPreferenceValues: getPreferenceValuesMock,
       oauthClient: class {
         private readonly providerId: string;
         constructor(options: { providerId: string }) {
@@ -47,13 +47,15 @@ const mockRaycastApi = (isDevelopment: boolean) => {
 mockRaycastApi(false);
 
 const {
+  addCardToFolder,
   createCard,
-  getCardById,
+  createSmartFolder,
+  hasHiddenCards,
+  listFolders,
   RaycastApiError,
-  request,
+  saveFileCard,
   searchCards,
-  setCardFavorite,
-  softDeleteCard,
+  startTagOperation,
   updateCard,
 } = await import("../lib/api");
 const { signOutTeak, authorizeTeak, getStoredTeakAccessToken } =
@@ -95,12 +97,6 @@ const createCardsResponse = (
   });
 };
 
-const createEmptyResponse = (status: number): Response =>
-  new Response(null, {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
-
 const workosIssuer = "https://scholarly-hay-77.authkit.app";
 const workosClient = "client_01M47GV3CYKFW0H78W0XYKGTM5";
 const workosNamespace = `teak:https://teakvault.com/api/v1|${workosIssuer}|${workosClient}`;
@@ -126,6 +122,10 @@ const withDiscovery = (transport: typeof fetch): typeof fetch =>
             workosClient,
           ]),
         ),
+        resource: "https://teakvault.com/mcp",
+        authorization_endpoint: `${issuer}/authorize`,
+        token_endpoint: `${issuer}/oauth2/token`,
+        code_challenge_methods_supported: ["S256"],
       };
     } else if (url.includes("oauth-authorization-server")) {
       metadata = {
@@ -153,10 +153,6 @@ const originalRequestTimeout = process.env.TEAK_API_REQUEST_TIMEOUT_MS;
 afterEach(() => {
   globalThis.fetch = originalFetch;
   process.env.TEAK_API_REQUEST_TIMEOUT_MS = originalRequestTimeout;
-  getPreferenceValuesMock.mockReset();
-  getPreferenceValuesMock.mockImplementation(() => ({
-    apiKey: "valid-test-key",
-  }));
   authorizeMock.mockReset();
   authorizeMock.mockImplementation(() => Promise.resolve("oauth-access-token"));
   removeTokensMock.mockReset();
@@ -167,26 +163,33 @@ afterEach(() => {
 });
 
 describe("raycast request handling", () => {
-  test("enforces auth/content-type headers while preserving custom headers", async () => {
-    let capturedHeaders: Headers | null = null;
+  test("sends the access token, the Raycast user agent and a JSON body type", async () => {
+    const captured: Headers[] = [];
     const fetchMock = mock((_input: RequestInfo | URL, init?: RequestInit) => {
-      capturedHeaders = new Headers(init?.headers);
-      return createCardsResponse();
+      captured.push(new Headers(init?.headers));
+      return init?.method === "POST"
+        ? new Response(
+            JSON.stringify({
+              appUrl: null,
+              cardId: "card_1",
+              status: "created",
+            }),
+            { headers: { "Content-Type": "application/json" }, status: 201 },
+          )
+        : createCardsResponse();
     });
     globalThis.fetch = withDiscovery(fetchMock as unknown as typeof fetch);
 
-    await request("/cards?limit=1", parseCardsPageResponse, {
-      headers: {
-        Authorization: "Bearer attacker",
-        "Content-Type": "text/plain",
-        "X-Teak-Test": "present",
-      },
-      method: "GET",
-    });
+    await searchCards({ limit: 1 }, "interactive");
+    await createCard({ content: "Hello" }, "interactive");
 
-    expect(capturedHeaders?.get("authorization")).toBe("Bearer valid-test-key");
-    expect(capturedHeaders?.get("content-type")).toBe("application/json");
-    expect(capturedHeaders?.get("x-teak-test")).toBe("present");
+    const [listHeaders, createHeaders] = captured;
+    expect(listHeaders?.get("authorization")).toBe("Bearer oauth-access-token");
+    expect(listHeaders?.get("user-agent")).toBe("teak-raycast");
+    expect(createHeaders?.get("authorization")).toBe(
+      "Bearer oauth-access-token",
+    );
+    expect(createHeaders?.get("content-type")).toBe("application/json");
   });
 
   test("maps fetch failures to NETWORK_ERROR", async () => {
@@ -197,7 +200,7 @@ describe("raycast request handling", () => {
     );
 
     try {
-      await searchCards({ limit: 1 });
+      await searchCards({ limit: 1 }, "interactive");
       expect.unreachable();
     } catch (error) {
       expect(error).toBeInstanceOf(RaycastApiError);
@@ -207,7 +210,7 @@ describe("raycast request handling", () => {
     }
   });
 
-  test("uses the Convex site URL for development requests", async () => {
+  test("uses the local Core Worker for development requests", async () => {
     mockRaycastApi(true);
     const { searchCards: searchCardsInDev } = await import(
       `../lib/api?dev-fallback=${crypto.randomUUID()}`
@@ -231,81 +234,28 @@ describe("raycast request handling", () => {
       );
     }
 
-    expect(capturedUrls).toEqual([
-      "https://reminiscent-kangaroo-59.convex.site/v1/cards?include=content%2Cmetadata&limit=1",
+    expect([...new Set(capturedUrls)]).toEqual([
+      "http://127.0.0.1:4102/api/v1/cards?include=content%2Cmetadata%2Cprocessing&limit=1",
     ]);
   });
 
-  test("maps timed out requests to NETWORK_ERROR", async () => {
-    process.env.TEAK_API_REQUEST_TIMEOUT_MS = "5";
-
+  test.each([
+    [401, "SIGN_IN_REQUIRED"],
+    [404, "NOT_FOUND"],
+    [429, "RATE_LIMITED"],
+  ])("maps a non-JSON %i response by its status", async (status, code) => {
     globalThis.fetch = withDiscovery(
       mock(
-        (_input: RequestInfo | URL, init?: RequestInit) =>
-          new Promise((_, reject) => {
-            init?.signal?.addEventListener("abort", () => {
-              reject(new Error("Request aborted"));
-            });
-          }),
+        async () => new Response("<html>Too many requests</html>", { status }),
       ) as unknown as typeof fetch,
     );
 
     try {
-      await searchCards({ limit: 1 });
+      await searchCards({ limit: 1 }, "interactive");
       expect.unreachable();
     } catch (error) {
       expect(error).toBeInstanceOf(RaycastApiError);
-      expect((error as InstanceType<typeof RaycastApiError>).code).toBe(
-        "NETWORK_ERROR",
-      );
-    }
-  });
-
-  test("maps 401 responses to INVALID_API_KEY", async () => {
-    globalThis.fetch = withDiscovery(
-      mock(async () => createCardsResponse(401)) as unknown as typeof fetch,
-    );
-
-    try {
-      await searchCards({ limit: 1 });
-      expect.unreachable();
-    } catch (error) {
-      expect(error).toBeInstanceOf(RaycastApiError);
-      expect((error as InstanceType<typeof RaycastApiError>).code).toBe(
-        "INVALID_API_KEY",
-      );
-    }
-  });
-
-  test("maps 429 responses to RATE_LIMITED", async () => {
-    globalThis.fetch = withDiscovery(
-      mock(async () => createCardsResponse(429)) as unknown as typeof fetch,
-    );
-
-    try {
-      await searchCards({ limit: 1 });
-      expect.unreachable();
-    } catch (error) {
-      expect(error).toBeInstanceOf(RaycastApiError);
-      expect((error as InstanceType<typeof RaycastApiError>).code).toBe(
-        "RATE_LIMITED",
-      );
-    }
-  });
-
-  test("maps 404 responses to NOT_FOUND", async () => {
-    globalThis.fetch = withDiscovery(
-      mock(async () => createCardsResponse(404)) as unknown as typeof fetch,
-    );
-
-    try {
-      await searchCards({ limit: 1 });
-      expect.unreachable();
-    } catch (error) {
-      expect(error).toBeInstanceOf(RaycastApiError);
-      expect((error as InstanceType<typeof RaycastApiError>).code).toBe(
-        "NOT_FOUND",
-      );
+      expect((error as InstanceType<typeof RaycastApiError>).code).toBe(code);
     }
   });
 
@@ -316,7 +266,7 @@ describe("raycast request handling", () => {
           new Response(
             JSON.stringify({
               code: "CONFIG_ERROR",
-              error: "Missing or invalid Convex API configuration",
+              error: "Missing or invalid API configuration",
             }),
             {
               headers: { "Content-Type": "application/json" },
@@ -327,7 +277,7 @@ describe("raycast request handling", () => {
     );
 
     try {
-      await searchCards({ limit: 1 });
+      await searchCards({ limit: 1 }, "interactive");
       expect.unreachable();
     } catch (error) {
       expect(error).toBeInstanceOf(RaycastApiError);
@@ -337,173 +287,41 @@ describe("raycast request handling", () => {
     }
   });
 
-  test("setCardFavorite patches favorite state on the favorite endpoint", async () => {
-    let capturedUrl: string | null = null;
-    let capturedMethod: string | null = null;
-    let capturedBody: unknown = null;
-
-    globalThis.fetch = withDiscovery(
-      mock((input: RequestInfo | URL, init?: RequestInit) => {
-        capturedUrl = String(input);
-        capturedMethod = init?.method ?? null;
-        capturedBody = init?.body ? JSON.parse(String(init.body)) : null;
-        return createCardsResponse(200, {
-          ...sampleCard,
-          isFavorited: false,
-        });
-      }) as unknown as typeof fetch,
-    );
-
-    const updated = await setCardFavorite("card_123", false);
-
-    expect(capturedUrl).toContain("/cards/card_123/favorite");
-    expect(capturedMethod).toBe("PATCH");
-    expect(capturedBody).toEqual({ isFavorited: false });
-    expect(updated.isFavorited).toBe(false);
-  });
-
-  test("softDeleteCard sends a delete request and accepts 204 responses", async () => {
-    let capturedUrl: string | null = null;
-    let capturedMethod: string | null = null;
-
-    globalThis.fetch = withDiscovery(
-      mock((input: RequestInfo | URL, init?: RequestInit) => {
-        capturedUrl = String(input);
-        capturedMethod = init?.method ?? null;
-        return createEmptyResponse(204);
-      }) as unknown as typeof fetch,
-    );
-
-    await softDeleteCard("card_123");
-
-    expect(capturedUrl).toContain("/cards/card_123");
-    expect(capturedMethod).toBe("DELETE");
-  });
-
-  test("createCard posts structured bookmark payloads", async () => {
+  // The pinned teak-sdk's types predate palette edits, so this pins that the
+  // fields still reach the API in the body.
+  test("updateCard sends palette color edits in the body", async () => {
     let capturedBody: unknown = null;
 
     globalThis.fetch = withDiscovery(
       mock((_input: RequestInfo | URL, init?: RequestInit) => {
         capturedBody = init?.body ? JSON.parse(String(init.body)) : null;
-        return createCardsResponse(200, {
-          appUrl: sampleCard.appUrl,
-          card: sampleCard,
-          cardId: sampleCard.id,
-          status: "created",
-        });
-      }) as unknown as typeof fetch,
-    );
-
-    const result = await createCard({
-      content: "Teak",
-      source: "raycast_test",
-      tags: ["design"],
-      url: "https://teakvault.com",
-    });
-
-    expect(capturedBody).toEqual({
-      content: "Teak",
-      source: "raycast_test",
-      tags: ["design"],
-      url: "https://teakvault.com",
-    });
-    expect(result.card?.id).toBe("card_123");
-  });
-
-  test("createCard forwards explicit text Markdown exactly", async () => {
-    let capturedBody: Record<string, unknown> | null = null;
-    globalThis.fetch = withDiscovery(
-      mock((_input: RequestInfo | URL, init?: RequestInit) => {
-        capturedBody = JSON.parse(String(init?.body));
-        return createCardsResponse(200, {
-          appUrl: sampleCard.appUrl,
-          cardId: sampleCard.id,
-          status: "created",
-        });
-      }) as unknown as typeof fetch,
-    );
-    const content = "\uFEFF  # Raycast\r\n\r\nBody  \n";
-
-    await createCard({ cardType: "text", content, source: "raycast_test" });
-
-    expect(capturedBody).toEqual({
-      cardType: "text",
-      content,
-      source: "raycast_test",
-    });
-  });
-
-  test("getCardById sends a GET request to the card endpoint", async () => {
-    let capturedMethod: string | null = null;
-
-    globalThis.fetch = withDiscovery(
-      mock((_input: RequestInfo | URL, init?: RequestInit) => {
-        capturedMethod = init?.method ?? null;
         return createCardsResponse(200, sampleCard);
       }) as unknown as typeof fetch,
     );
 
-    const result = await getCardById("card_123");
-
-    expect(capturedMethod).toBe("GET");
-    expect(result.id).toBe("card_123");
-  });
-
-  test("updateCard patches the card endpoint", async () => {
-    let capturedBody: unknown = null;
-    let capturedMethod: string | null = null;
-
-    globalThis.fetch = withDiscovery(
-      mock((_input: RequestInfo | URL, init?: RequestInit) => {
-        capturedMethod = init?.method ?? null;
-        capturedBody = init?.body ? JSON.parse(String(init.body)) : null;
-        return createCardsResponse(200, {
-          ...sampleCard,
-          notes: "Updated note",
-        });
-      }) as unknown as typeof fetch,
+    await updateCard(
+      "card_123",
+      { addColors: ["#00FF00"], removeColors: ["#FF0000"] },
+      "interactive",
     );
 
-    const result = await updateCard("card_123", {
-      notes: "Updated note",
-      tags: ["design"],
-    });
-
-    expect(capturedMethod).toBe("PATCH");
     expect(capturedBody).toEqual({
-      notes: "Updated note",
-      tags: ["design"],
+      addColors: ["#00FF00"],
+      removeColors: ["#FF0000"],
     });
-    expect(result.notes).toBe("Updated note");
-  });
-
-  test("falls back to browser OAuth when no API key is set", async () => {
-    getPreferenceValuesMock.mockImplementation(() => ({ apiKey: "   " }));
-
-    let capturedHeaders: Headers | null = null;
-    const fetchMock = mock((_input: RequestInfo | URL, init?: RequestInit) => {
-      capturedHeaders = new Headers(init?.headers);
-      return createCardsResponse();
-    });
-    globalThis.fetch = withDiscovery(fetchMock as unknown as typeof fetch);
-
-    await searchCards({ limit: 1 });
-
-    expect(authorizeMock).toHaveBeenCalled();
-    expect(fetchMock).toHaveBeenCalled();
-    expect(capturedHeaders?.get("authorization")).toBe(
-      "Bearer oauth-access-token",
-    );
   });
 
   test("discovery outage remains a connection failure without opening sign-in", async () => {
-    getPreferenceValuesMock.mockImplementation(() => ({ apiKey: "" }));
+    for (const key of Object.keys(await raycastLocalStorageMock.allItems())) {
+      await raycastLocalStorageMock.removeItem(key);
+    }
     getTokensMock.mockResolvedValue({ accessToken: "saved" });
     globalThis.fetch = mock(() =>
       Promise.resolve(new Response(null, { status: 503 })),
     ) as unknown as typeof fetch;
-    await expect(searchCards({ limit: 1 })).rejects.toMatchObject({
+    await expect(
+      searchCards({ limit: 1 }, "interactive"),
+    ).rejects.toMatchObject({
       code: "NETWORK_ERROR",
     });
     expect(authorizeMock).not.toHaveBeenCalled();
@@ -511,7 +329,6 @@ describe("raycast request handling", () => {
   });
 
   test("reauthorization discovery outage keeps credentials and reports a network failure", async () => {
-    getPreferenceValuesMock.mockImplementation(() => ({ apiKey: "" }));
     let discoveryReads = 0;
     let apiCalls = 0;
     const discovered = withDiscovery(
@@ -521,7 +338,7 @@ describe("raycast request handling", () => {
       }) as unknown as typeof fetch,
     );
     globalThis.fetch = ((input, init) => {
-      if (String(input).includes("oauth-protected-resource")) {
+      if (String(input).includes("teak-oauth-clients")) {
         discoveryReads += 1;
       }
       if (discoveryReads >= 2 && String(input).includes(".well-known")) {
@@ -529,7 +346,9 @@ describe("raycast request handling", () => {
       }
       return discovered(input, init);
     }) as typeof fetch;
-    await expect(searchCards({ limit: 1 })).rejects.toMatchObject({
+    await expect(
+      searchCards({ limit: 1 }, "interactive"),
+    ).rejects.toMatchObject({
       code: "NETWORK_ERROR",
     });
     expect(apiCalls).toBe(1);
@@ -537,7 +356,6 @@ describe("raycast request handling", () => {
   });
 
   test("refreshes the OAuth token once after a 401", async () => {
-    getPreferenceValuesMock.mockImplementation(() => ({ apiKey: "" }));
     authorizeMock.mockReset();
     authorizeMock
       .mockImplementationOnce(() => Promise.resolve("stale-token"))
@@ -553,7 +371,7 @@ describe("raycast request handling", () => {
       }) as unknown as typeof fetch,
     );
 
-    await searchCards({ limit: 1 });
+    await searchCards({ limit: 1 }, "interactive");
 
     expect(seenTokens).toEqual(["Bearer stale-token", "Bearer fresh-token"]);
   });
@@ -583,7 +401,7 @@ describe("Raycast sign out", () => {
   });
 
   test("waits for a running authorization and blocks refresh while signing out", async () => {
-    let finishAuthorization: (token: string) => void = () => {};
+    let finishAuthorization: (token: string) => void = () => undefined;
     authorizeMock.mockImplementationOnce(
       () =>
         new Promise<string>((resolve) => {
@@ -622,12 +440,208 @@ describe("Raycast sign out", () => {
     expect(removedNamespaces()).toContain(workosNamespace);
   });
 
-  test("handles an already-cleared session without revoking an API key", async () => {
+  test("handles an already-cleared session without revoking anything", async () => {
     getTokensMock.mockResolvedValueOnce(undefined);
     const fetchMock = mock();
     globalThis.fetch = withDiscovery(fetchMock as unknown as typeof fetch);
     await signOutTeak();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(removedNamespaces()).toContain(workosNamespace);
+  });
+});
+
+describe("raycast files, folders and tags", () => {
+  test("uploads a file, then saves it with the upload's key and ETag", async () => {
+    const { mkdtempSync, writeFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const { tmpdir } = await import("node:os");
+    const filePath = join(
+      mkdtempSync(join(tmpdir(), "teak-raycast-")),
+      "poster.png",
+    );
+    writeFileSync(filePath, "png-bytes");
+    const calls: Array<{ body: unknown; method: string; url: string }> = [];
+    globalThis.fetch = withDiscovery(
+      mock((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        calls.push({ body: init?.body, method: String(init?.method), url });
+        if (url.endsWith("/uploads")) {
+          return Promise.resolve(
+            Response.json({
+              expiresIn: 900,
+              fileKey: "users/u/file/poster.png",
+              maxFileSize: 104_857_600,
+              method: "PUT",
+              uploadUrl: "https://files.example/put",
+            }),
+          );
+        }
+        if (url === "https://files.example/put") {
+          return Promise.resolve(
+            new Response(null, { headers: { ETag: '"etag-1"' }, status: 200 }),
+          );
+        }
+        return Promise.resolve(
+          Response.json({
+            appUrl: null,
+            card: null,
+            cardId: "card_f",
+            status: "created",
+          }),
+        );
+      }) as unknown as typeof fetch,
+    );
+
+    const saved = await saveFileCard(
+      filePath,
+      { source: "raycast_finder" },
+      "interactive",
+    );
+
+    expect(saved.cardId).toBe("card_f");
+    expect(calls.map((call) => `${call.method} ${call.url}`)).toEqual([
+      "POST https://teakvault.com/api/v1/uploads",
+      "PUT https://files.example/put",
+      "POST https://teakvault.com/api/v1/cards",
+    ]);
+    expect(JSON.parse(String(calls[0]?.body))).toEqual({
+      fileName: "poster.png",
+      fileSize: 9,
+      mimeType: "image/png",
+    });
+    expect(JSON.parse(String(calls[2]?.body))).toMatchObject({
+      fileEtag: '"etag-1"',
+      fileKey: "users/u/file/poster.png",
+      source: "raycast_finder",
+    });
+  });
+
+  describe("folders and tags", () => {
+    const calls: Array<{ body: unknown; method: string; url: string }> = [];
+    const respondWith = (response: () => Response) => {
+      calls.length = 0;
+      globalThis.fetch = withDiscovery(
+        mock((input: RequestInfo | URL, init?: RequestInit) => {
+          calls.push({
+            body: init?.body ? JSON.parse(String(init.body)) : null,
+            method: init?.method ?? "GET",
+            url: String(input),
+          });
+          return Promise.resolve(response());
+        }) as unknown as typeof fetch,
+      );
+    };
+    const json = (body: unknown, status = 200) =>
+      new Response(JSON.stringify(body), {
+        headers: { "Content-Type": "application/json" },
+        status,
+      });
+
+    test("rejects a folder list the extension can't read", async () => {
+      respondWith(() => json({ items: [{ id: "folder_1" }] }));
+      await expect(listFolders("interactive")).rejects.toBeInstanceOf(
+        RaycastApiError,
+      );
+    });
+
+    test("creates a smart folder from a search", async () => {
+      respondWith(() =>
+        json(
+          {
+            cardCount: null,
+            color: null,
+            createdAt: 1,
+            id: "folder_3",
+            kind: "smart",
+            name: "Unread links",
+            query: "is:todo",
+            updatedAt: 1,
+          },
+          201,
+        ),
+      );
+      await createSmartFolder(
+        { name: "Unread links", query: "is:todo" },
+        "interactive",
+      );
+      expect(calls[0]).toEqual({
+        body: { kind: "smart", name: "Unread links", query: "is:todo" },
+        method: "POST",
+        url: "https://teakvault.com/api/v1/folders",
+      });
+    });
+
+    test("says so when a folder with that name already exists", async () => {
+      respondWith(() =>
+        json(
+          {
+            code: "CONFLICT",
+            error: "A folder with this name already exists",
+          },
+          409,
+        ),
+      );
+      const failure = await createSmartFolder(
+        { name: "Reading list", query: "is:todo" },
+        "interactive",
+      ).catch((error: unknown) => error);
+      expect(failure).toBeInstanceOf(RaycastApiError);
+      expect((failure as InstanceType<typeof RaycastApiError>).code).toBe(
+        "FOLDER_EXISTS",
+      );
+      expect((failure as Error).message).toContain("already exists");
+    });
+
+    test("adds a card to a folder and reports cards that couldn't be added", async () => {
+      respondWith(() =>
+        json({
+          failedIds: ["card_123"],
+          folderLimitIds: ["card_123"],
+          updatedIds: [],
+        }),
+      );
+      const result = await addCardToFolder(
+        "folder_1",
+        " card_123 ",
+        "interactive",
+      );
+      expect(calls[0]).toEqual({
+        body: { cardIds: ["card_123"] },
+        method: "POST",
+        url: "https://teakvault.com/api/v1/folders/folder_1/cards",
+      });
+      expect(result.folderLimitIds).toEqual(["card_123"]);
+    });
+
+    test("maps a running tag change to its own error", async () => {
+      respondWith(() =>
+        json({ code: "TAG_OPERATION_RUNNING", error: "busy" }, 409),
+      );
+      const failure = await startTagOperation(
+        { kind: "delete", tag: "design" },
+        "interactive",
+      ).catch((error: unknown) => error);
+      expect(failure).toBeInstanceOf(RaycastApiError);
+      expect((failure as InstanceType<typeof RaycastApiError>).code).toBe(
+        "TAG_OPERATION_RUNNING",
+      );
+    });
+
+    test("finds hidden cards by checking both hidden tags", async () => {
+      respondWith(() =>
+        json({ items: [], pageInfo: { hasMore: false, nextCursor: null } }),
+      );
+      expect(await hasHiddenCards("interactive")).toBe(false);
+      expect(
+        calls.map((call) => new URL(call.url).searchParams.get("tag")).sort(),
+      ).toEqual(["hidden", "secret"]);
+      respondWith(() =>
+        json({
+          items: [sampleCard],
+          pageInfo: { hasMore: false, nextCursor: null },
+        }),
+      );
+      expect(await hasHiddenCards("interactive")).toBe(true);
+    });
   });
 });

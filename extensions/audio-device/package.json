@@ -1,7 +1,7 @@
 {
   "name": "audio-device",
   "title": "Set Audio Device",
-  "description": "Switch the active audio device of your mac.",
+  "description": "Switch audio input and output devices, set their volume, and keep your default device in place after sleep or Bluetooth reconnects.",
   "icon": "command-icon.png",
   "author": "benvp",
   "contributors": [
@@ -19,7 +19,10 @@
     "inovvia",
     "mateus_badalotti",
     "pavzagor",
-    "alexi.build"
+    "alexi.build",
+    "ViGeng",
+    "davidlabs",
+    "felixkaiser"
   ],
   "keywords": [
     "sound",
@@ -218,6 +221,14 @@
       ]
     }
   ],
+  "widgets": [
+    {
+      "name": "current-devices",
+      "title": "Current Audio Devices",
+      "description": "Shows the active input and output device with their volume. Click one to switch it.",
+      "interval": "5m"
+    }
+  ],
   "tools": [
     {
       "name": "list-audio-devices",
@@ -268,7 +279,7 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.104.4",
+    "@raycast/api": "^2.16.2",
     "@raycast/utils": "^2.2.2",
     "@spotxyz/macos-audio-devices": "1.5.0",
     "execa": "^9.6.1"

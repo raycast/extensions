@@ -20,10 +20,6 @@ async function saveVisitedRepositories(repositories: Repository[]) {
   await LocalStorage.setItem(VISITED_REPOSITORIES_KEY, data);
 }
 
-export async function clearVisitedRepositories() {
-  return await LocalStorage.removeItem(VISITED_REPOSITORIES_KEY);
-}
-
 export function useVisitedRepositories() {
   const [repositories, setRepositories] = useState<Repository[]>();
 
@@ -42,5 +38,10 @@ export function useVisitedRepositories() {
     });
   }
 
-  return { repositories, visitRepository, isLoading: !repositories };
+  async function clearRepositories() {
+    await LocalStorage.removeItem(VISITED_REPOSITORIES_KEY);
+    setRepositories([]);
+  }
+
+  return { repositories, visitRepository, clearRepositories, isLoading: !repositories };
 }

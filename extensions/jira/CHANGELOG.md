@@ -1,5 +1,20 @@
 # Jira Changelog
 
+## [Fix sprint rate limiting] - 2026-12-08
+
+- Load sprint details a few at a time on the Create Issue form instead of all at once, so large sprint lists no longer trip Jira's rate limit, which could also stop assignees from loading (#29015).
+- Skip sprints whose details fail to load instead of failing the whole sprint dropdown.
+
+## [Jira reliability fixes] - 2026-11-05
+
+- Load all accessible projects and saved filters, including when Jira returns smaller pages.
+- Keep the Active Sprints project selector available when a search finds no projects.
+- Avoid empty issue searches before a saved filter is selected.
+- Honor the configured Jira site during OAuth sign-in and keep cached issues, teams, and project/filter selections separate by site and account.
+- Route Jira avatar and autocomplete URLs through the selected OAuth site. Send credentials only to trusted Jira destinations.
+- Limit concurrent issue icon downloads and retained icons to reduce request and memory pressure.
+- Trust system certificate authorities for company HTTPS inspection on supported runtimes.
+
 ## [Bug Triage Skill] - 2026-09-24
 
 - Update to Raycast API 2.5.0 for public bundled-skill support.

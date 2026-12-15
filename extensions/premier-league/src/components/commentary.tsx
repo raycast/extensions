@@ -6,6 +6,7 @@ import {
   convertISOToLocalTime,
   livePeriods,
   getMatchStatusIcon,
+  getMatchUrl,
 } from "../utils";
 
 const iconMap: Record<string, string> = {
@@ -122,7 +123,7 @@ export default function MatchCommentary(props: {
             <ActionPanel>
               {livePeriods.includes(fixture.period) && <RefreshMatch />}
               <Action.OpenInBrowser
-                url={`https://www.premierleague.com/en/match/${props.match.matchId}?tab=commentary`}
+                url={getMatchUrl(props.match.matchId, "commentary")}
               />
             </ActionPanel>
           }

@@ -1,5 +1,13 @@
 import { Color, Icon, type Image } from "@raycast/api";
-import type { ProbeLocation, DnsAnswer, HttpResult, MtrHop, MtrResult, TracerouteResult } from "../api/globalping";
+import type {
+  ProbeLocation,
+  DnsAnswer,
+  HttpResult,
+  MtrHop,
+  MtrResult,
+  TestResult,
+  TracerouteResult,
+} from "../api/globalping";
 
 // Probe labels
 
@@ -73,6 +81,39 @@ export function getHttpStatusColor(statusCode: number): Color {
   return Color.Red;
 }
 
+// Result status
+
+/**
+ * Labels a failed or offline probe result by its failure source; other statuses have no failure label.
+ */
+export function getResultFailureLabel(result: Pick<TestResult, "status" | "failureSource">): string | undefined {
+  if (result.status === "offline") {
+    return "Probe offline";
+  }
+
+  if (result.status !== "failed") {
+    return undefined;
+  }
+
+  switch (result.failureSource) {
+    case "target":
+      return "Target error";
+    case "resolver":
+      return "Resolver error";
+    case "internal":
+      return "Internal error";
+    default:
+      return "Error";
+  }
+}
+
+/**
+ * Formats a failure label and its message as a markdown block.
+ */
+export function formatFailureMarkdown(failureLabel: string, message: string): string {
+  return `**${failureLabel}**\n\n\`\`\`\n${message}\n\`\`\``;
+}
+
 // DNS type color
 
 /**
@@ -106,20 +147,28 @@ export function getDnsTypeColor(type: string): Color {
  */
 export function formatResultsAsMarkdownTable(
   target: string,
-  results: Array<{ probe: ProbeLocation; min?: number; max?: number; avg?: number; loss?: number }>,
+  results: Array<{
+    probe: ProbeLocation;
+    failureLabel?: string;
+    min?: number;
+    max?: number;
+    avg?: number;
+    loss?: number;
+  }>,
 ): string {
   if (results.length === 0) return "";
 
-  const header = `## Ping results: ${escapeMarkdownTableCell(target)}\n\n| Location | Network | Avg | Min | Max | Loss |\n|---|---|---|---|---|---|`;
+  const header = `## Ping results: ${escapeMarkdownTableCell(target)}\n\n| Location | Network | Avg | Min | Max | Loss | Failure |\n|---|---|---|---|---|---|---|`;
   const rows = results
     .map((r) => {
       const location = escapeMarkdownTableCell(formatProbeLabel(r.probe));
       const network = escapeMarkdownTableCell(r.probe.network);
+
       const avg = r.avg != null ? `${r.avg} ms` : "—";
       const min = r.min != null ? `${r.min} ms` : "—";
       const max = r.max != null ? `${r.max} ms` : "—";
       const loss = r.loss != null ? `${r.loss}%` : "—";
-      return `| ${location} | ${network} | ${avg} | ${min} | ${max} | ${loss} |`;
+      return `| ${location} | ${network} | ${avg} | ${min} | ${max} | ${loss} | ${r.failureLabel ?? "—"} |`;
     })
     .join("\n");
 
@@ -132,7 +181,7 @@ export function formatResultsAsMarkdownTable(
 export function formatDnsResultsAsMarkdownTable(
   target: string,
   queryType: string,
-  results: Array<{ probe: ProbeLocation; answers?: DnsAnswer[] }>,
+  results: Array<{ probe: ProbeLocation; failureLabel?: string; answers?: DnsAnswer[] }>,
 ): string {
   if (results.length === 0) return "";
 
@@ -141,6 +190,11 @@ export function formatDnsResultsAsMarkdownTable(
     .map((r) => {
       const location = escapeMarkdownTableCell(formatProbeLabel(r.probe));
       const network = escapeMarkdownTableCell(r.probe.network);
+
+      if (r.failureLabel !== undefined) {
+        return `| ${location} | ${network} | ${r.failureLabel} |`;
+      }
+
       const answers =
         r.answers && r.answers.length > 0 ? escapeMarkdownTableCell(r.answers.map((a) => a.value).join(", ")) : "—";
       return `| ${location} | ${network} | ${answers} |`;
@@ -156,9 +210,11 @@ export function formatDnsResultsAsMarkdownTable(
  * Formats one HTTP result as markdown for the detail export/copy action.
  */
 export function formatHttpResultAsMarkdown(target: string, label: string, result: HttpResult): string {
-  if (result.status === "failed" || result.status === "offline") {
+  const failureLabel = getResultFailureLabel(result);
+
+  if (failureLabel !== undefined) {
     const failureMessage = result.rawOutput?.trim() || "The probe could not complete the HTTP request.";
-    return `## HTTP failed: \`${target}\` — ${label}\n\n\`\`\`\n${failureMessage}\n\`\`\``;
+    return `## HTTP failed: \`${target}\` — ${label}\n\n${formatFailureMarkdown(failureLabel, failureMessage)}`;
   }
 
   if (result.status === "in-progress") {
@@ -173,22 +229,28 @@ export function formatHttpResultAsMarkdown(target: string, label: string, result
  */
 export function formatHttpResultsAsMarkdownTable(
   target: string,
-  results: Array<{ probe: ProbeLocation; statusCode?: number; timings?: HttpResult["timings"] }>,
+  results: Array<{
+    probe: ProbeLocation;
+    failureLabel?: string;
+    statusCode?: number;
+    timings?: HttpResult["timings"];
+  }>,
 ): string {
   if (results.length === 0) return "";
 
-  const header = `## HTTP results: ${escapeMarkdownTableCell(target)}\n\n| Location | Network | Status | Total | DNS | TLS | TCP | First Byte |\n|---|---|---|---|---|---|---|---|`;
+  const header = `## HTTP results: ${escapeMarkdownTableCell(target)}\n\n| Location | Network | Status | Total | DNS | TLS | TCP | First Byte | Failure |\n|---|---|---|---|---|---|---|---|---|`;
   const rows = results
     .map((r) => {
       const location = escapeMarkdownTableCell(formatProbeLabel(r.probe));
       const network = escapeMarkdownTableCell(r.probe.network);
+
       const status = r.statusCode ?? "—";
       const total = r.timings?.total != null ? `${r.timings.total}ms` : "—";
       const dns = r.timings?.dns != null ? `${r.timings.dns}ms` : "—";
       const tls = r.timings?.tls != null ? `${r.timings.tls}ms` : "—";
       const tcp = r.timings?.tcp != null ? `${r.timings.tcp}ms` : "—";
       const firstByte = r.timings?.firstByte != null ? `${r.timings.firstByte}ms` : "—";
-      return `| ${location} | ${network} | ${status} | ${total} | ${dns} | ${tls} | ${tcp} | ${firstByte} |`;
+      return `| ${location} | ${network} | ${status} | ${total} | ${dns} | ${tls} | ${tcp} | ${firstByte} | ${r.failureLabel ?? "—"} |`;
     })
     .join("\n");
 
@@ -202,12 +264,13 @@ export function formatHttpResultsAsMarkdownTable(
  */
 export function formatTracerouteResultAsMarkdown(target: string, label: string, result: TracerouteResult): string {
   const hops = result.hops ?? [];
+  const failureLabel = getResultFailureLabel(result);
 
   let content = `## Traceroute: \`${target}\` — ${escapeMarkdownTableCell(label)}\n\n`;
 
-  if (result.status === "failed" || result.status === "offline") {
+  if (failureLabel !== undefined) {
     const failureMessage = result.rawOutput?.trim() || "The probe could not complete the traceroute.";
-    return `${content}\`\`\`\n${failureMessage}\n\`\`\``;
+    return `${content}${formatFailureMarkdown(failureLabel, failureMessage)}`;
   }
 
   if (hops.length === 0) {
@@ -293,7 +356,7 @@ export function getMtrFallbackHost(hop?: MtrHop): string {
 /**
  * Formats optional numeric MTR values for markdown output.
  */
-function formatMtrValue(value: number | undefined): string {
+function formatMtrValue(value: number | null | undefined): string {
   return value != null ? String(value) : "—";
 }
 
@@ -302,12 +365,13 @@ function formatMtrValue(value: number | undefined): string {
  */
 export function formatMtrResultAsMarkdown(target: string, label: string, result: MtrResult): string {
   const hops = result.hops ?? [];
+  const failureLabel = getResultFailureLabel(result);
 
   let content = `## MTR: \`${target}\` — ${label}\n\n`;
 
-  if (result.status === "failed" || result.status === "offline") {
+  if (failureLabel !== undefined) {
     const failureMessage = result.rawOutput?.trim() || "The probe could not complete the MTR request.";
-    return `${content}\`\`\`\n${failureMessage}\n\`\`\``;
+    return `${content}${formatFailureMarkdown(failureLabel, failureMessage)}`;
   }
 
   if (hops.length === 0) {

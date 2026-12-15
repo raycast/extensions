@@ -2,13 +2,15 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "orion",
   "title": "Orion",
-  "description": "Manage your Orion Bookmarks, History, Tabs, and Reading list",
+  "description": "Search Orion browser tabs, bookmarks, history and reading list, switch profiles, and use a unified command bar with web search.",
   "icon": "orion-icon.png",
   "author": "plonq",
   "contributors": [
-    "erics118",
     "gianni_sanrochman",
     "ponyma"
+  ],
+  "pastContributors": [
+    "erics118"
   ],
   "categories": [
     "Web"
@@ -160,8 +162,8 @@
     "macOS"
   ],
   "overrides": {
-    "brace-expansion@1": "1.1.18",
-    "brace-expansion@2": "2.1.4",
-    "brace-expansion@5": "5.0.9"
+    "brace-expansion@1": "1.1.21",
+    "brace-expansion@2": "2.1.7",
+    "brace-expansion@5": "5.0.12"
   }
 }

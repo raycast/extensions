@@ -10,7 +10,8 @@ export function useSupportedLanguages(execute = true) {
   });
 
   return {
-    supportedLanguages: data ?? [],
+    supportedLanguages: data?.supportedLanguages ?? [],
+    supportedNativeLanguages: data?.supportedNativeLanguages ?? [],
     isLoading,
   };
 }

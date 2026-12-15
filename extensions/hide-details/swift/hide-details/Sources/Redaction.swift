@@ -61,7 +61,22 @@ func redactionRegions(boxes: [Box], imageWidth: Int, imageHeight: Int) throws ->
   }
 }
 
-func renderRedactions(image: CGImage, regions: [RedactionRegion], style: Style) throws -> CGImage {
+struct RedactionMask: Codable {
+  let kind: String
+  let box: Box
+}
+
+func renderMasks(image: CGImage, masks: [RedactionMask], style: Style, blurFaces: Bool) throws -> (image: CGImage, regionCount: Int) {
+  func regions(_ masks: [RedactionMask]) throws -> [RedactionRegion] {
+    try redactionRegions(boxes: masks.map(\.box), imageWidth: image.width, imageHeight: image.height)
+  }
+  let all = try regions(masks)
+  let faces = blurFaces ? try regions(masks.filter { $0.kind == "face" }) : []
+  let selectedStyle = blurFaces ? try regions(masks.filter { $0.kind != "face" }) : all
+  return (try renderRedactions(image: image, regions: selectedStyle, style: style, blurRegions: faces), all.count)
+}
+
+func renderRedactions(image: CGImage, regions: [RedactionRegion], style: Style, blurRegions: [RedactionRegion] = []) throws -> CGImage {
   let colorSpace = CGColorSpaceCreateDeviceRGB()
   func bitmap(width: Int, height: Int) throws -> CGContext {
     guard let context = CGContext(
@@ -76,7 +91,9 @@ func renderRedactions(image: CGImage, regions: [RedactionRegion], style: Style) 
   context.setBlendMode(.copy)
   context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
   let ciContext = CIContext()
-  for region in regions {
+  // Text masks follow face blur so an overlap keeps the selected text style.
+  let masks = blurRegions.map { ($0, Style.blur) } + regions.map { ($0, style) }
+  for (region, style) in masks {
     let checked = try RedactionRegion(box: region.box, imageWidth: image.width, imageHeight: image.height)
     guard checked == region else {
       throw RedactionError(message: "Redaction region exceeds the image. No image was published.")
@@ -146,6 +163,54 @@ func luhn(_ digits: String) -> Bool {
 }
 
 let secretExpression = try! NSRegularExpression(pattern: "(?:sk|rk)[_\\s]+(?:live|test)[_\\s]+(?:[A-Za-z]+[ \\t]+[0-9]{8,19}(?![0-9])|[A-Za-z0-9]+)|ghp[_\\s]+[A-Za-z0-9]{20,}|github[_\\s]+pat[_\\s]+[A-Za-z0-9_]+|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]+|eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}")
+
+private let passwordLabelExpression = try! NSRegularExpression(
+  pattern: "^\\s*(?:password|passwort|mot\\s+de\\s+passe|passwd|pwd)\\s*(?::\\s*|\\s+)(\\S.*)$",
+  options: [.caseInsensitive]
+)
+private let passwordLabelOnlyExpression = try! NSRegularExpression(
+  pattern: "^\\s*(?:password|passwort|mot\\s+de\\s+passe|passwd|pwd)\\s*:?\\s*$",
+  options: [.caseInsensitive]
+)
+
+func ocrReadingOrder(_ boxes: [CGRect]) -> [Int] {
+  let topToBottom = boxes.indices.sorted { boxes[$0].midY > boxes[$1].midY }
+  var rows: [[Int]] = []
+  for index in topToBottom {
+    if let anchor = rows.last?.first {
+      let tolerance = max(boxes[anchor].height, boxes[index].height) * 0.5
+      if boxes[anchor].midY - boxes[index].midY <= tolerance {
+        rows[rows.count - 1].append(index)
+        continue
+      }
+    }
+    rows.append([index])
+  }
+  return rows.flatMap { row in
+    row.sorted { boxes[$0].minX < boxes[$1].minX }
+  }
+}
+
+func passwordSecretFlags(_ lines: [String]) -> [Bool] {
+  var redactNextValue = false
+  return lines.map { text in
+    let range = NSRange(text.startIndex..., in: text)
+    if passwordLabelOnlyExpression.firstMatch(in: text, range: range) != nil {
+      redactNextValue = true
+      return false
+    }
+    if passwordLabelExpression.firstMatch(in: text, range: range) != nil {
+      redactNextValue = false
+      return true
+    }
+    let hasValue = !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    if redactNextValue, hasValue {
+      redactNextValue = false
+      return true
+    }
+    return false
+  }
+}
 
 struct NumericDetections {
   let hasCard: Bool
