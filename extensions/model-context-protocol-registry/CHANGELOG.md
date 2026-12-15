@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Peeve MCP Server] - 2026-12-15
+
+- Add Peeve to the official registry: work in Peeve, an AI customer support agent, from your AI assistant, as you and with your role. 116 tools. Hosted Streamable HTTP server at https://mcp.peeve.ai/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Peeve account is required; free to start.
+
 ## [Add VIDEO AI ME MCP Server] - 2026-12-15
 
 - Add VIDEO AI ME to the official registry: make AI video ads (scripts, voiceovers, AI actors with lip-sync, captions) and publish them to 15 social platforms or launch them as Meta ads from your AI assistant. Hosted Streamable HTTP server at https://videoai.me/api/v1/mcp with an API key sent as a Bearer token, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
