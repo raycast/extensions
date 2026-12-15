@@ -1,6 +1,6 @@
 # Typefully Changelog
 
-## [Clipboard Images] - {PR_MERGE_DATE}
+## [Clipboard Images] - 2026-12-15
 
 - Add Attach Image from Clipboard to New Draft, supporting screenshots, copied images, and image files on macOS and Windows.
 - Add an Images field to review, remove, or select up to four images, attached to the first post on each selected platform.
