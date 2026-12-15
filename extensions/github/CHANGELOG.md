@@ -1,5 +1,9 @@
 # GitHub Changelog
 
+## [GitHub Contributions Widget] - {PR_MERGE_DATE}
+
+- Add a pinnable **GitHub Contributions** widget displaying your contribution graph over 30 days, 90 days, 120 days, or a 52-week year, along with your current streak and an optional daily goal reference line.
+
 ## [My Pull Requests Widget Repository Filter] - 2026-12-15
 
 - The My Pull Requests widget respects Repository Filter Mode and Repository List, the same preferences the My Pull Requests command and menu bar already use.
