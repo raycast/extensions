@@ -10,6 +10,8 @@ Browse and play [SomaFM](https://somafm.com) internet radio stations directly fr
 
 ### 🚀 Quick Access
 
+- **SomaFM Player widget**: Play a station from Root Search or see the current song and stop a background VLC stream.
+- **SomaFM Favorites widget**: Use numbered shortcuts to play, switch or stop stations from Root Search.
 - **Menu Bar Access**: Always-visible menu bar icon shows your favorite stations
   - Click the 🎵 icon in your menu bar
   - Play any favorite station with one click
@@ -82,10 +84,10 @@ Browse and play [SomaFM](https://somafm.com) internet radio stations directly fr
 
 ## Installation
 
-1. Install [Raycast](https://www.raycast.com/) (macOS only)
+1. Install [Raycast](https://www.raycast.com/) on macOS (2.16 or later for widgets) and Node.js 24 for development
 2. Clone this repository
-3. Run `npm install && npm run build`
-4. Import the extension into Raycast
+3. With Raycast open, run `npm install && npm run dev` to load the extension
+4. Follow the widget setup steps below to add it to Root Search
 
 ## Recommended Media Players
 
@@ -97,6 +99,23 @@ For the best experience, install one of these media players:
 Without these, streams will open in Music.app or your default browser.
 
 ## Usage
+
+### Root Search widgets
+
+1. Run **Manage Widgets** in Raycast and add **SomaFM Player** and **SomaFM Favorites**. You can use either one on its own.
+2. Click the card or press Return to play your last station. If you have no history, the card offers a favorite or opens **Browse All Stations**.
+3. With the card selected, press `⌘K` to browse, switch to another favorite or recent station, or refresh.
+
+When VLC is playing in the background, the card shows station artwork and the current song. Click it or press Return to stop. You can also open the station's song history from `⌘K`. The widget checks for updates every 30 seconds while visible and every minute while hidden.
+
+**SomaFM Favorites** shows up to 12 stations in the order you starred them with `⌘.` in Browse. If you have no favorites, it shows recently played stations. Hover a station's icon for song details. With three or fewer stations, the song also appears beside the name.
+
+- Press `↑` from the first search result, then use `←` or `→` to select Favorites.
+- Press `⌘1` through `⌘9` to play a visible station, counting down each column. Select the red Stop icon or use the same shortcut again to stop background VLC.
+- Use `⌘⇧↓` and `⌘⇧↑` to change pages. Numbering starts over on each page.
+- From search results, `⌥⌘` plus a number counts across the entire widget row, including other widgets.
+
+Both widgets use your Audio Player preference. IINA, Music.app and browser playback stay under those players' control.
 
 ### Browse & Play
 
@@ -134,6 +153,7 @@ This extension is built with:
 src/
 ├── browse-stations.tsx # Main browse command
 ├── menu-bar-player.tsx # Menu bar extension
+├── widgets/            # Player and Favorites widgets
 ├── types/              # TypeScript interfaces
 ├── utils/              # API, player, and storage utilities
 └── hooks/              # React hooks for state management
