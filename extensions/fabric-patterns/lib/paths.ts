@@ -123,6 +123,24 @@ export function resolveFabricPath(
   return INTEL_FABRIC_PATHS.find(runnable) ?? configured;
 }
 
+/** The Fabric Path preference as typed or pasted; blank means the default, resolved the same way. */
+export function fabricPathFromPref(
+  raw: string | undefined,
+  home: string,
+  runnable: (path: string) => boolean,
+  arch: string = process.arch,
+): string {
+  return resolveFabricPath(pastedPath(raw, home) || DEFAULT_FABRIC_PATH, runnable, arch);
+}
+
+/** The Save Folder's Preferences default, and where a blank Save Folder saves. */
+export const DEFAULT_SAVE_FOLDER = "~/Documents/Fabric";
+
+/** The Save Folder preference as typed or pasted; blank means the default. */
+export function saveFolderFromPref(raw: string | undefined, home: string): string {
+  return pastedPath(raw, home) ?? pastedPath(DEFAULT_SAVE_FOLDER, home)!;
+}
+
 /** A path for display: the home folder as `~`, so a screenshot doesn't carry the user name. */
 export function tildify(path: string, home: string): string {
   const h = home.length > 1 ? home.replace(/\/+$/, "") : home;

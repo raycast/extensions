@@ -65,9 +65,11 @@
   "contributors": [
     "immint023",
     "mheidinger",
-    "j3lte",
     "0xdhrv",
     "chrismessina"
+  ],
+  "pastContributors": [
+    "j3lte"
   ],
   "categories": [
     "Developer Tools"

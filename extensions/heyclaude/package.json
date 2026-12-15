@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "type": "module",
   "title": "HeyClaude",
-  "description": "Search the HeyClaude registry of Claude agents, MCP servers, skills, hooks, rules, slash commands and statuslines, and copy install commands or configs.",
+  "description": "Search, copy, and install Claude agents, MCP servers, skills, hooks, rules, commands, guides, and statuslines from HeyClaude.",
   "icon": "icon.png",
   "author": "jsonbored",
   "platforms": [
@@ -19,7 +19,7 @@
     {
       "name": "search",
       "title": "Search HeyClaude",
-      "description": "Browse HeyClaude entries and copy install commands, configs, or full usable assets.",
+      "description": "Browse HeyClaude entries, install MCP servers in Claude Code, Codex, Cursor, or Antigravity, and copy configs or full usable assets.",
       "mode": "view",
       "keywords": [
         "claude",
@@ -44,7 +44,7 @@
     {
       "name": "search-mcp",
       "title": "Search MCP Servers",
-      "description": "Browse HeyClaude MCP servers and copy install or config details.",
+      "description": "Browse HeyClaude MCP servers, install them in major AI coding harnesses, and copy install or config details.",
       "mode": "view",
       "keywords": [
         "mcp",
@@ -204,24 +204,49 @@
       ]
     }
   ],
+  "tools": [
+    {
+      "name": "mention-entries",
+      "title": "Mention HeyClaude Entries",
+      "description": "Search HeyClaude agents, MCP servers, skills, hooks, rules, commands, guides, and statuslines to mention them in AI Chat. A mentioned entry adds its details, safety and privacy notes, and full asset to the message.",
+      "functionalities": [
+        "AI mention search"
+      ]
+    }
+  ],
+  "resourceProvider": "read-entry",
+  "ai": {
+    "instructions": "HeyClaude is a public, read-only directory of Claude and AI workflow resources. Link each entry you recommend to its heyclau.de page, state its safety and privacy notes before suggesting an install, and do not call an entry verified or first-party unless the registry says so.",
+    "mcp": {
+      "url": "https://heyclau.de/api/mcp"
+    }
+  },
+  "preferences": [
+    {
+      "name": "feedUrlOverride",
+      "title": "Feed URL Override",
+      "description": "Optional advanced feed URL for preview deployments or local ray develop smoke tests. Must end with /data/raycast-index.json.",
+      "type": "textfield",
+      "placeholder": "https://preview.example.com/data/raycast-index.json",
+      "required": false
+    }
+  ],
   "scripts": {
     "dev": "ray develop",
-    "test": "node --import tsx --test test/feed.test.ts",
-    "test:junit": "mkdir -p ../../reports/junit && node --import tsx --test --test-reporter=spec --test-reporter=junit --test-reporter-destination=stdout --test-reporter-destination=../../reports/junit/raycast.xml test/feed.test.ts",
+    "test": "node --import tsx --test test/feed.test.ts test/ai-mentions.test.ts",
+    "test:junit": "mkdir -p ../../reports/junit && node --import tsx --test --test-reporter=spec --test-reporter=junit --test-reporter-destination=stdout --test-reporter-destination=../../reports/junit/raycast.xml test/feed.test.ts test/ai-mentions.test.ts",
     "build": "ray build -e dist",
     "lint": "ray lint",
     "publish": "ray publish"
   },
   "dependencies": {
-    "@raycast/api": "1.104.18",
-    "@raycast/utils": "2.2.5"
+    "@raycast/api": "2.14.1",
+    "@raycast/utils": "2.3.3"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "2.1.1",
-    "tsx": "4.22.3",
+    "@raycast/eslint-config": "2.2.0",
+    "@types/node": "22.19.20",
+    "tsx": "4.23.15",
     "typescript": "6.0.3"
-  },
-  "overrides": {
-    "brace-expansion": "5.0.6"
   }
 }

@@ -11,6 +11,8 @@ HeyClaude is a curated, GitHub-native registry for Claude and AI workflow conten
 - Inspect entries with structured metadata for category, brand, source, trust, platform support, verification, and canonical URLs.
 - Copy full assets, install commands, config snippets, Markdown links, summaries, and brand domains.
 - Paste full assets directly into the focused app when that is the workflow you want.
+- Install MCP servers in Claude Code, Codex, Cursor, or Antigravity after reviewing the entry's safety and privacy notes and confirming the install.
+- Mention HeyClaude entries in Raycast AI Chat, or ask Raycast AI about the registry through HeyClaude's public MCP server.
 - Create Raycast Quicklinks for registry entries, category pages, jobs, feeds, and common HeyClaude pages.
 - Create Raycast Snippets from install commands and config snippets when an entry includes them.
 - Favorite useful entries and jobs, with local frecency sorting that keeps repeated workflows easier to reach.
@@ -34,13 +36,22 @@ HeyClaude is a curated, GitHub-native registry for Claude and AI workflow conten
 - `Submit New Content`: guided contribution form that opens reviewed submission URLs.
 - `Get Involved with HeyClaude`: newsletter, GitHub, contribution, jobs, API, feeds, and support links.
 
-## Read-Only by Design
+## Raycast AI
 
-The extension is intentionally read-only.
+- **Mentions**: in the AI Chat composer's `@` menu, choose HeyClaude and search the registry. A mentioned entry adds its details, trust, safety and privacy notes, and full asset to your message.
+- **Ask HeyClaude**: the extension declares HeyClaude's public, read-only MCP server (`https://heyclau.de/api/mcp`), so Raycast AI can search, compare, and explain registry entries and install guidance. Its tools only read the public registry.
 
-It does not request accounts, OAuth, GitHub tokens, API keys, local project-file access, or write access to your Claude/Cursor configuration. Contribution actions open browser URLs for reviewed HeyClaude submission flows. They do not create pull requests, forks, branches, or registry entries from Raycast.
+Raycast AI features need a Raycast plan that includes AI.
+
+## Read-Only by Default
+
+The extension reads the public registry and writes nothing outside Raycast's own cache and storage unless you confirm an action.
+
+It does not request accounts, OAuth, GitHub tokens, API keys, or local project-file access. The one local write is an MCP install you confirm: it runs the harness's own CLI (`claude mcp add-json`, `codex mcp add`) or adds the server to the harness's user config file (`~/.cursor/mcp.json`, Antigravity's `mcp_config.json`), backing up an existing file first. Contribution actions open browser URLs for reviewed HeyClaude submission flows. They do not create pull requests, forks, branches, or registry entries from Raycast.
 
 The extension can create Raycast-native Quicklinks and Snippets only when you explicitly trigger those Raycast actions.
+
+For config-file installs, HeyClaude uses an empty sidecar file to serialize writes. The lock is released if Raycast exits before the install completes.
 
 ## Submission Safety
 
@@ -52,6 +63,8 @@ The extension reads public HeyClaude data:
 
 - [Registry feed](https://heyclau.de/data/raycast-index.json)
 - Per-entry detail JSON under `https://heyclau.de/data/raycast/...`
+- [Registry search API](https://heyclau.de/api/registry/search) for typed searches and AI Chat mentions
+- [HeyClaude MCP server](https://heyclau.de/api/mcp), used only by Raycast AI when you ask HeyClaude
 - [Jobs API](https://heyclau.de/api/jobs?limit=100)
 
 Raycast `Cache` stores the latest successful registry feed, entry details, and jobs feed so the extension remains usable after a temporary network failure. Raycast `LocalStorage` stores your local favorites and local ranking signals. No analytics, accounts, tokens, or project-file data are used by the extension.

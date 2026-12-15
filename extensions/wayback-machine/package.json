@@ -6,12 +6,12 @@
   "icon": "wayback-icon.png",
   "author": "pernielsentikaer",
   "contributors": [
-    "j3lte",
     "chrismessina",
     "tofrankie"
   ],
   "pastContributors": [
-    "andreaselia"
+    "andreaselia",
+    "j3lte"
   ],
   "categories": [
     "Web",

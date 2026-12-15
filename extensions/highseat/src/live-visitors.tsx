@@ -1,8 +1,8 @@
 import { Color, environment, Icon, Keyboard, launchCommand, LaunchType, MenuBarExtra, open } from "@raycast/api"
 import { showFailureToast, useCachedPromise, useCachedState } from "@raycast/utils"
-import { findSelectedSite, getSiteIcon, SiteOverview } from "./components/site-picker"
-import { formatCount } from "./lib/format"
-import { api, APP_URL, cache, isConnected, LIVE_SITES_KEY } from "./lib/highseat"
+import { findSelectedSite, getSiteIcon, SiteLaunchContext, SiteOverview } from "./components/site-picker"
+import { formatChange, formatCount } from "./lib/format"
+import { api, APP_URL, cache, hasUsableConnection, LIVE_SITES_KEY } from "./lib/highseat"
 
 async function fetchOverviews(siteId: string | undefined) {
   const { data: sites } = await api.get("/sites/overview")
@@ -12,14 +12,16 @@ async function fetchOverviews(siteId: string | undefined) {
 
 /**
  * A menu bar command also runs in the background, so it never starts a sign-in on its own. Without
- * a connection it offers one, and the person opens the browser by choosing it.
+ * a connection, or with one whose refresh was refused, it offers one, and the person opens the
+ * browser by choosing it.
  */
-async function fetchLive(siteId: string | undefined) {
-  if (!(await isConnected())) return { connected: false as const }
+async function fetchLive(siteId: string | undefined, showAllSites: boolean) {
+  if (!(await hasUsableConnection())) return { connected: false as const }
 
-  // Opening the menu reads every site in one call. A background refresh reads only the menu bar's site.
+  // Opening the menu reads every site in one call, as does the total. A background refresh of one
+  // site reads only that site.
   const cached = cache.get(LIVE_SITES_KEY)
-  if (environment.launchType !== LaunchType.Background || !cached) return fetchOverviews(siteId)
+  if (showAllSites || environment.launchType !== LaunchType.Background || !cached) return fetchOverviews(siteId)
 
   const sites: SiteOverview[] = JSON.parse(cached)
   const site = findSelectedSite(sites, siteId)
@@ -34,9 +36,38 @@ async function fetchLive(siteId: string | undefined) {
   }
 }
 
+/** Every site's figures added up. A person who visits two sites counts once on each. */
+function getTotal(sites: SiteOverview[]) {
+  return {
+    online: sites.reduce((sum, site) => sum + site.online, 0),
+    visitors: sites.reduce((sum, site) => sum + site.visitors, 0),
+    previousVisitors: sites.reduce((sum, site) => sum + site.previousVisitors, 0),
+  }
+}
+
+/** A row's figures: visitors now, over 24 hours, and the change against the 24 hours before. */
+function formatFigures({
+  online,
+  visitors,
+  previousVisitors,
+}: Pick<SiteOverview, "online" | "visitors" | "previousVisitors">) {
+  const change = formatChange(visitors, previousVisitors)
+  return [`${formatCount(online)} now`, `${formatCount(visitors)} in 24 hours`, change].filter(Boolean).join(" · ")
+}
+
+async function openCommand(name: "view-sites" | "view-stats", context?: SiteLaunchContext) {
+  try {
+    await launchCommand({ name, type: LaunchType.UserInitiated, context })
+  } catch (error) {
+    await showFailureToast(error, { title: `Could not open ${name === "view-sites" ? "View Sites" : "View Stats"}` })
+  }
+}
+
 export default function LiveVisitors() {
   const [siteId, setSiteId] = useCachedState<string | undefined>("site-id", undefined)
-  const { data, isLoading } = useCachedPromise(fetchLive, [siteId])
+  // Kept apart from `site-id`, which the commands and widgets read, since they have no all-sites view.
+  const [showAllSites, setShowAllSites] = useCachedState("menu-bar-all-sites", false)
+  const { data, isLoading } = useCachedPromise(fetchLive, [siteId, showAllSites])
 
   if (data && !data.connected) {
     return (
@@ -45,50 +76,75 @@ export default function LiveVisitors() {
         isLoading={isLoading}
         tooltip="Highseat"
       >
-        <MenuBarExtra.Item
-          title="Connect Highseat"
-          onAction={async () => {
-            try {
-              await launchCommand({ name: "view-sites", type: LaunchType.UserInitiated })
-            } catch (error) {
-              await showFailureToast(error, { title: "Could not open View Sites" })
-            }
-          }}
-        />
+        <MenuBarExtra.Item title="Connect Highseat" onAction={() => openCommand("view-sites")} />
       </MenuBarExtra>
     )
   }
 
+  const sites = data?.sites ?? []
   const site = data?.site
+  const total = getTotal(sites)
+  const hasTotal = sites.length > 1
+  const showsTotal = showAllSites && hasTotal
+  const online = showsTotal ? total.online : site?.online
 
   return (
     <MenuBarExtra
       icon={{ source: "icon.png" }}
-      title={site && formatCount(site.online)}
-      tooltip={site ? `Visitors on ${site.name} right now` : "Highseat"}
+      title={online === undefined ? undefined : formatCount(online)}
+      tooltip={
+        showsTotal ? "Visitors on all your sites right now" : site ? `Visitors on ${site.name} right now` : "Highseat"
+      }
       isLoading={isLoading}
     >
-      {site && (
-        <MenuBarExtra.Section title={site.name}>
-          <MenuBarExtra.Item title={`${formatCount(site.online)} right now`} />
-          <MenuBarExtra.Item title={`${formatCount(site.visitors)} in the last 24 hours`} />
+      {showsTotal ? (
+        <MenuBarExtra.Section title="All Sites">
+          <MenuBarExtra.Item title="View Sites" icon={Icon.List} onAction={() => openCommand("view-sites")} />
           <MenuBarExtra.Item
             title="Open Dashboard"
             icon={Icon.Globe}
             shortcut={Keyboard.Shortcut.Common.Open}
-            onAction={() => open(`${APP_URL}/${site.domain}/realtime`)}
+            onAction={() => open(APP_URL)}
           />
         </MenuBarExtra.Section>
+      ) : (
+        site && (
+          <MenuBarExtra.Section title={site.name}>
+            <MenuBarExtra.Item
+              title="View Stats"
+              icon={Icon.LineChart}
+              onAction={() => openCommand("view-stats", { siteId: site.id })}
+            />
+            <MenuBarExtra.Item
+              title="Open Dashboard"
+              icon={Icon.Globe}
+              shortcut={Keyboard.Shortcut.Common.Open}
+              onAction={() => open(`${APP_URL}/${site.domain}/realtime`)}
+            />
+          </MenuBarExtra.Section>
+        )
       )}
-      <MenuBarExtra.Section title="All Sites">
-        {data?.sites.map(row => (
+      <MenuBarExtra.Section title="Show in Menu Bar">
+        {hasTotal && (
+          <MenuBarExtra.Item
+            icon={showsTotal ? Icon.Checkmark : Icon.Layers}
+            title="All Sites"
+            subtitle={formatFigures(total)}
+            tooltip="Every site added up"
+            onAction={() => setShowAllSites(true)}
+          />
+        )}
+        {sites.map(row => (
           <MenuBarExtra.Item
             key={row.id}
-            icon={getSiteIcon(row)}
+            // A menu item has no checked state, so the shown row trades its favicon for a check.
+            icon={!showsTotal && row.id === site?.id ? Icon.Checkmark : getSiteIcon(row)}
             title={row.name}
-            subtitle={`${formatCount(row.online)} now · ${formatCount(row.visitors)} in 24 hours`}
-            tooltip={`Show ${row.name} in the menu bar`}
-            onAction={() => setSiteId(row.id)}
+            subtitle={formatFigures(row)}
+            onAction={() => {
+              setShowAllSites(false)
+              setSiteId(row.id)
+            }}
           />
         ))}
       </MenuBarExtra.Section>

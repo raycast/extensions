@@ -160,3 +160,17 @@ export async function openURIinCursor(uri: string) {
 export function isValidHexColor(color: string): boolean {
   return /^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/.test(color);
 }
+
+const CURSOR_APP_NAMES = ["Grok Build", "Cursor"] as const;
+
+export function resolveCursorAppName(): string {
+  for (const name of CURSOR_APP_NAMES) {
+    if (
+      existsSync(`/Applications/${name}.app`) ||
+      (process.env.HOME && existsSync(`${process.env.HOME}/Applications/${name}.app`))
+    ) {
+      return name;
+    }
+  }
+  return "Cursor";
+}
