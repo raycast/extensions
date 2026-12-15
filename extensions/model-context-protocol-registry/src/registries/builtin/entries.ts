@@ -8,17 +8,17 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
-    name: "gold-standard-analytics",
-    title: "Gold Standard Analytics",
+    name: "thrivedesk",
+    title: "ThriveDesk",
     description:
-      "Quote, order and track analytical lab testing, read results and verify certificates of analysis. Official server run by Gold Standard Analytics. Hosted Streamable HTTP server at https://www.goldstandardanalytics.com/api/mcp with OAuth sign-in; an mcp-remote fallback is configured for other clients.",
-    icon: "https://www.goldstandardanalytics.com/assets/icon-512.png",
-    homepage: "https://www.goldstandardanalytics.com/developers/docs/use-with-ai",
+      "Search, reply, tag, assign and report on ThriveDesk help desk conversations from your AI assistant. ThriveDesk is a help desk and shared inbox for small and growing teams. Official server run by ThriveDesk. Hosted Streamable HTTP server at https://mcp.thrivedesk.com with OAuth 2.1 sign-in (dynamic client registration), no API key; a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A ThriveDesk account on the Standard or Unlimited plan is required.",
+    icon: "https://raw.githubusercontent.com/thrivedesk/thrivedesk-mcp/main/assets/logo.png",
+    homepage: "https://help.thrivedesk.com/en/mcp",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote@0.18.1", "https://www.goldstandardanalytics.com/api/mcp"],
+      args: ["-y", "mcp-remote", "https://mcp.thrivedesk.com"],
     },
-    remoteUrl: "https://www.goldstandardanalytics.com/api/mcp",
+    remoteUrl: "https://mcp.thrivedesk.com",
   },
   {
     name: "staticbox",
