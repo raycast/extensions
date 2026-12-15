@@ -1,5 +1,13 @@
 # Bento Window Changelog
 
+## [Single-Pass Concurrent Tiling & Reliability] - {PR_MERGE_DATE}
+
+- **Single-pass concurrent Swift helper.** Collapsed the multi-process helper calls into a single `executeTile` invocation with per-PID concurrent AX probing, moving, and in-process readback — cutting core source lines by over 50% and roughly halving warm tiling latency
+- **Per-display toggle snapshots.** Snapshots are now keyed by stable display ID (`CGDirectDisplayID`, plus app name in Auto Tile), so tiling a second monitor never clobbers the first monitor's restore point
+- **More reliable matching & window filtering.** Upgraded CG↔AX window matching to exact minimum-weight maximum-cardinality matching with deterministic per-PID ID sorting (preventing same-bounds invisible overlay windows from flipping IDs), added per-app 0.4 s AX timeouts, native `AXFullScreen` and dialog/floating subrole filtering, narrow-portrait menubar correction, and readback-verified error handling for apps with minimum-width constraints (such as Chromium-based browsers)
+- **Lightweight HUD feedback.** Switched status messages to `showHUD` so global-hotkey invocations surface clear feedback (including partial failure and 10-window truncation counts), while keeping the actionable Accessibility settings toast when permission is missing
+- **5-window layout.** Updated the 5-window grid to a 4-column 50/50 split (`2×2` small tiles on the left, half-screen main tile on the right) to match the documented layout
+
 ## [Much Faster Tiling] - 2026-09-25
 
 - **Tiling is about 4× faster.** Every window read and move used to go through System Events via AppleScript, which handles one request at a time at roughly 30 ms each — ten windows took close to four seconds and visibly landed one by one. Windows are now read and moved by a small Swift helper that calls the Accessibility API directly, so the same nine-window grid goes from about 3.7 s to under 0.8 s, and restoring drops from 3.5 s to about 0.5 s. Nothing changes in how you use it or in the permissions it needs
@@ -7,7 +15,7 @@
 ## [No Pro Required & Portrait Grids] - 2026-09-13
 
 - **Works without a Raycast Pro subscription.** Bento Window used to depend on the Pro-gated Window Management API, which left every command unavailable on a free account. It now enumerates windows through CGWindowList and moves them through the Accessibility API instead, so anyone can use it. It needs Accessibility permission for Raycast — System Settings → Privacy & Security → Accessibility — and the first run offers a shortcut straight there if the permission is missing
-- **Portrait displays now get portrait grids.** The layouts were tuned for landscape screens, so two windows on a portrait display used to become two slivers side by side. Each layout is now measured against its own transpose and the better-fitting one wins: two windows stack, 6 becomes 3×2 instead of 2×3, and landscape screens keep the exact layouts they had
+- **Portrait displays now get portrait grids.** The layouts were tuned for landscape screens, so two windows on a portrait display used to become two slivers side by side. Each layout is now measured against its own transpose and the better-fitting one wins: two windows stack, 6 becomes 2×3 instead of 3×2, and landscape screens keep the exact layouts they had
 - **Fixed:** windows that cannot be resized or moved — fixed-size utility windows, dialogs, floating panels — no longer take a grid slot and leave a hole in it. They are now filtered out before the layout is picked, so the grid is built from the windows that can actually fill it
 - **Fixed:** Auto Tile no longer gives up on the first configured app that happens to have a window on screen. If every window of that app is fixed-size, it moves on to the next configured app; with no apps configured, it picks the frontmost window that can actually be tiled
 - **Fixed:** apps whose main window sits under an invisible overlay window with the very same bounds (Lark/Feishu draws its watermark that way) never moved: the overlay was picked as the target and silently ignored the resize. Only windows that can actually be resized and moved are considered when the target is located
