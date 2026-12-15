@@ -192,6 +192,57 @@ async function fetchWarframeStatImageIndex(): Promise<{
   return { byUniqueName, byName };
 }
 
+/** Component suffixes on market blueprint names (e.g. "Rhino Prime Neuroptics Blueprint"). */
+const BLUEPRINT_COMPONENT_SUFFIXES = [
+  "upper limb",
+  "lower limb",
+  "neuroptics",
+  "avionics",
+  "fuselage",
+  "engines",
+  "harness",
+  "systems",
+  "chassis",
+  "receiver",
+  "barrel",
+  "wings",
+  "stock",
+  "blade",
+  "handle",
+  "grip",
+  "string",
+].sort((a, b) => b.length - a.length);
+
+/** Strip a trailing " Blueprint" for display (keeps component names like Neuroptics). */
+export function marketDisplayName(name: string): string {
+  return (
+    name
+      .trim()
+      .replace(/\s+blueprint$/i, "")
+      .trim() || name
+  );
+}
+
+/**
+ * Market lists blueprints (e.g. "Rhino Prime Blueprint"); resolve the finished
+ * product name for image lookup (component BPs map to the parent item).
+ */
+export function craftedItemNameFromBlueprint(name: string): string | undefined {
+  const withoutBlueprint = marketDisplayName(name);
+  if (withoutBlueprint === name.trim()) {
+    return undefined;
+  }
+
+  const lower = withoutBlueprint.toLowerCase();
+  for (const suffix of BLUEPRINT_COMPONENT_SUFFIXES) {
+    if (lower.endsWith(` ${suffix}`)) {
+      return withoutBlueprint.slice(0, -(suffix.length + 1)).trim();
+    }
+  }
+
+  return withoutBlueprint;
+}
+
 function resolveImageName(
   item: { gameRef?: string; name: string },
   index: { byUniqueName: Map<string, string>; byName: Map<string, string> },
@@ -203,7 +254,26 @@ function resolveImageName(
     }
   }
 
-  return index.byName.get(item.name.trim().toLowerCase());
+  const exact = index.byName.get(item.name.trim().toLowerCase());
+  if (exact) {
+    return exact;
+  }
+
+  const crafted = craftedItemNameFromBlueprint(item.name);
+  if (crafted) {
+    const byCrafted = index.byName.get(crafted.toLowerCase());
+    if (byCrafted) {
+      return byCrafted;
+    }
+
+    // Prefer the finished product; fall back to the component name if indexed.
+    const withoutBlueprint = marketDisplayName(item.name);
+    if (withoutBlueprint.toLowerCase() !== crafted.toLowerCase()) {
+      return index.byName.get(withoutBlueprint.toLowerCase());
+    }
+  }
+
+  return undefined;
 }
 
 async function fetchMarketCatalog(): Promise<MarketItem[]> {

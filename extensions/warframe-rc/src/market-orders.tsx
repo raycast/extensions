@@ -5,6 +5,7 @@ import { itemImageSource } from "./lib/images";
 import {
   fetchMarketTopOrders,
   formatOrderStatus,
+  marketDisplayName,
   marketItemAccessories,
   marketItemSubtitle,
   marketItemUrl,
@@ -62,6 +63,8 @@ export function MarketOrders({ item }: { item: MarketItem }) {
   });
 
   const url = marketItemUrl(item.slug);
+  const displayName = marketDisplayName(item.name);
+  const isBlueprint = displayName !== item.name.trim();
   const sell = data?.sell ?? [];
   const buy = data?.buy ?? [];
   const lowestSell = sell[0]?.platinum;
@@ -70,7 +73,7 @@ export function MarketOrders({ item }: { item: MarketItem }) {
   return (
     <List
       isLoading={isLoading}
-      navigationTitle={item.name}
+      navigationTitle={displayName}
       searchBarPlaceholder="Filter orders…"
       actions={
         <ActionPanel>
@@ -90,12 +93,13 @@ export function MarketOrders({ item }: { item: MarketItem }) {
       ) : (
         <>
           <List.Item
-            title={item.name}
+            title={displayName}
             subtitle={marketItemSubtitle(item)}
             icon={itemImageSource(item)}
             accessories={[
               ...(typeof lowestSell === "number" ? [{ tag: { value: `Sell ${lowestSell}p`, color: "#C9A227" } }] : []),
               ...(typeof highestBuy === "number" ? [{ tag: { value: `Buy ${highestBuy}p`, color: "#4EA8DE" } }] : []),
+              ...(isBlueprint ? [{ tag: { value: "Blueprint", color: "#8E8E93" } }] : []),
               ...marketItemAccessories(item),
             ]}
             actions={

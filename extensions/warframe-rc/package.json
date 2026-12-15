@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "warframe-rc",
   "title": "Warframe",
-  "description": "Search the Warframe item database and warframe.market, check live world state, and look up unlock paths for quests, warframes, weapons, and gated content.",
+  "description": "Search Warframe items and warframe.market orders, check live fissures and world state, and look up unlock paths for quests and gated content.",
   "icon": "icon.png",
   "author": "sl0",
   "platforms": [
@@ -46,7 +46,7 @@
     {
       "name": "unlock-path",
       "title": "Unlock Path",
-      "subtitle": "Warframe · Experimental",
+      "subtitle": "Warframe",
       "description": "Search quests, warframes, weapons, and gated content, then see the ordered unlock path of quests, mastery, and junctions. Experimental curated checklist — verify against the in-game Codex.",
       "mode": "view",
       "keywords": [
@@ -91,20 +91,23 @@
     "build": "ray build",
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
-    "lint": "eslint \"src/**/*.{ts,tsx}\" && prettier --check \"src/**/*.{ts,tsx}\"",
+    "lint": "ray lint",
     "prepublishOnly": "echo \"\\n\\nIf you wanted to publish it to the Raycast Store, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
     "publish": "npx @raycast/api@latest publish"
   },
   "dependencies": {
-    "@raycast/api": "^1.93.0",
-    "@raycast/utils": "^1.19.1"
+    "@raycast/api": "^2.16.2",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "^1.0.11",
-    "@types/node": "^22.13.10",
-    "@types/react": "^19.0.10",
-    "eslint": "^8.57.1",
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
+    "eslint": "^9.39.5",
     "prettier": "^3.5.3",
     "typescript": "^5.8.2"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
   }
 }

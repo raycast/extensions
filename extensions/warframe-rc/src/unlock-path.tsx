@@ -164,7 +164,7 @@ function UnlockPathChecklist({
     <List
       isLoading={isLoadingImages}
       isShowingDetail
-      navigationTitle={`${node.name} · ${progressLabel(done, total)}`}
+      navigationTitle={node.name}
       searchBarPlaceholder="Filter path steps…"
     >
       <List.Section title="Checklist" subtitle={`${progressLabel(done, total)} complete`}>

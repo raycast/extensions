@@ -25,7 +25,7 @@ export default function Command() {
             </ActionPanel>
           }
         />
-      ) : (
+      ) : !data && isLoading ? null : (
         <>
           <List.Section title="Open World Cycles">
             {data?.cetus ? (

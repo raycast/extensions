@@ -2,20 +2,31 @@ import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
 import { cdnImageUrl, itemImageSource } from "./lib/images";
-import { marketItemAccessories, marketItemSubtitle, marketItemUrl, searchMarketItems } from "./lib/market";
+import {
+  marketDisplayName,
+  marketItemAccessories,
+  marketItemSubtitle,
+  marketItemUrl,
+  searchMarketItems,
+} from "./lib/market";
 import { MarketOrders } from "./market-orders";
 import type { MarketItem } from "./types";
 
 function MarketListItem({ item }: { item: MarketItem }) {
   const imageUrl = cdnImageUrl(item.imageName);
   const url = marketItemUrl(item.slug);
+  const title = marketDisplayName(item.name);
+  const isBlueprint = title !== item.name.trim();
 
   return (
     <List.Item
-      title={item.name}
+      title={title}
       subtitle={marketItemSubtitle(item)}
       icon={itemImageSource(item)}
-      accessories={marketItemAccessories(item)}
+      accessories={[
+        ...(isBlueprint ? [{ tag: { value: "Blueprint", color: "#8E8E93" } }] : []),
+        ...marketItemAccessories(item),
+      ]}
       actions={
         <ActionPanel>
           <Action.Push title="Show Orders" icon={Icon.List} target={<MarketOrders item={item} />} />

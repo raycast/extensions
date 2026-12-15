@@ -68,7 +68,7 @@ export default function Command() {
             </ActionPanel>
           }
         />
-      ) : grouped.every((group) => group.fissures.length === 0) ? (
+      ) : !isLoading && grouped.every((group) => group.fissures.length === 0) ? (
         <List.EmptyView icon={Icon.Tray} title="No active fissures" description="Try another filter or refresh." />
       ) : (
         grouped.map((group) => (
