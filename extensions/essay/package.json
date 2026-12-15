@@ -45,7 +45,7 @@
   ],
   "dependencies": {
     "@raycast/api": "^1.94.0",
-    "@raycast/utils": "^1.17.0",
+    "@raycast/utils": "^2.3.3",
     "axios": "^1.8.4",
     "dayjs": "^1.11.13",
     "lodash": "^4.17.23",
