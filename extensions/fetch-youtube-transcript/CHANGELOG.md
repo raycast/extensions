@@ -1,5 +1,11 @@
 # Fetch Youtube Transcript Changelog
 
+## [Set the yt-dlp path] - {PR_MERGE_DATE}
+
+### Added
+
+- Added a **yt-dlp Path** preference for installs that are not found automatically. Also look in the MacPorts and `~/.local/bin` locations.
+
 ## [2.1.0] - 2026-08-16
 
 ### Added

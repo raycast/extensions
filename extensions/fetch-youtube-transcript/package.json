@@ -135,6 +135,14 @@
   },
   "preferences": [
     {
+      "name": "ytDlpPath",
+      "type": "textfield",
+      "required": false,
+      "title": "yt-dlp Path",
+      "description": "Full path to the yt-dlp executable. Only needed if it is not found automatically.",
+      "placeholder": "/opt/homebrew/bin/yt-dlp"
+    },
+    {
       "name": "defaultDownloadFolder",
       "type": "directory",
       "required": false,
