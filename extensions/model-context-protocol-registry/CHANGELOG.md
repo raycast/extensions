@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add BeliefState] - {PR_MERGE_DATE}
+## [Add BeliefState] - 2026-12-15
 
 - Added BeliefState for stock research by ticker or company name, including SEC filings and dated investor theses.
 
