@@ -12,11 +12,13 @@ import { invoiceClientLabel } from "@/utils/labels";
 type DetailsInvoiceProps = {
   invoice: InvoiceObject;
   mutateInvoices: Mutate;
+  /** Only for a view pushed from another one. At the root Raycast shows the title of the command. */
+  navigationTitle?: string;
 };
 
 const fetchKsefStatus = (uuid: string) => ApiKsef.status({ uuid });
 
-export function DetailsInvoice({ invoice: listedInvoice, mutateInvoices }: DetailsInvoiceProps) {
+export function DetailsInvoice({ invoice: listedInvoice, mutateInvoices, navigationTitle }: DetailsInvoiceProps) {
   // The list may leave KSeF out, and it is only an addition here, so a failure stays silent.
   const asksKsef = isKsefKind(listedInvoice) && !listedInvoice.ksef_number;
   const {
@@ -91,7 +93,7 @@ ${invoiceClientLabel(invoice)}`;
     <Detail
       isLoading={isLoading}
       markdown={markdown}
-      navigationTitle={invoice?.number ?? "No Invoice Number"}
+      navigationTitle={navigationTitle}
       actions={<ActionsInvoice invoice={invoice} mutateInvoices={mutate} />}
       metadata={
         <Detail.Metadata>

@@ -104,7 +104,13 @@ export function ActionsKsef({ invoice, mutateInvoices }: ActionsKsefProps) {
   return (
     <ActionPanel.Section title="KSeF">
       {isInKsef(document) ? null : (
-        <Action title="Send to KSeF…" icon={Icon.Upload} shortcut={Shortcuts.SendToKsef} onAction={sendToKsef} />
+        <Action
+          title="Send to KSeF…"
+          icon={Icon.Upload}
+          style={Action.Style.Destructive}
+          shortcut={Shortcuts.SendToKsef}
+          onAction={sendToKsef}
+        />
       )}
       <Action title="Check KSeF Status" icon={Icon.MagnifyingGlass} onAction={checkStatus} />
       {document?.ksef_number ? (

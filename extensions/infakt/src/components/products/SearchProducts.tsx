@@ -1,23 +1,13 @@
 import { useState } from "react";
 
-import {
-  Action,
-  ActionPanel,
-  Alert,
-  Color,
-  Icon,
-  Keyboard,
-  LaunchType,
-  List,
-  confirmAlert,
-  launchCommand,
-} from "@raycast/api";
+import { Action, ActionPanel, Alert, Color, Icon, Keyboard, List, confirmAlert } from "@raycast/api";
 
 import { ApiProduct } from "@/api/product";
 import { UpdateProduct } from "@/components/products/UpdateProduct";
 import { Mutate } from "@/hooks/useEntities";
 import { useProducts } from "@/hooks/useProducts";
 import { ProductObject } from "@/types/product";
+import { openCommand } from "@/utils/commands";
 import { formatPrice } from "@/utils/formatters";
 import { matchesSearch } from "@/utils/labels";
 import { lineTotals, toPriceInput } from "@/utils/money";
@@ -112,9 +102,7 @@ function ProductListItem({ product, mutateProducts }: ProductListItemProps) {
               title="Create Product"
               icon={Icon.NewDocument}
               shortcut={Keyboard.Shortcut.Common.New}
-              onAction={async () => {
-                await launchCommand({ name: "create_product", type: LaunchType.UserInitiated });
-              }}
+              onAction={() => openCommand("create_product")}
             />
             <Action.Push
               title="Edit Product"

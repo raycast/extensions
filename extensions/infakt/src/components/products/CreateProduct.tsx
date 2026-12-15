@@ -1,8 +1,7 @@
-import { LaunchType, launchCommand } from "@raycast/api";
-
 import { ApiProduct } from "@/api/product";
 import { ProductForm } from "@/components/products/ProductForm";
 import { ProductFormValues } from "@/types/product";
+import { openListAfterSaving } from "@/utils/commands";
 import { withToast } from "@/utils/toast";
 
 type Props = {
@@ -24,7 +23,7 @@ export function CreateProduct({ draftValues }: Props) {
           () => ApiProduct.create(payload),
         );
 
-        if (isCreated) await launchCommand({ name: "search_products", type: LaunchType.UserInitiated });
+        if (isCreated) await openListAfterSaving("search_products", "The product was created");
       }}
     />
   );

@@ -89,11 +89,24 @@ export function fetchPage<T>(path: string, filters: Record<string, string> = {})
   };
 }
 
-/** inFakt accepted the task, but its result is not known yet. Repeating it could create a second document. */
+/** inFakt may have carried the request out, but did not confirm it. Repeating it could create a second document. */
 export class PendingTaskError extends Error {
   constructor(message = "Check the result in inFakt before trying again") {
     super(message);
     this.name = "PendingTaskError";
+  }
+}
+
+/**
+ * Sends a request that must not be repeated blindly. Without a clear answer inFakt may have carried it out,
+ * so only a refusal counts as a failure.
+ */
+export async function postOnce<T>(path: string, body?: object, unknownOutcome?: string): Promise<T> {
+  try {
+    return await apiRequest<T>(path, { method: "POST", body });
+  } catch (error) {
+    if (error instanceof ResponseError && error.status < 500) throw error;
+    throw new PendingTaskError(unknownOutcome);
   }
 }
 
@@ -109,7 +122,7 @@ export async function runInvoiceTask(
   { pollInterval = 1000, timeout = 60_000 }: TaskOptions = {},
 ) {
   const deadline = Date.now() + timeout;
-  const task = await apiRequest<Body>(path, { method: "POST", body });
+  const task = await postOnce<Body>(path, body);
   const reference = task.invoice_task_reference_number;
   if (!reference) throw new PendingTaskError();
 

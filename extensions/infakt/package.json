@@ -307,7 +307,6 @@
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
-    "publish": "npx @raycast/api@latest publish",
-    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./tests/setup.mjs --test \"tests/*.test.ts\""
+    "publish": "npx @raycast/api@latest publish"
   }
 }

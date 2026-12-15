@@ -16,7 +16,7 @@ export const ApiPaths = {
   vat_exemptions_selected: "/vat_exemptions/selected.json",
 };
 
-const { xApiKey } = getPreferenceValues<{ xApiKey: string }>();
+const { xApiKey } = getPreferenceValues<Preferences>();
 
 export const ApiHeaders = {
   "X-inFakt-ApiKey": xApiKey,

@@ -82,9 +82,13 @@ export function ClientForm({ submitTitle, onSubmit, client, draftValues, isNeste
         <Form.TextField title="Company Name" placeholder="Enter name of company" {...itemProps.company_name} />
       ) : null}
 
-      {identityFields.includes("first_name") ? <Form.TextField title="First Name" {...itemProps.first_name} /> : null}
+      {identityFields.includes("first_name") ? (
+        <Form.TextField title="First Name" placeholder="Jan" {...itemProps.first_name} />
+      ) : null}
 
-      {identityFields.includes("last_name") ? <Form.TextField title="Last Name" {...itemProps.last_name} /> : null}
+      {identityFields.includes("last_name") ? (
+        <Form.TextField title="Last Name" placeholder="Kowalski" {...itemProps.last_name} />
+      ) : null}
 
       {identityFields.includes("nip") ? (
         <Form.TextField title="Tax Number (NIP)" placeholder="1176224556" {...itemProps.nip} />
@@ -92,15 +96,15 @@ export function ClientForm({ submitTitle, onSubmit, client, draftValues, isNeste
 
       <Form.Separator />
 
-      <Form.TextField title="Street" {...itemProps.street} />
+      <Form.TextField title="Street" placeholder="Marszałkowska" {...itemProps.street} />
 
-      <Form.TextField title="Street Number" {...itemProps.street_number} />
+      <Form.TextField title="Street Number" placeholder="10" {...itemProps.street_number} />
 
-      <Form.TextField title="Flat Number" {...itemProps.flat_number} />
+      <Form.TextField title="Flat Number" placeholder="5" {...itemProps.flat_number} />
 
       <Form.TextField title="Postal Code" placeholder="00-000" {...itemProps.postal_code} />
 
-      <Form.TextField title="City" {...itemProps.city} />
+      <Form.TextField title="City" placeholder="Warszawa" {...itemProps.city} />
 
       <Form.Dropdown title="Country" {...itemProps.country}>
         {values.country ? null : <Form.Dropdown.Item value="" title="Select Country" />}
@@ -118,7 +122,7 @@ export function ClientForm({ submitTitle, onSubmit, client, draftValues, isNeste
         {...itemProps.email}
       />
 
-      <Form.TextField title="Phone Number" {...itemProps.phone_number} />
+      <Form.TextField title="Phone Number" placeholder="600 700 800" {...itemProps.phone_number} />
 
       <Form.Separator />
 

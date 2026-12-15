@@ -14,7 +14,3 @@
 ## KSeF
 
 To send invoices to KSeF, first connect your account to KSeF in the inFakt web app. An invoice sent to KSeF cannot be edited or deleted, only corrected.
-
-## Development
-
-`npm run dev` connects to the [inFakt sandbox](https://konto.sandbox-infakt.pl/rejestracja) instead of a real account, so it needs an API key generated there. The version from the Store always uses the real one.

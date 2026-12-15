@@ -1,7 +1,7 @@
 import { addDays, differenceInCalendarDays, isSameDay, startOfToday } from "date-fns";
 import { Fragment, useEffect, useRef, useState } from "react";
 
-import { Action, ActionPanel, Form, Icon, LaunchType, launchCommand } from "@raycast/api";
+import { Action, ActionPanel, Form, Icon } from "@raycast/api";
 import { FormValidation, useForm } from "@raycast/utils";
 
 import { CreateClient } from "@/components/clients/CreateClient";
@@ -13,6 +13,7 @@ import { ClientObject } from "@/types/client";
 import { InvoiceFormValues, InvoiceObject, InvoicePayload } from "@/types/invoice";
 import { VatExemptionObject } from "@/types/vat_exemption";
 import { currencies, invoiceKinds, paymentMethods, saleTypes, vatExchangeDateKinds } from "@/utils";
+import { openCommand } from "@/utils/commands";
 import { formatPrice } from "@/utils/formatters";
 import {
   buildInvoice,
@@ -289,13 +290,7 @@ export function InvoiceForm({ submitTitle, onSubmit, invoice, template, client, 
               icon={Icon.AddPerson}
               target={<CreateClient forInvoice={{ mutateClients: clientsMutate, onCreated: selectNewClient }} />}
             />
-            <Action
-              title="Create New Product"
-              icon={Icon.NewDocument}
-              onAction={async () => {
-                await launchCommand({ name: "create_product", type: LaunchType.UserInitiated });
-              }}
-            />
+            <Action title="Create New Product" icon={Icon.NewDocument} onAction={() => openCommand("create_product")} />
             <Action
               title="Add Product"
               icon={Icon.PlusCircle}

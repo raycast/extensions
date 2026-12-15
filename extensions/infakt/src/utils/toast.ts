@@ -26,7 +26,7 @@ export async function withToast<T>(
     return true;
   } catch (error) {
     toast.style = Toast.Style.Failure;
-    toast.title = error instanceof PendingTaskError ? "inFakt is still processing the request" : failure;
+    toast.title = error instanceof PendingTaskError ? "inFakt did not confirm the result" : failure;
     toast.message = error instanceof Error ? error.message : undefined;
     return false;
   }

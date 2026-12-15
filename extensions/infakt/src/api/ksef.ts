@@ -1,4 +1,4 @@
-import { PendingTaskError, ResponseError, apiRequest } from "@/api/request";
+import { ResponseError, apiRequest, postOnce } from "@/api/request";
 import type { InvoiceObject } from "@/types/invoice";
 import type { KsefDocument } from "@/types/ksef";
 
@@ -22,15 +22,11 @@ export const ApiKsef = {
   },
   /** Queues the invoice for KSeF, which cannot be undone. The KSeF number comes later, with `status`. */
   async send(invoice: InvoiceRef): Promise<KsefDocument> {
-    let document: KsefDocument;
-    try {
-      document = await apiRequest<KsefDocument>(`${documentPath(invoice)}/send.json`, { method: "POST" });
-    } catch (error) {
-      if (error instanceof ResponseError && error.status < 500) throw error;
-      // Without a clear answer the invoice may be in KSeF already, so this is not a failure to repeat.
-      throw new PendingTaskError("The invoice may already be on its way. Check its KSeF status before trying again");
-    }
-
+    const document = await postOnce<KsefDocument>(
+      `${documentPath(invoice)}/send.json`,
+      undefined,
+      "The invoice may already be on its way. Check its KSeF status before trying again",
+    );
     if (document.status === "rejected" || document.status === "error") {
       throw new Error(document.status_description || "inFakt cannot send this invoice to KSeF");
     }

@@ -1,10 +1,11 @@
-import { Form, LaunchType, launchCommand, useNavigation } from "@raycast/api";
+import { Form, useNavigation } from "@raycast/api";
 
 import { ApiInvoice } from "@/api/invoice";
 import { InvoiceForm } from "@/components/invoices/InvoiceForm";
 import { Mutate } from "@/hooks/useEntities";
 import { ClientObject } from "@/types/client";
 import { InvoiceObject } from "@/types/invoice";
+import { openListAfterSaving } from "@/utils/commands";
 import { withToast } from "@/utils/toast";
 
 type Props = {
@@ -39,7 +40,7 @@ export function CreateInvoice({ draftValues, client, similarTo }: Props) {
         if (!isCreated) return;
 
         if (similarTo) pop();
-        else await launchCommand({ name: "search_invoices", type: LaunchType.UserInitiated });
+        else await openListAfterSaving("search_invoices", "The invoice was created");
       }}
     />
   );

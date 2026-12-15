@@ -98,7 +98,7 @@ export function MailInvoice({ invoice, mutateInvoices }: Props) {
         ))}
       </Form.Dropdown>
 
-      <Form.TextField autoFocus title="Recipient" {...itemProps.recipient} />
+      <Form.TextField autoFocus title="Recipient" placeholder="name@example.com" {...itemProps.recipient} />
 
       <Form.Checkbox label="Send Copy" {...itemProps.send_copy} />
     </Form>

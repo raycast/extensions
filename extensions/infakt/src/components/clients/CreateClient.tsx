@@ -1,9 +1,10 @@
-import { Form, LaunchType, launchCommand, useNavigation } from "@raycast/api";
+import { Form, useNavigation } from "@raycast/api";
 
 import { ApiClient } from "@/api/client";
 import { ClientForm } from "@/components/clients/ClientForm";
 import { Mutate } from "@/hooks/useEntities";
 import { ClientObject } from "@/types/client";
+import { openListAfterSaving } from "@/utils/commands";
 import { withToast } from "@/utils/toast";
 
 type Props = {
@@ -35,7 +36,7 @@ export function CreateClient({ draftValues, forInvoice }: Props) {
         if (!isCreated) return;
 
         if (forInvoice) pop();
-        else await launchCommand({ name: "search_clients", type: LaunchType.UserInitiated });
+        else await openListAfterSaving("search_clients", "The client was created");
       }}
     />
   );

@@ -10,9 +10,7 @@ import {
   Color,
   Icon,
   Keyboard,
-  LaunchType,
   confirmAlert,
-  launchCommand,
   open,
   showInFinder,
   useNavigation,
@@ -26,6 +24,7 @@ import { MailInvoice } from "@/components/invoices/MailInvoice";
 import { UpdateInvoice } from "@/components/invoices/UpdateInvoice";
 import { Mutate } from "@/hooks/useEntities";
 import { InvoiceObject } from "@/types/invoice";
+import { openCommand } from "@/utils/commands";
 import { invoiceFileName, saveFile } from "@/utils/files";
 import { isInKsef, ksefDocumentOf } from "@/utils/ksef";
 import { toPriceInput } from "@/utils/money";
@@ -148,7 +147,13 @@ export function ActionsInvoice({ invoice, mutateInvoices }: ActionsInvoiceProps)
         <Action.Push
           title="Show Details"
           icon={Icon.AppWindowSidebarRight}
-          target={<DetailsInvoice invoice={invoice} mutateInvoices={mutateInvoices} />}
+          target={
+            <DetailsInvoice
+              invoice={invoice}
+              mutateInvoices={mutateInvoices}
+              navigationTitle={invoice.number ?? "No Invoice Number"}
+            />
+          }
         />
       </ActionPanel.Section>
       <ActionPanel.Section>
@@ -202,9 +207,7 @@ export function ActionsInvoice({ invoice, mutateInvoices }: ActionsInvoiceProps)
           title="Create Invoice"
           icon={Icon.NewDocument}
           shortcut={Keyboard.Shortcut.Common.New}
-          onAction={async () => {
-            await launchCommand({ name: "create_invoice", type: LaunchType.UserInitiated });
-          }}
+          onAction={() => openCommand("create_invoice")}
         />
         {isSupportedByForm ? (
           <Action.Push

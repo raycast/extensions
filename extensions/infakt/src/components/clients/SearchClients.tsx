@@ -1,17 +1,6 @@
 import { useState } from "react";
 
-import {
-  Action,
-  ActionPanel,
-  Alert,
-  Color,
-  Icon,
-  Keyboard,
-  LaunchType,
-  List,
-  confirmAlert,
-  launchCommand,
-} from "@raycast/api";
+import { Action, ActionPanel, Alert, Color, Icon, Keyboard, List, confirmAlert } from "@raycast/api";
 
 import { ApiClient } from "@/api/client";
 import { UpdateClient } from "@/components/clients/UpdateClient";
@@ -19,6 +8,7 @@ import { CreateInvoice } from "@/components/invoices/CreateInvoice";
 import { useClients } from "@/hooks/useClients";
 import { Mutate } from "@/hooks/useEntities";
 import { ClientObject } from "@/types/client";
+import { openCommand } from "@/utils/commands";
 import { clientLabel, matchesSearch } from "@/utils/labels";
 import { Shortcuts } from "@/utils/shortcuts";
 import { withToast } from "@/utils/toast";
@@ -116,9 +106,7 @@ function ClientListItem({ client, mutateClients }: ClientListItemProps) {
               title="Create Client"
               icon={Icon.AddPerson}
               shortcut={Keyboard.Shortcut.Common.New}
-              onAction={async () => {
-                await launchCommand({ name: "create_client", type: LaunchType.UserInitiated });
-              }}
+              onAction={() => openCommand("create_client")}
             />
             <Action.Push
               title="Edit Client"
