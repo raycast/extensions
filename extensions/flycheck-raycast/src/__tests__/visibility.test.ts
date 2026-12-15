@@ -38,6 +38,8 @@ describe("formatVisibility", () => {
   test("ignores visibility in a later forecast", () => {
     const egll = "EGLL 150050Z 22008KT 0800 FG OVC002 08/07 Q1021 BECMG 9999";
     expect(formatVisibility({ miles: 0.5, meters: 800 }, egll)).toBe("800 m");
+    const egllNdv = "EGLL 150050Z 22008KT 0800NDV FG OVC002 08/07 Q1021 BECMG 18010KT 9999";
+    expect(formatVisibility({ miles: 0.5, meters: 800 }, egllNdv)).toBe("800 m");
     const kjfk = "KJFK 150051Z 25010KT 1 1/2SM BR OVC005 06/05 A2990 RMK AO2 TEMPO 10SM";
     expect(formatVisibility({ miles: 1.5, meters: 2414 }, kjfk)).toBe("1.5 mi");
   });
