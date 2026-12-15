@@ -99,8 +99,3 @@ preferences in Raycast.
   monthly (`1mo`) user limit from the gateway.
 - **Budget unavailable** — check that your proxy supports `/user/info` and your key can read its owner's budget.
 - **Cached budget** — an expired budget refresh failed or is still in progress. Use **Refresh** to retry immediately.
-
-## Development
-
-Run `npm run dev` to load the extension into Raycast. Validate with `npm test`, `npm run lint`, and
-`npm run build`. Tests cover cache expiry, credential changes, refresh intervals, and budget calculations.
