@@ -1,6 +1,6 @@
 # Amplenote Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-15
 
 - Search notes by title and content, preview them, and filter or highlight by tag.
 - Browse, complete, dismiss, and flag tasks across task domains.
