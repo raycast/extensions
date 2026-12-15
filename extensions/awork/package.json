@@ -36,6 +36,27 @@
       "mode": "view"
     },
     {
+      "name": "newTasks",
+      "title": "New Tasks",
+      "subtitle": "awork",
+      "description": "Search open tasks assigned to you in the last seven days",
+      "mode": "view"
+    },
+    {
+      "name": "myTasks",
+      "title": "My Tasks",
+      "subtitle": "awork",
+      "description": "Search open tasks assigned to you",
+      "mode": "view"
+    },
+    {
+      "name": "privateTasks",
+      "title": "Private Tasks",
+      "subtitle": "awork",
+      "description": "Search your open private tasks",
+      "mode": "view"
+    },
+    {
       "name": "logTime",
       "title": "Log Time",
       "subtitle": "awork",
@@ -61,6 +82,154 @@
           "type": "text",
           "placeholder": "Prompt (optional)",
           "required": false
+        }
+      ]
+    }
+  ],
+  "widgets": [
+    {
+      "name": "tracked-time-today",
+      "title": "Tracked Time Today",
+      "description": "See today's tracked time and progress toward your daily goal.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "workDayHours",
+          "title": "Daily Goal",
+          "description": "Hours per workday, from 0.5 to 24. Defaults to 8 hours.",
+          "type": "textfield",
+          "required": false,
+          "default": "8",
+          "placeholder": "8"
+        }
+      ]
+    },
+    {
+      "name": "task-count",
+      "title": "Task Count",
+      "description": "See your new, assigned, and private tasks at a glance.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "taskView",
+          "title": "Task View",
+          "description": "Choose which open tasks to count.",
+          "type": "dropdown",
+          "required": false,
+          "default": "all",
+          "data": [
+            {
+              "title": "All Counts",
+              "value": "all"
+            },
+            {
+              "title": "New Tasks",
+              "value": "new"
+            },
+            {
+              "title": "My Tasks",
+              "value": "my-tasks"
+            },
+            {
+              "title": "Private Tasks",
+              "value": "private"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "recent-projects-and-tasks",
+      "title": "Recent Projects and Tasks",
+      "description": "Open recent projects and tasks or log time on them.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "show",
+          "title": "Show",
+          "description": "Choose the kinds of items to display.",
+          "type": "dropdown",
+          "required": false,
+          "default": "both",
+          "data": [
+            {
+              "title": "Projects and Tasks",
+              "value": "both"
+            },
+            {
+              "title": "Projects",
+              "value": "projects"
+            },
+            {
+              "title": "Tasks",
+              "value": "tasks"
+            }
+          ]
+        },
+        {
+          "name": "itemCount",
+          "title": "Number of Items",
+          "description": "Maximum number of items across all pages.",
+          "type": "dropdown",
+          "required": false,
+          "default": "6",
+          "data": [
+            {
+              "title": "6",
+              "value": "6"
+            },
+            {
+              "title": "3",
+              "value": "3"
+            },
+            {
+              "title": "9",
+              "value": "9"
+            },
+            {
+              "title": "12",
+              "value": "12"
+            }
+          ]
+        },
+        {
+          "name": "activitySource",
+          "title": "Activity Source",
+          "description": "Use your time entries, your activity in Raycast, or changes by anyone in awork.",
+          "type": "dropdown",
+          "required": false,
+          "default": "tracked",
+          "data": [
+            {
+              "title": "Recently Tracked",
+              "value": "tracked"
+            },
+            {
+              "title": "Recently Used",
+              "value": "used"
+            },
+            {
+              "title": "Recently Updated",
+              "value": "updated"
+            }
+          ]
+        },
+        {
+          "name": "includeCompleted",
+          "type": "checkbox",
+          "title": "Filters",
+          "label": "Include Completed Tasks",
+          "description": "Show tasks marked as done.",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "includeClosed",
+          "type": "checkbox",
+          "label": "Include Closed Projects",
+          "description": "Show closed projects and their tasks.",
+          "required": false,
+          "default": false
         }
       ]
     }
@@ -148,24 +317,24 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.14.0",
+    "@raycast/api": "^2.16.2",
     "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
-    "@jest/globals": "30.4.1",
+    "@jest/globals": "30.5.2",
     "@raycast/eslint-config": "^2.2.0",
     "@types/jest": "^30.0.0",
-    "@types/node": "^24.13.3",
-    "@types/react": "^19.2.18",
-    "@typescript-eslint/parser": "^8.67.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "@typescript-eslint/parser": "^8.75.0",
     "eslint": "^9.39.5",
     "eslint-plugin-import": "^2.32.0",
-    "globals": "^17.11.0",
-    "jest": "^29.7.0",
-    "prettier": "^3.9.6",
-    "react": "^19.2.8",
-    "ts-jest": "^29.4.12",
+    "globals": "^17.15.0",
+    "jest": "^30.5.2",
+    "prettier": "^3.10.2",
+    "react": "^19.3.1",
+    "ts-jest": "^29.4.15",
     "typescript": "^5.9.3"
   },
   "scripts": {
