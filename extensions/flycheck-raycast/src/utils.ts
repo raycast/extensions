@@ -23,12 +23,13 @@ export function formatVisibility(visibility?: Visibility, rawMetar?: string): st
 
   const miles = visibility?.miles;
   const meters = visibility?.meters;
-  // Without the decoded text, the raw METAR shows which unit the station used:
+  // Without the decoded text, the raw METAR shows which unit the station used.
+  // Only read the visibility group right after the wind, so trend groups like "BECMG 9999" are ignored:
   // "9999" or CAVOK is 10 km or more, "4000" is meters, "10SM" is statute miles
-  const report = ` ${rawMetar?.split(" RMK")[0] ?? ""} `;
-  if (/\s(9999|CAVOK)\s/.test(report)) return "Greater than 10,000 meters";
-  if (miles != null && /\dSM\s/.test(report)) return `${miles} mi`;
-  if (meters != null && /\s\d{4}\s/.test(report)) return `${meters} m`;
+  const group = rawMetar?.match(/(?:KT|MPS)\s+(?:\d{3}V\d{3}\s+)?(CAVOK|\d{4}|(?:\d+\s)?\S*SM)\b/)?.[1];
+  if (group === "9999" || group === "CAVOK") return "Greater than 10,000 meters";
+  if (group?.endsWith("SM") && miles != null) return `${miles} mi`;
+  if (group && /^\d{4}$/.test(group) && meters != null) return `${meters} m`;
   if (miles != null && meters != null) return `${miles} mi (${meters} m)`;
   if (miles != null) return `${miles} mi`;
   if (meters != null) return `${meters} m`;
