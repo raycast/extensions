@@ -1,5 +1,5 @@
 import { Icon, launchCommand, LaunchType, MenuBarExtra, open } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { setHabitCompleted, setBackgroundToken, updateTask } from "./api";
 import { formatDayKey, formatTime } from "./dates";
 import { withEmoji } from "./emojis";
@@ -20,7 +20,53 @@ async function fetchMenuBarData() {
 }
 
 async function launch(name: string) {
-  await launchCommand({ name, type: LaunchType.UserInitiated });
+  try {
+    await launchCommand({ name, type: LaunchType.UserInitiated });
+  } catch (error) {
+    await showFailureToast(error, { title: "Could not open the command" });
+  }
+}
+
+type MenuEntry = {
+  hint?: string;
+  id: string;
+  subtitle?: string;
+  title: string;
+};
+
+function addToDuplicates(
+  entries: MenuEntry[],
+  getAddition: (entry: MenuEntry, position: number) => string | undefined,
+) {
+  const positions = new Map<string, number>();
+  const counts = new Map<string, number>();
+
+  for (const entry of entries) {
+    const label = `${entry.title}\n${entry.subtitle ?? ""}`;
+
+    counts.set(label, (counts.get(label) ?? 0) + 1);
+  }
+
+  return entries.map((entry) => {
+    const label = `${entry.title}\n${entry.subtitle ?? ""}`;
+    const position = positions.get(label) ?? 0;
+
+    positions.set(label, position + 1);
+
+    const addition = (counts.get(label) ?? 0) > 1 ? getAddition(entry, position) : undefined;
+
+    return addition ? { ...entry, subtitle: [entry.subtitle, addition].filter(Boolean).join(" · ") } : entry;
+  });
+}
+
+function getDistinctSubtitles(entries: MenuEntry[]) {
+  const entriesWithHints = addToDuplicates(entries, (entry) => entry.hint);
+
+  const distinctEntries = addToDuplicates(entriesWithHints, (_entry, position) =>
+    position ? String(position + 1) : undefined,
+  );
+
+  return new Map(distinctEntries.map((entry) => [entry.id, entry.subtitle]));
 }
 
 export default function MenuBar() {
@@ -33,23 +79,47 @@ export default function MenuBar() {
   const todayTasks = pendingTasks.filter((task) => task.deadline === dayKey);
   const pendingCount = (data?.isResting ? 0 : pendingHabits.length) + pendingTasks.length;
 
+  const taskLists = new Map((data?.taskLists ?? []).map((taskList) => [taskList.id, taskList.name]));
+
+  const subtitles = getDistinctSubtitles([
+    ...(data?.isResting ? [] : pendingHabits).map((habit) => ({
+      id: `habit-${habit.id}`,
+      subtitle: habit.timeActive && habit.time ? formatTime(habit.time) : undefined,
+      title: withEmoji(habit),
+    })),
+    ...pendingTasks.map((task) => ({
+      hint: taskLists.get(task.taskListId),
+      id: `task-${task.id}`,
+      subtitle:
+        (task.deadline < dayKey ? formatDayKey(task.deadline) : task.deadlineTime && formatTime(task.deadlineTime)) ||
+        undefined,
+      title: task.name,
+    })),
+  ]);
+
   async function onCompleteHabit(habit: Habit) {
-    await mutate(setHabitCompleted(habit.id, dayKey, true)).catch(() => undefined);
+    try {
+      await mutate(setHabitCompleted(habit.id, dayKey, true));
+    } catch (error) {
+      await showFailureToast(error, { title: "Could not complete the habit" });
+    }
   }
 
   async function onCompleteTask(task: Task) {
-    await mutate(updateTask(task.id, { completedAt: new Date().toISOString() })).catch(() => undefined);
+    try {
+      await mutate(updateTask(task.id, { completedAt: new Date().toISOString() }));
+    } catch (error) {
+      await showFailureToast(error, { title: "Could not complete the task" });
+    }
   }
 
-  function renderTask(task: Task, overdue: boolean) {
-    const subtitle = overdue ? formatDayKey(task.deadline) : task.deadlineTime && formatTime(task.deadlineTime);
-
+  function renderTask(task: Task) {
     return (
       <MenuBarExtra.Item
         icon={Icon.Circle}
         key={task.id}
         onAction={() => onCompleteTask(task)}
-        subtitle={subtitle || undefined}
+        subtitle={subtitles.get(`task-${task.id}`)}
         title={task.name}
         tooltip="Complete this task"
       />
@@ -80,7 +150,7 @@ export default function MenuBar() {
               icon={Icon.Circle}
               key={habit.id}
               onAction={() => onCompleteHabit(habit)}
-              subtitle={habit.timeActive && habit.time ? formatTime(habit.time) : undefined}
+              subtitle={subtitles.get(`habit-${habit.id}`)}
               title={withEmoji(habit)}
               tooltip="Complete this habit"
             />
@@ -89,14 +159,10 @@ export default function MenuBar() {
       )}
 
       {overdueTasks.length > 0 && (
-        <MenuBarExtra.Section title="Overdue">
-          {overdueTasks.map((task) => renderTask(task, true))}
-        </MenuBarExtra.Section>
+        <MenuBarExtra.Section title="Overdue">{overdueTasks.map(renderTask)}</MenuBarExtra.Section>
       )}
 
-      {todayTasks.length > 0 && (
-        <MenuBarExtra.Section title="Today">{todayTasks.map((task) => renderTask(task, false))}</MenuBarExtra.Section>
-      )}
+      {todayTasks.length > 0 && <MenuBarExtra.Section title="Today">{todayTasks.map(renderTask)}</MenuBarExtra.Section>}
 
       {data && !pendingCount && <MenuBarExtra.Item icon={Icon.CheckCircle} title="All done for today" />}
 

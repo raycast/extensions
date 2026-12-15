@@ -44,7 +44,7 @@ async function request<ResponseBody>(
   });
 
   if (response.status === 401) {
-    if (options?.isRetry || environment.commandMode === "menu-bar") {
+    if (options?.isRetry || environment.entryPointMode === "menu-bar") {
       throw new Error("Your Resilience Club connection has ended. Open the command again to reconnect.");
     }
 

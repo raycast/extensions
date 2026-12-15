@@ -6,6 +6,8 @@ import {
   confirmAlert,
   Icon,
   Keyboard,
+  launchCommand,
+  LaunchType,
   List,
   open,
   showToast,
@@ -16,16 +18,17 @@ import {
 import { showFailureToast, useCachedPromise, withAccessToken } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import { removeTask, setHabitCompleted, updateTask } from "./api";
-import { formatDayKey, formatTime } from "./dates";
-import { getDeadlineFields, getTomorrow } from "./deadlines";
-import { getDetailMarkdown } from "./details";
+import { formatDayKey } from "./dates";
+import { getDeadlineFields } from "./deadlines";
 import { withEmoji } from "./emojis";
 import HabitForm from "./habit-form";
 import { refreshMenuBar } from "./menu-bar-refresh";
 import { oauthService } from "./oauth";
-import { createHabitShortcut, moveShortcut, postponeShortcut, setDeadlineShortcut } from "./shortcuts";
+import { createHabitShortcut } from "./shortcuts";
 import SignOutAction from "./sign-out-action";
 import TaskForm from "./task-form";
+import TodayHabitItem from "./today-habit-item";
+import TodayTaskItem from "./today-task-item";
 import { fetchToday, getRemainingSummary, isDueTask } from "./today-data";
 import { getWebUrl } from "./urls";
 
@@ -100,7 +103,12 @@ function Today() {
       });
 
       if (completed && pendingHabitsCount === 1 && process.platform === "darwin") {
-        await open("raycast://extensions/raycast/raycast/confetti").catch(() => undefined);
+        await launchCommand({
+          extensionName: "raycast",
+          name: "confetti",
+          ownerOrAuthorName: "raycast",
+          type: LaunchType.UserInitiated,
+        }).catch(() => undefined);
       }
 
       await refreshMenuBar();
@@ -216,9 +224,11 @@ function Today() {
     }
   }
 
-  function onSaveHabit() {
+  async function onSaveHabit() {
     pop();
     revalidate();
+
+    await refreshMenuBar();
   }
 
   function onSaveTask(task: Task, toast: Toast, isNew: boolean) {
@@ -299,153 +309,45 @@ function Today() {
   }
 
   function renderHabit(habit: Habit) {
-    const completed = habit.history[dayKey].completed;
-    const time = habit.timeActive && habit.time ? formatTime(habit.time) : undefined;
-
     return (
-      <List.Item
-        accessories={time ? [{ icon: Icon.Clock, text: time }] : []}
-        actions={
-          <ActionPanel>
-            <Action
-              icon={completed ? Icon.Circle : Icon.CheckCircle}
-              onAction={() => onToggleHabit(habit)}
-              title={completed ? "Uncheck Habit" : "Complete Habit"}
-            />
-            {renderToggleDetailAction()}
-            {renderOpenHabitsAction(Keyboard.Shortcut.Common.Open)}
-            {renderSharedActions({ withOpenHabits: false })}
-          </ActionPanel>
-        }
-        detail={
-          <List.Item.Detail
-            markdown={getDetailMarkdown(habit)}
-            metadata={
-              <List.Item.Detail.Metadata>
-                <List.Item.Detail.Metadata.Label
-                  icon={completed ? { source: Icon.CheckCircle, tintColor: Color.Green } : Icon.Circle}
-                  text={completed ? "Done" : "To do"}
-                  title="Today"
-                />
-                {time && <List.Item.Detail.Metadata.Label text={time} title="Time" />}
-              </List.Item.Detail.Metadata>
-            }
-          />
-        }
-        icon={completed ? { source: Icon.CheckCircle, tintColor: Color.Green } : Icon.Circle}
+      <TodayHabitItem
+        dayKey={dayKey}
+        detailAction={renderToggleDetailAction()}
+        habit={habit}
         key={`habit-${habit.id}`}
-        title={withEmoji(habit)}
+        onToggle={() => onToggleHabit(habit)}
+        sharedActions={renderSharedActions({ withOpenHabits: false })}
       />
     );
   }
 
   function renderTask(task: Task, overdue: boolean) {
-    const completed = !!task.completedAt;
     const isShared = task.userId !== data?.userId;
-    const taskList = isShared ? undefined : taskLists.get(task.taskListId);
-    const deadlineText = overdue ? formatDayKey(task.deadline) : task.deadlineTime && formatTime(task.deadlineTime);
-    const otherTaskLists = ownTaskLists.filter((ownTaskList) => ownTaskList.id !== task.taskListId);
 
     return (
-      <List.Item
-        accessories={[
-          ...(isShared && !isShowingDetail ? [{ icon: Icon.TwoPeople, tag: "Shared" }] : []),
-          ...(taskList && !isShowingDetail ? [{ tag: taskList.name }] : []),
-          ...(deadlineText
-            ? [{ icon: Icon.Calendar, text: { color: overdue ? Color.Red : undefined, value: deadlineText } }]
-            : []),
-        ]}
-        actions={
-          <ActionPanel>
-            <Action
-              icon={completed ? Icon.Circle : Icon.CheckCircle}
-              onAction={() => onToggleTask(task)}
-              title={completed ? "Reopen Task" : "Complete Task"}
-            />
-            <Action
-              icon={Icon.Pencil}
-              onAction={() =>
-                push(
-                  <TaskForm
-                    isShared={isShared}
-                    onSave={(savedTask, toast) => onSaveTask(savedTask, toast, false)}
-                    task={task}
-                  />,
-                )
-              }
-              shortcut={Keyboard.Shortcut.Common.Edit}
-              title="Edit Task"
-            />
-            <ActionPanel.Section>
-              <Action
-                icon={Icon.ArrowRight}
-                onAction={() => onSetDeadline(task, getTomorrow())}
-                shortcut={postponeShortcut}
-                title="Postpone to Tomorrow"
-              />
-              <Action.PickDate
-                onChange={(deadline) => onSetDeadline(task, deadline)}
-                shortcut={setDeadlineShortcut}
-                title="Set Deadline…"
-              />
-              {!isShared && otherTaskLists.length > 0 && (
-                <ActionPanel.Submenu icon={Icon.Tray} shortcut={moveShortcut} title="Move to List…">
-                  {otherTaskLists.map((otherTaskList) => (
-                    <Action
-                      key={otherTaskList.id}
-                      onAction={() => onMoveTask(task, otherTaskList)}
-                      title={withEmoji(otherTaskList)}
-                    />
-                  ))}
-                </ActionPanel.Submenu>
-              )}
-              {renderToggleDetailAction()}
-              {taskList && (
-                <Action.OpenInBrowser
-                  icon={Icon.Globe}
-                  shortcut={Keyboard.Shortcut.Common.Open}
-                  title="Open Task List"
-                  url={getWebUrl(`/tasks/${taskList.slug}`)}
-                />
-              )}
-              {!isShared && (
-                <Action
-                  icon={Icon.Trash}
-                  onAction={() => onRemoveTask(task)}
-                  shortcut={Keyboard.Shortcut.Common.Remove}
-                  style={Action.Style.Destructive}
-                  title="Delete Task"
-                />
-              )}
-            </ActionPanel.Section>
-            {renderSharedActions()}
-          </ActionPanel>
-        }
-        detail={
-          <List.Item.Detail
-            markdown={getDetailMarkdown(task)}
-            metadata={
-              <List.Item.Detail.Metadata>
-                {taskList && <List.Item.Detail.Metadata.Label text={withEmoji(taskList)} title="List" />}
-                {isShared && (
-                  <List.Item.Detail.Metadata.Label icon={Icon.TwoPeople} text="Shared with you" title="Owner" />
-                )}
-                <List.Item.Detail.Metadata.Label
-                  text={{
-                    color: overdue ? Color.Red : undefined,
-                    value: [formatDayKey(task.deadline), task.deadlineTime && formatTime(task.deadlineTime)]
-                      .filter(Boolean)
-                      .join(", "),
-                  }}
-                  title="Deadline"
-                />
-              </List.Item.Detail.Metadata>
-            }
-          />
-        }
-        icon={completed ? { source: Icon.CheckCircle, tintColor: Color.Green } : Icon.Circle}
+      <TodayTaskItem
+        detailAction={renderToggleDetailAction()}
+        isShared={isShared}
+        isShowingDetail={isShowingDetail}
         key={`task-${task.id}`}
-        title={task.name}
+        onEdit={() =>
+          push(
+            <TaskForm
+              isShared={isShared}
+              onSave={(savedTask, toast) => onSaveTask(savedTask, toast, false)}
+              task={task}
+            />,
+          )
+        }
+        onMove={(taskList) => onMoveTask(task, taskList)}
+        onRemove={() => onRemoveTask(task)}
+        onSetDeadline={(deadline) => onSetDeadline(task, deadline)}
+        onToggle={() => onToggleTask(task)}
+        otherTaskLists={ownTaskLists.filter((ownTaskList) => ownTaskList.id !== task.taskListId)}
+        overdue={overdue}
+        sharedActions={renderSharedActions()}
+        task={task}
+        taskList={isShared ? undefined : taskLists.get(task.taskListId)}
       />
     );
   }
