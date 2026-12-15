@@ -1,6 +1,6 @@
 import { Action, ActionPanel, getPreferenceValues, Icon, Image, LaunchProps, List } from "@raycast/api";
 import { useCachedPromise, useCachedState } from "@raycast/utils";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { changer, EmailSections, matches } from "./components/EmailList";
 import { needsSetup, SetupNeeded, toastUnlessSetup } from "./components/SetupNeeded";
 import * as bloop from "./lib/bloop";
@@ -25,6 +25,10 @@ const mailboxes: { value: string; title: string; icon: Image.ImageLike; empty: s
 export default function BrowseMailbox(props: LaunchProps<{ launchContext?: { mailbox?: string } }>) {
   const { showPreview } = getPreferenceValues<Preferences>();
   const [mailbox, setMailbox] = useCachedState("browse-mailbox", props.launchContext?.mailbox ?? "flagged");
+  // Opened from a widget, it starts on that widget's mailbox, whichever was shown last.
+  useEffect(() => {
+    if (props.launchContext?.mailbox) setMailbox(props.launchContext.mailbox);
+  }, []);
   const [account, setAccount] = useCachedState("browse-account", "");
   const [filter, setFilter] = useState("");
 

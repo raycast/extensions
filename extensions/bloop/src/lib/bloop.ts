@@ -241,7 +241,12 @@ export async function undo(): Promise<string> {
   }
 }
 export const sync = () => run(["sync"]);
-export const openInBloop = (id: string) => run(["open", id]);
+/** Shows an email in Bloop and brings Bloop forward: `bloop open` alone leaves it behind other windows. */
+export async function openInBloop(id: string) {
+  const shown = await run(["open", id]);
+  await openBloop();
+  return shown;
+}
 export const saveAttachments = (id: string) => run(["save", id], 120_000);
 
 /** Whether Bloop is open. Background refreshes skip asking a closed Bloop, which would open it. */
