@@ -1,6 +1,6 @@
 # Ente Auth Changelog
 
-## [Cloud sign-in and automatic sync] - {PR_MERGE_DATE}
+## [Cloud sign-in and automatic sync] - 2026-12-15
 
 - Added Ente password sign-in without CLI exports.
 - Added support for custom API servers.
