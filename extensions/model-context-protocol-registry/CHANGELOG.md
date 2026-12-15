@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add ToolBridge MCP Connector Check] - 2026-12-15
+
+- Add ToolBridge MCP Connector Check, a hosted read-only preflight for DNS and OAuth setup. The Streamable HTTP endpoint works without credentials.
+
 ## [Add Schedurly MCP Server] - 2026-12-15
 
 - Add Schedurly to the official registry: the social media scheduler built for AI agents. Your agent writes, schedules and measures posts. Hosted Streamable HTTP server at https://mcp.schedurly.com with OAuth 2.1 sign-in (PKCE, dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A paid Schedurly plan is required.
