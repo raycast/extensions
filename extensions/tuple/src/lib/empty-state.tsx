@@ -16,7 +16,7 @@ interface TupleErrorPresentation {
  * actions back both the list ({@link TupleErrorEmptyView}) and detail ({@link TupleErrorDetail})
  * surfaces, so a stopped app or missing CLI reads identically wherever it surfaces.
  */
-function describeTupleError(error: Error): TupleErrorPresentation {
+export function describeTupleError(error: Error): TupleErrorPresentation {
   const classified = classifyError(error);
   switch (classified.kind) {
     case TupleErrorKind.NotInstalled:

@@ -1,41 +1,39 @@
-# Google Search Extension for Raycast
+# Google Search for Raycast
 
 Google search with autosuggestions is an extension for [Raycast](https://www.raycast.com/).
 
 ## Features
 
 - Google search with real-time autosuggestions
-- Dedicated Google AI Search Mode command
-- Toggle between regular search and AI mode via `Shift+Enter`
-- Retain `⌘+Enter` (macOS) / `Ctrl+Enter` (Windows) shortcut for copying URL to clipboard
-- Search selected text directly
-- Search history management (with deduplication)
-- Optional query arguments and fallback-command support
-- Clipboard fallback when no text is selected
+- Search Mode dropdown: **All Results**, **AI Mode** (`udm=50`), or **Classic** (Google's links-only results, `udm=14`). Google Search remembers your last choice.
+- `↵` runs the selected mode, `⇧↵` runs AI Mode (or All Results when AI Mode is selected), and `⌘↵` (macOS) / `Ctrl+↵` (Windows) copies the URL
+- Website suggestions open the site directly in every mode
+- Search selected text directly, with an optional clipboard fallback
+- Local search history, one entry per search, capped at the 255 most recent. Each entry records the mode it was searched in, and entries from AI Mode or Classic show that mode's icon.
+- Optional query argument and fallback-command support
 
 ## Commands
 
-- **Google Search**: Search Google with autosuggestions. By default, `Enter` opens in the browser and `Shift+Enter` searches in AI mode. Press `⌘+Enter` (macOS) / `Ctrl+Enter` (Windows) to copy the URL for the primary action.
-- **AI Search Mode**: Search Google directly in AI mode (`udm=50`). Press `Enter` to open in AI mode, `⌘+Enter` (macOS) / `Ctrl+Enter` (Windows) to copy the AI search URL, or `Shift+Enter` to open in standard search.
-- **Google Search Selected Text**: Quickly search Google for the currently highlighted text, with optional clipboard fallback.
+- **Google Search**: Search Google with autosuggestions. Takes an optional **Query** argument and an optional **Mode** argument (All Results, AI Mode, or Classic). When you pass a mode, the list opens in it without changing the remembered choice.
+- **AI Search Mode**: Opens the same list in AI Mode. Takes an optional **Query** argument.
+- **Google Search Selected Text**: Searches Google for the selected text in All Results mode.
 
 ## Preferences
 
 ### Extension Preferences
 
-- **Remember Search History**: Enable/disable storing Google search history locally.
-
-### Command Preferences (Google Search)
-
-- **Return Key Action** chooses between **Open in Browser** and **Search in AI Mode**. Use `Shift+Enter` for the other action. Website suggestions open directly in the browser in either mode.
+- **Remember Search History**: Keep past searches on this device and show them in results.
+- **Suggestion Language**: A language code such as `fr` or `pt-BR` for suggestions. Leave it empty to use the system language.
+- **Debug Logging**: Show detailed logs in the console for debugging.
+- **Strict Redaction**: Also hide URL query strings and fragments in logs.
 
 ### Command Preferences (Google Search Selected Text)
 
-- **Use Clipboard Fallback**: When no text is selected, fall back to using clipboard content for search.
+- **Use Clipboard Fallback**: When no text is selected, search the clipboard text instead.
 
 ## Please note
 
-The extension will fail if you have the "Limit IP Address Tracking" setting enabled in System Preferences > Network.
+The extension will fail if you have the "Limit IP Address Tracking" setting enabled in System Settings > Network.
 
 ## Author
 

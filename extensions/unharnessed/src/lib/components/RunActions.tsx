@@ -12,8 +12,11 @@ import {
 } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import type { ReactNode } from "react";
-import { openInVSCode, openTranscript, resumeInTerminal } from "@/lib/handoff";
+import { ContinueRunForm } from "@/lib/components/ContinueForm";
+import { ALERT_TEXT_MAX, oneLine } from "@/lib/format";
+import { editorName, openInEditor, openTranscript, resumeInTerminal } from "@/lib/handoff";
 import { fileManagerName } from "@/lib/platform";
+import { canContinue } from "@/lib/runs/continue";
 import { deleteRun, killRun, runFiles } from "@/lib/runs/store";
 import type { RunView } from "@/lib/runs/types";
 import { sessionFileFor } from "@/lib/sessions";
@@ -23,9 +26,36 @@ interface Props {
   onChange: () => void;
   /** Shown first, for example "Show Details" in the list. */
   primary?: ReactNode;
+  /** Replaces the transcript export, such as in a widget, where an action must finish within 30 seconds. */
+  transcriptAction?: ReactNode;
+  /** Replaces the Continue form, such as in a widget, which can't push a view. */
+  continueAction?: ReactNode;
 }
 
-export function RunActions({ run, onChange, primary }: Props) {
+/** Exports a run's session to HTML and opens it, with a toast while it works. */
+export async function showTranscript(run: RunView): Promise<void> {
+  const sessionId = run.state?.sessionId;
+  if (!sessionId) return;
+  const toast = await showToast({ style: Toast.Style.Animated, title: "Exporting the transcript…" });
+  try {
+    await openTranscript(await sessionFileFor(sessionId), runFiles.transcript(run.dir));
+    await toast.hide();
+  } catch (error) {
+    await showFailureToast(error, { title: "Could not export the transcript" });
+  }
+}
+
+export const TRANSCRIPT_SHORTCUT: Keyboard.Shortcut = {
+  macOS: { modifiers: ["cmd"], key: "t" },
+  Windows: { modifiers: ["ctrl"], key: "t" },
+};
+
+export const CONTINUE_SHORTCUT: Keyboard.Shortcut = {
+  macOS: { modifiers: ["cmd", "shift"], key: "enter" },
+  Windows: { modifiers: ["ctrl", "shift"], key: "enter" },
+};
+
+export function RunActions({ run, onChange, primary, transcriptAction, continueAction }: Props) {
   const sessionId = run.state?.sessionId;
 
   async function resume() {
@@ -37,21 +67,10 @@ export function RunActions({ run, onChange, primary }: Props) {
     }
   }
 
-  async function transcript() {
-    if (!sessionId) return;
-    const toast = await showToast({ style: Toast.Style.Animated, title: "Exporting the transcript…" });
-    try {
-      await openTranscript(await sessionFileFor(sessionId), runFiles.transcript(run.dir));
-      await toast.hide();
-    } catch (error) {
-      await showFailureToast(error, { title: "Could not export the transcript" });
-    }
-  }
-
   async function stop() {
     const confirmed = await confirmAlert({
       title: "Stop this run?",
-      message: `${run.meta.objective}\n\nThe agent and every command it started are stopped.`,
+      message: `${oneLine(run.meta.objective, ALERT_TEXT_MAX)}\n\nThe agent and every command it started are stopped.`,
       primaryAction: { title: "Stop Run", style: Alert.ActionStyle.Destructive },
     });
     if (!confirmed) return;
@@ -83,21 +102,31 @@ export function RunActions({ run, onChange, primary }: Props) {
     <ActionPanel>
       <ActionPanel.Section>
         {primary}
+        {canContinue(run) &&
+          (continueAction ?? (
+            <Action.Push
+              title="Continue Run"
+              icon={Icon.Play}
+              shortcut={CONTINUE_SHORTCUT}
+              target={<ContinueRunForm run={run} onContinued={onChange} />}
+            />
+          ))}
         {/* While the run is active its process holds the session, and Unharnessed refuses to resume it. */}
         {sessionId && !run.isActive && <Action title="Resume in Terminal" icon={Icon.Terminal} onAction={resume} />}
-        {sessionId && (
-          <Action
-            title="View Transcript in Browser"
-            icon={Icon.Globe}
-            shortcut={{ macOS: { modifiers: ["cmd"], key: "t" }, Windows: { modifiers: ["ctrl"], key: "t" } }}
-            onAction={transcript}
-          />
-        )}
+        {sessionId &&
+          (transcriptAction ?? (
+            <Action
+              title="View Transcript in Browser"
+              icon={Icon.Globe}
+              shortcut={TRANSCRIPT_SHORTCUT}
+              onAction={() => showTranscript(run)}
+            />
+          ))}
         <Action
-          title="Open Project in VS Code"
+          title={`Open Project in ${editorName()}`}
           icon={Icon.Code}
           shortcut={Keyboard.Shortcut.Common.Open}
-          onAction={() => openInVSCode(run.meta.cwd).catch((error) => showFailureToast(error))}
+          onAction={() => openInEditor(run.meta.cwd).catch((error) => showFailureToast(error))}
         />
       </ActionPanel.Section>
       <ActionPanel.Section>

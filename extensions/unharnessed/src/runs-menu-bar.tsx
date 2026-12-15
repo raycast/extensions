@@ -11,8 +11,10 @@ import {
   runTokens,
   statusIcon,
 } from "@/lib/format";
-import { notify, openInVSCode } from "@/lib/handoff";
+import { editorName, notify, openInEditor } from "@/lib/handoff";
 import { isWindows } from "@/lib/platform";
+import { getSettings } from "@/lib/preferences";
+import { autoContinue } from "@/lib/runs/auto-continue";
 import { listRuns } from "@/lib/runs/store";
 import type { RunView } from "@/lib/runs/types";
 
@@ -44,8 +46,21 @@ interface MenuData {
   attention: RunView[];
 }
 
+/** With Auto-Continue on, continues the goals that ended in error or were lost, and says so. */
+async function continueStopped(runs: RunView[]): Promise<boolean> {
+  if (!getSettings().autoContinue) return false;
+  const started = await autoContinue(runs).catch(() => []);
+  for (const run of started) {
+    await notify("Unharnessed: Continued", `${projectName(run)} · ${oneLine(run.meta.objective, 80)}`).catch(
+      () => undefined,
+    );
+  }
+  return started.length > 0;
+}
+
 async function load(): Promise<MenuData> {
-  const runs = await listRuns();
+  let runs = await listRuns();
+  if (await continueStopped(runs)) runs = await listRuns();
   await notifyFinished(runs);
   return { runs, attention: await runsNeedingAttention(runs) };
 }
@@ -114,10 +129,10 @@ export default function RunsMenuBar() {
       alternate={
         <MenuBarExtra.Item
           icon={Icon.Code}
-          title={`Open ${projectName(run)} in VS Code`}
+          title={`Open ${projectName(run)} in ${editorName()}`}
           onAction={() =>
-            openInVSCode(run.meta.cwd).catch((error) =>
-              showFailureHUD(`Could not open ${projectName(run)} in VS Code`, error),
+            openInEditor(run.meta.cwd).catch((error) =>
+              showFailureHUD(`Could not open ${projectName(run)} in ${editorName()}`, error),
             )
           }
         />

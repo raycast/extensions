@@ -6,7 +6,7 @@ import { getClubMetadata, getClubs } from "./api";
 import SearchBarSeason from "./components/searchbar_season";
 import ClubSquad from "./components/squad";
 import { Club } from "./types";
-import { getClubLogo } from "./utils";
+import { getClubLogo, getClubUrl } from "./utils";
 
 function ClubProfile(props: Club) {
   const { data: metadata } = usePromise(getClubMetadata, [props.id]);
@@ -70,9 +70,7 @@ function ClubProfile(props: Club) {
             icon={Icon.TwoPeople}
             target={<ClubSquad {...props} />}
           />
-          <Action.OpenInBrowser
-            url={`https://www.premierleague.com/en/clubs/${props.id}/${props.name.replace(/ /g, "-")}/overview`}
-          />
+          <Action.OpenInBrowser url={getClubUrl(props.id, props.name)} />
         </ActionPanel>
       }
     />

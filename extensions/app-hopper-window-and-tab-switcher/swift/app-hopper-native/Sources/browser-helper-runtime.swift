@@ -4,6 +4,11 @@ import Foundation
 enum BrowserHelperRuntime {
   typealias Handler = ([String]) throws -> Void
 
+  private struct Failure: Encodable {
+    let error: String
+    let code: Int
+  }
+
   static func run(args: [String], list: Handler, focus: Handler) {
     if args.first == "serve" {
       runSession(list: list, focus: focus)
@@ -23,7 +28,8 @@ enum BrowserHelperRuntime {
         let args = try JSONDecoder().decode([String].self, from: Data(line.utf8))
         try dispatch(args, list: list, focus: focus)
       } catch {
-        let response = ["error": (error as NSError).localizedDescription]
+        let failure = error as NSError
+        let response = Failure(error: failure.localizedDescription, code: failure.code)
         if let data = try? JSONEncoder().encode(response) {
           print(String(decoding: data, as: UTF8.self))
         }

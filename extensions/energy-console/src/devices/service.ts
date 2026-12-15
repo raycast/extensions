@@ -33,9 +33,16 @@ export class EcoFlowService {
     });
   }
 
-  async getDeviceSnapshot(identifier: string): Promise<DeviceSnapshot> {
+  async getDeviceSnapshot(
+    identifier: string,
+    match: "name-or-serial" | "serial" = "name-or-serial",
+  ): Promise<DeviceSnapshot> {
     const devices = await this.transport.listDevices();
-    const device = resolveDevice(devices, identifier);
+    const device =
+      match === "serial"
+        ? devices.find((d) => d.sn.toLowerCase() === identifier.trim().toLowerCase())
+        : resolveDevice(devices, identifier);
+    if (!device) throw new Error("The selected device is no longer listed in this account.");
 
     if (device.online !== 1) return buildDeviceSnapshot(device);
 

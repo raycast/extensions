@@ -140,7 +140,9 @@ export function splitSlug(slug: string): [string, string] {
   const [owner, ...rest] = slug.trim().split("/");
   const project = rest.join("/");
   if (!owner || !project) {
-    throw new WiroError(`"${slug}" is not a model ID. Use the owner/model form, such as openai/gpt-image-2.`);
+    throw new WiroError(
+      `"${slug}" is not a model ID. Use the owner/model form, such as openai/gpt-image-2-6-sunburst.`,
+    );
   }
   return [owner, project];
 }

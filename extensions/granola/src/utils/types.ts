@@ -1,4 +1,5 @@
 import { ReactNode } from "react";
+import type { CalendarEvent } from "./granolaApi";
 
 export interface NodeAttrs {
   id: string;
@@ -48,7 +49,8 @@ export interface Document {
   cloned_from: string | null;
   notes_plain: string;
   transcribe: boolean;
-  google_calendar_event: null;
+  /** The calendar event the note was made for, if any. */
+  google_calendar_event: CalendarEvent | null;
   updated_at: string;
   deleted_at: null;
   type: null;
