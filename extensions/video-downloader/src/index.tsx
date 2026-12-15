@@ -35,6 +35,7 @@ import {
   getYtdlpEnv,
   getCommonArgs,
   ytdlpDumpJson,
+  ytdlpFetchPage,
   copyToClipboardAction,
   describeYtdlpError,
   looksLikeFilePath,
@@ -54,7 +55,7 @@ import Installer from "./views/installer.js";
 import Updater from "./views/updater.js";
 import { getYtdlpAgeDays, isYtdlpStale } from "./lib/doctor.js";
 import { formatFormatsTable } from "./lib/format-table.js";
-import { downloadTarget, fetchPageHtml, loadVideoInfo } from "./lib/embedded-video.js";
+import { downloadTarget, loadVideoInfo } from "./lib/embedded-video.js";
 import { toOutputTemplateText } from "./lib/output-name.js";
 
 const UPDATE_LIBRARIES_SHORTCUT: Keyboard.Shortcut = {
@@ -356,10 +357,7 @@ export default function DownloadVideo() {
 
       const data = await loadVideoInfo(normalizeVideoUrl(url), {
         dumpJson: ytdlpDumpJson(ytdlPath, (message, ...data) => log.log(message, ...data)),
-        fetchHtml: async (pageUrl) => {
-          log.log("No video found by yt-dlp; looking for one embedded in the page", { pageUrl });
-          return fetchPageHtml(pageUrl);
-        },
+        fetchHtml: ytdlpFetchPage(ytdlPath, (message, ...data) => log.log(message, ...data)),
       });
       if (data.mediaUrl) log.log("Using the stream embedded in the page", { mediaUrl: data.mediaUrl });
       logFormats(data);

@@ -7,7 +7,7 @@ import { execSync } from "child_process";
 import { homedir } from "os";
 import { delimiter, dirname } from "path";
 import { isOutdatedYtdlpError } from "./lib/doctor.js";
-import { isNoVideoOnPage, type VideoInfoSources } from "./lib/embedded-video.js";
+import { fetchPageHtml, isNoVideoOnPage, parseDumpedPage, type VideoInfoSources } from "./lib/embedded-video.js";
 import { execa } from "execa";
 
 export const isWindows = process.platform === "win32";
@@ -656,5 +656,36 @@ export function ytdlpDumpJson(
     const result = await execa(ytdlPath, args, { env: getYtdlpEnv(ytdlPath) });
     if (result.stderr) log?.(result.stderr);
     return result.stdout;
+  };
+}
+
+// Reads a page for the embedded-video search through yt-dlp, so it goes out
+// with the same cookies, IPv4 and network settings as the video lookup.
+// --no-quiet keeps a yt-dlp config with -q, -j or --print from hiding the dump,
+// and a config with -o - moves it to stderr. Without a whole dump, the page is
+// fetched directly, logged out.
+export function ytdlpFetchPage(
+  ytdlPath: string,
+  log?: (message: string, ...data: unknown[]) => void,
+): VideoInfoSources["fetchHtml"] {
+  return async (url) => {
+    const args = [
+      ...getCommonArgs(),
+      "--no-quiet",
+      "--use-extractors",
+      "generic",
+      "--dump-pages",
+      "--skip-download",
+      "--no-playlist",
+      "--no-warnings",
+      url,
+    ];
+    log?.("No video found by yt-dlp; reading the page for an embedded one", { url });
+    const result = await execa(ytdlPath, args, { env: getYtdlpEnv(ytdlPath), reject: false, timeout: 60_000 });
+    const page =
+      result.isMaxBuffer || result.timedOut ? undefined : parseDumpedPage(`${result.stdout}\n${result.stderr}`);
+    if (page) return page;
+    log?.("yt-dlp returned no page; fetching it directly", { exitCode: result.exitCode, timedOut: result.timedOut });
+    return fetchPageHtml(url);
   };
 }

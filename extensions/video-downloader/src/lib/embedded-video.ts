@@ -128,11 +128,17 @@ function documentBase(document: Document, pageUrl: string): string {
   return (href !== undefined && resolveUrl(href, pageUrl)) || pageUrl;
 }
 
+// A <source> also feeds <audio> and <picture>; only a video player's counts.
+function isVideoParent(source: Element): boolean {
+  const parent = source.parentNode;
+  return !!parent && "tagName" in parent && parent.tagName !== "source" && PLAYER_ELEMENTS.has(parent.tagName);
+}
+
 function playerStreams(document: Document, pageUrl: string): string[] {
   const base = documentBase(document, pageUrl);
   const players: { offset: number; streams: string[] }[] = [];
   forEachHtmlElement(document, (element) => {
-    if (PLAYER_ELEMENTS.has(element.tagName)) {
+    if (PLAYER_ELEMENTS.has(element.tagName) && (element.tagName !== "source" || isVideoParent(element))) {
       players.push({
         offset: element.sourceCodeLocation?.startOffset ?? Infinity,
         streams: streamsOf(element, base),
@@ -230,6 +236,29 @@ export async function loadVideoInfo(url: string, sources: VideoInfoSources): Pro
 // page, with the page as the referer, as a browser playing it would send.
 export function downloadTarget(video: LoadedVideo | undefined, pageUrl: string): string[] {
   return video?.mediaUrl ? ["--referer", video.mediaReferer ?? pageUrl, video.mediaUrl] : [pageUrl];
+}
+
+const DUMP_HEADER = /^\[generic\] Dumping request to (.+)$/;
+const COMPLETE_BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
+
+// Reads the page out of yt-dlp's --dump-pages output: a "Dumping request to
+// <final URL>" line, then the body as one base64 line. A site that shows a
+// consent gate first makes yt-dlp read the same page again, so a run of dumps
+// of the first URL keeps the last; a dump of any other URL (an embed, a
+// manifest) ends the run.
+export function parseDumpedPage(output: string): { html: string; url: string } | undefined {
+  const lines = output.split(/\r?\n/);
+  let page: { body: string; url: string } | undefined;
+  for (let i = 0; i < lines.length - 1; i++) {
+    const url = lines[i].match(DUMP_HEADER)?.[1];
+    const body = lines[i + 1];
+    if (!url || !body || !COMPLETE_BASE64.test(body)) continue;
+    if (page && url !== page.url) break;
+    page = { body, url };
+    i++;
+  }
+  if (!page) return undefined;
+  return { html: new TextDecoder("utf-8").decode(Buffer.from(page.body, "base64")), url: page.url };
 }
 
 // Some sites send a bare page, or none, to clients that don't look like a browser.

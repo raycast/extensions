@@ -16,10 +16,11 @@ import {
   sanitizeVideoTitle,
   fastRemux,
   ytdlpDumpJson,
+  ytdlpFetchPage,
 } from "../utils.js";
 import fs from "node:fs";
 import path from "node:path";
-import { downloadTarget, fetchPageHtml, loadVideoInfo } from "../lib/embedded-video.js";
+import { downloadTarget, loadVideoInfo } from "../lib/embedded-video.js";
 import { toOutputTemplateText } from "../lib/output-name.js";
 
 type Input = {
@@ -46,7 +47,10 @@ export default async function tool(input: Input) {
   }
 
   const pageUrl = normalizeVideoUrl(input.url);
-  const video = await loadVideoInfo(pageUrl, { dumpJson: ytdlpDumpJson(ytdlPath), fetchHtml: fetchPageHtml });
+  const video = await loadVideoInfo(pageUrl, {
+    dumpJson: ytdlpDumpJson(ytdlPath),
+    fetchHtml: ytdlpFetchPage(ytdlPath),
+  });
 
   // Check if it's a live stream
   if (isLiveStream(video)) {
