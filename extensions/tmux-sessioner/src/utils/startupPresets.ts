@@ -3,14 +3,6 @@ import { getPreferenceValues } from "@raycast/api";
 export const NO_STARTUP_COMMAND = "__none__";
 export const CUSTOM_STARTUP_COMMAND = "__custom__";
 
-interface StartupPreferences {
-  defaultStartupCommand?: string;
-  startupPreset1?: string;
-  startupPreset2?: string;
-  startupPreset3?: string;
-  startupPreset4?: string;
-}
-
 export interface StartupPresets {
   /** The commands to offer, without duplicates; empty when no preset is configured. */
   presets: string[];
@@ -23,7 +15,7 @@ export interface StartupPresets {
  * offered too, so it stays one click away even when it isn't among the presets.
  */
 export function startupPresets(): StartupPresets {
-  const preferences = getPreferenceValues<StartupPreferences>();
+  const preferences = getPreferenceValues<Preferences>();
   const configured = [
     preferences.startupPreset1,
     preferences.startupPreset2,
