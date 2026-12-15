@@ -88,12 +88,6 @@
     "dev": "ray develop",
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
-    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test test/*.test.ts",
-    "test:coverage": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-lines=93 --test-coverage-branches=82 --test-coverage-functions=90 test/*.test.ts",
-    "test:contract": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test test/contract/*.test.ts",
-    "demo:on": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/demo.ts on",
-    "demo:off": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/demo.ts off",
-    "store:export": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/store-export.ts",
     "publish": "npx @raycast/api@latest publish"
   },
   "devDependencies": {
@@ -101,7 +95,6 @@
     "@types/node": "^26.6.5",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.0",
-    "ajv": "^8.20.0",
     "eslint": "^9.39.5",
     "prettier": "^3.10.3",
     "typescript": "^5.9.3"
