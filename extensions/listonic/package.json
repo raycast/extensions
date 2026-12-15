@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "listonic",
   "title": "Listonic",
-  "description": "Browse and edit Listonic shopping lists, add items, change amounts and categories, and check off purchases. Requires a Listonic account.",
+  "description": "Unofficial extension, built independently of Listonic. Browse and edit shopping lists, add items, and check off purchases. Requires a Listonic account.",
   "icon": "icon.png",
   "author": "lchimaru",
   "categories": [

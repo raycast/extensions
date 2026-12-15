@@ -2,7 +2,7 @@
 
 Browse and edit your [Listonic](https://listonic.com) shopping lists from Raycast. Requires a Listonic account.
 
-> **Unofficial.** Not affiliated with or endorsed by Listonic. Published with Listonic's permission. It uses Listonic's private web API, which can change or break at any time.
+> **Unofficial.** This extension was built independently of the Listonic team. It is not an official Listonic app. Published with Listonic's permission. It uses Listonic's private web API, which can change or break at any time.
 
 ## Features
 
