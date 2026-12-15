@@ -85,7 +85,7 @@
       "name": "startupPreset1",
       "type": "textfield",
       "required": false,
-      "placeholder": "e.g. claude-trusted --dangerously-skip-permissions",
+      "placeholder": "e.g. claude",
       "title": "Startup Command Preset 1",
       "description": "Commands offered in a Startup Command dropdown in Create New Session. Leave all empty to keep a plain text field."
     },
@@ -93,7 +93,7 @@
       "name": "startupPreset2",
       "type": "textfield",
       "required": false,
-      "placeholder": "e.g. claude-silk --dangerously-skip-permissions",
+      "placeholder": "e.g. nvim",
       "description": "Another command offered in the Startup Command dropdown.",
       "title": "Startup Command Preset 2"
     },
