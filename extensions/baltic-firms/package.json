@@ -1,0 +1,80 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "baltic-firms",
+  "title": "Baltic Firms",
+  "description": "Search companies registered in Lithuania, Latvia and Estonia and read their register record: status, address, VAT codes, industry, employees, revenue and profit.",
+  "icon": "extension-icon.png",
+  "author": "RAYCAST_USERNAME",
+  "categories": [
+    "Data",
+    "Finance"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "commands": [
+    {
+      "name": "search-companies",
+      "title": "Search Baltic Companies",
+      "subtitle": "Baltic Firms",
+      "description": "Find a Lithuanian, Latvian or Estonian company by name, registration code or VAT code.",
+      "mode": "view",
+      "keywords": [
+        "company",
+        "lithuania",
+        "latvia",
+        "estonia",
+        "registry",
+        "vat"
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiKey",
+      "title": "API Key",
+      "description": "Free Baltic Firms API key (100 requests a month). Without a key the API allows 3 requests a day.",
+      "type": "password",
+      "required": false,
+      "placeholder": "Your Baltic Firms API key",
+      "link": "https://www.balticfirms.eu/en/developers"
+    }
+  ],
+  "tools": [
+    {
+      "name": "search-companies",
+      "title": "Search Companies",
+      "description": "Search Lithuanian, Latvian and Estonian companies by name, registration code or VAT code."
+    },
+    {
+      "name": "get-company",
+      "title": "Get Company",
+      "description": "Get one Baltic company's register record by country and registration code."
+    }
+  ],
+  "ai": {
+    "instructions": "Use these tools to answer questions about companies registered in Lithuania (lt), Latvia (lv) and Estonia (ee). Search by name first, then pass the returned country and registration code to get-company. Report what the registers say and name the figure's period (financial year or quarter). The free API key has a small monthly quota, so do not call the tools more often than the question needs."
+  },
+  "dependencies": {
+    "@raycast/api": "^2.0.3",
+    "@raycast/utils": "^2.3.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.2.0",
+    "@types/react": "19.2.18",
+    "eslint": "^10.8.1",
+    "prettier": "^3.9.6",
+    "typescript": "^5.8.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
