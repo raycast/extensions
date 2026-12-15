@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add supacrm MCP Server] - {PR_MERGE_DATE}
+## [Add supacrm MCP Server] - 2026-12-15
 
 - Add supacrm to the official registry: an open-source CRM an AI assistant reads and writes (one row per person, what was said with them, reminders). Hosted Streamable HTTP server at https://mcp.supacrm.ai/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
