@@ -1,6 +1,6 @@
 # mxr changelog
 
-## [Initial release] - {PR_MERGE_DATE}
+## [Initial release] - 2026-12-15
 
 - Search synced email and read conversations in Raycast.
 - Add Mail Overview, Your Turn and Due Soon to Root Search.
