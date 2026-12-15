@@ -6,7 +6,6 @@
   "icon": "extension-icon.png",
   "author": "desmosedici",
   "platforms": [
-    "Windows",
     "macOS"
   ],
   "categories": [
@@ -53,13 +52,13 @@
     {
       "name": "unitSystem",
       "title": "Storage Units",
-      "description": "Choose decimal GB (macOS style) or binary GiB (Windows style).",
+      "description": "Choose decimal GB (macOS style) or binary GiB.",
       "type": "dropdown",
       "required": false,
       "default": "auto",
       "data": [
         {
-          "title": "Auto (GB on macOS, GiB on Windows)",
+          "title": "Auto (Decimal GB)",
           "value": "auto"
         },
         {

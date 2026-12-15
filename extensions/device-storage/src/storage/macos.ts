@@ -33,6 +33,11 @@ interface ApfsListJson {
   Containers?: ApfsContainerEntry[];
 }
 
+interface DiskutilInfoJson {
+  APFSContainerReference?: string;
+  ParentWholeDisk?: string;
+}
+
 const JXA_VOLUME_SCRIPT = `
 ObjC.import("Foundation");
 const url = $.NSURL.fileURLWithPath("/");
@@ -80,15 +85,15 @@ async function queryFoundationVolumeInfo(): Promise<FoundationVolumeInfo | null>
   }
 }
 
-async function queryApfsContainerList(timeoutMs = 5000): Promise<ApfsListJson | null> {
+async function runDiskutilPlistJson<T>(args: string[], timeoutMs = 5000): Promise<T | null> {
   return new Promise((resolve) => {
-    const diskutil = spawn("diskutil", ["apfs", "list", "-plist"]);
+    const diskutil = spawn("diskutil", args);
     const plutil = spawn("plutil", ["-convert", "json", "-o", "-", "-"]);
 
     let settled = false;
     let jsonStdout = "";
 
-    const finish = (result: ApfsListJson | null) => {
+    const finish = (result: T | null) => {
       if (settled) {
         return;
       }
@@ -122,7 +127,7 @@ async function queryApfsContainerList(timeoutMs = 5000): Promise<ApfsListJson | 
         return;
       }
       try {
-        finish(JSON.parse(jsonStdout) as ApfsListJson);
+        finish(JSON.parse(jsonStdout) as T);
       } catch {
         finish(null);
       }
@@ -130,7 +135,18 @@ async function queryApfsContainerList(timeoutMs = 5000): Promise<ApfsListJson | 
   });
 }
 
-function extractRootContainerStats(apfs: ApfsListJson | null): {
+function queryApfsContainerList(): Promise<ApfsListJson | null> {
+  return runDiskutilPlistJson<ApfsListJson>(["apfs", "list", "-plist"]);
+}
+
+function queryRootDiskInfo(): Promise<DiskutilInfoJson | null> {
+  return runDiskutilPlistJson<DiskutilInfoJson>(["info", "-plist", "/"]);
+}
+
+export function extractRootContainerStats(
+  apfs: ApfsListJson | null,
+  rootContainerRef?: string,
+): {
   osBytes: number;
   containerName?: string;
   containerSize?: number;
@@ -141,15 +157,16 @@ function extractRootContainerStats(apfs: ApfsListJson | null): {
   }
 
   const rootContainer =
+    (rootContainerRef ? apfs.Containers.find((c) => c.ContainerReference === rootContainerRef) : undefined) ??
+    apfs.Containers.find((container) =>
+      (container.Volumes ?? []).some((v) => v.MountPoint === "/" || v.MountPoint === "/System/Volumes/Data"),
+    ) ??
     apfs.Containers.find((container) => {
       const volumes = container.Volumes ?? [];
       const hasSystem = volumes.some((v) => v.Roles?.includes("System"));
       const hasData = volumes.some((v) => v.Roles?.includes("Data"));
       return hasSystem && hasData;
-    }) ??
-    apfs.Containers.find((container) =>
-      (container.Volumes ?? []).some((v) => v.MountPoint === "/" || v.MountPoint === "/System/Volumes/Data"),
-    );
+    });
 
   if (!rootContainer) {
     return { osBytes: 0 };
@@ -177,13 +194,15 @@ function extractRootContainerStats(apfs: ApfsListJson | null): {
 }
 
 export async function getMacVolumeAndOsSummary(): Promise<{ volume: VolumeSummary; osBytes: number }> {
-  const [foundation, apfs, statfs] = await Promise.all([
+  const [foundation, apfs, rootDiskInfo, statfs] = await Promise.all([
     queryFoundationVolumeInfo(),
     queryApfsContainerList(),
+    queryRootDiskInfo(),
     fs.statfs("/").catch(() => null),
   ]);
 
-  const apfsStats = extractRootContainerStats(apfs);
+  const rootContainerRef = rootDiskInfo?.APFSContainerReference || rootDiskInfo?.ParentWholeDisk;
+  const apfsStats = extractRootContainerStats(apfs, rootContainerRef);
 
   const statfsTotal = statfs ? Number(statfs.blocks) * Number(statfs.bsize) : 0;
   const statfsFree = statfs ? Number(statfs.bavail) * Number(statfs.bsize) : 0;
