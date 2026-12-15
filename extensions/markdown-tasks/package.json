@@ -95,7 +95,7 @@
       "required": false,
       "default": "",
       "placeholder": "#task",
-      "description": "When set, only checkboxes with this tag count as tasks, and new tasks get it. Leave empty to treat every checkbox as a task."
+      "description": "When set, only checkboxes with this tag count as tasks, and new tasks get it. Leave empty to treat every checkbox as a task. #waiting is reserved for Waiting For and is ignored here."
     },
     {
       "name": "hideTaskTag",

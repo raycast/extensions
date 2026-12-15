@@ -7,8 +7,11 @@ let hide = false;
 let tagRegex: RegExp | undefined;
 let exactRegex: RegExp | undefined;
 
+// Reserved for Waiting For: as the task tag, every task would be waiting and none could stop.
+const RESERVED = "#waiting";
+
 export function setTaskTag(value: string, hideInTitles: boolean): void {
-  tag = value.trim();
+  tag = value.trim().toLowerCase() === RESERVED ? "" : value.trim();
   hide = hideInTitles;
   const literal = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   // A whole tag: `#task` and `#task/work` match, `#tasks` doesn't.

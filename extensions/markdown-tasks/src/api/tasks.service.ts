@@ -116,7 +116,8 @@ export function parseTasks(content: string, relativePath: string, inProject: boo
     if (!match) return;
     const body = match[4];
     if (!hasTaskTag(body)) return;
-    const title = hideTaskTag(stripMarkers(body));
+    const fullTitle = stripMarkers(body);
+    const title = hideTaskTag(fullTitle);
     if (!title) return;
     const char = match[3].toLowerCase();
     const status: TaskStatus = char === "x" ? "completed" : char === "-" ? "cancelled" : "open";
@@ -126,7 +127,8 @@ export function parseTasks(content: string, relativePath: string, inProject: boo
       line,
       status,
       completed: status !== "open",
-      waiting: hasWaitingTag(title),
+      // From the full title: a hidden task tag must not change which list the task is in.
+      waiting: hasWaitingTag(fullTitle),
       start: readMarker(body, "start"),
       scheduled: readMarker(body, "scheduled"),
       due: readMarker(body, "due"),
