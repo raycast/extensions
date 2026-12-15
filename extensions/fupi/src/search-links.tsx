@@ -45,13 +45,30 @@ const when = (iso: string | null) =>
 
 function Command() {
   const ws = useWorkspaces();
+  // Kept here, outside the keyed view, so what the person typed survives the
+  // workspace list arriving on a first launch, and a switch.
+  const [query, setQuery] = useState("");
   // A fresh view for each workspace, so one workspace's links never stay on
   // screen under another's name while the new ones load.
-  return <LinksView key={ws.current?.id ?? ""} ws={ws} />;
+  return (
+    <LinksView
+      key={ws.current?.id ?? ""}
+      ws={ws}
+      query={query}
+      setQuery={setQuery}
+    />
+  );
 }
 
-function LinksView({ ws }: { ws: Workspaces }) {
-  const [query, setQuery] = useState("");
+function LinksView({
+  ws,
+  query,
+  setQuery,
+}: {
+  ws: Workspaces;
+  query: string;
+  setQuery: (q: string) => void;
+}) {
   const [tag, setTag] = useState("");
   const [showDetail, setShowDetail] = useState(true);
   // Part of each cache key, so one workspace's links never show in another.
@@ -191,6 +208,7 @@ function LinksView({ ws }: { ws: Workspaces }) {
       isShowingDetail={showDetail && (data?.length ?? 0) > 0}
       filtering={false}
       throttle
+      searchText={query}
       onSearchTextChange={setQuery}
       searchBarPlaceholder="Search endings, destinations, notes and tags"
       pagination={pagination}
