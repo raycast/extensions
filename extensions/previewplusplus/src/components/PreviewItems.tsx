@@ -1,12 +1,17 @@
 import { Action, ActionPanel, Color, Icon, List, Keyboard } from "@raycast/api";
+import { useState } from "react";
 import {
   PreviewGroup,
   PreviewState,
   PreviewWorkspace,
+  PreviewWorkspaceTab,
+  filterGroups,
   mapWorkspaceColor,
+  naturalCompare,
   openGroupInPreview,
   openPreviewApp,
   openWorkspaceInPreview,
+  scoreSearchMatch,
   shortenHomePath,
   useWorkspaceTabs,
 } from "../lib/previewPlusPlus";
@@ -25,6 +30,7 @@ export function WorkspaceGroupsDetailView({
   groups: PreviewGroup[];
   state: PreviewState;
 }) {
+  const [searchText, setSearchText] = useState("");
   const {
     data: tabs = [],
     isLoading,
@@ -37,12 +43,38 @@ export function WorkspaceGroupsDetailView({
     return permissionView;
   }
 
-  const wsGroups = groups.filter((g) => g.workspace_id === workspace.id);
+  const wsGroups = filterGroups(
+    groups.filter((g) => g.workspace_id === workspace.id),
+    searchText,
+  );
+  const filteredTabs = searchText.trim()
+    ? tabs
+        .map((tab) => ({
+          tab,
+          score: scoreSearchMatch(
+            searchText,
+            tab.title,
+            shortenHomePath(tab.file_path),
+          ),
+        }))
+        .filter(
+          (entry): entry is { tab: PreviewWorkspaceTab; score: number } =>
+            entry.score !== null,
+        )
+        .sort(
+          (a, b) =>
+            b.score - a.score || naturalCompare(a.tab.title, b.tab.title),
+        )
+        .map((entry) => entry.tab)
+    : tabs;
   const wsColor = mapWorkspaceColor(workspace.color);
 
   return (
     <List
       isLoading={isLoading}
+      filtering={false}
+      searchText={searchText}
+      onSearchTextChange={setSearchText}
       navigationTitle={workspace.name}
       searchBarPlaceholder={`Filter ${workspace.name}...`}
     >
@@ -123,9 +155,12 @@ export function WorkspaceGroupsDetailView({
             }
           />
         </List.Section>
-      ) : tabs.length > 0 ? (
-        <List.Section title="Saved Open Tabs" subtitle={`${tabs.length}`}>
-          {tabs.map((tab) => (
+      ) : filteredTabs.length > 0 ? (
+        <List.Section
+          title="Saved Open Tabs"
+          subtitle={`${filteredTabs.length}`}
+        >
+          {filteredTabs.map((tab) => (
             <List.Item
               key={tab.file_path}
               title={tab.title}
