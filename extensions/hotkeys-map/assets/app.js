@@ -611,12 +611,28 @@ function applyHashParams(hashStr) {
   }
 }
 
+function syncKeyboardControlLabels() {
+  document.getElementById("freeKeyBtn").classList.toggle("active", state.freeKeyMode);
+  document.getElementById("heatmapBtn").classList.toggle("active", state.heatmap);
+  document.getElementById("strainBtn").classList.toggle("active", state.strainMode);
+  document.getElementById("layoutBtn").textContent = state.layout;
+  document.getElementById("keymapBtn").textContent = `Keymap: ${state.keymap}`;
+  document.getElementById("keymapBtn").classList.toggle("active", state.keymap !== "QWERTY");
+  document.getElementById("profileBtn").textContent = PROFILE_LABELS[state.profile];
+  document.getElementById("profileBtn").classList.toggle("active", state.profile !== "macbook");
+  document.getElementById("sideBtn").textContent = SIDE_LABELS[state.modSide];
+  document.getElementById("sideBtn").classList.toggle("active", state.modSide !== "any");
+  document.getElementById("hyperModeBtn").textContent = state.hyperIncludeShift ? "Hyper: ⌃⌥⇧⌘" : "Hyper: ⌃⌥⌘";
+  document.getElementById("themeBtn").textContent = state.theme === "dark" ? "Light Mode" : "Dark Mode";
+}
+
 function loadStateFromHash() {
   applyHashParams(location.hash);
 }
 
 window.__onSelectKeyHash = hash => {
   applyHashParams(hash);
+  syncKeyboardControlLabels();
   render();
 };
 
@@ -1121,6 +1137,7 @@ function performRedo() {
 }
 
 function applyRebind(idx, { key, mods, combo }) {
+  if (isApplyingMcp) return;
   const h = HOTKEYS[idx];
   if (!h) return;
   pushUndoSnapshot(`Rebind ${getDisplayTitle(h)}`);
@@ -1150,6 +1167,7 @@ function applyRebind(idx, { key, mods, combo }) {
 }
 
 function clearBinding(idx) {
+  if (isApplyingMcp) return;
   const h = HOTKEYS[idx];
   if (!h) return;
   pushUndoSnapshot(`Clear ${getDisplayTitle(h)}`);
@@ -1178,6 +1196,7 @@ function clearBinding(idx) {
 }
 
 function undoRebind(idx) {
+  if (isApplyingMcp) return;
   const h = HOTKEYS[idx];
   if (!h || !h.rebound) return;
   pushUndoSnapshot(`Revert ${getDisplayTitle(h)}`);
@@ -2614,32 +2633,37 @@ async function applyRebindsViaMcp(triggerBtn, { skipConfirm = false } = {}) {
     if (!updateTool) throw new Error("update-setting tool not available on MCP server.");
     let applied = 0;
     const clearedToRemove = new Set();
-    for (const item of plan) {
-      const h = item.ref;
-      if (item.cleared) {
-        try {
-          await mcpCallTool(url, sessionId, updateTool.name, { id: item.settingId, value: null });
-        } catch {
-          await mcpCallTool(url, sessionId, updateTool.name, { id: item.settingId, value: "" });
+    try {
+      for (const item of plan) {
+        const h = item.ref;
+        if (item.cleared) {
+          try {
+            await mcpCallTool(url, sessionId, updateTool.name, { id: item.settingId, value: null });
+          } catch {
+            await mcpCallTool(url, sessionId, updateTool.name, { id: item.settingId, value: "" });
+          }
+          clearedToRemove.add(h);
+          applied++;
+        } else {
+          const modifiers = item.mods.filter(m => ["ctrl","opt","shift","cmd"].includes(m)).map(m => m === "opt" ? "alt" : m);
+          await mcpCallTool(url, sessionId, updateTool.name, { id: item.settingId, value: { modifiers, key: item.key } });
+          h.rebound = false;
+          delete h.originalCombo;
+          delete h.originalKey;
+          delete h.originalMods;
+          applied++;
         }
-        clearedToRemove.add(h);
-        applied++;
-      } else {
-        const modifiers = item.mods.filter(m => ["ctrl","opt","shift","cmd"].includes(m)).map(m => m === "opt" ? "alt" : m);
-        await mcpCallTool(url, sessionId, updateTool.name, { id: item.settingId, value: { modifiers, key: item.key } });
-        h.rebound = false;
-        delete h.originalCombo;
-        delete h.originalKey;
-        delete h.originalMods;
-        applied++;
+      }
+    } finally {
+      if (applied > 0) {
+        if (clearedToRemove.size > 0) {
+          HOTKEYS = HOTKEYS.filter(h => !clearedToRemove.has(h));
+        }
+        undoStack.length = 0;
+        redoStack.length = 0;
+        persistUserState();
       }
     }
-    if (clearedToRemove.size > 0) {
-      HOTKEYS = HOTKEYS.filter(h => !clearedToRemove.has(h));
-    }
-    undoStack.length = 0;
-    redoStack.length = 0;
-    persistUserState();
     triggerBtn.textContent = `Applied ${applied} ✓`;
     setTimeout(() => {
       setMcpApplyBusy(false);
@@ -2650,6 +2674,7 @@ async function applyRebindsViaMcp(triggerBtn, { skipConfirm = false } = {}) {
     setMcpApplyBusy(false);
     alert(`MCP Apply failed: ${err.message || err}`);
     triggerBtn.textContent = origText;
+    render();
     renderConflictsModal();
     if (diffModal.classList.contains("open")) renderDiffModal();
   }
@@ -2669,6 +2694,7 @@ document.getElementById("barCopyRebindsBtn").onclick = () => {
   });
 };
 document.getElementById("barDiscardRebindsBtn").onclick = () => {
+  if (isApplyingMcp) return;
   if (!confirm("Discard all pending rebinds and clears and restore original shortcuts?")) return;
   pushUndoSnapshot("Discard all pending changes");
   HOTKEYS.forEach((h, idx) => {
@@ -2881,6 +2907,7 @@ document.querySelectorAll("#toolsMenu .btn, #exportMenu .btn").forEach(b => {
 document.querySelectorAll(".modal-backdrop").forEach(backdrop => {
   backdrop.addEventListener("click", e => {
     if (e.target !== backdrop) return;
+    if (backdrop.id === "diffModal" && isApplyingMcp) return;
     backdrop.classList.remove("open");
     if (backdrop.id === "practiceModal") {
       practiceState.active = false;
@@ -3384,6 +3411,7 @@ window.addEventListener("keydown", e => {
     return;
   }
   if (e.key === "Escape") {
+    if (isApplyingMcp) return;
     jsonModal.classList.remove("open");
     draftModal.classList.remove("open");
     groupsModal.classList.remove("open");
@@ -3446,17 +3474,7 @@ window.addEventListener("keydown", e => {
 });
 
 loadStateFromHash();
-document.getElementById("freeKeyBtn").classList.toggle("active", state.freeKeyMode);
-document.getElementById("heatmapBtn").classList.toggle("active", state.heatmap);
-document.getElementById("layoutBtn").textContent = state.layout;
-document.getElementById("keymapBtn").textContent = `Keymap: ${state.keymap}`;
-document.getElementById("keymapBtn").classList.toggle("active", state.keymap !== "QWERTY");
-document.getElementById("profileBtn").textContent = PROFILE_LABELS[state.profile];
-document.getElementById("profileBtn").classList.toggle("active", state.profile !== "macbook");
-document.getElementById("sideBtn").textContent = SIDE_LABELS[state.modSide];
-document.getElementById("sideBtn").classList.toggle("active", state.modSide !== "any");
-document.getElementById("hyperModeBtn").textContent = state.hyperIncludeShift ? "Hyper: ⌃⌥⇧⌘" : "Hyper: ⌃⌥⌘";
-document.getElementById("themeBtn").textContent = state.theme === "dark" ? "Light Mode" : "Dark Mode";
+syncKeyboardControlLabels();
 document.getElementById("dismissStarterBannerBtn").onclick = () => {
   const b = document.getElementById("starterBanner");
   b.dataset.dismissed = "1";

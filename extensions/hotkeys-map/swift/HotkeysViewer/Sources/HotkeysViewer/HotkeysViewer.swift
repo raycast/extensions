@@ -227,6 +227,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     func handlePracticeTapKey(code: Int, flags: CGEventFlags) -> Bool {
         guard isPracticeIntercept, NSApp.isActive else { return false }
         guard let keyStr = AppDelegate.macKeyCodes[code] else { return false }
+        let hasModifier = flags.contains(.maskControl) || flags.contains(.maskAlternate)
+            || flags.contains(.maskCommand) || flags.contains(.maskShift)
+        let uiNavKeys: Set<String> = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter", "Space", "Tab", "Escape"]
+        if !hasModifier && uiNavKeys.contains(keyStr) {
+            return false
+        }
         let payload: [String: Any] = [
             "key": keyStr,
             "ctrl": flags.contains(.maskControl),
