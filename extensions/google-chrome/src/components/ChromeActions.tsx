@@ -18,7 +18,7 @@ import {
   setActiveWindow,
 } from "../actions";
 import { Preferences, SettingsProfileOpenBehaviour, Tab, ChromeWindow } from "../interfaces";
-import { useCachedState } from "@raycast/utils";
+import { showFailureToast, useCachedState } from "@raycast/utils";
 import { CHROME_PROFILE_KEY, DEFAULT_CHROME_PROFILE_ID, TAB_NOT_FOUND_MESSAGE } from "../constants";
 
 export class ChromeActions {
@@ -148,7 +148,7 @@ function HistoryItemActions({
 async function handleMissingTab(e: unknown, onTabsChanged?: () => void): Promise<boolean> {
   if (e instanceof Error && e.message === TAB_NOT_FOUND_MESSAGE) {
     onTabsChanged?.();
-    await showToast({ style: Toast.Style.Failure, title: TAB_NOT_FOUND_MESSAGE });
+    await showFailureToast(e, { title: TAB_NOT_FOUND_MESSAGE });
     return true;
   }
   return false;

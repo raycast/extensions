@@ -164,7 +164,7 @@ function locateTabScript(tab: Tab): string {
 
 async function runTabScript(tab: Tab, body: string): Promise<void> {
   try {
-    await runAppleScript(`
+    await runAppleScriptRaycast(`
     tell application "Google Chrome"
       ${locateTabScript(tab)}
       ${body}
