@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add IndieCRM MCP Server] - {PR_MERGE_DATE}
+
+- Add the official IndieCRM server for reviewing sales pipelines, finding follow-ups and recording activity. Raycast connects to https://indiecrm.app/mcp over Streamable HTTP with OAuth. Other clients can use the `mcp-remote` fallback.
+
 ## [Add Kaption WhatsApp MCP Server] - 2026-12-15
 
 - Add Kaption WhatsApp to the official registry: search, summarize and act on your personal WhatsApp chats from your AI, with safe send limits and no bulk sending. Hosted Streamable HTTP server at https://mcp.kaptionai.com/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
@@ -35,10 +39,6 @@
 ## [Add supacrm MCP Server] - 2026-12-15
 
 - Add supacrm to the official registry: an open-source CRM an AI assistant reads and writes (one row per person, what was said with them, reminders). Hosted Streamable HTTP server at https://mcp.supacrm.ai/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
-
-## [Add IndieCRM MCP Server] - {PR_MERGE_DATE}
-
-- Add the official IndieCRM server for reviewing sales pipelines, finding follow-ups and recording activity. Raycast connects to https://indiecrm.app/mcp over Streamable HTTP with OAuth. Other clients can use the `mcp-remote` fallback.
 
 ## [Add BLIA MCP Server] - 2026-12-14
 
