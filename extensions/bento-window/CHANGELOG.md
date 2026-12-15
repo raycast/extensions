@@ -1,11 +1,11 @@
 # Bento Window Changelog
 
-## [Single-Pass Concurrent Tiling & Reliability] - {PR_MERGE_DATE}
+## [Faster Tiling & Multi-Display Reliability] - {PR_MERGE_DATE}
 
-- **Single-pass concurrent Swift helper.** Collapsed the multi-process helper calls into a single `executeTile` invocation with per-PID concurrent AX probing, moving, and in-process readback — cutting core source lines by over 50% and roughly halving warm tiling latency
-- **Per-display toggle snapshots.** Snapshots are now keyed by stable display ID (`CGDirectDisplayID`, plus app name in Auto Tile), so tiling a second monitor never clobbers the first monitor's restore point
-- **More reliable matching & window filtering.** Upgraded CG↔AX window matching to exact minimum-weight maximum-cardinality matching with deterministic per-PID ID sorting (preventing same-bounds invisible overlay windows from flipping IDs), added per-app 0.4 s AX timeouts, native `AXFullScreen` and dialog/floating subrole filtering, narrow-portrait menubar correction, and readback-verified error handling for apps with minimum-width constraints (such as Chromium-based browsers)
-- **Lightweight HUD feedback.** Switched status messages to `showHUD` so global-hotkey invocations surface clear feedback (including partial failure and 10-window truncation counts), while keeping the actionable Accessibility settings toast when permission is missing
+- **Faster tiling.** Roughly halved warm tiling latency
+- **Per-display toggle snapshots.** Tiling on a second display no longer overwrites the restore snapshot on your first display
+- **More reliable window matching & filtering.** Fixed edge cases with overlapping or cascaded windows, invisible overlay windows, native full-screen windows, floating dialogs/sheets, narrow portrait displays, and apps that enforce a minimum window width (such as Chromium-based browsers)
+- **Clearer HUD feedback.** Status messages now appear as lightweight HUD notifications (including partial failure and 10-window limit counts), while missing Accessibility permission still shows an actionable toast
 - **5-window layout.** Updated the 5-window grid to a 4-column 50/50 split (`2×2` small tiles on the left, half-screen main tile on the right) to match the documented layout
 
 ## [Much Faster Tiling] - 2026-09-25

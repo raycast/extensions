@@ -98,40 +98,67 @@ func snapshotCacheKey(scope: String, screenId: String, app: String?) -> String {
   scope == "all" ? "original-bounds:all:\(screenId)" : "original-bounds:app:\(screenId):\((app ?? "").lowercased())"
 }
 
-// Exact minimum-weight maximum-cardinality matching (falls back to greedy when count > 12).
+// Exact minimum-weight maximum-cardinality bipartite matching (Hungarian algorithm, O(n^2 * (m + n))).
 func matchGroup(_ group: [Rect], _ ax: [(rect: Rect, eligible: Bool)], tolerance: Double = matchTolerance) -> [Int: Int] {
-  var adj = Array(repeating: [(i: Int, d: Double)](), count: group.count)
-  for (g, m) in group.enumerated() {
-    for (i, w) in ax.enumerated() where w.eligible {
-      let dx = w.rect.x - m.x, dy = w.rect.y - m.y, dw = w.rect.width - m.width, dh = w.rect.height - m.height
+  let eligible = ax.enumerated().compactMap { $0.element.eligible ? (idx: $0.offset, rect: $0.element.rect) : nil }
+  let n = group.count, m = eligible.count
+  guard n > 0 && m > 0 else { return [:] }
+  let cols = m + n
+  let maxEdge = 4.0 * tolerance * tolerance
+  let unmatchedBase = Double(n) * (maxEdge + 1.0) + 1.0
+  let forbidden = unmatchedBase * 2.0
+  let eps = 1e-6
+
+  var cost = Array(repeating: Array(repeating: forbidden, count: cols + 1), count: n + 1)
+  for i in 1...n {
+    let g = group[i - 1]
+    for j in 1...m {
+      let w = eligible[j - 1].rect
+      let dx = w.x - g.x, dy = w.y - g.y, dw = w.width - g.width, dh = w.height - g.height
       if abs(dx) <= tolerance && abs(dy) <= tolerance && abs(dw) <= tolerance && abs(dh) <= tolerance {
-        adj[g].append((i, dx * dx + dy * dy + dw * dw + dh * dh))
+        cost[i][j] = dx * dx + dy * dy + dw * dw + dh * dh
       }
     }
-    adj[g].sort { ($0.d, $0.i) < ($1.d, $1.i) }
+    cost[i][m + i] = unmatchedBase - Double(i) * eps
   }
-  if group.count > 12 {
-    let pairs = adj.enumerated().flatMap { g, es in es.map { (g: g, i: $0.i, d: $0.d) } }.sorted { ($0.d, $0.g, $0.i) < ($1.d, $1.g, $1.i) }
-    var used = Set<Int>(), res: [Int: Int] = [:]
-    for p in pairs where res[p.g] == nil && !used.contains(p.i) { used.insert(p.i); res[p.g] = p.i }
-    return res
+
+  var u = Array(repeating: 0.0, count: n + 1)
+  var v = Array(repeating: 0.0, count: cols + 1)
+  var p = Array(repeating: 0, count: cols + 1)
+  var way = Array(repeating: 0, count: cols + 1)
+
+  for i in 1...n {
+    p[0] = i
+    var j0 = 0
+    var minv = Array(repeating: Double.infinity, count: cols + 1)
+    var used = Array(repeating: false, count: cols + 1)
+    repeat {
+      used[j0] = true
+      let i0 = p[j0]
+      var delta = Double.infinity
+      var j1 = 0
+      for j in 1...cols where !used[j] {
+        let cur = cost[i0][j] - u[i0] - v[j]
+        if cur < minv[j] { minv[j] = cur; way[j] = j0 }
+        if minv[j] < delta { delta = minv[j]; j1 = j }
+      }
+      for j in 0...cols {
+        if used[j] { u[p[j]] += delta; v[j] -= delta } else { minv[j] -= delta }
+      }
+      j0 = j1
+    } while p[j0] != 0
+    repeat {
+      let j1 = way[j0]
+      p[j0] = p[j1]
+      j0 = j1
+    } while j0 != 0
   }
-  var suf = Array(repeating: 0, count: group.count + 1)
-  for g in stride(from: group.count - 1, through: 0, by: -1) { suf[g] = suf[g + 1] + (adj[g].isEmpty ? 0 : 1) }
-  var bestCnt = -1, bestDist = Double.infinity, bestMap: [Int: Int] = [:], cur: [Int: Int] = [:], used = Set<Int>()
-  func dfs(_ g: Int, _ cnt: Int, _ dist: Double) {
-    if cnt + suf[g] < bestCnt || (cnt + suf[g] == bestCnt && dist >= bestDist) { return }
-    if g == group.count {
-      if cnt > bestCnt || (cnt == bestCnt && dist < bestDist) { bestCnt = cnt; bestDist = dist; bestMap = cur }
-      return
-    }
-    for e in adj[g] where !used.contains(e.i) {
-      used.insert(e.i); cur[g] = e.i; dfs(g + 1, cnt + 1, dist + e.d); cur.removeValue(forKey: g); used.remove(e.i)
-    }
-    dfs(g + 1, cnt, dist)
+
+  var res: [Int: Int] = [:]
+  for j in 1...m where p[j] > 0 && cost[p[j]][j] <= maxEdge {
+    res[p[j] - 1] = eligible[j - 1].idx
   }
-  dfs(0, 0, 0)
-  return bestMap
+  return res
 }
 
 func verifySetResult(from: Rect, target: Rect, actual: Rect?, errCode: Int32, tolerance: Double = matchTolerance) -> Bool {
