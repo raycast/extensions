@@ -1,6 +1,6 @@
 # Obsidian Changelog
 
-## [Load Bookmarked Notes from bookmarks.json] - {PR_MERGE_DATE}
+## [Load Bookmarked Notes from bookmarks.json] - 2026-12-15
 
 - Read the vault's bookmarks.json in Bookmarked Notes and the menu bar instead of scanning every note in the vault
 - Show bookmarked notes in the order of Obsidian's Bookmarks pane, and show bookmark changes made in Obsidian right away
