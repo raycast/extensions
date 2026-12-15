@@ -1,0 +1,111 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "agent-sessions",
+  "title": "Agent Sessions",
+  "description": "Monitor coding agents, preview results, and jump to pending approvals in Codex, Claude Code, Antigravity, Devin, and Linear.",
+  "icon": "extension-icon.png",
+  "author": "vsarunhah",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Developer Tools",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.22.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vsarunhah/agent-sessions-raycast.git"
+  },
+  "version": "0.1.0",
+  "preferences": [
+    {
+      "name": "devinApiKey",
+      "title": "Devin API Key",
+      "description": "Optional Devin v3 service user key with access to view sessions.",
+      "type": "password",
+      "required": false
+    },
+    {
+      "name": "devinOrganizationId",
+      "title": "Devin Organization ID",
+      "description": "Optional override. Normally detected from the API key.",
+      "type": "textfield",
+      "required": false
+    },
+    {
+      "name": "devinUserId",
+      "title": "Devin User ID",
+      "description": "Optional. Show only sessions owned by this Devin user.",
+      "type": "textfield",
+      "required": false
+    },
+    {
+      "name": "linearApiKey",
+      "title": "Linear API Key",
+      "description": "Optional read-only personal key for Linear Coding Agent cloud sessions. Local Workbench sessions are detected without a key.",
+      "type": "password",
+      "required": false
+    }
+  ],
+  "commands": [
+    {
+      "name": "sessions",
+      "title": "Agent Sessions",
+      "description": "See working agents and sessions needing attention.",
+      "mode": "view"
+    },
+    {
+      "name": "menu-bar",
+      "title": "Agent Status Menu Bar",
+      "description": "Glance at working and waiting agent counts.",
+      "mode": "menu-bar",
+      "interval": "10s"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "agent-status",
+      "title": "Agent Sessions",
+      "description": "Live agent sessions, with attention needed first.",
+      "interval": "10s"
+    }
+  ],
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint && tsc --noEmit && prettier --check src tests/*.mjs package.json tsconfig.json",
+    "format": "prettier --write src tests/*.mjs package.json tsconfig.json",
+    "test": "python3 -B -m unittest discover -s tests -v && node --experimental-strip-types --test tests/*.test.mjs",
+    "status": "python3 assets/agent_status.py snapshot",
+    "setup-hooks": "python3 assets/agent_status.py install",
+    "remove-hooks": "python3 assets/agent_status.py uninstall",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.16.2",
+    "react": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "prettier": "^3.10.3",
+    "typescript": "^7.0.2"
+  },
+  "allowScripts": {
+    "esbuild": false
+  },
+  "keywords": [
+    "codex",
+    "claude",
+    "antigravity",
+    "devin",
+    "linear",
+    "approvals"
+  ]
+}
