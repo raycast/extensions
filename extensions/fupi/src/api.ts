@@ -18,6 +18,10 @@ export interface Link {
   url: string;
   note: string | null;
   status: LinkStatus;
+  /** Locked links need confirm_locked to change their destination, ending or status, or to be deleted. */
+  locked: boolean;
+  /** Private labels, sorted by name. */
+  tags: string[];
   clicks: number;
   created_at: string;
   last_clicked_at: string | null;
@@ -95,6 +99,21 @@ async function request(
   } catch {
     // Not JSON; keep the generic message.
   }
+  if (code === "not_a_member" && type === "oauth" && path !== "/workspace") {
+    // The workspace chosen for this sign-in no longer has this person as a
+    // member (or its plan dropped members). Go back to their own workspace so
+    // the next try works, and say so.
+    try {
+      await request("/workspace", {
+        method: "PUT",
+        body: JSON.stringify({ id: null }),
+      });
+      message =
+        "You are no longer a member of the workspace you chose, so Fupi switched back to your own. Try again.";
+    } catch {
+      // Keep Fupi's own message.
+    }
+  }
   if (code === "unauthorized") {
     if (type === "personal") {
       message =
@@ -108,6 +127,14 @@ async function request(
   throw new FupiError(code, message, res.status);
 }
 
+/**
+ * Pins a request to one workspace with the Workspace-Id header, so its answer
+ * always belongs to that workspace, even while the sign-in's choice is being
+ * switched. Empty or undefined sends nothing: the sign-in's choice applies.
+ */
+const inWorkspace = (workspaceId?: string): Record<string, string> =>
+  workspaceId ? { "Workspace-Id": workspaceId } : {};
+
 async function json<T>(path: string, init: RequestInit = {}): Promise<T> {
   return (await (await request(path, init)).json()) as T;
 }
@@ -117,6 +144,7 @@ export interface CreateLinkInput {
   key?: string;
   domain?: string;
   note?: string;
+  tags?: string[];
 }
 
 /**
@@ -126,14 +154,21 @@ export interface CreateLinkInput {
 export function createLink(
   input: CreateLinkInput,
   idempotencyKey: string = randomUUID(),
+  workspaceId?: string,
 ): Promise<Link> {
   const body = Object.fromEntries(
-    Object.entries(input).filter(([, v]) => v !== undefined && v !== ""),
+    Object.entries(input).filter(
+      ([, v]) =>
+        v !== undefined && v !== "" && !(Array.isArray(v) && v.length === 0),
+    ),
   );
   return json<Link>("/links", {
     method: "POST",
     body: JSON.stringify(body),
-    headers: { "Idempotency-Key": idempotencyKey },
+    headers: {
+      "Idempotency-Key": idempotencyKey,
+      ...inWorkspace(workspaceId),
+    },
   });
 }
 
@@ -141,30 +176,112 @@ export function listLinks(
   q: string,
   cursor?: string,
   limit = 50,
+  tag?: string,
+  workspaceId?: string,
 ): Promise<{ data: Link[]; next_cursor: string | null }> {
   const params = new URLSearchParams({ limit: String(limit) });
   if (q) params.set("q", q);
+  if (tag) params.set("tag", tag);
   if (cursor) params.set("cursor", cursor);
-  return json(`/links?${params}`);
+  return json(`/links?${params}`, { headers: inWorkspace(workspaceId) });
 }
 
 export type LinkUpdate = Partial<Pick<Link, "url" | "key" | "note">> & {
   status?: "active" | "disabled";
+  /** Replaces the link's tags; [] removes them all. */
+  tags?: string[];
 };
 
-export function updateLink(id: string, changes: LinkUpdate): Promise<Link> {
+/**
+ * Changes a link. Pass confirmLocked only after the person agreed to change a
+ * locked link: Fupi refuses a new destination, ending or status on a locked
+ * link without it (link_locked). The note and tags never need it. Never send
+ * locked here: Fupi refuses it; use lockLink and unlockLink.
+ */
+export function updateLink(
+  id: string,
+  changes: LinkUpdate,
+  confirmLocked = false,
+): Promise<Link> {
   return json<Link>(`/links/${id}`, {
     method: "PATCH",
-    body: JSON.stringify(changes),
+    body: JSON.stringify(
+      confirmLocked ? { ...changes, confirm_locked: true } : changes,
+    ),
   });
 }
+
+/** Locks a link, so changing or deleting it needs confirming. Every plan. */
+export function lockLink(id: string): Promise<Link> {
+  return json<Link>(`/links/${id}/lock`, { method: "POST" });
+}
+
+export function unlockLink(id: string): Promise<Link> {
+  return json<Link>(`/links/${id}/unlock`, { method: "POST" });
+}
+
+/** True when Fupi refused because the link is locked (409 link_locked). */
+export const isLockedError = (e: unknown) =>
+  e instanceof FupiError && e.code === "link_locked";
 
 export function getLink(id: string): Promise<Link> {
   return json<Link>(`/links/${id}`);
 }
 
-export async function deleteLink(id: string): Promise<void> {
-  await request(`/links/${id}`, { method: "DELETE" });
+/** Deletes a link. A locked link needs confirmLocked, after asking the person. */
+export async function deleteLink(
+  id: string,
+  confirmLocked = false,
+): Promise<void> {
+  await request(`/links/${id}${confirmLocked ? "?confirm_locked=true" : ""}`, {
+    method: "DELETE",
+  });
+}
+
+export interface Tag {
+  name: string;
+  /** How many links have it. */
+  links: number;
+}
+
+/** The workspace's tags, by name (GET /v1/tags). */
+export async function listTags(workspaceId?: string): Promise<Tag[]> {
+  return (
+    await json<{ data: Tag[] }>("/tags", { headers: inWorkspace(workspaceId) })
+  ).data;
+}
+
+export interface Workspace {
+  id: string;
+  name: string;
+  /** Viewers can read links, stats and QR codes, but not change them. */
+  role: "owner" | "manager" | "member" | "viewer";
+  owner_email: string | null;
+  plan: string;
+  /** The account's own workspace. */
+  own: boolean;
+  /** The workspace requests act in now. */
+  current: boolean;
+}
+
+/**
+ * The workspaces the account can work in, own first. An API key only ever
+ * sees (and acts in) its own workspace.
+ */
+export async function listWorkspaces(): Promise<Workspace[]> {
+  return (await json<{ data: Workspace[] }>("/workspaces")).data;
+}
+
+/**
+ * Chooses the workspace for this sign-in (PUT /v1/workspace). Fupi keeps it
+ * for the sign-in, so commands, widgets and AI tools all follow it. Null goes
+ * back to the account's own workspace. Not for API keys.
+ */
+export function chooseWorkspace(id: string | null): Promise<Workspace> {
+  return json<Workspace>("/workspace", {
+    method: "PUT",
+    body: JSON.stringify({ id }),
+  });
 }
 
 export function getStats(id: string, days = 30): Promise<Stats> {
@@ -199,8 +316,12 @@ export function getUsage(): Promise<Usage> {
 export const linkPage = (link: Pick<Link, "id">) =>
   `${APP_URL}/links/${link.id}`;
 
-export async function listDomains(): Promise<Domain[]> {
-  return (await json<{ data: Domain[] }>("/domains")).data;
+export async function listDomains(workspaceId?: string): Promise<Domain[]> {
+  return (
+    await json<{ data: Domain[] }>("/domains", {
+      headers: inWorkspace(workspaceId),
+    })
+  ).data;
 }
 
 export interface DnsRecord {
