@@ -66,6 +66,11 @@ This extension provides the following commands:
   - Read a thread, mark it read or unread, archive it, or move it to trash
   - Reply or reply all from Raycast
 
+## 🧩 Widgets
+
+- Unread Emails: the newest unread email across your inboxes. Set the Inboxes preference to a comma-separated list of inbox addresses or IDs to show only those, or leave it empty for all of them. Click an email to open its thread, or mark it as read from the card.
+- Email Metrics: emails sent plus delivery, open, click, bounce, and complaint rates for the last 24 hours, 7 days, or 30 days.
+
 ## ✨ AI Tools
 
 Mention `@resend` to work with Resend using natural language. In addition to sending and scheduling email, the extension can:

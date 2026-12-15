@@ -1,5 +1,15 @@
 # Ente Auth Changelog
 
+## [Cloud sign-in and automatic sync] - 2026-12-15
+
+- Added Ente password sign-in without CLI exports.
+- Added support for custom API servers.
+- Supports accounts with email verification and TOTP enabled.
+- Added sync on Get TOTP launch, Sync Now, an encrypted offline cache, and Sign Out.
+- Kept import mode and added confirmed removal of old imported entries.
+- Applied each entry's algorithm, digit count, and period to current codes, next codes, and countdowns.
+- Load service icons for entries added or changed during sync.
+
 ## [Restore support for Ente CLI before 0.4] - 2026-11-25
 
 - Detect the installed Ente CLI version and use the original `account list` / `export` flow for CLI versions below 0.4, and the newer `auth export` flow for 0.4 and above
@@ -9,7 +19,7 @@
 
 - Fixed the "Ente binary not found" error by checking the CLI with `--version` instead of the removed `version` command
 - Fixed import and export by reading the auth account from `ente account list --json` and exporting with `ente auth export --plaintext`
-  
+
 ## [Respect TOTP account settings] - 2026-11-04
 
 - Generate codes using each imported account's algorithm, digit count, and period

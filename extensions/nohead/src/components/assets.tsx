@@ -31,7 +31,7 @@ import { may } from "../lib/auth"
 import { dateTime } from "../lib/format"
 import { showFailure } from "../lib/data"
 import { deleteWithRestore } from "../lib/delete"
-import { nohead, web, type Project } from "../lib/nohead"
+import { nohead, pageOf, web, type Project } from "../lib/nohead"
 import { assetsUrl } from "../lib/urls"
 import { shortcut } from "../lib/shortcuts"
 
@@ -76,11 +76,7 @@ export function Assets(props: {
           },
           { signal: abortable.current?.signal }
         )
-        return {
-          data: page.data,
-          hasMore: page.meta.has_more,
-          cursor: page.meta.next_cursor ?? undefined,
-        }
+        return pageOf(page)
       },
     [projectId, query, kind],
     { keepPreviousData: true, abortable }
