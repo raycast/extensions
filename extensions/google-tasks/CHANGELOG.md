@@ -1,6 +1,6 @@
 # Google Tasks Changelog
 
-## [Protect Assigned Tasks From Deletion] - {PR_MERGE_DATE}
+## [Protect Assigned Tasks From Deletion] - 2026-12-15
 
 - Open assigned tasks in Google Docs or Chat instead of deleting them from Raycast.
 - Block Raycast AI from deleting assigned tasks while keeping personal-task deletion available.
