@@ -116,10 +116,23 @@ function ExtraUsageItem({
   remaining: boolean;
   actions: ReactElement;
 }) {
-  const used = extra.used_credits ?? 0;
+  const used = extra.used_credits;
   const limit = extra.monthly_limit;
   const format = (minorUnits: number) =>
     formatCredits(minorUnits, extra.decimal_places ?? undefined, extra.currency ?? undefined);
+  // No spend reading yet: say so rather than show $0 used or the whole limit left
+  if (used === null) {
+    const tooltip = "Extra usage spend isn't available yet";
+    return (
+      <Widget.List.Item
+        id="extra-usage"
+        title="Extra Usage"
+        icon={{ value: getProgressIcon(0, Color.SecondaryText), tooltip }}
+        accessories={[{ text: { value: "Unavailable", color: Color.SecondaryText }, tooltip }]}
+        actions={actions}
+      />
+    );
+  }
   const utilization = limit ? (used / limit) * 100 : 0;
   const color = warningColor(utilization);
   const text =
