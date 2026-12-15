@@ -1,0 +1,181 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "chrome-actions",
+  "title": "Chrome Actions",
+  "description": "Arc-style tab actions for Google Chrome in one searchable palette: split view, pin, duplicate, copy URL as Markdown, and more. Built to ease the move from Arc to Chrome.",
+  "icon": "extension-icon.png",
+  "author": "miguelpuyol",
+  "license": "MIT",
+  "categories": [
+    "Productivity",
+    "Web"
+  ],
+  "platforms": [
+    "macOS"
+  ],
+  "preferences": [
+    {
+      "name": "browser",
+      "title": "Browser",
+      "description": "Chromium browser to control.",
+      "type": "dropdown",
+      "required": false,
+      "default": "Google Chrome",
+      "data": [
+        {
+          "title": "Google Chrome",
+          "value": "Google Chrome"
+        },
+        {
+          "title": "Google Chrome Canary",
+          "value": "Google Chrome Canary"
+        },
+        {
+          "title": "Brave Browser",
+          "value": "Brave Browser"
+        },
+        {
+          "title": "Microsoft Edge",
+          "value": "Microsoft Edge"
+        },
+        {
+          "title": "Chromium",
+          "value": "Chromium"
+        }
+      ]
+    }
+  ],
+  "commands": [
+    {
+      "name": "chrome-actions",
+      "title": "Chrome Actions",
+      "subtitle": "Google Chrome",
+      "description": "Search open tabs and run Arc-style actions on the current Google Chrome tab: split view, pin, duplicate, copy URL as Markdown, and more.",
+      "mode": "view"
+    },
+    {
+      "name": "search-tabs",
+      "title": "Search",
+      "subtitle": "Google Chrome",
+      "description": "Search open tabs, bookmarks and history. Opening a page that is already open in a tab switches to that tab instead of opening a new one.",
+      "mode": "view"
+    },
+    {
+      "name": "split-view-with",
+      "title": "Split View with\u2026",
+      "subtitle": "Google Chrome",
+      "description": "Split the current tab, choosing the second page from open tabs, bookmarks, history, a URL or a search.",
+      "mode": "view"
+    },
+    {
+      "name": "close-old-tabs",
+      "title": "Close Old Tabs",
+      "subtitle": "Google Chrome",
+      "description": "Review and close tabs you have not used for 1, 3, 5 (default) or 7 days. Pinned tabs are always kept.",
+      "mode": "view"
+    },
+    {
+      "name": "copy-current-tab-url",
+      "title": "Copy Current Tab URL",
+      "subtitle": "Google Chrome",
+      "description": "Copy the URL of the active Google Chrome tab to the clipboard.",
+      "mode": "no-view"
+    },
+    {
+      "name": "copy-current-tab-url-as-markdown",
+      "title": "Copy Current Tab URL as Markdown",
+      "subtitle": "Google Chrome",
+      "description": "Copy the active tab as a Markdown link [title](url) to the clipboard.",
+      "mode": "no-view"
+    },
+    {
+      "name": "pin-or-unpin-tab",
+      "title": "Pin or Unpin Tab",
+      "subtitle": "Google Chrome",
+      "description": "Toggle whether the active tab is pinned.",
+      "mode": "no-view"
+    },
+    {
+      "name": "toggle-vertical-tabs-sidebar",
+      "title": "Toggle Vertical Tabs Sidebar",
+      "subtitle": "Google Chrome",
+      "description": "Collapse or expand Chrome's vertical tabs sidebar.",
+      "mode": "no-view"
+    },
+    {
+      "name": "open-tab-as-app-window",
+      "title": "Open Current Tab as App Window",
+      "subtitle": "Google Chrome",
+      "description": "Open the active tab in a minimal Chrome app window without tabs or address bar.",
+      "mode": "no-view"
+    },
+    {
+      "name": "duplicate-tab",
+      "title": "Duplicate Tab",
+      "subtitle": "Google Chrome",
+      "description": "Open a copy of the active tab next to it.",
+      "mode": "no-view"
+    },
+    {
+      "name": "remove-duplicate-tabs",
+      "title": "Remove Duplicate Tabs",
+      "subtitle": "Google Chrome",
+      "description": "Close tabs that have the same URL, keeping the active one or the first.",
+      "mode": "no-view"
+    },
+    {
+      "name": "restore-closed-tabs",
+      "title": "Restore Closed Tabs",
+      "subtitle": "Google Chrome",
+      "description": "Reopen tabs closed by Chrome Actions, one by one or a whole group.",
+      "mode": "view"
+    },
+    {
+      "name": "copy-tabs-as-markdown",
+      "title": "Copy Tabs as Markdown",
+      "subtitle": "Google Chrome",
+      "description": "Copy every tab of the front window as a Markdown list of links.",
+      "mode": "no-view"
+    },
+    {
+      "name": "close-tabs-from-site",
+      "title": "Close Tabs from This Site",
+      "subtitle": "Google Chrome",
+      "description": "Close all unpinned tabs on the current tab's site, after a confirmation.",
+      "mode": "no-view"
+    },
+    {
+      "name": "merge-windows",
+      "title": "Merge Windows",
+      "subtitle": "Google Chrome",
+      "description": "Move the tabs of extra windows into one window per profile. Pinned tabs and incognito windows are left alone.",
+      "mode": "no-view"
+    },
+    {
+      "name": "group-tabs-with-ai",
+      "title": "Group Tabs with AI",
+      "subtitle": "Google Chrome",
+      "description": "Use Raycast AI to cluster open tabs by topic, then switch, copy or close a whole group. Requires Raycast Pro.",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.104.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.1.1",
+    "@types/node": "24.10.1",
+    "@types/react": "19.2.5",
+    "eslint": "^9.39.1",
+    "prettier": "^3.6.2",
+    "react": "^19.2.0",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist -o dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint"
+  }
+}
