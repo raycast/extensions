@@ -68,6 +68,13 @@ export function WorkspaceGroupsDetailView({
         .map((entry) => entry.tab)
     : tabs;
   const wsColor = mapWorkspaceColor(workspace.color);
+  const showWorkspaceRow =
+    !searchText.trim() ||
+    scoreSearchMatch(
+      searchText,
+      `Open ${workspace.name}`,
+      shortenHomePath(workspace.root_path),
+    ) !== null;
 
   return (
     <List
@@ -78,48 +85,53 @@ export function WorkspaceGroupsDetailView({
       navigationTitle={workspace.name}
       searchBarPlaceholder={`Filter ${workspace.name}...`}
     >
-      <List.Section title="Workspace">
-        <List.Item
-          key={`open-${workspace.id}`}
-          title={`Open “${workspace.name}”`}
-          subtitle={shortenHomePath(workspace.root_path)}
-          icon={{ source: Icon.Folder, tintColor: wsColor }}
-          accessories={[
-            {
-              text: `${workspace.tab_count} ${workspace.tab_count === 1 ? "tab" : "tabs"}`,
-            },
-            ...(state.lastActiveWorkspaceID === workspace.id &&
-            !state.lastActiveGroupID
-              ? [
-                  {
-                    icon: { source: Icon.CheckCircle, tintColor: Color.Green },
-                    tooltip: "Active",
-                  },
-                ]
-              : []),
-          ]}
-          actions={
-            <ActionPanel>
-              <Action
-                title="Open Workspace"
-                icon={Icon.ArrowRight}
-                onAction={() => openWorkspaceInPreview(workspace)}
-              />
-              <Action
-                title="Open in New Window"
-                icon={Icon.AppWindow}
-                onAction={() => openWorkspaceInPreview(workspace, true)}
-              />
-              {workspace.root_path ? (
-                <Action.ShowInFinder
-                  path={workspace.root_path}
-                  shortcut={showFolderInFinderShortcut}
+      {showWorkspaceRow ? (
+        <List.Section title="Workspace">
+          <List.Item
+            key={`open-${workspace.id}`}
+            title={`Open “${workspace.name}”`}
+            subtitle={shortenHomePath(workspace.root_path)}
+            icon={{ source: Icon.Folder, tintColor: wsColor }}
+            accessories={[
+              {
+                text: `${workspace.tab_count} ${workspace.tab_count === 1 ? "tab" : "tabs"}`,
+              },
+              ...(state.lastActiveWorkspaceID === workspace.id &&
+              !state.lastActiveGroupID
+                ? [
+                    {
+                      icon: {
+                        source: Icon.CheckCircle,
+                        tintColor: Color.Green,
+                      },
+                      tooltip: "Active",
+                    },
+                  ]
+                : []),
+            ]}
+            actions={
+              <ActionPanel>
+                <Action
+                  title="Open Workspace"
+                  icon={Icon.ArrowRight}
+                  onAction={() => openWorkspaceInPreview(workspace)}
                 />
-              ) : null}
-            </ActionPanel>
-          }
-        />
-      </List.Section>
+                <Action
+                  title="Open in New Window"
+                  icon={Icon.AppWindow}
+                  onAction={() => openWorkspaceInPreview(workspace, true)}
+                />
+                {workspace.root_path ? (
+                  <Action.ShowInFinder
+                    path={workspace.root_path}
+                    shortcut={showFolderInFinderShortcut}
+                  />
+                ) : null}
+              </ActionPanel>
+            }
+          />
+        </List.Section>
+      ) : null}
 
       {wsGroups.length > 0 ? (
         <List.Section
