@@ -1,22 +1,13 @@
-import {
-  Action,
-  ActionPanel,
-  Detail,
-  environment,
-  Icon,
-  launchCommand,
-  LaunchType,
-  showToast,
-  Toast,
-  useNavigation,
-} from "@raycast/api";
+import { Action, ActionPanel, Detail, environment, Icon, showToast, Toast, useNavigation } from "@raycast/api";
 import { chmodSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { refreshContacts, resetService, sync } from "../api";
 import { loadConfig } from "../signal/config.ts";
+import { removeLocalData } from "../signal/service.ts";
 import { deviceName, startLink, writeConfig } from "../signal/setup.ts";
+import { launch } from "../lib/launch";
 
 type Phase =
   | { kind: "starting" }
@@ -32,8 +23,6 @@ function previousAccount(): string | undefined {
     return undefined;
   }
 }
-
-const launch = (name: string) => () => launchCommand({ name, type: LaunchType.UserInitiated });
 
 /** Shows the QR code of a `signal-cli link` run and writes the config once the phone confirmed. */
 export function LinkView({ signalCli, onLinked }: { signalCli: string; onLinked?: () => void }) {
@@ -74,8 +63,7 @@ export function LinkView({ signalCli, onLinked }: { signalCli: string; onLinked?
         const previous = previousAccount();
         if (previous && previous !== account) {
           // A different number: don't mix its messages into the old account's store.
-          for (const suffix of ["", "-wal", "-shm"])
-            rmSync(join(environment.supportPath, `signal.db${suffix}`), { force: true });
+          removeLocalData(environment.supportPath);
         }
         writeConfig({ account, signalCli });
         if (!live) return;

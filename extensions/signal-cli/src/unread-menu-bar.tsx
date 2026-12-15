@@ -1,17 +1,7 @@
-import {
-  Color,
-  environment,
-  getPreferenceValues,
-  Icon,
-  launchCommand,
-  LaunchType,
-  MenuBarExtra,
-  Keyboard,
-} from "@raycast/api";
+import { Color, environment, getPreferenceValues, Icon, LaunchType, MenuBarExtra, Keyboard } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { getHealth, NotSetUpError, sync } from "./api";
-
-const launch = (name: string) => () => launchCommand({ name, type: LaunchType.UserInitiated });
+import { launch } from "./lib/launch";
 
 /**
  * Runs every minute in the background (see "interval" in package.json). Each background run pulls new

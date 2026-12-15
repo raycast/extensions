@@ -1,4 +1,4 @@
-import { showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import { sync } from "../api";
 
@@ -25,7 +25,7 @@ export function useBackgroundSync(onSynced: () => void, intervalMs = 20_000): { 
         // Report once per streak of failures, not on every interval.
         if (!reportedError.current && !cancelled) {
           reportedError.current = true;
-          await showToast({ style: Toast.Style.Failure, title: "Signal sync failed", message: (err as Error).message });
+          await showFailureToast(err, { title: "Signal sync failed" });
         }
       } finally {
         if (!cancelled) setSyncing(false);

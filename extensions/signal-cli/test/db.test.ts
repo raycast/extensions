@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -147,4 +147,61 @@ test("meta values and the store survive reopening the file", () => {
   assert.equal(b.getMeta("missing"), undefined);
   assert.equal(b.unreadTotal(), 1);
   b.close();
+});
+
+test("purges and remote deletes remove downloaded files, never files from elsewhere", () => {
+  const signalDir = join(dir, "purge-files");
+  const downloads = join(signalDir, "attachments");
+  mkdirSync(downloads, { recursive: true });
+  const store = new Store(":memory:", E.SELF.number, E.SELF.uuid, downloads);
+  const ingester = new Ingester(store, signalDir);
+  const file = (name: string) => {
+    writeFileSync(join(downloads, name), "x");
+    return { contentType: "image/jpeg", id: name, filename: `${name}.jpg`, size: 1 };
+  };
+  const withFile = (t: number, name: string): JsonEnvelope => ({
+    ...E.text,
+    timestamp: t,
+    dataMessage: { timestamp: t, message: `m${t}`, attachments: [file(name)] },
+  });
+  ingester.handle(withFile(1000, "old"));
+  ingester.handle(withFile(9000, "deleted"));
+  ingester.handle(withFile(9500, "kept"));
+  // A file attached when sending lives outside the download folder and must survive.
+  const mine = join(dir, "purge-files-mine.pdf");
+  writeFileSync(mine, "x");
+  store.upsertConversation({ id: "u:x", type: "direct", peerUuid: "x" });
+  store.insertMessage({
+    conversationId: "u:x",
+    authorUuid: E.SELF.uuid,
+    authorNumber: E.SELF.number,
+    sentAt: 500,
+    outgoing: true,
+    body: null,
+    quote: null,
+    attachments: [
+      {
+        id: null,
+        contentType: "application/pdf",
+        filename: "mine.pdf",
+        size: 1,
+        width: null,
+        height: null,
+        caption: null,
+        path: mine,
+      },
+    ],
+    sticker: false,
+    expiresIn: 0,
+    read: true,
+  });
+
+  assert.equal(store.purgeOlderThan(5000), 2);
+  ingester.handle({
+    ...E.text,
+    timestamp: 9900,
+    dataMessage: { timestamp: 9900, remoteDelete: { targetTimestamp: 9000 } },
+  });
+  assert.deepEqual(readdirSync(downloads), ["kept"]);
+  assert.ok(existsSync(mine));
 });

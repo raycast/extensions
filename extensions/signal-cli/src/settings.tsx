@@ -9,8 +9,6 @@ import {
   getPreferenceValues,
   Icon,
   Keyboard,
-  launchCommand,
-  LaunchType,
   List,
   openExtensionPreferences,
   showToast,
@@ -24,8 +22,7 @@ import { homedir } from "node:os";
 import { ago, day, tildePath, when } from "./lib/text.ts";
 import { checkSignalCli, findBrew, runBrew, signalCliUpdate } from "./signal/setup.ts";
 import { devicesMarkdown } from "./lib/devices.ts";
-
-const launch = (name: string) => () => launchCommand({ name, type: LaunchType.UserInitiated });
+import { launch } from "./lib/launch";
 
 async function withToast(title: string, fn: (toast: Toast) => Promise<unknown>): Promise<boolean> {
   const toast = await showToast({ style: Toast.Style.Animated, title: `${title}…` });
@@ -453,7 +450,7 @@ function RenameDeviceForm({ current, onRenamed }: { current: string; onRenamed: 
         </ActionPanel>
       }
     >
-      <Form.TextField id="name" title="Device Name" defaultValue={current} />
+      <Form.TextField id="name" title="Device Name" placeholder="e.g. Raycast (MacBook Pro)" defaultValue={current} />
       <Form.Description text="Shown on your phone under Signal → Settings → Linked devices." />
     </Form>
   );

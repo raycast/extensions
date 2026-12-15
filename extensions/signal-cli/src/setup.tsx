@@ -1,16 +1,4 @@
-import {
-  Action,
-  ActionPanel,
-  Color,
-  confirmAlert,
-  Icon,
-  Keyboard,
-  launchCommand,
-  LaunchType,
-  List,
-  showToast,
-  Toast,
-} from "@raycast/api";
+import { Action, ActionPanel, Color, confirmAlert, Icon, Keyboard, List, showToast, Toast } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { resetService } from "./api";
 import { LinkView } from "./components/LinkView";
@@ -19,11 +7,11 @@ import { homedir } from "node:os";
 import { tildePath } from "./lib/text.ts";
 import { CONFIG_PATH } from "./signal/config.ts";
 import { checkSetup, firstOpenStep, INSTALL_COMMAND, installSignalCli, writeConfig } from "./signal/setup.ts";
+import { launch } from "./lib/launch";
 
 const ok = { source: Icon.CheckCircle, tintColor: Color.Green };
 const missing = { source: Icon.XMarkCircle, tintColor: Color.Red };
 const todo = { source: Icon.Circle, tintColor: Color.SecondaryText };
-const launch = (name: string) => () => launchCommand({ name, type: LaunchType.UserInitiated });
 
 export default function Command() {
   const { data: c, isLoading, revalidate } = usePromise(() => checkSetup());

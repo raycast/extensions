@@ -40,8 +40,8 @@ Older history stays on your phone.
 | ⏎ | Send | Reply with a quote (empty: mark read) |
 | ⌘⏎ | Reply to their last message | Open the conversation |
 | ⌥⏎ | | Reply without a quote |
-| ⌘R | Reply to a chosen message | |
-| ⌘E | React | React |
+| ⌘⇧R | Reply to a chosen message | |
+| ⌘⇧E | React | React |
 | ⌘U / ⌘D / ⌘⇧D | Older / newer / latest messages | |
 | ⌘F | Search chats | |
 | ⌘⇧N | Multi-line message or attachments | |
@@ -78,23 +78,6 @@ Nothing leaves your Mac except signal-cli's own traffic with Signal's servers. T
 | Config | `~/.config/raycast-signal/config.json` |
 
 - **Not downloaded:** avatars and stickers. Attachments aren't downloaded either if you turn that preference off.
-- **Disappearing messages** are deleted when their timer runs out.
+- **Disappearing messages**, yours included, are deleted with their downloaded files when their timer runs out.
 - **Keep signal-cli up to date.** Signal rejects outdated clients after a few months. **Manage Account** can upgrade it.
 - **To remove everything:** run *Manage Account → Unlink This Mac*, remove the device on your phone, then uninstall the extension.
-
-## Development
-
-```sh
-npm install && npm run dev
-npm test                 # unit tests (a fake signal-cli stands in for the real one)
-npm run test:coverage    # the same, failing below the coverage thresholds CI uses
-npx tsc --noEmit && npm run lint
-npx ray build -e dist -o /tmp/signal-build   # plain `ray build` replaces the dev install
-SIGNAL_CLI=/opt/homebrew/bin/signal-cli npm run test:contract   # checks the real signal-cli; never touches your account
-npm run demo:on          # made-up chats for screenshots (development builds only); demo:off to go back
-```
-
-- `src/signal/` holds the Signal logic: signal-cli calls, the SQLite store, setup and the demo data. It doesn't use
-  Raycast, so the tests run it against a fake signal-cli in `test/fixtures/`.
-- CI (`.forgejo/workflows/test.yml`) runs on Node 24 and 26. A separate job downloads the latest signal-cli release and
-  checks its commands, flags, JSON-RPC methods and JSON schemas against what the extension expects.

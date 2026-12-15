@@ -1,3 +1,5 @@
+import { rmSync } from "node:fs";
+import { isAbsolute, relative, resolve } from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 
 export type ConversationType = "direct" | "group";
@@ -123,6 +125,14 @@ CREATE TABLE IF NOT EXISTS groups (
   members   TEXT NOT NULL DEFAULT '[]'
 );
 
+-- Read receipts that could not be sent yet; retried on the next markRead or sync.
+CREATE TABLE IF NOT EXISTS pending_receipts (
+  author_key TEXT NOT NULL,
+  sent_at    INTEGER NOT NULL,
+  attempts   INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (author_key, sent_at)
+);
+
 CREATE TABLE IF NOT EXISTS meta (
   key   TEXT PRIMARY KEY,
   value TEXT
@@ -155,16 +165,42 @@ const MESSAGE_SELECT = `SELECT m.id, m.conversation_id AS conversationId,
   FROM messages m
   LEFT JOIN contacts a ON a.key = m.author_key`;
 
+/** Gives up on a read receipt after this many failed attempts (e.g. the sender left Signal). */
+export const MAX_RECEIPT_ATTEMPTS = 10;
+
 export class Store {
   readonly db: DatabaseSync;
   selfUuid: string | null;
   readonly selfNumber: string;
+  private readonly attachmentDir: string | undefined;
 
-  constructor(path: string, selfNumber: string, selfUuid: string | null) {
+  /**
+   * `attachmentDir` is signal-cli's download folder. Files in it are deleted with their messages; files
+   * elsewhere (the ones you attached when sending) are never touched.
+   */
+  constructor(path: string, selfNumber: string, selfUuid: string | null, attachmentDir?: string) {
     this.db = new DatabaseSync(path);
     this.db.exec(SCHEMA);
     this.selfNumber = selfNumber;
     this.selfUuid = selfUuid;
+    this.attachmentDir = attachmentDir;
+  }
+
+  /** Deletes the downloaded files of the messages matching `where`; call before deleting or blanking them. */
+  private removeDownloads(where: string, ...params: SQLInputValue[]): void {
+    if (!this.attachmentDir) return;
+    const dir = resolve(this.attachmentDir);
+    const rows = this.db
+      .prepare(`SELECT attachments FROM messages WHERE attachments IS NOT NULL AND (${where})`)
+      .all(...params) as { attachments: string }[];
+    for (const row of rows) {
+      for (const a of JSON.parse(row.attachments) as Attachment[]) {
+        if (!a.path) continue;
+        const file = resolve(a.path);
+        const rel = relative(dir, file);
+        if (rel && !rel.startsWith("..") && !isAbsolute(rel)) rmSync(file, { force: true });
+      }
+    }
   }
 
   close(): void {
@@ -281,6 +317,7 @@ export class Store {
   markDeleted(authorUuid: string | null, authorNumber: string | null, sentAt: number): void {
     const id = this.findMessageId(authorUuid, authorNumber, sentAt);
     if (id === undefined) return;
+    this.removeDownloads("id = ?", id);
     this.db
       .prepare("UPDATE messages SET deleted = 1, body = NULL, attachments = NULL, quote = NULL WHERE id = ?")
       .run(id);
@@ -342,15 +379,55 @@ export class Store {
     for (const ts of timestamps) upd.run(status, ts, rank[status]);
   }
 
+  /** Deletes disappearing messages whose timer ran out, with their downloaded files. */
   purgeExpired(): number {
+    const now = Date.now();
+    this.removeDownloads("expires_at IS NOT NULL AND expires_at < ?", now);
     return Number(
-      this.db.prepare("DELETE FROM messages WHERE expires_at IS NOT NULL AND expires_at < ?").run(Date.now()).changes,
+      this.db.prepare("DELETE FROM messages WHERE expires_at IS NOT NULL AND expires_at < ?").run(now).changes,
     );
   }
 
-  /** Deletes messages sent before `ts` (their reactions go with them). Conversations stay. */
+  /** Deletes messages sent before `ts` (their reactions and downloaded files go with them). Conversations stay. */
   purgeOlderThan(ts: number): number {
+    this.removeDownloads("sent_at < ?", ts);
     return Number(this.db.prepare("DELETE FROM messages WHERE sent_at < ?").run(ts).changes);
+  }
+
+  /** The timer of the newest message in a conversation, in seconds (0: no disappearing messages known). */
+  lastExpiresIn(conversationId: string): number {
+    const row = this.db
+      .prepare("SELECT expires_in FROM messages WHERE conversation_id = ? ORDER BY sent_at DESC LIMIT 1")
+      .get(conversationId) as { expires_in: number } | undefined;
+    return row?.expires_in ?? 0;
+  }
+
+  // ---- read receipts still to send ------------------------------------------------------------
+
+  queueReceipts(receipts: { authorKey: string; sentAt: number }[]): void {
+    const ins = this.db.prepare("INSERT OR IGNORE INTO pending_receipts (author_key, sent_at) VALUES (?, ?)");
+    for (const r of receipts) ins.run(r.authorKey, r.sentAt);
+  }
+
+  /** Queued receipts, grouped by the sender they go to. */
+  pendingReceipts(): Map<string, number[]> {
+    const rows = this.db
+      .prepare("SELECT author_key, sent_at FROM pending_receipts ORDER BY author_key, sent_at")
+      .all() as { author_key: string; sent_at: number }[];
+    const byAuthor = new Map<string, number[]>();
+    for (const r of rows) byAuthor.set(r.author_key, [...(byAuthor.get(r.author_key) ?? []), r.sent_at]);
+    return byAuthor;
+  }
+
+  /** Records the outcome of sending one sender's receipts: sent ones are dropped, failed ones retried later. */
+  settleReceipts(authorKey: string, sentAts: number[], ok: boolean): void {
+    const stmt = ok
+      ? this.db.prepare("DELETE FROM pending_receipts WHERE author_key = ? AND sent_at = ?")
+      : this.db.prepare("UPDATE pending_receipts SET attempts = attempts + 1 WHERE author_key = ? AND sent_at = ?");
+    for (const t of sentAts) stmt.run(authorKey, t);
+    if (!ok) {
+      this.db.prepare("DELETE FROM pending_receipts WHERE attempts >= ?").run(MAX_RECEIPT_ATTEMPTS);
+    }
   }
 
   /** Remembers a name seen on an envelope for senders that are not (yet) in the contact cache. */

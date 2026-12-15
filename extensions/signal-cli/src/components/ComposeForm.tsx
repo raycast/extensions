@@ -1,15 +1,6 @@
-import {
-  Action,
-  ActionPanel,
-  Form,
-  Icon,
-  launchCommand,
-  LaunchType,
-  showToast,
-  Toast,
-  useNavigation,
-} from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { Action, ActionPanel, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
+import { refreshMenuBar } from "../lib/launch";
 import { useState } from "react";
 import { getRecipients, sendMessage, type Message } from "../api";
 import { conversationIcon, messagePreview } from "../lib/format";
@@ -45,7 +36,7 @@ export function ComposeForm(props: Props) {
       if (match) setRecipientId(match.id);
     },
     onError: (err) => {
-      showToast({ style: Toast.Style.Failure, title: "Could not load contacts", message: err.message });
+      showFailureToast(err, { title: "Could not load contacts" });
     },
   });
 
@@ -78,7 +69,7 @@ export function ComposeForm(props: Props) {
         toast.title = "Sent";
       }
       props.onSent?.();
-      launchCommand({ name: "unread-menu-bar", type: LaunchType.Background }).catch(() => undefined);
+      refreshMenuBar();
       if (props.popOnSent) pop();
       else {
         setMessage("");
@@ -129,7 +120,14 @@ export function ComposeForm(props: Props) {
       {props.quote && (
         <Form.Description title="Replying to" text={`${props.quote.authorName}: ${messagePreview(props.quote)}`} />
       )}
-      <Form.TextArea id="message" title="Message" value={message} onChange={setMessage} autoFocus />
+      <Form.TextArea
+        id="message"
+        title="Message"
+        placeholder="Type your message"
+        value={message}
+        onChange={setMessage}
+        autoFocus
+      />
       <Form.FilePicker id="files" title="Attachments" value={files} onChange={setFiles} allowMultipleSelection />
     </Form>
   );

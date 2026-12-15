@@ -1,17 +1,18 @@
 import {
   Action,
   ActionPanel,
+  Alert,
   Color,
+  confirmAlert,
   getPreferenceValues,
   Icon,
   Keyboard,
-  launchCommand,
-  LaunchType,
   List,
   showToast,
   Toast,
 } from "@raycast/api";
-import { getAvatarIcon, useCachedPromise } from "@raycast/utils";
+import { getAvatarIcon, showFailureToast, useCachedPromise } from "@raycast/utils";
+import { refreshMenuBar, reportReceiptErrors } from "../lib/launch";
 import { existsSync } from "node:fs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getConversations, getMessages, markRead, react, sendMessage, type Conversation, type Message } from "../api";
@@ -188,11 +189,12 @@ export function ChatsView({
     const id = selected.id;
     const t = setTimeout(() => {
       markRead(id)
-        .then(() => {
+        .then((res) => {
           reloadConversations();
-          launchCommand({ name: "unread-menu-bar", type: LaunchType.Background }).catch(() => undefined);
+          refreshMenuBar();
+          return reportReceiptErrors(res.errors);
         })
-        .catch((err) => showToast({ style: Toast.Style.Failure, title: "Could not mark read", message: err.message }));
+        .catch((err) => showFailureToast(err, { title: "Could not mark read" }));
     }, READ_DWELL_MS);
     return () => clearTimeout(t);
   }, [selected?.id, selected?.unread, markReadOnOpen, mode]);
@@ -229,7 +231,7 @@ export function ChatsView({
       const message = (err as Error).message;
       setPending((list) => list.map((p) => (p.key === key ? { ...p, state: "failed", error: message } : p)));
       setDraft((d) => (d ? d : text));
-      await showToast({ style: Toast.Style.Failure, title: `Not sent to ${chat.name}`, message });
+      await showFailureToast(err, { title: `Not sent to ${chat.name}` });
     }
   }
 
@@ -253,11 +255,12 @@ export function ChatsView({
 
   async function onMarkRead(chat: Conversation) {
     try {
-      await markRead(chat.id);
+      const res = await markRead(chat.id);
       reloadConversations();
-      launchCommand({ name: "unread-menu-bar", type: LaunchType.Background }).catch(() => undefined);
+      refreshMenuBar();
+      await reportReceiptErrors(res.errors);
     } catch (err) {
-      await showToast({ style: Toast.Style.Failure, title: "Could not mark read", message: (err as Error).message });
+      await showFailureToast(err, { title: "Could not mark read" });
     }
   }
 
@@ -289,7 +292,11 @@ export function ChatsView({
             <Action title="Reply to Last Message" icon={Icon.Reply} onAction={() => setReplyTo(lastIncoming)} />
           )}
           {pickable.length > 0 && (
-            <ActionPanel.Submenu title="Reply to…" icon={Icon.Reply} shortcut={Keyboard.Shortcut.Common.Refresh}>
+            <ActionPanel.Submenu
+              title="Reply to…"
+              icon={Icon.Reply}
+              shortcut={{ modifiers: ["cmd", "shift"], key: "r" }}
+            >
               {pickable.map((m) => (
                 <Action key={m.id} title={label(m)} icon={Icon.SpeechBubble} onAction={() => setReplyTo(m)} />
               ))}
@@ -304,7 +311,11 @@ export function ChatsView({
             />
           )}
           {pickable.length > 0 && (
-            <ActionPanel.Submenu title="React to…" icon={Icon.Emoji} shortcut={Keyboard.Shortcut.Common.Edit}>
+            <ActionPanel.Submenu
+              title="React to…"
+              icon={Icon.Emoji}
+              shortcut={{ modifiers: ["cmd", "shift"], key: "e" }}
+            >
               {pickable.map((m) => {
                 const mine = m.reactions.find((r) => r.author === "You");
                 return (
@@ -337,9 +348,17 @@ export function ChatsView({
               title="Discard Unsent Messages"
               icon={Icon.Trash}
               style={Action.Style.Destructive}
-              onAction={() =>
-                setPending((list) => list.filter((p) => !(p.conversationId === chat.id && p.state === "failed")))
-              }
+              onAction={async () => {
+                const confirmed = await confirmAlert({
+                  title:
+                    failed.length === 1 ? "Discard the unsent message?" : `Discard ${failed.length} unsent messages?`,
+                  message: "Their text is deleted and can't be sent again.",
+                  primaryAction: { title: "Discard", style: Alert.ActionStyle.Destructive },
+                });
+                if (confirmed) {
+                  setPending((list) => list.filter((p) => !(p.conversationId === chat.id && p.state === "failed")));
+                }
+              }}
             />
           )}
         </ActionPanel.Section>

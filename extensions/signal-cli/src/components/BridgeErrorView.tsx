@@ -1,4 +1,5 @@
-import { Action, ActionPanel, Icon, launchCommand, LaunchType, List } from "@raycast/api";
+import { Action, ActionPanel, Icon, List } from "@raycast/api";
+import { launch } from "../lib/launch";
 
 /** Empty view for list commands when Signal isn't set up or the local store can't be read. */
 export function BridgeErrorView({ error, onRetry }: { error: Error; onRetry: () => void }) {
@@ -10,19 +11,9 @@ export function BridgeErrorView({ error, onRetry }: { error: Error; onRetry: () 
       description={notSetUp ? "Link this Mac to your Signal account to get started." : error.message}
       actions={
         <ActionPanel>
-          {notSetUp && (
-            <Action
-              title="Set up Signal"
-              icon={Icon.Mobile}
-              onAction={() => launchCommand({ name: "setup", type: LaunchType.UserInitiated })}
-            />
-          )}
+          {notSetUp && <Action title="Set up Signal" icon={Icon.Mobile} onAction={launch("setup")} />}
           <Action title="Retry" icon={Icon.ArrowClockwise} onAction={onRetry} />
-          <Action
-            title="Manage Account"
-            icon={Icon.Gear}
-            onAction={() => launchCommand({ name: "settings", type: LaunchType.UserInitiated })}
-          />
+          <Action title="Manage Account" icon={Icon.Gear} onAction={launch("settings")} />
         </ActionPanel>
       }
     />

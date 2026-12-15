@@ -8,6 +8,8 @@
 //   FAKE_RPC_GARBAGE=1        jsonRpc writes non-JSON lines and answers for unknown ids around each answer
 //   FAKE_RPC_ERROR_METHOD=m   jsonRpc answers method m with an error
 //   FAKE_SEND_FAILED=1        send reports one recipient as UNREGISTERED_FAILURE
+//   FAKE_SEND_ALL_FAILED=1    send and sendReaction reach nobody (every recipient fails)
+//   FAKE_TIMER=N              contacts and groups have a disappearing-message timer of N seconds
 //   FAKE_COMMAND_FAIL=1       unregister / deleteLocalAccountData exit 1
 const fs = require("fs");
 const args = process.argv.slice(2);
@@ -87,23 +89,36 @@ const results = {
       isArchived: false,
       isBlocked: false,
       isHidden: false,
-      messageExpirationTime: 0,
+      messageExpirationTime: Number(process.env.FAKE_TIMER ?? 0),
       profileSharing: true,
       unregistered: false,
       profile: { lastUpdateTimestamp: 1765000000000, givenName: "Alice", familyName: "Example", hasAvatar: false },
     },
   ],
-  listGroups: [{ id: "R3JvdXA=", name: "Testgruppe", isMember: true, members: [] }],
+  listGroups: [
+    {
+      id: "R3JvdXA=",
+      name: "Testgruppe",
+      isMember: true,
+      members: [],
+      messageExpirationTime: Number(process.env.FAKE_TIMER ?? 0),
+    },
+  ],
   send: {
     timestamp: 1765900000000,
-    results: process.env.FAKE_SEND_FAILED
-      ? [
-          { recipientAddress: { uuid: ALICE.sourceUuid, number: ALICE.sourceNumber }, type: "SUCCESS" },
-          { recipientAddress: { number: "+4933333333" }, type: "UNREGISTERED_FAILURE" },
-        ]
-      : [{ recipientAddress: { uuid: ALICE.sourceUuid, number: ALICE.sourceNumber }, type: "SUCCESS" }],
+    results: process.env.FAKE_SEND_ALL_FAILED
+      ? [{ recipientAddress: { uuid: ALICE.sourceUuid, number: ALICE.sourceNumber }, type: "NETWORK_FAILURE" }]
+      : process.env.FAKE_SEND_FAILED
+        ? [
+            { recipientAddress: { uuid: ALICE.sourceUuid, number: ALICE.sourceNumber }, type: "SUCCESS" },
+            { recipientAddress: { number: "+4933333333" }, type: "UNREGISTERED_FAILURE" },
+          ]
+        : [{ recipientAddress: { uuid: ALICE.sourceUuid, number: ALICE.sourceNumber }, type: "SUCCESS" }],
   },
-  sendReaction: { timestamp: 1765900000001, results: [{ type: "SUCCESS" }] },
+  sendReaction: {
+    timestamp: 1765900000001,
+    results: [{ type: process.env.FAKE_SEND_ALL_FAILED ? "NETWORK_FAILURE" : "SUCCESS" }],
+  },
   listDevices: [
     { id: 1, name: null, createdTimestamp: 1700000000000, lastSeenTimestamp: 1765843200000 },
     { id: 3, name: "Raycast (Test)", createdTimestamp: 1765800000000, lastSeenTimestamp: 1765843200000 },

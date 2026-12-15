@@ -1,16 +1,6 @@
-import {
-  Action,
-  ActionPanel,
-  Color,
-  Icon,
-  Keyboard,
-  launchCommand,
-  LaunchType,
-  List,
-  showToast,
-  Toast,
-} from "@raycast/api";
-import { getAvatarIcon, useCachedPromise } from "@raycast/utils";
+import { Action, ActionPanel, Color, Icon, Keyboard, List, showToast, Toast } from "@raycast/api";
+import { getAvatarIcon, showFailureToast, useCachedPromise } from "@raycast/utils";
+import { refreshMenuBar, reportReceiptErrors } from "./lib/launch";
 import { existsSync } from "node:fs";
 import { useEffect, useMemo, useState } from "react";
 import { getMessages, getUnread, markRead, react, sendMessage, type UnreadMessage } from "./api";
@@ -26,20 +16,10 @@ const POLL_MS = 5000;
 /** Messages loaded before the selected one, so the detail pane shows what it is a reply to. */
 const CONTEXT_MESSAGES = 20;
 
-const refreshMenuBar = () =>
-  launchCommand({ name: "unread-menu-bar", type: LaunchType.Background }).catch(() => undefined);
-
 export default function Command() {
   const [draft, setDraft] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const { data, isLoading, error, revalidate } = useCachedPromise(getUnread, [], { keepPreviousData: true });
-
-  const { isSyncing } = useBackgroundSync(revalidate);
-
-  useEffect(() => {
-    const t = setInterval(revalidate, POLL_MS);
-    return () => clearInterval(t);
-  }, [revalidate]);
 
   // One section per chat, chats with the newest message first; messages oldest first within a chat.
   const sections = useMemo(() => groupByChat(data ?? []), [data]);
@@ -47,7 +27,7 @@ export default function Command() {
   const selected = (data ?? []).find((m) => `m-${m.id}` === selectedId) ?? sections[0]?.[0];
 
   // Context for the detail pane: the selected message and what came before it in its chat.
-  const { data: context } = useCachedPromise(
+  const { data: context, revalidate: reloadContext } = useCachedPromise(
     async (conversationId: string, sentAt: number) => ({
       key: `${conversationId}:${sentAt}`,
       messages: await getMessages(conversationId, sentAt + 1, CONTEXT_MESSAGES),
@@ -55,6 +35,18 @@ export default function Command() {
     [selected?.conversationId ?? "", selected?.sentAt ?? 0],
     { execute: !!selected, keepPreviousData: true },
   );
+
+  // Re-read both the list and the selected message's context, so edits and reactions show up in the transcript.
+  const reload = () => {
+    revalidate();
+    reloadContext();
+  };
+  const { isSyncing } = useBackgroundSync(reload);
+
+  useEffect(() => {
+    const t = setInterval(reload, POLL_MS);
+    return () => clearInterval(t);
+  }, [revalidate, reloadContext]);
 
   function chatName(m: UnreadMessage) {
     return m.conversation?.name ?? m.authorName;
@@ -66,10 +58,11 @@ export default function Command() {
 
   async function markChatRead(m: UnreadMessage, quiet = false) {
     try {
-      await markRead(m.conversationId);
-      if (!quiet) await showToast({ style: Toast.Style.Success, title: `Marked ${chatName(m)} as read` });
+      const res = await markRead(m.conversationId);
+      if (res.errors.length > 0) await reportReceiptErrors(res.errors);
+      else if (!quiet) await showToast({ style: Toast.Style.Success, title: `Marked ${chatName(m)} as read` });
     } catch (err) {
-      await showToast({ style: Toast.Style.Failure, title: "Could not mark read", message: (err as Error).message });
+      await showFailureToast(err, { title: "Could not mark read" });
     } finally {
       revalidate();
       refreshMenuBar();
@@ -78,10 +71,27 @@ export default function Command() {
 
   async function markAllRead() {
     const ids = [...new Set((data ?? []).map((m) => m.conversationId))];
-    await Promise.allSettled(ids.map((id) => markRead(id)));
+    // One at a time: each call starts signal-cli, and the receipts are queued and sent together anyway.
+    const failures: string[] = [];
+    const receiptErrors: string[] = [];
+    for (const id of ids) {
+      try {
+        receiptErrors.push(...(await markRead(id)).errors);
+      } catch (err) {
+        failures.push((err as Error).message);
+      }
+    }
     revalidate();
     refreshMenuBar();
-    await showToast({ style: Toast.Style.Success, title: "All chats marked as read" });
+    if (failures.length > 0) {
+      await showFailureToast(new Error(failures.join("\n")), {
+        title: `Could not mark ${failures.length} of ${ids.length} chats as read`,
+      });
+    } else if (receiptErrors.length > 0) {
+      await reportReceiptErrors([...new Set(receiptErrors)]);
+    } else {
+      await showToast({ style: Toast.Style.Success, title: "All chats marked as read" });
+    }
   }
 
   async function reply(m: UnreadMessage, quote: boolean) {
@@ -122,7 +132,7 @@ export default function Command() {
         message: res.failed.join("\n") || undefined,
       });
     } catch (err) {
-      await showToast({ style: Toast.Style.Failure, title: "Reaction failed", message: (err as Error).message });
+      await showFailureToast(err, { title: "Reaction failed" });
     }
   }
 
@@ -159,7 +169,7 @@ export default function Command() {
               onAction={() => reply(m, false)}
             />
           )}
-          <ActionPanel.Submenu title="React" icon={Icon.Emoji} shortcut={Keyboard.Shortcut.Common.Edit}>
+          <ActionPanel.Submenu title="React" icon={Icon.Emoji} shortcut={{ modifiers: ["cmd", "shift"], key: "e" }}>
             {QUICK_REACTIONS.map(({ emoji, name }) => (
               <Action key={emoji} title={name} icon={emoji} onAction={() => sendReaction(m, emoji)} />
             ))}

@@ -1,15 +1,20 @@
+import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { readEnvelopes, receive, rpc, rpcOne, runCommand, type CliTarget } from "./cli.ts";
 import { CONFIG_PATH, loadConfig, readAccountUuid, readDeviceId, type Config } from "./config.ts";
 import { authorKey, directConversationId, Store, type ConversationKey, type ContactRow, type GroupRow } from "./db.ts";
-import { Ingester } from "./ingest.ts";
+import { Ingester, type JsonEnvelope } from "./ingest.ts";
 
 const CONTACT_REFRESH_MS = 6 * 60 * 60 * 1000;
 /** A signal-cli receive still running after this long is assumed to hang and is killed. */
 const STALE_LOCK_MS = 3 * 60 * 1000;
 /** A lock without a running signal-cli, untouched for this long, belongs to a sync that was cut off. */
 const ORPHAN_LOCK_MS = 15 * 1000;
+/** A takeover guard this old belongs to a process that died while taking over the lock. */
+const GUARD_STALE_MS = 30 * 1000;
+/** A spool file whose envelopes can't be stored is retried this often, then kept in spool/…/failed. */
+const MAX_INGEST_ATTEMPTS = 5;
 
 function isAlive(pid: number): boolean {
   try {
@@ -18,6 +23,38 @@ function isAlive(pid: number): boolean {
   } catch (err) {
     return (err as NodeJS.ErrnoException).code === "EPERM";
   }
+}
+
+function readPid(file: string): number {
+  try {
+    return Number(readFileSync(file, "utf8")) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** Kills the signal-cli receive that holds the sync lock in `dataDir`, if one is running. */
+function stopReceive(dataDir: string): void {
+  const pid = readPid(join(dataDir, "sync.lock", "owner"));
+  if (pid > 0 && pid !== process.pid && isAlive(pid)) {
+    try {
+      process.kill(pid, "SIGKILL");
+    } catch {
+      // Exited meanwhile.
+    }
+  }
+}
+
+/**
+ * Deletes the extension's local copy of an account in `dataDir`: stops a running receive, then removes the
+ * message store, the spool of received but not yet stored messages, and the sync lock. Used when this Mac is
+ * unlinked and when a different number is linked, so one account's messages never reach another's store.
+ */
+export function removeLocalData(dataDir: string): void {
+  stopReceive(dataDir);
+  for (const suffix of ["", "-wal", "-shm"]) rmSync(join(dataDir, `signal.db${suffix}`), { force: true });
+  rmSync(join(dataDir, "spool"), { recursive: true, force: true });
+  rmSync(join(dataDir, "sync.lock"), { recursive: true, force: true });
 }
 
 export class NotSetUpError extends Error {
@@ -94,6 +131,18 @@ function failedRecipients(result: SendResult): string[] {
     .map((r) => `${r.recipientAddress?.number ?? r.recipientAddress?.uuid ?? "?"}: ${r.type}`);
 }
 
+/**
+ * Throws when a send reached nobody, so nothing is stored as sent and the UI keeps the text for a retry.
+ * A partial failure (some group members) is returned to the caller as a warning instead.
+ */
+function failedOrThrow(result: SendResult, what: string): string[] {
+  const failed = failedRecipients(result);
+  if (failed.length > 0 && failed.length === (result.results ?? []).length) {
+    throw new Error(`${what} not delivered: ${failed.join(", ")}`);
+  }
+  return failed;
+}
+
 function contactName(c: JsonContact): string | null {
   const profile = [c.profile?.givenName, c.profile?.familyName].filter(Boolean).join(" ");
   return c.nickName || c.name || profile || null;
@@ -111,8 +160,10 @@ export class SignalService {
   private readonly target: CliTarget;
   private readonly lockDir: string;
   private readonly spoolDir: string;
-  private readonly dbPath: string;
+  private readonly dataDir: string;
   private readonly configPath: string;
+  /** Identifies this service's hold on the sync lock, so it never removes or rewrites another process's lock. */
+  private readonly lockToken = randomUUID();
   private readonly options: Required<ServiceOptions>;
 
   constructor(dataDir: string, configPath: string = CONFIG_PATH, options: ServiceOptions = {}) {
@@ -134,13 +185,18 @@ export class SignalService {
       );
     }
     mkdirSync(dataDir, { recursive: true, mode: 0o700 });
-    const dbPath = join(dataDir, "signal.db");
-    this.dbPath = dbPath;
-    this.store = new Store(dbPath, this.cfg.account, readAccountUuid(this.cfg) ?? null);
+    this.dataDir = dataDir;
+    this.store = new Store(
+      join(dataDir, "signal.db"),
+      this.cfg.account,
+      readAccountUuid(this.cfg) ?? null,
+      join(this.cfg.signalDataDir, "attachments"),
+    );
     this.ingester = new Ingester(this.store, this.cfg.signalDataDir);
     this.target = { bin: this.cfg.signalCli, account: this.cfg.account };
     this.lockDir = join(dataDir, "sync.lock");
-    this.spoolDir = join(dataDir, "spool");
+    // Per account: messages received for one number are never ingested into another number's store.
+    this.spoolDir = join(dataDir, "spool", this.cfg.account.replace(/[^0-9A-Za-z]/g, "_"));
   }
 
   close(): void {
@@ -161,23 +217,39 @@ export class SignalService {
     if (!this.acquireLock()) return { ran: false, received: 0 };
     let received = 0;
     try {
-      received += this.ingestSpool();
+      const retries = new Set<string>(); // written by this sync: retried by the next one, not again now
+      const before = this.ingestSpool(retries);
       const file = join(this.spoolDir, `receive-${Date.now()}.jsonl`);
+      // Names the process writing this file, so no other sync ingests and deletes it while it is written.
+      const writer = `${file}.pid`;
+      writeFileSync(writer, String(process.pid), { mode: 0o600 });
       try {
         await receive(this.target, file, {
           ignoreAttachments: !this.options.downloadAttachments,
-          onSpawn: (pid) => this.writeLockOwner(pid),
+          onSpawn: (pid) => {
+            writeFileSync(writer, String(pid));
+            this.writeLockOwner(pid);
+          },
         });
       } finally {
+        rmSync(writer, { force: true });
         this.writeLockOwner(); // signal-cli has exited; we are ingesting
       }
-      received += this.ingestSpool();
+      const after = this.ingestSpool(retries);
+      received = before.stored + after.stored;
       if (!this.store.selfUuid) this.store.selfUuid = readAccountUuid(this.cfg) ?? null;
       this.store.purgeExpired();
       if (this.options.keepDays > 0) this.store.purgeOlderThan(Date.now() - this.options.keepDays * 86_400_000);
       this.store.setMeta("lastSyncAt", String(Date.now()));
-      this.store.setMeta("lastSyncError", "");
       if (received > 0) this.store.setMeta("lastEventAt", String(Date.now()));
+      const failed = before.failed + after.failed;
+      if (failed > 0) {
+        throw new Error(
+          `${failed} received message${failed === 1 ? "" : "s"} could not be stored (${before.error ?? after.error}). ` +
+            "They are kept and retried with the next sync.",
+        );
+      }
+      this.store.setMeta("lastSyncError", "");
     } catch (err) {
       this.store.setMeta("lastSyncError", (err as Error).message);
       throw err;
@@ -186,6 +258,7 @@ export class SignalService {
     }
 
     // Outside the lock: these don't receive messages, and the next sync shouldn't wait for them.
+    await this.flushReceipts().catch(() => undefined); // failed receipts stay queued
     try {
       if (!this.store.getMeta("initialSyncRequested")) {
         // Ask the phone for contacts and groups; they arrive with the next receive.
@@ -201,61 +274,113 @@ export class SignalService {
     return { ran: true, received };
   }
 
-  /** Ingests every spool file signal-cli has finished writing, oldest first, then deletes it. Needs the lock. */
-  private ingestSpool(): number {
-    let count = 0;
+  /**
+   * Ingests every spool file signal-cli has finished writing, oldest first, then deletes it. Needs the lock.
+   * Envelopes that can't be stored (e.g. the database is busy) are written to a retry file first, so a failure
+   * never loses messages that signal-cli has already removed from Signal's servers.
+   */
+  private ingestSpool(retries: Set<string>): { stored: number; failed: number; error?: string } {
+    let stored = 0;
+    let failed = 0;
+    let error: string | undefined;
     const files = existsSync(this.spoolDir)
       ? readdirSync(this.spoolDir)
           .filter((f) => f.endsWith(".jsonl"))
           .sort()
       : [];
     for (const name of files) {
+      if (retries.has(name)) continue;
       const file = join(this.spoolDir, name);
+      const writer = readPid(`${file}.pid`);
+      if (writer > 0 && isAlive(writer)) continue; // a receive is still writing it
+      const retry: JsonEnvelope[] = [];
       for (const env of readEnvelopes(file)) {
         try {
           this.ingester.handle(env);
-          count++;
+          stored++;
         } catch (err) {
-          console.error(`failed to ingest envelope ${env.timestamp}: ${(err as Error).message}`);
+          retry.push(env);
+          error ??= (err as Error).message;
         }
+      }
+      if (retry.length > 0) {
+        failed += retry.length;
+        const attempt = Number(/\.try(\d+)\.jsonl$/.exec(name)?.[1] ?? 0) + 1;
+        const base = name.replace(/(\.try\d+)?\.jsonl$/, "");
+        const target =
+          attempt >= MAX_INGEST_ATTEMPTS
+            ? join(this.spoolDir, "failed", `${base}.jsonl`)
+            : join(this.spoolDir, `${base}.try${attempt}.jsonl`);
+        mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
+        retries.add(basename(target));
+        writeFileSync(target, retry.map((envelope) => JSON.stringify({ envelope }) + "\n").join(""), { mode: 0o600 });
       }
       // Ingesting is idempotent, so a file read again after a crash right here does no harm.
-      rmSync(file, { force: true });
-      rmSync(`${file}.err`, { force: true }); // left behind when the sync was cut off
+      for (const f of [file, `${file}.err`, `${file}.pid`]) rmSync(f, { force: true });
+      this.writeLockOwner(); // keeps the lock fresh during a long ingest
     }
-    return count;
+    return { stored, failed, error };
   }
 
+  /**
+   * Takes the sync lock (a directory, created atomically). A stale lock is taken over under a second
+   * mkdir guard, so two processes can never both remove it and each believe they hold the new one.
+   */
   private acquireLock(): boolean {
     mkdirSync(this.spoolDir, { recursive: true, mode: 0o700 });
+    if (this.createLock()) return true;
+    const guard = `${this.lockDir}.takeover`;
+    try {
+      mkdirSync(guard);
+    } catch {
+      // Another process is taking over right now, or died doing so: clear that, take over next time.
+      try {
+        if (Date.now() - statSync(guard).mtimeMs > GUARD_STALE_MS) rmSync(guard, { recursive: true, force: true });
+      } catch {
+        // Gone meanwhile.
+      }
+      return false;
+    }
+    try {
+      if (!this.lockIsStale()) return false;
+      rmSync(this.lockDir, { recursive: true, force: true });
+      return this.createLock();
+    } catch {
+      return false;
+    } finally {
+      rmSync(guard, { recursive: true, force: true });
+    }
+  }
+
+  private createLock(): boolean {
     try {
       mkdirSync(this.lockDir);
-      this.writeLockOwner();
-      return true;
     } catch {
-      try {
-        if (this.lockIsStale()) {
-          rmSync(this.lockDir, { recursive: true, force: true });
-          mkdirSync(this.lockDir);
-          this.writeLockOwner();
-          return true;
-        }
-      } catch {
-        // Lost a race with another process: treat as locked.
-      }
+      return false;
+    }
+    writeFileSync(join(this.lockDir, "token"), this.lockToken);
+    this.writeLockOwner();
+    return true;
+  }
+
+  private holdsLock(): boolean {
+    try {
+      return readFileSync(join(this.lockDir, "token"), "utf8") === this.lockToken;
+    } catch {
       return false;
     }
   }
 
   /**
    * Records who holds the lock: the pid of a running signal-cli receive, or nobody while this process works
-   * on its own. Rewriting it also refreshes the lock's age.
+   * on its own. Rewriting it also refreshes the lock's age. Does nothing once the lock was taken over.
    */
   private writeLockOwner(pid?: number): void {
+    if (!this.holdsLock()) return;
     try {
       writeFileSync(join(this.lockDir, "owner"), pid === undefined ? "" : String(pid));
     } catch {
-      // The lock was taken over; releaseLock copes.
+      // Taken over meanwhile.
     }
   }
 
@@ -267,7 +392,7 @@ export class SignalService {
     const ownerFile = join(this.lockDir, "owner");
     const hasOwner = existsSync(ownerFile);
     const age = Date.now() - statSync(hasOwner ? ownerFile : this.lockDir).mtimeMs;
-    const pid = hasOwner ? Number(readFileSync(ownerFile, "utf8")) : 0;
+    const pid = hasOwner ? readPid(ownerFile) : 0;
     if (pid > 0 && isAlive(pid)) {
       if (age <= STALE_LOCK_MS) return false;
       try {
@@ -280,8 +405,9 @@ export class SignalService {
     return age > ORPHAN_LOCK_MS;
   }
 
+  /** Releases the lock only if it is still ours. */
   private releaseLock(): void {
-    rmSync(this.lockDir, { recursive: true, force: true });
+    if (this.holdsLock()) rmSync(this.lockDir, { recursive: true, force: true });
   }
 
   async refreshContacts(): Promise<void> {
@@ -397,9 +523,24 @@ export class SignalService {
       rpcParams.quoteAuthor = opts.quote.authorKey;
       if (opts.quote.text) rpcParams.quoteMessage = opts.quote.text;
     }
-    const result = this.options.offline
-      ? { timestamp: Date.now(), results: [] }
-      : await rpcOne<SendResult>(this.target, "send", rpcParams);
+    let result: SendResult;
+    let expiresIn: number | undefined;
+    if (this.options.offline) {
+      result = { timestamp: Date.now(), results: [] };
+    } else {
+      // signal-cli applies the chat's disappearing-message timer itself; ask it for the timer in the same
+      // run, so our copy of the message expires too.
+      const timer = this.timerRequest(params);
+      const [sent, timerOut] = await rpc(this.target, [
+        { method: "send", params: rpcParams },
+        ...(timer ? [timer] : []),
+      ]);
+      if (!sent.ok) throw sent.error;
+      result = sent.result as SendResult;
+      if (timer && timerOut?.ok) expiresIn = timer.read(timerOut.result);
+    }
+    const failed = failedOrThrow(result, "Message");
+    expiresIn ??= this.store.lastExpiresIn(conv.id);
     const quoteKey = opts.quote?.authorKey;
     this.store.tx(() => {
       this.store.upsertConversation(conv);
@@ -430,11 +571,39 @@ export class SignalService {
           path: p,
         })),
         sticker: false,
-        expiresIn: 0,
+        expiresIn,
         read: true,
       });
     });
-    return { timestamp: result.timestamp, failed: failedRecipients(result) };
+    return { timestamp: result.timestamp, failed };
+  }
+
+  /** The request that reads a chat's disappearing-message timer (seconds) from signal-cli, if it has one. */
+  private timerRequest(
+    params: Record<string, unknown>,
+  ): { method: string; params: Record<string, unknown>; read: (result: unknown) => number | undefined } | undefined {
+    const timerOf = (x: { messageExpirationTime?: number } | undefined) =>
+      typeof x?.messageExpirationTime === "number" ? x.messageExpirationTime : undefined;
+    if (typeof params.groupId === "string") {
+      const id = params.groupId;
+      return {
+        method: "listGroups",
+        params: {},
+        read: (r) => timerOf((r as (JsonGroup & { messageExpirationTime?: number })[]).find((g) => g.id === id)),
+      };
+    }
+    const recipient = (params.recipient as string[] | undefined)?.[0];
+    if (!recipient) return undefined;
+    return {
+      method: "listContacts",
+      params: { allRecipients: true },
+      read: (r) =>
+        timerOf(
+          (r as (JsonContact & { messageExpirationTime?: number })[]).find(
+            (c) => c.uuid === recipient || c.number === recipient,
+          ),
+        ),
+    };
   }
 
   async react(opts: {
@@ -454,6 +623,7 @@ export class SignalService {
           targetTimestamp: opts.targetTimestamp,
           remove: opts.remove === true,
         });
+    const failed = failedOrThrow(result, "Reaction");
     const t = opts.targetAuthorKey;
     this.store.setReaction(
       {
@@ -465,30 +635,45 @@ export class SignalService {
       opts.emoji,
       opts.remove === true,
     );
-    return { timestamp: result.timestamp, failed: failedRecipients(result) };
+    return { timestamp: result.timestamp, failed };
   }
 
-  /** Marks a conversation read locally, then sends read receipts (which also sync to your other devices). */
+  /**
+   * Marks a conversation read locally, then sends read receipts (which also sync to your other devices).
+   * Receipts that can't be sent stay queued and are retried by the next markRead or sync; `errors` says why.
+   */
   async markRead(conversationId: string): Promise<{ marked: number; errors: string[] }> {
     const marked = this.store.tx(() => this.store.markConversationRead(conversationId));
-    const byAuthor = new Map<string, number[]>();
-    for (const m of marked) {
-      if (this.store.isSelf(m.authorKey, m.authorKey)) continue;
-      byAuthor.set(m.authorKey, [...(byAuthor.get(m.authorKey) ?? []), m.sentAt]);
+    if (!this.options.sendReadReceipts || this.options.offline) return { marked: marked.length, errors: [] };
+    this.store.queueReceipts(marked.filter((m) => !this.store.isSelf(m.authorKey, m.authorKey)));
+    return { marked: marked.length, errors: await this.flushReceipts() };
+  }
+
+  /** Sends the queued read receipts in one signal-cli run. Returns one error per sender still waiting. */
+  async flushReceipts(): Promise<string[]> {
+    if (this.options.offline) return [];
+    const pending = this.store.pendingReceipts();
+    if (pending.size === 0) return [];
+    const authors = [...pending.keys()];
+    let outcomes: Awaited<ReturnType<typeof rpc>>;
+    try {
+      outcomes = await rpc(
+        this.target,
+        authors.map((author) => ({
+          method: "sendReceipt",
+          params: { recipient: author, targetTimestamp: pending.get(author), type: "read" },
+        })),
+      );
+    } catch (err) {
+      for (const a of authors) this.store.settleReceipts(a, pending.get(a)!, false);
+      return [(err as Error).message];
     }
-    if (byAuthor.size === 0 || !this.options.sendReadReceipts || this.options.offline) {
-      return { marked: marked.length, errors: [] };
-    }
-    const authors = [...byAuthor.keys()];
-    const outcomes = await rpc(
-      this.target,
-      authors.map((author) => ({
-        method: "sendReceipt",
-        params: { recipient: author, targetTimestamp: byAuthor.get(author), type: "read" },
-      })),
-    );
-    const errors = outcomes.flatMap((o, i) => (o.ok ? [] : [`${authors[i]}: ${o.error.message}`]));
-    return { marked: marked.length, errors };
+    const errors: string[] = [];
+    outcomes.forEach((o, i) => {
+      this.store.settleReceipts(authors[i], pending.get(authors[i])!, o.ok);
+      if (!o.ok) errors.push(`${authors[i]}: ${o.error.message}`);
+    });
+    return errors;
   }
 
   // ---- account and devices ---------------------------------------------------------------------
@@ -531,6 +716,8 @@ export class SignalService {
    */
   async unlink(): Promise<{ unregisterError?: string }> {
     if (this.options.offline) throw new Error(NOT_IN_DEMO);
+    // A running receive holds signal-cli's account lock and would keep writing to the spool.
+    stopReceive(this.dataDir);
     let unregisterError: string | undefined;
     try {
       await runCommand(this.target, ["unregister"]);
@@ -539,7 +726,7 @@ export class SignalService {
     }
     await runCommand(this.target, ["deleteLocalAccountData", "--ignore-registered"]);
     this.store.close();
-    for (const suffix of ["", "-wal", "-shm"]) rmSync(this.dbPath + suffix, { force: true });
+    removeLocalData(this.dataDir);
     rmSync(this.configPath, { force: true });
     return { unregisterError };
   }
