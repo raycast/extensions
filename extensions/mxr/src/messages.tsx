@@ -161,7 +161,14 @@ export default function Messages() {
                   title="Reply"
                   icon={Icon.Reply}
                   shortcut={keyFor("messages.reply")}
-                  target={<ReplyForm messageId={topic.reply_to_message_id} to={name} onSent={revalidate} />}
+                  target={
+                    <ReplyForm
+                      threadId={topic.thread_id}
+                      messageId={topic.reply_to_message_id}
+                      to={name}
+                      onSent={revalidate}
+                    />
+                  }
                 />
               )}
               {topic && row.kind !== "person" && (
@@ -170,7 +177,13 @@ export default function Messages() {
                   icon={Icon.Reply}
                   shortcut={keyFor("messages.reply-all")}
                   target={
-                    <ReplyForm messageId={topic.reply_to_message_id} kind="reply_all" to={name} onSent={revalidate} />
+                    <ReplyForm
+                      threadId={topic.thread_id}
+                      messageId={topic.reply_to_message_id}
+                      kind="reply_all"
+                      to={name}
+                      onSent={revalidate}
+                    />
                   }
                 />
               )}

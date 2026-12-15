@@ -69,6 +69,12 @@ Press **⌘K** for actions on the selected item. **⌘D** opens the reading pane
 
 ![The Inbox actions menu in Raycast](media/actions.jpg)
 
+## Preview a reply
+
+Press **⌘R** to reply. The editor shows the original message below your text. Use `**bold**` or `*italic*` to emphasise words.
+
+Press **⌘D** to check your reply and the addresses side by side. The original message stays separate from your reply. Press **⌘D** again to keep writing. To send, press **⌘↩** in the editor.
+
 ## Where the data goes
 
 The extension connects to the mxr daemon on this Mac. It reads connection details from `~/Library/Application Support/mxr` unless you choose another data folder. It remembers which reading panes you opened. The commands keep mail and sign-in codes out of Raycast’s persistent cache. Copy Latest Code uses Raycast’s concealed clipboard option.

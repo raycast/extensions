@@ -94,6 +94,7 @@ export default function Now({ launchContext }: LaunchProps<{ launchContext: { it
                     shortcut={keyFor("now.reply")}
                     target={
                       <ReplyForm
+                        threadId={row.thread_id}
                         messageId={row.message_id}
                         to={row.counterparty_name ?? row.counterparty_email}
                         onSent={revalidate}

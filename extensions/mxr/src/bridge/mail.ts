@@ -64,6 +64,19 @@ export function getThread(threadId: string): Promise<Thread> {
   return request<Thread>(`/api/v1/mail/threads/${encodeURIComponent(threadId)}`);
 }
 
+export interface ReplySource {
+  row: MailRow;
+  body?: MessageBody;
+}
+
+export async function getReplySource(threadId: string, messageId: string): Promise<ReplySource | undefined> {
+  const query = new URLSearchParams({ limit: "1", focus: messageId });
+  const thread = await request<Thread>(`/api/v1/mail/threads/${encodeURIComponent(threadId)}?${query}`);
+  const row = thread.messages.find((item) => item.id === messageId && item.thread_id === threadId);
+  if (!row) return undefined;
+  return { row, body: thread.bodies.find((entry) => entry.message_id === messageId) };
+}
+
 export async function setRead(messageIds: string[], read: boolean): Promise<void> {
   await request("/api/v1/mail/mutations/read", { body: { message_ids: messageIds, read } });
 }

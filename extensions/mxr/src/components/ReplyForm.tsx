@@ -27,28 +27,46 @@ import {
   writeBody,
 } from "../bridge/compose";
 import type { ComposeAssistProposal, SafetyReport } from "../bridge/types";
+import { getReplySource } from "../bridge/mail";
 import { joinTextRegion, splitTextRegion } from "../shared/features/compose/assist/textRegion";
 import { ComposeProof } from "./ComposeProof";
+import { ReplyDetails, ReplyPreview } from "./ReplyPreview";
 import { OwnedRequestGate, hasUnfilledGap, proposalStillOwnsReply, shouldDiscardReply } from "./proposalLifecycle";
 import { message } from "./previewed";
 import { useWebBase, web } from "./web";
 import { keyFor } from "./keys";
 
 const UNDO_SECONDS = 10;
+const RESTORE_FOCUS_MS = 50;
 
 interface Props {
+  threadId: string;
   messageId: string;
   kind?: ReplyKind;
   to: string;
   onSent?: () => void;
 }
 
-export function ReplyForm({ messageId, kind = "reply", to, onSent }: Props) {
+export function ReplyForm(props: Props) {
+  const [attempt, setAttempt] = useState(0);
+  return (
+    <ReplyEditor
+      key={JSON.stringify([props.threadId, props.messageId, props.kind, attempt])}
+      {...props}
+      retry={() => setAttempt((value) => value + 1)}
+    />
+  );
+}
+
+function ReplyEditor({ threadId, messageId, kind = "reply", to, onSent, retry }: Props & { retry: () => void }) {
   const { pop, push } = useNavigation();
   const webBase = useWebBase();
   const [draft, setDraft] = useState<ReplyDraft>();
   const [body, setBody] = useState("");
   const [error, setError] = useState<string>();
+  const editor = useRef<Form.TextArea>(null);
+  const [bodyError, setBodyError] = useState<string>();
+  const original = usePromise(getReplySource, [threadId, messageId], { onError: () => undefined });
   const { data: modelChoices = [] } = usePromise(composeModelChoices);
   const selectedModel = useRef<string | undefined>(undefined);
   const current = useRef<ReplyDraft>(undefined);
@@ -61,8 +79,13 @@ export function ReplyForm({ messageId, kind = "reply", to, onSent }: Props) {
   const proposalOpen = useRef(false);
   const assistRequests = useRef(new OwnedRequestGate());
 
+  const restoreFocus = () => {
+    setTimeout(() => editor.current?.focus(), RESTORE_FOCUS_MS);
+  };
+
   const editBody = (text: string) => {
     latestBody.current = text;
+    setBodyError(undefined);
     setBody(text);
   };
 
@@ -120,6 +143,10 @@ export function ReplyForm({ messageId, kind = "reply", to, onSent }: Props) {
   async function submit() {
     if (!current.current || submissions.current.isRunning || assistRequests.current.isRunning || proposalOpen.current)
       return;
+    if (!latestBody.current.trim()) {
+      setBodyError("Write a reply before sending.");
+      return;
+    }
     const submission = submissions.current.begin();
     if (submission === undefined) return;
     const owner = current.current;
@@ -314,6 +341,7 @@ export function ReplyForm({ messageId, kind = "reply", to, onSent }: Props) {
         () => {
           proposalOpen.current = false;
           assistRequests.current.cancel();
+          restoreFocus();
         },
       );
     } catch (failure) {
@@ -421,14 +449,47 @@ export function ReplyForm({ messageId, kind = "reply", to, onSent }: Props) {
     }
   }
 
-  const frontmatter = draft?.session.frontmatter;
+  const title = kind === "reply_all" ? "Reply All" : `Reply to ${to}`;
+  if (!draft) {
+    return (
+      <Form
+        navigationTitle={title}
+        isLoading={!error}
+        actions={
+          error ? (
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={retry} />
+            </ActionPanel>
+          ) : undefined
+        }
+      >
+        <Form.Description title={error ? "Could not open reply" : undefined} text={error || "Opening reply…"} />
+      </Form>
+    );
+  }
+  const { frontmatter } = draft.session;
+  const source = original.data?.row.account_id === draft.session.accountId ? original.data : undefined;
   return (
     <Form
-      navigationTitle={`Reply to ${to}`}
-      isLoading={!draft && !error}
+      navigationTitle={title}
+      searchBarAccessory={<Form.LinkAccessory text="Reply Guide" target="https://mxr.sh/guides/raycast/#reply" />}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Send Reply" icon={Icon.Envelope} onSubmit={submit} />
+          <Action.SubmitForm
+            title={kind === "reply_all" ? "Send Reply to All" : "Send Reply"}
+            icon={Icon.Envelope}
+            onSubmit={submit}
+          />
+          <Action.Push
+            title="Preview Reply"
+            icon={Icon.Eye}
+            shortcut={keyFor("raycast.reading-pane")}
+            target={<ReplyPreview fields={frontmatter} text={body} source={source} />}
+            onPop={restoreFocus}
+          />
+          {!source && !original.isLoading && (
+            <Action title="Reload Original Message" icon={Icon.ArrowClockwise} onAction={() => original.revalidate()} />
+          )}
           <ActionPanel.Submenu title="Draft for Me" icon={Icon.Pencil}>
             <Action title="Use Default Model" icon={Icon.Gear} onAction={() => draftForMe()} />
             {modelChoices.map((choice) => {
@@ -449,25 +510,26 @@ export function ReplyForm({ messageId, kind = "reply", to, onSent }: Props) {
               );
             })}
           </ActionPanel.Submenu>
-          {webBase && draft && (
+          {webBase && (
             <Action title="Open in mxr" icon={Icon.Globe} shortcut={keyFor("list.open")} onAction={openInMxr} />
           )}
         </ActionPanel>
       }
     >
-      {error && <Form.Description title="Error" text={error} />}
-      {frontmatter && <Form.Description title="To" text={frontmatter.to} />}
-      {frontmatter?.cc && <Form.Description title="Cc" text={frontmatter.cc} />}
-      {frontmatter && <Form.Description title="Subject" text={frontmatter.subject} />}
       <Form.TextArea
+        ref={editor}
         id="body"
-        title="Reply"
-        placeholder="Write your reply…"
+        title="Your reply"
+        placeholder={kind === "reply_all" ? "Reply to everyone…" : "Write your reply…"}
+        error={bodyError}
         value={body}
         onChange={editBody}
         enableMarkdown
         autoFocus
       />
+      <Form.Description title="Markdown" text={"**bold**\u2003·\u2003*italic*\u2003·\u2003⌘D Preview"} />
+      <Form.Separator />
+      <ReplyDetails fields={frontmatter} source={source} loading={original.isLoading} />
     </Form>
   );
 }
