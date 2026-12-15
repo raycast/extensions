@@ -1,6 +1,6 @@
 # Unit CAS Changelog
 
-## [Windows Support, Matrices and More CAS Functions] - {PR_MERGE_DATE}
+## [Windows Support, Matrices and More CAS Functions] - 2026-12-15
 
 - Windows support (shortcuts use `Ctrl+Shift` in place of `⌘⇧`)
 - Angle Mode action menu (`⌘⇧A`) listing every mode, available on every item
