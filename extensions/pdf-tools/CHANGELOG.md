@@ -1,6 +1,6 @@
 # PDF Tools Changelog
 
-## [Multiline Watermarks] - {PR_MERGE_DATE}
+## [Multiline Watermarks] - 2026-12-15
 
 - Add an optional second line to the Watermark PDF command.
 
