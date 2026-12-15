@@ -1,5 +1,5 @@
-import { createHash } from "node:crypto";
-import { getPreferenceValues } from "@raycast/api";
+import { getPreferenceValues, LocalStorage } from "@raycast/api";
+import { hashKey, needsRenewal, pickKey, renewedKeyValue } from "./shared/apiKey";
 
 export interface SearchResult {
   type: string;
@@ -23,21 +23,54 @@ export function getBaseUrl(): string {
   return "https://easyverein.com";
 }
 
+const RENEWED_KEY = "apiKey:renewed";
+
+function getConfiguredKey(): string {
+  return getPreferenceValues<Preferences>().apiToken.trim();
+}
+
 /** Identifies the instance and API key for caches, with a short hash instead of the key itself. */
 export function getAccountKey(): string {
-  const { apiToken } = getPreferenceValues<Preferences>();
-  const hash = createHash("sha256").update(apiToken.trim()).digest("hex").slice(0, 12);
-  return `${getBaseUrl()}:${hash}`;
+  return `${getBaseUrl()}:${hashKey(getConfiguredKey())}`;
+}
+
+async function getApiKey(): Promise<string> {
+  return pickKey(getConfiguredKey(), await LocalStorage.getItem<string>(RENEWED_KEY));
+}
+
+function headers(key: string): Record<string, string> {
+  return { Authorization: `Bearer ${key}`, Accept: "application/json" };
+}
+
+let renewal: Promise<void> | undefined;
+
+function renewKey(key: string): Promise<void> {
+  renewal ??= (async () => {
+    const response = await fetch(`${getBaseUrl()}/api/v3.0/refresh-token`, { headers: headers(key) });
+    if (!response.ok) {
+      return;
+    }
+    const { Bearer } = (await response.json()) as { Bearer?: string };
+    if (Bearer && Bearer !== key) {
+      await LocalStorage.setItem(RENEWED_KEY, renewedKeyValue(getConfiguredKey(), Bearer));
+    }
+  })()
+    .catch(() => undefined)
+    .finally(() => {
+      renewal = undefined;
+    });
+  return renewal;
 }
 
 async function request<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const { apiToken } = getPreferenceValues<Preferences>();
-  const response = await fetch(`${getBaseUrl()}${path}`, {
-    headers: { Authorization: `Bearer ${apiToken.trim()}`, Accept: "application/json" },
-    signal,
-  });
+  await renewal;
+  const key = await getApiKey();
+  const response = await fetch(`${getBaseUrl()}${path}`, { headers: headers(key), signal });
   if (!response.ok) {
     throw new ApiError(response.status, `HTTP ${response.status}`);
+  }
+  if (needsRenewal(response.headers)) {
+    await renewKey(key);
   }
   return (await response.json()) as T;
 }

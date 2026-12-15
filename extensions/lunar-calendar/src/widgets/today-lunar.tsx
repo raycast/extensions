@@ -111,7 +111,13 @@ export default function TodayLunar() {
         id="festival"
         title="今日节日 / 节气"
         icon={{ source: Icon.Leaf, tintColor: Color.Green }}
-        accessories={[{ text: info.festival, tooltip: "节气、传统节日与法定节假日" }]}
+        accessories={[
+          {
+            text: info.festival,
+            // 节日较多时 accessory 会被卡片宽度截断，悬停仍可查看完整名称
+            tooltip: info.festival === "无" ? "今日无节日 / 节气" : `今日节日 / 节气：${info.festival}`,
+          },
+        ]}
         actions={itemActions("复制节日 / 节气", info.festival)}
       />
     </Widget.List>
