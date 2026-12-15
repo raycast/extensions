@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { usePromise } from "@raycast/utils";
+import { useRef } from "react";
 import { AskOutcome, CliMissingError, CliOutdatedError, runAsk } from "./cli";
 
 export interface AskRequest {
@@ -12,44 +13,43 @@ export type AnswerState =
   | { kind: "done"; outcome: AskOutcome }
   | { kind: "failed"; title: string; message: string };
 
-export function useLokalBotAnswer(
-  request: AskRequest | null,
-  revision: number,
-): AnswerState {
-  const [state, setState] = useState<AnswerState>({ kind: "idle" });
-  const key = request ? JSON.stringify({ ...request, revision }) : null;
-
-  useEffect(() => {
-    if (key === null) return;
-    const { args, input } = JSON.parse(key) as AskRequest;
-    const controller = new AbortController();
-    setState({ kind: "loading" });
-    runAsk(args, { input, signal: controller.signal })
-      .then((outcome) => setState({ kind: "done", outcome }))
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) return;
-        if (error instanceof CliMissingError) {
-          setState({
-            kind: "failed",
-            title: "LokalBot CLI not found",
-            message: error.message,
-          });
-        } else if (error instanceof CliOutdatedError) {
-          setState({
-            kind: "failed",
-            title: "Update LokalBot",
-            message: error.message,
-          });
-        } else {
-          setState({
-            kind: "failed",
-            title: "LokalBot could not answer",
-            message: error instanceof Error ? error.message : String(error),
-          });
-        }
+export function useLokalBotAnswer(request: AskRequest | null): {
+  state: AnswerState;
+  retry: () => void;
+} {
+  const abortable = useRef<AbortController | null>(null);
+  const key = request ? JSON.stringify(request) : null;
+  const { data, error, isLoading, revalidate } = usePromise(
+    async (requestKey: string | null) => {
+      if (requestKey === null) return;
+      const { args, input } = JSON.parse(requestKey) as AskRequest;
+      const outcome = await runAsk(args, {
+        input,
+        signal: abortable.current?.signal,
       });
-    return () => controller.abort();
-  }, [key]);
+      return { requestKey, outcome };
+    },
+    [key],
+    { abortable, execute: key !== null, onError: () => {} },
+  );
 
-  return state;
+  let state: AnswerState;
+  if (key === null) {
+    state = { kind: "idle" };
+  } else if (isLoading) {
+    state = { kind: "loading" };
+  } else if (error) {
+    const title =
+      error instanceof CliMissingError
+        ? "LokalBot CLI not found"
+        : error instanceof CliOutdatedError
+          ? "Update LokalBot"
+          : "LokalBot could not answer";
+    state = { kind: "failed", title, message: error.message };
+  } else if (data?.requestKey === key) {
+    state = { kind: "done", outcome: data.outcome };
+  } else {
+    state = { kind: "loading" };
+  }
+  return { state, retry: revalidate };
 }

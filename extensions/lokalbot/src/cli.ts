@@ -94,6 +94,7 @@ export async function runAsk(
       "Install LokalBot — https://github.com/stevyhacker/lokalbot/releases",
     );
   }
+  options.signal?.throwIfAborted();
   return runAskWith(cli, args, options);
 }
 

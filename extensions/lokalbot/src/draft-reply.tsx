@@ -1,6 +1,12 @@
-import { Clipboard, Detail, getSelectedText } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Clipboard,
+  Detail,
+  getSelectedText,
+} from "@raycast/api";
 import type { LaunchProps } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { usePromise } from "@raycast/utils";
 import { AnswerView } from "./answer-view";
 import { useLokalBotAnswer } from "./use-lokalbot-answer";
 
@@ -22,18 +28,18 @@ function preview(text: string): string {
 }
 
 export default function Command(
-  props: LaunchProps<{ arguments: { instruction?: string } }>,
+  props: LaunchProps<{ arguments: Arguments.DraftReply }>,
 ) {
   const instruction = props.arguments.instruction?.trim() ?? "";
-  const [message, setMessage] = useState<Message | null | undefined>();
-  const [revision, setRevision] = useState(0);
+  const {
+    data: message,
+    error,
+    isLoading,
+    revalidate,
+  } = usePromise(readMessage, [], { onError: () => {} });
 
-  useEffect(() => {
-    readMessage().then(setMessage, () => setMessage(null));
-  }, []);
-
-  const state = useLokalBotAnswer(
-    message
+  const { state, retry } = useLokalBotAnswer(
+    !isLoading && !error && message
       ? {
           args: [
             "reply",
@@ -42,13 +48,26 @@ export default function Command(
           input: message.text,
         }
       : null,
-    revision,
   );
 
-  if (message === undefined) {
+  if (isLoading) {
     return <Detail isLoading markdown="Reading the selected text…" />;
   }
-  if (message === null) {
+  if (error) {
+    return (
+      <Detail
+        markdown={
+          "## Could not read a message\n\nTry again, or select or copy a message and relaunch Draft Reply."
+        }
+        actions={
+          <ActionPanel>
+            <Action title="Try Again" onAction={revalidate} />
+          </ActionPanel>
+        }
+      />
+    );
+  }
+  if (!message) {
     return (
       <Detail
         markdown={
@@ -71,7 +90,7 @@ export default function Command(
         { kind: "paste", title: "Paste Draft" },
         { kind: "copy", title: "Copy Draft" },
       ]}
-      retry={() => setRevision((value) => value + 1)}
+      retry={retry}
     />
   );
 }

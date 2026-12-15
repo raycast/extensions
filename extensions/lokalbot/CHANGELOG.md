@@ -7,7 +7,7 @@
 - Both need a LokalBot release newer than 0.10.10 with the app running.
 - When meeting access is off, the message points to the "Allow external agents to read your LokalBot data" switch, with Meetings ticked.
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-10-01
 
 - Added Quick Recall for searching LokalBot meeting titles and summaries.
 - Added Recent Meetings for browsing the latest captured meetings.
