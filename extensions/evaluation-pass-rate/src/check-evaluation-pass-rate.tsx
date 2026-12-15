@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Detail, Form, useNavigation } from "@raycast/api";
-import { useState } from "react";
+import { FormValidation, useForm } from "@raycast/utils";
 import { checkPassTarget, maxCases } from "./check-pass-target";
 
 const fields = [
@@ -41,28 +41,50 @@ const percent = new Intl.NumberFormat("en-US", {
 
 export default function Command() {
   const { push } = useNavigation();
-  const [errors, setErrors] = useState<Partial<FormValues>>({});
-
-  function submit(values: FormValues) {
-    const nextErrors: Partial<FormValues> = {};
-    const [planned, scored, passed, target] = fields.map(({ id, min, max }) => {
-      const text = (values[id] ?? "").trim();
-      const value = /^[0-9]+$/.test(text) ? Number(text) : NaN;
-      if (!Number.isSafeInteger(value) || value < min || value > max) {
-        nextErrors[id] =
-          `Enter a whole number from ${min} to ${max.toLocaleString("en-US")}.`;
-      }
-      return value;
+  const { handleSubmit, itemProps, setValidationError, focus } =
+    useForm<FormValues>({
+      validation: {
+        planned: FormValidation.Required,
+        scored: FormValidation.Required,
+        passed: FormValidation.Required,
+        target: FormValidation.Required,
+      },
+      onSubmit: submit,
     });
 
-    if (!nextErrors.planned && !nextErrors.scored && scored > planned) {
-      nextErrors.scored = "Scored cases cannot exceed planned cases.";
+  function invalid(id: keyof FormValues, message: string) {
+    setValidationError(id, message);
+    focus(id);
+    return false;
+  }
+
+  function submit(values: FormValues) {
+    for (const { id, min, max } of fields) {
+      const text = values[id].trim();
+      const value = Number(text);
+      if (
+        !/^[0-9]+$/.test(text) ||
+        !Number.isSafeInteger(value) ||
+        value < min ||
+        value > max
+      ) {
+        return invalid(
+          id,
+          `Enter a whole number from ${min} to ${max.toLocaleString("en-US")}.`,
+        );
+      }
     }
-    if (!nextErrors.scored && !nextErrors.passed && passed > scored) {
-      nextErrors.passed = "Passing cases cannot exceed scored cases.";
+
+    const planned = Number(values.planned);
+    const scored = Number(values.scored);
+    const passed = Number(values.passed);
+    const target = Number(values.target);
+    if (scored > planned) {
+      return invalid("scored", "Scored cases cannot exceed planned cases.");
     }
-    setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) return;
+    if (passed > scored) {
+      return invalid("passed", "Passing cases cannot exceed scored cases.");
+    }
 
     const result = checkPassTarget(planned, scored, passed, target);
     const passRateBounds = `${percent.format(result.minimumPassRate)}–${percent.format(result.maximumPassRate)}`;
@@ -115,7 +137,7 @@ export default function Command() {
     <Form
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Check Pass Rate" onSubmit={submit} />
+          <Action.SubmitForm title="Check Pass Rate" onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
@@ -123,11 +145,9 @@ export default function Command() {
       {fields.map(({ id, title, placeholder }) => (
         <Form.TextField
           key={id}
-          id={id}
+          {...itemProps[id]}
           title={title}
           placeholder={placeholder}
-          error={errors[id]}
-          onChange={() => setErrors({})}
         />
       ))}
     </Form>

@@ -8,6 +8,6 @@ Use whole counts for equally weighted pass/fail cases. Count a case as scored wh
 
 The calculation runs locally from the numbers you enter. It requires no model, service account, or API key.
 
-Based on the MIT-licensed [Evidence Review pass-target calculation](https://github.com/hermes-labs-ai/.github/blob/d5e59ca6a5f6f40ea9854c7049ded1baac78fdbc/examples/evidence-review-windmill/check-pass-target.ts) by Hermes Labs. See [LICENSE](LICENSE).
+Based on the MIT-licensed [Evidence Review pass-target calculation](https://github.com/hermes-labs-ai/.github/blob/d5e59ca6a5f6f40ea9854c7049ded1baac78fdbc/examples/evidence-review-windmill/check-pass-target.ts) by Hermes Labs.
 
 [See the example result in Raycast](media/review-result.jpg).
