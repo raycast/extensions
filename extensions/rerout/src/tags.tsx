@@ -13,11 +13,12 @@ import {
   useNavigation,
 } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
+import { LoadError } from "./load-error";
 import { errorMessage, getClient } from "./rerout";
 
 export default function Tags() {
   const client = getClient();
-  const { data, isLoading, revalidate } = usePromise(async () => {
+  const { data, error, isLoading, revalidate } = usePromise(async () => {
     const result = await client.tags.list();
     return result.tags;
   });
@@ -83,19 +84,27 @@ export default function Tags() {
           }
         />
       ))}
-      <List.EmptyView
-        title="No Tags Yet"
-        description="Create one from the actions menu (⌘K)."
-        actions={
-          <ActionPanel>
-            <Action.Push
-              title="Create Tag"
-              icon={Icon.Plus}
-              target={<CreateTag onCreated={revalidate} />}
-            />
-          </ActionPanel>
-        }
-      />
+      {error && !isLoading ? (
+        <LoadError
+          title="Could Not Load Tags"
+          error={error}
+          onRetry={revalidate}
+        />
+      ) : (
+        <List.EmptyView
+          title="No Tags Yet"
+          description="Create one from the actions menu (⌘K)."
+          actions={
+            <ActionPanel>
+              <Action.Push
+                title="Create Tag"
+                icon={Icon.Plus}
+                target={<CreateTag onCreated={revalidate} />}
+              />
+            </ActionPanel>
+          }
+        />
+      )}
     </List>
   );
 }

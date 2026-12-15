@@ -10,7 +10,7 @@ Create branded short links, browse them and manage tags without leaving Raycast.
 
 ## Setup
 
-1. Sign in at [app.rerout.co](https://app.rerout.co/dashboard/keys).
+1. Create a Rerout account (the free plan works) or sign in at [app.rerout.co](https://app.rerout.co/dashboard/keys).
 2. Open **API keys** and create a key. Production keys start with `rrk_`; sandbox keys start with `rrk_test_`.
 3. Run any Rerout command and paste the key into **API Key**.
 

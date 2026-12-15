@@ -11,6 +11,7 @@ import {
 } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useEffect, useState } from "react";
+import { LoadError } from "./load-error";
 import { errorMessage, getClient } from "./rerout";
 
 const PAGE_SIZE = 100;
@@ -18,7 +19,7 @@ const PAGE_SIZE = 100;
 export default function MyLinks() {
   const client = getClient();
   const [searchText, setSearchText] = useState("");
-  const { data, isLoading, revalidate, pagination } = usePromise(
+  const { data, error, isLoading, revalidate, pagination } = usePromise(
     () =>
       async ({ cursor }: { cursor?: number }) => {
         const result = await client.links.list({ limit: PAGE_SIZE, cursor });
@@ -32,12 +33,13 @@ export default function MyLinks() {
   );
 
   // The API has no server-side search, so while the user is searching keep
-  // fetching pages until every link is loaded and can be matched locally.
+  // fetching pages until every link is loaded and can be matched locally. Stop
+  // on an error so a failing request isn't repeated until the user retries.
   useEffect(() => {
-    if (searchText && pagination?.hasMore && !isLoading) {
+    if (searchText && pagination?.hasMore && !isLoading && !error) {
       pagination.onLoadMore();
     }
-  }, [searchText, pagination?.hasMore, isLoading]);
+  }, [searchText, pagination?.hasMore, isLoading, error]);
 
   const query = searchText.trim().toLowerCase();
   const links = (data ?? []).filter(
@@ -124,7 +126,13 @@ export default function MyLinks() {
           }
         />
       ))}
-      {query ? (
+      {error && !isLoading ? (
+        <LoadError
+          title="Could Not Load Links"
+          error={error}
+          onRetry={revalidate}
+        />
+      ) : query ? (
         <List.EmptyView
           title={isLoading ? "Searching…" : "No Matching Links"}
           description={
