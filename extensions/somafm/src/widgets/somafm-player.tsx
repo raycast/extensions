@@ -5,6 +5,8 @@ import { getQuickStations } from "../utils/menu-state";
 export default function SomaFMPlayer() {
   const { data, isLoading, unavailable, stream, current, browse, play, stop, revalidate } = usePlaybackWidget();
   const { favorites, recent } = getQuickStations(data);
+  const song = current?.lastPlaying?.trim();
+  const stationName = current?.title ?? "SomaFM";
   const resume = recent[0] ?? favorites[0];
   const alternatives = (favorites.length ? favorites : recent).filter(
     (station) => station.id !== (stream ? current?.id : resume?.id),
@@ -15,8 +17,8 @@ export default function SomaFMPlayer() {
       isLoading={isLoading}
       media={
         stream && {
-          title: current?.title ?? "SomaFM",
-          artist: current?.lastPlaying || "Live Radio",
+          title: song || stationName,
+          artist: song ? stationName : "Live Radio",
           artwork: current?.largeimage || current?.image || "extension-icon.png",
           isPlaying: true,
           position: 0,

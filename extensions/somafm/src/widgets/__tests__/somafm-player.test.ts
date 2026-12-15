@@ -1,10 +1,11 @@
 import { Color, Icon, launchCommand, LaunchType, LocalStorage, Widget } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { useCachedPromise } from "@raycast/utils";
 import { renderHook } from "@testing-library/react";
 import { Children, type ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Station } from "../../types/station";
 import { EMPTY_MENU_STATE, type MenuState } from "../../utils/menu-state";
+import * as menuState from "../../utils/menu-state";
 import { refreshMenuBar, stopPlayback } from "../../utils/playback";
 import { playStation } from "../../utils/player";
 import SomaFMPlayer from "../somafm-player";
@@ -29,7 +30,7 @@ const streams = [{ pid: 42, streamUrl: groove.playlists[0].url }];
 
 function mockState(state: Partial<MenuState>) {
   const revalidate = vi.fn();
-  vi.mocked(usePromise).mockReturnValue({
+  vi.mocked(useCachedPromise).mockReturnValue({
     data: { ...EMPTY_MENU_STATE, stations: [groove, drone], ...state },
     isLoading: false,
     revalidate,
@@ -52,11 +53,11 @@ describe("SomaFM Player widget", () => {
     vi.useRealTimers();
   });
 
-  it("shows the live station without a duration and stops only on request", async () => {
+  it("shows the full song as the title and the station as the artist, and stops only on request", async () => {
     const { media, primary } = renderPlayer({ streams });
     expect(media).toMatchObject({
-      title: groove.title,
-      artist: groove.lastPlaying,
+      title: groove.lastPlaying,
+      artist: groove.title,
       artwork: groove.largeimage,
       isPlaying: true,
     });
@@ -66,6 +67,11 @@ describe("SomaFM Player widget", () => {
     await primary.onAction();
     expect(stopPlayback).toHaveBeenCalledOnce();
     expect(refreshMenuBar).toHaveBeenCalledOnce();
+  });
+
+  it("uses the station name as the title when song metadata is missing", () => {
+    const { media } = renderPlayer({ streams, stations: [{ ...groove, lastPlaying: "  " }] });
+    expect(media).toMatchObject({ title: groove.title, artist: "Live Radio" });
   });
 
   it("keeps Stop available when the playing station cannot be identified", () => {
@@ -91,6 +97,18 @@ describe("SomaFM Player widget", () => {
     const { primary } = renderPlayer({});
     await primary.onAction();
     expect(launchCommand).toHaveBeenCalledWith({ name: "browse-stations", type: LaunchType.UserInitiated });
+  });
+
+  it("passes the last successful station list into the next refresh", async () => {
+    const load = vi.spyOn(menuState, "loadMenuState").mockResolvedValue(EMPTY_MENU_STATE);
+    try {
+      renderPlayer({ stations: [groove] });
+      const [refresh] = vi.mocked(useCachedPromise).mock.calls[0];
+      await refresh();
+      expect(load).toHaveBeenCalledWith([groove]);
+    } finally {
+      load.mockRestore();
+    }
   });
 
   it("offers a retry when offline and cancels automatic updates on unmount", async () => {

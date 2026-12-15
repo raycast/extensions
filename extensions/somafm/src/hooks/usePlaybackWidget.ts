@@ -1,5 +1,5 @@
 import { LaunchType, LocalStorage, launchCommand } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { useCachedPromise } from "@raycast/utils";
 import { useEffect, useRef } from "react";
 import type { Station } from "../types/station";
 import { EMPTY_MENU_STATE, loadMenuState } from "../utils/menu-state";
@@ -10,16 +10,19 @@ const LAST_CHANGE = "somafm-widget-change";
 
 export function usePlaybackWidget() {
   const lastChange = useRef(Date.now());
-  const {
-    data = EMPTY_MENU_STATE,
-    isLoading,
-    error,
-    revalidate,
-    mutate,
-  } = usePromise(() => loadMenuState([]), [], {
-    // Automatic widget runs cannot show failure toasts.
-    onError: () => {},
-  });
+  // Raycast restarts hidden widgets. Seed the offline fallback from the last completed run.
+  const lastStations = useRef<Station[]>([]);
+  const { data, isLoading, error, revalidate, mutate } = useCachedPromise(
+    () => loadMenuState(lastStations.current),
+    [],
+    {
+      initialData: EMPTY_MENU_STATE,
+      keepPreviousData: true,
+      // Automatic widget runs cannot show failure toasts.
+      onError: () => {},
+    },
+  );
+  if (data.stations.length > 0) lastStations.current = data.stations;
 
   useEffect(() => {
     // The two cards run separately. Check a small marker while visible so a stop on

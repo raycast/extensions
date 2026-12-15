@@ -42,7 +42,7 @@ export async function loadMenuState(lastStations: Station[]): Promise<MenuState>
   const [streams, favoriteIds, recent] = await Promise.all([findRunningStreams(), getFavorites(), getRecentlyPlayed()]);
 
   // Favorites also shows live song titles on idle stations.
-  const showSongs = environment.commandName === "somafm-favorites" && (favoriteIds.length || recent.length);
+  const showSongs = environment.entryPointName === "somafm-favorites" && (favoriteIds.length || recent.length);
   const fresh = streams.length > 0 || environment.launchType === LaunchType.UserInitiated || showSongs;
   let stations = fresh ? await fetchStations({ showErrorToast: false }) : [];
   if (stations.length === 0) {

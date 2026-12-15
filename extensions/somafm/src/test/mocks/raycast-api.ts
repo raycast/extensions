@@ -49,6 +49,7 @@ export const LaunchType = {
 
 export const environment = {
   launchType: "background",
+  entryPointName: "menu-bar-player",
 };
 
 export const LocalStorage = {
