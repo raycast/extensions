@@ -221,7 +221,10 @@ export default function Command() {
                         metar.wind?.gust_kts ? ` (Gusts ${metar.wind.gust_kts} kts)` : ""
                       }`}
                     />
-                    <List.Item.Detail.Metadata.Label title="Visibility" text={formatVisibility(metar.visibility)} />
+                    <List.Item.Detail.Metadata.Label
+                      title="Visibility"
+                      text={formatVisibility(metar.visibility, metar.raw_text)}
+                    />
                     <List.Item.Detail.Metadata.Label
                       title="Temperature"
                       text={

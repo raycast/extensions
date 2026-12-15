@@ -17,14 +17,18 @@ export interface Visibility {
  * CheckWX's `text` keeps the unit the station reported in (e.g. "Greater than 10,000 meters"
  * for "9999"), so prefer it over the converted numeric values.
  */
-export function formatVisibility(visibility?: Visibility): string {
+export function formatVisibility(visibility?: Visibility, rawMetar?: string): string {
   const text = visibility?.text?.trim();
   if (text) return text;
 
   const miles = visibility?.miles;
   const meters = visibility?.meters;
-  // METAR "9999" means 10 km or more, so the converted miles value would be misleading
-  if (meters != null && Number(meters) === 9999) return "Greater than 10,000 meters";
+  // Without the decoded text, the raw METAR shows which unit the station used:
+  // "9999" or CAVOK is 10 km or more, "4000" is meters, "10SM" is statute miles
+  const report = ` ${rawMetar?.split(" RMK")[0] ?? ""} `;
+  if (/\s(9999|CAVOK)\s/.test(report)) return "Greater than 10,000 meters";
+  if (miles != null && /\dSM\s/.test(report)) return `${miles} mi`;
+  if (meters != null && /\s\d{4}\s/.test(report)) return `${meters} m`;
   if (miles != null && meters != null) return `${miles} mi (${meters} m)`;
   if (miles != null) return `${miles} mi`;
   if (meters != null) return `${meters} m`;
