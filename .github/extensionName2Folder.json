@@ -1570,6 +1570,7 @@
   "blackwell-systems/json-to-gcf-converter": "json-to-gcf-converter",
   "chyroc/json-to-go": "json-to-go",
   "meshal/json-to-toon-converter": "json-to-toon-converter",
+  "tang_xiangrun/json-workbench": "json-workbench",
   "gbarba/json2ts": "json2ts",
   "j3lte/jsr": "jsr",
   "ieedan/jsrepo": "jsrepo",
