@@ -1,4 +1,15 @@
-import { Action, ActionPanel, Color, confirmAlert, Icon, Keyboard, List, showToast, Toast } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Color,
+  confirmAlert,
+  environment,
+  Icon,
+  Keyboard,
+  List,
+  showToast,
+  Toast,
+} from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { resetService } from "./api";
 import { LinkView } from "./components/LinkView";
@@ -6,7 +17,7 @@ import { RelinkAction } from "./components/RelinkAction";
 import { homedir } from "node:os";
 import { tildePath } from "./lib/text.ts";
 import { CONFIG_PATH } from "./signal/config.ts";
-import { checkSetup, firstOpenStep, INSTALL_COMMAND, installSignalCli, writeConfig } from "./signal/setup.ts";
+import { adoptAccount, checkSetup, firstOpenStep, INSTALL_COMMAND, installSignalCli } from "./signal/setup.ts";
 import { launch } from "./lib/launch";
 
 const ok = { source: Icon.CheckCircle, tintColor: Color.Green };
@@ -38,8 +49,8 @@ export default function Command() {
   }
 
   async function adopt(account: string, signalCli: string) {
-    writeConfig({ account, signalCli });
     resetService();
+    adoptAccount(account, signalCli, environment.supportPath);
     await showToast({ style: Toast.Style.Success, title: `Using ${account}` });
     revalidate();
   }

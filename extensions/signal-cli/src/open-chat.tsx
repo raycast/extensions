@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Icon, List, Keyboard } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { getRecipients } from "./api";
-import { BridgeErrorView } from "./components/BridgeErrorView";
+import { ErrorView } from "./components/ErrorView";
 import { ComposeForm } from "./components/ComposeForm";
 import { ChatsView } from "./components/ChatsView";
 import { conversationIcon } from "./lib/format";
@@ -13,7 +13,7 @@ export default function Command() {
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search contacts and groups">
       {error ? (
-        <BridgeErrorView error={error} onRetry={revalidate} />
+        <ErrorView error={error} onRetry={revalidate} />
       ) : (
         <List.EmptyView
           icon={Icon.Person}

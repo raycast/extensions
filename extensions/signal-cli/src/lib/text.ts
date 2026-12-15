@@ -28,8 +28,12 @@ export function conversationPreview(c: Conversation): string {
   return preview;
 }
 
+/** Escapes text so it renders literally: inline syntax, and lists, rules and headings at line starts. */
 export function escapeMarkdown(text: string): string {
-  return text.replace(/([\\`*_{}[\]<>#|])/g, "\\$1");
+  return text
+    .replace(/([\\`*_{}[\]<>#|~])/g, "\\$1")
+    .replace(/^(\s*)([-+=])/gm, "$1\\$2")
+    .replace(/^(\s*\d+)([.)])(?=\s|$)/gm, "$1\\$2");
 }
 
 export function formatBytes(n: number): string {

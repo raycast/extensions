@@ -1,10 +1,11 @@
 import { execFile, spawn } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { dirname } from "node:path";
 import { createInterface } from "node:readline";
 import { childEnv } from "./cli.ts";
 import { CONFIG_PATH, loadConfig } from "./config.ts";
+import { removeLocalData } from "./service.ts";
 
 /** Onboarding helpers: finding the dependencies, linking signal-cli as a device, writing the config. */
 
@@ -127,13 +128,33 @@ export function startLink(bin: string, name: string): LinkSession {
   };
 }
 
-/** Writes the extension config, readable only by the user. */
+/**
+ * Writes the extension config, readable only by the user. Written to a temporary file and renamed, so a
+ * command reading it at the same moment never sees half a file.
+ */
 export function writeConfig(cfg: { account: string; signalCli: string }, path = CONFIG_PATH): void {
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-  writeFileSync(path, JSON.stringify({ account: cfg.account, signalCli: cfg.signalCli }, null, 2) + "\n", {
-    mode: 0o600,
-  });
-  chmodSync(path, 0o600); // the mode option only applies when the file is created
+  const tmp = `${path}.${process.pid}.tmp`;
+  rmSync(tmp, { force: true }); // a leftover would keep its old permissions
+  try {
+    writeFileSync(tmp, JSON.stringify({ account: cfg.account, signalCli: cfg.signalCli }, null, 2) + "\n", {
+      mode: 0o600,
+    });
+    renameSync(tmp, path);
+  } finally {
+    rmSync(tmp, { force: true });
+  }
+}
+
+/**
+ * Makes `account` the extension's account. When it replaces a different number, that number's local copy
+ * (message store, spool, lock in `dataDir`) is deleted first, so two accounts' messages never mix.
+ * Close the open service before calling this.
+ */
+export function adoptAccount(account: string, signalCli: string, dataDir: string, configPath = CONFIG_PATH): void {
+  const previous = configured(configPath).account;
+  if (previous && previous !== account) removeLocalData(dataDir);
+  writeConfig({ account, signalCli }, configPath);
 }
 
 /** Runs a Homebrew command (e.g. `install signal-cli`), reporting each output line. */

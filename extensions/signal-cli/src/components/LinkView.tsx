@@ -4,9 +4,7 @@ import { join } from "node:path";
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { refreshContacts, resetService, sync } from "../api";
-import { loadConfig } from "../signal/config.ts";
-import { removeLocalData } from "../signal/service.ts";
-import { deviceName, startLink, writeConfig } from "../signal/setup.ts";
+import { adoptAccount, deviceName, startLink } from "../signal/setup.ts";
 import { launch } from "../lib/launch";
 
 type Phase =
@@ -15,14 +13,6 @@ type Phase =
   | { kind: "finishing"; account: string }
   | { kind: "linked"; account: string; syncError?: string }
   | { kind: "failed"; message: string };
-
-function previousAccount(): string | undefined {
-  try {
-    return loadConfig().account;
-  } catch {
-    return undefined;
-  }
-}
 
 /** Shows the QR code of a `signal-cli link` run and writes the config once the phone confirmed. */
 export function LinkView({ signalCli, onLinked }: { signalCli: string; onLinked?: () => void }) {
@@ -60,12 +50,7 @@ export function LinkView({ signalCli, onLinked }: { signalCli: string; onLinked?
         const account = await session.done;
         removePng();
         resetService();
-        const previous = previousAccount();
-        if (previous && previous !== account) {
-          // A different number: don't mix its messages into the old account's store.
-          removeLocalData(environment.supportPath);
-        }
-        writeConfig({ account, signalCli });
+        adoptAccount(account, signalCli, environment.supportPath);
         if (!live) return;
         setPhase({ kind: "finishing", account });
         await showToast({ style: Toast.Style.Success, title: `Linked ${account}` });

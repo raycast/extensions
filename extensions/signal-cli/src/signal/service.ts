@@ -193,7 +193,7 @@ export class SignalService {
       join(this.cfg.signalDataDir, "attachments"),
     );
     this.ingester = new Ingester(this.store, this.cfg.signalDataDir);
-    this.target = { bin: this.cfg.signalCli, account: this.cfg.account };
+    this.target = { bin: this.cfg.signalCli, account: this.cfg.account, dataDir: this.cfg.signalDataDir };
     this.lockDir = join(dataDir, "sync.lock");
     // Per account: messages received for one number are never ingested into another number's store.
     this.spoolDir = join(dataDir, "spool", this.cfg.account.replace(/[^0-9A-Za-z]/g, "_"));
@@ -238,8 +238,6 @@ export class SignalService {
       const after = this.ingestSpool(retries);
       received = before.stored + after.stored;
       if (!this.store.selfUuid) this.store.selfUuid = readAccountUuid(this.cfg) ?? null;
-      this.store.purgeExpired();
-      if (this.options.keepDays > 0) this.store.purgeOlderThan(Date.now() - this.options.keepDays * 86_400_000);
       this.store.setMeta("lastSyncAt", String(Date.now()));
       if (received > 0) this.store.setMeta("lastEventAt", String(Date.now()));
       const failed = before.failed + after.failed;
@@ -254,6 +252,8 @@ export class SignalService {
       this.store.setMeta("lastSyncError", (err as Error).message);
       throw err;
     } finally {
+      // Also when receiving failed (offline, outdated signal-cli): expired messages must not outlive their timer.
+      this.purge();
       this.releaseLock();
     }
 
@@ -403,6 +403,16 @@ export class SignalService {
       return true;
     }
     return age > ORPHAN_LOCK_MS;
+  }
+
+  /** Deletes disappearing messages whose timer ran out and, with "Keep messages" set, older messages. */
+  private purge(): void {
+    try {
+      this.store.purgeExpired();
+      if (this.options.keepDays > 0) this.store.purgeOlderThan(Date.now() - this.options.keepDays * 86_400_000);
+    } catch (err) {
+      console.error(`purging old messages failed: ${(err as Error).message}`);
+    }
   }
 
   /** Releases the lock only if it is still ours. */
@@ -652,6 +662,11 @@ export class SignalService {
   /** Sends the queued read receipts in one signal-cli run. Returns one error per sender still waiting. */
   async flushReceipts(): Promise<string[]> {
     if (this.options.offline) return [];
+    if (!this.options.sendReadReceipts) {
+      // Turned off since these were queued: never send them, not even if receipts are turned on again later.
+      this.store.clearPendingReceipts();
+      return [];
+    }
     const pending = this.store.pendingReceipts();
     if (pending.size === 0) return [];
     const authors = [...pending.keys()];

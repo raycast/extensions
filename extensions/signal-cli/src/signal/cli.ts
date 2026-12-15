@@ -12,6 +12,13 @@ import type { JsonEnvelope } from "./ingest.ts";
 export interface CliTarget {
   bin: string;
   account: string;
+  /** signal-cli's data folder (`--config`); signal-cli's default when unset. */
+  dataDir?: string;
+}
+
+/** The global arguments every call for an account starts with. */
+function accountArgs(target: CliTarget): string[] {
+  return [...(target.dataDir ? ["--config", target.dataDir] : []), "-a", target.account];
 }
 
 // Raycast doesn't start commands with the user's shell PATH; signal-cli's launcher needs to find java.
@@ -69,8 +76,7 @@ export function receive(
         [
           "-o",
           "json",
-          "-a",
-          target.account,
+          ...accountArgs(target),
           "receive",
           "-t",
           String(opts.waitSeconds ?? 2),
@@ -111,7 +117,7 @@ export function receive(
 /** Runs a plain signal-cli subcommand for the account (e.g. `unregister`) and returns its stdout. */
 export function runCommand(target: CliTarget, args: string[], timeoutMs = 120_000): Promise<string> {
   return new Promise((resolve, reject) => {
-    const child = spawn(target.bin, ["-a", target.account, ...args], {
+    const child = spawn(target.bin, [...accountArgs(target), ...args], {
       env: childEnv(),
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -144,11 +150,15 @@ export type RpcOutcome = { ok: true; result: unknown } | { ok: false; error: Rpc
  * Resolves with one outcome per request.
  */
 export function rpc(target: CliTarget, requests: RpcRequest[], timeoutMs = 180_000): Promise<RpcOutcome[]> {
+  if (requests.length === 0) return Promise.resolve([]); // stdin would never be closed
   return new Promise((resolve, reject) => {
-    const child = spawn(target.bin, ["-a", target.account, "jsonRpc", "--receive-mode=manual"], {
+    const child = spawn(target.bin, [...accountArgs(target), "jsonRpc", "--receive-mode=manual"], {
       env: childEnv(),
       stdio: ["pipe", "pipe", "pipe"],
     });
+    // Writing to a signal-cli that already exited fails with EPIPE; without a listener that would crash the
+    // command. The exit itself is reported by "close" below.
+    child.stdin.on("error", () => undefined);
     const outcomes: (RpcOutcome | undefined)[] = requests.map(() => undefined);
     let answered = 0;
     let stderr = "";

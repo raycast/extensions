@@ -4,7 +4,7 @@ import { refreshMenuBar, reportReceiptErrors } from "./lib/launch";
 import { existsSync } from "node:fs";
 import { useEffect, useMemo, useState } from "react";
 import { getMessages, getUnread, markRead, react, sendMessage, type UnreadMessage } from "./api";
-import { BridgeErrorView } from "./components/BridgeErrorView";
+import { ErrorView } from "./components/ErrorView";
 import { ChatsView } from "./components/ChatsView";
 import { useBackgroundSync } from "./lib/useBackgroundSync";
 import { messagePreview, QUICK_REACTIONS, snippet, timeLabel } from "./lib/format";
@@ -229,7 +229,7 @@ export default function Command() {
       onSelectionChange={setSelectedId}
     >
       {error ? (
-        <BridgeErrorView error={error} onRetry={revalidate} />
+        <ErrorView error={error} onRetry={revalidate} />
       ) : (
         <List.EmptyView
           icon={{ source: Icon.CheckCircle, tintColor: Color.Green }}

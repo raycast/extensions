@@ -20,7 +20,7 @@ import { conversationPreview, messagePreview, QUICK_REACTIONS, snippet } from ".
 import { openInSignalDesktop } from "../lib/signal-desktop";
 import { chatEntries, sentTimestamps, withoutDelivered, type Pending } from "../lib/pending.ts";
 import { transcriptWindow, type TranscriptEntry } from "../lib/transcript";
-import { BridgeErrorView } from "./BridgeErrorView";
+import { ErrorView } from "./ErrorView";
 import { useBackgroundSync } from "../lib/useBackgroundSync";
 import { ComposeForm } from "./ComposeForm";
 
@@ -499,7 +499,7 @@ export function ChatsView({
       }
     >
       {error ? (
-        <BridgeErrorView error={error} onRetry={reloadConversations} />
+        <ErrorView error={error} onRetry={reloadConversations} />
       ) : (
         <List.EmptyView
           icon={Icon.SpeechBubble}

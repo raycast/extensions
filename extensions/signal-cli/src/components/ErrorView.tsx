@@ -2,7 +2,7 @@ import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import { launch } from "../lib/launch";
 
 /** Empty view for list commands when Signal isn't set up or the local store can't be read. */
-export function BridgeErrorView({ error, onRetry }: { error: Error; onRetry: () => void }) {
+export function ErrorView({ error, onRetry }: { error: Error; onRetry: () => void }) {
   const notSetUp = error.name === "NotSetUpError";
   return (
     <List.EmptyView

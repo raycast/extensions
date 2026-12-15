@@ -334,7 +334,10 @@ export class Store {
     const id = this.findMessageId(authorUuid, authorNumber, targetSentAt);
     if (id === undefined) return;
     this.db
-      .prepare("UPDATE messages SET body = ?, attachments = COALESCE(?, attachments), edited_at = ? WHERE id = ?")
+      // A late edit must not bring back a message that was deleted for everyone.
+      .prepare(
+        "UPDATE messages SET body = ?, attachments = COALESCE(?, attachments), edited_at = ? WHERE id = ? AND deleted = 0",
+      )
       .run(body, attachments.length > 0 ? JSON.stringify(attachments) : null, Date.now(), id);
   }
 
@@ -419,6 +422,10 @@ export class Store {
     return byAuthor;
   }
 
+  clearPendingReceipts(): void {
+    this.db.exec("DELETE FROM pending_receipts");
+  }
+
   /** Records the outcome of sending one sender's receipts: sent ones are dropped, failed ones retried later. */
   settleReceipts(authorKey: string, sentAts: number[], ok: boolean): void {
     const stmt = ok
@@ -500,8 +507,13 @@ export class Store {
                   lm.sticker AS lastSticker, lm.deleted AS lastDeleted,
                   CASE WHEN lm.outgoing = 1 THEN 'You' ELSE COALESCE(la.name, la.number, lm.author_number) END AS lastAuthor
              FROM conversations c
-             LEFT JOIN contacts ct ON (c.peer_uuid IS NOT NULL AND ct.key = c.peer_uuid)
-                                   OR (c.peer_uuid IS NULL AND c.peer_number IS NOT NULL AND ct.number = c.peer_number)
+             -- At most one contact per chat: several rows can share a number (keyed by UUID and by number).
+             LEFT JOIN contacts ct ON ct.key = (
+               SELECT key FROM contacts
+                WHERE (c.peer_uuid IS NOT NULL AND key = c.peer_uuid)
+                   OR (c.peer_uuid IS NULL AND c.peer_number IS NOT NULL AND number = c.peer_number)
+                ORDER BY is_contact DESC, key = c.peer_uuid DESC
+                LIMIT 1)
              LEFT JOIN groups g ON g.id = c.group_id
              LEFT JOIN messages lm ON lm.id = (SELECT id FROM messages WHERE conversation_id = c.id ORDER BY sent_at DESC LIMIT 1)
              LEFT JOIN contacts la ON la.key = lm.author_key
@@ -524,14 +536,19 @@ export class Store {
     return this.hydrateMessages(rows);
   }
 
-  /** Unread incoming messages across all conversations, oldest first, with their conversation id. */
+  /**
+   * The newest `limit` unread incoming messages across all conversations, returned oldest first, with their
+   * conversation id. Beyond the limit, the oldest ones are left out rather than the newest.
+   */
   listUnreadMessages(limit = 500): Row[] {
     const rows = this.db
       .prepare(
-        `${MESSAGE_SELECT}
-          WHERE m.outgoing = 0 AND m.read_at IS NULL AND m.deleted = 0
-          ORDER BY m.sent_at ASC
-          LIMIT ?`,
+        `SELECT * FROM (
+           ${MESSAGE_SELECT}
+            WHERE m.outgoing = 0 AND m.read_at IS NULL AND m.deleted = 0
+            ORDER BY m.sent_at DESC
+            LIMIT ?
+         ) ORDER BY sentAt ASC`,
       )
       .all(limit) as Row[];
     return this.hydrateMessages(rows);

@@ -1,4 +1,5 @@
 import { open, showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { signalDesktopUrl } from "./text.ts";
 
 /**
@@ -7,11 +8,16 @@ import { signalDesktopUrl } from "./text.ts";
  */
 export async function openInSignalDesktop(target: { type: string; number?: string | null; name: string }) {
   const url = signalDesktopUrl(target);
-  if (url) {
-    await open(url);
+  try {
+    await open(url ?? "/Applications/Signal.app");
+  } catch (error) {
+    await showFailureToast(error, {
+      title: "Could not open Signal Desktop",
+      message: "Is it installed? Get it from signal.org/download.",
+    });
     return;
   }
-  await open("/Applications/Signal.app");
+  if (url) return;
   await showToast({
     style: Toast.Style.Success,
     title: "Opened Signal",

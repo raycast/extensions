@@ -24,13 +24,14 @@ import { checkSignalCli, findBrew, runBrew, signalCliUpdate } from "./signal/set
 import { devicesMarkdown } from "./lib/devices.ts";
 import { launch } from "./lib/launch";
 
-async function withToast(title: string, fn: (toast: Toast) => Promise<unknown>): Promise<boolean> {
+/** Runs `fn` behind a progress toast. `fn` may return a message to show once it is done. */
+async function withToast(title: string, fn: (toast: Toast) => Promise<string | void>): Promise<boolean> {
   const toast = await showToast({ style: Toast.Style.Animated, title: `${title}…` });
   try {
-    await fn(toast);
+    const message = await fn(toast);
     toast.style = Toast.Style.Success;
     toast.title = `${title}: done`;
-    toast.message = undefined;
+    toast.message = message || undefined;
     return true;
   } catch (err) {
     toast.style = Toast.Style.Failure;
@@ -64,9 +65,9 @@ export default function Command() {
 
   async function upgrade() {
     if (!brew) return;
-    const ok = await withToast("Upgrading signal-cli", (toast) =>
-      runBrew(brew, ["upgrade", "signal-cli"], (line) => (toast.message = line.slice(0, 120))),
-    );
+    const ok = await withToast("Upgrading signal-cli", async (toast) => {
+      await runBrew(brew, ["upgrade", "signal-cli"], (line) => (toast.message = line.slice(0, 120)));
+    });
     if (ok) {
       cli.revalidate();
       update.revalidate();
@@ -319,7 +320,11 @@ export default function Command() {
                     title="Sync Now"
                     icon={Icon.ArrowClockwise}
                     onAction={async () => {
-                      await withToast("Sync", sync);
+                      await withToast("Sync", async () => {
+                        const res = await sync();
+                        if (!res.ran) throw new Error("Another sync is running; it finishes on its own.");
+                        return res.received === 1 ? "1 new message" : `${res.received} new messages`;
+                      });
                       revalidate();
                     }}
                   />
@@ -350,7 +355,7 @@ export default function Command() {
                     title="Refresh Contacts"
                     icon={Icon.TwoPeople}
                     onAction={async () => {
-                      await withToast("Refresh contacts", refreshContacts);
+                      await withToast("Refresh contacts", () => refreshContacts());
                       revalidate();
                     }}
                   />
@@ -473,7 +478,9 @@ function UnlinkAction({ account, deviceName }: { account: string; deviceName: st
         });
         if (!confirmed) return;
         let unregisterError: string | undefined;
-        const ok = await withToast("Unlink", async () => ({ unregisterError } = await unlink()));
+        const ok = await withToast("Unlink", async () => {
+          ({ unregisterError } = await unlink());
+        });
         if (ok) push(<UnlinkedView deviceName={deviceName} unregisterError={unregisterError} />);
       }}
     />
