@@ -1,6 +1,6 @@
 # Reader Mode Changelog
 
-## [WSJ Articles] - {PR_MERGE_DATE}
+## [WSJ Articles] - 2026-12-15
 
 ### Fixed
 
