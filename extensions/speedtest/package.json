@@ -26,6 +26,40 @@
       "title": "Test Internet Speed",
       "description": "Test the performance and quality of your internet connection via speedtest.net",
       "mode": "view"
+    },
+    {
+      "name": "history",
+      "title": "Speed Test History",
+      "description": "Browse the speed tests saved on this computer",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "historySize",
+      "type": "dropdown",
+      "required": false,
+      "title": "History Size",
+      "description": "How many finished speed tests to keep on this computer. Older ones are removed first.",
+      "default": "50",
+      "data": [
+        {
+          "title": "Off",
+          "value": "0"
+        },
+        {
+          "title": "Last 10 Tests",
+          "value": "10"
+        },
+        {
+          "title": "Last 50 Tests",
+          "value": "50"
+        },
+        {
+          "title": "Last 100 Tests",
+          "value": "100"
+        }
+      ]
     }
   ],
   "tools": [
