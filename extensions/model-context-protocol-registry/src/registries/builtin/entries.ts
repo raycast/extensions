@@ -4531,19 +4531,6 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://csolar.com.br/mcp",
   },
   {
-    name: "datacircle",
-    title: "Datacircle",
-    description:
-      "Datacircle lists all the GTM APIs. Our MCP server is open to anyone, with no key: add api.datacircle.dev/mcp to Claude, ChatGPT or Cursor.",
-    icon: "https://datacircle.dev/favicon.png",
-    homepage: "https://datacircle.dev/docs/mcp",
-    configuration: {
-      command: "npx",
-      args: ["-y", "mcp-remote", "https://api.datacircle.dev/mcp"],
-    },
-    remoteUrl: "https://api.datacircle.dev/mcp",
-  },
-  {
     name: "databricks-field-guide",
     title: "Databricks Field Guide",
     description:
@@ -5163,6 +5150,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://account.ismscopilot.com/v1/account/mcp"],
     },
     remoteUrl: "https://account.ismscopilot.com/v1/account/mcp",
+  },
+  {
+    name: "infracircle",
+    title: "infracircle",
+    description:
+      "Find the best bare metal servers among the dedicated servers of thousands of providers. Say what you need (CPU cores, RAM, storage, a budget a month, countries) and get the best value first, each server with its price a month, its provider's rating and its order page. Look up a provider too: its reviews, its SLA, its outages in the last 90 days and its servers in stock. Read-only remote Streamable HTTP server at https://infracircle.dev/mcp; no sign-in, no API key.",
+    icon: "https://infracircle.dev/favicon-48.png",
+    homepage: "https://infracircle.dev/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://infracircle.dev/mcp"],
+    },
+    remoteUrl: "https://infracircle.dev/mcp",
   },
   {
     name: "insertchat",
