@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "openconnect-proxy",
   "title": "OpenConnect Proxy",
-  "description": "Route selected apps through an AnyConnect VPN using a local SOCKS5 proxy. Requires OpenConnect, ocproxy, and Python 3.",
+  "description": "Route selected apps through an AnyConnect VPN via a local SOCKS5 proxy using OpenConnect, ocproxy, and Python 3.",
   "icon": "openconnect-link.png",
   "author": "sunzhongqi0929",
   "categories": [
