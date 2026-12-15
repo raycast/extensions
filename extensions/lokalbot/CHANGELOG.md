@@ -1,6 +1,6 @@
 # LokalBot Changelog
 
-## [Ask LokalBot and Draft Reply] - {PR_MERGE_DATE}
+## [Ask LokalBot and Draft Reply] - 2026-12-15
 
 - Added Ask LokalBot, which answers a question from your meetings with LokalBot's local model and lists the meetings it used.
 - Added Draft Reply, which drafts your reply to the selected message (or the clipboard) from what your meetings say, ready to paste.
