@@ -4,6 +4,14 @@
 
 - Add The SEO Agent for Search Console insights, site audits and article drafts over a direct HTTP connection with OAuth.
 
+## [Add ToolBridge MCP Connector Check] - 2026-12-15
+
+- Add ToolBridge MCP Connector Check, a hosted read-only preflight for DNS and OAuth setup. The Streamable HTTP endpoint works without credentials.
+
+## [Add Schedurly MCP Server] - 2026-12-15
+
+- Add Schedurly to the official registry: the social media scheduler built for AI agents. Your agent writes, schedules and measures posts. Hosted Streamable HTTP server at https://mcp.schedurly.com with OAuth 2.1 sign-in (PKCE, dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A paid Schedurly plan is required.
+
 ## [Add SafeToCall MCP Server] - 2026-12-15
 
 - Add SafeToCall to the community registry: read-only EVM contract check before a transaction (recent upgrades, queued timelock changes, who can change the contract). Hosted Streamable HTTP server at https://safetocall.xyz/mcp with no auth, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
