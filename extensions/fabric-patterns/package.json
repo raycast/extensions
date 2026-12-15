@@ -37,10 +37,18 @@
     },
     {
       "name": "background-runs",
-      "title": "Show Background Runs",
+      "title": "Fabric History",
       "subtitle": "Fabric Patterns",
-      "description": "See fabric runs started in the background, copy or paste finished results, or stop a running one.",
+      "description": "See the fabric runs that finished in the last 7 days, copy or paste an answer, or stop a background run.",
       "mode": "view"
+    },
+    {
+      "name": "menu-bar",
+      "title": "Fabric Runs",
+      "subtitle": "Fabric Patterns",
+      "description": "Shows running background fabric runs and your most recent finished ones in the menu bar, so you can open or stop them.",
+      "mode": "menu-bar",
+      "interval": "1m"
     }
   ],
   "preferences": [
@@ -49,7 +57,8 @@
       "type": "textfield",
       "required": false,
       "title": "Fabric Path",
-      "description": "Absolute path to the fabric binary. Left at the default, it also finds Homebrew's Intel install at /usr/local/bin/fabric-ai; a path you type here is used as is.",
+      "placeholder": "/opt/homebrew/bin/fabric-ai",
+      "description": "Absolute path to the fabric binary. Left blank or at the default on an Intel Mac, it also finds Homebrew's Intel install at /usr/local/bin/fabric-ai; a path you type here is used as is.",
       "default": "/opt/homebrew/bin/fabric-ai"
     },
     {
@@ -84,8 +93,26 @@
       "required": false,
       "title": "Save Folder",
       "placeholder": "~/Documents/Fabric",
-      "description": "Where saved results and background-run results are written. Paste or type a path; ~ and file:// URLs work.",
+      "description": "Where saved results and background-run results are written. Paste or type a path; ~ and file:// URLs work. Left blank, ~/Documents/Fabric.",
       "default": "~/Documents/Fabric"
+    },
+    {
+      "name": "defaultModel",
+      "type": "dropdown",
+      "required": false,
+      "title": "Default Model",
+      "description": "The model for a pattern that isn't pinned to one. Raycast AI needs Raycast AI on your plan, and runs it can't take (images, background runs, very long text, chains, sessions, Thinking, Web Search or a Config with Top P or Strip <think> tags) use fabric's default instead. A pinned model, one you pick in the run form, or a Config's model always wins; fabric's own per-pattern models aren't seen, so pin the pattern instead.",
+      "default": "fabric",
+      "data": [
+        {
+          "title": "fabric's Default",
+          "value": "fabric"
+        },
+        {
+          "title": "Raycast AI",
+          "value": "raycast-ai"
+        }
+      ]
     },
     {
       "name": "longInputs",
@@ -112,10 +139,50 @@
       "title": "Custom Patterns Folder",
       "placeholder": "~/.config/fabric/custom",
       "description": "fabric's Custom Patterns folder. Must match fabric's own setting (fabric --setup › Custom Patterns). Paste or type a path; ~ and file:// URLs work."
+    },
+    {
+      "name": "recentCount",
+      "title": "Menu Bar: Recent Runs Shown",
+      "description": "How many finished runs the Fabric Runs menu lists under Recent.",
+      "type": "dropdown",
+      "required": false,
+      "default": "5",
+      "data": [
+        {
+          "title": "5",
+          "value": "5"
+        },
+        {
+          "title": "10",
+          "value": "10"
+        },
+        {
+          "title": "20",
+          "value": "20"
+        }
+      ]
+    },
+    {
+      "name": "recentKind",
+      "title": "Menu Bar: Recent Runs Include",
+      "description": "Whether the Fabric Runs menu lists every run, or only the ones that ran in the background (web pages, YouTube, audio and video, or Run in Background).",
+      "type": "dropdown",
+      "required": false,
+      "default": "all",
+      "data": [
+        {
+          "title": "All Runs",
+          "value": "all"
+        },
+        {
+          "title": "Background Runs Only",
+          "value": "background"
+        }
+      ]
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.11.1",
+    "@raycast/api": "2.13.1",
     "@raycast/utils": "^2.3.2"
   },
   "devDependencies": {
@@ -128,7 +195,7 @@
   },
   "overrides": {
     "@typescript-eslint/typescript-estree": {
-      "minimatch": "11.0.4"
+      "minimatch": "11.0.8"
     }
   },
   "scripts": {
@@ -137,5 +204,76 @@
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
     "publish": "npx @raycast/api@latest publish"
+  },
+  "tools": [
+    {
+      "name": "list-patterns",
+      "title": "List Fabric Patterns",
+      "description": "Lists the fabric patterns on this Mac with a one-line description each. Optionally narrows them by words in the name or description."
+    },
+    {
+      "name": "run-pattern",
+      "title": "Run Fabric Pattern",
+      "description": "Runs one fabric pattern on the given text, on the pattern's pinned model, else the Default Model preference (Raycast AI or fabric's default), and returns the answer. Asks the user to confirm first."
+    }
+  ],
+  "ai": {
+    "instructions": "Call list-patterns first to find the exact pattern name, then call run-pattern with that name and the text. Pass the text exactly as the user gave it; do not summarize or shorten it first. A pattern runs on its pinned model, else the Default Model preference (Raycast AI or fabric's default).",
+    "evals": [
+      {
+        "input": "@fabric-patterns extract the wisdom from this: The best way to learn a skill is to teach it to someone else.",
+        "mocks": {
+          "list-patterns": [
+            {
+              "name": "extract_wisdom",
+              "description": "Extracts ideas, quotes and recommendations from text."
+            },
+            {
+              "name": "summarize",
+              "description": "Summarizes text into a short summary."
+            }
+          ],
+          "run-pattern": "IDEAS:\n- Teaching a skill is the fastest way to learn it."
+        },
+        "expected": [
+          {
+            "callsTool": "list-patterns"
+          },
+          {
+            "callsTool": {
+              "name": "run-pattern",
+              "arguments": {
+                "pattern": "extract_wisdom",
+                "input": "The best way to learn a skill is to teach it to someone else."
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@fabric-patterns which patterns can summarize text?",
+        "mocks": {
+          "list-patterns": [
+            {
+              "name": "summarize",
+              "description": "Summarizes text into a short summary."
+            }
+          ]
+        },
+        "expected": [
+          {
+            "callsTool": "list-patterns"
+          },
+          {
+            "not": {
+              "callsTool": "run-pattern"
+            }
+          },
+          {
+            "includes": "summarize"
+          }
+        ]
+      }
+    ]
   }
 }

@@ -1270,10 +1270,15 @@ on run argv
   set menuName to item 1 of argv
   set itemName to item 2 of argv
 
+  tell application "System Events"
+    if not (UI elements enabled) then error "Not allowed assistive access." number -1719
+  end tell
+
   tell application id "com.officecommun.search" to activate
   tell application "System Events"
     set targetProc to missing value
-    repeat 30 times
+    set procDeadline to (current date) + 4
+    repeat while (current date) <= procDeadline
       set procs to (every application process whose bundle identifier is "com.officecommun.search")
       if (count of procs) > 0 then
         set candidate to item 1 of procs
@@ -1282,6 +1287,8 @@ on run argv
             set targetProc to candidate
             exit repeat
           end if
+        on error errMsg number errNum
+          if errNum is in {-1719, -25211, -1002, -1743} then error errMsg number errNum
         end try
       end if
       delay 0.1
@@ -1291,8 +1298,23 @@ on run argv
     end if
     tell targetProc
       set frontmost to true
-      set targetItem to menu item itemName of menu menuName of menu bar 1
-      if not (enabled of targetItem) then
+      set targetItem to missing value
+      set itemEnabled to false
+      set menuDeadline to (current date) + 2
+      repeat while (current date) <= menuDeadline
+        try
+          set candidateItem to menu item itemName of menu menuName of menu bar 1
+          set targetItem to candidateItem
+          if enabled of candidateItem then
+            set itemEnabled to true
+            exit repeat
+          end if
+        on error errMsg number errNum
+          if errNum is in {-1719, -25211, -1002, -1743} then error errMsg number errNum
+        end try
+        delay 0.1
+      end repeat
+      if targetItem is missing value or (not itemEnabled) then
         error "MENU_ITEM_DISABLED"
       end if
       click targetItem
@@ -1300,6 +1322,256 @@ on run argv
   end tell
 end run
 `;
+
+const OPEN_URL_IN_PRIVATE_TAB_SCRIPT = `
+on run argv
+  set targetUrl to item 1 of argv
+
+  tell application "System Events"
+    if not (UI elements enabled) then error "Not allowed assistive access." number -1719
+  end tell
+
+  tell application id "com.officecommun.search" to activate
+  tell application "System Events"
+    set targetProc to missing value
+    set procDeadline to (current date) + 4
+    repeat while (current date) <= procDeadline
+      set procs to (every application process whose bundle identifier is "com.officecommun.search")
+      if (count of procs) > 0 then
+        set candidate to item 1 of procs
+        try
+          if (count of menu bar items of menu bar 1 of candidate) > 0 then
+            set targetProc to candidate
+            exit repeat
+          end if
+        on error errMsg number errNum
+          if errNum is in {-1719, -25211, -1002, -1743} then error errMsg number errNum
+        end try
+      end if
+      delay 0.1
+    end repeat
+    if targetProc is missing value then
+      error "SEARCH_NOT_READY"
+    end if
+
+    tell targetProc
+      set frontmost to true
+      set frontDeadline to (current date) + 1
+      repeat while (current date) <= frontDeadline
+        if frontmost then exit repeat
+        delay 0.02
+      end repeat
+      if not frontmost then error "SEARCH_NOT_FRONTMOST"
+
+      set privateItem to missing value
+      set itemEnabled to false
+      set menuDeadline to (current date) + 2
+      repeat while (current date) <= menuDeadline
+        try
+          set candidateItem to menu item "New Private Tab" of menu "File" of menu bar 1
+          set privateItem to candidateItem
+          if enabled of candidateItem then
+            set itemEnabled to true
+            exit repeat
+          end if
+        on error errMsg number errNum
+          if errNum is in {-1719, -25211, -1002, -1743} then error errMsg number errNum
+        end try
+        delay 0.1
+      end repeat
+      if privateItem is missing value or (not itemEnabled) then
+        error "MENU_ITEM_DISABLED"
+      end if
+
+      click privateItem
+
+      -- Brief beat so focus transitions to the newly opened private tab's empty Address field
+      delay 0.08
+
+      set addrField to missing value
+      set addrDeadline to (current date) + 2
+      repeat while (current date) <= addrDeadline
+        try
+          set fe to value of attribute "AXFocusedUIElement"
+          if (role of fe as text) is "AXTextField" then
+            set fDesc to ""
+            set fVal to ""
+            try
+              set fDesc to description of fe as text
+            end try
+            try
+              set fVal to value of attribute "AXValue" of fe as text
+            end try
+            if fDesc is "Address" and fVal is "" then
+              set addrField to fe
+              exit repeat
+            end if
+          end if
+        on error errMsg number errNum
+          if errNum is in {-1719, -25211, -1002, -1743} then error errMsg number errNum
+        end try
+        delay 0.02
+      end repeat
+
+      -- Confirm we are in a private tab before ever triggering Open Address… or typing a URL.
+      -- Search Browser's AppleScript dictionary returns missing value for current tab when private.
+      set privateState to "unknown"
+      set privDeadline to (current date) + 1
+      repeat while (current date) <= privDeadline
+        set privateState to my frontTabPrivacyState()
+        if privateState is "private" then exit repeat
+        delay 0.04
+      end repeat
+      if privateState is not "private" then
+        error "NOT_PRIVATE_TAB"
+      end if
+
+      -- Fallback if the address bar wasn't auto-focused immediately (e.g. cold launch),
+      -- only after the front tab is confirmed private.
+      if addrField is missing value then
+        try
+          set openAddrItem to menu item "Open Address…" of menu "File" of menu bar 1
+          if enabled of openAddrItem then
+            click openAddrItem
+            delay 0.08
+          end if
+        on error errMsg number errNum
+          if errNum is in {-1719, -25211, -1002, -1743} then error errMsg number errNum
+        end try
+        set fbDeadline to (current date) + 1
+        repeat while (current date) <= fbDeadline
+          try
+            set fe to value of attribute "AXFocusedUIElement"
+            if (role of fe as text) is "AXTextField" then
+              set fDesc to ""
+              set fVal to ""
+              try
+                set fDesc to description of fe as text
+              end try
+              try
+                set fVal to value of attribute "AXValue" of fe as text
+              end try
+              if fDesc is "Address" and fVal is "" then
+                set addrField to fe
+                exit repeat
+              end if
+            end if
+          on error errMsg number errNum
+            if errNum is in {-1719, -25211, -1002, -1743} then error errMsg number errNum
+          end try
+          delay 0.02
+        end repeat
+      end if
+
+      if addrField is missing value then
+        error "ADDRESS_BAR_NOT_FOUND"
+      end if
+
+      -- Fail closed: require a confirmed private tab immediately before setting the URL
+      if (my frontTabPrivacyState()) is not "private" then
+        error "NOT_PRIVATE_TAB"
+      end if
+
+      set value of attribute "AXValue" of addrField to targetUrl
+      delay 0.04
+
+      set appliedVal to ""
+      try
+        set appliedVal to value of attribute "AXValue" of addrField as text
+      end try
+      considering case
+        if appliedVal is not targetUrl then
+          error "ADDRESS_SET_FAILED"
+        end if
+      end considering
+
+      -- Re-verify Search is still frontmost and the exact Address field is still focused before Return
+      if not frontmost then error "SEARCH_NOT_FRONTMOST"
+      set stillFocused to false
+      try
+        set feNow to value of attribute "AXFocusedUIElement"
+        if (role of feNow as text) is "AXTextField" and (description of feNow as text) is "Address" then
+          considering case
+            if (value of attribute "AXValue" of feNow as text) is targetUrl then
+              set stillFocused to true
+            end if
+          end considering
+        end if
+      end try
+      if not stillFocused then error "ADDRESS_FOCUS_LOST"
+    end tell
+
+    -- Submit the address bar with Return (hardware key code 36) without touching the clipboard
+    key code 36
+
+    -- Verify submission took effect (focus leaves the Address text field or its value updates)
+    set navConfirmed to false
+    set navDeadline to (current date) + 2
+    tell targetProc
+      repeat while (current date) <= navDeadline
+        try
+          set feAfter to value of attribute "AXFocusedUIElement"
+          set afterRole to role of feAfter as text
+          if afterRole is not "AXTextField" then
+            set navConfirmed to true
+            exit repeat
+          end if
+          set afterDesc to ""
+          set afterVal to ""
+          try
+            set afterDesc to description of feAfter as text
+          end try
+          try
+            set afterVal to value of attribute "AXValue" of feAfter as text
+          end try
+          considering case
+            if afterDesc is not "Address" or afterVal is not targetUrl then
+              set navConfirmed to true
+              exit repeat
+            end if
+          end considering
+        on error errMsg number errNum
+          if errNum is in {-1719, -25211, -1002, -1743} then error errMsg number errNum
+          -- Retry on transient Accessibility read errors while focus transitions; do not assume navigation succeeded.
+        end try
+        delay 0.04
+      end repeat
+    end tell
+    if not navConfirmed then
+      error "NAVIGATION_FAILED"
+    end if
+  end tell
+end run
+
+on frontTabPrivacyState()
+  try
+    tell application id "com.officecommun.search"
+      if not running then return "unknown"
+      if (count of windows) is 0 then return "unknown"
+      set ct to current tab of window 1
+      if ct is missing value then
+        return "private"
+      else
+        return "normal"
+      end if
+    end tell
+  on error errMsg number errNum
+    if errNum is -1743 then error errMsg number errNum
+    return "unknown"
+  end try
+end frontTabPrivacyState
+`;
+
+let privateTabQueue: Promise<void> = Promise.resolve();
+
+function enqueuePrivateTabOperation(operation: () => Promise<void>): Promise<void> {
+  const run = privateTabQueue.then(operation, operation);
+  privateTabQueue = run.then(
+    () => undefined,
+    () => undefined
+  );
+  return run;
+}
 
 /**
  * Trigger a Search Browser menu bar item (passing menu and item names via argv).
@@ -1309,19 +1581,19 @@ export async function triggerSearchMenuItem(
   itemName: string
 ): Promise<void> {
   try {
-    await executeAppleScript(TRIGGER_MENU_SCRIPT, [menuName, itemName]);
+    await executeAppleScript(TRIGGER_MENU_SCRIPT, [menuName, itemName], 12_000);
   } catch (err) {
     const message = extractAppleScriptErrorMessage(err);
+    if (isAccessibilityPermissionError(err)) {
+      throw new Error(
+        `Grant Raycast Accessibility permission in System Settings → Privacy & Security → Accessibility to trigger "${itemName}".`
+      );
+    }
     if (message.includes("MENU_ITEM_DISABLED")) {
       throw new Error(`"${itemName}" is currently unavailable in Search Browser.`);
     }
     if (message.includes("SEARCH_NOT_READY")) {
       throw new Error("Search Browser did not become ready in time.");
-    }
-    if (isAccessibilityPermissionError(err)) {
-      throw new Error(
-        `Grant Raycast Accessibility permission in System Settings → Privacy & Security → Accessibility to trigger "${itemName}".`
-      );
     }
     throw err;
   }
@@ -1345,7 +1617,56 @@ export async function createNewTab(): Promise<void> {
  * Open a new private tab in Search Browser.
  */
 export async function createNewPrivateTab(): Promise<void> {
-  await triggerSearchMenuItem("File", "New Private Tab");
+  await enqueuePrivateTabOperation(() => triggerSearchMenuItem("File", "New Private Tab"));
+}
+
+/**
+ * Open a URL in a brand-new Private Tab in Search Browser via Accessibility
+ * without modifying the system clipboard.
+ */
+export async function openUrlInPrivateTab(url: string): Promise<void> {
+  const sanitized = url.trim();
+  if (!sanitized || /[\r\n\0]/.test(sanitized) || !/^(https?|file):\/\//i.test(sanitized)) {
+    throw new Error("Only http://, https://, and file:// URLs can be opened in a private tab.");
+  }
+
+  await enqueuePrivateTabOperation(async () => {
+    try {
+      await executeAppleScript(OPEN_URL_IN_PRIVATE_TAB_SCRIPT, [sanitized], 15_000);
+    } catch (err) {
+      const message = extractAppleScriptErrorMessage(err);
+      if (isAccessibilityPermissionError(err)) {
+        throw new Error(
+          "Grant Raycast Accessibility permission in System Settings → Privacy & Security → Accessibility to open private tabs."
+        );
+      }
+      if (isAutomationPermissionError(err)) {
+        throw new Error(
+          "Grant Raycast Automation permission for Search Browser in System Settings → Privacy & Security → Automation to verify private tabs before opening URLs."
+        );
+      }
+      if (message.includes("MENU_ITEM_DISABLED")) {
+        throw new Error('"New Private Tab" is currently unavailable in Search Browser.');
+      }
+      if (message.includes("SEARCH_NOT_READY")) {
+        throw new Error("Search Browser did not become ready in time.");
+      }
+      if (message.includes("SEARCH_NOT_FRONTMOST") || message.includes("ADDRESS_FOCUS_LOST")) {
+        throw new Error("Search Browser lost focus before opening the private tab.");
+      }
+      if (message.includes("NOT_PRIVATE_TAB")) {
+        throw new Error("Couldn't confirm Search Browser opened a private tab, so the URL was not entered.");
+      }
+      if (
+        message.includes("ADDRESS_BAR_NOT_FOUND") ||
+        message.includes("ADDRESS_SET_FAILED") ||
+        message.includes("NAVIGATION_FAILED")
+      ) {
+        throw new Error("Opened a private tab, but couldn't navigate Search Browser's address bar.");
+      }
+      throw err;
+    }
+  });
 }
 
 /**

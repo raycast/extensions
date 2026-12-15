@@ -1,6 +1,17 @@
-import { Action, ActionPanel, Color, Icon, Keyboard, List, showToast, Toast, useNavigation } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
-import { type ReactElement, useEffect, useMemo, useState } from "react";
+import {
+  Action,
+  ActionPanel,
+  Color,
+  Icon,
+  Keyboard,
+  type LaunchProps,
+  List,
+  showToast,
+  Toast,
+  useNavigation,
+} from "@raycast/api";
+import { createDeeplink, usePromise, showFailureToast } from "@raycast/utils";
+import { type ReactElement, useEffect, useMemo, useRef, useState } from "react";
 import type { Input, RunSpec } from "../lib/argv";
 import {
   itemId,
@@ -18,12 +29,16 @@ import { missingPins, orderItems, type Usage } from "../lib/store";
 import { StateList } from "./states";
 import { existsSync } from "node:fs";
 import { ConfigureRun, recheckChain } from "./configure";
-import { raycastReaders } from "./input-source";
+import { canReadTabs, raycastReaders } from "./input-source";
+import { runOnTabAction } from "./tab-run";
+import { isRaycastAI, runModel } from "../lib/models";
+import { canUseRaycastAI } from "./raycast-ai";
 import { startRun } from "./start-run";
 import type { ModelPins } from "../lib/models";
 import { countRun, modelPinFor, modelStore, prefs, systemPromptFor, usageStore } from "./storage";
 import { errorText, shownText, WORKFLOWS_DIR } from "./deliver";
 import { listWorkflows, unionVariables, type Workflow, type WorkflowItem } from "../lib/workflow";
+import { parsePatternLaunch, PATTERN_COMMAND, type PatternLaunchContext, quicklinkName } from "../lib/deeplink";
 
 // Distinct, uncommon words from the description, so a query can match on meaning.
 const COMMON = new Set([
@@ -50,8 +65,30 @@ type Entry =
   | { id: string; name: string; kind: "workflow"; chain: WorkflowItem };
 type Runnable = Entry & { kind: "pattern" | "workflow" };
 
-export default function Command() {
+/** The link a pattern's Quicklink opens: this command, landing on that pattern (ISC-117, 118). */
+const patternLink = (name: string) =>
+  createDeeplink({ command: PATTERN_COMMAND, context: { pattern: name } satisfies PatternLaunchContext });
+
+// Props default to {}: a launch from root search carries no context, and the render tests pass none.
+export default function Command({
+  launchContext,
+}: Partial<LaunchProps<{ launchContext?: PatternLaunchContext }>> = {}) {
   const p = prefs();
+  // Keyed on the context's text, not mount: if Raycast hands a still-open command a second link, that link
+  // wins (a hotkey must never run the pattern an earlier one named). A relist alone changes nothing here.
+  const contextKey = JSON.stringify(launchContext ?? null);
+  const launch = useMemo(() => parsePatternLaunch(launchContext), [contextKey]);
+  const [searchText, setSearchText] = useState(launch.kind === "pattern" ? launch.name : "");
+  // Selects the linked row until it has been selected once, so arrowing away never snaps back to it.
+  const [landed, setLanded] = useState(false);
+  const firstLaunch = useRef(true);
+  useEffect(() => {
+    if (launch.kind === "invalid")
+      showToast({ style: Toast.Style.Failure, title: "Can't open that pattern link", message: launch.shown });
+    if (firstLaunch.current) return void (firstLaunch.current = false);
+    setLanded(false);
+    setSearchText(launch.kind === "pattern" ? launch.name : "");
+  }, [contextKey]);
   const store = useMemo(usageStore, []);
   const [usage, setUsage] = useState<Usage>({ pins: [], counts: {} });
   // For the row tags only; a run reads its pin fresh (modelPinFor).
@@ -67,6 +104,7 @@ export default function Command() {
     return got;
   };
   const { push } = useNavigation();
+  const tabsReadable = useMemo(canReadTabs, []);
 
   useEffect(() => {
     store.load().then(setUsage);
@@ -89,6 +127,20 @@ export default function Command() {
   );
 
   const installed = useMemo(() => new Set((data?.patterns ?? []).map((pt) => pt.name)), [data]);
+  // A link to a pattern fabric doesn't list: say so once the list lands, and show the whole list.
+  const linked = launch.kind === "pattern" ? launch.name : undefined;
+  const linkedId = linked ? itemId("pattern", linked) : undefined;
+  const linkMissing = Boolean(linked && data && data.patterns.length > 0 && !installed.has(linked));
+  useEffect(() => {
+    if (!linkMissing) return;
+    // Only the link's own text is cleared; anything typed while the list loaded stays.
+    setSearchText((t) => (t === linked ? "" : t));
+    showToast({
+      style: Toast.Style.Failure,
+      title: `No pattern named ${linked}`,
+      message: "fabric doesn't list it. Update Fabric Patterns, or fix the Quicklink's link.",
+    });
+  }, [linkMissing, linked]);
   // Read from the folder whenever the pattern list lands: a chain is checked against what fabric lists.
   const chains = useMemo(() => (data ? listWorkflows(WORKFLOWS_DIR, installed) : []), [installed]);
   const entries: Entry[] = useMemo(
@@ -130,6 +182,13 @@ export default function Command() {
     const workflow: RunSpec["workflow"] =
       e.kind === "workflow" && chain ? { name: e.name, path: e.chain.path, steps: chain.steps } : undefined;
     const [got, pin] = await Promise.all([readInput(), e.kind === "pattern" ? modelPinFor(e.name) : undefined]);
+    // A pin to Raycast AI with no access now: say so, and never run on another model instead (ISC-125.2).
+    if (isRaycastAI(pin) && !canUseRaycastAI())
+      return showToast({
+        style: Toast.Style.Failure,
+        title: "Raycast AI isn't available",
+        message: `${e.name} is pinned to Raycast AI. Pin another model, or turn Raycast AI back on.`,
+      });
     if (got.source === "none") {
       const st = stateFor("nothing-selected");
       return showToast({
@@ -143,29 +202,42 @@ export default function Command() {
     try {
       runInput = got.source === "finder" ? classifyFile(got.paths[0]) : classifyText(got.text);
     } catch (err) {
-      return showToast({
-        style: Toast.Style.Failure,
+      return showFailureToast(err, {
         title: "Can't run on that file",
         message: errorText(err),
       });
     }
+    if (isRaycastAI(pin) && runInput.kind === "image")
+      return showToast({
+        style: Toast.Style.Failure,
+        title: "Raycast AI can't see images here",
+        message: `${e.name} is pinned to Raycast AI. Use Configure Run (⌘↵) to pick another model.`,
+      });
     if (got.source === "finder" && got.paths.length > 1)
       await showToast({
         style: Toast.Style.Success,
         title: `Running on the first of ${got.paths.length} files`,
         message: got.paths[0].split("/").pop(),
       });
+    const background = isLong(runInput) && p.longInputs === "background";
+    // The pin, else the Default Model where Raycast AI can take the run, else fabric's default (ISC-141).
+    const model = runModel(pin, {
+      defaultModel: p.defaultModel,
+      aiAvailable: canUseRaycastAI(),
+      input: runInput,
+      background,
+    });
     await startRun(
       push,
       {
         fabricPath: p.fabricPath,
         spec: workflow
           ? { workflow, input: runInput }
-          : { pattern: e.name, input: runInput, model: pin?.model, vendor: pin?.vendor },
+          : { pattern: e.name, input: runInput, model: model?.model, vendor: model?.vendor },
         inputLabel: sourceLabel(got),
         output: p.defaultOutput,
         target: got.app,
-        background: isLong(runInput) && p.longInputs === "background",
+        background,
         outputFolder: p.outputFolder,
       },
       () => countRun(store, e.id, setUsage),
@@ -261,9 +333,18 @@ export default function Command() {
                     // the run may fall back to the clipboard. The run reads fresh.
                     run: <Action key="run" title="Run Pattern" icon={Icon.Play} onAction={() => quickRun(e)} />,
                     configure: configureAction(() => configure(e)),
+                    tab: tabsReadable ? runOnTabAction(e.name, push, () => countRun(store, e.id, setUsage)) : null,
                     pin,
                     copyName,
-                  }) satisfies Record<PatternActionId, ReactElement>
+                    quicklink: (
+                      <Action.CreateQuicklink
+                        key="quicklink"
+                        title="Create Quicklink"
+                        icon={Icon.Link}
+                        quicklink={{ name: quicklinkName(e.name), link: patternLink(e.name) }}
+                      />
+                    ),
+                  }) satisfies Record<PatternActionId, ReactElement | null>
                 )[id],
             )
           : searchActionsFor("session").map(
@@ -364,7 +445,15 @@ export default function Command() {
       isShowingDetail
       filtering={{ keepSectionOrder: false }}
       searchBarPlaceholder="Search patterns, chains and sessions…"
-      onSelectionChange={setSelected}
+      searchText={searchText}
+      onSearchTextChange={setSearchText}
+      // A pattern link lands on its row, ready for ↵ (ISC-117).
+      // Set only once the rows exist, and only until the row has been selected.
+      selectedItemId={linkedId && data && !linkMissing && !landed ? linkedId : undefined}
+      onSelectionChange={(id) => {
+        setSelected(id);
+        if (linkedId && id === linkedId) setLanded(true);
+      }}
     >
       <List.Section title="Pinned">
         {pinned.map(item)}

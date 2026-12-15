@@ -167,7 +167,7 @@ export function createUsageHook<TUsage, TError extends ErrorLike>(options: {
   return Object.assign(useUsage, { refresh: load });
 }
 
-/** Account row shape persisted to the cache — same as the live row minus the token. */
+/** Account row shape persisted to the cache, without the token. */
 type PersistedAccountRow<TUsage, TError> = {
   accountId: string;
   label: string;
@@ -192,13 +192,14 @@ export function createAccountsHook<
   getAccounts: () => Promise<TAccount[]>;
   fetcher: (account: TAccount) => Promise<FetchResult<TUsage, TError>>;
   resolveAccountAuthKey?: (account: TAccount) => string;
+  resolveAccountKey?: (account: TAccount, usage: TUsage | null) => string;
   openCodeKey?: string;
   noAccountsError: TError;
 }) {
   const { agentId, getAccounts, fetcher, resolveAccountAuthKey, openCodeKey, noAccountsError } = options;
   const cacheKey = `${agentId}-accounts`;
 
-  type Row = PersistedAccountRow<TUsage, TError> & { token: string };
+  type Row = PersistedAccountRow<TUsage, TError> & { token: string; accountKey?: string };
   type Payload = CachedUsagePayload<Row[], TError>;
 
   async function resolve(force: boolean, background: boolean): Promise<Payload> {
@@ -218,6 +219,7 @@ export function createAccountsHook<
           return {
             ...row,
             label: account?.label ?? row.label,
+            accountKey: account && options.resolveAccountKey?.(account, row.usage),
             token,
             isOpenCodeActive: openCodeKey ? isOpenCodeActiveToken(token, openCodeKey) : false,
           };
@@ -245,6 +247,7 @@ export function createAccountsHook<
         const result = await fetcher(account);
         return {
           accountId: account.id,
+          accountKey: options.resolveAccountKey?.(account, result.usage),
           label: account.label,
           token: account.token,
           usage: result.usage,

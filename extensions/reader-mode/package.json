@@ -300,7 +300,7 @@
     "@chrismessina/raycast-kit": "^0.3.0",
     "@chrismessina/raycast-logger": "^1.5.0",
     "@mozilla/readability": "^0.6.0",
-    "@raycast/api": "^2.13.1",
+    "@raycast/api": "^2.16.2",
     "@raycast/utils": "^2.3.2",
     "linkedom": "^0.18.12",
     "marked": "^17.0.1",

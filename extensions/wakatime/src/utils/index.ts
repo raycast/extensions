@@ -36,35 +36,6 @@ export function getDuration(seconds: number | undefined | null) {
 }
 
 /**
- * It takes a WakaTime summary object and a key, and returns an array of the top 5 items in that key, sorted by total time
- * @param obj - is the data from a WakaTime.Summary.
- * @param key - key to get data from
- * @returns An array of tuples, where the first element is the name of the item and the second element is the total seconds spent on that item.
- */
-export function cumulateSummaryDuration(
-  { data }: WakaTime.Summary,
-  key: keyof Omit<(typeof data)[0], "grand_total" | "range">,
-) {
-  const obj = Object.entries(
-    data
-      .map((item) => item[key])
-      .flat()
-      .reduce(
-        (acc, item) => {
-          const { name = "", total_seconds = 0 } = item ?? {};
-          return {
-            ...acc,
-            [name]: total_seconds + (acc[name] ?? 0),
-          };
-        },
-        {} as { [name: string]: number },
-      ),
-  ).sort((a, b) => b[1] - a[1]);
-
-  return obj.slice(0, 5);
-}
-
-/**
  * It takes a country code, converts it to uppercase, splits it into an array of characters, maps each
  * character to its corresponding code point, and then returns a string of the code points
  * @param {string} countryCode - The country code of the country you want to get the flag emoji for.

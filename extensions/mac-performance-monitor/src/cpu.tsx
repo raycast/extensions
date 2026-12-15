@@ -1,20 +1,18 @@
 /**
  * CPU command: usage history and every running app sorted by CPU.
- * App CPU is in percent of one core, so it can exceed 100.
+ * App CPU is in percent of one core, so it can exceed 100
  */
 
 import { Color, Icon, List } from "@raycast/api";
-import { AppGroupActions } from "./components/Actions";
-import { ErrorNotice } from "./components/ErrorNotice";
-import { InactiveNotice } from "./components/InactiveNotice";
+import { AppGroupActions } from "./components/AppGroupActions";
 import { RangeDropdown } from "./components/RangeDropdown";
-import { UpdateNotice } from "./components/UpdateNotice";
+import { statusNotice } from "./components/Notices";
 import { AppGroup } from "./data/types";
 import { useLiveStats } from "./hooks/useLiveStats";
 import { generateAreaChart } from "./utils/charts";
 import { formatPercent } from "./utils/formatting";
 
-/** Red when the app uses more than one full core, orange above 30 percent of one core. */
+/** Red when the app uses more than one full core, orange above 30 percent of one core */
 function cpuTagColor(cpuPercent: number): Color {
   if (cpuPercent > 100) {
     return Color.Red;
@@ -26,20 +24,16 @@ function cpuTagColor(cpuPercent: number): Color {
 }
 
 export default function Command() {
-  const stats = useLiveStats({ sortMetric: "cpu" });
+  const stats = useLiveStats("cpu");
   const snapshot = stats.snapshot;
 
   if (stats.isLoading) {
     return <List isLoading searchBarPlaceholder="Loading CPU telemetry..." />;
   }
-  if (stats.error !== undefined) {
-    return <ErrorNotice error={stats.error} onRetry={stats.refresh} />;
-  }
-  if (stats.outdatedVersion !== null) {
-    return <UpdateNotice installedVersion={stats.outdatedVersion} />;
-  }
-  if (!stats.isAppRunning || snapshot === null) {
-    return <InactiveNotice />;
+  // statusNotice also covers a missing snapshot
+  const notice = statusNotice(stats);
+  if (notice !== null || snapshot === null) {
+    return notice;
   }
 
   const cpuValues = stats.history.map((point) => point.cpuPercent);

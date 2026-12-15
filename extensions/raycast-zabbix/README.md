@@ -86,6 +86,26 @@ Use **Create Quicklink (Custom Problems)** from the Problems command to persist 
 
 Launch context is also supported for automation (e.g. from other extensions or scripts) via `serverUUID` + `params`.
 
+## Widgets
+
+Widgets show Zabbix data at the top of Raycast's Root Search. Add them from **Manage Widgets**. Both widgets use the same selected Zabbix server as the Problems command (including "All Servers") and refresh when the card is shown.
+
+### Widget: Problems
+
+Recent problems (up to 12, newest first) from the selected Zabbix server, with the same order and filters as the Problems command (minimum severity and acknowledged visibility are shared with the command; change them from the Problems command).
+
+- Each tile shows the problem name, the host name and the severity as a colored icon.
+- Tile actions: copy host/problem name, open the event or history graph in the browser.
+- Card actions: **Open Problems**, **Refresh**.
+
+### Widget: Problems Counter by Severity
+
+One row per severity with the counter of current problems from the selected Zabbix server (every problem, regardless of the minimum severity filter). Only severities with problems are shown, Disaster first.
+
+- Each row shows the counter, the severity name and the severity as a colored icon.
+- Row action: **Open Problems**.
+- Card actions: **Open Problems**, **Refresh**.
+
 ## Common Actions (available in most views)
 
 - Toggle **Detail** view (`⌘⇧Q` or via menu)
