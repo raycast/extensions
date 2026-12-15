@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "grades",
+    title: "Grades.com Reviews MCP",
+    description:
+      "Official MCP server for Grades.com, review management for businesses, multi-location brands and agencies. Read and search reviews from Google, Facebook, Trustpilot and other review sites, draft replies in the business's voice that are saved or posted only after you confirm them, send review requests, and check AI Reputation: what ChatGPT, Gemini, Perplexity and Claude say about the business and which sites they cite. Hosted Streamable HTTP server at https://mcp.grades.com/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Grades.com account is required. Docs: https://www.grades.com/product/reviews-mcp",
+    icon: "https://www.grades.com/icon-96.png",
+    homepage: "https://www.grades.com/product/reviews-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.grades.com/mcp"],
+    },
+    remoteUrl: "https://mcp.grades.com/mcp",
+  },
+  {
     name: "peeve",
     title: "Peeve",
     description:
