@@ -473,7 +473,7 @@
     "prettier": "^3.9.6",
     "react": "19.2.8",
     "typescript": "^5.9.3",
-    "vitest": "^4.1.10"
+    "vitest": "^4.1.12"
   },
   "scripts": {
     "build": "ray build -e dist",
