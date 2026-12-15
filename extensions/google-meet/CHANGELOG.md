@@ -1,5 +1,9 @@
 # Google Meet Changelog
 
+## [Search Support] - {PR_MERGE_DATE}
+
+- Add Search (searchbrowser.app) as a supported browser. Search's AppleScript dictionary speaks Safari's words (`windows`, `tabs`, `URL`), so it uses the same adapter as Safari, which reads every tab of every window. It is matched and scripted by its bundle id, `com.officecommun.search`, since a build of Search can carry another display name. Previously, Search as the default browser failed with "isn't a supported browser".
+
 ## [Ardia Support] - 2026-11-20
 
 - Add Ardia as a supported browser. Ardia's AppleScript dictionary mirrors Dia's (windows expose an `active tab`, but there's no Chromium `mode` property), so it uses the Arc/Dia adapter, which reads the active tab of each window. Previously, Ardia as the default browser failed with `"Ardia" isn't a supported browser`.
