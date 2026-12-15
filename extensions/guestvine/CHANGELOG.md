@@ -1,6 +1,6 @@
 # GuestVine Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-15
 
 - Search Podcast Guests: find a person and browse their recent guest appearances
 - Open an episode, open the person's GuestVine page, or copy either link
