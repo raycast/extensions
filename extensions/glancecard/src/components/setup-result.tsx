@@ -120,7 +120,7 @@ export function SetupResult({ setup, status }: { setup: Setup; status: SetupStat
   const p = planOf(setup);
   const yaml = buildWorkflow(setup, login, version);
   const path = existing?.path ?? WORKFLOW_PATH;
-  const profile = setup.profile ? profileEmbed(p, login, "glancecard", setup.year) : undefined;
+  const profile = setup.profile ? profileEmbed(p, login) : undefined;
   const embeds: Embed[] = [
     ...(profile ? [{ full: repo, title: "Profile", text: profile }] : []),
     ...setup.repos.map((full) => ({
@@ -275,10 +275,9 @@ export function PatchResult({
   const patched = release.data ?? result.patched;
   const unchanged = patched.text === workflow.text;
   const outDir = patched.outDir;
-  const year = Boolean(patched.year);
   const embed: Embed =
     card.kind === "profile"
-      ? { full: repo, title: "Profile", text: profileEmbed(p, login, outDir, year) }
+      ? { full: repo, title: "Profile", text: profileEmbed(p, login, outDir) }
       : {
           full: card.full,
           title: card.full,
@@ -300,7 +299,7 @@ export function PatchResult({
     unchanged
       ? ""
       : `*Commit for Me* commits it${card.kind === "profile" ? " and the card's embed in your README" : ""} and runs it once, after you confirm. By hand, *Copy Workflow and Open It on GitHub* copies the whole file: in GitHub's editor, select all (⌘A), paste over it and commit. Then **run it once** from the Actions tab.`,
-    `**The embed** for ${card.kind === "profile" ? `your profile README${year ? ", the year in review after the profile card" : ""}` : `${card.full}'s README`}${unchanged ? "" : ": the file names follow the look, so an embed already there needs this one"}:`,
+    `**The embed** for ${card.kind === "profile" ? `your profile README${p.year ? ", the year in review after the profile card" : ""}` : `${card.full}'s README`}${unchanged ? "" : ": the file names follow the look, so an embed already there needs this one"}:`,
     fence("html", embed.text),
   ]
     .filter(Boolean)

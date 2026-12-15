@@ -8,7 +8,6 @@ import {
   LIGHT_LOOKS,
   LOOKS,
   embed,
-  fileNames,
   lightOf,
   parseThemes,
   plan,
@@ -284,6 +283,8 @@ export const planOf = (setup: Setup): Plan =>
     refresh: { ...setup.choice.refresh, explicit: true },
     // The sections are the repositories' choice: with no repository they say nothing.
     sections: setup.repos.length && setup.choice.sections.length ? setup.choice.sections : undefined,
+    // The year in review comes with the profile card only.
+    year: setup.profile && setup.year,
   });
 
 const pin = (text: string, version: string) =>
@@ -300,59 +301,12 @@ const profileApart = (setup: Setup) =>
   setup.choice.sections.length > 0 &&
   !setup.choice.sections.includes("stars");
 
-// The year in review. glancecard's own setup editor learned it after 1.1.0 (gfazioli/glancecard
-// b4c246d and f4b4708, not yet on npm): until it ships, these add it to the texts 1.1.0's editor
-// returns exactly as that editor writes it, which `plan({ year })` will then replace.
-
-/** The workflow with `year: true` first among the step's extra inputs, after its time zone. */
-function yearInWorkflow(out: string, p: Plan): string {
-  const zone = p.refresh.zone ? `\n          time-zone: ${p.refresh.zone}` : "";
-  const anchor = `            your-login/another-repo${zone}`;
-  return swap(out, anchor, `${anchor}\n          year: true`);
-}
-
-/** A card's own element in an embed: its <picture>, or its one-line <img>. */
-function cardElement(text: string, base: string): string {
-  const picture = text.match(/^ *<picture>\n[\s\S]*?<\/picture>/m)?.[0];
-  if (picture?.includes(`glancecard/${base}`)) return picture;
-  const img = text.split("\n").find((l) => /^ *<img /.test(l) && l.includes(`glancecard/${base}`));
-  if (!img) throw new Error(`glancecard's README has moved: no card of ${base} to put the year after`);
-  return img.replace(/<br>$/, "");
-}
-
-/** The embed with the year card after `base`'s, in the same looks, with its own alt. */
-function withYearCard(text: string, base: string, alt: string, yearAlt: string): string {
-  const card = cardElement(text, base);
-  const year = card.split(`glancecard/${base}`).join("glancecard/year").split(`alt="${alt}"`).join(`alt="${yearAlt}"`);
-  return swap(text, card, `${card}<br>\n${year}`);
-}
-
-/** The one-paste prompt with the year: its input, its file checked after the run, its card in the README. */
-function yearInPrompt(text: string, p: Plan): string {
-  const zone = `             time-zone: ${p.refresh.promptZone ?? "<zone>"}`;
-  let out = swap(text, zone, `${zone}\n             year: true`);
-  const look = p.embed.picture ? p.embed.dark : p.embed.look;
-  const file = (base: string) => `glancecard/${fileNames(base, p.themes).find(([t]) => t === look)?.[1]}`;
-  out = swap(out, `check that ${file("profile")} is now`, `check that ${file("profile")} and ${file("year")} are now`);
-  out = swap(
-    out,
-    "Add my profile card to my profile README where it fits best",
-    "Add my profile card and my year in review to my profile README where they fit best",
-  );
-  out = withYearCard(out, "profile", "<login>'s GitHub activity", "<login>'s year in review");
-  // With the year above it too, the repositories' card is the profile card's embed, not both.
-  const tag = p.embed.picture ? "<picture>" : "<img>";
-  return swap(out, `with the same ${tag} pointing at`, `with the profile card's ${tag} pointing at`);
-}
-
 /** The workflow file for a setup, with the viewer's login and repositories and the latest release pinned. */
 export function buildWorkflow(setup: Setup, login: string, version: string): string {
   const p = planOf(setup);
   const apart = profileApart(setup);
-  const year = setup.profile && setup.year;
-  let out = pin(workflow(WORKFLOW, p), version);
   // Apart, the year goes with the profile into its own step.
-  if (year && !apart) out = yearInWorkflow(out, p);
+  let out = pin(workflow(WORKFLOW, apart ? { ...p, year: null } : p), version);
   out = swap(out, "          profile: your-login\n", setup.profile && !apart ? `          profile: ${login}\n` : "");
   const repos = "\n          repos: |\n            your-login/your-repo\n            your-login/another-repo";
   out = swap(
@@ -369,7 +323,7 @@ export function buildWorkflow(setup: Setup, login: string, version: string): str
     stars: p.stars ?? "steps",
     sections: "all",
   };
-  return placeCard(out, { kind: "profile", login, year }, want).text;
+  return placeCard(out, { kind: "profile", login, year: Boolean(p.year) }, want).text;
 }
 
 export const dependabotFile = () => `${DEPENDABOT}\n`;
@@ -380,18 +334,19 @@ export const dependabotEntry = () =>
     .slice(DEPENDABOT.split("\n").indexOf("updates:") + 1)
     .join("\n")}\n`;
 
-/** The embed for one card's files, as the README writes it, pointing under `prefix`; with `yearAlt`, the year card after it. */
-function embedAt(p: Plan, prefix: string, base: string, alt: string, yearAlt?: string): string {
-  const text = embed(EMBED, p);
+/** The embed for one card's files, as the README writes it, pointing under `prefix`; with the plan's year, the year card after it. */
+function embedAt(p: Plan, prefix: string, base: string, alt: string): string {
   // One pass over the template's own placeholders, so a substituted path (a repository named "year…") is never rewritten again.
-  return (yearAlt ? withYearCard(text, "your-repo", "your-repo at a glance", yearAlt) : text)
+  return embed(EMBED, p)
     .replace(/glancecard\/(your-repo|year)/g, (_, name: string) => `${prefix}${name === "year" ? "year" : base}`)
     .replace("your-repo at a glance", alt);
 }
 
-/** The profile README's embed, and the year in review's after it: the cards sit beside it, so the paths are relative. */
-export const profileEmbed = (p: Plan, login: string, outDir = "glancecard", year = false) =>
-  embedAt(p, `${outDir}/`, "profile", `${login}'s GitHub activity`, year ? `${login}'s year in review` : undefined);
+/** The profile README's embed, and with the plan's year the year in review's after it: the cards sit beside it, so the paths are relative. */
+export function profileEmbed(p: Plan, login: string, outDir = "glancecard"): string {
+  const text = embedAt(p, `${outDir}/`, "profile", `${login}'s GitHub activity`);
+  return p.year ? swap(text, "your-login's year in review", `${login}'s year in review`) : text;
+}
 
 /** A repository README's embed: the cards live in the profile repository, so the paths are raw URLs. */
 export function repositoryEmbed(
@@ -401,7 +356,8 @@ export function repositoryEmbed(
   home: { login: string; branch: string; outDir?: string },
 ) {
   const prefix = `https://raw.githubusercontent.com/${profileRepo(home.login)}/${home.branch}/${home.outDir ?? "glancecard"}/`;
-  return embedAt(p, prefix, base, `${full.split("/")[1]} at a glance`);
+  // The year card goes after the profile card only.
+  return embedAt({ ...p, year: null }, prefix, base, `${full.split("/")[1]} at a glance`);
 }
 
 /** One card's change to the workflow the viewer has: the card, the patched file, the plan its embed is written with. */
@@ -434,6 +390,9 @@ function withThemes(p: Plan, theme: string): Plan {
   };
 }
 
+/** The plan with the year in review as the patched workflow draws it, for the profile card's embed. */
+const withYear = (p: Plan, patched: Patched): Plan => ({ ...p, year: patched.year ? "true" : null });
+
 /** The change a card's request makes to a workflow the viewer has; throws when the workflow cannot take it. */
 export function cardPatch(workflow: FoundWorkflow, request: SetupRequest, login: string): CardPatch {
   const card: CardRef = request.repo
@@ -454,7 +413,7 @@ export function cardPatch(workflow: FoundWorkflow, request: SetupRequest, login:
   if (!request.choice && drawn) {
     const patched =
       (card.kind === "profile" && yearInPlace(workflow.text, card)) || placeCard(workflow.text, card, drawn);
-    return { card, patched, plan: withThemes(p, drawn.theme) };
+    return { card, patched, plan: withYear(withThemes(p, drawn.theme), patched) };
   }
   const want = {
     theme: p.theme ?? "both",
@@ -462,7 +421,8 @@ export function cardPatch(workflow: FoundWorkflow, request: SetupRequest, login:
     stars: p.stars ?? "steps",
     sections: p.sections ?? "all",
   };
-  return { card, patched: placeCard(workflow.text, card, want), plan: p };
+  const patched = placeCard(workflow.text, card, want);
+  return { card, patched, plan: withYear(p, patched) };
 }
 
 /** The file name a repository's cards get in a step drawing `repos`: its name, or owner-name when another shares it. */
@@ -471,7 +431,7 @@ export const fileBase = (repos: string[], full: string) => fileBases(repos).get(
 /** The README's one-paste prompt for a coding agent, for the setup. It sets up the profile card always, so it is offered only with it. */
 export function buildPrompt(setup: Setup, version: string): string {
   const p = planOf(setup);
-  const out = pin(setup.year ? yearInPrompt(prompt(PROMPT, p), p) : prompt(PROMPT, p), version);
+  const out = pin(prompt(PROMPT, p), version);
   // The README's line lets the agent pick three repositories; the form already chose, none included.
   const chosen = swap(
     out,
