@@ -1,7 +1,6 @@
 import {
   Action,
   ActionPanel,
-  type Image,
   type LaunchProps,
   List,
   Toast,
@@ -11,7 +10,9 @@ import {
   showHUD,
   showToast,
 } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { usePromise } from "@raycast/utils";
+import { setTimeout as delay } from "node:timers/promises";
+import { useRef, useState } from "react";
 
 import { copyPngToClipboard } from "./clipboard";
 import { FormulaRenderError, renderPng, renderPreview } from "./render";
@@ -22,38 +23,29 @@ export default function QuickMathCommand({ arguments: args }: LaunchProps<{ argu
   const { renderer, preamble } = getPreferenceValues<Preferences.QuickMath>();
   const engine = renderer === "typst" ? "Typst" : "LaTeX";
   const [searchText, setSearchText] = useState(args.latex ?? "");
-  const [previewImage, setPreviewImage] = useState<Image.ImageLike>();
-  const [previewError, setPreviewError] = useState<string>();
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    const abortController = new AbortController();
-    const { signal } = abortController;
-    setIsLoading(true);
-
-    const timeout = setTimeout(async () => {
-      try {
-        const image = await renderPreview(searchText, { renderer, preamble }, signal);
-        if (signal.aborted) return;
-
-        setPreviewImage(image);
-        setPreviewError(undefined);
-      } catch (error) {
-        if (!signal.aborted) {
-          setPreviewError(getErrorMessage(error));
-        }
-      } finally {
-        if (!signal.aborted) {
-          setIsLoading(false);
-        }
-      }
-    }, PREVIEW_DEBOUNCE_MS);
-
-    return () => {
-      clearTimeout(timeout);
-      abortController.abort();
-    };
-  }, [searchText, renderer, preamble]);
+  const abortable = useRef<AbortController | null>(null);
+  const lastPreview = useRef<Awaited<ReturnType<typeof renderPreview>>>(undefined);
+  const {
+    data: previewImage,
+    error,
+    isLoading,
+  } = usePromise(
+    async (formula: string, renderer: Preferences["renderer"], preamble: string) => {
+      const signal = abortable.current?.signal;
+      await delay(PREVIEW_DEBOUNCE_MS, undefined, { signal });
+      return renderPreview(formula, { renderer, preamble }, signal);
+    },
+    [searchText, renderer, preamble],
+    {
+      abortable,
+      onData: (image) => {
+        lastPreview.current = image;
+      },
+      // Show preview errors inline instead of opening a toast on every edit.
+      onError: () => undefined,
+    }
+  );
+  const previewError = error && getErrorMessage(error);
 
   async function copyFormula() {
     const toast = await showToast({
@@ -83,7 +75,7 @@ export default function QuickMathCommand({ arguments: args }: LaunchProps<{ argu
       searchBarPlaceholder={`Type a ${engine} formula`}
     >
       <List.EmptyView
-        icon={previewImage}
+        icon={previewImage ?? lastPreview.current}
         title={previewError ? "Preview not updated" : undefined}
         description={previewError}
         actions={

@@ -2,7 +2,7 @@
     "$schema": "https://www.raycast.com/schemas/extension.json",
     "name": "quick-math",
     "title": "Math to PNG",
-    "description": "Render LaTeX or Typst formulas locally, preview them, and copy them to the clipboard as transparent PNGs.",
+    "description": "Preview formulas and copy transparent PNGs. Requires a local LaTeX installation with dvipng or the Typst CLI.",
     "icon": "circular-integral.png",
     "author": "Harumaru169",
     "contributors": [
@@ -59,15 +59,14 @@
         }
     ],
     "dependencies": {
-        "@raycast/api": "^2.12.1"
+        "@raycast/api": "^2.12.1",
+        "@raycast/utils": "^2.3.3"
     },
     "devDependencies": {
+        "@raycast/eslint-config": "^2.2.0",
         "@types/node": "^22.19.17",
         "@types/react": "^19.0.10",
-        "@typescript-eslint/eslint-plugin": "^5.0.0",
-        "@typescript-eslint/parser": "^5.0.0",
-        "eslint": "^7.32.0",
-        "eslint-config-prettier": "^8.3.0",
+        "eslint": "^9.39.1",
         "prettier": "^2.5.1",
         "typescript": "^5.9.3"
     },
