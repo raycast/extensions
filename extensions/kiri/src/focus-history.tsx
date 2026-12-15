@@ -54,7 +54,7 @@ function timeOf(ms: number): string {
 }
 
 export default function Command(props: LaunchProps<{ launchContext?: { connect?: boolean } }>) {
-  const { data, isLoading, revalidate } = usePromise(load, [], {
+  const { data, error, isLoading, revalidate } = usePromise(load, [], {
     failureToastOptions: { title: "Could not load Focus History" },
   });
 
@@ -131,6 +131,23 @@ export default function Command(props: LaunchProps<{ launchContext?: { connect?:
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search blocks by task">
+      {!data && error && !isLoading && (
+        <List.EmptyView
+          icon={{ source: Icon.Warning, tintColor: Color.Red }}
+          title="Could not load Focus History"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Try Again"
+                icon={Icon.ArrowClockwise}
+                onAction={() => reload()}
+                shortcut={Keyboard.Shortcut.Common.Refresh}
+              />
+            </ActionPanel>
+          }
+        />
+      )}
       {data && (
         <List.Section title="Kiri Account">
           {accountItem}

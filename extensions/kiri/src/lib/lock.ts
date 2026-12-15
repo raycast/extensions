@@ -17,6 +17,7 @@ import { join } from "node:path";
 const STALE_MS = 10_000;
 const WAIT_MS = 25;
 const GIVE_UP_MS = 8_000;
+const GUARD_STALE_MS = 60_000;
 
 const held = new AsyncLocalStorage<boolean>();
 
@@ -31,12 +32,43 @@ function tryAcquire(file: string, token: string): boolean {
     return true;
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
-    try {
-      if (Date.now() - statSync(file).mtimeMs > STALE_MS) unlinkSync(file);
-    } catch {
-      // Released meanwhile.
-    }
+    recoverStale(file);
     return false;
+  }
+}
+
+/**
+ * Remove an abandoned lock without ever removing a live one.
+ *
+ * Only the command holding a second, short-lived guard file may delete the lock, and it checks the
+ * lock's age again while holding the guard. Two commands that both saw the same stale lock can no
+ * longer both delete: the second one finds either no lock or a fresh one and leaves it alone. The
+ * guarded section is synchronous (no awaits), so it is held for microseconds.
+ */
+function recoverStale(file: string): void {
+  const guard = `${file}.recover`;
+  try {
+    writeFileSync(guard, "", { flag: "wx" });
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "EEXIST") return;
+    // A guard can only be left behind if a command died inside the few synchronous lines below.
+    try {
+      if (Date.now() - statSync(guard).mtimeMs > GUARD_STALE_MS) unlinkSync(guard);
+    } catch {
+      // Gone meanwhile.
+    }
+    return;
+  }
+  try {
+    if (Date.now() - statSync(file).mtimeMs > STALE_MS) unlinkSync(file);
+  } catch {
+    // Released meanwhile.
+  } finally {
+    try {
+      unlinkSync(guard);
+    } catch {
+      // Already gone.
+    }
   }
 }
 

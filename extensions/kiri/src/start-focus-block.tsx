@@ -69,9 +69,13 @@ export default function Command(props: LaunchProps<{ launchContext?: Prefill }>)
   });
 
   lengthRef.current = values.length;
+  const soundApplied = useRef(false);
 
   const { data, isLoading, revalidate } = usePromise(load, [], {
     onData: ({ connection, lastSound }) => {
+      // Apply the saved sound once; later reloads (e.g. after connecting) must not undo the user's pick.
+      if (soundApplied.current) return;
+      soundApplied.current = true;
       // Preselect the prefilled or last sound when this account can play it; keep a sound already picked.
       const options = playableSounds(connection?.me ?? null);
       const wanted = typeof prefill.sound === "string" ? prefill.sound : lastSound;
