@@ -56,7 +56,7 @@ Press Enter to copy the short link. Other actions:
 | Show click statistics for 7, 30, 90 or 365 days        | ⌘I       |
 | Show or hide the details panel                         | ⌘D       |
 | Edit the destination, ending, tags or note             | ⌘E       |
-| Turn the link off or back on                           | ⇧⌘O      |
+| Turn the link off or back on                           | ⇧⌘T      |
 | Lock or unlock the link                                | ⇧⌘L      |
 | Delete the link                                        | ⌃X       |
 | Switch workspace (only if you are in more than one)    | ⇧⌘W      |

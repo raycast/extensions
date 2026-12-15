@@ -27,7 +27,7 @@ import {
   updateLink,
 } from "./api";
 import { runLockedChange } from "./locks";
-import { SwitchWorkspaceAction, useWorkspaces } from "./workspaces";
+import { SwitchWorkspaceAction, useWorkspaces, Workspaces } from "./workspaces";
 import EditLink from "./components/EditLink";
 import QrCode from "./components/QrCode";
 import LinkStats from "./components/LinkStats";
@@ -44,10 +44,16 @@ const when = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString() : "Never";
 
 function Command() {
+  const ws = useWorkspaces();
+  // A fresh view for each workspace, so one workspace's links never stay on
+  // screen under another's name while the new ones load.
+  return <LinksView key={ws.current?.id ?? ""} ws={ws} />;
+}
+
+function LinksView({ ws }: { ws: Workspaces }) {
   const [query, setQuery] = useState("");
   const [tag, setTag] = useState("");
   const [showDetail, setShowDetail] = useState(true);
-  const ws = useWorkspaces(() => setTag(""));
   // Part of each cache key, so one workspace's links never show in another.
   const wsId = ws.current?.id ?? "";
 
@@ -423,7 +429,10 @@ function Command() {
                           link.status === "active" ? "Turn off" : "Turn on"
                         }
                         icon={link.status === "active" ? Icon.Pause : Icon.Play}
-                        shortcut={Keyboard.Shortcut.Common.OpenWith}
+                        shortcut={{
+                          macOS: { modifiers: ["cmd", "shift"], key: "t" },
+                          Windows: { modifiers: ["ctrl", "shift"], key: "t" },
+                        }}
                         onAction={() => toggle(link)}
                       />
                       <Action
