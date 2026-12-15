@@ -8,6 +8,7 @@ Check what is putting your Mac under pressure, and which app is causing it, with
 </p>
 <p align="center">
   <img src="media/mac-performance-monitor-3.png" width="48%" alt="Inspect Processes view for Raycast with the per-process actions open" />
+  <img src="media/mac-performance-monitor-4.png" width="48%" alt="Raycast launcher root with monitor widgets" />
 </p>
 
 ## Requirements
@@ -40,6 +41,16 @@ Every app row groups the app's helper processes under it the way Mac Performance
 
 Quit and Force Quit always ask for confirmation first.
 
+## Widgets
+
+Pin live system metrics to the top of Raycast's root search (widgets poll on your **Live Refresh Cadence** setting, and clicking opens the matching view):
+
+| Widget | Shows | Widget Preferences |
+| --- | --- | --- |
+| **Live Stats** | Gauges for Memory Pressure, Swap Used, CPU, CPU Temperature, GPU, and GPU Temperature. | Toggle each gauge on or off individually. |
+| **History Charts** | Line charts for Memory Pressure, CPU, CPU Temperature, GPU, GPU Temperature, Disk Read, and Disk Write. | Time Range (`5m` to `48h`, capped by high-res history) and per-chart toggles. |
+| **Top Apps** | Up to 12 running apps ranked by live usage. | Sort By metric (`Memory`, `CPU`, `GPU`, `Disk`, or `Energy`). |
+
 ## History ranges
 
 Charts can show the last 5 minutes up to the last 48 hours. The range dropdown only offers ranges that fit inside the **high-res history** length set in Mac Performance Monitor's settings (2 hours by default), so raise that setting in the app to get longer ranges here.
@@ -66,3 +77,6 @@ Everything stays on your Mac. The extension:
 - **"Mac Performance Monitor isn't running"**: open the app (press `↵` on the message).
 - **A chart drops to zero**: nothing was recorded for that stretch. Check that history recording is turned on in the app.
 - **"Could not read performance data"**: the database could not be read. Make sure the app has recorded at least once since it was installed.
+
+#### Source Repository
+[SARRAF-5757/raycast-mac-performance-monitor](https://github.com/SARRAF-5757/raycast-mac-performance-monitor)

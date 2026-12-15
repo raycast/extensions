@@ -7,10 +7,13 @@ import { exportThumbnail } from "./api/export";
 import { type LibraryFiles, assetDetails } from "./api/library";
 import {
   type Asset,
+  type AssetKind,
   type Details,
   type Exposure,
+  assetKind,
   exposureParts,
   formatBytes,
+  formatCoordinates,
   formatDimensions,
   formatDuration,
   formatDateTime,
@@ -24,18 +27,19 @@ type Props = { asset: Asset; files: LibraryFiles; previousApp?: string; locale?:
 
 type Tag = { text: string; icon: Image.ImageLike; color: Color };
 
+/** Each kind's icon and colour, as its tag shows them. */
+const KIND_STYLE: Record<AssetKind, Omit<Tag, "text">> = {
+  Video: { icon: Icon.FilmStrip, color: Color.Purple },
+  Screenshot: { icon: Icon.Desktop, color: Color.Magenta },
+  "Live Photo": { icon: Icon.BullsEye, color: Color.Yellow },
+  Photo: { icon: Icon.Image, color: Color.Blue },
+};
+
 /** What the item is, as tags: its kind, then edited and favorite. */
 function kindTags(asset: Asset): Tag[] {
-  const kind: Tag =
-    asset.kind === "video"
-      ? { text: "Video", icon: Icon.FilmStrip, color: Color.Purple }
-      : asset.screenshot
-        ? { text: "Screenshot", icon: Icon.Desktop, color: Color.Magenta }
-        : asset.live
-          ? { text: "Live Photo", icon: Icon.BullsEye, color: Color.Yellow }
-          : { text: "Photo", icon: Icon.Image, color: Color.Blue };
+  const kind = assetKind(asset);
   return [
-    kind,
+    { text: kind, ...KIND_STYLE[kind] },
     ...(asset.edited ? [{ text: "Edited", icon: Icon.Wand, color: Color.Orange }] : []),
     ...(asset.favorite ? [{ text: "Favorite", icon: Icon.Heart, color: Color.Red }] : []),
   ];
@@ -115,7 +119,7 @@ function AssetMetadata({ Metadata, asset, details: data, error, locale }: Metada
         <Metadata.Label
           title="Place"
           icon={{ source: Icon.Pin, tintColor: Color.Red }}
-          text={place ?? `${asset.location.latitude.toFixed(4)}, ${asset.location.longitude.toFixed(4)}`}
+          text={place ?? formatCoordinates(asset.location)}
         />
       ) : null}
       {asset.location ? (
