@@ -7,11 +7,9 @@ const logger = new Logger("File");
 
 export async function getFilePaths(params: GetFilePathsHelper): Promise<string[]> {
   const { path: rootPath, excludedFolders = [], includedFileExtensions } = params;
-  const defaultExcludedDirs = [".git", ".obsidian", ".trash", ".excalidraw", ".mobile"];
+  const cleanedExcludes = excludedFolders.filter((dir) => !!dir && dir.trim() !== "");
 
-  const cleanedExcludes = [...defaultExcludedDirs, ...excludedFolders].filter((dir) => !!dir && dir.trim() !== "");
-
-  const ignorePatterns = cleanedExcludes.map((dir) => `**/${dir}/**`).concat("**/*.excalidraw.md");
+  const ignorePatterns = cleanedExcludes.map((dir) => `**/${dir}/**`);
 
   // file extension matcher
   const extensionPattern = includedFileExtensions?.length
@@ -26,6 +24,7 @@ export async function getFilePaths(params: GetFilePathsHelper): Promise<string[]
     onlyFiles: true,
     // With `absolute: true`, fast-glob converts every `\` to `/`, which breaks file names containing a backslash (#31666)
     absolute: false,
+    // Skips hidden files and folders such as .git, .trash and app settings folders.
     dot: false,
   };
 
