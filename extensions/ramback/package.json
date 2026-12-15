@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "ramback",
   "title": "Ramback",
-  "description": "View RAM usage across your dev stack, stop processes, and free memory. Requires the Ramback macOS app.",
+  "description": "View RAM usage, stop dev processes, and free memory with the required Ramback macOS app.",
   "icon": "icon.png",
   "author": "kadir",
   "categories": [
