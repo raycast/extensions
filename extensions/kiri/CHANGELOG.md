@@ -1,6 +1,6 @@
 # Kiri Focus Timer Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-15
 
 - Start Focus Block with 25, 50, 90 or custom minutes (up to 120), an optional task and a Kiri sound.
 - Kiri Timer in the menu bar with pause, resume, stop and breaks.
