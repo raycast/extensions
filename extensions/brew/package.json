@@ -17,7 +17,6 @@
     "pernielsentikaer",
     "stelo",
     "vyacheslav",
-    "j3lte",
     "alexandercato",
     "ViGeng",
     "ridemountainpig",
@@ -26,6 +25,9 @@
     "alexi.build",
     "beru",
     "raulg"
+  ],
+  "pastContributors": [
+    "j3lte"
   ],
   "license": "MIT",
   "icon": "icon.png",
@@ -215,6 +217,10 @@
         {
           "title": "kitty",
           "value": "kitty"
+        },
+        {
+          "title": "Rex",
+          "value": "rex"
         },
         {
           "title": "Terminal",

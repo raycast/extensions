@@ -38,6 +38,98 @@
       "mode": "view"
     }
   ],
+  "widgets": [
+    {
+      "name": "bookmarked-icons",
+      "title": "Bookmarked Icons",
+      "description": "One-click copy for the icons you bookmark",
+      "preferences": [
+        {
+          "name": "source",
+          "title": "Show",
+          "description": "Which bookmarks to show on the card",
+          "type": "dropdown",
+          "required": false,
+          "default": "favorites",
+          "data": [
+            {
+              "title": "Favorites",
+              "value": "favorites"
+            },
+            {
+              "title": "All Bookmarks",
+              "value": "all"
+            },
+            {
+              "title": "Folder Named Below",
+              "value": "folder"
+            }
+          ]
+        },
+        {
+          "name": "folder",
+          "title": "Folder Name",
+          "description": "Used when Show is set to Folder Named Below",
+          "type": "textfield",
+          "placeholder": "Design Icons",
+          "required": false,
+          "default": ""
+        },
+        {
+          "name": "clickAction",
+          "title": "Click Action",
+          "description": "What clicking an icon does",
+          "type": "dropdown",
+          "required": false,
+          "default": "copy-svg",
+          "data": [
+            {
+              "title": "Copy SVG",
+              "value": "copy-svg"
+            },
+            {
+              "title": "Copy React (JSX)",
+              "value": "copy-jsx"
+            },
+            {
+              "title": "Copy PNG",
+              "value": "copy-png"
+            },
+            {
+              "title": "Download SVG",
+              "value": "download-svg"
+            },
+            {
+              "title": "View All Styles",
+              "value": "view-styles"
+            },
+            {
+              "title": "Same as Browse Hugeicons",
+              "value": "browse-default"
+            }
+          ]
+        },
+        {
+          "name": "layout",
+          "title": "Layout",
+          "description": "Tiles show the icon large; rows fit more icons with their names",
+          "type": "dropdown",
+          "required": false,
+          "default": "tiles",
+          "data": [
+            {
+              "title": "Tiles",
+              "value": "tiles"
+            },
+            {
+              "title": "Rows",
+              "value": "rows"
+            }
+          ]
+        }
+      ]
+    }
+  ],
   "tools": [
     {
       "name": "search-hugeicons",
@@ -163,7 +255,7 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.104.13"
+    "@raycast/api": "^2.16.0"
   },
   "devDependencies": {
     "@hugeicons/core-free-icons": "^4.1.1",

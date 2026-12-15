@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 // Before the token goes to the port, the app there proves it has the same
 // token: GET /v1/hello?nonce=<random> answers with an HMAC of the nonce,
@@ -12,6 +12,16 @@ export const OUTDATED_APP_MESSAGE =
 
 export function unverifiedMessage(port: number) {
   return `The app on port ${port} couldn't prove it's Aktar, so the token wasn't sent. If Aktar is running, its token may have changed: connect again with Connect to Aktar.`;
+}
+
+/**
+ * The id Aktar knows a token by: the first 16 lowercase hex characters of
+ * SHA-256 over the token's UTF-8 bytes. Sent as `client=` in /v1/hello, so an
+ * app with a token per client proves itself with this one; older apps ignore
+ * it and answer with their only token.
+ */
+export function tokenId(token: string) {
+  return createHash("sha256").update(token, "utf8").digest("hex").slice(0, 16);
 }
 
 /** 32 random bytes, base64url: 43 characters of [A-Za-z0-9_-]. */

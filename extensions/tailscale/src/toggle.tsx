@@ -1,40 +1,16 @@
-import { showFailureToast } from "@raycast/utils";
-import Disconnect from "./disconnect";
-import Connect from "./connect";
-import { showToast, Toast } from "@raycast/api";
-import { getStatus } from "./shared";
+import { updateCommandMetadata } from "@raycast/api";
+import { reportWindowlessFailure } from "./lib/errors";
+import { connect, disconnect } from "./lib/connection";
+import { isConnected } from "./lib/tailscale";
 
 export default async function Toggle() {
+  let connected: boolean;
   try {
-    const isConnected = await isTailscaleConnected();
-
-    if (isConnected) {
-      // Disconnect
-      await showToast({
-        style: Toast.Style.Animated,
-        title: "Disconnecting",
-      });
-
-      await Disconnect();
-    } else {
-      // Connect
-      await showToast({
-        style: Toast.Style.Animated,
-        title: "Connecting",
-      });
-
-      await Connect();
-    }
-  } catch (err) {
-    await showFailureToast(err, { title: "Failed to toggle connection" });
+    connected = await isConnected();
+  } catch (error) {
+    const subtitle = await reportWindowlessFailure(error, "Couldn’t read Tailscale’s status");
+    await updateCommandMetadata({ subtitle });
+    return;
   }
-}
-
-async function isTailscaleConnected(): Promise<boolean> {
-  try {
-    getStatus(false);
-    return true;
-  } catch {
-    return false;
-  }
+  await (connected ? disconnect() : connect());
 }

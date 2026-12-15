@@ -1,34 +1,11 @@
-import { ActionPanel, Action, List, Detail, Icon, Color } from "@raycast/api";
+import { ActionPanel, Action, List, Detail, Icon } from "@raycast/api";
 import { useFetch } from "@raycast/utils";
 import { Fragment, useMemo, useState } from "react";
 import { API, BarterItem, BarterOffer, BarterService, ItemRef, MetaForgeUrl, TradersResponse } from "./api";
-import { formatDuration, formatNumber, itemTable, section } from "./format";
+import { formatNumber, itemTable, section } from "./format";
 import { ItemDetail, ViewItemsSubmenu } from "./item-detail";
+import { ERMAL, OFFER_STATUS as STATUS_LABEL, OfferStatus, offerStatus, offerTiming } from "./offers";
 import { RefreshAction, itemIcon, loadFailure, rarityAccessory, useNow } from "./ui";
-
-const ERMAL = "Ermal";
-
-type OfferStatus = "active" | "upcoming" | "expired";
-
-const STATUS_LABEL: Record<OfferStatus, { text: string; color: Color }> = {
-  active: { text: "Active", color: Color.Green },
-  upcoming: { text: "Upcoming", color: Color.Yellow },
-  expired: { text: "Expired", color: Color.SecondaryText },
-};
-
-function offerStatus(offer: BarterOffer, now: number): OfferStatus {
-  if (now < Date.parse(offer.offer_start)) return "upcoming";
-  if (now >= Date.parse(offer.offer_end)) return "expired";
-  return "active";
-}
-
-function offerTiming(offer: BarterOffer, now: number): string {
-  const status = offerStatus(offer, now);
-  if (status === "expired") return "Expired";
-  const target = status === "active" ? Date.parse(offer.offer_end) : Date.parse(offer.offer_start);
-  const remaining = formatDuration(Math.max(1, Math.round((target - now) / 60000)));
-  return status === "active" ? `Ends in ${remaining}` : `Starts in ${remaining}`;
-}
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });

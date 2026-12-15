@@ -2,8 +2,8 @@ import { PreconditionFailedError } from "@nohead/sdk"
 import type { Tool } from "@raycast/api"
 import { liveFields } from "../lib/fields"
 import type { Change } from "../lib/permissions"
-import { nohead } from "../lib/nohead"
-import { collectionsOf, projectAllowing, recordSummary, recordToConfirm } from "../lib/tools"
+import { listCollections, nohead } from "../lib/nohead"
+import { projectAllowing, recordSummary, recordToConfirm } from "../lib/tools"
 import { explain, parseData, shorten } from "../lib/tool-values"
 
 type Input = {
@@ -72,7 +72,7 @@ export default async function tool(input: Input) {
   const changes = Object.keys(data).length > 0
   try {
     // Before the change, so a failed lookup can't hide a change that was made.
-    const collections = await collectionsOf(input.projectId)
+    const collections = await listCollections(input.projectId)
     let record = changes ? await records.update(input.recordId, { data }, { ifMatch: input.revision }) : undefined
     if (input.publish) {
       // The revision just saved, or, publishing alone, the one the AI read.

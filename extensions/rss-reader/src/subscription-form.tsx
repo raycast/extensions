@@ -12,7 +12,7 @@ import {
   environment,
 } from "@raycast/api";
 import { useEffect, useState } from "react";
-import { Feed, getFeeds } from "./feeds";
+import { getFeeds, type Feed } from "./utils/feed-data";
 import Parser from "rss-parser";
 import { getFavicon } from "@raycast/utils";
 import { StoriesList } from "./stories";

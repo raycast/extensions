@@ -352,7 +352,7 @@ function simpson(f: (t: number) => number, a: number, b: number): number {
 }
 
 /** nInt(expr, x, a, b) — also ∫(expr, x, a, b). */
-function integralFn(args: Node[], env: Env): Value {
+export function numericIntegral(args: Node[], env: Env, exact = true): Value {
   if (args.length === 2) throw new EvalError("Only definite integrals are supported: ∫(expr, x, a, b)");
   argCount(args, 4, 4, "nInt(expression, variable, lower, upper)");
   const x = varName(args[1], "nInt");
@@ -375,12 +375,12 @@ function integralFn(args: Node[], env: Env): Value {
   const val = simpson(g, A + (Number.isFinite(g(A)) ? 0 : 1e-12), B - (Number.isFinite(g(B)) ? 0 : 1e-12));
   if (!Number.isFinite(val)) throw new EvalError("nInt: integral did not converge");
   const dim = (dimF ?? DIMLESS).map((d, i) => d + (a.dim[i] ?? 0));
-  const ex = isDimless(dim) && env.settings.mode !== "approx" ? recognize(val) : null;
+  const ex = exact && isDimless(dim) && env.settings.mode !== "approx" ? recognize(val) : null;
   if (ex) return { k: "expr", node: ex };
   return q(N.fl(Math.abs(val) < 1e-15 ? 0 : val), dim);
 }
-registerFunction("nint", integralFn);
-registerFunction("integral", integralFn);
+registerFunction("nint", (args, env) => numericIntegral(args, env, false));
+registerFunction("integral", numericIntegral);
 
 /** fMin/fMax(expr, x)|bounds → x=… */
 function extremum(kind: "min" | "max") {
@@ -441,5 +441,3 @@ registerFunction("fmax", extremum("max"));
 registerFunction("system", () => {
   throw new EvalError("system() is used inside solve(): solve(system(eq1, eq2), x, y)");
 });
-
-export {};
