@@ -22,6 +22,9 @@ const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".heic", ".gif", ".ti
 /** How many recent captures are used to locate the folder CleanShot saves to. */
 const SAVE_DIRECTORY_SAMPLE_SIZE = 15;
 
+/** What plutil reports when the key it was asked to extract does not exist. */
+const MISSING_KEY_MARKER = "No value at that key path";
+
 const UNREADABLE_PREFERENCES_MESSAGE = "Could not read the CleanShot X preferences";
 const UNSUPPORTED_HISTORY_MESSAGE = "The CleanShot X history is in a format this extension does not support";
 
@@ -63,6 +66,9 @@ export async function getCaptures(): Promise<Capture[]> {
     throw new Error(UNSUPPORTED_HISTORY_MESSAGE);
   }
   if (!Array.isArray(entries)) throw new Error(UNSUPPORTED_HISTORY_MESSAGE);
+  // Entries without a file are skipped, but a history where nothing looks like an entry at all
+  // means CleanShot changed its format.
+  if (entries.length > 0 && !entries.some(isHistoryEntry)) throw new Error(UNSUPPORTED_HISTORY_MESSAGE);
 
   return entries
     .flatMap((entry) => toCapture(entry as HistoryEntry))
@@ -123,6 +129,7 @@ function readHistoryBlob(): Promise<string> {
     const extractor = spawn("plutil", ["-extract", HISTORY_KEY, "raw", "-o", "-", "-"]);
 
     let blob = "";
+    let extractorErrors = "";
     let exporterCode: number | null | undefined;
     let extractorCode: number | null | undefined;
     let settled = false;
@@ -136,9 +143,10 @@ function readHistoryBlob(): Promise<string> {
     const finish = () => {
       if (settled || exporterCode === undefined || extractorCode === undefined) return;
       if (exporterCode !== 0) return fail();
+      // An absent history key just means CleanShot has not recorded a capture yet. Any other
+      // reason for plutil to fail is a real error.
+      if (extractorCode !== 0 && !extractorErrors.includes(MISSING_KEY_MARKER)) return fail();
       settled = true;
-      // The preferences were exported fine, so plutil exiting non-zero means the history key is
-      // absent: CleanShot has not recorded a capture yet.
       resolve(extractorCode === 0 ? blob : "");
     };
 
@@ -151,6 +159,7 @@ function readHistoryBlob(): Promise<string> {
     extractor.stdin.on("error", () => undefined);
 
     extractor.stdout.on("data", (chunk: Buffer) => (blob += chunk.toString()));
+    extractor.stderr.on("data", (chunk: Buffer) => (extractorErrors += chunk.toString()));
     exporter.on("close", (code) => {
       exporterCode = code;
       finish();
@@ -160,6 +169,10 @@ function readHistoryBlob(): Promise<string> {
       finish();
     });
   });
+}
+
+function isHistoryEntry(entry: unknown): boolean {
+  return typeof entry === "object" && entry !== null && typeof (entry as HistoryEntry).creationDate === "number";
 }
 
 function toCapture(entry: HistoryEntry): Capture[] {
