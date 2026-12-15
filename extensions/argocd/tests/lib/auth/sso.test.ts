@@ -136,13 +136,16 @@ describe("when a login really is needed", () => {
     await expect(rejection).rejects.toThrowError(AuthError);
     await expect(rejection).rejects.toThrowError(/no single sign-on session yet/);
     await expect(rejection).rejects.toThrowError(/argocd\.example\.com/);
+    await expect(rejection).rejects.toMatchObject({ expired: false });
   });
 
   it("asks for one when an expired session carries no refresh token", async () => {
     const d = deps({
       readSession: vi.fn().mockResolvedValue(session({ refreshToken: undefined, expiresAt: NOW - 1 })),
     });
-    await expect(createSsoTokenReader(d)(INSTANCE)).rejects.toThrowError(/no refresh token/);
+    const rejection = createSsoTokenReader(d)(INSTANCE);
+    await expect(rejection).rejects.toThrowError(/no refresh token/);
+    await expect(rejection).rejects.toMatchObject({ expired: true });
   });
 
   it("discards a spent refresh token, so the same failure is not retried on every request", async () => {
@@ -150,7 +153,9 @@ describe("when a login really is needed", () => {
       readSession: vi.fn().mockResolvedValue(session({ expiresAt: NOW - 1 })),
       refresh: vi.fn().mockRejectedValue(new OidcError("refresh token is invalid", "invalid_grant")),
     });
-    await expect(createSsoTokenReader(d)(INSTANCE)).rejects.toThrowError(/revoked or has expired/);
+    const rejection = createSsoTokenReader(d)(INSTANCE);
+    await expect(rejection).rejects.toThrowError(/revoked or has expired/);
+    await expect(rejection).rejects.toMatchObject({ expired: true });
     expect(d.clearSession).toHaveBeenCalledWith("i1");
   });
 

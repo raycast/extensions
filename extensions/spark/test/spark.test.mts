@@ -665,3 +665,39 @@ test("windows cli: the user PATH from the registry, then the process PATH", asyn
   ]);
   assert.deepEqual(windowsSearchDirs(undefined, undefined), []);
 });
+
+test("codes: recent subjects with a 4 to 8 digit code, newest first", async () => {
+  const { codeInSubject, recentCodes } = await import("../src/lib/codes.ts");
+  assert.equal(codeInSubject("Your code is 482913"), "482913");
+  assert.equal(codeInSubject("G-1234 is your verification code"), "1234");
+  assert.equal(codeInSubject("Order #123 shipped"), undefined);
+  assert.equal(codeInSubject("Ref 123456789"), undefined);
+  assert.equal(codeInSubject(undefined), undefined);
+
+  const now = new Date("2026-12-08T12:00:00Z");
+  const email = (id: number, minutesAgo: number, subject: string, isComment = false) => ({
+    id,
+    from: [{ email: "no-reply@example.com" }],
+    date: new Date(now.getTime() - minutesAgo * 60_000).toISOString(),
+    subject,
+    is_comment: isComment,
+    flags: [],
+  });
+  const matches = recentCodes(
+    [
+      email(1, 9, "Your code: 1111"),
+      email(2, 11, "Your code: 2222"),
+      email(3, 1, "Sign-in code 333333"),
+      email(4, 2, "Lunch at noon?"),
+      email(5, 3, "Use 5555 when asked", true),
+    ],
+    now,
+  );
+  assert.deepEqual(
+    matches.map((m) => [m.email.id, m.code]),
+    [
+      [3, "333333"],
+      [1, "1111"],
+    ],
+  );
+});

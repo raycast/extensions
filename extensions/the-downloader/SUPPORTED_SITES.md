@@ -14,6 +14,8 @@ In the **Download** command you can also grab just a video's **thumbnail** image
 
 Handled by [gallery-dl](https://codeberg.org/mikf/gallery-dl) — Reddit, Imgur, Pixiv, DeviantArt, Flickr, Instagram and hundreds more.
 
+In the **Download** command, a post on Reddit, Imgur, Tumblr, Flickr, Pinterest or Instagram that is a video also offers **Video** and **Audio** (yt-dlp) next to **Image**. A post that only links a video on another site (a Reddit post of a YouTube video) stays an image post: paste the video's own link instead. Instagram reels download as video.
+
 Full list: <https://codeberg.org/mikf/gallery-dl/src/branch/master/docs/supportedsites.md>
 
 ## Webpages
@@ -28,4 +30,4 @@ Spotify links are not supported: The Downloader doesn't download music from Spot
 
 Sites that require an in-app login or OAuth sign-in are not supported.
 
-For login-gated image galleries, you can still authenticate by setting **Cookies from Browser** in the extension preferences — gallery-dl will reuse your browser's session cookies. Turn on **Video: Browser Cookies** to do the same for videos.
+For login-gated image galleries, you can still authenticate by setting **Cookies from Browser** in the extension preferences — gallery-dl will reuse your browser's session cookies, and so does yt-dlp for a video on those sites. Turn on **Video: Browser Cookies** to do the same for other videos.

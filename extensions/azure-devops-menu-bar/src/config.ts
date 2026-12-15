@@ -86,7 +86,7 @@ export function configure(prefs: Prefs) {
   } else {
     throw new UserError("Choose Azure DevOps Services or Server in Extension Preferences.");
   }
-  if ([core, project, prefs.prOnlyProjects, prefs.repository].some((value) => value?.includes(pat))) {
+  if ([core, project, prefs.prOnlyProjects].some((value) => value?.includes(pat))) {
     throw new UserError("Enter the PAT only in the Personal Access Token preference.");
   }
   const overrides: Partial<Record<Family, string>> = {};
@@ -110,7 +110,7 @@ export function configure(prefs: Prefs) {
     succeeded: prefs.notifySucceeded ?? false,
     canceled: prefs.notifyCanceled ?? false,
   };
-  const minutes = Number(prefs.refreshMinutes ?? "10");
+  const minutes = Number(prefs.refreshMinutes ?? "1");
   if (![1, 5, 10, 20, 30, 60].includes(minutes)) throw new UserError("Choose a supported refresh interval.");
   const scope = digest(JSON.stringify([platform, core, project.toLowerCase()]));
   return {

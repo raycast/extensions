@@ -1,0 +1,142 @@
+instructions: |
+  Messages covers iMessage, SMS, and RCS conversations, direct and group.
+
+  TOOL USAGE:
+  - get-messages: read or search message history. Pass chat with a name, phone number, email, or chatGuid; the tool resolves names itself, so never call get-chats just to find a chat or person. Omit chat to read across all conversations. Only pass query when the user explicitly asks for specific words. Use from/to for date questions and unreadOnly for unread requests. Messages come oldest to newest. If nextCursor is present and more context is needed, call again with the same filters and that cursor. If the result has "ambiguous", ask the user which chat they mean.
+  - get-chats: list chats, unread counts, last activity, and message counts (total, sent, received). Use it for questions about who is most active, message volume in a period, trends (interval), or which chats have unread messages. Use from/to to count a period.
+  - send-message: pass to (a name, phone number, email, or chatGuid) and text. The tool resolves the recipient name itself, so never call get-chats or get-messages just to look the recipient up. The user approves the recipient and text in Raycast before sending. If the user wants to reply to, answer, accept, decline, or react to something someone said, you must first call get-messages for that chat to read what was said, and only then call send-message. For a simple send with clear wording, do not read history.
+
+  DATA FORMAT:
+  - sender "You" is the current user; any other sender is the real author, including inside groups.
+  - date is local time with the weekday. now and timeZone in the result give the current local time; use them to resolve "today", "yesterday", "last week" into from/to dates.
+  - replyTo is the message being answered. reactions are tapbacks on the message (emoji and who). edited and unsent flag changed messages. unread marks unread incoming messages.
+  - attachments contain kind and name only, never contents.
+  - event is a group system event such as someone joining or leaving, not a written message.
+  - Chat names of unnamed groups are the participant names.
+
+  BEHAVIOR:
+  - Summaries should focus on topics, tone, decisions, and next actions rather than metadata.
+  - Fetch additional pages only when the question needs more context.
+  - Be concise and do not repeat raw private message data unless explicitly asked.
+
+evals:
+  - input: "@messages Ask John to call me"
+    mocks:
+      send-message: Message sent to John
+    expected:
+      - callsTool:
+          name: send-message
+          arguments:
+            to:
+              includes: John
+            text:
+              matches: "[Cc]all"
+
+  - input: "@messages What did Anna and I talk about yesterday?"
+    mocks:
+      get-messages:
+        now: "Sat 2026-12-12 20:00"
+        timeZone: Europe/Budapest
+        chats:
+          - chatGuid: "iMessage;-;+36301234567"
+            name: Anna
+            type: direct
+            service: iMessage
+        messages:
+          - sender: Anna
+            date: "Fri 2026-12-11 18:02"
+            text: "Are we still on for dinner on Saturday?"
+          - sender: You
+            date: "Fri 2026-12-11 18:05"
+            text: "Yes, 7pm at the Italian place"
+          - sender: Anna
+            date: "Fri 2026-12-11 18:06"
+            text: "Perfect"
+            reactions: ["👍 You"]
+    expected:
+      - callsTool:
+          name: get-messages
+          arguments:
+            chat:
+              includes: Anna
+      - meetsCriteria: The response says they talked about a dinner on Saturday at 7pm.
+
+  - input: "@messages Show my unread messages"
+    mocks:
+      get-messages:
+        now: "Sat 2026-12-12 20:00"
+        timeZone: Europe/Budapest
+        chats:
+          - chatGuid: "iMessage;-;+36301234567"
+            name: Anna
+            type: direct
+            service: iMessage
+        messages:
+          - sender: Anna
+            date: "Sat 2026-12-12 19:40"
+            text: "Call me when you can"
+            unread: true
+    expected:
+      - callsTool:
+          name: get-messages
+          arguments:
+            unreadOnly: true
+      - includes: Anna
+
+  - input: "@messages Politely decline Emily's invitation"
+    mocks:
+      get-messages:
+        now: "Sat 2026-12-12 20:00"
+        timeZone: Europe/Budapest
+        chats:
+          - chatGuid: "iMessage;-;+14155550123"
+            name: Emily
+            type: direct
+            service: iMessage
+        messages:
+          - sender: Emily
+            date: "Sat 2026-12-12 19:30"
+            text: "Hey! Want to come to my birthday party on Friday?"
+      get-chats:
+        chats:
+          - chatGuid: "iMessage;-;+14155550123"
+            name: Emily
+            type: direct
+            service: iMessage
+            unread: 1
+            messages: { total: 40, sent: 20, received: 20 }
+        totals: { chats: 1, total: 40, sent: 20, received: 20, unread: 1 }
+      send-message: Message sent to Emily
+    expected:
+      - callsTool: get-messages
+      - callsTool:
+          name: send-message
+          arguments:
+            to:
+              includes: Emily
+
+  - input: "@messages Who did I message the most last month?"
+    mocks:
+      get-chats:
+        now: "Sat 2026-12-12 20:00"
+        timeZone: Europe/Budapest
+        chats:
+          - chatGuid: "iMessage;-;+36301234567"
+            name: Anna
+            type: direct
+            service: iMessage
+            unread: 0
+            messages: { total: 420, sent: 200, received: 220 }
+          - chatGuid: "iMessage;+;chat123"
+            name: Family
+            type: group
+            service: iMessage
+            unread: 2
+            messages: { total: 180, sent: 60, received: 120 }
+        totals: { chats: 2, total: 600, sent: 260, received: 340, unread: 2 }
+    expected:
+      - callsTool:
+          name: get-chats
+          arguments:
+            sortBy: sent
+      - includes: Anna
