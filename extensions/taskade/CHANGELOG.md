@@ -1,6 +1,6 @@
 # Taskade Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-15
 
 - Search Tasks: list the open tasks of a project, then open, complete or copy a link to a task
 - Create Task: add a task with an optional note to a project
