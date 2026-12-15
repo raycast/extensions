@@ -1,6 +1,6 @@
 # Google Tasks Changelog
 
-## [Show Assigned Tasks] - {PR_MERGE_DATE}
+## [Show Assigned Tasks] - 2026-12-15
 
 - Show tasks assigned from Google Docs and Chat spaces in task lists and AI tools.
 - Show where an assigned task came from, with links to the source document or Chat space.
