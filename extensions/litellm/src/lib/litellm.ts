@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { environment, getPreferenceValues } from "@raycast/api";
 
 export interface DailyMetrics {
@@ -78,6 +79,26 @@ export function getConfig(): Config {
 const MAX_RETRIES = 2;
 const RETRY_DELAY_MS = 300;
 const REQUEST_TIMEOUT_MS = 15000;
+const WIDGET_REFRESH_TIMEOUT_MS = 24000;
+
+// Activity and budget refresh in parallel. Each gets a single deadline, leaving
+// time for the widget to render cached data or an error before Raycast stops it.
+function widgetRefreshDeadline(): AbortSignal | undefined {
+  return environment?.entryPointType === "widget" ? AbortSignal.timeout(WIDGET_REFRESH_TIMEOUT_MS) : undefined;
+}
+
+function checkWidgetDeadline(deadline?: AbortSignal) {
+  if (deadline?.aborted) throw new Error("LiteLLM widget refresh timed out.");
+}
+
+async function retryDelay(attempt: number, deadline?: AbortSignal) {
+  try {
+    await delay(RETRY_DELAY_MS * (attempt + 1), undefined, { signal: deadline });
+  } catch (error) {
+    checkWidgetDeadline(deadline);
+    throw error;
+  }
+}
 
 // Widget runs time out after 30s, so they get a tighter request budget.
 function requestBudget() {
@@ -86,27 +107,27 @@ function requestBudget() {
     : { maxRetries: MAX_RETRIES, timeoutMs: REQUEST_TIMEOUT_MS };
 }
 
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-async function request<T>(path: string, { baseUrl, apiKey }: Config): Promise<T> {
+async function request<T>(path: string, { baseUrl, apiKey }: Config, deadline?: AbortSignal): Promise<T> {
   const url = `${baseUrl}${path}`;
   const { maxRetries, timeoutMs } = requestBudget();
 
   for (let attempt = 0; ; attempt++) {
+    checkWidgetDeadline(deadline);
+    const requestTimeout = AbortSignal.timeout(timeoutMs);
+    const signal = deadline ? AbortSignal.any([deadline, requestTimeout]) : requestTimeout;
     let response: Response;
     try {
       // Bail out so an unreachable/slow proxy can't hang the command.
       response = await fetch(url, {
         headers: { Authorization: `Bearer ${apiKey}` },
-        signal: AbortSignal.timeout(timeoutMs),
+        signal,
       });
     } catch (error) {
+      checkWidgetDeadline(deadline);
       // Network error or timeout — retry, then give up with a friendly message.
       if (attempt < maxRetries) {
         console.error(`Request to ${url} failed (attempt ${attempt + 1}), retrying:`, error);
-        await delay(RETRY_DELAY_MS * (attempt + 1));
+        await retryDelay(attempt, deadline);
         continue;
       }
       console.error(`Request to ${url} failed after ${attempt + 1} attempts:`, error);
@@ -119,13 +140,20 @@ async function request<T>(path: string, { baseUrl, apiKey }: Config): Promise<T>
     // Server errors are usually transient — retry before surfacing them.
     if (response.status >= 500 && attempt < maxRetries) {
       console.error(`${url} returned ${response.status} (attempt ${attempt + 1}), retrying`);
-      await delay(RETRY_DELAY_MS * (attempt + 1));
+      await retryDelay(attempt, deadline);
       continue;
     }
     if (!response.ok) {
       throw new Error(`LiteLLM returned ${response.status} ${response.statusText}`);
     }
-    return (await response.json()) as T;
+    try {
+      const data = (await response.json()) as T;
+      checkWidgetDeadline(deadline);
+      return data;
+    } catch (error) {
+      checkWidgetDeadline(deadline);
+      throw error;
+    }
   }
 }
 
@@ -171,7 +199,7 @@ export async function fetchUserBudget(config: Config): Promise<UserBudget> {
       budget_duration?: unknown;
       budget_reset_at?: unknown;
     } | null;
-  }>("/user/info", config);
+  }>("/user/info", config, widgetRefreshDeadline());
   const user = response.user_info;
   if (!user) throw new Error("LiteLLM did not return user budget information.");
 
@@ -204,6 +232,7 @@ export async function fetchDailyActivity(
   endDate: string,
   config: Config,
 ): Promise<DailyActivityResponse> {
+  const deadline = widgetRefreshDeadline();
   const pageSize = 1000;
   const maxPages = 100; // safety valve against a misbehaving `has_more`
   const results: DailyActivityResult[] = [];
@@ -211,7 +240,7 @@ export async function fetchDailyActivity(
 
   for (let page = 1; page <= maxPages; page++) {
     const query = `start_date=${startDate}&end_date=${endDate}&page=${page}&page_size=${pageSize}`;
-    const response = await request<DailyActivityResponse>(`/user/daily/activity?${query}`, config);
+    const response = await request<DailyActivityResponse>(`/user/daily/activity?${query}`, config, deadline);
     results.push(...(response.results ?? []));
     metadata = response.metadata;
 

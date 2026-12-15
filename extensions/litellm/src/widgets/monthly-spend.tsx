@@ -42,8 +42,8 @@ export default function MonthlySpend() {
             }
           />
           <Widget.Stats.Item
-            title={month.spend > (limit ?? Infinity) ? "Over Budget" : "Remaining"}
-            value={remaining ?? (budget.data ? "No limit" : "—")}
+            title={limit == null ? "Monthly Budget" : month.spend > limit ? "Over Budget" : "Remaining"}
+            value={remaining ?? (budget.data ? "No monthly limit" : "—")}
             isStale={isStale || Boolean(budget.error)}
             tooltip={budget.error ? `Budget unavailable: ${budget.error.message}` : undefined}
           />
