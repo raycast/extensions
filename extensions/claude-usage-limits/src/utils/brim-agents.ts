@@ -13,7 +13,14 @@ export type AgentLimit = {
 };
 export type BrimAgent = { id: string; name: string; plan: string | null; stale: boolean; limits: AgentLimit[] };
 
-type Resource = { unit?: string; used?: number; available?: number; resetsAt?: string; windowSeconds?: number };
+type Resource = {
+  unit?: string;
+  used?: number;
+  limit?: number;
+  available?: number;
+  resetsAt?: string;
+  windowSeconds?: number;
+};
 type Account = { displayName?: string; plan?: string; stale?: boolean; resources?: Record<string, Resource> };
 
 const labelFor = (key: string) => key.replace(/([A-Z])/g, " $1").replace(/^./, (first) => first.toUpperCase());
@@ -22,13 +29,15 @@ const toLimit = (accountId: string, key: string, resource: Resource): AgentLimit
   const amount = resource.used ?? resource.available;
   if (typeof amount !== "number") return null;
   const isPercent = resource.unit === "percent";
+  const round = (value: number) => Math.round(value * 100) / 100;
+  const total = typeof resource.limit === "number" ? ` of ${round(resource.limit)}` : "";
   // Antigravity reports a reset that keeps moving until a window is first used. Brim hides it too.
   const hasRealReset = !(accountId.startsWith("antigravity@") && amount === 0);
   return {
     key,
     label: labelFor(key),
     utilization: isPercent ? amount : null,
-    value: isPercent ? null : `${Math.round(amount * 100) / 100} ${resource.unit ?? ""}`.trim(),
+    value: isPercent ? null : `${round(amount)}${total} ${resource.unit ?? ""}`.trim(),
     resetsAt: hasRealReset ? (resource.resetsAt ?? null) : null,
     windowHours: resource.windowSeconds ? resource.windowSeconds / 3600 : null,
   };
