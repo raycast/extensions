@@ -1,13 +1,14 @@
 import { ActionPanel, Icon, List } from "@raycast/api";
 import type { LaunchProps } from "@raycast/api";
 import { useMemo } from "react";
+import { useRaycastReappear } from "./helpers/use-raycast-reappear";
 import { useWindowSearch } from "./use-window-search";
 import { useApplicationSearch } from "./use-application-search";
 import { groupApplications } from "./app-groups";
 import { useRuntimeEnvironment } from "./runtime-environment";
 import { RuntimeSetupView } from "./runtime-setup";
 import { SearchResultItem } from "./search-result-item";
-import { RemoveBrowserIntegrationsAction } from "./manage-zen-integration";
+import { ManageBrowserIntegrationsAction } from "./manage-zen-integration";
 import { createWindowActions, RefreshWindowsAction } from "./window-actions";
 
 type CommandProps = Pick<LaunchProps<{ launchContext: { preview?: "loading" } }>, "launchContext">;
@@ -31,8 +32,11 @@ export default function Command({ launchContext }: CommandProps = {}) {
     metadataByPid,
     browserCounts,
     browserTabs,
+    searchPreview,
     axWindowsByPid,
+    isApplicationPreview = false,
     isLoading,
+    isFromCache = false,
     error,
     refreshWindows: reloadWindows,
   } = useWindowSearch(runtimeStatus.kind === "ready" && !previewLoading);
@@ -46,8 +50,12 @@ export default function Command({ launchContext }: CommandProps = {}) {
         : [],
     [runtimeStatus.kind, previewLoading, windows, metadataByPid, applicationOrder, applications],
   );
-  const rowData = { browserTabs, browserCounts, axWindowsByPid };
-  const search = useApplicationSearch({ apps, data: rowData, onRefresh: reloadWindows });
+  const rowData = useMemo(
+    () => ({ browserTabs, browserCounts, axWindowsByPid, isFromCache, isLoading, searchPreview }),
+    [browserTabs, browserCounts, axWindowsByPid, isFromCache, isLoading, searchPreview],
+  );
+  const search = useApplicationSearch({ apps, data: rowData, isPreparing, onRefresh: reloadWindows });
+  useRaycastReappear(search.refresh, runtimeStatus.kind === "ready" && !previewLoading);
 
   if (runtimeStatus.kind !== "ready" && !isCheckingSetup) {
     return <RuntimeSetupView status={runtimeStatus} onCheck={checkSetup} />;
@@ -59,12 +67,13 @@ export default function Command({ launchContext }: CommandProps = {}) {
   function renderSection(section: (typeof search.groups)[number]) {
     const items = section.items.map((row) => (
       <SearchResultItem
-        key={row.item.id}
-        row={row}
+        key={row.id}
+        result={row}
         data={rowData}
+        evidence={search.evidenceByAppId?.get(row.app.id)}
         actions={actions}
         searchText={search.listProps.searchText}
-        actionsEnabled={!isCheckingSetup}
+        actionsEnabled={!isCheckingSetup && !isApplicationPreview}
       />
     ));
     if (section.title)
@@ -111,7 +120,7 @@ export default function Command({ launchContext }: CommandProps = {}) {
             isCheckingSetup ? undefined : (
               <ActionPanel>
                 {refreshAction}
-                <RemoveBrowserIntegrationsAction />
+                <ManageBrowserIntegrationsAction />
               </ActionPanel>
             )
           }

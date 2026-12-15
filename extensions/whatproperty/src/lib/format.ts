@@ -1,3 +1,4 @@
+import { str } from "./text";
 import { Color, Icon, Image } from "@raycast/api";
 import type { Json } from "./api";
 
@@ -8,17 +9,7 @@ export function gbp(value: unknown): string {
   return `£${Math.round(n).toLocaleString("en-GB")}`;
 }
 
-export function str(value: unknown): string {
-  return typeof value === "string" ? value : typeof value === "number" ? String(value) : "";
-}
-
-export function obj(value: unknown): Json {
-  return value && typeof value === "object" && !Array.isArray(value) ? (value as Json) : {};
-}
-
-export function arr(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : [];
-}
+export { str, obj, arr, table } from "./text";
 
 /** A verdict's colour: green to pursue, amber for borderline, red to avoid. */
 export function verdictColor(verdict: unknown): Color {
@@ -36,20 +27,6 @@ export function verdictIcon(verdict: unknown): Image.ImageLike {
 /** A score out of 100, or a dash when the strategy does not fit. */
 export function scoreText(score: unknown): string {
   return typeof score === "number" ? `${Math.round(score)}` : "–";
-}
-
-/** Escapes text for a markdown table cell. */
-function cell(text: string): string {
-  return text.replaceAll("|", "\\|").replaceAll("\n", " ");
-}
-
-export function table(header: [string, string], rows: [string, string][]): string {
-  if (!rows.length) return "";
-  return [
-    `| ${header[0]} | ${header[1]} |`,
-    "| --- | --- |",
-    ...rows.map(([a, b]) => `| ${cell(a)} | ${cell(b)} |`),
-  ].join("\n");
 }
 
 /** Any figure the tools return, in words: numbers as they are, objects as "key: value". */

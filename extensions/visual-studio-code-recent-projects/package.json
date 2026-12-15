@@ -20,7 +20,6 @@
     "oilbeater",
     "QIanGua",
     "hakob_nersesian",
-    "erics118",
     "tm.wrnr",
     "tleo19",
     "lin",
@@ -41,6 +40,9 @@
     "muhammadrizo",
     "Tambouil",
     "alexi.build"
+  ],
+  "pastContributors": [
+    "erics118"
   ],
   "keywords": [
     "vscode",

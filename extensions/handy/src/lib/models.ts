@@ -170,9 +170,17 @@ export function discoverLegacyDirModels(modelsDir = MODELS_DIR): ModelInfo[] {
     if (knownFilenames.has(name)) continue;
     const isDir = isDirectory(join(modelsDir, name));
     if (!isDir && !name.endsWith(".bin") && !name.endsWith(".gguf")) continue;
+    // Match Handy: id is the filename without extension, and the tray shows
+    // it with - and _ as spaces and each word capitalised. The live switch
+    // clicks the tray item by this name, so it must match exactly.
+    const id = isDir ? name : name.replace(/\.(bin|gguf)$/, "");
     models.push({
-      id: name,
-      name,
+      id,
+      name: id
+        .split(/[-_\s]+/)
+        .filter(Boolean)
+        .map((word) => word[0].toUpperCase() + word.slice(1))
+        .join(" "),
       description: "Custom model",
       quant: quantFromFilename(name),
       source: "custom",

@@ -6,8 +6,10 @@
   "icon": "icon.png",
   "author": "say4n",
   "contributors": [
-    "j3lte",
     "xmok"
+  ],
+  "pastContributors": [
+    "j3lte"
   ],
   "categories": [
     "Productivity",

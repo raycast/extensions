@@ -58,6 +58,128 @@
       "mode": "view"
     }
   ],
+  "widgets": [
+    {
+      "name": "next-match",
+      "title": "Next Match",
+      "description": "Count down to the next Premier League match, of every club or the one you choose, and follow its score live.",
+      "interval": "15m",
+      "preferences": [
+        {
+          "name": "club",
+          "title": "Club",
+          "description": "The club whose next match the widget shows, or All Clubs for the next match of the league.",
+          "required": false,
+          "type": "dropdown",
+          "default": "all",
+          "data": [
+            {
+              "title": "All Clubs",
+              "value": "all"
+            },
+            {
+              "title": "Arsenal",
+              "value": "3"
+            },
+            {
+              "title": "Aston Villa",
+              "value": "7"
+            },
+            {
+              "title": "Bournemouth",
+              "value": "91"
+            },
+            {
+              "title": "Brentford",
+              "value": "94"
+            },
+            {
+              "title": "Brighton and Hove Albion",
+              "value": "36"
+            },
+            {
+              "title": "Chelsea",
+              "value": "8"
+            },
+            {
+              "title": "Coventry City",
+              "value": "9"
+            },
+            {
+              "title": "Crystal Palace",
+              "value": "31"
+            },
+            {
+              "title": "Everton",
+              "value": "11"
+            },
+            {
+              "title": "Fulham",
+              "value": "54"
+            },
+            {
+              "title": "Hull City",
+              "value": "88"
+            },
+            {
+              "title": "Ipswich Town",
+              "value": "40"
+            },
+            {
+              "title": "Leeds United",
+              "value": "2"
+            },
+            {
+              "title": "Liverpool",
+              "value": "14"
+            },
+            {
+              "title": "Manchester City",
+              "value": "43"
+            },
+            {
+              "title": "Manchester United",
+              "value": "1"
+            },
+            {
+              "title": "Newcastle United",
+              "value": "4"
+            },
+            {
+              "title": "Nottingham Forest",
+              "value": "17"
+            },
+            {
+              "title": "Sunderland",
+              "value": "56"
+            },
+            {
+              "title": "Tottenham Hotspur",
+              "value": "6"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "league-table",
+      "title": "League Table",
+      "description": "Keep the current Premier League table in sight, with your favorite club highlighted.",
+      "interval": "1h"
+    },
+    {
+      "name": "matchweek",
+      "title": "Matchweek",
+      "description": "Follow every match of the current Premier League matchweek, with live scores and kick-off times.",
+      "interval": "15m"
+    },
+    {
+      "name": "my-club",
+      "title": "My Club",
+      "description": "See your favorite club's position, points, next match and recent form at a glance.",
+      "interval": "1h"
+    }
+  ],
   "preferences": [
     {
       "name": "filter",
@@ -76,24 +198,118 @@
           "value": "club"
         }
       ]
+    },
+    {
+      "name": "club",
+      "title": "Favorite Club",
+      "description": "The club the League Table and My Club widgets follow.",
+      "required": false,
+      "type": "dropdown",
+      "default": "all",
+      "data": [
+        {
+          "title": "All Clubs",
+          "value": "all"
+        },
+        {
+          "title": "Arsenal",
+          "value": "3"
+        },
+        {
+          "title": "Aston Villa",
+          "value": "7"
+        },
+        {
+          "title": "Bournemouth",
+          "value": "91"
+        },
+        {
+          "title": "Brentford",
+          "value": "94"
+        },
+        {
+          "title": "Brighton and Hove Albion",
+          "value": "36"
+        },
+        {
+          "title": "Chelsea",
+          "value": "8"
+        },
+        {
+          "title": "Coventry City",
+          "value": "9"
+        },
+        {
+          "title": "Crystal Palace",
+          "value": "31"
+        },
+        {
+          "title": "Everton",
+          "value": "11"
+        },
+        {
+          "title": "Fulham",
+          "value": "54"
+        },
+        {
+          "title": "Hull City",
+          "value": "88"
+        },
+        {
+          "title": "Ipswich Town",
+          "value": "40"
+        },
+        {
+          "title": "Leeds United",
+          "value": "2"
+        },
+        {
+          "title": "Liverpool",
+          "value": "14"
+        },
+        {
+          "title": "Manchester City",
+          "value": "43"
+        },
+        {
+          "title": "Manchester United",
+          "value": "1"
+        },
+        {
+          "title": "Newcastle United",
+          "value": "4"
+        },
+        {
+          "title": "Nottingham Forest",
+          "value": "17"
+        },
+        {
+          "title": "Sunderland",
+          "value": "56"
+        },
+        {
+          "title": "Tottenham Hotspur",
+          "value": "6"
+        }
+      ]
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.12.1",
+    "@raycast/api": "^2.16.1",
     "@raycast/utils": "^2.3.3",
-    "axios": "^1.21.1",
+    "axios": "^1.22.0",
     "date-fns": "^4.4.0",
-    "json2md": "^2.0.3",
+    "json2md": "^2.1.0",
     "lodash.groupby": "^4.6.0"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
     "@types/json2md": "^1.5.4",
     "@types/lodash.groupby": "^4.6.9",
-    "@types/react": "^19.3.0",
-    "eslint": "^10.15.0",
-    "prettier": "^3.10.1",
-    "typescript": "^6.0.3"
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.3",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2"
   },
   "scripts": {
     "build": "ray build",

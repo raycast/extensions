@@ -101,6 +101,54 @@
       "mode": "view"
     }
   ],
+  "widgets": [
+    {
+      "name": "unread-emails",
+      "title": "Unread Emails",
+      "description": "Unread email from your Resend inboxes, newest first.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "inboxes",
+          "title": "Inboxes",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "support@example.com, sales@example.com",
+          "description": "Inbox email addresses or IDs to show, separated by commas. Leave empty to show every inbox."
+        }
+      ]
+    },
+    {
+      "name": "email-metrics",
+      "title": "Email Metrics",
+      "description": "Emails sent and delivery, open, click, bounce, and complaint rates.",
+      "interval": "1h",
+      "preferences": [
+        {
+          "name": "range",
+          "title": "Range",
+          "type": "dropdown",
+          "required": false,
+          "default": "7d",
+          "description": "How far back to count email.",
+          "data": [
+            {
+              "title": "Last 24 Hours",
+              "value": "1d"
+            },
+            {
+              "title": "Last 7 Days",
+              "value": "7d"
+            },
+            {
+              "title": "Last 30 Days",
+              "value": "30d"
+            }
+          ]
+        }
+      ]
+    }
+  ],
   "tools": [
     {
       "name": "send-email",
@@ -349,7 +397,7 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.14.1",
+    "@raycast/api": "^2.16.0",
     "@raycast/utils": "^2.3.3",
     "resend": "^6.41.0"
   },
