@@ -73,12 +73,16 @@ export function getGroupRows({ rooms, zones, lights }: Pick<Resources, "rooms" |
   });
 }
 
-// The Lights preference: light names separated by commas, matched case-insensitively on the whole trimmed name.
-export const parseLightNames = (value = "") =>
-  value
-    .split(",")
-    .map((name) => name.trim().toLowerCase())
-    .filter(Boolean);
+// The Lights preference: light names separated by commas, matched case-insensitively on the whole trimmed name. A
+// repeated name counts once, as each row's id must be unique.
+export const parseLightNames = (value = "") => [
+  ...new Set(
+    value
+      .split(",")
+      .map((name) => name.trim().toLowerCase())
+      .filter(Boolean),
+  ),
+];
 
 // The named lights, in the preference's order. A name that matches no light is left out.
 export function getLightRows({ lights }: Pick<Resources, "lights">, names: string[]): GroupRow[] {

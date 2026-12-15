@@ -116,6 +116,10 @@ describe("parseLightNames", () => {
     expect(parseLightNames("")).toEqual([]);
     expect(parseLightNames()).toEqual([]);
   });
+
+  it("keeps a repeated name once, at its first place, so no two rows share an id", () => {
+    expect(parseLightNames("Hue Go, Desk Lamp, hue go")).toEqual(["hue go", "desk lamp"]);
+  });
 });
 
 describe("getLightRows", () => {
