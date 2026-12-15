@@ -24,7 +24,14 @@ export function historySize(): number {
   return Number.isInteger(size) && size >= 0 ? size : DEFAULT_HISTORY_SIZE;
 }
 
+/** Saved tests, newest first, capped to the History Size preference (kept as is while it is Off). */
 export async function loadHistory(): Promise<HistoryEntry[]> {
+  const entries = await readHistory();
+  const size = historySize();
+  return size > 0 ? entries.slice(0, size) : entries;
+}
+
+async function readHistory(): Promise<HistoryEntry[]> {
   const raw = await LocalStorage.getItem<string>(HISTORY_KEY);
   if (!raw) {
     return [];
@@ -60,12 +67,12 @@ export async function saveToHistory(result: SpeedtestResult, now = new Date()): 
     server: [result.server.name, result.server.location].filter(Boolean).join(", "),
     url: result.result.url || undefined,
   };
-  const existing = await loadHistory();
+  const existing = await readHistory();
   await storeHistory([entry, ...existing.filter((e) => e.id !== id)].slice(0, size));
 }
 
 export async function removeFromHistory(id: string): Promise<void> {
-  await storeHistory((await loadHistory()).filter((e) => e.id !== id));
+  await storeHistory((await readHistory()).filter((e) => e.id !== id));
 }
 
 export async function clearHistory(): Promise<void> {

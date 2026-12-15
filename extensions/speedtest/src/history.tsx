@@ -9,17 +9,34 @@ const summary = (e: HistoryEntry) =>
 export default function Command() {
   const [entries, setEntries] = useState<HistoryEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string>();
 
   const reload = async () => {
-    setEntries(await loadHistory());
-    setIsLoading(false);
+    setIsLoading(true);
+    try {
+      setEntries(await loadHistory());
+      setLoadError(undefined);
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : "Unknown error");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   useEffect(() => {
-    reload().catch(() => setIsLoading(false));
+    reload();
   }, []);
 
   const remove = async (entry: HistoryEntry) => {
+    const confirmed = await confirmAlert({
+      title: "Remove This Test from History?",
+      icon: Icon.Trash,
+      message: `${summary(entry)}. This action cannot be undone.`,
+      primaryAction: { title: "Remove", style: Alert.ActionStyle.Destructive },
+    });
+    if (!confirmed) {
+      return;
+    }
     await removeFromHistory(entry.id);
     await reload();
     await showToast({ style: Toast.Style.Success, title: "Removed from history" });
@@ -41,7 +58,19 @@ export default function Command() {
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search by server or provider">
-      {entries.length === 0 && !isLoading ? (
+      {loadError ? (
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Could Not Load History"
+          description={loadError}
+          actions={
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={reload} />
+            </ActionPanel>
+          }
+        />
+      ) : null}
+      {entries.length === 0 && !isLoading && !loadError ? (
         <List.EmptyView
           icon={Icon.Clock}
           title="No Speed Tests Saved"
