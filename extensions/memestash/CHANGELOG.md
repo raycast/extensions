@@ -1,6 +1,6 @@
 # MemeStash Changelog
 
-## [Save Meme, Add Text, and Faster Grid] - {PR_MERGE_DATE}
+## [Save Meme, Add Text, and Faster Grid] - 2026-12-15
 
 - New **Save Meme** command: saves what you copied with one key and no form. It accepts X GIFs (a copied video address becomes a looping GIF), Threads and Giphy GIFs, a browser "Copy Image" (the animated original, not the static bitmap), image URLs, screenshots and other bitmaps, and selected Finder files
 - New **Add Text** action (⌘T): a native caption editor. Drag the text into place, pick a font and colors, and press ⌘↩. GIFs keep every frame. The edited copy goes on the clipboard and the original does not change
