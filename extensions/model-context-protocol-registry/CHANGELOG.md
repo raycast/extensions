@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add ToolBridge MCP Connector Check] - {PR_MERGE_DATE}
+## [Add ToolBridge MCP Connector Check] - 2026-12-15
 
 - Add ToolBridge MCP Connector Check, a hosted read-only preflight for DNS and OAuth setup. The Streamable HTTP endpoint works without credentials.
 
