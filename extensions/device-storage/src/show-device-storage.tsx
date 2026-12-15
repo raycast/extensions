@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Icon, Keyboard, List, environment, getPreferenceValues } from "@raycast/api";
-import { showFailureToast, usePromise } from "@raycast/utils";
+import { usePromise } from "@raycast/utils";
 import * as os from "node:os";
 import { useCallback, useMemo } from "react";
 import { getFastStorageSnapshot, openSystemStorageSettings, scanFullStorageSnapshot } from "./storage";
@@ -36,9 +36,7 @@ export default function ShowDeviceStorage() {
     error: fastError,
     revalidate: revalidateFast,
   } = usePromise(getFastStorageSnapshot, [], {
-    onError: (error) => {
-      void showFailureToast(error, { title: "Could not read storage info" });
-    },
+    failureToastOptions: { title: "Could not read storage info" },
   });
 
   const {
@@ -47,9 +45,7 @@ export default function ShowDeviceStorage() {
     revalidate: revalidateFull,
   } = usePromise(scanFullStorageSnapshot, [], {
     execute: needsInitialScan,
-    onError: (error) => {
-      void showFailureToast(error, { title: "Failed to scan storage" });
-    },
+    failureToastOptions: { title: "Failed to scan storage" },
   });
 
   const snapshot = fullSnapshot ?? fastSnapshot ?? cachedInitial;
