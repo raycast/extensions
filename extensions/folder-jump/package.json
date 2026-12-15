@@ -1,0 +1,172 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "folder-jump",
+  "title": "Folder Jump",
+  "description": "Fast, accurate folder search that also finds hidden folders (.ssh, .config), understands project keywords and learns from what you pick.",
+  "icon": "icon.png",
+  "author": "thehien",
+  "categories": [
+    "Productivity",
+    "Developer Tools",
+    "System"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "search-folders",
+      "title": "Search Folders",
+      "subtitle": "Folder Jump",
+      "description": "Search folders by name, path, project keywords and your own history — including hidden folders.",
+      "mode": "view"
+    },
+    {
+      "name": "refresh-index",
+      "title": "Refresh Folder Index",
+      "subtitle": "Folder Jump",
+      "description": "Rescan your folders in the background so new folders show up.",
+      "mode": "no-view",
+      "interval": "30m"
+    },
+    {
+      "name": "edit-ignore-rules",
+      "title": "Edit Folder Ignore Rules",
+      "subtitle": "Folder Jump",
+      "description": "Open the global ignore file (gitignore syntax) used by Folder Jump.",
+      "mode": "no-view"
+    },
+    {
+      "name": "edit-keywords",
+      "title": "Edit Folder Keywords",
+      "subtitle": "Folder Jump",
+      "description": "Open the keyword file that maps your own words to folders.",
+      "mode": "no-view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "searchRoots",
+      "title": "Search Roots",
+      "description": "Comma-separated folders to index. ~ is your home folder.",
+      "type": "textfield",
+      "required": false,
+      "default": "~"
+    },
+    {
+      "name": "maxDepth",
+      "title": "Max Depth",
+      "description": "How deep to scan below each search root.",
+      "type": "dropdown",
+      "required": false,
+      "default": "8",
+      "data": [
+        {
+          "title": "4",
+          "value": "4"
+        },
+        {
+          "title": "6",
+          "value": "6"
+        },
+        {
+          "title": "8",
+          "value": "8"
+        },
+        {
+          "title": "10",
+          "value": "10"
+        },
+        {
+          "title": "12",
+          "value": "12"
+        }
+      ]
+    },
+    {
+      "name": "includeHidden",
+      "title": "Hidden Folders",
+      "label": "Include hidden folders (.ssh, .config, …)",
+      "description": "Index folders whose name starts with a dot.",
+      "type": "checkbox",
+      "required": false,
+      "default": true
+    },
+    {
+      "name": "respectGitignore",
+      "title": "Git Ignore",
+      "label": "Skip folders listed in each repo's .gitignore",
+      "description": "When off, only the global ignore file and .fdignore/.ignore files are used.",
+      "type": "checkbox",
+      "required": false,
+      "default": false
+    },
+    {
+      "name": "useZoxide",
+      "title": "zoxide",
+      "label": "Boost folders you visit often with zoxide",
+      "description": "Uses `zoxide query -ls` when zoxide is installed.",
+      "type": "checkbox",
+      "required": false,
+      "default": true
+    },
+    {
+      "name": "terminalApp",
+      "title": "Terminal",
+      "description": "App used by “Open in Terminal”. Warp opens a new tab.",
+      "type": "appPicker",
+      "required": false,
+      "default": "com.apple.Terminal"
+    },
+    {
+      "name": "editorApp",
+      "title": "Editor",
+      "description": "App used by “Open in Editor”.",
+      "type": "appPicker",
+      "required": false,
+      "default": "com.microsoft.VSCode"
+    },
+    {
+      "name": "primaryAction",
+      "title": "Primary Action",
+      "description": "What ↵ does.",
+      "type": "dropdown",
+      "required": false,
+      "default": "finder",
+      "data": [
+        {
+          "title": "Open in Finder",
+          "value": "finder"
+        },
+        {
+          "title": "Open in Terminal",
+          "value": "terminal"
+        },
+        {
+          "title": "Open in Editor",
+          "value": "editor"
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "1.104.25",
+    "ignore": "7.0.5"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "2.0.4",
+    "@types/node": "22.10.2",
+    "@types/react": "19.0.10",
+    "eslint": "9.39.5",
+    "prettier": "3.4.2",
+    "tsx": "4.19.2",
+    "typescript": "5.7.2"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "test": "tsx --test test/*.test.ts",
+    "bench": "tsx test/bench.ts",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
