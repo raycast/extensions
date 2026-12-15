@@ -6,9 +6,11 @@
   "icon": "orion-icon.png",
   "author": "plonq",
   "contributors": [
-    "erics118",
     "gianni_sanrochman",
     "ponyma"
+  ],
+  "pastContributors": [
+    "erics118"
   ],
   "categories": [
     "Web"

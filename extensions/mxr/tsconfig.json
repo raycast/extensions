@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "include": [
+    "src/**/*",
+    "raycast-env.d.ts"
+  ],
+  "compilerOptions": {
+    "baseUrl": "./src/shared",
+    "paths": {
+      "@/api/generated": [
+        "api/generated.ts"
+      ]
+    },
+    "lib": [
+      "ES2023"
+    ],
+    "module": "commonjs",
+    "target": "ES2023",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "isolatedModules": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "jsx": "react-jsx",
+    "resolveJsonModule": true
+  }
+}

@@ -1,5 +1,12 @@
 # Search Browser Changelog
 
+## [Private / Incognito Tab Support] - 2026-12-10
+
+- Enhanced **New Private Tab** with an optional URL or search query argument and discoverable keywords (`incognito`, `safe`, `safe tab`, `private`, `anonymous`).
+- Added an optional **Tab Mode** (`Normal Tab` / `Private / Incognito Tab`) argument to **Open URL**.
+- Added **Open in Private Tab** (`⌘⇧P`) and **New Private Tab** (`⌘⇧N`) actions across **Search All**, **Search Tabs**, **Search Bookmarks**, **Search History**, and **Close Tabs**, plus visible private web search / URL fallback rows and quick-action matching for `incognito` / `private` / `safe` queries.
+- Added optional `privateTab` support to the `open-url` Raycast AI tool.
+
 ## [Close Tabs] - 2026-12-03
 
 - Added **Close Tabs** command to list all open tabs in Search Browser and close selected tabs directly with `Return` in the background without leaving Raycast (with queued rapid closing).

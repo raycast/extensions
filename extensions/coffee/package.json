@@ -22,7 +22,8 @@
     "muhammadrizo",
     "aaronjensen",
     "dmitri_moscoglo",
-    "ryan_el_ghoul"
+    "ryan_el_ghoul",
+    "danulqua"
   ],
   "pastContributors": [
     "Visual-Studio-Coder"
@@ -141,6 +142,41 @@
       "description": "Show the current caffeination status",
       "mode": "no-view",
       "interval": "1m"
+    },
+    {
+      "name": "showSleepBlockers",
+      "title": "Show Sleep Blockers",
+      "subtitle": "Coffee",
+      "description": "See which processes keep your Mac or its display awake, and what started them. macOS only",
+      "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "caffeination-status",
+      "title": "Caffeination Status",
+      "description": "Shows whether Coffee is keeping your computer awake, or another caffeinate process is.",
+      "interval": "1m",
+      "preferences": [
+        {
+          "name": "style",
+          "type": "dropdown",
+          "required": false,
+          "default": "status",
+          "title": "Style",
+          "description": "Status shows text only. Timer adds a live countdown for timed sessions.",
+          "data": [
+            {
+              "title": "Status",
+              "value": "status"
+            },
+            {
+              "title": "Timer",
+              "value": "timer"
+            }
+          ]
+        }
+      ]
     }
   ],
   "tools": [
@@ -276,7 +312,7 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.1.2",
+    "@raycast/api": "^2.16.2",
     "@raycast/utils": "^2.3.0"
   },
   "devDependencies": {

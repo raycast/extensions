@@ -11,8 +11,22 @@ function pickPath(paths: PlatformPaths, platform: NodeJS.Platform): string {
   return paths.linux ?? "";
 }
 
-type ResolveContext = { platform: NodeJS.Platform; home: string };
-const defaultCtx = (): ResolveContext => ({ platform: process.platform, home: os.homedir() });
+type ResolveContext = { platform: NodeJS.Platform; home: string; roaming?: string; local?: string };
+const defaultCtx = (): ResolveContext => ({
+  platform: process.platform,
+  home: os.homedir(),
+  roaming: process.env.APPDATA,
+  local: process.env.LOCALAPPDATA,
+});
+
+function profileRoot(relative: string, ctx: ResolveContext): string {
+  const match = ctx.platform === "win32" && /^AppData\/(Roaming|Local)\/(.+)$/.exec(relative);
+  if (match) {
+    const root = match[1] === "Roaming" ? ctx.roaming : ctx.local;
+    if (root) return path.join(root, match[2]);
+  }
+  return path.join(ctx.home, relative);
+}
 
 /**
  * Find the most-recently-used Firefox-format profile in the platform-appropriate
@@ -23,7 +37,7 @@ const defaultCtx = (): ResolveContext => ({ platform: process.platform, home: os
 export function findFirefoxProfile(paths: PlatformPaths, ctx: ResolveContext = defaultCtx()): string {
   const rel = pickPath(paths, ctx.platform);
   if (!rel) return "";
-  const base = path.join(ctx.home, rel);
+  const base = profileRoot(rel, ctx);
   let best: { full: string; mtime: number } | undefined;
   let entries: fs.Dirent[];
   try {
@@ -53,10 +67,21 @@ export function findFirefoxProfile(paths: PlatformPaths, ctx: ResolveContext = d
 export function findChromiumProfile(paths: PlatformPaths, ctx: ResolveContext = defaultCtx()): string {
   const rel = pickPath(paths, ctx.platform);
   if (!rel) return "";
-  const profile = path.join(ctx.home, rel, "Default");
-  if (fs.existsSync(path.join(profile, "Cookies"))) return profile;
-  if (fs.existsSync(path.join(profile, "Network", "Cookies"))) return profile;
-  return "";
+  const root = profileRoot(rel, ctx);
+  const hasCookies = (folder: string) =>
+    fs.existsSync(path.join(folder, "Cookies")) || fs.existsSync(path.join(folder, "Network", "Cookies"));
+  const profile = path.join(root, "Default");
+  if (hasCookies(profile)) return profile;
+  try {
+    const profiles = fs
+      .readdirSync(root)
+      .filter((name) => /^Profile \d+$/.test(name))
+      .map((name) => path.join(root, name))
+      .filter(hasCookies);
+    return profiles.length === 1 ? profiles[0] : "";
+  } catch {
+    return "";
+  }
 }
 
 type Browser = {
@@ -136,6 +161,12 @@ export type ResolvedBrowser = {
  */
 export function resolveBrowser(id: string, customSpec?: string, ctx: ResolveContext = defaultCtx()): ResolvedBrowser {
   if (!id) return { spec: "", label: "" };
+  if (id === "safari" && ctx.platform === "win32")
+    return {
+      spec: "",
+      label: "Safari",
+      warning: "Safari cookies are unavailable on Windows. Choose another browser in preferences.",
+    };
 
   if (id === "custom") {
     const spec = (customSpec ?? "").trim();

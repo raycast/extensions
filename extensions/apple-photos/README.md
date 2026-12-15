@@ -1,31 +1,86 @@
 # Apple Photos
 
-Browse your recent Apple Photos in a grid and paste the latest photo directly into any app.
+Search your Photos library from Raycast the way the Photos app does, then copy or paste any photo or video into the app you're in.
 
 ## Commands
 
-### Search Recent Photos
+### Search Photos
 
-Opens a grid of your most recent photos from Apple Photos, sorted newest first.
+Type to run the same search as the Search field in Photos: people, places, things and scenes ("beach", "drawing"), text in your pictures, dates, media types ("screenshot", "video"), and Photos' own matches by meaning, in the language Photos runs in. While Photos searches, the items whose filename contains what you typed show at once, and so do those taken in a year, month or day typed as `2024`, `2024-05` or `2024-05-17`. With nothing typed, you see your latest items; scroll to go back through your whole library. Items are grouped by date as in Photos: Today, Yesterday, the days of the past week, then months.
 
-- **Copy to Clipboard** (↵) — Copies the full-resolution JPEG to your clipboard
-- **Paste to [App]** (⌘↵) — Copies and pastes directly into the app you were using before opening Raycast
-- **Open in Photos** (⌘O) — Reveals the photo in the Photos app
-- **Quick Look** (⌘Y) — Preview the photo without leaving Raycast
-- **Refresh** (⌘R) — Reload with the latest photos from your library
+The dropdown narrows either to photos, videos or favorites, to one of Photos' media types (Live Photos, Portraits, Selfies, Panoramas, Slo-mo, Time-lapse, Screenshots), to one of your albums, or to a person you named in Photos.
+
+With the Layout preference set to List, the selected item's preview and details show beside the list.
+
+- **Copy to Clipboard** (↵): exports the item from Photos with your edits and copies the file
+- **Paste to [App]** (⌘↵): the same, pasted into the app you were using before Raycast
+- **Show Details** (⌘I): the item larger, with what Photos' Info shows: date, camera, lens and exposure, dimensions and size, place, people, albums, title and caption
+- **Open in Photos** (⌘O): shows the item in Photos
+- **Show in Maps** (⌘⇧M): where the item was taken, for items with a location
+- **Quick Look** (⌘Y): a larger preview without leaving Raycast; a video plays, with your edits
+- **Add to Favorites** and **Remove from Favorites** (⌘⇧F): the heart of Photos, on photos and videos; the grid and Show Details show it at once, and under the Favorites filter an item you take out leaves the list
+- **Add to Album** (⌘⇧A): one of your albums, those already holding the item checked, or a new album
+- **Export** (⌘⇧E): the item with your edits, into Downloads or the Export Folder preference; an unedited video, PNG or GIF is copied as it is, without a new render or a JPEG in its place. **Export Unmodified Original** (⌘⌥⇧E): the original as it was imported, a Live Photo with its movie. A file of the same name already there is kept, and the new ones are numbered
+- **Open with** (⌘⇧O): a copy of the item in another app, such as Preview or an editor; an edited item opens as Photos renders it, an unedited one as its original, RAW included (of a RAW+JPEG pair, the JPEG). Changes saved in that app stay in the copy and don't reach Photos
+- **Set as Desktop Picture** (⌘⇧D): the photo, with your edits, on every screen, in the Space each one shows; it asks first
+- **Larger Thumbnails** (⌘+) and **Smaller Thumbnails** (⌘−): in the grid, remembered between launches
+- **Refresh** (⌘R)
+
+Edited items and HEIC photos are copied as Photos renders them, a JPEG with your edits; an unedited PNG, JPEG, GIF or video is copied as its original file.
 
 ### Paste Recent Photo
 
-A no-UI command that instantly pastes your most recent photo into the frontmost app. Assign a hotkey for the fastest possible workflow.
+Pastes your latest photo into the frontmost app, with no window in between. Give it a hotkey for the fastest workflow.
+
+### Paste Recent Screenshot
+
+Pastes your latest screenshot in Photos into the frontmost app, as Paste Recent Photo does. Photos keeps the screenshots of your iPhone and iPad; those taken on a Mac stay in its Screenshots folder unless you import them.
+
+### Import to Photos
+
+Imports photos and videos into Photos: the files selected in Finder when you start it from Finder, otherwise the files or the image on the clipboard. The form shows the files before anything is imported, and you can change them. Choose one of your albums, or New Album, to put them in an album too.
+
+Photos checks for duplicates and asks in its own window when it finds one; turn on Import duplicates without asking to skip the check. An image from the clipboard is saved first, as it is when it is a HEIC, JPEG or PNG and as a PNG otherwise, in the extension's support folder. Once Photos has imported it, it is removed when your library keeps its own copy, and stays when the library is set not to copy what it imports, as Photos then points at that file. An image Photos didn't import is removed by the next Import; after an import that failed partway, when Photos may have taken it, it stays.
+
+## Ask Ray
+
+In Raycast AI, mention `@apple-photos` and ask in your own words:
+
+- "find the screenshot with the Wi-Fi password and paste it here"
+- "how many photos did I take at the sea this summer?"
+- "make an album 'Christmas 2026' with last night's photos"
+- "which camera took my latest photo, and where was it?"
+- "add the photos of my dog from yesterday to Favorites"
+
+![Raycast AI answering "how many photos did I take in summer 2025, and where?" with the count and the place of each photo](media/ask-ray.png)
+
+Ray searches your library with the same search as Search Photos, narrowed to a media type, an album, a person or a span of dates, and counts every match while it lists them a page at a time. It reads an item's details as Show Details shows them, copies an item to the clipboard, or pastes it into the app in front of Raycast, the one it names when it asks; if that app is no longer in front by the time the item is exported, it copies the item instead of pasting it elsewhere. It adds items to Favorites or to one of your albums, or makes a new album with them; an album whose name already exists is never made twice.
+
+Ray asks before it changes anything: what goes on the clipboard, the app an item is pasted into, the items that change and the album they go into. It doesn't ask when there is nothing to change, such as an item already in Favorites or already in the album.
+
+The pictures themselves never reach Raycast AI. What the tools return to answer you does, and nothing else:
+
+- **Search Photos**: how many items match, the search as it ran (with the album's and the person's name), and for each item listed its id, date, kind (photo, video, screenshot…), filename, whether it's a favorite, and the place Photos names for it (as a rule a town and a country), never coordinates.
+- **Get Photo Details**: the same for one item, with whether it's edited, its length, dimensions and file size, camera, lens and exposure, its coordinates and an Apple Maps link, the people named in it, the albums holding it, and its title and caption, each cut at 500 characters.
+- **Copy Photo** and **Paste Photo**: the item as Search Photos lists it, the exported file's name, and the app it was pasted into.
+- **Set Favorite**, **Add to Album** and **Create Album**: the ids of the items changed and of those already as asked, and the album's name.
+- When an album or a person isn't found, the error lists the names of your albums or of the people you named (up to 30) for Ray to choose from; when several share a name, their ids, how many items each holds, and the people's full names.
 
 ## Preferences
 
-| Preference       | Default | Description                                |
-| ---------------- | ------- | ------------------------------------------ |
-| Number of Photos | 24      | How many recent photos to show in the grid |
+| Preference    | Default   | Description                                                           |
+| ------------- | --------- | --------------------------------------------------------------------- |
+| Recent Items  | 24        | How many items to show at a time, before you search and as you scroll |
+| Layout        | Grid      | Thumbnails in a grid, or a list with each item's details beside it    |
+| Export Folder | Downloads | Where Export puts the items it exports                                |
 
-## Notes
+## Permissions
 
-- **First load**: Thumbnails are generated by exporting from Photos and resizing with `sips`. This takes a few seconds on the first run; subsequent opens are instant from cache.
-- **Permissions**: macOS will prompt for Photos access the first time the extension runs. Grant access to allow the extension to read your library.
-- Photos are always copied/pasted as full-resolution JPEGs, regardless of the original format (HEIC, PNG, etc.).
+The extension reads your System Photo Library directly, wherever it lives (renamed or on another disk), for your latest items and the thumbnails Photos already keeps, and asks Photos itself to search and to export. macOS asks for two permissions:
+
+- **Full Disk Access** for Raycast (System Settings › Privacy & Security › Full Disk Access): macOS lets only apps with it read the Photos library. Without it the extension shows a button that opens the right settings pane.
+- **Automation** of Photos by Raycast: macOS asks the first time you search, copy, or change something in Photos (Favorites, albums, an import).
+
+Setting the desktop picture needs no permission.
+
+The first search opens Photos in the background, which takes a few seconds; later searches take about a second. Photos stays open afterwards, as it would if you had opened it yourself.

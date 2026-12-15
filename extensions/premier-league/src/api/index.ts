@@ -26,13 +26,15 @@ import {
 } from "../types";
 import { competitions } from "../components/searchbar_competition";
 import { subHours } from "date-fns";
-import { getCompetitionTimestamp, isFinished } from "../utils";
+import {
+  getCompetitionTimestamp,
+  isFinished,
+  LIVE_WINDOW_HOURS,
+} from "../utils";
 
 const epl = competitions[0].value;
 
 const endpoint = "https://sdp-prem-prod.premier-league-prod.pulselive.com/api";
-
-const LIVE_WINDOW_HOURS = 3;
 
 interface Pagination<T> {
   data: T[];
@@ -42,7 +44,8 @@ interface Pagination<T> {
 
 const SEASON_START_MONTH = 6;
 
-const expectedSeasonId = (): string => {
+// The season under way, or the one about to start once its fixtures are out: needs no request.
+export const expectedSeasonId = (): string => {
   const now = new Date();
 
   return String(
@@ -170,29 +173,36 @@ export const getLatestPlayedMatchweek = async (
   }
 };
 
+// Matches from LIVE_WINDOW_HOURS ago on, so the ones still in play come first.
+export const getUpcomingMatches = async (
+  season: string,
+  params: Record<string, string | number> = {},
+): Promise<Fixture[]> => {
+  const from = getCompetitionTimestamp(subHours(new Date(), LIVE_WINDOW_HOURS));
+
+  const { data } = await getMatches({
+    competition: epl,
+    season,
+    _limit: 20,
+    [`kickoff>${from}`]: "",
+    ...params,
+  });
+
+  return data;
+};
+
+// The matchweek of the first of these upcoming matches still to finish.
+export const getMatchweekOf = (matches: Fixture[]): number | undefined =>
+  (matches.find((m) => !isFinished(m)) ?? matches[0])?.matchWeek;
+
 export const getUpcomingMatchweek = async (
   season: string,
   comp: string = "8",
 ): Promise<number | undefined> => {
-  const from = getCompetitionTimestamp(subHours(new Date(), LIVE_WINDOW_HOURS));
-
-  const config: AxiosRequestConfig = {
-    method: "get",
-    url: `${endpoint}/v2/matches`,
-    params: {
-      competition: comp,
-      season,
-      _sort: "kickoff:asc",
-      _limit: 20,
-      [`kickoff>${from}`]: "",
-    },
-  };
-
   try {
-    const { data }: AxiosResponse<EPLPagination<Fixture>> = await axios(config);
-    const match = data.data.find((m) => !isFinished(m)) ?? data.data[0];
-
-    return match?.matchWeek;
+    return getMatchweekOf(
+      await getUpcomingMatches(season, { competition: comp }),
+    );
   } catch {
     return undefined;
   }
@@ -260,15 +270,9 @@ export const getTeamForm = async (season: string): Promise<TeamForm[]> => {
     url: `${endpoint}/v1/competitions/${epl}/seasons/${season}/teamform`,
   };
 
-  try {
-    const { data }: AxiosResponse<TeamForm[]> = await axios(config);
+  const { data }: AxiosResponse<TeamForm[]> = await axios(config);
 
-    return data;
-  } catch (e) {
-    showFailureToast(e);
-
-    return [];
-  }
+  return data;
 };
 
 export const getTeamSquad = async (
@@ -291,34 +295,35 @@ export const getTeamSquad = async (
   }
 };
 
-export const getTables = async (season: string): Promise<Table[]> => {
+// The standings alone, without each club's form and next match.
+export const getStandings = async (season: string): Promise<Table[]> => {
   const config: AxiosRequestConfig = {
     method: "get",
     url: `${endpoint}/v5/competitions/${epl}/seasons/${season}/standings`,
   };
 
-  try {
-    const { data }: AxiosResponse<EPLStandings> = await axios(config);
+  const { data }: AxiosResponse<EPLStandings> = await axios(config);
 
-    const teamform = await getTeamForm(season);
+  return data.tables;
+};
 
-    if (teamform) {
-      data.tables.forEach((table) => {
-        table.entries.forEach((entry) => {
-          const form = teamform.find((tf) => tf.id === entry.team.id);
-          if (form) {
-            Object.assign(entry, form);
-          }
-        });
-      });
-    }
+export const getTables = async (season: string): Promise<Table[]> => {
+  const [tables, teamform] = await Promise.all([
+    getStandings(season),
+    // The table still shows without the form.
+    getTeamForm(season).catch((): TeamForm[] => []),
+  ]);
 
-    return data.tables;
-  } catch (e) {
-    showFailureToast(e);
+  tables.forEach((table) => {
+    table.entries.forEach((entry) => {
+      const form = teamform.find((tf) => tf.id === entry.team.id);
+      if (form) {
+        Object.assign(entry, form);
+      }
+    });
+  });
 
-    return [];
-  }
+  return tables;
 };
 
 export const getMatches = async (
@@ -333,16 +338,13 @@ export const getMatches = async (
     },
   };
 
-  try {
-    const { data }: AxiosResponse<EPLPagination<Fixture>> = await axios(config);
-    const hasMore = data.pagination._next ? true : false;
+  const { data }: AxiosResponse<EPLPagination<Fixture>> = await axios(config);
 
-    return { data: data.data, hasMore, cursor: data.pagination._next };
-  } catch (e) {
-    showFailureToast(e);
-
-    return { data: [], hasMore: false, cursor: null };
-  }
+  return {
+    data: data.data,
+    hasMore: Boolean(data.pagination._next),
+    cursor: data.pagination._next,
+  };
 };
 
 export const getMatch = async (
