@@ -48,6 +48,13 @@ export const KIND_LABEL: Record<RunKind, string> = {
   ask: "Ask",
 };
 
+/** Green while there is room, then yellow and red as a budget nears its limit. */
+export function budgetColor(fraction: number): Color {
+  if (fraction >= 0.9) return Color.Red;
+  if (fraction >= 0.75) return Color.Yellow;
+  return Color.Green;
+}
+
 export function statusColor(status: RunStatus): Color {
   return STATUS_COLOR[status];
 }
@@ -87,6 +94,16 @@ export function formatShortDuration(ms: number): string {
   return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
 
+/** How long ago something happened, coarse enough for a widget: "45s ago", "12m ago", "3h ago", "2d ago". */
+export function formatAgo(ms: number): string {
+  const minutes = Math.floor(Math.max(0, ms) / 60_000);
+  if (minutes < 1) return `${Math.max(0, Math.round(ms / 1000))}s ago`;
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.floor(hours / 24)}d ago`;
+}
+
 export function runDuration(run: RunView, now = Date.now()): number {
   return (run.endedAt?.getTime() ?? now) - run.startedAt.getTime();
 }
@@ -101,6 +118,12 @@ export function runTokens(run: RunView): number {
 export function projectName(run: RunView): string {
   return path.basename(run.meta.cwd);
 }
+
+/**
+ * How long free text may run in a confirmation alert. Raycast's alert does not scroll, so a long objective
+ * would push its buttons off screen.
+ */
+export const ALERT_TEXT_MAX = 240;
 
 export function oneLine(text: string, max = 90): string {
   const flat = text.replace(/\s+/g, " ").trim();

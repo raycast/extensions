@@ -334,10 +334,11 @@ async function checkForAiInPullRequestDiff(
   extensionFolder: string,
   { github, context }: Pick<API, "github" | "context">
 ) {
-  const { data: files } = await github.rest.pulls.listFiles({
+  const files = await github.paginate(github.rest.pulls.listFiles, {
     owner: context.repo.owner,
     repo: context.repo.repo,
     pull_number: context.issue.number,
+    per_page: 100,
   });
 
   let aiFilesOrToolsExist: boolean = false;
@@ -432,10 +433,11 @@ async function checkForDocsInPullRequestDiff(
   { github, context }: Pick<API, "github" | "context">
 ): Promise<boolean> {
   try {
-    const { data: files } = await github.rest.pulls.listFiles({
+    const files = await github.paginate(github.rest.pulls.listFiles, {
       owner: context.repo.owner,
       repo: context.repo.repo,
       pull_number: context.issue.number,
+      per_page: 100,
     });
     return files.some((file) => file.filename.startsWith("docs/"));
   } catch (error) {
@@ -448,10 +450,11 @@ async function getPlatformsFromPullRequestDiff(
   extensionFolder: string,
   { github, context }: Pick<API, "github" | "context">
 ): Promise<string[]> {
-  const { data: files } = await github.rest.pulls.listFiles({
+  const files = await github.paginate(github.rest.pulls.listFiles, {
     owner: context.repo.owner,
     repo: context.repo.repo,
     pull_number: context.issue.number,
+    per_page: 100,
   });
 
   for (const file of files) {

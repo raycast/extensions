@@ -48,7 +48,7 @@ export default function StartGoal() {
           objective,
           tokenBudget,
           ...choice,
-          args: goalArgs({ cwd, objective, tokenBudget, ...choice }),
+          args: goalArgs({ cwd, objective, tokenBudget, ...choice, backgroundWaitMs: settings.backgroundWaitMs }),
         });
         if (!run) return;
         await showToast({ style: Toast.Style.Success, title: "Goal started" });

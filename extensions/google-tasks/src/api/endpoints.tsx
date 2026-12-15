@@ -57,6 +57,7 @@ export async function fetchListPage(
     showHidden: "true",
     maxResults: String(maxResults),
     showCompleted: String(showCompleted),
+    showAssigned: "true",
   });
   if (pageToken) params.append("pageToken", pageToken);
   const json = await request<{ items?: Task[]; nextPageToken?: string }>(
@@ -79,8 +80,18 @@ export async function fetchCompletedPage(
   return { tasks, nextPageToken: token };
 }
 
-export async function deleteTask(tasklist: string, id: string): Promise<void> {
-  await request<void>(`/lists/${tasklist}/tasks/${id}`, { method: "DELETE" });
+export function assertTaskCanBeDeleted(task: Pick<Task, "assignmentInfo">): void {
+  if (task.assignmentInfo != null) {
+    throw new Error("Assigned tasks can't be deleted from Raycast. Open the original task to unassign it there.");
+  }
+}
+
+export async function deleteTask(tasklist: string, task: Pick<Task, "id" | "assignmentInfo">): Promise<void> {
+  assertTaskCanBeDeleted(task);
+  const path = `/lists/${encodeURIComponent(tasklist)}/tasks/${encodeURIComponent(task.id)}`;
+  // Confirm against the current server record before deleting a potentially stale list row.
+  assertTaskCanBeDeleted(await request<Task>(path));
+  await request<void>(path, { method: "DELETE" });
 }
 
 function serializeTaskDueDate<T extends { due?: string | Date | null }>(task: T): T {

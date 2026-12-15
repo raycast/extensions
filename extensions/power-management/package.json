@@ -2,8 +2,11 @@
     "$schema": "https://www.raycast.com/schemas/extension.json",
     "name": "power-management",
     "title": "Power Management",
-    "description": "Turn Low Power Mode on or off on your Mac, view low power mode settings, and see its status in the menu bar, with optional Touch ID authentication.",
-    "icon": "command-icon.png",
+    "platforms": [
+        "macOS"
+    ],
+    "description": "Control Low Power and High Power modes on your Mac and check battery charge, power source, and adapter wattage in the Power Status widget.",
+    "icon": "power-management-icon.png",
     "author": "sasivarnan",
     "contributors": [
         "erics118",
@@ -28,6 +31,12 @@
             "mode": "no-view"
         },
         {
+            "title": "Toggle High Power Mode",
+            "name": "toggle-high-power-mode",
+            "description": "Switch between High Power Mode and Automatic for the current power source.",
+            "mode": "no-view"
+        },
+        {
             "title": "Enable Low Power Mode",
             "name": "enable-low-power-mode",
             "description": "Enable low power mode",
@@ -46,28 +55,106 @@
             "mode": "menu-bar",
             "interval": "10m",
             "preferences": [
-              {
-                "name": "hideIconWhenDisabled",
-                "description": "Hide the icon in the menubar when low power mode is disabled",
-                "type": "checkbox",
-                "label": "Hide icon when disabled",
-                "default": false,
-                "required": false
-              }
+                {
+                    "name": "hideIconWhenDisabled",
+                    "description": "Hide the icon in the menubar when low power mode is disabled",
+                    "type": "checkbox",
+                    "label": "Hide icon when disabled",
+                    "default": false,
+                    "required": false
+                }
             ]
-          }
+        }
+    ],
+    "widgets": [
+        {
+            "name": "low-power-mode",
+            "title": "Power Status",
+            "description": "Show the battery level, power source, and active power mode.",
+            "icon": "power-management-icon.png",
+            "preferences": [
+                {
+                    "name": "clickAction",
+                    "type": "dropdown",
+                    "title": "Click Action",
+                    "description": "Choose what happens when you click the widget or press Enter.",
+                    "required": false,
+                    "default": "toggle-low-power-mode",
+                    "data": [
+                        {
+                            "title": "Toggle Low Power Mode",
+                            "value": "toggle-low-power-mode"
+                        },
+                        {
+                            "title": "Open Low Power Mode Settings",
+                            "value": "low-power-mode-settings"
+                        },
+                        {
+                            "title": "Open macOS Battery Settings",
+                            "value": "macos-battery-settings"
+                        }
+                    ]
+                },
+                {
+                    "name": "refreshInterval",
+                    "type": "dropdown",
+                    "title": "Refresh Interval",
+                    "description": "Choose how often to refresh while the widget is visible.",
+                    "required": false,
+                    "default": "5",
+                    "data": [
+                        {
+                            "title": "5 seconds",
+                            "value": "5"
+                        },
+                        {
+                            "title": "15 seconds",
+                            "value": "15"
+                        },
+                        {
+                            "title": "30 seconds",
+                            "value": "30"
+                        }
+                    ]
+                },
+                {
+                    "name": "showPowerSourceIcon",
+                    "type": "checkbox",
+                    "label": "Show power source icon",
+                    "description": "Show whether the Mac is plugged in or on battery power.",
+                    "required": false,
+                    "default": true
+                },
+                {
+                    "name": "showPowerMode",
+                    "type": "checkbox",
+                    "label": "Show active power mode",
+                    "description": "Show Automatic, Low Power, or High Power.",
+                    "required": false,
+                    "default": true
+                },
+                {
+                    "name": "showAdapterWattage",
+                    "type": "checkbox",
+                    "label": "Show adapter wattage",
+                    "description": "Show the connected adapter wattage when macOS reports it.",
+                    "required": false,
+                    "default": true
+                }
+            ]
+        }
     ],
     "dependencies": {
-        "@raycast/api": "^1.67.1",
+        "@raycast/api": "^2.16.0",
         "@raycast/utils": "^1.12.4"
     },
     "devDependencies": {
         "@raycast/eslint-config": "^1.0.8",
-        "@types/node": "20.11.17",
-        "@types/react": "18.2.55",
+        "@types/node": "26.6.5",
+        "@types/react": "19.3.0",
         "eslint": "^8.56.0",
         "prettier": "^3.2.5",
-        "typescript": "^5.3.3"
+        "typescript": "^5.9.3"
     },
     "scripts": {
         "build": "ray build -e dist",

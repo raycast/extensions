@@ -27,6 +27,7 @@ import {
 } from "../scripts/summary-models.mjs";
 import { DEFAULT_SUMMARY_MODEL, getAIConfigForStyle, SUMMARY_MODELS } from "../src/config/ai";
 import { judgeMarkdown, loadArticleFromUrl, loadArticleViaPaywallHopper } from "../src/utils/article-loader";
+import { urlsMatch } from "../src/utils/browser-extension";
 import { findPayloadArticles } from "../src/utils/data-payload";
 import {
   BINGBOT_USER_AGENT,
@@ -1598,11 +1599,98 @@ describe("Nuxt data payload", () => {
       assert.equal(result.article.recoveredFromPayload, true);
     },
   );
+
+  it("keeps a WSJ body in div.paywall and drops the author module", () => {
+    const body = Array.from(
+      { length: 12 },
+      (_, i) => `<p data-type="paragraph">Gated body paragraph ${i} carries enough words to read as article prose.</p>`,
+    ).join("");
+    const html = `<!doctype html><html><head><title>A WSJ Story</title></head><body>
+      <main><div class="article-container"><article><div class="crawler">
+        <h1>A WSJ Story</h1>
+        <section><p data-type="paragraph">The opening paragraph sits outside the paywall wrapper on its own.</p></section>
+        <div class="paywall">${body}</div>
+        <div data-testid="author-module-wrapper"><div data-testid="author-module-bio"><p>${"Example Writer covers media for the paper. ".repeat(12)}</p></div></div>
+      </div></article></div></main>
+      <script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ blob: "x".repeat(20000) })}</script>
+    </body></html>`;
+    const result = parseArticle(html, "https://www.wsj.com/business/media/a-wsj-story-00000000");
+    assert.ok(result.success);
+    assert.match(result.article.textContent, /Gated body paragraph 11/, "the paywall-wrapped body was stripped");
+    assert.doesNotMatch(result.article.textContent, /Example Writer covers media/, "the author bio leaked in");
+  });
+
+  it("still strips a signed-out WSJ div.paywall that holds only the gate", () => {
+    const teaser = Array.from(
+      { length: 10 },
+      (_, i) =>
+        `<p data-type="paragraph">Teaser paragraph ${i} carries enough words to read as article prose, and then some more of them, so the page counts as readable.</p>`,
+    ).join("");
+    const html = `<!doctype html><html><head><title>A WSJ Story</title></head><body>
+      <main><div class="article-container"><article><div class="crawler">
+        <h1>A WSJ Story</h1>
+        <section>${teaser}</section>
+        <div class="paywall"><p>Subscribe to read the rest of this article. Already a subscriber? Sign in.</p></div>
+      </div></article></div></main>
+      <script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ blob: "x".repeat(20000) })}</script>
+    </body></html>`;
+    const result = parseArticle(html, "https://www.wsj.com/business/media/a-wsj-story-00000000");
+    assert.ok(result.success);
+    assert.match(result.article.textContent, /Teaser paragraph 9/);
+    assert.doesNotMatch(result.article.textContent, /Subscribe to read the rest/, "the gate text leaked in");
+  });
+
+  it(
+    "reads the real WSJ tab capture as the article, not the author's bio card",
+    { skip: !hasPrivateFixture("wsj-newsletter.html") && "no private corpus" },
+    () => {
+      const html = loadPrivateFixture("wsj-newsletter.html");
+      const result = parseArticle(html, "https://www.wsj.com/business/media/a-wsj-story-00000000");
+      assert.ok(result.success);
+
+      // Find the body and the bio by their markup, so the test quotes no article text.
+      const { document } = parseHTML(html);
+      const opening = (sel: string) => (document.querySelector(sel)?.textContent ?? "").trim().slice(0, 60);
+      const gated = [...document.querySelectorAll('.paywall p[data-type="paragraph"]')];
+      assert.ok(gated.length > 10, `the capture has only ${gated.length} gated paragraphs`);
+      const lastParagraph = (gated.at(-1)?.textContent ?? "").trim().slice(0, 60);
+      const bio = opening('[data-testid="author-module-bio"] p');
+      assert.ok(lastParagraph && bio, "the capture lacks the gated body or the author bio");
+
+      assert.ok(result.article.textContent.includes(lastParagraph), "the last gated paragraph is missing");
+      assert.ok(!result.article.textContent.includes(bio), "the author bio leaked in");
+    },
+  );
 });
 
 function isRecordLike(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
+
+describe("urlsMatch", () => {
+  const article = "https://www.example.com/business/a-story-00000000";
+
+  it("ignores tracking parameters a share link adds", () => {
+    assert.ok(urlsMatch(`${article}?st=AbCdEf`, `${article}?st=AbCdEf&reflink=desktopwebshare_permalink`));
+    assert.ok(urlsMatch(`${article}?utm_source=x&utm_medium=social`, article));
+    assert.ok(urlsMatch(`${article}?fbclid=abc123`, `${article}?gclid=def456`));
+  });
+
+  it("ignores the fragment", () => {
+    assert.ok(urlsMatch(`${article}#comments_sector`, article));
+  });
+
+  it("ignores query parameter order", () => {
+    assert.ok(urlsMatch(`${article}?a=1&b=2`, `${article}?b=2&a=1`));
+  });
+
+  it("still tells apart URLs whose meaningful parameters differ", () => {
+    assert.ok(!urlsMatch("https://www.example.com/watch?v=one", "https://www.example.com/watch?v=two"));
+    assert.ok(!urlsMatch(`${article}?page=2`, article));
+    assert.ok(!urlsMatch(`${article}?q=%E9`, `${article}?q=%F6`), "non-UTF-8 octets collapsed into one value");
+    assert.ok(!urlsMatch(`${article}?a=2&a=1`, `${article}?a=1&a=2`), "repeated parameters reordered");
+  });
+});
 
 describe("runExclusive", () => {
   it("ignores a second run while the first is in flight, and releases the lock however it ends", async () => {

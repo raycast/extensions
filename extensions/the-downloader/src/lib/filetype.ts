@@ -1,6 +1,6 @@
 import { SourceType, Video } from "../types.js";
 import { ToolId } from "./tools.js";
-import { needsJsRuntime } from "./detect.js";
+import { galleryMayHaveVideo, needsJsRuntime } from "./detect.js";
 
 /** What the user wants out of a URL — the Download form's second field. */
 export type Filetype = "image" | "video" | "audio" | "transcript" | "website";
@@ -47,10 +47,10 @@ export function resolveTool(source: SourceType, filetype: Filetype): ToolId {
 
 /**
  * Per-source capability list: the filetypes that make sense for a detected
- * source. This is the single source of truth the form uses to decide which
- * Filetype options to even show — so a Pinterest (gallery) link only offers
- * Image, never Video/Audio/Transcript (which would hand an image URL to yt-dlp
- * and fail with "No video formats found"). `website` (monolith) is reserved for
+ * source, before the form's yt-dlp probe adds or removes any. A gallery link
+ * starts on Image only: handing a photo to yt-dlp fails with "No video formats
+ * found", so Video and Audio come only once the probe found a video there
+ * (see `probedFiletypes`). `website` (monolith) is reserved for
  * unrecognized sites, matching detectSource's webpage fall-through; those also
  * offer Video and Audio, since yt-dlp supports many sites beyond the allowlist.
  */
@@ -71,9 +71,29 @@ export type LinkProbe = { kind: "media"; video: Video } | { kind: "no-media" };
 /** A filetype the source usually offers but this link can't give, and why. */
 export type UnavailableFiletype = { filetype: Filetype; reason: string };
 
-/** True when some of the source's filetypes run yt-dlp, so probing the link with it tells what's possible. */
-export function probesWithYtdlp(source: SourceType): boolean {
+/**
+ * True when probing the link with yt-dlp tells what's possible: some of the
+ * source's filetypes run yt-dlp, or it's a gallery link on a site where
+ * yt-dlp can find a video (`url` is needed for that one).
+ */
+export function probesWithYtdlp(source: SourceType, url = ""): boolean {
+  if (source === "gallery") return galleryMayHaveVideo(url);
   return supportedFiletypes(source).some((ft) => resolveTool(source, ft) === "yt-dlp");
+}
+
+/** Formats that are a picture, whatever codec the extractor gave them. */
+const IMAGE_EXT = /^(?:jpe?g|png|gif|webp|avif|heic|bmp)$/i;
+
+/**
+ * One video with a moving picture: what a gallery link must turn out to be
+ * before Video is offered for it. An album or carousel (a playlist), a photo,
+ * or sound alone stays with gallery-dl.
+ */
+export function isSingleVideo(video: Video): boolean {
+  if (video.playlist_index != null) return false;
+  return (video.formats ?? []).some(
+    (f) => f.vcodec !== "none" && f.video_ext !== "none" && !IMAGE_EXT.test(f.ext ?? ""),
+  );
 }
 
 /**
@@ -103,13 +123,22 @@ function mediaGaps(video: Video): Partial<Record<Filetype, string>> {
  * (a webpage with a video with captions also offers Image and Transcript). A
  * page with no media can still be saved as a webpage, whatever the site.
  * Without a probe, or if nothing would be left, the source's own list stands.
+ * A gallery link gains Video and Audio (yt-dlp) next to Image (gallery-dl)
+ * only when the probe found one video; otherwise it stays Image only.
  */
 export function probedFiletypes(
   source: SourceType,
   probe: LinkProbe | undefined,
 ): { options: Filetype[]; unavailable: UnavailableFiletype[] } {
   const base = supportedFiletypes(source);
-  if (!probe || !probesWithYtdlp(source)) return { options: base, unavailable: [] };
+  const keep = { options: base, unavailable: [] };
+  if (!probe) return keep;
+  if (source === "gallery") {
+    // An album, a photo or no media leaves Image alone (never Website).
+    if (probe.kind !== "media" || !isSingleVideo(probe.video)) return keep;
+  } else if (!probesWithYtdlp(source)) {
+    return keep;
+  }
   const usesYtdlp = (ft: Filetype) => resolveTool(source, ft) === "yt-dlp";
   const unavailable: UnavailableFiletype[] = [];
   let candidates: Filetype[];
@@ -121,7 +150,8 @@ export function probedFiletypes(
   } else {
     const gaps = mediaGaps(probe.video);
     candidates = FILETYPES.filter((ft) => base.includes(ft) || usesYtdlp(ft)).filter((ft) => {
-      const reason = gaps[ft];
+      // Only yt-dlp's filetypes depend on what it found: a gallery's Image is gallery-dl's.
+      const reason = usesYtdlp(ft) ? gaps[ft] : undefined;
       if (!reason) return true;
       if (base.includes(ft)) unavailable.push({ filetype: ft, reason });
       return false;
@@ -129,6 +159,12 @@ export function probedFiletypes(
   }
   const options = FILETYPES.filter((ft) => candidates.includes(ft));
   return options.length > 0 ? { options, unavailable } : { options: base, unavailable: [] };
+}
+
+/** The filetype to preselect for the link's options: a gallery link with a video starts on Video (or Audio). */
+export function probedDefaultFiletype(source: SourceType, options: Filetype[], audioPreferred: boolean): Filetype {
+  if (source === "gallery" && options.includes("video")) return defaultFiletype("video", audioPreferred);
+  return defaultFiletype(source, audioPreferred);
 }
 
 /** The filetype to show: the user's pick when the link offers it, else the source default, else the first option. */
@@ -150,7 +186,7 @@ export function clampFiletype(source: SourceType, current: Filetype, audioPrefer
 export function filetypeGuidance(source: SourceType): string {
   switch (source) {
     case "gallery":
-      return "Image gallery — only Image is available; gallery-dl downloads every image. Video, audio, and transcript aren't offered for this site.";
+      return "Image gallery — Image downloads every image with gallery-dl. Video and Audio are offered when yt-dlp finds a video at the link.";
     case "webpage":
       return "Not a known media site — it will be saved as a webpage with monolith. If it hosts a video, choose Video or Audio to try yt-dlp.";
     case "video":
