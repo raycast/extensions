@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Publora MCP Server] - {PR_MERGE_DATE}
+## [Add Publora MCP Server] - 2026-12-15
 
 - Add Publora to the official registry: draft, schedule and publish social posts to LinkedIn, X, Instagram, Threads, TikTok, YouTube, Facebook, Bluesky, Mastodon and Telegram, with media uploads and post analytics. Hosted Streamable HTTP server at `https://mcp.publora.com/mcp` with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
