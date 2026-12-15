@@ -1,5 +1,10 @@
 # iPF OS Changelog
 
+## [Lunch and assigned ticket widgets] - 2026-12-10
+
+- Add a Lunch & Meal Plan widget that opens My Meals or the weekly planner.
+- Add an Assigned Tickets widget with direct ticket links, overdue indicators, and optional ticket titles.
+
 ## [Appearance and ticket feedback] - 2026-12-09
 
 - Add separate iPF OS icons for light and dark themes.

@@ -1,5 +1,5 @@
-import { nohead, scheduleOf } from "../lib/nohead"
-import { collectionsOf, recordSummary, signIn } from "../lib/tools"
+import { listCollections, nohead, scheduleOf } from "../lib/nohead"
+import { recordSummary, signIn } from "../lib/tools"
 
 type Input = {
   /** The project's ID, from get-projects. */
@@ -19,7 +19,7 @@ export default async function tool(input: Input) {
     nohead(input.projectId).records.get(input.recordId, {
       rich_text: "markdown",
     }),
-    collectionsOf(input.projectId),
+    listCollections(input.projectId),
     // The record without it, if it can't be read, saying so.
     scheduleOf(input.projectId, input.recordId).catch(() => "unknown" as const),
   ])

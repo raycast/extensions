@@ -13,9 +13,11 @@
   ],
   "contributors": [
     "danpalmer",
-    "j3lte",
     "zhangjiepro",
     "moonkyu_song"
+  ],
+  "pastContributors": [
+    "j3lte"
   ],
   "commands": [
     {

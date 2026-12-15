@@ -6,9 +6,11 @@
   "icon": "tinypng-icon.png",
   "author": "kawamataryo",
   "contributors": [
-    "j3lte",
     "thuggyduck",
     "muhammadrizo"
+  ],
+  "pastContributors": [
+    "j3lte"
   ],
   "categories": [
     "Developer Tools"

@@ -6,9 +6,11 @@
   "icon": "command-icon.png",
   "author": "yz3440",
   "contributors": [
-    "j3lte",
     "xmok",
     "ivanbeldad"
+  ],
+  "pastContributors": [
+    "j3lte"
   ],
   "categories": [
     "Web"

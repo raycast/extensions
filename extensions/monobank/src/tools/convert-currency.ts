@@ -1,6 +1,6 @@
 import { roundAmount, toLocalIso } from "../services/format";
 import { loadRates } from "../services/rates";
-import { convertAmount } from "../utils/rates";
+import { convertAmount, formatRate } from "../utils/rates";
 
 type Input = {
   /** The amount to convert, in the `from` currency. A positive number, e.g. 500. */
@@ -52,7 +52,7 @@ export default async function tool(input: Input) {
     amount: roundAmount(stepAmount, conversion.from),
     result: roundAmount(stepResult, conversion.to),
     rateType: conversion.rateType.toLowerCase(),
-    quote: `1 ${rate.currencyA.code} = ${conversion.rate} ${rate.currencyB.code}`,
+    quote: `1 ${rate.currencyA.code} = ${formatRate(conversion.rate)} ${rate.currencyB.code}`,
     ratesDate: toLocalIso(rate.date),
   }));
 

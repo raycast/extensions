@@ -89,6 +89,14 @@
       "mode": "menu-bar"
     }
   ],
+  "widgets": [
+    {
+      "name": "modified-tweaks",
+      "title": "Modified Tweaks",
+      "description": "The macOS settings you changed from their defaults, switched or reset right from Root Search",
+      "interval": "1h"
+    }
+  ],
   "tools": [
     {
       "name": "search-tweaks",
@@ -112,13 +120,13 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.1.0",
+    "@raycast/api": "^2.16.1",
     "@raycast/utils": "^2.3.0"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.1.1",
     "@types/node": "^25.6.0",
-    "@types/react": "19.2.14",
+    "@types/react": "19.3.0",
     "eslint": "^10.3.0",
     "prettier": "^3.8.3",
     "typescript": "^6.0.3"

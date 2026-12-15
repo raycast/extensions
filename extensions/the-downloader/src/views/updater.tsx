@@ -3,7 +3,7 @@ import { Action, ActionPanel, Clipboard, Color, Icon, Image, Keyboard, List, Toa
 import { execa } from "execa";
 import { getHomebrewPath, getWingetPath, isMac, isWindows } from "../utils.js";
 import { friendlyNameFor, HOMEBREW_FORMULAE, toolInfoFor, WINGET_PACKAGES } from "../lib/tools.js";
-import { checkOutdated, errorMessageOf, upgrade } from "../lib/package-manager.js";
+import { CHECK_TIMEOUT_MS, checkOutdated, errorMessageOf, upgrade } from "../lib/package-manager.js";
 import { isWingetNotInstalled, wingetRow } from "../lib/winget.js";
 import { clearToolCheckCache } from "../lib/tool-updates.js";
 import { displayVersion, PackageIssue, ToolStatus, toolStatus, versionReport } from "../lib/tool-status.js";
@@ -273,7 +273,12 @@ async function getVersions(): Promise<{ versions: Record<string, string>; issues
         try {
           // winget exits non-zero for a package that isn't installed — that's an
           // answer, not a failed check, so read the exit code instead of throwing.
-          const { stdout, exitCode } = await execa(wingetPath, ["list", "--id", pkg, "--exact"], { reject: false });
+          const { stdout, exitCode, failed, shortMessage } = await execa(
+            wingetPath,
+            ["list", "--id", pkg, "--exact", "--disable-interactivity"],
+            { reject: false, timeout: CHECK_TIMEOUT_MS, stdin: "ignore" },
+          );
+          if (failed && exitCode === undefined) throw new Error(shortMessage);
           const row = wingetRow(stdout, pkg);
           if (isWingetNotInstalled(exitCode)) {
             versions[pkg] = "not installed";

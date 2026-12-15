@@ -1,6 +1,6 @@
 /**
  * Quitting apps and processes from the list views. Every action asks for
- * confirmation first and reports the outcome in a toast.
+ * confirmation first and reports the outcome in a toast
  */
 
 import { Alert, confirmAlert, Icon, showToast, Toast } from "@raycast/api";
@@ -8,7 +8,7 @@ import { runAppleScript, showFailureToast } from "@raycast/utils";
 import { AppGroup } from "../data/types";
 
 // The bundle id is passed in as an argument (argv), never pasted into the script
-// text, so an unusual id from the database can only ever be treated as data.
+// text, so an unusual id from the database can only ever be treated as data
 const QUIT_APP_SCRIPT = `
 on run argv
   tell application id (item 1 of argv) to quit
@@ -17,7 +17,7 @@ end run
 
 /**
  * Sends a signal to each PID. Returns how many macOS refused, which happens when
- * the process belongs to another user or the system, or has already exited.
+ * the process belongs to another user or the system, or has already exited
  */
 function sendSignal(pids: number[], signal: "SIGTERM" | "SIGKILL"): number {
   let refused = 0;
@@ -41,7 +41,7 @@ function describeRefusal(refused: number, total: number): string {
 /**
  * Asks an application to quit the way the Dock does. With a bundle id we go
  * through AppleScript so the app can prompt to save; otherwise we send SIGTERM
- * to its main process.
+ * to its main process
  */
 export async function quitApp(group: AppGroup): Promise<void> {
   const confirmed = await confirmAlert({
@@ -71,7 +71,7 @@ export async function quitApp(group: AppGroup): Promise<void> {
 
 /**
  * Kills every live process in the group immediately. Unsaved work is lost,
- * which the confirmation says plainly.
+ * which the confirmation says plainly
  */
 export async function forceQuitApp(group: AppGroup): Promise<void> {
   const count = group.pids.length;
@@ -94,7 +94,7 @@ export async function forceQuitApp(group: AppGroup): Promise<void> {
 }
 
 /**
- * Quits one process by PID: SIGTERM asks it to stop, SIGKILL (force) stops it at once.
+ * Quits one process by PID: SIGTERM asks it to stop, SIGKILL (force) stops it at once
  */
 export async function killProcess(pid: number, name: string, force: boolean): Promise<void> {
   const verb = force ? "Force Quit" : "Quit";

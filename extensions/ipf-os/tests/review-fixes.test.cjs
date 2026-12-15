@@ -816,7 +816,10 @@ test("empty and error views clear status/type while retaining scope and search",
   }
 });
 
-function authFixture(tokens, expired = false) {
+function authFixture(tokens, expired = false, { onRefresh, onAuthorize } = {}) {
+  const errors = load("src/lib/api/errors.ts", {});
+  let revision;
+  let lock = Promise.resolve();
   let stored = {
     accessToken: "cached-access",
     refreshToken: "cached-refresh",
@@ -851,11 +854,13 @@ function authFixture(tokens, expired = false) {
     }
     async authorize() {
       calls.connect++;
+      await onAuthorize?.();
       return { authorizationCode: "code" };
     }
   }
   const { BrowserHandoffAuthProvider } = load("src/lib/auth/browser-handoff.ts", {
     "@raycast/api": { OAuth: { PKCEClient: Client, RedirectMethod: { Web: "web" } } },
+    "../api/errors": errors,
     "../config": { getApiBaseUrl: () => "https://api.example.com/api/v1", getWebAppUrl: () => "https://example.com" },
     "../meals/status": {
       refreshMealsStatus: async () => {
@@ -866,12 +871,26 @@ function authFixture(tokens, expired = false) {
     },
     "./token-client": {
       postForTokens: async (endpoint, payload) => {
-        if (endpoint === "/auth/refresh") calls.refresh++;
+        if (endpoint === "/auth/refresh") {
+          calls.refresh++;
+          await onRefresh?.();
+        }
         if (endpoint === "/auth/device/token") calls.exchange = payload;
         return renewed;
       },
     },
+    "./session-lock": {
+      withSessionLock: (run) => {
+        const next = lock.then(run);
+        lock = next.catch(() => undefined);
+        return next;
+      },
+    },
     "./token-store": {
+      getSessionRevision: async () => revision,
+      advanceSessionRevision: async () => {
+        revision = "signed-out";
+      },
       clearSession: async () => {
         calls.clear++;
         stored = undefined;
@@ -882,13 +901,14 @@ function authFixture(tokens, expired = false) {
       },
       isAccessTokenExpired: (value) => Date.parse(value.accessTokenExpiresAt) <= reference,
       isRefreshTokenExpired: (value) => Date.parse(value.refreshTokenExpiresAt) <= reference,
-      expireAccessToken: async () => {
-        stored.accessTokenExpiresAt = new Date(0).toISOString();
+      expireAccessToken: async (expected) => {
+        if (stored?.accessToken === expected) stored.accessTokenExpiresAt = new Date(0).toISOString();
       },
     },
   });
   return {
     provider: new BrowserHandoffAuthProvider(),
+    otherProvider: new BrowserHandoffAuthProvider(),
     calls,
     getStored: () => stored,
     logout: () => {
@@ -934,10 +954,59 @@ test("OAuth token presence preserves reuse and refresh; interactive logout requi
   assert.equal(loggedOut.calls.refresh, 0);
   assert.equal(loggedOut.calls.redirectMethod, "web");
   assert.equal(loggedOut.calls.authorizationRequest.endpoint, "https://example.com/connect/raycast");
-  assert.deepEqual({ ...loggedOut.calls.authorizationRequest.extraParameters }, { api_origin: "https://api.example.com" });
-  assert.deepEqual({ ...loggedOut.calls.exchange }, {
-    code: "code",
-    codeVerifier: "verifier",
-    redirectUri: "https://raycast.com/redirect?packageName=ipf-os",
+  assert.deepEqual(
+    { ...loggedOut.calls.authorizationRequest.extraParameters },
+    { api_origin: "https://api.example.com" },
+  );
+  assert.deepEqual(
+    { ...loggedOut.calls.exchange },
+    {
+      code: "code",
+      codeVerifier: "verifier",
+      redirectUri: "https://raycast.com/redirect?packageName=ipf-os",
+    },
+  );
+});
+
+test("independent entries reuse one refresh and a stale 401 leaves the new token valid", async () => {
+  const fixture = authFixture({ accessToken: "oauth-access" }, true);
+  const [widget, command] = await Promise.all([
+    fixture.provider.getCachedSession(),
+    fixture.otherProvider.getSession(),
+  ]);
+  assert.equal(widget.accessToken, "new-access");
+  assert.equal(command.accessToken, "new-access");
+  assert.equal(fixture.calls.refresh, 1);
+  await fixture.otherProvider.invalidateAccessToken("cached-access");
+  assert.equal((await fixture.provider.getCachedSession()).accessToken, "new-access");
+  assert.equal(fixture.calls.refresh, 1);
+});
+
+test("a native OAuth logout while a refresh is running does not restore the session", async () => {
+  const fixture = authFixture({ accessToken: "oauth-access" }, true, { onRefresh: () => fixture.logout() });
+  assert.equal(await fixture.provider.getCachedSession(), undefined);
+  assert.equal(fixture.getStored(), undefined);
+  assert.equal(await fixture.otherProvider.getCachedSession(), undefined);
+  assert.equal(fixture.calls.refresh, 1);
+});
+
+test("sign-out invalidates an authorization already open in another command", async () => {
+  let completeAuthorization;
+  let showAuthorization;
+  const ready = new Promise((resolve) => {
+    showAuthorization = resolve;
   });
+  const fixture = authFixture(undefined, false, {
+    onAuthorize: () =>
+      new Promise((resolve) => {
+        completeAuthorization = resolve;
+        showAuthorization();
+      }),
+  });
+  const authentication = fixture.provider.getSession();
+  await ready;
+  await fixture.otherProvider.signOut();
+  completeAuthorization();
+  await assert.rejects(authentication, /session ended during sign-in/);
+  assert.equal(await fixture.provider.getCachedSession(), undefined);
 });
