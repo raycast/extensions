@@ -36,6 +36,15 @@ export function extractVideoId(url: string): string | null {
 // Cache for yt-dlp path to avoid repeated filesystem checks
 let cachedYtDlpPath: string | null = null;
 
+function isExecutableFile(filePath: string): boolean {
+  try {
+    fsSync.accessSync(filePath, fsSync.constants.X_OK);
+    return fsSync.statSync(filePath).isFile();
+  } catch {
+    return false;
+  }
+}
+
 // Helper to find yt-dlp: preference, env var, common install paths, then PATH
 export function resolveYtDlpPath(): string {
   // Return cached path if available
@@ -44,13 +53,12 @@ export function resolveYtDlpPath(): string {
   }
 
   // 1. Check the extension preference
-  const preferencePath = getPreferenceValues<{ ytDlpPath?: string }>().ytDlpPath?.trim();
+  const preferencePath = getPreferenceValues<Preferences>().ytDlpPath?.trim();
   if (preferencePath) {
-    const expandedPath = preferencePath.replace(/^~(?=$|\/|\\)/, os.homedir());
-    if (!fsSync.existsSync(expandedPath)) {
-      throw new Error(`No file at the yt-dlp path set in the extension preferences: ${expandedPath}`);
+    if (!isExecutableFile(preferencePath)) {
+      throw new Error(`The yt-dlp Path preference is not an executable file: ${preferencePath}`);
     }
-    cachedYtDlpPath = expandedPath;
+    cachedYtDlpPath = preferencePath;
     return cachedYtDlpPath;
   }
 

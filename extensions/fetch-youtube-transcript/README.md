@@ -69,7 +69,7 @@ Worth knowing:
 
 **"yt-dlp executable not found"**
 
-The extension looks for `yt-dlp` in the usual Homebrew, MacPorts and `~/.local/bin` locations and on your `PATH`. If you installed it somewhere else, enter the full path in the **yt-dlp Path** extension preference. You can find that path with:
+The extension looks for `yt-dlp` in the usual Homebrew, MacPorts and `~/.local/bin` locations and on your `PATH`. If you installed it somewhere else, select it in the **yt-dlp Path** extension preference. You can find that path with:
 
 ```bash
 which yt-dlp
