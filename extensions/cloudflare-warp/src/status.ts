@@ -1,5 +1,5 @@
 import { Color, getPreferenceValues, Icon } from "@raycast/api";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { usePromise } from "@raycast/utils";
 import { getWarpStatus, json, runCli } from "./lib";
 import { connectionMode } from "./modes";
 import { parseTrace } from "./parse";
@@ -99,28 +99,17 @@ async function snapshot(details: boolean) {
 }
 
 export function useStatus(details = false) {
-  const [data, setData] = useState<{ status: string; rows: Row[]; mode?: ReturnType<typeof connectionMode> }>({
-    status: "Loading",
-    rows: [],
-  });
-  const [loading, setLoading] = useState(true);
-  const sequence = useRef(0);
-  const refresh = useCallback(async () => {
-    const id = ++sequence.current;
-    setLoading(true);
-    try {
-      const next = await snapshot(details);
-      if (id === sequence.current) setData(next);
-    } catch (error) {
-      if (id === sequence.current)
-        setData({ status: "Unavailable", rows: [{ section: "Connection", label: "Error", value: String(error) }] });
-    } finally {
-      if (id === sequence.current) setLoading(false);
-    }
-  }, [details]);
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
+  const { data: result, error, isLoading: loading, revalidate } = usePromise(snapshot, [details]);
+  const data = error
+    ? {
+        status: "Unavailable",
+        rows: [{ section: "Connection", label: "Error", value: error.message }],
+        mode: undefined,
+      }
+    : (result ?? { status: "Loading", rows: [], mode: undefined });
+  const refresh = async () => {
+    await revalidate();
+  };
   let tintColor: Color.ColorLike = Color.Orange;
   if (data.status === "Connected") tintColor = data.mode?.color ?? Color.PrimaryText;
   if (data.status === "Disconnected") tintColor = Color.SecondaryText;

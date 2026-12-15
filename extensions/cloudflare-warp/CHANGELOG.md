@@ -1,6 +1,6 @@
 # Cloudflare WARP Changelog
 
-## [PR_MERGE_DATE] - 2026-12-15
+## [Expand WARP Controls] - {PR_MERGE_DATE}
 
 - Add a menu bar with connection controls and copyable network details.
 - Show local and public IPs, DNS, Cloudflare trace, settings, and tunnel statistics.

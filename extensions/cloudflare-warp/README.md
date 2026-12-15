@@ -25,7 +25,3 @@ The runner allows two minutes and up to 8 MiB per output stream. Use **Copy Comm
 ## Privacy
 
 Opening or refreshing **Show WARP Status** requests [Cloudflare trace](https://www.cloudflare.com/cdn-cgi/trace) to show the public IP and route seen by Cloudflare for that request. This can differ from the client's connection state with split tunneling or proxy mode. Disable **Public IP** in preferences to skip the lookup. Background menu bar refreshes only query the local CLI.
-
-## Development
-
-Use `npm ci` and `npm run dev` to load the extension. Run `npm run build`, `npm run lint`, and `node --test tests/*.test.mjs` (Node 24).

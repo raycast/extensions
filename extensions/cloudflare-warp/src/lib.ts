@@ -1,4 +1,5 @@
-import { environment, getPreferenceValues, launchCommand, LaunchType, showHUD, showToast, Toast } from "@raycast/api";
+import { environment, getPreferenceValues, launchCommand, LaunchType, showHUD } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { execFile } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
@@ -93,11 +94,11 @@ export async function requestConnection(action?: "connect" | "disconnect") {
       if (await waitForStatus(target)) message = target;
     }
   } catch (error) {
-    await showToast({ style: Toast.Style.Failure, title: "WARP connection request failed", message: String(error) });
+    await showFailureToast(error, { title: "WARP connection request failed" });
     return;
   }
   const refreshed = await refreshMenu();
-  if (!refreshed && action === "connect") {
+  if (!refreshed) {
     message += " · Check WARP Menu Bar in Raycast Settings → Extensions";
   }
   await showHUD(message);
@@ -113,19 +114,14 @@ export async function getMDMProfiles() {
 }
 
 async function runCommandWithReconnect(...args: string[]) {
+  const { status } = await getWarpStatus();
+  if (status !== "Connected" && status !== "Disconnected") throw new Error(`Cannot switch while WARP is ${status}`);
+  const reconnect = status === "Connected";
+  if (reconnect) await change("disconnect");
   try {
-    const { status } = await getWarpStatus();
-    if (status !== "Connected" && status !== "Disconnected") return false;
-    const reconnect = status === "Connected";
-    if (reconnect) await change("disconnect");
-    try {
-      await change(...args);
-    } finally {
-      if (reconnect) await change("connect");
-    }
-    return true;
-  } catch {
-    return false;
+    await change(...args);
+  } finally {
+    if (reconnect) await change("connect");
   }
 }
 

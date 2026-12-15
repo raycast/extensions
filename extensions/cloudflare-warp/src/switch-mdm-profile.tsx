@@ -1,5 +1,6 @@
-import { Action, ActionPanel, List, PopToRootType, Toast, showHUD, showToast } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { Action, ActionPanel, List, PopToRootType, showHUD } from "@raycast/api";
+import { usePromise, showFailureToast } from "@raycast/utils";
+import { LoadError } from "./load-error";
 import { getMDMProfiles, setMDMProfile } from "./lib";
 
 const ListItem = ({
@@ -32,36 +33,22 @@ const ListItem = ({
 };
 
 const onSwitchProfile = async (profile: string) => {
-  const result = await setMDMProfile(profile);
-  await (result
-    ? showHUD("Switched MDM Profile", {
-        clearRootSearch: true,
-        popToRootType: PopToRootType.Immediate,
-      })
-    : showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to switch MDM Profile",
-      }));
+  try {
+    await setMDMProfile(profile);
+    await showHUD("Switched MDM Profile", {
+      clearRootSearch: true,
+      popToRootType: PopToRootType.Immediate,
+    });
+  } catch (error) {
+    await showFailureToast(error, { title: "Failed to switch MDM Profile" });
+  }
 };
 
 export default () => {
-  const [isLoading, setIsLoading] = useState(true);
-  const [availableProfiles, setAvailableProfiles] = useState<string[]>([]);
-  const [activeProfile, setActiveProfile] = useState<string>("");
-
-  useEffect(() => {
-    setIsLoading(true);
-    getMDMProfiles()
-      .then((res) => {
-        setAvailableProfiles(res.available);
-        setActiveProfile(res.active);
-      })
-      .catch((error) =>
-        showToast({ style: Toast.Style.Failure, title: "Unable to load WARP configuration", message: String(error) }),
-      )
-      .finally(() => setIsLoading(false));
-  }, []);
-
+  const title = "Unable to load MDM Profiles";
+  const { data, error, isLoading, revalidate } = usePromise(getMDMProfiles, [], { failureToastOptions: { title } });
+  if (error) return <LoadError title={title} error={error} retry={revalidate} />;
+  const { available: availableProfiles = [], active: activeProfile = "" } = data ?? {};
   if (!isLoading && availableProfiles.length === 0) {
     return (
       <List searchBarPlaceholder="Search Profiles" isLoading={isLoading}>

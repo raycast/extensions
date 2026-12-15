@@ -12,7 +12,13 @@ import { change, requestConnection } from "./lib";
 import { connectionAction } from "./parse";
 import { useStatus } from "./status";
 
-const launch = (name: string) => launchCommand({ name, type: LaunchType.UserInitiated });
+async function launch(name: string) {
+  try {
+    await launchCommand({ name, type: LaunchType.UserInitiated });
+  } catch (error) {
+    await showHUD(`Cannot open command · ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
 
 export default function Menu() {
   const { status, mode, rows, icon, loading, refresh } = useStatus();

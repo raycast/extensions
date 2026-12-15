@@ -8,12 +8,13 @@ import {
   Form,
   Icon,
   List,
-  openExtensionPreferences,
   showToast,
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { LoadError } from "./load-error";
 import { cliPath, runCli } from "./lib";
 import { argumentsFrom, subcommands } from "./parse";
 
@@ -61,15 +62,10 @@ function Run({ path, help }: { path: string[]; help: string }) {
         }))
       )
         return;
-      let text;
-      try {
-        text = (await runCli(argv, 120_000)) || "Command completed.";
-      } catch (error) {
-        text = String(error);
-      }
+      const text = (await runCli(argv, 120_000)) || "Command completed.";
       push(<Output title={title} text={text} />);
     } catch (error) {
-      await showToast({ style: Toast.Style.Failure, title: "Cannot run command", message: String(error) });
+      await showFailureToast(error, { title: "Cannot run command" });
     } finally {
       setBusy(false);
     }
@@ -103,33 +99,21 @@ function Run({ path, help }: { path: string[]; help: string }) {
 
 const root: string[] = [];
 function Commands({ path }: { path: string[] }) {
-  const [help, setHelp] = useState("");
-  const [error, setError] = useState("");
   const title = ["warp-cli", ...path].join(" ");
-  useEffect(() => {
-    runCli([...path, "--help"])
-      .then(setHelp)
-      .catch((error) => setError(String(error)));
-  }, [path]);
-  if (error)
-    return (
-      <List>
-        <List.EmptyView
-          title="Cannot read warp-cli help"
-          description={error}
-          actions={
-            <ActionPanel>
-              <Action title="Open Extension Preferences" onAction={openExtensionPreferences} />
-            </ActionPanel>
-          }
-        />
-      </List>
-    );
-  if (!help) return <List isLoading />;
+  const {
+    data: help,
+    error,
+    revalidate,
+    isLoading,
+  } = usePromise(runCli, [[...path, "--help"]], {
+    failureToastOptions: { title: "Cannot read warp-cli help" },
+  });
+  if (error) return <LoadError title="Cannot read warp-cli help" error={error} retry={revalidate} />;
+  if (isLoading || help === undefined) return <List isLoading />;
   const children = subcommands(help);
   if (children.length === 0) return <Run path={path} help={help} />;
   return (
-    <List navigationTitle={title} searchBarPlaceholder={`Search ${title} commands…`}>
+    <List navigationTitle={path.length > 0 ? title : undefined} searchBarPlaceholder={`Search ${title} commands…`}>
       <List.Section title={title}>
         {children.map(({ name, description }) => (
           <List.Item
