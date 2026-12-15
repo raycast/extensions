@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add BeliefState] - 2026-12-15
+
+- Added BeliefState for stock research by ticker or company name, including SEC filings and dated investor theses.
+
 ## [Add The SEO Agent MCP Server] - 2026-12-15
 
 - Add The SEO Agent for Search Console insights, site audits and article drafts over a direct HTTP connection with OAuth.
