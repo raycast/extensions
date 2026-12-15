@@ -1,6 +1,6 @@
 # JWT-Decoder Changelog
 
-## [JWT Quicklinks] - {PR_MERGE_DATE}
+## [JWT Quicklinks] - 2026-12-15
 
 - Create a quicklink that opens the read-only viewer for a test token saved locally on the same device.
 - Fixed tokens with Unicode characters in their claims showing garbled text in **View Decoded JWT**.
