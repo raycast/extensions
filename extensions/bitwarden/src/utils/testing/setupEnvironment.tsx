@@ -38,6 +38,7 @@ jest.mock(
         serverUrl: "https://bitwarden.example.com",
         serverCertsPath: "/foo/bar/baz",
         repromptIgnoreDuration: "0",
+        biometricUnlock: true,
         generatePasswordQuickAction: "copyAndPaste",
         transientCopySearch: "always",
         transientCopyGeneratePassword: "always",

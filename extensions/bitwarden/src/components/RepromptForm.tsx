@@ -1,28 +1,113 @@
-import { Action, ActionPanel, Form } from "@raycast/api";
+import { Action, ActionPanel, Form, getPreferenceValues, Icon } from "@raycast/api";
+import { useState } from "react";
+import { platform } from "~/utils/platform";
 
 export type RepromptFormProps = {
   description: string;
-  onConfirm: (password: string) => void;
+  onConfirm: (password: string) => void | Promise<void>;
 };
 
 const RepromptForm = (props: RepromptFormProps) => {
   const { description, onConfirm } = props;
+  const { biometricUnlock: biometricUnlockPreference } = getPreferenceValues<AllPreferences>();
+  const biometricsAvailable = !!biometricUnlockPreference && platform === "macos";
 
-  function onSubmit(values: { password: string }) {
-    onConfirm(values.password);
+  const [isLoading, setIsLoading] = useState(false);
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+
+  // Same pattern as the unlock form: no actions while verifying, so a stray ↵ can't
+  // trigger a second verification while the CLI is still running.
+  async function handleConfirm(password: string) {
+    setIsLoading(true);
+    try {
+      await onConfirm(password);
+    } catch {
+      /* verification errors are surfaced by the caller */
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  // Same pattern as the unlock form: an empty password means "verify with Touch ID",
+  // a typed password submits directly, ⌘↵ always offers Touch ID.
+  const biometricPrimary = biometricsAvailable && password.length === 0;
+
+  let PasswordField = Form.PasswordField;
+  let passwordFieldId = "password";
+  if (showPassword) {
+    PasswordField = Form.TextField;
+    passwordFieldId = "plainPassword";
   }
 
   return (
     <Form
       navigationTitle="Confirmation Required"
       actions={
-        <ActionPanel>
-          <Action.SubmitForm title="Confirm" onSubmit={onSubmit} />
-        </ActionPanel>
+        // No actions while verifying, so a stray ↵ can't trigger a second verification
+        // while the CLI is still running. The field itself stays mounted: unmounting it
+        // (like the unlock form does) drops input focus and makes Raycast hide as soon
+        // as the system Touch ID dialog takes focus.
+        isLoading ? undefined : (
+          <ActionPanel>
+            {biometricPrimary ? (
+              <Action
+                icon={Icon.Fingerprint}
+                title="Confirm with Touch ID"
+                onAction={() => handleConfirm("")}
+                shortcut={{ key: "return", modifiers: [] }}
+              />
+            ) : (
+              <Action.SubmitForm
+                title="Confirm"
+                // Submit the controlled state, not the form values: the field id swaps to
+                // `plainPassword` when the password is visible, so `values.password`
+                // would be undefined.
+                onSubmit={() => handleConfirm(password)}
+                shortcut={{ key: "return", modifiers: [] }}
+              />
+            )}
+            {biometricsAvailable && !biometricPrimary && (
+              <Action
+                icon={Icon.Fingerprint}
+                title="Confirm with Touch ID"
+                onAction={() => handleConfirm("")}
+                shortcut={{ key: "return", modifiers: ["cmd"] }}
+              />
+            )}
+            <Action
+              icon={showPassword ? Icon.EyeDisabled : Icon.Eye}
+              title={showPassword ? "Hide Password" : "Show Password"}
+              onAction={() => setShowPassword((prev) => !prev)}
+              shortcut={{ macOS: { key: "e", modifiers: ["opt"] }, Windows: { key: "e", modifiers: ["alt"] } }}
+            />
+          </ActionPanel>
+        )
       }
     >
       <Form.Description title="Confirmation Required for" text={description} />
-      <Form.PasswordField autoFocus id="password" title="Master Password" />
+      <PasswordField
+        autoFocus
+        id={passwordFieldId}
+        title="Master Password"
+        value={password}
+        onChange={setPassword}
+        ref={(field) => field?.focus()}
+      />
+      <Form.Description
+        title=""
+        text={
+          isLoading
+            ? "⏳ Verifying, please wait"
+            : biometricsAvailable
+            ? password.length === 0
+              ? `Press ↵ to confirm with Touch ID, or type the master password${
+                  platform === "macos" ? " (⌘↵ for Touch ID, ⌥E toggles visibility)" : ""
+                }`
+              : `Press ↵ to confirm${platform === "macos" ? ", or ⌘↵ for Touch ID, ⌥E toggles visibility" : ""}`
+            : `Press ${platform === "macos" ? "⌥" : "Alt"}+E to ${showPassword ? "hide" : "show"} password`
+        }
+      />
     </Form>
   );
 };
