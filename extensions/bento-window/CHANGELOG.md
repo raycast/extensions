@@ -1,6 +1,6 @@
 # Bento Window Changelog
 
-## [Faster Tiling & Multi-Display Reliability] - {PR_MERGE_DATE}
+## [Faster Tiling & Multi-Display Reliability] - 2026-12-15
 
 - **Faster tiling.** Roughly halved warm tiling latency
 - **Per-display toggle snapshots.** Tiling on a second display no longer overwrites the restore snapshot on your first display
