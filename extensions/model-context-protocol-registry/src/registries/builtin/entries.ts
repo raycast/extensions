@@ -21,6 +21,32 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://a7s.ai/mcp",
   },
   {
+    name: "schedurly",
+    title: "Schedurly",
+    description:
+      "The social media scheduler built for AI agents. Your agent writes a native post for each network, schedules it with your approval and tracks how it performs. Official server run by Schedurly. Hosted Streamable HTTP server at https://mcp.schedurly.com with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration), no API key in the configuration. A paid Schedurly plan is required.",
+    icon: "https://schedurly.com/brand/icon-green.png",
+    homepage: "https://schedurly.com/agents",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.schedurly.com"],
+    },
+    remoteUrl: "https://mcp.schedurly.com",
+  },
+  {
+    name: "kaption-whatsapp",
+    title: "Kaption WhatsApp",
+    description:
+      "Read and work with your personal WhatsApp from your AI: search chats, summarize conversations and voice notes, look up contacts and groups, manage labels, notes and reminders, and schedule or send messages within safe limits (25 sends an hour, 8 to groups, at least 15 seconds apart, only to chats where the other person has written). No WhatsApp Business API and no bulk sending; sending can be switched off in Kaption. Official server run by Kaption. Hosted Streamable HTTP server at https://mcp.kaptionai.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration). Requires the Kaption extension or desktop app connected to WhatsApp Web; free plan available.",
+    icon: "https://kaptionai.com/apple-touch-icon.png",
+    homepage: "https://kaptionai.com/mcp/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.kaptionai.com/mcp"],
+    },
+    remoteUrl: "https://mcp.kaptionai.com/mcp",
+  },
+  {
     name: "scrollhound",
     title: "Scrollhound",
     description:
@@ -8148,6 +8174,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
+  {
+    name: "safetocall",
+    title: "SafeToCall",
+    description:
+      "Pre-transaction EVM contract check: recent upgrades, queued timelock changes, who can change it. One read-only tool, check_contract_before_send (chain ID and contract address), for Ethereum, Base, Arbitrum One, Optimism, Polygon and BSC. It returns no_flags_found, caution or stop, with the block checked, evidence links, unknowns[] and not_checked[]; no_flags_found means no warning signal in the listed checks, nothing more. It never signs or sends transactions and never asks for keys. Not an audit. Hosted Streamable HTTP server at https://safetocall.xyz/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. No account or API key; free and rate-limited (10 checks per minute, 30 per day per IP).",
+    icon: "https://safetocall.xyz/logo.png",
+    homepage: "https://safetocall.xyz/docs",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://safetocall.xyz/mcp"],
+    },
+    remoteUrl: "https://safetocall.xyz/mcp",
+  },
   {
     name: "mambalabs-gtm-suite",
     title: "Mamba Labs GTM Suite MCP",

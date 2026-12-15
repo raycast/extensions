@@ -2,37 +2,18 @@ import { Action, ActionPanel, Form, Icon, popToRoot, showHUD, showToast, Toast }
 import { FormValidation, showFailureToast, useCachedPromise, useForm } from "@raycast/utils";
 import { useEffect } from "react";
 import { createTask, fetchTaskLists, updateTask } from "./api";
-import { getLocalDayKey, getLocalTime } from "./dates";
+import { getDeadlineFields, getTaskDeadline } from "./deadlines";
 import { withEmoji } from "./emojis";
+import { refreshMenuBar } from "./menu-bar-refresh";
 import SignOutAction from "./sign-out-action";
-
-function getTaskDeadline(task?: Task) {
-  if (!task?.deadlineActive || !task.deadline) {
-    return null;
-  }
-
-  const [year, month, day] = task.deadline.split("-").map(Number);
-  const [hours, minutes] = (task.deadlineTime || "00:00").split(":").map(Number);
-
-  return new Date(year, month - 1, day, hours, minutes);
-}
-
-function getDeadlineFields(deadline: Date | null) {
-  if (!deadline) {
-    return { deadline: "", deadlineActive: false, deadlineTime: "" };
-  }
-
-  return {
-    deadline: getLocalDayKey(deadline),
-    deadlineActive: true,
-    deadlineTime: Form.DatePicker.isFullDay(deadline) ? "" : getLocalTime(deadline),
-  };
-}
+import { getPreferredTaskList, rememberTaskList } from "./task-lists";
 
 export default function TaskForm(props: {
+  draftValues?: TaskFormValues;
+  enableDrafts?: boolean;
   initialName?: string;
   isShared?: boolean;
-  onSave?: (task: Task) => void;
+  onSave?: (task: Task, toast: Toast) => void;
   task?: Task;
 }) {
   const { data: taskLists, isLoading } = useCachedPromise(fetchTaskLists);
@@ -40,10 +21,10 @@ export default function TaskForm(props: {
 
   const { handleSubmit, itemProps, setValue, values } = useForm<TaskFormValues>({
     initialValues: {
-      deadline: initialDeadline,
-      name: props.task?.name ?? props.initialName ?? "",
-      notes: props.task?.notes ?? "",
-      taskListId: props.task ? String(props.task.taskListId) : "",
+      deadline: props.draftValues?.deadline ?? initialDeadline,
+      name: props.task?.name ?? (props.initialName || props.draftValues?.name) ?? "",
+      notes: props.task?.notes ?? props.draftValues?.notes ?? "",
+      taskListId: props.task ? String(props.task.taskListId) : (props.draftValues?.taskListId ?? ""),
     },
     onSubmit: async (formValues) => {
       const toast = await showToast({
@@ -77,17 +58,23 @@ export default function TaskForm(props: {
             notes,
             taskListId,
           });
+
+          rememberTaskList(taskListId);
         }
+
+        await refreshMenuBar();
 
         if (props.onSave) {
           toast.style = Toast.Style.Success;
           toast.title = props.task ? "Task saved" : "Task created";
           toast.message = task.name;
 
-          props.onSave(task);
+          props.onSave(task, toast);
         } else {
+          const taskList = taskLists?.find((currentTaskList) => currentTaskList.id === taskListId);
+
           await toast.hide();
-          await showHUD("Task created");
+          await showHUD(taskList ? `Task created in ${withEmoji(taskList)}` : "Task created");
           await popToRoot();
         }
       } catch (error) {
@@ -102,13 +89,16 @@ export default function TaskForm(props: {
   });
 
   useEffect(() => {
-    if (taskLists?.length && !values.taskListId) {
-      setValue("taskListId", String((taskLists.find((taskList) => taskList.isDefault) ?? taskLists[0]).id));
+    const preferredTaskList = getPreferredTaskList(taskLists ?? []);
+
+    if (preferredTaskList && !values.taskListId) {
+      setValue("taskListId", String(preferredTaskList.id));
     }
   }, [taskLists]);
 
   return (
     <Form
+      enableDrafts={props.enableDrafts}
       actions={
         <ActionPanel>
           <Action.SubmitForm
