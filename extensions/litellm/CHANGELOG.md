@@ -1,6 +1,6 @@
 # LiteLLM Changelog
 
-## [Widgets, Automatic Budgets and Menu Bar Preferences] - {PR_MERGE_DATE}
+## [Widgets, Automatic Budgets and Menu Bar Preferences] - 2026-12-15
 
 - Add **Daily Spend** and **Monthly Spend** widgets for Root Search, with monthly budget progress
 - Use a shorter request timeout for widget refreshes
