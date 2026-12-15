@@ -4,6 +4,10 @@
 
 - Add ThriveDesk to the official registry: search, reply, tag, assign and report on ThriveDesk help desk conversations. Hosted Streamable HTTP server at https://mcp.thrivedesk.com with OAuth 2.1 sign-in (dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
+## [Add Gold Standard Analytics MCP Server] - 2026-12-15
+
+- Add Gold Standard Analytics to the official registry: quote, order and track analytical lab testing, read results and verify certificates of analysis. Hosted Streamable HTTP server at https://www.goldstandardanalytics.com/api/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add StaticBox MCP Server] - 2026-12-15
 
 - Add StaticBox to the official registry to test authorized web apps in hosted Chrome and resume the same browser across tasks. Raycast connects directly over HTTP with OAuth. Other clients can use the `mcp-remote` fallback.
