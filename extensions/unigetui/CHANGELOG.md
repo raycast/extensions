@@ -1,6 +1,6 @@
 # UniGetUI Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-15
 
 - Added **Software Updates** to list available package updates across UniGetUI managers, inspect details, manage ignored updates, and trigger single, manager-wide, or full upgrades (with fallback support for the legacy UniGetUI Widgets API).
 - Added **Installed Packages** to browse and filter installed software across managers, inspect details and versions, reinstall, repair, or uninstall packages.
