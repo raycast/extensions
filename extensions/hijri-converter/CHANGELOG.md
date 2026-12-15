@@ -1,6 +1,6 @@
 # Hijri Converter Changelog
 
-## [1.1.0] - {PR_MERGE_DATE}
+## [1.1.0] - 2026-12-15
 
 - Fixed day selection and validation across Hijri month and year changes, including 30 Shaban and 29 Ramadan 1448. Thanks to @cnkbekir for the report and feature ideas.
 - Added Islamic Days with eight observances, countdowns, multilingual search, and calendar import.
