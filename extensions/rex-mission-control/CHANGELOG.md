@@ -11,7 +11,7 @@
 - Changed shortcuts: `⌃X` now closes the selected tab and Close Session is `⌃⇧X`. Copy Session Name is `⌘⇧C` (was `⌘⌥C`, now Copy Tab Name) and Copy Path is now Copy Folder, still on `⌘⌃C`. `⌘↵` on a tab is New Tab (was Refresh, still on `⌘R`). Copy Process is gone.
 - Tabs whose program was active and has gone quiet show Idle, with how long since it was last active, and the status filter has Idle to match Rex's count.
 - Rex Sessions search and filter: Update search text, icons and filter results for better clarity.
-- Revert to MacOS only for now.
+- macOS only.
 
 ## [Tab Icons, Status Preferences, and Fixes] - 2026-12-03
 

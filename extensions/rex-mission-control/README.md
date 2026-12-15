@@ -10,7 +10,7 @@ A Raycast extension for [Rex](https://www.superlogical.com/rex), Superlogical's 
 
 ## Rex Sessions
 
-Lists your sessions the way Rex's sidebar does: one section per session, its tabs beneath (which can optionally by toggled off), this Mac first. Each tab shows the icon of its program and the status the program reports to Rex: **Needs you**, **Working** (with progress when the program reports it), **Done**, **Error** (with the program's message and how long it has been that way) or **Idle** (with the time since last activity). Programs such as Claude Code report their status through Rex's [program status protocol](https://www.superlogical.com/rex/docs/build/program-status).
+Lists your sessions the way Rex's sidebar does: one section per session, its tabs beneath (which can be toggled off), this Mac first. Each tab shows the icon of its program and the status the program reports to Rex: **Needs you**, **Working** (with progress when the program reports it), **Done**, **Error** (with the program's message and how long it has been that way) or **Idle** (with the time since last activity). Programs such as Claude Code report their status through Rex's [program status protocol](https://www.superlogical.com/rex/docs/build/program-status).
 
 The list is live. It follows Rex's events and changes as tabs open, close, finish or start waiting for you.
 
@@ -18,7 +18,7 @@ Filter by status or host from the dropdown. Search matches the names of sessions
 
 On a tab: **Go to Tab** (↵), **New Tab** beside it, **New Shell Tab** (⌘T, when a command is set) and **Close Tab**. In a split tab whose status comes from one pane, Go to Tab focuses that pane.
 
-On its session: **Got to last active Tab** (↵), **Rename Session**, **New Session** on any host (⇧⌘N) and **Close Session**.
+On its session: **Go to Session** (↵), **Rename Session**, **New Session** on any host (⇧⌘N) and **Close Session**.
 
 Also: copy the tab name, folder or session name, **Refresh**, **Hide/Show Tabs** (⇧⌘T) and **Show Details** (⇧⌘I) for the full status message. The other shortcuts are Raycast's standard ones, shown next to each action in the action panel (⌘K).
 
