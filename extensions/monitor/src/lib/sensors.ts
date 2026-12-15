@@ -4,7 +4,10 @@ import { promisify } from "node:util";
 import { readTemperatures } from "swift:../../swift";
 
 const run = promisify(execFile);
-const SELECTION_KEY = "selected-sensors";
+export const SELECTION_KEY = "selected-sensors";
+/** A widget card shows at most 12 items; CPU and Memory take two of them. */
+export const WIDGET_ITEM_LIMIT = 12;
+export const MAX_TEMPERATURES = WIDGET_ITEM_LIMIT - 2;
 
 export type Sensor = {
   /** Stable id: `smc:<key>`, `hid:<name>` or `agg:*` for aggregates. */
@@ -167,17 +170,13 @@ export async function readSensors(): Promise<Sensor[]> {
   );
 }
 
-const DEFAULT_SELECTION = ["agg:cpu-avg", "smc:TB0T", "smc:TH0x"];
+export const DEFAULT_SELECTION = ["agg:cpu-avg", "smc:TB0T", "smc:TH0x"];
 
 export async function getSelection(): Promise<string[]> {
   const stored = await LocalStorage.getItem<string>(SELECTION_KEY);
   return stored === undefined
     ? DEFAULT_SELECTION
     : (JSON.parse(stored) as string[]);
-}
-
-export async function setSelection(ids: string[]): Promise<void> {
-  await LocalStorage.setItem(SELECTION_KEY, JSON.stringify(ids));
 }
 
 export function formatTemperature(

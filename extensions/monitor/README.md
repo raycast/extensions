@@ -14,14 +14,14 @@ Settings (Manage Widgets, or the extension's settings page):
 | Show CPU / Show Memory | Turn each metric on or off |
 | Temperature Unit | Celsius or Fahrenheit |
 
-Colors turn orange from 70% load or 70°C and red from 90% load or 85°C. In the Compact List layout, hover a value for details such as memory in GB or the temperature in both units. A card shows up to 12 items; page through them with `⇧ ⌘ ↓` / `⇧ ⌘ ↑`.
+Colors turn orange from 70% load or 70°C and red from 90% load or 85°C. In the Compact List layout, hover a value for details such as memory in GB or the temperature in both units. A card shows up to 12 items, so with CPU and Memory on you can pick up to 10 sensors. Page through the items with `⇧ ⌘ ↓` / `⇧ ⌘ ↑`. If sensors can't be read, the card says so and offers *Try Again*.
 
 ## Choosing temperature sensors
 
 Run **Select Temperature Sensors** (or press Enter on the widget). Sensors are grouped as CPU, GPU, Battery, Airflow, Memory, Trackpad, Power & Charging and Storage, with live values.
 
 - `Enter`: show or hide the sensor in the widget
-- `⇧ ⌘ A`: show all sensors
+- `⇧ ⌘ R`: reset to the default sensors
 - `⇧ ⌘ ⌫`: clear the selection
 
 Sensors without a known name are listed as raw keys under *Other* and *Other (SMC)*.
