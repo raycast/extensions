@@ -7,11 +7,11 @@ import type { MeetingUrlSource } from "./types";
  * `tabs of window` for every window, not just the active tab of the front
  * window.
  */
-export function createStandardTabsAdapter(appName: string): MeetingUrlSource {
+export function createStandardTabsAdapter(appName: string, bundleId?: string): MeetingUrlSource {
   return {
     usesClipboardFallback: false,
     async getCandidateUrls() {
-      return runCandidateScript(getStandardTabsScript(appName));
+      return runCandidateScript(getStandardTabsScript(appName, bundleId));
     },
   };
 }
