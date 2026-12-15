@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "type": "module",
   "title": "HeyClaude",
-  "description": "Search HeyClaude, install MCP servers and skills, and review Claude Code resources directly in Raycast.",
+  "description": "Search HeyClaude, install MCP servers and skills, and review Claude Code resources.",
   "icon": "icon.png",
   "author": "jsonbored",
   "platforms": [
@@ -285,65 +285,57 @@
     {
       "name": "claudeProject",
       "title": "Claude Code Project",
-      "placeholder": "~/Projects/my-app",
       "description": "Project folder for agents, commands, rules, hooks and statuslines. Leave blank for personal text resources. Scripts require a project.",
-      "type": "textfield",
+      "type": "directory",
       "required": false
     },
     {
       "name": "claudeSkills",
       "title": "Claude Code Skills Folder",
-      "placeholder": "~/.claude/skills",
       "description": "Destination for verified skills. Use a project skills folder for project scope.",
-      "type": "textfield",
+      "type": "directory",
       "required": false
     },
     {
       "name": "codexSkills",
       "title": "Codex Skills Folder",
-      "placeholder": "~/.agents/skills",
       "description": "Destination for verified skills. Use a project skills folder for project scope.",
-      "type": "textfield",
+      "type": "directory",
       "required": false
     },
     {
       "name": "claudeCli",
       "title": "Claude Code Executable",
-      "placeholder": "~/.local/bin/claude",
       "description": "Optional absolute path to the Claude Code CLI for MCP installs.",
-      "type": "textfield",
+      "type": "file",
       "required": false
     },
     {
       "name": "codexCli",
       "title": "Codex Executable",
-      "placeholder": "/opt/homebrew/bin/codex",
       "description": "Optional absolute path to the Codex CLI for MCP installs.",
-      "type": "textfield",
+      "type": "file",
       "required": false
     },
     {
       "name": "cursorConfig",
       "title": "Cursor MCP File",
-      "placeholder": "~/.cursor/mcp.json",
       "description": "Optional JSON file for Cursor MCP installs.",
-      "type": "textfield",
+      "type": "file",
       "required": false
     },
     {
       "name": "antigravityConfig",
       "title": "Antigravity MCP File",
-      "placeholder": "~/.gemini/antigravity/mcp_config.json",
       "description": "Optional JSON file for Antigravity MCP installs.",
-      "type": "textfield",
+      "type": "file",
       "required": false
     },
     {
       "name": "libraryPath",
       "title": "Saved Resources Folder",
-      "placeholder": "~/Downloads/HeyClaude",
       "description": "Save full references here for offline reading.",
-      "type": "textfield",
+      "type": "directory",
       "required": false
     },
     {

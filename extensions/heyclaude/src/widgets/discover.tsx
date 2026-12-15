@@ -87,47 +87,44 @@ export default function Discover() {
         </ActionPanel>
       }
     >
-      {data?.length ? (
-        data.map((entry) => (
-          <Widget.List.Item
-            id={entry.key}
-            key={entry.key}
-            title={previewTitle(entry)}
-            subtitle={latest ? "New MCP" : categoryLabel(entry.category)}
-            accessories={
-              latest && entry.dateAdded
-                ? [
-                    {
-                      text: mcpWidgetDate(entry.dateAdded),
-                      tooltip: "Listed " + entry.dateAdded,
-                    },
-                  ]
-                : undefined
-            }
-            icon={categoryIcon(entry.category)}
-            actions={
-              <ActionPanel>
-                <Action
-                  title="Show in HeyClaude"
-                  icon={Icon.MagnifyingGlass}
-                  onAction={() =>
-                    launchCommand({
-                      name: "search",
-                      type: LaunchType.UserInitiated,
-                      context: { key: entryKey(entry) },
-                    })
-                  }
-                />
-              </ActionPanel>
-            }
-          />
-        ))
-      ) : (
-        <Widget.EmptyState
-          title={error ? "Discovery unavailable" : "No resources yet"}
-          subtitle="Open HeyClaude to browse"
+      <Widget.EmptyState
+        title={error ? "Discovery unavailable" : "No resources yet"}
+        subtitle="Open HeyClaude to browse"
+      />
+      {data?.map((entry) => (
+        <Widget.List.Item
+          id={entry.key}
+          key={entry.key}
+          title={previewTitle(entry)}
+          subtitle={latest ? "New MCP" : categoryLabel(entry.category)}
+          accessories={
+            latest && entry.dateAdded
+              ? [
+                  {
+                    text: mcpWidgetDate(entry.dateAdded),
+                    tooltip: "Listed " + entry.dateAdded,
+                  },
+                ]
+              : undefined
+          }
+          icon={categoryIcon(entry.category)}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Show in HeyClaude"
+                icon={Icon.MagnifyingGlass}
+                onAction={() =>
+                  launchCommand({
+                    name: "search",
+                    type: LaunchType.UserInitiated,
+                    context: { key: entryKey(entry) },
+                  })
+                }
+              />
+            </ActionPanel>
+          }
         />
-      )}
+      ))}
     </Widget.List>
   );
 }

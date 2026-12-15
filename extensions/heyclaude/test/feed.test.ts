@@ -1713,7 +1713,7 @@ describe("Raycast feed helpers", () => {
     const manifest = JSON.parse(
       fs.readFileSync(path.join(process.cwd(), "package.json"), "utf8"),
     ) as {
-      preferences: { name: string }[];
+      preferences: { name: string; type: string }[];
       widgets: { name: string; preferences: { default: string }[] }[];
       commands?: { name?: string; disabledByDefault?: boolean }[];
       tools?: { name?: string; functionalities?: string[] }[];
@@ -1725,6 +1725,23 @@ describe("Raycast feed helpers", () => {
       manifest.widgets.map((w) => w.name),
       ["discover"],
     );
+    for (const pref of manifest.preferences) {
+      if (
+        [
+          "claudeProject",
+          "claudeSkills",
+          "codexSkills",
+          "libraryPath",
+        ].includes(pref.name)
+      )
+        assert.equal(pref.type, "directory");
+      if (
+        ["claudeCli", "codexCli", "cursorConfig", "antigravityConfig"].includes(
+          pref.name,
+        )
+      )
+        assert.equal(pref.type, "file");
+    }
     assert.equal(manifest.widgets[0].preferences[0].default, "mcp");
     assert.deepEqual(
       manifest.preferences.map((p) => p.name),
@@ -2781,6 +2798,52 @@ describe("Native resource review", () => {
       ),
       /checksum/,
     );
+  });
+  it("verifies and installs a complete hosted skill archive", async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "hc-archive-"));
+    try {
+      const files = {
+        "SKILL.md":
+          "---\nname: example\ndescription: Test skill\n---\nRead the reference.\n",
+        "references/guide.md": "Example guidance.\n",
+      };
+      fs.mkdirSync(path.join(tmp, "example", "references"), {
+        recursive: true,
+      });
+      for (const [file, text] of Object.entries(files))
+        fs.writeFileSync(path.join(tmp, "example", file), text);
+      const zip = spawnSync(
+        "/usr/bin/zip",
+        [
+          "-q",
+          "-X",
+          "-",
+          ...Object.keys(files).map((file) => "example/" + file),
+        ],
+        { cwd: tmp },
+      );
+      assert.equal(zip.status, 0, zip.stderr?.toString());
+      const digest = createHash("sha256").update(zip.stdout).digest("hex");
+      const plan = await prepareSkill(skill, FEED_URL, async (url) => {
+        const pathname = new URL(String(url)).pathname;
+        if (pathname === "/downloads/skills/example.zip")
+          return new Response(new Uint8Array(zip.stdout));
+        assert.equal(pathname, "/data/raycast/skills/example.json");
+        return Response.json({
+          ...skill,
+          packageVerified: true,
+          trustSignals: { packageChecksum: digest },
+        });
+      });
+      assert.equal(plan.digest, digest);
+      assert.deepEqual(Object.fromEntries(plan.files), files);
+      const dest = await installSkill(path.join(tmp, "skills"), plan);
+      assert.equal(dest, path.join(tmp, "skills", "example"));
+      for (const [file, text] of Object.entries(files))
+        assert.equal(fs.readFileSync(path.join(dest, file), "utf8"), text);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
   });
   it("leaves an existing skill untouched", async () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "hc-skill-"));
