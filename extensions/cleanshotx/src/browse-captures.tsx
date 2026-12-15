@@ -12,7 +12,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { constants } from "node:fs";
 import { copyFile } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
@@ -30,14 +30,21 @@ const TIME_RANGES: { id: TimeRange; title: string }[] = [
 ];
 
 export default function Command() {
-  const { data: captures = [], isLoading } = useCachedPromise(getCaptures);
+  const { data: captures = [], isLoading, error, revalidate } = useCachedPromise(getCaptures);
   const [range, setRange] = useState<TimeRange>("all");
+  const [searchText, setSearchText] = useState("");
   const [selectedPaths, setSelectedPaths] = useState<string[]>([]);
   const [anchorPath, setAnchorPath] = useState<string | null>(null);
 
-  const shown = useMemo(() => captures.filter((capture) => isWithinRange(capture, range)), [captures, range]);
+  // The grid does not filter on its own: this one list is what is displayed, what a range extends
+  // over and what "Save All Shown" saves, so the three can never disagree.
+  const shown = useMemo(
+    () => captures.filter((capture) => isWithinRange(capture, range) && matchesSearch(capture, searchText)),
+    [captures, range, searchText],
+  );
   const selection = useMemo(() => new Set(selectedPaths), [selectedPaths]);
-  // Built from every capture, not just the visible ones, so changing the time range keeps the selection.
+  // Built from every capture, not just the visible ones, so changing the time range or the search
+  // keeps the selection.
   const selected = useMemo(() => captures.filter((capture) => selection.has(capture.path)), [captures, selection]);
 
   function startRange(capture: Capture) {
@@ -74,11 +81,7 @@ export default function Command() {
       await copyFilesToClipboard(selected.map((capture) => capture.path));
       await showHUD(selected.length === 1 ? "Copied 1 Capture" : `Copied ${selected.length} Captures`);
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could not copy captures",
-        message: getErrorMessage(error),
-      });
+      await showFailureToast(error, { title: "Could not copy captures" });
     }
   }
 
@@ -88,7 +91,8 @@ export default function Command() {
       columns={4}
       aspectRatio="4/3"
       fit={Grid.Fit.Fill}
-      navigationTitle={selected.length > 0 ? `Browse Captures - ${selected.length} Selected` : undefined}
+      filtering={false}
+      onSearchTextChange={setSearchText}
       searchBarPlaceholder="Search by app, window title, or file name"
       searchBarAccessory={
         <Grid.Dropdown tooltip="Time Range" value={range} onChange={(value) => setRange(value as TimeRange)}>
@@ -98,105 +102,111 @@ export default function Command() {
         </Grid.Dropdown>
       }
     >
-      <Grid.EmptyView
-        icon={Icon.Image}
-        title={captures.length === 0 ? "No Captures Yet" : "No Captures in This Time Range"}
-        description={
-          captures.length === 0
-            ? "Take a screenshot with CleanShot X and it will show up here."
-            : "Pick a wider time range to see older captures."
-        }
-      />
-      {shown.map((capture) => (
-        <Grid.Item
-          key={capture.path}
-          content={capture.isImage ? { source: capture.path } : { fileIcon: capture.path }}
-          title={capture.app ?? capture.filename}
-          subtitle={formatTimestamp(capture.createdAt)}
-          accessory={selection.has(capture.path) ? { icon: Icon.CheckCircle, tooltip: "Selected" } : undefined}
-          keywords={[capture.filename, capture.app, capture.windowTitle].filter((k): k is string => Boolean(k))}
+      {error && captures.length === 0 ? (
+        <Grid.EmptyView
+          icon={Icon.Warning}
+          title="Could Not Read Captures"
+          description={getErrorMessage(error)}
           actions={
             <ActionPanel>
-              {selected.length > 0 && (
-                <ActionPanel.Section>
-                  <Action title="Copy Selected Images" icon={Icon.CopyClipboard} onAction={copySelected} />
-                  <Action.Push
-                    title="Save Selected to Folder"
-                    icon={Icon.Download}
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "d" }}
-                    target={<SaveCapturesForm captures={selected} />}
-                  />
-                </ActionPanel.Section>
-              )}
-              <ActionPanel.Section>
-                <Action title="Copy Image to Clipboard" icon={Icon.Clipboard} onAction={() => copyImage(capture)} />
-                <Action
-                  title="Paste to Frontmost App"
-                  icon={Icon.Text}
-                  shortcut={{ modifiers: ["cmd"], key: "enter" }}
-                  onAction={() => pasteImage(capture)}
-                />
-                <Action
-                  title="Open in Annotate"
-                  icon={Icon.Pencil}
-                  shortcut={{ modifiers: ["cmd"], key: "o" }}
-                  onAction={() => openInAnnotate(capture)}
-                />
-              </ActionPanel.Section>
-              <ActionPanel.Section>
-                <Action
-                  title="Start Range Here"
-                  icon={Icon.ArrowRight}
-                  shortcut={{ modifiers: ["cmd", "shift"], key: "b" }}
-                  onAction={() => startRange(capture)}
-                />
-                <Action
-                  title="Extend Range to Here"
-                  icon={Icon.ArrowRightCircle}
-                  shortcut={{ modifiers: ["cmd", "shift"], key: "e" }}
-                  onAction={() => extendRange(capture)}
-                />
-                <Action
-                  title="Toggle Selection"
-                  icon={Icon.CheckCircle}
-                  shortcut={{ modifiers: ["cmd"], key: "t" }}
-                  onAction={() => toggleSelection(capture)}
-                />
-                {selected.length > 0 && (
-                  <Action
-                    title="Clear Selection"
-                    icon={Icon.XMarkCircle}
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "x" }}
-                    onAction={clearSelection}
-                  />
-                )}
-              </ActionPanel.Section>
-              <ActionPanel.Section>
-                <Action.Push
-                  title="Save Capture to Folder"
-                  icon={Icon.SaveDocument}
-                  shortcut={{ modifiers: ["cmd", "shift"], key: "s" }}
-                  target={<SaveCapturesForm captures={[capture]} />}
-                />
-                <Action.Push
-                  title="Save All Shown to Folder"
-                  icon={Icon.Download}
-                  shortcut={{ modifiers: ["cmd", "shift"], key: "a" }}
-                  target={<SaveCapturesForm captures={shown} />}
-                />
-              </ActionPanel.Section>
-              <ActionPanel.Section>
-                <Action.ShowInFinder path={capture.path} shortcut={{ modifiers: ["cmd", "shift"], key: "f" }} />
-                <Action.CopyToClipboard
-                  title="Copy File Path"
-                  content={capture.path}
-                  shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
-                />
-              </ActionPanel.Section>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
             </ActionPanel>
           }
         />
-      ))}
+      ) : (
+        <Grid.EmptyView icon={Icon.Image} {...describeEmptyState(captures.length, searchText)} />
+      )}
+      <Grid.Section title={selected.length > 0 ? `${selected.length} Selected` : undefined}>
+        {shown.map((capture) => (
+          <Grid.Item
+            key={capture.path}
+            content={capture.isImage ? { source: capture.path } : { fileIcon: capture.path }}
+            title={capture.app ?? capture.filename}
+            subtitle={formatTimestamp(capture.createdAt)}
+            accessory={selection.has(capture.path) ? { icon: Icon.CheckCircle, tooltip: "Selected" } : undefined}
+            actions={
+              <ActionPanel>
+                {selected.length > 0 && (
+                  <ActionPanel.Section>
+                    <Action title="Copy Selected Images" icon={Icon.CopyClipboard} onAction={copySelected} />
+                    <Action.Push
+                      title="Save Selected to Folder"
+                      icon={Icon.Download}
+                      shortcut={{ modifiers: ["cmd", "shift"], key: "d" }}
+                      target={<SaveCapturesForm captures={selected} />}
+                    />
+                  </ActionPanel.Section>
+                )}
+                <ActionPanel.Section>
+                  <Action title="Copy Image to Clipboard" icon={Icon.Clipboard} onAction={() => copyImage(capture)} />
+                  <Action
+                    title="Paste to Frontmost App"
+                    icon={Icon.Text}
+                    shortcut={{ modifiers: ["cmd"], key: "enter" }}
+                    onAction={() => pasteImage(capture)}
+                  />
+                  <Action
+                    title="Open in Annotate"
+                    icon={Icon.Pencil}
+                    shortcut={{ modifiers: ["cmd"], key: "o" }}
+                    onAction={() => openInAnnotate(capture)}
+                  />
+                </ActionPanel.Section>
+                <ActionPanel.Section>
+                  <Action
+                    title="Start Range Here"
+                    icon={Icon.ArrowRight}
+                    shortcut={{ modifiers: ["cmd", "shift"], key: "b" }}
+                    onAction={() => startRange(capture)}
+                  />
+                  <Action
+                    title="Extend Range to Here"
+                    icon={Icon.ArrowRightCircle}
+                    shortcut={{ modifiers: ["cmd", "shift"], key: "e" }}
+                    onAction={() => extendRange(capture)}
+                  />
+                  <Action
+                    title="Toggle Selection"
+                    icon={Icon.CheckCircle}
+                    shortcut={{ modifiers: ["cmd"], key: "t" }}
+                    onAction={() => toggleSelection(capture)}
+                  />
+                  {selected.length > 0 && (
+                    <Action
+                      title="Clear Selection"
+                      icon={Icon.XMarkCircle}
+                      shortcut={{ modifiers: ["cmd", "shift"], key: "x" }}
+                      onAction={clearSelection}
+                    />
+                  )}
+                </ActionPanel.Section>
+                <ActionPanel.Section>
+                  <Action.Push
+                    title="Save Capture to Folder"
+                    icon={Icon.SaveDocument}
+                    shortcut={{ modifiers: ["cmd", "shift"], key: "s" }}
+                    target={<SaveCapturesForm captures={[capture]} />}
+                  />
+                  <Action.Push
+                    title="Save All Shown to Folder"
+                    icon={Icon.Download}
+                    shortcut={{ modifiers: ["cmd", "shift"], key: "a" }}
+                    target={<SaveCapturesForm captures={shown} />}
+                  />
+                </ActionPanel.Section>
+                <ActionPanel.Section>
+                  <Action.ShowInFinder path={capture.path} shortcut={{ modifiers: ["cmd", "shift"], key: "f" }} />
+                  <Action.CopyToClipboard
+                    title="Copy File Path"
+                    content={capture.path}
+                    shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
+                  />
+                </ActionPanel.Section>
+              </ActionPanel>
+            }
+          />
+        ))}
+      </Grid.Section>
     </Grid>
   );
 }
@@ -276,7 +286,7 @@ async function copyImage(capture: Capture) {
     await Clipboard.copy({ file: capture.path });
     await showHUD("Copied to Clipboard");
   } catch (error) {
-    await showToast({ style: Toast.Style.Failure, title: "Could not copy capture", message: getErrorMessage(error) });
+    await showFailureToast(error, { title: "Could not copy capture" });
   }
 }
 
@@ -285,13 +295,45 @@ async function pasteImage(capture: Capture) {
     await Clipboard.paste({ file: capture.path });
     await showHUD("Pasted Capture");
   } catch (error) {
-    await showToast({ style: Toast.Style.Failure, title: "Could not paste capture", message: getErrorMessage(error) });
+    await showFailureToast(error, { title: "Could not paste capture" });
   }
 }
 
 async function openInAnnotate(capture: Capture) {
-  await closeMainWindow();
-  await open(`cleanshot://open-annotate?filepath=${encodeURIComponent(capture.path)}`);
+  try {
+    await open(`cleanshot://open-annotate?filepath=${encodeURIComponent(capture.path)}`);
+    await closeMainWindow();
+  } catch (error) {
+    await showFailureToast(error, { title: "Could not open capture in Annotate" });
+  }
+}
+
+/** Every word typed has to appear in the app name, the window title or the file name. */
+function matchesSearch(capture: Capture, searchText: string): boolean {
+  const words = searchText.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return true;
+
+  const haystack = [capture.app, capture.windowTitle, capture.filename].filter(Boolean).join("\n").toLowerCase();
+  return words.every((word) => haystack.includes(word));
+}
+
+function describeEmptyState(captureCount: number, searchText: string): { title: string; description: string } {
+  if (captureCount === 0) {
+    return {
+      title: "No Captures Yet",
+      description: "Take a screenshot with CleanShot X and it will show up here.",
+    };
+  }
+  if (searchText.trim().length > 0) {
+    return {
+      title: "No Matching Captures",
+      description: "Try a different search or a wider time range.",
+    };
+  }
+  return {
+    title: "No Captures in This Time Range",
+    description: "Pick a wider time range to see older captures.",
+  };
 }
 
 function isWithinRange(capture: Capture, range: TimeRange): boolean {

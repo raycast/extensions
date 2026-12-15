@@ -22,6 +22,9 @@ const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".heic", ".gif", ".ti
 /** How many recent captures are used to locate the folder CleanShot saves to. */
 const SAVE_DIRECTORY_SAMPLE_SIZE = 15;
 
+const UNREADABLE_PREFERENCES_MESSAGE = "Could not read the CleanShot X preferences";
+const UNSUPPORTED_HISTORY_MESSAGE = "The CleanShot X history is in a format this extension does not support";
+
 export interface Capture {
   path: string;
   filename: string;
@@ -45,6 +48,9 @@ interface HistoryEntry {
  * through `defaults`, which asks the preferences daemon rather than the file on disk, so a capture
  * taken moments ago is already visible. Extracting the blob inside the pipe keeps the rest of the
  * preference domain, which holds CleanShot account details, out of this process.
+ *
+ * A history that does not exist yet is an empty list. Preferences that cannot be read, or a history
+ * in a format this extension does not understand, throw instead of looking like an empty history.
  */
 export async function getCaptures(): Promise<Capture[]> {
   const blob = await readHistoryBlob();
@@ -54,9 +60,9 @@ export async function getCaptures(): Promise<Capture[]> {
   try {
     entries = JSON.parse(Buffer.from(blob, "base64").toString("utf8"));
   } catch {
-    return [];
+    throw new Error(UNSUPPORTED_HISTORY_MESSAGE);
   }
-  if (!Array.isArray(entries)) return [];
+  if (!Array.isArray(entries)) throw new Error(UNSUPPORTED_HISTORY_MESSAGE);
 
   return entries
     .flatMap((entry) => toCapture(entry as HistoryEntry))
@@ -77,9 +83,11 @@ const saveDirectoryCache = new Cache({ namespace: "cleanshotx-save-directory" })
 export async function getSaveDirectory(captures: Capture[]): Promise<string | undefined> {
   if (captures.length === 0) return undefined;
 
+  // Only folders that were found and still exist are reused. A miss is looked up again next time,
+  // because Spotlight may not have indexed a new capture yet, or it may be saved later.
   const cacheKey = String(captures[0].createdAt.getTime());
   const cached = saveDirectoryCache.get(cacheKey);
-  if (cached !== undefined) return cached || undefined;
+  if (cached && existsSync(cached)) return cached;
 
   const filenames = captures
     .slice(0, SAVE_DIRECTORY_SAMPLE_SIZE)
@@ -88,45 +96,69 @@ export async function getSaveDirectory(captures: Capture[]): Promise<string | un
   if (filenames.length === 0) return undefined;
 
   const query = filenames.map((filename) => `kMDItemFSName == "${filename}"`).join(" || ");
-  const matches = await execFileAsync("mdfind", ["-onlyin", homedir(), query])
-    .then(({ stdout }) => stdout)
-    .catch(() => "");
 
-  const directories = matches
+  // The home folder is searched first because that is where captures usually are. Only when nothing
+  // is there does the search widen to everything Spotlight indexes, such as an external drive.
+  const directory =
+    mostCommon(await findSavedCaptureDirectories(["-onlyin", homedir(), query])) ??
+    mostCommon(await findSavedCaptureDirectories([query]));
+
+  if (directory) saveDirectoryCache.set(cacheKey, directory);
+  return directory;
+}
+
+async function findSavedCaptureDirectories(mdfindArguments: string[]): Promise<string[]> {
+  const { stdout } = await execFileAsync("mdfind", mdfindArguments);
+
+  return stdout
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line.length > 0 && !line.includes(MEDIA_CACHE_MARKER))
     .map((line) => dirname(line));
-
-  const directory = mostCommon(directories);
-  saveDirectoryCache.set(cacheKey, directory ?? "");
-  return directory;
 }
 
 function readHistoryBlob(): Promise<string> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const exporter = spawn("defaults", ["export", DOMAIN, "-"]);
     const extractor = spawn("plutil", ["-extract", HISTORY_KEY, "raw", "-o", "-", "-"]);
 
     let blob = "";
+    let exporterCode: number | null | undefined;
+    let extractorCode: number | null | undefined;
     let settled = false;
-    const settle = (value: string) => {
+
+    const fail = () => {
       if (settled) return;
       settled = true;
-      resolve(value);
+      reject(new Error(UNREADABLE_PREFERENCES_MESSAGE));
+    };
+
+    const finish = () => {
+      if (settled || exporterCode === undefined || extractorCode === undefined) return;
+      if (exporterCode !== 0) return fail();
+      settled = true;
+      // The preferences were exported fine, so plutil exiting non-zero means the history key is
+      // absent: CleanShot has not recorded a capture yet.
+      resolve(extractorCode === 0 ? blob : "");
     };
 
     exporter.stdout.pipe(extractor.stdin);
-    exporter.on("error", () => settle(""));
-    extractor.on("error", () => settle(""));
+    exporter.on("error", fail);
+    extractor.on("error", fail);
 
-    // Both pipes emit EPIPE if the other process exits early; the exit code below is what decides.
+    // Both pipes emit EPIPE if the other process exits early; the exit codes below are what decide.
     exporter.stdout.on("error", () => undefined);
     extractor.stdin.on("error", () => undefined);
 
     extractor.stdout.on("data", (chunk: Buffer) => (blob += chunk.toString()));
-    // plutil exits non-zero when the key is absent, which is simply an empty history.
-    extractor.on("close", (code) => settle(code === 0 ? blob : ""));
+    exporter.on("close", (code) => {
+      exporterCode = code;
+      finish();
+    });
+    extractor.on("close", (code) => {
+      extractorCode = code;
+      finish();
+    });
   });
 }
 

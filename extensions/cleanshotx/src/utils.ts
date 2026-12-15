@@ -1,8 +1,5 @@
 import { getSelectedFinderItems } from "@raycast/api";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-
-const execFileAsync = promisify(execFile);
+import { runAppleScript } from "@raycast/utils";
 
 export async function getSelectedFinderPaths(): Promise<string[]> {
   return getSelectedFinderItems()
@@ -37,5 +34,5 @@ function run(argv) {
  * character in a file name is safe.
  */
 export async function copyFilesToClipboard(paths: string[]): Promise<void> {
-  await execFileAsync("osascript", ["-l", "JavaScript", "-e", COPY_FILES_SCRIPT, ...paths]);
+  await runAppleScript(COPY_FILES_SCRIPT, paths, { language: "JavaScript" });
 }
