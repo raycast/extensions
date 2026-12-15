@@ -3,29 +3,21 @@ import * as fs from "node:fs/promises";
 import { readCachedSnapshot, writeCachedSnapshot } from "./cache";
 import { getMacVolumeAndOsSummary, scanMacCategories } from "./macos";
 import { CATEGORY_META, CATEGORY_ORDER, StorageCategory, StorageSnapshot, VolumeSummary } from "./types";
-import { getWindowsVolumeSummary, scanWindowsCategories } from "./windows";
 
-function getPlatformTag(): "darwin" | "win32" | "other" {
-  if (process.platform === "darwin") {
-    return "darwin";
-  }
-  if (process.platform === "win32") {
-    return "win32";
-  }
-  return "other";
+function getPlatformTag(): "darwin" | "other" {
+  return process.platform === "darwin" ? "darwin" : "other";
 }
 
 function buildPlaceholderCategories(volume: VolumeSummary, osBytes: number): StorageCategory[] {
   const clampedOs = Math.min(Math.max(0, osBytes), volume.usedBytes);
   const systemDataBytes = Math.max(0, volume.usedBytes - clampedOs);
-  const osLabel = process.platform === "win32" ? "Windows" : "macOS";
 
   return CATEGORY_ORDER.map((id) => {
     const meta = CATEGORY_META[id];
     if (id === "os") {
       return {
         id,
-        label: osLabel,
+        label: "macOS",
         bytes: clampedOs,
         hexColor: meta.hexColor,
         raycastColor: meta.raycastColor,
@@ -120,8 +112,6 @@ export async function getFastStorageSnapshot(): Promise<StorageSnapshot> {
     const res = await getMacVolumeAndOsSummary();
     volume = res.volume;
     osBytes = res.osBytes;
-  } else if (platform === "win32") {
-    volume = await getWindowsVolumeSummary();
   } else {
     volume = await getFallbackPosixVolume();
   }
@@ -154,9 +144,6 @@ export async function scanFullStorageSnapshot(): Promise<StorageSnapshot> {
     const res = await getMacVolumeAndOsSummary();
     volume = res.volume;
     categories = await scanMacCategories(volume, res.osBytes);
-  } else if (platform === "win32") {
-    volume = await getWindowsVolumeSummary();
-    categories = await scanWindowsCategories(volume);
   } else {
     volume = await getFallbackPosixVolume();
     categories = buildPlaceholderCategories(volume, 0);
@@ -177,10 +164,6 @@ export async function scanFullStorageSnapshot(): Promise<StorageSnapshot> {
 export async function openSystemStorageSettings(): Promise<void> {
   if (process.platform === "darwin") {
     await open("x-apple.systempreferences:com.apple.settings.Storage");
-    return;
-  }
-  if (process.platform === "win32") {
-    await open("ms-settings:storagesense");
     return;
   }
   await open("/");

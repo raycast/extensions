@@ -27,6 +27,6 @@ Inspect what is taking up space on your Mac right inside Raycast—featuring a v
 
 - `Enter`: Open System Storage Settings (on Drive) or Reveal in Finder (on Category)
 - `⌘ R`: Refresh storage data
-- `⌘ O`: Open System Storage Settings
+- `⌘ O`: Open System Storage Settings (on Category)
 - `⌘ ⇧ F`: Open root drive (on Drive)
-- `⌘ C`: Copy storage summary or category size
+- `⌘ ⇧ C`: Copy storage summary or category size

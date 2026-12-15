@@ -1,26 +1,12 @@
-import {
-  Action,
-  ActionPanel,
-  Icon,
-  Keyboard,
-  List,
-  Toast,
-  environment,
-  getPreferenceValues,
-  showToast,
-} from "@raycast/api";
+import { Action, ActionPanel, Icon, Keyboard, List, environment, getPreferenceValues } from "@raycast/api";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import * as os from "node:os";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { getFastStorageSnapshot, openSystemStorageSettings, scanFullStorageSnapshot } from "./storage";
 import { isCacheStale, readCachedSnapshot } from "./storage/cache";
 import { buildClipboardSummary, formatBytes, formatPercent, formatRelativeTime, getUsageColor } from "./storage/format";
-import { StorageCategoryId, StorageSnapshot, UnitSystem } from "./storage/types";
+import { StorageCategoryId, UnitSystem } from "./storage/types";
 import { buildStorageBarSvgDataUri } from "./ui/storage-bar-svg";
-
-interface ExtensionPreferences {
-  unitSystem?: UnitSystem;
-  cacheMinutes?: string;
-}
 
 function formatDisplayPath(targetPath: string): string {
   const home = os.homedir();
@@ -34,78 +20,47 @@ function formatDisplayPath(targetPath: string): string {
 }
 
 export default function ShowDeviceStorage() {
-  const preferences = getPreferenceValues<ExtensionPreferences>();
+  const preferences = getPreferenceValues<Preferences>();
   const unitSystem: UnitSystem = preferences.unitSystem ?? "auto";
   const cacheMinutes = Number.parseInt(preferences.cacheMinutes ?? "15", 10) || 15;
 
-  const [snapshot, setSnapshot] = useState<StorageSnapshot | null>(() => readCachedSnapshot());
-  const [isScanning, setIsScanning] = useState<boolean>(true);
+  const cachedInitial = useMemo(() => readCachedSnapshot(), []);
+  const needsInitialScan = useMemo(
+    () => !cachedInitial || !cachedInitial.categoriesComplete || isCacheStale(cachedInitial, cacheMinutes),
+    [cachedInitial, cacheMinutes],
+  );
 
-  const runFullScan = useCallback(async (showStatusToast: boolean) => {
-    setIsScanning(true);
-    let toast: Toast | undefined;
-    if (showStatusToast) {
-      toast = await showToast({ style: Toast.Style.Animated, title: "Scanning storage..." });
+  const {
+    data: fastSnapshot,
+    isLoading: isFastLoading,
+    error: fastError,
+    revalidate: revalidateFast,
+  } = usePromise(getFastStorageSnapshot, [], {
+    onError: (error) => {
+      void showFailureToast(error, { title: "Could not read storage info" });
+    },
+  });
+
+  const {
+    data: fullSnapshot,
+    isLoading: isFullLoading,
+    revalidate: revalidateFull,
+  } = usePromise(scanFullStorageSnapshot, [], {
+    execute: needsInitialScan,
+    onError: (error) => {
+      void showFailureToast(error, { title: "Failed to scan storage" });
+    },
+  });
+
+  const snapshot = fullSnapshot ?? fastSnapshot ?? cachedInitial;
+  const isScanning = isFastLoading || isFullLoading;
+
+  const handleRefresh = useCallback(() => {
+    if (!fastSnapshot) {
+      revalidateFast();
     }
-    try {
-      const fresh = await scanFullStorageSnapshot();
-      setSnapshot(fresh);
-      if (toast) {
-        toast.style = Toast.Style.Success;
-        toast.title = "Storage updated";
-      }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failed to scan storage",
-        message,
-      });
-    } finally {
-      setIsScanning(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function load() {
-      try {
-        const fast = await getFastStorageSnapshot();
-        if (!cancelled) {
-          setSnapshot(fast);
-        }
-
-        const cached = readCachedSnapshot();
-        if (!cached || !cached.categoriesComplete || isCacheStale(cached, cacheMinutes)) {
-          if (!cancelled) {
-            setIsScanning(true);
-          }
-          const full = await scanFullStorageSnapshot();
-          if (!cancelled) {
-            setSnapshot(full);
-            setIsScanning(false);
-          }
-        } else if (!cancelled) {
-          setIsScanning(false);
-        }
-      } catch (error) {
-        if (!cancelled) {
-          setIsScanning(false);
-          await showToast({
-            style: Toast.Style.Failure,
-            title: "Could not read storage info",
-            message: error instanceof Error ? error.message : String(error),
-          });
-        }
-      }
-    }
-
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [cacheMinutes]);
+    revalidateFull();
+  }, [fastSnapshot, revalidateFast, revalidateFull]);
 
   const appearance = environment.appearance === "light" ? "light" : "dark";
 
@@ -122,7 +77,34 @@ export default function ShowDeviceStorage() {
   }, [snapshot, appearance, unitSystem, isScanning]);
 
   if (!snapshot) {
-    return <List isLoading={true} searchBarPlaceholder="Reading device storage..." />;
+    if (isScanning) {
+      return <List isLoading={true} searchBarPlaceholder="Reading device storage..." />;
+    }
+    return (
+      <List isLoading={false} searchBarPlaceholder="Filter storage categories...">
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Could Not Read Storage"
+          description={fastError instanceof Error ? fastError.message : "Unable to read storage information."}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Retry"
+                icon={Icon.ArrowClockwise}
+                shortcut={Keyboard.Shortcut.Common.Refresh}
+                onAction={handleRefresh}
+              />
+              <Action
+                title="Open System Storage Settings"
+                icon={Icon.Gear}
+                shortcut={Keyboard.Shortcut.Common.Open}
+                onAction={openSystemStorageSettings}
+              />
+            </ActionPanel>
+          }
+        />
+      </List>
+    );
   }
 
   const { volume, platform } = snapshot;
@@ -175,24 +157,17 @@ export default function ShowDeviceStorage() {
           }
           actions={
             <ActionPanel>
-              <Action
-                title="Open System Storage Settings"
-                icon={Icon.Gear}
-                onAction={() => void openSystemStorageSettings()}
-              />
+              <Action title="Open System Storage Settings" icon={Icon.Gear} onAction={openSystemStorageSettings} />
               <Action
                 title="Refresh Storage Data"
                 icon={Icon.ArrowClockwise}
                 shortcut={Keyboard.Shortcut.Common.Refresh}
-                onAction={() => void runFullScan(true)}
+                onAction={handleRefresh}
               />
               <Action.ShowInFinder
                 title="Open Root Drive"
                 path={volume.mountPoint}
-                shortcut={{
-                  macOS: { modifiers: ["cmd", "shift"], key: "f" },
-                  Windows: { modifiers: ["ctrl", "shift"], key: "f" },
-                }}
+                shortcut={{ modifiers: ["cmd", "shift"], key: "f" }}
               />
               <Action.CopyToClipboard
                 title="Copy Storage Summary"
@@ -245,12 +220,7 @@ export default function ShowDeviceStorage() {
               }
               actions={
                 <ActionPanel>
-                  {primaryPath && (
-                    <Action.ShowInFinder
-                      title={platform === "win32" ? "Reveal in File Explorer" : "Reveal in Finder"}
-                      path={primaryPath}
-                    />
-                  )}
+                  {primaryPath && <Action.ShowInFinder title="Reveal in Finder" path={primaryPath} />}
                   {primaryPath && <Action.Open title="Open Folder" target={primaryPath} icon={Icon.Folder} />}
                   {category.paths.length > 1 && (
                     <ActionPanel.Submenu title="Open Category Folder" icon={Icon.Folder}>
@@ -263,13 +233,13 @@ export default function ShowDeviceStorage() {
                     title="Open System Storage Settings"
                     icon={Icon.Gear}
                     shortcut={Keyboard.Shortcut.Common.Open}
-                    onAction={() => void openSystemStorageSettings()}
+                    onAction={openSystemStorageSettings}
                   />
                   <Action
                     title="Refresh Storage Data"
                     icon={Icon.ArrowClockwise}
                     shortcut={Keyboard.Shortcut.Common.Refresh}
-                    onAction={() => void runFullScan(true)}
+                    onAction={handleRefresh}
                   />
                   <Action.CopyToClipboard
                     title="Copy Category Size"

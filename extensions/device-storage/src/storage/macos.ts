@@ -1,3 +1,4 @@
+import { runAppleScript } from "@raycast/utils";
 import { execFile, spawn } from "node:child_process";
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
@@ -75,10 +76,13 @@ const EXCLUDED_HOME_DIRS = new Set([
 
 async function queryFoundationVolumeInfo(): Promise<FoundationVolumeInfo | null> {
   try {
-    const { stdout } = await execFileAsync("osascript", ["-l", "JavaScript", "-e", JXA_VOLUME_SCRIPT], {
+    const stdout = await runAppleScript(JXA_VOLUME_SCRIPT, [], {
+      language: "JavaScript",
+      humanReadableOutput: false,
       timeout: 4000,
     });
-    const parsed = JSON.parse(stdout.trim()) as FoundationVolumeInfo;
+    const first = JSON.parse(stdout.trim()) as unknown;
+    const parsed = (typeof first === "string" ? JSON.parse(first) : first) as FoundationVolumeInfo;
     return parsed;
   } catch {
     return null;
@@ -245,11 +249,29 @@ export async function getMacVolumeAndOsSummary(): Promise<{ volume: VolumeSummar
   };
 }
 
-async function filterExistingPaths(paths: string[]): Promise<string[]> {
+async function getRootDeviceIds(): Promise<Set<number>> {
+  const devs = new Set<number>();
+  const roots = ["/", "/System/Volumes/Data"];
+  const stats = await Promise.all(roots.map((rootPath) => fs.stat(rootPath).catch(() => null)));
+  for (const stat of stats) {
+    if (stat) {
+      devs.add(stat.dev);
+    }
+  }
+  return devs;
+}
+
+async function filterExistingPaths(paths: string[], allowedDevs?: Set<number>): Promise<string[]> {
   const checks = await Promise.all(
     paths.map(async (targetPath) => {
       try {
         await fs.access(targetPath);
+        if (allowedDevs && allowedDevs.size > 0) {
+          const [lstat, stat] = await Promise.all([fs.lstat(targetPath), fs.stat(targetPath)]);
+          if (!allowedDevs.has(lstat.dev) || !allowedDevs.has(stat.dev)) {
+            return null;
+          }
+        }
         return targetPath;
       } catch {
         return null;
@@ -278,13 +300,13 @@ function parseDuOutputKb(stdout: string): number {
 
 async function measureSinglePathDuBytes(targetPath: string, timeoutMs = 60000): Promise<number> {
   try {
-    const { stdout } = await execFileAsync("du", ["-sk", targetPath], {
+    const { stdout } = await execFileAsync("du", ["-xsk", targetPath], {
       timeout: timeoutMs,
       maxBuffer: 1024 * 1024,
     });
     return parseDuOutputKb(stdout) * 1024;
   } catch (error) {
-    // `du -sk` exits with code 1 when any protected subfolder emits "Operation not permitted",
+    // `du -xsk` exits with code 1 when any protected subfolder emits "Operation not permitted",
     // while still writing valid kilobyte totals for readable paths to stdout.
     const execErr = error as { stdout?: string };
     const stdout = typeof execErr?.stdout === "string" ? execErr.stdout : "";
@@ -333,7 +355,7 @@ async function getMacDocumentsPaths(home: string): Promise<string[]> {
 
 export async function scanMacCategories(volume: VolumeSummary, osBytes: number): Promise<StorageCategory[]> {
   const home = os.homedir();
-  const documentsPaths = await getMacDocumentsPaths(home);
+  const [documentsPaths, allowedDevs] = await Promise.all([getMacDocumentsPaths(home), getRootDeviceIds()]);
 
   const categorySpecs: Array<{ id: StorageCategoryId; paths: string[] }> = [
     { id: "documents", paths: documentsPaths },
@@ -350,7 +372,7 @@ export async function scanMacCategories(volume: VolumeSummary, osBytes: number):
 
   await Promise.all(
     categorySpecs.map(async (spec) => {
-      const existing = await filterExistingPaths(spec.paths);
+      const existing = await filterExistingPaths(spec.paths, allowedDevs);
       existingByCategory.set(spec.id, existing);
       for (const targetPath of existing) {
         pathEntries.push({ id: spec.id, targetPath });
@@ -400,8 +422,8 @@ export async function scanMacCategories(volume: VolumeSummary, osBytes: number):
     systemDataBytes = Math.max(0, availableForUser - measuredSum);
   }
 
-  const libraryPaths = await filterExistingPaths([path.join(home, "Library"), "/Library"]);
-  const systemPaths = await filterExistingPaths(["/System"]);
+  const libraryPaths = await filterExistingPaths([path.join(home, "Library"), "/Library"], allowedDevs);
+  const systemPaths = await filterExistingPaths(["/System"], allowedDevs);
 
   return CATEGORY_ORDER.map((id) => {
     const meta = CATEGORY_META[id];
