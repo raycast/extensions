@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add StaticBox MCP Server] - {PR_MERGE_DATE}
+## [Add StaticBox MCP Server] - 2026-12-15
 
 - Add StaticBox to the official registry to test authorized web apps in hosted Chrome and resume the same browser across tasks. Raycast connects directly over HTTP with OAuth. Other clients can use the `mcp-remote` fallback.
 
