@@ -1,7 +1,9 @@
 import { Action, ActionPanel, Color, Icon, Keyboard, List, showInFinder } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
 import path from "path";
-import { openInVSCode, resumeInTerminal } from "@/lib/handoff";
+import { ContinueSessionForm } from "@/lib/components/ContinueForm";
+import { CONTINUE_SHORTCUT } from "@/lib/components/RunActions";
+import { editorName, openInEditor, resumeInTerminal } from "@/lib/handoff";
 import { fileManagerName } from "@/lib/platform";
 import { listSessions } from "@/lib/sessions";
 import type { SessionInfo } from "@/lib/sessions";
@@ -73,12 +75,20 @@ export default function ResumeSession() {
               <ActionPanel>
                 <ActionPanel.Section>
                   <Action title="Resume in Terminal" icon={Icon.Terminal} onAction={() => resume(session)} />
+                  {!session.running && session.cwd && (
+                    <Action.Push
+                      title="Continue in Background"
+                      icon={Icon.Play}
+                      shortcut={CONTINUE_SHORTCUT}
+                      target={<ContinueSessionForm session={session} onContinued={revalidate} />}
+                    />
+                  )}
                   {session.cwd && (
                     <Action
-                      title="Open Project in VS Code"
+                      title={`Open Project in ${editorName()}`}
                       icon={Icon.Code}
                       shortcut={Keyboard.Shortcut.Common.Open}
-                      onAction={() => openInVSCode(session.cwd).catch((error) => showFailureToast(error))}
+                      onAction={() => openInEditor(session.cwd).catch((error) => showFailureToast(error))}
                     />
                   )}
                 </ActionPanel.Section>

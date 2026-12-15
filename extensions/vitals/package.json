@@ -1,0 +1,184 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "vitals",
+  "title": "Vitals",
+  "description": "See what is using your Mac, app by app: top apps, ports, coding agents, AI plan limits and battery, from Vitals, a paid Mac app with a 3-day free trial.",
+  "icon": "icon.png",
+  "author": "attacomsian",
+  "categories": [
+    "System",
+    "Developer Tools",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "top-apps",
+      "title": "Top Apps",
+      "subtitle": "Vitals",
+      "description": "The apps using the most CPU, memory, energy, disk or network, with every helper process counted in. Quit, suspend or show one in Vitals.",
+      "mode": "view"
+    },
+    {
+      "name": "check-my-mac",
+      "title": "Check My Mac",
+      "subtitle": "Vitals",
+      "description": "CPU, memory, GPU, disk, network, battery and heat at a glance, and anything Vitals has noticed.",
+      "mode": "view"
+    },
+    {
+      "name": "ports",
+      "title": "Ports",
+      "subtitle": "Vitals",
+      "description": "What is listening on each port, which project it belongs to, and whether other devices can reach it. Open or stop it.",
+      "mode": "view"
+    },
+    {
+      "name": "dev-servers",
+      "title": "Dev Servers",
+      "subtitle": "Vitals",
+      "description": "Project folders with something running, their ports and memory, and the dev servers nobody is using.",
+      "mode": "view"
+    },
+    {
+      "name": "coding-agents",
+      "title": "Coding Agents",
+      "subtitle": "Vitals",
+      "description": "Claude Code, Codex, Gemini and the other coding agents running now: their project, whether they are working or waiting for you, and what they started.",
+      "mode": "view"
+    },
+    {
+      "name": "ai-limits",
+      "title": "AI Plan Limits",
+      "subtitle": "Vitals",
+      "description": "What is left of your Claude, Codex, Copilot, Cursor and other AI plans, and when each limit resets.",
+      "mode": "view"
+    },
+    {
+      "name": "ai-limits-menu-bar",
+      "title": "AI Plan Limits in Menu Bar",
+      "subtitle": "Vitals",
+      "description": "The AI plan limit furthest gone, in the menu bar, with every plan a click away.",
+      "mode": "menu-bar",
+      "interval": "5m"
+    },
+    {
+      "name": "network",
+      "title": "Network Addresses",
+      "subtitle": "Vitals",
+      "description": "Your Mac's IP, IPv6 and MAC addresses, router and DNS, to copy. The public IP address on request.",
+      "mode": "view"
+    },
+    {
+      "name": "copy-ip-address",
+      "title": "Copy IP Address",
+      "subtitle": "Vitals",
+      "description": "Copies your Mac's IP address on the network it is connected to.",
+      "mode": "no-view"
+    },
+    {
+      "name": "battery",
+      "title": "Battery",
+      "subtitle": "Vitals",
+      "description": "The charge, how long it lasts, the battery's health, and the apps drawing the most power.",
+      "mode": "view"
+    },
+    {
+      "name": "homebrew-updates",
+      "title": "Homebrew Updates",
+      "subtitle": "Vitals",
+      "description": "The Homebrew packages with an update waiting, and what a cleanup would free.",
+      "mode": "view"
+    },
+    {
+      "name": "mute-alerts",
+      "title": "Mute Vitals Alerts",
+      "subtitle": "Vitals",
+      "description": "Keeps Vitals' alerts out of the notch and Notification Center for an hour, or the minutes you give.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "minutes",
+          "placeholder": "Minutes (60)",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "unmute-alerts",
+      "title": "Unmute Vitals Alerts",
+      "subtitle": "Vitals",
+      "description": "Ends a mute of Vitals' alerts.",
+      "mode": "no-view"
+    },
+    {
+      "name": "fans-full-speed",
+      "title": "Run Fans at Full Speed",
+      "subtitle": "Vitals",
+      "description": "Runs the fans at full speed for 15 minutes, or the minutes you give, before a build or a render. Needs Full System Metrics in Vitals.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "minutes",
+          "placeholder": "Minutes (15)",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "fans-automatic",
+      "title": "Set Fans to Automatic",
+      "subtitle": "Vitals",
+      "description": "Gives the fans back to the Mac.",
+      "mode": "no-view"
+    },
+    {
+      "name": "open-vitals",
+      "title": "Open Vitals",
+      "subtitle": "Vitals",
+      "description": "Opens the Vitals window.",
+      "mode": "no-view"
+    },
+    {
+      "name": "toggle-dropdown",
+      "title": "Show or Hide Vitals Dropdown",
+      "subtitle": "Vitals",
+      "description": "Shows or hides Vitals' dropdown from the menu bar.",
+      "mode": "no-view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "vitalsPath",
+      "title": "vitals Command",
+      "description": "Where the vitals command is. Leave empty to use the one Vitals installs.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "~/Library/Application Support/Vitals/vitals"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.16.0",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^9.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "^5.6.0"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

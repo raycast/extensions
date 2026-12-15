@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Color, Icon, Image, List } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import groupBy from "lodash.groupby";
 import { useState } from "react";
@@ -6,7 +6,12 @@ import { getBroadcasters, getFixtures } from "./api";
 import Match from "./components/match";
 import { Broadcast } from "./types";
 import { Matchday } from "./types/firebase";
-import { convertToLocalTime } from "./utils";
+import {
+  convertToLocalTime,
+  getMatchStatusIcon,
+  isLive,
+  TOTAL_MATCHDAYS,
+} from "./utils";
 
 export default function Fixture() {
   const [competition, setCompetition] = useState<string>("bundesliga");
@@ -59,9 +64,9 @@ export default function Fixture() {
       throttle
       isLoading={isLoading}
       navigationTitle={
-        !fixtures
-          ? "Fixtures & Results"
-          : `Matchday ${fixtures[0].matchday} | Fixtures & Results`
+        Array.isArray(fixtures) && fixtures.length
+          ? `Matchday ${fixtures[0].matchday} | Fixtures & Results`
+          : "Fixtures & Results"
       }
       searchBarAccessory={
         <List.Dropdown
@@ -86,22 +91,11 @@ export default function Fixture() {
         return (
           <List.Section title={day} key={key}>
             {matches.map((match) => {
-              const { teams, score, matchStatus } = match;
-
-              let icon: Image.ImageLike;
-              if (!match.plannedKickOff) {
-                icon = Icon.Clock;
-              } else if (matchStatus.toLowerCase().includes("half")) {
-                icon = { source: Icon.Livestream, tintColor: Color.Red };
-              } else if (matchStatus.toLowerCase().includes("final")) {
-                icon = { source: Icon.CheckCircle, tintColor: Color.Green };
-              } else {
-                icon = Icon.Calendar;
-              }
+              const { teams, score } = match;
 
               const accessories: List.Item.Accessory[] = [];
 
-              if (matchStatus.toLowerCase().includes("half")) {
+              if (isLive(match)) {
                 accessories.unshift({
                   tag: {
                     value: `${match.minuteOfPlay.minute}'00`,
@@ -126,7 +120,7 @@ export default function Fixture() {
               return (
                 <List.Item
                   key={match.seasonOrder}
-                  icon={icon}
+                  icon={getMatchStatusIcon(match)}
                   title={
                     match.plannedKickOff
                       ? convertToLocalTime(match.plannedKickOff, "HH:mm")
@@ -168,7 +162,7 @@ export default function Fixture() {
                             }}
                           />
                         )}
-                        {match.matchday < 36 && (
+                        {match.matchday < TOTAL_MATCHDAYS && (
                           <Action
                             title={`Matchday ${match.matchday + 1}`}
                             icon={Icon.ArrowRightCircle}

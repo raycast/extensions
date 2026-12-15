@@ -77,20 +77,38 @@ test("hide when decaffeinated hides only when no caffeination is detected", asyn
   assert.ok(owned.render());
 });
 
-test("external-only activity has a filled icon and an informational row without selecting any Coffee action", async () => {
+test("external-only activity has a filled icon and a row that explains it without selecting any Coffee action", async () => {
   const h = await menu({ external: true });
   const tree = h.render();
   const items = h.items(tree);
   assert.equal(tree.props.icon.source, "pot-filled.svg");
   const external = items.find(({ title }) => title === "External caffeination");
   assert.equal(external.subtitle, "1 process");
-  assert.equal(external.onAction, undefined);
+  await external.onAction();
+  assert.deepEqual(
+    { ...h.api.launchCommand.mock.calls.at(-1).arguments[0] },
+    { name: "showSleepBlockers", type: "user" },
+  );
   assert.equal(
     items.some(({ icon }) => icon === "check"),
     false,
   );
   assert.equal(items.find(({ title }) => title === "Stop Coffee Caffeination").onAction, undefined);
   assert.equal(items.find(({ title }) => title === "Until…").subtitle, undefined);
+});
+
+test("a failure to open the sleep blockers is reported instead of thrown", async () => {
+  const h = await menu({ external: true });
+  h.api.launchCommand.mock.mockImplementation(async () => {
+    throw new Error("Command is disabled");
+  });
+  await h
+    .items(h.render())
+    .find(({ title }) => title === "External caffeination")
+    .onAction();
+  const [toast] = h.api.showToast.mock.calls[0].arguments;
+  assert.equal(toast.title, "Failed to open Show Sleep Blockers");
+  assert.match(toast.message, /Command is disabled/);
 });
 
 test("a managed custom timeout selects Until and supports a countdown", async () => {

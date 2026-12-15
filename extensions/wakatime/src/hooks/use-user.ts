@@ -1,18 +1,11 @@
 import { useCallback } from "react";
-import { useCachedState } from "@raycast/utils";
 
 import { getUser } from "../utils";
 import { useBase } from "./base";
 
 export function useUser() {
-  const [cachedUser, setCachedUser] = useCachedState<WakaTime.User>("user");
-
-  const result = useBase({
-    handler: useCallback(async () => {
-      const user = await getUser();
-      if (user.ok) setCachedUser(user.result);
-      return user;
-    }, []),
+  return useBase({
+    handler: useCallback(getUser, []),
     toasts: {
       loading: { title: "Loading..." },
       success: { title: "Done!!" },
@@ -22,6 +15,4 @@ export function useUser() {
       }),
     },
   });
-
-  return { ...result, data: cachedUser };
 }

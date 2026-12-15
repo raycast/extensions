@@ -50,6 +50,7 @@ test("release commands preserve the existing Store command surface", () => {
       "create-note-from-transcript",
       "search-people",
       "search-companies",
+      "meeting-prep",
     ],
   );
 });
@@ -176,7 +177,13 @@ test("a second 401 stops instead of looping refresh and replay", async () => {
   assert.equal(refreshes, 1);
 });
 test("401 recovery never replays mutations, generation, or unknown routes", async () => {
-  for (const route of ["/v1/create-document", "/v1/save-to-notion", "/v1/llm-proxy", "/v1/unknown"]) {
+  for (const route of [
+    "/v1/create-document",
+    "/v1/save-to-notion",
+    "/v1/refresh-google-events",
+    "/v1/llm-proxy",
+    "/v1/unknown",
+  ]) {
     let requests = 0,
       refreshes = 0;
     const transport = load(
@@ -202,7 +209,8 @@ test("401 recovery never replays mutations, generation, or unknown routes", asyn
         headers: { Authorization: "Bearer rejected" },
         body: "{}",
       }),
-      /not retried/,
+      // Typed, so a caller that knows its request is safe to repeat can send it again.
+      (error) => error.name === "SignInRefreshed" && /not retried/.test(error.message),
     );
     assert.equal(requests, 1);
     assert.equal(refreshes, 1);

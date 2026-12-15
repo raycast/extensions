@@ -48,6 +48,8 @@ function createHarness(options = {}) {
   const supportPath = makeTempDir("coffee-test-");
   const storage = options.storage ?? new Map();
   const table = new Map();
+  // What `pmset -g assertions` prints, or the error it fails with, and how an app answers a request to quit.
+  const power = { assertions: "", error: undefined, quit: mock.fn(() => "requested") };
   // Tests can freeze the wall clock or offset it and the monotonic clock independently.
   const clock = { now: options.now, wallMs: 0, monotonicMs: 0 };
   class ShiftedDate extends Date {
@@ -87,6 +89,11 @@ function createHarness(options = {}) {
     return child;
   };
   const ps = (executable, args, options, callback) => {
+    if (executable === "/usr/bin/pmset") {
+      assert.deepEqual([...args], ["-g", "assertions"]);
+      queueMicrotask(() => (power.error ? callback(power.error, "", "") : callback(null, power.assertions, "")));
+      return;
+    }
     assert.equal(executable, "/bin/ps");
     const pidIndex = args.indexOf("-p");
     // exitedAfterScan rows appear in full scans but are gone when inspected by PID.
@@ -95,7 +102,9 @@ function createHarness(options = {}) {
     );
     const output = args.includes("args=")
       ? rows.map((p) => p.args ?? p.executable).join("\n")
-      : rows.map((p) => `${p.pid} ${p.uid} ${p.createdAt} ${p.executable}`).join("\n");
+      : args.includes("pid=,ppid=,uid=,lstart=,comm=")
+        ? rows.map((p) => `${p.pid} ${p.ppid ?? 1} ${p.uid} ${p.createdAt} ${p.executable}`).join("\n")
+        : rows.map((p) => `${p.pid} ${p.uid} ${p.createdAt} ${p.executable}`).join("\n");
     queueMicrotask(() =>
       callback(rows.length ? null : Object.assign(new Error("No process"), { code: 1 }), output, ""),
     );
@@ -145,17 +154,31 @@ function createHarness(options = {}) {
     windowsStopCaffeinate: mock.fn(async () => {}),
     windowsStopCaffeinateIfMatches: mock.fn(async () => false),
   };
-  const dependencies = { "@raycast/api": api, "node:child_process": processes, "./windowsApi": windows };
+  const raycastUtils = {
+    runAppleScript: async (script, args, { language }) => {
+      assert.match(script, /NSRunningApplication/);
+      assert.equal(language, "JavaScript");
+      return power.quit(...args);
+    },
+  };
+  const dependencies = {
+    "@raycast/api": api,
+    "@raycast/utils": raycastUtils,
+    "node:child_process": processes,
+    "./windowsApi": windows,
+  };
   const context = { process: fakeProcess, Date: ShiftedDate };
   const load = (filename, extra = {}) => loadSource(filename, { ...dependencies, ...extra }, context);
   return {
     api,
+    raycastUtils,
     processes,
     ps,
     clock,
     fakeProcess,
     storage,
     table,
+    power,
     addProcess,
     makeChild,
     load,
