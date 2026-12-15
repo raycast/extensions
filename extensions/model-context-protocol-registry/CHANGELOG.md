@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Scrollhound MCP Server] - 2026-12-15
+
+- Add Scrollhound to the official registry: read-only social listening across Reddit, X, YouTube, TikTok, Instagram, LinkedIn and more, with a link on every quote. Hosted Streamable HTTP server at https://api.scrollhound.com/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Gold Standard Analytics MCP Server] - 2026-12-15
 
 - Add Gold Standard Analytics to the official registry: quote, order and track analytical lab testing, read results and verify certificates of analysis. Hosted Streamable HTTP server at https://www.goldstandardanalytics.com/api/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
