@@ -44,11 +44,17 @@ export const pinnedVolumeDrifted = (volume: number, level: number) =>
 /**
  * One decide() run for a direction: switch if needed and store the snapshot. Also used by the open device list.
  * A direction without devices (a Mac mini has no microphone) has nothing to do.
+ *
+ * Serialized with manual switches and other runs (see switch-lock.ts). Returns false when the run was skipped because
+ * another switch was in progress: that one may have read the devices before the latest change, so a caller that
+ * reacts to a change (the open list) tries again once the lock is free.
  */
-export async function applyPriorities(type: IOType) {
-  // Serialized with manual switches and other runs (see switch-lock.ts). When another switch is in progress this run
-  // is skipped: that one does the same work, and a manual choice must not be undone.
-  await runIfFree(type, () => applyPrioritiesLocked(type));
+export async function applyPriorities(type: IOType): Promise<boolean> {
+  const ran = await runIfFree(type, async () => {
+    await applyPrioritiesLocked(type);
+    return true;
+  });
+  return ran === true;
 }
 
 async function applyPrioritiesLocked(type: IOType) {

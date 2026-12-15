@@ -38,6 +38,8 @@ import { displayName } from "./priority/meta";
 
 /** How often the open list re-reads devices and volumes, to show changes made outside the list. */
 const REFRESH_MS = 2000;
+/** Delay before a priority run skipped by the switch lock is tried again. */
+const LOCK_RETRY_MS = 500;
 
 /** `current` is missing when the direction has no devices. Volumes are keyed by Core Audio ID. */
 type AudioState = { devices: AudioDevice[]; current?: AudioDevice; volumes: Record<string, VolumeInfo> };
@@ -93,6 +95,10 @@ function useAudioState(ioType: IOType, onPrioritiesApplied?: () => void) {
   // applyPriorities can store corrected UIDs (a USB device on another port): the list must re-read them.
   const onApplied = useRef(onPrioritiesApplied);
   onApplied.current = onPrioritiesApplied;
+  // A run skipped because another switch held the lock (the background command, or a manual switch) is tried again
+  // shortly: the other switch may have read the devices before this change.
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(retryTimer.current), []);
   const runPriorities = useCallback(() => {
     if (running.current) {
       pending.current = true;
@@ -100,7 +106,12 @@ function useAudioState(ioType: IOType, onPrioritiesApplied?: () => void) {
     }
     running.current = true;
     applyPriorities(ioType)
-      .then(() => {
+      .then((ran) => {
+        if (!ran) {
+          clearTimeout(retryTimer.current);
+          retryTimer.current = setTimeout(runPriorities, LOCK_RETRY_MS);
+          return;
+        }
         onApplied.current?.();
         revalidate();
       })
