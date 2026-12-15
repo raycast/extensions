@@ -1,6 +1,6 @@
 # FFmpeg Changelog
 
-## [Audio Tools and Faster File Switching] - {PR_MERGE_DATE}
+## [Audio Tools and Faster File Switching] - 2026-12-15
 
 - Add Measure Loudness: integrated loudness, loudness range, true peak and sample peak (EBU R128). Results also show in the file details and in Copy File Info.
 - Add Normalize to LUFS…: loudness normalization to a custom LUFS target and true-peak ceiling. Uses plain gain when the peaks allow it; otherwise stops and explains, or uses a two-pass limiter if chosen.
