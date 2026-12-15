@@ -1,6 +1,6 @@
 # Workstream Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-15
 
 - Search, open, and manage workstreams, with per-repository Git status and pull request checks
 - Open a workstream in VS Code, Zed, Vim, Ghostty, Finder, JetBrains IDEs, or an AI agent
