@@ -1,6 +1,6 @@
 # Kaori Changelog
 
-## [Initial Release] - {PR_MERGE_DATE}
+## [Initial Release] - 2026-12-15
 
 - Find kaomoji by describing a mood or situation in English, Korean, Japanese, or Chinese.
 - Browse recently added memes in your result language before typing.
