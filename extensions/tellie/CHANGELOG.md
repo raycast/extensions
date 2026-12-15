@@ -1,6 +1,6 @@
 # Tellie Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-15
 
 - Send Selection to Tellie and Send Clipboard to Tellie park text in the notch, ready to read as a teleprompter
 - Pulse posts a one-line status, with an optional clickable link
