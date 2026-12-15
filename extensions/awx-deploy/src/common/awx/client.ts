@@ -146,10 +146,12 @@ export async function fetchAll<T>(url: string, max = 1000): Promise<T[]> {
 const ID_BATCH_SIZE = 100;
 
 /**
- * The job and workflow templates with these unified template IDs, following every page.
- * IDs AWX does not return (deleted, or not visible to the token) are simply absent.
+ * The job and workflow templates with these unified template IDs on the AWX instance at `origin`
+ * (see awxOrigin), following every page. IDs AWX does not return (deleted, or not visible to the
+ * token) are simply absent. `origin` is an argument so callers that cache by arguments keep each
+ * instance's results apart.
  */
-export async function fetchTemplatesByIds(ids: number[]): Promise<UnifiedJobTemplate[]> {
+export async function fetchTemplatesByIds(origin: string, ids: number[]): Promise<UnifiedJobTemplate[]> {
   const batches: number[][] = [];
   for (let i = 0; i < ids.length; i += ID_BATCH_SIZE) batches.push(ids.slice(i, i + ID_BATCH_SIZE));
   const pages = await Promise.all(
@@ -159,7 +161,7 @@ export async function fetchTemplatesByIds(ids: number[]): Promise<UnifiedJobTemp
         type: "job_template,workflow_job_template",
         page_size: String(ID_BATCH_SIZE),
       });
-      return fetchAll<UnifiedJobTemplate>(`${apiBase()}/unified_job_templates/?${params.toString()}`, Infinity);
+      return fetchAll<UnifiedJobTemplate>(`${origin}/api/v2/unified_job_templates/?${params.toString()}`, Infinity);
     }),
   );
   return pages.flat();

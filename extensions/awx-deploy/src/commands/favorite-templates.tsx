@@ -10,7 +10,7 @@ import {
   useTypeFilter,
 } from "../components/type-filter";
 import { Favorite, useFavorites } from "../common/favorites";
-import { fetchTemplatesByIds } from "../common/awx";
+import { awxOrigin, fetchTemplatesByIds } from "../common/awx";
 
 export default function FavoriteTemplates() {
   const [typeFilter, setTypeFilter] = useTypeFilter("favorite-templates-type-filter");
@@ -19,7 +19,8 @@ export default function FavoriteTemplates() {
   const ids = favorites.map((f) => f.id).sort((a, b) => a - b);
 
   // Fetch the favorites' live rows, so the list shows each one's current name and last run.
-  const { isLoading, data, error, revalidate } = useCachedPromise(fetchTemplatesByIds, [ids], {
+  // The AWX URL is part of the arguments, so each instance has its own cached rows.
+  const { isLoading, data, error, revalidate } = useCachedPromise(fetchTemplatesByIds, [awxOrigin(), ids], {
     execute: ids.length > 0,
     keepPreviousData: true,
     failureToastOptions: { title: "Failed to load favorites" },
