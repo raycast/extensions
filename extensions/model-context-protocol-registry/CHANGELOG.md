@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Sears William U.S. Healthcare Costs MCP Server] - 2026-12-15
+## [Add Sears William U.S. Healthcare Costs MCP Server] - {PR_MERGE_DATE}
 
 - Add Sears William U.S. Healthcare Costs to the official registry: look up published U.S. drug prices, Medicare procedure costs, hospital profiles, HealthCare.gov hospital networks and Medicare Advantage denial rates from your AI assistant. 13 read-only tools. Hosted Streamable HTTP server at https://searswilliam.com/mcp with no account or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
