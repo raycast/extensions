@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add The SEO Agent MCP Server] - 2026-12-15
+
+- Add The SEO Agent for Search Console insights, site audits and article drafts over a direct HTTP connection with OAuth.
+
 ## [Add ToolBridge MCP Connector Check] - 2026-12-15
 
 - Add ToolBridge MCP Connector Check, a hosted read-only preflight for DNS and OAuth setup. The Streamable HTTP endpoint works without credentials.
