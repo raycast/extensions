@@ -1,6 +1,6 @@
 # Codex Report Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-15
 
 - Show Codex Report: daily, weekly, and monthly activity for Codex and Claude Code with messages, tokens, and estimated API costs
 - Explore models, costs, reasoning efforts, and projects grouped by repository
