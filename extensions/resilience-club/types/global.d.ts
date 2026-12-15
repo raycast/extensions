@@ -7,12 +7,23 @@ interface HabitHistoryDay {
   status: HabitActivityStatus;
 }
 
+interface ItemStep {
+  completed: boolean;
+  id: number;
+  name: string;
+  order: number;
+}
+
 interface Habit {
   emojiCharacter: null | string;
   history: Record<string, HabitHistoryDay>;
   id: number;
   name: string;
+  notes: string;
+  notesActive: boolean;
   order: number;
+  steps: ItemStep[];
+  stepsActive: boolean;
   time: string;
   timeActive: boolean;
 }
@@ -35,6 +46,9 @@ interface Task {
   id: number;
   name: string;
   notes: string;
+  notesActive: boolean;
+  steps: ItemStep[];
+  stepsActive: boolean;
   taskListId: number;
   userId: null | number;
 }
