@@ -1,6 +1,6 @@
 # SolidPing Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-15
 
 - Search Checks: browse every check with its live status, filter by status, see the recent results. Works as a fallback command.
 - Active Incidents: list open incidents, acknowledge, un-acknowledge and resolve them.
