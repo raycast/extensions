@@ -21,6 +21,45 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://api.ro.am/mcp",
   },
   {
+    name: "sharek",
+    title: "Sharek",
+    description:
+      "Lets Claude Code and other AI agents schedule and publish social media posts to your channels through Sharek, an AI social media scheduler. Official server run by Sharek. Hosted Streamable HTTP server at https://dash.sharek.app/mcp-oauth-dynamic with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; Sign in with Sharek (OAuth with dynamic client registration), no API key in the configuration. A Sharek account is required.",
+    icon: "https://sharek.app/favicon-192.png",
+    homepage: "https://sharek.app",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://dash.sharek.app/mcp-oauth-dynamic"],
+    },
+    remoteUrl: "https://dash.sharek.app/mcp-oauth-dynamic",
+  },
+  {
+    name: "agent-flow",
+    title: "Agent Flow",
+    description:
+      "Pay-per-call MCP gateway for web search, scraping, enrichment, SEO, social, market, and media APIs from one prepaid wallet.",
+    icon: "https://letagentflow.com/app-icon.svg",
+    homepage: "https://letagentflow.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://letagentflow.com/mcp"],
+    },
+    remoteUrl: "https://letagentflow.com/mcp",
+  },
+  {
+    name: "supacrm",
+    title: "supacrm",
+    description:
+      "Open-source CRM your AI assistant reads and writes: one row per person, everything said with them, and the reminders you set. Two tools: supacrm_ask reads a person, recent activity or a read-only query, and supacrm_log writes one dated line about one person. It never sends a message. Official server run by supacrm. Hosted Streamable HTTP server at https://mcp.supacrm.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration), no API key. The hosted app is free; the server is AGPL-3.0 and can be self-hosted with Node and Postgres.",
+    icon: "https://supacrm.ai/icon.svg",
+    homepage: "https://supacrm.ai/docs",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.supacrm.ai/mcp"],
+    },
+    remoteUrl: "https://mcp.supacrm.ai/mcp",
+  },
+  {
     name: "blia",
     title: "BLIA - Bank Product Terms",
     description:
@@ -4964,6 +5003,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://app.hermoso.ai/mcp?tools=app-social&src=raycast"],
     },
     remoteUrl: "https://app.hermoso.ai/mcp?tools=app-social&src=raycast",
+  },
+  {
+    name: "hostemi",
+    title: "Hostemi",
+    description:
+      "Run vacation rentals from Raycast: one calendar, prices and minimum stays across Airbnb, Booking.com, Vrbo, Expedia, Agoda, Trip.com and Szállás.hu; bookings and booking requests; guest messages and reply drafts; reviews; pricing advice; occupancy and revenue reports; and edits to your own direct booking website. Every change guests or platforms see is shown as a preview first and applies only after the host approves. Made for hosts with 1 to 20 rentals. Hosted remote Streamable HTTP server at https://mcp.hostemi.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with dynamic client registration and PKCE, no API key to paste. Needs a Hostemi account.",
+    icon: "https://hostemi.com/icon-512-transparent.png",
+    homepage: "https://hostemi.com/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.hostemi.com/mcp"],
+    },
+    remoteUrl: "https://mcp.hostemi.com/mcp",
   },
   {
     name: "house-ai",

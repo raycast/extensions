@@ -1,0 +1,148 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "solidping",
+  "title": "SolidPing",
+  "description": "Search your SolidPing checks, follow and acknowledge incidents, and watch your uptime from the menu bar.",
+  "icon": "icon.png",
+  "author": "fclairamb",
+  "categories": [
+    "Developer Tools",
+    "Web"
+  ],
+  "keywords": [
+    "uptime",
+    "monitoring",
+    "status",
+    "incident",
+    "ping"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "commands": [
+    {
+      "name": "search-checks",
+      "title": "Search Checks",
+      "subtitle": "SolidPing",
+      "description": "Search your checks and see their status and recent results.",
+      "mode": "view"
+    },
+    {
+      "name": "active-incidents",
+      "title": "Active Incidents",
+      "subtitle": "SolidPing",
+      "description": "List open incidents, acknowledge and resolve them.",
+      "mode": "view"
+    },
+    {
+      "name": "menu-bar",
+      "title": "Menu Bar Status",
+      "subtitle": "SolidPing",
+      "description": "Show the status in the menu bar, based on the checks or on the open incidents.",
+      "mode": "menu-bar",
+      "interval": "30s",
+      "preferences": [
+        {
+          "name": "statusSource",
+          "title": "Status Based On",
+          "description": "Checks: green when all checks are up, orange when a check fails without an open incident, red with the number of open incidents. Incidents: green without open incident, orange when every open incident is acknowledged, red when one is not, with the number of open incidents. Failing checks are then left out.",
+          "type": "dropdown",
+          "required": false,
+          "default": "checks",
+          "data": [
+            {
+              "title": "Checks",
+              "value": "checks"
+            },
+            {
+              "title": "Incidents",
+              "value": "incidents"
+            }
+          ]
+        },
+        {
+          "name": "refreshInterval",
+          "title": "Refresh Every",
+          "description": "How often the menu bar status is refreshed in the background. Opening the menu always refreshes it.",
+          "type": "dropdown",
+          "required": false,
+          "default": "60",
+          "data": [
+            {
+              "title": "30 seconds",
+              "value": "30"
+            },
+            {
+              "title": "1 minute",
+              "value": "60"
+            },
+            {
+              "title": "5 minutes",
+              "value": "300"
+            },
+            {
+              "title": "15 minutes",
+              "value": "900"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "create-check",
+      "title": "Create Check",
+      "subtitle": "SolidPing",
+      "description": "Create a new check (HTTP, TCP, ping, DNS, SSL certificate or domain expiry).",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiToken",
+      "title": "API Token",
+      "description": "A personal access token, created in SolidPing under Account > API Tokens.",
+      "type": "password",
+      "required": true,
+      "placeholder": "pat_..."
+    },
+    {
+      "name": "serverUrl",
+      "title": "SolidPing URL",
+      "description": "URL of your SolidPing server. Change it only if you host SolidPing yourself.",
+      "type": "textfield",
+      "required": false,
+      "default": "https://solidping.io",
+      "placeholder": "https://solidping.io"
+    },
+    {
+      "name": "organization",
+      "title": "Organization",
+      "description": "Organization slug. Leave empty to use the organization of the token.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "my-org"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.16.2",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.3.0",
+    "eslint": "^9.39.5",
+    "prettier": "^3.6.2",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

@@ -1,9 +1,9 @@
-import { existsSync, promises as fs, readFileSync } from "fs";
+import { promises as fs } from "fs";
 import os from "os";
 import path from "path";
 import { getFilePaths } from "./file/file.service";
 
-/** The folder tasks live in: any local folder, an iCloud Drive folder, or an Obsidian vault. */
+/** The folder tasks live in: any local folder, including synced ones like iCloud Drive or Dropbox. */
 export interface TaskRoot {
   /** Folder name, for display */
   name: string;
@@ -24,23 +24,11 @@ export async function resolveTaskRoot(folder: string): Promise<TaskRoot> {
   return { name: path.basename(abs), path: abs };
 }
 
-/** Folders Obsidian is told to ignore (Settings > Files and links), when the folder is a vault root. */
-function obsidianIgnoredFolders(rootPath: string): string[] {
-  const appJson = path.join(rootPath, ".obsidian", "app.json");
-  if (!existsSync(appJson)) return [];
-  try {
-    const filters = JSON.parse(readFileSync(appJson, "utf8"))["userIgnoreFilters"];
-    return Array.isArray(filters) ? filters : [];
-  } catch {
-    return [];
-  }
-}
-
-/** Every Markdown file under the folder, minus excluded folders (and Obsidian's ignored ones, if any). */
+/** Every Markdown file under the folder, minus excluded and hidden folders. */
 export function getMarkdownFilePaths(rootPath: string, excludedFolders: string[] = []): Promise<string[]> {
   return getFilePaths({
     path: rootPath,
-    excludedFolders: [...excludedFolders, ...obsidianIgnoredFolders(rootPath)],
+    excludedFolders,
     includedFileExtensions: [".md"],
   });
 }

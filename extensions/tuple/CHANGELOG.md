@@ -1,5 +1,11 @@
 # Tuple Changelog
 
+## [Call Summaries and Headcounts] - 2026-12-14
+
+- Show each call’s summary in Search Calls, including one set by Tuple or an agent.
+- Show how many people are on each call in Who’s Pairing, such as “You + 8 others”.
+- Shorten unnamed calls in Who’s Pairing and Recent Calls to the first person and a count, so rows no longer cut off.
+
 ## [Widgets] - 2026-12-13
 
 - Add four Root Search widgets: Current Call, Recent Calls, Pair Now, and Who’s Pairing.

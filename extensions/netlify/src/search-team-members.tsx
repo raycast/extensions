@@ -1,21 +1,30 @@
 import { ActionPanel, Action, Image, List } from '@raycast/api';
 import { getAvatarIcon, usePromise } from '@raycast/utils';
 
-import { OpenGitProfile } from './components/actions';
+import { OpenGitProfile, OpenOnNetlify } from './components/actions';
+import { LoadErrorView } from './components/load-error';
 import TeamDropdown from './components/team-dropdown';
 import api from './utils/api';
-import { formatDate, humanRole } from './utils/helpers';
+import { formatDate } from './utils/format';
+import { humanRole } from './utils/helpers';
 import { useTeams } from './utils/hooks';
 import { getGitProviderIcon } from './utils/icons';
 import { Committer, GitProvider, Member, Reviewer } from './utils/interfaces';
 import InviteTeamMembers from './invite-team-members';
 
 export default function Command() {
-  const { isLoadingTeams, teams, teamSlug, setTeamSlug } = useTeams({
+  const {
+    isLoadingTeams,
+    teamsError,
+    revalidateTeams,
+    teams,
+    teamSlug,
+    setTeamSlug,
+  } = useTeams({
     scoped: true,
   });
 
-  const { data, isLoading } = usePromise(
+  const { data, isLoading, error, revalidate } = usePromise(
     async (slug: string) => {
       if (slug) {
         return await Promise.all([
@@ -28,6 +37,7 @@ export default function Command() {
       }
     },
     [teamSlug],
+    { onError: () => {} },
   );
 
   function getName(user: Member | Reviewer) {
@@ -116,8 +126,8 @@ export default function Command() {
               title={committer.provider_slug}
               accessories={[
                 {
-                  text: formatDate(committer.last_seen),
-                  tooltip: 'Last active',
+                  date: new Date(committer.last_seen),
+                  tooltip: `Last active ${formatDate(committer.last_seen)}`,
                 },
               ]}
               actions={
@@ -159,18 +169,26 @@ export default function Command() {
           );
         })}
       </List.Section>
-      <List.EmptyView
-        title="No matching team members found"
-        description="Press the return key to invite new team members."
-        actions={
-          <ActionPanel>
-            <Action.Push
-              title="Invite Team Members"
-              target={<InviteTeamMembers />}
-            />
-          </ActionPanel>
-        }
-      />
+      {teamsError || error ? (
+        <LoadErrorView
+          error={teamsError ?? error!}
+          what={teamsError ? 'Teams' : 'Team Members'}
+          onRetry={teamsError ? revalidateTeams : revalidate}
+        />
+      ) : (
+        <List.EmptyView
+          title="No matching team members found"
+          description="Press the return key to invite new team members."
+          actions={
+            <ActionPanel>
+              <Action.Push
+                title="Invite Team Members"
+                target={<InviteTeamMembers />}
+              />
+            </ActionPanel>
+          }
+        />
+      )}
     </List>
   );
 }
@@ -186,8 +204,7 @@ const MemberActions = ({
 }) => (
   <ActionPanel>
     <ActionPanel.Section>
-      <Action.OpenInBrowser
-        icon="logo-netlify-monogram.svg"
+      <OpenOnNetlify
         title="Manage Membership"
         url={`https://app.netlify.com/teams/${teamSlug}/${page}`}
       />
