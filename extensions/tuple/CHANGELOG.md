@@ -1,5 +1,9 @@
 # Tuple Changelog
 
+## [Send Feedback to Tuple] - {PR_MERGE_DATE}
+
+- Share ideas, bug reports, and suggestions with the Tuple team from a dedicated feedback form. Requires Tuple 3.4.3 or later.
+
 ## [Call Summaries and Headcounts] - 2026-12-14
 
 - Show each call’s summary in Search Calls, including one set by Tuple or an agent.
