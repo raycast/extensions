@@ -18,7 +18,7 @@ import {
 } from "../utils.js";
 import fs from "node:fs";
 import path from "node:path";
-import { Video } from "../types.js";
+import { parseVideoInfo } from "../lib/video-info.js";
 
 type Input = {
   /**
@@ -58,7 +58,7 @@ export default async function tool(input: Input) {
     { env: getYtdlpEnv(ytdlPath) },
   );
 
-  const video = JSON.parse(videoInfo.stdout) as Video;
+  const video = parseVideoInfo(videoInfo.stdout);
 
   // Check if it's a live stream
   if (isLiveStream(video)) {

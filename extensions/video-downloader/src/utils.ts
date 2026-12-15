@@ -6,6 +6,7 @@ import { existsSync } from "fs";
 import { execSync } from "child_process";
 import { homedir } from "os";
 import { delimiter, dirname } from "path";
+import { isOutdatedYtdlpError } from "./lib/doctor.js";
 
 export const isWindows = process.platform === "win32";
 export const isMac = process.platform === "darwin";
@@ -48,6 +49,8 @@ export type FriendlyError = {
   // (rate limits, network) are retryable; "unsupported site" / "unavailable"
   // are not, so the UI can hide a misleading "Try Again".
   retryable: boolean;
+  // A newer yt-dlp is the likely fix, so the UI should lead with Update Libraries.
+  needsUpdate?: boolean;
 };
 
 // Turn a raw yt-dlp/execa failure into a human-readable title + message and a
@@ -66,6 +69,21 @@ export function describeYtdlpError(error: unknown): FriendlyError {
       ?.replace(/^ERROR:\s*(\[[^\]]+\]\s*([\w-]+:\s)?)?/, "") ?? stderr.trim();
 
   const lower = errorLine.toLowerCase();
+
+  // When YouTube changes its player, an outdated yt-dlp (or one with no
+  // JavaScript runtime) drops every format, and the ERROR line ("Requested
+  // format is not available") reads like a problem with the video. The WARNING
+  // lines before it name the cause. Only a no-formats ERROR qualifies, so this
+  // never hides the categories below.
+  if (isOutdatedYtdlpError(stderr)) {
+    return {
+      title: "yt-dlp Needs an Update",
+      message:
+        "yt-dlp couldn't read this video's formats. Updating it usually fixes this, and Update Libraries also checks the rest of your setup.",
+      retryable: true,
+      needsUpdate: true,
+    };
+  }
 
   if (lower.includes("is not a valid url")) {
     return {

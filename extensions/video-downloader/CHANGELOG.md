@@ -1,5 +1,16 @@
 # Video Downloader Changelog
 
+## [Setup Checks] - {PR_MERGE_DATE}
+
+- When an outdated yt-dlp can't read a YouTube video, the error now says "yt-dlp Needs an Update" and leads with Update Libraries (⌘⇧U on macOS, Ctrl+Shift+U on Windows), instead of the misleading "Requested format is not available"
+- A yt-dlp more than 30 days old now shows a note under the URL field, before it fails
+- Update Libraries now also checks your setup: yt-dlp's age, the JavaScript runtime (Deno) and challenge solver YouTube needs, ffmpeg and ffprobe, and whether your browser's cookies can be read
+- After an upgrade, a video that failed to load is loaded again automatically
+- Pages that yt-dlp reads as a single file, such as a podcast episode, now load and offer that file, instead of failing with "Cannot read properties of undefined"
+- "Open in Finder" is now "Show in Finder" ("Show in Explorer" on Windows)
+- The debug log's list of formats is now an aligned table with rounded numbers
+- Updated dependencies, including execa 10, ESLint 10 and TypeScript 6
+
 ## [Fix] - 2026-10-31
 
 - Auto-dubbed YouTube videos no longer fill the Format dropdown with identical-looking copies of each format, one per dubbed language. Each format is listed once, and a new Audio Language dropdown (shown only for dubbed videos) picks the soundtrack, defaulting to the original.
