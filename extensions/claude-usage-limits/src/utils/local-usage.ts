@@ -191,8 +191,37 @@ export function parsePrices(table: unknown): Record<string, Price> {
   return prices;
 }
 
+/** Claude's prices per million tokens, for when the full table has never been downloaded. */
+const perMillion = (input: number, output: number, cacheRead: number): Price => ({
+  input: input / 1e6,
+  output: output / 1e6,
+  cacheRead: cacheRead / 1e6,
+  cacheWrite: (input * 1.25) / 1e6,
+  cacheWrite1h: (input * 2) / 1e6,
+});
+export const FALLBACK_PRICES: Record<string, Price> = {
+  "claude-fable-5-2": perMillion(8, 40, 0.2),
+  "claude-fable-5-1": perMillion(10, 50, 0.25),
+  "claude-fable-5": perMillion(10, 50, 1),
+  "claude-mythos-5-2": perMillion(8, 40, 0.2),
+  "claude-mythos-5-1": perMillion(10, 50, 0.25),
+  "claude-mythos-5": perMillion(10, 50, 1),
+  "claude-opus-5-5": perMillion(4, 20, 0.2),
+  "claude-opus-5": perMillion(5, 25, 0.5),
+  "claude-opus-4-8": perMillion(5, 25, 0.5),
+  "claude-opus-4-7": perMillion(5, 25, 0.5),
+  "claude-opus-4-6": perMillion(5, 25, 0.5),
+  "claude-opus-4-5": perMillion(5, 25, 0.5),
+  "claude-sonnet-5-5": perMillion(2, 10, 0.1),
+  "claude-sonnet-5": perMillion(2, 10, 0.2),
+  "claude-sonnet-4-6": perMillion(3, 15, 0.3),
+  "claude-sonnet-4-5": perMillion(3, 15, 0.3),
+  "claude-haiku-5-5": perMillion(0.1, 0.5, 0.01),
+  "claude-haiku-4-5": perMillion(1, 5, 0.1),
+};
+
 /** Shares Brim's price table, so the two never download it twice. */
-async function loadPrices(home: string, now: number): Promise<Record<string, Price>> {
+export async function loadPrices(home: string, now: number): Promise<Record<string, Price>> {
   const path = join(home, ".brim", "model-prices.json");
   let saved: Record<string, Price> | undefined;
   try {
@@ -204,12 +233,12 @@ async function loadPrices(home: string, now: number): Promise<Record<string, Pri
   try {
     const response = await fetch(PRICES_URL, { signal: AbortSignal.timeout(30_000) });
     const fresh = response.ok ? parsePrices(await response.json()) : {};
-    if (Object.keys(fresh).length === 0) return saved ?? {};
+    if (Object.keys(fresh).length === 0) return saved ?? FALLBACK_PRICES;
     await mkdir(dirname(path), { recursive: true, mode: 0o700 });
     await writeFile(path, JSON.stringify(fresh));
     return fresh;
   } catch {
-    return saved ?? {};
+    return saved ?? FALLBACK_PRICES;
   }
 }
 

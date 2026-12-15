@@ -1,5 +1,5 @@
-import { List, Icon, Color, Action, ActionPanel, showToast, Toast } from "@raycast/api";
-import { getProgressIcon, useCachedPromise, useCachedState } from "@raycast/utils";
+import { List, Icon, Color, Action, ActionPanel, showToast } from "@raycast/api";
+import { getProgressIcon, showFailureToast, useCachedPromise, useCachedState } from "@raycast/utils";
 import { Fragment, ReactNode, useEffect } from "react";
 import { getReportRefreshInterval } from "../utils/usage-report";
 import { applyAgentOrder, boldText, fetchBrimAgents, moveAgent } from "../utils/brim-agents";
@@ -31,11 +31,7 @@ export function UsageLimits() {
       await showToast({ title: "Feed Set Up", message: "Limits appear after Claude Code's next reply." });
       revalidate();
     } catch (setupError) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Couldn't Set Up the Feed",
-        message: setupError instanceof Error ? setupError.message : String(setupError),
-      });
+      await showFailureToast(setupError, { title: "Couldn't Set Up the Feed" });
     }
   };
 

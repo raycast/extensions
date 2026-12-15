@@ -1,4 +1,5 @@
-import { getLocalUsage, inRange } from "../utils/local-report";
+import { sumBy } from "es-toolkit";
+import { getLocalUsage, inRange, sumModelBreakdowns } from "../utils/local-report";
 import { validateDateFormat } from "../utils/date-validator";
 import { getCurrentLocalMonth } from "../utils/date-formatter";
 
@@ -39,47 +40,23 @@ export default async function getMonthlyUsage(input?: Input): Promise<{
 }> {
   if (input?.since) validateDateFormat(input.since, "Since");
   if (input?.until) validateDateFormat(input.until, "Until");
-  const monthly = inRange((await getLocalUsage()).monthly, (month) => month.month, input?.since, input?.until);
+  // Days, not months, so a range that starts or ends mid-month counts only its own days.
+  const days = inRange((await getLocalUsage()).daily, (day) => day.date, input?.since, input?.until);
 
   const currentMonth = getCurrentLocalMonth();
-  const monthlyEntry = monthly.find((entry) => entry.month === currentMonth);
-
-  if (!monthlyEntry) {
-    const latest = monthly[monthly.length - 1];
-    return {
-      month: latest?.month || currentMonth,
-      totalCost: latest?.totalCost || 0,
-      totalTokens: latest?.totalTokens || 0,
-      inputTokens: latest?.inputTokens || 0,
-      outputTokens: latest?.outputTokens || 0,
-      cacheCreationTokens: latest?.cacheCreationTokens || 0,
-      cacheReadTokens: latest?.cacheReadTokens || 0,
-      modelBreakdowns:
-        latest?.modelBreakdowns?.map((breakdown) => ({
-          modelName: breakdown.modelName,
-          inputTokens: breakdown.inputTokens,
-          outputTokens: breakdown.outputTokens,
-          totalTokens: breakdown.inputTokens + breakdown.outputTokens,
-          totalCost: breakdown.cost,
-        })) || [],
-    };
-  }
+  const month = days.some((day) => day.date.startsWith(currentMonth))
+    ? currentMonth
+    : (days[days.length - 1]?.date.slice(0, 7) ?? currentMonth);
+  const inMonth = days.filter((day) => day.date.startsWith(month));
 
   return {
-    month: monthlyEntry.month,
-    totalCost: monthlyEntry.totalCost,
-    totalTokens: monthlyEntry.totalTokens,
-    inputTokens: monthlyEntry.inputTokens,
-    outputTokens: monthlyEntry.outputTokens,
-    cacheCreationTokens: monthlyEntry.cacheCreationTokens,
-    cacheReadTokens: monthlyEntry.cacheReadTokens,
-    modelBreakdowns:
-      monthlyEntry.modelBreakdowns?.map((breakdown) => ({
-        modelName: breakdown.modelName,
-        inputTokens: breakdown.inputTokens,
-        outputTokens: breakdown.outputTokens,
-        totalTokens: breakdown.inputTokens + breakdown.outputTokens,
-        totalCost: breakdown.cost,
-      })) || [],
+    month,
+    totalCost: sumBy(inMonth, (day) => day.totalCost),
+    totalTokens: sumBy(inMonth, (day) => day.totalTokens),
+    inputTokens: sumBy(inMonth, (day) => day.inputTokens),
+    outputTokens: sumBy(inMonth, (day) => day.outputTokens),
+    cacheCreationTokens: sumBy(inMonth, (day) => day.cacheCreationTokens),
+    cacheReadTokens: sumBy(inMonth, (day) => day.cacheReadTokens),
+    modelBreakdowns: sumModelBreakdowns(inMonth),
   };
 }

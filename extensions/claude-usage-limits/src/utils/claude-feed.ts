@@ -18,18 +18,27 @@ if grep -q '"rate_limits"' "$tmp"; then mv -f "$tmp" "$HOME/.brim/claude-feed.js
 /** Claude Code only writes the file while it's in use, so an older reading may be out of date. */
 const LIVE_MS = 10 * 60 * 1000;
 
-const paths = (home: string) => ({
-  script: join(home, ".brim", "claude-statusline.sh"),
-  feed: join(home, ".brim", "claude-feed.json"),
-  settings: join(home, ".claude", "settings.json"),
-});
+const paths = (home: string, env = process.env) => {
+  const script = join(home, ".brim", "claude-statusline.sh");
+  const configDir = env.CLAUDE_CONFIG_DIR?.split(",")[0].trim() || join(home, ".claude");
+  return {
+    script,
+    // Claude Code runs the command in a shell. Brim quotes it the same way, so each recognises the other's.
+    command: /^[\w@%+=:,./-]+$/.test(script) ? script : `'${script.replace(/'/g, "'\\''")}'`,
+    feed: join(home, ".brim", "claude-feed.json"),
+    settings: join(configDir, "settings.json"),
+  };
+};
+
+const isMissing = (error: unknown) => (error as NodeJS.ErrnoException).code === "ENOENT";
 
 async function readSettings(path: string): Promise<Record<string, unknown>> {
   let text: string;
   try {
     text = await readFile(path, "utf8");
-  } catch {
-    return {};
+  } catch (error) {
+    if (isMissing(error)) return {};
+    throw error;
   }
   const settings = JSON.parse(text);
   if (!settings || typeof settings !== "object" || Array.isArray(settings)) {
@@ -39,9 +48,9 @@ async function readSettings(path: string): Promise<Record<string, unknown>> {
 }
 
 export async function isFeedInstalled(home = homedir()): Promise<boolean> {
-  const { script, settings } = paths(home);
+  const { command, settings } = paths(home);
   try {
-    return ((await readSettings(settings)).statusLine as { command?: unknown } | undefined)?.command === script;
+    return ((await readSettings(settings)).statusLine as { command?: unknown } | undefined)?.command === command;
   } catch {
     return false;
   }
@@ -49,18 +58,20 @@ export async function isFeedInstalled(home = homedir()): Promise<boolean> {
 
 /** Points Claude Code's status line at the feed script, after backing up its settings. */
 export async function installFeed(home = homedir()): Promise<void> {
-  const { script, settings: settingsPath } = paths(home);
+  const { script, command, settings: settingsPath } = paths(home);
   const settings = await readSettings(settingsPath);
   const existing = settings.statusLine as { command?: unknown } | undefined;
-  if (existing && existing.command !== script) {
+  if (existing && existing.command !== command && existing.command !== script) {
     throw new Error("Claude Code already has a status line, so it was left alone. Remove it to use the feed.");
   }
   await mkdir(dirname(script), { recursive: true, mode: 0o700 });
   await writeFile(script, FEED_SCRIPT);
   await chmod(script, 0o700);
   await mkdir(dirname(settingsPath), { recursive: true });
-  await copyFile(settingsPath, `${settingsPath}.brim-backup`).catch(() => undefined);
-  settings.statusLine = { type: "command", command: script };
+  await copyFile(settingsPath, `${settingsPath}.brim-backup`).catch((error) => {
+    if (!isMissing(error)) throw error;
+  });
+  settings.statusLine = { type: "command", command };
   await writeFile(settingsPath, JSON.stringify(settings, null, 2) + "\n");
 }
 

@@ -79,6 +79,12 @@ export const fetchClaudeUsageLimits = async (): Promise<UsageLimitsResult> => {
   }
   try {
     const feed = await readFeed();
+    if (feed.stale) {
+      return {
+        status: "error",
+        message: "Claude Code's last limits are out of date. Send it a message in the terminal, then refresh.",
+      };
+    }
     const [session, weekly] = ["session", "weekly"].map((key) => {
       const limit = feed.limits.find((row) => row.key === key);
       return limit?.utilization != null ? { utilization: limit.utilization, resets_at: limit.resetsAt } : null;
