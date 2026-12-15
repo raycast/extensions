@@ -65,7 +65,7 @@ export default function CacheRatio() {
       isLoading={state.isLoading}
       actions={
         <ActionPanel>
-          {state.isSignedOut && state.signInAction}
+          {state.recoveryAction}
           {purgeCache}
           {configure}
         </ActionPanel>

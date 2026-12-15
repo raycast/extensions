@@ -131,7 +131,7 @@
           "type": "textfield",
           "required": false,
           "title": "Zone",
-          "description": "Domain of the zone to show. Leave empty to combine all zones.",
+          "description": "Domain of the zone to show. Leave empty to combine your first 20 zones.",
           "placeholder": "example.com"
         },
         {
@@ -199,7 +199,7 @@
           "type": "textfield",
           "required": false,
           "title": "Zones",
-          "description": "Comma-separated domains of the zones to show. Leave empty to show all active zones.",
+          "description": "Comma-separated domains of the zones to show. Leave empty to check your first 30 active zones.",
           "placeholder": "example.com, example.org"
         }
       ]
@@ -207,7 +207,7 @@
     {
       "name": "top-zones",
       "title": "Top Zones",
-      "description": "Your busiest zones over the last 24 hours",
+      "description": "The busiest of your first 20 active zones over the last 24 hours",
       "interval": "15m",
       "preferences": [
         {
@@ -249,7 +249,7 @@
           "type": "textfield",
           "required": false,
           "title": "Zones",
-          "description": "Comma-separated domains of the zones to show. Leave empty to show the busiest zones.",
+          "description": "Comma-separated domains of the zones to show. Leave empty to show the busiest of your first 20 active zones.",
           "placeholder": "example.com, example.org"
         }
       ]

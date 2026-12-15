@@ -143,7 +143,7 @@ export default function ZoneTraffic() {
 
   const actions = (
     <ActionPanel>
-      {state.isSignedOut && state.signInAction}
+      {state.recoveryAction}
       <Action
         title="View Zone Analytics"
         icon={Icon.BarChart}

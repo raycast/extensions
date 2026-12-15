@@ -69,8 +69,7 @@ async function loadDeployments(
   // The newest deployment of each project, so one busy project doesn't fill
   // the card.
   const projects = new Set<string>();
-  return (await loadRecentDeployments(service))
-    .filter((result) => products === 'all' || result.product === products)
+  return (await loadRecentDeployments(service, products))
     .filter((result) => {
       const project = `${result.product}-${result.accountId}-${
         result.product === 'pages' ? result.projectName : result.workerName
@@ -118,7 +117,7 @@ export default function RecentDeployments() {
       layout={Widget.List.Layout.Rows}
       actions={
         <ActionPanel>
-          {state.isSignedOut && state.signInAction}
+          {state.recoveryAction}
           {viewDeployments}
           {configure}
         </ActionPanel>

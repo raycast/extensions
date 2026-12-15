@@ -82,7 +82,7 @@ export default function AccountActivity() {
       layout={Widget.List.Layout.Rows}
       actions={
         <ActionPanel>
-          {state.isSignedOut && state.signInAction}
+          {state.recoveryAction}
           {viewAuditLogs}
           {configure}
         </ActionPanel>

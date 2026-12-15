@@ -126,7 +126,7 @@ export default function CertificateExpiry() {
       isLoading={state.isLoading}
       actions={
         <ActionPanel>
-          {state.isSignedOut && state.signInAction}
+          {state.recoveryAction}
           {viewCertificates}
           {configure}
         </ActionPanel>

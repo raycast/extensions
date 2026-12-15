@@ -84,6 +84,15 @@ export async function getStoredCloudflareService(): Promise<
   return initializeCloudflareService(await cloudflare.authorize());
 }
 
+export const usesPersonalAccessToken = personalAccessToken !== undefined;
+
+/** Drops the stored OAuth tokens and signs in again to grant all scopes. */
+export async function reconnectCloudflare(): Promise<void> {
+  await client.removeTokens();
+  service = undefined;
+  await cloudflare.authorize();
+}
+
 export async function getAuthenticatedCloudflareService(): Promise<Service> {
   return ensureServiceInitialized({
     currentService: service,

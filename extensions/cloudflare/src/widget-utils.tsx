@@ -1,7 +1,19 @@
-import { Action, environment, Icon, Widget } from '@raycast/api';
+import {
+  Action,
+  environment,
+  Icon,
+  openExtensionPreferences,
+  Widget,
+} from '@raycast/api';
 import { useCachedPromise } from '@raycast/utils';
+import type { ReactElement } from 'react';
 import { isAxiosError } from 'axios';
-import { cloudflare, getStoredCloudflareService } from './oauth';
+import {
+  cloudflare,
+  getStoredCloudflareService,
+  reconnectCloudflare,
+  usesPersonalAccessToken,
+} from './oauth';
 import type Service from './service';
 import type { Zone, ZoneAnalytics } from './service';
 
@@ -16,7 +28,8 @@ type WidgetData<T> = { status: 'signed-out' } | { status: 'ready'; value: T };
 /**
  * Loads widget data with stored credentials only. Automatic widget refreshes
  * can't start the sign-in flow, so a signed-out widget renders an empty state
- * with a Sign In action instead.
+ * with a Sign In action instead. `recoveryAction` is the action that gets a
+ * failed card working again: sign in, reconnect, or retry.
  */
 export function useCloudflareWidgetData<T, A extends unknown[]>(
   load: (service: Service, ...args: A) => Promise<T>,
@@ -30,19 +43,18 @@ export function useCloudflareWidgetData<T, A extends unknown[]>(
       if (!service) return { status: 'signed-out' };
       return { status: 'ready', value: await load(service, ...loadArgs) };
     },
-    [environment.commandName, ...args] as [string, ...A],
+    [environment.entryPointName, ...args] as [string, ...A],
     { keepPreviousData: true, onError: () => undefined },
   );
   const isSignedOut =
     data?.status === 'signed-out' ||
     (isAxiosError(error) && error.response?.status === 401);
 
-  return {
-    value: !isSignedOut && data?.status === 'ready' ? data.value : undefined,
-    error,
-    isLoading,
-    isSignedOut,
-    signInAction: (
+  const isForbidden = isAxiosError(error) && error.response?.status === 403;
+
+  let recoveryAction: ReactElement | undefined;
+  if (isSignedOut) {
+    recoveryAction = (
       <Action
         title="Sign in to Cloudflare"
         icon={Icon.Key}
@@ -51,7 +63,38 @@ export function useCloudflareWidgetData<T, A extends unknown[]>(
           revalidate();
         }}
       />
-    ),
+    );
+  } else if (isForbidden && usesPersonalAccessToken) {
+    recoveryAction = (
+      <Action
+        title="Open Extension Preferences"
+        icon={Icon.Key}
+        onAction={openExtensionPreferences}
+      />
+    );
+  } else if (isForbidden) {
+    recoveryAction = (
+      <Action
+        title="Reconnect Cloudflare"
+        icon={Icon.Key}
+        onAction={async () => {
+          await reconnectCloudflare();
+          revalidate();
+        }}
+      />
+    );
+  } else if (error) {
+    recoveryAction = (
+      <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+    );
+  }
+
+  return {
+    value: !isSignedOut && data?.status === 'ready' ? data.value : undefined,
+    error,
+    isLoading,
+    isSignedOut,
+    recoveryAction,
   };
 }
 
@@ -73,7 +116,9 @@ export function widgetEmptyState(
       title: "Couldn't load data",
       subtitle:
         status === 403
-          ? 'Reconnect Cloudflare to grant the required permission'
+          ? usesPersonalAccessToken
+            ? 'Your API token lacks the required permission'
+            : 'Reconnect Cloudflare to grant the required permission'
           : 'Check your connection and try again',
     };
   }

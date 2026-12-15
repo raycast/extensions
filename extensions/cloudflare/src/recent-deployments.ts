@@ -21,13 +21,14 @@ export type DeploymentResult = PageDeploymentResult | WorkerDeploymentResult;
 
 export async function loadRecentDeployments(
   service: Service,
+  products: 'all' | 'pages' | 'workers' = 'all',
 ): Promise<DeploymentResult[]> {
   const accounts = await service.listAccounts();
   const results = await Promise.all(
     accounts.map(async (account) => {
       const [pages, workers] = await Promise.all([
-        service.listPages(account.id),
-        service.listWorkers(account.id),
+        products === 'workers' ? [] : service.listPages(account.id),
+        products === 'pages' ? [] : service.listWorkers(account.id),
       ]);
       const [pageDeployments, workerDeployments] = await Promise.all([
         Promise.all(
