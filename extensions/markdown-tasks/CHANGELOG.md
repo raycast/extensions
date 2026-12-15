@@ -1,6 +1,6 @@
 # Markdown Tasks Changelog
 
-## [Task Tag] - {PR_MERGE_DATE}
+## [Task Tag] - 2026-12-15
 
 - Optional Task Tag: only checkboxes with the tag count as tasks, and it can be hidden in titles
 - Date format option renamed to Inline Fields
