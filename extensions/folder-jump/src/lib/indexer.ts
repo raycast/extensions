@@ -59,6 +59,14 @@ export async function ensureFile(path: string, content: string): Promise<void> {
 
 // ---------- scanning ----------
 
+/**
+ * Make a literal path safe inside a gitignore rule: "app[1]" must not match "app1", "a*b" must not match "axb".
+ * The rule always starts with "/", so a leading "!" or "#" cannot be misread.
+ */
+export function escapeGitignore(path: string): string {
+  return path.replace(/[\\*?[\]]/g, "\\$&").replace(/ $/, "\\ ");
+}
+
 async function scanWithFd(fd: string, root: string, opts: IndexOptions): Promise<string[]> {
   const args = ["--type", "d", "--absolute-path", "--color", "never", "--max-depth", String(opts.maxDepth)];
   args.push("--ignore-file", opts.ignoreFile);
@@ -66,7 +74,7 @@ async function scanWithFd(fd: string, root: string, opts: IndexOptions): Promise
   // and they don't leak to other roots (fd runs inside the root, which anchored rules are relative to).
   const anchored = opts.excluded
     .filter((ex) => ex !== root && ex.startsWith(root.endsWith("/") ? root : root + "/"))
-    .map((ex) => `/${ex.slice(root.length).replace(/^\/+/, "")}/`);
+    .map((ex) => `/${escapeGitignore(ex.slice(root.length).replace(/^\/+/, ""))}/`);
   let excludeFile: string | undefined;
   if (anchored.length) {
     excludeFile = join(
