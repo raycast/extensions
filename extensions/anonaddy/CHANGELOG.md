@@ -1,6 +1,6 @@
 # Addy Changelog
 
-## [Fix recipients on create] - {PR_MERGE_DATE}
+## [Fix recipients on create] - 2026-12-16
 
 ### Fixed
 
