@@ -79,7 +79,8 @@ enum HiderDaemon {
         for sig in [SIGTERM, SIGINT, SIGHUP] {
             signal(sig, SIG_IGN)
             let source = DispatchSource.makeSignalSource(signal: sig, queue: .main)
-            source.setEventHandler { MainActor.assumeIsolated { quit(files: files) } }
+            // No `assumeIsolated` here: Swift 6.3 fails to type-check it around a function that never returns.
+            source.setEventHandler { quit(files: files) }
             source.resume()
             signalSources.append(source)
         }
@@ -162,7 +163,7 @@ enum HiderDaemon {
         try? data.write(to: files.status, options: .atomic)
     }
 
-    private static func quit(files: HiderFiles) -> Never {
+    nonisolated private static func quit(files: HiderFiles) -> Never {
         try? FileManager.default.removeItem(at: files.status)
         try? FileManager.default.removeItem(at: files.pid)
         exit(EXIT_SUCCESS)

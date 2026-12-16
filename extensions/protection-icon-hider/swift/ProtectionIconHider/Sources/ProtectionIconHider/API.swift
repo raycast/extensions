@@ -76,7 +76,7 @@ struct HiderInfo: Encodable {
 
 /// The background hider itself. Started by `startHider`; it runs until stopped and never returns.
 @raycast func runHider(directory: String) {
-    MainActor.assumeIsolated {
+    MainActor.assumeIsolated { () -> Void in
         HiderDaemon.run(files: HiderFiles(directory: directory))
     }
 }
