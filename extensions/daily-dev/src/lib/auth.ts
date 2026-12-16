@@ -18,6 +18,16 @@ const client = new OAuth.PKCEClient({
   description: "Sign in with your daily.dev account to read your feed and manage your bookmarks.",
 });
 
+class TokenRequestError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+  ) {
+    super(message);
+    this.name = "TokenRequestError";
+  }
+}
+
 async function requestTokens(params: Record<string, string>): Promise<OAuth.TokenResponse> {
   const response = await fetch(`${AUTH_BASE}/token`, {
     method: "POST",
@@ -25,9 +35,17 @@ async function requestTokens(params: Record<string, string>): Promise<OAuth.Toke
     body: new URLSearchParams({ client_id: CLIENT_ID, resource: RESOURCE, ...params }),
   });
   if (!response.ok) {
-    throw new Error(`daily.dev sign-in failed (${response.status}): ${await response.text()}`);
+    throw new TokenRequestError(
+      `daily.dev sign-in failed (${response.status}): ${await response.text()}`,
+      response.status,
+    );
   }
   return (await response.json()) as OAuth.TokenResponse;
+}
+
+/** 400 (invalid_grant) and 401 mean daily.dev no longer accepts the refresh token, so signing in again is the fix. */
+function isRejectedRefresh(error: unknown): boolean {
+  return error instanceof TokenRequestError && (error.status === 400 || error.status === 401);
 }
 
 async function authorize(): Promise<string> {
@@ -38,11 +56,16 @@ async function authorize(): Promise<string> {
       try {
         // daily.dev rotates refresh tokens, so the response carries the next one and replaces the stored set.
         const tokens = await requestTokens({ grant_type: "refresh_token", refresh_token: tokenSet.refreshToken });
-        await client.setTokens(tokens);
+        // Keep the current refresh token if the response does not include a new one.
+        await client.setTokens({ ...tokens, refresh_token: tokens.refresh_token ?? tokenSet.refreshToken });
         return tokens.access_token;
       } catch (error) {
+        // A network error, rate limit or server error is temporary: keep the tokens so the next run can retry.
+        if (!isRejectedRefresh(error)) {
+          console.error(error);
+          throw new Error("Could not refresh your daily.dev sign-in. Check your connection and try again.");
+        }
         // An expired or revoked refresh token means signing in again.
-        console.error(error);
       }
     }
     await client.removeTokens();
