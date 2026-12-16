@@ -55,7 +55,7 @@ function runFocusedScript(bundleId, { apps, frontmost, treeByPid, sleepCalls = [
   const result = vm.runInNewContext(scriptFocusedWebAreaUrl(bundleId), {
     $,
     Ref: () => [],
-    ObjC: { import() {}, bindFunction() {}, unwrap: (v) => v },
+    ObjC: { import() {}, bindFunction() {}, unwrap: (v) => (v && typeof v === "object" && "__nsstring" in v ? v.__nsstring : v) },
   });
   return { result, roleReadsByPid, sleepCalls };
 }
@@ -144,6 +144,27 @@ test("scriptFocusedWebAreaUrl picks the focused AXWebArea in a split view and re
   });
   assert.equal(result, "https://right.example.com");
   assert.deepEqual(sleepCalls, [0.025]);
+});
+
+test("scriptFocusedWebAreaUrl unwraps NSURL AXURL values via isKindOfClass and absoluteString", () => {
+  const nsurl = {
+    isKindOfClass: (cls) => cls && cls.name === "NSURL",
+    absoluteString: { __nsstring: "https://crestbrowser.com/nsurl-test" },
+  };
+  const { result } = runFocusedScript("com.pauldavis.crest", {
+    apps: [{ processIdentifier: 450 }],
+    treeByPid: {
+      450: {
+        attrs: {
+          AXRole: "AXApplication",
+          AXFocusedUIElement: {
+            attrs: { AXRole: "AXWebArea", AXURL: nsurl },
+          },
+        },
+      },
+    },
+  });
+  assert.equal(result, "https://crestbrowser.com/nsurl-test");
 });
 
 test("scriptFocusedWebAreaUrl ignores non-HTTP URLs without spinning extra retries", () => {
