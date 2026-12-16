@@ -1,0 +1,67 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "live-face-swap",
+  "title": "Live Face Swap",
+  "description": "Browse and favorite webcam portraits, video styles, and virtual outfits. Open a selected preset in Live Face Swap or find one with Raycast AI.",
+  "icon": "icon.png",
+  "author": "qing_shao",
+  "version": "1.0.0",
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "Media",
+    "Design Tools"
+  ],
+  "commands": [
+    {
+      "name": "browse-presets",
+      "title": "Browse Presets",
+      "subtitle": "Live Face Swap",
+      "description": "Search portraits, video styles, and outfits, save favorites, and reopen recent presets in your browser.",
+      "keywords": [
+        "webcam",
+        "face swap",
+        "restyle",
+        "try on",
+        "avatar"
+      ],
+      "mode": "view"
+    }
+  ],
+  "tools": [
+    {
+      "name": "search-presets",
+      "title": "Search Presets",
+      "description": "Search the Live Face Swap catalog by visual keywords and effect. Return matching names and workspace links without opening them or generating video.",
+      "functionalities": [
+        "AI tool"
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.17.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.19.0",
+    "@types/react": "^19.2.0",
+    "eslint": "^9.39.0",
+    "prettier": "^3.8.0",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "prepublishOnly": "echo 'Use npm run publish to submit this extension to Raycast.' && exit 1",
+    "publish": "ray publish"
+  }
+}
