@@ -1,5 +1,9 @@
 # Resilience Club Changelog
 
+## [Last List Kept] - {PR_MERGE_DATE}
+
+- Create Task opens on the list used last, instead of the first one.
+
 ## [Task Lists by Name] - 2026-12-16
 
 - Task lists are shown by name only, without an emoji.
