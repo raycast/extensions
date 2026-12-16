@@ -93,6 +93,11 @@ export function openRunDetails(runId: string): Promise<void> {
   return openCommand("runs", "the run", { runId });
 }
 
+/** Opens the Continue form for a stopped run in the Unharnessed Runs command. */
+export function openRunContinue(runId: string): Promise<void> {
+  return openCommand("runs", "Continue Run", { runId, continue: "open" });
+}
+
 /** Opens a run's details in the Unharnessed Runs command, which exports and opens its transcript. */
 export function openRunTranscript(runId: string): Promise<void> {
   return openCommand("runs", "the transcript", { runId, transcript: "open" });

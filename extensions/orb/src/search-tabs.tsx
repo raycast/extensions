@@ -1,8 +1,8 @@
-import { Action, ActionPanel, Icon, List } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { Action, ActionPanel, Icon, List, showToast, Toast } from "@raycast/api";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { Failed } from "./failed";
-import { markdownLink, selectTab } from "./orb";
-import { act, spaces } from "./run";
+import { closeTab, markdownLink, selectTab } from "./orb";
+import { act, problem, run, spaces } from "./run";
 
 export default function Command() {
   const { data, error, isLoading, revalidate } = usePromise(spaces);
@@ -28,6 +28,21 @@ export default function Command() {
                   />
                   <Action.CopyToClipboard title="Copy URL" content={tab.url} />
                   <Action.CopyToClipboard title="Copy as Markdown" content={markdownLink(tab)} />
+                  <Action
+                    title="Close Tab"
+                    icon={Icon.XMarkCircle}
+                    style={Action.Style.Destructive}
+                    shortcut={{ modifiers: ["ctrl"], key: "x" }}
+                    onAction={async () => {
+                      try {
+                        const title = problem(await run(closeTab, space.id, tab.id), "That tab is no longer there");
+                        if (title) await showToast({ style: Toast.Style.Failure, title });
+                      } catch (error) {
+                        await showFailureToast(error, { title: "Orb could not close the tab" });
+                      }
+                      revalidate();
+                    }}
+                  />
                 </ActionPanel>
               }
             />

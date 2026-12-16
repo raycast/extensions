@@ -5,19 +5,29 @@
 import {
   DARK_LOOKS,
   LIGHT,
+  LIGHT_LOOKS,
   LOOKS,
   embed,
   lightOf,
+  parseThemes,
   plan,
   prompt,
   workflow,
   type Choice,
   type Plan,
 } from "glancecard/setup";
-import { THEME_NAMES, fileBases } from "glancecard";
+import { REPO_SECTIONS, THEME_NAMES, fileBases } from "glancecard";
 import { gh, restOrNull, viewerLogin } from "./github";
 import { DEPENDABOT, EMBED, PROMPT, README_VERSION, WORKFLOW } from "./templates";
-import { placeCard } from "./workflow-patch";
+import {
+  drawingFor,
+  drawsYear,
+  placeCard,
+  yearInPlace,
+  type CardRef,
+  type Drawing,
+  type Patched,
+} from "./workflow-patch";
 
 export const WORKFLOW_PATH = ".github/workflows/glancecard.yml";
 export const DEPENDABOT_PATH = ".github/dependabot.yml";
@@ -25,10 +35,26 @@ export const DEPENDABOT_PATH = ".github/dependabot.yml";
 /** What the form asks: what gets a card, and the editor's choice. */
 export interface Setup {
   profile: boolean;
+  /** The profile's year in review, drawn beside its card (`year: true`); only with the profile. */
+  year: boolean;
   repos: string[];
   choice: Required<Pick<Choice, "mode" | "dark" | "light" | "look" | "calendar" | "stars" | "sections">> & {
     refresh: { often: "day" | "week"; utcHour: number; zone: string };
   };
+}
+
+/** What a card asks of the setup: itself among the cards, in its look, drawn its way. */
+export interface SetupRequest {
+  profile: boolean;
+  /** The year in review beside the profile card. */
+  year?: boolean;
+  repo?: string;
+  /**
+   * The card's look and drawing; absent, the workflow's own for it, so only the year changes. The
+   * year card has no stars chart, so it leaves the profile's as it is.
+   */
+  choice?: Pick<Setup["choice"], "mode" | "dark" | "light" | "look" | "calendar"> & { stars?: string };
+  sections?: string[];
 }
 
 /** A glancecard step found in a workflow, read back into a Setup as far as it goes. */
@@ -48,10 +74,18 @@ export interface SetupStatus {
   home: { branch: string; url: string } | null;
   workflow: FoundWorkflow | null;
   dependabot: { present: boolean; watchesActions: boolean };
-  latest: string;
+  /** glancecard's latest release; null when GitHub could not say, which never makes a workflow look behind. */
+  latest: string | null;
   lastRun: { conclusion: string | null; status: string; url: string; at: string } | null;
   cards: string[];
 }
+
+/**
+ * The release taken as the latest when GitHub cannot say which it is: a 1.x, so the workflow is written
+ * with `@v1`, which runs the latest release whatever it is. README_VERSION is only what the templates
+ * were written with, a release that never moves.
+ */
+export const FALLBACK_RELEASE = "v1.0.0";
 
 export const decode = (content: string) => Buffer.from(content, "base64").toString("utf8");
 
@@ -67,14 +101,15 @@ export async function readSetupStatus(defaultZone: string): Promise<SetupStatus>
   const repo = profileRepo(login);
   const [home, latest] = await Promise.all([
     restOrNull<{ default_branch: string; html_url: string }>(`/repos/${repo}`),
-    restOrNull<{ tag_name: string }>("/repos/gfazioli/glancecard/releases/latest"),
+    // Only a version to write: the setup goes on without it.
+    restOrNull<{ tag_name: string }>("/repos/gfazioli/glancecard/releases/latest").catch(() => null),
   ]);
   const status: SetupStatus = {
     login,
     home: home && { branch: home.default_branch, url: home.html_url },
     workflow: null,
     dependabot: { present: false, watchesActions: false },
-    latest: latest?.tag_name ?? README_VERSION,
+    latest: latest?.tag_name ?? null,
     lastRun: null,
     cards: [],
   };
@@ -163,11 +198,15 @@ export function parseWorkflow(file: string, defaultZone: string): Omit<FoundWork
     setup: {
       // In any step: a profile kept apart from the repositories has a step of its own.
       profile: /^\s*profile:[ \t]*["']?[^\s"'#]/m.test(text),
+      year: drawsYear(file),
       repos,
       choice: {
-        ...choiceOfTheme(input("theme")),
-        calendar: input("calendar") === "grid" ? "grid" : "chart",
-        stars: input("stars-chart") ?? "steps",
+        ...choiceOfDrawing({
+          theme: input("theme") ?? "both",
+          calendar: input("calendar") ?? "chart",
+          stars: input("stars-chart") ?? "steps",
+          sections: "all",
+        }),
         // `all` is the Action's default, the same as no line.
         sections: (input("sections")?.split(/[\s,]+/) ?? []).filter((s) => s && s !== "all"),
         refresh: {
@@ -191,6 +230,13 @@ function validZone(zone: string | null): string | null {
   }
 }
 
+/** A workflow step's drawing as the editor's choice, as far as it maps onto one. */
+export const choiceOfDrawing = (d: Drawing): Omit<Setup["choice"], "sections" | "refresh"> => ({
+  ...choiceOfTheme(d.theme),
+  calendar: d.calendar === "grid" ? "grid" : "chart",
+  stars: d.stars,
+});
+
 /** The editor's choice for a `theme` input, as far as it maps onto one. */
 function choiceOfTheme(value: string | null): Pick<Setup["choice"], "mode" | "dark" | "light" | "look"> {
   const names = (value ?? "both")
@@ -209,6 +255,7 @@ function choiceOfTheme(value: string | null): Pick<Setup["choice"], "mode" | "da
 
 export const DEFAULT_SETUP = (zone: string): Setup => ({
   profile: true,
+  year: false,
   repos: [],
   choice: {
     mode: "follow",
@@ -236,6 +283,8 @@ export const planOf = (setup: Setup): Plan =>
     refresh: { ...setup.choice.refresh, explicit: true },
     // The sections are the repositories' choice: with no repository they say nothing.
     sections: setup.repos.length && setup.choice.sections.length ? setup.choice.sections : undefined,
+    // The year in review comes with the profile card only.
+    year: setup.profile && setup.year,
   });
 
 const pin = (text: string, version: string) =>
@@ -256,7 +305,8 @@ const profileApart = (setup: Setup) =>
 export function buildWorkflow(setup: Setup, login: string, version: string): string {
   const p = planOf(setup);
   const apart = profileApart(setup);
-  let out = pin(workflow(WORKFLOW, p), version);
+  // Apart, the year goes with the profile into its own step.
+  let out = pin(workflow(WORKFLOW, apart ? { ...p, year: null } : p), version);
   out = swap(out, "          profile: your-login\n", setup.profile && !apart ? `          profile: ${login}\n` : "");
   const repos = "\n          repos: |\n            your-login/your-repo\n            your-login/another-repo";
   out = swap(
@@ -273,7 +323,7 @@ export function buildWorkflow(setup: Setup, login: string, version: string): str
     stars: p.stars ?? "steps",
     sections: "all",
   };
-  return placeCard(out, { kind: "profile", login }, want).text;
+  return placeCard(out, { kind: "profile", login, year: Boolean(p.year) }, want).text;
 }
 
 export const dependabotFile = () => `${DEPENDABOT}\n`;
@@ -284,14 +334,19 @@ export const dependabotEntry = () =>
     .slice(DEPENDABOT.split("\n").indexOf("updates:") + 1)
     .join("\n")}\n`;
 
-/** The embed for one card's files, as the README writes it, pointing under `prefix`. */
+/** The embed for one card's files, as the README writes it, pointing under `prefix`; with the plan's year, the year card after it. */
 function embedAt(p: Plan, prefix: string, base: string, alt: string): string {
-  return embed(EMBED, p).split("glancecard/your-repo").join(`${prefix}${base}`).replace("your-repo at a glance", alt);
+  // One pass over the template's own placeholders, so a substituted path (a repository named "year…") is never rewritten again.
+  return embed(EMBED, p)
+    .replace(/glancecard\/(your-repo|year)/g, (_, name: string) => `${prefix}${name === "year" ? "year" : base}`)
+    .replace("your-repo at a glance", alt);
 }
 
-/** The profile README's embed: the cards sit beside it, so the paths are relative. */
-export const profileEmbed = (p: Plan, login: string, outDir = "glancecard") =>
-  embedAt(p, `${outDir}/`, "profile", `${login}'s GitHub activity`);
+/** The profile README's embed, and with the plan's year the year in review's after it: the cards sit beside it, so the paths are relative. */
+export function profileEmbed(p: Plan, login: string, outDir = "glancecard"): string {
+  const text = embedAt(p, `${outDir}/`, "profile", `${login}'s GitHub activity`);
+  return p.year ? swap(text, "your-login's year in review", `${login}'s year in review`) : text;
+}
 
 /** A repository README's embed: the cards live in the profile repository, so the paths are raw URLs. */
 export function repositoryEmbed(
@@ -301,7 +356,73 @@ export function repositoryEmbed(
   home: { login: string; branch: string; outDir?: string },
 ) {
   const prefix = `https://raw.githubusercontent.com/${profileRepo(home.login)}/${home.branch}/${home.outDir ?? "glancecard"}/`;
-  return embedAt(p, prefix, base, `${full.split("/")[1]} at a glance`);
+  // The year card goes after the profile card only.
+  return embedAt({ ...p, year: null }, prefix, base, `${full.split("/")[1]} at a glance`);
+}
+
+/** One card's change to the workflow the viewer has: the card, the patched file, the plan its embed is written with. */
+export interface CardPatch {
+  card: CardRef;
+  patched: Patched;
+  plan: Plan;
+}
+
+/**
+ * The plan's files and embed for a `theme` input as the Action reads it: the files it names, a <picture>
+ * when it has a dark side and a light one, its first look alone otherwise. The editor's choice cannot say
+ * every input (`light, dark` reads back as Daylight alone, `midnight, daylight` as dark and light), and an
+ * embed must name the files the Action writes. An input glancecard cannot read leaves the plan as it is.
+ */
+function withThemes(p: Plan, theme: string): Plan {
+  let themes: string[];
+  try {
+    themes = parseThemes(theme);
+  } catch {
+    return p;
+  }
+  const isLight = (t: string) => t === "light" || LIGHT_LOOKS.includes(t);
+  const dark = themes.find((t) => !isLight(t));
+  const light = themes.find(isLight);
+  return {
+    ...p,
+    themes,
+    embed: dark && light ? { picture: true, dark, light } : { picture: false, look: themes[0] },
+  };
+}
+
+/** The plan with the year in review as the patched workflow draws it, for the profile card's embed. */
+const withYear = (p: Plan, patched: Patched): Plan => ({ ...p, year: patched.year ? "true" : null });
+
+/** The change a card's request makes to a workflow the viewer has; throws when the workflow cannot take it. */
+export function cardPatch(workflow: FoundWorkflow, request: SetupRequest, login: string): CardPatch {
+  const card: CardRef = request.repo
+    ? { kind: "repo", full: request.repo }
+    : { kind: "profile", login, year: request.year };
+  // What the request leaves open stays as the workflow draws the card: everything, when only the year is asked for.
+  const drawn = drawingFor(workflow.text, card);
+  const p = plan({
+    ...(drawn && choiceOfDrawing(drawn)),
+    ...request.choice,
+    sections: request.sections && request.sections.length < REPO_SECTIONS.length ? request.sections : undefined,
+    // The embed's credit line says how often the workflow already refreshes.
+    refresh: { often: workflow.setup.choice.refresh.often },
+  });
+  // Without a choice, the drawing as it is, to the letter: a theme the editor would spell otherwise moves
+  // nothing, and the embed names that theme's files. The profile card stays in its step, whatever the
+  // step's sections or condition, and only its year line changes.
+  if (!request.choice && drawn) {
+    const patched =
+      (card.kind === "profile" && yearInPlace(workflow.text, card)) || placeCard(workflow.text, card, drawn);
+    return { card, patched, plan: withYear(withThemes(p, drawn.theme), patched) };
+  }
+  const want = {
+    theme: p.theme ?? "both",
+    calendar: p.calendar ?? "chart",
+    stars: p.stars ?? "steps",
+    sections: p.sections ?? "all",
+  };
+  const patched = placeCard(workflow.text, card, want);
+  return { card, patched, plan: withYear(p, patched) };
 }
 
 /** The file name a repository's cards get in a step drawing `repos`: its name, or owner-name when another shares it. */
@@ -309,7 +430,8 @@ export const fileBase = (repos: string[], full: string) => fileBases(repos).get(
 
 /** The README's one-paste prompt for a coding agent, for the setup. It sets up the profile card always, so it is offered only with it. */
 export function buildPrompt(setup: Setup, version: string): string {
-  const out = pin(prompt(PROMPT, planOf(setup)), version);
+  const p = planOf(setup);
+  const out = pin(prompt(PROMPT, p), version);
   // The README's line lets the agent pick three repositories; the form already chose, none included.
   const chosen = swap(
     out,
@@ -317,10 +439,14 @@ export function buildPrompt(setup: Setup, version: string): string {
     setup.repos.length ? setup.repos.join(", ") : "none: only my profile card",
   );
   if (!profileApart(setup)) return chosen;
+  // The year goes with the profile: the Action refuses `year: true` in a step without `profile`.
+  const moved = setup.year
+    ? "`profile: <login>` and `year: true` in a second gfazioli/glancecard step of their own, with the same inputs but no `repos` and no `sections` lines, and take `year: true` out of the first step"
+    : "`profile: <login>` in a second gfazioli/glancecard step of its own, with the same inputs but no `repos` and no `sections` lines";
   return swap(
     chosen,
     "\n\nChange nothing else,",
-    "\n\nOne change to the workflow above: the `sections` line leaves out the stars, and in the same step it would leave them out of my profile card too. So put `profile: <login>` in a second gfazioli/glancecard step of its own, with the same inputs but no `repos` and no `sections` lines.\n\nChange nothing else,",
+    `\n\nOne change to the workflow above: the \`sections\` line leaves out the stars, and in the same step it would leave them out of my profile card too. So put ${moved}.\n\nChange nothing else,`,
   );
 }
 
@@ -395,12 +521,17 @@ export function withProfileEmbed(
   const known = outDirs.filter((d): d is string => Boolean(d));
   const dirs = [...new Set([...known, "glancecard"])].map(escapeRegExp).join("|");
   // The profile's cards only: `profile.svg`, or `profile-<theme>.svg`; a repository's card may start with "profile" too.
-  const card = `(?:${dirs})/profile(?:-(?:${THEME_NAMES.map(escapeRegExp).join("|")}))?\\.svg\\b`;
+  const themes = THEME_NAMES.map(escapeRegExp).join("|");
+  const card = (name: string) => `(?:${dirs})/${name}(?:-(?:${themes}))?\\.svg\\b`;
+  const pictureOf = (file: string) =>
+    `<picture>(?:(?!</picture>)[\\s\\S])*?["/]${file}(?:(?!</picture>)[\\s\\S])*</picture>`;
+  const imgOf = (file: string) => `<img [^>\\n]*src="(?:[^"\\n]*/)?${file}[^>\\n]*>`;
+  // The year in review right after it (`year.svg`, `year-<theme>.svg`, `year-2026-<theme>.svg`) is part of it.
+  const yearCard = card("year(?:-\\d{4})?");
+  const year = `(?:<br>[ \\t]*\\n?[ \\t]*(?:${pictureOf(yearCard)}|${imgOf(yearCard)}))?`;
   const credit = `(?:<br>)?(?:[ \\t]*\\n?[ \\t]*<sub>Made with <a href="https://github\\.com/gfazioli/glancecard">glancecard</a>[^\\n]*?</sub>)?`;
-  const picture = new RegExp(
-    `<picture>(?:(?!</picture>)[\\s\\S])*?["/]${card}(?:(?!</picture>)[\\s\\S])*</picture>${credit}`,
-  );
-  const img = new RegExp(`<img [^>\\n]*src="(?:[^"\\n]*/)?${card}[^>\\n]*>${credit}`);
+  const picture = new RegExp(`${pictureOf(card("profile"))}${year}${credit}`);
+  const img = new RegExp(`${imgOf(card("profile"))}${year}${credit}`);
   const found = readme.match(picture) ?? readme.match(img);
   if (found?.index !== undefined) {
     const text = readme.slice(0, found.index) + embedText + readme.slice(found.index + found[0].length);
@@ -447,4 +578,51 @@ export async function movedTo(text: string, latest: string): Promise<string> {
   if (!pinnedBySha(text)) return withVersion(text, actionRef(latest));
   const commit = await gh().rest<{ sha: string }>(`/repos/gfazioli/glancecard/commits/${encodeURIComponent(latest)}`);
   return withVersion(text, latest, commit.data.sha);
+}
+
+/** Whether a release is known to predate the year in review: a version before 1.1.0, or the `v0` tag. */
+const beforeYear = (version: string | undefined) => /^v(?:0(?:\.\d+\.\d+)?|1\.0\.\d+)$/.test(version ?? "");
+
+/**
+ * The `uses:` line of the profile card's step, when that step draws the year and runs a release known to
+ * predate 1.1.0, by its tag or, pinned by SHA, by the version in its comment; null otherwise. A branch, or a
+ * SHA without a version, says nothing of its age. The other steps draw no year, so their pins never count.
+ */
+function oldYearPin(patched: Patched): string | null {
+  if (!patched.year || patched.profileUses === undefined) return null;
+  // Split on LF alone: a CRLF line keeps its CR, and the file its bytes.
+  const line = patched.text.split("\n")[patched.profileUses] ?? "";
+  const m = [...line.matchAll(GLANCECARD_STEP)][0];
+  return m && beforeYear(COMMIT_SHA.test(m[2]) ? m[4]?.match(/v\d+\.\d+\.\d+/)?.[0] : m[2]) ? line : null;
+}
+
+/** Whether a patch must move the profile card's step on before it can draw the year (see `oldYearPin`). */
+export const needsYearRelease = (patched: Patched) => oldYearPin(patched) !== null;
+
+/**
+ * The patch with the profile card's step moved to a release that draws the year, the way Update to v1 for Me
+ * moves a pin: a tag to the latest release's major tag (`v1`), a commit SHA to the latest release's commit
+ * with its version in a comment. Every other step keeps its pin. Without the latest release, a tag still
+ * goes to `v1`; a SHA cannot be moved, and says so.
+ */
+export async function withYearRelease(patched: Patched, latest: string | null): Promise<Patched> {
+  const line = oldYearPin(patched);
+  if (line === null) return patched;
+  const bySha = pinnedBySha(line);
+  if (!latest && bySha)
+    throw new Error(
+      "Your profile card's step pins glancecard by commit to a release before 1.1.0, which draws no year in review, and GitHub did not say which release is the latest: check again in a moment",
+    );
+  const release = latest ?? FALLBACK_RELEASE;
+  const lines = patched.text.split("\n");
+  lines[patched.profileUses!] = await movedTo(line, release);
+  const to = bySha ? `${release}'s commit` : actionRef(release);
+  return {
+    ...patched,
+    text: lines.join("\n"),
+    changes: [
+      ...patched.changes,
+      `Moved the profile card's step to ${to}: releases before 1.1.0 draw no year in review`,
+    ],
+  };
 }

@@ -25,6 +25,14 @@ export const CAST_APP_IDS = {
   PLEX: "9AC194DC",
 } as const;
 
+export interface CastMediaTrack {
+  trackId: number;
+  type: "TEXT" | "AUDIO" | "VIDEO";
+  name?: string;
+  language?: string;
+  subtype?: string;
+}
+
 export interface CastNowPlayingStatus {
   isStandBy: boolean;
   isActiveInput: boolean;
@@ -41,6 +49,8 @@ export interface CastNowPlayingStatus {
   imageUrl?: string;
   currentTime?: number;
   duration?: number;
+  tracks?: CastMediaTrack[];
+  activeTrackIds?: number[];
 }
 
 interface CastWireMessage {
@@ -294,6 +304,24 @@ export class CastV2Client {
           const mediaInfo = (m.media ?? {}) as Record<string, unknown>;
           if (typeof mediaInfo.duration === "number") out.duration = mediaInfo.duration;
 
+          if (Array.isArray(m.activeTrackIds)) {
+            out.activeTrackIds = m.activeTrackIds.filter((id): id is number => typeof id === "number");
+          }
+
+          if (Array.isArray(mediaInfo.tracks)) {
+            out.tracks = (mediaInfo.tracks as Array<Record<string, unknown>>)
+              .filter(
+                (t) => typeof t.trackId === "number" && (t.type === "TEXT" || t.type === "AUDIO" || t.type === "VIDEO")
+              )
+              .map((t) => ({
+                trackId: t.trackId as number,
+                type: t.type as "TEXT" | "AUDIO" | "VIDEO",
+                name: typeof t.name === "string" ? t.name : undefined,
+                language: typeof t.language === "string" ? t.language : undefined,
+                subtype: typeof t.subtype === "string" ? t.subtype : undefined,
+              }));
+          }
+
           const meta = (mediaInfo.metadata ?? {}) as Record<string, unknown>;
           if (typeof meta.title === "string") out.title = meta.title;
           if (typeof meta.subtitle === "string") out.subtitle = meta.subtitle;
@@ -395,6 +423,64 @@ export class CastV2Client {
     }
     await this.request(status.transportId, NS_MEDIA, payload, 1200);
     return true;
+  }
+
+  async toggleCaptions(timeoutMs = 1200): Promise<{ handled: boolean; enabled?: boolean; trackLabel?: string }> {
+    const status = await this.getStatus(timeoutMs);
+    if (!status.transportId || status.mediaSessionId === undefined || !status.tracks?.length) {
+      return { handled: false };
+    }
+    const textTracks = status.tracks.filter((t) => t.type === "TEXT");
+    if (textTracks.length === 0) {
+      return { handled: false };
+    }
+
+    const activeIds = status.activeTrackIds ?? [];
+    const textTrackIds = new Set(textTracks.map((t) => t.trackId));
+    const hasActiveText = activeIds.some((id) => textTrackIds.has(id));
+
+    if (hasActiveText) {
+      const nextIds = activeIds.filter((id) => !textTrackIds.has(id));
+      await this.request(
+        status.transportId,
+        NS_MEDIA,
+        { type: "EDIT_TRACKS_INFO", mediaSessionId: status.mediaSessionId, activeTrackIds: nextIds },
+        1200
+      );
+      return { handled: true, enabled: false };
+    }
+
+    const preferred = textTracks.find((t) => t.language?.toLowerCase().startsWith("en")) ?? textTracks[0];
+    const nextIds = [...activeIds.filter((id) => !textTrackIds.has(id)), preferred.trackId];
+    await this.request(
+      status.transportId,
+      NS_MEDIA,
+      { type: "EDIT_TRACKS_INFO", mediaSessionId: status.mediaSessionId, activeTrackIds: nextIds },
+      1200
+    );
+    return { handled: true, enabled: true, trackLabel: preferred.name || preferred.language || "Subtitles" };
+  }
+
+  async cycleAudioTrack(timeoutMs = 1200): Promise<{ handled: boolean; trackLabel?: string }> {
+    const status = await this.getStatus(timeoutMs);
+    const audioTracks = status.tracks?.filter((t) => t.type === "AUDIO") ?? [];
+    if (!status.transportId || status.mediaSessionId === undefined || audioTracks.length < 2) {
+      return { handled: false };
+    }
+
+    const activeIds = status.activeTrackIds ?? [];
+    const audioTrackIds = new Set(audioTracks.map((t) => t.trackId));
+    const curIdx = audioTracks.findIndex((t) => activeIds.includes(t.trackId));
+    const nextTrack = audioTracks[(curIdx + 1) % audioTracks.length];
+    const nextIds = [...activeIds.filter((id) => !audioTrackIds.has(id)), nextTrack.trackId];
+
+    await this.request(
+      status.transportId,
+      NS_MEDIA,
+      { type: "EDIT_TRACKS_INFO", mediaSessionId: status.mediaSessionId, activeTrackIds: nextIds },
+      1200
+    );
+    return { handled: true, trackLabel: nextTrack.name || nextTrack.language || "Next Audio" };
   }
 
   disconnect(): void {

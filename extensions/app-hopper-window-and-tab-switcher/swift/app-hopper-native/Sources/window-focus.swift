@@ -6,7 +6,7 @@ import Foundation
 func focusWindow(
   _ window: AXUIElement,
   pid: Int32,
-  windowId: CGWindowID,
+  windowId targetID: CGWindowID,
   unhide: Bool = true,
   setFocused: Bool = false
 ) throws {
@@ -14,28 +14,44 @@ func focusWindow(
     _ = AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
   }
   let application = NSRunningApplication(processIdentifier: pid)
-  if unhide { application?.unhide() }
-  if #available(macOS 14.0, *) {
-    application?.activate()
-  } else {
-    application?.activate(options: [.activateIgnoringOtherApps])
+  func raiseTarget() {
+    if unhide { application?.unhide() }
+    if #available(macOS 14.0, *) {
+      application?.activate()
+    } else {
+      application?.activate(options: [.activateIgnoringOtherApps])
+    }
+    // Activation can restore the previous key window. Raise the requested window afterward.
+    _ = AXUIElementPerformAction(window, kAXRaiseAction as CFString)
+    _ = AXUIElementSetAttributeValue(window, kAXMainAttribute as CFString, kCFBooleanTrue)
+    if setFocused {
+      _ = AXUIElementSetAttributeValue(window, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+    }
   }
-  // Activation can restore the previous key window. Raise the requested window afterward.
-  _ = AXUIElementPerformAction(window, kAXRaiseAction as CFString)
-  _ = AXUIElementSetAttributeValue(window, kAXMainAttribute as CFString, kCFBooleanTrue)
-  if setFocused {
-    _ = AXUIElementSetAttributeValue(window, kAXFocusedAttribute as CFString, kCFBooleanTrue)
-  }
-  try verifyFocusedWindow(pid: pid, windowId: windowId)
+  raiseTarget()
+  // A Space change can swallow the first raise. Allow the desktop animation
+  // to finish before retrying just the original window, never the tab action.
+  let retryAt = ProcessInfo.processInfo.systemUptime + 0.65
+  var canRetry = application?.bundleIdentifier == "com.officecommun.search"
+  try verifyFocusedWindow(pid: pid, windowId: targetID, isFocused: { pid, id in
+    if isFocusedWindow(pid: pid, windowId: id) { return true }
+    guard canRetry, ProcessInfo.processInfo.systemUptime >= retryAt else { return false }
+    canRetry = false
+    if application?.isTerminated == false, windowId(of: window) == id, !isWindowOnActiveDesktop(id) {
+      raiseTarget()
+    }
+    return false
+  })
 }
 
 func isFocusedWindow(pid: Int32, windowId expectedWindowId: CGWindowID) -> Bool {
-  guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return false }
+  guard let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier == pid else { return false }
   let application = AXUIElementCreateApplication(pid)
   AXUIElementSetMessagingTimeout(application, 0.1)
   guard let rawWindow = copyAttr(application, kAXFocusedWindowAttribute) else { return false }
   let focusedWindow = rawWindow as! AXUIElement
-  return windowId(of: focusedWindow) == expectedWindowId && !boolAttr(focusedWindow, kAXMinimizedAttribute)
+  guard windowId(of: focusedWindow) == expectedWindowId, !boolAttr(focusedWindow, kAXMinimizedAttribute) else { return false }
+  return front.bundleIdentifier != "com.officecommun.search" || isWindowOnActiveDesktop(expectedWindowId)
 }
 
 /** Activation and Space transitions are asynchronous; verify their final window identity. */

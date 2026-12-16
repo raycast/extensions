@@ -1,0 +1,76 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "android-apk-installer",
+  "title": "Android APK Installer",
+  "description": "Install APK files selected in Finder on Android phones, tablets and TVs with ADB, over Wi-Fi or USB.",
+  "icon": "extension-icon.png",
+  "author": "dimik",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Developer Tools",
+    "Media"
+  ],
+  "commands": [
+    {
+      "name": "install-apk",
+      "title": "Install APK",
+      "description": "Install the APK files selected in Finder on your default Android device, or choose files if none are selected.",
+      "mode": "no-view"
+    },
+    {
+      "name": "android-devices",
+      "title": "Android Devices",
+      "description": "Set up ADB, find Android devices over Wi-Fi or USB, and choose the device that APKs are installed on.",
+      "mode": "view",
+      "icon": "android-devices.png"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "adbPath",
+      "title": "ADB Path",
+      "description": "Leave empty to find ADB automatically (Homebrew or Android Studio). Set it only if ADB lives somewhere else.",
+      "type": "file",
+      "required": false
+    },
+    {
+      "name": "allowDowngrade",
+      "title": "Installing",
+      "label": "Allow downgrades",
+      "description": "Let an older version replace a newer one that is already installed (adb install -d).",
+      "type": "checkbox",
+      "default": false,
+      "required": false
+    },
+    {
+      "name": "grantPermissions",
+      "label": "Grant all runtime permissions",
+      "description": "Grant every permission the app asks for at install time (adb install -g).",
+      "type": "checkbox",
+      "default": false,
+      "required": false
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.16.2",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.3.2",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.1",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

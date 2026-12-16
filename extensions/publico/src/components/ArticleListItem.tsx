@@ -3,16 +3,24 @@ import { memo } from "react";
 import { Article } from "../api/type";
 import { getArticleId } from "../api/client";
 import {
+  buildDetailMarkdown,
   cleanDescription,
   extractTags,
   formatAuthors,
   getArticleIcon,
   getArticleUrl,
-  getTagColor,
   stripHtml,
   DEFAULT_METADATA_PLACEHOLDER,
   resolvePublishedDate,
 } from "../utils/article";
+import { TRANSPARENT_PIXEL } from "../utils/sidePhoto";
+import { opensArticlesInRaycast } from "../preferences";
+import {
+  COPY_TITLE_SHORTCUT,
+  COPY_URL_SHORTCUT,
+  REFRESH_SHORTCUT,
+} from "../shortcuts";
+import { ReadArticle } from "./ReadArticle";
 import { MAX_TAGS, SUMMARY_PLACEHOLDER, UNTITLED_ARTICLE } from "../constants";
 
 interface ArticleListItemProps {
@@ -20,6 +28,36 @@ interface ArticleListItemProps {
   enrichedArticle?: Article;
   isLoadingDetail?: boolean;
   onRefresh: () => void;
+}
+
+/**
+ * A row without text has no height. Raycast shades every other row, so one of
+ * these before each visible row takes the shade and leaves them all plain.
+ */
+function HiddenRow() {
+  return <List.Item.Detail.Metadata.Label title="" />;
+}
+
+/**
+ * Moves the rows below it 24pt down, closer to the action bar. Raycast fixes
+ * where the first row starts and has no spacing option, but a row without text
+ * is as tall as what it holds: 16pt for an icon, 8pt for an empty tag list.
+ * Measured in Raycast 2.16.2.
+ */
+function MetadataSpacer() {
+  return (
+    <>
+      <HiddenRow />
+      <List.Item.Detail.Metadata.Label
+        title=""
+        icon={{ source: TRANSPARENT_PIXEL }}
+      />
+      <HiddenRow />
+      <List.Item.Detail.Metadata.TagList title="">
+        {[]}
+      </List.Item.Detail.Metadata.TagList>
+    </>
+  );
 }
 
 function ArticleListItemComponent({
@@ -44,7 +82,37 @@ function ArticleListItemComponent({
   const publishedDate = resolvePublishedDate(enrichedArticle ?? article);
 
   const icon = getArticleIcon(article);
-  const detailMarkdown = `# ${cleanTitle}\n\n---\n\n${summary || SUMMARY_PLACEHOLDER}\n`;
+  const detailMarkdown = buildDetailMarkdown(
+    article,
+    cleanTitle,
+    summary || SUMMARY_PLACEHOLDER,
+  );
+
+  // Raycast runs the first action on Enter and the second on Cmd Enter.
+  const openActions = [
+    <Action.Push
+      key="read"
+      title="Read Article"
+      icon={Icon.Book}
+      target={
+        <ReadArticle
+          article={{
+            ...article,
+            autores: enrichedArticle?.autores ?? article.autores,
+            descricao: summarySource,
+          }}
+        />
+      }
+    />,
+    <Action.OpenInBrowser
+      key="browser"
+      title="Open in Browser"
+      url={articleUrl}
+    />,
+  ];
+  if (!opensArticlesInRaycast()) {
+    openActions.reverse();
+  }
 
   return (
     <List.Item
@@ -57,21 +125,24 @@ function ArticleListItemComponent({
           markdown={detailMarkdown}
           metadata={
             <List.Item.Detail.Metadata>
+              <MetadataSpacer />
+              <HiddenRow />
               <List.Item.Detail.Metadata.Label
                 title="Author"
                 text={authorText}
               />
+              <HiddenRow />
               <List.Item.Detail.Metadata.Label
                 title="Published"
                 text={publishedDate}
               />
+              <HiddenRow />
               {extractedTags.length > 0 ? (
                 <List.Item.Detail.Metadata.TagList title="Keywords">
                   {extractedTags.map((tag, tagIndex) => (
                     <List.Item.Detail.Metadata.TagList.Item
                       key={`${articleId ?? itemId}-tag-${tagIndex}`}
                       text={tag}
-                      color={getTagColor(tagIndex)}
                     />
                   ))}
                 </List.Item.Detail.Metadata.TagList>
@@ -88,22 +159,22 @@ function ArticleListItemComponent({
       }
       actions={
         <ActionPanel>
-          <Action.OpenInBrowser title="Open in Browser" url={articleUrl} />
+          {openActions}
           <Action.CopyToClipboard
             title="Copy URL"
             content={articleUrl}
-            shortcut={{ modifiers: ["cmd"], key: "c" }}
+            shortcut={COPY_URL_SHORTCUT}
           />
           <Action.CopyToClipboard
             title="Copy Title"
             content={cleanTitle}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
+            shortcut={COPY_TITLE_SHORTCUT}
           />
           <Action
             title="Refresh"
             icon={Icon.RotateClockwise}
             onAction={onRefresh}
-            shortcut={{ modifiers: ["cmd"], key: "r" }}
+            shortcut={REFRESH_SHORTCUT}
           />
         </ActionPanel>
       }

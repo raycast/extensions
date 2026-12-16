@@ -1,5 +1,12 @@
 # Granola Changelog
 
+## [Widgets and Meeting Prep] - 2026-12-11
+
+- Add the **Meeting Prep** command: who's in an upcoming meeting, how often and when you last met each of them, and earlier notes from the same series or with the same people. **Write Prep Brief** asks Granola AI for a short brief from those notes.
+- Add four widgets: **Next Meeting**, **Meeting Prep**, **Meetings This Week** and **Talk Time**.
+- Widgets share one cache of your notes and calendar, so adding several doesn't multiply requests to Granola.
+- Update to Raycast API 2.16.0 for widget support.
+
 ## [2.2.2 - Resume Sign-in After Browser Approval] - 2026-10-17
 
 - Fix sign-in not completing when Raycast closes while you approve access in the browser. The pending sign-in is now saved and finishes automatically the next time you open any Granola command.
