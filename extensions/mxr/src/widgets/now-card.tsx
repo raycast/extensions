@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Icon, LaunchType, Widget, launchCommand, openExtensionPreferences } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
+import { BridgeError } from "../bridge/client";
 import { getNow } from "../bridge/modes";
 import { useLiveRefresh } from "../components/live";
 
@@ -34,6 +35,30 @@ export function showInNow(itemId: string) {
   );
 }
 
+function unavailableSubtitle(error: unknown): string {
+  if (error instanceof BridgeError) {
+    switch (error.code) {
+      case "selection_changed":
+        return "Saved connection changed. Reopen Raycast";
+      case "invalid_connection_state":
+        return "Check saved connection with mxr connect --status";
+      case "remote_unauthorized":
+        return "Reconnect with mxr connect and approve on host";
+      case "remote_mismatch":
+        return "Remote workspace changed. Run mxr connect";
+      case "remote_stopping":
+        return "Remote mxr host is stopping. Retry shortly";
+      case "remote_http_unavailable":
+        return "Upgrade host or run mxr serve with --public-origin";
+      case "remote_unreachable":
+        return "Check remote mxr host or run mxr connect";
+      default:
+        if (error.remote) return "Check remote mxr host or run mxr connect";
+    }
+  }
+  return "Open mxr, check the data folder or run mxr connect";
+}
+
 export function useNowCard(command: Command, emptyTitle: string) {
   const { data, error, isLoading, revalidate } = usePromise(() => getNow(undefined, AbortSignal.timeout(12_000)), [], {
     onError: () => undefined,
@@ -47,7 +72,7 @@ export function useNowCard(command: Command, emptyTitle: string) {
     </ActionPanel>
   );
   const empty = error ? (
-    <Widget.EmptyState title="Mail unavailable" subtitle="Open mxr or check the data folder" />
+    <Widget.EmptyState title="Mail unavailable" subtitle={unavailableSubtitle(error)} />
   ) : (
     <Widget.EmptyState title={data && !data.first_run.complete ? "Sorting mail" : emptyTitle} />
   );
