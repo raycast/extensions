@@ -71,7 +71,7 @@ function Command(props: LaunchProps<{ launchContext: Context }>) {
       <List.EmptyView
         icon={Icon.Key}
         title="No verification codes"
-        description="No email with a 4 to 8 digit code in its subject arrived in the last 10 minutes."
+        description="No verification email with a 5 to 8 digit code arrived in the last 10 minutes."
         actions={
           <ActionPanel>
             <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />

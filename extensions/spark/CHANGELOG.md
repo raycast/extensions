@@ -1,5 +1,11 @@
 # Spark Changelog
 
+## [1.4.6] - {PR_MERGE_DATE}
+
+- Find Verification Code finds codes in the email body when the subject has none
+- Only emails whose subject mentions a code, verification, a one-time password, 2FA, or authentication count, so order numbers and sign-in alerts are no longer taken for codes
+- Codes are 5 to 8 digits long
+
 ## [1.4.5] - 2026-12-10
 
 - New Find Verification Code command: pastes or copies the code from an email that arrived in the last 10 minutes without opening a window, and opens Pick Verification Code only when there are several
