@@ -1,6 +1,6 @@
 # Voyager Changelog
 
-## [File Actions] - {PR_MERGE_DATE}
+## [File Actions] - 2026-12-16
 
 - Copy to… and Move to… open a menu in the Action Panel: pick a pinned folder, a location, or a sibling folder, step into its subfolders, and choose Copy Here or Move Here.
 - Readable files offer Open with…, Copy File, and Paste File in Active App.
