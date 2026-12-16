@@ -1,6 +1,6 @@
 # IPCheck Changelog
 
-## [Version 2.0] - {PR_MERGE_DATE}
+## [Version 2.0] - 2026-12-16
 
 - Add a My IP widget for Root Search: your IP in large type or several in a list, with the flag and city of each, a choice of which source comes first, and an option to hide the addresses
 - Fall back to an HTTPS lookup in the IP details view when the ip-api.com request fails, for example where plain HTTP is blocked
