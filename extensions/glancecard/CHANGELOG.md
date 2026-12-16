@@ -1,6 +1,6 @@
 # Glancecard Changelog
 
-## [Year in Review] - {PR_MERGE_DATE}
+## [Year in Review] - 2026-12-16
 
 - **Year in Review**, a new command: a year on GitHub on one card, yours or any user's by login, in all 25 looks, with the same preview, Quick Look, copy and save actions as a profile's card. From 1 December the year so far, before it the year just ended.
 - Set up Glancecard puts it in your README when you choose it, never by default: *My year in review* in the form, or *Add Year in Review* with a workflow already, which adds one line, `year: true`, beside your profile card's and the year card's embed after your profile card's.
