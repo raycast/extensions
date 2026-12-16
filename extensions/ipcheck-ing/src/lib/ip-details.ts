@@ -46,23 +46,23 @@ export async function fetchIPDetails(ip: string): Promise<IPDetails> {
   const cached = lookupCache.read<IPDetails>(detailsKey(ip));
   if (cached) return cached;
 
-  let details: IPDetails;
   try {
-    details = await fetchFromIPAPI(ip);
+    const details = await fetchFromIPAPI(ip);
+    lookupCache.write(detailsKey(ip), details);
+    return details;
   } catch (error) {
     if (error instanceof LookupRejectedError) throw new Error(error.message);
 
     // The plain-HTTP request failed, for example because the runtime blocks cleartext HTTP.
     // Try the HTTPS service the list already uses; if that fails too, report the first error.
+    // Do not cache the fallback so a transient ip-api.com failure does not hide flags for 24 hours
+    // and Refresh can retry ip-api.com.
     try {
-      details = await fetchFromIPWhoIs(ip);
+      return await fetchFromIPWhoIs(ip);
     } catch {
       throw error;
     }
   }
-
-  lookupCache.write(detailsKey(ip), details);
-  return details;
 }
 
 async function fetchFromIPAPI(ip: string): Promise<IPDetails> {
@@ -105,8 +105,11 @@ export function parseIPWhoIs(body: string, requestedIp: string): IPDetails | und
 
   const timezone = objectOf(item.timezone);
   const connection = objectOf(item.connection);
-  const asn = typeof connection?.asn === "number" && Number.isInteger(connection.asn) ? connection.asn : undefined;
-  const org = optionalText(connection?.org);
+  const asn =
+    typeof connection?.asn === "number" && Number.isInteger(connection.asn) && connection.asn > 0
+      ? connection.asn
+      : undefined;
+  const isp = optionalText(connection?.isp);
 
   return {
     ip: item.ip,
@@ -122,9 +125,9 @@ export function parseIPWhoIs(body: string, requestedIp: string): IPDetails | und
     lon: finiteNumber(item.longitude),
     timezone: optionalText(timezone?.id),
     offset: finiteNumber(timezone?.offset),
-    isp: optionalText(connection?.isp),
-    org,
-    as: asn === undefined ? undefined : [`AS${asn}`, org].filter(Boolean).join(" "),
+    isp,
+    org: optionalText(connection?.org),
+    as: asn === undefined ? undefined : [`AS${asn}`, isp].filter(Boolean).join(" "),
   };
 }
 
