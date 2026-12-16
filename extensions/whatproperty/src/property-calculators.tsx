@@ -2,7 +2,8 @@ import { Action, ActionPanel, Detail, Form, Icon, Keyboard, List, useNavigation 
 import { useCachedPromise, usePromise } from "@raycast/utils";
 import { callOpenTool, type Json } from "./lib/api";
 import { ErrorDetail, ErrorEmptyView } from "./lib/errors";
-import { arr, obj, str, table } from "./lib/format";
+import { str } from "./lib/format";
+import { resultMarkdown } from "./lib/calculator-result";
 
 type CalculatorListing = { calculator: string; name: string; worksOut: string; scored?: boolean; url: string };
 
@@ -18,7 +19,7 @@ type Field = {
 
 type CalcRun = {
   status: "ok" | "needs_inputs";
-  calculator: { slug: string; name: string; url: string };
+  calculator: { slug: string; name: string; url: string | null };
   fields: Field[];
   inputs: Record<string, number | string>;
   result: Json | null;
@@ -30,53 +31,6 @@ type CalcRun = {
 function fieldTitle(f: Field): string {
   const unit = f.kind === "money" ? "£" : f.kind === "percent" ? "%" : "";
   return [f.label, unit || f.unit ? `(${[unit, f.unit].filter(Boolean).join(" ")})` : ""].filter(Boolean).join(" ");
-}
-
-function resultMarkdown(run: CalcRun): string {
-  const r = run.result;
-  if (!r) return `# ${run.calculator.name}\n\n${run.empty}`;
-  const headline = obj(r.headline);
-  const verdict = obj(r.verdict);
-  const verdictLine =
-    verdict.key && verdict.key !== "na"
-      ? `**${str(verdict.label)}${typeof verdict.score === "number" ? ` · ${verdict.score}/100` : ""}**${
-          str(verdict.scoredOn) ? ` on ${str(verdict.scoredOn)}` : ""
-        }`
-      : str(verdict.label)
-        ? `_${str(verdict.label)}_`
-        : "";
-  const kpis = arr(r.kpis).map((k) => {
-    const row = obj(k);
-    return [str(row.label), [str(row.value), str(row.sub)].filter(Boolean).join(" · ")] as [string, string];
-  });
-  const tables = arr(r.tables).map((t) => {
-    const tab = obj(t);
-    const rows = arr(tab.rows)
-      .map((row) => arr(row).map(str))
-      .map((row) => (row.length > 1 ? ([row[2] ? `**${row[0]}**` : row[0], row[1]] as [string, string]) : null))
-      .filter((row): row is [string, string] => row !== null);
-    return rows.length ? `### ${str(tab.caption)}\n\n${table(["", ""], rows)}` : "";
-  });
-  const holds = arr(verdict.holds).map((h) => `- ${str(h)}`);
-  return [
-    `# ${str(headline.label)}: ${str(headline.value)}`,
-    str(headline.sub),
-    verdictLine,
-    holds.length ? holds.join("\n") : "",
-    run.pursueAt ? `**Pursue at:** ${run.pursueAt}` : "",
-    str(r.summary),
-    kpis.length ? table(["Figure", "Value"], kpis) : "",
-    ...tables,
-    arr(r.notes).length
-      ? arr(r.notes)
-          .map((n) => `- ${str(n)}`)
-          .join("\n")
-      : "",
-    run.counted ? `_${run.counted}_` : "",
-    "_Illustrative, not financial or tax advice._",
-  ]
-    .filter(Boolean)
-    .join("\n\n");
 }
 
 function CalculatorResult({ slug, inputs }: { slug: string; inputs: Record<string, string> }) {
@@ -91,7 +45,7 @@ function CalculatorResult({ slug, inputs }: { slug: string; inputs: Record<strin
       navigationTitle={data?.calculator.name ?? "Result"}
       markdown={data ? resultMarkdown(data) : ""}
       actions={
-        data ? (
+        data?.result && data.calculator.url ? (
           <ActionPanel>
             <Action.OpenInBrowser title="Open with These Figures" url={data.calculator.url} />
             <Action.CopyToClipboard title="Copy Link" content={data.calculator.url} />
@@ -121,10 +75,7 @@ function CalculatorForm({ calculator }: { calculator: CalculatorListing }) {
   function submit(values: Record<string, string>) {
     const inputs: Record<string, string> = {};
     for (const [k, v] of Object.entries(values)) {
-      const t = String(v ?? "")
-        .replace(/[£,%\s]/g, "")
-        .trim();
-      if (t) inputs[k] = t;
+      inputs[k] = String(v ?? "").trim();
     }
     push(<CalculatorResult slug={calculator.calculator} inputs={inputs} />);
   }

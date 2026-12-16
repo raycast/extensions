@@ -52,6 +52,8 @@ interface OperationRequest {
   version?: string;
   /** Bulk operations (upgrade-all / uninstall-all); resolved by the requester. */
   targets?: PackageTarget[];
+  /** upgrade-all: run the batch in a single elevated helper process (one UAC prompt). */
+  elevated?: boolean;
   /** import options. */
   inputPath?: string;
   ignoreUnavailable?: boolean;

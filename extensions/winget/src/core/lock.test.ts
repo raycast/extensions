@@ -9,6 +9,7 @@ import {
   FUTURE_SKEW_MS,
   heartbeatLock,
   inspectLock,
+  registerHelperPid,
   registerWingetPid,
   releaseLock,
   STALE_MS,
@@ -33,6 +34,7 @@ function makeEnv(overrides: Partial<LockEnvironment> = {}): LockEnvironment & { 
   return {
     now: () => nowMs,
     isWingetProcessAlive: () => false,
+    isHelperProcessAlive: () => false,
     advance: (ms: number) => {
       nowMs += ms;
     },
@@ -112,6 +114,17 @@ describe("staleness and reaping", () => {
     const env = makeEnv({ isWingetProcessAlive: () => true });
     acquireLock(lockPath, { opId: "dead", kind: "install", title: "t" }, env);
     registerWingetPid(lockPath, "dead", 4242);
+    env.advance(STALE_MS + 1_000);
+    const result = acquireLock(lockPath, { opId: "new", kind: "upgrade", title: "t2" }, env);
+    expect(result.status).toBe("orphan-winget-running");
+    expect(readLockRecord().opId).toBe("dead");
+  });
+
+  it("refuses to grant while a dead holder's elevated helper is alive even when wingetPid is null", () => {
+    const env = makeEnv({ isHelperProcessAlive: (pid) => pid === 7777 });
+    acquireLock(lockPath, { opId: "dead", kind: "upgrade-all", title: "t" }, env);
+    expect(registerHelperPid(lockPath, "dead", 7777)).toBe("ok");
+    registerWingetPid(lockPath, "dead", null);
     env.advance(STALE_MS + 1_000);
     const result = acquireLock(lockPath, { opId: "new", kind: "upgrade", title: "t2" }, env);
     expect(result.status).toBe("orphan-winget-running");

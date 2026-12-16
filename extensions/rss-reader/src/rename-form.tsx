@@ -1,5 +1,5 @@
 import { ActionPanel, Form, showToast, Icon, useNavigation, Action, LocalStorage, Toast } from "@raycast/api";
-import { Feed } from "./feeds";
+import type { Feed } from "./utils/feed-data";
 import { FormValidation, useForm } from "@raycast/utils";
 
 function RenameFeedForm({ feed, feeds, onRename }: { feed: Feed; feeds: Feed[]; onRename: () => void }) {
