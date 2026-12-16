@@ -34,9 +34,10 @@ async function FetchProblemsData(
   /* The counter widget counts every severity */
   if (mode === "counter") delete params.min_severity;
 
-  /* Load Data: widgets never read event details and use their own cache */
+  /* Load Data. The counter doesn't read event details; the list shows message
+     hints, so it loads them too. Both keep their own cache namespace */
   return await LoadProblems(ZabbixServer, SelectedZabbixServer, params, {
-    skipEvents: true,
+    skipEvents: mode === "counter",
     cacheId: "problems-widget",
   });
 }

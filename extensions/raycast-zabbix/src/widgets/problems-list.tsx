@@ -1,11 +1,13 @@
 import * as React from "react";
 import * as Types from "@ui/types";
 import * as LocalStorageKey from "@ui/localstorage";
+import { GetProblemDuration } from "@ui/components/accessory";
 import { ActionOpenHistoryGraph } from "@ui/components/menu";
 import { GetSeverityMeta } from "@ui/components/severity";
 import {
   Action,
   ActionPanel,
+  Color,
   Icon,
   Keyboard,
   LaunchType,
@@ -35,6 +37,45 @@ function ProblemWidgetItem({
   const id = `${item.server_uuid}:${item.triggerid}`;
   const meta = GetSeverityMeta(item.lastEvent?.severity ?? 0);
 
+  /* Accessories: Message hint and Time, like the Problems command */
+  const accessories = React.useMemo(() => {
+    const output: Widget.Accessory[] = [];
+
+    /* Messages */
+    const messages = item.event_get_result?.acknowledges?.filter(
+      (v) => v.message && v.message !== "",
+    );
+    if (messages?.length)
+      output.push({
+        icon: Icon.SpeechBubble,
+        text: String(messages.length),
+        tooltip: "Messages",
+      });
+
+    /* Time */
+    if (item.lastEvent?.clock) {
+      const date = new Date(item.lastEvent.clock * 1000);
+      const currentDate = date.toLocaleDateString("en-US", {
+        weekday: "long",
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+      });
+      const currentTime = date.toLocaleTimeString("en-US");
+
+      output.push({
+        icon: Icon.Hourglass,
+        text: {
+          value: GetProblemDuration(item.lastEvent.clock),
+          color: Color.Purple,
+        },
+        tooltip: `${currentDate} ${currentTime}`,
+      });
+    }
+
+    return output;
+  }, [item]);
+
   /* Event URL like the Problems command action */
   const eventUrl = React.useMemo(() => {
     const url = zabbixServer?.find((v) => v.uuid === item.server_uuid)?.url;
@@ -55,8 +96,19 @@ function ProblemWidgetItem({
         value: { source: meta.icon, tintColor: meta.color },
         tooltip: meta.name,
       }}
+      accessories={accessories}
       actions={
         <ActionPanel>
+          <Action
+            title="Open Problems"
+            icon={Icon.AppWindowList}
+            onAction={() =>
+              launchCommand({
+                name: "problems",
+                type: LaunchType.UserInitiated,
+              })
+            }
+          />
           <Action.CopyToClipboard
             title="Copy Host Name"
             content={hostName}
@@ -155,7 +207,7 @@ export default function ProblemsWidget(): React.JSX.Element {
         <ActionPanel>
           <Action
             title="Open Problems"
-            icon={Icon.ArrowRight}
+            icon={Icon.AppWindowList}
             onAction={() =>
               launchCommand({
                 name: "problems",
