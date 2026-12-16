@@ -2,7 +2,7 @@
 
 ## [Add Multi Drive MCP Server] - {PR_MERGE_DATE}
 
-- Add Multi Drive to the official registry: your own Google Drive™, OneDrive and Dropbox accounts, several at once with one search across all of them - find, read and organise files and edit Google Docs, never deleting a file. Hosted Streamable HTTP server at https://drive.lumman.co/mcp with OAuth 2.1 sign-in (dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+- Add Multi Drive, Lumman's hosted server for a person's Google Drive, OneDrive and Dropbox accounts: Streamable HTTP at https://drive.lumman.co/mcp with OAuth 2.1 sign-in, connected over HTTP in Raycast.
 
 ## [Add Agent Valley MCP Server] - 2026-12-16
 
