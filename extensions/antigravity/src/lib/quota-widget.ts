@@ -62,13 +62,16 @@ function getValidDate(value: Date | string | null | undefined): Date | null {
 }
 
 export function getNormalizedRemainingFraction(
-  model: Pick<QuotaModel, "remainingFraction" | "remainingPercentage">,
+  model: Pick<QuotaModel, "remainingFraction" | "remainingPercentage" | "isExhausted">,
 ): number | null {
   if (typeof model.remainingFraction === "number" && Number.isFinite(model.remainingFraction)) {
     return clamp01(model.remainingFraction);
   }
   if (typeof model.remainingPercentage === "number" && Number.isFinite(model.remainingPercentage)) {
     return clamp01(model.remainingPercentage / 100);
+  }
+  if (model.isExhausted) {
+    return 0;
   }
   return null;
 }
@@ -320,33 +323,50 @@ export function deserializeCachedSnapshot(
       return null;
     }
 
-    const groups: QuotaGroup[] = parsed.groups.map((group) => ({
-      key: group.key,
-      remainingPercentage: group.remainingPercentage,
-      resetTime: getValidDate(group.resetTime),
-      isExhausted: group.isExhausted,
-      models: group.models.map((model) => {
-        const resetTime = getValidDate(model.resetTime);
+    const groups: QuotaGroup[] = parsed.groups
+      .map((group): QuotaGroup | null => {
+        const groupResetTime = getValidDate(group.resetTime);
+        const activeModels = (Array.isArray(group.models) ? group.models : [])
+          .map((model): QuotaModel => {
+            const resetTime = getValidDate(model.resetTime);
+            return {
+              label: model.label,
+              modelId: model.modelId,
+              remainingFraction: model.remainingFraction,
+              remainingPercentage: model.remainingPercentage,
+              isExhausted: model.isExhausted,
+              resetTime,
+              timeUntilReset: resetTime ? resetTime.getTime() - nowMs : null,
+              raw: undefined,
+            };
+          })
+          .filter((model) => {
+            const effectiveReset = model.resetTime ?? groupResetTime;
+            return effectiveReset === null || effectiveReset.getTime() > nowMs;
+          });
+
+        if (activeModels.length === 0) {
+          return null;
+        }
+
+        const validPcts = activeModels.map((x) => x.remainingPercentage).filter((p): p is number => p !== null);
+        const remainingPercentage = validPcts.length
+          ? Number((validPcts.reduce((a, b) => a + b, 0) / validPcts.length).toFixed(2))
+          : null;
+        const resetTime = activeModels.find((x) => x.resetTime)?.resetTime ?? groupResetTime;
+        const isExhausted = activeModels.every((x) => x.isExhausted);
+
         return {
-          label: model.label,
-          modelId: model.modelId,
-          remainingFraction: model.remainingFraction,
-          remainingPercentage: model.remainingPercentage,
-          isExhausted: model.isExhausted,
+          key: group.key,
+          remainingPercentage,
           resetTime,
-          timeUntilReset: resetTime ? resetTime.getTime() - nowMs : null,
-          raw: undefined,
+          isExhausted,
+          models: activeModels,
         };
-      }),
-    }));
+      })
+      .filter((group): group is QuotaGroup => group !== null);
 
-    const models = groups.flatMap((g) => g.models);
-    if (models.length === 0) {
-      return null;
-    }
-
-    const modelsWithReset = models.filter((m) => m.resetTime !== null);
-    if (modelsWithReset.length > 0 && modelsWithReset.every((m) => m.resetTime!.getTime() <= nowMs)) {
+    if (groups.length === 0) {
       return null;
     }
 
