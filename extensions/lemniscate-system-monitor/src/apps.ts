@@ -35,18 +35,16 @@ export function groupByApp(procs: Proc[]): App[] {
   return [...apps.values()];
 }
 
-/** Returns the error of each process that couldn't be killed. */
+/** Kills every process it can, and then throws the first error, if any. */
 export function killAll(pids: number[]) {
-  const errors: string[] = [];
+  const errors: unknown[] = [];
   for (const pid of pids) {
     try {
       process.kill(pid, "SIGKILL");
     } catch (error) {
       // ESRCH: already closed, as most processes of an app do when the main one is killed
-      if ((error as NodeJS.ErrnoException).code !== "ESRCH") {
-        errors.push(error instanceof Error ? error.message : String(error));
-      }
+      if ((error as NodeJS.ErrnoException).code !== "ESRCH") errors.push(error);
     }
   }
-  return errors;
+  if (errors.length > 0) throw errors[0];
 }

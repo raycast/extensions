@@ -1,26 +1,14 @@
 import { Action, ActionPanel, Color, Icon, launchCommand, LaunchType, Widget } from "@raycast/api";
-import { useState } from "react";
-import { getUsage, type Usage } from "../usage";
+import { getUsage } from "../usage";
 import { usePolling } from "../use-polling";
 
 export default function SystemUsage() {
-  const [usage, setUsage] = useState<Usage>();
-  const [failed, setFailed] = useState(false);
-
-  usePolling(async () => {
-    try {
-      setUsage(await getUsage());
-      setFailed(false);
-    } catch {
-      setFailed(true);
-    }
-  }, 2000);
-
+  const { data: usage, isLoading } = usePolling(getUsage, 2000);
   const memory = usage && usage.memUsed / usage.memTotal;
 
   return (
     <Widget.Gauges
-      isLoading={!usage && !failed}
+      isLoading={isLoading}
       actions={
         <ActionPanel>
           <Action
@@ -34,18 +22,12 @@ export default function SystemUsage() {
       <Widget.EmptyState title="System usage unavailable" />
       {usage && memory !== undefined && (
         <>
-          <Widget.Gauges.Item
-            title="CPU"
-            fraction={usage.cpu / 100}
-            color={usageColor(usage.cpu / 100)}
-            isStale={failed}
-          />
+          <Widget.Gauges.Item title="CPU" fraction={usage.cpu / 100} color={usageColor(usage.cpu / 100)} />
           <Widget.Gauges.Item
             title="Memory"
             subtitle={`${toGB(usage.memUsed)} of ${toGB(usage.memTotal)} GB`}
             fraction={memory}
             color={usageColor(memory)}
-            isStale={failed}
           />
         </>
       )}

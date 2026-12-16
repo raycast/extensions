@@ -1,40 +1,26 @@
-import { List, ActionPanel, Action, Alert, confirmAlert, showToast, Toast, environment } from "@raycast/api";
-import { useRef, useState } from "react";
+import { List, ActionPanel, Action, Alert, confirmAlert, showToast, Toast, environment, Icon } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
+import { useMemo, useRef, useState } from "react";
 import si from "systeminformation";
 import { groupByApp, killAll, type App } from "./apps";
-import { getUsage } from "./usage";
+import { getUsage, type Usage } from "./usage";
 import { usePolling } from "./use-polling";
 import { createWindowsProcessReader, type Proc } from "./windows-processes";
 
 export default function Command() {
-  const [markdown, setMarkdown] = useState("");
-  const [apps, setApps] = useState<App[]>();
   const [searchText, setSearchText] = useState("");
-  const latestApps = useRef<App[]>([]);
   const [readWindowsProcesses] = useState(createWindowsProcessReader);
+  const latestApps = useRef<App[]>([]);
 
-  usePolling(async () => {
-    try {
-      const { cores, memUsed, memTotal } = await getUsage();
-      const rows = cores.map((value, i) => ({ name: `CPU${i}`, value }));
-      const svg = buildFullSvg(
-        [{ name: "Mem", value: (memUsed / memTotal) * 100 }, ...rows],
-        environment.appearance === "dark",
-      );
-      setMarkdown(`![](data:image/svg+xml;utf8,${encodeURIComponent(svg)})`);
-    } catch (error) {
-      showLoadError(error);
-    }
-  }, 2000);
-
-  usePolling(async () => {
-    try {
-      latestApps.current = groupByApp(await readProcesses()).sort((a, b) => b.cpu - a.cpu);
-      setApps(latestApps.current);
-    } catch (error) {
-      setApps((current) => current ?? []);
-      showLoadError(error);
-    }
+  const { data: usage } = usePolling(getUsage, 2000);
+  const markdown = useMemo(() => usage && buildMarkdown(usage), [usage]);
+  const {
+    data: apps,
+    error,
+    isLoading,
+  } = usePolling(async () => {
+    latestApps.current = groupByApp(await readProcesses()).sort((a, b) => b.cpu - a.cpu);
+    return latestApps.current;
   }, 2000);
 
   async function readProcesses(): Promise<Proc[]> {
@@ -57,12 +43,16 @@ export default function Command() {
 
     // The app may have opened or closed processes while the alert was open.
     const current = latestApps.current.find((app) => app.pid === pid && app.started === started);
-    const errors = killAll(current?.pids ?? []);
-    await showToast(
-      errors.length === 0
-        ? { style: Toast.Style.Success, title: `Killed ${title}` }
-        : { style: Toast.Style.Failure, title: `Failed to kill ${title}`, message: errors[0] },
-    );
+    if (!current) {
+      await showToast({ title: `${title} was already closed` });
+      return;
+    }
+    try {
+      killAll(current.pids);
+      await showToast({ style: Toast.Style.Success, title: `Killed ${title}` });
+    } catch (error) {
+      await showFailureToast(error, { title: `Failed to kill ${title}` });
+    }
   }
 
   const words = searchText.toLowerCase().split(/\s+/).filter(Boolean);
@@ -76,12 +66,13 @@ export default function Command() {
 
   return (
     <List
-      isLoading={!apps}
+      isLoading={isLoading && !apps}
       isShowingDetail
       filtering={false}
       onSearchTextChange={setSearchText}
       searchBarPlaceholder="Search all apps and processes by name or PID"
     >
+      {error && <List.EmptyView icon={Icon.Warning} title="Couldn't load the processes" description={error.message} />}
       {!isSearching && <List.Item title="System Stats" detail={<List.Item.Detail markdown={markdown} />} />}
 
       <List.Section title={isSearching ? "Results" : "Top Apps and Processes"}>
@@ -123,12 +114,13 @@ export default function Command() {
   );
 }
 
-function showLoadError(error: unknown) {
-  showToast({
-    style: Toast.Style.Failure,
-    title: "Failed to load system information",
-    message: error instanceof Error ? error.message : String(error),
-  });
+function buildMarkdown({ cores, memUsed, memTotal }: Usage) {
+  const rows = cores.map((value, i) => ({ name: `CPU${i}`, value }));
+  const svg = buildFullSvg(
+    [{ name: "Mem", value: (memUsed / memTotal) * 100 }, ...rows],
+    environment.appearance === "dark",
+  );
+  return `![](data:image/svg+xml;utf8,${encodeURIComponent(svg)})`;
 }
 
 function buildFullSvg(allItems: { name: string; value: number }[], isDark: boolean) {

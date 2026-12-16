@@ -34,6 +34,7 @@
   ],
   "dependencies": {
     "@raycast/api": "^2.17.1",
+    "@raycast/utils": "^2.3.3",
     "systeminformation": "^5.27.11"
   },
   "devDependencies": {
