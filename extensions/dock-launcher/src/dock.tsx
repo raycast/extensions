@@ -1,0 +1,524 @@
+import {
+  Action,
+  ActionPanel,
+  Alert,
+  Application,
+  Color,
+  Form,
+  Icon,
+  List,
+  Toast,
+  closeMainWindow,
+  confirmAlert,
+  getApplications,
+  openExtensionPreferences,
+  open,
+  showToast,
+  useNavigation,
+} from "@raycast/api";
+import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
+import { useEffect, useState } from "react";
+import { appItem, readDock } from "./lib/dock";
+import {
+  AppItem,
+  DockItem,
+  Section,
+  SeparatorItem,
+  hasApp,
+  insertAfter,
+  insertSeparator,
+  moveTo,
+  remove,
+  renameSeparator,
+  toSections,
+} from "./lib/items";
+import { formatShortcut, loadShortcuts } from "./lib/shortcuts";
+import { RunningApps, isRunning, quitApp, useRunningApps } from "./lib/running";
+import { useDockItems } from "./lib/use-dock-items";
+
+const FINDER_BUNDLE_ID = "com.apple.finder";
+
+/**
+ * An unnamed separator is shown as an empty gap. Raycast drops a section header whose title is empty or only
+ * whitespace, so the title is a braille blank (U+2800): it draws nothing but does not count as whitespace.
+ */
+const UNNAMED_SEPARATOR = "\u2800";
+
+async function launch(app: AppItem) {
+  await closeMainWindow({ clearRootSearch: true });
+  if (existsSync(app.path)) {
+    await open(app.path);
+  } else if (app.bundleId) {
+    // The app was moved since it was added: let Launch Services find it.
+    execFile("/usr/bin/open", ["-b", app.bundleId], (error) => {
+      if (error) void showToast({ style: Toast.Style.Failure, title: `Could not open ${app.name}` });
+    });
+  } else {
+    await showToast({ style: Toast.Style.Failure, title: `${app.name} was not found`, message: app.path });
+  }
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Asks the app to quit and waits a moment for it to go away, so the running dot updates right away. */
+async function quit(app: AppItem, refresh: () => Promise<RunningApps>) {
+  const toast = await showToast({ style: Toast.Style.Animated, title: `Quitting ${app.name}…` });
+  try {
+    if (await quitApp(app)) {
+      for (let attempt = 0; attempt < 20; attempt++) {
+        await sleep(250);
+        if (!isRunning(await refresh(), app)) {
+          toast.style = Toast.Style.Success;
+          toast.title = `Quit ${app.name}`;
+          return;
+        }
+      }
+      toast.style = Toast.Style.Failure;
+      toast.title = `${app.name} is still running`;
+      toast.message = "It may be waiting for you to save changes.";
+    } else {
+      await refresh();
+      toast.style = Toast.Style.Failure;
+      toast.title = `${app.name} is not running`;
+    }
+  } catch (error) {
+    toast.style = Toast.Style.Failure;
+    toast.title = `Could not quit ${app.name}`;
+    toast.message = String(error);
+  }
+}
+
+export default function Command() {
+  const { lists, isLoading, update: updateLists, replace } = useDockItems();
+  const items = lists.all;
+  const { running, refresh } = useRunningApps();
+
+  // The shortcuts come from the extension's preferences, so that they can be changed.
+  const [{ shortcuts, problems }] = useState(loadShortcuts);
+  useEffect(() => {
+    if (problems.length === 0) return;
+    const [first] = problems;
+    void showToast({
+      style: Toast.Style.Failure,
+      title:
+        problems.length === 1
+          ? "A shortcut setting is not usable"
+          : `${problems.length} shortcut settings are not usable`,
+      message: `${first.title}${first.value ? ` (${first.value})` : ""}: ${first.reason}`,
+      primaryAction: { title: "Open Extension Preferences", onAction: () => void openExtensionPreferences() },
+    });
+  }, [problems]);
+  const modeKeys = formatShortcut(shortcuts.toggleMode);
+  const favoriteKeys = formatShortcut(shortcuts.toggleFavorite);
+
+  // Two modes: favorites only, or every app. Each launch starts with the favorites, once there are any.
+  const [requestedMode, setRequestedMode] = useState<"all" | "favorites">();
+  const favoriteIds = new Set(lists.favorites.filter((item) => item.type === "app").map((item) => item.id));
+  const favoriteCount = favoriteIds.size;
+  const showAll = requestedMode ? requestedMode === "all" : favoriteCount === 0;
+  // The starting mode is settled once, when the lists have loaded: favorites if there are any, else all apps.
+  // After that only the user changes it, so adding the first favorite does not jump to the favorites.
+  useEffect(() => {
+    if (!isLoading) setRequestedMode((mode) => mode ?? (favoriteCount === 0 ? "all" : "favorites"));
+  }, [isLoading]);
+  // The two lists are arranged independently: each has its own order and its own separators.
+  const shown = showAll ? lists.all : lists.favorites;
+
+  // "Pick up" mode: the keyboard stand-in for dragging. One app is held until it is dropped next to another.
+  const [movingId, setMovingId] = useState<string>();
+  const [selectedId, setSelectedId] = useState<string>();
+  const movingIndex = movingId ? shown.findIndex((item) => item.id === movingId && item.type === "app") : -1;
+  const moving = movingIndex >= 0 ? (shown[movingIndex] as AppItem) : undefined;
+
+  // Typing searches every app, whichever mode is on, and the matches come as one plain list without groups.
+  // Not while an app is being moved: then the text narrows down where to drop it, within the list on screen.
+  const [searchText, setSearchText] = useState("");
+  const searching = !moving && searchText.trim() !== "";
+  const sections: Section[] = searching
+    ? [{ key: "search", apps: lists.all.filter((item): item is AppItem => item.type === "app") }]
+    : toSections(shown);
+
+  /** Changes the list on screen and leaves the other one as it is. */
+  function update(change: (items: DockItem[]) => DockItem[]) {
+    updateLists((current) =>
+      showAll ? { ...current, all: change(current.all) } : { ...current, favorites: change(current.favorites) },
+    );
+  }
+
+  const noFavorites = !showAll && !searching && favoriteCount === 0 && items.length > 0;
+
+  function changeShowAll(next: boolean) {
+    if (next === showAll) return;
+    // The app being moved may not be in the other list.
+    setMovingId(undefined);
+    setRequestedMode(next ? "all" : "favorites");
+  }
+
+  function drop(target: AppItem, where: "above" | "below") {
+    if (!moving) return;
+    update((current) => moveTo(current, moving.id, target.id, where));
+    setMovingId(undefined);
+    setSelectedId(moving.id);
+  }
+
+  async function addNewFromDock() {
+    try {
+      const dock = await readDock();
+      const missing = dock.filter((item): item is AppItem => item.type === "app" && !hasApp(items, item));
+      if (missing.length === 0) {
+        await showToast({ style: Toast.Style.Success, title: "Already up to date with the Dock" });
+        return;
+      }
+      updateLists((current) => ({ ...current, all: [...current.all, ...missing] }));
+      await showToast({
+        style: Toast.Style.Success,
+        title: `Added ${missing.length} ${missing.length === 1 ? "app" : "apps"} from the Dock`,
+      });
+    } catch (error) {
+      await showToast({ style: Toast.Style.Failure, title: "Could not read the Dock", message: String(error) });
+    }
+  }
+
+  async function resetToDock() {
+    const confirmed = await confirmAlert({
+      title: "Reset to the Dock?",
+      message: "Your order, separators, favorites and removed apps will be replaced with the current Dock.",
+      primaryAction: { title: "Reset", style: Alert.ActionStyle.Destructive },
+    });
+    if (!confirmed) return;
+    try {
+      replace({ all: await readDock(), favorites: [] });
+      await showToast({ style: Toast.Style.Success, title: "Reset to the Dock" });
+    } catch (error) {
+      await showToast({ style: Toast.Style.Failure, title: "Could not read the Dock", message: String(error) });
+    }
+  }
+
+  const listActions = (afterId?: string) => (
+    <ActionPanel.Section title="List">
+      <Action
+        title={showAll ? "Show Favorites" : "Show All Apps"}
+        icon={showAll ? Icon.Star : Icon.AppWindowGrid3x3}
+        shortcut={shortcuts.toggleMode}
+        onAction={() => changeShowAll(!showAll)}
+      />
+      <Action.Push
+        title="Add Application…"
+        icon={Icon.Plus}
+        shortcut={shortcuts.addApplication}
+        target={
+          <AddApplication
+            items={items}
+            onAdd={(app) => {
+              const added = appItem(app.name, app.path, app.bundleId);
+              updateLists((current) =>
+                showAll
+                  ? { ...current, all: insertAfter(current.all, afterId, [added]) }
+                  : // An app added while looking at the favorites becomes one, or it would not show up.
+                    { all: [...current.all, added], favorites: insertAfter(current.favorites, afterId, [added]) },
+              );
+            }}
+          />
+        }
+      />
+      <Action
+        title="Add New Apps from Dock"
+        icon={Icon.Download}
+        shortcut={shortcuts.addFromDock}
+        onAction={addNewFromDock}
+      />
+      <Action title="Change Shortcuts…" icon={Icon.Keyboard} onAction={openExtensionPreferences} />
+      <Action
+        title="Reset to Dock"
+        icon={Icon.ArrowCounterClockwise}
+        style={Action.Style.Destructive}
+        onAction={resetToDock}
+      />
+    </ActionPanel.Section>
+  );
+
+  return (
+    <List
+      isLoading={isLoading}
+      // Raycast still does the matching; the text is only watched to know when a search is on.
+      filtering={true}
+      onSearchTextChange={setSearchText}
+      selectedItemId={selectedId}
+      navigationTitle={moving ? `Moving ${moving.name}` : undefined}
+      searchBarPlaceholder={
+        moving ? `Choose where to drop ${moving.name}…` : showAll ? "Search all apps…" : "Search favorites…"
+      }
+      searchBarAccessory={
+        isLoading ? undefined : (
+          <List.Dropdown
+            tooltip="Which apps to show"
+            value={showAll ? "all" : "favorites"}
+            onChange={(value) => changeShowAll(value === "all")}
+          >
+            {/* The shortcut is named where the switch is: as the heading of the open dropdown. */}
+            <List.Dropdown.Section title={modeKeys ? `Switch with ${modeKeys}` : undefined}>
+              <List.Dropdown.Item title="Favorites" value="favorites" icon={Icon.Star} />
+              <List.Dropdown.Item title="All Apps" value="all" icon={Icon.AppWindowGrid3x3} />
+            </List.Dropdown.Section>
+          </List.Dropdown>
+        )
+      }
+    >
+      <List.EmptyView
+        icon={noFavorites ? Icon.Star : Icon.AppWindowGrid3x3}
+        title={noFavorites ? "No favorites yet" : "No apps here"}
+        description={
+          noFavorites
+            ? `Switch to all apps${modeKeys && ` (${modeKeys})`}, then add an app to your favorites${favoriteKeys && ` (${favoriteKeys})`}.`
+            : "Add an application or reset the list to your Dock."
+        }
+        actions={<ActionPanel>{listActions()}</ActionPanel>}
+      />
+      {sections.map((section) => (
+        <List.Section
+          key={section.key}
+          // A named group reads as a heading, with the number of its apps next to it.
+          title={section.separator ? (section.separator.title ?? UNNAMED_SEPARATOR) : undefined}
+          subtitle={section.separator?.title ? String(section.apps.length) : undefined}
+        >
+          {section.apps.map((app) => {
+            // Search results are not a place in either list, so there is nothing to arrange them against.
+            const index = searching ? -1 : shown.indexOf(app);
+            const previous: DockItem | undefined = searching ? undefined : shown[index - 1];
+            const next: DockItem | undefined = searching ? undefined : shown[index + 1];
+            const isFavorite = favoriteIds.has(app.id);
+            const missing = !existsSync(app.path);
+            const appIsRunning = isRunning(running, app);
+            const accessories: List.Item.Accessory[] = [];
+            if (moving?.id === app.id) accessories.push({ tag: { value: "Moving", color: Color.Blue } });
+            if (missing) accessories.push({ tag: { value: "Not Found", color: Color.Orange } });
+            if (appIsRunning) {
+              accessories.push({ icon: { source: Icon.Dot, tintColor: Color.SecondaryText }, tooltip: "Running" });
+            }
+
+            return (
+              <List.Item
+                key={app.id}
+                id={app.id}
+                title={app.name}
+                // The favorite star sits next to the name; on the right it would crowd the running dot.
+                subtitle={isFavorite && (showAll || searching) ? "★" : undefined}
+                icon={
+                  missing ? { source: Icon.QuestionMarkCircle, tintColor: Color.SecondaryText } : { fileIcon: app.path }
+                }
+                keywords={app.bundleId ? [app.bundleId] : undefined}
+                accessories={accessories}
+                actions={
+                  moving ? (
+                    <ActionPanel title={`Moving ${moving.name}`}>
+                      {moving.id !== app.id &&
+                        // Like a drag: dropping on an app further down lands below it, further up lands above it.
+                        (index > movingIndex ? (["below", "above"] as const) : (["above", "below"] as const)).map(
+                          (where) => (
+                            <Action
+                              key={where}
+                              title={where === "above" ? `Drop Above ${app.name}` : `Drop Below ${app.name}`}
+                              icon={where === "above" ? Icon.ArrowUp : Icon.ArrowDown}
+                              onAction={() => drop(app, where)}
+                            />
+                          ),
+                        )}
+                      <Action
+                        title="Cancel Move"
+                        icon={Icon.XMarkCircle}
+                        shortcut={shortcuts.pickUp}
+                        onAction={() => {
+                          setMovingId(undefined);
+                          setSelectedId(moving.id);
+                        }}
+                      />
+                    </ActionPanel>
+                  ) : (
+                    <ActionPanel>
+                      <ActionPanel.Section>
+                        <Action title="Open" icon={Icon.AppWindow} onAction={() => launch(app)} />
+                        {!missing && <Action.ShowInFinder path={app.path} />}
+                        {appIsRunning && app.bundleId !== FINDER_BUNDLE_ID && (
+                          <Action
+                            title="Quit Application"
+                            icon={Icon.Power}
+                            // ⌘Q is reserved by Raycast (it would be ignored), so the default is ⌃Q.
+                            shortcut={shortcuts.quit}
+                            onAction={() => quit(app, refresh)}
+                          />
+                        )}
+                      </ActionPanel.Section>
+
+                      <ActionPanel.Section title="Arrange">
+                        {!searching && shown.some((item) => item.type === "app" && item.id !== app.id) && (
+                          <Action
+                            title="Pick up to Move…"
+                            icon={Icon.DragHandle}
+                            shortcut={shortcuts.pickUp}
+                            onAction={() => {
+                              setSelectedId(app.id);
+                              setMovingId(app.id);
+                            }}
+                          />
+                        )}
+                        {previous && (
+                          <Action
+                            title="Move up"
+                            icon={Icon.ArrowUp}
+                            shortcut={shortcuts.moveUp}
+                            onAction={() => update((current) => moveTo(current, app.id, previous.id, "above"))}
+                          />
+                        )}
+                        {next && (
+                          <Action
+                            title="Move Down"
+                            icon={Icon.ArrowDown}
+                            shortcut={shortcuts.moveDown}
+                            onAction={() => update((current) => moveTo(current, app.id, next.id, "below"))}
+                          />
+                        )}
+                        <Action
+                          title={isFavorite ? "Remove from Favorites" : "Add to Favorites"}
+                          icon={isFavorite ? Icon.StarDisabled : Icon.Star}
+                          shortcut={shortcuts.toggleFavorite}
+                          onAction={() =>
+                            // A new favorite goes to the end of the favorites; its place there is its own.
+                            updateLists((current) => ({
+                              ...current,
+                              favorites: isFavorite ? remove(current.favorites, app.id) : [...current.favorites, app],
+                            }))
+                          }
+                        />
+                        <Action
+                          title="Remove from List"
+                          icon={Icon.Trash}
+                          style={Action.Style.Destructive}
+                          shortcut={shortcuts.remove}
+                          onAction={() =>
+                            updateLists((current) => ({
+                              all: remove(current.all, app.id),
+                              favorites: remove(current.favorites, app.id),
+                            }))
+                          }
+                        />
+                      </ActionPanel.Section>
+
+                      <ActionPanel.Section title="Separators">
+                        {next?.type === "app" && (
+                          <Action
+                            title="Add Separator Below"
+                            icon={Icon.Minus}
+                            shortcut={shortcuts.separatorBelow}
+                            onAction={() => update((current) => insertSeparator(current, app.id, "below"))}
+                          />
+                        )}
+                        {previous?.type === "app" && (
+                          <Action
+                            title="Add Separator Above"
+                            icon={Icon.Minus}
+                            shortcut={shortcuts.separatorAbove}
+                            onAction={() => update((current) => insertSeparator(current, app.id, "above"))}
+                          />
+                        )}
+                        {section.separator && (
+                          <Action.Push
+                            title={section.separator.title ? "Rename Group…" : "Name Group…"}
+                            icon={Icon.Pencil}
+                            shortcut={shortcuts.renameGroup}
+                            target={
+                              <RenameGroup
+                                separator={section.separator}
+                                onRename={(title) =>
+                                  update((current) => renameSeparator(current, section.separator!.id, title))
+                                }
+                              />
+                            }
+                          />
+                        )}
+                        {section.separator && (
+                          <Action
+                            title="Remove Separator Above Group"
+                            icon={Icon.XMarkCircle}
+                            shortcut={shortcuts.removeSeparator}
+                            onAction={() => update((current) => remove(current, section.separator!.id))}
+                          />
+                        )}
+                      </ActionPanel.Section>
+
+                      {listActions(app.id)}
+                    </ActionPanel>
+                  )
+                }
+              />
+            );
+          })}
+        </List.Section>
+      ))}
+    </List>
+  );
+}
+
+function RenameGroup(props: { separator: SeparatorItem; onRename: (title: string) => void }) {
+  const { pop } = useNavigation();
+  return (
+    <Form
+      navigationTitle="Group Name"
+      actions={
+        <ActionPanel>
+          <Action.SubmitForm
+            title="Save"
+            onSubmit={(values: { title: string }) => {
+              props.onRename(values.title);
+              pop();
+            }}
+          />
+        </ActionPanel>
+      }
+    >
+      <Form.TextField
+        id="title"
+        title="Name"
+        placeholder="Leave empty for a plain separator"
+        defaultValue={props.separator.title ?? ""}
+      />
+    </Form>
+  );
+}
+
+function AddApplication(props: { items: DockItem[]; onAdd: (app: Application) => void }) {
+  const { pop } = useNavigation();
+  const [apps, setApps] = useState<Application[]>();
+
+  useEffect(() => {
+    getApplications()
+      .then((all) =>
+        setApps(all.filter((app) => !hasApp(props.items, app)).sort((a, b) => a.name.localeCompare(b.name))),
+      )
+      .catch(() => setApps([]));
+  }, []);
+
+  return (
+    <List isLoading={!apps} navigationTitle="Add Application" searchBarPlaceholder="Search installed apps…">
+      {apps?.map((app) => (
+        <List.Item
+          key={app.path}
+          title={app.name}
+          icon={{ fileIcon: app.path }}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Add to List"
+                icon={Icon.Plus}
+                onAction={() => {
+                  props.onAdd(app);
+                  pop();
+                }}
+              />
+            </ActionPanel>
+          }
+        />
+      ))}
+    </List>
+  );
+}
