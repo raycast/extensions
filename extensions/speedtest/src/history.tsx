@@ -9,7 +9,7 @@ import {
   openExtensionPreferences,
   showToast,
 } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { usePromise } from "@raycast/utils";
 import { HistoryEntry, clearHistory, historyIsOff, loadHistory, removeFromHistory } from "./lib/history";
 import { pingToString, speedToString } from "./lib/utils";
 
@@ -17,25 +17,9 @@ const summary = (e: HistoryEntry) =>
   `Download ${speedToString(e.download)}, upload ${speedToString(e.upload)}, ping ${pingToString(e.ping)} (${e.server}, ${e.isp})`;
 
 export default function Command() {
-  const [entries, setEntries] = useState<HistoryEntry[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string>();
-
-  const reload = async () => {
-    setIsLoading(true);
-    try {
-      setEntries(await loadHistory());
-      setLoadError(undefined);
-    } catch (error) {
-      setLoadError(error instanceof Error ? error.message : "Unknown error");
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    reload();
-  }, []);
+  const { data, isLoading, error, revalidate } = usePromise(loadHistory);
+  const entries = data ?? [];
+  const loadError = error?.message;
 
   const remove = async (entry: HistoryEntry) => {
     const confirmed = await confirmAlert({
@@ -48,7 +32,7 @@ export default function Command() {
       return;
     }
     await removeFromHistory(entry.id);
-    await reload();
+    revalidate();
     await showToast({ style: Toast.Style.Success, title: "Removed from history" });
   };
 
@@ -61,7 +45,7 @@ export default function Command() {
     });
     if (confirmed) {
       await clearHistory();
-      await reload();
+      revalidate();
       await showToast({ style: Toast.Style.Success, title: "History cleared" });
     }
   };
@@ -75,7 +59,7 @@ export default function Command() {
           description={loadError}
           actions={
             <ActionPanel>
-              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={reload} />
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
               <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
             </ActionPanel>
           }
