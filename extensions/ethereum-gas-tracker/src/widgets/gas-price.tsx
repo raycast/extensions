@@ -56,7 +56,7 @@ export default function GasPriceWidget() {
   }, [apiKey, attempt]);
 
   const keyProblem = card?.kind === "empty" && card.reason === "api-key";
-  const failure = card?.kind === "empty" ? FAILURE_TEXT[card.reason] : FAILURE_TEXT.unavailable;
+  const failure = card?.kind === "empty" ? FAILURE_TEXT[card.reason] : undefined;
   const freshAverage = card?.kind === "prices" && card.fetchedAt === undefined ? card.prices.average : undefined;
   const openPreferences = (
     <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
@@ -74,7 +74,7 @@ export default function GasPriceWidget() {
         </ActionPanel>
       }
     >
-      <Widget.EmptyState title={failure.title} subtitle={failure.subtitle} />
+      <Widget.EmptyState title={failure?.title ?? "Loading gas price…"} subtitle={failure?.subtitle} />
       {statsFor(card).map((stat) => (
         <Widget.Stats.Item
           key={stat.id}
