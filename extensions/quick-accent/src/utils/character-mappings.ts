@@ -1161,7 +1161,8 @@ function toUpperChar(char: string): string | null {
  * Returns the popup options for a base key: characters of the selected sets, ordered by
  * group display order then set display order, deduplicated on first occurrence (mirroring
  * `CharacterMappings.GetCharacters`). When `uppercase` is set, PowerToys' `ToUpper` rules
- * are applied afterwards without re-deduplicating (mirroring `PowerAccent.RankCharacters`).
+ * are applied afterwards; characters that collapse to the same uppercase form are merged so
+ * each option appears once.
  */
 export function getCharacterEntries(
   key: LetterKey,
@@ -1186,14 +1187,24 @@ export function getCharacterEntries(
     return [...byChar.values()];
   }
 
-  const result: CharacterEntry[] = [];
+  const uppercased = new Map<string, CharacterEntry>();
   for (const entry of byChar.values()) {
     const upper = toUpperChar(entry.char);
-    if (upper !== null) {
-      result.push({ char: upper, code: formatCodePoints(upper), sets: entry.sets });
+    if (upper === null) {
+      continue;
+    }
+    const existing = uppercased.get(upper);
+    if (existing) {
+      for (const name of entry.sets) {
+        if (!existing.sets.includes(name)) {
+          existing.sets.push(name);
+        }
+      }
+    } else {
+      uppercased.set(upper, { char: upper, code: formatCodePoints(upper), sets: [...entry.sets] });
     }
   }
-  return result;
+  return [...uppercased.values()];
 }
 
 /** Every base key used by at least one character set. */

@@ -1,10 +1,10 @@
 <div align="center">
-<img src="./assets/extension-icon.png" alt="Quick Accent" width="100">
+<img src="./media/extension-icon.png" alt="Quick Accent" width="100">
 
 # Quick Accent
 
 [![Raycast Store](https://img.shields.io/badge/Raycast-Store-FF6363?style=flat-square&logo=raycast&logoColor=white)](https://www.raycast.com/muhammadrizo/quick-accent)
-[![License MIT](https://img.shields.io/badge/License-MIT-22C55E?style=flat-square)](LICENSE)
+![License MIT](https://img.shields.io/badge/License-MIT-22C55E?style=flat-square)
 [![Follow @muhammadrizo-y](https://img.shields.io/github/followers/muhammadrizo-y?label=Follow%20muhammadrizo-y&style=social)](https://github.com/muhammadrizo-y)
 [![Stars](https://img.shields.io/github/stars/muhammadrizo-y/quick-accent?style=social)](https://github.com/muhammadrizo-y/quick-accent/stargazers)
 
