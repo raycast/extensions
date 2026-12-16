@@ -7,7 +7,7 @@ import type { ReadingItem } from "./bridge/types";
 import { AccountDropdown } from "./components/AccountDropdown";
 import { useAccountBadge } from "./components/accountBadge";
 import { useLiveRefresh } from "./components/live";
-import { useCommandSession } from "./components/session";
+import { withCommandSession } from "./components/session";
 import { MailLoadError, SearchSection, useMailSearch } from "./components/MailRow";
 import { senderFace } from "./components/faces";
 import { MailPane, PaneAction, searchRowThread, usePane, usePreview } from "./components/pane";
@@ -19,8 +19,7 @@ import { keyFor } from "./components/keys";
 
 const PROGRESS_BLUE = "#3b82f6";
 
-export default function Reading() {
-  useCommandSession();
+function Reading() {
   const [account, setAccount] = useState<string>();
   const { data, error, isLoading, revalidate } = useMailList(getReading, [account]);
   const webBase = useWebBase();
@@ -195,3 +194,5 @@ export default function Reading() {
     </List>
   );
 }
+
+export default withCommandSession(Reading);

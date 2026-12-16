@@ -6,7 +6,7 @@ import type { MessagesRow } from "./bridge/types";
 import { AccountDropdown } from "./components/AccountDropdown";
 import { useAccountBadge } from "./components/accountBadge";
 import { useLiveRefresh } from "./components/live";
-import { useCommandSession } from "./components/session";
+import { withCommandSession } from "./components/session";
 import { MailLoadError, SearchSection, UNREAD, useMailSearch } from "./components/MailRow";
 import { senderFace } from "./components/faces";
 import { MailPane, PaneAction, searchRowThread, usePane, usePreview } from "./components/pane";
@@ -38,8 +38,7 @@ function rowId(band: string, row: MessagesRow): string {
   return `${band}-${row.account_id}-${row.id}`;
 }
 
-export default function Messages() {
-  useCommandSession();
+function Messages() {
   const [account, setAccount] = useState<string>();
   const [filter, setFilter] = useState<MessagesFilter>({});
   const { data, error, isLoading, revalidate } = useMailList(getMessages, [account, filter]);
@@ -285,3 +284,5 @@ export default function Messages() {
     </List>
   );
 }
+
+export default withCommandSession(Messages);

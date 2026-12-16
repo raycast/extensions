@@ -6,7 +6,7 @@ import type { Todo } from "./bridge/types";
 import { AccountDropdown } from "./components/AccountDropdown";
 import { useAccountBadge } from "./components/accountBadge";
 import { useLiveRefresh } from "./components/live";
-import { useCommandSession } from "./components/session";
+import { withCommandSession } from "./components/session";
 import { MailLoadError, SearchSection, useMailSearch } from "./components/MailRow";
 import { ReadAction } from "./components/ThreadDetail";
 import { SyncAction, useSyncNow } from "./components/SyncAction";
@@ -15,8 +15,7 @@ import { arrival, when } from "./components/time";
 import { useWebBase, web } from "./components/web";
 import { keyFor } from "./components/keys";
 
-export default function TodoCommand() {
-  useCommandSession();
+function TodoCommand() {
   const [account, setAccount] = useState<string>();
   const { data, error, isLoading, revalidate } = useMailList(getTodo, [account]);
   const webBase = useWebBase();
@@ -172,3 +171,5 @@ export default function TodoCommand() {
     </List>
   );
 }
+
+export default withCommandSession(TodoCommand);

@@ -6,7 +6,7 @@ import type { RecordRow } from "./bridge/types";
 import { AccountDropdown } from "./components/AccountDropdown";
 import { useAccountBadge } from "./components/accountBadge";
 import { useLiveRefresh } from "./components/live";
-import { useCommandSession } from "./components/session";
+import { withCommandSession } from "./components/session";
 import { MailLoadError, SearchSection, useMailSearch } from "./components/MailRow";
 import { ReadAction } from "./components/ThreadDetail";
 import { SyncAction, useSyncNow } from "./components/SyncAction";
@@ -26,8 +26,7 @@ const KIND_ICONS = {
   account: Icon.Person,
 } satisfies Record<RecordRow["kind"], Icon>;
 
-export default function Archive() {
-  useCommandSession();
+function Archive() {
   const [account, setAccount] = useState<string>();
   const { data, error, isLoading, revalidate } = useMailList(getRecords, [account]);
   const badge = useAccountBadge(account);
@@ -108,3 +107,5 @@ export default function Archive() {
     </List>
   );
 }
+
+export default withCommandSession(Archive);
