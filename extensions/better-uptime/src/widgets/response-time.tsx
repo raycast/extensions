@@ -5,7 +5,7 @@ import { endpoints } from "../constants";
 import { getDashboardListUrl, getDashboardUrl } from "../format";
 import { MonitorItem, ResponseTimesResponse } from "../interface";
 import { getErrorMessage } from "../utils";
-import { ActionOpenCommand, ActionRefresh, useRefreshWhileVisible } from "../widget-actions";
+import { ActionOpenCommand, ActionRefresh, useRefreshWhileVisible, useTeamId } from "../widget-actions";
 import { bucketSamples, formatResponseTime, pickMonitors } from "../widget-data";
 
 // A full-width card shows four charts at once
@@ -14,14 +14,20 @@ const MONITOR_LIMIT = 4;
 const BUCKETS = 96;
 const DAY = 24 * 60 * 60 * 1000;
 
-async function loadCharts(preference: string | undefined) {
-  const monitors = pickMonitors(await fetchAllPages<MonitorItem>(endpoints.monitors), preference, MONITOR_LIMIT);
+async function loadCharts(preference: string | undefined, teamId: string) {
+  const monitors = pickMonitors(
+    await fetchAllPages<MonitorItem>(endpoints.monitors, teamId),
+    preference,
+    MONITOR_LIMIT,
+  );
   const end = Date.now();
   const start = end - DAY;
 
   return Promise.all(
     monitors.map(async (monitor) => {
-      const result = await apiFetch<ResponseTimesResponse>(`${endpoints.monitors}/${monitor.id}/response-times`);
+      const result = await apiFetch<ResponseTimesResponse>(`${endpoints.monitors}/${monitor.id}/response-times`, {
+        teamId,
+      });
       // Each region is checked separately, so chart the one with the most samples
       const region = [...result.data.attributes.regions].sort(
         (a, b) => b.response_times.length - a.response_times.length,
@@ -45,6 +51,7 @@ async function loadCharts(preference: string | undefined) {
 }
 
 export default function ResponseTimeWidget() {
+  const teamId = useTeamId();
   const { monitors: preference } = getPreferenceValues<Preferences.Widgets.ResponseTime>();
   const {
     data: charts,
@@ -53,9 +60,10 @@ export default function ResponseTimeWidget() {
     revalidate,
   } = useCachedPromise(
     loadCharts,
-    [preference],
-    // Widgets can't show toasts while they load, so the error goes on the card
-    { keepPreviousData: true, onError: () => {} },
+    [preference, teamId],
+    // Widgets can't show toasts while they load, so the error goes on the card.
+    // Previous data isn't kept when the team changes, so the card never shows another team's content.
+    { onError: () => {} },
   );
 
   useRefreshWhileVisible(revalidate, 600);

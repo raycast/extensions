@@ -1,6 +1,49 @@
 // Display Chaos Index visualization with official scale
 
-import { Detail } from "@raycast/api";
+import { Color, Detail } from "@raycast/api";
+
+// The official Chaos Index scale
+const LEVELS = [
+  {
+    max: 20,
+    emoji: "🟢",
+    color: Color.Green,
+    label: "Cool and stable",
+    summary: "The world is cool and stable (minimal chaos)",
+  },
+  {
+    max: 40,
+    emoji: "🟡",
+    color: Color.Yellow,
+    label: "Warming up",
+    summary: "The world is warming up with mild turbulence",
+  },
+  {
+    max: 60,
+    emoji: "🟠",
+    color: Color.Orange,
+    label: "Hot with moderate chaos",
+    summary: "The world is hot with moderate chaos",
+  },
+  {
+    max: 80,
+    emoji: "🔴",
+    color: Color.Red,
+    label: "Very hot and unstable",
+    summary: "The world is very hot with high instability",
+  },
+  {
+    max: 100,
+    emoji: "🔥",
+    color: Color.Red,
+    label: "On fire with severe chaos",
+    summary: "The world is on fire with severe chaos",
+  },
+];
+
+export function getChaosLevel(score: number) {
+  return LEVELS.find((level) => score <= level.max) ?? LEVELS[LEVELS.length - 1];
+}
 
 interface ChaosIndexDetailProps {
   score: number;
@@ -8,49 +51,36 @@ interface ChaosIndexDetailProps {
 }
 
 export function ChaosIndexDetail({ score, description }: ChaosIndexDetailProps) {
-  const getEmoji = (score: number): string => {
-    if (score <= 20) return "🟢";
-    if (score <= 40) return "🟡";
-    if (score <= 60) return "🟠";
-    if (score <= 80) return "🔴";
-    return "🔥";
-  };
+  const level = getChaosLevel(score);
+  const filled = Math.round(score / 5);
+  const bar = level.emoji.repeat(filled) + "◌".repeat(20 - filled);
+  const scale = LEVELS.map(
+    (item, index) => `- **${index === 0 ? 0 : LEVELS[index - 1].max + 1}-${item.max}:** ${item.label} ${item.emoji}`,
+  ).join("\n");
 
-  const getDescription = (score: number): string => {
-    if (score <= 20) return "The world is cool and stable (minimal chaos)";
-    if (score <= 40) return "The world is warming up with mild turbulence";
-    if (score <= 60) return "The world is hot with moderate chaos";
-    if (score <= 80) return "The world is very hot with high instability";
-    return "The world is on fire with severe chaos";
-  };
+  const markdown = `# Global Chaos Index
 
-  const getColoredBar = (score: number): string => {
-    const emoji = getEmoji(score);
-    const filled = Math.round(score / 5);
-    const empty = 20 - filled;
-    return emoji.repeat(filled) + "◌".repeat(empty);
-  };
+${level.emoji} ${level.summary}
 
-  const markdown = `## Global Chaos Index
-
-Score: ${score}/100
-
-${getEmoji(score)} ${getDescription(score)}
-
-Progress: ${getColoredBar(score)} ${score}%
+${bar} ${score}%
 
 ## Analysis
-
 ${description}
 
-## Scale Reference
+## Scale
+${scale}`;
 
-- **0-20:** Cool and stable 🟢
-- **21-40:** Warming up 🟡
-- **41-60:** Hot with moderate chaos 🟠
-- **61-80:** Very hot and unstable 🔴
-- **81-100:** On fire with severe chaos 🔥
-`;
-
-  return <Detail markdown={markdown} />;
+  return (
+    <Detail
+      markdown={markdown}
+      metadata={
+        <Detail.Metadata>
+          <Detail.Metadata.Label title="Score" text={`${score}/100`} />
+          <Detail.Metadata.TagList title="Level">
+            <Detail.Metadata.TagList.Item text={level.label} color={level.color} />
+          </Detail.Metadata.TagList>
+        </Detail.Metadata>
+      }
+    />
+  );
 }

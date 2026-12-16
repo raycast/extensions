@@ -1,7 +1,22 @@
 import { createHash, randomUUID } from "node:crypto";
-import { chmod, lstat, mkdir, readFile, readdir, rename, rm, rmdir, stat, writeFile } from "node:fs/promises";
+import {
+  access,
+  chmod,
+  constants,
+  lstat,
+  mkdir,
+  readFile,
+  readdir,
+  realpath,
+  rename,
+  rm,
+  rmdir,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { geckoConfig, type GeckoBrowserId } from "./gecko-config";
 import { getNativeExecutable, nativeHelperArguments } from "../helpers/swift-package";
 
@@ -26,10 +41,9 @@ function integrationPaths(id: GeckoBrowserId = "firefox") {
   };
 }
 
-async function expectedHost(id: GeckoBrowserId = "firefox") {
+function expectedHost(id: GeckoBrowserId, executable: string) {
   const config = geckoConfig(id);
   const paths = integrationPaths(id);
-  const executable = await getNativeExecutable();
   const quote = (value: string) => "'" + value.replaceAll("'", "'\\''") + "'";
   const command = [executable, ...nativeHelperArguments("firefox-bridge", ["--directory", geckoDirectory(id)])];
   // Firefox launches a reviewable text script; the executable is produced by ray build.
@@ -47,11 +61,15 @@ async function expectedHost(id: GeckoBrowserId = "firefox") {
 }
 
 async function isExecutable(file: string) {
-  const info = await stat(file).catch(() => null);
-  return !!info?.isFile() && (info.mode & 0o111) !== 0;
+  const info = await lstat(file).catch(() => null);
+  if (!info?.isFile() || !info.size || !(info.mode & 0o111)) return false;
+  return access(file, constants.X_OK).then(
+    () => true,
+    () => false,
+  );
 }
 
-function ownsHostRegistration(value: unknown, id: GeckoBrowserId, directory: string) {
+function ownsHostRegistration(value: unknown, id: GeckoBrowserId, directory: string): value is { path: string } {
   if (!value || typeof value !== "object") return false;
   const manifest = value as { name?: unknown; path?: unknown; allowed_extensions?: unknown };
   const config = geckoConfig(id);
@@ -66,15 +84,36 @@ function ownsHostRegistration(value: unknown, id: GeckoBrowserId, directory: str
   );
 }
 
+// Raycast installs Store and development builds in separate extension directories.
+// Both builds use the same per-browser native messaging registration.
+async function isSiblingAppHopperHelper(executable: string, current: string) {
+  const suffix = "/assets/compiled_raycast_swift/app-hopper-native";
+  if (!current.endsWith(suffix) || !executable.endsWith(suffix)) return false;
+  const extensions = path.dirname(current.slice(0, -suffix.length));
+  const extension = executable.slice(0, -suffix.length);
+  if (path.dirname(extension) !== extensions || path.normalize(extension) !== extension) return false;
+  const root = path.join(await realpath(extensions), path.basename(extension));
+  if ((await realpath(executable)) !== root + suffix) return false;
+  const metadata = path.join(root, "package.json");
+  if (!(await lstat(metadata)).isFile()) return false;
+  const pkg = JSON.parse(await readFile(metadata, "utf8"));
+  return pkg.name === "app-hopper-window-and-tab-switcher" && pkg.author === "chenghsj";
+}
+
 export async function isFirefoxHostInstalled(id: GeckoBrowserId = "firefox"): Promise<boolean> {
-  const expected = await expectedHost(id);
   try {
-    const manifest = JSON.parse(await readFile(expected.manifestPath, "utf8"));
-    return (
-      JSON.stringify(manifest) === JSON.stringify(expected.manifest) &&
-      (await isExecutable(expected.binary)) &&
-      (await readFile(expected.binary, "utf8")) === expected.launcher
-    );
+    const manifest = JSON.parse(await readFile(integrationPaths(id).manifestPath, "utf8"));
+    if (!ownsHostRegistration(manifest, id, geckoDirectory(id)) || !(await isExecutable(manifest.path))) return false;
+    const launcher = await readFile(manifest.path, "utf8");
+    // Read only the quoted path, then regenerate and compare the entire script and
+    // hashed registration. Never run a launcher to discover what it points to.
+    const executable = /^#!\/bin\/sh\nexec '((?:[^'\n]|'\\'')+)' /.exec(launcher)?.[1].replaceAll("'\\''", "'");
+    if (!executable || !path.isAbsolute(executable)) return false;
+    const expected = expectedHost(id, executable);
+    if (launcher !== expected.launcher || !isDeepStrictEqual(manifest, expected.manifest)) return false;
+    const current = await getNativeExecutable();
+    if (current !== executable && !(await isSiblingAppHopperHelper(executable, current))) return false;
+    return await isExecutable(executable);
   } catch {
     return false;
   }
@@ -89,7 +128,7 @@ const hostOperations = new Map<GeckoBrowserId, HostOperation>();
 
 function enqueueHostOperation(id: GeckoBrowserId, kind: HostOperation["kind"], perform: () => Promise<void>) {
   const pending = hostOperations.get(id);
-  // Each removal must run its own callback (helper-only or companion uninstall).
+  // Each cleanup needs its own companion removal results.
   if (kind === "install" && pending?.kind === kind) return pending.done;
 
   const done = (async () => {
@@ -111,7 +150,7 @@ export function installFirefoxHost(id: GeckoBrowserId = "firefox"): Promise<void
 
 async function installHost(id: GeckoBrowserId): Promise<void> {
   const directory = geckoDirectory(id);
-  const expected = await expectedHost(id);
+  const expected = expectedHost(id, await getNativeExecutable());
   const manifestPath = expected.manifestPath;
   await mkdir(directory, { recursive: true, mode: 0o700 });
   await chmod(directory, 0o700);

@@ -14,6 +14,15 @@ The command reads the `history` and `isHistoryEnabled` keys with `plutil`, on th
 
 Hyperduck keeps only its most recent links (30 in the history checked on 2026-11-10). The extension copies each link into Raycast local storage when the command opens, so older links stay searchable after Hyperduck drops them. Those links show a tray icon.
 
+## Widget
+
+**Recent Links** shows the latest links (up to 12) above Root Search. Add it with the Raycast command **Manage Widgets**. It needs Raycast 2.16 or later.
+
+- Click a link, or press ⌘1 to ⌘9, to open it in the browser. The action panel (⌘K) also has Copy URL.
+- ↵ opens the Hyperduck History command. When the card shows only one link, ↵ opens that link.
+- The widget reads the list and never changes it. Links removed in the command stay out of the widget.
+- Raycast reloads the widget when the card shows, and every 5 minutes while Raycast is hidden.
+
 ## Requirements
 
 - Hyperduck for Mac with history turned on (Hyperduck settings).

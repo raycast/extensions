@@ -28,15 +28,15 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.84.2",
-    "@raycast/utils": "^1.18.0",
+    "@raycast/api": "^1.104.25",
+    "@raycast/utils": "^2.3.3",
     "change-case": "^5.4.4",
     "zod": "^3.24.2"
   },
   "devDependencies": {
     "@raycast/eslint-config": "1.0.11",
-    "@types/node": "22.7.5",
-    "@types/react": "18.3.11",
+    "@types/node": "22.19.17",
+    "@types/react": "19.0.10",
     "@typescript-eslint/eslint-plugin": "^8.8.1",
     "eslint": "^8.51.0",
     "prettier": "^3.3.3",
@@ -52,7 +52,7 @@
     "format": "ray lint --fix"
   },
   "overrides": {
-    "brace-expansion": "5.0.9",
+    "brace-expansion": "5.0.13",
     "js-yaml@4": "4.3.2"
   }
 }

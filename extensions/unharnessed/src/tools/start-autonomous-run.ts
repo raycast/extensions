@@ -43,7 +43,15 @@ async function prepare(input: Input): Promise<LaunchSpec> {
     limits,
     model,
     thinking,
-    args: autonomousArgs({ cwd, objective, gates, model, thinking, limits }),
+    args: autonomousArgs({
+      cwd,
+      objective,
+      gates,
+      model,
+      thinking,
+      limits,
+      backgroundWaitMs: settings.backgroundWaitMs,
+    }),
   };
 }
 

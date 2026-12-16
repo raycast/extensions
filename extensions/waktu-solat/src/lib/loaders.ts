@@ -6,10 +6,12 @@ export async function fetchResource<T>({
   url,
   errorTitle,
   parseResponse,
+  showErrorToast = true,
 }: {
   url: string;
   errorTitle: string;
   parseResponse: (response: Response) => Promise<T>;
+  showErrorToast?: boolean;
 }): Promise<T | undefined> {
   try {
     const response = await fetch(url);
@@ -22,11 +24,13 @@ export async function fetchResource<T>({
     const message = error instanceof Error ? error.message : "Unknown network error";
     console.error(errorTitle, error);
 
-    await showToast({
-      style: Toast.Style.Failure,
-      title: errorTitle,
-      message,
-    });
+    if (showErrorToast) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: errorTitle,
+        message,
+      });
+    }
   }
 }
 

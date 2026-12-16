@@ -22,7 +22,7 @@ export type CliSetupState =
   | "needs-link"
   | "needs-reinstall"
   | "install"
-  // Any Homebrew install, including an up-to-date one. `setupNeedsUpdate` decides whether to offer an update.
+  // Includes up-to-date Homebrew installs.
   | "update";
 
 export type CliInstallationMethod = "homebrew" | "source";
@@ -83,7 +83,7 @@ export async function detectCliSetup(): Promise<CliSetup> {
     };
   }
   const developerTools = await detectDeveloperTools();
-  // Missing tools have their own recovery screen, including when brew cannot run yet.
+  // Probing Homebrew too early can mask missing developer tools.
   const brewCliPrefix = brewPath && developerTools === "ready" ? await findBrewCliPrefix(brewPath) : null;
   const details = {
     cliPath,
@@ -108,7 +108,7 @@ export async function detectCliSetup(): Promise<CliSetup> {
     return withVersion({ ...details, state: "source-cli", installationMethod: "source" }, githubLatest());
   }
   if (!brewCliPrefix) return { ...details, state: "install" };
-  // A keg without a usable binary cannot be repaired by linking.
+  // Linking cannot repair a keg that lacks a working CLI.
   if (!findBrewPrefixCli(brewCliPrefix)) return { ...details, state: "needs-reinstall" };
   return { ...details, state: "needs-link", brewLinked: await findBrewLinkedKeg(brewPath) };
 }

@@ -1,10 +1,11 @@
 import { getPreferenceValues } from "@raycast/api";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { getCustomHeadersError } from "../utils/config";
 import { probeApi } from "../utils/connection";
 import { ensureReachable } from "../utils/submitGuard";
 import { useCanRecoverLocally } from "./useCanRecoverLocally";
 
-export type ReachabilityState = "checking" | "reachable" | "unauthorized" | "unreachable";
+export type ReachabilityState = "checking" | "reachable" | "unauthorized" | "unreachable" | "invalid-headers";
 
 /**
  * Whether the API is answering, resolved once before dependent fetches run.
@@ -20,7 +21,7 @@ export function useApiReachable() {
   // Raycast snapshots preferences per command run, so apiKey cannot change
   // mid-run today — it is in the deps below because memoizing on apiUrl alone
   // would be wrong. Recovery is relaunching; see AuthErrorView's popToRoot.
-  const { apiUrl, apiKey } = getPreferenceValues<Preferences>();
+  const { apiUrl, apiKey, customHeaders } = getPreferenceValues<Preferences>();
   const [state, setState] = useState<ReachabilityState>("checking");
   const [isRecovering, setIsRecovering] = useState(false);
   // Only probed once the server is known down — a healthy hosted user never
@@ -48,7 +49,7 @@ export function useApiReachable() {
     const result = apiUrl ? await probeApi(apiUrl) : "unauthorized";
     if (mounted.current) setState(result === "ok" ? "reachable" : result);
     return result === "ok";
-  }, [apiUrl, apiKey]);
+  }, [apiUrl, apiKey, customHeaders]);
 
   useEffect(() => {
     check();
@@ -65,12 +66,15 @@ export function useApiReachable() {
     }
   }, [check]);
 
+  const configError = state === "invalid-headers" ? (getCustomHeadersError() ?? "Invalid custom headers") : undefined;
+
   return {
     state,
     offline: state === "unreachable",
     // Distinct from `offline`: the server is up and there is nothing to start,
     // so the form must offer Settings rather than a Start action that lies.
     unauthorized: state === "unauthorized",
+    configError,
     reachable: state === "reachable",
     /** Offer the Start action only when starting something could actually help. */
     canStart,

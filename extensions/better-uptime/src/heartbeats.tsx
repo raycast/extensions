@@ -7,12 +7,15 @@ import { formatDuration } from "./format";
 import { groupItems, sortByStatus } from "./groups";
 import { MutateHeartbeats, useHeartbeatGroups, useHeartbeats } from "./hooks";
 import { HeartbeatItem } from "./interface";
+import { hasSeveralTeams } from "./team";
 import { formatDateTime, getErrorMessage, ucfirst } from "./utils";
 
 export default function HeartbeatsCommand() {
   const { data: heartbeats = [], isLoading: isLoadingHeartbeats, error, mutate, revalidate } = useHeartbeats();
   const { data: groups, isLoading: isLoadingGroups } = useHeartbeatGroups();
   const [status, setStatus] = useState("all");
+  // With all teams selected, each heartbeat says which team it belongs to
+  const showTeam = hasSeveralTeams(heartbeats);
 
   const visibleHeartbeats = heartbeats.filter(
     (heartbeat) => status === "all" || heartbeat.attributes.status === status,
@@ -74,7 +77,7 @@ export default function HeartbeatsCommand() {
           subtitle={section.title ? String(section.items.length) : undefined}
         >
           {section.items.map((item) => (
-            <Heartbeat key={item.id} item={item} mutate={mutate} onChanged={revalidate} />
+            <Heartbeat key={item.id} item={item} mutate={mutate} onChanged={revalidate} showTeam={showTeam} />
           ))}
         </List.Section>
       ))}
@@ -116,10 +119,12 @@ function Heartbeat({
   item,
   mutate,
   onChanged,
+  showTeam,
 }: {
   item: HeartbeatItem;
   mutate: MutateHeartbeats;
   onChanged: () => void;
+  showTeam: boolean;
 }) {
   const { attributes } = item;
   const notifications = [
@@ -144,6 +149,9 @@ function Heartbeat({
                   color={(statusMap[attributes.status] ?? statusMap.pending).tintColor}
                 />
               </List.Item.Detail.Metadata.TagList>
+              {showTeam && attributes.team_name && (
+                <List.Item.Detail.Metadata.Label title="Team" text={attributes.team_name} />
+              )}
               <List.Item.Detail.Metadata.Label title="Expected Every" text={formatDuration(attributes.period)} />
               <List.Item.Detail.Metadata.Label title="Grace Period" text={formatDuration(attributes.grace)} />
               {attributes.paused_at && (

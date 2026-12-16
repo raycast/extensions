@@ -14,7 +14,8 @@
     "xmok",
     "merchako",
     "alexi.build",
-    "sansaxena789"
+    "sansaxena789",
+    "0xAdriaTorralba"
   ],
   "pastContributors": [
     "sxn"
@@ -34,14 +35,14 @@
     "svg:optimize": "find assets -type f -name '*.svg' -print0 | xargs -0 -n 1 -P 6 svgo"
   },
   "dependencies": {
-    "@raycast/api": "^2.0.5",
+    "@raycast/api": "^2.16.2",
     "fuzzball": "^2.1.2",
     "run-applescript": "^6.1.0"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.0.4",
-    "@types/node": "22.13.10",
-    "@types/react": "19.0.10",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
     "eslint": "^9.22.0",
     "prettier": "^3.5.3",
     "svgo": "^3.0.2",
@@ -216,6 +217,14 @@
       "description": "A list of all mapped devices. Used for development.",
       "mode": "view",
       "disabledByDefault": true
+    }
+  ],
+  "widgets": [
+    {
+      "name": "bluetooth-devices",
+      "title": "Bluetooth Devices",
+      "description": "Shows connected Bluetooth devices with their battery levels, and favorite devices that are not connected.",
+      "interval": "15m"
     }
   ],
   "tools": [
