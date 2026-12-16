@@ -1,7 +1,7 @@
-import { Action, ActionPanel, Alert, confirmAlert, Icon, List } from "@raycast/api"
-import { showFailureToast } from "@raycast/utils"
-import { useGrokPromise } from "./lib/use-grok-promise.ts"
+import { Action, ActionPanel, Alert, confirmAlert, Icon, List, showToast, Toast } from "@raycast/api"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
+import { useEffect, useState } from "react"
 import { detailRows } from "./lib/dictation.ts"
 import { GrokRuntime } from "./lib/grok.ts"
 import { DictationHistory, type HistoryEntry } from "./lib/history.ts"
@@ -9,22 +9,24 @@ import { DictationHistory, type HistoryEntry } from "./lib/history.ts"
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" })
 
 export default function DictationHistoryCommand() {
-  const {
-    data: list = [],
-    error,
-    isLoading,
-    revalidate,
-  } = useGrokPromise(() => DictationHistory.use((history) => history.list), [])
+  const [entries, setEntries] = useState<Option.Option<ReadonlyArray<HistoryEntry>>>(Option.none())
+
+  const reload = () =>
+    GrokRuntime.runFork(
+      DictationHistory.use((history) => history.list).pipe(
+        Effect.tap((list) => Effect.sync(() => setEntries(Option.some(list)))),
+      ),
+    )
+
+  useEffect(() => {
+    reload()
+  }, [])
 
   const change = (program: Effect.Effect<void, unknown, DictationHistory>, failure: string) =>
     GrokRuntime.runFork(
       program.pipe(
-        Effect.andThen(
-          Effect.sync(() => {
-            void revalidate()
-          }),
-        ),
-        Effect.catch((error) => Effect.tryPromise(() => showFailureToast(error, { title: failure }))),
+        Effect.andThen(Effect.sync(reload)),
+        Effect.catch(() => Effect.tryPromise(() => showToast({ style: Toast.Style.Failure, title: failure }))),
         Effect.ignore,
       ),
     )
@@ -59,11 +61,13 @@ export default function DictationHistoryCommand() {
     }
   }
 
+  const list = Option.getOrElse(entries, (): ReadonlyArray<HistoryEntry> => [])
+
   return (
-    <List isLoading={isLoading} isShowingDetail={list.length > 0} searchBarPlaceholder="Search dictations">
+    <List isLoading={Option.isNone(entries)} isShowingDetail={list.length > 0} searchBarPlaceholder="Search dictations">
       <List.EmptyView
         icon={Icon.Microphone}
-        title={error ? "Could not load dictations" : "No dictations yet"}
+        title="No dictations yet"
         description="Run Dictate to add one. Turn off Keep History in the extension preferences to stop saving them."
       />
       {list.map((entry) => (

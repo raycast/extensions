@@ -15,13 +15,13 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api"
-import { useGrokPromise } from "./lib/use-grok-promise.ts"
 import * as Arr from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import {
   EXPIRY_CHOICES,
   GrokFiles,
@@ -47,23 +47,25 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", tim
 const sizeFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
 
 export default function Files() {
-  const { data, error, isLoading, revalidate } = useGrokPromise(
-    () =>
+  const [state, setState] = useState<State>(State.Loading())
+  const [attempt, setAttempt] = useState(0)
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    const fiber = GrokRuntime.runFork(
       GrokFiles.use((files) => files.list).pipe(
         Effect.map((list) => State.Loaded({ list })),
         Effect.catchTag("FilesError", (failure) => Effect.succeed(State.Failed({ failure }))),
+        Effect.flatMap((next) => Effect.sync(() => setState(next))),
       ),
-    [],
-  )
-  const state =
-    data?._tag !== "Loaded" && isLoading
-      ? State.Loading()
-      : (data ?? (error ? State.Failed({ failure: { reason: "failed", message: error.message } }) : State.Loading()))
-  const reload = () => {
-    void revalidate()
-  }
+    )
 
-  const [busy, setBusy] = useState(false)
+    return () => {
+      GrokRuntime.runFork(Fiber.interrupt(fiber))
+    }
+  }, [attempt])
+
+  const reload = () => setAttempt((count) => count + 1)
 
   /** Run a change with a progress toast, then reload the list. */
   const change = <A,>(
@@ -203,14 +205,21 @@ export default function Files() {
           actions={
             <ActionPanel>
               {failure.reason === "signIn" ? <SignInAction /> : null}
-              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={reload} />
+              <Action
+                title="Try Again"
+                icon={Icon.ArrowClockwise}
+                onAction={() => {
+                  setState(State.Loading())
+                  reload()
+                }}
+              />
             </ActionPanel>
           }
         />
       </List>
     ),
     Loaded: ({ list }) => (
-      <List isLoading={busy || isLoading} isShowingDetail={list.files.length > 0} searchBarPlaceholder="Search files">
+      <List isLoading={busy} isShowingDetail={list.files.length > 0} searchBarPlaceholder="Search files">
         <List.EmptyView
           icon={Icon.Document}
           title="No files yet"

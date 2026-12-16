@@ -1,11 +1,13 @@
 import { Action, ActionPanel, Detail, Form, Icon, List, useNavigation } from "@raycast/api"
-import { useGrokPromise } from "./lib/use-grok-promise.ts"
 import * as Arr from "effect/Array"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import * as Match from "effect/Match"
 import * as Option from "effect/Option"
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import { useDictatedFields } from "./components/dictation.tsx"
+import { GrokRuntime } from "./lib/grok.ts"
 import { ModelCatalog, type GrokModel, type ModelKind, type Token } from "./lib/models.ts"
 import type { XaiFailure } from "./lib/xai.ts"
 import { SignInAction } from "./components/launch.tsx"
@@ -28,19 +30,26 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" })
 const numberFormat = new Intl.NumberFormat()
 
 export default function Models() {
-  const { data, error, isLoading, revalidate } = useGrokPromise(
-    () =>
+  const [state, setState] = useState<State>(State.Loading())
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    const fiber = GrokRuntime.runFork(
       ModelCatalog.use((catalog) => catalog.list).pipe(
         Effect.map((models) => State.Loaded({ models })),
         Effect.catchTag("ModelsError", (failure) => Effect.succeed(State.Failed({ failure }))),
+        Effect.flatMap((next) => Effect.sync(() => setState(next))),
       ),
-    [],
-  )
-  const state = isLoading
-    ? State.Loading()
-    : (data ?? (error ? State.Failed({ failure: { reason: "failed", message: error.message } }) : State.Loading()))
+    )
+
+    return () => {
+      GrokRuntime.runFork(Fiber.interrupt(fiber))
+    }
+  }, [attempt])
+
   const retry = () => {
-    void revalidate()
+    setState(State.Loading())
+    setAttempt((count) => count + 1)
   }
 
   return State.$match(state, {
@@ -168,7 +177,8 @@ function TagRow({ title, values }: { readonly title: string; readonly values: Re
 /** A form for the text, then the count from xAI's tokenizer for `model`. */
 function CountTokens({ model }: { readonly model: string }) {
   const { push } = useNavigation()
-  const [text, setText] = useState("")
+  const dictation = useDictatedFields({ text: { title: "Text" } }, "text")
+  const text = dictation.values.text
 
   return (
     <Form
@@ -180,16 +190,15 @@ function CountTokens({ model }: { readonly model: string }) {
             icon={Icon.Hashtag}
             onSubmit={() => push(<TokenCount model={model} text={text} />)}
           />
+          {dictation.action}
         </ActionPanel>
       }
     >
       <Form.Description text={`See how ${model} splits text into tokens.`} />
       <Form.TextArea
-        id="text"
+        {...dictation.field("text")}
         title="Text"
         placeholder="Paste or type text"
-        value={text}
-        onChange={setText}
         error={text.trim() === "" ? "Enter some text" : undefined}
       />
     </Form>
@@ -205,18 +214,21 @@ type CountState = Data.TaggedEnum<{
 const CountState = Data.taggedEnum<CountState>()
 
 function TokenCount({ model, text }: { readonly model: string; readonly text: string }) {
-  const { data, error, isLoading } = useGrokPromise(
-    (model: string, text: string) =>
+  const [state, setState] = useState<CountState>(CountState.Counting())
+
+  useEffect(() => {
+    const fiber = GrokRuntime.runFork(
       ModelCatalog.use((catalog) => catalog.tokenize(model, text)).pipe(
         Effect.map((tokens) => CountState.Counted({ tokens })),
         Effect.catchTag("ModelsError", (failure) => Effect.succeed(CountState.Failed({ failure }))),
+        Effect.flatMap((next) => Effect.sync(() => setState(next))),
       ),
-    [model, text],
-  )
-  const state = isLoading
-    ? CountState.Counting()
-    : (data ??
-      (error ? CountState.Failed({ failure: { reason: "failed", message: error.message } }) : CountState.Counting()))
+    )
+
+    return () => {
+      GrokRuntime.runFork(Fiber.interrupt(fiber))
+    }
+  }, [model, text])
 
   const metadata = (count: Option.Option<number>) => (
     <Detail.Metadata>
