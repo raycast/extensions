@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add LotsTech MCP Servers] - 2026-12-16
+
+- Add LotsTech's hosted MCP servers: LotsAgent, LotsMail, LotsBlog, LotsInvoice, LotsNotes, LotsCRM, LotsLink, LotsBusiness, LotsStore, LotsDirectory, LotsTeam, LotsSocial. Each is an official Streamable HTTP server on its product's own domain with OAuth 2.1 sign-in (PKCE and dynamic client registration).
+
 ## [Add Peeve MCP Server] - 2026-12-15
 
 - Add Peeve to the official registry: work in Peeve, an AI customer support agent, from your AI assistant, as you and with your role. 116 tools. Hosted Streamable HTTP server at https://mcp.peeve.ai/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Peeve account is required; free to start.
