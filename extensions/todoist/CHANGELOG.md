@@ -1,6 +1,6 @@
 # Todoist Changelog
 
-## [Today for Todoist Widget] - {PR_MERGE_DATE}
+## [Today for Todoist Widget] - 2026-12-16
 
 - Add **Today for Todoist** to Manage Widgets on macOS and Windows. See today's and overdue tasks in Root Search, open individual tasks, or jump to the full Today list.
 
