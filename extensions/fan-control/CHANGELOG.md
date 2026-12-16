@@ -1,6 +1,6 @@
 # Fan Control Changelog
 
-## [Add Fans widget] - {PR_MERGE_DATE}
+## [Add Fans widget] - 2026-12-16
 
 - New **Fans** widget (Raycast 2.16): one gauge per fan with its actual RPM as a share of its maximum, and its control mode (auto or manual)
 - Click the card to open Control Fans; a second action switches all fans between auto and the widget's Manual Profile preference (Full Speed by default, or Quiet), as Toggle Fan Speed does
