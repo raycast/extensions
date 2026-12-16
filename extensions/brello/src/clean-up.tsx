@@ -10,10 +10,15 @@ import { problemOf, readers } from "./lib/helper";
 const FOLDERS: Folder[] = ["Desktop", "Documents", "Downloads"];
 
 export default function CleanUp() {
-  const { shut, recheck } = useShutFolders(FOLDERS);
+  const { shut, recheck: recheckFolders } = useShutFolders(FOLDERS);
   const { data, error, isLoading, revalidate } = useCachedPromise(() => readers.cleanUp(helper()), [], {
     keepPreviousData: true,
   });
+
+  const recheck = () => {
+    recheckFolders();
+    revalidate();
+  };
 
   if (error && !data) return <ProblemView problem={problemOf(error)} onRetry={revalidate} />;
 

@@ -3,14 +3,14 @@ import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
 import { FileItem } from "./components/FileItem";
 import { ProblemView } from "./components/ProblemView";
-import { Folder, ShutFoldersSection, shutSentence, useShutFolders } from "./components/ShutFolders";
+import { Folder, ShutFoldersActions, ShutFoldersSection, shutSentence, useShutFolders } from "./components/ShutFolders";
 import { helper } from "./lib/brello";
 import { problemOf, readers } from "./lib/helper";
 
 const FOLDERS: Folder[] = ["Desktop", "Documents", "Downloads"];
 
 export default function SearchFiles() {
-  const { shut, recheck } = useShutFolders(FOLDERS);
+  const { shut, recheck: recheckFolders } = useShutFolders(FOLDERS);
   const [query, setQuery] = useState("");
   const words = query.trim();
   const { data, error, isLoading, revalidate } = useCachedPromise(
@@ -18,6 +18,11 @@ export default function SearchFiles() {
     [words],
     { execute: words.length > 0, keepPreviousData: true },
   );
+
+  const recheck = () => {
+    recheckFolders();
+    revalidate();
+  };
 
   if (error && !data) return <ProblemView problem={problemOf(error)} onRetry={revalidate} />;
 
@@ -44,6 +49,7 @@ export default function SearchFiles() {
           icon={Icon.MagnifyingGlass}
           title={`No Files Match "${words}"`}
           description={[data?.note, shutSentence(shut)].filter(Boolean).join(" ") || undefined}
+          actions={shut.length > 0 ? <ShutFoldersActions recheck={recheck} /> : undefined}
         />
       ) : (
         <>

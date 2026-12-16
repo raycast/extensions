@@ -3,7 +3,7 @@ import { useCachedPromise } from "@raycast/utils";
 import { BrelloActions } from "./components/BrelloActions";
 import { FileItem } from "./components/FileItem";
 import { ProblemView } from "./components/ProblemView";
-import { Folder, ShutFoldersSection, shutSentence, useShutFolders } from "./components/ShutFolders";
+import { Folder, ShutFoldersActions, ShutFoldersSection, shutSentence, useShutFolders } from "./components/ShutFolders";
 import { helper } from "./lib/brello";
 import { FileRow, problemOf, readers } from "./lib/helper";
 
@@ -21,10 +21,15 @@ function source(file: FileRow): string | undefined {
 const FOLDERS: Folder[] = ["Downloads"];
 
 export default function LatestDownloads() {
-  const { shut, recheck } = useShutFolders(FOLDERS);
+  const { shut, recheck: recheckFolders } = useShutFolders(FOLDERS);
   const { data, error, isLoading, revalidate } = useCachedPromise(() => readers.downloads(helper()), [], {
     keepPreviousData: true,
   });
+
+  const recheck = () => {
+    recheckFolders();
+    revalidate();
+  };
 
   if (error && !data) return <ProblemView problem={problemOf(error)} onRetry={revalidate} />;
 
@@ -35,6 +40,7 @@ export default function LatestDownloads() {
           icon={shut.length ? Icon.Lock : Icon.Download}
           title={shut.length ? "Raycast Can't Open Your Downloads" : "Downloads Is Empty"}
           description={shutSentence(shut)}
+          actions={shut.length > 0 ? <ShutFoldersActions recheck={recheck} /> : undefined}
         />
       )}
       <ShutFoldersSection shut={shut} recheck={recheck} />

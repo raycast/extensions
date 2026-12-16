@@ -31,10 +31,21 @@ function list(folders: Folder[]): string {
   return `${folders.slice(0, -1).join(", ")} and ${folders[folders.length - 1]}`;
 }
 
-/** Which of `folders` Raycast can't open, read once when the command opens; checked again on Check Again. */
+/** Which of `folders` Raycast can't open, read once when the command opens; checked again on Check Again, which the command
+ * pairs with asking Brello again, so files in a folder just turned on show at once. */
 export function useShutFolders(folders: Folder[]) {
   const { data, revalidate } = useCachedPromise(shutFolders, [folders]);
   return { shut: data ?? [], recheck: revalidate };
+}
+
+/** The setting that lets Raycast read the folders, and Check Again, which also asks Brello again. */
+export function ShutFoldersActions({ recheck }: { recheck: () => void }) {
+  return (
+    <ActionPanel>
+      <Action.Open title="Open Files & Folders Settings" icon={Icon.Gear} target={FILES_AND_FOLDERS} />
+      <Action title="Check Again" icon={Icon.ArrowClockwise} onAction={recheck} />
+    </ActionPanel>
+  );
 }
 
 /** One row that says which folders were left out, and opens the setting that lets Raycast read them. */
@@ -47,12 +58,7 @@ export function ShutFoldersSection({ shut, recheck }: { shut: Folder[]; recheck:
         icon={Icon.Lock}
         title={`Raycast Can't Open Your ${list(shut)}`}
         subtitle={`Turn ${them} on for Raycast in System Settings to include ${them}`}
-        actions={
-          <ActionPanel>
-            <Action.Open title="Open Files & Folders Settings" icon={Icon.Gear} target={FILES_AND_FOLDERS} />
-            <Action title="Check Again" icon={Icon.ArrowClockwise} onAction={recheck} />
-          </ActionPanel>
-        }
+        actions={<ShutFoldersActions recheck={recheck} />}
       />
     </List.Section>
   );
