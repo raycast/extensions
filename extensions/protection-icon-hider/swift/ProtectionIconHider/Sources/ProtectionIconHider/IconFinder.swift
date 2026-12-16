@@ -73,7 +73,7 @@ enum IconFinder {
         let pills = items.filter { isIcon($0) }.compactMap { frame($0) }
             .filter { pill in isInBar(pill) && !island.contains { $0.intersects(pill) } }.map { frame in
             // The menu bar's own window holds a slot for every item, whichever app it belongs to.
-            let slots = windowsOfAgent.filter { !isIsland($0) }.flatMap { children($0) }.compactMap { self.frame($0) }.filter { $0.width < 600 }
+            let slots = barSlots(windowsOfAgent.filter { !isIsland($0) }).filter { $0.minY <= frame.midY && $0.maxY >= frame.midY }
             let before = slots.map(\.maxX).filter { $0 <= frame.minX + 1 }.max()
             let after = slots.map(\.minX).filter { $0 >= frame.maxX - 1 }.min()
             return Icon(form: .pill, frame: frame, spaceBefore: before.map { frame.minX - $0 } ?? .infinity,
@@ -84,7 +84,8 @@ enum IconFinder {
             return labels.isEmpty || labels.contains(where: { isLabel($0) })
         }.compactMap { frame($0) }.filter { isInBar($0) }.map { frame in
             // Status items touch each other: the empty bar is in the gaps between their slots and in their own margins.
-            let slots = barSlots(windowsOfAgent.filter { !isIsland($0) })
+            // Only this menu bar's slots: with several displays, the others can be at the same X.
+            let slots = barSlots(windowsOfAgent.filter { !isIsland($0) }).filter { $0.minY <= frame.midY && $0.maxY >= frame.midY }
             let before = slots.map(\.maxX).filter { $0 <= frame.minX + 1 }.max()
             let after = slots.map(\.minX).filter { $0 >= frame.maxX - 1 }.min()
             var icon = Icon(form: .symbol, frame: frame, spaceBefore: before.map { max(0, frame.minX - $0) } ?? 0,
@@ -118,21 +119,31 @@ enum IconFinder {
     }
 
     /// Clicks the menu bar item at `point`, the way a click there would. Used for items the cover shows moved.
-    static func press(at point: CGPoint) {
-        let ownPID = ProcessInfo.processInfo.processIdentifier
-        let apps = NSWorkspace.shared.runningApplications.filter { $0.processIdentifier != ownPID }
-            + NSRunningApplication.runningApplications(withBundleIdentifier: menuBarAgentID)
-            + NSRunningApplication.runningApplications(withBundleIdentifier: systemAgentID)
-        var best: (element: AXUIElement, area: CGFloat)?
-        for app in apps {
-            guard let bar = value(element(for: app), kAXExtrasMenuBarAttribute), CFGetTypeID(bar) == AXUIElementGetTypeID() else { continue }
-            for item in children(bar as! AXUIElement) {
-                guard let frame = frame(item), frame.contains(point) else { continue }
-                let area = frame.width * frame.height
-                if best == nil || area < best!.area { best = (item, area) }
+    /// A right click asks for the item's menu, which is what most items show on a right click.
+    static func press(at point: CGPoint, secondary: Bool) {
+        var candidates: [AXUIElement] = statusItems(of: menuBarAgentID)
+        // The menu bar's slots say which apps own the items there, so only those apps are asked.
+        var owners = Set<pid_t>()
+        for window in agentWindows() {
+            for slot in children(window) where frame(slot)?.contains(point) == true {
+                candidates.append(slot)
+                for owner in children(slot) {
+                    var pid: pid_t = 0
+                    if AXUIElementGetPid(owner, &pid) == .success { owners.insert(pid) }
+                }
             }
         }
-        if let best { AXUIElementPerformAction(best.element, kAXPressAction as CFString) }
+        for pid in owners {
+            let app = AXUIElementCreateApplication(pid)
+            AXUIElementSetMessagingTimeout(app, 0.25)
+            if let bar = value(app, kAXExtrasMenuBarAttribute), CFGetTypeID(bar) == AXUIElementGetTypeID() {
+                candidates += children(bar as! AXUIElement)
+            }
+        }
+        let hits = candidates.compactMap { element in frame(element).map { (element, $0) } }.filter { $0.1.contains(point) }
+        guard let target = hits.min(by: { $0.1.width * $0.1.height < $1.1.width * $1.1.height })?.0 else { return }
+        if secondary, AXUIElementPerformAction(target, kAXShowMenuAction as CFString) == .success { return }
+        AXUIElementPerformAction(target, kAXPressAction as CFString)
     }
 
     // MARK: - Matching

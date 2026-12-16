@@ -1,5 +1,5 @@
 import { environment, getPreferenceValues, LocalStorage } from "@raycast/api";
-import { mkdir, readFile, writeFile } from "fs/promises";
+import { mkdir, readFile, rm, writeFile } from "fs/promises";
 import { join } from "path";
 import {
   getDiagnostics,
@@ -48,9 +48,20 @@ export async function isHidingEnabled(): Promise<boolean> {
   return (await LocalStorage.getItem<boolean>(ENABLED_KEY)) === true;
 }
 
+/**
+ * Saves the user's choice for the background command, and for the hider itself: while the `stopped` file exists, no
+ * hider runs, even one a background refresh started at the same moment as Show Protection Icon.
+ */
 async function setHidingEnabled(enabled: boolean): Promise<void> {
-  if (enabled) await LocalStorage.setItem(ENABLED_KEY, true);
-  else await LocalStorage.removeItem(ENABLED_KEY);
+  const stopped = join(hiderDirectory(), "stopped");
+  if (enabled) {
+    await rm(stopped, { force: true });
+    await LocalStorage.setItem(ENABLED_KEY, true);
+  } else {
+    await LocalStorage.removeItem(ENABLED_KEY);
+    await mkdir(hiderDirectory(), { recursive: true });
+    await writeFile(stopped, "");
+  }
 }
 
 export async function readHiderInfo(): Promise<HiderInfo> {
@@ -118,4 +129,36 @@ export async function keepHiding(): Promise<void> {
 
 export function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+export interface HideOutcome {
+  message: string;
+  /** The user has something to do in System & App Protection Override. */
+  needsSettings: boolean;
+}
+
+/** What to tell the user after starting the hider, from what it reported after its first look at the menu bar. */
+export function describeHideOutcome(info: HiderInfo): HideOutcome {
+  if (!info.running) throw new Error("The hider isn't running. Try Restart Hider in Protection Icon Status.");
+  if (!info.trusted || info.status === "needsAccess") {
+    return { message: "Turn on Raycast in System & App Protection Override to hide the icon", needsSettings: true };
+  }
+  switch (info.status) {
+    case "hiding":
+      return { message: "Protection icon hidden", needsSettings: false };
+    case "island":
+      return {
+        message: "The icon is around the camera: turn off Live Activity for each app to move it to the menu bar",
+        needsSettings: true,
+      };
+    case "waiting":
+      return {
+        message: info.showsProtectionIcon
+          ? "The protection icon will be hidden as soon as it appears"
+          : `Ready: macOS ${info.macOSVersion} doesn't show the protection icon yet`,
+        needsSettings: false,
+      };
+    default:
+      return { message: "Starting to hide the protection icon…", needsSettings: false };
+  }
 }

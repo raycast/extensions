@@ -11,8 +11,8 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
-import { useCallback, useEffect, useState } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { useEffect, useState } from "react";
 import type { HiderInfo } from "./lib/hider";
 import {
   askForAccessibilityAccess,
@@ -86,25 +86,29 @@ function summarize({ info, enabled }: State): Summary {
 }
 
 export default function Command() {
-  const [state, setState] = useState<State>();
   const [busy, setBusy] = useState(false);
-
-  const refresh = useCallback(async () => {
-    try {
+  const {
+    data: state,
+    error,
+    revalidate,
+  } = usePromise(
+    async (): Promise<State> => {
       const [info, enabled] = await Promise.all([readHiderInfo(), isHidingEnabled()]);
-      setState({ info, enabled });
-    } catch (error) {
-      await showFailureToast(error, { title: "Could not read the hider status" });
-    }
-  }, []);
+      return { info, enabled };
+    },
+    [],
+    // The error is shown in the list, with a way to try again.
+    { onError: () => undefined },
+  );
 
   useEffect(() => {
     // Opening this command is also how a changed preference reaches a running hider right away.
     writeHiderConfig().catch(() => undefined);
-    refresh();
-    const timer = setInterval(refresh, 1500);
+    const timer = setInterval(revalidate, 1500);
     return () => clearInterval(timer);
-  }, [refresh]);
+  }, [revalidate]);
+
+  const refresh = () => revalidate();
 
   async function run(title: string, action: () => Promise<unknown>, success: string) {
     setBusy(true);
@@ -119,7 +123,7 @@ export default function Command() {
       toast.message = error instanceof Error ? error.message : String(error);
     } finally {
       setBusy(false);
-      await refresh();
+      refresh();
     }
   }
 
@@ -179,8 +183,26 @@ export default function Command() {
     </>
   );
 
+  if (error && !busy) {
+    return (
+      <List searchBarPlaceholder="Filter status details…">
+        <List.EmptyView
+          icon={{ source: Icon.Warning, tintColor: Color.Red }}
+          title="Could not read the hider status"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.RotateClockwise} onAction={refresh} />
+              <Action title="Copy Diagnostics" icon={Icon.Clipboard} onAction={copyDiagnostics} />
+            </ActionPanel>
+          }
+        />
+      </List>
+    );
+  }
+
   return (
-    <List isLoading={!state || busy}>
+    <List searchBarPlaceholder="Filter status details…" isLoading={!state || busy}>
       {state && summary && (
         <>
           <List.Section title="Status">

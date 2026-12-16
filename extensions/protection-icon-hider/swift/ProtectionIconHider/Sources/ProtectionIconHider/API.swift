@@ -23,7 +23,8 @@ struct HiderInfo: Encodable {
         let file = pid == nil ? nil : HiderProcess.readStatus(files: files)
         running = pid != nil
         self.pid = pid.flatMap { $0 > 0 ? $0 : nil }
-        status = file?.status.rawValue
+        // Until the hider has looked at the menu bar, its status is only the starting value.
+        status = file?.settled == false ? nil : file?.status.rawValue
         updatedAt = file?.updatedAt
         startedAt = file?.startedAt
         trusted = AXIsProcessTrusted()

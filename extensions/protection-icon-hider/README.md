@@ -33,7 +33,7 @@ The icon is covered, not removed, and no app's permissions change.
 
 - While the icon is hidden, the menu bar won't tell you that an app is controlling your Mac. Check **System & App Protection Override** in System Settings to see which apps can.
 - Raycast is one of the apps the icon lists, since the hider reads the menu bar through it.
-- With **Close the Gap** on (the default), the menu of an item to the left of the icon opens where that item really is, one icon further left, and those items can't be rearranged with ⌘-drag. Run Show Protection Icon to rearrange them, or turn the preference off to leave an empty space instead.
+- With **Close the Gap** on (the default), a click on an item to the left of the icon is passed on to it: a left click presses it, a right click or Control-click asks for its menu. The menu opens where that item really is, one icon further left, and those items can't be rearranged with ⌘-drag. Run Show Protection Icon to rearrange them, or turn the preference off to leave an empty space instead.
 - A sharp line in the wallpaper right behind the icon can show a visible break.
 - The cover uses `CABackdropLayer`, the layer behind macOS's own blur effects. It is checked before use, and falls back to a blur if a later macOS changes it.
 

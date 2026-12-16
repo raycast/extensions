@@ -19,6 +19,9 @@ struct HiderFiles {
     var status: URL { directory.appendingPathComponent("status.json") }
     var log: URL { directory.appendingPathComponent("hider.log") }
     var config: URL { directory.appendingPathComponent("config.json") }
+    /// Written by Show Protection Icon: no hider may run while it exists, whoever starts one.
+    var stopped: URL { directory.appendingPathComponent("stopped") }
+    var isStopped: Bool { FileManager.default.fileExists(atPath: stopped.path) }
 
     func prepare() throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -37,6 +40,8 @@ struct HiderStatusFile: Codable {
     var status: Hider.Status
     var startedAt: Double
     var updatedAt: Double
+    /// False until the hider has looked at the menu bar once.
+    var settled: Bool?
 }
 
 struct HiderError: LocalizedError {
@@ -66,6 +71,8 @@ enum HiderDaemon {
         lockFD = open(files.lock.path, O_CREAT | O_RDWR | O_CLOEXEC, S_IRUSR | S_IWUSR)
         guard lockFD >= 0 else { fail("Could not open the lock file.") }
         guard flock(lockFD, LOCK_EX | LOCK_NB) == 0 else { exit(EXIT_SUCCESS) }
+        // Show Protection Icon ran after whatever started this one.
+        if files.isStopped { exit(EXIT_SUCCESS) }
         try? "\(getpid())".write(to: files.pid, atomically: true, encoding: .utf8)
         executableIdentity = Bundle.main.executablePath.flatMap(FileIdentity.init(path:))
 
@@ -110,6 +117,7 @@ enum HiderDaemon {
     }
 
     private static func tick(files: HiderFiles) {
+        if files.isStopped { quit(files: files) }
         readConfig(files: files)
         writeStatus(files: files)
         // The extension was updated: hand over to the new copy. Removed: stop.
@@ -149,7 +157,7 @@ enum HiderDaemon {
         guard let hider else { return }
         let file = HiderStatusFile(pid: getpid(), status: hider.status,
                                    startedAt: startedAt.timeIntervalSince1970 * 1000,
-                                   updatedAt: Date().timeIntervalSince1970 * 1000)
+                                   updatedAt: Date().timeIntervalSince1970 * 1000, settled: hider.hasAnswered)
         guard let data = try? JSONEncoder().encode(file) else { return }
         try? data.write(to: files.status, options: .atomic)
     }
@@ -204,15 +212,23 @@ enum HiderProcess {
     /// Starts the hider if it isn't running, and waits until it is.
     static func start(files: HiderFiles) throws {
         try files.prepare()
+        // Show Protection Icon wins over a background start that was already on its way.
+        if files.isStopped { return }
         if runningPID(files: files) != nil { return }
         guard let executable = Bundle.main.executablePath else { throw HiderError(message: "Could not find the hider executable.") }
 
         let pid = try spawn(executable: executable, files: files)
 
-        // Wait for it to take the lock, or to fail.
+        // Wait for it to take the lock and look at the menu bar once, or to fail.
         let deadline = Date().addingTimeInterval(5)
         while Date() < deadline {
-            if runningPID(files: files) != nil { return }
+            if let running = runningPID(files: files) {
+                let settle = Date().addingTimeInterval(3)
+                while Date() < settle, readStatus(files: files).map({ $0.pid != running || $0.settled != true }) ?? true {
+                    usleep(50_000)
+                }
+                return
+            }
             var status: Int32 = 0
             if waitpid(pid, &status, WNOHANG) == pid {
                 // Another hider won the race, which is fine.

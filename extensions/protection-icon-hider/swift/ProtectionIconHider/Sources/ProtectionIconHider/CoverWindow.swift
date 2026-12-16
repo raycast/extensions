@@ -41,7 +41,7 @@ final class CoverWindow: NSWindow {
         blocker.collectionBehavior = collectionBehavior
         blocker.setAccessibilityElement(false)
         let forwarder = ClickForwarder()
-        forwarder.onClick = { [weak self] point in self?.forward(point) }
+        forwarder.onClick = { [weak self] point, secondary in self?.forward(point, secondary: secondary) }
         blocker.contentView = forwarder
         let view = NSView()
         view.wantsLayer = true
@@ -67,10 +67,10 @@ final class CoverWindow: NSWindow {
     }
 
     /// A click on a moved item: press the real one, which is where it was before being moved.
-    private func forward(_ point: CGPoint) {
+    private func forward(_ point: CGPoint, secondary: Bool) {
         guard point.x >= shiftedFrom else { return }
         let target = CGPoint(x: point.x - gapWidth, y: point.y)
-        DispatchQueue.global(qos: .userInteractive).async { IconFinder.press(at: target) }
+        DispatchQueue.global(qos: .userInteractive).async { IconFinder.press(at: target, secondary: secondary) }
     }
 
     func remove() {
@@ -167,9 +167,6 @@ final class CoverWindow: NSWindow {
         func cocoa(_ r: CGRect) -> NSRect { NSRect(x: r.minX, y: primary.frame.height - r.maxY, width: r.width, height: r.height) }
         setFrame(cocoa(area), display: false)
         let clickable = CGRect(x: rowStart, y: slot.minY, width: slot.maxX - rowStart, height: slot.height)
-        blocker.setFrame(cocoa(clickable), display: true)
-        shiftedFrom = rowStart + width
-        gapWidth = width
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -191,6 +188,10 @@ final class CoverWindow: NSWindow {
         let opening = CGRect(x: pad, y: 0, width: width, height: size.height)
         guard let filler = tiles(of: CGRect(x: 0, y: 0, width: pad, height: size.height), over: opening, rightward: true) else { return false }
         root.addSublayer(filler)
+        // Only now that the moved row is drawn do clicks need to go to where its items really are.
+        blocker.setFrame(cocoa(clickable), display: true)
+        shiftedFrom = rowStart + width
+        gapWidth = width
         return true
     }
 
@@ -281,16 +282,16 @@ final class CoverWindow: NSWindow {
 
 /// Takes clicks on the cover and hands them on, in global coordinates with a top-left origin.
 private final class ClickForwarder: NSView {
-    var onClick: ((CGPoint) -> Void)?
+    var onClick: ((CGPoint, Bool) -> Void)?
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    override func mouseDown(with event: NSEvent) { send() }
-    override func rightMouseDown(with event: NSEvent) { send() }
+    override func mouseDown(with event: NSEvent) { send(secondary: event.modifierFlags.contains(.control)) }
+    override func rightMouseDown(with event: NSEvent) { send(secondary: true) }
 
-    private func send() {
+    private func send(secondary: Bool) {
         guard let primary = NSScreen.screens.first else { return }
         let location = NSEvent.mouseLocation
-        onClick?(CGPoint(x: location.x, y: primary.frame.height - location.y))
+        onClick?(CGPoint(x: location.x, y: primary.frame.height - location.y), secondary)
     }
 }

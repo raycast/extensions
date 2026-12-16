@@ -13,6 +13,8 @@ final class Hider {
         didSet { if status != oldValue { onChange?(status) } }
     }
     var onChange: ((Status) -> Void)?
+    /// Whether `status` comes from a first look at the menu bar, rather than being the starting value.
+    private(set) var hasAnswered = false
 
     private var covers: [CoverWindow] = []
     private var timer: Timer?
@@ -91,5 +93,9 @@ final class Hider {
         }
 
         status = !trusted ? .needsAccess : isInIsland ? .island : items.isEmpty ? .waiting : .hiding
+        if !hasAnswered {
+            hasAnswered = true
+            onChange?(status)
+        }
     }
 }
