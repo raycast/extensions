@@ -92,7 +92,7 @@ Raycast extension                  Run folder (Raycast support dir)       Detach
   An autonomous run continues with the same gates and limits, which count from zero again. The new run records the one it continues, and the stopped run records its continuation (`continued.json`), so it no longer needs attention and cannot be continued twice.
 - **Auto-Continue.** Off by default. With the preference on and Runs in Menu Bar enabled, each refresh of the menu bar continues the goals that ended in error or were lost in the last 24 hours, as Continue Run would with its defaults, and sends a notification. It waits at least 5 minutes after the run ended, or the wait the provider asked for in its error plus 30 seconds, and stops after two automatic continuations in a row. A goal that is blocked, paused, out of budget or complete, and a run you stopped, always waits for you.
 - **Quota wait.** When a provider rejects a request for a usage limit and says when it resets, Unharnessed can park the session until then and resume it on its own. In `-p` mode it only waits as long as `--background-wait-ms`, 10 minutes by default, so a longer reset ended the goal in error. Goal and autonomous runs, and continuations, now pass the Quota Wait preference (5 hours by default, at most 24). The same limit bounds how long a run waits for background commands it left running.
-- **Menu bar.** It refreshes every minute. A run that ended blocked, out of budget, in error, failed or lost in the last 24 hours keeps the orange dot until you open it or the Unharnessed Runs list; what you have opened is kept in the extension's local storage. Runs that already ended when the menu bar first loads are taken as seen.
+- **Menu bar.** It refreshes every minute. A run that ended blocked, out of budget, in error, failed or lost in the last 24 hours keeps the orange dot until you open it or the Unharnessed Runs list; what you have opened is kept in the extension's local storage. Runs that already ended when the menu bar first loads are taken as seen. Sessions an Unharnessed process outside Raycast is running, in a terminal for example, are listed under Running Elsewhere and counted in the title; turn off the Runs Outside Raycast preference of the command to keep the menu bar to runs started from Raycast.
 - **Stopping a run** sends SIGTERM to the run's process group and to the groups of the processes still running under it, since the agent starts background jobs in groups of their own.
 
 ## Platforms
@@ -125,6 +125,7 @@ The extension targets macOS and Windows. Raycast for Windows has no menu bar com
 | Goal token budget | 2,000,000 tokens |
 | Quota wait: hours a goal or autonomous run may wait for a provider's usage limit to reset (`--background-wait-ms`); 0 keeps Unharnessed's 10 minutes | 5 hours |
 | Auto-Continue goals that ended in error or were lost (needs Runs in Menu Bar) | Off |
+| Runs in Menu Bar: show runs started outside Raycast | On |
 | Editor that opens a project folder (any app, such as VS Code, Cursor or Zed) | VS Code |
 | Terminal app for handoff | Ghostty on macOS (iTerm2, Terminal), Windows Terminal on Windows (PowerShell) |
 | Sessions folder | `~/.unharnessed/sessions` |
