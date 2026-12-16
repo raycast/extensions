@@ -1,34 +1,20 @@
-import {
-  Clipboard,
-  Toast,
-  closeMainWindow,
-  getPreferenceValues,
-  openExtensionPreferences,
-  showHUD,
-  showToast,
-} from "@raycast/api";
-import {
-  buildSessionConfig,
-  ensureHelperRunning,
-  sendIPCCommand,
-} from "./lib/helper-client";
-import { ExtensionPreferences } from "./lib/types";
+import { Clipboard, closeMainWindow, getPreferenceValues, openExtensionPreferences, showHUD } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
+import { buildSessionConfig, ensureHelperRunning, sendIPCCommand } from "./lib/helper-client";
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 export default async function Command() {
-  const prefs = getPreferenceValues<ExtensionPreferences>();
+  const prefs = getPreferenceValues<Preferences>();
   const apiKey = (prefs.geminiApiKey ?? "").trim();
 
   if (!apiKey) {
-    await showToast({
-      style: Toast.Style.Failure,
+    await showFailureToast("Paste your Google Gemini API key in extension preferences.", {
       title: "Gemini API Key Required",
-      message: "Paste your GCP Gemini API key in extension preferences.",
       primaryAction: {
-        title: "Open Preferences",
+        title: "Open Extension Preferences",
         onAction: () => {
           openExtensionPreferences();
         },
@@ -38,9 +24,7 @@ export default async function Command() {
   }
 
   try {
-    // Close Raycast window immediately if opened from root search so focus returns to active app
     await closeMainWindow();
-
     await ensureHelperRunning();
 
     const config = buildSessionConfig(prefs);
@@ -59,7 +43,6 @@ export default async function Command() {
     }
 
     if (result.action === "started") {
-      // Glass overlay is now live on screen without stealing focus
       return;
     }
 
@@ -69,11 +52,9 @@ export default async function Command() {
         return;
       }
 
-      const finishMode =
-        result.finishBehavior ?? prefs.finishBehavior ?? "auto_paste";
+      const finishMode = result.finishBehavior ?? prefs.finishBehavior ?? "auto_paste";
       if (finishMode === "auto_paste") {
-        const textToPaste =
-          (prefs.appendTrailingSpace ?? true) ? `${cleanText} ` : cleanText;
+        const textToPaste = (prefs.appendTrailingSpace ?? true) ? `${cleanText} ` : cleanText;
         await Clipboard.paste(textToPaste);
         if (prefs.keepInClipboard) {
           await sleep(150);
@@ -82,7 +63,6 @@ export default async function Command() {
       }
     }
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    await showHUD(`GCP Voice Dictate failed: ${message}`);
+    await showFailureToast(error, { title: "Could not toggle dictation" });
   }
 }

@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import Carbon.HIToolbox
+import Darwin
 import Foundation
 
 final class SessionController {
@@ -10,10 +11,11 @@ final class SessionController {
     private let hotKeys = HotKeyManager()
 
     private var geminiClient: GeminiLiveClient?
+    private var finishingClients: Set<GeminiLiveClient> = []
     private var activeConfig: SessionConfig = .placeholder
     private var sessionStartTime = Date()
     private var durationTimer: Timer?
-    private var autoHideWorkItem: DispatchWorkItem?
+    private var autoHideTimer: Timer?
 
     init() {
         wireCallbacks()
@@ -56,7 +58,7 @@ final class SessionController {
     }
 
     func handleIPC(_ command: IPCCommand, reply: @escaping (IPCResult) -> Void) {
-        DispatchQueue.main.async { [weak self] in
+        runOnMainRunLoop { [weak self] in
             guard let self = self else { return }
             let pid = ProcessInfo.processInfo.processIdentifier
 
@@ -125,7 +127,7 @@ final class SessionController {
             case "quit":
                 self.cancelSession()
                 reply(IPCResult(ok: true, action: "quitting", state: "idle", pid: pid))
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                scheduleOnMainRunLoop(after: 0.08) {
                     NSApplication.shared.terminate(nil)
                 }
 
@@ -161,7 +163,7 @@ final class SessionController {
         AudioRecorder.ensureMicrophonePermission { [weak self] granted in
             guard let self = self else { return }
             guard granted else {
-                self.showErrorOverlay("Grant Microphone access to GCPVoiceOverlay in System Settings → Privacy & Security → Microphone.")
+                self.showErrorOverlay("Grant Microphone access to Raycast in System Settings → Privacy & Security → Microphone.")
                 completion(IPCResult(
                     ok: false,
                     action: "error",
@@ -239,7 +241,6 @@ final class SessionController {
         durationTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
             guard let self = self else { return }
             self.viewModel.elapsedSeconds += 1
-            // 15-minute safety cutoff
             if self.viewModel.elapsedSeconds >= 900 {
                 self.stopSession(performPasteInHelper: true, completion: nil)
             }
@@ -265,11 +266,15 @@ final class SessionController {
         }
         geminiClient = nil
 
+        // Keep finishing client strongly alive until its live/REST completion finishes
+        finishingClients.insert(client)
         viewModel.phase = .cleaning
 
         client.finishSession(fullPCM: fullPCM) { [weak self] result in
-            DispatchQueue.main.async {
+            runOnMainRunLoop {
                 guard let self = self else { return }
+                self.finishingClients.remove(client)
+
                 switch result {
                 case .success(let output):
                     let clean = output.cleanText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -305,9 +310,6 @@ final class SessionController {
                     self.viewModel.rawTranscript = raw.isEmpty ? clean : raw
 
                     if self.activeConfig.finishBehavior == "review_first" {
-                        if self.activeConfig.keepInClipboard {
-                            Self.copyToPasteboard(clean)
-                        }
                         self.viewModel.showingRawInReview = false
                         self.viewModel.phase = .review
                         self.hotKeys.setMode(.review)
@@ -415,16 +417,14 @@ final class SessionController {
 
     private func scheduleAutoHide(after seconds: TimeInterval) {
         cancelAutoHide()
-        let item = DispatchWorkItem { [weak self] in
+        autoHideTimer = scheduleOnMainRunLoop(after: seconds) { [weak self] in
             self?.dismissOverlayImmediately()
         }
-        autoHideWorkItem = item
-        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: item)
     }
 
     private func cancelAutoHide() {
-        autoHideWorkItem?.cancel()
-        autoHideWorkItem = nil
+        autoHideTimer?.invalidate()
+        autoHideTimer = nil
     }
 
     private func runVisualDemo(text: String?) {
@@ -437,7 +437,42 @@ final class SessionController {
         overlayWindow.show()
     }
 
-    // MARK: - Paste & Clipboard Helpers
+    // MARK: - Paste & Full Clipboard Snapshot Helpers
+
+    private struct PasteboardItemSnapshot {
+        let entries: [(NSPasteboard.PasteboardType, Data)]
+    }
+
+    private static func snapshotPasteboard(_ pb: NSPasteboard) -> [PasteboardItemSnapshot] {
+        guard let items = pb.pasteboardItems, !items.isEmpty else {
+            return []
+        }
+        return items.map { item in
+            let pairs: [(NSPasteboard.PasteboardType, Data)] = item.types.compactMap { type in
+                guard let data = item.data(forType: type) else { return nil }
+                return (type, data)
+            }
+            return PasteboardItemSnapshot(entries: pairs)
+        }
+    }
+
+    private static func restorePasteboard(_ pb: NSPasteboard, from snapshot: [PasteboardItemSnapshot]) {
+        pb.clearContents()
+        guard !snapshot.isEmpty else {
+            return
+        }
+        let restoredItems: [NSPasteboardItem] = snapshot.compactMap { snap in
+            guard !snap.entries.isEmpty else { return nil }
+            let item = NSPasteboardItem()
+            for (type, data) in snap.entries {
+                item.setData(data, forType: type)
+            }
+            return item
+        }
+        if !restoredItems.isEmpty {
+            pb.writeObjects(restoredItems)
+        }
+    }
 
     private static func copyToPasteboard(_ text: String) {
         let pb = NSPasteboard.general
@@ -453,20 +488,33 @@ final class SessionController {
     ) {
         guard !text.isEmpty else { return }
 
-        let previousString = NSPasteboard.general.string(forType: .string)
-        copyToPasteboard(text)
-
         if AXIsProcessTrusted() {
+            let pb = NSPasteboard.general
+            let previousSnapshot = snapshotPasteboard(pb)
+            copyToPasteboard(text)
             postCommandVKeystroke()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
+
+            scheduleOnMainRunLoop(after: 0.22) {
                 if keepInClipboard {
                     copyToPasteboard(cleanForClipboard)
-                } else if let prev = previousString {
-                    copyToPasteboard(prev)
+                } else {
+                    restorePasteboard(pb, from: previousSnapshot)
                 }
             }
         } else {
-            // Delegate paste to Raycast's no-view command using Raycast's Accessibility permission
+            // Do not touch NSPasteboard before delegating to Raycast; pass exact requested payload via pending-paste.json
+            AppPaths.ensureBaseDir()
+            let payload = PendingPastePayload(
+                text: text,
+                cleanForClipboard: cleanForClipboard,
+                keepInClipboard: keepInClipboard,
+                createdAtMs: Int64(Date().timeIntervalSince1970 * 1000)
+            )
+            if let data = try? JSONEncoder().encode(payload) {
+                try? data.write(to: AppPaths.pendingPasteURL, options: .atomic)
+                chmod(AppPaths.pendingPasteURL.path, 0o600)
+            }
+
             let link = pasteDeeplink ?? "raycast://extensions/abrar_fahim/gcp-voice-dictate/paste-last-clean"
             if let raycastURL = URL(string: link) {
                 let config = NSWorkspace.OpenConfiguration()

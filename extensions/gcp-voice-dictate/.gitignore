@@ -1,4 +1,10 @@
 node_modules/
 dist/
 raycast-env.d.ts
+.raycast-swift-build/
+compiled_raycast_swift/
+.swiftpm/
+.build/
+swift/overlay-helper/.build/
+swift/overlay-helper/.swiftpm/
 .DS_Store

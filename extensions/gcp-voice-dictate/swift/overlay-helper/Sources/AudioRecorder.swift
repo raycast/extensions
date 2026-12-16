@@ -27,7 +27,7 @@ final class AudioRecorder {
             completion(true)
         case .notDetermined:
             AVCaptureDevice.requestAccess(for: .audio) { granted in
-                DispatchQueue.main.async {
+                runOnMainRunLoop {
                     completion(granted)
                 }
             }
@@ -218,7 +218,7 @@ final class AudioRecorder {
         }
 
         guard shouldDispatch else { return }
-        DispatchQueue.main.async { [weak self] in
+        runOnMainRunLoop { [weak self] in
             self?.onWaveformUpdate?(outputBars)
         }
     }

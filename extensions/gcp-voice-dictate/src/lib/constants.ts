@@ -16,14 +16,5 @@ function resolveShortSocketPath(): string {
 
 export const SOCKET_PATH = resolveShortSocketPath();
 export const HISTORY_PATH = path.join(BASE_DIR, "history.json");
-export const INSTALLED_APP_PATH = path.join(BASE_DIR, "GCPVoiceOverlay.app");
-export const INSTALLED_CONTENTS_PATH = path.join(
-  INSTALLED_APP_PATH,
-  "Contents",
-);
-export const INSTALLED_MACOS_PATH = path.join(INSTALLED_CONTENTS_PATH, "MacOS");
-export const INSTALLED_BINARY_PATH = path.join(
-  INSTALLED_MACOS_PATH,
-  "GCPVoiceOverlay",
-);
-export const INSTALLED_HASH_PATH = path.join(BASE_DIR, "build-hash.txt");
+export const HISTORY_LOCK_PATH = path.join(BASE_DIR, "history.json.lock");
+export const PENDING_PASTE_PATH = path.join(BASE_DIR, "pending-paste.json");

@@ -1,16 +1,6 @@
 export type FinishBehavior = "auto_paste" | "review_first";
 export type CleanupStyle = "smart" | "agent_prompt" | "verbatim";
 
-export interface ExtensionPreferences {
-  geminiApiKey: string;
-  finishBehavior: FinishBehavior;
-  cleanupStyle: CleanupStyle;
-  languageCode: string;
-  customVocabulary: string;
-  keepInClipboard: boolean;
-  appendTrailingSpace?: boolean;
-}
-
 export interface SessionConfig {
   apiKey: string;
   finishBehavior: FinishBehavior;
@@ -22,17 +12,15 @@ export interface SessionConfig {
   pasteDeeplink?: string;
 }
 
+export interface PendingPastePayload {
+  text: string;
+  cleanForClipboard: string;
+  keepInClipboard: boolean;
+  createdAtMs: number;
+}
+
 export interface IPCCommand {
-  cmd:
-    | "ping"
-    | "status"
-    | "toggle"
-    | "start"
-    | "stop"
-    | "cancel"
-    | "reset_position"
-    | "demo"
-    | "quit";
+  cmd: "ping" | "status" | "toggle" | "start" | "stop" | "cancel" | "reset_position" | "demo" | "quit";
   performPasteInHelper?: boolean;
   config?: SessionConfig;
   demoText?: string;

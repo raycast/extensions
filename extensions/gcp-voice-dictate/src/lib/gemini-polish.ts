@@ -12,9 +12,7 @@ export async function polishTranscriptWithGemini(options: {
   }
 
   const vocab = (options.customVocabulary ?? "").trim();
-  const vocabNote = vocab
-    ? `Preserve technical terms accurately (${vocab}).`
-    : "";
+  const vocabNote = vocab ? `Preserve technical terms accurately (${vocab}).` : "";
 
   let instruction: string;
   switch (options.mode) {
@@ -54,9 +52,7 @@ export async function polishTranscriptWithGemini(options: {
 
   if (!response.ok) {
     const errText = await response.text();
-    throw new Error(
-      `Gemini API error (${response.status}): ${errText.slice(0, 220)}`,
-    );
+    throw new Error(`Gemini API error (${response.status}): ${errText.slice(0, 220)}`);
   }
 
   const json = (await response.json()) as {

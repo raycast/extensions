@@ -75,7 +75,7 @@ final class HotKeyManager {
             )
             guard status == noErr else { return status }
 
-            DispatchQueue.main.async {
+            runOnMainRunLoop {
                 HotKeyManager.sharedInstance?.handleHotKey(id: hotKeyID.id)
             }
             return noErr

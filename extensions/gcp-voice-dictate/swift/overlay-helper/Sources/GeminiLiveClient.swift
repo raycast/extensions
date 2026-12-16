@@ -15,6 +15,7 @@ final class GeminiLiveClient: NSObject, URLSessionWebSocketDelegate {
     private var isSetupComplete = false
     private var isClosed = false
     private var didSendActivityEnd = false
+    private var didReceivePostEndFinalTranscription = false
     private var preSetupAudioChunks: [Data] = []
 
     private var archivedRawSegments: [String] = []
@@ -57,6 +58,7 @@ final class GeminiLiveClient: NSObject, URLSessionWebSocketDelegate {
             self.isSetupComplete = false
             self.isClosed = false
             self.didSendActivityEnd = false
+            self.didReceivePostEndFinalTranscription = false
         }
 
         task.resume()
@@ -71,11 +73,9 @@ final class GeminiLiveClient: NSObject, URLSessionWebSocketDelegate {
             guard !isClosed, !didSendActivityEnd else { return }
             if isSetupComplete {
                 shouldSendImmediately = true
-            } else {
+            } else if preSetupAudioChunks.count < 200 {
                 // Buffer up to ~20s of initial speech while WebSocket handshake completes
-                if preSetupAudioChunks.count < 200 {
-                    preSetupAudioChunks.append(pcmData)
-                }
+                preSetupAudioChunks.append(pcmData)
             }
         }
 
@@ -85,7 +85,7 @@ final class GeminiLiveClient: NSObject, URLSessionWebSocketDelegate {
     }
 
     func finishSession(fullPCM: Data, completion: @escaping (Result<FinalTranscriptionOutput, Error>) -> Void) {
-        // Check quick energy gate: if less than 120ms of audio captured, nothing to transcribe
+        // Quick energy gate: if less than 120ms of audio captured, nothing to transcribe
         if fullPCM.count < 3840 {
             closeWebSocket()
             completion(.success(FinalTranscriptionOutput(cleanText: "", rawText: "")))
@@ -101,8 +101,7 @@ final class GeminiLiveClient: NSObject, URLSessionWebSocketDelegate {
         }
 
         if canAwaitLive {
-            awaitLiveFinalTranscript { [weak self] liveClean in
-                guard let self = self else { return }
+            awaitLiveFinalTranscript { liveClean in
                 self.finalizeWithFallbackIfNeeded(liveResult: liveClean, fullPCM: fullPCM, completion: completion)
             }
         } else {
@@ -136,12 +135,14 @@ final class GeminiLiveClient: NSObject, URLSessionWebSocketDelegate {
         logHelper("GeminiLiveClient: WebSocket closed code=\(closeCode.rawValue) reason=\(reasonStr)")
 
         var wasEndedOrClosed = false
+        var completedPostEnd = false
         stateQueue.sync {
             wasEndedOrClosed = self.didSendActivityEnd || self.isClosed
+            completedPostEnd = self.didReceivePostEndFinalTranscription
             self.isClosed = true
         }
 
-        DispatchQueue.main.async { [weak self] in
+        runOnMainRunLoop { [weak self] in
             self?.onConnectionStateChange?(false)
         }
 
@@ -159,27 +160,31 @@ final class GeminiLiveClient: NSObject, URLSessionWebSocketDelegate {
                 let displayReason = reasonStr == "none"
                     ? "Gemini API rejected the connection (code \(closeCode.rawValue)). Check your API key."
                     : reasonStr
-                DispatchQueue.main.async { [weak self] in
+                runOnMainRunLoop { [weak self] in
                     self?.onFatalAuthOrConfigError?(displayReason)
                 }
             } else {
-                DispatchQueue.main.async { [weak self] in
+                runOnMainRunLoop { [weak self] in
                     self?.onStreamFallbackActivated?()
                 }
             }
         }
 
-        resolveLiveFinishIfPending(with: currentBestLiveFinal())
+        // Only trust live transcript if finalization arrived AFTER activityEnd; otherwise force full-audio WAV fallback
+        let finalOrNil = (closeCode == .normalClosure && completedPostEnd) ? currentBestLiveFinal() : nil
+        resolveLiveFinishIfPending(with: finalOrNil)
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         if let error = error {
             logHelper("GeminiLiveClient: WebSocket error: \(error.localizedDescription)")
         }
-        DispatchQueue.main.async { [weak self] in
+        runOnMainRunLoop { [weak self] in
             self?.onConnectionStateChange?(false)
         }
-        resolveLiveFinishIfPending(with: currentBestLiveFinal())
+        // On socket error, pass nil unless post-end final transcript was already committed so WAV fallback captures the full ending
+        let completedPostEnd = stateQueue.sync { self.didReceivePostEndFinalTranscription }
+        resolveLiveFinishIfPending(with: completedPostEnd ? currentBestLiveFinal() : nil)
     }
 
     // MARK: - Live WebSocket Wire Protocol
@@ -236,7 +241,7 @@ final class GeminiLiveClient: NSObject, URLSessionWebSocketDelegate {
         }
 
         logHelper("GeminiLiveClient: setupComplete received, flushing \(bufferedChunks.count) pre-buffered chunks")
-        DispatchQueue.main.async { [weak self] in
+        runOnMainRunLoop { [weak self] in
             self?.onConnectionStateChange?(true)
         }
 
@@ -327,7 +332,8 @@ final class GeminiLiveClient: NSObject, URLSessionWebSocketDelegate {
 
             case .failure(let error):
                 logHelper("GeminiLiveClient: receive terminated: \(error.localizedDescription)")
-                self.resolveLiveFinishIfPending(with: self.currentBestLiveFinal())
+                let completedPostEnd = self.stateQueue.sync { self.didReceivePostEndFinalTranscription }
+                self.resolveLiveFinishIfPending(with: completedPostEnd ? self.currentBestLiveFinal() : nil)
             }
         }
     }
@@ -375,7 +381,6 @@ final class GeminiLiveClient: NSObject, URLSessionWebSocketDelegate {
                     }
                     livePreviewToEmit = verbatimFinalSegments.joined(separator: " ")
                 } else {
-                    // SMART mode returns the full cumulative cleaned transcript
                     latestSmartFinalText = finalText
                     if !finalText.isEmpty {
                         livePreviewToEmit = finalText
@@ -383,6 +388,7 @@ final class GeminiLiveClient: NSObject, URLSessionWebSocketDelegate {
                 }
 
                 if didSendActivityEnd {
+                    didReceivePostEndFinalTranscription = true
                     shouldScheduleQuickSettle = true
                 }
             }
@@ -393,12 +399,13 @@ final class GeminiLiveClient: NSObject, URLSessionWebSocketDelegate {
                 || (sc["generation_complete"] as? Bool == true)
 
             if didSendActivityEnd && turnDone {
+                didReceivePostEndFinalTranscription = true
                 shouldResolveImmediately = true
             }
         }
 
         if let preview = livePreviewToEmit, !preview.isEmpty {
-            DispatchQueue.main.async { [weak self] in
+            runOnMainRunLoop { [weak self] in
                 self?.onLiveTranscriptUpdate?(preview)
             }
         }
@@ -447,8 +454,10 @@ final class GeminiLiveClient: NSObject, URLSessionWebSocketDelegate {
 
         let timeout = DispatchWorkItem { [weak self] in
             guard let self = self else { return }
-            logHelper("GeminiLiveClient: live finalization timed out after 3.2s, falling back")
-            self.resolveLiveFinishIfPending(with: self.currentBestLiveFinal())
+            logHelper("GeminiLiveClient: live finalization timed out after 3.2s, falling back to full WAV")
+            let completedPostEnd = self.stateQueue.sync { self.didReceivePostEndFinalTranscription }
+            // On timeout before post-end completion, pass nil so WAV fallback transcribes the entire recording without dropping the ending
+            self.resolveLiveFinishIfPending(with: completedPostEnd ? self.currentBestLiveFinal() : nil)
         }
         stateQueue.sync {
             self.timeoutWorkItem = timeout
@@ -514,29 +523,33 @@ final class GeminiLiveClient: NSObject, URLSessionWebSocketDelegate {
             return
         }
 
-        // Fallback: synchronous REST transcription using recorded 16kHz PCM wrapped as WAV
+        // Fallback: synchronous REST transcription using full recorded 16kHz PCM wrapped as WAV
         logHelper("GeminiLiveClient: running synchronous WAV fallback (\(fullPCM.count) PCM bytes)")
         let wavData = Self.buildWAVData(fromPCM16Mono16k: fullPCM)
 
-        transcribeWAVWithGeminiTranscribe1(wavData: wavData) { [weak self] result in
-            guard let self = self else { return }
+        // Retain `self` strongly for the duration of the short REST request chain so completion is never orphaned
+        transcribeWAVWithGeminiTranscribe1(wavData: wavData) { result in
             switch result {
             case .success(let text) where !text.isEmpty:
                 let effectiveRaw = rawCaptured.isEmpty ? text : rawCaptured
                 self.maybePolishForAgent(cleanCandidate: text, rawText: effectiveRaw, completion: completion)
 
             default:
-                // Second fallback: gemini-3.5-flash-lite multimodal audio cleanup
                 self.transcribeWAVWithFlashLite(wavData: wavData) { flashResult in
                     switch flashResult {
-                    case .success(let flashText):
-                        let finalClean = flashText.isEmpty ? Self.localFillerCleanup(rawCaptured) : flashText
-                        let effectiveRaw = rawCaptured.isEmpty ? finalClean : rawCaptured
-                        completion(.success(FinalTranscriptionOutput(cleanText: finalClean, rawText: effectiveRaw)))
+                    case .success(let flashText) where !flashText.isEmpty:
+                        let effectiveRaw = rawCaptured.isEmpty ? flashText : rawCaptured
+                        self.maybePolishForAgent(cleanCandidate: flashText, rawText: effectiveRaw, completion: completion)
+
+                    case .success:
+                        let fallbackCandidate = self.fallbackFromRawCaptured(rawCaptured)
+                        let effectiveRaw = rawCaptured.isEmpty ? fallbackCandidate : rawCaptured
+                        self.maybePolishForAgent(cleanCandidate: fallbackCandidate, rawText: effectiveRaw, completion: completion)
+
                     case .failure(let err):
                         if !rawCaptured.isEmpty {
-                            let cleaned = Self.localFillerCleanup(rawCaptured)
-                            completion(.success(FinalTranscriptionOutput(cleanText: cleaned, rawText: rawCaptured)))
+                            let fallbackCandidate = self.fallbackFromRawCaptured(rawCaptured)
+                            self.maybePolishForAgent(cleanCandidate: fallbackCandidate, rawText: rawCaptured, completion: completion)
                         } else {
                             completion(.failure(err))
                         }
@@ -544,6 +557,13 @@ final class GeminiLiveClient: NSObject, URLSessionWebSocketDelegate {
                 }
             }
         }
+    }
+
+    private func fallbackFromRawCaptured(_ rawCaptured: String) -> String {
+        if config.cleanupStyle == "verbatim" {
+            return rawCaptured
+        }
+        return Self.localFillerCleanup(rawCaptured)
     }
 
     private func maybePolishForAgent(

@@ -26,8 +26,15 @@ struct SessionConfig: Codable {
     }
 }
 
+struct PendingPastePayload: Codable {
+    var text: String
+    var cleanForClipboard: String
+    var keepInClipboard: Bool
+    var createdAtMs: Int64
+}
+
 struct IPCCommand: Codable {
-    var cmd: String // "ping" | "status" | "toggle" | "start" | "stop" | "cancel" | "demo" | "quit"
+    var cmd: String // "ping" | "status" | "toggle" | "start" | "stop" | "cancel" | "reset_position" | "demo" | "quit"
     var performPasteInHelper: Bool?
     var config: SessionConfig?
     var demoText: String?
@@ -61,19 +68,12 @@ enum AppPaths {
     private static var customBaseDir: URL?
     private static var customSocketPath: String?
 
-    static func configureFromArguments(_ args: [String] = CommandLine.arguments) {
-        var idx = 1
-        while idx < args.count {
-            let arg = args[idx]
-            if arg == "--support-dir", idx + 1 < args.count {
-                customBaseDir = URL(fileURLWithPath: args[idx + 1], isDirectory: true)
-                idx += 2
-            } else if arg == "--socket-path", idx + 1 < args.count {
-                customSocketPath = args[idx + 1]
-                idx += 2
-            } else {
-                idx += 1
-            }
+    static func configure(supportDir: String, socketPath: String) {
+        if !supportDir.isEmpty {
+            customBaseDir = URL(fileURLWithPath: supportDir, isDirectory: true)
+        }
+        if !socketPath.isEmpty {
+            customSocketPath = socketPath
         }
     }
 
@@ -92,8 +92,20 @@ enum AppPaths {
         return baseDir.appendingPathComponent("ctl.sock").path
     }
 
+    static var workerLockURL: URL {
+        baseDir.appendingPathComponent("worker.lock")
+    }
+
     static var historyURL: URL {
         baseDir.appendingPathComponent("history.json")
+    }
+
+    static var historyLockURL: URL {
+        baseDir.appendingPathComponent("history.json.lock")
+    }
+
+    static var pendingPasteURL: URL {
+        baseDir.appendingPathComponent("pending-paste.json")
     }
 
     static var logURL: URL {
@@ -103,6 +115,31 @@ enum AppPaths {
     static func ensureBaseDir() {
         try? FileManager.default.createDirectory(at: baseDir, withIntermediateDirectories: true)
     }
+}
+
+func runOnMainRunLoop(_ block: @escaping () -> Void) {
+    if Thread.isMainThread {
+        block()
+        return
+    }
+    let rl = CFRunLoopGetMain()
+    CFRunLoopPerformBlock(rl, CFRunLoopMode.commonModes.rawValue, block)
+    CFRunLoopWakeUp(rl)
+}
+
+@discardableResult
+func scheduleOnMainRunLoop(after seconds: TimeInterval, _ block: @escaping () -> Void) -> Timer {
+    let timer = Timer(timeInterval: seconds, repeats: false) { _ in
+        block()
+    }
+    if Thread.isMainThread {
+        RunLoop.main.add(timer, forMode: .common)
+    } else {
+        runOnMainRunLoop {
+            RunLoop.main.add(timer, forMode: .common)
+        }
+    }
+    return timer
 }
 
 func logHelper(_ message: String) {
@@ -134,8 +171,65 @@ func logHelper(_ message: String) {
     }
 }
 
+enum CrossProcessFileLock {
+    private static let staleThresholdMs: Int64 = 10_000
+
+    static func withLock<T>(lockURL: URL, body: () throws -> T) rethrows -> T {
+        AppPaths.ensureBaseDir()
+        let path = lockURL.path
+        var acquired = false
+
+        for _ in 0..<120 {
+            let fd = open(path, O_CREAT | O_EXCL | O_WRONLY, S_IRUSR | S_IWUSR)
+            if fd >= 0 {
+                let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+                let stamp = "\(getpid()):\(nowMs)"
+                stamp.withCString { ptr in
+                    _ = write(fd, ptr, strlen(ptr))
+                }
+                close(fd)
+                acquired = true
+                break
+            }
+
+            if errno == EEXIST {
+                cleanStaleLockIfNeeded(at: lockURL)
+            }
+            usleep(15_000) // 15ms retry
+        }
+
+        defer {
+            if acquired {
+                unlink(path)
+            }
+        }
+
+        return try body()
+    }
+
+    private static func cleanStaleLockIfNeeded(at lockURL: URL) {
+        guard let content = try? String(contentsOf: lockURL, encoding: .utf8) else {
+            return
+        }
+        let parts = content.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: ":")
+        let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+
+        if parts.count == 2,
+           let pid = Int32(parts[0]),
+           let createdMs = Int64(parts[1]) {
+            let processAlive = (kill(pid, 0) == 0 || errno == EPERM)
+            if !processAlive || (nowMs - createdMs > staleThresholdMs) {
+                unlink(lockURL.path)
+            }
+        } else if let attrs = try? FileManager.default.attributesOfItem(atPath: lockURL.path),
+                  let modDate = attrs[.modificationDate] as? Date,
+                  Date().timeIntervalSince(modDate) > 10 {
+            unlink(lockURL.path)
+        }
+    }
+}
+
 enum HistoryStore {
-    private static let lock = NSLock()
     private static let maxEntries = 300
 
     static func append(
@@ -145,46 +239,54 @@ enum HistoryStore {
         cleanupStyle: String,
         languageCode: String
     ) -> DictationHistoryItem {
-        lock.lock()
-        defer { lock.unlock() }
+        return CrossProcessFileLock.withLock(lockURL: AppPaths.historyLockURL) {
+            AppPaths.ensureBaseDir()
+            var items = loadAllUnsafe()
 
-        AppPaths.ensureBaseDir()
-        var items = loadAllUnsafe()
+            let trimmedClean = cleanText.trimmingCharacters(in: .whitespacesAndNewlines)
+            let trimmedRaw = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
+            let words = trimmedClean.split(whereSeparator: { $0.isWhitespace || $0.isNewline }).count
 
-        let trimmedClean = cleanText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let trimmedRaw = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let words = trimmedClean.split(whereSeparator: { $0.isWhitespace || $0.isNewline }).count
+            let entry = DictationHistoryItem(
+                id: UUID().uuidString,
+                createdAt: ISO8601DateFormatter().string(from: Date()),
+                durationMs: max(durationMs, 0),
+                cleanText: trimmedClean,
+                rawText: trimmedRaw.isEmpty ? trimmedClean : trimmedRaw,
+                cleanupStyle: cleanupStyle,
+                languageCode: languageCode,
+                wordCount: words
+            )
 
-        let entry = DictationHistoryItem(
-            id: UUID().uuidString,
-            createdAt: ISO8601DateFormatter().string(from: Date()),
-            durationMs: max(durationMs, 0),
-            cleanText: trimmedClean,
-            rawText: trimmedRaw.isEmpty ? trimmedClean : trimmedRaw,
-            cleanupStyle: cleanupStyle,
-            languageCode: languageCode,
-            wordCount: words
-        )
+            items.insert(entry, at: 0)
+            if items.count > maxEntries {
+                items = Array(items.prefix(maxEntries))
+            }
 
-        items.insert(entry, at: 0)
-        if items.count > maxEntries {
-            items = Array(items.prefix(maxEntries))
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted]
+            if let data = try? encoder.encode(items) {
+                try? data.write(to: AppPaths.historyURL, options: .atomic)
+                chmod(AppPaths.historyURL.path, 0o600)
+            }
+            return entry
         }
-
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted]
-        if let data = try? encoder.encode(items) {
-            try? data.write(to: AppPaths.historyURL, options: .atomic)
-            chmod(AppPaths.historyURL.path, 0o600)
-        }
-        return entry
     }
 
     private static func loadAllUnsafe() -> [DictationHistoryItem] {
-        guard let data = try? Data(contentsOf: AppPaths.historyURL) else {
+        guard FileManager.default.fileExists(atPath: AppPaths.historyURL.path),
+              let data = try? Data(contentsOf: AppPaths.historyURL),
+              !data.isEmpty
+        else {
             return []
         }
-        return (try? JSONDecoder().decode([DictationHistoryItem].self, from: data)) ?? []
+        if let decoded = try? JSONDecoder().decode([DictationHistoryItem].self, from: data) {
+            return decoded
+        }
+        let backupURL = AppPaths.baseDir.appendingPathComponent("history.corrupt.json")
+        try? FileManager.default.removeItem(at: backupURL)
+        try? FileManager.default.copyItem(at: AppPaths.historyURL, to: backupURL)
+        return []
     }
 }
 
