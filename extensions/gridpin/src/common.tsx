@@ -22,7 +22,7 @@ import {
 export type Setup =
   | { kind: "loading" }
   | { kind: "no-program" }
-  | { kind: "error"; message: string }
+  | { kind: "error"; message: string; retry: () => void }
   | { kind: "no-sheet"; sheets: Sheet[] }
   | { kind: "ready"; bin: string; env: NodeJS.ProcessEnv; sheets: Sheet[]; sheet: Sheet };
 
@@ -32,12 +32,12 @@ export function useSetup(): { setup: Setup; setCountry: (code: string) => void }
   const bin = findGridpin(prefs.gridpinPath);
   const env = environment(prefs.sheetsFolder);
   // The folder is a dependency too: a new Sheets Folder in the preferences lists the sheets again.
-  const { data, error, isLoading } = usePromise(
+  const { data, error, isLoading, revalidate } = usePromise(
     async (b?: string, folder?: string) => (b ? listSheets(b, environment(folder)) : undefined),
     [bin, prefs.sheetsFolder],
   );
   if (!bin) return { setup: { kind: "no-program" }, setCountry };
-  if (error) return { setup: { kind: "error", message: error.message }, setCountry };
+  if (error) return { setup: { kind: "error", message: error.message, retry: revalidate }, setCountry };
   if (isLoading || !data) return { setup: { kind: "loading" }, setCountry };
   const sheet = pickSheet(data, chosen, prefs.country);
   if (!sheet) return { setup: { kind: "no-sheet", sheets: data }, setCountry };
@@ -91,7 +91,19 @@ export function SetupView({ setup }: { setup: Setup }) {
         />
       );
     case "error":
-      return <List.EmptyView icon={Icon.Warning} title="GridPin did not answer" description={setup.message} />;
+      return (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="GridPin did not answer"
+          description={setup.message}
+          actions={
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={setup.retry} />
+              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+            </ActionPanel>
+          }
+        />
+      );
     case "no-sheet":
       return null; // a list of the sheets to download, drawn by NoSheetItems
     default:
