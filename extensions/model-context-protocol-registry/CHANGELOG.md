@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Multi Drive MCP Server] - {PR_MERGE_DATE}
+
+- Add Multi Drive, Lumman's hosted server for a person's Google Drive, OneDrive and Dropbox accounts: Streamable HTTP at https://drive.lumman.co/mcp with OAuth 2.1 sign-in, connected over HTTP in Raycast.
+
 ## [Add Domandata MCP Server] - 2026-12-16
 
 - Add Domandata to the official registry: build, preview, deploy and export academic research surveys, including survey experiments, conjoint and MaxDiff, Flow logic, quotas and translations. 36 tools. Hosted Streamable HTTP server at https://www.domandata.net/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in, and a free account works.
