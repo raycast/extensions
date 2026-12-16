@@ -576,7 +576,7 @@ export async function loadAgents(
   orcaPath: string,
   exec: (path: string, args: string[]) => Promise<{ stdout: string }>,
 ): Promise<AgentRow[]> {
-  const [terminals, worktrees] = await Promise.all([
+  const requests = [
     run<{ terminals: OrcaTerminal[] }>(
       orcaPath,
       ["terminal", "list", "--limit", "100", "--json"],
@@ -587,7 +587,14 @@ export async function loadAgents(
       ["worktree", "ps", "--json"],
       exec,
     ),
-  ]);
+  ] as const;
+  const [terminals, worktrees] = await Promise.all(requests).catch(
+    async (error: unknown) => {
+      // A background command can unload as soon as it returns. Let the other CLI call finish first.
+      await Promise.allSettled(requests);
+      throw error;
+    },
+  );
 
   return mergeAgents(terminals?.terminals ?? [], worktrees?.worktrees ?? []);
 }

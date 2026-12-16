@@ -1,4 +1,4 @@
-import { Action } from '@raycast/api';
+import { Action, Keyboard } from '@raycast/api';
 
 import { BoardGame } from '../models';
 
@@ -10,7 +10,7 @@ export default function UrlActions({ item }: UrlActionsProps) {
   return (
     <>
       <Action.OpenInBrowser url={item.url} />
-      <Action.CopyToClipboard content={item.url} shortcut={{ modifiers: ['cmd', 'shift'], key: 'c' }} />
+      <Action.CopyToClipboard content={item.url} shortcut={Keyboard.Shortcut.Common.Copy} />
     </>
   );
 }

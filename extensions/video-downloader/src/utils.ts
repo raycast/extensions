@@ -6,6 +6,9 @@ import { existsSync } from "fs";
 import { execSync } from "child_process";
 import { homedir } from "os";
 import { delimiter, dirname } from "path";
+import { isOutdatedYtdlpError } from "./lib/doctor.js";
+import { fetchPageHtml, isNoVideoOnPage, parseDumpedPage, type VideoInfoSources } from "./lib/embedded-video.js";
+import { execa } from "execa";
 
 export const isWindows = process.platform === "win32";
 export const isMac = process.platform === "darwin";
@@ -48,6 +51,8 @@ export type FriendlyError = {
   // (rate limits, network) are retryable; "unsupported site" / "unavailable"
   // are not, so the UI can hide a misleading "Try Again".
   retryable: boolean;
+  // A newer yt-dlp is the likely fix, so the UI should lead with Update Libraries.
+  needsUpdate?: boolean;
 };
 
 // Turn a raw yt-dlp/execa failure into a human-readable title + message and a
@@ -67,10 +72,36 @@ export function describeYtdlpError(error: unknown): FriendlyError {
 
   const lower = errorLine.toLowerCase();
 
+  // When YouTube changes its player, an outdated yt-dlp (or one with no
+  // JavaScript runtime) drops every format, and the ERROR line ("Requested
+  // format is not available") reads like a problem with the video. The WARNING
+  // lines before it name the cause. Only a no-formats ERROR qualifies, so this
+  // never hides the categories below.
+  if (isOutdatedYtdlpError(stderr)) {
+    return {
+      title: "yt-dlp Needs an Update",
+      message:
+        "yt-dlp couldn't read this video's formats. Updating it usually fixes this, and Update Libraries also checks the rest of your setup.",
+      retryable: true,
+      needsUpdate: true,
+    };
+  }
+
   if (lower.includes("is not a valid url")) {
     return {
       title: "Not a Video Link",
       message: "Paste the link to a video page, starting with https://.",
+      retryable: false,
+    };
+  }
+  // yt-dlp read the page with its generic extractor and found no video, and
+  // none of the streams embedded in the page worked either (see loadVideoInfo).
+  // yt-dlp says "Unsupported URL" for most such pages, which reads as a
+  // problem with the site rather than with the page.
+  if (isNoVideoOnPage(stderr)) {
+    return {
+      title: "No Video Found",
+      message: "Video Downloader couldn't find a video it can download on this page.",
       retryable: false,
     };
   }
@@ -605,4 +636,56 @@ export function sanitizeVideoTitle(name: string): string {
   }
 
   return safe.trim() || "untitled";
+}
+
+// Runs yt-dlp --dump-json for loadVideoInfo, logging each run when given a log.
+export function ytdlpDumpJson(
+  ytdlPath: string,
+  log?: (message: string, ...data: unknown[]) => void,
+): VideoInfoSources["dumpJson"] {
+  return async (target, referer) => {
+    const args = [
+      ...getCommonArgs({ throttle: true }),
+      "--no-playlist",
+      "--dump-json",
+      "--format-sort=res,ext,tbr",
+      ...(referer ? ["--referer", referer] : []),
+      target,
+    ];
+    log?.("Fetching video info", { ytdlPath, args });
+    const result = await execa(ytdlPath, args, { env: getYtdlpEnv(ytdlPath) });
+    if (result.stderr) log?.(result.stderr);
+    return result.stdout;
+  };
+}
+
+// Reads a page for the embedded-video search through yt-dlp, so it goes out
+// with the same cookies, IPv4 and network settings as the video lookup.
+// --no-quiet keeps a yt-dlp config with -q, -j or --print from hiding the dump,
+// and a config with -o - moves it to stderr. Without a whole dump, the page is
+// fetched directly, logged out.
+export function ytdlpFetchPage(
+  ytdlPath: string,
+  log?: (message: string, ...data: unknown[]) => void,
+): VideoInfoSources["fetchHtml"] {
+  return async (url) => {
+    const args = [
+      ...getCommonArgs(),
+      "--no-quiet",
+      "--use-extractors",
+      "generic",
+      "--dump-pages",
+      "--skip-download",
+      "--no-playlist",
+      "--no-warnings",
+      url,
+    ];
+    log?.("No video found by yt-dlp; reading the page for an embedded one", { url });
+    const result = await execa(ytdlPath, args, { env: getYtdlpEnv(ytdlPath), reject: false, timeout: 60_000 });
+    const page =
+      result.isMaxBuffer || result.timedOut ? undefined : parseDumpedPage(`${result.stdout}\n${result.stderr}`);
+    if (page) return page;
+    log?.("yt-dlp returned no page; fetching it directly", { exitCode: result.exitCode, timedOut: result.timedOut });
+    return fetchPageHtml(url);
+  };
 }

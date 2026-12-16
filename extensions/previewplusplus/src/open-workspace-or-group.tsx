@@ -6,7 +6,11 @@ import {
   PreviewErrorState,
   WorkspaceListItem,
 } from "./components/PreviewItems";
-import { usePreviewState } from "./lib/previewPlusPlus";
+import {
+  filterGroups,
+  filterWorkspaces,
+  usePreviewState,
+} from "./lib/previewPlusPlus";
 
 type KindFilter = "all" | "workspaces" | "groups";
 
@@ -14,6 +18,7 @@ export default function OpenWorkspaceOrGroupCommand() {
   const { state, isLoading, error, revalidate, permissionView } =
     usePreviewState();
   const [filter, setFilter] = useState<KindFilter>("all");
+  const [searchText, setSearchText] = useState("");
 
   if (permissionView) {
     return permissionView;
@@ -21,13 +26,21 @@ export default function OpenWorkspaceOrGroupCommand() {
 
   const showWorkspaces = filter === "all" || filter === "workspaces";
   const showGroups = filter === "all" || filter === "groups";
+  const filteredWorkspaces = showWorkspaces
+    ? filterWorkspaces(state.workspaces, searchText)
+    : [];
+  const filteredGroups = showGroups
+    ? filterGroups(state.groups, searchText)
+    : [];
   const hasVisibleItems =
-    (showWorkspaces && state.workspaces.length > 0) ||
-    (showGroups && state.groups.length > 0);
+    filteredWorkspaces.length > 0 || filteredGroups.length > 0;
 
   return (
     <List
       isLoading={isLoading}
+      filtering={false}
+      searchText={searchText}
+      onSearchTextChange={setSearchText}
       searchBarPlaceholder="Search Preview++ workspaces and groups..."
       searchBarAccessory={
         <List.Dropdown
@@ -41,18 +54,21 @@ export default function OpenWorkspaceOrGroupCommand() {
         </List.Dropdown>
       }
     >
-      {error && !hasVisibleItems && !isLoading ? (
+      {error &&
+      state.workspaces.length === 0 &&
+      state.groups.length === 0 &&
+      !isLoading ? (
         <PreviewErrorState error={error} onRetry={revalidate} />
       ) : !hasVisibleItems && !isLoading ? (
         <PreviewEmptyState dbExists={state.dbExists} />
       ) : (
         <>
-          {showWorkspaces && state.workspaces.length > 0 ? (
+          {filteredWorkspaces.length > 0 ? (
             <List.Section
               title="Workspaces"
-              subtitle={`${state.workspaces.length}`}
+              subtitle={`${filteredWorkspaces.length}`}
             >
-              {state.workspaces.map((ws) => (
+              {filteredWorkspaces.map((ws) => (
                 <WorkspaceListItem
                   key={ws.id}
                   workspace={ws}
@@ -64,9 +80,9 @@ export default function OpenWorkspaceOrGroupCommand() {
             </List.Section>
           ) : null}
 
-          {showGroups && state.groups.length > 0 ? (
-            <List.Section title="Groups" subtitle={`${state.groups.length}`}>
-              {state.groups.map((group) => (
+          {filteredGroups.length > 0 ? (
+            <List.Section title="Groups" subtitle={`${filteredGroups.length}`}>
+              {filteredGroups.map((group) => (
                 <GroupListItem
                   key={group.id}
                   group={group}

@@ -5,10 +5,17 @@
   "description": "Search BoardGameGeek for board games and view details like player count, average play time and description.",
   "icon": "extension-icon.png",
   "author": "graham_hall",
+  "contributors": [
+    "radouane-tamouss"
+  ],
   "categories": [
     "Fun"
   ],
   "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
   "commands": [
     {
       "name": "index",
@@ -20,17 +27,17 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.86.0",
-    "@raycast/utils": "^1.17.0",
+    "@raycast/api": "^2.16.1",
+    "@raycast/utils": "^2.3.3",
     "xml-js": "^1.6.11"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^1.0.11",
-    "@types/node": "20.8.10",
-    "@types/react": "18.3.3",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.3",
     "eslint": "^8.57.0",
     "prettier": "^3.3.3",
-    "typescript": "^5.4.5"
+    "typescript": "^5.9.3"
   },
   "scripts": {
     "build": "ray build",

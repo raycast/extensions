@@ -21,9 +21,8 @@ import {
   mergeLinks,
   readHyperduckHistory,
 } from "./hyperduck";
+import { ARCHIVE_KEY, HIDDEN_KEY, loadArchive, loadHidden } from "./storage";
 
-const ARCHIVE_KEY = "archive";
-const HIDDEN_KEY = "hidden";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Every read-modify-write of the saved list goes through this queue, so changes never overwrite each other. */
@@ -34,32 +33,6 @@ interface LoadResult {
   links: HyperduckLink[];
   /** Ids still present in Hyperduck's own history. The rest exist only in this extension's archive. */
   liveIds: Set<string>;
-}
-
-async function readJsonArray(key: string): Promise<unknown[]> {
-  const raw = await LocalStorage.getItem<string>(key);
-  if (!raw) return [];
-  try {
-    const value = JSON.parse(raw);
-    return Array.isArray(value) ? value : [];
-  } catch {
-    return [];
-  }
-}
-
-async function loadArchive(): Promise<HyperduckLink[]> {
-  return (await readJsonArray(ARCHIVE_KEY))
-    .map((item) => {
-      const link = item as Partial<HyperduckLink>;
-      return typeof link.id === "string" && typeof link.url === "string" && typeof link.date === "number"
-        ? { id: link.id, url: link.url, date: link.date }
-        : undefined;
-    })
-    .filter((link): link is HyperduckLink => link !== undefined);
-}
-
-async function loadHidden(): Promise<string[]> {
-  return (await readJsonArray(HIDDEN_KEY)).filter((id): id is string => typeof id === "string");
 }
 
 async function load(): Promise<LoadResult> {
