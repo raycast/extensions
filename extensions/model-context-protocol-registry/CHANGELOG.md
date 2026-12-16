@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Update Corsair Description] - 2026-12-16
+
+- Corsair's entry now counts 1,000+ apps and no longer lists routines or built-in to-dos, files and memory, which Corsair no longer offers to every account.
+
 ## [Add GoVisit Tools] - 2026-12-16
 
 - Add GoVisit Tools to the community registry for read-only travel discovery, published destination and place content, and availability where supported. Hosted Streamable HTTP endpoint at https://govisit.ai/mcp with no sign-in or API key; connects directly in Raycast, with an `mcp-remote` fallback for other clients.
