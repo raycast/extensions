@@ -10,14 +10,28 @@ export default function DevServersWidget() {
   const empty = !data
     ? emptyFor(error)
     : { title: "No dev servers running", subtitle: "Projects with a port open show here" };
-  // An idle server belongs to the project whose folder it runs in: matched by path, then by name.
+  const allProjects = data?.projects ?? [];
   const idleServers = data?.idle_servers ?? [];
-  const idleFor = (p: { path: string; name: string }) =>
-    idleServers.find((s) => s.path === p.path) ?? idleServers.find((s) => s.project === p.name);
-  const projects = (data?.projects ?? [])
+  const nameCounts = new Map<string, number>();
+  for (const { name } of allProjects) nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1);
+
+  // Some Vitals responses put the project directory in the project field.
+  // Use a name only when the record has no path and the name is unambiguous.
+  const idlePath = (server: (typeof idleServers)[number]) =>
+    server.project?.startsWith("/") || server.project?.startsWith("~/") ? server.project : server.path;
+  const projects = allProjects
     .filter((p) => p.ports?.length)
+    .map((project) => ({
+      project,
+      idle:
+        idleServers.find((server) => idlePath(server) === project.path) ??
+        (project.name && nameCounts.get(project.name) === 1
+          ? idleServers.find((server) => !idlePath(server) && server.project === project.name)
+          : undefined),
+    }))
     .sort(
-      (a, b) => Number(Boolean(idleFor(b))) - Number(Boolean(idleFor(a))) || (b.memory_mb ?? 0) - (a.memory_mb ?? 0),
+      (a, b) =>
+        Number(Boolean(b.idle)) - Number(Boolean(a.idle)) || (b.project.memory_mb ?? 0) - (a.project.memory_mb ?? 0),
     )
     .slice(0, 12);
   const command = () => launchCommand({ name: "dev-servers", type: LaunchType.UserInitiated });
@@ -33,8 +47,7 @@ export default function DevServersWidget() {
       }
     >
       <Widget.EmptyState title={empty?.title ?? "No dev servers running"} subtitle={empty?.subtitle} />
-      {projects.map((p) => {
-        const quiet = idleFor(p);
+      {projects.map(({ project: p, idle: quiet }) => {
         const port = p.ports?.[0];
         return (
           <Widget.List.Item
