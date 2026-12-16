@@ -1,6 +1,6 @@
 # Todoist Changelog
 
-## [Today for Todoist Improvements] - {PR_MERGE_DATE}
+## [Today for Todoist Improvements] - 2026-12-16
 
 - Filter tasks by schedule, priority, or project. Show project names and choose a primary action for the card.
 - Complete tasks, copy titles, and start new tasks from Root Search.
