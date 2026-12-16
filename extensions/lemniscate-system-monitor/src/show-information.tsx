@@ -1,5 +1,5 @@
 import { List, ActionPanel, Action, Alert, confirmAlert, showToast, Toast, environment } from "@raycast/api";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import si from "systeminformation";
 import { groupByApp, killAll, type App } from "./apps";
 import { getUsage } from "./usage";
@@ -11,7 +11,7 @@ export default function Command() {
   const [apps, setApps] = useState<App[]>();
   const [searchText, setSearchText] = useState("");
   const latestApps = useRef<App[]>([]);
-  const windowsReader = useRef<ReturnType<typeof createWindowsProcessReader>>(undefined);
+  const [readWindowsProcesses] = useState(createWindowsProcessReader);
 
   usePolling(async () => {
     try {
@@ -37,21 +37,12 @@ export default function Command() {
     }
   }, 2000);
 
-  useEffect(
-    () => () => {
-      windowsReader.current?.stop();
-      windowsReader.current = undefined;
-    },
-    [],
-  );
-
   async function readProcesses(): Promise<Proc[]> {
     if (process.platform !== "win32") {
       const { list } = await si.processes();
       return list.map(({ pid, parentPid, name, cpu, mem }) => ({ pid, parentPid, started: 0, name, cpu, mem }));
     }
-    windowsReader.current ??= createWindowsProcessReader();
-    return windowsReader.current.read();
+    return readWindowsProcesses();
   }
 
   async function killApp({ pid, started, name, description, pids }: App) {

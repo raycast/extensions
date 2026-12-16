@@ -56,7 +56,7 @@ A Raycast extension for monitoring system performance on macOS and Windows. Get 
 
 ### Prerequisites
 
-- Node.js (v22.22.2 or higher)
+- Node.js (v18 or higher recommended)
 - npm or yarn
 - Raycast installed on your system
 
@@ -82,13 +82,6 @@ npm run fix-lint
 lemniscate-monitor/
 ├── src/
 │   ├── show-information.tsx    # Main command implementation
-│   ├── apps.ts                 # Groups processes by app
-│   ├── usage.ts                # CPU and memory readings
-│   ├── use-polling.ts          # Repeats a reading while the view is open
-│   ├── windows-processes.ts    # Process list on Windows
-│   └── widgets/
-│       └── system-usage.tsx    # System Usage widget
-├── test/                      # npm test
 ├── package.json               # Project configuration
 ├── tsconfig.json             # TypeScript configuration
 ├── eslint.config.js          # ESLint configuration
