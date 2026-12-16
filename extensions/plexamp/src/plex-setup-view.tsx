@@ -461,7 +461,7 @@ export function PlexSetupView(props: PlexSetupViewProps) {
           stopped = true;
           clearInterval(interval);
           const result = await completePinSignIn(authPin, authToken, epochAtStart);
-          if (result === "saved" && !unmounted) {
+          if (result === "saved" && isMountedRef.current && authEpochRef.current === epochAtStart) {
             await reload();
           }
         })
@@ -508,7 +508,9 @@ export function PlexSetupView(props: PlexSetupViewProps) {
       title: "Starting Plex sign-in...",
     });
 
+    const previousPin = authPinRef.current;
     const epochAtStart = ++authEpochRef.current;
+    let pinActivated = false;
 
     try {
       const pin = await createPlexAuthPin();
@@ -520,6 +522,7 @@ export function PlexSetupView(props: PlexSetupViewProps) {
         return;
       }
       updateAuthPin(pin);
+      pinActivated = true;
       setState((current) => ({
         ...current,
         stage: "waiting-auth",
@@ -529,6 +532,22 @@ export function PlexSetupView(props: PlexSetupViewProps) {
       toast.style = Toast.Style.Success;
       toast.title = "Finish Plex sign-in in your browser";
     } catch (error) {
+      if (!pinActivated && isMountedRef.current && authEpochRef.current === epochAtStart && previousPin) {
+        if (isPendingAuthPinExpired(previousPin)) {
+          await clearPendingAuthPin();
+          if (isMountedRef.current && authEpochRef.current === epochAtStart) {
+            updateAuthPin(undefined);
+            setState((current) => ({
+              ...current,
+              stage: "auth",
+              problem: "The Plex sign-in session expired before it completed. Start the sign-in again.",
+            }));
+          }
+        } else {
+          // Clone to restart the polling effect under the current authEpochRef so checks resume.
+          updateAuthPin({ ...previousPin });
+        }
+      }
       toast.style = Toast.Style.Failure;
       toast.title = "Could not start Plex sign-in";
       toast.message = error instanceof Error ? error.message : String(error);
