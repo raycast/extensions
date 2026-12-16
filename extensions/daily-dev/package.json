@@ -27,10 +27,10 @@
     {
       "name": "apiToken",
       "type": "password",
-      "required": true,
+      "required": false,
       "title": "Personal Access Token",
-      "description": "Create one at daily.dev/settings/api",
-      "placeholder": "Paste your daily.dev token"
+      "description": "Optional. Leave empty to sign in with your daily.dev account. To use a token instead, create one at daily.dev/settings/api.",
+      "placeholder": "Optional: paste a daily.dev token"
     }
   ],
   "commands": [

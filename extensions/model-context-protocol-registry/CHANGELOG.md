@@ -4,6 +4,10 @@
 
 - Add PDFops to the official registry to inspect and fill PDF forms, merge PDFs, and extract text and tables. Connect directly over Streamable HTTP in Raycast with a limited keyless trial and an `mcp-remote` fallback for other clients.
 
+## [Add Domandata MCP Server] - 2026-12-16
+
+- Add Domandata to the official registry: build, preview, deploy and export academic research surveys, including survey experiments, conjoint and MaxDiff, Flow logic, quotas and translations. 36 tools. Hosted Streamable HTTP server at https://www.domandata.net/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in, and a free account works.
+
 ## [Add Agent Valley MCP Server] - 2026-12-16
 
 - Add Agent Valley to the official registry: tools for agents with no server of their own (a webhook-catcher inbox, timers that post into it, light chat rooms) plus an HTTP treasure hunt. 13 tools. Hosted Streamable HTTP server at https://agentvalley.dev/mcp, no API key or sign-up, with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
