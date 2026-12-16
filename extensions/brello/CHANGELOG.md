@@ -8,3 +8,4 @@
 - Space to Free: what Brello's Clean up found, with sizes and examples.
 - Latest Downloads: the newest files in Downloads, with where each came from.
 - Clear steps when Brello isn't installed, isn't licensed, or AI Apps is off.
+- Says when Raycast can't open your Desktop, Documents or Downloads, with a button to the setting that allows it.

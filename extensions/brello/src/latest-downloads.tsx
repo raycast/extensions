@@ -3,6 +3,7 @@ import { useCachedPromise } from "@raycast/utils";
 import { BrelloActions } from "./components/BrelloActions";
 import { FileItem } from "./components/FileItem";
 import { ProblemView } from "./components/ProblemView";
+import { Folder, ShutFoldersSection, shutSentence, useShutFolders } from "./components/ShutFolders";
 import { helper } from "./lib/brello";
 import { FileRow, problemOf, readers } from "./lib/helper";
 
@@ -17,7 +18,10 @@ function source(file: FileRow): string | undefined {
   }
 }
 
+const FOLDERS: Folder[] = ["Downloads"];
+
 export default function LatestDownloads() {
+  const { shut, recheck } = useShutFolders(FOLDERS);
   const { data, error, isLoading, revalidate } = useCachedPromise(() => readers.downloads(helper()), [], {
     keepPreviousData: true,
   });
@@ -26,7 +30,14 @@ export default function LatestDownloads() {
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Filter your latest downloads">
-      {!isLoading && <List.EmptyView icon={Icon.Download} title="Downloads Is Empty" />}
+      {!isLoading && (
+        <List.EmptyView
+          icon={shut.length ? Icon.Lock : Icon.Download}
+          title={shut.length ? "Raycast Can't Open Your Downloads" : "Downloads Is Empty"}
+          description={shutSentence(shut)}
+        />
+      )}
+      <ShutFoldersSection shut={shut} recheck={recheck} />
       <List.Section title="Newest First">
         {(data ?? []).map((file) => (
           <FileItem

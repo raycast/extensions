@@ -3,10 +3,14 @@ import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
 import { FileItem } from "./components/FileItem";
 import { ProblemView } from "./components/ProblemView";
+import { Folder, ShutFoldersSection, shutSentence, useShutFolders } from "./components/ShutFolders";
 import { helper } from "./lib/brello";
 import { problemOf, readers } from "./lib/helper";
 
+const FOLDERS: Folder[] = ["Desktop", "Documents", "Downloads"];
+
 export default function SearchFiles() {
+  const { shut, recheck } = useShutFolders(FOLDERS);
   const [query, setQuery] = useState("");
   const words = query.trim();
   const { data, error, isLoading, revalidate } = useCachedPromise(
@@ -36,16 +40,23 @@ export default function SearchFiles() {
           description={'Try "invoices", "pdfs from last week", "large videos" or "screenshots from yesterday".'}
         />
       ) : shown === 0 && !isLoading ? (
-        <List.EmptyView icon={Icon.MagnifyingGlass} title={`No Files Match "${words}"`} description={data?.note} />
+        <List.EmptyView
+          icon={Icon.MagnifyingGlass}
+          title={`No Files Match "${words}"`}
+          description={[data?.note, shutSentence(shut)].filter(Boolean).join(" ") || undefined}
+        />
       ) : (
-        <List.Section
-          title={total > shown ? `The First ${shown} of ${total}` : `${total} ${total === 1 ? "File" : "Files"}`}
-          subtitle={data?.note}
-        >
-          {files.map((file) => (
-            <FileItem key={file.path} file={file} />
-          ))}
-        </List.Section>
+        <>
+          <ShutFoldersSection shut={shut} recheck={recheck} />
+          <List.Section
+            title={total > shown ? `The First ${shown} of ${total}` : `${total} ${total === 1 ? "File" : "Files"}`}
+            subtitle={data?.note}
+          >
+            {files.map((file) => (
+              <FileItem key={file.path} file={file} />
+            ))}
+          </List.Section>
+        </>
       )}
     </List>
   );

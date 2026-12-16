@@ -3,10 +3,14 @@ import { useCachedPromise } from "@raycast/utils";
 import { BrelloActions } from "./components/BrelloActions";
 import { FileItem } from "./components/FileItem";
 import { ProblemView } from "./components/ProblemView";
+import { Folder, ShutFoldersSection, useShutFolders } from "./components/ShutFolders";
 import { helper, size } from "./lib/brello";
 import { problemOf, readers } from "./lib/helper";
 
+const FOLDERS: Folder[] = ["Desktop", "Documents", "Downloads"];
+
 export default function CleanUp() {
+  const { shut, recheck } = useShutFolders(FOLDERS);
   const { data, error, isLoading, revalidate } = useCachedPromise(() => readers.cleanUp(helper()), [], {
     keepPreviousData: true,
   });
@@ -41,6 +45,7 @@ export default function CleanUp() {
           />
         </List.Section>
       )}
+      <ShutFoldersSection shut={shut} recheck={recheck} />
       {findings.map((finding) => (
         <List.Section
           key={finding.list}
