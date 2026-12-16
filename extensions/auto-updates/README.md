@@ -1,5 +1,3 @@
-<img src="assets/logo.png" width="64" height="64" alt="">
-
 # Auto Updates
 
 A Raycast extension that finds and installs app updates, inspired by [Latest](https://github.com/mangerlahn/latest).
@@ -29,11 +27,3 @@ macOS may ask to let Raycast manage other apps. Allow it in System Settings, Pri
 
 - Apps without a recognizable updater, such as Chrome.
 - Updates that ship as `.pkg` installers. The extension opens the app instead.
-
-## Development
-
-```sh
-npm install
-npm run dev
-npm test
-```

@@ -1,23 +1,18 @@
 import { createHash, createPublicKey, verify } from "node:crypto";
-import { createReadStream, createWriteStream, existsSync, renameSync } from "node:fs";
+import { createReadStream } from "node:fs";
 import { mkdir, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, dirname, join } from "node:path";
-import { Readable } from "node:stream";
+import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
+import { stageApp, swapInStagedApp, whileClaimed } from "./app-swap";
+import { download } from "./download";
 import { readInstalledApp } from "./installed-apps";
 import { whileQuit } from "./running-apps";
 import { run } from "./system";
-import { BundlePackage, InstalledApp } from "./types";
+import { BundlePackage, InstalledApp, InstallOutcome, WhenRunning } from "./types";
 import { isNewer } from "./versions";
 
 const ED25519_SPKI_PREFIX = Buffer.from("302a300506032b6570032100", "hex");
-
-async function download(url: string, destination: string): Promise<void> {
-  const response = await fetch(url, { headers: { "User-Agent": "raycast-auto-updates" } });
-  if (!response.ok || !response.body) throw new Error(`Download failed with status ${response.status}`);
-  await pipeline(Readable.fromWeb(response.body), createWriteStream(destination));
-}
 
 export async function verifyIntegrity(file: string, integrity: BundlePackage["integrity"]): Promise<void> {
   if (integrity.kind === "sha512") {
@@ -89,30 +84,15 @@ async function verifySameDeveloper(installed: InstalledApp, replacement: Install
   }
 }
 
-function verifyUpgrade(installed: InstalledApp, replacement: InstalledApp): void {
-  if (isNewer(replacement.build, installed.build) || isNewer(replacement.version, installed.version)) return;
-  throw new Error(`The download contains ${replacement.version}, which is not newer than ${installed.version}`);
+function isUpgrade(installed: InstalledApp, replacement: InstalledApp): boolean {
+  return isNewer(replacement.build, installed.build) || isNewer(replacement.version, installed.version);
 }
 
-async function swap(installedPath: string, replacementPath: string): Promise<void> {
-  const folder = dirname(installedPath);
-  const staged = join(folder, `.${basename(installedPath)}.staged`);
-  const previous = join(folder, `.${basename(installedPath)}.previous`);
-  await rm(staged, { recursive: true, force: true });
-  await rm(previous, { recursive: true, force: true });
-  try {
-    await run("/usr/bin/ditto", [replacementPath, staged]);
-    renameSync(installedPath, previous);
-    renameSync(staged, installedPath);
-  } catch (error) {
-    if (!existsSync(installedPath) && existsSync(previous)) renameSync(previous, installedPath);
-    await rm(staged, { recursive: true, force: true });
-    throw error;
-  }
-  await rm(previous, { recursive: true, force: true });
-}
-
-export async function installBundle(installed: InstalledApp, source: BundlePackage): Promise<void> {
+export async function installBundle(
+  installed: InstalledApp,
+  source: BundlePackage,
+  whenRunning: WhenRunning,
+): Promise<InstallOutcome> {
   const workspace = await mkdtemp(join(tmpdir(), "raycast-auto-updates-"));
   try {
     const archive = join(workspace, `download.${source.format}`);
@@ -122,9 +102,16 @@ export async function installBundle(installed: InstalledApp, source: BundlePacka
     await extract(archive, source.format, extracted);
     const replacement = await findReplacement(extracted, installed);
     await verifySameDeveloper(installed, replacement);
-    verifyUpgrade(installed, replacement);
+    if (!isUpgrade(installed, replacement)) {
+      throw new Error(`The download contains ${replacement.version}, which is not newer than ${installed.version}`);
+    }
 
-    await whileQuit([installed], () => swap(installed.path, replacement.path));
+    return await whileClaimed(installed.path, async (claim) => {
+      const current = await readInstalledApp(installed.path);
+      if (current && !isUpgrade(current, replacement)) return "installed";
+      await stageApp(replacement.path, claim);
+      return whileQuit([installed], whenRunning, () => swapInStagedApp(installed.path, claim));
+    });
   } finally {
     await rm(workspace, { recursive: true, force: true });
   }

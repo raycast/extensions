@@ -44,4 +44,8 @@ export type CheckFailure = { name: string; message: string };
 
 export type CheckResult = { updates: AvailableUpdate[]; failures: CheckFailure[] };
 
+export type WhenRunning = "quit" | "skip";
+
+export type InstallOutcome = "installed" | "opened" | "skipped";
+
 export type Blocker = "app-store" | "manual" | "running";

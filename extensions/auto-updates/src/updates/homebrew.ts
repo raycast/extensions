@@ -3,7 +3,7 @@ import { dirname } from "node:path";
 import { APPLICATION_FOLDERS, readInstalledApp } from "./installed-apps";
 import { whileQuit } from "./running-apps";
 import { errorMessage, run, runToCompletion } from "./system";
-import { HomebrewUpdate, ReleaseNotes } from "./types";
+import { HomebrewUpdate, InstallOutcome, ReleaseNotes, WhenRunning } from "./types";
 
 type OutdatedPackage = { name: string; installed_versions: string[]; current_version: string; pinned: boolean };
 type Outdated = { formulae: OutdatedPackage[]; casks: OutdatedPackage[] };
@@ -115,9 +115,12 @@ async function upgrade(executable: string, update: HomebrewUpdate): Promise<void
   }
 }
 
-export async function installHomebrewUpdate(update: HomebrewUpdate): Promise<void> {
+export async function installHomebrewUpdate(update: HomebrewUpdate, whenRunning: WhenRunning): Promise<InstallOutcome> {
   if (!BREW) throw new Error("Homebrew is not installed");
   const executable = BREW;
   const apps = (await Promise.all(update.appPaths.map(readInstalledApp))).filter((app) => app !== undefined);
-  await whileQuit(apps, () => upgrade(executable, update));
+  if (apps.length > 0) {
+    await runToCompletion(executable, ["fetch", `--${update.kind}`, update.token], brewEnvironment(executable));
+  }
+  return whileQuit(apps, whenRunning, () => upgrade(executable, update));
 }

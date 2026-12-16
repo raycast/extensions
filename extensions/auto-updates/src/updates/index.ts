@@ -1,12 +1,23 @@
 import { checkAppStore, isAppStoreApp } from "./app-store";
 import { installBundle } from "./bundle-installer";
+import { mapWithLimit } from "./concurrency";
 import { checkElectron, readElectronConfig } from "./electron";
 import { caskAppPaths, checkHomebrew, findInstalledPackages, installHomebrewUpdate } from "./homebrew";
 import { APPLICATION_FOLDERS, findInstalledApps } from "./installed-apps";
 import { isRunning, open } from "./running-apps";
 import { checkSparkle, readSparkleConfig } from "./sparkle";
 import { errorMessage, macOSVersion, run } from "./system";
-import { AvailableUpdate, Blocker, CheckFailure, CheckResult, InstalledApp } from "./types";
+import {
+  AvailableUpdate,
+  Blocker,
+  CheckFailure,
+  CheckResult,
+  InstalledApp,
+  InstallOutcome,
+  WhenRunning,
+} from "./types";
+
+const MAX_PARALLEL_CHECKS = 16;
 
 async function checkApp(app: InstalledApp, systemVersion: string): Promise<AvailableUpdate | undefined> {
   if (isAppStoreApp(app)) return checkAppStore(app, systemVersion);
@@ -27,28 +38,25 @@ export async function checkForUpdates(folders: string[] = APPLICATION_FOLDERS): 
     }
   };
 
-  const [systemVersion, apps, packages] = await Promise.all([
+  const [systemVersion, installed, packages] = await Promise.all([
     macOSVersion(),
     findInstalledApps(folders),
     attempt("Homebrew", findInstalledPackages(), { casks: [], formulae: [] }),
   ]);
+  failures.push(...installed.failures);
   const homebrewPaths = new Set(packages.casks.flatMap(caskAppPaths));
-  const [homebrewUpdates, ...appUpdates] = await Promise.all([
+  const apps = installed.apps.filter((app) => !homebrewPaths.has(app.path));
+  const [homebrewUpdates, appUpdates] = await Promise.all([
     attempt("Homebrew", checkHomebrew(packages), []),
-    ...apps
-      .filter((app) => !homebrewPaths.has(app.path))
-      .map((app) => attempt(app.name, checkApp(app, systemVersion), undefined)),
+    mapWithLimit(apps, MAX_PARALLEL_CHECKS, (app) => attempt(app.name, checkApp(app, systemVersion), undefined)),
   ]);
 
   const updates = [...homebrewUpdates, ...appUpdates.filter((update) => update !== undefined)];
   return { updates: updates.sort((left, right) => left.name.localeCompare(right.name)), failures };
 }
 
-export async function installUpdate(update: AvailableUpdate): Promise<"installed" | "opened"> {
-  if (update.source === "homebrew") {
-    await installHomebrewUpdate(update);
-    return "installed";
-  }
+export async function installUpdate(update: AvailableUpdate, whenRunning: WhenRunning): Promise<InstallOutcome> {
+  if (update.source === "homebrew") return installHomebrewUpdate(update, whenRunning);
   if (update.source === "app-store") {
     await run("/usr/bin/open", [update.storeUrl]);
     return "opened";
@@ -57,8 +65,7 @@ export async function installUpdate(update: AvailableUpdate): Promise<"installed
     await open(update.app.path);
     return "opened";
   }
-  await installBundle(update.app, update.package);
-  return "installed";
+  return installBundle(update.app, update.package, whenRunning);
 }
 
 export async function findBlocker(update: AvailableUpdate): Promise<Blocker | undefined> {

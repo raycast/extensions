@@ -41,16 +41,13 @@
     "@types/react": "19.3.0",
     "eslint": "^9.0.0",
     "prettier": "^3.0.0",
-    "typescript": "^5.9.0",
-    "vitest": "^5.1.2"
+    "typescript": "^5.9.0"
   },
   "scripts": {
     "build": "ray build",
     "dev": "ray develop",
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
-    "test": "vitest run",
-    "typecheck": "tsc --noEmit",
-    "publish": "npx @raycast/api@latest publish"
+    "typecheck": "tsc --noEmit"
   }
 }

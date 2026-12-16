@@ -20,11 +20,12 @@ export async function installUnblocked(
     try {
       if (await findBlocker(update)) {
         run.waiting++;
-      } else {
-        onStart?.(update);
-        await installUpdate(update);
-        run.installed++;
+        continue;
       }
+      onStart?.(update);
+      const outcome = await installUpdate(update, "skip");
+      if (outcome === "installed") run.installed++;
+      else run.waiting++;
     } catch (error) {
       run.failedInstalls.push({ id: update.id, newVersion: update.newVersion, reason: errorMessage(error) });
     }

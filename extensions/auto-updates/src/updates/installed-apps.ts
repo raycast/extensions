@@ -1,12 +1,15 @@
 import { existsSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
+import { mapWithLimit } from "./concurrency";
 import { readInfoPlist } from "./info-plist";
-import { InstalledApp } from "./types";
+import { errorMessage } from "./system";
+import { CheckFailure, InstalledApp } from "./types";
 
 export const APPLICATION_FOLDERS = ["/Applications", join(homedir(), "Applications")];
 
+const MAX_PARALLEL_READS = 16;
 const EXCLUDED_FOLDERS = new Set(["Setapp"]);
 
 export async function readInstalledApp(appPath: string): Promise<InstalledApp | undefined> {
@@ -16,7 +19,7 @@ export async function readInstalledApp(appPath: string): Promise<InstalledApp | 
   const build = info.get("CFBundleVersion");
   const version = info.get("CFBundleShortVersionString") ?? build;
   if (!bundleId || !version) return undefined;
-  const name = appPath.slice(appPath.lastIndexOf("/") + 1, -".app".length);
+  const name = basename(appPath, ".app");
   return { name, path: appPath, bundleId, version, build: build ?? version };
 }
 
@@ -35,8 +38,18 @@ async function findAppPaths(folder: string, depth: number): Promise<string[]> {
   return nested.flat();
 }
 
-export async function findInstalledApps(folders: string[]): Promise<InstalledApp[]> {
+export async function findInstalledApps(
+  folders: string[],
+): Promise<{ apps: InstalledApp[]; failures: CheckFailure[] }> {
   const paths = (await Promise.all(folders.map((folder) => findAppPaths(folder, 2)))).flat();
-  const apps = await Promise.all(paths.map(readInstalledApp));
-  return apps.filter((app) => app !== undefined);
+  const failures: CheckFailure[] = [];
+  const apps = await mapWithLimit(paths, MAX_PARALLEL_READS, async (path) => {
+    try {
+      return await readInstalledApp(path);
+    } catch (error) {
+      failures.push({ name: basename(path, ".app"), message: errorMessage(error) });
+      return undefined;
+    }
+  });
+  return { apps: apps.filter((app) => app !== undefined), failures };
 }

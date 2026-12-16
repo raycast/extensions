@@ -18,7 +18,7 @@ import { ReleaseNotesAction } from "./release-notes";
 import { checkForUpdates, findBlocker, installUpdate } from "./updates";
 import { findFailure, hasFailed, installUnblocked, summarize } from "./updates/auto-update";
 import { errorMessage } from "./updates/system";
-import { AvailableUpdate, Blocker } from "./updates/types";
+import { AvailableUpdate, Blocker, CheckFailure } from "./updates/types";
 
 type Entry = { update: AvailableUpdate; blocker: Blocker | undefined; failure: string | undefined };
 
@@ -40,7 +40,7 @@ const UPDATE_TITLES: Record<Blocker, string> = {
   running: "Quit, Update and Reopen",
 };
 
-async function loadEntries(): Promise<Entry[]> {
+async function loadEntries(): Promise<{ entries: Entry[]; failures: CheckFailure[] }> {
   const [{ updates, failures }, lastRun] = await Promise.all([checkForUpdates(), loadLastRun()]);
   if (failures.length > 0) {
     await showToast({
@@ -49,13 +49,14 @@ async function loadEntries(): Promise<Entry[]> {
       message: failures[0]?.message,
     });
   }
-  return Promise.all(
+  const entries = await Promise.all(
     updates.map(async (update) => ({
       update,
       blocker: await findBlocker(update),
       failure: findFailure(lastRun, update)?.reason,
     })),
   );
+  return { entries, failures };
 }
 
 function iconFor(update: AvailableUpdate): List.Item.Props["icon"] {
@@ -99,9 +100,11 @@ function AutoUpdateDropdown() {
 }
 
 export default function Command() {
-  const { data: entries = [], isLoading, revalidate } = usePromise(loadEntries);
+  const { data, error, isLoading, revalidate } = usePromise(loadEntries);
   const [installing, setInstalling] = useState<ReadonlySet<string>>(new Set());
 
+  const entries = data?.entries ?? [];
+  const problem = error ? errorMessage(error) : data?.failures[0]?.message;
   const ready = entries.filter((entry) => !entry.blocker).map((entry) => entry.update);
   const isUpdatingAll = ready.length > 0 && ready.every((update) => installing.has(update.id));
 
@@ -116,13 +119,16 @@ export default function Command() {
     }
   }
 
-  async function updateOne(update: AvailableUpdate) {
+  async function updateOne({ update, blocker }: Entry) {
     const toast = await showToast({ style: Toast.Style.Animated, title: `Updating ${update.name}` });
     try {
       await whileInstalling([update], async () => {
-        const result = await installUpdate(update);
-        if (result === "opened") {
+        const outcome = await installUpdate(update, blocker === "running" ? "quit" : "skip");
+        if (outcome === "opened") {
           await toast.hide();
+        } else if (outcome === "skipped") {
+          toast.style = Toast.Style.Failure;
+          toast.title = `${update.name} was opened in the meantime`;
         } else {
           toast.style = Toast.Style.Success;
           toast.title = `${update.name} is now ${update.newVersion}`;
@@ -164,10 +170,11 @@ export default function Command() {
       searchBarPlaceholder={isLoading ? "Checking for updates" : "Search updates"}
       searchBarAccessory={<AutoUpdateDropdown />}
     >
-      {!isLoading && (
+      {!isLoading && entries.length === 0 && (
         <List.EmptyView
-          icon={Icon.CheckCircle}
-          title="Everything Is Up to Date"
+          icon={problem ? Icon.Warning : Icon.CheckCircle}
+          title={problem ? "Could Not Check for Updates" : "Everything Is Up to Date"}
+          description={problem}
           actions={<ActionPanel>{checkAgain}</ActionPanel>}
         />
       )}
@@ -208,7 +215,7 @@ export default function Command() {
                       <Action
                         title={blocker ? UPDATE_TITLES[blocker] : "Update"}
                         icon={Icon.Download}
-                        onAction={() => updateOne(update)}
+                        onAction={() => updateOne(entry)}
                       />
                     )}
                     <ReleaseNotesAction update={update} />
