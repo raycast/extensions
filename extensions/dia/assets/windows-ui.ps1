@@ -53,6 +53,14 @@ function SetSidebarVisible($window, [bool]$visible) {
   } 'Dia did not change sidebar visibility. Show the sidebar manually and retry.'
 }
 
+function NeedsSidebar($request, $window) {
+  if ($request.operation -in 'focused-tab','open-extension','switch-space','focus-tab','close-tab','read-tab') { return $true }
+  # Named windows need the space list even if the app menu stays visible.
+  if ($request.operation -eq 'new-window' -and $request.profile) { return $true }
+  return ($request.operation -in 'new-tab','new-window','new-incognito-window' -and
+    $window.Controls.Current.AutomationId -notcontains 'AppMenuButton')
+}
+
 function WithSidebar($window, $action) {
   $restoreHidden = -not (SidebarVisible $window $true)
   try {

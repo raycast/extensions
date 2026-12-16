@@ -283,10 +283,7 @@ function ProcessRequest($RequestBase64) {
       $window = $windows | Where-Object { $_.Id -eq $request.windowId } | Select-Object -First 1
       if (-not $window) { throw 'TAB_NOT_FOUND: The Dia window has closed. Refresh and try again.' }
     }
-    # A collapsed Dia 1.10 sidebar also hides the app menu used by creation commands.
-    $needsMenu = $request.operation -in 'new-tab','new-window','new-incognito-window'
-    if ($request.operation -in 'focused-tab','open-extension','switch-space','focus-tab','close-tab','read-tab' -or
-        ($needsMenu -and $window.Controls.Current.AutomationId -notcontains 'AppMenuButton')) {
+    if (NeedsSidebar $request $window) {
       $result = WithSidebar $window { RunOperation $request $windows $window }
     } else {
       $result = RunOperation $request $windows $window
