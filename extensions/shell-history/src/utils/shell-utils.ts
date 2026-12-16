@@ -8,11 +8,8 @@ import { ITERM2, TERMINAL } from "./constants";
 import { runAppleScript } from "@raycast/utils";
 import shellQuote from "shell-quote";
 import { showCustomHud, truncate } from "./common-utils";
-import { execFile, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
-import { promisify } from "node:util";
-
-const execFileAsync = promisify(execFile);
 
 export const defaultZshHistoryFilePath = path.join(os.homedir(), ".zsh_history");
 export const defaultBashHistoryFilePath = path.join(os.homedir(), ".bash_history");
@@ -113,6 +110,7 @@ export async function clearShellHistory(shell: Shell) {
   const shellPath = getShellHistoryPath(shell);
   if (shellPath) {
     await trash(shellPath);
+    cacheHistoryFilePaths[shell] = undefined;
   } else {
     console.error("Shell path not found");
   }
@@ -178,23 +176,69 @@ export async function getShellHistoryFishFromFiles(maxLineCount: number = parseI
   return [];
 }
 
-export async function getShellHistoryNushellFromFiles(maxLineCount: number = parseInt(maxLines, 10)) {
+export type NushellHistorySource =
+  | { type: "none" }
+  | { type: "sqlite"; path: string }
+  | { type: "plain"; path: string };
+
+export type NushellSqliteRow = {
+  command_line?: unknown;
+  start_timestamp?: unknown;
+};
+
+export function getNushellSafeLimit(maxLineCount: number = parseInt(maxLines, 10)): number {
+  return Math.max(1, Math.floor(Number.isFinite(maxLineCount) ? maxLineCount : 500));
+}
+
+export function getNushellHistorySource(): NushellHistorySource {
+  cacheHistoryFilePaths[Shell.NUSHELL] = undefined;
+  const nushellHistoryFilePath = getShellHistoryPath(Shell.NUSHELL);
+  if (!nushellHistoryFilePath || !fs.existsSync(nushellHistoryFilePath)) {
+    return { type: "none" };
+  }
+  return isSqliteHistoryFile(nushellHistoryFilePath)
+    ? { type: "sqlite", path: nushellHistoryFilePath }
+    : { type: "plain", path: nushellHistoryFilePath };
+}
+
+export async function getNushellPlainHistoryFromFile(
+  filePath: string,
+  maxLineCount: number = parseInt(maxLines, 10),
+): Promise<ShellHistory[]> {
   try {
-    const nushellHistoryFilePath = getShellHistoryPath(Shell.NUSHELL);
-    if (!nushellHistoryFilePath || !fs.existsSync(nushellHistoryFilePath)) {
-      return [];
-    }
-
-    const history = isSqliteHistoryFile(nushellHistoryFilePath)
-      ? await parseNushellSqliteHistory(nushellHistoryFilePath, maxLineCount, Shell.NUSHELL)
-      : parseNushellPlainHistory(await readLastLines.read(nushellHistoryFilePath, maxLineCount), Shell.NUSHELL);
-
-    const ordered = history.reverse();
+    const commands = await readLastLines.read(filePath, getNushellSafeLimit(maxLineCount));
+    const ordered = parseNushellPlainHistory(commands, Shell.NUSHELL).reverse();
     return removeDuplicates ? removeArrayDuplicates(ordered) : ordered;
   } catch (e) {
-    console.error("Error reading nushell history file:", e);
+    if ((e as NodeJS.ErrnoException)?.code === "ENOENT") {
+      return [];
+    }
+    throw e;
   }
-  return [];
+}
+
+export function buildNushellSqliteQuery(maxLineCount: number = parseInt(maxLines, 10)): string {
+  const safeLimit = getNushellSafeLimit(maxLineCount);
+  return `SELECT command_line, start_timestamp FROM history WHERE command_line IS NOT NULL AND TRIM(command_line) != '' ORDER BY id DESC LIMIT ${safeLimit}`;
+}
+
+export function parseNushellSqliteRows(rows: NushellSqliteRow[], shell: Shell = Shell.NUSHELL): ShellHistory[] {
+  const history: ShellHistory[] = [];
+  for (const row of rows) {
+    const command = typeof row.command_line === "string" ? row.command_line.trim() : "";
+    if (!command) {
+      continue;
+    }
+    const rawTs = typeof row.start_timestamp === "number" ? row.start_timestamp : undefined;
+    const timestamp = rawTs && rawTs > 0 ? (rawTs < 1e12 ? rawTs * 1000 : rawTs) : undefined;
+    history.push({
+      command,
+      timestamp,
+      shell,
+      cli: parseCliTool(command),
+    });
+  }
+  return removeDuplicates ? removeArrayDuplicates(history) : history;
 }
 
 function isSqliteHistoryFile(filePath: string): boolean {
@@ -210,8 +254,11 @@ function isSqliteHistoryFile(filePath: string): boolean {
     } finally {
       fs.closeSync(fd);
     }
-  } catch {
-    return false;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException)?.code === "ENOENT") {
+      return false;
+    }
+    throw e;
   }
 }
 
@@ -238,43 +285,6 @@ export function parseNushellPlainHistory(content: string, shell: Shell): ShellHi
       cli: parseCliTool(command),
     });
   });
-  return history;
-}
-
-async function parseNushellSqliteHistory(
-  filePath: string,
-  maxLineCount: number,
-  shell: Shell,
-): Promise<ShellHistory[]> {
-  const safeLimit = Math.max(1, Math.floor(Number.isFinite(maxLineCount) ? maxLineCount : 500));
-  const sqliteBin = fs.existsSync("/usr/bin/sqlite3") ? "/usr/bin/sqlite3" : "sqlite3";
-  const query = `SELECT command_line, start_timestamp FROM (SELECT id, command_line, start_timestamp FROM history WHERE command_line IS NOT NULL AND TRIM(command_line) != '' ORDER BY id DESC LIMIT ${safeLimit}) ORDER BY id ASC`;
-  const { stdout } = await execFileAsync(sqliteBin, ["-readonly", "-cmd", ".timeout 2000", "-json", filePath, query], {
-    encoding: "utf8",
-    maxBuffer: 16 * 1024 * 1024,
-  });
-
-  const trimmed = stdout.trim();
-  if (!trimmed) {
-    return [];
-  }
-
-  const rows = JSON.parse(trimmed) as Array<{ command_line?: unknown; start_timestamp?: unknown }>;
-  const history: ShellHistory[] = [];
-  for (const row of rows) {
-    const command = typeof row.command_line === "string" ? row.command_line.trim() : "";
-    if (!command) {
-      continue;
-    }
-    const rawTs = typeof row.start_timestamp === "number" ? row.start_timestamp : undefined;
-    const timestamp = rawTs && rawTs > 0 ? (rawTs < 1e12 ? rawTs * 1000 : rawTs) : undefined;
-    history.push({
-      command,
-      timestamp,
-      shell,
-      cli: parseCliTool(command),
-    });
-  }
   return history;
 }
 

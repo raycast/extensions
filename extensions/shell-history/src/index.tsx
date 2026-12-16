@@ -20,6 +20,7 @@ export default function Index() {
     data: shellHistoryNushellData,
     isLoading: isLoadingNushell,
     mutate: mutateNushell,
+    permissionView: nushellPermissionView,
   } = useShellHistoryNushell();
   const { data: showDetailData, mutate: showDetailMutate } = useShowDetail();
 
@@ -43,7 +44,7 @@ export default function Index() {
   }, [shellHistoryZshData, shellHistoryBashData, shellHistoryFishData, shellHistoryNushellData]);
 
   const isLoading = useMemo(() => {
-    return isLoadingZsh && isLoadingBash && isLoadingFish && isLoadingNushell;
+    return isLoadingZsh || isLoadingBash || isLoadingFish || isLoadingNushell;
   }, [isLoadingZsh, isLoadingBash, isLoadingFish, isLoadingNushell]);
 
   const mutate = useCallback(async () => {
@@ -89,6 +90,10 @@ export default function Index() {
   const showDetail = useMemo(() => {
     return showDetailData === 1;
   }, [showDetailData]);
+
+  if (nushellPermissionView) {
+    return nushellPermissionView;
+  }
 
   return (
     <List
