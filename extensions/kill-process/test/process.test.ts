@@ -1,6 +1,6 @@
 import * as assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyMacMetrics, getKillTargets, toProcesses } from "../src/utils/process";
+import { applyMacMetrics, getKillTargets, getMacTargetProcessIds, toProcesses } from "../src/utils/process";
 import { Process } from "../src/types";
 import { WindowsSnapshot } from "../src/utils/windows-snapshot";
 
@@ -100,4 +100,20 @@ test("applies macOS physical footprint and responsiblePid, falling back to ps rs
   assert.equal(enriched[0].responsiblePid, 10);
   assert.equal(enriched[1].mem, 2500);
   assert.equal("responsiblePid" in enriched[1], false);
+});
+
+test("collects macOS target ids including external grouped helpers and deduplicates them", () => {
+  assert.deepEqual(
+    getMacTargetProcessIds(row({ id: 100, type: "aggregatedApp", childProcessIds: [101, 102, 101] }), [
+      { id: 100, startedAt: "" },
+      { id: 101, startedAt: "" },
+      { id: 103, startedAt: "" },
+    ]),
+    [100, 101, 102, 103],
+  );
+
+  assert.deepEqual(
+    getMacTargetProcessIds(row({ id: 200, type: "binary", childProcessIds: [201] }), [{ id: 200, startedAt: "" }]),
+    [200],
+  );
 });

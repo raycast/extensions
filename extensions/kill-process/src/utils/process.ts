@@ -70,15 +70,26 @@ async function isProcessRunning(processId: number): Promise<boolean> {
   }
 }
 
-async function waitForProcessExit(processId: number): Promise<void> {
+async function waitForProcessExit(processIds: number | number[]): Promise<void> {
   const timeoutAt = Date.now() + PROCESS_EXIT_TIMEOUT_MS;
+  let remaining = new Set(
+    (Array.isArray(processIds) ? processIds : [processIds]).filter((id) => Number.isInteger(id) && id > 0),
+  );
 
-  while (Date.now() < timeoutAt) {
-    if (!(await isProcessRunning(processId))) {
+  while (remaining.size > 0 && Date.now() < timeoutAt) {
+    const stillRunning = await Promise.all(
+      [...remaining].map(async (id) => ((await isProcessRunning(id)) ? id : null)),
+    );
+    remaining = new Set(stillRunning.filter((id): id is number => id !== null));
+    if (remaining.size === 0) {
       return;
     }
 
     await sleepForProcessExitPollInterval();
+  }
+
+  if (remaining.size === 0) {
+    return;
   }
 
   throw new Error("The process did not fully exit before restart.");
@@ -231,8 +242,34 @@ export async function terminateProcessesByName(processName: string, force = fals
   await executeCommand(getKillAllCommand(processName, force));
 }
 
-export async function terminateProcessTree(processId: number, force = false): Promise<void> {
-  await executeCommand(getKillTreeCommand(processId, force));
+export async function terminateProcessTree(processIds: number | number[], force = false): Promise<void> {
+  await executeCommand(getKillTreeCommand(processIds, force));
+}
+
+/**
+ * Every positive process id a macOS kill or restart action should cover: the main process,
+ * any grouped helpers (which may have been launched externally via LaunchServices/XPC), and
+ * any already-resolved target ids.
+ */
+export function getMacTargetProcessIds(process: Process, targets: KillTarget[]): number[] {
+  const ids = new Set<number>();
+  const add = (id: number) => {
+    if (Number.isInteger(id) && id > 0) {
+      ids.add(id);
+    }
+  };
+
+  add(process.id);
+  if (process.type === "aggregatedApp") {
+    for (const childId of process.childProcessIds ?? []) {
+      add(childId);
+    }
+  }
+  for (const target of targets) {
+    add(target.id);
+  }
+
+  return [...ids];
 }
 
 /**
@@ -262,7 +299,7 @@ export async function killProcess(process: Process, targets: KillTarget[], force
   }
 
   if (process.type === "aggregatedApp") {
-    await terminateProcessTree(process.id, force);
+    await terminateProcessTree(getMacTargetProcessIds(process, targets), force);
   } else {
     await terminateProcess(process.id, force);
   }
@@ -367,8 +404,9 @@ export async function restartProcess(process: Process, targets: KillTarget[], fo
     return;
   }
 
+  const targetIds = getMacTargetProcessIds(process, targets);
   try {
-    await terminateProcessTree(process.id, force);
+    await terminateProcessTree(targetIds, force);
   } catch (error) {
     const help = getPlatformSpecificErrorHelp("restart", force);
     const details = error instanceof Error ? error.message : "Unknown error";
@@ -376,6 +414,6 @@ export async function restartProcess(process: Process, targets: KillTarget[], fo
     throw new Error(message);
   }
 
-  await waitForProcessExit(process.id);
+  await waitForProcessExit(targetIds);
   await relaunchProcess(process);
 }

@@ -3,9 +3,12 @@ import { test } from "node:test";
 import {
   getKillAllCommand,
   getKillCommand,
+  getKillTreeCommand,
   getProcessListCommandSpec,
+  getRestartLaunchPath,
   normalizeWindowsPath,
 } from "../src/utils/platform";
+import { Process } from "../src/types";
 
 test("uses direct ps invocation for macOS process listing", () => {
   assert.deepEqual(getProcessListCommandSpec(), {
@@ -38,4 +41,47 @@ test("builds the kill command for one process id", () => {
   // Fails if the platform branches are ever swapped; the expected text depends on where it runs.
   const expected = process.platform === "win32" ? "taskkill /PID 42" : "kill -9 42";
   assert.equal(getKillCommand(42), expected);
+});
+
+test("builds the macOS kill tree command for every grouped process id and ignores invalid ids", () => {
+  if (process.platform === "win32") {
+    assert.equal(getKillTreeCommand([100, 101]), "taskkill /T /PID 100");
+    return;
+  }
+
+  const command = getKillTreeCommand([100, 101, 101, 0, -1]);
+  assert.match(command, /for root_pid in 100 101; do/);
+  assert.match(command, /kill -TERM "\$target_pid"/);
+  assert.doesNotMatch(command, /for root_pid in 100 101 0/);
+  assert.equal(getKillTreeCommand([0, -5]), "true");
+
+  const forced = getKillTreeCommand([100, 101], true);
+  assert.match(forced, /sudo kill -9 "\$target_pid"/);
+});
+
+test("resolves macOS restart launch paths for bundle and standalone grouped processes only when real paths exist", () => {
+  if (process.platform !== "darwin") {
+    return;
+  }
+
+  const base: Process = {
+    id: 100,
+    pid: 1,
+    cpu: 0,
+    mem: 0,
+    type: "aggregatedApp",
+    path: "",
+    processName: "app",
+    appName: undefined,
+  };
+
+  assert.equal(
+    getRestartLaunchPath({ ...base, path: "/Applications/Docker.app/Contents/MacOS/com.docker.backend" }),
+    "/Applications/Docker.app",
+  );
+  assert.equal(
+    getRestartLaunchPath({ ...base, path: "/usr/local/bin/claude" }),
+    "/usr/local/bin/claude",
+  );
+  assert.equal(getRestartLaunchPath({ ...base, path: "responsible:100" }), null);
 });
