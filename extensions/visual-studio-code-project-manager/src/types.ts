@@ -1,4 +1,4 @@
-import { Application } from "@raycast/api";
+import type { Application } from "@raycast/api";
 
 export interface ProjectEntry {
   id: string;
@@ -14,11 +14,11 @@ export interface CachedProjectEntry {
 }
 
 export interface Preferences {
-  projectManagerDataPath: string;
+  projectManagerDataPath?: string;
   groupProjectsByTag: boolean;
-  terminalApp: Application;
-  gitClientApp: Application;
-  vscodeApp: Application;
+  terminalApp?: Application;
+  gitClientApp?: Application;
+  vscodeApp?: Application;
   hideProjectsWithoutTag: boolean;
   hideProjectsNotEnabled: boolean;
 }

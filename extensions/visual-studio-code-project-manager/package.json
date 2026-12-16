@@ -14,7 +14,15 @@
     "eduwass",
     "grrrck",
     "hsm",
-    "azhsetiawan"
+    "azhsetiawan",
+    "just_me"
+  ],
+  "categories": [
+    "Developer Tools"
+  ],
+  "platforms": [
+    "macOS",
+    "Windows"
   ],
   "license": "MIT",
   "commands": [
@@ -58,7 +66,10 @@
       "type": "appPicker",
       "required": false,
       "title": "VSCode",
-      "default": "/Applications/Visual Studio Code.app",
+      "default": {
+        "macOS": "/Applications/Visual Studio Code.app",
+        "Windows": "Visual Studio Code"
+      },
       "description": "Path to the VSCode app"
     },
     {
@@ -72,7 +83,10 @@
       "name": "terminalApp",
       "type": "appPicker",
       "required": false,
-      "default": "/Applications/iTerm.app",
+      "default": {
+        "macOS": "/Applications/iTerm.app",
+        "Windows": "Terminal"
+      },
       "title": "Terminal App Path",
       "description": "Path to the terminal app"
     },
@@ -80,33 +94,36 @@
       "name": "gitClientApp",
       "type": "appPicker",
       "required": false,
-      "default": "/Applications/Fork.app",
+      "default": {
+        "macOS": "/Applications/Fork.app",
+        "Windows": "Fork"
+      },
       "title": "Git Client App Path",
       "description": "Path to the Git client app"
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.77.0",
-    "@raycast/utils": "^1.16.1",
+    "@raycast/api": "^2.16.2",
+    "@raycast/utils": "^2.3.3",
     "parse-git-config": "^3.0.0",
-    "prettier": "^3.2.5",
     "tildify": "^3.0.0"
   },
   "devDependencies": {
-    "@types/node": "^20.8.10",
+    "@raycast/eslint-config": "^2.1.1",
+    "@types/node": "22.13.10",
     "@types/parse-git-config": "^3.0.1",
-    "@types/react": "^18.2.27",
-    "@typescript-eslint/eslint-plugin": "^5.0.0",
-    "@typescript-eslint/parser": "^5.0.0",
-    "eslint": "^7.32.0",
-    "eslint-config-prettier": "^8.3.0",
-    "react": "^18.2.0",
-    "typescript": "^4.4.3"
+    "@types/react": "^19.3.3",
+    "eslint": "^9.39.2",
+    "prettier": "^3.7.4",
+    "tsx": "^4.22.4",
+    "typescript": "^5.9.3"
   },
   "scripts": {
     "build": "ray build -e dist",
     "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
     "lint": "ray lint",
-    "publish": "npx @raycast/api@latest publish"
+    "publish": "npx @raycast/api@latest publish",
+    "test": "node --import tsx --test \"test/**/*.test.ts\""
   }
 }
