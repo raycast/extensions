@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add ListMitten MCP Server] - {PR_MERGE_DATE}
+
+- Add ListMitten to the official registry: the hosted MCP server at https://listmitten.com/mcp.
+
 ## [Add Revyl MCP Server] - 2026-12-16
 
 - Add Revyl to the official registry: cloud iOS and Android devices, cloud browsers and cloud Macs that an agent starts, drives by screenshot and actions, tests and stops, plus Atlas maps of an app's screens and flows. Hosted Streamable HTTP server at https://backend.revyl.ai/api/v1/mcp with OAuth 2.1 sign-in or a Revyl API key as a Bearer header, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
