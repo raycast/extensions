@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Action,
   ActionPanel,
@@ -13,8 +13,19 @@ import {
   showToast,
   useNavigation,
 } from "@raycast/api";
-import { FormValidation, showFailureToast, useForm, usePromise } from "@raycast/utils";
-import { addItem, Category, deleteItem, getCategories, getItems, getLists, Item, ItemPatch, updateItem } from "./api";
+import { FormValidation, showFailureToast, useCachedPromise, useForm, usePromise } from "@raycast/utils";
+import {
+  addItem,
+  Category,
+  deleteItem,
+  getCategories,
+  getCategoryHints,
+  getItems,
+  getLists,
+  Item,
+  ItemPatch,
+  updateItem,
+} from "./api";
 
 type Step = { undo: () => Promise<unknown>; redo: () => Promise<unknown> };
 type Entry = Step & { title: string };
@@ -299,36 +310,35 @@ function Items({ listId, name }: { listId: string; name: string }) {
   };
 
   const query = search.trim();
-  const { push } = useNavigation();
-  // Adds the typed name. With `edit`, opens the new item's form, so the category is the one Listonic picked.
-  const quickAdd = async (edit = false) => {
+  const quickAdd = async () => {
     try {
       const created = await mutate(serial(() => addItem(listId, { Name: query })));
       setSearch("");
       if (created?.Id) record(`Added: ${query}`, presenceStep(listId, [created], true));
       else showToast({ title: `Added: ${query}` });
-      if (edit && created?.Id)
-        push(<ItemForm listId={listId} categories={categories} item={created} record={record} onDone={revalidate} />);
     } catch (e) {
       showFailureToast(e, { title: "Could not add" });
     }
   };
   const addActions = (
     <>
-      {query && <Action title={`Add "${query}"`} icon={Icon.PlusCircle} onAction={() => quickAdd()} />}
-      {query && (
-        <Action
-          title={`Add "${query}" with Details`}
-          icon={Icon.Plus}
-          shortcut={Keyboard.Shortcut.Common.New}
-          onAction={() => quickAdd(true)}
-        />
-      )}
+      {query && <Action title={`Add "${query}"`} icon={Icon.PlusCircle} onAction={quickAdd} />}
       <Action.Push
-        title="Add Item"
+        title={query ? `Add "${query}" with Details` : "Add Item"}
         icon={Icon.Plus}
-        shortcut={query ? undefined : Keyboard.Shortcut.Common.New}
-        target={<ItemForm listId={listId} categories={categories} record={record} onDone={revalidate} />}
+        shortcut={Keyboard.Shortcut.Common.New}
+        target={
+          <ItemForm
+            listId={listId}
+            categories={categories}
+            name={query}
+            record={record}
+            onDone={() => {
+              setSearch("");
+              revalidate();
+            }}
+          />
+        }
       />
     </>
   );
@@ -426,6 +436,20 @@ function Items({ listId, name }: { listId: string; name: string }) {
               </ActionPanel>
             }
           />
+          {/* Typed name not on the list yet: offer it first, so Enter / ⌘↵ add it even when other items match. */}
+          {query && !items?.some((i) => i.Name.trim().toLowerCase() === query.toLowerCase()) && (
+            <List.Item
+              title={`Add "${query}"`}
+              icon={Icon.PlusCircle}
+              keywords={[query]}
+              actions={
+                <ActionPanel>
+                  {addActions}
+                  {undoAction}
+                </ActionPanel>
+              }
+            />
+          )}
           <List.Section title="To Buy">{open.map(row)}</List.Section>
           <List.Section title="Bought">{done.map(row)}</List.Section>
         </>
@@ -448,17 +472,18 @@ function ItemForm(props: {
   const { item, listId, onDone, record } = props;
   const [saving, setSaving] = useState(false);
 
-  const { handleSubmit, itemProps } = useForm<FormValues>({
+  const { handleSubmit, itemProps, setValue } = useForm<FormValues>({
     initialValues: {
       Name: item?.Name ?? props.name ?? "",
       Amount: item?.Amount ?? "",
       Unit: item?.Unit ?? "",
-      CategoryId: item ? String(item.CategoryId) : undefined,
+      CategoryId: item ? String(item.CategoryId) : "",
       Description: item?.Description ?? "",
     },
     validation: { Name: FormValidation.Required },
     async onSubmit(v) {
-      const body = { ...v, Name: v.Name.trim(), CategoryId: Number(v.CategoryId) };
+      // An empty category ("Automatic") is left out, so Listonic picks one from the name.
+      const body = { ...v, Name: v.Name.trim(), CategoryId: v.CategoryId ? Number(v.CategoryId) : undefined };
       setSaving(true);
       try {
         if (item) {
@@ -478,6 +503,19 @@ function ItemForm(props: {
     },
   });
 
+  // New items: suggest a category from Listonic's catalog as the name is typed (exact name match),
+  // until the user picks one by hand. No match keeps "Automatic": Listonic then picks on save.
+  const { data: hints } = useCachedPromise(getCategoryHints, [], { execute: !item });
+  const picked = useRef(false);
+  const suggested = useRef("");
+  const suggest = (name: string) => {
+    if (item || picked.current || !hints) return;
+    const id = hints[name.trim().toLowerCase()];
+    suggested.current = id ? String(id) : "";
+    setValue("CategoryId", suggested.current);
+  };
+  useEffect(() => suggest(itemProps.Name.value ?? ""), [hints]);
+
   return (
     <Form
       isLoading={saving}
@@ -488,10 +526,28 @@ function ItemForm(props: {
         </ActionPanel>
       }
     >
-      <Form.TextField title="Name" placeholder="Milk" autoFocus {...itemProps.Name} />
+      <Form.TextField
+        title="Name"
+        placeholder="Milk"
+        autoFocus
+        {...itemProps.Name}
+        onChange={(name) => {
+          itemProps.Name.onChange?.(name);
+          suggest(name);
+        }}
+      />
       <Form.TextField title="Amount" placeholder="2" {...itemProps.Amount} />
       <Form.TextField title="Unit" placeholder="pcs, kg, l…" {...itemProps.Unit} />
-      <Form.Dropdown title="Category" {...itemProps.CategoryId}>
+      <Form.Dropdown
+        title="Category"
+        {...itemProps.CategoryId}
+        onChange={(id) => {
+          itemProps.CategoryId.onChange?.(id);
+          // Picking a category by hand stops suggestions; picking Automatic turns them back on.
+          picked.current = id !== "" && id !== suggested.current;
+        }}
+      >
+        {!item && <Form.Dropdown.Item value="" title="Automatic" icon={Icon.Wand} />}
         {props.categories.map((c) => (
           <Form.Dropdown.Item key={c.Id} value={c.Id} title={c.Name} icon={c.IconUrl} />
         ))}
