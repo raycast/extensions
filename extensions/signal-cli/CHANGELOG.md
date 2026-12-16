@@ -1,6 +1,6 @@
 # Signal CLI Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-16
 
 - Conversations: chat list with transcripts, replies, quotes, reactions and attachments
 - Show Unread Messages: every unread message in one list, with quick replies
