@@ -102,7 +102,7 @@
     "Windows"
   ],
   "overrides": {
-    "next": "15.5.23",
+    "next": "15.5.29",
     "postcss": "^8.5.10",
     "uuid": "^11.1.1",
     "brace-expansion@1": "1.1.21",

@@ -1,5 +1,20 @@
 # Google Search Changelog
 
+## [Search Modes and Fixes] - 2026-12-14
+
+- Add a Search Mode dropdown with All Results, AI Mode, and Classic (links-only results). Google Search remembers your last choice.
+- Add an optional Mode argument to Google Search
+- History shows the mode each search used
+- Add a Suggestion Language preference. Suggestions use the system language by default.
+- Remove the Return Key Action preference; the Search Mode dropdown replaces it
+- Fix result rows losing their actions while typing
+- Open the browser before saving to history, and make errors from Google Search Selected Text say what failed
+- Trailing spaces no longer create duplicate history entries
+- History keeps the 255 most recent searches
+- Ask for confirmation before clearing all history
+- Add Debug Logging and Strict Redaction preferences
+- Redraw the AI Search Mode icon
+
 ## [Configure the Return Key Action] - 2026-11-24
 
 - Choose whether Return opens a standard search or searches in AI mode in the Google Search command. Shift+Return runs the other action.

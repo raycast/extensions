@@ -116,13 +116,25 @@ export async function saveChat(chat: StoredChat): Promise<void> {
  * bring the chat back. So when the note can't be saved, nothing is deleted and
  * this rejects.
  */
-export async function deleteChat(key: string): Promise<StoredChat[]> {
-  const at = Date.now();
-  await deletions.mutate((list) => [...list.filter((d) => d.key !== key), { key, at }].slice(-DELETION_LIMIT));
+async function deleteChats(keys: Set<string>, at: number): Promise<StoredChat[]> {
+  const removed = Array.from(keys, (key) => ({ key, at }));
+  await deletions.mutate((list) =>
+    [...list.filter((entry) => !keys.has(entry.key)), ...removed].slice(-DELETION_LIMIT),
+  );
   // A save made after the deletion (the chat was started again) stays.
-  const deleted = (c: StoredChat) => c.key === key && c.updatedAt <= at;
+  const deleted = (chat: StoredChat) => keys.has(chat.key) && chat.updatedAt <= at;
   return store.mutate(
     (list) => list.filter((c) => !deleted(c)),
     (list) => !list.some(deleted),
   );
+}
+
+export function deleteChat(key: string): Promise<StoredChat[]> {
+  return deleteChats(new Set([key]), Date.now());
+}
+
+export async function deleteAllChats(): Promise<StoredChat[]> {
+  const at = Date.now();
+  const saved = await loadChats();
+  return deleteChats(new Set(saved.map((chat) => chat.key)), at);
 }

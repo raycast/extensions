@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { getStoryPubDate, storyParser } from "../src/utils.ts";
+import { getStoryPubDate, storyParser } from "../src/utils/rss.ts";
 
 const rss = (items: string) =>
   `<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel><title>Test</title>${items}</channel></rss>`;

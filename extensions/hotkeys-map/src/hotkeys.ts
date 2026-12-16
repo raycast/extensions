@@ -10,6 +10,84 @@ import {
   type Layer,
 } from "../assets/keyboard-map";
 
+const EASY_REACH_KEYS = new Set([
+  "A",
+  "S",
+  "D",
+  "F",
+  "G",
+  "H",
+  "J",
+  "K",
+  "L",
+  "Q",
+  "W",
+  "E",
+  "R",
+  "T",
+  "U",
+  "I",
+  "O",
+  "P",
+  "C",
+  "V",
+  "B",
+  "N",
+  "M",
+  "Space",
+]);
+
+export function getComfort(
+  h: Pick<Hotkey, "key" | "mods">,
+  hyperIncludeShift = false,
+): "Easy" | "Medium" | "Stretch" {
+  const mods = h.mods || [];
+  if (mods.includes("double")) return "Easy";
+  const isEasyKey = EASY_REACH_KEYS.has(h.key);
+  const modCount = mods.filter((m) => !["hyper", "double"].includes(m)).length;
+  if (modCount <= 2 && isEasyKey) return "Easy";
+  if (
+    mods.includes("ctrl") &&
+    mods.includes("opt") &&
+    mods.includes("cmd") &&
+    !mods.includes("shift") &&
+    !hyperIncludeShift &&
+    isEasyKey
+  ) {
+    return "Easy";
+  }
+  if (mods.includes("hyper") && hyperIncludeShift && isEasyKey) {
+    return "Easy";
+  }
+  if (modCount >= 4 && !isEasyKey) return "Stretch";
+  return "Medium";
+}
+
+export function buildViewerHash(
+  prefs: Pick<
+    Preferences,
+    | "defaultLayout"
+    | "defaultKeymap"
+    | "defaultProfile"
+    | "defaultTheme"
+    | "hyperIncludeShift"
+  >,
+  selectedKey?: string,
+): string {
+  const params = new URLSearchParams();
+  if (prefs.defaultLayout === "ISO") params.set("layout", "ISO");
+  if (prefs.defaultKeymap && prefs.defaultKeymap !== "QWERTY") {
+    params.set("keymap", prefs.defaultKeymap);
+  }
+  if (prefs.defaultProfile && prefs.defaultProfile !== "macbook") {
+    params.set("profile", prefs.defaultProfile);
+  }
+  if (prefs.defaultTheme === "light") params.set("theme", "light");
+  if (prefs.hyperIncludeShift) params.set("hyperShift", "1");
+  if (selectedKey) params.set("key", selectedKey);
+  return params.toString();
+}
+
 const directory = join(
   homedir(),
   "Library",
@@ -46,7 +124,11 @@ function layer(value: unknown): value is Layer {
   );
 }
 
-function parseSnapshot(raw: unknown, isBundled: boolean) {
+function parseSnapshot(
+  raw: unknown,
+  isBundled: boolean,
+  defaultHyperIncludeShift = false,
+) {
   if (!record(raw) || !record(raw.groups) || !Array.isArray(raw.hotkeys))
     throw new Error("Invalid hotkeys file");
   const groups: HotkeysData["groups"] = Object.create(null);
@@ -106,13 +188,19 @@ function parseSnapshot(raw: unknown, isBundled: boolean) {
     ignored: new Set(strings(raw.ignoredConflicts) ? raw.ignoredConflicts : []),
     starter:
       isBundled || (raw.isStarterData === true && raw.hasUserHotkeys !== true),
-    hyperIncludeShift: raw.hyperIncludeShift === true,
+    hyperIncludeShift:
+      typeof raw.hyperIncludeShift === "boolean"
+        ? raw.hyperIncludeShift
+        : defaultHyperIncludeShift,
     hyperKeyPhysical:
       typeof raw.hyperKeyPhysical === "string" ? raw.hyperKeyPhysical : "Caps",
   };
 }
 
-export async function loadHotkeys(folder = directory) {
+export async function loadHotkeys(
+  folder = directory,
+  defaultHyperIncludeShift = false,
+) {
   const unreadable: string[] = [];
   for (const name of ["user-state.json", "hotkeys.json"]) {
     let json: string;
@@ -123,7 +211,11 @@ export async function loadHotkeys(folder = directory) {
       throw error;
     }
     try {
-      const snapshot = parseSnapshot(JSON.parse(json), false);
+      const snapshot = parseSnapshot(
+        JSON.parse(json),
+        false,
+        defaultHyperIncludeShift,
+      );
       const source = snapshot.starter ? "the starter map" : "the backup map";
       return {
         ...snapshot,
@@ -134,7 +226,7 @@ export async function loadHotkeys(folder = directory) {
     }
   }
   return {
-    ...parseSnapshot(starter, true),
+    ...parseSnapshot(starter, true, defaultHyperIncludeShift),
     fallbackWarning: fallbackWarning(unreadable, "the starter map"),
   };
 }

@@ -1,5 +1,20 @@
 # Unharnessed Changelog
 
+## [Runs Outside Raycast in the Menu Bar] - 2026-12-16
+
+- The menu bar lists the runs started outside Raycast under Running Elsewhere and counts them in its title, with a Runs Outside Raycast preference to hide them
+- A session a finished Raycast run left behind and you resumed in a terminal shows as running outside Raycast again, in the list, the widgets and the menu bar
+- A session running outside Raycast shows how long it has run since it was opened or resumed, instead of the age of the session
+
+## [Continue Stopped Runs] - 2026-12-13
+
+- Continue Run starts a stopped run again in the background over the same session: it answers a blocked goal, resumes a paused one, restarts a goal that ended in error or out of budget, or sends a follow-up
+- Continue in Background in Resume Session does the same for any saved session no process holds
+- Auto-Continue preference: the menu bar continues goals that ended in error or were lost, after the provider's wait, at most twice in a row
+- Quota Wait preference, passed as `--background-wait-ms`, so a goal waits out a provider usage limit instead of ending in error
+- A run whose goal was completed afterwards in the same session, in a terminal for example, shows as complete instead of keeping its error
+- Confirmation alerts cut a long objective or message to one line, so the Start, Continue and Stop buttons stay on screen
+
 ## [Root Search Widgets and Editor Choice] - 2026-12-10
 
 - Root Search widgets: Unharnessed Runs (list), Current Run (rows), Goal Budgets (gauges), Usage Today (stats) and Usage Trends (charts of cost, tokens and sessions)

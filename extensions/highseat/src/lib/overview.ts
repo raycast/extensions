@@ -8,6 +8,8 @@ interface OverviewFigure {
   change?: string
   /** True when a lower figure is the good direction, as for a bounce rate. */
   lowerIsBetter?: boolean
+  /** A rate as a fraction from 0 to 1, which a widget draws as a ring. */
+  fraction?: number
 }
 
 export function getChangeColor(change: string, lowerIsBetter?: boolean) {
@@ -39,6 +41,7 @@ export function getOverviewFigures({ data, meta }: ApiResult<"/sites/{site}/over
       value: formatPercent(data.bounceRate),
       change: formatChange(data.bounceRate, previous?.bounceRate),
       lowerIsBetter: true,
+      fraction: data.bounceRate === null ? undefined : data.bounceRate / 100,
     },
     {
       title: "Session Duration",

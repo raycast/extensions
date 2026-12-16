@@ -136,9 +136,10 @@
         {
           "name": "openaiModel",
           "title": "OpenAI Model",
-          "description": "Choose the OpenAI model to use. Defaults to `gpt-5-mini`.",
+          "description": "Choose the OpenAI model to use. Defaults to `gpt-6.1-terra`.",
           "type": "textfield",
-          "required": false
+          "required": false,
+          "placeholder": "gpt-6.1-terra"
         },
         {
           "name": "language",

@@ -314,6 +314,12 @@
   ],
   "widgets": [
     {
+      "name": "usage-limits",
+      "title": "Usage Limits",
+      "description": "Show Claude's 5-hour, 7-day, and per-model usage limits as gauges",
+      "interval": "5m"
+    },
+    {
       "name": "token-usage",
       "title": "Token Usage",
       "description": "Graph Claude Code tokens and cost over a chosen time period",
