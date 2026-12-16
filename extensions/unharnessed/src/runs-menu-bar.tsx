@@ -28,7 +28,7 @@ import { getSettings } from "@/lib/preferences";
 import { autoContinue } from "@/lib/runs/auto-continue";
 import { listRuns } from "@/lib/runs/store";
 import type { RunView } from "@/lib/runs/types";
-import { type SessionInfo, listRunningSessions } from "@/lib/sessions";
+import { type SessionInfo, listRunningSessions, sessionRunningSince, sessionsOutsideRuns } from "@/lib/sessions";
 
 const NOTIFIED_KEY = "notified-runs";
 const RECENT_LIMIT = 8;
@@ -65,12 +65,10 @@ function showsElsewhere(): boolean {
   return getPreferenceValues<Preferences.RunsMenuBar>().showElsewhere !== false;
 }
 
-/** Sessions running outside Raycast, without those a Raycast run started: they are shown as that run. */
+/** Sessions running outside Raycast, without those an active Raycast run holds: they are shown as that run. */
 async function loadElsewhere(runs: RunView[]): Promise<SessionInfo[]> {
   if (!showsElsewhere()) return [];
-  const sessions = await listRunningSessions().catch(() => []);
-  const runSessions = new Set(runs.map((run) => run.state?.sessionId).filter(Boolean));
-  return sessions.filter((session) => !runSessions.has(session.id));
+  return sessionsOutsideRuns(await listRunningSessions().catch(() => []), runs);
 }
 
 /** With Auto-Continue on, continues the goals that ended in error or were lost, and says so. */
@@ -106,7 +104,7 @@ function sessionProject(session: SessionInfo): string {
 }
 
 function sessionDuration(session: SessionInfo): number {
-  return Date.now() - session.createdAt.getTime();
+  return Date.now() - sessionRunningSince(session).getTime();
 }
 
 /** What runs now, in or outside Raycast, wins the title; a run waiting for the user wins the dot. */
