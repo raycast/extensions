@@ -35,17 +35,25 @@
       "mode": "view"
     }
   ],
+  "widgets": [
+    {
+      "name": "popular-art",
+      "title": "Popular Art",
+      "description": "Popular artwork curated by Frame Crop",
+      "interval": "6h"
+    }
+  ],
   "dependencies": {
-    "@raycast/api": "^1.86.1",
-    "@raycast/utils": "^1.17.0",
+    "@raycast/api": "^2.17.1",
+    "@raycast/utils": "^2.3.3",
     "fs-extra": "^11.3.0",
     "run-applescript": "^7.0.0"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^1.0.11",
     "@types/fs-extra": "^11.0.4",
-    "@types/node": "20.8.10",
-    "@types/react": "18.3.3",
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
     "eslint": "^8.57.0",
     "prettier": "^3.3.3",
     "typescript": "^5.4.5"
